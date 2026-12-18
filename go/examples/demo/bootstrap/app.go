@@ -46,7 +46,7 @@ func Options() laravel.Options {
 		Seeders:    seeders.All,
 		Views:      resources.Views,
 		Services:   laravel.BuildServices(services.New),
-		Packages:   []laravel.Package{console.New[models.User](), admin.Panel(), write.Panel()},
+		Packages:   []laravel.Package{console.New[models.User](), admin.MediaLibrary(), admin.Panel(), write.Panel()},
 		Schedule:   tasks,
 		Listeners:  append(admin.Listeners(), laravel.Listen(login.WatchForGuesses)),
 		Jobs:       []any{admin.ReindexPost{}, admin.SendIssueEmail{}, login.WarnOfGuesses{}},

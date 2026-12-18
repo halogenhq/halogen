@@ -16,6 +16,7 @@ import (
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/halogentest"
+	"halogenhq.dev/halogen/navigation"
 	"halogenhq.dev/halogen/table"
 )
 
@@ -150,5 +151,34 @@ func TestAnAbilitysNameIsOneAndItsOwn(t *testing.T) {
 		if !strings.Contains(message, want) {
 			t.Errorf("the boot error doesn't say %q:\n%s", want, message)
 		}
+	}
+}
+
+// Only a declared ability says its name, so the panel never runs a plain function to learn one.
+func TestABootNeverCallsAPlainAbility(t *testing.T) {
+	var called []string
+	plain := func(where string) func() auth.Ability[staffer] {
+		return func() auth.Ability[staffer] {
+			called = append(called, where)
+			return func(context.Context, *staffer) error { return nil }
+		}
+	}
+	posts := halogen.For[staffer]().NewResource[post]().
+		Policy(halogen.Policy[post, staffer]{ViewAny: plain("ViewAny"), Create: plain("Create"), Update: editPost, Delete: editPost}).
+		Form(func(p *post) *form.Form {
+			return form.New(form.NewTextInput(&p.Title).VisibleFor(plain("field")).EditableFor(plain("editable")))
+		}).
+		Table(func(p *post) *table.Table {
+			return table.New(table.NewTextColumn(&p.Title).VisibleFor(plain("column"))).ReadOnlyFor(plain("read-only"))
+		})
+	panel := halogen.NewPanel("admin", plain("access")).Renderer(halogentest.NewFixtureRenderer()).Resources(posts).
+		NavigationItems(navigation.NewItem("Docs").URL("https://example.com").VisibleFor(plain("navigation"))).
+		Pages(halogen.NewPage[preferences]("Preferences", plain("page")).SubmitFor(plain("submit")).
+			Form(func(p *preferences) *form.Form { return form.New(form.NewTextInput(&p.Theme)) })).
+		Dashboards(halogen.For[staffer]().NewDashboard[struct{}]("audience").Title("Audience").VisibleFor(plain("dashboard")))
+	laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}})
+
+	if abilities := panel.Abilities(t.Context()); len(called) > 0 || len(abilities) != 4 {
+		t.Errorf("the boot called %v, and the panel lists %+v: the posts' policy alone", called, abilities)
 	}
 }

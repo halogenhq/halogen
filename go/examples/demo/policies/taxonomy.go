@@ -12,7 +12,7 @@ import (
 
 // ViewAnyTags lets the staff but contributors list the tags: an editor tags
 // a contributor's posts.
-var ViewAnyTags = ability.New("TagPolicy", "view_any", func(ctx context.Context, user *models.User) error {
+var ViewAnyTags = ability.New("PostTagPolicy", "view_any", func(ctx context.Context, user *models.User) error {
 	if user.Role == models.RoleContributor {
 		return auth.Deny(models.Records.Message(ctx, "refusals.editor_tags_posts"))
 	}
@@ -21,16 +21,16 @@ var ViewAnyTags = ability.New("TagPolicy", "view_any", func(ctx context.Context,
 })
 
 // CreateTag lets the editors, who curate the tags, add one.
-var CreateTag = ability.New("TagPolicy", "create", editors("refusals.editors_curate_tags"))
+var CreateTag = ability.New("PostTagPolicy", "create", editors("refusals.editors_curate_tags"))
 
 // UpdateTag lets the editors rename a tag, and attach it to a post or detach
 // it from one.
-var UpdateTag = ability.NewRecord("TagPolicy", "update", func(ctx context.Context, user *models.User, _ *models.Tag) error {
+var UpdateTag = ability.NewRecord("PostTagPolicy", "update", func(ctx context.Context, user *models.User, _ *models.Tag) error {
 	return editors("refusals.editors_curate_tags")(ctx, user)
 })
 
 // DeleteTag lets the editors delete a tag.
-var DeleteTag = ability.NewRecord("TagPolicy", "delete", func(ctx context.Context, user *models.User, _ *models.Tag) error {
+var DeleteTag = ability.NewRecord("PostTagPolicy", "delete", func(ctx context.Context, user *models.User, _ *models.Tag) error {
 	return editors("refusals.editors_curate_tags")(ctx, user)
 })
 

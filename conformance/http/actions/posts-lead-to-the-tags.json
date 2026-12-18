@@ -1,0 +1,31 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "The tags' list, which the sidebar leaves out, opens from the posts list's header: an editor, whom the tag policy lets list the tags, gets the Tags link, which opens the list, and a contributor, whom it refuses, gets no such link.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "headerActions": { "$contains": [{ "name": "tags", "label": "Tags", "icon": "tags", "$etc": true }] },
+                    "actionStates": { "tags": { "url": "$any" }, "$etc": true },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/tags" },
+            "response": { "status": 200, "component": "Halogen/Resources/Index" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts", "persona": "contributor" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": { "actionStates": { "tags": "$absent", "$etc": true }, "$etc": true }
+            }
+        }
+    ]
+}

@@ -18,6 +18,15 @@ var ViewAnyMeetups = ability.New("MeetupPolicy", "view_any", allow)
 // CreateMeetup lets the community team organise a meetup.
 var CreateMeetup = ability.New("MeetupPolicy", "create", organises)
 
+// CreateTopics lets the editors name a new topic, as they keep the posts'
+// taxonomy, and the community team chooses among those that exist.
+var CreateTopics = ability.New("MeetupPolicy", "create_topics", func(_ context.Context, user *models.User) error {
+	if user.Role.CanEdit() {
+		return nil
+	}
+	return auth.Deny("The editors name the topics.")
+})
+
 // UpdateMeetup lets the community team run a meetup's logistics.
 var UpdateMeetup = ability.NewRecord("MeetupPolicy", "update", func(ctx context.Context, user *models.User, _ *models.Meetup) error {
 	return organises(ctx, user)

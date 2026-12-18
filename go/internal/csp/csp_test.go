@@ -59,7 +59,12 @@ func TestAReportLogsWhereAndWhatThePolicyRefusedWithoutAQuery(t *testing.T) {
 	if found, ok := violations([]byte(older)); !ok || len(found) != 1 || found[0].directive != "script-src-elem" || found[0].blocked != "inline" {
 		t.Errorf("the violations are %+v", found)
 	}
-	for _, body := range []string{`"a report"`, `{"report": {}}`, `not json`} {
+	safari := `{"type": "csp-violation", "url": "https://forge.test/admin/meetups", "body": {"documentURL": "https://forge.test/admin/meetups?page=2",
+		"effectiveDirective": "style-src-elem", "blockedURL": "inline", "disposition": "enforce"}}`
+	if found, ok := violations([]byte(safari)); !ok || len(found) != 1 || found[0].page != "https://forge.test/admin/meetups" || found[0].directive != "style-src-elem" {
+		t.Errorf("Safari's report reads as %+v", found)
+	}
+	for _, body := range []string{`"a report"`, `{"report": {}}`, `{"type": "deprecation", "body": {}}`, `not json`} {
 		if _, ok := violations([]byte(body)); ok {
 			t.Errorf("%s reads as a report", body)
 		}

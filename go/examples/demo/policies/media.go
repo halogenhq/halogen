@@ -19,7 +19,7 @@ import (
 // opens the library.
 func Media() halogen.Policy[stores.MediaFile, models.User] {
 	return halogen.Policy[stores.MediaFile, models.User]{
-		Owner:   "MediaPolicy",
+		Owner:   "ImagePolicy",
 		ViewAny: ViewMedia,
 		Create:  createMedia,
 		Update:  UpdateMedia,
@@ -28,7 +28,7 @@ func Media() halogen.Policy[stores.MediaFile, models.User] {
 }
 
 // ViewMedia lets the editors and the board browse the library.
-var ViewMedia = ability.New("MediaPolicy", "view_any", func(ctx context.Context, user *models.User) error {
+var ViewMedia = ability.New("ImagePolicy", "view_any", func(ctx context.Context, user *models.User) error {
 	if user.Role.CanEdit() || user.Role == models.RoleViewer {
 		return nil
 	}
@@ -37,18 +37,18 @@ var ViewMedia = ability.New("MediaPolicy", "view_any", func(ctx context.Context,
 })
 
 // Images arrive through the rich editor of the article that shows them.
-var createMedia = ability.New("MediaPolicy", "create", func(ctx context.Context, _ *models.User) error {
+var createMedia = ability.New("ImagePolicy", "create", func(ctx context.Context, _ *models.User) error {
 	return auth.Deny(models.Records.Message(ctx, "refusals.attach_from_editor"))
 })
 
 // UpdateMedia lets the editors rename an image.
-var UpdateMedia = ability.NewRecord("MediaPolicy", "update", func(ctx context.Context, user *models.User, _ *stores.MediaFile) error {
+var UpdateMedia = ability.NewRecord("ImagePolicy", "update", func(ctx context.Context, user *models.User, _ *stores.MediaFile) error {
 	return keepsImages(ctx, user)
 })
 
 // DeleteMedia lets the editors delete an image that no article shows, so
 // that no article loses a picture.
-var DeleteMedia = ability.NewRecord("MediaPolicy", "delete", func(ctx context.Context, user *models.User, file *stores.MediaFile) error {
+var DeleteMedia = ability.NewRecord("ImagePolicy", "delete", func(ctx context.Context, user *models.User, file *stores.MediaFile) error {
 	if err := keepsImages(ctx, user); err != nil {
 		return err
 	}

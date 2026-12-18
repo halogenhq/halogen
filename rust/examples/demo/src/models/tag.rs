@@ -6,8 +6,8 @@ use laravel::time::Timestamp;
 use crate::models::{Post, Publication, Records, Role, User};
 
 /// A topic that posts are tagged with, through the `post_tag` join table, curated by the editors
-/// from a post.
-#[model]
+/// from a post. Its table leaves `tags` to the meetups' topics, which are Spatie's.
+#[model(table = "post_tags")]
 pub struct Tag {
     pub id: i64,
     /// The title that the tag belongs to.
@@ -25,11 +25,12 @@ pub struct Tag {
 }
 
 /// Editors curate the tags; writers tag their posts with the ones that exist. Contributors list
-/// none.
-pub struct TagPolicy;
+/// none. Its abilities' names, such as `PostTagPolicy::create`, stay apart from the Tags plugin's
+/// `TagPolicy`, which decides the meetups' topics.
+pub struct PostTagPolicy;
 
 #[policy]
-impl TagPolicy {
+impl PostTagPolicy {
     pub fn view_any(user: &User) -> Access {
         match user.role {
             Role::Contributor => Access::deny(Records::EditorTagsPosts.message()),
