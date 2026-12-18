@@ -22,6 +22,7 @@ use halogen::{Action, ActionDefinition, ActionResult, BulkAction, Input, Notific
 use laravel::auth::Access;
 use laravel::db;
 use laravel::event;
+use laravel::foundation::Providers;
 use laravel::model::create;
 use laravel::rate_limit::TooManyAttempts;
 use laravel::testing::prelude::*;
@@ -1054,7 +1055,18 @@ impl BulkAction<UnhurriedPostResource> for PublishUnhurried {
     }
 }
 
-#[laravel::test]
+// The queue's jobs find their resource in the panels that the application booted with, so the fixture is one of them.
+fn with_unhurried_posts() -> Application {
+    app::testing::configure()
+        .with_providers(|providers| {
+            *providers = Providers::default();
+            providers.add(app::admin::panel().resource::<UnhurriedPostResource>());
+            providers.add(app::write::panel());
+        })
+        .create()
+}
+
+#[laravel::test(app = with_unhurried_posts)]
 async fn a_queued_atomic_run_past_its_timeout_publishes_nothing(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
     let editor = staff(Role::Editor).await?;
@@ -1066,7 +1078,6 @@ async fn a_queued_atomic_run_past_its_timeout_publishes_nothing(app: Application
                 .await?,
         );
     }
-    app.swap(app::admin::panel().resource::<UnhurriedPostResource>());
     let queue = queue::fake();
     let notifications = notification::fake();
 
