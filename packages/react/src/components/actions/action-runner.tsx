@@ -1,5 +1,4 @@
-import type { Action, ActionItem } from '@halogenhq/core';
-import { afterWrites } from '@halogenhq/core';
+import { afterWrites, type Action, type ActionItem } from '@halogenhq/core';
 import { createActionRun, opensModal, type RunOptions } from '@halogenhq/core/action-run';
 import { useLayoutEffect, useState, type ReactNode } from 'react';
 import { startAction } from '@/components/actions/action-chunks';
