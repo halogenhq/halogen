@@ -35,6 +35,8 @@ Every component receives the [shared props](#shared-props) beside its own. A ful
 | `Halogen/Resources/Related` | `record`, `relation`, `title`, `breadcrumbs` |
 | `Halogen/Activity/Index` | `resource`, `records`, `can`, `recordUrls`, `query` |
 | `Halogen/OAuth/Authorize` | `url`, `request`, `client`, `server`, `redirectUri`, `scopes`, `resources`, `selectedResources`, `isStepUp` |
+| `Halogen/Screens/Index` | `screens` |
+| `Halogen/Screens/Show` | `view`, and `saved` or `source` |
 
 A home page without a dashboard sends `Halogen/Dashboard` with the shared props alone. Inertia's other keys, such as `url` and `version`, are its protocol's, which the contract leaves open.
 
@@ -43,6 +45,8 @@ A home page without a dashboard sends `Halogen/Dashboard` with the shared props 
 `panel` and `auth` are required. `auth.user` is required and nullable: a guest receives `{ "user": null }`. A signed-in user has required `id`, `name`, `email` and `avatarUrl`, the last two nullable, and no other model attribute, since page props stay in the browser's history. `auth.impersonation` holds a `stopUrl` while another user acts as this one.
 
 `panel` requires `path`, `brandName`, `loginField`, `locale`, `catalogUrl`, `timezone`, `formattingLocale`, `sidebar` and `density`. Its optional members, which the contract's `Panel` definition lists, set the logos, the navigation, the content widths, the menus, broadcasting, asset modules, render hooks and the shell's opt-outs. `catalogUrl` names the module that holds the [messages](catalog.md#the-catalogs-module) of the page's `locale`.
+
+`panel.assistant` is present when the user may open the panel's assistant and a provider serves it. It holds the `conversationsUrl`, the `screensUrl` of a panel that keeps screens, whether the user may share them, and the empty conversation's description, suggestions and key bindings, which the [assistant protocol](assistant-protocol.md) uses.
 
 `panel.navigation`, and a signed-in user's `creatableResources` and `userMenu`, are once props, each under a key that hashes its contents, the same on every instance of a deploy. A visit from a page that holds one leaves it out until its contents change, as with another role, tenant or locale. `creatableResources` lists, in the panel's order, each resource whose policy lets the user create a record, with its `modelLabel` and the `url` that creates one, which the command palette offers as **Create** on any page.
 
@@ -352,6 +356,20 @@ Each table lists a component's own props from `pages.schema.json`. A nullable pr
 | `server` | Required | The server that the client asks to act at: its `url`, which the token is bound to, and its `label`, such as `HTTP API` or `MCP server of The Forge`. |
 | `tenantOptions` | Optional | The user's tenants, which the client works in all of, and in those that the user joins later, unless the user picks some. None in a panel without tenants. |
 | `url` | Required | Where the answer posts, as `{ request, allow, scopes, resources, tenants }`. |
+
+### Screens Index
+
+| Prop | Presence | Meaning |
+|---|---|---|
+| `screens` | Required | The screens of the panel and tenant that the user may open: their own first, then those that others share, each in title order. Each `SavedScreen` names its `id`, `title`, `url` and `updatedAt`, and its `description`, `isOwn`, `owner`, `pinned` and `shared`. |
+
+### Screens Show
+
+| Prop | Presence | Meaning |
+|---|---|---|
+| `view` | Required | The screen as the viewer sees it: its `title`, `description` and `url`, and its parts in order. Each part has its `type` and `width`, and a `heading`, a `dataUrl` that answers its `ScreenPartData`, a table's `listUrl`, a host widget's `component`, or the `text` of a text or of a `notice` that stands in for a part that the viewer can't read. |
+| `saved` | Optional | What the panel keeps of a saved screen, as `SavedScreen`. Absent for a screen of a conversation. |
+| `source` | Optional | The conversation and the call that composed a screen that nobody saved, which a save names. Absent for a saved one. |
 
 ### Record view
 

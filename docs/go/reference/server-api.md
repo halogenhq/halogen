@@ -33,8 +33,9 @@ Each path below is relative to the module. Application code imports these packag
 | `accounts` | [Account flows](../users-and-access/index.md): login, registration, password reset, email verification and change, impersonation, social login and second factors |
 | `action` | [Record, bulk, page and form actions](../actions/index.md), definitions, built-ins, results and the resource abilities that a panel-wide action checks |
 | `activitylog` | `New`, which keeps the [activity log](../resources/activity-log.md) in a table: it writes the entries and reads them for the timelines and the Activity page |
-| `ai` | What each resource [opens to AI clients](../integrations/mcp-server.md#choose-what-each-resource-opens), through `ai.NewAccess` or `ai.NewReadAccess`, [scopes, grants and personal access tokens](../integrations/access.md), and the [OAuth server](../integrations/oauth.md), through which AI clients and scripts act as a user |
+| `ai` | What each resource [opens to AI](../integrations/resource-access.md), through `ai.NewAccess` or `ai.NewReadAccess`, [scopes, grants and personal access tokens](../integrations/access.md), and the [OAuth server](../integrations/oauth.md), through which AI clients and scripts act as a user |
 | `api` | [The panel's HTTP API](../integrations/http-api.md), which `api.New` configures, and what each resource opens to it through `api.NewAccess` or `api.NewReadAccess` |
+| `assistant` | [The in-panel assistant](../integrations/assistant.md), which `assistant.New` configures, its [providers](../integrations/providers.md), and `NewConversations` and `NewScreens`, which keep its conversations and [saved screens](../integrations/screens.md) in tables |
 | `collaboration` | `New`, which keeps the drafts of the collaborative rich editors in a table, with its `Document` and `Draft` types |
 | `databasenotifications` | `New`, which keeps the notifications of the [notification drawer](../notifications/index.md) in a table |
 | `discussions` | `New`, which keeps the messages of the record and page discussions in a table and finds their recipients, with `ContextRef`, `Message` and `StoredMessage`, and `NewChannel`, the notification channel that delivers their mentions and replies |
@@ -68,8 +69,8 @@ Each path below is relative to the module. Application code imports these packag
 | External records | `TableSource`, `NewSourceTable`, `NewStoreResource`, `StoreResource`, `StoreFinder`, `StoreCreator`, `StoreUpdater`, `StoreDeleter`, `StoreExister`, `StoreVersioner`, `Stored` |
 | Global search | `GlobalSearchProvider`, which [`Panel.GlobalSearchProviders`](../resources/global-search.md) takes, and the `GlobalSearchGroup` and `GlobalSearchResult` that it answers |
 | Messages and live updates | `NewNotification`, `NewNotificationAction`, [write and broadcast events](events.md) |
-| Stores of optional features | `ActivityLogStore`, `DiscussionStore`, `CollaborationDraftStore`, `DatabaseNotificationStore`, `SavedViewStore` |
-| AI and script access | `MCPServer`, `AIAccess`, `APIServer` and `APIAccess`, which the constructors of `mcp`, `ai` and `api` return, for `Panel.MCP`, `Resource.AI`, `Panel.API` and `Resource.API` |
+| Stores of optional features | `ActivityLogStore`, `DiscussionStore`, `CollaborationDraftStore`, `DatabaseNotificationStore`, `SavedViewStore`, `ConversationStore`, `ScreenStore` |
+| AI and script access | `MCPServer`, `AIAccess`, `APIServer`, `APIAccess` and `AssistantSettings`, which the constructors of `mcp`, `ai`, `api` and `assistant` return, for `Panel.MCP`, `Resource.AI`, `Panel.API`, `Resource.API` and `Panel.Assistant` |
 | Extensions | `Plugin`, `PluginBooter`, `PluginInstaller`, `PluginSettings`, `PluginOf`, `RenderHook`, `HookPage`, `NewAssetModule`, `NewEmbeddedAssetModule`, `CustomElements`, `RendererID` |
 | Requests | `IsSessionReadOnly`, `UserNameOf`, `OriginOf` |
 | Browser protections | `Directive` and its constants, such as `DirectiveImgSrc`, which [`Panel.ContentSecurityPolicy`](../deployment/csp.md) takes |
@@ -93,6 +94,8 @@ The store of each optional feature is an interface of the root package, which th
 | `CollaborationDraftStore` | `CollaborationDrafts` | `collaboration.New("halogen_collaboration_drafts")` |
 | `DatabaseNotificationStore` | `DatabaseNotifications` | `databasenotifications.New("notifications")` |
 | `SavedViewStore` | `SavedViews` | `savedviews.New("saved_views")` |
+| `ConversationStore` | `Conversations` | `assistant.NewConversations("halogen_conversations")` |
+| `ScreenStore` | `Screens` | `assistant.NewScreens("halogen_screens")` |
 
 `halogen:install` writes each of these values with its table's migration, and an application may pass its own implementation. A `DiscussionStore` of the application's own registers `discussions.NewChannel()` once, in its package or in `laravel.Options.NotificationChannels`, which lets the queue deliver the messages' notifications. A nil store leaves its feature off.
 

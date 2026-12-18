@@ -93,7 +93,8 @@ pub(super) fn table_query(
     }
 }
 
-fn page_size(schema: &ExposedSchema, requested: Option<u64>) -> u64 {
+/// The page size that a list offers for `requested`: the largest of its sizes up to it, or else its smallest.
+pub(crate) fn page_size(schema: &ExposedSchema, requested: Option<u64>) -> u64 {
     let wanted = requested.unwrap_or(schema.default_page_size).clamp(1, MAX_PER_PAGE);
     schema
         .page_sizes

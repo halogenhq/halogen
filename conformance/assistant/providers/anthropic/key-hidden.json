@@ -1,0 +1,112 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A 401 isn't sent again, and its error doesn't show the key that the provider echoed.",
+    "provider": {
+        "api_key": "sk-ant-conformance-0d1e2f"
+    },
+    "request": {
+        "model": "claude-sonnet-5-5",
+        "instructions": "You act for a member of The Forge's staff, through the panel's own reads, writes and actions.",
+        "messages": [
+            {
+                "role": "user",
+                "content": [
+                    {
+                        "type": "text",
+                        "text": "How many posts wait for review?"
+                    }
+                ]
+            }
+        ],
+        "tools": [
+            {
+                "name": "list-records",
+                "description": "Lists the records of a resource that the user may see.",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "resource": {
+                            "type": "string"
+                        }
+                    },
+                    "required": [
+                        "resource"
+                    ]
+                }
+            }
+        ],
+        "max_tokens": 1024
+    },
+    "sends": {
+        "method": "POST",
+        "url": "https://api.anthropic.com/v1/messages",
+        "headers": {
+            "authorization": "Bearer sk-ant-conformance-0d1e2f",
+            "anthropic-version": "2026-10-21"
+        },
+        "body": {
+            "model": "claude-sonnet-5-5",
+            "max_tokens": 1024,
+            "stream": true,
+            "cache_control": {
+                "type": "ephemeral"
+            },
+            "system": [
+                {
+                    "type": "text",
+                    "text": "You act for a member of The Forge's staff, through the panel's own reads, writes and actions.",
+                    "cache_control": {
+                        "type": "ephemeral"
+                    }
+                }
+            ],
+            "messages": [
+                {
+                    "role": "user",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "How many posts wait for review?"
+                        }
+                    ]
+                }
+            ],
+            "tools": [
+                {
+                    "name": "list-records",
+                    "description": "Lists the records of a resource that the user may see.",
+                    "input_schema": {
+                        "type": "object",
+                        "properties": {
+                            "resource": {
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "resource"
+                        ]
+                    }
+                }
+            ]
+        }
+    },
+    "answers": [
+        {
+            "status": 401,
+            "body": {
+                "type": "error",
+                "error": {
+                    "type": "authentication_error",
+                    "message": "invalid x-api-key: sk-ant-conformance-0d1e2f"
+                }
+            }
+        }
+    ],
+    "events": [],
+    "error": {
+        "status": 401,
+        "hides": [
+            "sk-ant-conformance-0d1e2f"
+        ]
+    }
+}

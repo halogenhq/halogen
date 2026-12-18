@@ -23,7 +23,7 @@ Pass `OrderInfolist` to the order resource's `Infolist` method. The order number
 
 **Binds to:** a field of the probe, including a pointer for a nullable column and a list such as a `db.JSON[[]string]`, a column of a relationship's records, an aggregate's field, the result of `entries.NewComputedTextEntry` and the values that `entries.NewLoadedTextEntry` reads.
 
-**Checked at boot:** the field pointers, and the types that each formatter needs, whatever the entry reads. Date setters need a `time.Time` or a `date.Date`, `Words`, `Separator`, `Markdown` and `HTML` need text, and `Bulleted` and `ExpandableLimitedList` need a list. The type is the field's, the related column's, what a computed entry's function returns, or the value type of a loaded entry's map. The order number is a string even when it holds only digits.
+**Checked at boot:** the field pointers, and the types that each formatter needs, whatever the entry reads. Date setters need a `time.Time` or a `date.Date`. `Time` also takes a string that holds a time of day, and refuses a `date.Date`, as `TimeStyle` does. `Words`, `Separator`, `Markdown` and `HTML` need text, and `Bulleted` and `ExpandableLimitedList` need a list. The type is the field's, the related column's, what a computed entry's function returns, or the value type of a loaded entry's map. The order number is a string even when it holds only digits.
 
 The boot also refuses a count below 1 for `Limit`, `Words` and `LimitList`, a `LineClamp` outside 1 to 255, and an attachment setter without `HTML`.
 
@@ -63,13 +63,13 @@ laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel'
 | [Value labels](#labels) | `Labels` | `i18n.ValueLabel` pairs | Names stored values. |
 | [Calendar date](#date) | `Date` | None | Shows the date alone. |
 | [Date and time](#date_time) | `DateTime` | None | Includes both date and clock. |
-| [Clock time](#time) | `Time` | None | Shows the clock alone. |
+| [Clock time](#time) | `Time` | None | Shows a timestamp's time, or a time of day. |
 | [Relative time](#since) | `Since` | None | Describes elapsed or remaining time. |
 | [Date detail](#date_style) | `DateStyle` | `schema.DateStyle` | Chooses calendar detail. |
 | [Time detail](#time_style) | `TimeStyle` | `schema.DateStyle` | Chooses clock detail. |
 | [Calendar date tooltip](#date_tooltip) | `DateTooltip` | None | Gives the date on hover or focus. |
 | [Date and time tooltip](#date_time_tooltip) | `DateTimeTooltip` | None | Gives an absolute timestamp. |
-| [Clock time tooltip](#time_tooltip) | `TimeTooltip` | None | Gives the clock time. |
+| [Clock time tooltip](#time_tooltip) | `TimeTooltip` | None | Gives the timestamp's time. |
 | [Relative time tooltip](#since_tooltip) | `SinceTooltip` | None | Shows elapsed or remaining time. |
 | [Time zone](#timezone) | `Timezone` | an IANA zone | Displays a timestamp in a named zone. |
 | [Decimal places](#numeric) | `Numeric` | `int` | Fixes the number of fractional digits. |
@@ -221,7 +221,7 @@ Pass `table.ValueLabel` pairs of a value and its words to `Labels`, or of a valu
 
 ## Dates and times
 
-The request's locale writes the date. For a timestamp, the viewer's [time zone](../panels/time-zones.md) also decides which day and time the entry shows.
+The request's locale writes the date and the time. For a timestamp, the viewer's [time zone](../panels/time-zones.md) also decides which day and time the entry shows.
 
 ### Calendar date [#date]
 
@@ -245,6 +245,16 @@ Use `DateTime()` when the exact time of the shipment matters. A placeholder cove
 
 ::include[../../../go/examples/shop/docs/infolists/text-entry/admin/orders.go#infolists/text-entry/18]{meta='title="admin/orders.go"'}
 
+`Time()` also shows a time of day: a string field, such as an order's `DeliverAfter`, that holds `HH:MM:SS`, as a [TimePicker](../forms/time-picker.md) writes it, or `HH:MM`. A time of day has no date and no time zone, so every viewer reads the time that the field holds, in their locale: `18:30:00` reads 6:30 PM in `en` and 18:30 in `vi`. Without `Time()`, the entry shows the stored `18:30:00`.
+
+The boot checks the field's type, not the text in it, and a value that isn't a time, such as `soon`, shows as it's stored. `Date()`, `DateTime()`, `Since()`, `DateStyle` and the tooltips refuse a string.
+
+A `date.Date` has no time of day, so the boot refuses `Time()` on one. For `entries.NewTextEntry(&c.Birthday).Time()` in the customer's infolist, it fails with:
+
+```text
+the birthday entry holds a date, which has no time of day that Time and TimeStyle show: show it with Date
+```
+
 [`TextEntry.Time` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/entries#TextEntry.Time)
 
 ### Relative time [#since]
@@ -267,6 +277,8 @@ Choose `schema.DateStyleShort`, `DateStyleMedium`, `DateStyleLong` or `DateStyle
 
 ::include[../../../go/examples/shop/docs/infolists/text-entry/admin/orders.go#infolists/text-entry/20]{meta='title="admin/orders.go"'}
 
+On a time of day, the medium style writes `18:30:15` as 6:30:15 PM. `DateStyleLong` and `DateStyleFull` write the same, since a time of day has no time zone to name. On a string, `TimeStyle` needs `Time()`, and on a `date.Date` the boot refuses it with the error of [`Time()`](#time).
+
 [`TextEntry.TimeStyle` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/entries#TextEntry.TimeStyle)
 
 ### Calendar date tooltip [#date_tooltip]
@@ -285,7 +297,7 @@ Pair `DateTimeTooltip()` with a relative placement time, so the reader can check
 
 ### Clock time tooltip [#time_tooltip]
 
-Use `TimeTooltip()` beside a calendar date when the time of day matters less.
+Use `TimeTooltip()` beside a calendar date when the timestamp's time matters less than the day.
 
 [`TextEntry.TimeTooltip` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/entries#TextEntry.TimeTooltip)
 
@@ -306,6 +318,8 @@ A zone outside the IANA database fails the boot. A calendar date and a wall time
 ```text
 the <entry> entry holds a date, which no time zone shifts: drop Timezone
 ```
+
+A string, such as a time of day, takes no zone either.
 
 [`TextEntry.Timezone` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/entries#TextEntry.Timezone)
 

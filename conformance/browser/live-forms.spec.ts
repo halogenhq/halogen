@@ -80,6 +80,6 @@ test("another editor's save goes into the fields the user left alone", async ({ 
     await minh.waitForLoadState('networkidle');
     await minh.getByRole('group', { name: 'Thao tác của trang' }).getByRole('button', { name: 'Thêm' }).click();
     await minh.getByRole('menuitem', { name: 'Xóa', exact: true }).click();
-    await minh.getByRole('alertdialog').getByRole('button', { name: 'Xóa post', exact: true }).click();
+    await minh.getByRole('alertdialog').getByRole('button', { name: 'Xóa bài viết', exact: true }).click();
     await expect(linh.getByText(/Minh Nguyen.* deleted this record/)).toBeVisible();
 });

@@ -24,6 +24,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use super::PassesMultiFactorChallenges;
+use super::contract::{Wire, assert_contract};
 use crate::model_column::table_rows;
 
 type Login = dyn Fn(TestRequest, String) -> Pin<Box<dyn Future<Output = TestRequest>>> + Send + Sync;
@@ -613,6 +614,8 @@ struct Expected {
     errors: Option<Value>,
     #[serde(skip_serializing_if = "Option::is_none")]
     json: Option<Value>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    stream: Option<Value>,
     #[serde(default, skip_serializing)]
     rust: Option<Accepted>,
     #[serde(default, skip_serializing)]
@@ -696,6 +699,19 @@ impl Expected {
                 Err(_) => problems.push(format!("the body isn't JSON: {}", response.text())),
             }
         }
+        if let Some(want) = &self.stream {
+            match read_stream(&response.text()) {
+                Ok(chunks) => {
+                    for (index, chunk) in chunks.iter().enumerate() {
+                        assert_contract(Wire::MessageChunk, &format!("the stream's chunk {index}"), chunk);
+                    }
+                    let chunks = Value::Array(chunks);
+                    matches(want, &chunks, "stream", &mut problems);
+                    capture(want, &chunks, captured);
+                }
+                Err(problem) => problems.push(problem),
+            }
+        }
         let is_page = response.header("x-inertia") == Some("true") || self.component.is_some();
         if !is_page || response.status().is_redirection() {
             return (problems, None);
@@ -735,6 +751,30 @@ impl Expected {
     }
 }
 
+// The JSON of each `data:` event of a server-sent stream that ends with `data: [DONE]`.
+fn read_stream(body: &str) -> Result<Vec<Value>, String> {
+    let mut chunks = Vec::new();
+    let mut is_done = false;
+    for event in body.split("\n\n").map(str::trim).filter(|event| !event.is_empty()) {
+        let Some(data) = event.strip_prefix("data: ") else {
+            return Err(format!("the stream has an event that is no `data:` line: {event}"));
+        };
+        if is_done {
+            return Err(format!("the stream goes on after `[DONE]`: {event}"));
+        }
+        if data == "[DONE]" {
+            is_done = true;
+            continue;
+        }
+        let chunk = serde_json::from_str(data).map_err(|_| format!("a chunk of the stream isn't JSON: {data}"))?;
+        chunks.push(chunk);
+    }
+    if !is_done {
+        return Err("the stream doesn't end with `data: [DONE]`".to_owned());
+    }
+    Ok(chunks)
+}
+
 /// `text` with each captured value in place of its name, as in `Bearer {token}`.
 fn filled(text: &str, captured: &BTreeMap<String, Value>) -> String {
     captured.iter().fold(text.to_owned(), |text, (name, kept)| {
@@ -767,6 +807,19 @@ fn capture(want: &Value, actual: &Value, captured: &mut BTreeMap<String, Value>)
         (Value::Object(want), Value::String(_) | Value::Number(_)) => {
             if let Some(Value::String(name)) = want.get("$capture") {
                 captured.insert(name.clone(), actual.clone());
+            }
+        }
+        // From the item that each of `$contains` matches.
+        (Value::Object(want), Value::Array(actual)) => {
+            for item in want.get("$contains").and_then(Value::as_array).into_iter().flatten() {
+                let found = actual.iter().find(|actual| {
+                    let mut problems = Vec::new();
+                    matches(item, actual, "", &mut problems);
+                    problems.is_empty()
+                });
+                if let Some(found) = found {
+                    capture(item, found, captured);
+                }
             }
         }
         (Value::Object(want), Value::Object(actual)) => {
@@ -832,6 +885,30 @@ mod tests {
 
     use super::*;
 
+    #[test]
+    fn a_stream_is_its_chunks_until_done() {
+        let body = "data: {\"type\":\"start\"}\n\ndata: {\"type\":\"finish-step\"}\n\ndata: [DONE]\n\n";
+        assert_eq!(
+            read_stream(body),
+            Ok(vec![json!({ "type": "start" }), json!({ "type": "finish-step" })])
+        );
+        assert!(
+            read_stream("data: {\"type\":\"start\"}\n\n")
+                .unwrap_err()
+                .contains("[DONE]")
+        );
+        assert!(
+            read_stream("data: [DONE]\n\ndata: {}\n\n")
+                .unwrap_err()
+                .contains("after")
+        );
+        assert!(
+            read_stream("event: ping\n\ndata: [DONE]\n\n")
+                .unwrap_err()
+                .contains("no `data:`")
+        );
+    }
+
     fn problems(want: Value, actual: Value) -> Vec<String> {
         let mut problems = Vec::new();
         matches(&want, &actual, "props", &mut problems);
@@ -857,6 +934,15 @@ mod tests {
             [r#"props holds no {"name":"b","$etc":true}"#]
         );
         assert_eq!(problems(want, json!({})).len(), 1);
+    }
+
+    #[test]
+    fn a_capture_in_contains_takes_the_item_that_matches() {
+        let want = json!({ "$contains": [{ "id": { "$capture": "shared" }, "shared": true, "$etc": true }] });
+        let actual = json!([{ "id": "a", "shared": false }, { "id": "b", "shared": true }]);
+        let mut captured = BTreeMap::new();
+        capture(&want, &actual, &mut captured);
+        assert_eq!(captured, BTreeMap::from([("shared".to_owned(), json!("b"))]));
     }
 
     #[test]

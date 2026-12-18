@@ -14,6 +14,7 @@ import (
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/ai"
 	"halogenhq.dev/halogen/api"
+	"halogenhq.dev/halogen/assistant"
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/table"
 )
@@ -75,7 +76,7 @@ func TestAPanelsActionRunsOnceAndForAProgramAlone(t *testing.T) {
 	}{
 		"opened by nothing": {
 			scripted().Actions(own),
-			"it adds the action recount, which neither its API nor its MCP server opens: open it with Action on one of them, or show it in the user menu with navigation.NewActionMenuItem",
+			"it adds the action recount, which none of its API, its MCP server and its assistant opens: open it with Action on one of them, or show it in the user menu with navigation.NewActionMenuItem",
 		},
 		"added twice": {
 			scripted().Actions(own, own).API(api.New().Action[recount]()),
@@ -84,6 +85,10 @@ func TestAPanelsActionRunsOnceAndForAProgramAlone(t *testing.T) {
 		"never added": {
 			scripted().API(api.New().Action[recount]()),
 			"its API serves the recount action, which no page of the panel runs and the panel doesn't add: add it to a page's HeaderActions, or to the panel with Actions",
+		},
+		"never added, for the assistant": {
+			scripted().Assistant(assistant.New().Action[recount]()),
+			"its assistant opens the recount action, which no page of the panel runs and the panel doesn't add: add it to a page's HeaderActions, or to the panel with Actions",
 		},
 		"a page's too": {
 			scripted().Renderer(halogentest.NewFixtureRenderer()).Pages(onPage).Actions(own).API(api.New().Action[recount]()),
@@ -95,6 +100,14 @@ func TestAPanelsActionRunsOnceAndForAProgramAlone(t *testing.T) {
 				t.Errorf("the boot doesn't say %q:\n%s", test.want, message)
 			}
 		})
+	}
+}
+
+func TestAPanelsActionThatItsAssistantProposesRunsForIt(t *testing.T) {
+	// The panel keeps no conversations, which stops the boot for another reason.
+	message := boot(t, scripted().Actions(action.NewPanelAction(recount{})).Assistant(assistant.New().Action[recount]()))
+	if strings.Contains(message, "it adds the action recount") {
+		t.Errorf("the boot refuses the action that the assistant opens:\n%s", message)
 	}
 }
 

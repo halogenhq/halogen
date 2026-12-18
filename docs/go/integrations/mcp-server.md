@@ -3,8 +3,9 @@ title: Serve an MCP server
 description: Open chosen records and actions of a Go panel to AI clients over MCP, keep private fields back and confirm destructive runs.
 type: how-to
 related:
+  - integrations/resource-access
   - integrations/access
-  - shared/mcp-tools
+  - shared/ai-tools
   - shared/connect-clients
   - testing/mcp
 prerequisites:
@@ -33,33 +34,9 @@ A client in a browser sends an `Origin`, and any but the panel's own gets a `403
 
 ## Choose what each resource opens
 
-A resource opens its reads to AI clients unless its `AI` says otherwise, so review each one before you hand out a credential. `ai.NewAccess()` keeps a resource out of discovery and refuses every tool on it.
-
-A resource's `AI` takes a function of the model's probe that returns an `*ai.Access`, beside `Form` and `Table`. A [store resource](../resources/record-stores.md) has the same setter. These are the orders:
-
-::include[../../../go/examples/shop/docs/integrations/mcp-server/admin/orders.go#integrations/mcp-server/3]{meta='title="admin/orders.go"'}
-
-Clients read the orders, delete them and run both shipping actions. `WithoutFields(&o.Notes)` keeps the orders' notes from every client, an admin's included.
-
-| Setter | Effect |
-|---|---|
-| `ai.NewReadAccess()` | Opens discovery, lists, reads and search, as a resource without `AI` does. |
-| `ai.NewAccess()` | Opens nothing. |
-| `Create`, `Update`, `Delete` | Opens each write on its own. |
-| `Action[A]` | Opens a record action, or an action on the resource as a whole. |
-| `BulkAction[A]` | Opens an action on a selection. |
-| `WithoutFields(&o.Notes)` | Keeps columns from every client, an admin's included. |
-| `Description(text)` | Tells the client what the records are and when to use them. |
+Each resource's `AI` function decides what clients discover, read, write and run, and what the assistant reaches too. A resource opens its reads unless it says otherwise, so review each one before you hand out a credential. [Choose what each resource opens to AI](resource-access.md) covers its setters, the fields that it keeps from every client, and an action that belongs to no resource, which `mcp.New().Action[A]()` opens to clients.
 
 What scripts reach through the [HTTP API](http-api.md) is declared apart, with `API`, which opens nothing unless set. Opening one interface opens nothing in the other.
-
-`Register` refuses an access that opens an action, a bulk action or a delete that the resource doesn't run. A delete needs `action.NewDeleteAction` among the resource's `RecordActions` or a record page's header actions:
-
-```text
-laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's orders resource: its AI access opens deleting a record, which the resource doesn't run: show action.NewDeleteAction in its RecordActions or a record page's header actions
-```
-
-`mcp.New().Action[A]()` opens an action that belongs to no resource: a page's header action, or an [`action.Panel`](../actions/reference.md#the-traits) that the panel's `Actions` adds with `action.NewPanelAction`. A client runs it through `run-action` without `resource`, under an `actions` scope over every resource. The action's own `Authorize` decides, after the page's for a header action. `Register` refuses such an action unless exactly one page, or the panel, has it.
 
 ## Check what the client can read
 
@@ -67,12 +44,7 @@ laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel'
 
 The policy alone decides which records a client reads. A resource whose `WithoutViewPage` leaves the View page out still answers its records, so give its policy a `View` that denies whoever may not read one.
 
-A record leaves out what the panel hides from the user: a field that the form, the table or the View page hides, an entry that `VisibleFor` hides from this user or `VisibleFunc` from this record, and the related record of a hidden relationship field. `WithoutFields` goes further. It takes a column out of the results, the search, the filters, the sorts, the groups and the summaries, and closes the ways around it:
-
-- A foreign key takes its relationship along. Without `&o.CustomerID`, no client reads the customer's name, or searches, filters, sorts or groups by it.
-- A function of the resource may read any column, so computed columns and entries leave the results. A record's values come as its model serializes them, beside the entries of the relationships that stay.
-- The value of `RecordTitleAttribute` stands in for the title that `RecordTitleFunc` computes, or the route key where that attribute is kept out too. The global search titles its matches the same way, without details.
-- A run's outcomes carry no title, queued or not.
+A record leaves out what the panel hides from the user. A field that [`WithoutFields` keeps](resource-access.md#keep-fields-from-every-ai) leaves the results, the search, the filters, the sorts, the groups and the summaries too.
 
 In a [panel with tenants](../tenancy/index.md), a member connects to `/admin/{tenant}/mcp`, whose metadata names that URL. An OAuth token for `/admin/mcp` works there within the tenants that its grant reaches, and one for a tenant's URL works at that URL alone. [Keep a consent per server](oauth.md#keep-a-consent-per-server) lists the URLs that a client may ask for. A [nested resource](../resources/nested-resources.md) takes its parent's key as `parent`, and the server checks access to the parent before it looks for the child.
 
@@ -113,6 +85,6 @@ Each call opens the [span](../deployment/observability.md#export-traces) `haloge
 ## See also
 
 - How-to: [Connect an MCP client](../../shared/connect-clients.md)
-- Reference: [MCP tools, results and confirmation](../../shared/mcp-tools.md)
+- Reference: [AI tools, results and confirmation](../../shared/ai-tools.md)
 - Testing: [Test the MCP server](../testing/mcp.md)
 - Explanation: [One panel, three interfaces](../concepts/three-doors.md)

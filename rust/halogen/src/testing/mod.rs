@@ -62,6 +62,7 @@
 mod access_tokens;
 mod activity_log;
 mod api;
+mod assistant;
 mod batches;
 mod boot;
 mod broadcast;
@@ -102,6 +103,7 @@ mod queue;
 mod renderer;
 mod rows;
 mod saved_views;
+mod screens;
 mod smoke;
 mod snapshot;
 mod store;
@@ -117,6 +119,7 @@ use laravel::testing::{TestRequest, TestResponse};
 pub use self::access_tokens::TestAccessToken;
 pub use self::activity_log::{ActivityEvent, LoggedActivity};
 pub use self::api::{ApiRequest, AssertsApi, TestApi};
+pub use self::assistant::{AssistantAnswer, CalledTool, FakeAssistant, FakesAssistant, Reply, SentStep, TestAssistant};
 pub use self::batches::AssertsQueuedExports;
 pub use self::boot::assert_panel_boots;
 pub use self::broadcast::AssertsHalogenBroadcasts;
@@ -161,6 +164,7 @@ pub use self::queue::{AssertsQueuedActions, RunsImportWorkflows};
 pub use self::renderer::assert_renderer_conforms;
 pub use self::rows::{ExportChoice, FakeExportFormat, ImportMapping, ImportOutcome};
 pub use self::saved_views::SavedViewChoice;
+pub use self::screens::{ScreenFault, ScreenResolution};
 pub use self::smoke::{assert_nested_resource_smoke, assert_resource_smoke};
 pub use self::snapshot::assert_schema_snapshot;
 pub use self::store::{StoreFixtures, assert_store_conforms};
@@ -178,9 +182,9 @@ pub mod prelude {
         AssertsApi, AssertsCollaboration, AssertsDatabaseNotifications, AssertsDiscussionBroadcasts,
         AssertsDiscussionMail, AssertsDiscussionNotifications, AssertsGlobalSearch, AssertsHalogenBroadcasts,
         AssertsHalogenJson, AssertsHalogenPages, AssertsImpersonation, AssertsPrecognition, AssertsQueuedActions,
-        AssertsQueuedExports, ConfirmsPasswords, ImpersonatesUsers, InteractsWithHalogen, MakesPrecognitiveRequests,
-        PassesMultiFactorChallenges, ReadsEmailAuthenticationCodes, ReadsEmailChangeLinks, RunsImportWorkflows,
-        SubmitsHalogenForms,
+        AssertsQueuedExports, ConfirmsPasswords, FakesAssistant, ImpersonatesUsers, InteractsWithHalogen,
+        MakesPrecognitiveRequests, PassesMultiFactorChallenges, ReadsEmailAuthenticationCodes, ReadsEmailChangeLinks,
+        RunsImportWorkflows, SubmitsHalogenForms,
     };
 }
 

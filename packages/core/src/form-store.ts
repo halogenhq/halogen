@@ -2,10 +2,18 @@ import type { FormDataConvertible, UseFormSubmitOptions } from '@inertiajs/core'
 import { isCustomField, type FormField } from './components';
 import type { FieldState } from './expr';
 import { validatesOnBlur } from './field-text';
-import { inLocaleOf, isTranslatable } from './form-locales';
+import { inLocaleOf, isTranslatable, withLocaleValue } from './form-locales';
 import type { FieldConflict } from './form-merge';
 import { initialValue, type FormValues } from './form-values';
-import type { Component, FieldPatch, FormAction, FormLocales, Operation, RecordActionState } from './contract.gen';
+import type {
+    Component,
+    EditSuggestion,
+    FieldPatch,
+    FormAction,
+    FormLocales,
+    Operation,
+    RecordActionState,
+} from './contract.gen';
 
 // A failed save leaves the form's changes unsaved.
 export type AutosaveStatus = 'saving' | 'saved' | 'failed';
@@ -41,6 +49,8 @@ export type FormSnapshot = {
     conflicts: FieldConflict[];
     // The same of another user's save that the page reloaded.
     recordConflicts: FieldConflict[];
+    // The values that the assistant suggests, by field, or by an item's field's path, as `chapters.2.title`.
+    suggestions: Readonly<Record<string, FieldSuggestion>>;
     // The form action that runs on the server, which keeps the others from running.
     runningAction: string | null;
     // The content locales of a form with translatable fields, and the one that it shows them in.
@@ -48,11 +58,15 @@ export type FormSnapshot = {
     locale: string | null;
 };
 
+// A value that the assistant suggests for a field, which the field shows until the user accepts or dismisses it.
+export type FieldSuggestion = { value: FormDataConvertible; label: string };
+
 export type FieldSnapshot = {
     value: FormDataConvertible | undefined;
     state: FieldState;
     error: string | undefined;
     patch: FieldPatch | undefined;
+    suggestion: FieldSuggestion | undefined;
 };
 
 // A form, the same object for as long as it lives, which a renderer follows through `subscribe`.
@@ -102,6 +116,14 @@ export type FormStore = {
     mergeRecord: (record: Record<string, unknown>, snapshot: FormValues) => void;
     // As `resolveConflicts`, without saving.
     resolveRecordConflicts: (theirs: string[]) => void;
+    // Shows the assistant's values beside the fields that the user may fill, until the user accepts or dismisses them.
+    suggest: (suggestions: EditSuggestion[]) => void;
+    // Writes the field's suggested value as the user would.
+    acceptSuggestion: (name: string) => void;
+    dismissSuggestion: (name: string) => void;
+    // Writes every suggested value, but where the user edited the field since it came, which keeps the edit.
+    acceptSuggestions: () => void;
+    dismissSuggestions: () => void;
 };
 
 const settled: FieldState = { hidden: false, required: false, disabled: false };
@@ -110,7 +132,7 @@ const settled: FieldState = { hidden: false, required: false, disabled: false };
 export function fieldReader(getSnapshot: () => FormSnapshot): FormStore['getField'] {
     const shown = new Map<string, FieldSnapshot>();
     return (name) => {
-        const { fields, values, states, errors, patches, locale } = getSnapshot();
+        const { fields, values, states, errors, patches, suggestions, locale } = getSnapshot();
         const last = shown.get(name);
         const state = states.get(name) ?? settled;
         const component = fields.find((candidate) => candidate.name === name);
@@ -120,13 +142,16 @@ export function fieldReader(getSnapshot: () => FormSnapshot): FormStore['getFiel
             state: last && sameState(last.state, state) ? last.state : state,
             error: (translated ? errors[`${name}.${locale}`] : undefined) ?? errors[name],
             patch: patches[name],
+            // A translatable field's suggestion is for one locale's value, which shows while the form shows that locale.
+            suggestion: translated ? suggestions[`${name}.${locale}`] : suggestions[name],
         };
         if (
             last &&
             last.value === field.value &&
             last.state === field.state &&
             last.error === field.error &&
-            last.patch === field.patch
+            last.patch === field.patch &&
+            last.suggestion === field.suggestion
         ) {
             return last;
         }
@@ -168,4 +193,24 @@ function isSearchedFrom(field: FormField, name: string): field is Extract<FormFi
 export function leaveField(store: FormStore, field: FormField, operation: Operation) {
     if (field.live?.onBlur) store.flushState(field.name);
     if (validatesOnBlur(field, operation)) store.validateField(field.name);
+}
+
+// Writes `value` at `path`, a field's name or an item's field's path, as `chapters.2.title`, as the user would.
+export function changeFieldAt(store: FormStore, path: string, value: FormDataConvertible) {
+    const [name, index, ...rest] = path.split('.');
+    const { fields, values } = store.getSnapshot();
+    const field = fields.find((candidate) => candidate.name === name);
+    if (!field) return;
+    if (index === undefined) {
+        changeField(store, field, value);
+        return;
+    }
+    // `title.vi` is a translatable field's value in one locale, which the field takes in its map whichever locale shows.
+    if (isTranslatable(field)) {
+        changeField(store, field, withLocaleValue(values[name], index, value));
+        return;
+    }
+    // A block's fields are under its `data`, which its item's form holds as its own.
+    const under = field.component === 'Builder' && rest[0] === 'data' ? rest.slice(1) : rest;
+    changeFieldAt(store.item(name, Number(index)), under.join('.'), value);
 }

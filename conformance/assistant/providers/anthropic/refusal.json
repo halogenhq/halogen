@@ -1,0 +1,256 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A refusal ends the step with content_filter, after the text that came before it. A tool result that failed goes back as an error.",
+    "provider": {
+        "api_key": "sk-ant-conformance-0d1e2f"
+    },
+    "request": {
+        "model": "claude-sonnet-5-5",
+        "instructions": "You act for a member of The Forge's staff, through the panel's own reads, writes and actions.",
+        "messages": [
+            {
+                "role": "user",
+                "content": [
+                    {
+                        "type": "text",
+                        "text": "How many posts wait for review?"
+                    }
+                ]
+            },
+            {
+                "role": "assistant",
+                "content": [
+                    {
+                        "type": "text",
+                        "text": "I can't open that."
+                    },
+                    {
+                        "type": "tool_call",
+                        "id": "toolu_02",
+                        "name": "list-records",
+                        "arguments": {
+                            "resource": "staff"
+                        }
+                    }
+                ]
+            },
+            {
+                "role": "tool",
+                "content": [
+                    {
+                        "type": "tool_result",
+                        "id": "toolu_02",
+                        "name": "list-records",
+                        "output": "The user may not list staff.",
+                        "failed": true
+                    }
+                ]
+            }
+        ],
+        "tools": [
+            {
+                "name": "list-records",
+                "description": "Lists the records of a resource that the user may see.",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "resource": {
+                            "type": "string"
+                        }
+                    },
+                    "required": [
+                        "resource"
+                    ]
+                }
+            }
+        ],
+        "max_tokens": 1024
+    },
+    "sends": {
+        "method": "POST",
+        "url": "https://api.anthropic.com/v1/messages",
+        "headers": {
+            "authorization": "Bearer sk-ant-conformance-0d1e2f",
+            "anthropic-version": "2026-10-21"
+        },
+        "body": {
+            "model": "claude-sonnet-5-5",
+            "max_tokens": 1024,
+            "stream": true,
+            "cache_control": {
+                "type": "ephemeral"
+            },
+            "system": [
+                {
+                    "type": "text",
+                    "text": "You act for a member of The Forge's staff, through the panel's own reads, writes and actions.",
+                    "cache_control": {
+                        "type": "ephemeral"
+                    }
+                }
+            ],
+            "messages": [
+                {
+                    "role": "user",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "How many posts wait for review?"
+                        }
+                    ]
+                },
+                {
+                    "role": "assistant",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "I can't open that."
+                        },
+                        {
+                            "type": "tool_use",
+                            "id": "toolu_02",
+                            "name": "list-records",
+                            "input": {
+                                "resource": "staff"
+                            }
+                        }
+                    ]
+                },
+                {
+                    "role": "user",
+                    "content": [
+                        {
+                            "type": "tool_result",
+                            "tool_use_id": "toolu_02",
+                            "content": "The user may not list staff.",
+                            "is_error": true
+                        }
+                    ]
+                }
+            ],
+            "tools": [
+                {
+                    "name": "list-records",
+                    "description": "Lists the records of a resource that the user may see.",
+                    "input_schema": {
+                        "type": "object",
+                        "properties": {
+                            "resource": {
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "resource"
+                        ]
+                    }
+                }
+            ]
+        }
+    },
+    "answers": [
+        {
+            "status": 200,
+            "events": [
+                {
+                    "event": "message_start",
+                    "data": {
+                        "type": "message_start",
+                        "message": {
+                            "id": "msg_01",
+                            "type": "message",
+                            "role": "assistant",
+                            "content": [],
+                            "model": "claude-sonnet-5-5",
+                            "stop_reason": null,
+                            "stop_sequence": null,
+                            "usage": {
+                                "input_tokens": 200,
+                                "cache_creation_input_tokens": 0,
+                                "cache_read_input_tokens": 1000,
+                                "output_tokens": 1
+                            }
+                        }
+                    }
+                },
+                {
+                    "event": "content_block_start",
+                    "data": {
+                        "type": "content_block_start",
+                        "index": 0,
+                        "content_block": {
+                            "type": "text",
+                            "text": ""
+                        }
+                    }
+                },
+                {
+                    "event": "content_block_delta",
+                    "data": {
+                        "type": "content_block_delta",
+                        "index": 0,
+                        "delta": {
+                            "type": "text_delta",
+                            "text": "I won't"
+                        }
+                    }
+                },
+                {
+                    "event": "content_block_stop",
+                    "data": {
+                        "type": "content_block_stop",
+                        "index": 0
+                    }
+                },
+                {
+                    "event": "message_delta",
+                    "data": {
+                        "type": "message_delta",
+                        "delta": {
+                            "stop_reason": "refusal",
+                            "stop_sequence": null
+                        },
+                        "usage": {
+                            "output_tokens": 3
+                        }
+                    }
+                },
+                {
+                    "event": "message_stop",
+                    "data": {
+                        "type": "message_stop"
+                    }
+                }
+            ]
+        }
+    ],
+    "events": [
+        {
+            "type": "usage",
+            "input_tokens": 1200,
+            "output_tokens": 1,
+            "cache_read_input_tokens": 1000
+        },
+        {
+            "type": "text_delta",
+            "delta": "I won't"
+        },
+        {
+            "type": "usage",
+            "input_tokens": 1200,
+            "output_tokens": 3,
+            "cache_read_input_tokens": 1000
+        },
+        {
+            "type": "finish",
+            "text": "I won't",
+            "tool_calls": [],
+            "finish_reason": "content_filter",
+            "usage": {
+                "input_tokens": 1200,
+                "output_tokens": 3,
+                "cache_read_input_tokens": 1000
+            },
+            "replay_blocks": []
+        }
+    ]
+}

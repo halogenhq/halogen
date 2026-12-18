@@ -6,7 +6,7 @@ related:
   - integrations/http-api
   - shared/query
   - integrations/access
-  - shared/mcp-tools
+  - shared/ai-tools
 prerequisites:
   - concepts/three-doors
 roadmap: [P59]

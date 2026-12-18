@@ -154,7 +154,7 @@ async fn full_text_searched(
         elsewhere.push(term_conditions(model, table, &others, term, SearchMode::Contains).await?);
     }
     let indexed = full_text_match(model, table, &texts, &terms)?;
-    Ok(records.filter(found(model, indexed, elsewhere)))
+    Ok(records.filter(found(model, indexed, elsewhere).await?))
 }
 
 fn is_in_full_text_index(model: &ModelFacts, table: &TableSpec, name: &str) -> bool {

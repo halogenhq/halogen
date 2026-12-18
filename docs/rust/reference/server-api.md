@@ -33,9 +33,9 @@ Four crates make up the Rust edition, in the Cargo workspace under `rust/`. An a
 | `halogen` (root) | The panel, its ID types, resources, pages, dashboards, clusters, plugins, tenants, renderers, icon sets and the types that the builders share. See [The crate root](#the-crate-root). |
 | `halogen::action` | Record, bulk, page, panel and form actions, the built-in actions, `ActionGroup`, `ActionResult` and outcomes. See [Actions](../actions/index.md). |
 | `halogen::activity_log` | The activity log's entries, queries and pages. See [Keep an activity log](../resources/activity-log.md). |
-| `halogen::ai` | What each resource opens to AI clients, the tools that they call, scopes and grants, personal access tokens and the OAuth server. See [Serve an MCP server](../integrations/mcp-server.md) and [Give AI clients access](../integrations/access.md). |
+| `halogen::ai` | What each resource opens to AI, the tools that the assistant and MCP clients call, scopes and grants, personal access tokens and the OAuth server. See [Choose what each resource opens to AI](../integrations/resource-access.md), [Serve an MCP server](../integrations/mcp-server.md) and [Give AI clients access](../integrations/access.md). |
 | `halogen::api` | The panel's HTTP API and what a resource opens to it. See [Serve an HTTP API](../integrations/http-api.md). |
-| `halogen::assistant` | The in-panel assistant and its provider. See [Add the in-panel assistant](../integrations/assistant.md). |
+| `halogen::assistant` | The in-panel assistant, its providers and the store of its conversations. See [Add the in-panel assistant](../integrations/assistant.md) and [Choose the assistant's provider](../integrations/providers.md). |
 | `halogen::auth` | The login and password-reset pages as types, registration, email change, impersonation, social login and multi-factor authentication. See [Users and access](../users-and-access/index.md). |
 | `halogen::broadcast` | The realtime events and channels of a panel that broadcasts. See [Realtime and collaboration](../realtime/index.md). |
 | `halogen::cluster` | The `Cluster` trait, and `ClusterInfo`, a cluster with its type erased, which a page's `PanelPage::CLUSTER`, a page's registration and a resource's configuration name. See [Group resources in a cluster](../panels/clusters.md). |
@@ -57,6 +57,7 @@ Four crates make up the Rust edition, in the Cargo workspace under `rust/`. An a
 | `halogen::relation_manager` | Relation managers. See [Manage related records](../resources/relation-managers.md). |
 | `halogen::rich_content` | A rich editor's custom blocks, mentions and merge tags, and `render`. See [`RichEditor`](../forms/rich-editor.md). |
 | `halogen::schema` | The `halogen-schema` crate: the wire's types, the page components and the enums that the builders take |
+| `halogen::screens` | The screens that the assistant composes, which a user may save, share and pin, and their store. See [Save and share the assistant's screens](../integrations/screens.md). |
 | `halogen::store` | Every store's trait but a schema page's: record stores, for a resource over data that isn't a model's table (see [Build a resource over other data](../resources/record-stores.md)), and the tables of the panel's features, which their derives implement. See [The stores](#the-stores). |
 | `halogen::table` | Tables, columns, filters, tabs, groups, sorts and `TableSource`. See [Tables](../tables/index.md). |
 | `halogen::tenancy` | Tenants, their ownership and the request's tenant. See [Multi-tenancy](../tenancy/index.md). |
@@ -120,7 +121,7 @@ The model-column and relation traits cover every model of the framework, with no
 | Saved views and discussions | `NewSavedView`, `SavedViewChanges`, `DiscussionChannel`, `DiscussionReason` |
 | Tenancy | `Tenant`, `HasTenants`, `BillingProvider` |
 | Extending | `Plugin`, `plugin`, `Placement`, `AssetModule`, `ModuleTarget`, `RendererId`, `RenderHook`, `HookComponent`, `HookPage`, `HookRegistration`, `Renderer`, `CustomElements` |
-| Column kinds | `ModelColumn`, `HasRelation`, `Text`, `Numeric`, `Boolean`, `DateTime`, `Time`, `TextList`, `TextMap`, `LocaleMap`, `FilePath`, `FileNames`, `RichContent`, `Code`, `Searchable`, `TextInputValue`, `SliderValue`, `Ternary`, `Position`, `MorphColumn`, `HoldsValue`, `IntoModelColumns` |
+| Column kinds | `ModelColumn`, `HasRelation`, `Text`, `Numeric`, `Boolean`, `DateTime`, `Time`, `TimeOfDay`, `TextList`, `TextMap`, `LocaleMap`, `FilePath`, `FileNames`, `RichContent`, `Code`, `Searchable`, `TextInputValue`, `SliderValue`, `Ternary`, `Position`, `MorphColumn`, `HoldsValue`, `IntoModelColumns` |
 
 `ResourceHooks`, `RelationManagerHooks` and `StoreHooks` are the hooks of a resource, a relation manager and a resource over a store, each a trait whose `impl` the attribute goes on. `ResourceConfiguration` configures one registration of a resource that a panel registers more than once. `Lens` is another list of a resource's records, at `{resource}/lenses/{name}`, which the resource's `lenses` gives.
 
@@ -145,10 +146,12 @@ An `IconSet` is a crate's drawings of custom icons with the icon that it gives e
 | `DiscussionStore` | `#[derive(halogen::DiscussionStore)]`, with an optional `#[discussion(user = .., search = [User::name])]` | `discussions::<S>()` |
 | `CollaborationDraftStore` | `#[derive(halogen::CollaborationDraftStore)]`, with no attribute | `collaboration_drafts::<S>()` |
 | `SavedViewStore` | `#[derive(halogen::SavedViewStore)]`, with an optional `#[saved_view(user = ..)]` | `saved_views::<S>()` |
+| `ConversationStore` | `#[derive(halogen::ConversationStore)]`, with an optional `#[conversation(user = .., messages = ..)]` | `conversations::<S>()` |
+| `ScreenStore` | `#[derive(halogen::ScreenStore)]`, with an optional `#[screen(user = ..)]` | `screens::<S>()` |
 | `AccessTokenStore` | `#[derive(halogen::AccessTokenStore)]`, with an optional `#[access_token(user = ..)]` | `access_tokens::<S>()` |
 | `OauthStore` and `EnterpriseIdentityStore` | `#[derive(halogen::OauthStore)]` on the clients' model, with an optional `#[oauth(user = .., consents = .., codes = .., tokens = .., identities = ..)]` | `oauth::<S>()` |
 
-`user` names the panel's user model and defaults to `crate::models::User`, so an application whose users are `User` leaves it out. `OauthStore`'s other arguments name the models of the consents, the authorization codes, the tokens and the linked identities, which default to `OauthConsent`, `OauthAuthorizationCode`, `OauthToken` and `OauthIdentity` in `crate::models`. A test's fake of a store implements the trait by hand on a `#[model]` of its own.
+`user` names the panel's user model and defaults to `crate::models::User`, so an application whose users are `User` leaves it out. `ConversationStore`'s `messages` names the messages' model, `crate::models::ConversationMessage` by default. `OauthStore`'s other arguments name the models of the consents, the authorization codes, the tokens and the linked identities, which default to `OauthConsent`, `OauthAuthorizationCode`, `OauthToken` and `OauthIdentity` in `crate::models`. A test's fake of a store implements the trait by hand on a `#[model]` of its own.
 
 ## The macros
 
@@ -167,7 +170,7 @@ An application invokes every macro through `halogen`. The resource and page macr
 | `#[derive(halogen::Blocks)]` | The enum of a `Builder`'s blocks, whose tags follow serde's names |
 | `#[derive(HasLabel, HasColor, HasIcon, HasDescription, HasOptions)]` | An enum whose variants a select, a badge or a filter shows. `HasLabel` gives each variant its `Label`, words or a catalog's key, which reads in the request's locale, and turns a variant into a `Label`, which names a navigation group. |
 | `#[derive(halogen::i18n::Catalog)]` | An enum of the application's message keys, each of which is a `Label` |
-| `#[derive(DatabaseNotificationStore)]`, `SavedViewStore`, `ActivityLogStore`, `DiscussionStore`, `CollaborationDraftStore`, `AccessTokenStore`, `OauthStore` | The model that `halogen:install` writes for each store. See [The stores](#the-stores). |
+| `#[derive(DatabaseNotificationStore)]`, `SavedViewStore`, `ActivityLogStore`, `DiscussionStore`, `CollaborationDraftStore`, `ConversationStore`, `ScreenStore`, `AccessTokenStore`, `OauthStore` | The model that `halogen:install` writes for each store. See [The stores](#the-stores). |
 | `#[derive(HasAppAuthentication, HasAppAuthenticationRecovery, HasEmailAuthentication, HasPasskeys)]`, from `halogen::auth` | The user model, for multi-factor authentication |
 
 ## Reading docs.rs

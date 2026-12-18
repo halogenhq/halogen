@@ -1,14 +1,14 @@
 use std::any::TypeId;
 use std::fmt;
 
-use laravel::db::{self, Builder, Condition, Expr};
+use laravel::db::{self, Builder, Condition, Decode, Expr};
 use laravel::model::{
     BelongsTo, Column, HasOne, HasOneThrough, IntoAggregate, IntoCount, IntoEager, Model, MorphOne, Numeric, Ordered,
     Relation,
 };
 use serde_json::Value;
 
-use super::columns::ColumnFact;
+use super::columns::{ColumnFact, Decoded};
 use super::model::ModelFacts;
 use super::query::ModelQuery;
 use crate::form::input::to_wire;
@@ -30,6 +30,7 @@ pub struct RelationFact {
     exists: Box<dyn Fn(Option<Condition>) -> Condition + Send + Sync>,
     count: Box<dyn Fn(Option<Condition>) -> Expr + Send + Sync>,
     keys: fn(&[Value]) -> Vec<Expr>,
+    row_key: Decoded,
     query: Option<Box<dyn Fn() -> ModelQuery + Send + Sync>>,
 }
 
@@ -62,8 +63,17 @@ impl RelationFact {
                     .map(db::expr)
                     .collect()
             },
+            row_key: |row, index| {
+                let key = Option::<<R::Related as Model>::Key>::decode(row, index)?;
+                Ok(serde_json::to_value(key)?)
+            },
             query: query.map(|query| Box::new(move || ModelQuery::new(query())) as Box<_>),
         }
+    }
+
+    // How a row's foreign key of the relation reads as JSON.
+    pub(crate) fn row_key(&self) -> Decoded {
+        self.row_key
     }
 
     pub(crate) fn name(&self) -> &'static str {
