@@ -212,3 +212,21 @@ test("modals share one footer order, and a confirmation's icon sits by its headi
     expect(heading.x - dialog.x, 'the heading starts beside the icon').toBeLessThanOrEqual(76);
     await confirmation.getByRole('button', { name: 'Cancel' }).click();
 });
+
+test.describe('on a phone', () => {
+    test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+
+    test("a select near the sheet's foot opens its list above, with room for its options", async ({ page }) => {
+        await page.goto('/admin/forge/posts/1');
+        await page.getByRole('group', { name: 'Page actions' }).getByRole('button', { name: 'Change author' }).click();
+        const modal = page.getByRole('dialog', { name: 'Hand the post over' });
+        const author = modal.getByRole('combobox', { name: 'New author' });
+        await author.click();
+        const list = page.getByRole('listbox');
+        await expect(list.getByRole('option').first()).toBeVisible();
+        const trigger = (await author.boundingBox())!;
+        const box = (await list.boundingBox())!;
+        expect(box.y + box.height, 'the list flips above its trigger').toBeLessThanOrEqual(trigger.y);
+        expect(box.height, 'and shows four options or more').toBeGreaterThanOrEqual(4 * 44);
+    });
+});

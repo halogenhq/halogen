@@ -92,6 +92,20 @@
 }
 
 /*
+ * A list of options sizes itself to the room beside its trigger, `--available-height`, which UI SDK measures after it
+ * has placed it, so in a strip of room it shrank instead of flipping. It keeps 12 rem there, overflows, and UI SDK
+ * flips it to the side with more room; a list that fits stays as short as its options. Outside the layers, over the
+ * registry's maximums, and not for a list drawn as a sheet, which sizes itself.
+ */
+:is([data-slot='select-content'], [data-slot='combobox-content']):not([data-presentation='sheet']) {
+    max-height: max(var(--available-height), 12rem);
+}
+
+[data-slot='combobox-content']:not([data-presentation='sheet']) [data-slot='combobox-list'] {
+    max-height: min(15.75rem, max(var(--available-height), 12rem) - 2.25rem);
+}
+
+/*
  * A sheet slides in through a transition of its `translate`; under reduced motion a popup's content only fades. Outside
  * the layers, over the registry's `transition`.
  */
