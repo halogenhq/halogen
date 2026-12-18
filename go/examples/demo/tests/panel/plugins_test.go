@@ -71,7 +71,7 @@ func TestThePluginsBundleIsTheRustCrates(t *testing.T) {
 }
 
 func TestThePluginAddedTwiceFailsTheBootNamingIt(t *testing.T) {
-	err := admin.Panel().Plugins(redirects.New[models.User](admin.Posts(admin.Comments()), nil)).Check()
+	err := admin.Panel().Plugins(redirects.New[models.User](admin.Posts(admin.Comments(), admin.Tags()), nil)).Check()
 	if want := "the redirects plugin (*redirects.Plugin[demo/models.User]) is added twice: add it once"; err == nil || !strings.Contains(err.Error(), want) {
 		t.Errorf("the boot doesn't refuse with %q:\n%v", want, err)
 	}

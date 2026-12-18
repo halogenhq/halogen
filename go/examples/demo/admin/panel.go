@@ -66,7 +66,8 @@ type (
 func Panel() *halogen.Panel[models.User] {
 	script := NewScripted()
 	comments := Comments()
-	posts := Posts(comments).NavigationIcon(schema.IconNewspaper).NavigationGroup(deskNewsroom).NavigationSort(1).
+	tags := Tags().NavigationIcon(schema.IconTags).WithoutNavigation()
+	posts := Posts(comments, tags).NavigationIcon(schema.IconNewspaper).NavigationGroup(deskNewsroom).NavigationSort(1).
 		HeaderWidgets(halogenwidgets.New(widgets.PostsPerWeek{}).On(halogenwidgets.PageIndex))
 	meetups := Meetups().NavigationIcon(schema.IconCalendarDays).NavigationGroup(deskEvents).NavigationSort(1)
 	agenda := AgendaItems(meetups).HeaderWidgets(halogenwidgets.New(widgets.AgendaOverview{}).On(halogenwidgets.PageIndex))
@@ -194,7 +195,7 @@ func Panel() *halogen.Panel[models.User] {
 			Widgets(halogenwidgets.New(widgets.PostsPerWeek{}))).
 		ActivityLog(Activity).ActivityLogPage(viewActivity).ActivityLogRetention(365*24*time.Hour).
 		Broadcasting().
-		Resources(newsroom(posts, comments, meetups, agenda)...).
+		Resources(newsroom(posts, comments, tags, meetups, agenda)...).
 		Dashboards(dashboards(comments, meetups)...).
 		Pages(SettingsPage()).
 		Profile(ProfilePage()).
@@ -242,14 +243,14 @@ func avatar(u *models.User) *string {
 }
 
 // In the sidebar's order.
-func newsroom(posts *Resource[models.Post], comments *Resource[models.Comment], meetups *Resource[models.Meetup], agenda *Resource[models.AgendaItem]) []halogen.PanelResource[models.User] {
+func newsroom(posts *Resource[models.Post], comments *Resource[models.Comment], tags *Resource[models.Tag], meetups *Resource[models.Meetup], agenda *Resource[models.AgendaItem]) []halogen.PanelResource[models.User] {
 	return []halogen.PanelResource[models.User]{
 		posts,
 		comments,
 		Media(),
 		archivedPosts(posts),
 		Categories().NavigationIcon(schema.IconFolder).NavigationGroup(deskNewsroom).NavigationSort(3).NavigationParentItem(posts),
-		Tags().NavigationIcon(schema.IconTags).WithoutNavigation(),
+		tags,
 		meetups,
 		agenda,
 		Venues(meetups).NavigationIcon(schema.IconMapPin).NavigationGroup(deskEvents).NavigationSort(2).
