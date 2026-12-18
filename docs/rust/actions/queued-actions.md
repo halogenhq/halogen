@@ -30,7 +30,7 @@ The request checks access and input, counts the run against the action's rate li
 | Collection action | One job, whose `handle` receives the whole selection |
 | Action on no record | One job |
 
-An `atomic` run writes every selected record or none: a failure on any record rolls back the others, and the notification counts them as not attempted.
+An `atomic` run writes every selected record or none: a failure on any record rolls back the others, and the notification counts them as not attempted. Its one job takes the action's [`timeout`](#queue-and-timeout), a minute unless you give it more, so give an atomic action that runs on large selections the time that the whole selection needs. A job that runs out rolls back every record, which fails as out of time.
 
 A [relation manager](../resources/relation-managers.md) queues its row and toolbar actions the same way, and so do a plugin's resources and pages that are generic over the panel's user.
 
