@@ -10,6 +10,7 @@ import (
 	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/model"
+	"go.laravel.com/storage"
 
 	medialibrary "github.com/spatie/laravel-medialibrary-go"
 	spatie "github.com/spatie/laravel-tags-go"
@@ -315,6 +316,25 @@ type photo struct{ name, file string }
 var meetupPhotos = map[int][]photo{
 	0: {{"Lan Phan on stage", "stage.jpg"}, {"A full house", "audience.jpg"}},
 	1: {{"Tuning at the tables", "workshop.jpg"}},
+}
+
+// MeetupPhotos puts the meetups' photos on their disk, where their rows
+// place them, as ArticleImages does for the newsroom's images.
+func MeetupPhotos(ctx context.Context) error {
+	photos, err := model.Query[medialibrary.Media]().WhereEq("collection_name", "photos").Get(ctx)
+	if err != nil {
+		return err
+	}
+	for _, p := range photos {
+		contents, err := media.ReadFile("media/meetups/" + p.FileName)
+		if err != nil {
+			return err
+		}
+		if err := storage.Use(p.Disk).Put(ctx, p.OriginalPath, contents); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // The slots are confirmed once the meetup is past, and the first two of an upcoming one.

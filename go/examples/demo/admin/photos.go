@@ -1,6 +1,8 @@
 package admin
 
 import (
+	"cmp"
+
 	medialibrary "github.com/halogenhq/halogen-media-library/go"
 	spatie "github.com/spatie/laravel-medialibrary-go"
 
@@ -21,11 +23,14 @@ func PhotosCollection() spatie.Collection {
 
 // MediaLibrary is Spatie's package with the meetups' photos in the meetup's
 // profile, which the plugin's own package gives way to, so that the Photos
-// page's Regenerate conversions and media-library:regenerate know them.
-func MediaLibrary() *spatie.Package {
-	return spatie.New(func(cfg *spatie.Config) {
+// page's Regenerate conversions and media-library:regenerate know them, with
+// their thumbnails made on the media queue, as in the Rust edition. change
+// adjusts the configuration after that.
+func MediaLibrary(change ...func(*spatie.Config)) *spatie.Package {
+	return spatie.New(append([]func(*spatie.Config){func(cfg *spatie.Config) {
 		cfg.Profiles["meetup"] = spatie.StaticProfile{MediaCollections: []spatie.Collection{PhotosCollection()}}
-	})
+		cfg.QueueName = cmp.Or(cfg.QueueName, "media")
+	}}, change...)...)
 }
 
 // meetupPhotos are the photos as a meetup's form, its page and its list read
