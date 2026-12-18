@@ -2181,7 +2181,7 @@ dependencies = [
 [[package]]
 name = "halogen-operations"
 version = "0.1.0"
-source = "git+https://github.com/halogenhq/halogen-operations?branch=main#a91dd91eb0f989914dfbf052c9b32dfb6194559e"
+source = "git+https://github.com/halogenhq/halogen-operations?branch=main#062d7ced66a5bd7ffbcd2e5403784c200c549c79"
 dependencies = [
  "halogen",
  "laravel-rust",

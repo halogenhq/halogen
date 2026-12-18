@@ -5,7 +5,7 @@ go 1.27
 require (
 	github.com/halogenhq/halogen-backup/go v0.0.0-20261217194512-dd7064d536be
 	github.com/halogenhq/halogen-health/go v0.0.0-20261217021912-ede829c9e94d
-	github.com/halogenhq/halogen-operations/go v0.0.0-20261217194517-a91dd91eb0f9
+	github.com/halogenhq/halogen-operations/go v0.0.0-20261218001559-062d7ced66a5
 	github.com/halogenhq/halogen-settings/go v0.0.0-20261217112739-eb0042538df8
 	github.com/pquerna/otp v1.5.0
 	github.com/reearth/ygo v1.60.0

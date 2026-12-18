@@ -68,8 +68,8 @@ github.com/halogenhq/halogen-backup/go v0.0.0-20261217194512-dd7064d536be h1:st6
 github.com/halogenhq/halogen-backup/go v0.0.0-20261217194512-dd7064d536be/go.mod h1:PQtQMMPvMEAkmG9vmcqhpqmoU9VzUTlT0/VY1lcPWJs=
 github.com/halogenhq/halogen-health/go v0.0.0-20261217021912-ede829c9e94d h1:tpG91QRoznCbfOgMSXj+o4LCeedkK/7aoUB2rDZ62ug=
 github.com/halogenhq/halogen-health/go v0.0.0-20261217021912-ede829c9e94d/go.mod h1:yW4FqJ9u/wu1M0GIEwZdzlw20tx/bAS6RHYWqVl5XQk=
-github.com/halogenhq/halogen-operations/go v0.0.0-20261217194517-a91dd91eb0f9 h1:+wIWBuJWDAzzuBjpJkLhZo4D+RqJUZS8NHWOW43Tvek=
-github.com/halogenhq/halogen-operations/go v0.0.0-20261217194517-a91dd91eb0f9/go.mod h1:/nPSMF4f1ZZCo35D5VrfnGS/1pHl9Zk7fFhoMvxMkrA=
+github.com/halogenhq/halogen-operations/go v0.0.0-20261218001559-062d7ced66a5 h1:S2C/zDzrALxqJexHfSvhGyz8gYiwiqHIQE+Q9qI+UzQ=
+github.com/halogenhq/halogen-operations/go v0.0.0-20261218001559-062d7ced66a5/go.mod h1:+rfz2KgJhs+oJGZM825TxXT/Ws0XQX3AmHsjCQ16nvY=
 github.com/halogenhq/halogen-settings/go v0.0.0-20261217112739-eb0042538df8 h1:ntAhJ+Ore74fgbuYFwhsQMlH2uSRdNdajBy1e5IEQdo=
 github.com/halogenhq/halogen-settings/go v0.0.0-20261217112739-eb0042538df8/go.mod h1:IKlYcc4DIgbSU5JX5Or6eHqFah61kYaHs+3ZVfmcqZ0=
 github.com/hashicorp/golang-lru/v2 v2.0.7 h1:a+bsQ5rvGLjzHuww6tVxozPZFVghXaHOwFs4luLUK2k=
