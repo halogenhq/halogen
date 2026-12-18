@@ -54,7 +54,7 @@ In `action.Definition[M, I]`, `M` is the model and `I` the input. An action with
 | `Size`, `IconPosition` | `schema.ActionSize`, `schema.IconPosition` | Set dimensions and position the icon. |
 | `LabeledFrom` | `schema.ContainerSize` | Show text at this container width. |
 | `CountBadge` | `schema.NavigationBadge` | Show a badge after the label, or on the corner of an icon button. |
-| `BadgeFunc` | `func(record *M) *schema.NavigationBadge` | Read a badge from one row. |
+| `BadgeFunc` | `func(ctx context.Context, record *M) *schema.NavigationBadge` | Read a badge from one row. |
 | `CountBadgeFunc` | `func(ctx context.Context, user *U) (*schema.NavigationBadge, error)` | Read a badge for the user after the page loads. |
 | `Tooltip` | Words or a catalog label | Explain the action on hover or focus. |
 | `VisibleFunc`, `DisabledFunc` | `func(record *M) bool` | Show when the first predicate succeeds or disable when the second succeeds. |

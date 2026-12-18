@@ -125,7 +125,7 @@ func TestATranslatableColumnWritesAColumnForEachContentLocale(t *testing.T) {
 		{&product{Name: "Linen", Summary: map[string]any{"en": "Soft linen", "vi": nil}}, []ExportCell{{"Linen", false}, {"Soft linen", false}, {"", false}}},
 		{&product{Name: "Jute"}, []ExportCell{{"Jute", false}, {"", false}, {"", false}}},
 	} {
-		if got, err := reader.Cells(c.record); err != nil || !reflect.DeepEqual(got, c.want) {
+		if got, err := reader.Cells(t.Context(), c.record); err != nil || !reflect.DeepEqual(got, c.want) {
 			t.Errorf("the cells are %+v, %v, not %+v", got, err, c.want)
 		}
 	}
@@ -187,7 +187,7 @@ func TestAnExportsCellsHoldTheValuesOfTheirColumnsAsTheFileShowsThem(t *testing.
 			},
 		},
 	} {
-		if got, err := reader.Cells(c.record); err != nil || !reflect.DeepEqual(got, c.want) {
+		if got, err := reader.Cells(t.Context(), c.record); err != nil || !reflect.DeepEqual(got, c.want) {
 			t.Errorf("the cells are %+v, %v, not %+v", got, err, c.want)
 		}
 		if key, err := reader.Key(c.record, "id"); err != nil || key != c.want[0].Text {

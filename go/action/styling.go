@@ -18,7 +18,7 @@ type recordStyle[M any] struct {
 	label func(ctx context.Context, record *M) string
 	icon  func(record *M) schema.Icon
 	color func(record *M) schema.Color
-	badge func(record *M) *schema.NavigationBadge
+	badge func(ctx context.Context, record *M) *schema.NavigationBadge
 }
 
 func (s recordStyle[M]) isSet() bool {
@@ -70,7 +70,7 @@ func (d *Definition[M, I]) ColorFunc(color func(record *M) schema.Color) *Defini
 // BadgeFunc sets the badge on the trigger's corner on each record to the
 // one that badge gives it, or none for nil, in place of the action's
 // CountBadge. Only a record action has a record to read it from.
-func (d *Definition[M, I]) BadgeFunc(badge func(record *M) *schema.NavigationBadge) *Definition[M, I] {
+func (d *Definition[M, I]) BadgeFunc(badge func(ctx context.Context, record *M) *schema.NavigationBadge) *Definition[M, I] {
 	d.style.badge = badge
 
 	return d
@@ -149,7 +149,7 @@ func (d *Definition[M, I]) bindStyle(action *bind.Action) {
 			state.Color = style.color(typed)
 		}
 		if style.badge != nil {
-			state.Badge = style.badge(typed)
+			state.Badge = style.badge(ctx, typed)
 		}
 		return state
 	}

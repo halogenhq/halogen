@@ -23,7 +23,7 @@ func (feature) Definition(d *Definition[comment, struct{}]) *Definition[comment,
 		}).
 		IconFunc(func(c *comment) schema.Icon { return map[bool]schema.Icon{true: "pin-off", false: "pin"}[c.Pinned] }).
 		ColorFunc(func(c *comment) schema.Color { return map[bool]schema.Color{true: "gray", false: "warning"}[c.Pinned] }).
-		BadgeFunc(func(c *comment) *schema.NavigationBadge {
+		BadgeFunc(func(_ context.Context, c *comment) *schema.NavigationBadge {
 			if c.Status != "flagged" {
 				return nil
 			}

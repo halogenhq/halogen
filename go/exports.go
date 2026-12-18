@@ -383,7 +383,7 @@ func (r *resource) exportRows(ctx context.Context, sheet bind.Sheet, body export
 			for _, record := range records {
 				key, err := reader.Key(record, r.keyColumn)
 				if err == nil {
-					rows[key], err = reader.Cells(record)
+					rows[key], err = reader.Cells(ctx, record)
 				}
 				if err != nil {
 					yield(nil, err)

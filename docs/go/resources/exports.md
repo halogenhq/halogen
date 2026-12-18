@@ -53,7 +53,7 @@ Formula-like text gets a leading quote. Keep `WithoutFormulaInjectionProtection(
 
 The fields' rules, conditions and abilities apply as in a modal. An invalid value is a `422` under its field's name, such as `options.discount`, before anything is read or queued. A streamed file and the jobs of a queued one read the same valid options.
 
-`StateOptionsFunc` takes the record first and the options last. The panel refuses to boot when a column reads another struct than the one that `Options` fills, or when a field takes files.
+`StateFunc` and `FormatFunc` take the export's context first, which words a cell in the locale of the user who exports. `StateOptionsFunc` takes the record after it and the options last. The panel refuses to boot when a column reads another struct than the one that `Options` fills, or when a field takes files.
 
 ## Offer workbook output
 
