@@ -1,6 +1,6 @@
 ---
 title: "Page components and shared props"
-description: Locate page components and interpret their props on full and partial visits.
+description: Look up each Inertia page component, the props it receives, the props every page shares, and how they load on full and partial visits.
 type: reference
 related:
   - shared/schema
@@ -9,13 +9,13 @@ related:
   - shared/flash-and-errors
 ---
 
-Use the Inertia component name to choose a page and its prop contract. Resolve every built-in name under `Halogen/`. Application pages use registered names outside that namespace.
+Each visit answers with an Inertia page object whose `component` names the page and whose `props` follow that component's definition in `contract/v1/pages.schema.json`. Built-in names start with `Halogen/`, and a [custom page](#custom-pages) registers a name outside that namespace.
 
 ## Page components
 
-All rows include the [shared props](#shared-props). “Required” describes a full page's page-specific shape; a partial response carries the props requested by that visit.
+Every component receives the [shared props](#shared-props) beside its own. A full visit always carries the props listed here, and a partial reload only those that it asks for.
 
-| Component | Required page-specific props |
+| Component | Required props of its own |
 |---|---|
 | `Halogen/Auth/Login` | `form`, `url` |
 | `Halogen/Auth/RequestPasswordReset` | `form`, `url`, `loginUrl` |
@@ -24,7 +24,7 @@ All rows include the [shared props](#shared-props). “Required” describes a f
 | `Halogen/Auth/EmailVerificationPrompt` | `email` |
 | `Halogen/Auth/MultiFactorChallenge` | `providers`, `provider`, `url`, `hasRecovery`, `isLoggedIn`, `loginUrl` |
 | `Halogen/Auth/SetUpRequiredMultiFactorAuthentication` | `multiFactorAuthentication` |
-| `Halogen/Auth/ConfirmPassword` | `url`, `providers`, `cancelUrl` |
+| `Halogen/Auth/ConfirmPassword` | `url`, `providers`, `cancelUrl`, `hasPassword`, `hasRecovery` |
 | `Halogen/Dashboard` | None |
 | `Halogen/Error` | `error` |
 | `Halogen/Pages/Show` | `page`, `fileUrls`, `downloadUrls`, `entryUrls`, `formActions`, `isProfile`, `headerWidgets`, `footerWidgets` |
@@ -34,45 +34,49 @@ All rows include the [shared props](#shared-props). “Required” describes a f
 | `Halogen/Resources/View` | `record`, `entryUrls`, `headerActions`, `actionStates`, `canView`, `relationManagers`, `headerWidgets`, `footerWidgets` |
 | `Halogen/Resources/Related` | `record`, `relation`, `title`, `breadcrumbs` |
 | `Halogen/Activity/Index` | `resource`, `records`, `can`, `recordUrls`, `query` |
-| `Halogen/OAuth/Authorize` | `url`, `request`, `client`, `server`, `redirectUri`, `scopes`, `resources`, `selectedResources`, `tenantOptions`, `selectedTenants`, `isStepUp` |
+| `Halogen/OAuth/Authorize` | `url`, `request`, `client`, `server`, `redirectUri`, `scopes`, `resources`, `selectedResources`, `isStepUp` |
 | `Halogen/Screens/Index` | `screens` |
 | `Halogen/Screens/Show` | `view`, and `saved` or `source` |
 
+A home page without a dashboard sends `Halogen/Dashboard` with the shared props alone. Inertia's other keys, such as `url` and `version`, are its protocol's, which the contract leaves open.
+
 ## Shared props
 
-`panel` and `auth` are required on a full shared-props object. `auth.user` is required and nullable. A guest receives `{"user": null}`; a member's user has required `id`, `name`, `email` and `avatarUrl`. Email and avatar URL are nullable. The object contains no other model attributes.
+`panel` and `auth` are required. `auth.user` is required and nullable: a guest receives `{ "user": null }`. A signed-in user has required `id`, `name`, `email` and `avatarUrl`, the last two nullable, and no other model attribute, since page props stay in the browser's history. `auth.impersonation` holds a `stopUrl` while another user acts as this one.
 
-The panel includes required `path`, `brandName`, `loginField`, `locale`, `catalogUrl`, `timezone`, `formattingLocale`, `sidebar` and `density`. Optional values configure logos, navigation, content widths, menus, broadcasting, asset modules, render hooks and shell opt-outs. Use the contract's `Panel` definition for the complete configuration shape. `assistant` is present when the user may open the panel's assistant, with its `conversationsUrl`, the `screensUrl` of a panel that keeps screens, whether the user may share them, and the empty conversation's description, suggestions and key bindings: the [assistant protocol](assistant-protocol.md) uses them. `catalogUrl` names the module that holds the [messages](catalog.md#the-catalogs-module) of the page's `locale`.
+`panel` requires `path`, `brandName`, `loginField`, `locale`, `catalogUrl`, `timezone`, `formattingLocale`, `sidebar` and `density`. Its optional members, which the contract's `Panel` definition lists, set the logos, the navigation, the content widths, the menus, broadcasting, asset modules, render hooks and the shell's opt-outs. `catalogUrl` names the module that holds the [messages](catalog.md#the-catalogs-module) of the page's `locale`.
 
-A member's `navigation`, `creatableResources` and `userMenu` are once props, each under a key that hashes its contents. The browser keeps them across visits, and a visit from a page that has one leaves it out until what it holds changes, as with another role, tenant or locale. Every instance of a deploy gives the same contents the same key. `creatableResources` lists, in the panel's order, each resource whose policy lets the user create a record, as its `modelLabel` and the `url` that creates one: the create page, or a simple resource's list with `?create=1`. The command palette offers Create for each from any page.
+`panel.assistant` is present when the user may open the panel's assistant and a provider serves it. It holds the `conversationsUrl`, the `screensUrl` of a panel that keeps screens, whether the user may share them, and the empty conversation's description, suggestions and key bindings, which the [assistant protocol](assistant-protocol.md) uses.
+
+`panel.navigation`, and a signed-in user's `creatableResources` and `userMenu`, are once props, each under a key that hashes its contents, the same on every instance of a deploy. A visit from a page that holds one leaves it out until its contents change, as with another role, tenant or locale. `creatableResources` lists, in the panel's order, each resource whose policy lets the user create a record, with its `modelLabel` and the `url` that creates one, which the command palette offers as **Create** on any page.
 
 | Shared prop | Delivery and meaning |
 |---|---|
-| `iconNodes` | [Drawings](icons.md#drawings) of the icons that the page's own props name. A prop that loads or stays apart from the page carries its own. |
-| `navigationBadges` | Nullable map keyed by navigation URL; loaded after the page |
-| `tenants` | Nullable list requested when the tenant menu opens |
-| `renderHookProps` | Nullable map requested when a computed hook needs its `propsKey` |
-| `databaseNotifications` | Nullable infinite-scroll notification data, requested by the drawer |
-| `unreadDatabaseNotificationsCount` | Nullable count; `null` hides the bell after a reported store failure |
-| `queuedRuns` | Nullable list of ongoing runs and runs completed since the last visit |
+| `iconNodes` | The [drawings](icons.md#drawings) of the icons that the page's own props name. A prop that loads or stays apart from the page carries its own. |
+| `navigationBadges` | Nullable. The sidebar's badges by URL, which the shell asks for when `panel.hasNavigationBadges` is true. |
+| `tenants` | Nullable. The user's other tenants, which the tenant menu asks for as it opens. |
+| `renderHookProps` | Nullable. Computed render hook props by `propsKey`, which a page that shows such a hook asks for. |
+| `databaseNotifications` | Nullable. The user's notifications, newest first, which the drawer asks for as it scrolls. |
+| `unreadDatabaseNotificationsCount` | Nullable. The unread count, after the page. `null` hides the bell after a store failure that the server reported. |
+| `queuedRuns` | Nullable. The user's queued runs that go on and those that finished since the last visit, after the page. |
 
-An absent optional prop isn't an empty result. A renderer must preserve retained data according to Inertia's delivery metadata.
+An absent optional prop isn't an empty result: keep what an earlier response delivered, as Inertia's delivery metadata says.
 
 ## Loading modes
 
-A resource schema is a once prop. Visits sharing that schema can leave `resource` out. A simple resource's `recordModal` loads when its modal opens. Widget data can arrive after the page. A lazy section loads its entries on demand.
+`resource` is a once prop, which a visit from a page with the same schema leaves out. A simple resource's `recordModal` loads when its modal opens. Each widget's data is a prop of its own, `widget:{name}`, such as `widget:shop-overview`, which loads apart from the page. A lazy infolist section loads its entries on demand. `queuedRuns` and `unreadDatabaseNotificationsCount` are live on the user's channel when the panel broadcasts.
 
-Counts load after the page. The badges of the sub-navigation, the relation managers' tabs, the list's tabs and the actions without a record are each a deferred prop of the `default` group. The shell asks for `navigationBadges` by itself.
+Counts load after the page. The badges of the sub-navigation, of the relation managers' tabs, of the list's tabs and of the actions are each a deferred prop of the `default` group. The shell asks for `navigationBadges` by itself.
 
-An action whose `countBadge` is `true` has its badge in `actionBadges`, by its name. Draw its trigger with room for a count until the prop arrives. An action missing from the map shows its fixed `badge`, or none. A partial reload that asks for `actionStates` asks for `actionBadges` too, as does a list's reload after a write, a poll or a live update, which brings its `tabCounts`.
+An action whose `countBadge` is `true` has its badge in `actionBadges`, by name. Draw its trigger with room for a count until the prop arrives. An action missing from the map shows its fixed `badge`, or none. A list's reload after a write, a poll or a live update asks for `actionBadges` again, beside its records, its `tabCounts` and its `allSummaries`.
 
-A list's `pageSummaries` come with its records, and `allSummaries` in a deferred group of its own, `summaries`. Until the browser receives them, draw the footer's labels with a placeholder for each value. A partial reload of a list's records leaves `allSummaries` as it was: ask for it again after a change of the search, the filters or the tab, and hide the earlier values until the answer arrives. `null` means that no column the user sees sums its values.
+A list's `pageSummaries` come with its records, and `allSummaries` in a deferred group of its own, `summaries`. Until the browser receives them, draw the footer's labels with a placeholder for each value. A partial reload of a list's records leaves `allSummaries` as it was: ask for it again after a change of the search, the filters or the tab, and hide the earlier values until the answer arrives. `null` means that no column that the user sees summarizes its values.
 
-When `table.lazyLoaded` is true, draw the list frame on the first visit. The browser requests the `default` group in a partial reload after the page paints. It receives `records`, `can` and `query` together with `recordUrls`, `recordActions`, `recordIconNodes`, `bulkActions`, `recordVersions`, `groups`, `pageSummaries`, `filterIndicators` and `searchCapped`. Subsequent searches and page changes carry the same props as any other list.
+When `table.lazyLoaded` is true, the first response draws the list's frame without records, and a partial reload of the `default` group brings `records`, `can` and `query` with `recordUrls`, `recordActions`, `recordIconNodes`, `bulkActions`, `recordVersions`, `groups`, `pageSummaries`, `filterIndicators` and `searchCapped`. Later searches and page changes carry the same props as any other list.
 
-Widget data is keyed as `widget:{name}`, for example `widget:shop-overview`. Relation manager tables use `relationManager:{relation}`, for example `relationManager:items`. Reloading one manager replaces its whole table prop. The manager includes `resource`, `optionLabels`, `records`, `can`, `recordActions`, `bulkActions` and `query`, with optional groups, version tokens and the `recordIconNodes` of its rows.
+Each relation manager's table is a prop of its own, `relationManager:{relation}`, such as `relationManager:items`, which loads with the page when the manager is eager or its tab is open, and otherwise when its tab shows. A partial reload replaces the whole table, which holds `resource`, `optionLabels`, `records`, `can`, `recordActions`, `bulkActions` and `query`, with optional `groups`, `recordVersions`, `recordIconNodes` and `summaries`.
 
-These are partial-prop fragments, not complete page objects:
+These partial props tell absence from `null`:
 
 ```json
 [
@@ -82,7 +86,7 @@ These are partial-prop fragments, not complete page objects:
 ]
 ```
 
-Absent `recordModal` leaves it unprovided by that response; `null` explicitly clears it. A count of zero is a value and must remain visible where the component displays counts.
+The first leaves `recordModal` as the browser holds it, and the second clears it. A count of zero is a value: show it wherever the component shows counts.
 
 ### Reads apart from the page
 
@@ -90,7 +94,7 @@ An action's modal, a row's expansion and a record's View in a modal aren't props
 
 ## Built-in prop reference
 
-The tables below list the page-specific properties from `pages.schema.json`. Nullable properties accept explicit `null`; optional properties may be absent independently of nullability.
+Each table lists a component's own props from `pages.schema.json`. A nullable prop accepts an explicit `null`, and an optional one may be absent whether or not it is nullable.
 
 ### Auth Login
 
@@ -116,7 +120,7 @@ The tables below list the page-specific properties from `pages.schema.json`. Nul
 |---|---|---|
 | `email` | Required | The email address that the link was sent to, from the link. |
 | `form` | Required | The form: the email address, read-only, the replacement password and its confirmation, unless the page sets other fields. |
-| `isExpired` | Required | Whether the link is invalid: it was used, replaced or is over an hour old. |
+| `isExpired` | Required | Whether the link has expired: it was used, replaced or is over an hour old. |
 | `requestPasswordResetUrl` | Required | The page that asks for another link, which an expired link's page offers. |
 | `token` | Required | The token of the link that opened the page. |
 | `url` | Required | Where the form posts, with the token. |
@@ -229,13 +233,13 @@ The tables below list the page-specific properties from `pages.schema.json`. Nul
 | `headerActions` | Required | The header's actions, such as the import, which run on no record. |
 | `headerWidgets` | Required | The widgets above the table that the user may see, which read its query. |
 | `heading` | Optional | What the page shows above its content in place of its title, heading, subheading and last breadcrumb, as the resource sets them. |
-| `lazyStates` | Optional, nullable | The values of the table's lazy columns, by the route key of each record and then by column name, which the page asks for as its rows show: those of the page's records, or those of the records whose route keys the query string's `lazy[]` names alone. `null` for a table without lazy columns. |
+| `lazyStates` | Optional, nullable | The values of the table's lazy columns, by the route key of each record and then by column name, which the page asks for as its rows show: those of the page's records, or those of the records whose route keys the query string's `lazy[]` names alone, as a list asks for the rows that it appended or reloaded. `null` for a table without lazy columns. |
 | `pageSummaries` | Optional, nullable | The summaries of the page's records, for the columns that summarize their values: none for a table without any, and for a list with one page or one that scrolls on without pages. |
 | `query` | Optional | The table's search, sort, group, filters, tab and page, absent where `records` is. |
 | `recordActions` | Optional, nullable | What each record action is on each record of the page. |
-| `recordIconNodes` | Optional | The [drawings](icons.md#drawings) of the icons that the records' cells and record actions name. |
+| `recordIconNodes` | Optional | The [drawings](icons.md#drawings) of the icons that the records' cells and record actions name, from the closures of the columns and the actions. |
 | `recordModal` | Optional, nullable | What the modal that creates a record of a simple resource, or edits the record that the query string's `edit` names, starts from, which the page asks for as the modal opens. |
-| `records` | Optional | The page of records that the query asks for, absent from the first response of a list whose table is lazily loaded, which asks for it right after it paints. On a list that scrolls infinitely, a partial reload whose query string's `row` names a record's route key holds that record's row alone. |
+| `records` | Optional | The page of records that the query asks for, absent from the first response of a list whose table is lazily loaded, which asks for it right after it paints. On a list that scrolls infinitely, a partial reload whose query string's `row` names a record's route key holds that record's row alone, which the browser matches to the row it holds by the route key, as a cell's write asks for it. |
 | `recordUrls` | Optional, nullable | Where the rows that the table's `record_url` gives a URL lead. |
 | `recordVersions` | Optional, nullable | The version of each record that a bulk action requiring versions may select. |
 | `resource` | Optional | The resource, as the user may see it. A once prop: a visit from a page that has the same schema leaves it out. |
@@ -292,7 +296,7 @@ The tables below list the page-specific properties from `pages.schema.json`. Nul
 |---|---|---|
 | `actionBadges` | Optional | The badges of the header's actions whose `countBadge` is set, by name, which the page loads after it shows: an action with nothing to show has none. Absent when no action that the user sees has such a badge. |
 | `actionStates` | Required | What each of the header's actions is on the record, by name. |
-| `activity` | Optional, nullable | The record's timeline, most recent first, a page at a time, which the page asks for as its Activity section scrolls into view. |
+| `activity` | Optional, nullable | The record's timeline, newest first, a page at a time, which the page asks for as its Activity section scrolls into view. |
 | `activityUrl` | Optional, nullable | The panel's Activity page filtered by the record, when the user may open it. |
 | `aiAccess` | Optional, nullable | The AI access of the user whom the record is, which the resource's policy's `revoke_ai_access` lets an admin see and revoke here. |
 | `canView` | Required | Whether the user may view the record, which the previews of its private files require. |
@@ -349,7 +353,7 @@ The tables below list the page-specific properties from `pages.schema.json`. Nul
 | `scopes` | Required | The scopes that the client asks for, in their order from the least to the most privileged. One that the client holds at any of the panel's servers shows as granted. |
 | `selectedResources` | Required | The resources that the request narrowed its scopes to already, which the page starts with, or none for every resource. |
 | `selectedTenants` | Optional | The keys of the tenants that the user limited the client to before, which the page starts with, or none for a client that works wherever the user does. |
-| `server` | Required | The server that the client asks to act at: its `url`, the token's `resource`, and its `label`, such as `MCP server` or `HTTP API of The Forge`. |
+| `server` | Required | The server that the client asks to act at: its `url`, which the token is bound to, and its `label`, such as `HTTP API` or `MCP server of The Forge`. |
 | `tenantOptions` | Optional | The user's tenants, which the client works in all of, and in those that the user joins later, unless the user picks some. None in a panel without tenants. |
 | `url` | Required | Where the answer posts, as `{ request, allow, scopes, resources, tenants }`. |
 
@@ -369,7 +373,7 @@ The tables below list the page-specific properties from `pages.schema.json`. Nul
 
 ### Record view
 
-A View action that opens in a modal, and a row that previews its record, read this object from [`{resource}/{key}/record-view`](routes.md#record-reads) rather than a page's props.
+A View action that opens in a modal, and a row that previews its record, read this object from [`{resource}/{key}/record-view`](routes.md#record-reads) under the policy's `view`, rather than from a page's props.
 
 | Property | Presence | Meaning |
 |---|---|---|
@@ -381,11 +385,13 @@ A View action that opens in a modal, and a row that previews its record, read th
 | `record` | Required | The record, with the states of the entries that the infolist shows outside lazy sections. |
 | `resource` | Required | The resource, as the user may see it on the record. |
 
-Draw the resource's infolist when it has one, or else its form read-only.
+Draw the resource's infolist when it has one, with every lazy section's entries, or else its form read-only.
 
 ## Custom pages
 
-A custom page receives shared props, required `title`, `props` and `headerActions`, and optional nullable `maxContentWidth`. The optional `actionStates` and `actionBadges` say what each header action is for the user, as on every page with a header. A page in a cluster adds `breadcrumbs`, `subNavigation` and `subNavigationBadges`. Only the nested `props` value is application-defined; surrounding props remain closed.
+A host's custom page keeps the component name that it registers. Beside the shared props, it receives `title`, `props` and `headerActions`, which are required, and `maxContentWidth`, which is optional and nullable. `actionStates` and `actionBadges` say what each header action is for the user, as on every page with a header. A page in a cluster adds `breadcrumbs`, `subNavigation` and `subNavigationBadges`.
+
+Only the nested `props` value is the application's own: its page's `Props` serializes it, and it is the extension point. The props around it stay closed.
 
 ```json
 {
@@ -396,7 +402,7 @@ A custom page receives shared props, required `title`, `props` and `headerAction
 }
 ```
 
-This fragment shows the custom-page addition to shared props. The renderer places the content inside the panel layout and draws the authorized header actions. [Draw a custom page](custom-pages.md) covers the browser component.
+This fragment shows a custom page's props beside the shared ones. The renderer places the content inside the panel's layout and draws the header actions that the user may see. [Draw a custom page](custom-pages.md) covers the browser's component.
 
 ## See also
 
