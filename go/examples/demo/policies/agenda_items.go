@@ -31,17 +31,17 @@ func UpdateAgendaItem(*models.AgendaItem) auth.Ability[models.User] {
 func DeleteAgendaItem(item *models.AgendaItem) auth.Ability[models.User] {
 	return func(ctx context.Context, user *models.User) error {
 		if item.Confirmed {
-			return auth.Deny("A confirmed slot can't be removed, only rescheduled.")
+			return auth.Deny(models.Records.Message(ctx, "refusals.confirmed_slot"))
 		}
 
 		return programmes(ctx, user)
 	}
 }
 
-func programmes(_ context.Context, user *models.User) error {
+func programmes(ctx context.Context, user *models.User) error {
 	if user.Role.CanEdit() {
 		return nil
 	}
 
-	return auth.Deny("The editors set the programme.")
+	return auth.Deny(models.Records.Message(ctx, "refusals.editors_set_programme"))
 }

@@ -1,5 +1,6 @@
 use halogen::action::{FormAction, PageAction, PageActionGroup, PageActions};
 use halogen::form::{CodeEditor, Form, FormState, Language, Repeater, Section, Select, TextInput, Toggle};
+use halogen::i18n::Catalog;
 use halogen::{Action, ActionDefinition, ActionResult, Icon, Input, Notification, Status};
 use halogen_settings::{Group, Store};
 use laravel::auth::Access;
@@ -15,7 +16,7 @@ use serde_json::{Map, Value};
 
 use crate::admin::navigation::WebsiteCluster;
 use crate::admin::newsroom::Newsroom;
-use crate::models::{Post, Publication, Role, User};
+use crate::models::{Post, Publication, Records, Role, User};
 use crate::policies::AdminPolicy;
 use crate::{invitations, jobs};
 
@@ -227,7 +228,7 @@ fn editors(user: &User) -> Access {
     if AdminPolicy::update_settings(user) {
         Access::allow()
     } else {
-        Access::deny("Only editors change the settings.")
+        Access::deny(Records::EditorsChangeSettings.message())
     }
 }
 

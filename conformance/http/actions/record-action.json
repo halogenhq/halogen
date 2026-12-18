@@ -35,7 +35,7 @@
                     "toasts": [
                         {
                             "status": "success",
-                            "title": "Published.",
+                            "title": "Đã xuất bản.",
                             "body": "TypeScript 6 in practice",
                             "duration": "persistent",
                             "$etc": true

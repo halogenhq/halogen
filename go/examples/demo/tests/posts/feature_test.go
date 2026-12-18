@@ -41,16 +41,16 @@ func TestOneActionFeaturesAPostOrUnfeaturesIt(t *testing.T) {
 	// The trigger reads, draws and colors itself by the post, and a draft
 	// has nothing to feature.
 	list := browser.Get("/admin/forge/posts?per_page=100").AssertOK()
-	halogentest.AssertActionHasLabel(t, list, "feature", "Feature")
-	list.AssertProp("recordActions."+key(post)+".feature", map[string]any{"label": "Feature", "icon": "pin", "color": "primary"}).
-		AssertProp("recordActions."+key(pinned)+".feature", map[string]any{"label": "Unfeature", "icon": "pin-off", "color": "gray"})
+	halogentest.AssertActionHasLabel(t, list, "feature", "Đưa lên nổi bật")
+	list.AssertProp("recordActions."+key(post)+".feature", map[string]any{"label": "Đưa lên nổi bật", "icon": "pin", "color": "primary"}).
+		AssertProp("recordActions."+key(pinned)+".feature", map[string]any{"label": "Bỏ nổi bật", "icon": "pin-off", "color": "gray"})
 	halogentest.ReadList(t, list).AssertRecordActionHidden(key(draft), "feature")
 
 	for _, run := range []struct {
 		post     models.Post
 		featured bool
 		toast    string
-	}{{post, true, "Featured on the home page."}, {pinned, false, "Taken off the home page."}} {
+	}{{post, true, "Đã đưa lên trang chủ."}, {pinned, false, "Đã gỡ khỏi trang chủ."}} {
 		ran := halogentest.CallAction(browser.From("/admin/forge/posts"), "/admin/forge/posts/"+key(run.post), "feature", nil)
 		halogentest.AssertNotified(t, ran, schema.StatusSuccess, run.toast)
 		if stored := client.Find[models.Post](run.post.ID); stored.Featured != run.featured {

@@ -74,13 +74,20 @@ impl halogen::ResourceHooks for CommentResource {
 
         form.components((
             Select::relationship(Comment::post_id, Post::title)
-                .label("Post")
+                .label(Newsroom::CommentPost)
                 .searchable()
                 .table_select::<PostResource>()
                 .required(),
-            TextInput::new(Comment::author_name).required().max_length(255),
-            TextInput::new(Comment::author_email).email().required(),
+            TextInput::new(Comment::author_name)
+                .label(Newsroom::CommentAuthorName)
+                .required()
+                .max_length(255),
+            TextInput::new(Comment::author_email)
+                .label(Newsroom::CommentAuthorEmail)
+                .email()
+                .required(),
             MarkdownEditor::new(Comment::body)
+                .label(Newsroom::CommentBody)
                 .required()
                 .max_length(10_000)
                 .toolbar_buttons(&[
@@ -91,8 +98,14 @@ impl halogen::ResourceHooks for CommentResource {
                 ])
                 .file_attachments_directory("comments")
                 .max_height("32rem"),
-            Select::new(Comment::status).enum_options().required(),
-            TextInput::new(Comment::ip_address).label("IP address").ip().read_only(),
+            Select::new(Comment::status)
+                .label(Newsroom::CommentStatusLabel)
+                .enum_options()
+                .required(),
+            TextInput::new(Comment::ip_address)
+                .label(Newsroom::CommentIpAddress)
+                .ip()
+                .read_only(),
         ))
     }
 
@@ -112,11 +125,12 @@ impl halogen::ResourceHooks for CommentResource {
         table
             .columns((
                 TextColumn::new(Comment::author_name)
-                    .label("Author")
+                    .label(Newsroom::CommentAuthor)
                     .searchable()
                     .description_with(|comment: &Comment| comment.author_email.clone())
                     .card_title(),
                 TextColumn::new(Comment::body)
+                    .label(Newsroom::CommentBody)
                     .searchable()
                     .markdown()
                     .line_clamp(2)
@@ -124,12 +138,13 @@ impl halogen::ResourceHooks for CommentResource {
                     .card_description(),
                 // A deleted comment waits in the trash, where moderating it means nothing.
                 SelectColumn::new(Comment::status)
+                    .label(Newsroom::CommentStatusLabel)
                     .enum_options()
                     .disabled_with(|comment: &Comment| comment.deleted_at.is_some())
                     .width("8rem")
                     .card_meta(),
                 TextColumn::new(Comment::created_at)
-                    .label("Received")
+                    .label(Newsroom::CommentReceived)
                     .since()
                     .date_time_tooltip()
                     .sortable()
@@ -138,12 +153,14 @@ impl halogen::ResourceHooks for CommentResource {
             .record_actions_position(RecordActionsPosition::BeforeColumns)
             .filters((
                 SelectFilter::relationship(Comment::post, Post::title)
-                    .label("Post")
+                    .label(Newsroom::CommentPost)
                     .searchable(),
                 // The moderators narrow a burst of spam to the minutes it arrived in.
-                DateFilter::new(Comment::created_at).label("Received").time(),
+                DateFilter::new(Comment::created_at)
+                    .label(Newsroom::CommentReceived)
+                    .time(),
                 // The trash, where an editor finds a comment that a moderator deleted by mistake.
-                TrashedFilter::new().label("Deleted comments"),
+                TrashedFilter::new().label(Newsroom::DeletedComments),
             ))
             .tabs([
                 Tab::new("pending")
@@ -165,9 +182,13 @@ impl halogen::ResourceHooks for CommentResource {
             ])
             .default_sort(Comment::created_at, SortDirection::Desc)
             // The queue by the day each comment arrived, the newest day first.
-            .default_group(Group::date(Comment::created_at).label("Received").descending())
-            .empty_state_heading("No comments yet")
-            .empty_state_description("Comments show here once a reader writes one.")
+            .default_group(
+                Group::date(Comment::created_at)
+                    .label(Newsroom::CommentReceived)
+                    .descending(),
+            )
+            .empty_state_heading(Newsroom::NoComments)
+            .empty_state_description(Newsroom::NoCommentsDescription)
             .empty_state_icon(Icon::MessageSquare)
             .live_on_channel::<CommentPosted>("comments.{tenant}")
             .poll(Duration::from_secs(30))
@@ -178,7 +199,7 @@ impl halogen::ResourceHooks for CommentResource {
             .max_selectable_records(500)
             .record_click(RecordClick::Select)
             .record_color_with(|comment: &Comment| (comment.status == CommentStatus::Spam).then_some(Color::Danger))
-            .expand(Infolist::new().components((TextEntry::new(Comment::body).label("Comment"),)))
+            .expand(Infolist::new().components((TextEntry::new(Comment::body).label(Newsroom::CommentWhole),)))
             .expand_single()
             .density(TableDensity::Comfortable)
     }
@@ -188,6 +209,7 @@ impl halogen::ResourceHooks for CommentResource {
     fn index_header_actions(actions: Actions<Self>) -> Actions<Self> {
         actions.add_resource_url(
             ResourceUrlAction::new("Pending")
+                .label(Newsroom::PendingQueue)
                 .url_with(|_user: &User| ListUrl::<Self>::new().tab("pending").url())
                 .visible_for(CommentPolicy::create)
                 .count_badge_with(|user: User| async move { Self::pending_badge(&user).await }),

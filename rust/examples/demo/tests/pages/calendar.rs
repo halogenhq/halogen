@@ -287,7 +287,7 @@ async fn each_panel_routes_the_calendars_handlers_of_its_own(app: Application) -
         .json(json!({ "meetup": meetup.id, "day": day }))
         .await
         .assert_forbidden()
-        .assert_see("The community team organises meetups.");
+        .assert_see("Nhóm cộng đồng tổ chức các buổi gặp mặt.");
     app.post("/admin/forge/calendar/move-meetup")
         .acting_as_past_challenge(&moderator)
         .json(json!({ "meetup": meetup.id, "day": day }))

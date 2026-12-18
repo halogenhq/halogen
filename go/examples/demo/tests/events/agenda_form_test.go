@@ -198,7 +198,7 @@ func TestASlotThatChangesNothingNeedsNoPolicy(t *testing.T) {
 	// writes nothing.
 	refused := moderator.From(meetupURL(saved)+"/edit").
 		PatchJSON(meetupURL(saved), withAgenda("Renamed again", slot(keys["Doors open"], "Doors", 15)))
-	halogentest.AssertNotified(t, refused, schema.StatusDanger, "The editors set the programme.")
+	halogentest.AssertNotified(t, refused, schema.StatusDanger, "Biên tập viên lên chương trình.")
 	if got := client.Find[models.Meetup](saved.ID).Title; got != "Renamed" {
 		t.Errorf("the refused save titled the meetup %q", got)
 	}
@@ -219,7 +219,7 @@ func TestADeniedSlotRollsBackTheWholeSave(t *testing.T) {
 	}
 	refused := editor.From(meetupURL(saved)+"/edit").
 		PatchJSON(meetupURL(saved), withAgenda("Renamed", slot(keys["Doors open"], "Doors", 30)))
-	halogentest.AssertNotified(t, refused, schema.StatusDanger, "A confirmed slot can't be removed, only rescheduled.")
+	halogentest.AssertNotified(t, refused, schema.StatusDanger, "Không thể xóa tiết mục đã xác nhận, chỉ có thể dời lịch.")
 	if got := client.Find[models.Meetup](saved.ID).Title; got != "Rust Hanoi" {
 		t.Errorf("the refused save titled the meetup %q", got)
 	}
@@ -234,7 +234,7 @@ func TestADeniedSlotRollsBackTheWholeSave(t *testing.T) {
 	// meetup with one.
 	created := tests.As(t, client, models.RoleModerator).From("/admin/forge/meetups/create").
 		PostJSON("/admin/forge/meetups", withAgenda("Denied", slot(0, "Doors open", 15)))
-	halogentest.AssertNotified(t, created, schema.StatusDanger, "The editors set the programme.")
+	halogentest.AssertNotified(t, created, schema.StatusDanger, "Biên tập viên lên chương trình.")
 	if denied, err := model.Query[models.Meetup]().WhereEq("title", "Denied").Exists(ctx); err != nil || denied {
 		t.Errorf("the refused create left its meetup (%v)", err)
 	}

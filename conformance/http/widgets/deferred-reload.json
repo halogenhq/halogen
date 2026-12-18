@@ -28,12 +28,12 @@
                     "widget:venue-activity": {
                         "stats": [
                             {
-                                "label": "Meetups held",
+                                "label": "Buổi gặp mặt đã tổ chức",
                                 "value": 1,
-                                "description": "The last one :last",
+                                "description": "Buổi gần nhất :last",
                                 "descriptionValues": { "last": { "value": "$any", "format": { "type": "moment", "format": "since" } } }
                             },
-                            { "label": "Seats reserved", "value": 6 }
+                            { "label": "Chỗ đã đặt", "value": 6 }
                         ]
                     }
                 }

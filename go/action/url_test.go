@@ -7,6 +7,7 @@ import (
 
 	"go.laravel.com/auth"
 
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/schema"
 )
@@ -78,5 +79,22 @@ func TestAResourcesURLActionReadsItsURLAndBadgeForTheUser(t *testing.T) {
 	if _, err := NewResourceURLAction("Pending").URLFunc(func(context.Context, *comment) (string, error) { return "", nil }).
 		BindAction(bind.ActionTarget{User: reflect.TypeFor[editor]()}); err == nil {
 		t.Error("an action of another user type binds")
+	}
+}
+
+func TestAResourcesURLActionReadsItsLabelFromACatalogInTheRequestsLocale(t *testing.T) {
+	queue := i18n.NewCatalog("queue", "pending", "back").
+		Messages("en", []byte(`{"pending": "Pending", "back": "Back to the queue"}`)).
+		Messages("vi", []byte(`{"pending": "Chờ duyệt", "back": "Về hàng chờ"}`))
+	item, err := NewResourceURLAction("Pending").Label(queue.Label("pending")).Tooltip(queue.Label("back")).
+		URLFunc(func(context.Context, *editor) (string, error) { return "/admin/comments", nil }).
+		BindAction(bind.ActionTarget{User: reflect.TypeFor[editor]()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	action := item.Action
+	vi := i18n.WithLocale(t.Context(), "vi")
+	if action.Schema.Name != "pending" || action.LabelFunc == nil || action.LabelFunc(vi) != "Chờ duyệt" || action.Text(vi, "tooltip", "") != "Về hàng chờ" {
+		t.Errorf("the action is named %s and reads %+v in vi", action.Schema.Name, action.Schema)
 	}
 }

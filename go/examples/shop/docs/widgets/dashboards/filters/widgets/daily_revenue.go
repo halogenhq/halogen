@@ -17,7 +17,7 @@ import (
 // DailyRevenue is the revenue of each day that the reports' filters name.
 type DailyRevenue struct{}
 
-func (DailyRevenue) Heading(*widgets.Context[models.User, ReportFilters]) string {
+func (DailyRevenue) Heading(context.Context, *widgets.Context[models.User, ReportFilters]) string {
 	return "Revenue per day"
 }
 

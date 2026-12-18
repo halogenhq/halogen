@@ -109,9 +109,9 @@ func (InviteStaff) Definition(d *action.Definition[struct{}, invitations]) *acti
 }
 
 // Authorize reserves invitations for admins.
-func (InviteStaff) Authorize(_ context.Context, user *models.User) error {
+func (InviteStaff) Authorize(ctx context.Context, user *models.User) error {
 	if !user.IsAdmin() {
-		return auth.Deny("Only admins invite staff.")
+		return auth.Deny(models.Records.Message(ctx, "refusals.admins_invite"))
 	}
 	return nil
 }

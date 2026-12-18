@@ -29,6 +29,7 @@ export interface NextMeetupData {
      * The calendar of the meetup's month.
      */
     calendarUrl: string | null;
+    words: NextMeetupWords;
 }
 /**
  * A place on the map, in degrees.
@@ -39,4 +40,34 @@ export interface NextMeetupData {
 export interface Location {
     lat: number;
     lng: number;
+}
+/**
+ * The card's words in the reader's language.
+ *
+ * This interface was referenced by `NextMeetupData`'s JSON-Schema
+ * via the `definition` "NextMeetupWords".
+ */
+export interface NextMeetupWords {
+    /**
+     * In place of the card while no meetup is planned.
+     */
+    none: string;
+    /**
+     * The badge of a meetup at a venue.
+     */
+    inPerson: string;
+    /**
+     * The badge, and the place, of an online meetup.
+     */
+    online: string;
+    when: string;
+    where: string;
+    /**
+     * The link to the meetup's month on the Calendar.
+     */
+    calendar: string;
+    /**
+     * The link to the venue's place on the map, whose `:place` the card fills with its coordinates.
+     */
+    openMap: string;
 }

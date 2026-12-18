@@ -1,6 +1,7 @@
 package models
 
 import (
+	"context"
 	"time"
 
 	"go.laravel.com/model"
@@ -49,7 +50,8 @@ func (p Publication) TenantAvatarURL() *string {
 }
 
 // CurrentTenantLabel heads the title's name in the tenant menu, which tells it
-// from the panel's brand, the magazine's name too.
-func (Publication) CurrentTenantLabel() string {
-	return "Current publication"
+// from the panel's brand, the magazine's name too, in the staff member's
+// language.
+func (Publication) CurrentTenantLabel(ctx context.Context) string {
+	return Records.Message(ctx, "publications.current")
 }
