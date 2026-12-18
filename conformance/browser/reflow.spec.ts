@@ -459,6 +459,25 @@ test("the Calendar holds a phone's width with its month, its links and its days"
     await context.close();
 });
 
+test("a phone's tab row opens with the selected tab in view after the visit that its last tab starts", async ({
+    browser,
+}) => {
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    const page = await context.newPage();
+    await signIn(page, 'admin');
+    for (const [start, tab, end] of [
+        ['/admin/forge/posts/1', 'SEO preview', '/admin/forge/posts/1/seo-preview'],
+        ['/admin/forge/operations', 'Schedule', '/admin/forge/operations/schedule'],
+    ] as const) {
+        await page.goto(start);
+        const row = page.getByRole('main').getByRole('navigation', { name: 'Pages' });
+        await row.getByRole('tab', { name: tab }).tap();
+        await page.waitForURL(end);
+        await expect(row.getByRole('tab', { name: tab }), `${tab} shows in its row on ${end}`).toBeInViewport({ ratio: 1 });
+    }
+    await context.close();
+});
+
 test("the comment queue's status and time sit level with each comment", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await signIn(page, 'moderator');
