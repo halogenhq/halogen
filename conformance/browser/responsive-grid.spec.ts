@@ -1,8 +1,9 @@
 // Layout by the room a region has, not the window's (P64): a form's `Grid::new()` lays its fields side by side once its
 // own box is 28 rem (448 px) wide, so the Post form's stage and tags share a row on a wide window and stack on a phone
-// or beside a docked sidebar that leaves the form narrow; and a meetup speaker's `columns(2)` puts name and topic side
-// by side on the meetup's page and one under the other in the Add speakers slide-over, which is 448 px wide, with no
-// code of its own. It writes nothing.
+// or beside a docked sidebar that leaves the form narrow; a meetup speaker's `columns(2)` puts name and topic side by
+// side on the meetup's page and one under the other in the Add speakers slide-over, which is 448 px wide, with no code
+// of its own; and the speakers' table on a phone keeps each word of a cell whole, scrolling sideways when it must. It
+// writes nothing.
 import type { Locator, Page } from '@playwright/test';
 
 import { expect, signIn, test } from './support';
@@ -88,4 +89,32 @@ test("a speaker's two columns on the meetup's page are one in the 448 px slide-o
     await slideOver.getByRole('button', { name: 'Add speaker', exact: true }).click();
     const inModal = await sideBySide(slideOver, 'Name', 'Topic');
     expect(inModal.together, `in the slide-over, the speaker's grid is ${inModal.width}px wide`).toBe(false);
+});
+
+test("a meetup's speakers' table keeps each word of its cells whole on a phone", async ({ browser }) => {
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    const page = await context.newPage();
+    await signIn(page, 'admin');
+    await page.goto('/admin/forge/meetups/6');
+    const table = page.getByRole('table').filter({ hasText: 'Components in practice' });
+    await table.waitFor();
+    // Each cell's room against the widest of its words, as one line in the cell's own font.
+    const cells = await table.locator('tbody td').evaluateAll((cells) =>
+        cells.map((cell) => {
+            const style = getComputedStyle(cell);
+            const room = cell.clientWidth - parseFloat(style.paddingInlineStart) - parseFloat(style.paddingInlineEnd);
+            const text = cell.querySelector('p');
+            const probe = document.createElement('span');
+            probe.style.cssText = `position: absolute; white-space: nowrap; font: ${getComputedStyle(text ?? cell).font}`;
+            document.body.append(probe);
+            const words = (text?.textContent ?? '').split(/\s+/).filter(Boolean);
+            const widest = Math.max(0, ...words.map((word) => ((probe.textContent = word), probe.offsetWidth)));
+            probe.remove();
+            return { text: cell.textContent, room, widest };
+        }),
+    );
+    for (const { text, room, widest } of cells) {
+        expect(room, `the cell "${text}" holds its widest word`).toBeGreaterThanOrEqual(widest);
+    }
+    await context.close();
 });

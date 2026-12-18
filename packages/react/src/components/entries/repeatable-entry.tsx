@@ -5,8 +5,13 @@ import { GridLayout } from '@/components/fields/grid';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { cn } from '@/lib/cn';
 
-// `states` holds the components' values and URLs.
-export type RenderSchema = (components: Component[], columns: PerSize<number>, states: EntryStates) => ReactNode;
+// `states` holds the components' values and URLs, and a grid that `fits` its content sizes a table's cell.
+export type RenderSchema = (
+    components: Component[],
+    columns: PerSize<number>,
+    states: EntryStates,
+    fits?: boolean,
+) => ReactNode;
 
 const ALIGNMENTS: Record<Alignment, string> = { start: 'text-start', center: 'text-center', end: 'text-end' };
 
@@ -77,6 +82,7 @@ export function RepeatableEntryContent({
                                                     ],
                                                     gridColumns({}),
                                                     item,
+                                                    true,
                                                 )}
                                         </TableCell>
                                     );
