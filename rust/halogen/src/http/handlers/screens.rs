@@ -24,7 +24,7 @@ pub(crate) struct StoreScreen {
     #[validate(max_length(26))]
     copy: Option<String>,
     source: Option<Source>,
-    #[validate(max_length(255))]
+    #[validate(filled, max_length(120))]
     title: Option<String>,
 }
 
@@ -40,7 +40,7 @@ pub(crate) struct Source {
 #[laravel::input]
 #[validate(authenticated)]
 pub(crate) struct UpdateScreen {
-    #[validate(required, max_length(255))]
+    #[validate(required, max_length(120))]
     title: Sometimes<String>,
     shared: Sometimes<bool>,
     pinned: Sometimes<bool>,
