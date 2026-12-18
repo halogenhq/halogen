@@ -144,7 +144,7 @@ fn answer(messages: &[Message], role: crate::models::Role) -> laravel::Result<Ve
         };
         return Ok(finish(words, Vec::new()));
     };
-    let results: Vec<&ToolResult> = since.iter().flat_map(|message| tool_results(message)).collect();
+    let results: Vec<&ToolResult> = since.iter().flat_map(tool_results).collect();
     if let Some(failed) = results.iter().find(|result| result.failed && !result.denied) {
         let output = serde_json::from_str::<Value>(&failed.output).ok();
         let error = output
