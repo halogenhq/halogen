@@ -160,12 +160,12 @@ func (m *MorphToSelect) bindWithin(probe *bind.Probe, outer visibility) (schema.
 	}
 	m.kind.column = func(*bind.Probe) (bind.Field, error) { return kind, nil }
 	m.record.column = func(*bind.Probe) (bind.Field, error) { return key, nil }
-	morph, options, err := m.morph(probe, relation, kind, key)
+	morph, options, keys, err := m.morph(probe, relation, kind, key)
 	if err != nil {
 		return schema.Component{}, nil, err
 	}
 	// The type select's options are the declared types, which a save may only choose among.
-	m.kind.options, m.kind.fixed, m.record.morph = options, true, morph
+	m.kind.options, m.kind.optionKeys, m.kind.fixed, m.record.morph = options, keys, true, morph
 	nullable := isNullable(kind.Type) && isNullable(key.Type)
 	if !nullable {
 		m.Required()
@@ -207,9 +207,10 @@ func (m *MorphToSelect) bindWithin(probe *bind.Probe, outer visibility) (schema.
 	return component, inputs, err
 }
 
-func (m *MorphToSelect) morph(probe *bind.Probe, relation bind.Relation, kind, key bind.Field) (*bind.Morph, []schema.SelectOption, error) {
+func (m *MorphToSelect) morph(probe *bind.Probe, relation bind.Relation, kind, key bind.Field) (*bind.Morph, []schema.SelectOption, messages.Labels, error) {
 	morph := &bind.Morph{Kind: kind}
 	var options []schema.SelectOption
+	var keys messages.Labels
 	var problems []error
 	if len(m.types) == 0 {
 		problems = append(problems, fmt.Errorf("the %s relationship's select offers no type of record: give it a NewMorphToSelectType for each model", relation.Name))
@@ -224,21 +225,21 @@ func (m *MorphToSelect) morph(probe *bind.Probe, relation bind.Relation, kind, k
 			problems = append(problems, fmt.Errorf("the %s relationship's select has two types named %s", relation.Name, of.Name))
 			continue
 		}
-		label := t.label
-		if label == "" {
-			label = bind.Field{Column: of.Name}.Label()
+		option := schema.SelectOption{Value: of.Name, Label: bind.Field{Column: of.Name}.Label()}
+		if t.label != nil {
+			option = keys.Option(of.Name, *t.label)
 		}
-		morph.Types, options = append(morph.Types, of), append(options, schema.SelectOption{Value: of.Name, Label: label})
+		morph.Types, options = append(morph.Types, of), append(options, option)
 	}
 
-	return morph, options, errors.Join(problems...)
+	return morph, options, keys, errors.Join(problems...)
 }
 
 // MorphToSelectType is a model that a [MorphToSelect] offers the records of,
 // which the user picks by its label before they search its records.
 type MorphToSelectType struct {
 	name        string
-	label       string
+	label       *i18n.Label
 	titleColumn string
 	related     rows.Model
 	// How its records are offered, which a relationship select's setters build.
@@ -252,9 +253,10 @@ func NewMorphToSelectType[R any](titleColumn string) *MorphToSelectType {
 	return &MorphToSelectType{name: model.MorphName[R](), titleColumn: titleColumn, related: rows.ModelOf[R]()}
 }
 
-// Label sets the label that the user picks the type by.
-func (t *MorphToSelectType) Label(label string) *MorphToSelectType {
-	t.label = label
+// Label sets the label that the user picks the type by: words, or a
+// catalog's label, which reads in the request's locale.
+func (t *MorphToSelectType) Label[T i18n.Words](label T) *MorphToSelectType {
+	t.label = new(i18n.LabelOf(label))
 
 	return t
 }
