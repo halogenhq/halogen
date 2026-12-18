@@ -29,8 +29,11 @@ export function EditorToolbar<T extends string>({
     );
 }
 
-// Dimmed while the tool is unavailable.
-export const toolClassName = cn(toggleVariants({ size: 'sm' }), 'aria-disabled:opacity-50');
+// Dimmed while the tool is unavailable. The tools touch, so on a coarse pointer each is a whole target itself.
+export const toolClassName = cn(
+    toggleVariants({ size: 'sm' }),
+    'aria-disabled:opacity-50 pointer-coarse:h-control pointer-coarse:min-w-control',
+);
 
 // A press on a tool would otherwise move the focus away from the editor's selection.
 const keepSelection = (event: MouseEvent) => event.preventDefault();

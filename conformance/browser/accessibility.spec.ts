@@ -415,6 +415,18 @@ test.describe('on a phone', () => {
         await page.getByRole('dialog', { name: 'Sidebar' }).waitFor();
         expect.soft(await smallTargets(page, 44), 'every control in the sidebar is 44 px').toEqual([]);
     });
+
+    test("a group's buttons are each a whole target, since they touch and no hit area reaches past them", async ({
+        page,
+    }) => {
+        await signIn(page, 'admin');
+        await page.goto('/admin/forge/comments?tab=pending');
+        for (const name of ['Approve', 'Mark as spam']) {
+            const button = page.getByRole('main').getByRole('button', { name, exact: true }).first();
+            await expect(button).toBeVisible();
+            expect((await button.boundingBox())!.width, `${name} is as wide as a target`).toBeGreaterThanOrEqual(44);
+        }
+    });
 });
 
 test.describe('with reduced motion', () => {

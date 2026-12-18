@@ -27,7 +27,12 @@ describe('RichEditorField', () => {
         const editor = await screen.findByRole('textbox', { name: 'Body' });
         expect(editor.innerHTML).toContain('<p>Hello</p>');
         expect(screen.getByRole('toolbar', { name: 'Formatting of Body' })).toBeTruthy();
-        expect(screen.getByRole('button', { name: 'Bold' }).getAttribute('aria-pressed')).toBe('false');
+        const bold = screen.getByRole('button', { name: 'Bold' });
+        expect(bold.getAttribute('aria-pressed')).toBe('false');
+        // The tools touch, so a coarse pointer's target is each tool's own box.
+        expect([...bold.classList]).toEqual(
+            expect.arrayContaining(['pointer-coarse:h-control', 'pointer-coarse:min-w-control']),
+        );
         fireEvent.click(screen.getByRole('button', { name: 'Horizontal rule' }));
         await waitFor(() => expect(onChange).toHaveBeenLastCalledWith(expect.stringContaining('<hr>')));
         set('<p>Reset</p>');

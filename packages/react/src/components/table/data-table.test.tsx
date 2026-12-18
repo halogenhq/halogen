@@ -331,7 +331,9 @@ describe('cards', () => {
         expect(within(cards[0]).queryByText('Body')).toBeNull();
         const line = cards[0].firstElementChild as HTMLElement;
         expect(within(line).getByRole('checkbox', { name: t('table.selection.select_row') })).not.toBeNull();
-        expect(within(line).getByRole('button', { name: t('table.actions.open') })).not.toBeNull();
+        const open = within(line).getByRole('button', { name: t('table.actions.open') });
+        // A coarse pointer's hit areas reach 10 px past a 24 px button, so the card's buttons keep that apart.
+        expect(open.closest('.float-end')!.className.split(' ')).toContain('pointer-coarse:gap-2.5');
     });
 
     it('floats the actions on the first line and keeps the meta level with its labels, uncut by its pair (UX-037, UX-038, UX-040)', async () => {
@@ -550,9 +552,10 @@ describe('table options', () => {
         const linked = [{ ...data[0], $cells: { title: { url: 'https://partners.example/rust' } } }, data[1]];
         const table = renderTable(undefined, {}, { records: { ...records, data: linked } as unknown as Records });
         const [first, second] = within(table).getAllByRole('row').slice(1);
-        expect(within(first).getByRole('link', { name: 'Rust in production' }).getAttribute('href')).toBe(
-            'https://partners.example/rust',
-        );
+        const link = within(first).getByRole('link', { name: 'Rust in production' });
+        expect(link.getAttribute('href')).toBe('https://partners.example/rust');
+        // A line of text high, its target reaches past it, since a press beside it follows the row's own link.
+        expect([...link.classList]).toEqual(expect.arrayContaining(['relative', 'hit-area']));
         expect(first.querySelector('[data-row-link]')?.textContent).toBe('published');
         expect(second.querySelector('[data-row-link]')?.textContent).toBe('Draft: async traits');
     });

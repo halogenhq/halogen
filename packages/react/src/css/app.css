@@ -84,6 +84,11 @@
         inset: min(0px, calc((100% - var(--hit)) / 2));
     }
 
+    /* The buttons of a group touch, so no hit area reaches past them sideways: each is as wide as one itself. */
+    :where([data-slot='button-group'] > [data-slot='button']) {
+        min-width: var(--hit);
+    }
+
     /* A sidebar item's badge stays in the middle of its taller item, where the registry places it for a mouse's. */
     :where([data-sidebar='menu-badge']) {
         top: 50%;
