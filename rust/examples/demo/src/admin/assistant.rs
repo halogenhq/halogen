@@ -6,11 +6,12 @@
 use std::future::Future;
 use std::sync::LazyLock;
 
-use halogen::assistant::{
-    BoxTextProvider, ContentPart, FinishReason, Message, Role, Settings, StepEvent, StepRequest, StepResponse,
-    StepStream, TextProvider, ToolCall, ToolResult, Usage,
-};
+use halogen::assistant::Settings;
 use halogen::i18n::Catalog;
+use laravel::ai::{
+    ContentPart, FinishReason, Message, ProviderTarget, Role, StepEvent, StepRequest, StepResponse, StepStream,
+    TextProvider, ToolCall, ToolResult, custom_provider,
+};
 use laravel::stream::StreamExt;
 use serde::{Deserialize, Deserializer};
 use serde_json::Value;
@@ -96,12 +97,12 @@ pub fn screen(title: &str) -> Option<halogen::schema::Screen> {
 }
 
 /// The provider that `AI_PROVIDER` names, or else the script, as `role` asks it.
-pub async fn provider(role: crate::models::Role) -> laravel::Result<BoxTextProvider> {
+pub async fn provider(role: crate::models::Role) -> laravel::Result<ProviderTarget> {
     let named = laravel::config()
         .section::<Settings>()
         .provider()
         .map_err(laravel::Error::msg)?;
-    Ok(named.unwrap_or_else(|| BoxTextProvider::new(Scripted(role))))
+    Ok(named.unwrap_or_else(|| custom_provider(Scripted(role))))
 }
 
 /// The script, as a provider, for a user of the role that it holds.
@@ -148,12 +149,13 @@ fn answer(messages: &[Message], role: crate::models::Role) -> laravel::Result<Ve
         })
         .collect();
     if let Some(refused) = results.iter().find(|result| result.failed || result.denied) {
-        let output = serde_json::from_str::<Value>(&refused.output).ok();
+        let said = refused.output.as_text();
+        let output = serde_json::from_str::<Value>(&said).ok();
         let error = output
             .as_ref()
             .and_then(|output| output.get("message"))
             .and_then(Value::as_str)
-            .map_or_else(|| refused.output.clone(), str::to_owned);
+            .map_or_else(|| said.clone(), str::to_owned);
         return Ok(finish(SCRIPT.failed.0.message_with(&[("error", &error)]), Vec::new()));
     }
     let answered = since.iter().filter(|message| message.role == Role::Assistant).count();
@@ -162,7 +164,7 @@ fn answer(messages: &[Message], role: crate::models::Role) -> laravel::Result<Ve
     };
     let outputs: Vec<Value> = results
         .iter()
-        .map(|result| serde_json::from_str(&result.output).unwrap_or(Value::Null))
+        .map(|result| serde_json::from_str(&result.output.as_text()).unwrap_or(Value::Null))
         .collect();
     // Each step numbers its calls from 0 again, as some endpoints do: the panel names the calls itself.
     let calls = step
@@ -174,6 +176,7 @@ fn answer(messages: &[Message], role: crate::models::Role) -> laravel::Result<Ve
                 id: format!("call_{index}"),
                 name: call.tool.clone(),
                 arguments: resolved(&call.input, &outputs)?,
+                result_id: None,
             })
         })
         .collect::<laravel::Result<_>>()?;
@@ -300,10 +303,12 @@ fn finish(text: String, calls: Vec<ToolCall>) -> Vec<StepEvent> {
     if !text.is_empty() {
         let half = words.len().div_ceil(2);
         events.push(StepEvent::TextDelta {
+            id: "text".to_owned(),
             delta: words[..half].join(" "),
         });
         if half < words.len() {
             events.push(StepEvent::TextDelta {
+                id: "text".to_owned(),
                 delta: format!(" {}", words[half..].join(" ")),
             });
         }
@@ -318,8 +323,7 @@ fn finish(text: String, calls: Vec<ToolCall>) -> Vec<StepEvent> {
         text,
         tool_calls: calls,
         finish_reason,
-        usage: Usage::default(),
-        replay_blocks: Vec::new(),
+        ..StepResponse::default()
     }));
     events
 }
@@ -335,7 +339,7 @@ mod tests {
         events
             .iter()
             .filter_map(|event| match event {
-                StepEvent::TextDelta { delta } => Some(delta.as_str()),
+                StepEvent::TextDelta { delta, .. } => Some(delta.as_str()),
                 _ => None,
             })
             .collect()
@@ -384,11 +388,16 @@ mod tests {
                 content: vec![ContentPart::ToolResult(ToolResult {
                     id: "call_0".to_owned(),
                     name: "list-records".to_owned(),
-                    output: json!({ "error": "forbidden", "message": "Only moderators approve comments." }).to_string(),
+                    arguments: json!({}),
+                    output: json!({ "error": "forbidden", "message": "Only moderators approve comments." })
+                        .to_string()
+                        .into(),
+                    result_id: None,
                     failed: true,
                     denied: false,
                 })],
                 replay_blocks: Vec::new(),
+                replay_provider: None,
             },
         ];
         assert_eq!(

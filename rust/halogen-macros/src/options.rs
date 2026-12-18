@@ -136,17 +136,19 @@ pub(crate) fn expand_description(item: TokenStream) -> syn::Result<TokenStream> 
                 .attrs
                 .iter()
                 .find(|attribute| attribute.path().is_ident("description"))
-                .map(|attribute| attribute.parse_args::<LitStr>())
+                .map(|attribute| attribute.parse_args::<Expr>())
                 .transpose()?;
             Ok(match description {
-                Some(text) => quote!(Self::#ident => ::core::option::Option::Some(::std::string::String::from(#text)),),
+                Some(text) => {
+                    quote!(Self::#ident => ::core::option::Option::Some(::halogen::i18n::Label::from(#text)),)
+                }
                 None => quote!(Self::#ident => ::core::option::Option::None,),
             })
         })
         .collect::<syn::Result<Vec<_>>>()?;
     Ok(quote! {
         impl #impl_generics ::halogen::HasDescription for #name #type_generics #where_clause {
-            fn description(&self) -> ::core::option::Option<::std::string::String> {
+            fn description(&self) -> ::core::option::Option<::halogen::i18n::Label> {
                 match self {
                     #(#arms)*
                 }

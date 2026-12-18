@@ -73,9 +73,9 @@ A provider is a type that implements [`assistant.TextProvider`](https://pkg.go.d
 | `assistant.Usage` | The tokens so far, each time the provider counts them |
 | `assistant.StepResponse` | The step's text, calls, reason, tokens and the provider's own blocks, last |
 
-This one wraps the Anthropic provider and logs each step's tokens:
+This one answers every message with a notice while the store renews its contract with its provider:
 
-::include[../../../go/examples/shop/docs/integrations/providers/metered/provider.go#integrations/providers/metered-provider]{meta='title="admin/assistant.go"'}
+::include[../../../go/examples/shop/docs/integrations/providers/paused/provider.go#integrations/providers/provider-of-your-own]{meta='title="admin/assistant.go"'}
 
 A provider keeps no state between steps: the assistant holds the conversation and runs the tools. It yields an error before its first event when the provider refuses the request, and an error in the stream ends the step. Its errors never show the key. A call's arguments that aren't JSON don't end the step: the call carries their text as a JSON string, and the model reads what was wrong with it.
 

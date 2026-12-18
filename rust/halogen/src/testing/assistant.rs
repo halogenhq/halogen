@@ -4,6 +4,9 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use laravel::Application;
+use laravel::ai::{
+    FinishReason, StepEvent, StepRequest, StepResponse, StepStream, TextProvider, ToolCall, Usage, custom_provider,
+};
 use laravel::http::StatusCode;
 use laravel::testing::{MakesHttpRequests, TestRequest, TestResponse};
 use serde::Serialize;
@@ -13,10 +16,7 @@ use tokio::sync::Notify;
 use super::{PassesMultiFactorChallenges, TestPanel};
 use crate::ai::Tool;
 use crate::assistant::transcript::Transcript;
-use crate::assistant::{
-    Answering, BoxTextProvider, FinishReason, StepEvent, StepRequest, StepResponse, StepStream, TextProvider, ToolCall,
-    Usage,
-};
+use crate::assistant::{Answering, Provider};
 use crate::resource::key_segment;
 use crate::schema::{
     ConversationPart, MessageChunk, MessageStatus, SharedContext, SharedForm, SharedList, SharedRecord,
@@ -36,7 +36,9 @@ pub trait FakesAssistant {
 impl FakesAssistant for Application {
     fn fake_assistant(&self) -> FakeAssistant {
         let script = Arc::new(Script::default());
-        self.swap(Answering(Some(BoxTextProvider::new(Scripted(Arc::clone(&script))))));
+        self.swap(Answering(Some(Provider::new(custom_provider(Scripted(Arc::clone(
+            &script,
+        )))))));
         FakeAssistant {
             script: Arc::clone(&script),
             _strays: Arc::new(Strays(script)),
@@ -150,9 +152,14 @@ pub struct SentStep {
 
 impl SentStep {
     fn of(request: &StepRequest) -> Self {
+        let sent = json!({
+            "instructions": request.instructions,
+            "messages": request.messages,
+            "tools": request.tools,
+        });
         Self {
             request: request.clone(),
-            text: serde_json::to_string(request).unwrap_or_default(),
+            text: sent.to_string(),
         }
     }
 
@@ -212,7 +219,7 @@ impl Reply {
         }
     }
 
-    /// The tokens that the step read and wrote, for the budget.
+    /// The tokens that the step read and wrote, for the budget, which count once it ends.
     #[must_use]
     pub fn usage(mut self, input: u64, output: u64) -> Self {
         self.usage = Usage {
@@ -255,6 +262,7 @@ impl TextProvider for Scripted {
                 id: format!("call_{index}"),
                 name,
                 arguments,
+                result_id: None,
             })
             .collect();
         let response = StepResponse {
@@ -266,18 +274,15 @@ impl TextProvider for Scripted {
                 FinishReason::ToolCalls
             },
             usage: reply.usage,
-            replay_blocks: Vec::new(),
+            provider: request.provider.clone(),
+            model: request.model.clone(),
+            ..StepResponse::default()
         };
         let held = reply.held;
         let text = reply.text;
-        let usage = reply.usage;
         Ok(Box::pin(laravel::stream::stream! {
             if !text.is_empty() {
-                yield laravel::Result::Ok(StepEvent::TextDelta { delta: text });
-            }
-            // The tokens count before the step ends, as a provider counts them while it writes.
-            if usage != Usage::default() {
-                yield laravel::Result::Ok(StepEvent::Usage(usage));
+                yield laravel::Result::Ok(StepEvent::TextDelta { id: "text".to_owned(), delta: text });
             }
             if held {
                 script.released.notified().await;

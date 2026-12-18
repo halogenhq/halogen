@@ -3,8 +3,10 @@ package form
 import (
 	"context"
 	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
+	"maps"
 
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/schema"
@@ -19,8 +21,59 @@ type Action interface {
 	BindFormAction(probe *bind.Probe) (bind.FormAction, error)
 }
 
-func bindActions(probe *bind.Probe, column string, actions []Action) ([]schema.FormAction, error) {
+// actionWords word, by name, the texts of the form actions that a catalog
+// gives, in each request's locale.
+type actionWords map[string]func(ctx context.Context, action *schema.Action)
+
+func (w actionWords) add(action bind.FormAction) actionWords {
+	if action.Words == nil {
+		return w
+	}
+	if w == nil {
+		w = actionWords{}
+	}
+	w[action.Schema.Name] = action.Words
+
+	return w
+}
+
+// in returns actions as the request on ctx reads them.
+func (w actionWords) in(ctx context.Context, actions []schema.FormAction) []schema.FormAction {
+	worded := make([]schema.FormAction, len(actions))
+	for i, action := range actions {
+		worded[i] = w.word(ctx, action)
+	}
+
+	return worded
+}
+
+// word returns action as the request on ctx reads it.
+func (w actionWords) word(ctx context.Context, action schema.FormAction) schema.FormAction {
+	if word, ok := w[action.Name]; ok {
+		word(ctx, &action.Action)
+	}
+
+	return action
+}
+
+// mark words the actions that component holds in props, by prop, in each
+// request's locale.
+func (w actionWords) mark(component *schema.Component, outer visibility, props map[string]func(ctx context.Context) any) {
+	if len(w) == 0 || outer.adjusting == nil {
+		return
+	}
+	outer.adjusting.mark(component, bind.Adjustment{Props: func(ctx context.Context) (map[string]any, error) {
+		worded := make(map[string]any, len(props))
+		for prop, actions := range props {
+			worded[prop] = actions(ctx)
+		}
+		return worded, nil
+	}})
+}
+
+func bindActions(probe *bind.Probe, column string, actions []Action) ([]schema.FormAction, actionWords, error) {
 	var bound []schema.FormAction
+	var words actionWords
 	var problems []error
 	for i, action := range actions {
 		form, err := action.BindFormAction(probe)
@@ -35,9 +88,10 @@ func bindActions(probe *bind.Probe, column string, actions []Action) ([]schema.F
 		form.Field = column
 		probe.AddFormAction(form)
 		bound = append(bound, form.Schema)
+		words = words.add(form)
 	}
 
-	return bound, errors.Join(problems...)
+	return bound, words, errors.Join(problems...)
 }
 
 // Actions is a row of actions among a form's components.
@@ -59,7 +113,7 @@ func NewActions(actions ...Action) *Actions {
 
 func (a *Actions) bindWithin(probe *bind.Probe, outer visibility) (schema.Component, []bind.Input, error) {
 	shown, err := a.visibility(probe, outer, "the row of actions")
-	actions, actionsErr := bindActions(probe, "", a.actions)
+	actions, words, actionsErr := bindActions(probe, "", a.actions)
 	component := schema.Component{Component: "Actions", Props: map[string]jsontext.Value{}}
 	componentErr := setProps(&component, map[string]any{
 		"actions":     actions,
@@ -70,6 +124,9 @@ func (a *Actions) bindWithin(probe *bind.Probe, outer visibility) (schema.Compon
 		"visibleWhen": shown.visibleWhen,
 		"hiddenWhen":  shown.hiddenWhen,
 	})
+	words.mark(&component, outer, map[string]func(ctx context.Context) any{
+		"actions": func(ctx context.Context) any { return words.in(ctx, actions) },
+	})
 
 	return component, nil, errors.Join(err, actionsErr, componentErr)
 }
@@ -78,6 +135,9 @@ type fieldActions struct {
 	hint   []Action
 	prefix []Action
 	suffix []Action
+	// The bound actions' words, which the field's props read in each
+	// request's locale.
+	words actionWords
 }
 
 // HintAction adds an action next to the field's hint, such as one that
@@ -88,20 +148,58 @@ func (f *field[F]) HintAction(action Action) F {
 	return f.self
 }
 
-func (a fieldActions) apply(probe *bind.Probe, column string, base *schema.FieldBase) error {
+func (a *fieldActions) apply(probe *bind.Probe, column string, base *schema.FieldBase) error {
 	var problems []error
-	var err error
-	if base.HintActions, err = bindActions(probe, column, a.hint); err != nil {
-		problems = append(problems, fmt.Errorf("%s's hint actions: %w", column, err))
-	}
-	if base.PrefixActions, err = bindActions(probe, column, a.prefix); err != nil {
-		problems = append(problems, fmt.Errorf("%s's prefix actions: %w", column, err))
-	}
-	if base.SuffixActions, err = bindActions(probe, column, a.suffix); err != nil {
-		problems = append(problems, fmt.Errorf("%s's suffix actions: %w", column, err))
+	a.words = nil
+	for _, place := range []struct {
+		what    string
+		actions []Action
+		bound   *[]schema.FormAction
+	}{
+		{"hint", a.hint, &base.HintActions},
+		{"prefix", a.prefix, &base.PrefixActions},
+		{"suffix", a.suffix, &base.SuffixActions},
+	} {
+		bound, words, err := bindActions(probe, column, place.actions)
+		if err != nil {
+			problems = append(problems, fmt.Errorf("%s's %s actions: %w", column, place.what, err))
+		}
+		*place.bound = bound
+		if len(words) > 0 && a.words == nil {
+			a.words = actionWords{}
+		}
+		maps.Copy(a.words, words)
 	}
 
 	return errors.Join(problems...)
+}
+
+// props returns the field's actions as each request reads them, from those
+// of component, or nil when no catalog words any.
+func (a *fieldActions) props(component *schema.Component) (func(ctx context.Context) map[string]any, error) {
+	if len(a.words) == 0 {
+		return nil, nil
+	}
+	lists := map[string][]schema.FormAction{}
+	for _, prop := range []string{"hintActions", "prefixActions", "suffixActions"} {
+		if len(component.Props[prop]) == 0 {
+			continue
+		}
+		var actions []schema.FormAction
+		if err := json.Unmarshal(component.Props[prop], &actions); err != nil {
+			return nil, err
+		}
+		lists[prop] = actions
+	}
+	words := a.words
+
+	return func(ctx context.Context) map[string]any {
+		worded := make(map[string]any, len(lists))
+		for prop, actions := range lists {
+			worded[prop] = words.in(ctx, actions)
+		}
+		return worded
+	}, nil
 }
 
 // BindState runs run on a form's state on operation's page, values by column

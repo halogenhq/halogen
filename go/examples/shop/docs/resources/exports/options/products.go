@@ -4,6 +4,8 @@ package admin
 
 //#region resources/exports/9
 import (
+	"context"
+
 	"go.laravel.com/numeric"
 
 	"halogenhq.dev/halogen/export"
@@ -33,7 +35,7 @@ func Products() *Resource[models.Product] {
 		RecordTitleAttribute(func(p *models.Product) *string { return &p.Name }).
 		Export(func(p *models.Product) *export.Exporter {
 			return export.New(
-				export.NewColumn(&p.Price).StateOptionsFunc(func(p *models.Product, options PriceListOptions) any {
+				export.NewColumn(&p.Price).StateOptionsFunc(func(_ context.Context, p *models.Product, options PriceListOptions) any {
 					return p.Price.Mul(numeric.FromInt(int64(100-options.Discount))).Div(numeric.FromInt(100), 2)
 				}),
 			).Options(func(in *PriceListOptions) []form.Component {

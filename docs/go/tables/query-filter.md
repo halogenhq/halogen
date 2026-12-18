@@ -45,7 +45,7 @@ laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel'
 | [Switch control](#toggle) | `Toggle` | Nothing | Shows a switch rather than a checkbox. |
 | [Default value](#default) | `Default` | Nothing | Turns the filter on while the URL sets no filter. |
 | [Filter form](#schema) | `table.NewFormQueryFilter[I]` | `name string, build func(i *I) *form.Form` | Asks for the filter's value with a form over the input `I`. |
-| [Filter indicators](#indicators_with) | `IndicatorsFunc` | `func(input *I) []*table.Indicator` | The chips that say what a form's input keeps. |
+| [Filter indicators](#indicators_with) | `IndicatorsFunc` | `func(ctx context.Context, input *I) []*table.Indicator` | The chips that say what a form's input keeps. |
 
 `Label` names either filter, in words or with a catalog's label that reads in the request's locale, and `AlwaysVisible` keeps it shown. [Filter basics](filter-basics.md) covers what every filter shares.
 
@@ -81,7 +81,7 @@ A form filter is neither a checkbox nor on by default, so `NewFormQueryFilter` o
 
 ### Filter indicators [#indicators_with]
 
-`IndicatorsFunc` takes a function over the filter's input and returns the chips above the list. `table.NewIndicator(label)` makes a chip that the user can't remove on its own. `Removing(&input.Min)` lets the user clear that field alone and keeps the others, so the **From** chip clears the lower bound and the upper chip its own. `Removable` clears the whole filter. Without indicators, the filter's chip says its label.
+`IndicatorsFunc` takes a function over the request's context and the filter's input, and returns the chips above the list. `table.NewIndicator(label)` makes a chip that the user can't remove on its own. `Removing(&input.Min)` lets the user clear that field alone and keeps the others, so the **From** chip clears the lower bound and the upper chip its own. `Removable` clears the whole filter. Without indicators, the filter's chip says its label.
 
 [`FormQueryFilter.IndicatorsFunc` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/table#FormQueryFilter.IndicatorsFunc)
 
