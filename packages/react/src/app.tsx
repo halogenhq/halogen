@@ -14,7 +14,7 @@ import {
     translator,
     type SharedProps,
 } from '@halogenhq/core';
-import { defineHalogenElement, loadAssetModules, registeredElement } from '@halogenhq/core/registry';
+import { defineHalogenElement, loadAssetModules, modulesOf, registeredElement } from '@halogenhq/core/registry';
 import type { Page, SharedPageProps } from '@inertiajs/core';
 import { createInertiaApp, router } from '@inertiajs/react';
 import { needsHeadingProps, renderHooksOn } from '@/components/render-hook';
@@ -81,12 +81,12 @@ void createInertiaApp({
             keepPageIconNodes(page.props);
         }
         const layout = layoutOf(name, page);
-        // The host's components and pages render in the panel's layout, whose pages wait for its asset modules, and in
-        // the login pages' only through the render hooks that guests get.
+        // The host's components and pages render in the panel's layout, whose pages wait for the asset modules that
+        // they show, and in the login pages' only through the render hooks that guests get.
         const hasModules = layout === 'app' || (layout === 'auth' && !!page?.props.panel?.renderHooks?.length);
         // Heading hooks paint with the heading even when their props arrive on a partial reload.
         const modules = hasModules
-            ? loadAssetModules(page?.props.panel?.assetModules ?? []).then(() =>
+            ? loadAssetModules(page ? modulesOf(page) : []).then(() =>
                   Promise.all(
                       (page ? renderHooksOn(page) : [])
                           .filter((item) => item.propsKey == null || needsHeadingProps(item))

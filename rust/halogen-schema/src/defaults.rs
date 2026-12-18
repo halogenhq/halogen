@@ -162,6 +162,7 @@ fn checked() -> Vec<Checked> {
         ActivityPage,
         AiAccess,
         AspectRatio,
+        AssetModule,
         Breadcrumb,
         Builder,
         BuilderBlock,

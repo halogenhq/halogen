@@ -12,7 +12,7 @@ use crate::http::middleware::{appearance, is_dark, is_held, request_user};
 use crate::macro_support::boxed;
 use crate::panel::AnyPanel;
 use crate::panel::attribute;
-use crate::plugin::Versioned;
+use crate::plugin::{Shown, Stylesheet, Versioned};
 use crate::{Admin, AssetModule, Panel, PanelId, PanelUser, i18n, icon_nodes, navigation, render_hook, schema};
 
 // What the root view writes before the app runs: the document's direction, and the words of its shell.
@@ -52,6 +52,7 @@ impl<U: PanelUser, P: PanelId> inertia::Middleware for HandleInertiaRequests<U, 
         let class = if is_dark() { "h-full dark" } else { "h-full" };
         let url = |file| Html::raw(attribute(&renderer.url(file)));
         let chunks = renderer.chunks(&page.page().component);
+        let shown = Shown::of(&page.page().component, &page.page().props);
         // Beside the bundle, since the app renders no page before it has the messages.
         let preloads: Vec<String> = std::iter::once(self.0.catalog_url()).chain(chunks.preloads).collect();
         SHELL_MESSAGES
@@ -61,12 +62,12 @@ impl<U: PanelUser, P: PanelId> inertia::Middleware for HandleInertiaRequests<U, 
             })
             .with_html("class", Html::raw(class))
             .with_html("fonts", url("fonts.css"))
-            .with_html("stylesheet", self.stylesheets(&renderer))
+            .with_html("stylesheet", self.stylesheets(&renderer, &shown))
             .with_html("branding", self.0.branding.head(&self.0.path, is_dark()))
             .with_html("appearance", Html::raw(appearance()))
             .with_html(
                 "asset_modules",
-                crate::plugin::head(&self.versioned_modules(), &renderer),
+                crate::plugin::head(&self.versioned_modules(&shown), &renderer),
             )
             // The markup that the server rendered stands where the shell would.
             .with_html(
@@ -178,13 +179,8 @@ impl<U: PanelUser, P: PanelId> HandleInertiaRequests<U, P> {
         }
         if self.0.loaded_modules().next().is_some() {
             let shell = self.0.clone();
-            let urls = async move || {
-                shell
-                    .loaded_modules()
-                    .map(AssetModule::versioned_url)
-                    .collect::<Vec<_>>()
-            };
-            panel = panel.with("assetModules", inertia::lazy(urls));
+            let modules = async move || shell.loaded_modules().map(AssetModule::to_schema).collect::<Vec<_>>();
+            panel = panel.with("assetModules", inertia::lazy(modules));
         }
         if !render_hooks.is_empty() {
             panel = panel.with("renderHooks", render_hooks);
@@ -327,14 +323,38 @@ impl<U: PanelUser, P: PanelId> HandleInertiaRequests<U, P> {
             .collect()
     }
 
-    fn stylesheets(&self, renderer: &crate::renderer::PanelRenderer) -> Html {
+    // The renderer links the stylesheets of a module that a later page loads before the meta, so that the panel's own
+    // still win.
+    fn stylesheets(&self, renderer: &crate::renderer::PanelRenderer, shown: &Shown) -> Html {
         let mut links = self.0.branding.stylesheet(renderer).as_str().to_owned();
-        links.push_str(&crate::plugin::stylesheet_links(&self.0.stylesheets()));
+        let modules: Vec<_> = self
+            .0
+            .loaded_modules()
+            .filter(|module| module.loads_on(shown))
+            .flat_map(|module| module.stylesheets.iter().cloned())
+            .collect();
+        links.push_str(&crate::plugin::stylesheet_links(&modules));
+        if self.0.loaded_modules().any(AssetModule::is_on_demand) {
+            links.push_str(r#"<meta name="halogen-module-stylesheets" content="">"#);
+        }
+        let linked: Vec<String> = modules.iter().map(Stylesheet::href).collect();
+        let own: Vec<_> = self
+            .0
+            .assets
+            .stylesheets
+            .iter()
+            .filter(|stylesheet| !linked.contains(&stylesheet.href()))
+            .cloned()
+            .collect();
+        links.push_str(&crate::plugin::stylesheet_links(&own));
         Html::raw(links)
     }
 
-    fn versioned_modules(&self) -> Vec<Versioned> {
-        self.0.loaded_modules().map(AssetModule::versioned).collect()
+    fn versioned_modules(&self, shown: &Shown) -> Vec<(Versioned, bool)> {
+        self.0
+            .loaded_modules()
+            .map(|module| (module.versioned(), module.loads_on(shown)))
+            .collect()
     }
 
     fn with_tenant(&self, panel: Props, member: Option<U>) -> Props {

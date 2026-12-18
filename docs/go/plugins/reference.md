@@ -277,11 +277,13 @@ A fixed route answers before a resource's slug. Each handler authorizes its own 
 
 ## Asset modules
 
-A plugin's components come from its own modules, which `Register` adds with `AssetModules`. The panel loads the plugin's modules for its renderer, and the plugin's custom-element modules only when the plugin has no module for that renderer. One component can then ship as a React component and as a custom element under one name. Two modules that a page loads and that list one name fail the boot. [Targets](../extending/asset-modules.md#targets) shows a plugin with both kinds.
+A plugin's components come from its own modules, which `Register` adds with `AssetModules`. The panel takes the plugin's modules for its renderer, and the plugin's custom-element modules only when the plugin has no module for that renderer. One component can then ship as a React component and as a custom element under one name. Two of the panel's modules that list one name fail the boot. [Targets](../extending/asset-modules.md#targets) shows a plugin with both kinds.
+
+A plugin's module that lists `Components` or `Pages` loads with the pages that show one of them, such as the forms that hold its field or the pages that its render hook names. The icons and editor extensions that such a module registers are there on those pages alone. Register them in a module of their own that lists no components or pages, which loads with every page. [Loading and versions](../extending/asset-modules.md#loading-and-versions) lists which pages load each module.
 
 ## Stylesheets
 
-`AssetModule.Stylesheets` links a loaded module's CSS after the panel's stylesheet, and `Panel.Stylesheet` links CSS of its own after the modules'. The page links each URL once, however many modules list it.
+`AssetModule.Stylesheets` links a module's CSS after the panel's stylesheet, on the pages that load the module, and `Panel.Stylesheet` links CSS of its own after the modules', on every page, so the application's rules win over the plugin's. The page links each URL once, however many modules list it.
 
 The boot checks a local file, and the page loads it at its content's hash. A URL on another origin needs the policy's `style-src` to allow it, which the plugin adds with `ContentSecurityPolicy(halogen.DirectiveStyleSrc, …)`. A plugin compiles its stylesheet on `@halogenhq/core/plugin.css` with the Tailwind CLI, as [Styling a plugin](../extending/asset-modules.md#styling-a-plugin) shows.
 

@@ -1,5 +1,7 @@
 import { isBuiltinName } from './components';
+import type { AssetModule, RenderHookComponent } from './contract.gen';
 import type { Translator } from './i18n';
+import { placeOf, renderHooksAt } from './render-hooks';
 
 // `@halogenhq/core/registry`: the host's components, pages and icons, by the names that the server's custom classes
 // give them. The page's import map resolves it to the panel's own copy, so that the host's asset modules fill the
@@ -124,33 +126,101 @@ export function defineHalogenElement(name: string): Promise<string | undefined> 
 }
 
 const loaded = new Map<string, Promise<void>>();
+const settled = new Set<string>();
 const failed = new Set<string>();
 
-// Imports each module once. One that fails to load is reported, and its components and pages render as missing
-// (`describeMissing`), so that the rest of the panel works.
-export function loadAssetModules(urls: string[]): Promise<void> {
-    return Promise.all(
-        urls.map((url) => {
-            let module = loaded.get(url);
-            if (!module) {
-                module = import(/* @vite-ignore */ url).then(
-                    () => undefined,
-                    (error: unknown) => {
-                        failed.add(url);
-                        console.error('halogen: an asset module failed to load:', url, error);
-                    },
-                );
-                loaded.set(url, module);
-            }
-            return module;
-        }),
-    ).then(() => undefined);
+const lists = (module: AssetModule) => !!(module.components?.length || module.pages?.length);
+
+// Every `component` that `value` names: a field's, a column's, a widget's and the others'. A built-in's name is no
+// module's.
+function namedComponents(value: unknown, found: Set<string>) {
+    if (Array.isArray(value)) {
+        for (const item of value) namedComponents(item, found);
+    } else if (value !== null && typeof value === 'object') {
+        const { component } = value as { component?: unknown };
+        if (typeof component === 'string') found.add(component);
+        for (const item of Object.values(value)) namedComponents(item, found);
+    }
+}
+
+// The asset modules that `page` waits for: each that lists nothing, and each that lists the page's component or a
+// component that it shows, in its props or in one of the render hooks on it. The shared `panel` names every render
+// hook, so only the hooks that the page shows count. A component that a later response brings waits for its own
+// module (`moduleLoading`).
+export function modulesOf(page: { component: string; props: object }): AssetModule[] {
+    const { panel, ...props } = page.props as {
+        panel?: { assetModules?: AssetModule[]; renderHooks?: RenderHookComponent[] };
+    };
+    const modules = panel?.assetModules ?? [];
+    if (!modules.some(lists)) return modules;
+    const shown = new Set(renderHooksAt(panel?.renderHooks, placeOf(page)).map((item) => item.component));
+    namedComponents(props, shown);
+    return modules.filter(
+        (module) =>
+            !lists(module) ||
+            module.pages?.includes(page.component) ||
+            module.components?.some((name) => shown.has(name)),
+    );
+}
+
+// A module's stylesheets go where the server writes them, before the panel's own, so that the host's rules win.
+function linkStylesheet(href: string): Promise<void> {
+    const links = document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]');
+    if ([...links].some((link) => link.getAttribute('href') === href)) return Promise.resolve();
+    const link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = href;
+    const loading = new Promise<void>((resolve) => {
+        link.addEventListener('load', () => resolve());
+        link.addEventListener('error', () => {
+            console.error("halogen: an asset module's stylesheet failed to load:", href);
+            resolve();
+        });
+    });
+    const place = document.querySelector('meta[name="halogen-module-stylesheets"]');
+    if (place) place.before(link);
+    else document.head.append(link);
+    return loading;
+}
+
+function loadModule({ url, stylesheets = [] }: AssetModule): Promise<void> {
+    let module = loaded.get(url);
+    if (!module) {
+        module = Promise.all([
+            import(/* @vite-ignore */ url).then(
+                () => undefined,
+                (error: unknown) => {
+                    failed.add(url);
+                    console.error('halogen: an asset module failed to load:', url, error);
+                },
+            ),
+            ...stylesheets.map(linkStylesheet),
+        ]).then(() => void settled.add(url));
+        loaded.set(url, module);
+    }
+    return module;
+}
+
+// Imports each module once, with its stylesheets. One that fails to load is reported, and its components and pages
+// render as missing (`describeMissing`), so that the rest of the panel works.
+export function loadAssetModules(modules: AssetModule[]): Promise<void> {
+    return Promise.all(modules.map(loadModule)).then(() => undefined);
+}
+
+// The load of the module that lists `name` and hasn't loaded yet, as when a partial reload brings a component that the
+// page didn't show. The same promise answers every call, so a renderer may suspend on it.
+export function moduleLoading(name: string, modules: AssetModule[]): Promise<void> | undefined {
+    const module = modules.find(
+        (module) => !settled.has(module.url) && (module.components?.includes(name) || module.pages?.includes(name)),
+    );
+    return module && loadModule(module);
 }
 
 // What the notice or the error page in the place of the host's component says. `isBroken` means that its own code
 // failed to load.
-export function describeMissing(t: Translator, name: string, urls: string[], isBroken = false): string {
+export function describeMissing(t: Translator, name: string, modules: AssetModule[], isBroken = false): string {
     if (isBroken) return t('errors.descriptions.component_failed', { component: name });
+    const urls = modules.map((module) => module.url);
     const broken = urls.filter((url) => failed.has(url));
     if (broken.length) return t('errors.descriptions.module_failed', { component: name, module: broken.join(', ') });
     if (urls.length) return t('errors.descriptions.unregistered', { component: name, module: urls.join(', ') });
