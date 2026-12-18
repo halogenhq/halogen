@@ -2790,7 +2790,7 @@ dependencies = [
 [[package]]
 name = "halogen-tags"
 version = "0.1.0"
-source = "git+https://github.com/halogenhq/halogen-tags?branch=main#5e3b66cc87bb4d729319ff397e82eed374246ce0"
+source = "git+https://github.com/halogenhq/halogen-tags?branch=main#dde4b9824acc4c7d9be1ec90293ecf49f7ec8e12"
 dependencies = [
  "halogen",
  "laravel-rust",

@@ -8,7 +8,7 @@ require (
 	github.com/halogenhq/halogen-media-library/go v0.0.0-20261218125536-fc5bc39095ca
 	github.com/halogenhq/halogen-operations/go v0.0.0-20261218123459-c9874ecdb749
 	github.com/halogenhq/halogen-settings/go v0.0.0-20261217112739-eb0042538df8
-	github.com/halogenhq/halogen-tags/go v0.0.0-20261218133854-5e3b66cc87bb
+	github.com/halogenhq/halogen-tags/go v0.0.0-20261218164538-dde4b9824acc
 	github.com/halogenhq/halogen-translatable/go v0.0.0-20261218030916-75a110872a16
 	github.com/pquerna/otp v1.5.0
 	github.com/reearth/ygo v1.60.0
