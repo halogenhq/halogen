@@ -15,7 +15,7 @@ test('a role change waits for the admin to confirm it is them, then resumes', as
     // The login document may have reached network idle before the dashboard's deferred requests even started.
     // Let the moderation queue arrive before a full navigation can interrupt it while it holds the session.
     const queue = page.getByRole('region', { name: 'Pending comments' });
-    await queue.getByRole('combobox', { name: 'Status' }).first().waitFor();
+    await queue.getByRole('cell', { name: 'Pending', exact: true }).first().waitFor();
     await page.goto('/admin/forge/staff?search=An%20Pham');
 
     await row.getByRole('button', { name: 'Open actions' }).click();

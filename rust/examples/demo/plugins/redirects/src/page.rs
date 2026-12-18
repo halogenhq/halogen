@@ -1,31 +1,38 @@
-use halogen::action::{PageAction, PageActions};
 use halogen::entries::TextEntry;
 use halogen::form::{Form, TextInput};
-use halogen::{Action, ActionDefinition, ActionResult, Icon, Input, Notification, Status};
-use laravel::auth::Access;
+use halogen::{ActionResult, Icon, Input, Notification, Status};
 use serde::{Deserialize, Serialize};
 
 use crate::{Redirect, RedirectPolicy, RedirectsConfig, RedirectsUser};
 
-/// What the Check a link page shows of the website's links.
+/// What the Check a link page shows of the website's links, with the link that its form checks.
 #[derive(Input, Serialize, Deserialize)]
 pub struct LinksOverview {
+    /// The link as the reader sent it.
+    pub link: String,
     /// Where the website serves a post, as `/posts/{slug}`.
     pub post_links: String,
     pub kept: u64,
 }
 
-/// Where a link leads, for the staff who answer a reader whose link no longer works: the header's
-/// Check a link takes the link as the reader pasted it.
+/// Where a link leads, for the staff who answer a reader whose link no longer works: the form takes
+/// the link as the reader pasted it, and Check says where it leads. Checking changes nothing, so the
+/// activity log leaves it out.
 #[halogen::page(
     slug = "check-link",
     title = "Check a link",
     policy = RedirectPolicy::view_any,
-    navigation_icon = Icon::Search
+    navigation_icon = Icon::Search,
+    without_activity_log
 )]
 impl<U: RedirectsUser> halogen::Page for CheckLinkPage<U> {
     fn components(form: Form<LinksOverview>) -> Form<LinksOverview> {
         form.components((
+            TextInput::new(LinksOverview::link)
+                .label("Link")
+                .required()
+                .max_length(2048)
+                .helper_text("Paste the link that the reader sent, such as https://theforge.example/posts/a-headline."),
             TextEntry::new(LinksOverview::post_links).label("Post links"),
             TextEntry::new(LinksOverview::kept).label("Old links kept"),
         ))
@@ -35,66 +42,40 @@ impl<U: RedirectsUser> halogen::Page for CheckLinkPage<U> {
         let config = laravel::config();
         let post_path = &config.section::<RedirectsConfig>().post_path;
         Ok(Some(LinksOverview {
+            link: String::new(),
             post_links: format!("{post_path}{{slug}}"),
             kept: Redirect::query().count().await?,
         }))
     }
 
-    fn header_actions(actions: PageActions<Self>) -> PageActions<Self> {
-        actions.add::<CheckLink>()
+    async fn submit(_user: &U, checked: LinksOverview) -> laravel::Result<ActionResult> {
+        Ok(ActionResult::notify(where_it_leads(&checked.link).await?))
+    }
+
+    fn submit_label(_user: &U, _data: Option<&LinksOverview>) -> Option<String> {
+        Some("Check".to_owned())
     }
 }
 
-/// The link that [`CheckLink`] checks.
-#[derive(Input, Serialize, Deserialize)]
-pub struct CheckLinkInput {
-    pub link: String,
-}
-
-/// Tells where a link of the website leads, whether the reader pasted it whole, with its query
-/// string, or only its path.
-#[derive(Action)]
-pub struct CheckLink;
-
-impl<U: RedirectsUser> PageAction<CheckLinkPage<U>> for CheckLink {
-    type Input = CheckLinkInput;
-
-    fn definition(definition: ActionDefinition<(), CheckLinkInput>) -> ActionDefinition<(), CheckLinkInput> {
-        definition
-            .label("Check a link")
-            .icon(Icon::Search)
-            .modal_description(
-                "Paste the link that the reader sent, such as https://theforge.example/posts/a-headline.",
-            )
-            .modal_submit_action_label("Check")
-            .schema((TextInput::new(CheckLinkInput::link)
-                .label("Link")
-                .required()
-                .max_length(2048),))
-    }
-
-    async fn authorize(user: &U) -> laravel::Result<Access> {
-        Ok(RedirectPolicy::view_any(user))
-    }
-
-    async fn handle(_user: &U, input: CheckLinkInput) -> laravel::Result<ActionResult> {
-        let path = path_of(&input.link);
-        let redirect = Redirect::query()
-            .filter(Redirect::from_path.eq(path.as_str()))
-            .first()
-            .await?;
-        let notification = match redirect {
-            Some(redirect) => Notification::new(format!(
-                "{path} leads to {}, with a {}.",
-                redirect.to_path,
-                redirect.status.code()
-            ))
-            .status(Status::Success),
-            None => Notification::new(format!("{path} has no redirect: the website serves it as it is."))
-                .status(Status::Info),
-        };
-        Ok(ActionResult::notify(notification))
-    }
+/// Where the path of `link` leads, or that the website serves it as it is, whether the reader pasted
+/// it whole, with its query string, or only its path.
+async fn where_it_leads(link: &str) -> laravel::Result<Notification> {
+    let path = path_of(link);
+    let redirect = Redirect::query()
+        .filter(Redirect::from_path.eq(path.as_str()))
+        .first()
+        .await?;
+    Ok(match redirect {
+        Some(redirect) => Notification::new(format!(
+            "{path} leads to {}, with a {}.",
+            redirect.to_path,
+            redirect.status.code()
+        ))
+        .status(Status::Success),
+        None => {
+            Notification::new(format!("{path} has no redirect: the website serves it as it is.")).status(Status::Info)
+        }
+    })
 }
 
 /// The path of `link`, without its scheme and host, its query string and fragment, or a trailing

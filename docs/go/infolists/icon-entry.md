@@ -59,7 +59,7 @@ laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel'
 
 ### Boolean display [#boolean]
 
-`Boolean` shows true as a check in the success color and false as a cross in the danger color. Their accessible names, **Yes** and **No**, keep the meaning without relying on color:
+`Boolean` shows true as a check in the success color and false as a gray cross. Their accessible names, **Yes** and **No**, keep the meaning without relying on color:
 
 ::include[../../../go/examples/shop/docs/infolists/icon-entry/admin/products.go#infolists/icon-entry/4]{meta='title="admin/products.go"'}
 
@@ -89,7 +89,7 @@ laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel'
 
 ### False color [#false_color]
 
-`FalseColor` replaces the danger color of false, and makes the entry boolean. In a customer's addresses, every address but the primary one shows a gray cross:
+`FalseColor` sets the color of false, gray by default, and makes the entry boolean. In a customer's addresses, every address but the primary one shows a gray cross:
 
 ::include[../../../go/examples/shop/docs/infolists/icon-entry/admin/customers.go#infolists/icon-entry/7]{meta='title="admin/customers.go"'}
 

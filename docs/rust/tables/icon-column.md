@@ -109,7 +109,7 @@ Import `IconSize` from `halogen::table`. Sizes run from `ExtraSmall` (12 pixels)
 
 ### Boolean display [#boolean]
 
-On the products table, `boolean()` draws a success check for featured products and a danger cross for the rest. The shapes and accessible names distinguish the states without color.
+On the products table, `boolean()` draws a success check for featured products and a gray cross for the rest. The shapes and accessible names distinguish the states without color.
 
 ::include[../../../rust/examples/shop/docs/tables-columns/src/icon_column.rs#tables/icon-column/6]{meta='preview="A Featured column with a green check for the headphones and a red cross for the earbuds."'}
 

@@ -41,8 +41,8 @@ test('an editor creates a read token for Posts and Comments after confirming it 
     await expect(modal.getByRole('checkbox', { name: 'Ghi' })).not.toBeChecked();
     await modal.getByLabel('Tên').fill(name);
     await modal.getByRole('radio', { name: 'Tài nguyên được chọn' }).check();
-    await modal.getByRole('checkbox', { name: 'Posts' }).check();
-    await modal.getByRole('checkbox', { name: 'Comments' }).check();
+    await modal.getByRole('checkbox', { name: 'Bài viết' }).check();
+    await modal.getByRole('checkbox', { name: 'Bình luận' }).check();
     await modal.getByRole('radio', { name: '30 ngày' }).check();
     await modal.getByRole('button', { name: 'Tạo mã' }).click();
 

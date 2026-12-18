@@ -174,9 +174,9 @@ func TestThePortalsLabelsAndTitlesFollowTheWritersLanguage(t *testing.T) {
 	}
 	reader.Get("/write/forge/calendar").AssertOK().AssertProp("title", "Meetup calendar")
 
-	// The staff's panel shows the page under its own title.
+	// The staff's panel shows the page under its own title, which the editor reads in Vietnamese.
 	editor := tests.As(t, client, models.RoleEditor)
-	editor.Get("/admin/forge/calendar").AssertOK().AssertProp("title", "Calendar")
+	editor.Get("/admin/forge/calendar").AssertOK().AssertProp("title", "Lịch")
 }
 
 func TestThePortalsCalendarShowsTheMeetupsWithoutTheStaffsLinks(t *testing.T) {

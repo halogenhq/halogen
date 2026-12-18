@@ -10,6 +10,7 @@ use laravel::time::{Dates, Timestamp, ToSpan, civil};
 use serde::Serialize;
 
 use crate::admin::navigation::Desk;
+use crate::admin::newsroom::Newsroom;
 use crate::admin::resources::{MeetupResource, PostResource};
 use crate::models::{Meetup, MeetupPolicy, Post, PostPolicy, User};
 use crate::policies::AdminPolicy;
@@ -88,7 +89,7 @@ impl PanelPage for CalendarPage {
     const NAVIGATION_SORT: Option<i32> = Some(3);
 
     fn title() -> Label {
-        "Calendar".into()
+        Newsroom::CalendarTitle.into()
     }
 
     fn navigation_group() -> Option<Label> {

@@ -22,7 +22,7 @@ pub struct IconColumn {
     pub false_icon: Option<Icon>,
     /// The color of `true`. It defaults to success.
     pub true_color: Option<Color>,
-    /// The color of `false`. It defaults to danger.
+    /// The color of `false`. It defaults to gray.
     pub false_color: Option<Color>,
     /// The icons of the cells by their value, unless the column is `boolean`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]

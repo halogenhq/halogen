@@ -24,9 +24,14 @@ export function describeError(t: Translator, status: number): { title: string; d
     return { title: t(title), description: t(description) };
 }
 
-// A `403` says the policy's message and a `410` what expired, each written for the user; any other status says its own.
+// What both editions' frameworks answer a denial that gives no reason with, which the catalog words for the user.
+const UNEXPLAINED_DENIAL = 'This action is unauthorized.';
+
+// A `403` says the policy's message and a `410` what expired, each written for the user; any other status, and a denial
+// without a reason of its own, says the catalog's.
 export function errorDescription(t: Translator, { status, message }: PageError): string {
-    return (status === 403 || status === 410) && message ? message : describeError(t, status).description;
+    const explained = !!message && !(status === 403 && message === UNEXPLAINED_DENIAL);
+    return (status === 403 || status === 410) && explained ? message : describeError(t, status).description;
 }
 
 // The errors of the fields that a request sends under `name`, by the fields' own names, as an export's options'.
