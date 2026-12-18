@@ -1,4 +1,4 @@
-import { formatDate } from './format';
+import { formatDate } from './formatted-date';
 import { replacePlaceholders } from './i18n';
 import type { FormattedValue, ValueFormat } from './contract.gen';
 

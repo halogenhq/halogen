@@ -10041,7 +10041,7 @@ export type Curve = 'linear' | 'smooth' | 'step';
  */
 export type Custom = 'field' | 'entry' | 'column' | 'filter' | 'layout';
 /**
- * How a `TextColumn` shows a timestamp or a date.
+ * How a `TextColumn` or a `TextEntry` shows a timestamp, a date or a time of day.
  *
  * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
  * via the `definition` "DateFormat".
@@ -11682,7 +11682,7 @@ export interface TextFormat {
      */
     fontFamily?: FontFamily;
     /**
-     * Shows a timestamp or a date in the viewer's locale and time zone.
+     * Shows a timestamp, a date or a time of day in the viewer's locale, and a timestamp in their time zone.
      */
     format?: DateFormat;
     /**
