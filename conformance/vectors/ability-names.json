@@ -1,0 +1,22 @@
+{
+    "description": "How a backend names an ability that a panel checks, which `abilities` lists and the grant hook receives: `Owner::method`, where the owner is the type whose method it is, or the module or package of a free function, and the method is in snake_case. `rust` is what `std::any::type_name` gives of the function: each `<..>` of generic arguments is dropped, `<T as Trait>::method` is `T`'s method, and the name is the last two `::` segments. `go` is what `runtime.FuncForPC(..).Name()` gives of it: the package's path up to its last `/`, each `[..]` of type arguments, a method value's `-fm` and a pointer receiver's `(*..)` are dropped, the name is the last two `.` segments, a type is written as its words in upper camel case, an initialism as one word, and the method as its words in snake_case. A closure, an anonymous function or a function literal has no name, which `name` gives as null: Rust's `{{closure}}` segment, Go's `funcN` and the numbers after it.",
+    "cases": [
+        { "rust": "app::models::post::PostPolicy::view_fee", "go": "demo/policies.(*PostPolicy).ViewFee-fm", "name": "PostPolicy::view_fee" },
+        { "rust": "app::models::post::PostPolicy::view_fee", "go": "demo/policies.PostPolicy.ViewFee-fm", "name": "PostPolicy::view_fee" },
+        { "rust": "app::models::post::PostPolicy::update", "go": "demo/policies.PostPolicy.Update", "name": "PostPolicy::update" },
+        { "rust": "app::models::user::UserPolicy::revoke_ai_access", "go": "demo/policies.(*UserPolicy).RevokeAIAccess-fm", "name": "UserPolicy::revoke_ai_access" },
+        { "rust": "app::policies::view_fee", "go": "demo/policies.ViewFee", "name": "policies::view_fee" },
+        { "rust": "app::policies::admin::view_panel", "go": "demo/policies/admin.ViewPanel", "name": "admin::view_panel" },
+        { "rust": "app::policies::ApiKeyPolicy::view_api_keys", "go": "demo/policies.(*APIKeyPolicy).ViewAPIKeys-fm", "name": "ApiKeyPolicy::view_api_keys" },
+        { "rust": "app::policies::HttpLogPolicy::view_any", "go": "demo/policies.HTTPLogPolicy.ViewAny-fm", "name": "HttpLogPolicy::view_any" },
+        { "rust": "app::policies::BoardPolicy<app::models::user::User>::view", "go": "demo/policies.(*BoardPolicy[...]).View-fm", "name": "BoardPolicy::view" },
+        { "rust": "app::policies::is_editor<app::models::user::User>", "go": "demo/policies.IsEditor[...]", "name": "policies::is_editor" },
+        { "rust": "<app::admin::actions::PublishPost as halogen::action::RecordAction>::authorize", "go": "demo/admin/actions.PublishPost.Authorize", "name": "PublishPost::authorize" },
+        { "rust": "app::admin::pages::reports::ReportsPage::authorize", "go": "demo/admin/pages.(*ReportsPage).Authorize-fm", "name": "ReportsPage::authorize" },
+        { "rust": "halogen::activity_log::ActivityPolicy::view_any", "go": "halogenhq.dev/halogen/activitylog.(*ActivityPolicy).ViewAny-fm", "name": "ActivityPolicy::view_any" },
+        { "rust": "app::admin::resources::posts::PostResource::form::{{closure}}", "go": "demo/admin.(*PostResource).Form.func1", "name": null },
+        { "rust": "app::admin::{{closure}}", "go": "demo/admin.glob..func1", "name": null },
+        { "rust": "app::admin::register::{{closure}}::{{closure}}", "go": "demo/admin.Register.func1.2", "name": null },
+        { "rust": "app::admin::panel<app::models::user::User>::{{closure}}", "go": "demo/admin.Panel[...].func3", "name": null }
+    ]
+}

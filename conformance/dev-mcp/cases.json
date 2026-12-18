@@ -61,15 +61,15 @@
                 "replace": {
                     "/answer/panels/$contains/0/resources/$contains/0/policy": {
                         "$contains": [
-                            { "ability": "view_any", "method": "policies.ViewAnyPosts" },
-                            { "ability": "create", "method": "policies.CreatePost" },
-                            { "ability": "view", "method": "policies.ViewPost" },
-                            { "ability": "update", "method": "policies.UpdatePost" },
-                            { "ability": "delete", "method": "policies.DeletePost" }
+                            { "ability": "view_any", "method": "policies.PostPolicy.ViewAny" },
+                            { "ability": "create", "method": "policies.PostPolicy.Create" },
+                            { "ability": "view", "method": "policies.PostPolicy.View" },
+                            { "ability": "update", "method": "policies.PostPolicy.Update" },
+                            { "ability": "delete", "method": "policies.PostPolicy.Delete" }
                         ]
                     }
                 },
-                "note": "Go's policies are functions of a package, which has no `Policy` type to name."
+                "note": "Go names the function that decides as Go writes it, such as `policies.PostPolicy.ViewAny`, where Rust writes the policy method."
             }
         },
         {
@@ -233,11 +233,11 @@
                 "replace": {
                     "/answer/resource/policy": {
                         "$contains": [
-                            { "ability": "view_any", "method": "policies.ViewAnyPosts" },
-                            { "ability": "create", "method": "policies.CreatePost" },
-                            { "ability": "view", "method": "policies.ViewPost" },
-                            { "ability": "update", "method": "policies.UpdatePost" },
-                            { "ability": "delete", "method": "policies.DeletePost" }
+                            { "ability": "view_any", "method": "policies.PostPolicy.ViewAny" },
+                            { "ability": "create", "method": "policies.PostPolicy.Create" },
+                            { "ability": "view", "method": "policies.PostPolicy.View" },
+                            { "ability": "update", "method": "policies.PostPolicy.Update" },
+                            { "ability": "delete", "method": "policies.PostPolicy.Delete" }
                         ]
                     },
                     "/answer/abilities": {
@@ -246,55 +246,55 @@
                                 "component": "field",
                                 "name": "fee",
                                 "decides": "visible",
-                                "method": "policies.ViewFee"
+                                "method": "policies.PostPolicy.ViewFee"
                             },
                             {
                                 "component": "field",
                                 "name": "featured",
                                 "decides": "visible",
-                                "method": "policies.FeaturePosts"
+                                "method": "policies.PostPolicy.Feature"
                             },
                             {
                                 "component": "field",
                                 "name": "published",
                                 "decides": "editable",
-                                "method": "policies.PublishPosts"
+                                "method": "policies.PostPolicy.PublishPosts"
                             },
                             {
                                 "component": "field",
                                 "name": "category_id",
                                 "decides": "editable",
-                                "method": "policies.ViewAnyCategories"
+                                "method": "policies.CategoryPolicy.ViewAny"
                             },
                             {
                                 "component": "field",
                                 "name": "reviewer_id",
                                 "decides": "editable",
-                                "method": "policies.AssignReviewer"
+                                "method": "policies.PostPolicy.AssignReviewer"
                             },
                             {
                                 "component": "column",
                                 "name": "fee",
                                 "decides": "visible",
-                                "method": "policies.ViewFee"
+                                "method": "policies.PostPolicy.ViewFee"
                             },
                             {
                                 "component": "column",
                                 "name": "category_id",
                                 "decides": "visible",
-                                "method": "policies.ViewAnyCategories"
+                                "method": "policies.CategoryPolicy.ViewAny"
                             },
                             {
                                 "component": "entry",
                                 "name": "fee",
                                 "decides": "visible",
-                                "method": "policies.ViewFee"
+                                "method": "policies.PostPolicy.ViewFee"
                             }
                         ]
                     },
                     "/answer/jsonSchemas": "$absent"
                 },
-                "note": "Go's policies are functions of a package, which has no `Policy` type to name. Go has no JSON Schema of a resource's inputs until T70.64."
+                "note": "Go names the function that decides as Go writes it, such as `policies.PostPolicy.ViewAny`, where Rust writes the policy method. Go has no JSON Schema of a resource's inputs until T70.64."
             }
         },
         {
@@ -501,15 +501,15 @@
                 "replace": {
                     "/answer/panels/$contains/0/resources/$contains/0/policy": {
                         "$contains": [
-                            { "ability": "view_any", "method": "policies.ViewAnyPosts" },
-                            { "ability": "create", "method": "policies.CreatePost" },
-                            { "ability": "view", "method": "policies.ViewPost" },
-                            { "ability": "update", "method": "policies.UpdatePost" },
-                            { "ability": "delete", "method": "policies.DeletePost" }
+                            { "ability": "view_any", "method": "policies.PostPolicy.ViewAny" },
+                            { "ability": "create", "method": "policies.PostPolicy.Create" },
+                            { "ability": "view", "method": "policies.PostPolicy.View" },
+                            { "ability": "update", "method": "policies.PostPolicy.Update" },
+                            { "ability": "delete", "method": "policies.PostPolicy.Delete" }
                         ]
                     }
                 },
-                "note": "Go's policies are functions of a package, which has no `Policy` type to name."
+                "note": "Go names the function that decides as Go writes it, such as `policies.PostPolicy.ViewAny`, where Rust writes the policy method."
             }
         },
         {
