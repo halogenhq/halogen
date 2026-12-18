@@ -1,0 +1,80 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "An issue's preheader keeps a line in each language that readers take the newsletter in, through Spatie's laravel-translatable: an editor who reads Vietnamese opens the draft in Vietnamese, with the languages named in it, the desk's filter finds the draft whose preheader waits for its Vietnamese, the save writes the line beside the English one, and the filter then finds none.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/issues", "query": { "filter[preheader]": "vi" } },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "records": { "data": [{ "id": 6, "subject": "The year in review", "$etc": true }], "$etc": true },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/issues/6/edit" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": {
+                    "resource": {
+                        "form": {
+                            "locales": {
+                                "available": [
+                                    { "code": "en", "label": "Tiếng Anh" },
+                                    { "code": "vi", "label": "Tiếng Việt" }
+                                ],
+                                "active": "vi"
+                            },
+                            "$etc": true
+                        },
+                        "$etc": true
+                    },
+                    "record": { "id": 6, "preheader": { "en": "Our best stories of the year" }, "$etc": true },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/issues/6",
+                "inertia": true,
+                "from": "/admin/forge/issues/6/edit",
+                "json": {
+                    "subject": "The year in review",
+                    "preheader": { "en": "Our best stories of the year", "vi": "Những bài viết hay nhất trong năm" },
+                    "status": "draft",
+                    "track_opens": true
+                }
+            },
+            "response": { "status": 303, "redirect": "/admin/forge/issues/6/edit" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/issues/6/edit" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": {
+                    "record": {
+                        "id": 6,
+                        "preheader": { "en": "Our best stories of the year", "vi": "Những bài viết hay nhất trong năm" },
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/issues", "query": { "filter[preheader]": "vi" } },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": { "records": { "data": [], "$etc": true }, "$etc": true }
+            }
+        }
+    ]
+}

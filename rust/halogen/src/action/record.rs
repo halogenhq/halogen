@@ -588,6 +588,12 @@ impl<U: Send + Sync + 'static> RecordAction<U> {
         self.destructive
     }
 
+    /// Whether the action answers with a file, which only a page's link downloads (see
+    /// [`ActionDefinition::downloads`]).
+    pub fn is_download(&self) -> bool {
+        self.downloads
+    }
+
     /// The JSON Schema 2020-12 of the input that a run by `user` takes: the modal's fields that
     /// `user` may change (see [`Form::json_schema`](crate::form::Form::json_schema)), or the action's
     /// input's own without a modal (see [`Input::json_schema`](super::Input::json_schema)). `None`
