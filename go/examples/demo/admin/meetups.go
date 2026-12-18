@@ -148,9 +148,12 @@ func Meetups() *Resource[models.Meetup] {
 					DisabledWhen(form.Field(&m.Paid).IsTrue().Not()).
 					ProhibitedUnless(&m.Paid, true),
 				form.NewFieldset("Discovery").WithoutBorder().ColumnSpanFull().Schema(
-					// Topics read as the website's hashtags: one word each,
-					// split as they're typed.
-					form.NewTagsInput(&m.Topics).
+					// The editors' topics in the reader's language, which
+					// the list filters by.
+					topics().Input(&m.Topics).Label("Topics"),
+					// The announcements' hashtags: one word each, split as
+					// they're typed.
+					form.NewTagsInput(&m.Hashtags).
 						Suggestions("rust", "laravel", "react", "postgres", "ai").
 						TagPrefix("#").
 						SplitKeys(schema.SplitKeySpace, schema.SplitKeyComma).
@@ -227,7 +230,8 @@ func meetupInfolist(m *models.Meetup) *entries.Infolist {
 		entries.NewTextEntry(&m.EndsAt).Label("Ends").Time().Timezone(meetupZone).Placeholder("Open end"),
 		entries.NewRelationshipTextEntry(&m.Venue, "name").Label("Venue").Icon(schema.IconMapPin).Placeholder("Online only"),
 		entries.NewIconEntry(&m.Online).Boolean().Labels(table.ValueLabel(true, "Streamed"), table.ValueLabel(false, "In the room only")),
-		entries.NewTextEntry(&m.Topics).Badge().Placeholder("No topics"),
+		topics().Entry("topic_names").Label("Topics").Placeholder("No topics"),
+		entries.NewTextEntry(&m.Hashtags).Badge().Placeholder("No hashtags"),
 		entries.NewTextEntry(&m.Keywords).Separator(",").Badge().Color(schema.ColorGray).Placeholder("No keywords"),
 		entries.NewRepeatableEntry(&m.Speakers).
 			Label("Speakers").
@@ -254,8 +258,9 @@ func meetupInfolist(m *models.Meetup) *entries.Infolist {
 // date in red, with the reason on hover. The room's capacity turns amber
 // once sponsors hold half of it, and red once they hold all of it, with how
 // many seats they hold under it. The audiences show as icons, the topics as
-// bullet points that open to the whole list, and the event page's keywords
-// as badges.
+// badges in the reader's language, the hashtags as bullet points that open
+// to the whole list, and the event page's keywords as badges. The list
+// filters by topic.
 func meetupTable(m *models.Meetup) *table.Table {
 	return table.New(
 		table.NewTextColumn(&m.Title).Sortable().Searchable(),
@@ -328,7 +333,8 @@ func meetupTable(m *models.Meetup) *table.Table {
 			).
 			Size(schema.IconSizeSM).
 			ToggleableHiddenByDefault(),
-		table.NewTextColumn(&m.Topics).Bulleted().LimitList(2).ExpandableLimitedList().ToggleableHiddenByDefault(),
+		topics().Column("topic_names").Label("Topics").Toggleable(),
+		table.NewTextColumn(&m.Hashtags).Bulleted().LimitList(2).ExpandableLimitedList().ToggleableHiddenByDefault(),
 		table.NewTextColumn(&m.Keywords).Separator(",").Badge().ToggleableHiddenByDefault(),
 	).Filters(
 		// On by default: organisers plan ahead.
@@ -347,6 +353,7 @@ func meetupTable(m *models.Meetup) *table.Table {
 			IndicatorsFunc(func(n *Near) []*table.Indicator {
 				return []*table.Indicator{table.NewIndicator(fmt.Sprintf("Within %d km of %v, %v", n.Km, n.Place.Lat, n.Place.Lng)).Removable()}
 			}),
+		topics().Filter[models.User]("topics").Label("Topics"),
 	).
 		// Organisers look up what is on in a city, which the list shows only
 		// as the venue's name, and the meetup of a talk on its agenda.

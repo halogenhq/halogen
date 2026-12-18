@@ -40,6 +40,8 @@ halogen-operations = { git = "https://github.com/halogenhq/halogen-operations", 
 halogen-react = { path = "../../halogen-react" }
 # The Settings plugin, from its own repository, on this repository's Halogen through the workspace's `[patch]`.
 halogen-settings = { git = "https://github.com/halogenhq/halogen-settings", branch = "main" }
+# The Tags plugin, from its own repository, on this repository's Halogen through the workspace's `[patch]`.
+halogen-tags = { git = "https://github.com/halogenhq/halogen-tags", branch = "main" }
 # The Redirects plugin, a crate of the workspace, as an application adds a published plugin.
 halogen-redirects = { path = "plugins/redirects" }
 laravel-rust = { workspace = true, features = ["reverb"] }

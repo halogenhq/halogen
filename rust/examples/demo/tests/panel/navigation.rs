@@ -61,7 +61,7 @@ async fn resources_appear_in_their_desks_by_sort(app: Application) -> laravel::R
                     "Media"
                 ]
             ],
-            ["Events", ["Meetups", "Venues", "Calendar"]],
+            ["Events", ["Meetups", "Venues", "Calendar", "Topics"]],
             ["Audience", ["Overview", "Subscribers", "Issues"]],
             [
                 "Administration",

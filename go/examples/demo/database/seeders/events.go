@@ -10,6 +10,8 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 
+	spatie "github.com/spatie/laravel-tags-go"
+
 	"demo/models"
 )
 
@@ -91,13 +93,15 @@ type event struct {
 	capacity      *int32
 	reservedSeats int32
 	price         *int64
-	topics        []string
-	keywords      string
-	languages     []string
-	audiences     []models.Audience
-	blurb         string
-	speakers      []speaker
-	agenda        []slot
+	// The topics by their English names, whose hashtags are their names in
+	// lower case.
+	topics    []string
+	keywords  string
+	languages []string
+	audiences []models.Audience
+	blurb     string
+	speakers  []speaker
+	agenda    []slot
 }
 
 // On the public disk, under the name that it had on its speaker's computer.
@@ -152,7 +156,7 @@ var meetups = []event{
 	{
 		title: "Accessible React forms", kind: models.MeetupKindWorkshop, level: models.LevelBeginner,
 		venue: 3, days: -30, capacity: new(int32(40)), reservedSeats: 2,
-		topics: []string{"React", "Accessibility"}, keywords: "react,accessibility,forms",
+		topics: []string{"Frontend", "Accessibility"}, keywords: "react,accessibility,forms",
 		languages: []string{"en"}, audiences: []models.Audience{models.AudienceBeginners, models.AudienceStudents},
 		blurb:    "Labels, errors and focus: forms everyone can fill in.",
 		speakers: []speaker{{"Grace Lim", "Forms that talk", 45, "grace.lim@example.net", "gracelim"}},
@@ -223,10 +227,34 @@ var meetups = []event{
 // All year: Vietnam keeps no summer time.
 const hanoiOffset = 7
 
-// Five meetups are past and three upcoming, and the newsroom's latest post invites its readers to the next.
+// The topics that the editors keep, in their order, by their English and
+// Vietnamese names.
+var topics = [][2]string{
+	{"Rust", "Rust"},
+	{"Laravel", "Laravel"},
+	{"Frontend", "Giao diện"},
+	{"PostgreSQL", "PostgreSQL"},
+	{"WebAssembly", "WebAssembly"},
+	{"Async", "Bất đồng bộ"},
+	{"Performance", "Hiệu năng"},
+	{"Operations", "Vận hành"},
+	{"Accessibility", "Khả năng tiếp cận"},
+	{"Community", "Cộng đồng"},
+}
+
+// The meetups' topics, then five meetups past and three upcoming, and the newsroom's latest post invites its readers to
+// the next.
 func events(ctx context.Context) error {
 	if err := store(ctx, "public", slides); err != nil {
 		return err
+	}
+	topicIDs := make(map[string]int64, len(topics))
+	for _, names := range topics {
+		topic, err := spatie.From(ctx).Create(ctx, map[string]string{"en": names[0], "vi": names[1]}, new("topic"))
+		if err != nil {
+			return err
+		}
+		topicIDs[names[0]] = topic.ID
 	}
 	venueIDs := make([]int64, len(venues))
 	for i, p := range venues {
@@ -254,7 +282,7 @@ func events(ctx context.Context) error {
 	}
 
 	for index, e := range meetups {
-		if err := createMeetup(ctx, index, e, venueIDs); err != nil {
+		if err := createMeetup(ctx, index, e, venueIDs, topicIDs); err != nil {
 			return err
 		}
 	}
@@ -277,7 +305,7 @@ func events(ctx context.Context) error {
 }
 
 // The slots are confirmed once the meetup is past, and the first two of an upcoming one.
-func createMeetup(ctx context.Context, index int, e event, venueIDs []int64) error {
+func createMeetup(ctx context.Context, index int, e event, venueIDs []int64, topicIDs map[string]int64) error {
 	hour, minute := 18, 30
 	if len(e.agenda) > 0 {
 		hour, minute = e.agenda[0].hour, e.agenda[0].minute
@@ -305,7 +333,7 @@ func createMeetup(ctx context.Context, index int, e event, venueIDs []int64) err
 		ReservedSeats:        e.reservedSeats,
 		Paid:                 e.price != nil,
 		Price:                e.price,
-		Topics:               db.NewJSON(e.topics),
+		Hashtags:             db.NewJSON(hashtags(e.topics)),
 		Keywords:             optional(e.keywords),
 		Languages:            db.NewJSON(e.languages),
 		Audiences:            db.NewJSON(e.audiences),
@@ -322,6 +350,13 @@ func createMeetup(ctx context.Context, index int, e event, venueIDs []int64) err
 		meetup.VenueID = &venueIDs[e.venue]
 	}
 	if err := model.Create(ctx, &meetup); err != nil {
+		return err
+	}
+	assigned := make([]spatie.Ref, len(e.topics))
+	for i, topic := range e.topics {
+		assigned[i] = spatie.Ref{ID: topicIDs[topic]}
+	}
+	if err := spatie.Attach(ctx, &meetup, assigned, spatie.Selection{Type: new("topic")}); err != nil {
 		return err
 	}
 
@@ -344,6 +379,14 @@ func createMeetup(ctx context.Context, index int, e event, venueIDs []int64) err
 }
 
 // TipTap's JSON, as the meetup form's rich editor writes it.
+func hashtags(topics []string) []string {
+	hashtags := make([]string, len(topics))
+	for i, topic := range topics {
+		hashtags[i] = strings.ToLower(topic)
+	}
+	return hashtags
+}
+
 func description(text string) map[string]any {
 	return map[string]any{
 		"type": "doc",

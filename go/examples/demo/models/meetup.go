@@ -8,6 +8,8 @@ import (
 
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/schema"
+
+	tags "github.com/halogenhq/halogen-tags/go"
 )
 
 // MeetupKind is what happens at a meetup.
@@ -172,8 +174,13 @@ type Meetup struct {
 	ReservedSeats int32 `json:"reserved_seats" db:",default"`
 	Paid          bool  `json:"paid" db:",default"`
 	// Price is the entry price of a paid meetup, in VND.
-	Price  *int64            `json:"price"`
-	Topics db.JSON[[]string] `json:"topics"`
+	Price *int64 `json:"price"`
+	// Hashtags are the hashtags that the meetup's announcements carry, one
+	// word each.
+	Hashtags db.JSON[[]string] `json:"hashtags"`
+	// Topics are the editors' topics, Spatie's tags of the type topic, which
+	// the Tags plugin writes.
+	Topics []tags.Choice `json:"topics" db:"-"`
 	// Keywords are the event page's meta keywords, joined by commas.
 	Keywords *string `json:"keywords"`
 	// Languages are the languages the meetup is held in, such as vi and en.

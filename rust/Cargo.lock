@@ -2126,6 +2126,7 @@ dependencies = [
  "halogen-react",
  "halogen-redirects",
  "halogen-settings",
+ "halogen-tags",
  "halogen-translatable",
  "laravel-rust",
  "mimalloc",
@@ -2571,6 +2572,19 @@ dependencies = [
  "halogen-shop",
  "laravel-rust",
  "serde",
+]
+
+[[package]]
+name = "halogen-tags"
+version = "0.1.0"
+source = "git+https://github.com/halogenhq/halogen-tags?branch=main#fdb82a80da3c0151352163a1e9df2fdd5ea09ea0"
+dependencies = [
+ "halogen",
+ "laravel-rust",
+ "schemars 1.2.3",
+ "serde",
+ "serde_json",
+ "spatie-laravel-tags",
 ]
 
 [[package]]
@@ -5968,6 +5982,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0c790de23124f9ab44544d7ac05d60440adc586479ce501c1d6d7da3cd8c9cf5"
 
 [[package]]
+name = "slug"
+version = "0.1.6"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "882a80f72ee45de3cc9a5afeb2da0331d58df69e4e7d8eeb5d3c7784ae67e724"
+dependencies = [
+ "deunicode",
+ "wasm-bindgen",
+]
+
+[[package]]
 name = "smallstr"
 version = "0.3.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6085,6 +6109,21 @@ dependencies = [
  "serde",
  "serde_json",
  "spatie-laravel-package-tools",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "spatie-laravel-tags"
+version = "0.1.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a116d164fb42e2ee95fb838876ffb885971620f09e57d689921980c300aa358c"
+dependencies = [
+ "laravel-rust",
+ "serde",
+ "serde_json",
+ "slug",
+ "spatie-laravel-package-tools",
+ "spatie-laravel-translatable",
  "thiserror 2.0.21",
 ]
 

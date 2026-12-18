@@ -1,0 +1,97 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "The Tags plugin's Topics page at the Events desk, over the seed's ten meetup topics, which both titles share: the editor, who keeps them and reads the panel in Vietnamese, lists them in their order, each named in her language, with how many meetups carry it once the table asks for its lazy columns, and finds one by that name; the meetups list keeps the coming meetups of a topic, with the upcoming filter named beside it since a filter in the query string leaves the others' defaults off, and their topics named in her language too. A moderator, who chooses among the topics on a meetup, is refused the page.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/topics" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "records": {
+                        "data": [
+                            { "id": 1, "name": "Rust", "$etc": true },
+                            { "name": "Laravel", "$etc": true },
+                            { "name": "Giao diện", "$etc": true },
+                            { "name": "PostgreSQL", "$etc": true },
+                            { "name": "WebAssembly", "$etc": true },
+                            { "name": "Bất đồng bộ", "$etc": true },
+                            { "name": "Hiệu năng", "$etc": true },
+                            { "name": "Vận hành", "$etc": true },
+                            { "name": "Khả năng tiếp cận", "$etc": true },
+                            { "name": "Cộng đồng", "$etc": true }
+                        ],
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/topics", "partial": { "component": "Halogen/Resources/Index", "only": ["lazyStates"] } },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "lazyStates": {
+                        "1": { "records": 4 },
+                        "2": { "records": 1 },
+                        "3": { "records": 1 },
+                        "4": { "records": 1 },
+                        "5": { "records": 1 },
+                        "6": { "records": 1 },
+                        "7": { "records": 1 },
+                        "8": { "records": 1 },
+                        "9": { "records": 1 },
+                        "10": { "records": 2 }
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/topics", "query": { "search": "Cộng" } },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": { "records": { "data": [{ "id": 10, "name": "Cộng đồng", "$etc": true }], "$etc": true }, "$etc": true }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/meetups", "query": { "filter[topics][]": "1", "filter[upcoming]": "1" } },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "records": {
+                        "total": 2,
+                        "data": [
+                            { "id": 6, "title": "WebAssembly beyond the browser", "$etc": true },
+                            { "id": 8, "title": "Masterclass: async Rust internals", "$etc": true }
+                        ],
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/meetups",
+                "query": { "filter[topics][]": "1", "filter[upcoming]": "1" },
+                "partial": { "component": "Halogen/Resources/Index", "only": ["lazyStates"] }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "lazyStates": { "6": { "topic_names": { "$contains": ["Rust", "WebAssembly"] } }, "8": { "topic_names": { "$contains": ["Rust", "Bất đồng bộ"] } } },
+                    "$etc": true
+                }
+            }
+        },
+        { "request": { "method": "GET", "path": "/admin/forge/topics", "persona": "moderator" }, "response": { "status": 403 } }
+    ]
+}

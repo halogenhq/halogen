@@ -176,9 +176,10 @@ async fn writers_read_the_redirects_banner_on_post_edit_pages_and_guests_get_non
     assert!(
         matches!(
             urls[..],
-            [extensions, redirects]
+            [extensions, redirects, tags]
                 if extensions.starts_with("/build/halogen-extensions/extensions.js?id=")
                     && redirects.starts_with("http://localhost/vendor/redirects/redirects.js?id=")
+                    && tags.starts_with("http://localhost/vendor/tags/halogen-tags.js?id=")
         ),
         "{urls:?}"
     );
