@@ -56,6 +56,8 @@ The stored title, body, icon and action have this appearance when drawn as a toa
 
 The drawer uses the same content. **Restock** marks the stored message read before opening the product. Opening that product still checks the resource policy and scope.
 
+A title, body or action label from a [catalog](../panels/languages.md#label-your-own-fields-from-a-catalog) reads in the recipient's language, whoever sends it. `SendToDatabase` and `Broadcast` word it in the locale that the panel's `PreferredLocaleFunc` gives the user, as Laravel's `HasLocalePreference` does, or else in the locale of `ctx`. A notification that `notification.Queue` queues reads in English.
+
 ## Queue delivery to several users
 
 Use Laravel for Go's `notification.Queue` to queue a message for several recipients:
