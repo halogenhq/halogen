@@ -601,7 +601,7 @@ func (p Publish) Handle(ctx context.Context, post *models.Post, user *models.Use
 		if err != nil {
 			return nil, err
 		}
-		published, err := openThePost(ctx, p.posts, halogen.NewNotification("Published"), post)
+		published, err := openThePost(ctx, p.posts, halogen.NewNotification(newsroom.Words.Label("posts.notifications.published")), post)
 		if err != nil {
 			return nil, err
 		}
@@ -636,7 +636,7 @@ func openThePost(ctx context.Context, posts *Resource[models.Post], notification
 		Body(post.Title).
 		Status(schema.StatusInfo).
 		Icon(schema.IconNewspaper).
-		Actions(halogen.NewNotificationAction("Open the post").URL(edit).MarkAsRead()), nil
+		Actions(halogen.NewNotificationAction("Open the post").Label(newsroom.Words.Label("posts.notifications.open")).URL(edit).MarkAsRead()), nil
 }
 
 func publish(posts *Resource[models.Post]) *action.RecordAction[models.Post, models.User, PublishInput] {

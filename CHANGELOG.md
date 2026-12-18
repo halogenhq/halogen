@@ -15,6 +15,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- A notification reads in its recipient's language: `send_to_database` and `broadcast` (`SendToDatabase` and `Broadcast` in Go) word a title, body or action label from a catalog in the locale that the panel's `preferred_locale_with` (`PreferredLocaleFunc`) gives the user, as Laravel's `HasLocalePreference`, or else in the current one. `queue_to_database` (`QueueToDatabase`) queues it for several users, each in their own. `Notification::new` (`NewNotification`) takes a catalog's label, and a Rust job keeps the locale of the request that dispatched it.
 - Go: an action's `LabelFunc`, `ModalHeadingFunc` and `ModalDescriptionFunc` may return a catalog's label, which reads in the request's locale, as Rust's `label_with` does.
 - A label for each end of a date range, in place of its column's: `start_label` and `end_label` in Rust, `StartLabel` and `EndLabel` in Go, each taking words or a catalog's key.
 - `delete-record` takes an optional `version`, as `update-record` does, and deletes nothing with `stale` when the record changed since, in both editions.
