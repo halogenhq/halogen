@@ -74,8 +74,8 @@ github.com/halogenhq/halogen-operations/go v0.0.0-20261218123459-c9874ecdb749 h1
 github.com/halogenhq/halogen-operations/go v0.0.0-20261218123459-c9874ecdb749/go.mod h1:+rfz2KgJhs+oJGZM825TxXT/Ws0XQX3AmHsjCQ16nvY=
 github.com/halogenhq/halogen-settings/go v0.0.0-20261217112739-eb0042538df8 h1:ntAhJ+Ore74fgbuYFwhsQMlH2uSRdNdajBy1e5IEQdo=
 github.com/halogenhq/halogen-settings/go v0.0.0-20261217112739-eb0042538df8/go.mod h1:IKlYcc4DIgbSU5JX5Or6eHqFah61kYaHs+3ZVfmcqZ0=
-github.com/halogenhq/halogen-tags/go v0.0.0-20261218123506-b96a62eb9a72 h1:n7+cOmR+zrE9M5BoICA17qKWWajq3qmW98FUFMVN8bI=
-github.com/halogenhq/halogen-tags/go v0.0.0-20261218123506-b96a62eb9a72/go.mod h1:1X++X0wg20F4IuXBYgwYt82ekSlniGhBaxVCALJQarY=
+github.com/halogenhq/halogen-tags/go v0.0.0-20261218133854-5e3b66cc87bb h1:Fw8+o2qRh1s2fjrErXMAOg55ogDku4rNwcscrobj8+A=
+github.com/halogenhq/halogen-tags/go v0.0.0-20261218133854-5e3b66cc87bb/go.mod h1:1X++X0wg20F4IuXBYgwYt82ekSlniGhBaxVCALJQarY=
 github.com/halogenhq/halogen-translatable/go v0.0.0-20261218030916-75a110872a16 h1:i2nQuVTmrG5scmUl6y8JXBxDX5U8fmFhHybtjuZtfag=
 github.com/halogenhq/halogen-translatable/go v0.0.0-20261218030916-75a110872a16/go.mod h1:sfGydd/fWaM1GWShRM8KweLsiIphA3Nl387iG4lXkCc=
 github.com/hashicorp/golang-lru/v2 v2.0.7 h1:a+bsQ5rvGLjzHuww6tVxozPZFVghXaHOwFs4luLUK2k=
