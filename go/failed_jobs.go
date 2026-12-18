@@ -12,6 +12,7 @@ import (
 	"go.laravel.com/queue"
 
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/ability"
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/entries"
 	"halogenhq.dev/halogen/schema"
@@ -228,11 +229,11 @@ func (RetryJobs[U]) Handle(ctx context.Context, job *FailedJob, _ *U, _ struct{}
 	return err
 }
 
-func failedJobsResource[U User]() *halogen.StoreResource[FailedJob, U] {
+func failedJobsResource[U User](viewAny ability.Ability[U]) *halogen.StoreResource[FailedJob, U] {
 	retry := func() *action.RecordAction[FailedJob, U, struct{}] { return action.NewRecordAction(RetryJob[U]{}) }
 
 	return halogen.NewStoreResource(FailedJobs[U]{}, func(j *FailedJob) *string { return &j.JobID }).
-		Policy(policy[FailedJob, U]()).
+		Policy(policy[FailedJob](viewAny)).
 		ModelLabel(Catalog.Label(textFailedJobsModel)).
 		PluralModelLabel(Catalog.Label(textFailedJobsModels)).
 		NavigationLabel(Catalog.Label(textFailedJobsNavigation)).

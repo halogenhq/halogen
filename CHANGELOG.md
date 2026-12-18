@@ -12,3 +12,4 @@ All notable changes to `halogen-operations` are documented in this file. The for
 - A Schedule page for an application with a schedule monitor.
 - The number of failed jobs, and of scheduled tasks that failed, are late or aren't synced, in the sidebar.
 - Every word from one catalog, `lang/en.json`, in each edition, which a Go application translates with `CatalogTranslations`.
+- Each check under the name that a panel lists and its grant hooks answer, the same in both editions: `OperationsPolicy` for the three resources and the two pages, and each action's own `authorize`.

@@ -20,6 +20,7 @@ import (
 	laravel "go.laravel.com"
 
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/ability"
 	"halogenhq.dev/halogen/i18n"
 )
 
@@ -30,12 +31,15 @@ type Plugin[U User] struct {
 	placement halogen.Placement
 	queues    []Queue
 	schedule  *monitor.Package
+	// viewAny opens the pages and the lists. The plugin declares it once,
+	// since two declarations of one name stop the panel's boot.
+	viewAny ability.Ability[U]
 }
 
 // New returns the plugin with a card for the default connection's own queue
 // and no Schedule page.
 func New[U User]() *Plugin[U] {
-	p := &Plugin[U]{}
+	p := &Plugin[U]{viewAny: ability.New(owner, "view_any", View[U]())}
 	p.placement.NavigationGroup(Catalog.Label(textOperations))
 
 	return p
@@ -94,16 +98,16 @@ func (p *Plugin[U]) Install(app *laravel.Registrar) error {
 // Register adds the pages where the application files them, for the users who
 // see the queued work.
 func (p *Plugin[U]) Register(panel *halogen.Panel[U]) {
-	pages := []*halogen.Page[struct{}, U]{queuesPage[U](p.queues)}
+	pages := []*halogen.Page[struct{}, U]{queuesPage(p.viewAny, p.queues)}
 	if p.schedule != nil {
-		pages = append(pages, schedulePage[U]())
+		pages = append(pages, schedulePage(p.viewAny))
 	}
 	for _, page := range pages {
 		panel.Pages(page.Placement(&p.placement))
 	}
 	panel.Catalog(Catalog).Resources(
-		failedJobsResource[U]().Placement(&p.placement),
-		batchesResource[U]().Placement(&p.placement),
-		workflowRunsResource[U]().Placement(&p.placement),
+		failedJobsResource(p.viewAny).Placement(&p.placement),
+		batchesResource(p.viewAny).Placement(&p.placement),
+		workflowRunsResource(p.viewAny).Placement(&p.placement),
 	)
 }

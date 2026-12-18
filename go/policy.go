@@ -6,6 +6,7 @@ import (
 	"go.laravel.com/auth"
 
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/ability"
 )
 
 // User is what the plugin asks of the application's user. The queue and the
@@ -44,13 +45,24 @@ func Manage[U User]() auth.Ability[U] {
 	}
 }
 
+// The Rust edition's policy type, which names the abilities in both editions:
+// one policy for the three resources, which a role grants once.
+const owner = "OperationsPolicy"
+
 // Only the application adds to its queued work, and nobody edits it.
-func policy[R any, U User]() halogen.Policy[R, U] {
+func policy[R any, U User](viewAny ability.Ability[U]) halogen.Policy[R, U] {
 	return halogen.Policy[R, U]{
-		ViewAny: View[U],
-		View:    func(*R) auth.Ability[U] { return View[U]() },
+		Owner:   owner,
+		ViewAny: viewAny,
+		Create:  nobody[U],
+		View:    func(*R) auth.Ability[U] { return viewAny() },
+		Update:  func(*R) auth.Ability[U] { return nobody[U]() },
 		Delete:  func(*R) auth.Ability[U] { return Manage[U]() },
 	}
+}
+
+func nobody[U User]() auth.Ability[U] {
+	return func(context.Context, *U) error { return auth.Allow(false) }
 }
 
 // CheckUser is the user whom the plugin directory's check signs in.

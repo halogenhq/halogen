@@ -25,6 +25,17 @@ The plugin draws with Halogen's own pages, widgets and tables, so it has no fron
 
 A queue and its workflows serve every tenant of an application, so the pages show all of them. Open the plugin to your own staff, never to a tenant's administrators. Seeing the work and changing it are two abilities: a retry runs work again.
 
+The panel lists the plugin's checks, and its grant hooks answer them, under the same names in both editions:
+
+| Ability | What it decides |
+|---|---|
+| `OperationsPolicy::view_any` | Opening the pages and the lists |
+| `OperationsPolicy::view` | Opening a job, a batch or a run, with its error |
+| `OperationsPolicy::create`, `OperationsPolicy::update` | Nothing that the plugin offers: they deny every user |
+| `OperationsPolicy::delete` | Forgetting a failed job or a selection of them |
+| `CancelBatch::authorize` | Cancelling a batch |
+| `RetryRun::authorize`, `CancelRun::authorize` | Retrying and cancelling a run |
+
 A job's payload, a workflow's input and what either returns show nowhere, since they may hold a reset link, a token or a customer's data. An error may quote them, so it shows on the page of its job or its run alone.
 
 In a panel with an [activity log](https://halogenhq.dev/rust/docs/0.x/resources/activity-log), the log keeps who forgot a failed job, who cancelled a batch or a run, and who retried one. The entries of a forgotten job, or of a pruned batch or run, show to whoever may list them.
@@ -39,6 +50,7 @@ A card counts the jobs that wait, those delayed and those running, for the defau
 |---|---|---|
 | A failed job | Shows its `queue:retry` command, until Laravel for Rust has [a public retry](https://github.com/laravel/rust-framework/issues/1235) | Retry, one or a selection |
 | A batch's failed jobs | Shows the batch's `queue:retry-batch` command | Retry failed jobs |
+| The abilities | [Those above](#who-sees-it) | Those above, and the retries' `RetryJob::authorize`, `RetryJobs::authorize` and `RetryBatch::authorize` |
 | A batch's progress | As laravel-rust rounds it, 0% for an empty batch | As Laravel for Go truncates it, 100% for an empty batch |
 | The scheduled tasks | Until `schedule-monitor:sync` has synced every task, every task is "Not synced", since laravel-schedule-monitor answers for none while one is missing ([spatie/laravel-schedule-monitor-rust#18](https://github.com/spatie/laravel-schedule-monitor-rust/issues/18)) | Each task by itself |
 | The schedule on MySQL and MariaDB | Installs | laravel-schedule-monitor-go's migration fails there ([spatie/laravel-schedule-monitor-go#2](https://github.com/spatie/laravel-schedule-monitor-go/issues/2)), and the [Go README](go/README.md#the-schedule-page) has the way around it |

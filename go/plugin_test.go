@@ -219,6 +219,56 @@ func TestThePluginConforms(t *testing.T) {
 	halogentest.AssertPluginConforms(t, checked, "operations", schemas)
 }
 
+// The abilities that a roles plugin grants: the Rust edition's names and answers, and the
+// retries that only Go has.
+func TestThePanelListsThePluginsAbilitiesUnderTheNamesOfBothEditions(t *testing.T) {
+	admin := panel(operations.New[user]().ScheduleMonitor())
+	laraveltest.New(t, laravel.Options{Drivers: []db.Driver{sqlite.Driver, postgres.Driver, mysql.Driver}, Packages: []laravel.Package{admin}})
+
+	var listed []string
+	for _, ability := range admin.Abilities(t.Context()) {
+		allowed, err := admin.Allows(t.Context(), &viewer, ability)
+		if err != nil {
+			t.Fatal(err)
+		}
+		answer := "depends on the record"
+		if allowed != nil {
+			answer = map[bool]string{true: "allowed", false: "denied"}[*allowed]
+		}
+		listed = append(listed, ability.Slug+" · "+ability.Name+": "+answer)
+	}
+	slices.Sort(listed)
+	want := slices.Sorted(slices.Values([]string{
+		"batches · CancelBatch::authorize: depends on the record",
+		"batches · OperationsPolicy::create: denied",
+		"batches · OperationsPolicy::delete: depends on the record",
+		"batches · OperationsPolicy::update: depends on the record",
+		"batches · OperationsPolicy::view: depends on the record",
+		"batches · OperationsPolicy::view_any: allowed",
+		"failed-jobs · OperationsPolicy::create: denied",
+		"failed-jobs · OperationsPolicy::delete: depends on the record",
+		"failed-jobs · OperationsPolicy::update: depends on the record",
+		"failed-jobs · OperationsPolicy::view: depends on the record",
+		"failed-jobs · OperationsPolicy::view_any: allowed",
+		"queues · OperationsPolicy::view_any: allowed",
+		"schedule · OperationsPolicy::view_any: allowed",
+		"workflow-runs · CancelRun::authorize: depends on the record",
+		"workflow-runs · OperationsPolicy::create: denied",
+		"workflow-runs · OperationsPolicy::delete: depends on the record",
+		"workflow-runs · OperationsPolicy::update: depends on the record",
+		"workflow-runs · OperationsPolicy::view: depends on the record",
+		"workflow-runs · OperationsPolicy::view_any: allowed",
+		"workflow-runs · RetryRun::authorize: depends on the record",
+		// Go alone retries a failed job, a selection of them and a batch's.
+		"batches · RetryBatch::authorize: depends on the record",
+		"failed-jobs · RetryJob::authorize: depends on the record",
+		"failed-jobs · RetryJobs::authorize: depends on the record",
+	}))
+	if !slices.Equal(listed, want) {
+		t.Errorf("the panel lists\n%s\nnot\n%s", strings.Join(listed, "\n"), strings.Join(want, "\n"))
+	}
+}
+
 func TestTheSidebarFilesThePagesInOneGroupAndCountsTheFailedJobs(t *testing.T) {
 	client := newQueuedApp(t)
 	failJob(t, client, "default")

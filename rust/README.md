@@ -24,7 +24,7 @@ impl halogen_operations::OperationsUser for User {
 }
 ```
 
-Managing it forgets a failed job, cancels a batch or a run, and retries a run, which does its work again.
+Managing it forgets a failed job, cancels a batch or a run, and retries a run, which does its work again. A hook of `Panel::authorize_with` answers these checks first, by [their names](https://github.com/halogenhq/halogen-operations#who-sees-it), such as `OperationsPolicy::view_any`, which a role grants.
 
 Then add the plugin to the panel, in `src/admin/mod.rs`:
 

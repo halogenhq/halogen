@@ -10,6 +10,7 @@ import (
 	monitor "github.com/spatie/laravel-schedule-monitor-go"
 
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/ability"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 )
@@ -82,9 +83,8 @@ func (ScheduledTasks[U]) Records(ctx context.Context, query halogen.SourceQuery,
 	return halogen.SourcePage[ScheduledTask]{Rows: tasks[first:min(first+query.PerPage, len(tasks))], Total: new(len(tasks))}, nil
 }
 
-func schedulePage[U User]() *halogen.Page[struct{}, U] {
-	return halogen.NewPage[struct{}](Catalog.Label(textScheduleTitle), View[U]).
-		AccessAbility("OperationsPolicy::view_any").
+func schedulePage[U User](viewAny ability.Ability[U]) *halogen.Page[struct{}, U] {
+	return halogen.NewPage[struct{}](Catalog.Label(textScheduleTitle), viewAny).
 		Slug("schedule").
 		NavigationIcon(schema.IconCalendarClock).
 		NavigationSort(5).
