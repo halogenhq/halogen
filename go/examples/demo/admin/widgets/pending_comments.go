@@ -7,6 +7,7 @@ import (
 	"halogenhq.dev/halogen/table"
 	"halogenhq.dev/halogen/widgets"
 
+	"demo/admin/newsroom"
 	"demo/models"
 )
 
@@ -16,8 +17,8 @@ import (
 type PendingComments struct{}
 
 // Heading titles the table, whose own heading is the comments resource's.
-func (PendingComments) Heading(*widgets.Context[models.User, DashboardFilters]) string {
-	return "Pending comments"
+func (PendingComments) Heading(ctx context.Context, _ *widgets.Context[models.User, DashboardFilters]) string {
+	return newsroom.Words.Message(ctx, "widgets.pending_comments")
 }
 
 // Content opens the comments resource's table on its Pending tab, newest

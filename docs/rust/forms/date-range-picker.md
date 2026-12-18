@@ -44,6 +44,7 @@ error[E0277]: a date component can't show a column of type `String`
 | Option | Method | Takes | Does |
 |---|---|---|---|
 | [Field label](#label) | `label` | `impl Into<Label>` | Names both ends together. |
+| [End labels](#start_label) | `start_label`, `end_label` | `impl Into<Label>` | Names each end in place of its column. |
 | [Supporting text](#helper_text) | `helper_text` | `impl Into<Label>` | Explains the interval. |
 | [Required value](#required) | `required` | None | Requires a complete pair. |
 | [Calendar days](#without_time) | `without_time` | None | Picks dates alone. |
@@ -71,7 +72,7 @@ See [Field basics](field-basics.md) and the [date comparison rules](validation-r
 
 ## Labels
 
-The range has a shared label. Its two inputs take their names from the respective columns. The label and the supporting text take words or a [catalog key](../panels/languages.md#label-your-own-fields-from-a-catalog).
+The range has a shared label. Its two inputs take their names from their columns unless `start_label` and `end_label` name them. Each label and the supporting text take words or a [catalog key](../panels/languages.md#label-your-own-fields-from-a-catalog).
 
 ### Field label [#label]
 
@@ -80,6 +81,14 @@ The range has a shared label. Its two inputs take their names from the respectiv
 ::include[../../../rust/examples/shop/docs/forms-fields/src/date_range_picker.rs#forms/date-range-picker/3]{meta='preview="A Sale window range showing November 27 through November 30, 2026."'}
 
 [`label` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.DateRangePicker.html#method.label)
+
+### End labels [#start_label]
+
+`start_label` and `end_label` name the range's two inputs, which otherwise take their columns' names. A catalog key names them in the reader's language, as a dashboard's **From** and **To** read in Vietnamese.
+
+::include[../../../rust/examples/shop/docs/forms-fields/src/date_range_picker.rs#forms/date-range-picker/end-labels]{meta='title="src/admin/resources/products.rs"'}
+
+[`start_label` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.DateRangePicker.html#method.start_label)
 
 ### Supporting text [#helper_text]
 

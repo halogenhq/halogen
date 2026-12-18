@@ -41,7 +41,7 @@ func DeleteMeetup(meetup *models.Meetup) auth.Ability[models.User] {
 			return err
 		}
 		if confirmed {
-			return auth.Deny("Its agenda has a confirmed slot, which can't be removed, only rescheduled.")
+			return auth.Deny(models.Records.Message(ctx, "refusals.agenda_has_confirmed_slot"))
 		}
 		if user.Role.CanEdit() {
 			return nil
@@ -51,17 +51,17 @@ func DeleteMeetup(meetup *models.Meetup) auth.Ability[models.User] {
 			return err
 		}
 		if planned {
-			return auth.Deny("The editors set the programme: they clear its agenda first.")
+			return auth.Deny(models.Records.Message(ctx, "refusals.editors_clear_agenda"))
 		}
 
 		return nil
 	}
 }
 
-func organises(_ context.Context, user *models.User) error {
+func organises(ctx context.Context, user *models.User) error {
 	if user.Role.CanModerate() {
 		return nil
 	}
 
-	return auth.Deny("The community team organises meetups.")
+	return auth.Deny(models.Records.Message(ctx, "refusals.community_organises_meetups"))
 }

@@ -43,9 +43,9 @@ func (ClearMyDrafts) Definition(d *action.Definition[struct{}, struct{}]) *actio
 }
 
 // Authorize offers the action to the writers alone, who keep drafts here.
-func (ClearMyDrafts) Authorize(_ context.Context, user *models.User) error {
+func (ClearMyDrafts) Authorize(ctx context.Context, user *models.User) error {
 	if !user.Role.IsWriter() {
-		return auth.Deny("Only writers keep drafts here.")
+		return auth.Deny(models.Records.Message(ctx, "refusals.writers_keep_drafts"))
 	}
 
 	return nil

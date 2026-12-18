@@ -27,19 +27,19 @@ func Media() halogen.Policy[stores.MediaFile, models.User] {
 
 // ViewMedia lets the editors and the board browse the library.
 func ViewMedia() auth.Ability[models.User] {
-	return func(_ context.Context, user *models.User) error {
+	return func(ctx context.Context, user *models.User) error {
 		if user.Role.CanEdit() || user.Role == models.RoleViewer {
 			return nil
 		}
 
-		return auth.Deny("The editors keep the articles' images.")
+		return auth.Deny(models.Records.Message(ctx, "refusals.editors_keep_images"))
 	}
 }
 
 // Images arrive through the rich editor of the article that shows them.
 func createMedia() auth.Ability[models.User] {
-	return func(context.Context, *models.User) error {
-		return auth.Deny("Attach an image to an article from its editor.")
+	return func(ctx context.Context, _ *models.User) error {
+		return auth.Deny(models.Records.Message(ctx, "refusals.attach_from_editor"))
 	}
 }
 
@@ -60,17 +60,17 @@ func DeleteMedia(file *stores.MediaFile) auth.Ability[models.User] {
 			return err
 		}
 		if shown {
-			return auth.Deny("An article shows this image: take it out of the article first.")
+			return auth.Deny(models.Records.Message(ctx, "refusals.image_in_use"))
 		}
 
 		return nil
 	}
 }
 
-func keepsImages(_ context.Context, user *models.User) error {
+func keepsImages(ctx context.Context, user *models.User) error {
 	if user.Role.CanEdit() {
 		return nil
 	}
 
-	return auth.Deny("The editors keep the articles' images.")
+	return auth.Deny(models.Records.Message(ctx, "refusals.editors_keep_images"))
 }

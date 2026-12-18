@@ -14,7 +14,7 @@ import (
 // UnitsByProduct is the units of each product that the shop has sold.
 type UnitsByProduct struct{}
 
-func (UnitsByProduct) Heading(*widgets.Context[models.User, struct{}]) string {
+func (UnitsByProduct) Heading(context.Context, *widgets.Context[models.User, struct{}]) string {
 	return "Units sold"
 }
 

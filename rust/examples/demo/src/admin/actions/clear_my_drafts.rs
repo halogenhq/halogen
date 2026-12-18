@@ -1,9 +1,10 @@
 use halogen::action::PanelAction;
+use halogen::i18n::Catalog;
 use halogen::{Action, ActionDefinition, ActionResult, Color, Icon};
 use laravel::auth::Access;
 use laravel::db;
 
-use crate::models::{Post, PostPolicy, Publication, User};
+use crate::models::{Post, PostPolicy, Publication, Records, User};
 
 /// Deletes the writer's own drafts of the current title at once, after they confirm, as when they start their
 /// pitches over. Their published posts stay.
@@ -26,7 +27,7 @@ impl PanelAction<User> for ClearMyDrafts {
         Ok(if user.role.is_writer() {
             Access::allow()
         } else {
-            Access::deny("Only writers keep drafts here.")
+            Access::deny(Records::WritersKeepDrafts.message())
         })
     }
 
