@@ -68,13 +68,29 @@ describe('MediaUpload', () => {
         choose(picker, photo());
 
         await waitFor(() =>
-            expect(changes.at(-1)).toEqual([stage, programme, { upload: 'token-1', name: 'crowd.jpg' }]),
+            expect(changes.at(-1)).toEqual([stage, programme, { upload: 'token-1', name: 'crowd' }]),
         );
         expect(upload).toHaveBeenCalledWith(expect.any(File), {
             signal: expect.any(AbortSignal),
             onProgress: expect.any(Function),
         });
-        expect(screen.getByRole('status').textContent).toBe('crowd.jpg uploaded.');
+        expect(screen.getByRole('status').textContent).toBe('crowd uploaded.');
+    });
+
+    it("names a new media by its file's name without the extension", async () => {
+        const upload = vi.fn<Upload>((file) => Promise.resolve(file.name));
+        const { picker } = mount({ value: [], upload });
+
+        choose(picker, photo('lineup.v2.jpg'), photo('README', 10, ''), photo('.env', 10, ''));
+
+        await waitFor(() =>
+            expect(changes.at(-1)).toEqual([
+                { upload: 'lineup.v2.jpg', name: 'lineup.v2' },
+                { upload: 'README', name: 'README' },
+                { upload: '.env', name: '.env' },
+            ]),
+        );
+        expect(screen.getByRole('textbox', { name: 'Name of lineup.v2.jpg' })).toHaveProperty('value', 'lineup.v2');
     });
 
     it('shows the progress of a file on its way', async () => {
@@ -89,7 +105,7 @@ describe('MediaUpload', () => {
         choose(picker, photo());
         progress?.(40);
 
-        const bar = await screen.findByRole('progressbar', { name: 'Uploading crowd.jpg' });
+        const bar = await screen.findByRole('progressbar', { name: 'Uploading crowd' });
         expect((bar as HTMLProgressElement).value).toBe(40);
         expect(changes).toEqual([]);
     });
@@ -138,7 +154,7 @@ describe('MediaUpload', () => {
         choose(picker, photo());
 
         expect(changes[0]).toEqual([]);
-        await waitFor(() => expect(changes.at(-1)).toEqual([{ upload: 'token-1', name: 'crowd.jpg' }]));
+        await waitFor(() => expect(changes.at(-1)).toEqual([{ upload: 'token-1', name: 'crowd' }]));
     });
 
     it('reorders with the buttons, which keep the focus', () => {
@@ -175,7 +191,7 @@ describe('MediaUpload', () => {
             dataTransfer: { files: [photo()], types: ['Files'] },
         });
 
-        await waitFor(() => expect(changes.at(-1)).toContainEqual({ upload: 'token-1', name: 'crowd.jpg' }));
+        await waitFor(() => expect(changes.at(-1)).toContainEqual({ upload: 'token-1', name: 'crowd' }));
     });
 
     it('removes a media', () => {
@@ -197,7 +213,7 @@ describe('MediaUpload', () => {
         });
         choose(picker, photo());
 
-        fireEvent.click(screen.getByRole('button', { name: 'Remove crowd.jpg' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Remove crowd' }));
 
         expect(signal?.aborted).toBe(true);
         expect(changes).toEqual([]);
@@ -237,10 +253,10 @@ describe('MediaUpload', () => {
     it('keeps a crop on a new image', async () => {
         const { picker } = mount({ value: [] });
         choose(picker, photo());
-        await waitFor(() => expect(changes.at(-1)).toEqual([{ upload: 'token-1', name: 'crowd.jpg' }]));
+        await waitFor(() => expect(changes.at(-1)).toEqual([{ upload: 'token-1', name: 'crowd' }]));
 
-        fireEvent.click(screen.getByRole('button', { name: 'Crop crowd.jpg' }));
-        const editor = await screen.findByRole('group', { name: 'Crop crowd.jpg' });
+        fireEvent.click(screen.getByRole('button', { name: 'Crop crowd' }));
+        const editor = await screen.findByRole('group', { name: 'Crop crowd' });
         loadImage(editor, 1200, 800);
         for (const [side, value] of [
             ['Left', '100'],
@@ -253,9 +269,9 @@ describe('MediaUpload', () => {
         fireEvent.click(within(editor).getByRole('button', { name: 'Apply' }));
 
         const crop = { x: 100, y: 50, width: 800, height: 600 };
-        expect(changes.at(-1)).toEqual([{ upload: 'token-1', name: 'crowd.jpg', crop }]);
-        expect(screen.queryByRole('group', { name: 'Crop crowd.jpg' })).toBeNull();
-        expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Crop crowd.jpg' }));
+        expect(changes.at(-1)).toEqual([{ upload: 'token-1', name: 'crowd', crop }]);
+        expect(screen.queryByRole('group', { name: 'Crop crowd' })).toBeNull();
+        expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Crop crowd' }));
         expect(screen.getByText('Cropped')).toBeTruthy();
     });
 

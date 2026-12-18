@@ -42,6 +42,12 @@ function accepts(types, file) {
     return types.some((type) => type === file.type || (type.endsWith('/*') && file.type.startsWith(type.slice(0, -1))));
 }
 
+// Spatie's name for a new media: the file's name without its extension. A dotfile's name is all stem.
+function mediaName(fileName) {
+    const dot = fileName.lastIndexOf('.');
+    return dot > 0 ? fileName.slice(0, dot) : fileName;
+}
+
 function isImage(type) {
     return typeof type === 'string' && type.startsWith('image/') && type !== 'image/svg+xml';
 }
@@ -252,7 +258,7 @@ class MediaUpload extends HTMLElement {
         let room = props.maxFiles ? props.maxFiles - this.#entries.filter((entry) => !entry.error).length : Infinity;
         for (const file of single ? files.slice(0, 1) : files) {
             /** @type {Entry} */
-            const entry = { file, label: file.name, name: file.name, error: this.#refusal(file) };
+            const entry = { file, label: file.name, name: mediaName(file.name), error: this.#refusal(file) };
             // A collection of one file takes the new file in place of the one it holds.
             if (!entry.error && single) {
                 for (const other of this.#entries.filter((other) => !other.error)) this.#remove(other, false);

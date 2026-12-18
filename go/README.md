@@ -99,7 +99,7 @@ The field has every setter of a field, and the record's policy decides who chang
 | `Reorderable()` | Lets the user reorder the media |
 | `ImageEditor()` | Lets the user crop an image |
 
-A save keeps the media that the value names, in its order, renames them, applies their crops and deletes the collection's other media. A new file goes through the panel's upload route, and the save hands Spatie a stream of it, on the disk that the definition names. Spatie reads the stream whole, up to `MEDIA_MAX_FILE_SIZE`, before it writes the file. If the save rolls back, the field removes the files that it wrote.
+A save keeps the media that the value names, in its order, renames them, applies their crops and deletes the collection's other media. A new file goes through the panel's upload route, named as Spatie names a media, by its file's name without the extension, until the user renames it. The save hands Spatie a stream of it, on the disk that the definition names. Spatie reads the stream whole, up to `MEDIA_MAX_FILE_SIZE`, before it writes the file. If the save rolls back, the field removes the files that it wrote.
 
 The field refuses a UUID that isn't one of the record's media of the collection, at its place, as `photos.1`: any UUID on a create, and another record's on an edit. Its check refuses it before the save writes anything, and on a precognitive request too. The save checks the record's media again, since another save may change them in between. The count is of what stays, the kept media and the new files together. A field whose `MaxFiles` or `MaxSize` is below 1, or whose collection has no name, keeps the panel from booting.
 
