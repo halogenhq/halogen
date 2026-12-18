@@ -48,6 +48,21 @@ func (p *panel) pluralLabel(ctx context.Context, slug string) string {
 	return ""
 }
 
+// recordsLabel is what count records of the resource slug are called: its
+// model label for one, and its plural for any other count.
+func (p *panel) recordsLabel(ctx context.Context, slug string, count int) string {
+	res := p.resourceBySlug(slug)
+	if res == nil {
+		return ""
+	}
+	labels := res.declaration().labels.In(ctx)
+	if count == 1 {
+		return labels.ModelLabel
+	}
+
+	return labels.PluralModelLabel
+}
+
 // calledAction is the label of the resource's action that a call names, or
 // its name for an action that no resource labels, as a panel's.
 func (p *panel) calledAction(ctx context.Context, slug, name string) string {
@@ -89,7 +104,7 @@ func (p *panel) callSummary(ctx context.Context, tool string, arguments, answer 
 	case describeResources:
 		return p.trans(ctx, "assistant.did.described", nil)
 	case listRecords:
-		return replaced(p.transChoice(ctx, "assistant.did.listed", len(answered.Records)), map[string]string{"resource": p.pluralLabel(ctx, asked.Resource)})
+		return replaced(p.transChoice(ctx, "assistant.did.listed", len(answered.Records)), map[string]string{"label": p.recordsLabel(ctx, asked.Resource, len(answered.Records))})
 	case searchRecords:
 		return replaced(p.transChoice(ctx, "assistant.did.found", len(answered.Results)), map[string]string{"query": asked.Query})
 	case getRecord:

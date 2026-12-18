@@ -50,7 +50,7 @@
                     {
                         "type": "tool-output-available",
                         "toolCallId": "call-1-0",
-                        "output": { "summary": "Đã đọc 8 bản ghi của bài viết", "records": "$any" }
+                        "output": { "summary": "Đã đọc 8 bài viết", "records": "$any" }
                     },
                     { "type": "finish-step" },
                     { "type": "start-step" },
@@ -128,7 +128,7 @@
                     {
                         "type": "tool-output-available",
                         "toolCallId": "call-1-0",
-                        "output": { "summary": "Đã đọc 8 bản ghi của bài viết", "records": "$any" }
+                        "output": { "summary": "Đã đọc 8 bài viết", "records": "$any" }
                     },
                     { "type": "finish-step" },
                     { "type": "start-step" },

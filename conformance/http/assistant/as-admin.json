@@ -45,7 +45,7 @@
                         "type": "tool-output-available",
                         "toolCallId": "call-1-0",
                         "output": {
-                            "summary": "Read 10 records of comments",
+                            "summary": "Read 10 comments",
                             "records": "$any"
                         }
                     },
@@ -210,7 +210,7 @@
                         "type": "tool-output-available",
                         "toolCallId": "call-1-0",
                         "output": {
-                            "summary": "Read 8 records of posts",
+                            "summary": "Read 8 posts",
                             "records": "$any"
                         }
                     },

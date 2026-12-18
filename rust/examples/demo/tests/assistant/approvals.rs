@@ -280,7 +280,7 @@ async fn an_approved_run_over_a_post_changed_since_names_it_and_runs_on_none(app
         .assert_status(MessageStatus::Completed)
         .assert_tool_error(
             Tool::RunAction,
-            "“Edited since” changed since it was read, so nothing ran, and the other records are as they were.",
+            "“Edited since” changed since it was read, so nothing ran.",
         );
     for post in &ready {
         assert!(!Post::find_or_fail(post.id).await?.published);

@@ -45,7 +45,7 @@
                         "type": "tool-output-available",
                         "toolCallId": "call-1-0",
                         "output": {
-                            "summary": "Đã đọc 10 bản ghi của bình luận",
+                            "summary": "Đã đọc 10 bình luận",
                             "records": "$any"
                         }
                     },

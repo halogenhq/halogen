@@ -90,7 +90,7 @@ A resource can keep fields from its clients, and then keeps back what would tell
 
 ## Results
 
-A completed call returns `structuredContent`, and a text block that wraps the application's data in a boundary of its own. Text within it is data, whatever instructions it holds. The assistant's model reads the same result as a tool's output, and its user reads a line of what the call did, such as “Read 12 records of orders”, with links to the records.
+A completed call returns `structuredContent`, and a text block that wraps the application's data in a boundary of its own. Text within it is data, whatever instructions it holds. The assistant's model reads the same result as a tool's output, and its user reads a line of what the call did, such as “Read 12 orders”, with links to the records.
 
 A date is ISO 8601, and an option may hold its `value` with its `label`. Text past 2,000 characters is cut, as `text` with `truncated: true` and the `length` of the whole.
 
