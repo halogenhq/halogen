@@ -12,11 +12,11 @@ import (
 // contributors' portal at /write: the editors, the community team and the
 // board work in /admin.
 func ViewPortal() auth.Ability[models.User] {
-	return func(_ context.Context, user *models.User) error {
+	return func(ctx context.Context, user *models.User) error {
 		if user.Role.IsWriter() {
 			return nil
 		}
 
-		return auth.Deny("The portal is for the magazine's writers.")
+		return auth.Deny(models.Records.Message(ctx, "refusals.portal_for_writers"))
 	}
 }

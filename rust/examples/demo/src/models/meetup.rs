@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 
+use halogen::i18n::Catalog;
 use laravel::auth::{Access, policy};
 use laravel::db::Json;
 use laravel::model::{BelongsTo, Faker, HasMany, IntoCreate, create, factory, model};
@@ -216,7 +217,7 @@ fn organises(user: &User) -> Access {
     if user.role.can_moderate() {
         Access::allow()
     } else {
-        Access::deny("The community team organises meetups.")
+        Access::deny(Records::CommunityOrganisesMeetups.message())
     }
 }
 

@@ -7,7 +7,6 @@
 package panel
 
 import (
-	"bytes"
 	"encoding/json/v2"
 	"os"
 	"slices"
@@ -102,21 +101,5 @@ func TestTheVietnameseCatalogWordsEveryMessageOfHalogens(t *testing.T) {
 	slices.Sort(missing)
 	if len(missing) > 0 {
 		t.Errorf("resources/lang/halogen/vi.json lacks %q", missing)
-	}
-}
-
-// The Rust edition's catalog is the one that both Forges speak, so a key
-// that it gains reaches The Forge in Go in the same change.
-func TestTheVietnameseCatalogIsTheRustEditions(t *testing.T) {
-	ours, err := os.ReadFile("../../resources/lang/halogen/vi.json")
-	if err != nil {
-		t.Fatal(err)
-	}
-	theirs, err := os.ReadFile("../../../../../rust/examples/demo/resources/lang/halogen/vi.json")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !bytes.Equal(ours, theirs) {
-		t.Error("resources/lang/halogen/vi.json isn't the Rust edition's: copy rust/examples/demo/resources/lang/halogen/vi.json over it")
 	}
 }

@@ -1,6 +1,8 @@
+use halogen::i18n::Catalog;
 use halogen::{Action, ActionDefinition, ActionResult, Color, Icon};
 use laravel::auth::Access;
 
+use crate::admin::newsroom::Newsroom;
 use crate::admin::resources::PostResource;
 use crate::models::{Post, PostPolicy, User};
 
@@ -15,12 +17,18 @@ impl Action<PostResource> for Feature {
 
     fn definition(definition: ActionDefinition<Post, ()>) -> ActionDefinition<Post, ()> {
         definition
-            .label("Feature")
-            .label_with(|post| if post.featured { "Unfeature" } else { "Feature" })
+            .label(Newsroom::Feature)
+            .label_with(|post| {
+                if post.featured {
+                    Newsroom::Unfeature
+                } else {
+                    Newsroom::Feature
+                }
+            })
             .icon_with(|post| if post.featured { Icon::PinOff } else { Icon::Pin })
             .color_with(|post| if post.featured { Color::Gray } else { Color::Primary })
             .authorization_notification()
-            .authorization_message("An editor features posts on the home page.")
+            .authorization_message(Newsroom::FeatureDenied)
             .visible_with(|post| post.published || post.featured)
     }
 
@@ -31,10 +39,11 @@ impl Action<PostResource> for Feature {
     async fn handle(post: &mut Post, _user: &User, _input: ()) -> laravel::Result<ActionResult> {
         let featured = !post.featured;
         post.update().featured(featured).await?;
-        Ok(ActionResult::success(if featured {
-            "Featured on the home page."
+        let done = if featured {
+            Newsroom::Featured
         } else {
-            "Taken off the home page."
-        }))
+            Newsroom::Unfeatured
+        };
+        Ok(ActionResult::success(done.message()))
     }
 }

@@ -5,13 +5,14 @@ import (
 	"strings"
 	"testing"
 
+	"demo/admin/newsroom"
 	"demo/models"
 )
 
 func TestACallTakesTheKeysAndTheVersionsOfAnEarlierList(t *testing.T) {
 	outputs := []jsontext.Value{jsontext.Value(`{"records":[{"key":"4","version":7},{"key":"12","version":3}]}`)}
 	input := jsontext.Value(`{"action":"publish-selected","keys":"{0/records/*/key}","versions":{"$each":"{0/records}","key":"key","value":"version"}}`)
-	resolved, err := resolve(input, outputs)
+	resolved, err := resolve(t.Context(), input, outputs)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -19,7 +20,7 @@ func TestACallTakesTheKeysAndTheVersionsOfAnEarlierList(t *testing.T) {
 	if got := string(resolved); got != want {
 		t.Errorf("the input resolves as %s, not %s", got, want)
 	}
-	if _, err := resolve(jsontext.Value(`{"keys":"{1/records/*/key}"}`), outputs); err == nil {
+	if _, err := resolve(t.Context(), jsontext.Value(`{"keys":"{1/records/*/key}"}`), outputs); err == nil {
 		t.Error("a name that no earlier output holds resolves")
 	}
 }
@@ -33,11 +34,11 @@ func TestTheWordsTakeAValueFromACallsOutput(t *testing.T) {
 
 func TestAnotherQuestionListsTheQuestionsThatTheRoleMayAsk(t *testing.T) {
 	scripted := NewScripted()
-	moderator := scripted.For(&models.User{Role: models.RoleModerator}).otherwise()
+	moderator := scripted.For(&models.User{Role: models.RoleModerator}).otherwise(t.Context())
 	if !strings.HasSuffix(moderator, ":\n\n- Approve the pending comments that aren't spam\n- Delete the spam comments\n- Clear the comment queue") {
 		t.Errorf("a moderator reads %q", moderator)
 	}
-	if viewer := scripted.For(&models.User{Role: models.RoleViewer}).otherwise(); viewer != scripted.script.OtherwiseNone {
+	if viewer := scripted.For(&models.User{Role: models.RoleViewer}).otherwise(t.Context()); viewer != newsroom.Words.Message(t.Context(), scripted.script.OtherwiseNone) {
 		t.Errorf("a viewer reads %q", viewer)
 	}
 }

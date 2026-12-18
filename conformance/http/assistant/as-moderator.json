@@ -68,15 +68,15 @@
                             }
                         },
                         "dynamic": true,
-                        "title": "Chạy Approve"
+                        "title": "Chạy Duyệt"
                     },
                     {
                         "type": "tool-approval-request",
                         "toolCallId": "call-1-1",
                         "approvalId": "$any",
                         "approvalDescriptor": {
-                            "label": "Approve",
-                            "summary": "Approve 40 bình luận",
+                            "label": "Duyệt",
+                            "summary": "Duyệt 40 bình luận",
                             "records": "$any",
                             "expiresAt": "$any",
                             "count": 40,
@@ -235,12 +235,12 @@
                             "versions": "$any"
                         },
                         "dynamic": true,
-                        "title": "Chạy Publish selected"
+                        "title": "Chạy Xuất bản bài đã chọn"
                     },
                     {
                         "type": "tool-output-error",
                         "toolCallId": "call-1-1",
-                        "errorText": "You can only publish your own posts."
+                        "errorText": "Bạn chỉ có thể xuất bản bài của mình."
                     },
                     {
                         "type": "finish-step"
@@ -255,12 +255,12 @@
                     {
                         "type": "text-delta",
                         "id": "text-1",
-                        "delta": "I couldn't do that: You can"
+                        "delta": "Tôi không làm được việc đó: Bạn chỉ"
                     },
                     {
                         "type": "text-delta",
                         "id": "text-1",
-                        "delta": " only publish your own posts."
+                        "delta": " có thể xuất bản bài của mình."
                     },
                     {
                         "type": "text-end",

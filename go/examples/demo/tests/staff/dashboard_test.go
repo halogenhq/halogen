@@ -97,6 +97,25 @@ func TestTheDashboardListsItsWidgetsAndSendsTheOverviewWithThePage(t *testing.T)
 	}
 }
 
+// The editor reads the dashboard in Vietnamese: the days from and to, and the
+// widgets' headings.
+func TestTheDashboardReadsInTheStaffMembersLanguage(t *testing.T) {
+	client := tests.New(t)
+	page := tests.As(t, client, models.RoleEditor).Get("/admin/forge").AssertOK().
+		AssertProp("dashboard.filters.components.0.label", "Ngày").
+		AssertProp("dashboard.filters.components.0.children.0.label", "Từ").
+		AssertProp("dashboard.filters.components.0.children.1.label", "Đến")
+	headings := map[string]string{}
+	for _, widget := range page.Prop[[]schema.Widget]("dashboard.widgets") {
+		if widget.Heading != nil {
+			headings[widget.Name] = *widget.Heading
+		}
+	}
+	if headings["posts-by-category"] != "Bài đã xuất bản theo chuyên mục" || headings["pending-comments"] != "Bình luận chờ duyệt" {
+		t.Errorf("the editor reads the headings %v", headings)
+	}
+}
+
 func TestAWidgetTheUserMayNotSeeIsNeverComputed(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
@@ -303,7 +322,7 @@ func TestTheAudienceDashboardIsTheCommunityTeams(t *testing.T) {
 		t.Fatalf("the seed holds %d bounced readers: %v", bounced, err)
 	}
 	ran := halogentest.CallResourceAction(moderator.From("/admin/forge/audience"), "/admin/forge/audience", "remove-bounced-readers", nil)
-	halogentest.AssertNotified(t, ran, schema.StatusSuccess, strconv.Itoa(bounced)+" bounced readers were removed.")
+	halogentest.AssertNotified(t, ran, schema.StatusSuccess, "Đã xóa "+strconv.Itoa(bounced)+" độc giả bị trả thư.")
 	if left, err := bouncedReaders().Count(ctx); err != nil || left != 0 {
 		t.Errorf("%d bounced readers are left: %v", left, err)
 	}

@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "The sidebar's groups, the cluster's item, a dashboard's and the links that the panel adds read a catalog's keys, so an editor who reads Vietnamese finds the magazine's desks in it and an administrator in English. The groups stay the same ones, in the same order, before the assistant's, whose Screens holds the screen that the admin shared and pinned.",
+    "description": "The sidebar's groups, the cluster's item, a dashboard's, the links that the panel adds and the line above the current publication read a catalog's keys, so an editor who reads Vietnamese finds the magazine's desks in it and an administrator in English. The groups stay the same ones, in the same order, before the assistant's, whose Screens holds the screen that the admin shared and pinned.",
     "persona": "editor",
     "steps": [
         {
@@ -45,7 +45,8 @@
                                 "$etc": true
                             }
                         ],
-                        "$etc": true
+                        "$etc": true,
+                        "tenant": { "label": "Ấn phẩm hiện tại", "$etc": true }
                     },
                     "$etc": true
                 }
@@ -74,7 +75,8 @@
                             { "label": "Administration", "$etc": true },
                             { "label": "Assistant", "items": [{ "label": "Screens", "$etc": true }], "$etc": true }
                         ],
-                        "$etc": true
+                        "$etc": true,
+                        "tenant": { "label": "Current publication", "$etc": true }
                     },
                     "$etc": true
                 }

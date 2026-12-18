@@ -40,13 +40,13 @@ test("a Vietnamese browser and the editor's language", async ({ page, browser, r
     ).toBeVisible();
 
     await page.goto('/admin/forge/comments/create');
-    await page.getByRole('combobox', { name: 'Post', exact: true }).fill('React 19 in practice');
+    await page.getByRole('combobox', { name: 'Bài viết', exact: true }).fill('React 19 in practice');
     await page.getByRole('option', { name: 'React 19 in practice', exact: true }).click();
-    await page.getByLabel('Author name', { exact: true }).fill(`Độc giả ${run}`);
-    await page.getByLabel('Author email', { exact: true }).fill(`doc-gia-${run}@example.net`);
-    await page.getByLabel('Body', { exact: true }).fill('Bài viết rất hay, cảm ơn tác giả.');
-    await page.getByRole('combobox', { name: 'Status', exact: true }).click();
-    await page.getByRole('option', { name: 'Approved', exact: true }).click();
+    await page.getByLabel('Tên người bình luận', { exact: true }).fill(`Độc giả ${run}`);
+    await page.getByLabel('Email người bình luận', { exact: true }).fill(`doc-gia-${run}@example.net`);
+    await page.getByLabel('Nội dung', { exact: true }).fill('Bài viết rất hay, cảm ơn tác giả.');
+    await page.getByRole('combobox', { name: 'Trạng thái', exact: true }).click();
+    await page.getByRole('option', { name: 'Đã duyệt', exact: true }).click();
     await page.getByRole('button', { name: 'Tạo', exact: true }).click();
     await expect(toast(page, /Đã tạo bình luận/i, 'Thông báo'), 'the vi override changes the create toast').toBeVisible();
 
