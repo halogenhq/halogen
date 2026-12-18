@@ -15,6 +15,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- `ReplicateAction` leaves a plugin's related value that copies itself, such as a media collection's files, out of its copy: `excluded_attributes` in Rust takes `Attribute::related_value("photos")` beside the columns, and `ExcludedAttributes` in Go the related value's field. The boot refuses a name that no field of the form keeps a related value under.
 - Go: an action's `LabelFunc`, `ModalHeadingFunc` and `ModalDescriptionFunc` may return a catalog's label, which reads in the request's locale, as Rust's `label_with` does.
 - A label for each end of a date range, in place of its column's: `start_label` and `end_label` in Rust, `StartLabel` and `EndLabel` in Go, each taking words or a catalog's key.
 - `delete-record` takes an optional `version`, as `update-record` does, and deletes nothing with `stale` when the record changed since, in both editions.
