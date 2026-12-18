@@ -1,4 +1,4 @@
-import { formatDate as e } from "@halogenhq/core";
+import { t as e } from "./formatted-date-B7xPvmo8.js";
 import { DescriptionList as t, StatusBadge as n, useFormattingLocale as r, useTimeZone as i } from "@halogenhq/react";
 import { Link as a } from "@inertiajs/react";
 import { PlaceLink as o } from "./location-aY2HUQ0U.js";

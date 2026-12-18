@@ -11,11 +11,11 @@ prerequisites:
   - testing/set-up
 ---
 
-Call the [HTTP API](../integrations/http-api.md) in a test with the grants and the version checks that a script has. [Set up your tests](set-up.md), and open each operation that the test calls in its resource's `API` function.
+Call the [HTTP API](../integrations/http-api.md) in a test with the grants and the version checks that a script has. [Set up your tests](set-up.md), and [open each operation](../integrations/http-api.md#open-a-resources-operations) that the test calls in its resource's `API` function.
 
 ## Call the HTTP API
 
-`halogentest.NewAPI(t, client, "admin", "/admin/api", &staff)` returns a client of the API at that root, acting as the staff member. Its first request creates a personal access token for them, with the `read` scope over every resource, and each request sends it as a bearer credential. `Scopes` sets the token's scopes before that first request. Here the staff member also needs `ai.ScopeWrite` to change the notes.
+`halogentest.NewAPI(t, client, "admin", "/admin/api", &staff)` returns a client of the API at that root, which acts as the staff member. Its first request creates a personal access token for them, with the `read` scope over every resource, and each request sends it as a bearer credential. `Scopes` sets the token's scopes before that first request. Here the staff member also needs `ai.ScopeWrite` to change the notes.
 
 The test makes an order with a number of its own, reads it and sends its `ETag` back in `If-Match`. After the patch, it reads the stored order by its ID:
 
@@ -33,7 +33,7 @@ The test makes an order with a number of its own, reads it and sends its `ETag` 
 | `Run(location)` | Read a queued run |
 | `Request(method, path, body)` | Send a path under the API, with its query string or a nested record |
 
-Each returns the framework's `*webtest.Response`, so `AssertOK`, `Header` and `JSON[T]` read it. `Index`, `Action`, `Search` and `Run` also fail the test when a `200` or a `202` breaks the wire contract.
+Each returns the framework's `*webtest.Response`, so `AssertOK`, `Header` and `JSON[T]` read it. `Index`, `Action`, `Search` and `Run` also fail the test when a `200` or a `202` breaks the contract.
 
 ## Assert preconditions and problems
 
@@ -53,13 +53,13 @@ Only the valid change moves the version, so the last write finds **Leave at the 
 
 ## Assert an action's outcomes
 
-Open `MarkSelectedAsShipped` on the orders and give the token the `actions` scope. The script selects the processing orders that its search finds, all but `87270`, and the test reads the outcome of each record that ran:
+Open `MarkSelectedAsShipped` on the orders and give the token `ai.ScopeActions`. The script selects the processing orders that its search finds, all but `87270`, and the test reads the outcome of each record that ran:
 
 ::include[../../../go/examples/shop/docs/testing/http-api/tests/problems_test.go#testing/http-api/3]{meta='title="tests/problems_test.go"'}
 
 `Action[A]` finds the action's path from its type: the resource whose API access opens `A`, or the panel's own actions. It fails the test when neither opens `A`, or when more than one resource does.
 
-Check the order that the selection left out too. A filter that the list doesn't offer answers `422` at `/selection/filters/{name}`, and a token without `actions` gets a `403` with `insufficient_scope` in `WWW-Authenticate`.
+Check the order that the selection left out too. A filter that the list doesn't offer answers `422` at `/selection/filters/{name}`, and a token without the actions scope gets a `403` with `insufficient_scope` in `WWW-Authenticate`.
 
 ## Follow a queued run
 
@@ -75,7 +75,7 @@ Check that `WithoutFields` leaves its field out even for an admin, and that a so
 
 ## Helpers
 
-`NewAPI` is the [client](#call-the-http-api), and the [problem assertions](#assert-preconditions-and-problems) read its answers. To test a token's expiry or its revocation, create it with `halogentest.CreateAccessToken`, as [Give clients scoped access](../integrations/access.md#test-token-authentication) shows, and send it with `Token`. The package's [documentation](https://pkg.go.dev/halogenhq.dev/halogen/halogentest) lists every helper.
+`NewAPI` is the [client](#call-the-http-api), and the [problem assertions](#assert-preconditions-and-problems) read its answers. To test a token's expiry or its revocation, create it with `halogentest.CreateAccessToken`, as [Give clients scoped access](../integrations/access.md#test-token-authentication) shows, and send it with `Token`. The [test kit's reference](reference.md) and the package's [documentation](https://pkg.go.dev/halogenhq.dev/halogen/halogentest) list every helper.
 
 ## See also
 
