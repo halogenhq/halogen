@@ -4,7 +4,7 @@
 //! editor's note, which greets each reader through its merge tags, the test send, and the send from
 //! the View page, which runs on the queue.
 
-use app::admin::actions::{SendIssue, SendTestIssue};
+use app::admin::actions::{SendIssue, SendIssueEmail, SendTestIssue};
 use app::admin::resources::IssueResource;
 use app::models::{
     HeadingBlock, Issue, IssuePolicy, IssueSection, IssueStatus, Leadable, Meetup, Post, Role, SponsorBlock,
@@ -667,7 +667,8 @@ async fn the_view_page_sends_the_issue_to_the_subscribed_readers_once(app: Appli
         .assert_halogen()
         .equals("actionStates.send-issue.disabled", true);
 
-    // The send runs on the queue, which the tests run at once, and tells the editor when it's done.
+    // The send runs on the queue, as does each reader's email, which the tests run at once, and tells the editor when
+    // it's done.
     let notifications = notification::fake();
     app.halogen()
         .tenant(&forge)
@@ -680,13 +681,13 @@ async fn the_view_page_sends_the_issue_to_the_subscribed_readers_once(app: Appli
     notifications.assert_database_notification_sent::<Notification>(&editor, |notification| {
         notification.title == "Sent to 2 readers." && notification.status == Status::Success
     });
-    mail.assert_queued_times::<Message>(2);
+    mail.assert_sent_times::<Message>(2);
     // Each reader's note greets them by their own name.
     for (email, first_name) in [("ada@example.com", "Ada"), ("grace@example.com", "Grace")] {
-        mail.assert_queued_where::<Message>(|queued| {
-            queued.has_to(email)
-                && queued.subject() == "Rust 1.92 lands"
-                && queued
+        mail.assert_sent_where::<Message>(|sent| {
+            sent.has_to(email)
+                && sent.subject() == "Rust 1.92 lands"
+                && sent
                     .html()
                     .is_some_and(|html| html.contains(&format!("<p>Hi {first_name}, the release is here.</p>")))
         });
@@ -709,7 +710,26 @@ async fn the_view_page_sends_the_issue_to_the_subscribed_readers_once(app: Appli
         .acting_as_past_challenge(&editor)
         .await
         .assert_forbidden();
-    mail.assert_queued_times::<Message>(2);
+    mail.assert_sent_times::<Message>(2);
+
+    // A reader's email of an issue that isn't sent fails, and goes to no one.
+    let ada = Subscriber::query()
+        .filter(Subscriber::email.eq("ada@example.com"))
+        .first_or_fail()
+        .await?;
+    let refused = laravel::queue::dispatch_sync(SendIssueEmail {
+        issue: empty.id,
+        reader: ada.id,
+    })
+    .await
+    .expect_err("a draft goes to no reader");
+    assert!(
+        refused
+            .to_string()
+            .contains("issue #1 hasn't been sent, so it goes to no reader"),
+        "{refused}"
+    );
+    mail.assert_sent_times::<Message>(2);
     Ok(())
 }
 

@@ -16,9 +16,9 @@ name = "app"
 # The engine the demo runs on. One driver serves MySQL and MariaDB, which `DATABASE_URL`'s scheme tells apart.
 [features]
 default = ["postgres"]
-postgres = ["laravel-rust/database-postgres"]
-mysql = ["laravel-rust/database-mysql"]
-sqlite = ["laravel-rust/database-sqlite"]
+postgres = ["laravel-rust/database-postgres", "halogen-backup/database-postgres"]
+mysql = ["laravel-rust/database-mysql", "halogen-backup/database-mysql"]
+sqlite = ["laravel-rust/database-sqlite", "halogen-backup/database-sqlite"]
 # The C library's allocator in the benchmark, which heaptrack follows in place of mimalloc (`benches/panel/main.rs`).
 system-allocator = []
 
@@ -26,10 +26,15 @@ system-allocator = []
 # Quotes the lines of a writer's fee statement, which a staff action streams.
 csv = "1.4.0"
 halogen = { path = "../../halogen" }
+# The Backup plugin, from its own repository, on this repository's Halogen through the workspace's `[patch]`. It dumps
+# the database with the engine's own feature.
+halogen-backup = { git = "https://github.com/halogenhq/halogen-backup", branch = "main" }
 # The house style of both panels, a crate of the workspace, as an application adds a published theme.
 halogen-forge-theme = { path = "themes/forge" }
 # The Health plugin, from its own repository, on this repository's Halogen through the workspace's `[patch]`.
 halogen-health = { git = "https://github.com/halogenhq/halogen-health", branch = "main" }
+# The Operations plugin, from its own repository, on this repository's Halogen through the workspace's `[patch]`.
+halogen-operations = { git = "https://github.com/halogenhq/halogen-operations", branch = "main" }
 halogen-react = { path = "../../halogen-react" }
 # The Settings plugin, from its own repository, on this repository's Halogen through the workspace's `[patch]`.
 halogen-settings = { git = "https://github.com/halogenhq/halogen-settings", branch = "main" }

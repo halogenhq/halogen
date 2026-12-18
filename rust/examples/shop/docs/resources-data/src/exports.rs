@@ -58,8 +58,9 @@ pub mod select_data_formatting {
                 ExportColumn::relationship(Product::category, Category::name)
                     .label("Category"),
                 ExportColumn::new(Product::price).prefix("$"),
-                ExportColumn::new(Product::status)
-                    .format_with(|status: ProductStatus| status.label().to_uppercase()),
+                ExportColumn::new(Product::status).format_with(
+                    |status: ProductStatus| status.label().text().to_uppercase(),
+                ),
                 ExportColumn::sum(Product::order_items, OrderItem::quantity)
                     .label("Units sold"),
                 ExportColumn::new(Product::description).limit(200),

@@ -3,6 +3,8 @@ use std::fmt::Display;
 
 use serde::{Serialize, Serializer};
 
+use crate::schema::{SelectOption, ValueLabel};
+
 /// An application's catalog of messages, keyed by the variants of a unit-only enum, which
 /// `#[derive(halogen::Catalog)]` implements with each locale's messages: a flat JSON object from
 /// keys to messages, as Halogen's own catalogs are. A variant's key is its name in snake case, as
@@ -280,6 +282,13 @@ impl Serialize for Label {
     }
 }
 
+/// The label's [`text`](Label::text) in the request's locale.
+impl Display for Label {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.text())
+    }
+}
+
 impl std::fmt::Debug for Label {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match &self.0 {
@@ -310,6 +319,70 @@ impl From<&String> for Label {
 impl<C: Catalog> From<C> for Label {
     fn from(key: C) -> Self {
         Self::of(key, None, &[])
+    }
+}
+
+/// The labels that a catalog gives some keys, such as the values of a column, which each request reads in its
+/// locale, beside the words of the others, which the schema holds as they are.
+#[derive(Debug, Clone, Default)]
+pub(crate) struct CatalogLabels<K>(Vec<(K, Label)>);
+
+impl<K: PartialEq> CatalogLabels<K> {
+    /// Keeps `label` of `key` when a catalog gives it, in place of an earlier one, and returns its text now.
+    pub(crate) fn add(&mut self, key: K, label: Label) -> String {
+        self.0.retain(|(known, _)| *known != key);
+        let text = label.text();
+        if label.words().is_none() {
+            self.0.push((key, label));
+        }
+        text
+    }
+
+    /// The label of `key`: the catalog's, when it gives one, or else `words`.
+    pub(crate) fn label_or(&self, key: &K, words: &str) -> Label {
+        self.0
+            .iter()
+            .find(|(known, _)| known == key)
+            .map_or_else(|| Label::from(words), |(_, label)| label.clone())
+    }
+
+    /// The text of `key` in the request's locale, when a catalog gives it.
+    pub(crate) fn text(&self, key: &K) -> Option<String> {
+        self.0
+            .iter()
+            .find(|(known, _)| known == key)
+            .map(|(_, label)| label.text())
+    }
+}
+
+impl CatalogLabels<serde_json::Value> {
+    /// Words each of `labels` whose value a catalog labels in the request's locale.
+    pub(crate) fn relabel(&self, labels: &mut [ValueLabel]) {
+        for label in labels {
+            if let Some(text) = self.text(&label.value) {
+                label.label = text;
+            }
+        }
+    }
+}
+
+impl CatalogLabels<String> {
+    /// Words each of `options` whose value a catalog labels in the request's locale.
+    pub(crate) fn relabel_options(&self, options: &mut [SelectOption]) {
+        for option in options {
+            if let Some(text) = self.text(&option.value) {
+                option.label = text;
+            }
+        }
+    }
+
+    /// Words each label of `labels`, by its value, that a catalog gives in the request's locale.
+    pub(crate) fn relabel_map(&self, labels: &mut serde_json::Map<String, serde_json::Value>) {
+        for (value, label) in labels.iter_mut() {
+            if let Some(text) = self.text(value) {
+                *label = serde_json::Value::String(text);
+            }
+        }
     }
 }
 

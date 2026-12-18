@@ -223,6 +223,35 @@ func (u User) CanRunHealthChecks() bool {
 	return u.IsAdmin()
 }
 
+// CanViewBackups reports whether the staff member sees the Backup plugin's
+// archives: the admins, who answer for the magazine's data.
+func (u User) CanViewBackups() bool {
+	return u.IsAdmin()
+}
+
+// CanManageBackups reports whether the staff member backs the magazine up
+// and deletes an archive.
+func (u User) CanManageBackups() bool {
+	return u.IsAdmin()
+}
+
+// CanDownloadBackups reports whether the staff member downloads an archive.
+func (u User) CanDownloadBackups() bool {
+	return u.IsAdmin()
+}
+
+// CanViewOperations reports whether the staff member sees the Operations
+// plugin's queued work: the editors, who send the issues, and the admins.
+func (u User) CanViewOperations() bool {
+	return u.Role.CanEdit()
+}
+
+// CanManageOperations reports whether the staff member retries or forgets
+// what failed: the admins.
+func (u User) CanManageOperations() bool {
+	return u.IsAdmin()
+}
+
 // HasVerifiedEmail reports whether the staff member opened the link that
 // verifies their email address, which the panel asks of them before it
 // lets them in.

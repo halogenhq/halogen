@@ -10,6 +10,7 @@ keep() {
 		sleep 1
 	done
 }
-keep queue:work &
+# One worker takes every queue of The Forge's: the backups, the search index and the mail have queues of their own.
+keep queue:work --queue=default,mail,search,backups &
 keep schedule:work &
 exec ./halogen-demo serve

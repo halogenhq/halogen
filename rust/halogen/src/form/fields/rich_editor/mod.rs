@@ -585,7 +585,7 @@ struct RichEditorSpec {
     max_height: Option<Cow<'static, str>>,
     resizable_images: bool,
     extensions: Vec<&'static str>,
-    merge_tags: Vec<(String, String)>,
+    merge_tags: Vec<(String, Label)>,
     rules: Arc<RwLock<Rules>>,
 }
 
@@ -797,15 +797,16 @@ impl<M, V> RichEditor<M, V> {
 
     /// Lets the user insert `tags` by typing `{{` or from the merge tags tool
     /// ([`RichEditorTool::MergeTags`]), each a value of a type whose serde form is its name, with its
-    /// label, as `merge_tags(SubscriberTag::options())` gives them. The content stores a tag by its
-    /// name, and keeps only these; the renderer replaces each with its value (see
+    /// label, words or a catalog's key, which reads in the request's locale, as
+    /// `merge_tags(SubscriberTag::options())` gives them. The content stores a tag by its name, and
+    /// keeps only these; the renderer replaces each with its value (see
     /// [`RichContentRenderer::merge_tags_with`](crate::rich_content::RichContentRenderer::merge_tags_with)).
     ///
     /// # Panics
     ///
     /// When a tag doesn't serialize as a string.
     #[track_caller]
-    pub fn merge_tags<T: Serialize, L: Into<String>>(mut self, tags: impl IntoIterator<Item = (T, L)>) -> Self {
+    pub fn merge_tags<T: Serialize, L: Into<Label>>(mut self, tags: impl IntoIterator<Item = (T, L)>) -> Self {
         self.spec.merge_tags = tags
             .into_iter()
             .map(|(tag, label)| (merge_tag_name(&tag), label.into()))
@@ -949,7 +950,7 @@ impl RichEditorSpec {
                 .iter()
                 .map(|(name, label)| schema::MergeTag {
                     name: name.clone(),
-                    label: label.clone(),
+                    label: label.text(),
                 })
                 .collect(),
             collaborative: self.rules.read().unwrap_or_else(PoisonError::into_inner).collaborative,

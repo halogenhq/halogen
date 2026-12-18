@@ -195,13 +195,18 @@ func Panel() *halogen.Panel[models.User] {
 		// The plugin keeps the old links of the posts, which it lists with
 		// its Check a link page in the Website cluster, beside the
 		// publication's settings, and its link to Search Console under the
-		// cluster's desk. The meetups' topics in English and Vietnamese, which
-		// the editors keep on a page of the Events desk. The publication's
-		// settings, which the Settings page edits and the website reads, are
-		// in the Settings plugin's table.
+		// cluster's desk. The publication's settings, which the Settings page
+		// edits and the website reads, are in the Settings plugin's table.
+		// The admins' backups have an item of their own at the desk, so that
+		// the sidebar counts a destination that missed its night's archive,
+		// and the queued work is the Operations cluster's. The meetups'
+		// topics in English and Vietnamese are the editors' to keep on a page
+		// of the Events desk.
 		Plugins(
 			redirects.New[models.User](posts, postLinks{}).Cluster(Website),
 			websiteHealth(),
+			nightlyBackups(),
+			queuedWork(),
 			topicsPlugin(),
 			settings.New[models.User](),
 		)

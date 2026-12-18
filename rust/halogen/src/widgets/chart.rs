@@ -181,8 +181,8 @@ impl ChartWidget {
     }
 
     /// Offers the options of `F` above the chart, with `selected` picked: the value that
-    /// [`Context::chart_filter`](super::Context::chart_filter) read. Picking another reloads the
-    /// chart with it.
+    /// [`Context::chart_filter`](super::Context::chart_filter) read, each labelled in the request's
+    /// locale. Picking another reloads the chart with it.
     pub fn filter<F: ChartFilter>(mut self, selected: &F) -> Self {
         self.0.filter = Some(schema::ChartFilter {
             value: filter_value(selected),
@@ -190,7 +190,7 @@ impl ChartWidget {
                 .into_iter()
                 .map(|(value, label)| schema::ChartFilterOption {
                     value: filter_value(&value),
-                    label,
+                    label: label.text(),
                 })
                 .collect(),
         });
@@ -270,6 +270,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+    use crate::i18n::Label;
     use crate::options::HasLabel;
     use crate::schema::Interval;
     use crate::widgets::widget::DataKind;
@@ -357,7 +358,7 @@ mod tests {
     }
 
     impl HasLabel for Period {
-        fn label(&self) -> String {
+        fn label(&self) -> Label {
             match self {
                 Self::LastYear => "Last year".into(),
                 Self::AllTime => "All time".into(),

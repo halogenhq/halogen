@@ -41,7 +41,7 @@ mod timezone;
 #[cfg(test)]
 pub(crate) use catalog::tests::Forge as TestCatalog;
 pub use catalog::{Catalog, Label, Messages};
-pub(crate) use catalog::{CatalogCheck, problems as catalog_problems};
+pub(crate) use catalog::{CatalogCheck, CatalogLabels, problems as catalog_problems};
 pub use format::formatting_locale;
 pub(crate) use format::{is_currency, set_formatting_locale, tag_problem};
 pub use halogen_macros::Catalog;
