@@ -1,7 +1,7 @@
 name: compatibility
 
 # The plugin directory's check, apart from the other workflows, whose results it leaves alone: an application on each
-# Halogen release that an edition allows checks the plugin as the directory's own runs do.
+# Halogen release that an edition allows boots the plugin, which passes its conformance check on each renderer.
 on:
   pull_request:
   push:
@@ -41,12 +41,12 @@ jobs:
     uses: halogenhq/plugins/.github/workflows/compatibility.yml@v1 # zizmor: ignore[unpinned-uses] v1 follows Halogen's releases
     with:
       edition: rust
-      package: halogen-example
-      plugin: halogen_example::Example
+      package: halogen-permissions
+      plugin: halogen_permissions::Permissions[halogen_permissions::CheckUser]
 
   go:
     uses: halogenhq/plugins/.github/workflows/compatibility.yml@v1 # zizmor: ignore[unpinned-uses] v1 follows Halogen's releases
     with:
       edition: go
-      package: github.com/halogenhq/halogen-example/go
-      plugin: example.New
+      package: github.com/halogenhq/halogen-permissions/go
+      plugin: permissions.New[permissions.CheckUser]

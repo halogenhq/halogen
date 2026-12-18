@@ -21,7 +21,7 @@ defaults:
 jobs:
   # halogen enables laravel-rust's `database` feature and leaves the driver to the application, and that feature compiles
   # only beside a driver, so the crate alone is checked with SQLite's. Then the dependencies, on each change and each
-  # week: none unused, and `deny.toml`'s rules on RustSec's advisories, their licences and sources, and the drivers.
+  # week: none unused, and `deny.toml`'s rules on RustSec's advisories, their licenses and sources, and the drivers.
   lint:
     runs-on: ubuntu-latest
     steps:
@@ -37,7 +37,7 @@ jobs:
           tool: cargo-deny@0.22.3,cargo-machete@0.10.1
           fallback: none
       - run: cargo fmt --all --check
-      - run: cargo clippy --all-targets --locked --features database-sqlite -- -D warnings
+      - run: cargo clippy --all-targets --features database-sqlite --locked -- -D warnings
       - if: ${{ !cancelled() }}
         run: cargo machete
       - if: ${{ !cancelled() }}
@@ -45,6 +45,9 @@ jobs:
       # The application picks the database driver, so the crate's own graph holds none.
       - if: ${{ !cancelled() }}
         run: cargo deny --locked --exclude-dev check bans
+      # Both editions say the same, from one catalog of keys and messages.
+      - if: ${{ !cancelled() }}
+        run: cmp lang/en.json ../go/lang/en.json
 
   # The plugin's tests, `assert_plugin_conforms` among them, on every engine that an application may run its migrations
   # on: SQLite, PostgreSQL, MySQL and MariaDB. Each leg starts the one service it names, since a service whose image is
@@ -125,8 +128,8 @@ jobs:
             echo "patched=false" >> "$GITHUB_OUTPUT"
           fi
 
-  # What crates.io gets: the bundle in `dist`, which the crate embeds, and the packaged crate, which builds. A package
-  # leaves `[patch]` out and builds on crates.io's releases, so it waits for the Halogen release that the crate requires.
+  # What crates.io gets, the packaged crate, builds. A package leaves `[patch]` out and builds on crates.io's releases,
+  # so it waits for the Halogen release that the crate requires.
   package:
     needs: manifest
     if: needs.manifest.outputs.patched == 'false'
@@ -139,15 +142,6 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: rust
-      - name: Check that the package carries the bundle
-        run: |
-          files=$(cargo package --list --locked)
-          for file in dist/example.js dist/example-notice.js; do
-            if ! grep -qx "$file" <<<"$files"; then
-              echo "::error::The package leaves out $file."
-              exit 1
-            fi
-          done
       - run: cargo package --locked --features database-sqlite
 
   # A pull request's public API against its base branch's, which a semver-compatible release keeps. It builds the
