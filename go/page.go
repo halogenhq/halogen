@@ -10,14 +10,14 @@ import (
 	"go.laravel.com/rate"
 
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/ability"
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/widgets"
 )
 
-func healthPage[U User]() *halogen.Page[struct{}, U] {
-	return halogen.NewPage[struct{}](Catalog.Label(textHealth), View[U]).
-		AccessAbility("HealthPolicy::view").
+func healthPage[U User](view ability.Ability[U]) *halogen.Page[struct{}, U] {
+	return halogen.NewPage[struct{}](Catalog.Label(textHealth), view).
 		Slug("health").
 		NavigationIcon(schema.IconHeartPulse).
 		NavigationBadgeFunc(badge[U]).
@@ -52,7 +52,7 @@ func (RunHealthChecks[U]) Definition(d *action.Definition[struct{}, struct{}]) *
 
 // Authorize lets the users who run the checks run them.
 func (RunHealthChecks[U]) Authorize(ctx context.Context, user *U) error {
-	return Run[U]()(ctx, user)
+	return runsChecks(ctx, user)
 }
 
 // Handle runs the checks, unless they're paused. A panel with

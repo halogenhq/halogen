@@ -19,26 +19,23 @@ type User interface {
 	CanRunHealthChecks() bool
 }
 
-// View lets the users who see the checks' results open the Health page.
-func View[U User]() auth.Ability[U] {
-	return func(ctx context.Context, user *U) error {
-		if !(*user).CanViewHealth() {
-			return auth.Deny(Catalog.Message(ctx, textCantView))
-		}
-
-		return nil
+// The users who see the checks' results open the Health page and see the
+// summary, as HealthPolicy::view.
+func viewsHealth[U User](ctx context.Context, user *U) error {
+	if !(*user).CanViewHealth() {
+		return auth.Deny(Catalog.Message(ctx, textCantView))
 	}
+
+	return nil
 }
 
-// Run lets the users who run the checks run them.
-func Run[U User]() auth.Ability[U] {
-	return func(ctx context.Context, user *U) error {
-		if !(*user).CanRunHealthChecks() {
-			return auth.Deny(Catalog.Message(ctx, textCantRun))
-		}
-
-		return nil
+// The users who run the checks, as RunHealthChecks' Authorize asks.
+func runsChecks[U User](ctx context.Context, user *U) error {
+	if !(*user).CanRunHealthChecks() {
+		return auth.Deny(Catalog.Message(ctx, textCantRun))
 	}
+
+	return nil
 }
 
 // CheckUser is the user whom the plugin directory's check signs in.

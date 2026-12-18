@@ -4,15 +4,17 @@ The application's health checks on a page of a [Halogen](https://github.com/halo
 
 ## Installation
 
-The crate has no release yet. It requires Halogen 0.5.0, which is on Halogen's `main` until its release, so add the crate from its repository, and Halogen from the commit that the crate's own manifest pins, in your application's `Cargo.toml`:
+The crate has no release yet. It requires Halogen 0.5.0, which is on Halogen's `main` until its release and builds on laravel-rust's `0.x` until Laravel 0.5.0. Add the crate from its repository, with Halogen and laravel-rust from the commits that the crate's own manifest pins, in your application's `Cargo.toml`:
 
 ```toml
 [dependencies]
 halogen-health = { git = "https://github.com/halogenhq/halogen-health" }
 
 [patch.crates-io]
-halogen = { git = "https://github.com/halogenhq/halogen", rev = "26d13de015d5b9e169ea3ecd71f29c6674f7a2b7" }
-halogen-react = { git = "https://github.com/halogenhq/halogen", rev = "26d13de015d5b9e169ea3ecd71f29c6674f7a2b7" }
+halogen = { git = "https://github.com/halogenhq/halogen", rev = "b46086622474df03bcb1eed235102d469aed4a08" }
+halogen-react = { git = "https://github.com/halogenhq/halogen", rev = "b46086622474df03bcb1eed235102d469aed4a08" }
+laravel-rust = { git = "https://github.com/laravel/rust-framework", rev = "7b2ec14476ff30b9916f16fa9258e626b9c08a3c" }
+laravel-rust-database-macros = { git = "https://github.com/laravel/rust-framework", rev = "7b2ec14476ff30b9916f16fa9258e626b9c08a3c" }
 ```
 
 Say who sees the results, which name your services and may quote their errors, and who runs the checks:
@@ -52,6 +54,19 @@ Panel::new(AdminPolicy::view_panel).plugin_with(
 
 The panel brings laravel-health's service provider, with its commands and its `health_history` table, so your application lists no provider of it. Run `laravel migrate` to create the table.
 
+## Grant the checks to roles
+
+The panel lists the plugin's checks among its abilities, under the names that a roles plugin keeps its grants by. The Go edition gives them the same names.
+
+| Ability | Decides | Asks |
+|---|---|---|
+| `HealthPolicy::view` | Who opens the Health page and sees the home dashboard's card | `can_view_health` |
+| `RunHealthChecks::authorize` | Who runs **Run checks** | `can_run_health_checks` |
+
+`Panel::abilities` lists `HealthPolicy::view` twice, for the panel, whose home dashboard shows the card, and for the Health page, with `RunHealthChecks::authorize` under the page. The panel's `authorize_with` hooks answer each check before `HealthUser` does, so a role that holds `HealthPolicy::view` opens the page whatever `can_view_health` says.
+
+The names are the plugin's: give a check of your own an owner other than `HealthPolicy`, since one grant would answer both.
+
 ## Schedule the checks
 
 The page shows what the last run found. Schedule the runs in your application:
@@ -82,7 +97,7 @@ The plugin's texts are in its catalog, in English and Vietnamese: `lang/en.json`
 |---|---|
 | 0.5 | 0.1 |
 
-Until Halogen 0.5.0 is on crates.io, the crate builds on the commit of Halogen's `main` that its manifest pins, and the `compatibility` workflow's check of the [plugin directory](https://github.com/halogenhq/plugins), which takes Halogen's releases, waits for it. The check signs in `CheckUser`, which sees the results and runs the checks.
+Until Halogen 0.5.0 is on crates.io, the crate builds on the commits of Halogen's `main` and laravel-rust's `0.x` that its manifest pins, and the `compatibility` workflow's check of the [plugin directory](https://github.com/halogenhq/plugins), which takes Halogen's releases, waits for it. The check signs in `CheckUser`, which sees the results and runs the checks.
 
 ## Development
 

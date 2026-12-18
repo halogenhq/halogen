@@ -6,6 +6,7 @@ All notable changes to `halogen-health` are documented in this file. The format 
 
 ### Added
 
+- The plugin's checks go by the same names in both editions, which the panel lists among its abilities and its grant hooks answer: `HealthPolicy::view` for the Health page and the home dashboard's card, and `RunHealthChecks::authorize` for **Run checks**.
 - Vietnamese, beside English, in both editions: the plugin's catalog has `lang/vi.json`, key for key of `lang/en.json`.
 - The catalog names the checks that laravel-health builds in, and the table of runs has a heading, both in the request's locale. A check that the application names or labels keeps its label.
 - A Health page with a card for each of the application's checks, which shows what the check measured or else its status in words, as Healthy, the runs before the last one and an action that runs the checks, five times a minute at most for each user.
