@@ -135,14 +135,16 @@ const groups = [
             '/react/src/lib/modal-width\\.ts$',
         ),
     },
-    // What a resource's pages share: their header actions, the cells of a column or an entry, a table's rows and the
-    // form's width, which the relation managers under it take. A discussion, which a page opens on intent, stays out of
-    // every group, in a chunk of its own.
+    // What a resource's pages share: their header actions, the cells of a column or an entry, a table's rows, the
+    // form's width, which the relation managers under it take, and their managers' prop name, which would be a chunk of
+    // its own between the managers' tabs and their table. A discussion, which a page opens on intent, stays out of every
+    // group, in a chunk of its own.
     {
         name: 'records',
         test: modules(
             '/core/src/(heading|rows|table-pagination)\\.ts$',
             '/react/src/components/(create-link|actions/header-actions)\\.tsx$',
+            '/react/src/components/relation-managers/manager-prop\\.ts$',
             '/react/src/components/columns/(color|icon|image|text)-column\\.tsx$',
             '/react/src/components/ui/table\\.tsx$',
             '/react/src/hooks/use-row-navigation\\.ts$',
@@ -153,8 +155,6 @@ const groups = [
     { name: 'lists', test: modules('/react/src/components/ui/select\\.tsx$') },
     // Create and Edit: the resource's form, with its live record and the assistant's suggestions.
     { name: 'record-form', test: modules('/react/src/components/form/resource-form\\.tsx$') },
-    // Edit and View: the relation managers' tabs, which import the form's group, so a list leaves them out.
-    { name: 'relations', test: modules('/react/src/components/relation-managers/relation-managers\\.tsx$') },
     // View: the record's entries and its activity.
     { name: 'record', test: modules('/react/src/components/(activity-timeline|record-view)\\.tsx$') },
     // The list, which a widget and a relation manager load on use.

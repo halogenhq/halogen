@@ -39,14 +39,14 @@ test('the palette offers the pages a moderator may list, and the records opened 
     await signIn(moderator, 'moderator');
     await openDashboard(moderator);
     await moderator.keyboard.press('ControlOrMeta+k');
-    await expect(palette(moderator, VI).getByRole('option', { name: /^Comments/ })).toBeVisible();
+    await expect(palette(moderator, VI).getByRole('option', { name: /^Bình luận/ })).toBeVisible();
     await expect(
         palette(moderator, VI).getByRole('option', { name: /^Staff/ }),
         "the palette leaves out the staff list, which a moderator can't list",
     ).toHaveCount(0);
     const input = palette(moderator, VI).getByRole('combobox');
-    const comments = palette(moderator, VI).getByRole('option', { name: /^Comments/ });
-    await input.fill('comm');
+    const comments = palette(moderator, VI).getByRole('option', { name: /^Bình luận/ });
+    await input.fill('bình');
     await expect(comments).toBeVisible();
     while ((await input.getAttribute('aria-activedescendant')) !== (await comments.getAttribute('id'))) {
         await moderator.keyboard.press('ArrowDown');

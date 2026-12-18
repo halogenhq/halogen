@@ -8,16 +8,16 @@ test("the moderator's default view opens the comments queue", async ({ page }) =
     await signIn(page, 'moderator');
     await openDashboard(page);
     // The moderator works in Vietnamese, the language of their profile.
-    await navigation(page, 'Điều hướng').getByRole('link', { name: 'Comments', exact: true }).click();
+    await navigation(page, 'Điều hướng').getByRole('link', { name: 'Bình luận', exact: true }).click();
 
     await page.waitForURL('/admin/forge/comments?group=&tab=spam');
-    await expect(page.getByRole('tab', { name: /^Spam \d+$/, selected: true })).toBeVisible();
+    await expect(page.getByRole('tab', { name: /^Thư rác \d+$/, selected: true })).toBeVisible();
     await page.getByRole('button', { name: 'Hiển thị', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Chế độ xem: My spam sweep' })).toBeVisible();
     await page.keyboard.press('Escape');
 
     // Another tab leaves the view, and the queue keeps the tab the moderator chose.
-    await page.getByRole('tab', { name: /^Pending \d+$/ }).click();
+    await page.getByRole('tab', { name: /^Chờ duyệt \d+$/ }).click();
     await page.waitForURL(/[?&]tab=pending/);
     await page.getByRole('button', { name: 'Hiển thị', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Chế độ xem', exact: true })).toBeVisible();

@@ -6,7 +6,7 @@ import type { Page } from '@playwright/test';
 
 import { expect, records, signIn, test, toast } from './support';
 
-const rows = (page: Page) => records(page.getByRole('table', { name: 'Comments' }));
+const rows = (page: Page) => records(page.getByRole('table', { name: 'Bình luận' }));
 
 /** Files a pending comment from `name` on a seeded post, which leads to its edit page. */
 async function filePending(page: Page, name: string) {
@@ -39,7 +39,7 @@ test('a moderator approves the selected comments, then undoes it from the toast'
         await route.continue();
     });
     await page.getByRole('checkbox', { name: 'Chọn cả trang' }).click();
-    await page.getByRole('region', { name: 'comments đã chọn' }).getByRole('button', { name: 'Approve' }).click();
+    await page.getByRole('region', { name: 'bình luận đã chọn' }).getByRole('button', { name: 'Approve' }).click();
     await expect(
         rows(page).filter({ hasText: 'Approved' }),
         'both rows show the comments approved before the server answers',
@@ -47,7 +47,7 @@ test('a moderator approves the selected comments, then undoes it from the toast'
     release();
     const approved = toast(page, 'Approve: đã xong 2.', 'Thông báo');
     await approved.waitFor();
-    await expect(page.getByText('Không có comments nào khớp'), 'the approved comments leave the Pending tab').toBeVisible();
+    await expect(page.getByText('Không có bình luận nào khớp'), 'the approved comments leave the Pending tab').toBeVisible();
 
     await approved.getByRole('button', { name: 'Hoàn tác', exact: true }).click();
     await toast(page, 'Đã hoàn tác.', 'Thông báo').waitFor();
