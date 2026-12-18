@@ -2,6 +2,7 @@ use halogen::Icon;
 use halogen::form::{Derive, Form, TextInput};
 use halogen::table::{Table, TextColumn};
 
+use crate::admin::newsroom::Newsroom;
 use crate::models::{Publication, Tag, TagPolicy};
 
 /// The topics posts are tagged with, curated from a post, so the sidebar leaves them out. A tag is a
@@ -9,6 +10,9 @@ use crate::models::{Publication, Tag, TagPolicy};
 #[halogen::resource(
     model = Tag,
     policy = TagPolicy,
+    model_label = Newsroom::TagsModel,
+    plural_model_label = Newsroom::TagsPlural,
+    navigation_label = Newsroom::TagsNavigation,
     tenant = Publication,
     tenant_ownership_relationship = Tag::publication_id,
     simple,
@@ -19,8 +23,13 @@ use crate::models::{Publication, Tag, TagPolicy};
 impl halogen::ResourceHooks for TagResource {
     fn form(form: Form<Tag>) -> Form<Tag> {
         form.components((
-            TextInput::new(Tag::name).required().max_length(255).unique(),
+            TextInput::new(Tag::name)
+                .label(Newsroom::TagName)
+                .required()
+                .max_length(255)
+                .unique(),
             TextInput::new(Tag::handle)
+                .label(Newsroom::TagHandle)
                 .derive_from(Tag::name, Derive::Lowercase)
                 .prefix("#")
                 .required()
@@ -33,9 +42,15 @@ impl halogen::ResourceHooks for TagResource {
     /// Editors copy a handle to paste the hashtag into a social post.
     fn table(table: Table<Tag>) -> Table<Tag> {
         table.columns((
-            TextColumn::new(Tag::name).sortable().searchable(),
-            TextColumn::new(Tag::handle).prefix("#").copyable(),
-            TextColumn::count(Tag::posts).label("Posts").sortable(),
+            TextColumn::new(Tag::name)
+                .label(Newsroom::TagName)
+                .sortable()
+                .searchable(),
+            TextColumn::new(Tag::handle)
+                .label(Newsroom::TagHandle)
+                .prefix("#")
+                .copyable(),
+            TextColumn::count(Tag::posts).label(Newsroom::TagPosts).sortable(),
         ))
     }
 }

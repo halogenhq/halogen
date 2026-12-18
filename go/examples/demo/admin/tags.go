@@ -7,6 +7,7 @@ import (
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 
+	"demo/admin/newsroom"
 	"demo/models"
 	"demo/policies"
 )
@@ -19,6 +20,9 @@ import (
 // and the form that names them, deriving the handle from the name.
 func Tags() *Resource[models.Tag] {
 	return panels.NewResource[models.Tag]().
+		ModelLabel(newsroom.Words.Label("tags.model")).
+		PluralModelLabel(newsroom.Words.Label("tags.plural")).
+		NavigationLabel(newsroom.Words.Label("tags.navigation")).
 		TenantOwnershipRelationship(func(t *models.Tag) *int64 { return &t.PublicationID }).
 		Simple().
 		RecordTitleAttribute(func(t *models.Tag) *string { return &t.Name }).
@@ -30,8 +34,9 @@ func Tags() *Resource[models.Tag] {
 		}).
 		Form(func(t *models.Tag) *form.Form {
 			return form.New(
-				form.NewTextInput(&t.Name).Required().MaxLength(255).Unique(),
+				form.NewTextInput(&t.Name).Label(newsroom.Words.Label("tags.name")).Required().MaxLength(255).Unique(),
 				form.NewTextInput(&t.Handle).
+					Label(newsroom.Words.Label("tags.handle")).
 					DeriveFrom(&t.Name, schema.DeriveTransformLowercase).
 					Prefix("#").
 					Required().
@@ -42,9 +47,9 @@ func Tags() *Resource[models.Tag] {
 		}).
 		Table(func(t *models.Tag) *table.Table {
 			return table.New(
-				table.NewTextColumn(&t.Name).Sortable().Searchable(),
-				table.NewTextColumn(&t.Handle).Prefix("#").Copyable(),
-				table.NewCountTextColumn(&t.Posts).Label("Posts").Sortable(),
+				table.NewTextColumn(&t.Name).Label(newsroom.Words.Label("tags.name")).Sortable().Searchable(),
+				table.NewTextColumn(&t.Handle).Label(newsroom.Words.Label("tags.handle")).Prefix("#").Copyable(),
+				table.NewCountTextColumn(&t.Posts).Label(newsroom.Words.Label("tags.posts")).Sortable(),
 			)
 		})
 }

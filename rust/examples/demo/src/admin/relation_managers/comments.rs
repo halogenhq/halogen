@@ -13,6 +13,7 @@ use crate::models::{Comment, CommentStatus, Post};
 /// moderates.
 #[halogen::relation_manager(
     relationship = Post::comments,
+    title = Newsroom::PostComments,
     record_title_attribute = Comment::author_name,
     icon = Icon::MessageSquare
 )]

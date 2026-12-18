@@ -23,13 +23,13 @@ type SearchListing struct {
 }
 
 func postPages() *halogen.SubNavigation[models.Post, models.User] {
-	preview := panels.NewRecordPage[SearchListing, models.Post]("SEO preview").NavigationIcon(schema.IconSearch).
+	preview := panels.NewRecordPage[SearchListing, models.Post](newsroom.Words.Label("posts.seo_preview")).NavigationIcon(schema.IconSearch).
 		Form(func(s *SearchListing) *form.Form {
 			return form.New(
-				form.NewTextInput(&s.Title).MaxLength(60),
-				form.NewTextInput(&s.Slug).Prefix("/"),
-				form.NewTextarea(&s.Description).MaxLength(160).Autosize(),
-				form.NewTextInput(&s.CanonicalURL).Label("Canonical URL").URL(),
+				form.NewTextInput(&s.Title).Label(newsroom.Words.Label("posts.title")).MaxLength(60),
+				form.NewTextInput(&s.Slug).Label(newsroom.Words.Label("posts.slug")).Prefix("/"),
+				form.NewTextarea(&s.Description).Label(newsroom.Words.Label("posts.seo_description")).MaxLength(160).Autosize(),
+				form.NewTextInput(&s.CanonicalURL).Label(newsroom.Words.Label("posts.canonical_url")).URL(),
 			)
 		}).
 		MountFunc(func(_ context.Context, _ *models.User, p *models.Post) (*SearchListing, error) {

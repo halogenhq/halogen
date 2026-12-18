@@ -13,7 +13,7 @@
             "response": {
                 "status": 422,
                 "headers": { "precognition": "true" },
-                "json": { "message": "$any", "errors": { "subcategory_id": ["The selected subcategory is invalid."] } }
+                "json": { "message": "$any", "errors": { "subcategory_id": ["The selected chuyên mục con is invalid."] } }
             }
         },
         {

@@ -13,7 +13,7 @@
             "response": {
                 "status": 422,
                 "headers": { "precognition": "true", "precognition-success": null },
-                "json": { "message": "$any", "errors": { "name": ["The name field is required."] } }
+                "json": { "message": "$any", "errors": { "name": ["The tên field is required."] } }
             }
         },
         {
@@ -26,7 +26,7 @@
             "response": {
                 "status": 422,
                 "headers": { "precognition": "true", "precognition-success": null },
-                "json": { "message": "$any", "errors": { "name": ["The name field is required."] } }
+                "json": { "message": "$any", "errors": { "name": ["The tên field is required."] } }
             }
         },
         {

@@ -319,7 +319,7 @@ async fn a_vietnamese_admins_export_keeps_the_fee_a_number(app: Application) -> 
             .assert_ok()
             .text(),
     );
-    assert_eq!(column(&file, "Fee (VND)"), ["2500000"]);
+    assert_eq!(column(&file, "Nhuận bút (VND)"), ["2500000"]);
     Ok(())
 }
 

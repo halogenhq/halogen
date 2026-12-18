@@ -145,6 +145,7 @@ func commentTitle(ctx context.Context, comment *models.Comment) string {
 // PostComments moderates a single thread under its post.
 func PostComments() *halogen.RelationManager[models.Post, models.Comment, models.User] {
 	return panels.NewRelationManager(func(p *models.Post) *[]models.Comment { return &p.Comments }).
+		Title(newsroom.Words.Label("posts.comments")).
 		Icon(schema.IconMessageSquare).RecordTitleAttribute(func(c *models.Comment) *string { return &c.AuthorName }).
 		Form(func(c *models.Comment) *form.Form {
 			return form.New(form.NewTextInput(&c.AuthorName).Label(newsroom.Words.Label("comments.author")).Required().MaxLength(255), form.NewMarkdownEditor(&c.Body).Label(newsroom.Words.Label("comments.body")).Required())

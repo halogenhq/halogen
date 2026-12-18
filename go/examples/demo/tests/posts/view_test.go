@@ -115,7 +115,7 @@ func TestTheViewPageShowsTheInfolistRatherThanTheForm(t *testing.T) {
 	}
 	// The visibility's icon shows beside its name.
 	visibility := entry(t, view, "visibility")
-	if visibility["iconOnly"] == true || !is(t, visibility["labels"], `[{"value": "public", "label": "Public"}, {"value": "members", "label": "Members"}, {"value": "private", "label": "Private"}]`) {
+	if visibility["iconOnly"] == true || !is(t, visibility["labels"], `[{"value": "public", "label": "Công khai"}, {"value": "members", "label": "Thành viên"}, {"value": "private", "label": "Riêng tư"}]`) {
 		t.Errorf("the visibility is %v", visibility)
 	}
 
@@ -186,7 +186,7 @@ func TestACoverShowsByASignedURLUnlessItsFileIsGone(t *testing.T) {
 	editor := tests.As(t, client, models.RoleEditor)
 
 	page := editor.Get("/admin/forge/posts/5").AssertOK().AssertProp("record.cover", nil)
-	if cover := entry(t, page, "cover"); cover["placeholder"] != "No cover" {
+	if cover := entry(t, page, "cover"); cover["placeholder"] != "Chưa có ảnh bìa" {
 		t.Errorf("a cover without its file shows %v", cover)
 	}
 
