@@ -109,7 +109,7 @@
 - **The panel says the locale.** Neither framework has one of its own, so the plugin hands Spatie the switcher's locale on each request: a `Translatable` value in Rust and `WithLocale` in Go.
 - **A thin driver over Spatie.** The plugin implements T65.8's driver and registers Spatie's own provider or package with it, and adds no UI of its own. Which columns translate comes from the model, Spatie's `HasTranslations::TRANSLATABLE` in Rust and `translatable.Model.TranslatableAttributes` in Go; a Rust panel names its models, `.model::<Post>()`, since a driver can't name a type from its `TypeId`. Reads, writes, the fallback and which values count come from Spatie's settings, so the panel and the rest of the application agree.
 - **The locale that gave a value** comes from Spatie's public reads: the locale asked for when the record has it, else the model's fallback, the package's, then the application's, then with `fallback_any` the first that the record holds. Neither package returns it, and core needs it to mark a fallback.
-- **The panel's content locales are Spatie's.** When Spatie's settings name `locales`, the boot refuses a content locale that they leave out, so the two lists can't drift; the plugin adds no second way to name them.
+- **The panel names the content locales.** Spatie keeps no list of allowed locales: its `locales` setting is the default of its query scopes. So the panel's `content_locale` stays the one list, and the plugin adds no second way to name them.
 - **Left out:** a value's translation by a machine, which waits for the assistant (P56); and a unique rule for one locale, which an application writes over the JSON path, as both packages' docs say.
 
 **T66.2, the design**

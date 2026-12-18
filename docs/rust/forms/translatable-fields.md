@@ -70,14 +70,7 @@ A save hands each changed locale to the panel's [translation driver](#write-a-dr
 
 An edit sets the locales after `mutate_before_save` and `before_save`, on a copy of the stored record. A replaced save, such as the resource's `save_record` or `EditAction::save_with`, receives the map that the driver left.
 
-A create sets them on the record that it created, since laravel-rust offers no unsaved model for a driver to change. Inside the create's transaction:
-
-1. The insert writes `{}` to each translatable column, and dispatches no model event.
-2. The driver sets each locale on a copy of the created record.
-3. An update writes the maps, without model events too.
-4. The create dispatches the model's `Created`, so its listeners see the translations.
-
-The model's `creating` hook sees the empty maps, and its `updating` hook runs for the update. A replaced create, such as the resource's `create_record` or `CreateAction::create_with`, receives the empty maps and dispatches its own events before the translations are written. In Laravel for Go, whose models are plain structs, a create sets the locales on the new record before it inserts it, so a replaced create and the model's events see them there.
+A create sets them on the record that it created, since laravel-rust offers no unsaved model for a driver to change. Inside the create's transaction, the insert writes `{}` to each translatable column, the driver sets each locale on a copy of the created record, and an update writes the maps, as Spatie's README creates a translated record. Both writes fire their model events as any create and update do: the `creating` hook and a `Created` listener see the empty maps, and the `Updated` that follows carries the translations. A replaced create, such as the resource's `create_record` or `CreateAction::create_with`, receives the empty maps too. In Laravel for Go, whose models are plain structs, a create sets the locales on the new record before it inserts it, so a replaced create and the model's create events see them there.
 
 The edit form shows the values that the column stores. A list, the View page and an export read through the driver, so the model's accessor applies to what they show.
 
