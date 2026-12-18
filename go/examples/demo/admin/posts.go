@@ -173,7 +173,9 @@ func Posts(comments *Resource[models.Comment], tags *Resource[models.Tag]) *Reso
 								return query.WhereNotNull("email_verified_at")
 							}).
 							SearchableColumns("name", "email").
-							OptionLabelFunc(func(reviewer *models.User) string { return reviewer.Name + " (" + reviewer.Email + ")" }).
+							OptionLabelFunc(func(_ context.Context, reviewer *models.User) string {
+								return reviewer.Name + " (" + reviewer.Email + ")"
+							}).
 							OptionImageFunc(func(reviewer *models.User) string {
 								if url := avatar(reviewer); url != nil {
 									return *url
@@ -304,7 +306,7 @@ func Posts(comments *Resource[models.Comment], tags *Resource[models.Tag]) *Reso
 					QueryFunc(func(_ context.Context, query *model.Builder[models.User], _ *models.User) *model.Builder[models.User] {
 						return query.WhereIn("role", []models.Role{models.RoleAuthor, models.RoleContributor})
 					}).
-					OptionLabelFunc(func(writer *models.User) string {
+					OptionLabelFunc(func(_ context.Context, writer *models.User) string {
 						if writer.Role == models.RoleContributor {
 							return writer.Name + " (freelance)"
 						}

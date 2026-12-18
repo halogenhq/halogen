@@ -388,14 +388,14 @@ func issueLead(ctx context.Context, issue *models.Issue) (*IssueLead, error) {
 		}
 		return shown, err
 	case *models.Meetup:
-		return &IssueLead{Title: lead.Title, Summary: meetupTime(lead)}, nil
+		return &IssueLead{Title: lead.Title, Summary: meetupTime(ctx, lead)}, nil
 	}
 
 	return nil, nil
 }
 
 // meetupTime is when meetup starts, in the newsletter's time zone.
-func meetupTime(meetup *models.Meetup) string {
+func meetupTime(_ context.Context, meetup *models.Meetup) string {
 	zone, err := time.LoadLocation(sendZone)
 	if err != nil {
 		return ""

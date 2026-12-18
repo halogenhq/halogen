@@ -277,7 +277,7 @@ func (t *MorphToSelectType) SearchableColumns(columns ...string) *MorphToSelectT
 
 // OptionLabelFunc labels each option with what label gives from its record,
 // in place of its title.
-func (t *MorphToSelectType) OptionLabelFunc[R any](label func(record *R) string) *MorphToSelectType {
+func (t *MorphToSelectType) OptionLabelFunc[R any](label func(ctx context.Context, record *R) string) *MorphToSelectType {
 	t.options.OptionLabelFunc(label)
 
 	return t
@@ -285,7 +285,7 @@ func (t *MorphToSelectType) OptionLabelFunc[R any](label func(record *R) string)
 
 // OptionDescriptionFunc shows a line under each option's label, which
 // describe gives from its record.
-func (t *MorphToSelectType) OptionDescriptionFunc[R any](describe func(record *R) string) *MorphToSelectType {
+func (t *MorphToSelectType) OptionDescriptionFunc[R any](describe func(ctx context.Context, record *R) string) *MorphToSelectType {
 	t.options.OptionDescriptionFunc(describe)
 
 	return t

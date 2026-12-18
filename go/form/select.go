@@ -159,7 +159,7 @@ type ownForm struct {
 
 type decorator struct {
 	related  reflect.Type
-	decorate func(record any, option *schema.SelectOption)
+	decorate func(ctx context.Context, record any, option *schema.SelectOption)
 }
 
 type narrowing struct {
@@ -463,9 +463,9 @@ func (s *Select) Icons(icons map[string]schema.Icon) *Select {
 
 // OptionDescriptionFunc shows a line under each relationship option's label,
 // which describe gives from its record, an R of the relationship.
-func (s *Select) OptionDescriptionFunc[R any](describe func(record *R) string) *Select {
-	s.decorators = append(s.decorators, decorator{related: reflect.TypeFor[R](), decorate: func(record any, option *schema.SelectOption) {
-		if text := describe(rows.As[R](record)); text != "" {
+func (s *Select) OptionDescriptionFunc[R any](describe func(ctx context.Context, record *R) string) *Select {
+	s.decorators = append(s.decorators, decorator{related: reflect.TypeFor[R](), decorate: func(ctx context.Context, record any, option *schema.SelectOption) {
+		if text := describe(ctx, rows.As[R](record)); text != "" {
 			option.Description = new(text)
 		}
 	}})
@@ -477,7 +477,7 @@ func (s *Select) OptionDescriptionFunc[R any](describe func(record *R) string) *
 // such as a person's avatar, whose URL image gives from its record, an R of
 // the relationship.
 func (s *Select) OptionImageFunc[R any](image func(record *R) string) *Select {
-	s.decorators = append(s.decorators, decorator{related: reflect.TypeFor[R](), decorate: func(record any, option *schema.SelectOption) {
+	s.decorators = append(s.decorators, decorator{related: reflect.TypeFor[R](), decorate: func(_ context.Context, record any, option *schema.SelectOption) {
 		if url := image(rows.As[R](record)); url != "" {
 			option.Image = new(url)
 		}
@@ -516,9 +516,9 @@ func (s *Select) SearchableColumns(columns ...string) *Select {
 // OptionLabelFunc labels each relationship option with what label gives from
 // its record, an R of the relationship, in place of its title, such as a
 // person's name and email.
-func (s *Select) OptionLabelFunc[R any](label func(record *R) string) *Select {
-	s.optionLabel = &decorator{related: reflect.TypeFor[R](), decorate: func(record any, option *schema.SelectOption) {
-		option.Label = label(rows.As[R](record))
+func (s *Select) OptionLabelFunc[R any](label func(ctx context.Context, record *R) string) *Select {
+	s.optionLabel = &decorator{related: reflect.TypeFor[R](), decorate: func(ctx context.Context, record any, option *schema.SelectOption) {
+		option.Label = label(ctx, rows.As[R](record))
 	}}
 
 	return s
@@ -1002,9 +1002,9 @@ func (s *Select) choices(probe *bind.Probe, related rows.Model, titleColumn stri
 		if err := label.check(related); err != nil {
 			return bind.Choices{}, err
 		}
-		choices.Label = func(record any) string {
+		choices.Label = func(ctx context.Context, record any) string {
 			option := schema.SelectOption{}
-			label.decorate(record, &option)
+			label.decorate(ctx, record, &option)
 			return option.Label
 		}
 	}

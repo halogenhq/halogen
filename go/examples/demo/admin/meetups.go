@@ -95,7 +95,7 @@ func Meetups() *Resource[models.Meetup] {
 					Relationship(&m.Venue, "name").
 					Label("Venue").
 					Preload().
-					OptionLabelFunc(func(v *models.Venue) string { return v.Name + " (" + v.City + ")" }).
+					OptionLabelFunc(func(_ context.Context, v *models.Venue) string { return v.Name + " (" + v.City + ")" }).
 					// A moderator books a new venue from the meetup with what
 					// the night needs, or fixes one's details.
 					CreateOptionFormWith(bookingForm).
