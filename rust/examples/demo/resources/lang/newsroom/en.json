@@ -259,5 +259,7 @@
     "staff.denied": "Denied",
     "staff.depends_on_the_record": "Depends on the record",
     "staff.contact_details": "Contact details",
-    "staff.top_writers": "Top writers"
+    "staff.top_writers": "Top writers",
+    "meetups.add_speakers": "Add speakers",
+    "meetups.upload_slides": "Upload slides"
 }

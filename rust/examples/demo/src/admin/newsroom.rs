@@ -530,4 +530,8 @@ pub enum Newsroom {
     StaffContactDetails,
     #[key("staff.top_writers")]
     StaffTopWriters,
+    #[key("meetups.add_speakers")]
+    MeetupsAddSpeakers,
+    #[key("meetups.upload_slides")]
+    MeetupsUploadSlides,
 }

@@ -258,5 +258,7 @@
     "staff.denied": "Bị từ chối",
     "staff.depends_on_the_record": "Tùy bản ghi",
     "staff.contact_details": "Thông tin liên hệ",
-    "staff.top_writers": "Cây bút hàng đầu"
+    "staff.top_writers": "Cây bút hàng đầu",
+    "meetups.add_speakers": "Thêm diễn giả",
+    "meetups.upload_slides": "Tải slide lên"
 }
