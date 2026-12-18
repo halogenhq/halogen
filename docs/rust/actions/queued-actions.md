@@ -38,8 +38,6 @@ A [relation manager](../resources/relation-managers.md) queues its row and toolb
 
 `queued` works on a `ResourceAction` in a list's header and on a `PageAction` in a page's header, such as a backup that a maintenance page starts. The run is one job, which calls the action's `handle` as the request would have. Its notification is the toast that `handle` returns, or one that says the action finished.
 
-A queued action on no record takes no upload in its modal, since a job has no session to read the files from.
-
 ## Give the runs a queue and a timeout [#queue-and-timeout]
 
 Each job runs once, since a second try would run its records again, and for a minute at most. A long run sets both of these:
@@ -74,6 +72,12 @@ the action `archive-selected` runs on the queue, after the request: it can't dow
 ```
 
 A `timeout` or `without_overlapping` without `queued` is refused, and so is `queued` on a form action or on one of the panel's own actions, which run during the request.
+
+A job has no session, so it can't take the files that a modal uploads, and the boot refuses a queued action whose modal has a file field:
+
+```text
+the action `import-prices` runs on the queue, whose jobs have no session for the files that its modal uploads: drop its `queued()` or its file fields
+```
 
 The jobs come from `#[derive(halogen::DatabaseNotificationStore)]`, beside the panel's notification model, over the application's user model, which the queue stores by its key and reads again when a job runs. Enable `database_notifications` on every panel with a queued action. The boot check names each resource, manager and page that needs it:
 

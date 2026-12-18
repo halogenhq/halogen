@@ -254,6 +254,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Go: a schema page's save whose data can't be read toasts and goes back, as in Rust. It answered a `500`.
 - Go: an `i18n.Label` in a render hook's props encodes as its message, in the request's locale for `PropsFunc`'s, as in Rust. It encoded as `{}`.
 - Rust: a queued `atomic` bulk action runs as one job that writes the whole selection in one transaction, as in Go. It ran in jobs of 100 records, each of which rolled back its own alone.
+- Rust: a queued action whose modal has a file field fails the boot, as in Go. A queued record action failed once its job ran, as no session held the files.
 
 ## [0.4.1] - 2026-12-17
 

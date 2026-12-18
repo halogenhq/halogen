@@ -649,7 +649,8 @@ impl<M: 'static, I: 'static> ActionDefinition<M, I> {
     /// writes the jobs, and the boot refuses a queued action without them. The page reloads what it
     /// shows once a run that it followed ends. Each job runs once, for at most a minute unless
     /// [`timeout`](Self::timeout) says otherwise. A queued action neither downloads, nor shows its
-    /// outcome at once, nor offers an undo, and one on no record takes no upload.
+    /// outcome at once, nor offers an undo, nor takes a file in its modal, since a job has no session
+    /// for the files that a modal uploads.
     pub fn queued(mut self) -> Self {
         self.spec.queued = true;
         self

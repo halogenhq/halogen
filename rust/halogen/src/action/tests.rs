@@ -9,7 +9,7 @@ use serde_json::{Map, json};
 use super::result::Redirect;
 use super::*;
 use crate::entries::{Infolist, TextEntry};
-use crate::form::TextInput;
+use crate::form::{FileUpload, TextInput};
 use crate::resource::{ErasedRecord, RecordAbility};
 use crate::schema::{self, BuiltinActionName};
 use crate::{Badge, Color, Icon, ResourcePage};
@@ -703,6 +703,19 @@ fn a_builtin_action_keeps_its_resources_transaction() {
 fn an_atomic_bulk_action_keeps_its_transaction() {
     let definition = ActionDefinition::<Note>::new().atomic().without_database_transactions();
     let _ = definition.spec.to_schema("rename-selected");
+}
+
+#[test]
+#[should_panic(
+    expected = "the action `publish` runs on the queue, whose jobs have no session for the files that its modal uploads: \
+                drop its `queued()` or its file fields"
+)]
+fn a_queued_action_takes_no_upload() {
+    let _ = Actions::<Notes>::new().add_with::<Publish>(|definition| {
+        definition
+            .queued()
+            .schema((FileUpload::new(PublishInput::NOTE).disk("local").directory("notes"),))
+    });
 }
 
 #[test]
