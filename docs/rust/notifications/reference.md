@@ -28,7 +28,7 @@ Return a notification from a helper to choose delivery at the call site. `saved_
 
 | Option | Method | Takes | Effect |
 |---|---|---|---|
-| [Title](#title) | `new` | `impl Into<String>` | Creates an informational message |
+| [Title](#title) | `new` | `impl Into<Label>` | Creates an informational message |
 | [Status](#status) | `status` | `Status` | Selects default icon, color and announcement priority |
 | [Body](#body) | `body`, `markdown_body` | `impl Into<Label>`, Markdown `&str` | Adds detail below the title |
 | [Background](#background) | `color` | `Color` | Tints the message |
@@ -42,7 +42,7 @@ Choose [toast placement](toasts.md#place-the-messages) on the panel.
 
 ### Title
 
-Give `Notification::new` an outcome the user can recognize, such as **Order #10263 shipped.** A result that accepts a notification can also take a `String` or `&str` for the title.
+Give `Notification::new` an outcome the user can recognize, such as **Order #10263 shipped.**, words, or a catalog's label, which reads in the locale that the notification is sent in. A result that accepts a notification can also take a `String`, a `&str` or a `Label` for the title.
 
 ### Status
 
