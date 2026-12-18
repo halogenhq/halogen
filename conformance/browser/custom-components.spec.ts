@@ -102,21 +102,19 @@ test("the host's page, field, column, entry and theme", { tag: '@react' }, async
 
     // The demo's theme compiles Halogen's stylesheet with the utilities of its components, which Halogen's own doesn't
     // have, and replaces it, so that every utility comes from one compile, in Tailwind's order. The magazine's house
-    // style follows it, then the plugins' stylesheets in the order that the panel adds them: Redirects, Tags and Media
-    // library.
+    // style follows it, then the stylesheet of the one plugin that these pages show, Redirects, whose notice is in the
+    // admin's sidebar. Tags and Media library show on neither page, so their stylesheets stay out.
     const stylesheets = await page.evaluate(() =>
         [...document.styleSheets].flatMap((sheet) => (sheet.href ? [new URL(sheet.href).pathname] : [])),
     );
     expect(
         stylesheets,
-        "Halogen's fonts, the theme in place of Halogen's stylesheet, the house style, then the plugins'",
+        "Halogen's fonts, the theme in place of Halogen's stylesheet, the house style, then the plugin's",
     ).toEqual([
         `/vendor/halogen-${renderer}/fonts.css`,
         '/build/halogen/theme.css',
         '/vendor/forge-theme/theme.css',
         '/vendor/redirects/redirects.css',
-        '/vendor/tags/halogen-tags.css',
-        '/vendor/media-library-panel/media-library.css',
     ]);
     await expect(calendar, "the theme's utility lays the grid out").toHaveCSS('table-layout', 'fixed');
     await expect(calendar.getByRole('cell').first(), "and its days' cells").toHaveCSS('vertical-align', 'top');

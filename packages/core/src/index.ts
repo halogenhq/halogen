@@ -117,6 +117,7 @@ export {
 } from './navigation';
 export { listUrl, recordKey, recordUrl, breadcrumbItems, recordTitle, cellState } from './record';
 export { formDraftKey, restoreDraft, rememberDraft } from './remember';
+export { type Place, placeOf, renderHooksAt } from './render-hooks';
 export { foldSearch, startsWords } from './search-fold';
 export { isPageVisit, watchSlowVisits } from './slow-visits';
 export { watchStuck } from './stuck';

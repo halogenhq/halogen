@@ -270,7 +270,8 @@ impl<U: PanelUser> AnyPanel<U> {
         i18n::set_timezone(&self.timezone_of(Some(user)));
     }
 
-    // The panel's come last, so that the host's rules win over its plugins'.
+    // What the panel serves and versions; the root view links the panel's own last, so that the host's rules win over its
+    // plugins'.
     pub(crate) fn stylesheets(&self) -> Vec<Stylesheet> {
         self.loaded_modules()
             .flat_map(|module| module.stylesheets.iter().cloned())
