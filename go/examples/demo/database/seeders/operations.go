@@ -2,6 +2,7 @@ package seeders
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"go.laravel.com/db"
@@ -80,11 +81,11 @@ func refusedEmail(ctx context.Context) error {
 		return err
 	}
 	if _, err := jobs.Dispatch(ctx, admin.SendIssueEmail{Issue: draft.ID, Reader: reader.ID}); err != nil {
-		return err
+		return errors.Join(err, jobs.Close())
 	}
 
-	return db.AfterCommit(ctx, func(ctx context.Context) error {
-		defer jobs.Close()
+	return db.AfterCommit(ctx, func(ctx context.Context) (err error) {
+		defer func() { err = errors.Join(err, jobs.Close()) }()
 		worker, err := jobs.Worker("database")
 		if err != nil {
 			return err
