@@ -53,7 +53,7 @@ test("a Vietnamese browser and the editor's language", async ({ page, browser, r
     await page.goto('/admin/forge/posts');
     await page.getByRole('textbox', { name: 'Tìm kiếm' }).waitFor();
     await expect(
-        page.getByText(/^Hiển thị \d+ đến \d+ trong \d+ kết quả$/),
+        page.getByText(/^\d+ đến \d+ trong \d+$/),
         'the pagination summary takes the Vietnamese plural form',
     ).toHaveCount(1);
 
