@@ -375,7 +375,7 @@ impl UserPolicy {
         if user.is_admin() {
             Access::allow()
         } else {
-            Access::deny("Only admins see what a role may do.")
+            Access::deny(Records::AdminsSeeAccess.message())
         }
     }
 
