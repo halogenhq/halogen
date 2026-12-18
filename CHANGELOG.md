@@ -268,6 +268,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Rust: a queued `atomic` bulk action runs as one job that writes the whole selection in one transaction, as in Go. It ran in jobs of 100 records, each of which rolled back its own alone.
 - Rust: a queued action whose modal has a file field fails the boot, as in Go. A queued record action failed once its job ran, as no session held the files.
 - Go: a queued run's job that outlasts its timeout fails each of its records as out of time, as in Rust. A run that took the cancelled context for one record's failure reported the rest as it went on, and its job as done.
+- Rust: the API and the MCP server refuse an action that answers with a file with a `406` before it runs, as in Go. They checked the run first, so an invalid input answered a `422`.
 
 ## [0.4.1] - 2026-12-17
 
