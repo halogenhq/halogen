@@ -6,6 +6,7 @@ package audience
 import (
 	"context"
 	"errors"
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
@@ -247,6 +248,53 @@ func TestAnIssueOpensItsEmailWithWhatItLeadsWith(t *testing.T) {
 		sent.AssertSent(func(_ admin.IssueEmail, email *mail.Email) bool {
 			return !slices.ContainsFunc(lead.want, func(want string) bool { return !strings.Contains(email.HTML, want) })
 		})
+	}
+}
+
+func TestThePreheaderKeepsALineInEachLanguageAndTheDeskFindsWhatWaitsForOne(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	forge := tests.Forge(t, ctx)
+	editor := tests.As(t, client, models.RoleEditor)
+	lines := func(lines map[string]any) *db.JSON[any] { return new(db.NewJSON[any](lines)) }
+	draft := models.Issue{
+		PublicationID: forge.ID, Number: 901, Subject: "Admin panels, type-safe", Status: models.IssueStatusDraft,
+		Preheader: lines(map[string]any{"en": "Watch the stream again", "vi": "Xem lại buổi phát trực tiếp", "fr": "Revoir le direct"}),
+	}
+	translated := models.Issue{
+		PublicationID: forge.ID, Number: 902, Subject: "WebAssembly beyond the browser", Status: models.IssueStatusDraft,
+		Preheader: lines(map[string]any{"en": "Next week in Hanoi", "vi": "Tuần sau tại Hà Nội"}),
+	}
+	for _, issue := range []*models.Issue{&draft, &translated} {
+		if err := model.Create(ctx, issue); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	// A blank Vietnamese line is removed, and a language that the panel
+	// doesn't offer keeps its line.
+	edit := "/admin/forge/issues/" + strconv.FormatInt(draft.ID, 10)
+	editor.WithoutRedirects().From(edit+"/edit").PatchJSON(edit, map[string]any{
+		"subject": "Admin panels, type-safe", "status": "draft", "track_opens": false,
+		"preheader": map[string]any{"en": "Watch the stream again", "vi": " "},
+	}).AssertRedirect(edit + "/edit")
+	want := map[string]any{"en": "Watch the stream again", "fr": "Revoir le direct"}
+	if saved := client.Find[models.Issue](draft.ID); saved.Preheader == nil || !reflect.DeepEqual(saved.Preheader.V, want) {
+		t.Errorf("the preheader is %+v", saved.Preheader)
+	}
+
+	keys := func(rows []map[string]any) []float64 {
+		var found []float64
+		for _, row := range rows {
+			if id, _ := row["id"].(float64); id == float64(draft.ID) || id == float64(translated.ID) {
+				found = append(found, id)
+			}
+		}
+		return found
+	}
+	untranslated := editor.Get("/admin/forge/issues?per_page=100&filter%5Bpreheader%5D=vi").AssertOK().Prop[[]map[string]any]("records.data")
+	if got := keys(untranslated); !slices.Equal(got, []float64{float64(draft.ID)}) {
+		t.Errorf("the issues without a Vietnamese preheader are %v", got)
 	}
 }
 
