@@ -8,9 +8,9 @@ use laravel::time::{Dates, Timestamp, ToSpan, Unit};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::models::{AgendaItem, User, Venue};
+use crate::models::{AgendaItem, Records, User, Venue};
 
-/// What happens at a meetup, with the color and icon of its button in the form.
+/// What happens at a meetup, with the color and icon of its button in the form, named from the staff's catalog.
 #[derive(
     Clone,
     Copy,
@@ -27,29 +27,37 @@ use crate::models::{AgendaItem, User, Venue};
 )]
 #[serde(rename_all = "snake_case")]
 pub enum MeetupKind {
+    #[label(Records::Talk)]
     #[color(Primary)]
     #[icon(Presentation)]
     Talk,
+    #[label(Records::Workshop)]
     #[color(Warning)]
     #[icon(Hammer)]
     Workshop,
+    #[label(Records::Social)]
     #[color(Success)]
     #[icon(Coffee)]
     Social,
 }
 
-/// How much a meetup expects its audience to know.
+/// How much a meetup expects its audience to know, named from the staff's catalog.
 #[derive(
     Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, laravel::Enum, halogen::HasLabel, halogen::HasOptions,
 )]
 #[serde(rename_all = "snake_case")]
 pub enum Level {
     /// Anyone.
+    #[label(Records::OpenToAll)]
     Open,
+    #[label(Records::Beginner)]
     Beginner,
+    #[label(Records::Intermediate)]
     Intermediate,
+    #[label(Records::Advanced)]
     Advanced,
     /// By invitation only.
+    #[label(Records::Masterclass)]
     Masterclass,
 }
 

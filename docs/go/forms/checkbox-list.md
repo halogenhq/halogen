@@ -39,7 +39,7 @@ laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel'
 
 | Option | Method | Takes | Does |
 |---|---|---|---|
-| [Declared choices](#options-1) | `Options` | `...schema.SelectOption`, from `form.Option` | Offers the options in the order given. |
+| [Declared choices](#options-1) | `Options` | `...form.SelectOption`, from `form.Option` | Offers the options in the order given. |
 | [Enum choices](#enum_options) | `EnumOptions` | Values of a type with a `Label` method | Offers each value, labelled by its `Label` method. |
 | [Initial value](#default) | `Default` | `...string` | Starts the create page with these boxes checked. |
 | [Initial value from the user](#default_with) | `DefaultFunc` | `func(ctx context.Context) (V, error)` | Works the checked values out for the request. |

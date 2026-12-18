@@ -17,7 +17,7 @@ import (
 	"halogenhq.dev/halogen/table"
 )
 
-var zones = []schema.SelectOption{form.Option("Asia/Ho_Chi_Minh", "Ho Chi Minh City"), form.Option("Europe/Berlin", "Berlin")}
+var zones = []schema.SelectOption{{Value: "Asia/Ho_Chi_Minh", Label: "Ho Chi Minh City"}, {Value: "Europe/Berlin", Label: "Berlin"}}
 
 func searchZones(_ context.Context, search string) ([]schema.SelectOption, error) {
 	var found []schema.SelectOption

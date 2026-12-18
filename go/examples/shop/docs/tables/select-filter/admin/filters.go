@@ -118,7 +118,7 @@ func countryLabels(ctx context.Context, countries []string) ([]schema.SelectOpti
 func countryOptions(countries []string) []schema.SelectOption {
 	options := make([]schema.SelectOption, len(countries))
 	for i, country := range countries {
-		options[i] = form.Option(country, country)
+		options[i] = schema.SelectOption{Value: country, Label: country}
 	}
 
 	return options

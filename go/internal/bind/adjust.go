@@ -174,6 +174,10 @@ type TableAdjustment struct {
 	// Constraints, when set, return the labels that a catalog gives the
 	// constraints of a query builder, by their name.
 	Constraints map[string]func(ctx context.Context) string
+	// ConstraintOptions, when set, return the labels that a catalog gives the
+	// options of a query builder's select constraints, by the constraint's
+	// name and the option's value.
+	ConstraintOptions map[string]map[string]func(ctx context.Context) string
 	// Options, when set, return the labels that a catalog gives a select
 	// column's or a select filter's options, by their value.
 	Options map[string]func(ctx context.Context) string
@@ -194,16 +198,17 @@ type AdjustedTable []AdjustedPart
 // AdjustedPart is what a request makes of one [TableAdjustment]: its words,
 // and what it makes of a filter's form.
 type AdjustedPart struct {
-	Part        TablePart                     `json:"part"`
-	Index       int                           `json:"index"`
-	Label       *string                       `json:"label,omitzero"`
-	Texts       map[string]string             `json:"texts,omitempty"`
-	Summaries   map[schema.SummaryKind]string `json:"summaries,omitempty"`
-	Constraints map[string]string             `json:"constraints,omitempty"`
-	Options     map[string]string             `json:"options,omitempty"`
-	Labels      map[string]string             `json:"labels,omitempty"`
-	HostProps   jsontext.Value                `json:"hostProps,omitzero"`
-	Form        *Adjusted                     `json:"form,omitzero"`
+	Part              TablePart                     `json:"part"`
+	Index             int                           `json:"index"`
+	Label             *string                       `json:"label,omitzero"`
+	Texts             map[string]string             `json:"texts,omitempty"`
+	Summaries         map[schema.SummaryKind]string `json:"summaries,omitempty"`
+	Constraints       map[string]string             `json:"constraints,omitempty"`
+	ConstraintOptions map[string]map[string]string  `json:"constraintOptions,omitempty"`
+	Options           map[string]string             `json:"options,omitempty"`
+	Labels            map[string]string             `json:"labels,omitempty"`
+	HostProps         jsontext.Value                `json:"hostProps,omitzero"`
+	Form              *Adjusted                     `json:"form,omitzero"`
 }
 
 // ResolveTable returns what adjustments make of their table for the request
@@ -215,6 +220,12 @@ func ResolveTable(ctx context.Context, adjustments []TableAdjustment) (AdjustedT
 			Part: adjustment.Part, Index: adjustment.Index,
 			Texts: wordsOf(ctx, adjustment.Texts), Constraints: wordsOf(ctx, adjustment.Constraints),
 			Options: wordsOf(ctx, adjustment.Options), Labels: wordsOf(ctx, adjustment.Labels),
+		}
+		if len(adjustment.ConstraintOptions) > 0 {
+			part.ConstraintOptions = make(map[string]map[string]string, len(adjustment.ConstraintOptions))
+			for name, options := range adjustment.ConstraintOptions {
+				part.ConstraintOptions[name] = wordsOf(ctx, options)
+			}
 		}
 		if adjustment.Label != nil {
 			part.Label = new(adjustment.Label(ctx))
@@ -373,10 +384,13 @@ func (p AdjustedPart) filter(filter *schema.Filter) error {
 		filter.Props = maps.Clone(filter.Props)
 		filter.Props["options"] = encoded
 	}
-	if len(p.Constraints) > 0 {
+	if len(p.Constraints) > 0 || len(p.ConstraintOptions) > 0 {
 		if filter.Props, err = entryProps(filter.Props, "constraints", func(constraint *schema.QueryConstraint) {
 			if label, ok := p.Constraints[constraint.Name]; ok {
 				constraint.Label = label
+			}
+			if words, ok := p.ConstraintOptions[constraint.Name]; ok {
+				constraint.Options = LabelOptions(constraint.Options, words)
 			}
 		}); err != nil {
 			return err

@@ -264,7 +264,7 @@ The panel sets the first two. A call over a limit is a `429` with `Retry-After`.
 
 ## OpenAPI
 
-`GET {panel}/api/openapi.json` describes what the panel opens, as OpenAPI 3.1 with JSON Schema 2020-12. Every token of the panel reads the same document, and the panel's `halogen:openapi` command writes it to a file.
+`GET {panel}/api/openapi.json` describes what the panel opens, as OpenAPI 3.1 with JSON Schema 2020-12. Every token of the panel reads the same document, in English, the fallback locale, whatever the user's language, and the panel's `halogen:openapi` command writes it to a file.
 
 | Part | Describes |
 |---|---|

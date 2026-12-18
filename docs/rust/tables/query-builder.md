@@ -112,7 +112,7 @@ For the products list, give `Product::featured` the label **On the home page**. 
 
 ### Choice constraints [#selectconstraint]
 
-`SelectConstraint::options` takes value and label pairs. The orders example restricts membership tests to the declared statuses. Unlisted values can't form rules. Use `nullable()` to offer **is filled**.
+`SelectConstraint::options` takes value and label pairs, where a label is words or a catalog's key, which reads in the request's locale. The orders example restricts membership tests to the declared statuses. Unlisted values can't form rules. Use `nullable()` to offer **is filled**.
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.SelectConstraint.html)
 

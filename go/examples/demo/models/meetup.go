@@ -6,6 +6,7 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/schema"
 
 	tags "github.com/halogenhq/halogen-tags/go"
@@ -24,18 +25,9 @@ const (
 // MeetupKinds are the kinds in the order the meetup form offers them.
 var MeetupKinds = []MeetupKind{MeetupKindTalk, MeetupKindWorkshop, MeetupKindSocial}
 
-// Label is how the meetup form names the kind.
-func (k MeetupKind) Label() string {
-	switch k {
-	case MeetupKindTalk:
-		return "Talk"
-	case MeetupKindWorkshop:
-		return "Workshop"
-	case MeetupKindSocial:
-		return "Social"
-	}
-
-	return string(k)
+// Label names the kind in the staff member's language.
+func (k MeetupKind) Label() i18n.Label {
+	return Records.Label("meetups.kinds." + string(k))
 }
 
 // Color is the color of the kind's button in the meetup form.
@@ -83,22 +75,9 @@ const (
 // Levels are the levels from the most open to the most demanding.
 var Levels = []Level{LevelOpen, LevelBeginner, LevelIntermediate, LevelAdvanced, LevelMasterclass}
 
-// Label is how the meetup's page names the level.
-func (l Level) Label() string {
-	switch l {
-	case LevelOpen:
-		return "Open"
-	case LevelBeginner:
-		return "Beginner"
-	case LevelIntermediate:
-		return "Intermediate"
-	case LevelAdvanced:
-		return "Advanced"
-	case LevelMasterclass:
-		return "Masterclass"
-	}
-
-	return string(l)
+// Label names the level in the staff member's language.
+func (l Level) Label() i18n.Label {
+	return Records.Label("meetups.levels." + string(l))
 }
 
 // Audience is whom a meetup is for.

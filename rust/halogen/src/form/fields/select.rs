@@ -48,6 +48,7 @@ pub(super) struct SelectSpec {
     pub(super) field: Field,
     options: Vec<SelectOption>,
     option_groups: Vec<OptionGroup>,
+    group_labels: CatalogLabels<usize>,
     option_labels: CatalogLabels<String>,
     // Whether `options`, `enum_options` or `option_groups` gave the options, which a query may leave empty.
     fixed: bool,
@@ -151,7 +152,8 @@ impl<M, V: FormValue> Select<M, V> {
 
     /// Adds groups of options under headings, as `(heading, options)` pairs, each group's options as
     /// [`options`](Self::options) takes them, after the groups the select has, and shown after any
-    /// options without a group. A value is one option across the groups.
+    /// options without a group. A heading is words or a catalog's key, which reads in the request's
+    /// locale, as an option's label does. A value is one option across the groups.
     ///
     /// # Panics
     ///
@@ -159,7 +161,7 @@ impl<M, V: FormValue> Select<M, V> {
     #[track_caller]
     pub fn option_groups<G, I, O, L>(mut self, groups: impl IntoIterator<Item = (G, I)>) -> Self
     where
-        G: Into<String>,
+        G: Into<Label>,
         I: IntoIterator<Item = (O, L)>,
         O: Serialize,
         L: Into<Label>,
@@ -168,10 +170,8 @@ impl<M, V: FormValue> Select<M, V> {
         self.spec.fixed = true;
         for (label, options) in groups {
             let options = self.choices(options);
-            self.spec.option_groups.push(OptionGroup {
-                label: label.into(),
-                options,
-            });
+            let label = self.spec.group_labels.add(self.spec.option_groups.len(), label.into());
+            self.spec.option_groups.push(OptionGroup { label, options });
         }
         self.spec.allow_options();
         self
@@ -507,6 +507,7 @@ impl<M, V: FormValue, R> Select<M, V, R> {
             options: Vec::new(),
             option_groups: Vec::new(),
             fixed: false,
+            group_labels: CatalogLabels::default(),
             option_labels: CatalogLabels::default(),
             descriptions: BTreeMap::new(),
             icons: BTreeMap::new(),
@@ -834,8 +835,9 @@ impl SelectSpec {
             option_groups: self
                 .option_groups
                 .iter()
-                .map(|group| OptionGroup {
-                    label: group.label.clone(),
+                .enumerate()
+                .map(|(index, group)| OptionGroup {
+                    label: self.group_labels.text(&index).unwrap_or_else(|| group.label.clone()),
                     options: self.detailed(&group.options),
                 })
                 .collect(),
@@ -1761,9 +1763,14 @@ mod tests {
     }
 
     #[laravel::test(app = application)]
-    fn a_catalogs_option_labels_read_in_the_requests_locale(_app: laravel::Application) {
+    fn a_catalogs_option_labels_and_headings_read_in_the_requests_locale(_app: laravel::Application) {
         let plan = Column::<Plan>("plan", PhantomData);
         let select = Select::<Post, _>::new(plan).enum_options();
+        let grouped = Select::<Post, _>::new(plan).option_groups([(TestCatalog::Calendar, Plan::options())]);
+        let group = |select: &Select<Post, Plan>| {
+            serde_json::to_value(select.spec.to_schema()).unwrap()["optionGroups"][0]["label"].clone()
+        };
+        assert_eq!(group(&grouped), json!("Calendar"));
         let options =
             |select: &Select<Post, Plan>| serde_json::to_value(select.spec.to_schema()).unwrap()["options"].clone();
         assert_eq!(
@@ -1785,6 +1792,11 @@ mod tests {
             options(&select),
             json!([{ "value": "calendar", "label": "Lịch" }, { "value": "draft", "label": "Draft" }]),
             "the catalog's label reads in each request's locale, the words as they are"
+        );
+        assert_eq!(
+            group(&grouped),
+            json!("Lịch"),
+            "a group's heading reads as its options do"
         );
         assert_eq!(
             titles(&select),
