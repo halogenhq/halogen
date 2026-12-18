@@ -10,10 +10,8 @@ import {
 import { usePage } from '@inertiajs/react';
 import { LockIcon } from 'lucide-react';
 import { useMemo } from 'react';
-import { PageHeaderActions } from '@/components/actions/page-header-actions';
 import { chunks as controls } from '@/components/form/form-chunks';
 import { FormRenderer } from '@/components/form/form-renderer';
-import { MultiFactorAuthentication } from '@/components/multi-factor-authentication';
 import { hasWizard, WizardActions } from '@/components/layouts/wizard-actions';
 import { RenderHook } from '@/components/render-hook';
 import { SubNavigation } from '@/components/sub-navigation';
@@ -39,6 +37,8 @@ const ConflictDialog = lazyExport(() => import('@/components/form/conflict-dialo
 const AiAccessContent = lazyExport(controls.AiAccess, 'AiAccessContent');
 const TableWidget = lazyExport(chunks.tableWidget, 'TableWidget');
 const DiscussionButton = lazyExport(chunks.discussionButton, 'DiscussionButton');
+const PageHeaderActions = lazyExport(chunks.headerActions, 'PageHeaderActions');
+const MultiFactorAuthentication = lazyExport(chunks.multiFactorAuthentication, 'MultiFactorAuthentication');
 
 // A schema page's form edits the mounted data, or starts from its fields' defaults, and submits to the page's own URL.
 // A page without a submit handler shows its form read-only, as does one that the user may not submit, under the reason.
@@ -135,7 +135,9 @@ export default function Show({
                 {form}
                 {isProfile && <UpdatePasswordForm />}
                 {multiFactorAuthentication && (
-                    <MultiFactorAuthentication state={multiFactorAuthentication} aside={isProfile} />
+                    <Suspense fallback={null}>
+                        <MultiFactorAuthentication state={multiFactorAuthentication} aside={isProfile} />
+                    </Suspense>
                 )}
                 {components.length < page.form.components.length && (
                     <Suspense fallback={null}>
@@ -171,17 +173,19 @@ Show.layout = (props: Props & SharedProps): PageLayout => [
         breadcrumbs: breadcrumbItems(props.breadcrumbs),
         actions:
             props.page.headerActions?.length || props.discussion ? (
-                <PageHeaderActions
-                    actions={props.page.headerActions ?? []}
-                    states={props.actionStates ?? {}}
-                    controls={
-                        props.discussion && (
-                            <Suspense fallback={null}>
-                                <DiscussionButton discussion={props.discussion} />
-                            </Suspense>
-                        )
-                    }
-                />
+                <Suspense>
+                    <PageHeaderActions
+                        actions={props.page.headerActions ?? []}
+                        states={props.actionStates ?? {}}
+                        controls={
+                            props.discussion && (
+                                <Suspense fallback={null}>
+                                    <DiscussionButton discussion={props.discussion} />
+                                </Suspense>
+                            )
+                        }
+                    />
+                </Suspense>
             ) : undefined,
         maxContentWidth: props.page.maxContentWidth,
     },

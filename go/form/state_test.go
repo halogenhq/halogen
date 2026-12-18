@@ -52,7 +52,7 @@ func TestAHookReadsAndSetsTheStateByTheFormsFields(t *testing.T) {
 					words = -1
 				}
 				state.Set(&s.Words, words+len(title))
-				state.SetOptions(&s.Status, form.Option("draft", "Draft"))
+				state.SetOptions(&s.Status, schema.SelectOption{Value: "draft", Label: "Draft"})
 				state.SetHidden(&s.Published, true)
 				state.SetRequired(&s.Status, true)
 				state.SetDisabled(&s.Words, false)

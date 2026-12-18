@@ -35,7 +35,7 @@ pub async fn invite(name: &str, email: &str, role: Role) -> laravel::Result<User
             .text(format!(
                 "Hi {},\n\nYou join The Forge as {}. Set your password at {link} with this address, then log in.",
                 staff.name,
-                staff.role.label().to_lowercase(),
+                staff.role.label().text().to_lowercase(),
             ));
         mail::to(&staff).queue(message).await?;
         Ok(staff)

@@ -31,6 +31,7 @@ pub fn configure() -> ApplicationBuilder {
             providers.add(admin::panel());
             providers.add(write::panel());
         })
+        .with_config(|config, _| admin::backup::configure(config))
 }
 
 pub fn create() -> Application {

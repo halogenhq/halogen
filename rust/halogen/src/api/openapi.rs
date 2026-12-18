@@ -22,7 +22,7 @@ pub(crate) async fn show<U: PanelUser, I: PanelId>(panel: Inject<Panel<U, I>>) -
     let json = match panel.ai.openapi.get() {
         Some(json) => json.clone(),
         None => {
-            let json = serde_json::to_string(&document(&panel)?)?;
+            let json = serde_json::to_string(&crate::i18n::in_fallback_locale(|| document(&panel))?)?;
             panel.ai.openapi.get_or_init(|| json).clone()
         }
     };

@@ -118,9 +118,18 @@ const groups = [
             '/react/src/layouts/app-layout\\.tsx$',
         ),
     },
-    // What a resource's pages share: their header actions, the cells of a column or an entry, and a table's rows. A
-    // modal, a confirmation and a discussion, which a page opens on intent, stay out of every group, in chunks of
-    // their own.
+    // What a modal, a confirmation or a dialog draws, which load together whichever one a page opens: one chunk of them,
+    // apart from the shell, rather than one for each. The modals themselves load on intent, in chunks of their own.
+    {
+        name: 'overlays',
+        test: modules(
+            '/core/src/record-modal\\.ts$',
+            '/react/src/components/patterns/responsive-dialog\\.tsx$',
+            '/react/src/components/ui/(alert-dialog|badge|dialog)\\.tsx$',
+            '/react/src/lib/modal-width\\.ts$',
+        ),
+    },
+    // What a resource's pages share: their header actions, the cells of a column or an entry, and a table's rows.
     {
         name: 'records',
         test: modules(

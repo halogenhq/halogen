@@ -34,9 +34,9 @@ func productCardForm(ctx context.Context, card *ProductCard) ([]form.Component, 
 	if err != nil {
 		return nil, err
 	}
-	options := make([]schema.SelectOption, 0, len(active))
+	options := make([]form.SelectOption, 0, len(active))
 	for _, product := range active {
-		options = append(options, schema.SelectOption{Value: strconv.FormatInt(product.ID, 10), Label: product.Name})
+		options = append(options, form.Option(strconv.FormatInt(product.ID, 10), product.Name))
 	}
 
 	return []form.Component{

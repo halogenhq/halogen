@@ -52,10 +52,10 @@ func (s trips) Create(_ context.Context, _ *form.FormData[trip], _ *staffer) (*t
 
 func citiesOf(_ context.Context, parents []string) ([]schema.SelectOption, error) {
 	if parents[0] == "vn" {
-		return []schema.SelectOption{form.Option("han", "Ha Noi"), form.Option("hue", "Hue")}, nil
+		return []schema.SelectOption{{Value: "han", Label: "Ha Noi"}, {Value: "hue", Label: "Hue"}}, nil
 	}
 
-	return []schema.SelectOption{form.Option("kyo", "Kyoto")}, nil
+	return []schema.SelectOption{{Value: "kyo", Label: "Kyoto"}}, nil
 }
 
 func tripForm(p *trip) *form.Form {

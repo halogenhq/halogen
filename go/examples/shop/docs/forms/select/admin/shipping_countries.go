@@ -26,7 +26,7 @@ func countriesMatching(_ context.Context, search string) ([]schema.SelectOption,
 			break
 		}
 		if strings.Contains(strings.ToLower(country), search) {
-			options = append(options, form.Option(country, country))
+			options = append(options, schema.SelectOption{Value: country, Label: country})
 		}
 	}
 
@@ -39,7 +39,7 @@ func shippingCountry(_ context.Context, values []string) ([]schema.SelectOption,
 	var options []schema.SelectOption
 	for _, value := range values {
 		if slices.Contains(shippingCountries, value) {
-			options = append(options, form.Option(value, value))
+			options = append(options, schema.SelectOption{Value: value, Label: value})
 		}
 	}
 
