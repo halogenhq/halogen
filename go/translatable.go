@@ -17,28 +17,34 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// TranslationDriver reads and writes a translatable field's column, a JSON
-// object from content locale to value. A plugin implements it over its
-// translations package and gives it to the panel's TranslationDriver, so
-// that Halogen names no package. Each method takes its locale, since Laravel
-// for Go keeps none of its own.
+// TranslationDriver reads and writes a translatable field's column of a
+// record, a JSON object from content locale to value. A plugin implements it
+// over its translations package and gives it to the panel's
+// TranslationDriver, so that Halogen names no package. Each method takes its
+// locale, since Laravel for Go keeps none of its own, and record, a pointer to
+// the resource's model, so that the package runs the model's own mutator,
+// accessor and fallback, and dispatches its events.
 type TranslationDriver interface {
 	// IsTranslatable reports whether column of model, a zero record of the
 	// resource's model, holds translations, which the panel asks of each
 	// translatable field when it boots.
 	IsTranslatable(model any, column string) bool
-	// GetTranslation returns what translations holds in locale, or with
-	// fallback in the locale that the package falls back to, with the locale
-	// that holds it, and false when neither holds a value.
-	GetTranslation(ctx context.Context, translations map[string]any, locale string, fallback bool) (value any, from string, ok bool, err error)
-	// SetTranslation sets locale's value in translations to value.
-	SetTranslation(ctx context.Context, translations map[string]any, locale string, value any) error
-	// ForgetTranslation removes locale's value from translations.
-	ForgetTranslation(ctx context.Context, translations map[string]any, locale string) error
+	// GetTranslation returns record's value of column in locale, through the
+	// model's accessor, or with fallback in the locale that the package falls
+	// back to for record, with the locale that holds it, and false when
+	// neither holds a value.
+	GetTranslation(ctx context.Context, record any, column, locale string, fallback bool) (value any, from string, ok bool, err error)
+	// SetTranslation sets record's value of column in locale to value in
+	// memory, as the package's setter does: through the model's mutator, and
+	// dispatching the package's event. The write that follows stores it.
+	SetTranslation(ctx context.Context, record any, column, locale string, value any) error
+	// ForgetTranslation removes record's value of column in locale in memory,
+	// as the package does.
+	ForgetTranslation(ctx context.Context, record any, column, locale string) error
 	// FallbackLocale returns the locale that a read with the fallback falls
-	// back to, which a list's search looks in beside the shown one, or ""
-	// when reads don't fall back.
-	FallbackLocale() string
+	// back to in ctx's application, which a list's search looks in beside the
+	// shown one, or "" when reads don't fall back.
+	FallbackLocale(ctx context.Context) string
 }
 
 type contentLocale struct {
@@ -243,55 +249,63 @@ func fillTranslations(inputs []bind.Input, values map[string]jsontext.Value, sto
 	return filled, nil
 }
 
-// writeTranslations sets each translatable column that the write takes over what stored holds, through driver: the value
-// of each content locale, a blank one removing the locale, and the locales that the panel doesn't list as they are.
-func writeTranslations(ctx context.Context, driver TranslationDriver, inputs []bind.Input, written []int, wire reflect.Value, stored schema.ResourceRecord) error {
+// translate sets on record, through the panel's driver, each translatable column that written takes, over what stored
+// holds: the value of each content locale that differs from stored's, a blank one removing the locale, and the locales
+// that the panel doesn't list as stored holds them. A create has no stored record. The write then takes what record holds.
+// A locale whose value is unchanged isn't set again, so that its mutator doesn't run on a value that it gave.
+func (r *resource) translate(ctx context.Context, record, stored any, written *written) error {
+	var driver TranslationDriver
+	if panel, ok := ctx.Value(panelKey{}).(*panel); ok {
+		driver = panel.languages.translationDriver
+	}
 	codes := bind.ContentLocaleCodes(ctx)
-	for _, i := range written {
-		input := inputs[i]
+	for _, input := range written.inputs {
 		if !input.Translatable {
 			continue
 		}
 		if driver == nil {
 			return fmt.Errorf("halogen: the %s field is translatable, and the panel has no TranslationDriver", input.Field.Column)
 		}
-		value := wire.Elem().Field(i)
-		sent, err := decodedMap(value.Interface())
-		if err != nil {
-			return err
-		}
-		translations := map[string]any{}
-		if stored != nil && stored[input.Field.Column].Kind() == '{' {
-			if err := json.Unmarshal(stored[input.Field.Column], &translations); err != nil {
+		held := map[string]any{}
+		if stored != nil {
+			var err error
+			if held, err = decodedMap(reflect.ValueOf(stored).Elem().FieldByIndex(input.Field.Index).Interface()); err != nil {
 				return err
 			}
 		}
-		for _, locale := range codes {
-			value, ok := sent[locale]
-			switch {
-			case !ok:
-			case isBlank(value):
-				if err := driver.ForgetTranslation(ctx, translations, locale); err != nil {
-					return err
-				}
-			default:
-				if err := driver.SetTranslation(ctx, translations, locale, value); err != nil {
-					return err
-				}
-			}
+		column := reflect.ValueOf(record).Elem().FieldByIndex(input.Field.Index)
+		// A copy of the stored record shares its map, which the driver mustn't change.
+		if err := setDecoded(column, held); err != nil {
+			return fmt.Errorf("halogen: the %s field's translations: %w", input.Field.Column, err)
 		}
-		encoded, err := json.Marshal(translations)
+		sent, err := decodedMap(written.of(input.Field).Interface())
 		if err != nil {
 			return err
 		}
-		// Unmarshal merges into a map that the field holds, which would keep a forgotten locale.
-		value.SetZero()
-		if err := json.Unmarshal(encoded, value.Addr().Interface()); err != nil {
-			return fmt.Errorf("halogen: the %s field's translations: %w", input.Field.Column, err)
+		for _, locale := range codes {
+			value, ok := sent[locale]
+			_, kept := held[locale]
+			switch {
+			case !ok:
+			case isBlank(value):
+				if kept {
+					err = driver.ForgetTranslation(ctx, record, input.Field.Column, locale)
+				}
+			case !kept || !reflect.DeepEqual(value, held[locale]):
+				err = driver.SetTranslation(ctx, record, input.Field.Column, locale, value)
+			}
+			if err != nil {
+				return err
+			}
 		}
+		written.of(input.Field).Set(column)
 	}
 
 	return nil
+}
+
+func hasTranslatable(written *written) bool {
+	return slices.ContainsFunc(written.inputs, func(input bind.Input) bool { return input.Translatable })
 }
 
 func decodedMap(value any) (map[string]any, error) {
@@ -305,6 +319,20 @@ func decodedMap(value any) (map[string]any, error) {
 	}
 
 	return decoded, nil
+}
+
+func setDecoded(target reflect.Value, value any) error {
+	encoded, err := json.Marshal(value)
+	if err != nil {
+		return err
+	}
+	decoded := reflect.New(target.Type())
+	if err := json.Unmarshal(encoded, decoded.Interface()); err != nil {
+		return err
+	}
+	target.Set(decoded.Elem())
+
+	return nil
 }
 
 func isBlank(value any) bool {
