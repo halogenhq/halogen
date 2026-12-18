@@ -131,6 +131,27 @@ async fn the_dashboard_lists_its_widgets_and_sends_the_overview_with_the_page(ap
 }
 
 #[laravel::test]
+async fn a_vietnamese_admin_reads_the_dashboard_in_vietnamese(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let minh = create!(User::factory().has(User::publications, &forge).admin() { locale: "vi" }).await?;
+
+    let page = app
+        .get("/admin/forge")
+        .acting_as_past_challenge(&minh)
+        .await
+        .assert_ok()
+        .assert_halogen();
+    page.equals("dashboard.widgets.1.heading", "Nhuận bút tháng này")
+        .equals("dashboard.widgets.2.heading", "Người đăng ký mới")
+        .equals("dashboard.filters.components.0.label", "Ngày")
+        .equals("dashboard.filters.components.0.children.0.label", "Từ")
+        .equals("dashboard.filters.components.0.children.1.label", "Đến");
+    let overview = page.widget_data::<AudienceOverview>().await;
+    assert_eq!(overview.stats[0].label, "Người đăng ký mới");
+    Ok(())
+}
+
+#[laravel::test]
 async fn a_widget_the_user_may_not_see_is_never_computed(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
     let admin = staff(Role::Admin).await?;

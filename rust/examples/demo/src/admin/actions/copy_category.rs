@@ -1,7 +1,9 @@
+use halogen::i18n::Catalog;
 use halogen::{Action, ActionDefinition, ActionResult, Icon, Input};
 use laravel::auth::Access;
 use serde::{Deserialize, Serialize};
 
+use crate::admin::newsroom::Newsroom;
 use crate::admin::resources::PostResource;
 use crate::models::{Post, PostPolicy, User};
 
@@ -23,11 +25,11 @@ impl Action<PostResource> for CopyCategoryToSelected {
 
     fn definition(definition: ActionDefinition<Post, CopyCategoryInput>) -> ActionDefinition<Post, CopyCategoryInput> {
         definition
-            .label("Copy category to selected")
+            .label(Newsroom::CopyCategory)
             .icon(Icon::FolderInput)
             .requires_confirmation()
-            .modal_description("The selected posts take this post's category and subcategory.")
-            .modal_submit_action_label("Copy category")
+            .modal_description(Newsroom::CopyCategoryDescription)
+            .modal_submit_action_label(Newsroom::CopyCategorySubmit)
             .access_selected_records(CopyCategoryInput::posts)
             .visible_with(|post| post.category_id.is_some())
     }
@@ -56,8 +58,8 @@ impl Action<PostResource> for CopyCategoryToSelected {
             copied += 1;
         }
         Ok(ActionResult::success(match skipped {
-            0 => format!("Copied the category to {copied} posts."),
-            _ => format!("Copied the category to {copied} posts; you may not edit {skipped}."),
+            0 => Newsroom::CategoryCopied.message_with(&[("copied", &copied)]),
+            _ => Newsroom::CategoryCopiedSkipping.message_with(&[("copied", &copied), ("skipped", &skipped)]),
         }))
     }
 }

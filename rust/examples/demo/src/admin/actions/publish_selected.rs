@@ -3,6 +3,7 @@ use laravel::auth::Access;
 use laravel::rate_limit::Limit;
 use laravel::time::Timestamp;
 
+use crate::admin::newsroom::Newsroom;
 use crate::admin::resources::PostResource;
 use crate::models::{Post, PostPolicy, Stage, User};
 
@@ -20,8 +21,9 @@ impl BulkAction<PostResource> for PublishSelected {
 
     fn definition(definition: ActionDefinition<Post>) -> ActionDefinition<Post> {
         definition
+            .label(Newsroom::PublishSelected)
             .requires_confirmation()
-            .modal_description("Readers see the selected posts that are ready at once.")
+            .modal_description(Newsroom::PublishSelectedDescription)
             .deselect_records_after_completion()
             .rate_limit(Limit::per_minute(10))
             .visible_with(|post| !post.published)

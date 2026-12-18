@@ -14,10 +14,12 @@ import (
 	"halogenhq.dev/halogen/api"
 	"halogenhq.dev/halogen/entries"
 	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 	"halogenhq.dev/halogen/widgets"
 
+	"demo/admin/newsroom"
 	"demo/events"
 	"demo/models"
 	"demo/policies"
@@ -42,9 +44,9 @@ func Comments() *Resource[models.Comment] {
 		return &schema.NavigationBadge{Label: strconv.Itoa(n), Color: schema.ColorWarning}, nil
 	}
 	return comments.
-		ModelLabel(newsroomCatalog.Label("comments.model")).
-		PluralModelLabel(newsroomCatalog.Label("comments.plural")).
-		NavigationLabel(newsroomCatalog.Label("comments.navigation")).
+		ModelLabel(newsroom.Words.Label("comments.model")).
+		PluralModelLabel(newsroom.Words.Label("comments.plural")).
+		NavigationLabel(newsroom.Words.Label("comments.navigation")).
 		TenantOwnershipRelationship(func(c *models.Comment) **models.Post { return &c.Post }).
 		SoftDeletes(func(c *models.Comment) **time.Time { return &c.DeletedAt }).
 		// Two moderators work the queue at once, and an edit never undoes a colleague's decision.
@@ -101,9 +103,9 @@ func Comments() *Resource[models.Comment] {
 				table.NewDateFilter(&c.CreatedAt).Label("Received").Time(),
 				table.NewTrashedFilter().Label("Deleted comments"),
 			).Tabs(
-				table.NewTab("pending").Label(newsroomCatalog.Label("comments.tab_pending")).Icon(schema.IconClock).Filter(&c.Status, models.CommentStatusPending).BadgeCount().BadgeColor(schema.ColorWarning),
-				table.NewTab("approved").Label(newsroomCatalog.Label("comments.tab_approved")).Icon(schema.IconCheck).Filter(&c.Status, models.CommentStatusApproved),
-				table.NewTab("spam").Label(newsroomCatalog.Label("comments.tab_spam")).Icon(schema.IconShieldX).Filter(&c.Status, models.CommentStatusSpam).BadgeCount().BadgeColor(schema.ColorDanger),
+				table.NewTab("pending").Label(newsroom.Words.Label("comments.tab_pending")).Icon(schema.IconClock).Filter(&c.Status, models.CommentStatusPending).BadgeCount().BadgeColor(schema.ColorWarning),
+				table.NewTab("approved").Label(newsroom.Words.Label("comments.tab_approved")).Icon(schema.IconCheck).Filter(&c.Status, models.CommentStatusApproved),
+				table.NewTab("spam").Label(newsroom.Words.Label("comments.tab_spam")).Icon(schema.IconShieldX).Filter(&c.Status, models.CommentStatusSpam).BadgeCount().BadgeColor(schema.ColorDanger),
 			).DefaultSort(&c.CreatedAt, table.SortDirectionDesc).DefaultGroup(table.NewDateGroup(&c.CreatedAt).Label("Received").Descending()).
 				EmptyStateHeading("No comments yet").EmptyStateDescription("Comments show here once a reader writes one.").EmptyStateIcon(schema.IconMessageSquare).
 				LiveOnChannel[events.CommentPosted]("comments.{tenant}").Poll(30 * time.Second).PollingToggle().
@@ -137,7 +139,7 @@ func commentTitle(ctx context.Context, comment *models.Comment) string {
 		return comment.AuthorName
 	}
 
-	return newsroomCatalog.MessageWith(ctx, newsroomCommentTitle, map[string]string{"author": comment.AuthorName, "post": comment.Post.Title})
+	return newsroom.Words.MessageWith(ctx, "comments.title", map[string]string{"author": comment.AuthorName, "post": comment.Post.Title})
 }
 
 // PostComments moderates a single thread under its post.
@@ -167,9 +169,9 @@ func decision(d *action.Definition[models.Comment, struct{}], status models.Comm
 	d.VisibleFunc(func(c *models.Comment) bool { return c.Status != status }).
 		Optimistic(func(c *models.Comment) *action.RowPatch { return action.NewRowPatch().Set(&c.Status, status) })
 	if status == models.CommentStatusApproved {
-		return d.Label("Approve").Undoable()
+		return d.Label(newsroom.Words.Label("comments.approve")).Undoable()
 	}
-	return d.Label("Mark as spam")
+	return d.Label(newsroom.Words.Label("comments.mark_as_spam"))
 }
 
 // Approve shows a comment on the website, from the comment queue or a
@@ -181,22 +183,24 @@ type Approve struct{ moderate }
 // Definition shows the comment and when it was posted in the modal, and
 // offers to undo an approval.
 func (Approve) Definition(d *action.Definition[models.Comment, struct{}]) *action.Definition[models.Comment, struct{}] {
-	return decision(d, models.CommentStatusApproved).Icon(schema.IconCheck).Color(schema.ColorSuccess).IconButton().Tooltip("Show on the website").
-		ModalHeadingFunc(func(c *models.Comment) string { return "Approve " + c.AuthorName + "'s comment?" }).
+	return decision(d, models.CommentStatusApproved).Icon(schema.IconCheck).Color(schema.ColorSuccess).IconButton().Tooltip(newsroom.Words.Label("comments.approve_tooltip")).
+		ModalHeadingFunc(func(c *models.Comment) i18n.Label {
+			return newsroom.Words.LabelWith("comments.approve_heading", map[string]string{"author": c.AuthorName})
+		}).
 		Content(func(c *models.Comment) *entries.Infolist {
 			return entries.New(
 				entries.NewTextEntry(&c.Body).HiddenLabel(),
-				entries.NewTextEntry(&c.CreatedAt).Label("Posted").Since(),
+				entries.NewTextEntry(&c.CreatedAt).Label(newsroom.Words.Label("comments.posted")).Since(),
 			)
 		}).
-		ModalSubmitActionLabel("Approve").ModalIcon(schema.IconCheck).ModalIconColor(schema.ColorSuccess).
+		ModalSubmitActionLabel(newsroom.Words.Label("comments.approve")).ModalIcon(schema.IconCheck).ModalIconColor(schema.ColorSuccess).
 		KeyBindings(action.NewKeyBinding(action.KeyA)).
 		RequiresVersion()
 }
 
 // Handle publishes the reader's comment.
 func (Approve) Handle(ctx context.Context, c *models.Comment, _ *models.User, _ struct{}) (*action.Result, error) {
-	return action.Success("Comment approved."), model.Update(ctx, c, db.Values{"status": models.CommentStatusApproved, "lock_version": nextVersion})
+	return action.Success(newsroom.Words.Message(ctx, "comments.approved")), model.Update(ctx, c, db.Values{"status": models.CommentStatusApproved, "lock_version": nextVersion})
 }
 
 // ApproveSelected publishes a selection.
@@ -218,12 +222,12 @@ type MarkAsSpam struct{ moderate }
 // Definition hides the action on spam, and sets it apart from a deletion
 // in the warning color.
 func (MarkAsSpam) Definition(d *action.Definition[models.Comment, struct{}]) *action.Definition[models.Comment, struct{}] {
-	return decision(d, models.CommentStatusSpam).Icon(schema.IconShieldX).Color(schema.ColorWarning).IconButton().Tooltip("Hide from the website as spam")
+	return decision(d, models.CommentStatusSpam).Icon(schema.IconShieldX).Color(schema.ColorWarning).IconButton().Tooltip(newsroom.Words.Label("comments.mark_as_spam_tooltip"))
 }
 
 // Handle marks one comment as spam.
 func (MarkAsSpam) Handle(ctx context.Context, c *models.Comment, _ *models.User, _ struct{}) (*action.Result, error) {
-	return action.Success("Comment marked as spam."), model.Update(ctx, c, db.Values{"status": models.CommentStatusSpam, "lock_version": nextVersion})
+	return action.Success(newsroom.Words.Message(ctx, "comments.marked_as_spam")), model.Update(ctx, c, db.Values{"status": models.CommentStatusSpam, "lock_version": nextVersion})
 }
 
 // MarkSelectedAsSpam clears spam from the queue.

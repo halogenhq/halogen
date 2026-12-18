@@ -2,7 +2,6 @@ package admin
 
 import (
 	"context"
-	"strconv"
 	"time"
 
 	"go.laravel.com/model"
@@ -10,30 +9,21 @@ import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/form"
-	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/tenancy"
 	halogenwidgets "halogenhq.dev/halogen/widgets"
 
+	"demo/admin/newsroom"
 	"demo/admin/widgets"
 	"demo/models"
 	"demo/policies"
-	"demo/resources"
 )
-
-type newsroomKey string
-
-const (
-	newsroomDays         newsroomKey = "dashboard.days"
-	newsroomArchive      newsroomKey = "posts.archived"
-	newsroomCommentTitle newsroomKey = "comments.title"
-)
-
-// The keys of the Rust edition's that the Go edition's pages show.
-var newsroomCatalog = i18n.NewCatalog("newsroom", "desks.newsroom", "desks.events", "desks.audience", "desks.administration", "desks.website", "desks.operations", "desks.overview", "desks.new_post", "desks.analytics", newsroomDays, "posts.subheading", newsroomArchive, "posts.archived_subheading", "search.author", "search.category", "search.uncategorized", "search.venue", "search.online", "search.date", "search.meetup", "posts.model", "posts.plural", "posts.navigation", "posts.tab_all", "posts.tab_needs_review", "posts.tab_scheduled", "posts.search", "posts.sync_feed", "comments.model", "comments.plural", "comments.navigation", "comments.tab_pending", "comments.tab_approved", "comments.tab_spam", "categories.model", "categories.plural", "categories.navigation", "media.model", "media.plural", "media.navigation", "meetups.model", "meetups.plural", "meetups.navigation", "venues.model", "venues.plural", "venues.navigation", "subscribers.model", "subscribers.plural", "subscribers.navigation", "issues.model", "issues.plural", "issues.navigation", "staff.model", "staff.plural", "staff.navigation", "dashboard.section", "dashboard.every_section", "calendar.title", "settings.rebuild_search_index", "subscribers.remind_pending_readers", newsroomCommentTitle).Messages("en", resources.NewsroomEn).Messages("vi", resources.NewsroomVi)
 
 func days(f *widgets.DashboardFilters) *form.DateRangePicker {
-	return form.NewDateRangePicker(&f.From, &f.To).Label(newsroomCatalog.Label(newsroomDays))
+	return form.NewDateRangePicker(&f.From, &f.To).
+		Label(newsroom.Words.Label("dashboard.days")).
+		StartLabel(newsroom.Words.Label("dashboard.from")).
+		EndLabel(newsroom.Words.Label("dashboard.to"))
 }
 
 // The widgets follow the moderators' work, and poll where no Reverb server reaches the panel.
@@ -45,8 +35,8 @@ func dashboards(comments *Resource[models.Comment], meetups *Resource[models.Mee
 				days(f),
 				form.NewSelect(&f.CategoryID).
 					Relationship(&f.Category, "name").
-					Label(newsroomCatalog.Label("dashboard.section")).
-					Placeholder(newsroomCatalog.Label("dashboard.every_section")).
+					Label(newsroom.Words.Label("dashboard.section")).
+					Placeholder(newsroom.Words.Label("dashboard.every_section")).
 					VisibleFor(policies.ViewAnyCategories),
 			).Columns(2)
 		}).
@@ -67,7 +57,7 @@ func dashboards(comments *Resource[models.Comment], meetups *Resource[models.Mee
 		WithoutPanelWidgets("health-summary")
 	audience := panels.NewDashboard[widgets.DashboardFilters]("audience").
 		Title(deskAudience).
-		NavigationLabel(newsroomCatalog.Label("desks.overview")).
+		NavigationLabel(newsroom.Words.Label("desks.overview")).
 		NavigationIcon(schema.IconChartLine).
 		NavigationGroup(deskAudience).
 		NavigationSort(0).
@@ -89,9 +79,9 @@ type RemoveBouncedReaders struct{}
 
 // Definition asks for a confirmation, since the readers leave for good.
 func (RemoveBouncedReaders) Definition(d *action.Definition[struct{}, struct{}]) *action.Definition[struct{}, struct{}] {
-	return d.Label("Remove bounced readers").
+	return d.Label(newsroom.Words.Label("dashboard.remove_bounced")).
 		RequiresConfirmation().
-		ModalDescription("The readers whose address bounced leave the mailing list for good.")
+		ModalDescription(newsroom.Words.Label("dashboard.remove_bounced_description"))
 }
 
 // Authorize admits the staff who manage subscribers.
@@ -109,9 +99,5 @@ func (RemoveBouncedReaders) Handle(ctx context.Context, _ *models.User, _ struct
 	if err != nil {
 		return nil, err
 	}
-	if removed == 1 {
-		return action.Success("One bounced reader was removed."), nil
-	}
-
-	return action.Success(strconv.FormatInt(removed, 10) + " bounced readers were removed."), nil
+	return action.Success(newsroom.Words.MessageCount(ctx, "dashboard.bounced_removed", int(removed), nil)), nil
 }

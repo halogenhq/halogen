@@ -434,7 +434,7 @@ func TestAnActionsCardShowsTheInputThatItRunsWith(t *testing.T) {
 			continue
 		}
 		input := part.Tool.Approval.Descriptor.Input
-		if len(input) != 1 || input[0].Field != "published_at" || input[0].Label != "Publish at" ||
+		if len(input) != 1 || input[0].Field != "published_at" || input[0].Label != "Xuất bản lúc" ||
 			string(input[0].Value) != `"2027-01-04T09:00:00Z"` || input[0].Component == nil {
 			t.Errorf("the card shows the input %+v", input)
 		}

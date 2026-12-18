@@ -25,6 +25,7 @@ import (
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 
+	"demo/admin/newsroom"
 	"demo/models"
 	"demo/policies"
 )
@@ -52,9 +53,9 @@ func Staff(posts *Resource[models.Post]) *Resource[models.User] {
 	return panels.NewResource[models.User]().
 		WithoutTenantScope().
 		Slug("staff").
-		ModelLabel(newsroomCatalog.Label("staff.model")).
-		PluralModelLabel(newsroomCatalog.Label("staff.plural")).
-		NavigationLabel(newsroomCatalog.Label("staff.navigation")).
+		ModelLabel(newsroom.Words.Label("staff.model")).
+		PluralModelLabel(newsroom.Words.Label("staff.plural")).
+		NavigationLabel(newsroom.Words.Label("staff.navigation")).
 		GloballySearchableAttributes(func(p *models.User) []any { return []any{&p.Name, &p.Email} }).
 		RecordTitleAttribute(func(u *models.User) *string { return &u.Name }).
 		QueryFunc(func(_ context.Context, query *model.Builder[models.User], user *models.User) *model.Builder[models.User] {

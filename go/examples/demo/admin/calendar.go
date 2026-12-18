@@ -17,6 +17,7 @@ import (
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/schema"
 
+	"demo/admin/newsroom"
 	"demo/models"
 	"demo/policies"
 )
@@ -110,7 +111,7 @@ func (CalendarPage) Slug() string { return "calendar" }
 
 // Title returns the page's title.
 func (CalendarPage) Title(ctx context.Context) string {
-	return newsroomCatalog.Message(ctx, "calendar.title")
+	return newsroom.Words.Message(ctx, "calendar.title")
 }
 
 // Authorize lets every staff member open the calendar.

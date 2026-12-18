@@ -4,6 +4,7 @@ use halogen::{Action, ActionDefinition, ActionResult};
 use laravel::auth::Access;
 use laravel::time::Timestamp;
 
+use crate::admin::newsroom::Newsroom;
 use crate::models::{Post, PostPolicy, User};
 
 /// Turns a post's Published switch on and dates it now, from the header of its "Publishing"
@@ -16,7 +17,7 @@ impl FormAction<Post> for PublishNow {
     type User = User;
 
     fn definition(definition: ActionDefinition<(), ()>) -> ActionDefinition<(), ()> {
-        definition.label("Publish now")
+        definition.label(Newsroom::PublishNow)
     }
 
     async fn authorize(user: &User, _post: Option<&Post>) -> laravel::Result<Access> {

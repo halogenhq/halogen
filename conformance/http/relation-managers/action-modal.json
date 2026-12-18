@@ -13,7 +13,7 @@
             "response": {
                 "status": 200,
                 "headers": { "Cache-Control": "no-store" },
-                "json": { "description": "Readers see “TypeScript 6 in practice” on the website.", "$etc": true }
+                "json": { "description": "Độc giả sẽ thấy “TypeScript 6 in practice” trên trang web.", "$etc": true }
             }
         },
         {

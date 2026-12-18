@@ -27,6 +27,7 @@ import (
 	"halogenhq.dev/halogen/schema"
 	halogenwidgets "halogenhq.dev/halogen/widgets"
 
+	"demo/admin/newsroom"
 	"demo/admin/widgets"
 	"demo/models"
 	"demo/policies"
@@ -134,7 +135,7 @@ func Panel() *halogen.Panel[models.User] {
 		// deploy that sets INERTIA_SSR sends the rows with the page.
 		SSR().
 		Translations("vi", resources.Vietnamese).
-		Catalog(newsroomCatalog).
+		Catalog(newsroom.Words).
 		Catalog(models.Records).
 		LocaleFunc(locale).
 		UnsavedChangesAlerts().
@@ -189,7 +190,7 @@ func Panel() *halogen.Panel[models.User] {
 			Widgets(halogenwidgets.New(widgets.PostsPerWeek{}))).
 		ActivityLog(Activity).ActivityLogPage(viewActivity).ActivityLogRetention(365*24*time.Hour).
 		Broadcasting().
-		Resources(newsroom(posts, comments, meetups, agenda)...).
+		Resources(newsroomResources(posts, comments, meetups, agenda)...).
 		Dashboards(dashboards(comments, meetups)...).
 		Pages(SettingsPage()).
 		Profile(ProfilePage()).
@@ -234,7 +235,7 @@ func avatar(u *models.User) *string {
 }
 
 // In the sidebar's order.
-func newsroom(posts *Resource[models.Post], comments *Resource[models.Comment], meetups *Resource[models.Meetup], agenda *Resource[models.AgendaItem]) []halogen.PanelResource[models.User] {
+func newsroomResources(posts *Resource[models.Post], comments *Resource[models.Comment], meetups *Resource[models.Meetup], agenda *Resource[models.AgendaItem]) []halogen.PanelResource[models.User] {
 	return []halogen.PanelResource[models.User]{
 		posts,
 		comments,

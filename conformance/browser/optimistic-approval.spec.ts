@@ -76,9 +76,9 @@ test("a moderator's approval shows at once, and rolls back with a toast when the
     await expect(row, 'the Pending tab holds the comment').toContainText('Pending');
 
     // The modal reads the comment as the moderator opens it, before the admin moves them.
-    await row.getByRole('button', { name: 'Approve', exact: true }).click();
-    const approve = page.getByRole('dialog', { name: `Approve ${reader}'s comment?` });
-    await expect(approve.getByRole('button', { name: 'Approve', exact: true })).toBeFocused();
+    await row.getByRole('button', { name: 'Duyệt', exact: true }).click();
+    const approve = page.getByRole('dialog', { name: `Duyệt bình luận của ${reader}?` });
+    await expect(approve.getByRole('button', { name: 'Duyệt', exact: true })).toBeFocused();
 
     try {
         await assignModeratorRole(browser, 'Author');
@@ -90,7 +90,7 @@ test("a moderator's approval shows at once, and rolls back with a toast when the
             await held;
             await route.continue();
         });
-        await approve.getByRole('button', { name: 'Approve', exact: true }).click();
+        await approve.getByRole('button', { name: 'Duyệt', exact: true }).click();
         await expect(approve, 'the modal closes as the run starts').toHaveCount(0);
         await expect(row, 'the row shows the comment approved at once').toContainText('Approved');
         release();

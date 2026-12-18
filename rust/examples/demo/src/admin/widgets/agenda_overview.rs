@@ -1,7 +1,9 @@
+use halogen::i18n::Catalog;
 use halogen::widgets::{Context, Stat, StatsOverviewWidget, Widget};
 use halogen::{Color, Icon};
 use laravel::time::SignedDuration;
 
+use crate::admin::newsroom::Newsroom;
 use crate::models::{AgendaItem, User};
 
 /// A meetup's programme at a glance, above its Agenda page: its slots, how many of them their
@@ -19,8 +21,8 @@ impl Widget for AgendaOverview {
         let slots = context.scope::<AgendaItem>(AgendaItem::query()).get().await?;
         let confirmed = slots.iter().filter(|slot| slot.confirmed).count();
         let mut stats = vec![
-            Stat::new("Slots", slots.len()).icon(Icon::ListOrdered),
-            Stat::new("Confirmed", confirmed)
+            Stat::new(Newsroom::Slots.message(), slots.len()).icon(Icon::ListOrdered),
+            Stat::new(Newsroom::Confirmed.message(), confirmed)
                 .icon(Icon::CircleCheck)
                 .color(if confirmed == slots.len() {
                     Color::Success
@@ -36,7 +38,7 @@ impl Widget for AgendaOverview {
             })
             .max();
         if let Some(ends) = ends {
-            stats.push(Stat::new("Ends at", ends.strftime("%H:%M").to_string()).icon(Icon::Clock));
+            stats.push(Stat::new(Newsroom::EndsAt.message(), ends.strftime("%H:%M").to_string()).icon(Icon::Clock));
         }
         Ok(StatsOverviewWidget::new(stats))
     }

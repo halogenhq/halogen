@@ -1,6 +1,8 @@
+use halogen::i18n::Catalog;
 use halogen::{Action, ActionDefinition, ActionResult, ModelResource, Notification};
 use laravel::auth::Access;
 
+use crate::admin::newsroom::Newsroom;
 use crate::models::{Post, PostPolicy, Stage, User};
 
 /// Hands a draft to the editors: its stage moves from Draft to In review, where an editor picks it up. One action of
@@ -28,9 +30,9 @@ impl<R: ModelResource<Model = Post, User = User>> Action<R> for SubmitForReview 
 
     fn definition(definition: ActionDefinition<Post, ()>) -> ActionDefinition<Post, ()> {
         definition
-            .label("Submit for review")
+            .label(Newsroom::SubmitForReview)
             .requires_confirmation()
-            .modal_description_with(|post| format!("The editors review “{}” before it's published.", post.title))
+            .modal_description_with(|post| Newsroom::SubmitForReviewDescription.message_with(&[("title", &post.title)]))
     }
 
     async fn authorize(user: &User, post: &Post) -> laravel::Result<Access> {
@@ -40,7 +42,7 @@ impl<R: ModelResource<Model = Post, User = User>> Action<R> for SubmitForReview 
     async fn handle(post: &mut Post, _user: &User, _input: ()) -> laravel::Result<ActionResult> {
         post.update().stage(Stage::InReview).await?;
         Ok(ActionResult::success(
-            Notification::new("Sent for review.").body(post.title.clone()),
+            Notification::new(Newsroom::SentForReview.message()).body(post.title.clone()),
         ))
     }
 }

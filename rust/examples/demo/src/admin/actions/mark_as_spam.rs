@@ -1,6 +1,8 @@
+use halogen::i18n::Catalog;
 use halogen::{Action, ActionDefinition, ActionResult, BulkAction, Color, Icon, ModelResource, RowPatch};
 use laravel::auth::Access;
 
+use crate::admin::newsroom::Newsroom;
 use crate::admin::resources::CommentResource;
 use crate::models::{Comment, CommentPolicy, CommentStatus, User};
 
@@ -14,11 +16,11 @@ impl<R: ModelResource<Model = Comment, User = User>> Action<R> for MarkAsSpam {
 
     fn definition(definition: ActionDefinition<Comment, ()>) -> ActionDefinition<Comment, ()> {
         definition
-            .label("Mark as spam")
+            .label(Newsroom::MarkAsSpam)
             .icon(Icon::ShieldX)
             .color(Color::Warning)
             .icon_button()
-            .tooltip("Hide from the website as spam")
+            .tooltip(Newsroom::MarkAsSpamTooltip)
             .authorization_tooltip()
             .visible_with(|comment| comment.status != CommentStatus::Spam)
             .optimistic(RowPatch::new().set(Comment::status, CommentStatus::Spam))
@@ -36,7 +38,7 @@ impl<R: ModelResource<Model = Comment, User = User>> Action<R> for MarkAsSpam {
             .status(CommentStatus::Spam)
             .lock_version(lock_version)
             .await?;
-        Ok(ActionResult::success("Comment marked as spam."))
+        Ok(ActionResult::success(Newsroom::MarkedAsSpam.message()))
     }
 }
 
@@ -49,7 +51,7 @@ impl BulkAction<CommentResource> for MarkSelectedAsSpam {
 
     fn definition(definition: ActionDefinition<Comment>) -> ActionDefinition<Comment> {
         definition
-            .label("Mark as spam")
+            .label(Newsroom::MarkAsSpam)
             .visible_with(|comment| comment.status != CommentStatus::Spam)
             .optimistic(RowPatch::new().set(Comment::status, CommentStatus::Spam))
     }

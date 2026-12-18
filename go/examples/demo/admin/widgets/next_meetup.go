@@ -12,6 +12,7 @@ import (
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/widgets"
 
+	"demo/admin/newsroom"
 	"demo/models"
 )
 
@@ -41,8 +42,8 @@ type NextMeetup struct {
 }
 
 // Heading titles the card, also while no meetup is planned.
-func (NextMeetup) Heading(context.Context, *widgets.Context[models.User, DashboardFilters]) string {
-	return "Next meetup"
+func (NextMeetup) Heading(ctx context.Context, _ *widgets.Context[models.User, DashboardFilters]) string {
+	return newsroom.Words.Message(ctx, "widgets.next_meetup")
 }
 
 // Content finds the first meetup that hasn't started, and links its month in

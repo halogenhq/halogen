@@ -24,7 +24,7 @@ func TestApproveShowsTheWholeCommentAndWhenItWasPosted(t *testing.T) {
 	comment := client.Find[models.Comment](1)
 
 	modal := halogentest.ActionModal(t, moderator, queue, "approve", "1")
-	if modal.Heading == nil || *modal.Heading != "Approve "+comment.AuthorName+"'s comment?" {
+	if modal.Heading == nil || *modal.Heading != "Duyệt bình luận của "+comment.AuthorName+"?" {
 		t.Errorf("the modal's heading is %v", modal.Heading)
 	}
 	if modal.Content == nil {

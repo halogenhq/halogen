@@ -39,13 +39,13 @@ test('a moderator approves the selected comments, then undoes it from the toast'
         await route.continue();
     });
     await page.getByRole('checkbox', { name: 'Chọn cả trang' }).click();
-    await page.getByRole('region', { name: 'bình luận đã chọn' }).getByRole('button', { name: 'Approve' }).click();
+    await page.getByRole('region', { name: 'bình luận đã chọn' }).getByRole('button', { name: 'Duyệt' }).click();
     await expect(
         rows(page).filter({ hasText: 'Approved' }),
         'both rows show the comments approved before the server answers',
     ).toHaveCount(2);
     release();
-    const approved = toast(page, 'Approve: đã xong 2.', 'Thông báo');
+    const approved = toast(page, 'Duyệt: đã xong 2.', 'Thông báo');
     await approved.waitFor();
     await expect(page.getByText('Không có bình luận nào khớp'), 'the approved comments leave the Pending tab').toBeVisible();
 

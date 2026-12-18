@@ -3,6 +3,7 @@ use halogen::{Color, Icon};
 use laravel::time::Timestamp;
 
 use crate::admin::dashboard::DashboardFilters;
+use crate::admin::newsroom::Newsroom;
 use crate::admin::resources::CommentResource;
 use crate::models::{Comment, CommentStatus, Meetup, Subscriber, SubscriberPolicy, SubscriberStatus, User};
 
@@ -32,7 +33,7 @@ impl Widget for AudienceOverview {
                 .await?;
             stats.push(
                 Stat::of(subscribed())
-                    .label("New subscribers")
+                    .label(Newsroom::NewSubscribers)
                     .compare_previous(Subscriber::created_at, 30)
                     .count()
                     .await?
@@ -48,7 +49,7 @@ impl Widget for AudienceOverview {
                     .filter(Comment::status.eq(CommentStatus::Pending))
                     .filter(Comment::deleted_at.is_null()),
             )
-            .label("Pending comments")
+            .label(Newsroom::PendingComments)
             .count()
             .await?
             .icon(Icon::MessageSquare)
@@ -56,7 +57,7 @@ impl Widget for AudienceOverview {
         );
         stats.push(
             Stat::of(Meetup::query().filter(Meetup::starts_at.ge(Timestamp::now())))
-                .label("Upcoming meetups")
+                .label(Newsroom::UpcomingMeetups)
                 .count()
                 .await?
                 .icon(Icon::CalendarDays),

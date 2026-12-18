@@ -1,9 +1,11 @@
 use halogen::entries::{Infolist, TextEntry};
+use halogen::i18n::Catalog;
 use halogen::{
     Action, ActionDefinition, ActionResult, BulkAction, Color, Icon, Key, KeyBinding, ModelResource, RowPatch,
 };
 use laravel::auth::Access;
 
+use crate::admin::newsroom::Newsroom;
 use crate::admin::resources::CommentResource;
 use crate::models::{Comment, CommentPolicy, CommentStatus, User};
 
@@ -19,16 +21,17 @@ impl<R: ModelResource<Model = Comment, User = User>> Action<R> for Approve {
 
     fn definition(definition: ActionDefinition<Comment, ()>) -> ActionDefinition<Comment, ()> {
         definition
+            .label(Newsroom::Approve)
             .icon(Icon::Check)
             .color(Color::Success)
             .icon_button()
-            .tooltip("Show on the website")
-            .modal_heading_with(|comment| format!("Approve {}'s comment?", comment.author_name))
+            .tooltip(Newsroom::ApproveTooltip)
+            .modal_heading_with(|comment| Newsroom::ApproveHeading.message_with(&[("author", &comment.author_name)]))
             .content(Infolist::new().components((
                 TextEntry::new(Comment::body).hidden_label(),
-                TextEntry::new(Comment::created_at).label("Posted").since(),
+                TextEntry::new(Comment::created_at).label(Newsroom::Posted).since(),
             )))
-            .modal_submit_action_label("Approve")
+            .modal_submit_action_label(Newsroom::Approve)
             .modal_icon(Icon::Check)
             .modal_icon_color(Color::Success)
             .visible_with(|comment| comment.status != CommentStatus::Approved)
@@ -50,7 +53,7 @@ impl<R: ModelResource<Model = Comment, User = User>> Action<R> for Approve {
             .status(CommentStatus::Approved)
             .lock_version(lock_version)
             .await?;
-        Ok(ActionResult::success("Comment approved."))
+        Ok(ActionResult::success(Newsroom::Approved.message()))
     }
 }
 
@@ -65,7 +68,7 @@ impl BulkAction<CommentResource> for ApproveSelected {
 
     fn definition(definition: ActionDefinition<Comment>) -> ActionDefinition<Comment> {
         definition
-            .label("Approve")
+            .label(Newsroom::Approve)
             .visible_with(|comment| comment.status != CommentStatus::Approved)
             .optimistic(RowPatch::new().set(Comment::status, CommentStatus::Approved))
             .undoable()

@@ -10,6 +10,7 @@ import (
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/schema"
 
+	"demo/admin/newsroom"
 	"demo/models"
 )
 
@@ -41,17 +42,17 @@ func postPages() *halogen.SubNavigation[models.Post, models.User] {
 	return panels.NewSubNavigation[models.Post]().View().Edit().Relation(PostComments()).Relation(PostTags()).Page(preview)
 }
 
-func postHeading(key newsroomKey) func(context.Context, halogen.RecordLessPage, *models.User) (schema.PageHeading, error) {
+func postHeading(key newsroom.Key) func(context.Context, halogen.RecordLessPage, *models.User) (schema.PageHeading, error) {
 	return func(ctx context.Context, page halogen.RecordLessPage, _ *models.User) (schema.PageHeading, error) {
 		if page == halogen.RecordLessPageIndex {
-			return schema.PageHeading{Subheading: new(newsroomCatalog.Message(ctx, key))}, nil
+			return schema.PageHeading{Subheading: new(newsroom.Words.Message(ctx, key))}, nil
 		}
 		return schema.PageHeading{}, nil
 	}
 }
 
 func archivedPosts(posts *Resource[models.Post]) *Resource[models.Post] {
-	label := newsroomCatalog.Label(newsroomArchive)
+	label := newsroom.Words.Label("posts.archived")
 	return posts.Clone().Slug("archived-posts").PluralModelLabel(label).NavigationLabel(label).NavigationIcon(schema.IconArchive).WithoutCreatePage().PageHeadingFunc(postHeading("posts.archived_subheading")).
 		QueryFunc(func(_ context.Context, q *model.Builder[models.Post], u *models.User) *model.Builder[models.Post] {
 			if u.Role.IsWriter() {

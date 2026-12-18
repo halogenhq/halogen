@@ -24,6 +24,7 @@ import (
 	"halogenhq.dev/halogen/table"
 	"halogenhq.dev/halogen/tenancy"
 
+	"demo/admin/newsroom"
 	"demo/models"
 	"demo/policies"
 )
@@ -38,9 +39,9 @@ const sendZone = "Asia/Ho_Chi_Minh"
 // plan each issue in its own thread.
 func Issues() *Resource[models.Issue] {
 	return panels.NewResource[models.Issue]().
-		ModelLabel(newsroomCatalog.Label("issues.model")).
-		PluralModelLabel(newsroomCatalog.Label("issues.plural")).
-		NavigationLabel(newsroomCatalog.Label("issues.navigation")).
+		ModelLabel(newsroom.Words.Label("issues.model")).
+		PluralModelLabel(newsroom.Words.Label("issues.plural")).
+		NavigationLabel(newsroom.Words.Label("issues.navigation")).
 		TenantOwnershipRelationship(func(i *models.Issue) *int64 { return &i.PublicationID }).
 		Discussions().
 		RecordTitleAttribute(func(i *models.Issue) *string { return &i.Subject }).

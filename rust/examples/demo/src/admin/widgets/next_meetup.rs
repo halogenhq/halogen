@@ -1,10 +1,12 @@
 use halogen::custom::CustomPage;
+use halogen::i18n::Catalog;
 use halogen::i18n::timezone;
 use halogen::widgets::{Context, CustomWidget, Widget};
 use laravel::time::Timestamp;
 use serde::Serialize;
 
 use crate::admin::dashboard::DashboardFilters;
+use crate::admin::newsroom::Newsroom;
 use crate::admin::pages::CalendarPage;
 use crate::models::{Location, Meetup, User, Venue};
 
@@ -38,7 +40,9 @@ impl Widget for NextMeetup {
     type Filters = DashboardFilters;
     type Content = NextMeetupData;
 
-    const HEADING: Option<&'static str> = Some("Next meetup");
+    fn heading(_context: &Context<'_, Self>) -> Option<String> {
+        Some(Newsroom::NextMeetup.message())
+    }
 
     async fn content(_context: &Context<'_, Self>) -> laravel::Result<NextMeetupData> {
         let next = Meetup::query()

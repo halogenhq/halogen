@@ -8,6 +8,7 @@ import (
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 
+	"demo/admin/newsroom"
 	"demo/models"
 	"demo/policies"
 )
@@ -23,9 +24,9 @@ import (
 // holds, and the form checks it as the editor leaves the field.
 func Categories() *Resource[models.Category] {
 	return panels.NewResource[models.Category]().
-		ModelLabel(newsroomCatalog.Label("categories.model")).
-		PluralModelLabel(newsroomCatalog.Label("categories.plural")).
-		NavigationLabel(newsroomCatalog.Label("categories.navigation")).
+		ModelLabel(newsroom.Words.Label("categories.model")).
+		PluralModelLabel(newsroom.Words.Label("categories.plural")).
+		NavigationLabel(newsroom.Words.Label("categories.navigation")).
 		TenantOwnershipRelationship(func(c *models.Category) *int64 { return &c.PublicationID }).
 		Simple().
 		RecordTitleAttribute(func(c *models.Category) *string { return &c.Name }).

@@ -12,6 +12,7 @@ import (
 	"halogenhq.dev/halogen/table"
 	"halogenhq.dev/halogen/widgets"
 
+	"demo/admin/newsroom"
 	"demo/models"
 	"demo/policies"
 )
@@ -21,9 +22,9 @@ import (
 // night. It leads to meetups, the resource of the nights held around one.
 func Venues(meetups *Resource[models.Meetup]) *Resource[models.Venue] {
 	return panels.NewResource[models.Venue]().
-		ModelLabel(newsroomCatalog.Label("venues.model")).
-		PluralModelLabel(newsroomCatalog.Label("venues.plural")).
-		NavigationLabel(newsroomCatalog.Label("venues.navigation")).
+		ModelLabel(newsroom.Words.Label("venues.model")).
+		PluralModelLabel(newsroom.Words.Label("venues.plural")).
+		NavigationLabel(newsroom.Words.Label("venues.navigation")).
 		WithoutTenantScope().
 		GloballySearchableAttributes(func(p *models.Venue) []any { return []any{&p.Name, &p.City} }).
 		RecordTitleAttribute(func(v *models.Venue) *string { return &v.Name }).

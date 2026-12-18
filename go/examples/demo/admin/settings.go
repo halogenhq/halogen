@@ -22,6 +22,7 @@ import (
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/tenancy"
 
+	"demo/admin/newsroom"
 	"demo/models"
 	"demo/policies"
 )
@@ -137,7 +138,7 @@ type RebuildSearchIndex struct{}
 
 // Definition queues the rebuild on the search queue, one at a time.
 func (RebuildSearchIndex) Definition(d *action.Definition[struct{}, struct{}]) *action.Definition[struct{}, struct{}] {
-	return d.Label(newsroomCatalog.Label("settings.rebuild_search_index")).
+	return d.Label(newsroom.Words.Label("settings.rebuild_search_index")).
 		Icon(schema.IconScanSearch).
 		RequiresConfirmation().
 		ModalDescription("Every post of the title goes into the website's search again, in the background.").
