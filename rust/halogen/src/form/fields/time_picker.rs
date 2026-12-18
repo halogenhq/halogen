@@ -5,6 +5,7 @@ use laravel::time::civil;
 use laravel::validation::{self, InputValue, Message, Rule, RuleError, ValidationRule};
 
 use super::date_time_picker::{OnSteps, Steps, Unit};
+use crate::form::word;
 use crate::form::{Field, FormDefaults, FormValue, RuleKind, field};
 use crate::model_column::{ModelColumn, Time};
 use crate::schema;
@@ -142,7 +143,7 @@ impl<M> TimePicker<M> {
             self.spec
                 .field
                 .rules_mut()
-                .add(RuleKind::MultipleOf, Rule::custom(rule));
+                .add_own(RuleKind::MultipleOf, Rule::custom(rule));
         }
         self
     }
@@ -184,14 +185,14 @@ impl ValidationRule for TimeBound {
             return Ok(());
         };
         match self.0 {
-            Limit::Min(min) if time < min => Err(field.reject(
-                Message::new("The :attribute field must be a time after or equal to :time.")
-                    .with("time", min.to_string()),
-            )),
-            Limit::Max(max) if time > max => Err(field.reject(
-                Message::new("The :attribute field must be a time before or equal to :time.")
-                    .with("time", max.to_string()),
-            )),
+            Limit::Min(min) if time < min => {
+                Err(field
+                    .reject(Message::new(word("validation.time_after_or_equal").await).with("time", min.to_string())))
+            }
+            Limit::Max(max) if time > max => {
+                Err(field
+                    .reject(Message::new(word("validation.time_before_or_equal").await).with("time", max.to_string())))
+            }
             _ => Ok(()),
         }
     }

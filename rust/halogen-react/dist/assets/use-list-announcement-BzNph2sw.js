@@ -1,0 +1,1 @@
+import{r as e}from"./rolldown-runtime-BLXQ4ufn.js";import{l as t}from"./react-DYH7eKx9.js";import{y as n}from"./app-Cvq583rD.js";var r=e(t(),1);function i(){let e=n();return(0,r.useCallback)(t=>t.type===`removed`?e(`controls.removed`,{label:t.label}):t.loading?e(`controls.pending`):t.count>0?e(`controls.results`,{count:t.count}):e(`controls.no_results`),[e])}export{i as t};

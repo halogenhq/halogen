@@ -53,6 +53,7 @@ Replication starts with the form's values that a create writes. Leave out fields
 - The create policy, form validation, hooks and transaction apply.
 - An invalid copy returns `422` without writing, so a second copy of the same product, whose variant slug the first copy holds, writes nothing.
 - A successful copy emits `RecordCreated` and opens its Edit page, or the page of it that the user may open.
+- A plugin's [related value](../plugins/reference.md#related-values) that copies itself, such as a media collection's files, goes to the copy unless `ExcludedAttributes` names its field beside the columns, as `&p.Photos` names a media field. The boot refuses a field that no related value of the form keeps.
 
 The copy options are `ReplicateAction`'s alone, and each takes functions over the resource's model: a function over another model stops the boot.
 

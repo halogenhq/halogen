@@ -12,6 +12,7 @@ mod schema;
 mod typed;
 mod writes;
 
+use std::collections::BTreeSet;
 use std::fmt;
 use std::ops::Deref;
 use std::sync::Arc;
@@ -57,6 +58,8 @@ impl<'a, U: PanelUser> DeclaredResource<'a, U> {
         for lens in &mut parts.lenses {
             lens.table.withhold_as(&parts.table);
         }
+        let problems = replica_problems(&parts);
+        parts.problems.extend(problems);
         Self {
             parts: Arc::new(parts),
             typed: Arc::new(typed),
@@ -260,4 +263,33 @@ impl<U: PanelUser> ResourceCapabilities<U> for DeclaredResource<'_, U> {
     fn nest(self: Arc<Self>, parent: ParentRecord) -> laravel::Result<Arc<dyn Resource<U>>> {
         self.nested(parent)
     }
+}
+
+// A copy leaves out a related value by its field's name, which the form must keep.
+fn replica_problems<U: Send + Sync + 'static>(parts: &ResourceParts<U>) -> Vec<String> {
+    let slug = &parts.labels.slug;
+    let keeps = |name: &str| {
+        parts
+            .form
+            .fields()
+            .any(|field| field.name() == name && field.related_value().is_some())
+    };
+    let places = [
+        &parts.record_actions,
+        &parts.edit_actions,
+        &parts.view_actions,
+        &parts.hidden_actions,
+    ];
+    let problems: BTreeSet<String> = places
+        .into_iter()
+        .flat_map(|actions| actions.excluded_related_values())
+        .filter(|(_, name)| !keeps(name))
+        .map(|(action, name)| {
+            format!(
+                "the resource `{slug}`'s `{action}` action leaves the related value `{name}` out of its copies, but no \
+                 field of its form keeps one under that name: name a field that `CustomField::related` declares"
+            )
+        })
+        .collect();
+    problems.into_iter().collect()
 }

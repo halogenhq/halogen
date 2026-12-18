@@ -342,11 +342,11 @@ func (v pluginValue) write(ctx context.Context, r *resource, w relatedWrite) (*F
 }
 
 // replicateRelated gives replica, the record that a replicate created of source, the plugins' values of source that copy
-// themselves, in the replica's save.
-func (r *resource) replicateRelated(ctx context.Context, source, replica any) error {
+// themselves, in the replica's save, apart from those of the fields that excluded names.
+func (r *resource) replicateRelated(ctx context.Context, source, replica any, excluded []string) error {
 	replicated := map[string]bool{}
 	for _, input := range r.inputs {
-		if input.RelatedValue == nil || replicated[input.Field.Column] {
+		if input.RelatedValue == nil || replicated[input.Field.Column] || slices.Contains(excluded, input.Field.Column) {
 			continue
 		}
 		replicated[input.Field.Column] = true
