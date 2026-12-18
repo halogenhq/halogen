@@ -48,7 +48,7 @@ Panel::new(AdminPolicy::view_panel).plugin_with(
 )
 ```
 
-The plugin brings laravel-tags' service provider and its `tags` and `taggables` tables, which `migrate` runs with yours. An application that has them already marks the migration `2026_12_17_000000_create_tags_tables` as run. The plugin reads the assignments' table from laravel-tags' `Config`, so set `TAGS_TABLE` and `TAGS_MORPH_NAME`, or the section in `with_config`, once for both.
+The plugin brings laravel-tags' service provider, its `tags` and `taggables` tables and an index of the tags' order, which the Tags pages sort by, and `migrate` runs them with yours. An application that has the tables already marks the migration `2026_12_17_000000_create_tags_tables` as run. The plugin reads the assignments' table from laravel-tags' `Config`, so set `TAGS_TABLE` and `TAGS_MORPH_NAME`, or the section in `with_config`, once for both.
 
 ## A type of tags
 

@@ -36,7 +36,9 @@ import (
 
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
+	"go.laravel.com/db"
 	"go.laravel.com/model"
+	"go.laravel.com/schema"
 
 	"halogenhq.dev/halogen"
 
@@ -113,18 +115,27 @@ func (*Plugin[U]) ID() string { return "tags" }
 // Schema returns the version of the schema that the plugin was built for.
 func (*Plugin[U]) Schema() int { return 1 }
 
-// Install registers Spatie's package, with its tables' migrations, the
-// types that every tenant shares and the owners' cleanup, once for the
-// application, with the first panel's plugin.
+// Install registers Spatie's package, with its tables' migrations and the
+// index of the tags' order, the types that every tenant shares and the
+// owners' cleanup, once for the application, with the first panel's plugin.
 func (p *Plugin[U]) Install(app *laravel.Registrar) error {
 	if err := spatie.New().Register(app); err != nil {
 		return err
 	}
+	app.Migrations(orderIndex)
 	app.Services(&sharedTypes{types: slices.Clone(p.shared)})
 	app.Listeners(p.owners...)
 
 	return nil
 }
+
+// The order that the Tags pages list a type's tags in, which Spatie's table
+// doesn't index.
+var orderIndex = db.Migration{Name: "2026_12_18_000000_add_order_column_index_to_tags_table", Run: func(ctx context.Context) error {
+	return schema.Alter(ctx, "tags", func(table *schema.Blueprint) {
+		table.Index("order_column")
+	})
+}}
 
 // Register adds the plugin's catalog, the module that draws the field, and
 // the pages.

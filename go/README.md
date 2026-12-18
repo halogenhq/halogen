@@ -26,7 +26,7 @@ halogen.NewPanel("admin", policies.ViewPanel).Plugins(
 )
 ```
 
-The plugin installs laravel-tags with its `tags` and `taggables` migrations, which `migrate` runs with yours, so your application doesn't list the package. It reads the assignments' table and its owner columns from `TAGS_TABLE` and `TAGS_MORPH_NAME` in the process's environment, as laravel-tags does, since laravel-tags exports no configuration that the plugin could read: set them there rather than in code.
+The plugin installs laravel-tags with its `tags` and `taggables` migrations, and adds an index of the tags' order, which the Tags pages sort by. `migrate` runs them with yours, so your application doesn't list the package. It reads the assignments' table and its owner columns from `TAGS_TABLE` and `TAGS_MORPH_NAME` in the process's environment, as laravel-tags does, since laravel-tags exports no configuration that the plugin could read: set them there rather than in code.
 
 ## A type of tags
 
