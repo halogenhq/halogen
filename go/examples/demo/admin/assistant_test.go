@@ -34,7 +34,7 @@ func TestTheWordsTakeAValueFromACallsOutput(t *testing.T) {
 func TestAnotherQuestionListsTheQuestionsThatTheRoleMayAsk(t *testing.T) {
 	scripted := NewScripted()
 	moderator := scripted.For(&models.User{Role: models.RoleModerator}).otherwise()
-	if !strings.HasSuffix(moderator, ":\n\n- Approve the pending comments that aren't spam\n- Delete the spam comments") {
+	if !strings.HasSuffix(moderator, ":\n\n- Approve the pending comments that aren't spam\n- Delete the spam comments\n- Clear the comment queue") {
 		t.Errorf("a moderator reads %q", moderator)
 	}
 	if viewer := scripted.For(&models.User{Role: models.RoleViewer}).otherwise(); viewer != scripted.script.OtherwiseNone {

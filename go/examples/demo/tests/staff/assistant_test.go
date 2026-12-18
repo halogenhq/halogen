@@ -279,7 +279,7 @@ func TestTheAssistantSuggestsTheQuestionsThatTheUsersRoleMayRun(t *testing.T) {
 	if suggestions := offered(editor); !slices.Contains(suggestions, "Publish the ready ones") {
 		t.Errorf("the editor is offered %q", suggestions)
 	}
-	if suggestions := offered(moderator); !slices.Contains(suggestions, "Approve the pending comments that aren't spam") || slices.Contains(suggestions, "Publish the ready ones") {
+	if suggestions := offered(moderator); !slices.Contains(suggestions, "Clear the comment queue") || slices.Contains(suggestions, "Publish the ready ones") {
 		t.Errorf("the moderator is offered %q", suggestions)
 	}
 	if suggestions := offered(viewer); len(suggestions) > 0 {

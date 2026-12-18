@@ -217,6 +217,42 @@
                     "text": "The spam comments are deleted."
                 }
             ]
+        },
+        {
+            "ask": "Clear the comment queue",
+            "persona": "moderator",
+            "roles": ["moderator"],
+            "steps": [
+                {
+                    "calls": [
+                        {
+                            "tool": "run-action",
+                            "input": {
+                                "resource": "comments",
+                                "action": "approve-selected",
+                                "selection": {
+                                    "all": true,
+                                    "read": "pending"
+                                }
+                            }
+                        },
+                        {
+                            "tool": "run-action",
+                            "input": {
+                                "resource": "comments",
+                                "action": "delete",
+                                "selection": {
+                                    "all": true,
+                                    "read": "spam"
+                                }
+                            }
+                        }
+                    ]
+                },
+                {
+                    "text": "The queue is clear: the pending comments are approved, and the spam is in the trash."
+                }
+            ]
         }
     ],
     "otherwise": "This assistant runs a script, not a model, so it knows a few questions alone:\n\n{questions}",

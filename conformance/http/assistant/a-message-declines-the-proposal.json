@@ -135,12 +135,12 @@
                     {
                         "type": "text-delta",
                         "id": "text-1",
-                        "delta": "This assistant runs a script, not a model, so it knows a few"
+                        "delta": "This assistant runs a script, not a model, so it knows a few questions alone:\n\n-"
                     },
                     {
                         "type": "text-delta",
                         "id": "text-1",
-                        "delta": " questions alone:\n\n- Approve the pending comments that aren't spam\n- Delete the spam comments"
+                        "delta": " Approve the pending comments that aren't spam\n- Delete the spam comments\n- Clear the comment queue"
                     },
                     {
                         "type": "text-end",

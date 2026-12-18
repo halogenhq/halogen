@@ -447,6 +447,7 @@ The staff ask the newsroom. `test@example.com` and the rest find the assistant o
 | Minh Nguyen, Editor | "What waits for a review?" | A table in the answer, with no second question to page it |
 | Minh Nguyen | "Publish the ready ones" | One card for the eight ready posts with the version of each, an approval, and "via the assistant" in the log |
 | Chi Vo, Moderator | "Approve the pending comments that aren't spam" | A bulk action with its comments named, and **Undo** |
+| Chi Vo | "Clear the comment queue" | One card of two proposals, the pending comments to approve and the spam to trash, whose answers go together |
 | Linh Tran, Admin | "How did publishing go this quarter?" | Stats, a chart by section and a table, saved as "Publishing this quarter", shared with the newsroom and pinned |
 | Minh Nguyen, on a draft | "Tighten the excerpt" | The shared form, and a suggestion beside the excerpt while he goes on typing the title |
 | Bao Le, Contributor | Opens the shared screen | His own posts alone |
