@@ -41,11 +41,11 @@ func TestPruneReportsAStoreThatFailsAndPrunesTheRest(t *testing.T) {
 	admin := halogen.NewPanel[operator]("admin", allow).Renderer(halogentest.NewFixtureRenderer()).
 		FilesDisk("local").CollaborationDrafts(lockedDrafts{})
 	archive := halogen.NewPanel[operator]("archive", allow).Renderer(halogentest.NewFixtureRenderer()).
-		FilesDisk("archive")
+		FilesDisk("public")
 	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{New[operator](), admin, archive}},
-		laraveltest.FakeDisk("local", "archive"))
+		laraveltest.FakeDisk("local", "public"))
 	ctx := client.Context()
-	for _, disk := range []string{"local", "archive"} {
+	for _, disk := range []string{"local", "public"} {
 		if err := client.Disk(disk).Put(ctx, "halogen-tmp/7/photo.jpg", []byte("jpeg")); err != nil {
 			t.Fatal(err)
 		}
@@ -57,5 +57,5 @@ func TestPruneReportsAStoreThatFailsAndPrunesTheRest(t *testing.T) {
 		AssertErrorOutputContains("Deleted 2 stale files, and left what failed above.")
 	// The admin panel's failure leaves the archive's prune to run.
 	client.Disk("local").AssertMissing("halogen-tmp/7/photo.jpg")
-	client.Disk("archive").AssertMissing("halogen-tmp/7/photo.jpg")
+	client.Disk("public").AssertMissing("halogen-tmp/7/photo.jpg")
 }
