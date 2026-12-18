@@ -96,11 +96,11 @@ func schedulePage[U User]() *halogen.Page[struct{}, U] {
 					table.NewTextColumn(&t.Name).Label(Catalog.Label(textScheduleTask)),
 					table.NewTextColumn(&t.Health).Label(Catalog.Label(textScheduleHealth)).Badge().
 						Labels(
-							table.ValueLabel(TaskHealthHealthy, word(textScheduleHealthy)),
-							table.ValueLabel(TaskHealthRunning, word(textScheduleRunning)),
-							table.ValueLabel(TaskHealthFailed, word(textScheduleFailed)),
-							table.ValueLabel(TaskHealthLate, word(textScheduleLate)),
-							table.ValueLabel(TaskHealthNotSynced, word(textScheduleNotSynced)),
+							table.ValueLabel(TaskHealthHealthy, Catalog.Label(textScheduleHealthy)),
+							table.ValueLabel(TaskHealthRunning, Catalog.Label(textScheduleRunning)),
+							table.ValueLabel(TaskHealthFailed, Catalog.Label(textScheduleFailed)),
+							table.ValueLabel(TaskHealthLate, Catalog.Label(textScheduleLate)),
+							table.ValueLabel(TaskHealthNotSynced, Catalog.Label(textScheduleNotSynced)),
 						).
 						Colors(
 							table.ValueColor(TaskHealthHealthy, schema.ColorSuccess),

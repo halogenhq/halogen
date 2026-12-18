@@ -12,6 +12,7 @@ import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/entries"
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 )
@@ -28,12 +29,12 @@ const (
 	BatchStateCancelled BatchState = "cancelled"
 )
 
-func batchStateLabels() []schema.ValueLabel {
-	return []schema.ValueLabel{
-		table.ValueLabel(BatchStateRunning, word(textBatchesRunning)),
-		table.ValueLabel(BatchStateFinished, word(textBatchesFinished)),
-		table.ValueLabel(BatchStateFailing, word(textBatchesFailing)),
-		table.ValueLabel(BatchStateCancelled, word(textBatchesCancelled)),
+func batchStateLabels() []i18n.ValueLabel {
+	return []i18n.ValueLabel{
+		table.ValueLabel(BatchStateRunning, Catalog.Label(textBatchesRunning)),
+		table.ValueLabel(BatchStateFinished, Catalog.Label(textBatchesFinished)),
+		table.ValueLabel(BatchStateFailing, Catalog.Label(textBatchesFailing)),
+		table.ValueLabel(BatchStateCancelled, Catalog.Label(textBatchesCancelled)),
 	}
 }
 

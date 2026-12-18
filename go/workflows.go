@@ -13,6 +13,7 @@ import (
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/entries"
 	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/imports"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
@@ -65,10 +66,10 @@ func runStatusOf(status workflow.Status) RunStatus {
 	return RunStatusRunning
 }
 
-func runStatusLabels() []schema.ValueLabel {
-	labels := make([]schema.ValueLabel, len(runStatuses))
+func runStatusLabels() []i18n.ValueLabel {
+	labels := make([]i18n.ValueLabel, len(runStatuses))
 	for i, status := range runStatuses {
-		labels[i] = table.ValueLabel(status, status.Label())
+		labels[i] = table.ValueLabel(status, Catalog.Label(runStatusTexts[status]))
 	}
 
 	return labels
@@ -97,11 +98,11 @@ func stepStatusOf(status workflow.Status) StepStatus {
 	}
 }
 
-func stepStatusLabels() []schema.ValueLabel {
-	return []schema.ValueLabel{
-		table.ValueLabel(StepStatusPending, word(textRunsPending)),
-		table.ValueLabel(StepStatusCompleted, word(textRunsCompleted)),
-		table.ValueLabel(StepStatusFailed, word(textRunsFailed)),
+func stepStatusLabels() []i18n.ValueLabel {
+	return []i18n.ValueLabel{
+		table.ValueLabel(StepStatusPending, Catalog.Label(textRunsPending)),
+		table.ValueLabel(StepStatusCompleted, Catalog.Label(textRunsCompleted)),
+		table.ValueLabel(StepStatusFailed, Catalog.Label(textRunsFailed)),
 	}
 }
 
