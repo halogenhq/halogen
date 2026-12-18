@@ -2,10 +2,10 @@ use std::time::Duration;
 
 use app::models::{Post, Role};
 use halogen::ai::Tool;
-use halogen::assistant::ContentPart;
 use halogen::schema::{ConversationPart, MessageStatus};
 use halogen::testing::prelude::*;
 use halogen::testing::{AssistantAnswer, Reply};
+use laravel::ai::ContentPart;
 use laravel::http::Method;
 use laravel::testing::prelude::*;
 use serde_json::json;
@@ -151,37 +151,6 @@ async fn another_request_follows_the_run_from_its_row_and_stops_it(app: Applicat
         .assert_status(MessageStatus::Stopped)
         .assert_text("Publishing went well this quarter");
     assistant.follow().await.assert_http_status(204);
-    Ok(())
-}
-
-// The tokens that a provider counted before the user stopped its step count against their day, so that stopping each
-// answer spares nothing.
-#[laravel::test]
-async fn a_stopped_answer_still_counts_against_the_budget(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let editor = staff(Role::Editor).await?;
-    let _provider = app.fake_assistant().script([
-        Reply::text("Ask away."),
-        Reply::text("Let me write it all out").usage(900_000, 100_000).held(),
-    ]);
-    let assistant = app.halogen().tenant(&forge).assistant(&editor);
-    assistant
-        .send("Are you there?")
-        .await
-        .assert_status(MessageStatus::Completed);
-
-    let (stopped_answer, stopped) = tokio::join!(assistant.send("Write it all"), async {
-        tokio::time::sleep(Duration::from_millis(500)).await;
-        assistant.stop().await
-    });
-    stopped.assert_no_content();
-    stopped_answer.assert_status(MessageStatus::Stopped);
-
-    assistant
-        .request_to(Method::POST, "")
-        .json(json!({ "text": "And more" }))
-        .await
-        .assert_status(429);
     Ok(())
 }
 
@@ -381,7 +350,7 @@ async fn a_provider_s_repeated_ids_name_no_call_of_the_panel(app: Application) -
         .iter()
         .flat_map(|message| &message.content)
         .find_map(|part| match part {
-            ContentPart::ToolResult(result) if result.name == "drop-tables" => Some(result.output.clone()),
+            ContentPart::ToolResult(result) if result.name == "drop-tables" => Some(result.output.as_text()),
             _ => None,
         })
         .expect("the unknown tool's result");

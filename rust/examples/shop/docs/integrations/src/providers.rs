@@ -2,7 +2,8 @@
 
 pub mod compatible_endpoint {
     //#region integrations/providers/compatible-endpoint
-    use halogen::assistant::{Assistant, OpenAiCompatible};
+    use halogen::assistant::Assistant;
+    use laravel::config::ai::OpenAiCompatible;
 
     use crate::models::User;
 
@@ -19,9 +20,9 @@ pub mod compatible_endpoint {
 
 pub mod provider_for_each_user {
     //#region integrations/providers/provider-for-each-user
-    use halogen::assistant::{
-        Anthropic, Assistant, BoxTextProvider, OpenAiCompatible, Settings,
-    };
+    use halogen::assistant::{Assistant, Settings};
+    use laravel::ai::ProviderTarget;
+    use laravel::config::ai::{Anthropic, OpenAiCompatible};
 
     use crate::models::User;
 
@@ -32,57 +33,61 @@ pub mod provider_for_each_user {
             if !user.is_admin() {
                 let ollama = OpenAiCompatible::new("http://ollama.internal:11434/v1")
                     .default_model("llama3.3");
-                return Ok(BoxTextProvider::new(ollama));
+                return Ok(ProviderTarget::from(ollama));
             }
             let key = laravel::config()
                 .section::<Settings>()
                 .anthropic_api_key
                 .clone()
                 .ok_or_else(|| laravel::Error::msg("ANTHROPIC_API_KEY isn't set"))?;
-            Ok(BoxTextProvider::new(Anthropic::with_api_key(key)))
+            Ok(ProviderTarget::from(Anthropic::with_api_key(key)))
         })
     }
     //#endregion integrations/providers/provider-for-each-user
 }
 
-pub mod metered {
-    //#region integrations/providers/metered-provider
+pub mod paused {
+    //#region integrations/providers/provider-of-your-own
     use std::future::Future;
 
-    use halogen::assistant::{
-        Anthropic, Assistant, StepEvent, StepRequest, StepStream, TextProvider,
+    use halogen::assistant::Assistant;
+    use laravel::ai::{
+        StepEvent, StepRequest, StepResponse, StepStream, TextProvider, custom_provider,
     };
-    use laravel::stream::TryStreamExt;
 
     use crate::models::User;
 
-    /// The provider that it wraps, which logs the tokens of each step as it ends.
-    pub struct Metered<P>(pub P);
+    /// Answers every message with a notice while the store renews its contract with
+    /// its AI provider.
+    pub struct Paused;
 
-    impl<P: TextProvider> TextProvider for Metered<P> {
+    impl TextProvider for Paused {
         fn stream_step(
             &self,
-            request: &StepRequest,
+            _request: &StepRequest,
         ) -> impl Future<Output = laravel::Result<StepStream>> + Send {
-            let step = self.0.stream_step(request);
+            let notice = "The assistant is paused until Monday.".to_owned();
+            let events = [
+                StepEvent::TextDelta {
+                    id: "notice".to_owned(),
+                    delta: notice.clone(),
+                },
+                StepEvent::Finish(StepResponse {
+                    text: notice,
+                    ..StepResponse::default()
+                }),
+            ];
             async move {
-                let events = step.await?.inspect_ok(|event| {
-                    if let StepEvent::Finish(step) = event {
-                        let usage = step.usage;
-                        tracing::info!(
-                            input = usage.input_tokens,
-                            output = usage.output_tokens,
-                            "assistant step"
-                        );
-                    }
-                });
-                Ok(Box::pin(events) as StepStream)
+                Ok(
+                    Box::pin(laravel::stream::iter(events.map(Ok::<_, laravel::Error>)))
+                        as StepStream,
+                )
             }
         }
     }
 
-    pub fn assistant(anthropic_key: &str) -> Assistant<User> {
-        Assistant::new().provider(Metered(Anthropic::with_api_key(anthropic_key)))
+    pub fn assistant() -> Assistant<User> {
+        Assistant::new().provider(custom_provider(Paused))
     }
-    //#endregion integrations/providers/metered-provider
+    //#endregion integrations/providers/provider-of-your-own
 }

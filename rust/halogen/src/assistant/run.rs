@@ -14,10 +14,8 @@ use tracing::Instrument;
 
 use super::calls::{Called, Calls};
 use super::conversation::{MessageState, metadata};
-use super::provider::{
-    BoxTextProvider, ContentPart, Message, ProviderError, Role, StepEvent, StepRequest, StepResponse, TextProvider,
-    ToolCall, ToolResult, Usage,
-};
+use super::provider::{ContentPart, Message, Role, StepEvent, StepRequest, StepResponse, ToolCall, ToolResult, Usage};
+use super::providers;
 use super::steps::{Frozen, Steps};
 use super::store::{Conversations, MessageRow};
 use super::transcript::{self, Transcript};
@@ -52,7 +50,7 @@ pub(crate) struct Run<U> {
     pub(crate) panel: Arc<AnyPanel<U>>,
     pub(crate) user: U,
     pub(crate) store: Conversations<U>,
-    pub(crate) provider: BoxTextProvider,
+    pub(crate) provider: laravel::ai::ProviderTarget,
     pub(crate) grant: Grant,
     pub(crate) actions: Vec<&'static str>,
     pub(crate) instructions: Option<String>,
@@ -118,8 +116,6 @@ struct Working<U> {
     steps: Steps,
     saved_at: Instant,
     started: Instant,
-    // The tokens of the step that streams, as its provider last counted them.
-    going: Usage,
 }
 
 impl<U: PanelUser> Run<U> {
@@ -139,7 +135,6 @@ impl<U: PanelUser> Run<U> {
                 steps,
                 saved_at: Instant::now(),
                 started: Instant::now(),
-                going: Usage::default(),
             };
             working.replay(&parts);
             let end = match working.work(answers).await {
@@ -304,12 +299,6 @@ impl<U: PanelUser> Working<U> {
             calls = tracing::field::Empty,
         );
         let streamed = self.stream(&request).instrument(span.clone()).await?;
-        // A step that ends before its response spent what the provider counted of it so far, so that stopping each
-        // answer doesn't spare the budget.
-        if !matches!(streamed, Streamed::Answered(_)) {
-            let going = std::mem::take(&mut self.going);
-            self.spend(going).await?;
-        }
         let response = match streamed {
             Streamed::Answered(response) => response,
             Streamed::Halted => return Ok(Some(self.halted().await?)),
@@ -367,9 +356,8 @@ impl<U: PanelUser> Working<U> {
     // One call of the model, its text going out as it arrives. The step starts once the provider answers. The run's
     // time holds within the step, which a provider that keeps writing would otherwise outlast.
     async fn stream(&mut self, request: &StepRequest) -> laravel::Result<Streamed> {
-        self.going = Usage::default();
         let beat = self.beat();
-        let answering = task::timeout(self.time_left(), self.run.provider.stream_step(request));
+        let answering = task::timeout(self.time_left(), providers::stream_step(&self.run.provider, request));
         let mut events = match beating(HEARTBEAT, || beat.touch(), answering).await? {
             Ok(Ok(events)) => events,
             Ok(Err(error)) => return Ok(Streamed::Failed(error)),
@@ -405,7 +393,6 @@ impl<U: PanelUser> Working<U> {
                     let chunks = self.transcript.text(&delta);
                     self.emit(chunks);
                 }
-                Some(Ok(StepEvent::Usage(usage))) => self.going = usage,
                 // A call shows once the step ends, with the calls that run.
                 Some(Ok(StepEvent::ToolCall(_))) => {}
                 Some(Ok(StepEvent::Finish(response))) => return Ok(Streamed::Answered(response)),
@@ -742,10 +729,9 @@ fn add_tokens(counted: i32, tokens: u64) -> i32 {
     counted.saturating_add(i32::try_from(tokens).unwrap_or(i32::MAX))
 }
 
-// The provider's failure, reported with its status and without its key, which its own words never hold.
 fn report_provider(error: laravel::Error) {
-    let status = error.downcast_ref::<ProviderError>().and_then(|error| error.status);
-    tracing::warn!(status = ?status, "The assistant's provider failed");
+    let statuses = providers::statuses(&error);
+    tracing::warn!(status = ?statuses, "The assistant's provider failed");
     laravel::report(error);
 }
 
