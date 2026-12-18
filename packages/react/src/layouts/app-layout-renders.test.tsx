@@ -15,6 +15,13 @@ vi.mock('@inertiajs/react', async (original) => ({
 }));
 vi.unmock('@/lib/panel-context');
 
+// Its code, which nothing loads until the user reaches for the assistant.
+const assistant = vi.hoisted(() => ({ loaded: false }));
+vi.mock('@/components/assistant/assistant', () => {
+    assistant.loaded = true;
+    return { Assistant: () => null };
+});
+
 // Every link of the sidebar, its brand's and its user menu's included, draws through one of the two.
 vi.mock('@/components/ui/sidebar', async (original) => {
     const actual = await original<typeof import('@/components/ui/sidebar')>();
@@ -100,5 +107,18 @@ describe("the shell's renders", () => {
         rerender(on(visit({ ...page, url: '/admin/tags' })));
         expect(screen.getByRole('link', { name: 'Tags' }).getAttribute('aria-current')).toBe('page');
         expect(takeCommits()).toEqual(['/admin/posts', '/admin/tags']);
+    });
+
+    it('are the same with an assistant that nobody opened, which loads none of its code', () => {
+        const panel = { ...page.props.panel, assistant: { conversationsUrl: '/admin/assistant/conversations' } };
+        const withAssistant = { ...page, props: { ...page.props, panel } } as SharedPage;
+        const { rerender } = render(on(withAssistant));
+        expect(screen.getByRole('button', { name: 'Open the assistant' })).toBeTruthy();
+        takeCommits();
+        rerender(on(visit(withAssistant)));
+        expect(takeCommits()).toEqual([]);
+        rerender(on(visit({ ...withAssistant, url: '/admin/tags' })));
+        expect(takeCommits()).toEqual(['/admin/posts', '/admin/tags']);
+        expect(assistant.loaded).toBe(false);
     });
 });

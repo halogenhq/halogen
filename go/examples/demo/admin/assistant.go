@@ -1,0 +1,367 @@
+package admin
+
+import (
+	"context"
+	_ "embed"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
+	"fmt"
+	"iter"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+
+	"halogenhq.dev/halogen/assistant"
+
+	"demo/models"
+)
+
+// Conversations keeps the staff's conversations with the newsroom's
+// assistant.
+var Conversations = assistant.NewConversations("halogen_conversations")
+
+// Screens keeps the screens that the staff save from the assistant's
+// answers, which editors share with the newsroom.
+var Screens = assistant.NewScreens("halogen_screens")
+
+// The questions that the public demo's assistant answers without a model, a
+// copy of conformance/assistant/script.json, which both Forges answer alike.
+//
+//go:embed script.json
+var scriptJSON []byte
+
+type script struct {
+	Questions []struct {
+		Ask string `json:"ask"`
+		// Roles are those that may run the question and are offered it.
+		Roles []models.Role `json:"roles"`
+		Steps []struct {
+			Text  string `json:"text"`
+			Calls []struct {
+				Tool  string         `json:"tool"`
+				Input jsontext.Value `json:"input"`
+			} `json:"calls"`
+		} `json:"steps"`
+	} `json:"questions"`
+	Otherwise     string `json:"otherwise"`
+	OtherwiseNone string `json:"otherwiseNone"`
+	Failed        string `json:"failed"`
+}
+
+// Scripted is the demo's provider: it answers the questions of its script
+// with real tool calls, and words its answers from what they returned, so
+// that the public demo runs without a key.
+type Scripted struct {
+	script script
+	// role is the user's, whose questions the script's fallback lists.
+	role models.Role
+}
+
+// NewScripted returns the provider of the script that the demo embeds.
+func NewScripted() *Scripted {
+	var read script
+	if err := json.Unmarshal(scriptJSON, &read); err != nil {
+		panic(fmt.Sprintf("the demo's assistant script: %v", err))
+	}
+
+	return &Scripted{script: read}
+}
+
+// StreamStep answers the step that the question of the last user message is
+// at, or says what the script knows.
+func (s *Scripted) StreamStep(_ context.Context, request assistant.StepRequest) iter.Seq2[assistant.StepEvent, error] {
+	return func(yield func(assistant.StepEvent, error) bool) {
+		read := s.read(request.Messages)
+		text := ""
+		var calls []assistant.ToolCall
+		switch {
+		case read.asked < 0 && read.users > 0:
+			text = s.otherwise()
+		case read.asked < 0:
+		case read.failure != "":
+			text = strings.ReplaceAll(s.script.Failed, "{error}", read.failure)
+		case read.taken < len(s.script.Questions[read.asked].Steps):
+			step := s.script.Questions[read.asked].Steps[read.taken]
+			text = fill(step.Text, read.outputs)
+			for i, call := range step.Calls {
+				arguments, err := resolve(call.Input, read.outputs)
+				if err != nil {
+					yield(nil, err)
+					return
+				}
+				// Each step numbers its calls from 0 again, as some endpoints do: the panel names the calls itself.
+				calls = append(calls, assistant.ToolCall{ID: fmt.Sprintf("call_%d", i), Name: call.Tool, Arguments: arguments})
+			}
+		}
+		reason := assistant.FinishReasonStop
+		// The words come in two deltas, the first half of them, then a space and the rest, which the HTTP cases compare.
+		words := strings.Split(text, " ")
+		half := (len(words) + 1) / 2
+		if text != "" && !yield(assistant.TextDelta{Delta: strings.Join(words[:half], " ")}, nil) {
+			return
+		}
+		if text != "" && half < len(words) && !yield(assistant.TextDelta{Delta: " " + strings.Join(words[half:], " ")}, nil) {
+			return
+		}
+		for _, call := range calls {
+			if !yield(call, nil) {
+				return
+			}
+			reason = assistant.FinishReasonToolCalls
+		}
+		yield(assistant.StepResponse{Text: text, ToolCalls: calls, FinishReason: reason}, nil)
+	}
+}
+
+// asked is what the conversation's messages tell the script: the question of the last user message, the steps that
+// its answer took, the outputs of its calls in order, the error of the first one that failed or was declined, and how
+// many user messages there are.
+type asked struct {
+	asked, taken, users int
+	outputs             []jsontext.Value
+	failure             string
+}
+
+func (s *Scripted) read(messages []assistant.Message) asked {
+	read := asked{asked: -1}
+	last := -1
+	for i, message := range messages {
+		if message.Role == assistant.RoleUser {
+			last = i
+			read.users++
+		}
+	}
+	if last < 0 {
+		return read
+	}
+	for i, question := range s.script.Questions {
+		for _, part := range messages[last].Content {
+			text, ok := part.(assistant.TextPart)
+			question := strings.TrimSpace(question.Ask)
+			if ok && strings.EqualFold(strings.TrimSpace(strings.SplitN(text.Text, "\n\n<context>", 2)[0]), question) {
+				read.asked = i
+			}
+		}
+	}
+	for _, message := range messages[last+1:] {
+		switch message.Role {
+		case assistant.RoleAssistant:
+			read.taken++
+		case assistant.RoleTool:
+			for _, part := range message.Content {
+				if result, ok := part.(assistant.ToolResult); ok {
+					read.outputs = append(read.outputs, jsontext.Value(result.Output))
+					if (result.Failed || result.Denied) && read.failure == "" {
+						read.failure = errorOf(result.Output)
+					}
+				}
+			}
+		}
+	}
+
+	return read
+}
+
+// Screen is the screen that the script shows under title, as show-screen
+// takes it.
+func Screen(title string) (jsontext.Value, bool) {
+	for _, question := range NewScripted().script.Questions {
+		for _, step := range question.Steps {
+			for _, call := range step.Calls {
+				var shown struct {
+					Title string `json:"title"`
+				}
+				if call.Tool == "show-screen" && json.Unmarshal(call.Input, &shown) == nil && shown.Title == title {
+					return call.Input, true
+				}
+			}
+		}
+	}
+
+	return nil, false
+}
+
+func (s *Scripted) otherwise() string {
+	asks := s.questionsOf(s.role)
+	if len(asks) == 0 {
+		return s.script.OtherwiseNone
+	}
+
+	return strings.ReplaceAll(s.script.Otherwise, "{questions}", strings.Join(asks, ", "))
+}
+
+// For is the provider that answers user, whose fallback lists the questions
+// that their role may ask.
+func (s *Scripted) For(user *models.User) *Scripted {
+	answering := *s
+	answering.role = ""
+	if user != nil {
+		answering.role = user.Role
+	}
+
+	return &answering
+}
+
+// QuestionsFor are the questions that an empty conversation suggests to
+// user, those that their role may run.
+func (s *Scripted) QuestionsFor(user *models.User) []string {
+	if user == nil {
+		return nil
+	}
+
+	return s.questionsOf(user.Role)
+}
+
+func (s *Scripted) questionsOf(role models.Role) []string {
+	var asks []string
+	for _, question := range s.script.Questions {
+		if slices.Contains(question.Roles, role) {
+			asks = append(asks, question.Ask)
+		}
+	}
+
+	return asks
+}
+
+// errorOf is a failed call's message, which its JSON holds, or its text.
+func errorOf(output string) string {
+	var failed struct {
+		Message string `json:"message"`
+	}
+	if json.Unmarshal([]byte(output), &failed) == nil && failed.Message != "" {
+		return failed.Message
+	}
+
+	return output
+}
+
+var placeholder = regexp.MustCompile(`\{(\d+)(/[^}]*)\}`)
+
+// fill puts in text the value at each {n/pointer} of the n-th call's output.
+func fill(text string, outputs []jsontext.Value) string {
+	return placeholder.ReplaceAllStringFunc(text, func(found string) string {
+		value, ok := lookUp(found, outputs)
+		if !ok {
+			return found
+		}
+
+		return fmt.Sprint(value)
+	})
+}
+
+// resolve gives a call's input the values of the earlier calls' outputs that it names: a string that is {n/pointer}
+// alone becomes the value there, and { "$each": "{n/pointer}", "key": k, "value": v } an object of each listed item's
+// k field to its v field.
+func resolve(input jsontext.Value, outputs []jsontext.Value) (jsontext.Value, error) {
+	var value any
+	if err := json.Unmarshal(input, &value); err != nil {
+		return nil, err
+	}
+	resolved, err := resolveValue(value, outputs)
+	if err != nil {
+		return nil, err
+	}
+
+	return json.Marshal(resolved, json.Deterministic(true))
+}
+
+func resolveValue(value any, outputs []jsontext.Value) (any, error) {
+	switch current := value.(type) {
+	case string:
+		if placeholder.FindString(current) != current {
+			return current, nil
+		}
+		found, ok := lookUp(current, outputs)
+		if !ok {
+			return nil, fmt.Errorf("the demo's assistant script names %s, which no earlier call's output holds", current)
+		}
+		return found, nil
+	case []any:
+		for i, item := range current {
+			var err error
+			if current[i], err = resolveValue(item, outputs); err != nil {
+				return nil, err
+			}
+		}
+		return current, nil
+	case map[string]any:
+		if each, ok := current["$each"].(string); ok {
+			key, _ := current["key"].(string)
+			field, _ := current["value"].(string)
+			items, found := lookUp(each, outputs)
+			list, isList := items.([]any)
+			if !found || !isList {
+				return nil, fmt.Errorf("the demo's assistant script takes each of %s, which no earlier call's output lists", each)
+			}
+			byKey := map[string]any{}
+			for _, item := range list {
+				if fields, ok := item.(map[string]any); ok {
+					byKey[fmt.Sprint(fields[key])] = fields[field]
+				}
+			}
+			return byKey, nil
+		}
+		for name, item := range current {
+			var err error
+			if current[name], err = resolveValue(item, outputs); err != nil {
+				return nil, err
+			}
+		}
+		return current, nil
+	default:
+		return value, nil
+	}
+}
+
+// lookUp finds the value of a {n/pointer}, whose * takes each item of a list.
+func lookUp(name string, outputs []jsontext.Value) (any, bool) {
+	parts := placeholder.FindStringSubmatch(name)
+	if parts == nil {
+		return nil, false
+	}
+	n, err := strconv.Atoi(parts[1])
+	if err != nil || n >= len(outputs) {
+		return nil, false
+	}
+	var value any
+	if json.Unmarshal(outputs[n], &value) != nil {
+		return nil, false
+	}
+
+	return walk(value, strings.Split(strings.TrimPrefix(parts[2], "/"), "/"))
+}
+
+func walk(value any, tokens []string) (any, bool) {
+	if len(tokens) == 0 || tokens[0] == "" && len(tokens) == 1 {
+		return value, true
+	}
+	token, rest := tokens[0], tokens[1:]
+	switch current := value.(type) {
+	case map[string]any:
+		next, ok := current[token]
+		if !ok {
+			return nil, false
+		}
+		return walk(next, rest)
+	case []any:
+		if token == "*" {
+			each := make([]any, 0, len(current))
+			for _, item := range current {
+				found, ok := walk(item, rest)
+				if !ok {
+					return nil, false
+				}
+				each = append(each, found)
+			}
+			return each, true
+		}
+		index, err := strconv.Atoi(token)
+		if err != nil || index < 0 || index >= len(current) {
+			return nil, false
+		}
+		return walk(current[index], rest)
+	default:
+		return nil, false
+	}
+}

@@ -327,6 +327,16 @@ A queued action's run is one batch of the panel's notification store's jobs, whe
 | [`AssertsCollaboration`](https://docs.rs/halogen/latest/halogen/testing/trait.AssertsCollaboration.html) | The broadcast fake | [`assert_draft_synced::<R, U>(key, field)`](https://docs.rs/halogen/latest/halogen/testing/trait.AssertsCollaboration.html#tymethod.assert_draft_synced), [`assert_draft_not_synced::<R, U>(key, field)`](https://docs.rs/halogen/latest/halogen/testing/trait.AssertsCollaboration.html#tymethod.assert_draft_not_synced), [`assert_attachments_settled::<R, U>(key, field)`](https://docs.rs/halogen/latest/halogen/testing/trait.AssertsCollaboration.html#tymethod.assert_attachments_settled) |
 | [`TestPanel`](https://docs.rs/halogen/latest/halogen/testing/struct.TestPanel.html) | The panel's activity log | [`assert_activity_logged::<R>(key, matches).await`](https://docs.rs/halogen/latest/halogen/testing/struct.TestPanel.html#method.assert_activity_logged), whose predicate reads a [`LoggedActivity`](https://docs.rs/halogen/latest/halogen/testing/struct.LoggedActivity.html) with [`changed(field)`](https://docs.rs/halogen/latest/halogen/testing/struct.LoggedActivity.html#method.changed) and [`change(field)`](https://docs.rs/halogen/latest/halogen/testing/struct.LoggedActivity.html#method.change), and [`assert_activity_not_logged::<R>(key).await`](https://docs.rs/halogen/latest/halogen/testing/struct.TestPanel.html#method.assert_activity_not_logged) |
 
+## A screen's rules
+
+`resolve_screen` resolves a screen of the assistant's `show-screen` as the tool does for a user, under the tenant that `tenant` names, with no conversation and no provider. A test of what a [screen](../integrations/screens.md) refuses or shows reads its answer.
+
+| Method | On | Gives and asserts |
+|---|---|---|
+| [`resolve_screen(&user, json!({..}))`](https://docs.rs/halogen/latest/halogen/testing/struct.TestPanel.html#method.resolve_screen) | `app.halogen().tenant(&title)` | A [`ScreenResolution`](https://docs.rs/halogen/latest/halogen/testing/struct.ScreenResolution.html): the `view` as the user sees it, and each fault with its `path` and `message` |
+| [`assert_resolved()`](https://docs.rs/halogen/latest/halogen/testing/struct.ScreenResolution.html#method.assert_resolved) | `ScreenResolution` | No fault refuses the screen |
+| [`assert_fault(path, message)`](https://docs.rs/halogen/latest/halogen/testing/struct.ScreenResolution.html#method.assert_fault) | `ScreenResolution` | The screen is refused with `message` at `path`, such as `parts[0].stats[0].column` |
+
 ## Stand-ins for providers
 
 A plugin that fills one of the panel's provider contracts tests it beside a stand-in, and an application tests a panel that a plugin's provider joins. A clone of a stand-in shares what it records, so a test keeps one for its assertions. See [extension tests](extensions.md).

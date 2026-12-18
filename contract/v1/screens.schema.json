@@ -1,0 +1,782 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "Halogen contract v1, screens",
+    "description": "The screens that the assistant composes and a user may save: the queries that a screen keeps, what a viewer sees of it, and each part's data.",
+    "$defs": {
+        "SavedScreen": {
+            "additionalProperties": false,
+            "description": "A screen that a user keeps.",
+            "properties": {
+                "description": {
+                    "description": "The line under the title.",
+                    "type": "string"
+                },
+                "id": {
+                    "description": "Its ID, a ULID.",
+                    "type": "string"
+                },
+                "isOwn": {
+                    "description": "Whether the viewer saved it, and so may change it.",
+                    "type": "boolean"
+                },
+                "owner": {
+                    "$ref": "./pages.schema.json#/$defs/DiscussionUser",
+                    "description": "Who saved it. Absent on the viewer's own, and once their account is gone."
+                },
+                "pinned": {
+                    "description": "Whether the sidebar lists it.",
+                    "type": "boolean"
+                },
+                "shared": {
+                    "description": "Whether the team sees it.",
+                    "type": "boolean"
+                },
+                "title": {
+                    "description": "Its title.",
+                    "type": "string"
+                },
+                "updatedAt": {
+                    "description": "When it last changed, in RFC 3339.",
+                    "type": "string"
+                },
+                "url": {
+                    "description": "Its page.",
+                    "type": "string"
+                }
+            },
+            "required": [
+                "id",
+                "title",
+                "url",
+                "updatedAt"
+            ],
+            "type": "object"
+        },
+        "SavedScreenWrite": {
+            "additionalProperties": false,
+            "description": "The JSON body that saves a screen, `POST {panel}/screens`, or changes one of the user's, `PATCH {panel}/screens/{id}`, which keeps what it leaves out. A new one names a call's screen in `source` or a saved screen in `copy`, never both.",
+            "properties": {
+                "copy": {
+                    "description": "A saved screen that the viewer may open, whose queries a new one keeps, private to the viewer. Only `POST` takes it.",
+                    "type": "string"
+                },
+                "pinned": {
+                    "description": "Whether the sidebar lists it.",
+                    "type": "boolean"
+                },
+                "shared": {
+                    "description": "Whether the team sees it.",
+                    "type": "boolean"
+                },
+                "source": {
+                    "$ref": "#/$defs/ScreenSource",
+                    "description": "The call whose screen to keep. A change replaces its own with it."
+                },
+                "title": {
+                    "description": "Its title, the screen's own unless set.",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                }
+            },
+            "required": [],
+            "type": "object",
+            "not": {
+                "required": [
+                    "source",
+                    "copy"
+                ]
+            }
+        },
+        "Screen": {
+            "additionalProperties": false,
+            "description": "A screen as the assistant composes it, which is also what a saved one keeps: queries and no data (D50).",
+            "properties": {
+                "description": {
+                    "description": "A line under the title.",
+                    "type": "string",
+                    "maxLength": 500
+                },
+                "parts": {
+                    "description": "What it shows, in order.",
+                    "items": {
+                        "$ref": "#/$defs/ScreenPart"
+                    },
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 12
+                },
+                "title": {
+                    "description": "Its title.",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                }
+            },
+            "required": [
+                "title",
+                "parts"
+            ],
+            "type": "object"
+        },
+        "ScreenAggregate": {
+            "description": "What a figure computes over the records that its query matches.",
+            "oneOf": [
+                {
+                    "const": "count",
+                    "description": "How many there are."
+                },
+                {
+                    "const": "sum",
+                    "description": "The sum of a column."
+                },
+                {
+                    "const": "avg",
+                    "description": "Its average."
+                },
+                {
+                    "const": "min",
+                    "description": "Its least value."
+                },
+                {
+                    "const": "max",
+                    "description": "Its greatest value."
+                }
+            ]
+        },
+        "ScreenChart": {
+            "additionalProperties": false,
+            "description": "A chart of a resource's records, over time or by a column.",
+            "properties": {
+                "aggregate": {
+                    "$ref": "#/$defs/ScreenAggregate",
+                    "description": "What it computes."
+                },
+                "by": {
+                    "description": "The column that it groups by, in place of `date`.",
+                    "type": "string"
+                },
+                "chart": {
+                    "$ref": "#/$defs/ScreenChartType",
+                    "description": "How it draws."
+                },
+                "column": {
+                    "description": "The column that it computes over, for any aggregate but `count`.",
+                    "type": "string"
+                },
+                "date": {
+                    "description": "A date column.",
+                    "type": "string"
+                },
+                "filters": {
+                    "description": "Values by filter name.",
+                    "type": "object"
+                },
+                "heading": {
+                    "description": "The heading over it.",
+                    "type": "string",
+                    "maxLength": 120
+                },
+                "interval": {
+                    "$ref": "#/$defs/ScreenInterval",
+                    "description": "The span of each bucket of `date`."
+                },
+                "last": {
+                    "description": "How many buckets it covers, up to today's.",
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 366
+                },
+                "parent": {
+                    "$ref": "./records.schema.json#/$defs/RecordKey",
+                    "description": "The key of the parent's record, for a nested resource."
+                },
+                "read": {
+                    "description": "One of the list's tabs or lenses, by name.",
+                    "type": "string"
+                },
+                "resource": {
+                    "description": "The resource's slug.",
+                    "type": "string"
+                },
+                "search": {
+                    "description": "Words that each record matches.",
+                    "type": "string",
+                    "maxLength": 1000
+                },
+                "type": {
+                    "const": "chart"
+                },
+                "width": {
+                    "$ref": "#/$defs/ScreenPartWidth",
+                    "description": "How much of the screen's width it takes, all of it unless set."
+                }
+            },
+            "required": [
+                "type",
+                "resource",
+                "chart",
+                "aggregate"
+            ],
+            "type": "object"
+        },
+        "ScreenChartData": {
+            "additionalProperties": false,
+            "description": "The chart's values.",
+            "properties": {
+                "chart": {
+                    "$ref": "./schema.schema.json#/$defs/Chart",
+                    "description": "The chart, as a chart widget's."
+                },
+                "type": {
+                    "const": "chart"
+                }
+            },
+            "required": [
+                "type",
+                "chart"
+            ],
+            "type": "object"
+        },
+        "ScreenChartType": {
+            "description": "The drawing of a chart.",
+            "oneOf": [
+                {
+                    "const": "line",
+                    "description": "A line."
+                },
+                {
+                    "const": "bar",
+                    "description": "Bars."
+                },
+                {
+                    "const": "area",
+                    "description": "A filled line."
+                },
+                {
+                    "const": "pie",
+                    "description": "A pie."
+                }
+            ]
+        },
+        "ScreenInterval": {
+            "description": "The span of a bucket of time.",
+            "oneOf": [
+                {
+                    "const": "day",
+                    "description": "A day."
+                },
+                {
+                    "const": "week",
+                    "description": "A week."
+                },
+                {
+                    "const": "month",
+                    "description": "A month."
+                },
+                {
+                    "const": "year",
+                    "description": "A year."
+                }
+            ]
+        },
+        "ScreenPart": {
+            "description": "A part of a screen, told apart by its `type`.",
+            "oneOf": [
+                {
+                    "$ref": "#/$defs/ScreenTable"
+                },
+                {
+                    "$ref": "#/$defs/ScreenStats"
+                },
+                {
+                    "$ref": "#/$defs/ScreenChart"
+                },
+                {
+                    "$ref": "#/$defs/ScreenRecord"
+                },
+                {
+                    "$ref": "#/$defs/ScreenWidget"
+                },
+                {
+                    "$ref": "#/$defs/ScreenText"
+                }
+            ]
+        },
+        "ScreenPartData": {
+            "description": "The data of a part, under the part's own query string, told apart by its `type`.",
+            "oneOf": [
+                {
+                    "$ref": "#/$defs/ScreenTableData"
+                },
+                {
+                    "$ref": "#/$defs/ScreenStatsData"
+                },
+                {
+                    "$ref": "#/$defs/ScreenChartData"
+                },
+                {
+                    "$ref": "#/$defs/ScreenRecordData"
+                },
+                {
+                    "$ref": "#/$defs/ScreenWidgetData"
+                }
+            ]
+        },
+        "ScreenPartKind": {
+            "description": "The kind of a part as its viewer sees it.",
+            "oneOf": [
+                {
+                    "const": "table",
+                    "description": "A table."
+                },
+                {
+                    "const": "stats",
+                    "description": "Figures."
+                },
+                {
+                    "const": "chart",
+                    "description": "A chart."
+                },
+                {
+                    "const": "record",
+                    "description": "A record."
+                },
+                {
+                    "const": "widget",
+                    "description": "A widget of the host."
+                },
+                {
+                    "const": "text",
+                    "description": "Text."
+                },
+                {
+                    "const": "notice",
+                    "description": "Why a part can't show, such as a resource that the viewer may not open."
+                }
+            ]
+        },
+        "ScreenPartView": {
+            "additionalProperties": false,
+            "description": "A part of a screen as a viewer sees it.",
+            "properties": {
+                "component": {
+                    "description": "The component that draws a host's widget.",
+                    "type": "string"
+                },
+                "dataUrl": {
+                    "description": "Where its data answers, a `ScreenPartData`. Text and a notice have none.",
+                    "type": "string"
+                },
+                "heading": {
+                    "description": "The heading over it.",
+                    "type": "string"
+                },
+                "listUrl": {
+                    "description": "The resource's list with the table's query, which **Open the list** leads to.",
+                    "type": "string"
+                },
+                "text": {
+                    "description": "The Markdown of a text, or a notice's words.",
+                    "type": "string"
+                },
+                "type": {
+                    "$ref": "#/$defs/ScreenPartKind",
+                    "description": "What it shows."
+                },
+                "width": {
+                    "$ref": "#/$defs/ScreenPartWidth",
+                    "description": "How much of the screen's width it takes, all of it unless set."
+                }
+            },
+            "required": [
+                "type"
+            ],
+            "type": "object"
+        },
+        "ScreenPartWidth": {
+            "description": "How much of a screen's width a part takes, where the screen is wide enough.",
+            "oneOf": [
+                {
+                    "const": "full",
+                    "description": "All of it."
+                },
+                {
+                    "const": "half",
+                    "description": "Half of it."
+                },
+                {
+                    "const": "third",
+                    "description": "A third of it."
+                }
+            ]
+        },
+        "ScreenRecord": {
+            "additionalProperties": false,
+            "description": "A record's view.",
+            "properties": {
+                "heading": {
+                    "description": "The heading over it.",
+                    "type": "string",
+                    "maxLength": 120
+                },
+                "key": {
+                    "$ref": "./records.schema.json#/$defs/RecordKey",
+                    "description": "The record's route key."
+                },
+                "parent": {
+                    "$ref": "./records.schema.json#/$defs/RecordKey",
+                    "description": "The key of the parent's record, for a nested resource."
+                },
+                "resource": {
+                    "description": "The resource's slug.",
+                    "type": "string"
+                },
+                "type": {
+                    "const": "record"
+                },
+                "width": {
+                    "$ref": "#/$defs/ScreenPartWidth",
+                    "description": "How much of the screen's width it takes, all of it unless set."
+                }
+            },
+            "required": [
+                "type",
+                "resource",
+                "key"
+            ],
+            "type": "object"
+        },
+        "ScreenRecordData": {
+            "additionalProperties": false,
+            "description": "The record.",
+            "properties": {
+                "record": {
+                    "$ref": "./pages.schema.json#/$defs/RecordView",
+                    "description": "The record, as its View page shows it in a modal."
+                },
+                "type": {
+                    "const": "record"
+                }
+            },
+            "required": [
+                "type",
+                "record"
+            ],
+            "type": "object"
+        },
+        "ScreenSource": {
+            "additionalProperties": false,
+            "description": "The call whose screen a save keeps. The browser never sends a screen of its own.",
+            "properties": {
+                "conversationId": {
+                    "description": "The conversation's ID.",
+                    "type": "string"
+                },
+                "toolCallId": {
+                    "description": "The call's ID.",
+                    "type": "string"
+                }
+            },
+            "required": [
+                "conversationId",
+                "toolCallId"
+            ],
+            "type": "object"
+        },
+        "ScreenStat": {
+            "additionalProperties": false,
+            "description": "A figure over a resource's records.",
+            "properties": {
+                "aggregate": {
+                    "$ref": "#/$defs/ScreenAggregate",
+                    "description": "What it computes."
+                },
+                "column": {
+                    "description": "The column that it computes over, for any aggregate but `count`.",
+                    "type": "string"
+                },
+                "date": {
+                    "description": "A date column.",
+                    "type": "string"
+                },
+                "days": {
+                    "description": "How many days of `date` it covers, beside the same number before them.",
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 366
+                },
+                "filters": {
+                    "description": "Values by filter name.",
+                    "type": "object"
+                },
+                "label": {
+                    "description": "What it counts.",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                },
+                "parent": {
+                    "$ref": "./records.schema.json#/$defs/RecordKey",
+                    "description": "The key of the parent's record, for a nested resource."
+                },
+                "read": {
+                    "description": "One of the list's tabs or lenses, by name.",
+                    "type": "string"
+                },
+                "resource": {
+                    "description": "The resource's slug.",
+                    "type": "string"
+                },
+                "search": {
+                    "description": "Words that each record matches.",
+                    "type": "string",
+                    "maxLength": 1000
+                }
+            },
+            "required": [
+                "label",
+                "resource",
+                "aggregate"
+            ],
+            "type": "object"
+        },
+        "ScreenStats": {
+            "additionalProperties": false,
+            "description": "A row of figures, side by side.",
+            "properties": {
+                "heading": {
+                    "description": "The heading over it.",
+                    "type": "string",
+                    "maxLength": 120
+                },
+                "stats": {
+                    "description": "The figures.",
+                    "items": {
+                        "$ref": "#/$defs/ScreenStat"
+                    },
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 6
+                },
+                "type": {
+                    "const": "stats"
+                },
+                "width": {
+                    "$ref": "#/$defs/ScreenPartWidth",
+                    "description": "How much of the screen's width it takes, all of it unless set."
+                }
+            },
+            "required": [
+                "type",
+                "stats"
+            ],
+            "type": "object"
+        },
+        "ScreenStatsData": {
+            "additionalProperties": false,
+            "description": "The figures.",
+            "properties": {
+                "stats": {
+                    "$ref": "./schema.schema.json#/$defs/StatsOverview",
+                    "description": "The figures, as a stats widget's."
+                },
+                "type": {
+                    "const": "stats"
+                }
+            },
+            "required": [
+                "type",
+                "stats"
+            ],
+            "type": "object"
+        },
+        "ScreenTable": {
+            "additionalProperties": false,
+            "description": "A table of a resource's records.",
+            "properties": {
+                "columns": {
+                    "description": "The columns that it shows, the list's own unless set.",
+                    "items": {
+                        "type": "string"
+                    },
+                    "type": "array",
+                    "minItems": 1
+                },
+                "filters": {
+                    "description": "Values by filter name.",
+                    "type": "object"
+                },
+                "group": {
+                    "description": "A group of the list, after a `-` for a descending order.",
+                    "type": "string"
+                },
+                "heading": {
+                    "description": "The heading over it.",
+                    "type": "string",
+                    "maxLength": 120
+                },
+                "parent": {
+                    "$ref": "./records.schema.json#/$defs/RecordKey",
+                    "description": "The key of the parent's record, for a nested resource."
+                },
+                "per_page": {
+                    "description": "How many records a page has.",
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 50
+                },
+                "read": {
+                    "description": "One of the list's tabs or lenses, by name.",
+                    "type": "string"
+                },
+                "resource": {
+                    "description": "The resource's slug.",
+                    "type": "string"
+                },
+                "search": {
+                    "description": "Words that each record matches.",
+                    "type": "string",
+                    "maxLength": 1000
+                },
+                "sort": {
+                    "description": "Columns apart by commas, each after a `-` for a descending order.",
+                    "type": "string"
+                },
+                "type": {
+                    "const": "table"
+                },
+                "width": {
+                    "$ref": "#/$defs/ScreenPartWidth",
+                    "description": "How much of the screen's width it takes, all of it unless set."
+                }
+            },
+            "required": [
+                "type",
+                "resource"
+            ],
+            "type": "object"
+        },
+        "ScreenTableData": {
+            "additionalProperties": false,
+            "description": "A table's page of records.",
+            "properties": {
+                "table": {
+                    "$ref": "./schema.schema.json#/$defs/TableWidgetData",
+                    "description": "The table, as a table widget's."
+                },
+                "type": {
+                    "const": "table"
+                }
+            },
+            "required": [
+                "type",
+                "table"
+            ],
+            "type": "object"
+        },
+        "ScreenText": {
+            "additionalProperties": false,
+            "description": "A text between the other parts, as Markdown.",
+            "properties": {
+                "text": {
+                    "description": "The text.",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 5000
+                },
+                "type": {
+                    "const": "text"
+                },
+                "width": {
+                    "$ref": "#/$defs/ScreenPartWidth",
+                    "description": "How much of the screen's width it takes, all of it unless set."
+                }
+            },
+            "required": [
+                "type",
+                "text"
+            ],
+            "type": "object"
+        },
+        "ScreenView": {
+            "additionalProperties": false,
+            "description": "A screen as a viewer sees it, resolved for them. The data of each part loads apart from it.",
+            "properties": {
+                "description": {
+                    "description": "The line under the title.",
+                    "type": "string"
+                },
+                "parts": {
+                    "description": "Its parts, in order.",
+                    "items": {
+                        "$ref": "#/$defs/ScreenPartView"
+                    },
+                    "type": "array"
+                },
+                "title": {
+                    "description": "Its title.",
+                    "type": "string"
+                },
+                "url": {
+                    "description": "The screen as a page.",
+                    "type": "string"
+                }
+            },
+            "required": [
+                "title",
+                "parts"
+            ],
+            "type": "object"
+        },
+        "ScreenWidget": {
+            "additionalProperties": false,
+            "description": "A widget that the host offers to the assistant.",
+            "properties": {
+                "filters": {
+                    "description": "The values of its filters, by name.",
+                    "type": "object"
+                },
+                "heading": {
+                    "description": "The heading over it.",
+                    "type": "string",
+                    "maxLength": 120
+                },
+                "type": {
+                    "const": "widget"
+                },
+                "widget": {
+                    "description": "The widget's name.",
+                    "type": "string"
+                },
+                "width": {
+                    "$ref": "#/$defs/ScreenPartWidth",
+                    "description": "How much of the screen's width it takes, all of it unless set."
+                }
+            },
+            "required": [
+                "type",
+                "widget"
+            ],
+            "type": "object"
+        },
+        "ScreenWidgetData": {
+            "additionalProperties": false,
+            "description": "A host's widget's data.",
+            "properties": {
+                "data": {
+                    "description": "The data, which its component reads.",
+                    "tsType": "unknown"
+                },
+                "type": {
+                    "const": "widget"
+                }
+            },
+            "required": [
+                "type",
+                "data"
+            ],
+            "type": "object"
+        }
+    }
+}

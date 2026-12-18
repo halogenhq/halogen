@@ -137,10 +137,16 @@
                 "flash": { "description": "The page's flash data." },
                 "errors": { "description": "The page's validation errors, by field." },
                 "json": { "description": "A JSON body." },
+                "stream": {
+                    "type": "array",
+                    "description": "The chunks of a body of the AI SDK's UI message stream: the JSON of each server-sent `data:` line in order, each a MessageChunk of the contract, matched as json is. The body ends with `data: [DONE]`, which the list leaves out.",
+                    "items": {}
+                },
                 "rust": { "$ref": "#/$defs/accepted" },
                 "go": { "$ref": "#/$defs/accepted" }
             },
-            "dependentRequired": { "props": ["component"], "flash": ["component"], "errors": ["component"] }
+            "dependentRequired": { "props": ["component"], "flash": ["component"], "errors": ["component"] },
+            "not": { "required": ["json", "stream"] }
         },
         "accepted": {
             "type": "object",

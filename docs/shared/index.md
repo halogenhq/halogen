@@ -59,7 +59,7 @@ A resource schema contains `v: 1`; the same schema can be rendered independently
 
 ### Client protocols
 
-- [MCP tools, results and confirmation](mcp-tools.md)
+- [AI tools, results and confirmation](ai-tools.md)
 - [HTTP API requests and responses](http-api.md)
 
 ### Project

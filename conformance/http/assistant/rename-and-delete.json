@@ -1,0 +1,87 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "The user renames a conversation, which a blank title can't, and deletes it with its messages, after which it is a 404 and the list is empty.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/assistant/conversations",
+                "json": { "text": "Is the coffee machine fixed?" }
+            },
+            "response": {
+                "status": 200,
+                "headers": { "content-type": "text/event-stream", "x-vercel-ai-ui-message-stream": "v1" },
+                "stream": [
+                    {
+                        "type": "start",
+                        "messageId": "$any",
+                        "messageMetadata": {
+                            "conversationId": { "$capture": "conversation" },
+                            "createdAt": "$any",
+                            "status": "running"
+                        }
+                    },
+                    { "type": "start-step" },
+                    { "type": "text-start", "id": "text-1" },
+                    {
+                        "type": "text-delta",
+                        "id": "text-1",
+                        "delta": "This assistant runs a script, not a model, so it knows a few questions alone: What waits for a review?, Publish the"
+                    },
+                    {
+                        "type": "text-delta",
+                        "id": "text-1",
+                        "delta": " ready ones, Approve the pending comments that aren't spam, How did publishing go this quarter?, Tighten the excerpt, Delete the spam comments."
+                    },
+                    { "type": "text-end", "id": "text-1" },
+                    { "type": "finish-step" },
+                    {
+                        "type": "finish",
+                        "messageMetadata": { "conversationId": "$any", "createdAt": "$any", "status": "completed" }
+                    }
+                ]
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/assistant/conversations/{conversation}",
+                "json": { "title": "  Coffee  " }
+            },
+            "response": { "status": 200, "json": { "id": "$any", "title": "Coffee", "lastMessageAt": "$any" } }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/assistant/conversations/{conversation}",
+                "json": { "title": "   " }
+            },
+            "response": { "status": 422, "json": { "errors": { "title": "$any" }, "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "DELETE",
+                "path": "/admin/forge/assistant/conversations/{conversation}",
+                "headers": { "Accept": "application/json" }
+            },
+            "response": { "status": 204 }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/assistant/conversations/{conversation}",
+                "headers": { "Accept": "application/json" }
+            },
+            "response": { "status": 404 }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/assistant/conversations",
+                "headers": { "Accept": "application/json" }
+            },
+            "response": { "status": 200, "json": { "data": [] } }
+        }
+    ]
+}

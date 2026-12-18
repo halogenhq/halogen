@@ -236,7 +236,7 @@ impl<P: PanelPage> PageActions<P> {
         action.authorize(user).await?;
         let input = action.input_json_schema(user).await?.map(Schema::to_value);
         Ok(ExposedAction::of(
-            action.localized_schema(),
+            action.schema_for(user).await?,
             ActionTarget::Resource,
             action.is_destructive(),
             input,

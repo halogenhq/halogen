@@ -9,12 +9,13 @@ import { Tip } from '@/components/patterns/tip';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
+// The contract's scale: 12, 16, 18, 20, 24 and 32 pixels.
 const SIZES: Record<IconSize, string> = {
     xs: 'size-3',
     sm: 'size-4',
-    md: 'size-5',
-    lg: 'size-6',
-    xl: 'size-7',
+    md: 'size-4.5',
+    lg: 'size-5',
+    xl: 'size-6',
     '2xl': 'size-8',
 };
 
@@ -74,7 +75,7 @@ export function IconValue({
     placeholder?: string | null;
 }) {
     const t = useTranslator();
-    const size = SIZES[format.size ?? 'md'];
+    const size = SIZES[format.size ?? 'lg'];
     const named = forValue(format.labels, value)?.label;
     if (format.boolean) {
         if (typeof value !== 'boolean') return <Placeholder text={placeholder} />;

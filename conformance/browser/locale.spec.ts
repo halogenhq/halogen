@@ -48,12 +48,12 @@ test("a Vietnamese browser and the editor's language", async ({ page, browser, r
     await page.getByRole('combobox', { name: 'Status', exact: true }).click();
     await page.getByRole('option', { name: 'Approved', exact: true }).click();
     await page.getByRole('button', { name: 'Tạo', exact: true }).click();
-    await expect(toast(page, /Đã tạo comment/i, 'Thông báo'), 'the vi override changes the create toast').toBeVisible();
+    await expect(toast(page, /Đã tạo bình luận/i, 'Thông báo'), 'the vi override changes the create toast').toBeVisible();
 
     await page.goto('/admin/forge/posts');
     await page.getByRole('textbox', { name: 'Tìm kiếm' }).waitFor();
     await expect(
-        page.getByText(/^Hiển thị \d+ đến \d+ trong \d+ kết quả$/),
+        page.getByText(/^\d+ đến \d+ trong \d+$/),
         'the pagination summary takes the Vietnamese plural form',
     ).toHaveCount(1);
 

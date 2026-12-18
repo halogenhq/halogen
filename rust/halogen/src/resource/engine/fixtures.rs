@@ -17,6 +17,7 @@ pub(in crate::resource) struct Article {
     pub author_id: i64,
     pub title: Option<String>,
     pub votes: i64,
+    pub is_featured: bool,
     pub deleted_at: Option<Timestamp>,
 
     #[belongs_to]

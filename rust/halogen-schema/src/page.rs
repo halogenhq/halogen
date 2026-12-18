@@ -63,11 +63,17 @@ pub enum PageComponent {
     /// The consent page, where a logged-in user lets an MCP client act as them.
     #[serde(rename = "Halogen/OAuth/Authorize")]
     OauthAuthorize,
+    /// The screens that the assistant composed and the users saved.
+    #[serde(rename = "Halogen/Screens/Index")]
+    ScreensIndex,
+    /// A screen, a saved one or one of a conversation.
+    #[serde(rename = "Halogen/Screens/Show")]
+    ScreensShow,
 }
 
 impl PageComponent {
     /// Every page, in the order of the enum, as a renderer must provide them.
-    pub const ALL: [Self; 18] = [
+    pub const ALL: [Self; 20] = [
         Self::AuthLogin,
         Self::AuthRequestPasswordReset,
         Self::AuthResetPassword,
@@ -86,6 +92,8 @@ impl PageComponent {
         Self::ResourcesRelated,
         Self::ActivityIndex,
         Self::OauthAuthorize,
+        Self::ScreensIndex,
+        Self::ScreensShow,
     ];
 
     /// The Inertia component's name, such as `Halogen/Resources/Index`.
@@ -109,6 +117,8 @@ impl PageComponent {
             Self::ResourcesRelated => "Halogen/Resources/Related",
             Self::ActivityIndex => "Halogen/Activity/Index",
             Self::OauthAuthorize => "Halogen/OAuth/Authorize",
+            Self::ScreensIndex => "Halogen/Screens/Index",
+            Self::ScreensShow => "Halogen/Screens/Show",
         }
     }
 }

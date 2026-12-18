@@ -11,7 +11,7 @@ prerequisites:
   - testing/set-up
 ---
 
-[`halogentest`](https://pkg.go.dev/halogenhq.dev/halogen/halogentest) supplies the panel's readers, requests, assertions and stand-ins, and these tables map each helper to its purpose. Laravel for Go's test client sends what no helper wraps, and its assertions read the response. The examples use Shop's paths, such as `/admin/orders`. The clients of the MCP server and of the HTTP API, and the access-token helper beside them, have their own guides: [Test the MCP server](mcp.md) and [Test the HTTP API](http-api.md).
+[`halogentest`](https://pkg.go.dev/halogenhq.dev/halogen/halogentest) supplies the panel's readers, requests, assertions and stand-ins, and these tables map each helper to its purpose. Laravel for Go's test client sends what no helper wraps, and its assertions read the response. The examples use Shop's paths, such as `/admin/orders`. The clients of the MCP server, the HTTP API and the assistant, and the access-token helper beside them, have their own guides: [Test the MCP server](mcp.md), [Test the HTTP API](http-api.md) and [Test the assistant](assistant.md).
 
 A helper names a field, a column, an entry or a filter as the page's schema names it, such as `customer_id`, and a computed column or a saved view by the name that declares it. A record goes by its route key, which a helper takes as any value, an ID or a slug. A helper that sends a request takes the browser that sends it: the `*webtest.Client` of a test client, such as `client.ActingAs(&staff).Client`.
 
@@ -326,6 +326,17 @@ A queued action's run is one batch of jobs, whether it runs a record's action, a
 | [`AssertDiscussionMailed(t, emails, user)`](https://pkg.go.dev/halogenhq.dev/halogen/halogentest#AssertDiscussionMailed), [`AssertDiscussionNotMailed(t, emails, user)`](https://pkg.go.dev/halogenhq.dev/halogen/halogentest#AssertDiscussionNotMailed) | `mailtest.New(client)` | A discussion's notification was mailed to the user's address, or wasn't |
 | [`AssertDiscussionBroadcast(t, broadcasts, slug, key)`](https://pkg.go.dev/halogenhq.dev/halogen/halogentest#AssertDiscussionBroadcast) | The broadcast fake | A message of the record's discussion changed, on the record's channel |
 | [`AssertDraftSynced(t, broadcasts, slug, key, field)`](https://pkg.go.dev/halogenhq.dev/halogen/halogentest#AssertDraftSynced), [`AssertDraftNotSynced(t, broadcasts, slug, key, field)`](https://pkg.go.dev/halogenhq.dev/halogen/halogentest#AssertDraftNotSynced), [`AssertAttachmentsSettled(t, broadcasts, slug, key, field)`](https://pkg.go.dev/halogenhq.dev/halogen/halogentest#AssertAttachmentsSettled) | The broadcast fake | An update reached the draft and wrote no record, or didn't reach it, or a save put the images' stored paths in place of their tokens |
+
+## A screen's rules
+
+`halogentest.ResolveScreen` resolves a screen of the assistant's `show-screen` as the tool does for a user, in the panel and under the tenant that it names, with no conversation and no provider. A test of what a [screen](../integrations/screens.md) refuses or shows reads its answer.
+
+| Function | On | Gives and asserts |
+|---|---|---|
+| [`ResolveScreen(t, ctx, panel, tenant, user, screen)`](https://pkg.go.dev/halogenhq.dev/halogen/halogentest#ResolveScreen) | `halogentest` | A [`*ScreenResolution`](https://pkg.go.dev/halogenhq.dev/halogen/halogentest#ScreenResolution): the `View` as the user sees it, and each fault with its `Path` and `Message` |
+| [`AssertResolved()`](https://pkg.go.dev/halogenhq.dev/halogen/halogentest#ScreenResolution.AssertResolved) | `*ScreenResolution` | No fault refuses the screen |
+| [`AssertFault(path, message)`](https://pkg.go.dev/halogenhq.dev/halogen/halogentest#ScreenResolution.AssertFault) | `*ScreenResolution` | The screen is refused with `message` at `path`, such as `parts[0].stats[0].column` |
+| [`AssertScreen(see)`](https://pkg.go.dev/halogenhq.dev/halogen/halogentest#ScreenResolution.AssertScreen) | `*ScreenResolution` | `see` holds for the parts as the user sees them |
 
 ## Stand-ins for providers
 

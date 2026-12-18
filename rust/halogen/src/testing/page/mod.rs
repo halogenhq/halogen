@@ -30,7 +30,8 @@ use crate::schema::props::{
     ActivityIndexProps, AuthConfirmPasswordProps, AuthEmailVerificationPromptProps, AuthLoginProps,
     AuthMultiFactorChallengeProps, AuthRegisterProps, AuthRequestPasswordResetProps, AuthResetPasswordProps,
     AuthSetUpRequiredMultiFactorAuthenticationProps, DashboardProps, ErrorProps, PagesShowProps, ResourcesCreateProps,
-    ResourcesEditProps, ResourcesIndexProps, ResourcesRelatedProps, ResourcesViewProps,
+    ResourcesEditProps, ResourcesIndexProps, ResourcesRelatedProps, ResourcesViewProps, ScreensIndexProps,
+    ScreensShowProps,
 };
 use crate::schema::{self, Operation, PageComponent};
 use crate::{ModelResource, Page, RecordAbility, Resource};
@@ -573,6 +574,8 @@ impl<R> AssertableHalogenPage<R> {
             PageComponent::ResourcesView => read_props::<ResourcesViewProps>(props),
             PageComponent::ResourcesRelated => read_props::<ResourcesRelatedProps>(props),
             PageComponent::ActivityIndex => read_props::<ActivityIndexProps>(props),
+            PageComponent::ScreensIndex => read_props::<ScreensIndexProps>(props),
+            PageComponent::ScreensShow => read_props::<ScreensShowProps>(props),
             page => Err(format!(
                 "expected a page whose props this version of halogen knows, not {page}"
             )),
