@@ -47,7 +47,7 @@ jobs:
         run: cargo deny --locked --exclude-dev check bans
       # Both editions say the same, from the one catalog that ui copies.
       - if: ${{ !cancelled() }}
-        run: cmp lang/en.json ../go/lang/en.json
+        run: cmp lang/en.json ../go/lang/en.json && cmp lang/vi.json ../go/lang/vi.json
 
   # The plugin's tests, `assert_plugin_conforms` among them, on every engine that an application may run its migrations
   # on: SQLite, PostgreSQL, MySQL and MariaDB. Each leg starts the one service it names, since a service whose image is

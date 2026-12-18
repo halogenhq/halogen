@@ -40,6 +40,9 @@ const (
 //go:embed lang/en.json
 var english []byte
 
+//go:embed lang/vi.json
+var vietnamese []byte
+
 // Catalog is what the plugin says, in English. An application gives it the
 // messages of its panel's other locales with the panel's CatalogTranslations.
 var Catalog = i18n.NewCatalog("tags",
@@ -47,4 +50,4 @@ var Catalog = i18n.NewCatalog("tags",
 	textEmpty, textUnknownTag, textUnnamedTag, textExistingTags, textRename, textRenameHeading,
 	textRenameDescription, textNames, textLanguage, textLanguagePlaceholder, textName, textNotALanguage,
 	textNameTaken, textRenamed, textCantManage, textCantWrite,
-).Messages("en", english)
+).Messages("en", english).Messages("vi", vietnamese)

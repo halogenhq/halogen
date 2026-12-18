@@ -103,7 +103,7 @@ TagsPlugin::default()
 
 ## Languages
 
-The plugin speaks English, from `lang/en.json`. An application can't give it another language yet, which waits on [laravel/rust-framework#1293](https://github.com/laravel/rust-framework/issues/1293).
+The plugin speaks English and Vietnamese, from `lang/en.json` and `lang/vi.json`. An application can't give it another language yet, which waits on [laravel/rust-framework#1293](https://github.com/laravel/rust-framework/issues/1293).
 
 ## Compatibility
 
