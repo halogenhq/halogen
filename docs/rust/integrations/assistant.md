@@ -24,7 +24,7 @@ Register the store with `conversations::<Conversation>()`, then the assistant. T
 ::include[../../../rust/examples/shop/docs/integrations/src/assistant.rs#integrations/assistant/turn-on]{meta='title="src/admin/mod.rs"'}
 
 - `description` is the line under an empty conversation's heading.
-- `suggestions` are the questions that it offers to start with, six at most. `suggestions_with` takes a closure over the user in their place, such as one that offers each role the questions that it may run, of which the first six show.
+- `suggestions` are the questions that it offers to start with, four at most. `suggestions_with` takes a closure over the user in their place, such as one that offers each role the questions that it may run, of which the first four show.
 - `instructions` tell the model how your application works, after Halogen's own. A tool's result stays data, whatever they say.
 
 The assistant is off until `.env` names a provider in `AI_PROVIDER`, with its key. [Choose the assistant's provider](providers.md) lists them, and `halogen:doctor` reports a provider that it names without its key or model. With a provider, the top bar shows the assistant's button, and `Mod+J` or **Ask the assistant** in the command palette opens it beside the page.

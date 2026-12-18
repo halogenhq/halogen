@@ -1,12 +1,11 @@
 import type { ConversationMessage } from '@halogenhq/core';
 import { announce } from '@ui-sdk/core';
+import { ArrowRightIcon } from 'lucide-react';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { Composer } from '@/components/assistant/composer';
 import { Message } from '@/components/assistant/message';
 import { useConversation } from '@/components/assistant/use-conversation';
-import { controlSurface } from '@/components/fields/control-state';
 import { Button } from '@/components/ui/button';
-import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 import { usePanel } from '@/lib/panel-context';
 
@@ -88,17 +87,19 @@ function Empty({ onAsk }: { onAsk: (text: string) => void }) {
         <div className="flex flex-col gap-4 py-6">
             <p className="text-muted-foreground">{assistant?.description ?? t('assistant.empty')}</p>
             {assistant?.suggestions && assistant.suggestions.length > 0 && (
-                <ul className="flex flex-col gap-2" aria-label={t('assistant.suggestions')}>
+                <ul className="-mx-2 flex flex-col" aria-label={t('assistant.suggestions')}>
                     {assistant.suggestions.map((suggestion) => (
                         <li key={suggestion}>
                             <Button
-                                variant="outline"
-                                className={cn(
-                                    'h-auto min-h-control w-full justify-start py-2 text-start whitespace-normal',
-                                    controlSurface,
-                                )}
+                                variant="ghost"
+                                className="h-auto min-h-control w-full justify-start py-1.5 text-start font-normal whitespace-normal"
                                 onClick={() => onAsk(suggestion)}
                             >
+                                <ArrowRightIcon
+                                    data-icon="inline-start"
+                                    aria-hidden="true"
+                                    className="text-muted-foreground rtl:rotate-180"
+                                />
                                 {suggestion}
                             </Button>
                         </li>

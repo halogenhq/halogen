@@ -11,7 +11,7 @@ import (
 )
 
 // The most suggestions that an empty conversation shows.
-const maxSuggestions = 6
+const maxSuggestions = 4
 
 func (p *panel) assistantProblems() []error {
 	var problems []error

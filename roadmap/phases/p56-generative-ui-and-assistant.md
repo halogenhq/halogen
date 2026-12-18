@@ -96,7 +96,7 @@ AI(func(p *models.Post) *ai.Access {
 | `visible_for` | `VisibleFor` | The ability that opens the assistant and its screens | Every user whom the panel admits |
 | `instructions` | `Instructions` | Words for the model, after Halogen's own | None |
 | `description` | `Description` | A label under the empty conversation's heading | None |
-| `suggestions` | `Suggestions` | Labels of questions to start with, six at most | None |
+| `suggestions` | `Suggestions` | Labels of questions to start with, four at most | None |
 | `action::<A>()` | `Action[A]()` | A panel's or a page's action, as `Mcp::action` does | None |
 | `widget::<W>()` | `Widgets(..)` | A widget that the assistant may show | None |
 | `share_screens_for` | `ShareScreensFor` | The ability that shares a screen and pins it for the team | Nobody shares |

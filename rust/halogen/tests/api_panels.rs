@@ -371,6 +371,15 @@ fn the_assistant_opens_a_panel_s_action_and_proposes_none_that_nothing_runs() {
 }
 
 #[test]
+fn an_assistant_offers_four_questions_at_most() {
+    let report = boot_report(&api_only().assistant(Assistant::new().suggestions(["1?", "2?", "3?", "4?", "5?"])));
+    assert!(
+        report.contains("its assistant offers 5 suggestions, and an empty conversation shows 4 at most"),
+        "{report}"
+    );
+}
+
+#[test]
 fn a_panel_s_action_that_relates_to_a_model_without_a_resource_fails_to_boot() {
     let panel = Panel::new(any_user::<User>)
         .without_ui()

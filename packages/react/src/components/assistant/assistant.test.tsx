@@ -2,7 +2,7 @@
 import { userStorageKey, type ConversationMessage, type ToolMessagePart } from '@halogenhq/core';
 import { offerContext } from '@halogenhq/core/assistant-context';
 import { http, router, usePage } from '@inertiajs/react';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import axe from 'axe-core';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -332,24 +332,42 @@ describe('a message', () => {
     });
 });
 
-describe('the assistant', () => {
-    it('opens the kept conversation again, without the suggestions of an empty one while it loads', async () => {
-        vi.mocked(usePage).mockReturnValue({
-            url: '/admin/posts',
-            component: 'Halogen/Resources/Index',
-            props: {
-                panel: {
-                    path: '/admin',
-                    locale: 'en',
-                    catalogUrl: english,
-                    assistant: {
-                        conversationsUrl: '/admin/assistant/conversations',
-                        suggestions: ['What waits for a review?'],
-                    },
-                },
-                auth: { user: { id: 1 } },
+function withAssistant(suggestions = ['What waits for a review?']) {
+    vi.mocked(usePage).mockReturnValue({
+        url: '/admin/posts',
+        component: 'Halogen/Resources/Index',
+        props: {
+            panel: {
+                path: '/admin',
+                locale: 'en',
+                catalogUrl: english,
+                assistant: { conversationsUrl: '/admin/assistant/conversations', suggestions },
             },
-        } as unknown as ReturnType<typeof usePage>);
+            auth: { user: { id: 1 } },
+        },
+    } as unknown as ReturnType<typeof usePage>);
+}
+
+describe('the assistant', () => {
+    it('offers its suggestions as rows, each led by an arrow, that ask their question', () => {
+        withAssistant(['What waits for a review?', 'Publish the ready ones']);
+        const fetch = vi.spyOn(globalThis, 'fetch').mockReturnValue(new Promise(() => {}));
+        render(<Assistant tools={() => null} />);
+        const rows = within(screen.getByRole('list', { name: 'Questions to start with' })).getAllByRole('button');
+        expect(rows.map((row) => row.textContent)).toEqual(['What waits for a review?', 'Publish the ready ones']);
+        expect(rows[0].firstElementChild?.getAttribute('aria-hidden')).toBe('true');
+        fireEvent.click(rows[1]);
+        expect(fetch).toHaveBeenCalledWith(
+            '/admin/assistant/conversations',
+            expect.objectContaining({ method: 'POST', body: JSON.stringify({ text: 'Publish the ready ones' }) }),
+        );
+        expect(screen.queryByRole('list', { name: 'Questions to start with' })).toBeNull();
+        expect(screen.getByText('Publish the ready ones')).toBeTruthy();
+        fetch.mockRestore();
+    });
+
+    it('opens the kept conversation again, without the suggestions of an empty one while it loads', async () => {
+        withAssistant();
         localStorage.setItem(userStorageKey('assistant', { auth: { user: { id: 1 } } } as never, '/admin'), 'c1');
         let respond: (data: object) => void = () => {};
         const request = vi.fn(

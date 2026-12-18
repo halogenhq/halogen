@@ -30,7 +30,7 @@ Register the store with `Conversations`, then the assistant. `Register` returns 
 ::include[../../../go/examples/shop/docs/integrations/assistant/admin/turn_on.go#integrations/assistant/turn-on]{meta='title="admin/panel.go"'}
 
 - `Description` is the line under an empty conversation's heading.
-- `Suggestions` are the questions that it offers to start with, six at most.
+- `Suggestions` are the questions that it offers to start with, four at most.
 - `Instructions` tell the model how your application works, after Halogen's own. A tool's result stays data, whatever they say.
 
 The assistant is off until the environment names a provider in `AI_PROVIDER`, with its key. [Choose the assistant's provider](providers.md) lists them, and a provider that it names without its key or model stops the boot. With a provider, the top bar shows the assistant's button, and `Mod+J` or **Ask the assistant** in the command palette opens it beside the page.
