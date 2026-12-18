@@ -162,7 +162,21 @@ describe("a dashboard's filters", () => {
         vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(390);
         await draw(layoutOf(page({ filters })).headerFilters);
         expect(screen.queryByRole('form')).toBeNull();
-        expect(screen.getByRole('button', { name: /^Filters/ })).toBeTruthy();
+        // jsdom has no Web Animations, with which the sheet dims the page behind it as it rises.
+        const animation = { finished: Promise.resolve(), currentTime: 0 };
+        for (const method of ['cancel', 'pause', 'play', 'finish', 'addEventListener', 'removeEventListener'])
+            Object.assign(animation, { [method]: () => {} });
+        Element.prototype.animate = () => animation as unknown as Animation;
+        try {
+            fireEvent.click(screen.getByRole('button', { name: /^Filters/ }));
+            // A sheet headed and padded as the list's View sheet is.
+            const sheet = await screen.findByRole('dialog', { name: 'Filters' });
+            expect(sheet.dataset.presentation).toBe('sheet');
+            expect(sheet.className).toContain('p-4');
+            expect(within(sheet).getByText('Filters').className).toContain('text-section-title');
+        } finally {
+            delete (Element.prototype as Partial<Element>).animate;
+        }
         vi.restoreAllMocks();
     });
 
