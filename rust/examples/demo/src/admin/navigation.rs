@@ -24,3 +24,10 @@ pub enum Desk {
 #[derive(halogen::Cluster)]
 #[cluster(title = Newsroom::Website, navigation_icon = Icon::Globe, navigation_group = Desk::Administration)]
 pub struct WebsiteCluster;
+
+/// The work that the website and the newsletter do outside a request, under one item of the
+/// Administration desk and a sub-navigation, at `/admin/operations`: the Operations plugin's queues,
+/// failed jobs, batches, workflows' runs and the schedule's tasks, which the panel files here.
+#[derive(halogen::Cluster)]
+#[cluster(title = Newsroom::Operations, navigation_icon = Icon::ServerCog, navigation_group = Desk::Administration)]
+pub struct OperationsCluster;
