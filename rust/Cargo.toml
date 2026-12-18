@@ -86,6 +86,9 @@ debug = false
 inertia-laravel-rust = "inertia"
 laravel-rust = "laravel"
 
-# A plugin of The Forge's from its own repository builds on this commit's Halogen, as the Forge does.
+# A plugin of The Forge's from its own repository builds on this commit's Halogen, as the Forge does. Laravel's 0.x until
+# 0.5 is tagged (D75), the macros of its models included, which Spatie's ports name.
 [patch.crates-io]
 halogen = { path = "halogen" }
+laravel-rust = { git = "https://github.com/laravel/rust-framework", branch = "0.x" }
+laravel-rust-database-macros = { git = "https://github.com/laravel/rust-framework", branch = "0.x" }
