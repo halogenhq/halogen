@@ -141,13 +141,13 @@ pub fn panel() -> Panel<User> {
         // the window's width beside the sidebar.
         .sub_navigation_position(SubNavigationPosition::Top)
         .user_menu_items([
-            MenuItem::new("Style guide")
+            MenuItem::new(newsroom::Newsroom::StyleGuide)
                 .url("/style-guide")
                 .open_url_in_new_tab()
                 .icon(Icon::BookOpen)
                 .visible_for(AdminPolicy::view_style_guide),
             // Writers pitch and draft in the contributors' portal, which their session opens as it is.
-            MenuItem::new("Contributor portal")
+            MenuItem::new(newsroom::Newsroom::ContributorPortal)
                 .url(write::PATH)
                 .icon(Icon::PenLine)
                 .visible_for(PortalPolicy::view_portal),

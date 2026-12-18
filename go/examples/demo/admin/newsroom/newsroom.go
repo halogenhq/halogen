@@ -22,6 +22,8 @@ type Key string
 var Words = i18n.NewCatalog[Key]("newsroom",
 	"desks.newsroom", "desks.events", "desks.audience", "desks.administration", "desks.website",
 	"desks.operations", "desks.overview", "desks.new_post", "desks.analytics",
+	"menu.style_guide", "menu.contributor_portal", "menu.profile", "menu.clear_my_drafts",
+	"menu.clear_my_drafts_description", "menu.drafts_cleared",
 	"dashboard.days",
 	"search.author", "search.category", "search.uncategorized", "search.venue", "search.online", "search.date",
 	"search.meetup",
