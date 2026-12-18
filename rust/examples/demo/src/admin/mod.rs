@@ -10,10 +10,12 @@ pub mod navigation;
 pub mod newsroom;
 pub mod operations;
 pub mod pages;
+pub mod photos;
 pub mod profile;
 pub mod redirects;
 pub mod relation_managers;
 pub mod resources;
+pub mod topics;
 pub mod widgets;
 
 use halogen::ai::Mcp;
@@ -223,6 +225,8 @@ pub fn panel() -> Panel<User> {
         // The newsroom works on Hanoi time, and staff who work away from it on their own.
         .timezone("Asia/Ho_Chi_Minh")
         .timezone_with(|user: &User| user.timezone.clone())
+        // A notification to a staff member reads in their language, whoever sends it.
+        .preferred_locale_with(|user: &User| Some(user.locale.clone()))
         .translations("vi", include_str!("../../resources/lang/halogen/vi.json"))
         .catalog::<newsroom::Newsroom>()
         .catalog::<Records>()
@@ -282,6 +286,11 @@ pub fn panel() -> Panel<User> {
         // The queue that sends the issues and the exports, the jobs that failed for good and the schedule's tasks, for
         // the editors and the admins, in the Operations cluster.
         .plugin_with(operations::operations())
+        // The meetups' topics in English and Vietnamese, which the editors keep on a page of the Events desk.
+        .plugin_with(topics::plugin())
+        // The meetups' photos, which the community team adds to a meetup and the editors keep on a page of the Events
+        // desk.
+        .plugin_with(photos::plugin())
         // The publication's settings, which the Settings page edits and the website reads, in the plugin's table.
         .plugin::<halogen_settings::Settings>()
         // The issues' preheaders go through Spatie's laravel-translatable, as the rest of the newsroom's code reads them.

@@ -1,0 +1,42 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "The panel takes the browsers' reports of what its policy refused at POST /admin/csp-reports, with no session: the Reporting API's list, the single report of that shape that Safari sends, and report-uri's object each get 204, and a body in none of those shapes gets 400.",
+    "steps": [
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/csp-reports",
+                "headers": { "Content-Type": "application/reports+json" },
+                "body": "[{\"type\":\"csp-violation\",\"url\":\"http://localhost/admin/forge/meetups\",\"body\":{\"documentURL\":\"http://localhost/admin/forge/meetups\",\"effectiveDirective\":\"style-src-elem\",\"blockedURL\":\"inline\",\"disposition\":\"enforce\"}}]"
+            },
+            "response": { "status": 204 }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/csp-reports",
+                "headers": { "Content-Type": "application/csp-report" },
+                "body": "{\"type\":\"csp-violation\",\"url\":\"http://localhost/admin/forge/meetups\",\"body\":{\"documentURL\":\"http://localhost/admin/forge/meetups\",\"effectiveDirective\":\"style-src-elem\",\"blockedURL\":\"inline\",\"disposition\":\"enforce\"}}"
+            },
+            "response": { "status": 204 }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/csp-reports",
+                "headers": { "Content-Type": "application/csp-report" },
+                "body": "{\"csp-report\":{\"document-uri\":\"http://localhost/admin/forge/meetups\",\"effective-directive\":\"style-src-elem\",\"blocked-uri\":\"inline\",\"disposition\":\"enforce\"}}"
+            },
+            "response": { "status": 204 }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/csp-reports",
+                "headers": { "Content-Type": "application/csp-report" },
+                "body": "{\"type\":\"deprecation\",\"body\":{}}"
+            },
+            "response": { "status": 400 }
+        }
+    ]
+}

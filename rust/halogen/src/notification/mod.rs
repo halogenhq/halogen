@@ -1,6 +1,5 @@
 mod action;
 
-use laravel::auth::Authenticatable;
 use laravel::broadcast;
 use laravel::notification::{self, Receives};
 use laravel::time::ZonedDateTimeArithmetic;
@@ -10,11 +9,11 @@ use pulldown_cmark::{Options, Parser};
 pub use self::action::NotificationAction;
 use crate::database_notifications::Database;
 use crate::form::sanitize_html;
-use crate::i18n::Label;
+use crate::i18n::{self, Label};
 use crate::icon_nodes;
 use crate::schema::{self, NotificationDuration, Status};
 use crate::url::is_safe_url;
-use crate::{Color, Icon};
+use crate::{Color, Icon, PanelUser};
 
 const TOASTS: &str = "halogen.toasts";
 
@@ -33,31 +32,45 @@ const TOASTS: &str = "halogen.toasts";
 ///     .send_to_database(&user)
 ///     .await?;
 /// ```
-#[derive(Debug, Clone, PartialEq)]
-pub struct Notification(schema::Notification);
+#[derive(Debug, Clone)]
+pub struct Notification {
+    toast: schema::Notification,
+    // The words, which a label of a catalog's keeps until the notification is sent, in the locale that it is sent in.
+    title: Label,
+    body: Option<Label>,
+    actions: Vec<WordedAction>,
+}
+
+type WordedAction = (schema::Action, Option<Label>, Option<Label>);
 
 impl Notification {
-    /// A notification with the `Info` status until [`status`](Self::status) sets another.
-    pub fn new(title: impl Into<String>) -> Self {
-        Self(schema::Notification {
+    /// A notification with the `Info` status until [`status`](Self::status) sets another, titled by words or by a
+    /// catalog's key, which reads in the locale that the notification is sent in.
+    pub fn new(title: impl Into<Label>) -> Self {
+        Self {
+            toast: schema::Notification {
+                title: String::new(),
+                body: None,
+                body_html: None,
+                status: Status::Info,
+                color: None,
+                icon: None,
+                icon_color: None,
+                duration: None,
+                actions: Vec::new(),
+                icon_nodes: schema::IconNodes::new(),
+            },
             title: title.into(),
             body: None,
-            body_html: None,
-            status: Status::Info,
-            color: None,
-            icon: None,
-            icon_color: None,
-            duration: None,
             actions: Vec::new(),
-            icon_nodes: schema::IconNodes::new(),
-        })
+        }
     }
 
-    /// Text shown below the title, as it is written: words, or a catalog's key in the locale of the
-    /// request that builds the notification.
+    /// Text shown below the title, as it is written: words, or a catalog's key, which reads in the locale that the
+    /// notification is sent in.
     pub fn body(mut self, body: impl Into<Label>) -> Self {
-        self.0.body = Some(body.into().text());
-        self.0.body_html = None;
+        self.body = Some(body.into());
+        self.toast.body_html = None;
         self
     }
 
@@ -69,32 +82,32 @@ impl Notification {
         let mut html = String::new();
         let options = Options::ENABLE_TABLES | Options::ENABLE_STRIKETHROUGH;
         pulldown_cmark::html::push_html(&mut html, Parser::new_ext(markdown, options));
-        self.0.body_html = Some(sanitize_html(&html));
-        self.0.body = None;
+        self.toast.body_html = Some(sanitize_html(&html));
+        self.body = None;
         self
     }
 
     /// How the notification shows: its color and icon.
     pub fn status(mut self, status: Status) -> Self {
-        self.0.status = status;
+        self.toast.status = status;
         self
     }
 
     /// Tints the notification's background with `color`, which it has none of by default.
     pub fn color(mut self, color: Color) -> Self {
-        self.0.color = Some(color);
+        self.toast.color = Some(color);
         self
     }
 
     /// The icon beside the title, instead of the status's.
     pub fn icon(mut self, icon: Icon) -> Self {
-        self.0.icon = Some(icon);
+        self.toast.icon = Some(icon);
         self
     }
 
     /// The icon's color, which defaults to the status's.
     pub fn icon_color(mut self, color: Color) -> Self {
-        self.0.icon_color = Some(color);
+        self.toast.icon_color = Some(color);
         self
     }
 
@@ -102,30 +115,55 @@ impl Notification {
     pub fn duration(mut self, duration: impl Into<ZonedDateTimeArithmetic>) -> Self {
         let duration = crate::time::exact(duration);
         let milliseconds = u64::try_from(duration.as_millis()).unwrap_or(u64::MAX);
-        self.0.duration = Some(NotificationDuration::Milliseconds(milliseconds));
+        self.toast.duration = Some(NotificationDuration::Milliseconds(milliseconds));
         self
     }
 
     /// Shows the toast until the user dismisses it.
     pub fn persistent(mut self) -> Self {
-        self.0.duration = Some(NotificationDuration::Persistent);
+        self.toast.duration = Some(NotificationDuration::Persistent);
         self
     }
 
     /// The actions under the body: links, and runs of record actions.
     pub fn actions(mut self, actions: impl IntoIterator<Item = NotificationAction>) -> Self {
-        self.0.actions = actions.into_iter().map(NotificationAction::into_schema).collect();
+        self.actions = actions.into_iter().map(NotificationAction::into_parts).collect();
         self
     }
 
     pub(crate) fn action(mut self, action: NotificationAction) -> Self {
-        self.0.actions.push(action.into_schema());
+        self.actions.push(action.into_parts());
         self
     }
 
-    /// Shows the notification as a toast on the next page, beside the toasts that the request sent
-    /// before it, such as a hook's toast beside the save's "Created.". The request's toasts are
-    /// flashed together as `toasts`, in the order they were sent.
+    /// The notification as `locale` words it.
+    pub(crate) fn in_locale(&self, locale: &str) -> schema::Notification {
+        schema::Notification {
+            title: self.title.text_in(locale),
+            body: self.body.as_ref().map(|body| body.text_in(locale)),
+            actions: self.actions.iter().map(|action| worded(action, locale)).collect(),
+            ..self.toast.clone()
+        }
+    }
+
+    // The notification with its labels' words in `locale`, which any locale then reads.
+    fn worded_in(self, locale: &str) -> Self {
+        let words = |label: Label| Label::from(label.text_in(locale));
+        Self {
+            title: words(self.title),
+            body: self.body.map(words),
+            actions: self
+                .actions
+                .into_iter()
+                .map(|(action, label, tooltip)| (action, label.map(words), tooltip.map(words)))
+                .collect(),
+            toast: self.toast,
+        }
+    }
+
+    /// Shows the notification as a toast on the next page, in the request's locale, beside the toasts that the
+    /// request sent before it, such as a hook's toast beside the save's "Created.". The request's toasts are flashed
+    /// together as `toasts`, in the order they were sent.
     ///
     /// Outside a request that leads to a page, such as in an import's job, which runs the resource's
     /// write hooks for each row, no page shows the toast, and it does nothing.
@@ -135,9 +173,10 @@ impl Notification {
     /// Fails, and flashes nothing, when an action's URL has a scheme other than `http`, `https`,
     /// `mailto` or `tel`.
     pub fn send(self) -> laravel::Result<()> {
-        check(&self.0)?;
+        let toast = self.in_locale(&i18n::locale());
+        check(&toast)?;
         let mut toasts: Vec<schema::Notification> = context::get_hidden(TOASTS).unwrap_or_default();
-        toasts.push(self.0);
+        toasts.push(toast);
         // Flashing fails only without Inertia's middleware, where no page follows.
         if inertia::flash("toasts", &toasts).is_ok() {
             let icon_nodes = icon_nodes::of(&toasts);
@@ -150,20 +189,41 @@ impl Notification {
     }
 
     /// Stores the notification in the user's notifications at once, through the panel's
-    /// [`Database`] channel. `notification::to(&users).queue(notification)` stores it from the
-    /// queue instead, once the current database transaction commits.
+    /// [`Database`] channel, in the user's locale: the one that the current panel's
+    /// [`preferred_locale_with`](crate::Panel::preferred_locale_with) gives them, or else the current request's.
+    /// [`queue_to_database`](Self::queue_to_database) stores it from the queue instead.
     ///
     /// # Errors
     ///
     /// Fails, and stores nothing, when an action's URL has a scheme other than `http`, `https`,
     /// `mailto` or `tel`, or when the store fails.
-    pub async fn send_to_database<N: Receives<Database> + Sync>(self, user: &N) -> laravel::Result<()> {
-        notification::to::<N>(user).send(self).await
+    pub async fn send_to_database<N: Receives<Database> + PanelUser + Sync>(self, user: &N) -> laravel::Result<()> {
+        let locale = recipient_locale(user).await;
+        notification::to::<N>(user).send(self.worded_in(&locale)).await
+    }
+
+    /// Queues the notification for each of `users`, as `notification::to(&users).queue(..)` does, in each one's
+    /// locale as [`send_to_database`](Self::send_to_database) picks it, and stores it from the queue once the
+    /// current database transaction commits.
+    ///
+    /// # Errors
+    ///
+    /// Fails when an action's URL has a scheme other than `http`, `https`, `mailto` or `tel`, or when the queue fails.
+    pub async fn queue_to_database<N: Receives<Database> + PanelUser + Sync>(self, users: &[N]) -> laravel::Result<()> {
+        check(&self.in_locale(&i18n::locale()))?;
+        for user in users {
+            let locale = recipient_locale(user).await;
+            notification::to::<N>(user)
+                .queue(self.clone().worded_in(&locale))
+                .await?;
+        }
+        Ok(())
     }
 
     /// Shows the notification as a toast in each page of a panel that `user` has open, in every
     /// panel that [broadcasts](crate::Panel::broadcasting), and refreshes the count of their unread
-    /// notifications, as Filament's `broadcast`. It goes on the user's private channel,
+    /// notifications, as Filament's `broadcast`, in the user's locale, as
+    /// [`send_to_database`](Self::send_to_database) picks it. It goes on the user's private channel,
     /// `halogen-user.{key}`, through the application's default broadcast connection and its queue,
     /// so a page that is closed misses it: [`send_to_database`](Self::send_to_database) keeps it for
     /// them too.
@@ -178,13 +238,44 @@ impl Notification {
     ///
     /// Fails, and broadcasts nothing, when an action's URL has a scheme other than `http`, `https`,
     /// `mailto` or `tel`, or when the broadcast connection isn't configured or the queue fails.
-    pub async fn broadcast<N: Authenticatable>(mut self, user: &N) -> laravel::Result<()> {
-        check(&self.0)?;
-        self.0.icon_nodes = icon_nodes::of(&self.0);
+    pub async fn broadcast<N: PanelUser>(self, user: &N) -> laravel::Result<()> {
+        let mut toast = self.in_locale(&recipient_locale(user).await);
+        check(&toast)?;
+        toast.icon_nodes = icon_nodes::of(&toast);
         let channel = crate::broadcast::user_channel(&serde_json::to_value(user.auth_id())?);
         broadcast::private(channel)
-            .send(crate::broadcast::NOTIFICATION_EVENT, self.0)
+            .send(crate::broadcast::NOTIFICATION_EVENT, toast)
             .await
+    }
+}
+
+// What the panel that the request or the job is in gives `user`, as PHP's `HasLocalePreference` does, or else the
+// current locale.
+async fn recipient_locale<N: PanelUser>(user: &N) -> String {
+    let preferred = match crate::panel::current::<N>().await {
+        Ok(panel) => panel
+            .localization
+            .preferred_locale_resolver
+            .as_ref()
+            .and_then(|resolve| resolve(user))
+            .and_then(|locale| panel.localization.translator.negotiate(&locale).map(str::to_owned)),
+        Err(_) => None,
+    };
+    preferred.unwrap_or_else(i18n::locale)
+}
+
+fn worded((action, label, tooltip): &WordedAction, locale: &str) -> schema::Action {
+    schema::Action {
+        label: label.as_ref().map(|label| label.text_in(locale)).unwrap_or_default(),
+        tooltip: tooltip.as_ref().map(|tooltip| tooltip.text_in(locale)),
+        ..action.clone()
+    }
+}
+
+impl PartialEq for Notification {
+    fn eq(&self, other: &Self) -> bool {
+        let locale = i18n::locale();
+        self.in_locale(&locale) == other.in_locale(&locale)
     }
 }
 
@@ -202,9 +293,17 @@ impl From<String> for Notification {
     }
 }
 
+/// A notification titled by a catalog's label, as `ActionResult::success(Label::count(..))` takes it.
+impl From<Label> for Notification {
+    fn from(title: Label) -> Self {
+        Self::new(title)
+    }
+}
+
+/// The notification in the current request's locale.
 impl From<Notification> for schema::Notification {
     fn from(notification: Notification) -> Self {
-        notification.0
+        notification.in_locale(&i18n::locale())
     }
 }
 
@@ -234,6 +333,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+    use crate::i18n::TestCatalog as Forge;
 
     #[test]
     fn builds_the_toast_of_the_next_page() {
@@ -245,7 +345,7 @@ mod tests {
             serde_json::to_value(schema::Notification::from(notification)).unwrap(),
             json!({ "title": "Deleted 0.", "body": "Nothing matched.", "status": "danger", "color": "danger" })
         );
-        assert_eq!(Notification::new("Hi").0.status, Status::Info);
+        assert_eq!(Notification::new("Hi").toast.status, Status::Info);
     }
 
     #[test]
@@ -261,7 +361,7 @@ mod tests {
         assert_eq!(json["duration"], json!(10_000));
         assert_eq!(json["actions"][0]["url"], json!("/exports/1"));
         assert_eq!(
-            notification.persistent().0.duration,
+            notification.persistent().toast.duration,
             Some(NotificationDuration::Persistent)
         );
     }
@@ -272,7 +372,7 @@ mod tests {
             "**Rust 2027** moves to *Friday*. [Calendar](/admin/calendar) \
              [x](javascript:alert(1)) <script>alert(1)</script><img src=x onerror=alert(1)>",
         );
-        let html = notification.0.body_html.as_deref().unwrap();
+        let html = notification.toast.body_html.as_deref().unwrap();
         assert!(
             html.starts_with("<p><strong>Rust 2027</strong> moves to <em>Friday</em>."),
             "{html}"
@@ -284,9 +384,31 @@ mod tests {
         for unsafe_part in ["javascript:", "<script", "onerror"] {
             assert!(!html.contains(unsafe_part), "{html}");
         }
-        assert_eq!(notification.0.body, None);
+        assert_eq!(notification.body.as_ref().map(Label::text), None);
         // A plain body replaces the Markdown one, as the last call wins.
-        assert_eq!(notification.body("Plain").0.body_html, None);
+        assert_eq!(notification.body("Plain").toast.body_html, None);
+    }
+
+    #[test]
+    fn a_catalogs_words_read_in_the_locale_that_the_notification_is_sent_in() {
+        let notification = Notification::new(Forge::Calendar)
+            .body(Label::count(Forge::MeetupsHeld, 2, &[("venue", &"Hanoi")]))
+            .actions([NotificationAction::new("Open")
+                .label(Forge::Calendar)
+                .url("/admin/calendar")]);
+        let english = notification.in_locale("en");
+        assert_eq!(
+            (
+                english.title.as_str(),
+                english.body.as_deref(),
+                english.actions[0].label.as_str()
+            ),
+            ("Calendar", Some("2 meetups at Hanoi"), "Calendar")
+        );
+        let worded = notification.clone().worded_in("vi");
+        assert_eq!(worded.in_locale("en"), worded.in_locale("vi"));
+        assert_eq!(worded.in_locale("en"), notification.in_locale("vi"));
+        assert_ne!(notification.in_locale("vi").title, "Calendar");
     }
 
     #[test]
@@ -296,10 +418,10 @@ mod tests {
             NotificationAction::new("Mail").url("mailto:ann@example.com"),
             NotificationAction::new("Close").close(),
         ]);
-        assert!(check(&safe.0).is_ok());
+        assert!(check(&safe.in_locale("en")).is_ok());
         for url in ["javascript:alert(1)", "JavaScript:x", "data:text/html,x"] {
             let notification = Notification::new("Ready").actions([NotificationAction::new("Open").url(url)]);
-            let error = check(&notification.0).unwrap_err().to_string();
+            let error = check(&notification.in_locale("en")).unwrap_err().to_string();
             assert!(
                 error.contains(&format!("`open` action of the notification `Ready` opens `{url}`")),
                 "{error}"
