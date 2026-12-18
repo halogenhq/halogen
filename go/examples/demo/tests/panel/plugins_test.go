@@ -71,9 +71,9 @@ func TestThePluginsBundleIsTheRustCrates(t *testing.T) {
 	}
 }
 
-// The newsroom's, the records' and the portal's catalogs, and Health's,
-// Backup's and Operations', which their plugins register: each locale that a
-// catalog holds has every key's message, and declares each key that it names.
+// The newsroom's, the records' and the portal's catalogs, and those that the
+// plugins register: each locale that a catalog holds has every key's message,
+// and declares each key that it names.
 func TestBothPanelsBootWithEveryCatalogWhole(t *testing.T) {
 	halogentest.AssertPanelBoots(t, admin.Panel())
 	halogentest.AssertPanelBoots(t, write.Panel())
