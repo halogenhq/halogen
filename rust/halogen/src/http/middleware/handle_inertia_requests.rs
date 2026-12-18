@@ -349,6 +349,7 @@ impl<U: PanelUser, P: PanelId> HandleInertiaRequests<U, P> {
 // depend on it.
 fn fixed_members<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<(String, Arc<Value>)> {
     let (branding, shell, notifications) = (&panel.branding, &panel.navigation.shell, &panel.notifications);
+    let icons = branding.icons();
     let locales = panel.localization.translator.offered();
     let fixed = schema::Panel {
         path: panel.path.to_string(),
@@ -367,8 +368,8 @@ fn fixed_members<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<(String, Arc<Value>)>
         density: panel.applied_density(),
         without_theme_switcher: !branding.theme.has_switcher,
         unsaved_changes_alerts: panel.layout.unsaved_changes_alerts,
-        icons: branding.icons.clone(),
-        icon_nodes: icon_nodes::of_icons(branding.icons.values().copied()),
+        icon_nodes: icon_nodes::of_icons(icons.values().copied()),
+        icons,
         database_notifications: notifications.database.as_ref().map(|_| schema::DatabaseNotifications {
             polling_interval: notifications
                 .database_polling_interval

@@ -33,11 +33,11 @@ The assistant and MCP clients read the orders, delete them and run both shipping
 | `Description(text)` | Tells the model what the records are and when to use them |
 | `WithoutFields(&o.Notes)` | Keeps the columns from every AI, an admin's included |
 
-The panel refuses to boot an access that opens an action, a bulk action or a delete that the resource doesn't run.
+`Register` refuses an access that opens an action, a bulk action or a delete that the resource doesn't run. A delete needs `action.NewDeleteAction` among the resource's `RecordActions` or a record page's header actions.
 
 ## Keep fields from every AI
 
-`WithoutFields` takes a column out of the results, the search, the filters, the sorts, the groups and the summaries, and closes the ways around it:
+A record leaves out what the panel hides from the user: a field that the form, the table or the View page hides, an entry whose `VisibleFor` or `VisibleFunc` refuses this record, and the related record of a hidden relationship field. `WithoutFields` goes further. It takes a column out of the results, the search, the filters, the sorts, the groups and the summaries, and closes the ways around it:
 
 - A foreign key takes its relationship along. Without `&o.UserID`, no AI reads that person's name, or searches, filters, sorts or groups by it.
 - A function of the resource may read any column, so computed columns and entries leave the results. A record's values come as its model serializes them, beside the entries of the relationships that stay.
@@ -51,7 +51,7 @@ The panel refuses to boot an access that opens an action, a bulk action or a del
 
 ## See also
 
-- How-to | [Serve an MCP server](mcp-server.md)
-- Reference | [AI tools, results and confirmation](../../shared/ai-tools.md)
-- Testing | [Test the MCP server](../testing/mcp.md)
-- How-to | [Choose the assistant's provider](providers.md)
+- How-to: [Serve an MCP server](mcp-server.md)
+- Reference: [AI tools, results and confirmation](../../shared/ai-tools.md)
+- Testing: [Test the MCP server](../testing/mcp.md)
+- How-to: [Choose the assistant's provider](providers.md)

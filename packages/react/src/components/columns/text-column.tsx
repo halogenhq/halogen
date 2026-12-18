@@ -13,6 +13,7 @@ import {
     type TextSize,
     type Translator,
 } from '@halogenhq/core';
+import { fallbackLocale } from '@halogenhq/core/content-locales';
 import { awaitsLazyState } from '@halogenhq/core/table';
 import { CopyIcon } from 'lucide-react';
 import { createContext, use, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
@@ -20,6 +21,7 @@ import type { ColumnCellProps, RowLinkWrapper } from '@/components/columns/colum
 import { forValue } from '@/components/columns/color';
 import { isBlank, LazyPlaceholder, Placeholder } from '@/components/columns/placeholder';
 import { Icon } from '@/components/icon';
+import { FallbackLocale } from '@/components/patterns/fallback-locale';
 import { StatusBadge } from '@/components/patterns/status-badge';
 import { Tip } from '@/components/patterns/tip';
 import { Button } from '@/components/ui/button';
@@ -166,6 +168,15 @@ export function TextColumnCell({
                     {shown}
                 </span>
             );
+    }
+    const fallback = fallbackLocale(record, column.name);
+    if (fallback) {
+        content = (
+            <span className="inline-flex max-w-full items-center gap-1.5">
+                {content}
+                <FallbackLocale locale={fallback} />
+            </span>
+        );
     }
     if (tooltip) {
         // Inside the row's link, the value itself shows the tooltip, since a link holds no button. Its line is shorter

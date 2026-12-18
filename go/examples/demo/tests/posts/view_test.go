@@ -113,9 +113,9 @@ func TestTheViewPageShowsTheInfolistRatherThanTheForm(t *testing.T) {
 	if lazy == nil || lazy["lazy"] != "dates-words-and-comments" || lazy["collapsible"] != true {
 		t.Fatalf("the dates, words and comments are %v", lazy)
 	}
-	// The visibility's icon names itself, on hover and to a screen reader.
+	// The visibility's icon shows beside its name.
 	visibility := entry(t, view, "visibility")
-	if visibility["iconOnly"] != true || !is(t, visibility["labels"], `[{"value": "public", "label": "Public"}, {"value": "members", "label": "Members"}, {"value": "private", "label": "Private"}]`) {
+	if visibility["iconOnly"] == true || !is(t, visibility["labels"], `[{"value": "public", "label": "Public"}, {"value": "members", "label": "Members"}, {"value": "private", "label": "Private"}]`) {
 		t.Errorf("the visibility is %v", visibility)
 	}
 

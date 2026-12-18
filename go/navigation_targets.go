@@ -63,7 +63,10 @@ type navigationTarget struct {
 	entry func(ctx context.Context) (navigationEntry, bool, error)
 }
 
-func (s *panelShell) targets(base string, resources []*resource, pages []*schemaPage, customPages []*customPage) []navigationTarget {
+// The panel's own sidebar, before its navigation sorts: the resources outside a cluster in their order, then the pages
+// in the order that the panel added them, each cluster where its first member, a resource or a page, was added.
+// sidebar says which schema pages show there.
+func (s *panelShell) targets(base string, resources []*resource, sidebar func(*schemaPage) bool) []navigationTarget {
 	var targets []navigationTarget
 	var clusters []*Cluster
 	// clustered adds, in place of a member's item, its cluster's, once.
@@ -76,7 +79,7 @@ func (s *panelShell) targets(base string, resources []*resource, pages []*schema
 		return c != nil
 	}
 	for _, resource := range resources {
-		if clustered(resource) || resource.isNested() {
+		if clusterOf(resource) != nil || resource.isNested() {
 			continue
 		}
 		place := resource.navigationPlace()
@@ -114,29 +117,32 @@ func (s *panelShell) targets(base string, resources []*resource, pages []*schema
 			return entry, ok, err
 		}}
 	}
-	for _, dashboard := range s.pages {
-		if !clustered(dashboard) {
-			targets = append(targets, page(dashboard, nil))
-		}
-	}
-	for _, schemaPage := range pages {
-		if !clustered(schemaPage) {
-			targets = append(targets, page(schemaPage, schemaPage.navigationBadge()))
-		}
-	}
-	for _, customPage := range customPages {
-		if clustered(customPage) {
-			continue
-		}
-		var badge func(ctx context.Context) (*schema.NavigationBadge, error)
-		if customPage.badge != nil {
-			badge = func(ctx context.Context) (*schema.NavigationBadge, error) {
-				_, shown, err := customPage.navigationBadge(ctx, base)
-
-				return shown, err
+	for _, value := range s.registered {
+		switch value := value.(type) {
+		case *resource:
+			clustered(value)
+		case *dashboard:
+			if !clustered(value) {
+				targets = append(targets, page(value, nil))
 			}
+		case *schemaPage:
+			if sidebar(value) && !clustered(value) {
+				targets = append(targets, page(value, value.navigationBadge()))
+			}
+		case *customPage:
+			if clustered(value) {
+				continue
+			}
+			var badge func(ctx context.Context) (*schema.NavigationBadge, error)
+			if value.badge != nil {
+				badge = func(ctx context.Context) (*schema.NavigationBadge, error) {
+					_, shown, err := value.navigationBadge(ctx, base)
+
+					return shown, err
+				}
+			}
+			targets = append(targets, page(value, badge))
 		}
-		targets = append(targets, page(customPage, badge))
 	}
 
 	return targets
@@ -266,6 +272,10 @@ func (s *panelShell) itemProblems(targets []navigationTarget) []error {
 		if target := engineOf(item.Target); target != nil {
 			found := slices.IndexFunc(targets, func(known navigationTarget) bool { return sameTarget(known.value, target) })
 			if found < 0 {
+				if c := clusterOf(target); c != nil {
+					problems = append(problems, fmt.Errorf("halogen: a navigation item names %s, which joins the cluster %q and shows in its sub-navigation: name the cluster with navigation.NewClusterItem", targetName(item.Target), c.title))
+					continue
+				}
 				problems = append(problems, fmt.Errorf("halogen: a navigation item names %s, which the panel doesn't register: add it to the panel", targetName(item.Target)))
 				continue
 			}
@@ -300,6 +310,10 @@ func (s *panelShell) itemProblems(targets []navigationTarget) []error {
 			continue
 		}
 		if index < 0 {
+			if c := clusterOf(parentTarget); c != nil {
+				problems = append(problems, fmt.Errorf("halogen: %s is under %s's, which joins the cluster %q and shows in its sub-navigation: nest it under another item", child.what, targetName(child.parent), c.title))
+				continue
+			}
 			problems = append(problems, fmt.Errorf("halogen: %s is under %s's, which the panel doesn't register: add it to the panel", child.what, targetName(child.parent)))
 			continue
 		}

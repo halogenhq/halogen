@@ -196,7 +196,7 @@ An unknown component displays a notice in place. A failed custom page displays a
 | Extensions | Framework components and every [custom-element kind](element-contract.md#properties) receive the documented props |
 | Hooks | Every render-hook place, scope and computed-props request is honored |
 | Styling | Core tokens, patterns, fonts and documented CSS hooks remain available |
-| Icons | An icon that a response names shows in the first render, from its drawing. A custom icon's nodes render, and so does any other name of the contract's Lucide release. |
+| Icons | An icon that a response names shows in the first render, from its drawing, an icon set's included. A custom icon that only the browser names renders from its registered nodes, and so does any other name of the contract's Lucide release. |
 | Words | No render shows a key, the first included, and a visit that switches the locale shows no other language's words |
 | Security | Request nonce and authorized record projections are preserved |
 | Accessibility | Named controls, keyboard operation, focus restoration and WCAG checks hold |

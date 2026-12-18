@@ -56,6 +56,18 @@ pub(crate) fn view_query(raw: &str, query: &TableQuery, table: &schema::Table) -
     {
         pairs.append_pair("tab", tab);
     }
+    let asked = raw_keys
+        .iter()
+        .find(|(key, _)| key == "locale")
+        .map(|(_, value)| value.trim());
+    let offered = table.locales.iter().flat_map(|locales| &locales.available);
+    if let Some(locale) = asked.and_then(|asked| {
+        offered
+            .into_iter()
+            .find(|locale| locale.code.eq_ignore_ascii_case(asked))
+    }) {
+        pairs.append_pair("locale", &locale.code);
+    }
     let filters: Vec<(String, String)> = query
         .filters
         .iter()
@@ -142,6 +154,26 @@ mod tests {
                 ..query(raw)
             }
         );
+    }
+
+    #[test]
+    fn a_view_keeps_the_content_locale_that_the_list_was_asked_for() {
+        let translated = schema::Table {
+            locales: Some(schema::FormLocales {
+                available: ["en", "vi"]
+                    .map(|code| schema::ContentLocale {
+                        code: code.into(),
+                        label: code.into(),
+                    })
+                    .to_vec(),
+                active: "en".into(),
+            }),
+            ..table()
+        };
+        for (raw, kept) in [("locale=VI", "locale=vi"), ("locale=fr", ""), ("", "")] {
+            assert_eq!(view_query(raw, &query(raw), &translated), kept, "{raw}");
+        }
+        assert_eq!(view_query("locale=vi", &query("locale=vi"), &table()), "");
     }
 
     #[test]

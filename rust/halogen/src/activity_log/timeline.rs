@@ -13,7 +13,7 @@ use super::page::ActivityUrl;
 use super::store::{ActivityRecord, StoredActivity};
 use crate::action::form_action::FormActionEntry;
 use crate::events::{FieldChange, MASKED, Origin};
-use crate::form::{FieldAccess, FormSpec};
+use crate::form::{FieldAccess, FormSpec, translatable};
 use crate::http::middleware::panel_user;
 use crate::page::SubPage;
 use crate::panel::AnyPanel;
@@ -136,6 +136,8 @@ pub(crate) struct Narrowing {
     actions: BTreeMap<String, String>,
     // The fields that a record page alone shows, each with the page's slug and the viewer's access to its form.
     page_fields: Vec<(String, Arc<FieldAccess>, Shown)>,
+    // The panel's content locales, a translatable field's change showing for each.
+    locales: Vec<schema::ContentLocale>,
 }
 
 struct Shown {
@@ -216,6 +218,7 @@ impl Narrowing {
             withheld,
             actions,
             page_fields,
+            locales: content_locales(),
         })
     }
 
@@ -247,6 +250,7 @@ impl Narrowing {
             access: Arc::default(),
             actions: actions.into_iter().collect(),
             page_fields: Vec::new(),
+            locales: content_locales(),
         }
     }
 
@@ -257,15 +261,49 @@ impl Narrowing {
             .iter()
             .filter(|(page, ..)| opened.contains(page))
             .filter(|(_, _, shown)| !self.withheld.holds(&shown.name))
-            .filter_map(|(_, access, shown)| self.change(shown, access, changes));
+            .flat_map(|(_, access, shown)| self.field_changes(shown, access, changes));
         self.fields
             .iter()
             .filter(|shown| !self.withheld.holds(&shown.name))
             .flat_map(|shown| match &shown.related {
                 Some(fields) => self.related_changes(shown, fields, changes),
-                None => self.change(shown, &self.access, changes).into_iter().collect(),
+                None => self.field_changes(shown, &self.access, changes),
             })
             .chain(pages)
+            .collect()
+    }
+
+    // A translatable field's change is one for each content locale whose value the write changed, named after the
+    // locale, as `summary.vi`, and shown as a field of that locale alone. The field's rule on who sees it holds for
+    // every locale.
+    fn field_changes(
+        &self,
+        shown: &Shown,
+        access: &FieldAccess,
+        changes: &[FieldChange],
+    ) -> Vec<schema::ActivityChange> {
+        let Some(change) = self.change(shown, access, changes) else {
+            return Vec::new();
+        };
+        let is_translatable = shown.component.props.get("translatable") == Some(&Value::Bool(true));
+        if !is_translatable || change.masked || self.locales.is_empty() {
+            return vec![change];
+        }
+        let mut component = shown.component.clone();
+        component.props.remove("translatable");
+        component.props.remove("requiredLocales");
+        let value = |map: &Value, code: &str| map.get(code).cloned().unwrap_or(Value::Null);
+        self.locales
+            .iter()
+            .map(|locale| schema::ActivityChange {
+                field: format!("{}.{}", change.field, locale.code),
+                label: format!("{} ({})", change.label, locale.label),
+                old: value(&change.old, &locale.code),
+                new: value(&change.new, &locale.code),
+                masked: false,
+                component: Some(component.clone()),
+            })
+            .filter(|change| change.old != change.new)
             .collect()
     }
 
@@ -322,6 +360,12 @@ impl Narrowing {
             component: (!masked).then(|| shown.component.clone()),
         })
     }
+}
+
+fn content_locales() -> Vec<schema::ContentLocale> {
+    translatable::current()
+        .map(|locales| locales.available)
+        .unwrap_or_default()
 }
 
 // A repeater's children are its items, not fields of the record.
@@ -503,6 +547,7 @@ mod tests {
             withheld: Withheld::default(),
             actions: BTreeMap::new(),
             page_fields: Vec::new(),
+            locales: Vec::new(),
         }
     }
 
@@ -561,6 +606,48 @@ mod tests {
     }
 
     #[test]
+    fn a_translatable_fields_change_is_one_for_each_locale_that_it_changed() {
+        let locales = [("en", "English"), ("vi", "Vietnamese")].map(|(code, label)| schema::ContentLocale {
+            code: code.into(),
+            label: label.into(),
+        });
+        let form: schema::Component = serde_json::from_value(json!({
+            "component": "TextInput", "name": "summary", "label": "Summary", "translatable": true, "maxLength": 160,
+        }))
+        .unwrap();
+        let mut fields = Vec::new();
+        shown_fields(&form, &mut fields);
+        let narrowing = Narrowing {
+            fields,
+            locales: locales.into(),
+            ..narrowing()
+        };
+        let changes = narrowing.changes(
+            &[change(
+                "summary",
+                json!({ "en": "Soft linen", "vi": "Vải lanh" }),
+                json!({ "en": "Soft linen", "vi": "Vải lanh mềm", "fr": "Lin" }),
+            )],
+            &[],
+        );
+        let [vi] = &changes[..] else {
+            panic!("{} changes show", changes.len());
+        };
+        assert_eq!(
+            (vi.field.as_str(), vi.label.as_str()),
+            ("summary.vi", "Summary (Vietnamese)")
+        );
+        assert_eq!((&vi.old, &vi.new), (&json!("Vải lanh"), &json!("Vải lanh mềm")));
+        let component = vi.component.as_ref().unwrap();
+        assert_eq!(component.props.get("translatable"), None);
+        assert_eq!(component.props.get("maxLength"), Some(&json!(160)));
+
+        let created = narrowing.changes(&[change("summary", Value::Null, json!({ "en": "Soft linen" }))], &[]);
+        let fields: Vec<_> = created.iter().map(|change| change.field.as_str()).collect();
+        assert_eq!(fields, ["summary.en"]);
+    }
+
+    #[test]
     fn a_change_to_a_field_that_another_part_of_the_panel_hides_stays_out() {
         let entries = |names: &[&str]| -> Value { names.iter().map(|name| json!({ "name": name })).collect() };
         let narrowing = Narrowing {
@@ -608,6 +695,7 @@ mod tests {
             withheld: Withheld::default(),
             actions: BTreeMap::new(),
             page_fields: Vec::new(),
+            locales: Vec::new(),
         };
         let changes = narrowing.changes(
             &[

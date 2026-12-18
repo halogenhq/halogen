@@ -89,6 +89,13 @@ type Theme struct {
 	Light, Dark []stylesheet.Declaration
 }
 
+// IconSet is what halogentest.AssertIconSetConforms reads of an icon set.
+type IconSet struct {
+	ID       string
+	Drawings []byte
+	Icons    map[schema.IconAlias]schema.Icon
+}
+
 // Resource is what halogentest reads of a resource beyond its public API.
 type Resource struct {
 	// Boot resolves the resource's form and table over its model, once,
@@ -142,6 +149,8 @@ var (
 	CreateAccessToken func(ctx context.Context, panel, user string, token ai.TokenOptions) (ai.CreatedAccessToken, error)
 	// ThemeOf returns what halogentest reads of theme, a *halogen.Theme.
 	ThemeOf func(theme any) Theme
+	// IconSetOf returns what halogentest reads of set, a *halogen.IconSet.
+	IconSetOf func(set any) IconSet
 	// APIActionPath returns the path under the HTTP API of the panel whose
 	// ID is panel at which the action of type action runs: a resource's
 	// /{slug}/actions/{name}, or the panel's /actions/{name}.

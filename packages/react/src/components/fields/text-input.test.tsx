@@ -17,7 +17,7 @@ vi.mock('@/lib/toast', async (original) => ({
 afterEach(cleanup);
 
 describe('TextInputField', () => {
-    it('reads as text when read-only and when disabled, at full opacity on the surface under it (B18, U14)', () => {
+    it('reads as its value behind one dashed edge when read-only and when disabled, at full opacity (B18, U14, C3)', () => {
         const look = (component: FieldBase, disabled = false) => {
             controlled('Hello', (props) => <TextInputField component={component} {...props} />, { disabled });
             const input = screen.getByLabelText('Title');
@@ -41,26 +41,22 @@ describe('TextInputField', () => {
         expect(editable.box).toContain('border-input');
         expect(readOnly.box).toContain('border-dashed');
         expect(readOnly.box).toContain('bg-transparent!');
-        // Disabled is muted text on a hairline, with no inset slab and no fade.
-        expect(disabled.box).toContain('bg-transparent!');
-        expect(disabled.box).toContain('border-border');
-        expect(disabled.box).toContain('text-muted-foreground');
+        // Disabled looks as read-only does, its value in the foreground, with no inset slab and no fade.
+        expect(disabled.box).toBe(readOnly.box);
+        expect(disabled.box).toContain('text-foreground');
+        expect(disabled.box.split(' ')).not.toContain('text-muted-foreground');
         expect(disabled.box).toContain('opacity-100!');
         expect(disabled.box).not.toContain('bg-inset');
-        expect(disabled.box).not.toContain('border-dashed');
 
         // An affixed input fades once at most, as its group, never twice.
         const affixed = look({ ...base, prefix: '/' } as FieldBase, true);
         expect(affixed.box).toContain('opacity-100!');
         expect(affixed.input).toContain('opacity-100!');
-        // Its affixes' dividers take the disabled frame's hairline.
+        // Its affixes' dividers take the frame's colour, as an editable field's do.
         const both = look({ ...base, prefix: '₫', suffix: 'VND' } as FieldBase, true).affixes.map((affix) =>
             affix.split(' '),
         );
-        expect(both.map((affix) => affix.includes('border-border') && !affix.includes('border-input'))).toEqual([
-            true,
-            true,
-        ]);
+        expect(both.map((affix) => affix.includes('border-input'))).toEqual([true, true]);
         expect(look({ ...base, prefix: '₫' } as FieldBase).affixes[0].split(' ')).toContain('border-input');
     });
 

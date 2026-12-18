@@ -6,6 +6,7 @@ use laravel::db;
 use laravel::http::client;
 use serde::Deserialize;
 
+use crate::admin::newsroom::Newsroom;
 use crate::admin::resources::PostResource;
 use crate::models::{Post, PostPolicy, Publication, User};
 
@@ -37,7 +38,7 @@ impl ResourceAction<PostResource> for SyncPartnerFeed {
 
     fn definition(definition: ActionDefinition<(), ()>) -> ActionDefinition<(), ()> {
         definition
-            .label("Sync partner feed")
+            .label(Newsroom::PostsSyncFeed)
             .requires_confirmation()
             .modal_description("New articles become drafts, and those already filed take the feed's title and teaser.")
     }

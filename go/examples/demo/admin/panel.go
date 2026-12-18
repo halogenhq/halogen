@@ -21,6 +21,7 @@ import (
 	"halogenhq.dev/halogen/accounts"
 	"halogenhq.dev/halogen/api"
 	"halogenhq.dev/halogen/assistant"
+	"halogenhq.dev/halogen/imports/xlsx"
 	"halogenhq.dev/halogen/mcp"
 	"halogenhq.dev/halogen/react"
 	"halogenhq.dev/halogen/schema"
@@ -123,6 +124,9 @@ func Panel() *halogen.Panel[models.User] {
 		// day it's exported, so the addresses leave the disk two days later
 		// rather than after a week.
 		ExportsRetention(48*time.Hour).
+		// The meetups' organisers keep their sign-ups in Excel, and send the
+		// workbook that it saves.
+		WorkbookImports(xlsx.Reader{}).
 		// The deploy sends traffic to a release once its tables and its
 		// queue pass the checks of halogen:doctor.
 		ReadinessRoute().
@@ -240,8 +244,8 @@ func newsroom(posts *Resource[models.Post], comments *Resource[models.Comment], 
 			FooterWidgets(halogenwidgets.New(widgets.VenueActivity{Meetups: meetups}).On(halogenwidgets.PageView)),
 		Subscribers().NavigationIcon(schema.IconMail).NavigationGroup(deskAudience).NavigationSort(1).
 			HeaderWidgets(
-				halogenwidgets.New(widgets.AudienceGrowth{}),
-				halogenwidgets.New(widgets.SubscribersByStatus{Statuses: subscriberStatuses}),
+				halogenwidgets.New(widgets.AudienceGrowth{}).On(halogenwidgets.PageIndex),
+				halogenwidgets.New(widgets.SubscribersByStatus{Statuses: subscriberStatuses}).On(halogenwidgets.PageIndex),
 			),
 		Issues().NavigationIcon(schema.IconSend).NavigationGroup(deskAudience).NavigationSort(2),
 		Staff(posts).NavigationIcon(schema.IconUsers).NavigationGroup(deskAdministration),

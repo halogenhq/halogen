@@ -129,6 +129,47 @@ export function choiceLayout(
     return { className: `grid gap-5 ${layout.className}`, style: layout.style };
 }
 
+// The span of each item at each size, where an item that its row would hold alone, with room left beside it, spans the
+// row, as the grid places them in order. An item absent below a size leaves its place to the next there. Items placed
+// by a start or an order keep their own spans, since the order of the rows is theirs.
+export function fillingSpans(
+    columns: PerSize<number>,
+    items: {
+        columnSpan?: ResponsiveColumnSpan;
+        columnStart?: ResponsiveCount;
+        columnOrder?: ResponsiveOrder;
+        visibleFrom?: Size;
+    }[],
+    fallback: ColumnSpan,
+): ResponsiveColumnSpan[] {
+    const placed = items.some((item) => item.columnStart !== undefined || item.columnOrder !== undefined);
+    const spans = items.map((item) => cascade(item.columnSpan, fallback));
+    if (placed) return spans;
+    const shown = (index: number, size: Size) => {
+        const from = items[index].visibleFrom;
+        return from === undefined || sizes.indexOf(size) >= sizes.indexOf(from);
+    };
+    for (const size of sizes) {
+        const count = columns[size];
+        const width = (index: number) => {
+            const span = spans[index][size];
+            return span === 'full' ? count : Math.min(Math.max(1, Math.floor(span)), count);
+        };
+        const order = items.flatMap((_, index) => (shown(index, size) ? [index] : []));
+        let used = 0;
+        order.forEach((index, at) => {
+            if (used + width(index) > count) used = 0;
+            const starts = used === 0;
+            used += width(index);
+            const next = order[at + 1];
+            const alone = starts && used < count && (next === undefined || used + width(next) > count);
+            if (alone) spans[index][size] = 'full';
+            if (used >= count) used = 0;
+        });
+    }
+    return spans;
+}
+
 // A span or a start past the grid's last column stops at it, so that the grid never grows columns of its own.
 export function gridItem(
     columns: PerSize<number>,

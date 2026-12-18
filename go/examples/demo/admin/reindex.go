@@ -25,12 +25,18 @@ type ReindexPost struct {
 
 // Handle writes the job's own history because it runs outside a panel request.
 func (j ReindexPost) Handle(ctx context.Context) error {
+	return reindex(ctx, j.PostID, j.Actor)
+}
+
+// reindex updates the website's search index of the title that the work runs under with the post id, and notes it
+// in the activity log for the staff member actor.
+func reindex(ctx context.Context, id int64, actor string) error {
 	publication, ok := tenancy.Key[int64](ctx)
 	if !ok {
-		return errors.New("a post's reindex runs under the title of the save that queued it")
+		return errors.New("a post's reindex runs under the title of the work that asked for it")
 	}
 	return Activity.Record(ctx, halogen.Activity{
-		Actor: j.Actor, Panel: "/admin", Resource: "posts", RecordKey: strconv.FormatInt(j.PostID, 10),
+		Actor: actor, Panel: "/admin", Resource: "posts", RecordKey: strconv.FormatInt(id, 10),
 		Event: "reindexed", Tenant: strconv.FormatInt(publication, 10),
 	})
 }

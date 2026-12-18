@@ -26,14 +26,14 @@ import (
 func TestTheDescriptionIsShared(t *testing.T) {
 	client := tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, o *laravel.Options) {
 		o.Migrations = append(o.Migrations, migrations.All...)
-		o.Packages[len(o.Packages)-1] = admin.Panel().Resources(admin.Products(), shop.Categories(), shop.Tags())
+		o.Packages[len(o.Packages)-1] = shop.ForProducts(admin.Panel()).Resources(admin.Products(), shop.Categories(), shop.Tags())
 	}))
 	user := client.Create(factories.User)
 	page := client.ActingAs(&user).Get("/admin/products/aria-wireless-headphones/edit").AssertOK()
 	if !strings.Contains(page.Body, `"collaborative":true`) {
 		t.Error("the description isn't collaborative")
 	}
-	halogentest.AssertPanelBoots(t, retention.Panel().Resources(admin.Products(), shop.Categories(), shop.Tags()))
+	halogentest.AssertPanelBoots(t, shop.ForProducts(retention.Panel()).Resources(admin.Products(), shop.Categories(), shop.Tags()))
 }
 
 func TestTheBootRefusesACollaborativeFieldWithoutDrafts(t *testing.T) {

@@ -20,23 +20,25 @@ func postInfolist(p *models.Post) *entries.Infolist {
 			Size(schema.TextSizeLG).
 			Weight(schema.FontWeightSemibold).
 			ColumnSpanFull(),
-		entries.NewRelationshipTextEntry(&p.User, "name").Label("Author").SuffixAction[ChangeAuthor](),
-		entries.NewTextEntry(&p.Stage).Badge().Labels(stageLabels()...).Colors(stageValueColors()...),
-		entries.NewRelationshipTextEntry(&p.Tags, "handle").
-			Label("Tags").
-			Badge().
-			Prefix("#").
-			LimitList(5).
-			ExpandableLimitedList().
-			Placeholder("No tags"),
-		entries.NewIconEntry(&p.Published).Boolean(),
-		// The lock or the globe says Private or Public on hover and to a
-		// screen reader.
-		entries.NewIconEntry(&p.Visibility).
-			Icons(visibilityIcons()...).
-			Colors(visibilityColors()...).
-			Labels(visibilityLabels()...).
-			IconOnly(),
+		// The post's short facts read across the page, as a property list,
+		// rather than down it.
+		form.NewGrid().Columns(3).ColumnSpanFull().Schema(
+			entries.NewRelationshipTextEntry(&p.User, "name").Label("Author").SuffixAction[ChangeAuthor](),
+			entries.NewTextEntry(&p.Stage).Badge().Labels(stageLabels()...).Colors(stageValueColors()...),
+			entries.NewRelationshipTextEntry(&p.Tags, "handle").
+				Label("Tags").
+				Badge().
+				Prefix("#").
+				LimitList(5).
+				ExpandableLimitedList().
+				Placeholder("No tags"),
+			entries.NewIconEntry(&p.Published).Boolean(),
+			// The lock or the globe beside Private or Public.
+			entries.NewIconEntry(&p.Visibility).
+				Icons(visibilityIcons()...).
+				Colors(visibilityColors()...).
+				Labels(visibilityLabels()...),
+		),
 		entries.NewTextEntry(&p.Excerpt).LineClamp(3).Placeholder("No excerpt yet").ColumnSpanFull(),
 		// The server sanitizes the article, so a <script> that reached the
 		// database never runs on the page, and shows its private images by
@@ -50,13 +52,15 @@ func postInfolist(p *models.Post) *entries.Infolist {
 		// The local disk is private: the cover shows by a signed URL that
 		// expires. A cover whose file a cleanup deleted reads as no cover.
 		entries.NewImageEntry(&p.Cover).Alt("Cover").Disk("local").CheckFileExistence().Placeholder("No cover").ColumnSpanFull(),
-		entries.NewTextEntry(&p.SEOTitle).Label("SEO title").Limit(60).Placeholder("The title"),
-		entries.NewTextEntry(&p.Slug).FontFamily(schema.FontFamilyMono).Copyable(),
-		entries.NewTextEntry(&p.CanonicalURL).
-			Label("Canonical URL").
-			Placeholder("Written here").
-			Copyable().
-			SuffixURLAction(openOriginal()),
+		form.NewGrid().Columns(3).ColumnSpanFull().Schema(
+			entries.NewTextEntry(&p.SEOTitle).Label("SEO title").Limit(60).Placeholder("The title"),
+			entries.NewTextEntry(&p.Slug).FontFamily(schema.FontFamilyMono).Copyable(),
+			entries.NewTextEntry(&p.CanonicalURL).
+				Label("Canonical URL").
+				Placeholder("Written here").
+				Copyable().
+				SuffixURLAction(openOriginal()),
+		),
 		// Only the admins who pay the writers see what a post earns, and the
 		// others receive neither the section nor the fee, which reads as the
 		// writers' contracts write it, in đồng as Vietnam writes them,
@@ -65,7 +69,7 @@ func postInfolist(p *models.Post) *entries.Infolist {
 			entries.NewTextEntry(&p.Fee).Money("VND").Locale("vi-VN").Placeholder("No fee"),
 		),
 		// The editor publishes the post from the heading of when it runs.
-		form.NewSection("Publishing").HeaderActions(entries.HeaderAction[Publish]()).Schema(
+		form.NewSection("Publishing").HeaderActions(entries.HeaderAction[Publish]()).Columns(3).Schema(
 			entries.NewTextEntry(&p.PublishedAt).
 				Since().
 				DateTimeTooltip().

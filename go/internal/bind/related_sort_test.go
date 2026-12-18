@@ -49,7 +49,7 @@ func TestARelatedColumnIsJoinedOnceWhateverReadsIt(t *testing.T) {
 	table := storiesByWriter()
 	for _, d := range []db.Dialect{db.Postgres, db.MySQL, db.SQLite} {
 		terms := relatedTerms(d, *table.Groups[0].Related, ordering{nullable: true, text: true}, true)
-		terms = append(terms, table.sortTerms(d, schema.SortLevel{Name: "writer__name"}, nil)...)
+		terms = append(terms, table.sortTerms(d, schema.SortLevel{Name: "writer__name"}, "", nil)...)
 		var joins []orderJoin
 		for _, term := range terms {
 			if term.join == nil {
@@ -80,7 +80,7 @@ func TestAListByARelatedColumnAlsoReadsFromItsEnd(t *testing.T) {
 func TestACursorSortsByARelatedColumnsJoinedValueAsAColumn(t *testing.T) {
 	table := storiesByWriter()
 	table.Cursor = true
-	terms := table.sortTerms(db.MySQL, schema.SortLevel{Name: "writer__name", Descending: true}, nil)
+	terms := table.sortTerms(db.MySQL, schema.SortLevel{Name: "writer__name", Descending: true}, "", nil)
 	if len(terms) != 1 || terms[0].column != "writer__name.halogen_related_value" || terms[0].sql != "" || !terms[0].descending || terms[0].join == nil {
 		t.Fatalf("a cursor sorts by the writer's name with %+v", terms)
 	}

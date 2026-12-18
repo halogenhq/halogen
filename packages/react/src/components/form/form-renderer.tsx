@@ -71,6 +71,7 @@ import { useItemContext } from '@/hooks/use-item-context';
 import { useKept } from '@/hooks/use-kept';
 import { cn } from '@/lib/cn';
 import { lazyExport } from '@/lib/lazy';
+import { chunks as pageChunks } from '@/lib/page-chunks';
 
 type Props = {
     store: FormStore;
@@ -110,7 +111,7 @@ const EntryView = lazyExport(entryChunk, 'EntryView');
 // The assistant's suggestion for a field, which only a form that got one loads.
 const FieldSuggestion = lazyExport(() => import('@/components/form/suggestions'), 'FieldSuggestion');
 // Only a form with translatable fields shows it.
-const LocaleSwitcher = lazyExport(() => import('@/components/form/locale-switcher'), 'LocaleSwitcher');
+const LocaleSwitcher = lazyExport(pageChunks.localeSwitcher, 'LocaleSwitcher');
 const TableOfContents = lazyExport(() => import('@/components/layouts/table-of-contents'), 'TableOfContents');
 
 // A conditionally hidden field stays mounted, and is disabled, so that it keeps its value and the browser doesn't
@@ -170,7 +171,7 @@ export function FormRenderer({
     const form = translates ? (
         <div className="flex flex-col gap-field">
             <Suspense fallback={<Skeleton className="h-control w-48" />}>
-                <LocaleSwitcher store={store} />
+                <LocaleSwitcher store={store} inAddress={fillsPage} />
             </Suspense>
             {fields}
         </div>
@@ -180,9 +181,11 @@ export function FormRenderer({
     return (
         <FormActionsProvider value={store}>
             {tableOfContents ? (
-                <div className="flex flex-col gap-sections">
-                    <Contents store={store} />
-                    {form}
+                <div className="@container/form">
+                    <div className="flex flex-col gap-sections">
+                        <Contents store={store} />
+                        {form}
+                    </div>
                 </div>
             ) : (
                 form
@@ -191,13 +194,20 @@ export function FormRenderer({
     );
 }
 
-// Only a form that asks for its table of contents loads it, in the room that it takes.
+// Only a form that asks for its table of contents loads it, in the room that it takes. One whose sections sit beside
+// each other in a row, from its flex's size, shows them all at once, and so waits for it without that room.
 function Contents({ store }: { store: FormStore }) {
     const headings = useFormSelector(store, (form) => sectionHeadings(form.components, form, form.operation));
+    const row = useFormSelector(store, (form) =>
+        form.components.find(
+            (component): component is Extract<typeof component, { component: 'Flex' }> =>
+                component.component === 'Flex',
+        ),
+    );
     if (headings.length === 0) return null;
     return (
-        <Suspense fallback={<div aria-hidden="true" className="h-(--section-links-height)" />}>
-            <TableOfContents headings={headings} />
+        <Suspense fallback={row ? null : <div aria-hidden="true" className="h-(--section-links-height)" />}>
+            <TableOfContents headings={headings} hiddenFrom={row ? (row.from ?? 'default') : undefined} />
         </Suspense>
     );
 }

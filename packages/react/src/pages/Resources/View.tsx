@@ -108,7 +108,7 @@ View.layout = (props: Props & SharedProps): PageLayout => {
         AppLayout,
         withHeading(
             {
-                title: t('resources.pages.view.title', { title: name }),
+                title: name,
                 maxContentWidth: resource.maxContentWidth,
                 breadcrumbs: [
                     ...breadcrumbItems(resource.breadcrumbs),

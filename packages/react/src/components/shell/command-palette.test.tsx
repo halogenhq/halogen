@@ -75,6 +75,23 @@ describe('CommandPalette', () => {
         expect(screen.queryByRole('option', { name: /^Create/ })).toBeNull();
     });
 
+    it('opens on the pages, then the actions, and matches the starts of their words', async () => {
+        const creatableResources = [
+            { modelLabel: 'post', url: '/admin/posts/create' },
+            { modelLabel: 'comment', url: '/admin/comments/create' },
+        ];
+        page({}, 1, { creatableResources });
+        palette();
+        const options = () => screen.queryAllByRole('option').map((option) => option.textContent ?? '');
+        expect(options().indexOf('Posts')).toBeLessThan(options().indexOf('Create post'));
+
+        // "react" follows the letters of "Create comment" but starts none of its words.
+        fireEvent.input(screen.getByRole('combobox'), { target: { value: 'react' } });
+        await waitFor(() => expect(options()).toEqual([]));
+        fireEvent.input(screen.getByRole('combobox'), { target: { value: 'po' } });
+        await waitFor(() => expect(options()).toEqual(['Posts', 'Create post']));
+    });
+
     it("visits a create page and a list, and opens a simple resource's modal over its own list", async () => {
         const visit = vi.spyOn(router, 'visit').mockImplementation(() => {});
         const creatableResources = [
@@ -310,7 +327,7 @@ describe('CommandPalette', () => {
         expect(field).toEqual(expect.arrayContaining(['dark:bg-transparent', 'h-control']));
         const hints = screen.getByText('Move').closest('[aria-hidden="true"]') as HTMLElement;
         // UI SDK wraps a key's name in a left-to-right isolate.
-        expect(hints.textContent).toBe('MoveOpen\u2066Esc\u2069Close');
+        expect(hints.textContent).toBe('MoveOpenEscClose');
         expect(hints.querySelectorAll('[data-slot="kbd"]')).toHaveLength(4);
         expect(hints.className).toContain('max-md:hidden');
         expect(hints.className).toContain('pointer-coarse:hidden');
@@ -320,6 +337,15 @@ describe('CommandPalette', () => {
 
     // UI SDK's Command is a combobox whose listbox is always shown, and Escape closes the palette rather than the list,
     // which `checkPattern`'s combobox doesn't describe: the combobox's own parts are checked by hand.
+    it('hints Escape by the word on its key, as Apple writes it on the key too', () => {
+        setPlatform('apple');
+        page();
+        palette();
+        const hints = document.querySelector('.command-menu [aria-hidden="true"].border-t');
+        expect(hints?.textContent).toContain('EscClose');
+        expect(hints?.textContent).not.toContain('⎋');
+    });
+
     it('is a combobox over an always-shown listbox in a modal dialog, which Escape closes back to the focus', async () => {
         page();
         function Palette() {

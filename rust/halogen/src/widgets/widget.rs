@@ -205,7 +205,7 @@ impl Data {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub(crate) enum Location {
     Dashboard,
-    Index(TableQuery),
+    Index(Box<TableQuery>),
     Record(WidgetPage, String),
 }
 

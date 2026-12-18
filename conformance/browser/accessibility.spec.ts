@@ -90,11 +90,11 @@ for (const colorScheme of ['light', 'dark'] as const) {
 
             await signIn(page, 'admin');
             await page.goto('/admin/forge');
-            // The widgets load as they scroll into view, and the comment queue's rows grow once their selects load.
+            // The widgets load as they scroll into view, and the comment queue's ten rows with them.
             for (const region of await page.getByRole('region').all()) await region.scrollIntoViewIfNeeded();
             await expect(page.getByRole('status', { name: /^Loading / })).toHaveCount(0);
             const queue = page.getByRole('region', { name: 'Pending comments', exact: true });
-            await expect(queue.getByRole('combobox', { name: 'Status' })).toHaveCount(10);
+            await expect(queue.getByRole('cell', { name: 'Pending', exact: true })).toHaveCount(10);
             // axe measures a target by its box alone, while the queue's dates take a press on the `hit-area` around
             // them, which packs them closer than its rule allows; `smallTargets` measures them with it, in this file's
             // walk of the dashboard and at every width in `reflow.spec.ts`.
@@ -124,7 +124,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
                 .filter({ has: page.getByRole('button', { name: 'Publish', exact: true }) })
                 .first();
             await draft.getByRole('button', { name: 'Publish', exact: true }).click();
-            await page.getByRole('dialog', { name: 'Publish' }).getByText('Leave it empty to publish now.').waitFor();
+            await page.getByRole('dialog', { name: 'Publish' }).getByText('The date readers see, now if empty. To publish later, choose Schedule instead.').waitFor();
             await audit(page, 'the Publish modal');
             await page.keyboard.press('Escape');
             await page.getByRole('dialog').waitFor({ state: 'detached' });

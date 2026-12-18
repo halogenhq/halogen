@@ -1442,7 +1442,7 @@ export interface Flash {
     toasts?: Notification[];
 }
 /**
- * A lucide icon, by its kebab-case name, or one that the host's asset module registers, as `custom:<name>` with a kebab-case name.
+ * A lucide icon, by its kebab-case name, or a custom one, as `custom:<name>` with a kebab-case name: one that an icon set draws, whose name starts with the set's ID, or one that the host's asset module registers.
  *
  * This interface was referenced by `HalogenContractV1Icons`'s JSON-Schema
  * via the `definition` "Icon".
@@ -3666,6 +3666,24 @@ export type IconAlias =
     | 'restoreAction'
     | 'forceDeleteAction';
 /**
+ * An element of a drawing: one of SVG's basic shapes, and its geometry and paint attributes by their SVG names. Each attribute overrides lucide's defaults: no fill, a stroke of the text's color 2 wide, round caps and joins.
+ *
+ * @minItems 2
+ *
+ * This interface was referenced by `HalogenContractV1Icons`'s JSON-Schema
+ * via the `definition` "IconElement".
+ */
+export type IconElement = [tag: string, attributes: Record<string, string>];
+/**
+ * An icon's drawing: its SVG elements, in order, in a view box of 24 by 24, in the format of lucide-static's `icon-nodes.json`.
+ *
+ * @minItems 1
+ *
+ * This interface was referenced by `HalogenContractV1Icons`'s JSON-Schema
+ * via the `definition` "IconNode".
+ */
+export type IconNode = [IconElement, ...IconElement[]];
+/**
  * The lucide release whose icons `LucideIcon` lists. Every lucide package has the same releases, and each renderer pins its framework's at this one.
  *
  * This interface was referenced by `HalogenContractV1Icons`'s JSON-Schema
@@ -3680,13 +3698,13 @@ export interface HalogenContractV1Icons {
     [k: string]: unknown;
 }
 /**
- * The drawings of lucide icons, by name: each icon's SVG elements in a view box of 24 by 24, as the `icon-nodes.json` of the release `LucideVersion`'s `lucide-static` package holds them. Whatever names icons in a response carries the drawing of each once, beside the names, and none, or an empty object, when it names none. A custom icon has no drawing here, since the host's asset module draws it.
+ * The drawings of the icons that a response names, by icon: a lucide icon's from the `icon-nodes.json` of the release `LucideVersion`'s `lucide-static` package, and a custom icon's from the icon set that draws it. Whatever names icons in a response carries the drawing of each once, beside the names, and none, or an empty object, when it names none. A custom icon that no icon set draws has no drawing here, since the host's asset module draws it.
  *
  * This interface was referenced by `HalogenContractV1Icons`'s JSON-Schema
  * via the `definition` "IconNodes".
  */
 export interface IconNodes {
-    [k: string]: [tag: string, attributes: Record<string, string>][];
+    [k: string]: IconNode;
 }
 /**
  * The props of the panel's activity log, `Halogen/Activity/Index`: its entries in a table, newest
@@ -6394,6 +6412,11 @@ export interface TableQuery {
      */
     group: SortLevel | null;
     /**
+     * The content locale that the table's translatable columns show, `?locale=..`: one of the
+     * table's `locales`, or else their `active`. A table without translatable columns has none.
+     */
+    locale?: string;
+    /**
      * The page, `?page=..`.
      */
     page: number | null;
@@ -6462,6 +6485,10 @@ export interface TableQueryString {
      * The open tab.
      */
     tab?: string;
+    /**
+     * The content locale that the table's translatable columns show.
+     */
+    locale?: string;
     /**
      * The filters' values, by filter name, and a query builder's rules under its name, `builder` unless it sets another.
      */
@@ -6711,6 +6738,12 @@ export interface ResourceRecord {
      */
     $cells?: {
         [k: string]: CellState;
+    };
+    /**
+     * The content locale that gave each translatable column's or entry's value, by name, where the shown locale had none and the translation driver fell back to another.
+     */
+    $locales?: {
+        [k: string]: string;
     };
     /**
      * What the resource's `record_title` gives the record, which its pages and toasts show in place of its title attribute.
@@ -7086,7 +7119,7 @@ export type IconColumn = ColumnBase & {
      */
     colors?: ValueColor[];
     /**
-     * The color of `false`. It defaults to danger.
+     * The color of `false`. It defaults to gray.
      */
     falseColor?: Color;
     /**
@@ -8821,7 +8854,7 @@ export type IconEntry = EntryBase & {
      */
     colors?: ValueColor[];
     /**
-     * The color of `false`. It defaults to danger.
+     * The color of `false`. It defaults to gray.
      */
     falseColor?: Color;
     /**
@@ -11011,6 +11044,11 @@ export interface Infolist {
      * The infolist's entries and layouts, in order.
      */
     components: Component[];
+    /**
+     * The content locales of an infolist with translatable entries, which a switcher above it offers.
+     * The page's `?locale=` names the one that the entries show, or else `active`.
+     */
+    locales?: FormLocales;
 }
 /**
  * Each value applies from its container size up to the next specified size. The base value applies below the first size.
@@ -12107,6 +12145,43 @@ export interface OpenComponent {
     [k: string]: unknown;
 }
 /**
+ * The content locales of a form with translatable fields: each that the switcher offers, in the
+ * panel's order, and the one that the form shows first. The content locale is apart from the
+ * interface's language: an editor may write Vietnamese in an English panel.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "FormLocales".
+ */
+export interface FormLocales {
+    /**
+     * The locales that the switcher offers, in the panel's order. The first is the one whose value an
+     * expression over a translatable field reads, in the browser and on the server alike.
+     *
+     * @minItems 1
+     */
+    available: [ContentLocale, ...ContentLocale[]];
+    /**
+     * The locale that the form shows first, one of `available`.
+     */
+    active: string;
+}
+/**
+ * A content locale that a form's switcher offers.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "ContentLocale".
+ */
+export interface ContentLocale {
+    /**
+     * Its BCP 47 tag, such as `vi`, under which a translatable field's value holds it.
+     */
+    code: string;
+    /**
+     * Its name in the interface's language, such as "Vietnamese".
+     */
+    label: string;
+}
+/**
  * Actions shown together in one dropdown menu, whose trigger is an icon button, or for bulk
  * actions a button, unless `view` sets another. A group in the group is a section of the menu, set
  * apart from the others by a divider. With `buttonGroup`, the actions show as one row of joined
@@ -12240,7 +12315,8 @@ export interface EntryStates {
         [k: string]: string;
     };
     /**
-     * The entries' values, by entry name.
+     * The entries' values, by entry name, and under `$locales` the content locale that gave each
+     * translatable entry's value where the shown locale had none, as a record's `$locales`.
      */
     values: {
         [k: string]: unknown;
@@ -12438,43 +12514,6 @@ export interface Form {
      * jump to each one.
      */
     tableOfContents?: boolean;
-}
-/**
- * The content locales of a form with translatable fields: each that the switcher offers, in the
- * panel's order, and the one that the form shows first. The content locale is apart from the
- * interface's language: an editor may write Vietnamese in an English panel.
- *
- * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
- * via the `definition` "FormLocales".
- */
-export interface FormLocales {
-    /**
-     * The locales that the switcher offers, in the panel's order. The first is the one whose value an
-     * expression over a translatable field reads, in the browser and on the server alike.
-     *
-     * @minItems 1
-     */
-    available: [ContentLocale, ...ContentLocale[]];
-    /**
-     * The locale that the form shows first, one of `available`.
-     */
-    active: string;
-}
-/**
- * A content locale that a form's switcher offers.
- *
- * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
- * via the `definition` "ContentLocale".
- */
-export interface ContentLocale {
-    /**
-     * Its BCP 47 tag, such as `vi`, under which a translatable field's value holds it.
-     */
-    code: string;
-    /**
-     * Its name in the interface's language, such as "Vietnamese".
-     */
-    label: string;
 }
 /**
  * The props of a `QueryBuilder` filter, whose rules the query string carries as
@@ -13797,6 +13836,11 @@ export interface Table {
      * Refreshes the records as they change.
      */
     live?: Live;
+    /**
+     * The content locales of a table with translatable columns, which a switcher above it offers.
+     * The query's `locale` names the one that the columns show.
+     */
+    locales?: FormLocales;
     /**
      * The most records that a bulk action runs on. The list offers to select every matching
      * record only when they are no more.
@@ -15618,7 +15662,7 @@ export interface QueuedRun {
      */
     progress: number;
     /**
-     * How many records or rows it runs on.
+     * How many records or rows it runs on: 0 for an action on no record, whose title is its label alone.
      */
     records: number;
     /**

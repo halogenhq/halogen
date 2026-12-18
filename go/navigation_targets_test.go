@@ -306,21 +306,71 @@ func TestAResourceInAClusterLivesUnderItsPathAndAnItemLeadsToTheCluster(t *testi
 	}
 }
 
-func TestAPlacementFilesAPluginsResourcesUnderItsGroupOrInTheApplicationsCluster(t *testing.T) {
+func TestTheSidebarPutsItsResourcesFirstThenItsPagesAsThePanelAddedThemUnderTheirSort(t *testing.T) {
+	website := halogen.NewCluster("Website").NavigationIcon("globe")
+	desk := halogen.For[staffer]().NewDashboard[struct{}]("desk").Title("Desk")
+	as := sidebar(t, func(panel *halogen.Panel[staffer], preferences halogen.PanelPage[staffer]) *halogen.Panel[staffer] {
+		return panel.Pages(preferences).Dashboards(desk).
+			Resources(lister("redirects", anyone).Cluster(website), lister("articles", anyone), lister("tags", anyone).NavigationSort(1))
+	})
+
+	// The cluster comes where its first member was added, after the pages that came before it.
+	if got := outline(as(1).Get("/admin/preferences").AssertOK().Prop[[]schema.NavigationGroup]("panel.navigation")); got != ": tags articles preferences desk website" {
+		t.Errorf("the sidebar is %q", got)
+	}
+}
+
+func TestAPlacementFilesUnderItsGroupOrInTheApplicationsClusterWithoutTheGroup(t *testing.T) {
 	var grouped, clustered halogen.Placement
 	grouped.NavigationGroup("Operations")
 	clustered.NavigationGroup("Operations").Cluster(halogen.NewCluster("Website"))
 	jobs, batches := lister("jobs", anyone).Placement(&grouped), lister("batches", anyone).Placement(&clustered)
+	allowed := func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }
+	queues := halogen.NewPage[preferences]("Queues", allowed).
+		Form(func(p *preferences) *form.Form { return form.New(form.NewTextInput(&p.Theme)) }).
+		Placement(&clustered)
 	as := sidebar(t, func(panel *halogen.Panel[staffer], preferences halogen.PanelPage[staffer]) *halogen.Panel[staffer] {
-		return panel.Resources(jobs, batches).Pages(preferences)
+		return panel.Resources(jobs, batches).Pages(preferences, queues)
 	})
 
 	groups := as(1).Get("/admin/preferences").AssertOK().Prop[[]schema.NavigationGroup]("panel.navigation")
-	if got := outline(groups); !strings.Contains(got, "Operations: jobs") || strings.Contains(got, "batches") {
+	got := outline(groups)
+	if !slices.Contains(strings.Split(got, " | "), "Operations: jobs") || !strings.Contains(got, "website") || strings.Contains(got, "batches") || strings.Contains(got, "queues") {
 		t.Errorf("the sidebar is %q", got)
 	}
 	as(1).WithoutRedirects().Get("/admin/website").AssertRedirect("/admin/website/batches")
 	as(1).Get("/admin/batches").AssertNotFound()
+	as(1).Get("/admin/website/queues").AssertOK()
+	as(1).Get("/admin/queues").AssertNotFound()
+}
+
+func TestTheBootRefusesWhatAClustersSubNavigationHasNoPlaceFor(t *testing.T) {
+	allowed := func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }
+	newPanel := func() *halogen.Panel[staffer] { return halogen.NewPanel("admin", allowed) }
+	desk := halogen.NewCluster("Desk")
+	queues := halogen.NewPage[preferences]("Queues", allowed).
+		Form(func(p *preferences) *form.Form { return form.New(form.NewTextInput(&p.Theme)) })
+	articles, inDesk := lister("articles", anyone), lister("articles", anyone).Cluster(desk)
+	for want, panel := range map[string]*halogen.Panel[staffer]{
+		`halogen: the desk/articles resource joins the admin panel's cluster "Desk" and the navigation group "Reading": a member of a cluster shows in the cluster's sub-navigation`: newPanel().
+			Resources(lister("articles", anyone).Cluster(desk).NavigationGroup("Reading")),
+		`halogen: the desk/queues page joins the admin panel's cluster "Desk" and the navigation group "Reading"`: newPanel().
+			Pages(queues.Cluster(desk).NavigationGroup("Reading")),
+		`halogen: the trends dashboard joins the admin panel's cluster "Desk" and the navigation group "Reading"`: newPanel().
+			Dashboards(halogen.For[staffer]().NewDashboard[struct{}]("trends").Cluster(desk).NavigationGroup("Reading")),
+		`halogen: the desk/tags resource joins the admin panel's cluster "Desk", whose sub-navigation doesn't nest: drop its parent, the articles resource`: newPanel().
+			Resources(articles, lister("tags", anyone).Cluster(desk).NavigationParentItem(articles)),
+		`halogen: the desk/articles resource joins the admin panel's cluster "Desk", whose sub-navigation keeps its items' icons: drop its NavigationActiveIcon`: newPanel().
+			Resources(lister("articles", anyone).Cluster(desk).NavigationActiveIcon("file-text")),
+		`halogen: a navigation item names the desk/articles resource, which joins the cluster "Desk" and shows in its sub-navigation: name the cluster with navigation.NewClusterItem`: newPanel().
+			Resources(inDesk).NavigationItems(navigation.NewResourceItem(inDesk)),
+		`halogen: the tags resource's item is under the desk/articles resource's, which joins the cluster "Desk" and shows in its sub-navigation: nest it under another item`: newPanel().
+			Resources(inDesk, lister("tags", anyone).NavigationParentItem(inDesk)),
+	} {
+		if err := panel.Check(); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("the boot error %v doesn't say %q", err, want)
+		}
+	}
 }
 
 func TestTheBootRefusesAHomeDashboardInAClusterAndTwoClustersAtOneSlug(t *testing.T) {

@@ -10,6 +10,7 @@ use crate::ai::{Operation, ResourceScope, Scope};
 use crate::http::handlers::bulk_action_runs;
 use crate::http::precognition;
 use crate::panel::AnyPanel;
+use crate::panel::ai::OpenRun;
 use crate::records::{
     ActionTarget, ExposedAction, Interface, RecordSelection, ResourceError, RunResult, RunTarget, UserRecords,
 };
@@ -319,7 +320,22 @@ async fn panel_action<U: PanelUser>(
             },
         }));
     }
-    let result = open.run(panel, user, &name, arguments.input).await?;
+    let result = match open.run_or_queue(panel, user, &name, arguments.input).await? {
+        OpenRun::Queued { batch, label } => {
+            return reply(
+                None,
+                &action,
+                &[],
+                None,
+                RunResult::Queued {
+                    batch,
+                    label,
+                    records: 0,
+                },
+            );
+        }
+        OpenRun::Ran(result) => *result,
+    };
     if result.is_pending_download() {
         return Err(ToolError::new(
             "unsupported",

@@ -1,14 +1,25 @@
 use std::any::TypeId;
+use std::sync::{Arc, OnceLock};
 
+use laravel::context::Context;
 use laravel::validation::InvalidInput;
 use serde_json::{Map, Value};
 
 use super::{Field, FormSpec};
 use crate::i18n::{self, Label};
-use crate::schema::{ContentLocale, FormLocales};
+use crate::schema::{ContentLocale, FormLocales, RECORD_LOCALES};
 
-// Hidden, as the locale is, and the jobs that the request dispatches inherit it.
+// Hidden, as the locale is, and the jobs that the request dispatches inherit them.
 const CONTENT_LOCALES: &str = "halogen.content_locales";
+const SHOWN_LOCALE: &str = "halogen.content_locale";
+
+// The request's own, since a driver isn't data that a job could carry.
+type RequestDriver = Arc<OnceLock<Arc<dyn TranslationDriver>>>;
+
+async fn request_driver() -> Option<RequestDriver> {
+    Context::current()?;
+    Some(laravel::once_for((), |()| async { RequestDriver::default() }).await)
+}
 
 /// The value that a translatable field's column holds in one content locale, and the locale that
 /// holds it.
@@ -46,6 +57,10 @@ pub trait TranslationDriver: Send + Sync + 'static {
     ///
     /// When the package can't change the value.
     fn forget_translation(&self, translations: &mut Value, locale: &str) -> laravel::Result<()>;
+
+    /// The locale that a read with the fallback falls back to, which a list's search looks in beside
+    /// the shown one, or `None` when reads don't fall back.
+    fn fallback_locale(&self) -> Option<&str>;
 }
 
 #[derive(Debug, Clone)]
@@ -55,8 +70,14 @@ pub(crate) struct ContentLocaleSpec {
 }
 
 /// The panel's content locales as the request sees them: each labelled in its locale, and the
-/// one that a form shows first, the request's own locale when the panel lists it.
-pub(crate) fn share(locales: &[ContentLocaleSpec]) {
+/// one that a form shows first, the request's own locale when the panel lists it. The one that the
+/// request's tables and infolists show is `asked`, its `?locale=`, when the panel lists it, else
+/// that first one. `driver` reads their values.
+pub(crate) async fn share(
+    locales: &[ContentLocaleSpec],
+    asked: Option<&str>,
+    driver: Option<&Arc<dyn TranslationDriver>>,
+) {
     if locales.is_empty() {
         return;
     }
@@ -69,11 +90,83 @@ pub(crate) fn share(locales: &[ContentLocaleSpec]) {
         .collect();
     let codes: Vec<&str> = available.iter().map(|locale| locale.code.as_str()).collect();
     let active = active(&codes, &i18n::locale()).to_owned();
+    let shown = asked
+        .and_then(|asked| codes.iter().find(|code| code.eq_ignore_ascii_case(asked)))
+        .map_or_else(|| active.clone(), |code| (*code).to_owned());
     laravel::context::add_hidden(CONTENT_LOCALES, FormLocales { available, active });
+    laravel::context::add_hidden(SHOWN_LOCALE, shown);
+    if let (Some(driver), Some(shared)) = (driver, request_driver().await) {
+        let _ = shared.set(Arc::clone(driver));
+    }
+}
+
+/// The `?locale=` of a request's query string.
+pub(crate) fn asked_locale(query: &str) -> Option<String> {
+    form_urlencoded::parse(query.as_bytes())
+        .find(|(key, _)| key == "locale")
+        .map(|(_, value)| value.into_owned())
 }
 
 pub(crate) fn current() -> Option<FormLocales> {
-    laravel::context::Context::current().and_then(|_| laravel::context::get_hidden(CONTENT_LOCALES))
+    Context::current().and_then(|_| laravel::context::get_hidden(CONTENT_LOCALES))
+}
+
+/// The content locale that the request's tables and infolists show.
+pub(crate) fn shown() -> Option<String> {
+    Context::current().and_then(|_| laravel::context::get_hidden(SHOWN_LOCALE))
+}
+
+/// The panel's translation driver, in a request of a panel that has one.
+pub(crate) async fn driver() -> Option<Arc<dyn TranslationDriver>> {
+    request_driver().await?.get().cloned()
+}
+
+/// Puts in `values` the value of each of `names` in the request's content locale, as [`translate`]
+/// does, in a request of a panel with a translation driver.
+pub(crate) async fn translate_shown(values: &mut Map<String, Value>, names: &[&str]) {
+    if names.is_empty() {
+        return;
+    }
+    if let (Some(driver), Some(locale)) = (driver().await, shown()) {
+        translate(values, names, &*driver, &locale);
+    }
+}
+
+/// The locales whose values a search of a translatable column looks in: the shown one, then the
+/// driver's fallback.
+pub(crate) async fn searched_locales() -> Vec<String> {
+    let mut locales: Vec<String> = shown().into_iter().collect();
+    if let Some(fallback) = driver().await.as_deref().and_then(TranslationDriver::fallback_locale)
+        && current().is_some_and(|known| known.available.iter().any(|locale| locale.code == fallback))
+        && !locales.iter().any(|locale| locale == fallback)
+    {
+        locales.push(fallback.to_owned());
+    }
+    locales
+}
+
+/// Puts in `values`, a row's or an infolist's, the value of each of `names` in `locale`, as `driver`
+/// reads it with its fallback, and under [`RECORD_LOCALES`] the locale that gave each value that
+/// came from the fallback.
+pub(crate) fn translate(values: &mut Map<String, Value>, names: &[&str], driver: &dyn TranslationDriver, locale: &str) {
+    let mut fallbacks = Map::new();
+    for name in names {
+        let Some(value) = values.get_mut(*name) else {
+            continue;
+        };
+        *value = match driver.get_translation(value, locale, true) {
+            Some(translation) => {
+                if translation.locale != locale {
+                    fallbacks.insert((*name).to_owned(), Value::String(translation.locale));
+                }
+                translation.value
+            }
+            None => Value::Null,
+        };
+    }
+    if !fallbacks.is_empty() {
+        values.insert(RECORD_LOCALES.into(), Value::Object(fallbacks));
+    }
 }
 
 /// The locale whose value an expression reads, and the one that a field requires unless it names
@@ -200,12 +293,21 @@ pub(crate) fn is_blank(value: &Value) -> bool {
     }
 }
 
-/// Why the panel's content locales or a translatable field can't work, which the panel reports as
-/// it boots.
+/// A translatable field, column or entry of a resource, which the boot checks.
+pub(crate) struct Translated<'a> {
+    /// Who declares it, as "`products`'s form".
+    pub(crate) owner: String,
+    pub(crate) model: TypeId,
+    pub(crate) name: &'static str,
+    pub(crate) required_locales: &'a [String],
+}
+
+/// Why the panel's content locales or a translatable field, column or entry can't work, which the
+/// panel reports as it boots.
 pub(crate) fn problems(
     locales: &[ContentLocaleSpec],
     driver: Option<&dyn TranslationDriver>,
-    fields: &[(String, TypeId, &Field)],
+    translated: &[Translated<'_>],
 ) -> Vec<String> {
     let mut problems = Vec::new();
     for (position, locale) in locales.iter().enumerate() {
@@ -228,38 +330,40 @@ pub(crate) fn problems(
             ));
         }
     }
-    let Some((owner, _, field)) = fields.first() else {
+    let Some(Translated { owner, name, .. }) = translated.first() else {
         return problems;
     };
     if locales.is_empty() {
         problems.push(format!(
-            "{owner}'s `{}` is translatable, and the panel names no content locale: name each with \
-             `Panel::content_locale(\"en\", \"English\")`",
-            field.name()
+            "{owner}'s `{name}` is translatable, and the panel names no content locale: name each with \
+             `Panel::content_locale(\"en\", \"English\")`"
         ));
     }
     let Some(driver) = driver else {
         problems.push(format!(
-            "{owner}'s `{}` is translatable, and the panel has no translation driver to read and write its values: \
-             install a translations plugin, or give one with `Panel::translation_driver(..)`",
-            field.name()
+            "{owner}'s `{name}` is translatable, and the panel has no translation driver to read and write its \
+             values: install a translations plugin, or give one with `Panel::translation_driver(..)`"
         ));
         return problems;
     };
-    for (owner, model, field) in fields {
-        if !driver.is_translatable(*model, field.name()) {
+    for Translated {
+        owner,
+        model,
+        name,
+        required_locales,
+    } in translated
+    {
+        if !driver.is_translatable(*model, name) {
             problems.push(format!(
-                "{owner}'s `{}` is translatable, and the panel's translation driver doesn't translate the column: \
-                 declare it among the model's translatable columns",
-                field.name()
+                "{owner}'s `{name}` is translatable, and the panel's translation driver doesn't translate the \
+                 column: declare it among the model's translatable columns"
             ));
         }
-        for locale in field.required_locales() {
+        for locale in *required_locales {
             if !locales.iter().any(|known| known.code == *locale) {
                 problems.push(format!(
-                    "{owner}'s `{}` requires a value in `{locale}`, which isn't one of the panel's content locales: \
-                     add it with `Panel::content_locale(\"{locale}\", ..)`",
-                    field.name()
+                    "{owner}'s `{name}` requires a value in `{locale}`, which isn't one of the panel's content \
+                     locales: add it with `Panel::content_locale(\"{locale}\", ..)`"
                 ));
             }
         }
@@ -419,7 +523,12 @@ mod tests {
         let form =
             Form::<Post>::new().components((TextInput::new(Post::HEADLINE).translatable().required_locales(["fr"]),));
         let field = form.fields().next().unwrap();
-        let fields = [("`posts`'s form".to_owned(), TypeId::of::<Post>(), field)];
+        let fields = [Translated {
+            owner: "`posts`'s form".to_owned(),
+            model: TypeId::of::<Post>(),
+            name: field.name(),
+            required_locales: field.required_locales(),
+        }];
         let english = ContentLocaleSpec {
             code: "en".into(),
             label: "English".into(),
@@ -457,6 +566,34 @@ mod tests {
         assert_eq!(active(&codes, "vi-VN"), "vi");
         assert_eq!(active(&codes, "pt"), "pt-BR");
         assert_eq!(active(&codes, "fr"), "en");
+    }
+
+    #[test]
+    fn a_shown_value_comes_from_its_locale_or_the_fallback_which_marks_it() {
+        let driver = FakeTranslations::new().fallback("en");
+        let mut row = object(json!({
+            "slug": "towel",
+            "summary": { "en": "Linen", "vi": "Vải lanh" },
+            "tagline": { "en": "Woven tight" },
+            "note": null,
+        }));
+        translate(&mut row, &["summary", "tagline", "note"], &driver, "vi");
+        assert_eq!(
+            Value::Object(row),
+            json!({
+                "slug": "towel",
+                "summary": "Vải lanh",
+                "tagline": "Woven tight",
+                "note": null,
+                "$locales": { "tagline": "en" },
+            })
+        );
+    }
+
+    #[test]
+    fn a_list_shows_the_locale_that_its_query_names_when_the_panel_lists_it() {
+        assert_eq!(asked_locale("search=towel&locale=vi").as_deref(), Some("vi"));
+        assert_eq!(asked_locale("posts%5Blocale%5D=vi"), None);
     }
 
     #[test]

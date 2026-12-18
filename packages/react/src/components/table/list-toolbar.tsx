@@ -168,6 +168,16 @@ export function ListToolbar({
               }
             : undefined;
     const columnSearches = shownColumns.filter((column) => column.searchableIndividually);
+    // A row with nothing to show takes no room, while it keeps the polling and the selection bar mounted.
+    const showsControls =
+        resource.table.searchable ||
+        !!embedded?.actions ||
+        !!live ||
+        (!!polling && !!resource.table.pollingToggle) ||
+        !!reorder ||
+        !!filters ||
+        !!view ||
+        !!panel.renderHooks?.some((item) => item.hook === 'tableToolbarStart' || item.hook === 'tableToolbarEnd');
 
     return (
         <>
@@ -177,7 +187,12 @@ export function ListToolbar({
                 {(selected) => {
                     const selecting = !!bulkBar && selected;
                     return (
-                        <div className="flex min-h-control min-w-0 items-center gap-2">
+                        <div
+                            className={cn(
+                                'flex min-h-control min-w-0 items-center gap-2',
+                                !showsControls && !selecting && 'hidden',
+                            )}
+                        >
                             {!selecting && <RenderHook hook="tableToolbarStart" />}
                             {!selecting && resource.table.searchable && (
                                 <div className="relative min-w-0 flex-1 basis-40 @md/list:max-w-sm">

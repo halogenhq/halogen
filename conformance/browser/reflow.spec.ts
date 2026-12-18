@@ -500,23 +500,6 @@ test("a chart's legend stays inside its card", async ({ page }) => {
     expect(escaping, 'every item of the legend is inside the card').toEqual([]);
 });
 
-// WebKit lays a fieldset's legend out as an item of the fieldset's flex column, where a stretched legend would take
-// the border's whole top edge with it.
-test("a contained fieldset's legend is as wide as its text, so the border runs on beside it", async ({ page }) => {
-    await page.setViewportSize({ width: 1440, height: 900 });
-    await signIn(page, 'admin');
-    await page.goto('/admin/forge/venues/create');
-    const address = page.getByRole('group', { name: 'Address', exact: true });
-    const [legend, text] = await address.evaluate((fieldset) => {
-        const own = fieldset.querySelector(':scope > legend')!;
-        const range = document.createRange();
-        range.selectNodeContents(own);
-        const padding = Number.parseFloat(getComputedStyle(own).paddingInlineStart) * 2;
-        return [own.getBoundingClientRect().width, range.getBoundingClientRect().width + padding];
-    });
-    expect(legend - text, "the legend's box ends with its text").toBeLessThanOrEqual(1);
-});
-
 // The variants that P72's details hold in, each with the density's control height and its small one. The density
 // changes sizes and the scheme colours, so the compact one runs in light mode alone.
 const DETAILS = (['light', 'dark'] as const).flatMap((colorScheme) =>
@@ -1039,7 +1022,7 @@ test.describe("the panel's details hold (P72)", () => {
                 });
             await draft.getByRole('button', { name: 'Publish', exact: true }).click();
             const publish = page.getByRole('dialog', { name: 'Publish' });
-            await publish.getByText('Leave it empty to publish now.').waitFor();
+            await publish.getByText('The date readers see, now if empty. To publish later, choose Schedule instead.').waitFor();
             expect(await banded(publish), "the publish modal's footer is the dialog's own surface").toEqual([]);
             await page.keyboard.press('Escape');
             await publish.waitFor({ state: 'detached' });

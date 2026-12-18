@@ -12,9 +12,9 @@ prerequisites:
   - integrations
 ---
 
-Shop's warehouse staff ask an AI client to look up orders and to mark them shipped. The client acts as one of the panel's users. It does what the resource opens, the credential grants and the user's policies allow, as [APIs and AI](index.md) explains.
+Shop's warehouse staff ask an AI client to look up orders and to mark them shipped. The client acts as one of the panel's users. A call runs when the resource opens the operation, the credential grants it and the user's policy allows it, as [APIs and AI](index.md) explains.
 
-This server runs on `rmcp` and works on the panel's records. The [local tools for coding agents](../getting-started/coding-agents.md) are another server, for the application's code. The 1.0 compatibility promise covers both.
+The server runs on the official Rust SDK, `rmcp`, and works on the panel's records. The [local tools for coding agents](../getting-started/coding-agents.md) are another server, for the application's code. The 1.0 compatibility promise covers both.
 
 ## Enable the server
 
@@ -22,11 +22,13 @@ Clients need credentials, so set up [personal access tokens](access.md) first. T
 
 ::include[../../../rust/examples/shop/docs/integrations/src/mcp_server.rs#integrations/mcp-server/1]{meta='title="src/admin/mod.rs"'}
 
-The server answers Streamable HTTP at `POST /admin/mcp`. Each request carries a bearer credential, and a browser's session authenticates none. With [OAuth](oauth.md), `Panel::oauth` and a store of its own, clients ask the user for access instead. Without any source of credentials, the panel fails its boot check:
+The server answers Streamable HTTP at `POST /admin/mcp`, and in a panel with tenants at `/admin/{tenant}/mcp` too. The route has no session and no CSRF check: each request carries a bearer credential, and a browser's session authenticates none. With [OAuth](oauth.md), a client asks its user for access in place of a token. Without any source of credentials, the panel fails its boot check:
 
 ```text
 its MCP server accepts no credential: keep personal access tokens with `.access_tokens::<S>()`, or let clients ask for access with `.oauth::<S>()`
 ```
+
+A client in a browser sends an `Origin`, and any but the panel's own gets a `403`. `Mcp::new().allowed_origins(["https://claude.ai"])` admits another.
 
 ## Choose what each resource opens
 
@@ -36,7 +38,7 @@ Each resource's `fn ai` decides what clients discover, read, write and run, and 
 
 `describe-resources` lists what each resource opens, with the schemas of its inputs. `list-records` returns the table's values and `get-record` the View page's. The policy alone decides which records a client reads, also where `without_view_page` leaves the page out. A field that [`without_fields` keeps](resource-access.md#keep-fields-from-every-ai) leaves the results, the search, the filters, the sorts, the groups and the summaries.
 
-In a panel with tenants, a member connects to `/admin/{tenant}/mcp`, whose metadata names that URL. An OAuth token for `/admin/mcp` works there within the tenants that its grant reaches, and one for a tenant's URL works at that URL alone. A nested resource takes its parent's key as `parent`, and the server checks access to the parent before it looks for the child.
+In a [panel with tenants](../tenancy/index.md), a member connects to `/admin/{tenant}/mcp`, whose metadata names that URL. An OAuth token for `/admin/mcp` works there within the tenants that its grant reaches, and one for a tenant's URL works at that URL alone. [Keep a consent per server](oauth.md#keep-a-consent-per-server) lists the URLs that a client may ask for. A [nested resource](../resources/nested-resources.md) takes its parent's key as `parent`, and the server checks access to the parent before it looks for the child.
 
 ## Write through the resource
 
@@ -44,7 +46,7 @@ A write that you open runs the resource's validation, hooks, transaction and [wr
 
 `update-record` sends the fields that change, with the `version` from `get-record`. On a stale version it writes nothing and returns the current values, for the client to compare before it tries again.
 
-`run-action` takes one key for a record action, keys or a selection for a bulk action, and no key for an action on the resource as a whole. The policy decides on each record, and a versioned action takes each one's version. Downloads, navigation and password prompts stay in the panel.
+`run-action` takes one key for a record action, keys or a selection for a bulk action, and no key for an action on the resource as a whole. The policy decides on each record, and a [versioned action](../resources/stale-saves.md#cover-other-edit-paths) takes each one's version. Downloads, navigation and password prompts stay in the panel.
 
 ## Confirm destructive runs
 
@@ -56,21 +58,21 @@ A client that supports URL elicitation alone gets a [link](../../shared/query.md
 
 ## Follow queued actions
 
-A [queued action](../actions/queued-actions.md) becomes a task for a client that advertises `io.modelcontextprotocol/tasks`. `tasks/get` gives the user who started it the share of the jobs that ran and, at the end, each record's outcome. `tasks/cancel` stops the jobs that haven't run. Another client gets the batch's handle, and the panel notifies the user of each record's outcome.
+A [queued action](../actions/queued-actions.md) becomes a task for a client that advertises `io.modelcontextprotocol/tasks`. `tasks/get` gives the user who started it, through the same credential, the share of the jobs that ran and, at the end, each record's outcome. `tasks/cancel` stops the jobs that haven't run. Another client gets the batch's handle, and the panel notifies the user of each record's outcome.
 
 ## Limit the rate
 
-A user makes 120 tool calls a minute across their tokens and clients, of which 30 may write or run an action. Each user of a shared OAuth client has limits of their own. This `mcp` function lowers the second, and `Panel::mcp` takes what it returns.
+A user makes 120 tool calls a minute across their tokens and clients, of which 30 may write or run an action. Listing the tools doesn't count, and each user of a shared OAuth client has limits of their own. This `mcp` function lowers the second, and `Panel::mcp` takes what it returns.
 
 ::include[../../../rust/examples/shop/docs/integrations/src/mcp_server.rs#integrations/mcp-server/4]{meta='title="src/admin/mod.rs"'}
 
-`Mcp::write_rate_limit` leaves 20 writes and actions a minute, and `Mcp::rate_limit` would change the total. A call over a limit gets `retryAfter` in seconds.
+`Mcp::write_rate_limit` leaves 20 writes and actions a minute, and `Mcp::rate_limit` would change the total. A call over a limit gets the error `rate_limited`, with `retryAfter` in seconds.
 
-The `halogen.mcp` span names each call's tool and resource, and neither its arguments nor its rows. The activity log names the user and the client.
+Each call opens the [span](../deployment/observability.md#export-traces) `halogen.mcp`, which names its tool and its resource, and neither its arguments nor its rows. A client's writes dispatch the panel's [write events](../reference/events.md#write-events) with `Origin::Mcp`, which holds the client's name and the token's ID. The [activity log](../resources/activity-log.md#understand-recorded-events) shows such a write as “Olivia Martin via Claude”.
 
 ## See also
 
-- How-to | [Connect an MCP client](../../shared/connect-clients.md)
-- Reference | [AI tools, results and confirmation](../../shared/ai-tools.md)
-- Testing | [Test the MCP server](../testing/mcp.md)
-- Explanation | [One panel, three interfaces](../concepts/three-doors.md)
+- How-to: [Connect an MCP client](../../shared/connect-clients.md)
+- Reference: [AI tools, results and confirmation](../../shared/ai-tools.md)
+- Testing: [Test the MCP server](../testing/mcp.md)
+- Explanation: [One panel, three interfaces](../concepts/three-doors.md)

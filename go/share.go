@@ -83,7 +83,7 @@ func (p *panel) share(r *web.Request) (inertia.Props, error) {
 		p.shareNavigation(r, shared, logged, base)
 	}
 	hasBadges := member && base != "" && !optional.Value(p.shell.brand.WithoutNavigation) &&
-		p.shell.hasBadges(logged, p.shell.targets(base, p.resources, p.sidebarPages(), p.customPages))
+		p.shell.hasBadges(logged, p.shell.targets(base, p.resources, p.inSidebar))
 	if hasBadges {
 		shared["hasNavigationBadges"] = true
 	}
@@ -112,7 +112,7 @@ func (p *panel) share(r *web.Request) (inertia.Props, error) {
 			if err != nil || !open {
 				return map[string]schema.NavigationBadge{}, err
 			}
-			return p.shell.badges(ctx, logged, p.shell.targets(base, p.resources, p.sidebarPages(), p.customPages))
+			return p.shell.badges(ctx, logged, p.shell.targets(base, p.resources, p.inSidebar))
 		})
 		props["navigationBadges"] = inertia.Lazy(func(ctx context.Context) (*inertia.Prop, error) {
 			page, err := p.pageOf(ctx, r, logged)
@@ -170,13 +170,16 @@ func (p *panel) pageOf(ctx context.Context, r *web.Request, user auth.Authentica
 }
 
 type panelShell struct {
-	brand         schema.Panel
-	groups        []*navigation.Group
-	items         []*bind.NavigationItem
-	menu          [][]*bind.MenuItem
-	menuActions   map[*bind.MenuItem]*bind.Action
-	menuPosition  schema.UserMenuPosition
-	pages         []navigationPage
+	brand        schema.Panel
+	groups       []*navigation.Group
+	items        []*bind.NavigationItem
+	menu         [][]*bind.MenuItem
+	menuActions  map[*bind.MenuItem]*bind.Action
+	menuPosition schema.UserMenuPosition
+	// registered holds the panel's resources and pages in the order that
+	// they were added, which places each page, and each cluster at its
+	// first member, in the sidebar.
+	registered    []any
 	build         func(user auth.Authenticatable) *builtNavigation
 	clusterTarget func(c *Cluster, base string) navigationTarget
 	// The panel's ID and its user type.
@@ -387,6 +390,7 @@ func (p *panel) fixedPanel() (inertia.Props, error) {
 	panel.Density = cmp.Or(panel.Density, schema.DensityComfortable)
 	panel.Locales = p.languages.offered
 	panel.LoginField = p.loginField
+	panel.Icons = p.icons()
 	panel.IconNodes = icons.Named(slices.Collect(maps.Values(panel.Icons))...)
 	if p.look.defaultMode != schema.ThemeModeSystem {
 		panel.DefaultThemeMode = p.look.defaultMode
@@ -450,7 +454,7 @@ func (p *panel) shareNavigation(r *web.Request, panel inertia.Props, user auth.A
 	page := func(ctx context.Context) (*web.Request, error) { return p.pageOf(ctx, r, user) }
 	if !optional.Value(p.shell.brand.WithoutNavigation) {
 		panel["navigation"] = keptProp("navigation", page, func(r *web.Request) ([]schema.NavigationGroup, error) {
-			groups, err := p.shell.navigation(r, user, p.shell.targets(base, p.resources, p.sidebarPages(), p.customPages))
+			groups, err := p.shell.navigation(r, user, p.shell.targets(base, p.resources, p.inSidebar))
 			if err != nil || user == nil {
 				return groups, err
 			}

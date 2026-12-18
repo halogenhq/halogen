@@ -22,7 +22,7 @@ Clients need credentials, so set up [personal access tokens](access.md) first. T
 
 ::include[../../../go/examples/shop/docs/integrations/mcp-server/admin/panel.go#integrations/mcp-server/1]{meta='title="admin/panel.go"'}
 
-The server answers Streamable HTTP at `POST /admin/mcp`, outside the panel's session, CSRF and Inertia middleware. Each request carries a bearer credential, and a browser's session authenticates none. With [`OAuth`](oauth.md), a client asks its user for access in place of a token. Without any source of credentials, `Register` returns an error:
+The server answers Streamable HTTP at `POST /admin/mcp`, and in a panel with tenants at `/admin/{tenant}/mcp` too. The route has no session and no CSRF check: each request carries a bearer credential, and a browser's session authenticates none. With [`OAuth`](oauth.md), a client asks its user for access in place of a token. Without any source of credentials, `Register` returns an error:
 
 ```text
 halogen: the admin panel: its MCP server accepts no credential: keep personal access tokens with AccessTokens(ai.NewAccessTokens("halogen_access_tokens")), or let clients ask for access with OAuth(ai.NewOAuthServer("halogen_oauth"))
@@ -38,7 +38,7 @@ Each resource's `AI` function decides what clients discover, read, write and run
 
 `describe-resources` lists what each resource opens, with the schemas of its inputs. `list-records` returns the table's values and `get-record` the View page's. The policy alone decides which records a client reads, also where `WithoutViewPage` leaves the page out. A field that [`WithoutFields` keeps](resource-access.md#keep-fields-from-every-ai) leaves the results, the search, the filters, the sorts, the groups and the summaries.
 
-In a [panel with tenants](../tenancy/index.md), a member connects to `/admin/{tenant}/mcp`, whose metadata names that URL. An OAuth token for `/admin/mcp` works there within the tenants that its grant reaches, and one for a tenant's URL works at that URL alone. A [nested resource](../resources/nested-resources.md) takes its parent's key as `parent`, and the server checks access to the parent before it looks for the child.
+In a [panel with tenants](../tenancy/index.md), a member connects to `/admin/{tenant}/mcp`, whose metadata names that URL. An OAuth token for `/admin/mcp` works there within the tenants that its grant reaches, and one for a tenant's URL works at that URL alone. [Keep a consent per server](oauth.md#keep-a-consent-per-server) lists the URLs that a client may ask for. A [nested resource](../resources/nested-resources.md) takes its parent's key as `parent`, and the server checks access to the parent before it looks for the child.
 
 ## Write through the resource
 
@@ -58,17 +58,17 @@ A client that supports URL elicitation alone gets a [link](../../shared/query.md
 
 ## Follow queued actions
 
-A [queued action](../actions/queued-actions.md) becomes a task for a client that advertises `io.modelcontextprotocol/tasks`. `tasks/get` gives the credential that started it the share of the jobs that ran and, at the end, each record's outcome. `tasks/cancel` stops the jobs that haven't run. Another client gets the batch's handle, and the panel notifies the user of each record's outcome.
+A [queued action](../actions/queued-actions.md) becomes a task for a client that advertises `io.modelcontextprotocol/tasks`. `tasks/get` gives the user who started it, through the same credential, the share of the jobs that ran and, at the end, each record's outcome. `tasks/cancel` stops the jobs that haven't run. Another client gets the batch's handle, and the panel notifies the user of each record's outcome.
 
 ## Limit the rate
 
-A user makes 120 tool calls a minute across their tokens and clients, of which 30 may write or run an action. Each user of a shared OAuth client has limits of their own. `Server` lowers the second, and the panel serves it with `MCP(Server())`:
+A user makes 120 tool calls a minute across their tokens and clients, of which 30 may write or run an action. Listing the tools doesn't count, and each user of a shared OAuth client has limits of their own. `Server` lowers the second, and the panel serves it with `MCP(Server())`:
 
 ::include[../../../go/examples/shop/docs/integrations/mcp-server/admin/server.go#integrations/mcp-server/4]{meta='title="admin/server.go"'}
 
 `WriteRateLimit` leaves 20 writes and actions a minute, and `RateLimit` would change the total. A call over a limit gets the error `rate_limited`, with `retryAfter` in seconds.
 
-Each call opens the [span](../deployment/observability.md) `halogen.mcp`, which names its tool and its resource, and neither its arguments nor its rows. A client's writes dispatch the panel's own write events, whose `Actor` is the user and whose `Origin` has the `Kind` `schema.ActivityOriginKindMCP` with the client's name. The [activity log](../resources/activity-log.md) shows both.
+Each call opens the [span](../deployment/observability.md#export-traces) `halogen.mcp`, which names its tool and its resource, and neither its arguments nor its rows. A client's writes dispatch the panel's [write events](../reference/events.md#write-events), whose `Actor` is the user. Their `Origin` has the `Kind` `schema.ActivityOriginKindMCP`, the client's name as `Client` and the token's ID as `Token`. The [activity log](../resources/activity-log.md#understand-recorded-events) shows such a write as “Olivia Martin via Claude”.
 
 ## See also
 

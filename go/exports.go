@@ -312,7 +312,9 @@ func (r *resource) userSheet(ctx context.Context, options jsontext.Value) (bind.
 		return nil, err
 	}
 
-	return export.Sheet(seen.withheld.Table(table).Columns, export.Labels(ctx), seen.hidden), nil
+	locales, _ := bind.ContentLocalesOf(ctx)
+
+	return export.Sheet(seen.withheld.Table(table).Columns, export.Labels(ctx), seen.hidden).InLocales(seen.list.Translatable, locales.Available), nil
 }
 
 func (r *resource) exportKeys(ctx context.Context, body exportRequest, limit int) ([]any, error) {

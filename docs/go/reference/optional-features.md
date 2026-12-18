@@ -11,7 +11,7 @@ prerequisites:
   - concepts/schema-and-renderers
 ---
 
-Look in [`bootstrap/app.go`](../getting-started/installation.md#add-the-dependencies-and-command-provider) first. The application lists its packages, commands and database drivers there. The panel and its resources decide which capabilities users can reach. One capability waits for a build tag, the development server, which no deployed binary needs.
+Look in [`bootstrap/app.go`](../getting-started/installation.md#add-the-dependencies-and-command-provider) first. The application lists its packages, commands and database drivers there. The panel and its resources decide which capabilities users can reach, and a package that the application doesn't import stays out of its binary. One capability waits for a build tag, the development server, which no deployed binary needs.
 
 ## Server capabilities
 
@@ -21,7 +21,7 @@ The package paths below are relative to `halogenhq.dev/halogen`.
 |---|---|
 | Console commands | List `console.New[models.User]()` in `laravel.Options.Packages`. `halogen:doctor` inspects and `halogen:prune` cleans the panels that the application lists. |
 | File exports | Register `Resource.Export`. The `export` package offers CSV by default. To offer Excel, include `xlsx.Workbook{}` from `export/xlsx` in `Exporter.Formats`. Include `export.CSV{}` too if users need both. |
-| File imports | Register `Resource.Import` with an importer from `imports`. It reads CSV and the first sheet of an Excel workbook. |
+| File imports | Register `Resource.Import` with an importer from `imports`, which reads CSV. To read the first sheet of an Excel workbook too, give the panel `WorkbookImports(xlsx.Reader{})` from `imports/xlsx`. Every import of that panel reads workbooks then, a plugin's among them. |
 | Model search | Set `Table.SearchMode` to `schema.SearchModeEngine` and list the model in `laravel.Options.Searchable`, as [search-engine matching](../tables/search.md#engine) shows. Follow the [framework's search guide](https://laravel.com/go/docs/0.x/search) for indexing. |
 | Second factors | Give the panel a profile and pass a configuration from `accounts.NewMultiFactorAuthentication` to `Panel.MultiFactorAuthentication`. The `accounts` package offers authenticator apps with recovery codes, email codes and passkeys, and takes [a provider of your own](../users-and-access/mfa.md#add-a-provider-of-your-own). |
 | AI access | Give the panel `ai.NewAccessTokens` and `ai.NewOAuthServer` from `ai`, and its MCP server from `mcp`. `halogen:install --ai` writes the stores and their migrations. See [Give clients scoped access](../integrations/access.md) and [Serve an MCP server](../integrations/mcp-server.md). |
@@ -34,6 +34,8 @@ Imports and queued exports, including workbooks, need [database notifications](.
 ## Fewer dependencies
 
 Choose the drivers your application uses. For example, a PostgreSQL application that runs its tests on SQLite needs both drivers. An application that runs both environments on PostgreSQL can leave out SQLite.
+
+The Excel workbook's library, excelize, comes with `export/xlsx` and `imports/xlsx` alone. An application, or a plugin, that imports neither builds without it, whatever else of the module it uses.
 
 Keep `halogentest` imports in `_test.go` files. To inspect the packages your application builds, run `go list -deps .` in the module directory that holds `main.go`. Shop's list includes the renderer and command package. Its test helpers belong to the test build.
 

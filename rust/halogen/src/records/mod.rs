@@ -1312,8 +1312,10 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
                 let mut result = actions
                     .run_action(self.user, &key, &action.name, input, version.as_deref(), &related)
                     .await?;
-                if let Some((input, label)) = result.take_pending_queue() {
-                    let run = QueuedRun::record(self.user, (&slug, &action.name, &label), key, version, input);
+                if let Some(pending) = result.take_pending_queue() {
+                    let label = pending.label;
+                    let run = QueuedRun::record(self.user, (&slug, &action.name, &label), key, version, pending.input)
+                        .options(pending.options);
                     let batch = actions.queue_run(self.user, run).await?;
                     return Ok(RunResult::Queued {
                         batch,
@@ -1324,7 +1326,18 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
                 Ok(RunResult::Ran(refuse_download(result)?))
             }
             RunTarget::Resource => {
-                let result = actions.run_record_less_action(self.user, &action.name, input).await?;
+                let mut result = actions.run_record_less_action(self.user, &action.name, input).await?;
+                if let Some(pending) = result.take_pending_queue() {
+                    let label = pending.label;
+                    let run = QueuedRun::record_less(self.user, (&slug, &action.name, &label), pending.input)
+                        .options(pending.options);
+                    let batch = actions.queue_run(self.user, run).await?;
+                    return Ok(RunResult::Queued {
+                        batch,
+                        label,
+                        records: 0,
+                    });
+                }
                 Ok(RunResult::Ran(refuse_download(result)?))
             }
             RunTarget::Records { versions, .. } => {

@@ -31,7 +31,7 @@ A cluster adds its own crumb at the start. A nested resource adds the parent lis
 
 Set `breadcrumb` on the cluster to change its leading text. For a list, change the resource labels. For an order, set the [record title](../resources/labels-and-urls.md#name-individual-records).
 
-To change the last crumb for one page, set `PageHeading::breadcrumb` in the resource's [`page_heading` or `record_heading`](../resources/labels-and-urls.md#word-the-page-headings). Both take the user, and `record_heading` the record of an Edit or View page. For a panel-wide change, override the `resources.pages.*.breadcrumb` keys with [`Panel::translations`](languages.md).
+To change the last crumb for one page, set `PageHeading::breadcrumb` in the resource's [`page_heading` or `record_heading`](../resources/labels-and-urls.md#word-the-page-headings). Both take the user, and `record_heading` the record of the Edit or View page. For a panel-wide change, override the `resources.pages.*.breadcrumb` keys with [`Panel::translations`](languages.md).
 
 ## Choose placement
 

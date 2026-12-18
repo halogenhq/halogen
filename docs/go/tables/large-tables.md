@@ -88,7 +88,7 @@ On PostgreSQL, make the customer's email searchable with `schema.SearchModeTrigr
 
 ::include[../../../go/examples/shop/docs/tables/large-tables/admin/customers.go#tables/large-tables/4]{meta='title="admin/customers.go"'}
 
-Choose `schema.SearchModeFullText` for indexed words, with a [stored search vector](search.md#fulltext) when a search matches many long texts on PostgreSQL, or `schema.SearchModeEngine` for a model in a search engine. The engine hands the list at most 1,000 keys, before the scope and the filters apply. In a full-text search, a related record's column reads the related keys first, and filters through a subquery past 1,000 of them. The other modes search it through a subquery each time.
+Choose `schema.SearchModeFullText` for indexed words, with a [stored search vector](search.md#fulltext) when a search matches many long texts on PostgreSQL, or `schema.SearchModeEngine` for a model in a search engine. The engine hands the list at most 1,000 keys, before the scope and the filters apply. A search of a column of a `belongs_to` relationship's record reads the related keys first, in every mode, and filters through a subquery past 1,000 of them. Through any other relationship, a subquery finds the records.
 
 ## Show the list before its records
 

@@ -436,16 +436,22 @@ func (c *column[C]) source(probe *bind.Probe) (source, error) {
 	return source{field: field, aggregate: &bind.Aggregate{Fn: fn, Relation: relation, Field: field, Column: c.relatedColumn}}, nil
 }
 
-// The list sorts and searches through a belongs-to relationship's foreign key.
+// The list sorts through a belongs-to relationship's foreign key, and searches through the relationships that it can
+// read in a subquery.
 func (c *column[C]) relatedSource(probe *bind.Probe, relation bind.Relation) (source, error) {
 	related, err := bind.ColumnOf(relation.Related, c.relatedColumn)
 	if err != nil {
 		return source{}, err
 	}
 	name := relation.Name + "__" + c.relatedColumn
-	if (c.sortable || c.searchable) && relation.Kind != "belongs_to" {
-		return source{}, fmt.Errorf("the %s column shows a record of the %s relationship, whose kind is %s, but the list sorts and searches through a belongs_to alone: leave Sortable and Searchable off", name, relation.Name, relation.Kind)
+	if c.sortable && relation.Kind != "belongs_to" {
+		return source{}, fmt.Errorf("the %s column shows a record of the %s relationship, whose kind is %s, but the list sorts through a belongs_to alone: leave Sortable off", name, relation.Name, relation.Kind)
 	}
+	column, err := probe.RelatedColumnOf(relation, c.relatedColumn)
+	if err != nil && c.searchable {
+		return source{}, err
+	}
+	column.Relation, column.Column = relation.Name, c.relatedColumn
 
 	shown := related.Type
 	if probe.Type().FieldByIndex(relation.Index).Type.Kind() == reflect.Slice {
@@ -457,19 +463,9 @@ func (c *column[C]) relatedSource(probe *bind.Probe, relation bind.Relation) (so
 		nullable = true
 	}
 
-	return source{
-		field: bind.Field{Column: name, Type: shown},
-		related: &bind.RelatedColumn{
-			Relation:   relation.Name,
-			Table:      bind.TableOf(relation.Related),
-			Key:        relation.OwnerKey,
-			Owner:      probe.Table(),
-			ForeignKey: relation.ForeignKey,
-			Column:     c.relatedColumn,
-			Text:       isText(related.Type),
-			Nullable:   nullable,
-		},
-	}, nil
+	column.Text, column.Nullable = isText(related.Type), nullable
+
+	return source{field: bind.Field{Column: name, Type: shown}, related: &column}, nil
 }
 
 func (c *column[C]) relatedLink(probe *bind.Probe, name string) (*bind.RelatedLink, error) {
@@ -578,6 +574,8 @@ type bound struct {
 	// What a write of the column's cell checks.
 	editable  *bind.Editable
 	summaries []bind.Summary
+	// Whether the column shows a translatable column's value in the request's content locale.
+	translatable bool
 }
 
 // ValueColor returns the color of the cells whose value is value.

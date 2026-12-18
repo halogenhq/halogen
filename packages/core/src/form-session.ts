@@ -20,7 +20,7 @@ import {
     type FieldConflict,
 } from './form-merge';
 import { mergePatches, movedPaths, resolveForm, stepPatch, withStateValue } from './form-patches';
-import { isTranslatable, startingLocale, withLocaleValue } from './form-locales';
+import { inLocaleOf, isTranslatable, startingLocale, withLocaleValue } from './form-locales';
 import {
     changeFieldAt,
     fieldReader,
@@ -610,7 +610,15 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
     const validateField = (name: string) => {
         const { endpoint } = options;
         if (!endpoint || endpoint.wrap) return;
-        precognition().validate(name, resolved().values[name], refusals());
+        const value = resolved().values[name];
+        // A translatable field asks about the locale that the user types in alone, whose errors the save names
+        // `summary.vi`, so that a locale that they haven't reached yet shows none.
+        const field = fieldsOf().find((candidate) => candidate.name === name);
+        if (locale !== null && field && isTranslatable(field)) {
+            precognition().validate(`${name}.${locale}`, inLocaleOf(value, locale), refusals());
+            return;
+        }
+        precognition().validate(name, value, refusals());
     };
 
     const submit: FormStore['submit'] = (method, url, visit, wrap) => {

@@ -80,12 +80,12 @@ test("the comments queue's tabs, remembered query and filter", async ({ page, ru
     await rows(page).first().waitFor();
     expect(await authors(page), 'the returned page shows the same comments').toEqual(before);
 
-    // An empty search: nothing matches, and Reset clears the search.
+    // An empty search: nothing matches, and the empty state's button clears the search.
     await page.getByLabel('Search').fill('No such phrase');
     await page.getByText('No comments match').waitFor();
-    await page.getByRole('button', { name: 'Reset' }).click();
+    await page.getByRole('button', { name: 'Clear search and filters' }).click();
     await page.waitForURL((url) => !url.search.includes('search='));
-    await expect(page.getByLabel('Search'), 'Reset clears the search and the input').toHaveValue('');
+    await expect(page.getByLabel('Search'), 'the button clears the search and the input').toHaveValue('');
 
     // The Spam tab's badge counts what it holds, and falls as a moderator approves it.
     const seededSpam = await spam(page);
@@ -105,7 +105,7 @@ test("the comments queue's tabs, remembered query and filter", async ({ page, ru
 
     // The post filter, in the Filters popover, searches the posts on the server, applies with the popover's Apply and
     // shows a chip under the toolbar.
-    await page.getByRole('button', { name: 'Reset' }).click();
+    await page.getByRole('button', { name: 'Clear search and filters' }).click();
     await page.waitForURL((url) => !url.search.includes('search='));
     await page.getByRole('tab', { name: /^Pending/ }).click();
     await page.waitForURL(/tab=pending/);

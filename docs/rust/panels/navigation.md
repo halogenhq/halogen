@@ -23,7 +23,7 @@ Define `Department` with `halogen::HasLabel`, so resources and pages share one s
 
 A group's name is a label: a variant of an enum that derives `HasLabel`, words such as `"Catalog"`, or a [catalog key](languages.md#label-your-own-fields-from-a-catalog). An item joins the group whose label has the same key, a catalog's key or the words themselves, so it finds its group in every language.
 
-Ungrouped items, the home dashboard among them, come first. The declared groups follow in order, then the groups that only their items name. Inside a group, items sort by `navigation_sort`, and registration order breaks ties.
+Ungrouped items, the home dashboard among them, come first. The declared groups follow in order, then the groups that only their items name. Inside a group, items with a `navigation_sort` come first, lowest first. Ties and unsorted items keep the panel's order: its resources, then its pages and clusters as it registered them, each cluster where its first member came, then its links.
 
 A resource's `view_any` or a page's policy decides whether its link shows, and an empty group disappears. A resource or a schema page leaves out its link with `navigation = false`, and its routes stay open. Account and tenant pages have menus of their own.
 

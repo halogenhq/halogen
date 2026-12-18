@@ -26,7 +26,7 @@ The module is `halogenhq.dev/halogen`, and its root package is `halogen`. Each o
 
 ## Server modules [#modules-of-halogen]
 
-Each path below is relative to the module. Application code imports these public packages, and never the module's `internal` ones.
+Each path below is relative to the module. Application code imports these public packages, and never the module's `internal` ones. A package links only what it imports, so an application that writes and reads no workbook leaves out `export/xlsx`, `imports/xlsx` and their library.
 
 | Package | What to look up |
 |---|---|
@@ -40,12 +40,12 @@ Each path below is relative to the module. Application code imports these public
 | `discussions` | `New` creates the message storage and recipient lookup for record and page discussions, with `ContextRef`, `Message` and `StoredMessage`, and `NewChannel` returns the notification channel that delivers their mentions and replies |
 | `doctor` | The report that [`Panel.Checkup`](../deployment/doctor.md) returns and `halogen:doctor --json` prints |
 | `entries` | [Infolists](../infolists/index.md) and their read-only entries |
-| `export`, `export/xlsx` | Export columns, CSV and workbook output |
+| `export`, `export/xlsx` | [Export](../resources/exports.md) columns, CSV and workbook output |
 | `form` | [Fields](../forms/index.md), layouts, expressions, validation rules, [`Secret`](../forms/text-input.md#secret) and `FormData`, the record and input that the write hooks receive |
 | `halogentest` | [Feature test helpers](../testing/index.md), the assertions of a list that `ReadList` returns, contract checks, event assertions, `AssertResourceBoots`, `ResourceSchema`, `AssertStoreConforms` and the clients of the [MCP server](../testing/mcp.md) and the [HTTP API](../testing/http-api.md) |
 | `halogentest/conformance` | The runners of the [HTTP cases](../testing/reference.md#http-conformance-cases) and the other suites that test Halogen itself |
 | `i18n` | [Catalogs and labels](../panels/languages.md), `Words`, which a setter of shown text takes, the request's locale and [time zone](../panels/time-zones.md) |
-| `imports` | Column mapping and validation for imported records |
+| `imports`, `imports/xlsx` | [Import](../resources/imports.md) columns, mapping and validation, `IsRun`, which tells an import's workflow run, and the workbook reader that `Panel.WorkbookImports` takes |
 | `mcp` | [The panel's MCP server](../integrations/mcp-server.md), which `mcp.New` configures |
 | `navigation` | Groups, links, the navigation builder and [menu items](../panels/user-menu.md) |
 | `richcontent` | [Rich-text](../forms/rich-editor.md) blocks, mentions, merge tags, extensions and rendering |
@@ -64,7 +64,7 @@ Each path below is relative to the module. Application code imports these public
 | Constructors for the panel's users | `For`, which returns `NewResource`, `NewRelationManager`, `NewHasOneRelationManager`, `NewRecordPage`, `NewSubNavigation`, `NewDashboard`, `NewRenderHook` and `CurrentPanel` |
 | Models and policies | `Resource`, `Policy`, `PolicyAbility`, `PanelAbility`, `RelationManager` |
 | The panel's resources | `PanelResource`, which `Panel.Resources`, `Panel.ResourcesFunc`, `RenderHook.Resources` and `NavigationParentItem` take, and `ResourceAdditions` with `NewPanelColumn`, which `ResourcesFunc` adds to each resource |
-| Pages | `NewPage`, `PageStore`, which [`Page.Store`](../pages/schema-pages.md#read-and-save-through-a-store) takes, `RecordPage`, `NewCustomPage`, `PageHandler`, `PanelPage`, `Dashboard`, `NewCluster` |
+| Pages | `NewPage`, `PageStore`, which [`Page.Store`](../pages/schema-pages.md#read-and-save-through-a-store) takes, `RecordPage`, `NewCustomPage`, `PageHandler`, `PanelPage`, `Dashboard`, `NewCluster`, `Placement` |
 | External records | `TableSource`, `NewSourceTable`, `NewStoreResource`, `StoreResource`, `StoreFinder`, `StoreCreator`, `StoreUpdater`, `StoreDeleter`, `StoreVersioner`, `Stored` |
 | Global search | `GlobalSearchProvider`, which [`Panel.GlobalSearchProviders`](../resources/global-search.md) takes, and the `GlobalSearchGroup` and `GlobalSearchResult` that it answers |
 | Messages and live updates | `NewNotification`, `NewNotificationAction`, [write and broadcast events](events.md) |

@@ -37,9 +37,10 @@ func TestAnEditorCreatesAReadTokenForPostsAndCommentsThatShowsOnce(t *testing.T)
 	editor := tests.Staff(t, client.Context(), models.RoleEditor)
 	browser := confirmed(client, editor).From(profile)
 
+	// The grant names the resources in the editor's Vietnamese.
 	created := browser.PostJSON(tokensURL, readToken("Claude Code", "posts", "comments")).AssertOK().
 		AssertHeader("Cache-Control", "no-store").
-		AssertJSONPath("token.grant", map[string]any{"scopes": []string{"read"}, "resources": []string{"Posts", "Comments"}}).
+		AssertJSONPath("token.grant", map[string]any{"scopes": []string{"read"}, "resources": []string{"Bài viết", "Bình luận"}}).
 		AssertJSONPath("mcpUrl", "http://example.com/admin/mcp").
 		JSON[schema.CreatedAccessToken]()
 	if !strings.HasPrefix(created.PlainText, "halogen_") {

@@ -73,8 +73,8 @@ test("the dashboard's widgets and filters", async ({ page, browser }) => {
     const pending = page.getByRole('region', { name: 'Pending comments' });
     const queue = pending.getByRole('table', { name: 'Pending comments' });
     await expect(
-        queue.getByRole('combobox', { name: 'Status' }),
-        'the pending comments show in the moderation queue’s table, each with its status, which the widget shows only',
+        queue.getByRole('cell', { name: 'Pending', exact: true }),
+        'the pending comments show in the moderation queue’s table, each with its status as text, which the widget shows only',
     ).toHaveCount(10);
     await pending.getByRole('button', { name: 'Next' }).click();
     await page.waitForURL((url) => url.search.includes('pending-comments'));

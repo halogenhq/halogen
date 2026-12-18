@@ -146,7 +146,7 @@ Follow input through the form and look up each field's own options. Keep common 
 | `extra-inputs` | † | Collect typed input outside stored columns for confirmations, actions and pages. |
 | `drafts-and-autosave` |  | Recover drafts and handle autosave conflicts. |
 | `tree-selects` |  | Pick parents and related records in a tree while keeping the list flat. |
-| `translatable-fields` |  | Keep a text field's value in each content locale, validate every locale and keep those the panel doesn't list. |
+| `translatable-fields` |  | Keep a text field's value in each content locale, show it in lists and on the View page, and list what has no translation. |
 | `field-basics` |  | Look up labels, hints, states, spans, adjacent actions and accessibility requirements. |
 | `validation-rules` |  | Find each validation rule's name, arguments and message. |
 | `form-actions` |  | Place actions in the form and choose client behaviour. |

@@ -372,7 +372,8 @@ type QueuedRun struct {
 	Label string `json:"label"`
 	// Progress is how much of it has run, from 0 to 100.
 	Progress int `json:"progress"`
-	// Records is how many records or rows it runs on.
+	// Records is how many records or rows it runs on: 0 for an action on no
+	// record, whose title is its label alone.
 	Records int64 `json:"records"`
 	// RetryURL is the URL that resumes an import whose run failed, with a `POST`, while its files are
 	// kept. Absent for any other run.

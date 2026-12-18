@@ -375,6 +375,15 @@
         "weight": "semibold"
       },
       {
+        "columnSpan": {
+          "default": "full"
+        },
+        "component": "TextEntry",
+        "label": "Summary",
+        "name": "summary",
+        "placeholder": "No summary"
+      },
+      {
         "alt": "Photo of the product",
         "columnSpan": {
           "default": "full"
@@ -539,7 +548,20 @@
         "heading": "Search engines",
         "lazy": "search-engines"
       }
-    ]
+    ],
+    "locales": {
+      "active": "en",
+      "available": [
+        {
+          "code": "en",
+          "label": "English"
+        },
+        {
+          "code": "vi",
+          "label": "Vietnamese"
+        }
+      ]
+    }
   },
   "modelLabel": "product",
   "navigationLabel": "Products",
@@ -572,6 +594,16 @@
         "toggleable": false
       },
       {
+        "card": "meta",
+        "component": "TextColumn",
+        "label": "Summary",
+        "name": "summary",
+        "placeholder": "No summary",
+        "searchable": true,
+        "sortable": true,
+        "toggleable": true
+      },
+      {
         "alignment": "end",
         "card": "meta",
         "component": "TextColumn",
@@ -585,7 +617,6 @@
         "toggleable": false
       },
       {
-        "card": "meta",
         "component": "TextInputColumn",
         "label": "Stock",
         "name": "stock",
@@ -672,6 +703,15 @@
         }
       },
       {
+        "component": "SelectFilter",
+        "label": "Summary not translated into",
+        "name": "summary",
+        "options": {
+          "en": "English",
+          "vi": "Vietnamese"
+        }
+      },
+      {
         "component": "QueryFilter",
         "label": "Low stock",
         "name": "low_stock",
@@ -694,6 +734,19 @@
       }
     ],
     "headerActions": [],
+    "locales": {
+      "active": "en",
+      "available": [
+        {
+          "code": "en",
+          "label": "English"
+        },
+        {
+          "code": "vi",
+          "label": "Vietnamese"
+        }
+      ]
+    },
     "maxSelectableRecords": 1000,
     "paginationPageOptions": [
       10,

@@ -31,6 +31,7 @@ struct Member {
     recovery_code: Option<&'static str>,
 }
 
+// The writers have portraits, which the website prints under their articles; the rest of the staff show their initials.
 const STAFF: [Member; 7] = [
     Member {
         name: "Linh Tran",
@@ -39,7 +40,7 @@ const STAFF: [Member; 7] = [
         locale: "en",
         timezone: None,
         bio: Some("Editor-in-chief of The Forge, and its first writer."),
-        avatar: Some(("avatars/linh-tran.png", include_bytes!("media/avatars/linh-tran.png"))),
+        avatar: None,
         verified: true,
         app_authentication_secret: Some("KRUGKICGN5ZGOZJ2EBGGS3TIEBKHEYLO"),
         recovery_code: Some("forgeadmin-singlecode"),
@@ -51,10 +52,7 @@ const STAFF: [Member; 7] = [
         locale: "vi",
         timezone: None,
         bio: Some("Edits the News and Tutorials sections."),
-        avatar: Some((
-            "avatars/minh-nguyen.png",
-            include_bytes!("media/avatars/minh-nguyen.png"),
-        )),
+        avatar: None,
         verified: true,
         app_authentication_secret: Some("KRUGKICGN5ZGOZJ2EBGWS3TIEBHGO6LO"),
         recovery_code: None,
@@ -90,7 +88,7 @@ const STAFF: [Member; 7] = [
         locale: "vi",
         timezone: None,
         bio: Some("Runs the comments, the meetups and the newsletter's audience."),
-        avatar: Some(("avatars/chi-vo.png", include_bytes!("media/avatars/chi-vo.png"))),
+        avatar: None,
         verified: true,
         app_authentication_secret: None,
         recovery_code: None,
@@ -103,7 +101,7 @@ const STAFF: [Member; 7] = [
         // A board member who reads the panel from Berlin.
         timezone: Some("Europe/Berlin"),
         bio: None,
-        avatar: Some(("avatars/dung-hoang.png", include_bytes!("media/avatars/dung-hoang.png"))),
+        avatar: None,
         verified: true,
         app_authentication_secret: None,
         recovery_code: None,

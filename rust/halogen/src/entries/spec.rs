@@ -7,7 +7,7 @@ use serde_json::{Map, Value};
 use super::{EntryRelationSpec, InfolistAccess, InfolistComponentSpec};
 use crate::action::{ActionName, UrlAction, UrlActionSpec};
 use crate::form::field::FieldAbility;
-use crate::form::{Field, FormComponentSpec, OPERATIONS, hide_within};
+use crate::form::{Field, FormComponentSpec, OPERATIONS, hide_within, translatable};
 use crate::i18n::Label;
 use crate::model_column::{RelationValue, label_for};
 use crate::resource::{BoxFuture, ErasedRecord, RecordFn};
@@ -152,6 +152,19 @@ pub(crate) fn entry_states<'a>(
     Ok(states)
 }
 
+// A translatable entry shows its value in the request's content locale.
+pub(crate) async fn translate_states<'a>(
+    entries: impl IntoIterator<Item = &'a dyn EntrySpec>,
+    states: &mut schema::EntryStates,
+) {
+    let names: Vec<&str> = entries
+        .into_iter()
+        .filter(|entry| entry.base().is_translatable())
+        .map(|entry| entry.base().name())
+        .collect();
+    translatable::translate_shown(&mut states.values, &names).await;
+}
+
 pub(crate) async fn resolve_states<'a>(
     entries: impl IntoIterator<Item = &'a dyn EntrySpec>,
     states: &mut schema::EntryStates,
@@ -226,6 +239,7 @@ pub struct EntryBase {
     column_order: Responsive<i16>,
     state: Option<RecordFn<Value>>,
     suffix: Option<ShownAction>,
+    translatable: bool,
 }
 
 impl fmt::Debug for EntryBase {
@@ -260,7 +274,16 @@ impl EntryBase {
             column_order: Responsive::default(),
             state: None,
             suffix: None,
+            translatable: false,
         }
+    }
+
+    pub(crate) fn set_translatable(&mut self) {
+        self.translatable = true;
+    }
+
+    pub(crate) fn is_translatable(&self) -> bool {
+        self.translatable
     }
 
     pub(crate) fn computed(name: &'static str, state: RecordFn<Value>) -> Self {

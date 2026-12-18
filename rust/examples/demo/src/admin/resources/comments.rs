@@ -29,6 +29,9 @@ use crate::models::{Comment, CommentPolicy, CommentStatus, Post, Publication, Us
 #[halogen::resource(
     model = Comment,
     policy = CommentPolicy,
+    model_label = Newsroom::CommentsModel,
+    plural_model_label = Newsroom::CommentsPlural,
+    navigation_label = Newsroom::CommentsNavigation,
     tenant = Publication,
     tenant_ownership_relationship = Comment::post,
     navigation_icon = Icon::MessageSquare,
@@ -144,14 +147,17 @@ impl halogen::ResourceHooks for CommentResource {
             ))
             .tabs([
                 Tab::new("pending")
+                    .label(Newsroom::CommentsTabPending)
                     .icon(Icon::Clock)
                     .filter(Comment::status, CommentStatus::Pending)
                     .badge_count()
                     .badge_color(Color::Warning),
                 Tab::new("approved")
+                    .label(Newsroom::CommentsTabApproved)
                     .icon(Icon::Check)
                     .filter(Comment::status, CommentStatus::Approved),
                 Tab::new("spam")
+                    .label(Newsroom::CommentsTabSpam)
                     .icon(Icon::ShieldX)
                     .filter(Comment::status, CommentStatus::Spam)
                     .badge_count()

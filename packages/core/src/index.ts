@@ -40,7 +40,7 @@ export {
     sharedFormValues,
     subscribeToContextOffers,
 } from './assistant-context';
-export { formatNumber, formatDate, limitWords, splitList } from './format';
+export { formatNumber, formatDate, formatKilobytes, limitWords, splitList } from './format';
 export { loadCatalog, registerCatalog } from './catalog';
 export { type MessageKey, type Translator, translator, directionOf, localeName } from './i18n';
 export { isColor, colorClass, chartColor } from './color-map';
@@ -127,7 +127,7 @@ export {
 } from './navigation';
 export { listUrl, recordKey, recordUrl, breadcrumbItems, recordTitle, cellState } from './record';
 export { formDraftKey, restoreDraft, rememberDraft } from './remember';
-export { foldSearch } from './search-fold';
+export { foldSearch, startsWords } from './search-fold';
 export { watchSlowVisits } from './slow-visits';
 export { watchStuck } from './stuck';
 export {
