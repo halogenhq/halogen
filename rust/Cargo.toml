@@ -1,0 +1,43 @@
+[package]
+name = "halogen-example"
+version = "0.1.0"
+description = "The Example plugin of Halogen panels."
+readme = "README.md"
+edition = "2024"
+rust-version = "1.99"
+license = "MIT"
+repository = "https://github.com/halogenhq/halogen-example"
+keywords = ["halogen", "halogen-plugin"]
+categories = ["web-programming"]
+# What the crate publishes: its sources, the bundle in `dist`, which it embeds, and `resources`, with its components'
+# props schemas, and the migrations in `database` with `build.rs`, which watches them. `cargo package --list` shows them.
+include = ["/src", "/dist", "/database", "/build.rs", "/resources", "/README.md", "/LICENSE"]
+
+# halogen leaves the database driver to the application, and laravel-rust's `database` feature, which halogen enables,
+# compiles only beside one, so a check of the crate alone and the API docs take SQLite's through this feature.
+[features]
+database-sqlite = ["laravel-rust/database-sqlite"]
+
+[dependencies]
+halogen = { version = "0.5.0-dev.0", default-features = false }
+laravel-rust = { version = "0.4.0", default-features = false }
+serde = { version = "1", features = ["derive"] }
+
+[dev-dependencies]
+halogen = { version = "0.5.0-dev.0", default-features = false, features = ["contract-checks"] }
+halogen-react = "0.5.0-dev.0"
+# The drivers of the tests, which run on SQLite, or on the database that `DATABASE_URL` names.
+laravel-rust = { version = "0.4.0", default-features = false, features = ["database-sqlite", "database-postgres", "database-mysql"] }
+
+[package.metadata.docs.rs]
+features = ["database-sqlite"]
+
+# laravel-rust's library is `laravel`, by which cargo-machete finds it used.
+[package.metadata.cargo-machete.renamed]
+laravel-rust = "laravel"
+
+# Halogen 0.5.0-dev.0 is a commit between two releases, which crates.io doesn't have: the crate builds it from
+# its repository until it requires a release.
+[patch.crates-io]
+halogen = { git = "https://github.com/halogenhq/halogen", rev = "23faf053248de2a03f372db960ac5bf7c8de1b00" }
+halogen-react = { git = "https://github.com/halogenhq/halogen", rev = "23faf053248de2a03f372db960ac5bf7c8de1b00" }
