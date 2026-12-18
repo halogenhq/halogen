@@ -520,7 +520,7 @@ func readingTime(_ context.Context, query *model.Builder[models.Post], _ *models
 	return query
 }
 
-func readingTimeChips(input *ReadingTime) []*table.Indicator {
+func readingTimeChips(_ context.Context, input *ReadingTime) []*table.Indicator {
 	var chips []*table.Indicator
 	if input.Min != nil {
 		chips = append(chips, table.NewIndicator(fmt.Sprintf("Reads in %d min or more", *input.Min)).Removing(&input.Min))

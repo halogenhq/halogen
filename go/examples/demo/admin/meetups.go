@@ -359,7 +359,7 @@ func meetupTable(m *models.Meetup) *table.Table {
 		table.NewFormQueryFilter("near", nearForm).
 			Label("Near a place").
 			QueryFunc(near).
-			IndicatorsFunc(func(n *Near) []*table.Indicator {
+			IndicatorsFunc(func(_ context.Context, n *Near) []*table.Indicator {
 				return []*table.Indicator{table.NewIndicator(fmt.Sprintf("Within %d km of %v, %v", n.Km, n.Place.Lat, n.Place.Lng)).Removable()}
 			}),
 		topics().Filter[models.User]("topics").Label("Topics"),

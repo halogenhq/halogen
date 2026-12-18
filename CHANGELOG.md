@@ -123,6 +123,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- In Go, a callback that gives display text takes the request's context first, so that it can word the text in the request's language: a column's `TooltipFunc` and `DescriptionFunc`, a select's, a morph type's and a select filter's `OptionLabelFunc` and `OptionDescriptionFunc`, an action's `LabelFunc`, `ModalHeadingFunc` and `ModalDescriptionFunc`, a page's `HeadingFunc`, `SubheadingFunc` and `SubmitLabelFunc`, a record page's `HeadingFunc` and a filter's `IndicatorsFunc`. A function written without it takes `_ context.Context` first.
 - An action's key binding may not take `mod+j`, which opens the assistant, or `mod+b`, which shows or hides the sidebar, in either edition: the boot names them as it names `mod+k` and `?`.
 - A denial without a reason of its own, the frameworks' "This action is unauthorized.", reads as the catalog's `errors.descriptions.forbidden` on the error page and in a refused write's toast, which says "You don't have access to this page. Ask an admin if you need it." A policy's own message still shows.
 - A list's toolbar with nothing to show, no search, filters, sort or actions, takes no room above the table, where it left a gap of its height.
