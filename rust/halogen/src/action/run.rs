@@ -179,7 +179,8 @@ pub(crate) async fn validated<U: Send + Sync + 'static>(
         return Ok(Map::new());
     };
     let access = form.access(user).await?;
-    let (states, mut values) = form.resolve(Operation::Create, input, None, &access, &[])?;
+    let wording = crate::form::Wording::current().await;
+    let (states, mut values) = form.resolve(Operation::Create, input, None, &access, &[], &wording)?;
     let rules = laravel::validation::Rules::new();
     // The input is no record, so a `unique_in` check ignores none.
     let unique = crate::page::unique_in(form, None);

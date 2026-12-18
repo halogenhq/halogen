@@ -20,6 +20,7 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/internal/upload"
 	"halogenhq.dev/halogen/internal/validate"
@@ -661,8 +662,7 @@ func checkCurrentPasswords(ctx context.Context, fields []bind.Input, values map[
 			return err
 		}
 		if auth.CurrentPassword.Validate(ctx, validation.Field{Value: password}) != nil {
-			// Laravel for Go's wording of its own current password rule.
-			invalid.Add(field.Field.Column, "The password is incorrect.")
+			invalid.Add(field.Field.Column, messages.Message(ctx, "validation.current_password"))
 		}
 	}
 	if len(invalid) == 0 {

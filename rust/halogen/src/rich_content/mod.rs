@@ -163,7 +163,8 @@ impl<B: CustomBlock> BlockType for Block<B> {
         Box::pin(async move {
             let form = Self::form().await?;
             let access = FieldAccess::default();
-            let (states, mut values) = form.resolve(Operation::Create, values, None, &access, &[])?;
+            let wording = crate::form::Wording::current().await;
+            let (states, mut values) = form.resolve(Operation::Create, values, None, &access, &[], &wording)?;
             let rules = laravel::validation::Rules::new();
             let unique = |_| -> Rule { unreachable!("`Block::form` refuses a unique field") };
             form.validate_resolved(Operation::Create, &states, &mut values, &access, rules, unique)
