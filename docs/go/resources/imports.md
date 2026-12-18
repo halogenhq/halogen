@@ -86,11 +86,17 @@ The start's request may hold the import's `MaxBytes` and a mebibyte for its mapp
 
 ## Process rows durably
 
-Run [queue workers](../deployment/workers.md) and create the batch tables with `queue.CreateTables`. `laravel halogen:install --notifications` installs the database notifications, and `laravel halogen:install --imports` the receipt migration, beside the workflow tables.
+Run [queue workers](../deployment/workers.md) and create the job batch tables with `queue.CreateTables`. The panel's [database notifications](../notifications/database.md) come from the installer's `--notifications` flag, and the import's receipts from its `--imports` flag:
 
-The workflow groups 100 rows per chunk and ten chunks per batch by default. Each row that succeeds commits its `imported_rows` receipt with its write, so a retry skips the rows already committed. A failed row keeps its reason while the other rows continue.
+```shell
+laravel halogen:install --imports
+```
 
-Users can follow or cancel one active run per resource. Cancelling stops before the next chunk and keeps the writes already made. When a run fails, its user is told **Import stopped** and can [try it again](../deployment/workers.md#resume-a-stopped-import) from the notification or their queued runs. The [activity log](activity-log.md) keeps how each run ended, with the rows written and refused. `halogen:doctor` checks the receipt table and the workflow tables.
+It writes the `imported_rows` migration, and prints the line that adds the workflow tables' `workflow.CreateTables` to `All` unless `migrations.go` names it already. [Give imports their tables](../deployment/workers.md#give-imports-their-tables) shows both.
+
+A job writes a chunk of 100 rows unless `ChunkSize` sets another size, and the workflow waits for ten chunks at a time, as one batch. Each row that succeeds commits its `imported_rows` receipt with its write, so a retry skips the rows already committed. A failed row keeps its reason while the other rows continue.
+
+Each user runs one import into a list at a time, and can follow or cancel it. Cancelling stops before the next chunk and keeps the writes already made. When a run fails, its user is told **Import stopped** and can [try it again](../deployment/workers.md#resume-a-stopped-import) from the notification or their queued runs. The [activity log](activity-log.md) keeps how each run ended, with the rows written and refused. `halogen:doctor` checks the receipt table and the workflow tables.
 
 The workflow is named after the panel's user type, such as `halogen.import:models.User`, with the resource's slug in its `resource` attribute. Moving or renaming a resource leaves its runs in flight without it, so let them finish before you deploy such a change, or list them with `workflow:list` and cancel each with `workflow:cancel`.
 
