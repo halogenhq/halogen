@@ -267,5 +267,17 @@
     "staff.reading_time_help": "Counted from the content of their posts",
     "staff.posts_this_quarter": "Posts this quarter",
     "staff.fees_this_quarter": "Fees this quarter",
-    "staff.no_posts_this_quarter": "No posts this quarter yet"
+    "staff.no_posts_this_quarter": "No posts this quarter yet",
+    "profile.account": "Account",
+    "profile.current_password": "Current password",
+    "profile.current_password_hint": "Needed to change your email address.",
+    "profile.about_you": "About you",
+    "profile.portrait": "Portrait",
+    "profile.bio_help": "Printed under your articles.",
+    "profile.language": "Language",
+    "profile.saved": "Profile saved.",
+    "publications.tagline_help": "The line under the title on the website's masthead.",
+    "publications.accent": "Accent",
+    "publications.accent_help": "The title's accent on the website.",
+    "publications.saved": "Publication saved."
 }

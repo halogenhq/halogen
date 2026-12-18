@@ -266,5 +266,17 @@
     "staff.reading_time_help": "Tính từ nội dung các bài viết của họ",
     "staff.posts_this_quarter": "Bài viết quý này",
     "staff.fees_this_quarter": "Nhuận bút quý này",
-    "staff.no_posts_this_quarter": "Quý này chưa có bài viết nào"
+    "staff.no_posts_this_quarter": "Quý này chưa có bài viết nào",
+    "profile.account": "Tài khoản",
+    "profile.current_password": "Mật khẩu hiện tại",
+    "profile.current_password_hint": "Cần có để đổi địa chỉ email.",
+    "profile.about_you": "Về bạn",
+    "profile.portrait": "Ảnh chân dung",
+    "profile.bio_help": "In dưới các bài viết của bạn.",
+    "profile.language": "Ngôn ngữ",
+    "profile.saved": "Đã lưu hồ sơ.",
+    "publications.tagline_help": "Dòng dưới tên tạp chí trên đầu trang web.",
+    "publications.accent": "Màu nhấn",
+    "publications.accent_help": "Màu nhấn của tên tạp chí trên trang web.",
+    "publications.saved": "Đã lưu ấn phẩm."
 }

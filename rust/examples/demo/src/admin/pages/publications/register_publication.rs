@@ -4,6 +4,7 @@ use laravel::model::create;
 use laravel::validation::InvalidInput;
 use serde::{Deserialize, Serialize};
 
+use crate::admin::newsroom::Newsroom;
 use crate::models::{Publication, User};
 use crate::policies::PublicationPolicy;
 
@@ -32,7 +33,7 @@ impl halogen::Page for RegisterPublicationPage {
                 .unique_in(Publication::slug),
             TextInput::new(NewPublication::tagline)
                 .max_length(255)
-                .helper_text("The line under the title on the website's masthead."),
+                .helper_text(Newsroom::PublicationsTaglineHelp),
         ))
     }
 

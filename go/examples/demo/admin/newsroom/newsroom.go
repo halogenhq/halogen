@@ -97,4 +97,7 @@ var Words = i18n.NewCatalog[Key]("newsroom",
 	"staff.mfa_help", "staff.second_factor", "staff.beats", "staff.beats_help", "staff.posts", "staff.fees",
 	"staff.fees_help", "staff.average_reading_time", "staff.reading_time_help", "staff.posts_this_quarter",
 	"staff.fees_this_quarter", "staff.no_posts_this_quarter",
+	"profile.account", "profile.current_password", "profile.current_password_hint", "profile.about_you",
+	"profile.portrait", "profile.bio_help", "profile.language", "profile.saved",
+	"publications.tagline_help", "publications.accent", "publications.accent_help", "publications.saved",
 ).Messages("en", resources.NewsroomEn).Messages("vi", resources.NewsroomVi)

@@ -546,4 +546,28 @@ pub enum Newsroom {
     StaffFeesThisQuarter,
     #[key("staff.no_posts_this_quarter")]
     StaffNoPostsThisQuarter,
+    #[key("profile.account")]
+    ProfileAccount,
+    #[key("profile.current_password")]
+    ProfileCurrentPassword,
+    #[key("profile.current_password_hint")]
+    ProfileCurrentPasswordHint,
+    #[key("profile.about_you")]
+    ProfileAboutYou,
+    #[key("profile.portrait")]
+    ProfilePortrait,
+    #[key("profile.bio_help")]
+    ProfileBioHelp,
+    #[key("profile.language")]
+    ProfileLanguage,
+    #[key("profile.saved")]
+    ProfileSaved,
+    #[key("publications.tagline_help")]
+    PublicationsTaglineHelp,
+    #[key("publications.accent")]
+    PublicationsAccent,
+    #[key("publications.accent_help")]
+    PublicationsAccentHelp,
+    #[key("publications.saved")]
+    PublicationsSaved,
 }

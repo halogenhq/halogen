@@ -15,6 +15,7 @@ import (
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/tenancy"
 
+	"demo/admin/newsroom"
 	"demo/models"
 	"demo/policies"
 )
@@ -42,7 +43,7 @@ func RegisterPublication() *halogen.Page[NewPublication, models.User] {
 				form.NewTextInput(&p.Slug).Required().Rules(rule.AlphaDash).MaxLength(255).
 					UniqueIn(func(t *models.Publication) *string { return &t.Slug }),
 				form.NewTextInput(&p.Tagline).MaxLength(255).
-					HelperText("The line under the title on the website's masthead."),
+					HelperText(newsroom.Words.Label("publications.tagline_help")),
 			)
 		}).
 		SubmitFunc(func(ctx context.Context, user *models.User, data NewPublication) (*halogen.Notification, error) {
@@ -85,11 +86,11 @@ func EditPublicationProfile() *halogen.Page[PublicationProfile, models.User] {
 			return form.New(
 				form.NewTextInput(&p.Name).Required().MaxLength(255),
 				form.NewTextInput(&p.Tagline).MaxLength(255).
-					HelperText("The line under the title on the website's masthead."),
+					HelperText(newsroom.Words.Label("publications.tagline_help")),
 				form.NewFileUpload(&p.Logo).Image().Disk("public").Directory("publications").
 					Visibility(schema.FileVisibilityPublic).MaxSize(512),
-				form.NewColorPicker(&p.Color).Label("Accent").
-					HelperText("The title's accent on the website."),
+				form.NewColorPicker(&p.Color).Label(newsroom.Words.Label("publications.accent")).
+					HelperText(newsroom.Words.Label("publications.accent_help")),
 			)
 		}).
 		MountFunc(func(ctx context.Context, _ *models.User) (*PublicationProfile, error) {
@@ -108,7 +109,7 @@ func EditPublicationProfile() *halogen.Page[PublicationProfile, models.User] {
 			if err := model.Update(ctx, &publication, values); err != nil {
 				return nil, err
 			}
-			return halogen.NewNotification("Publication saved.").Status(schema.StatusSuccess), nil
+			return halogen.NewNotification(newsroom.Words.Label("publications.saved")).Status(schema.StatusSuccess), nil
 		})
 }
 
