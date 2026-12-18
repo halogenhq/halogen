@@ -333,7 +333,7 @@ Only a build with the `halogen_dev_mcp` tag has the command. The server lists no
 
 `halogen:prune`
 
-The command removes each listed panel's expired files and its stored records past their retention, at once. Each panel runs the same cleanup every hour on the application's schedule, so a deployment needs only the scheduler for it, and the command is for a cleanup on demand. An error stops the command, which names the panel and exits with `1`. One prune runs at a time on servers that share a cache store: another prints that the command is already running and exits with `0`.
+The command removes each listed panel's expired files and its stored records past their retention, at once. Each panel runs the same cleanup every hour on the application's schedule, so a deployment needs only the scheduler for it, and the command is for a cleanup on demand. A part that fails is reported with its panel's ID, the rest of every panel's cleanup still runs, and the command exits with `1`. An import's files stay while the record of its rows can't be removed, since the files are how the panel knows its imports. One prune runs at a time on servers that share a cache store: another prints that the command is already running and exits with `0`.
 
 ```shell
 laravel halogen:prune

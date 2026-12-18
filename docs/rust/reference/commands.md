@@ -282,7 +282,7 @@ Only a build with the `dev-mcp` feature has the command. The server lists no too
 
 ## Retention cleanup [#halogenprune]
 
-`halogen:prune` removes expired files and stored data across panels. It reports errors and continues the remaining cleanup. Any failure sets exit status `1`. One prune runs at a time on servers that share a cache store: another prints that the command is already running and exits with `0`.
+`halogen:prune` removes expired files and stored data across panels. A part that fails is reported, the rest of every panel's cleanup still runs, and the command exits with `1`. An import's files stay while the record of its rows can't be removed, since the files are how the panel knows its imports. One prune runs at a time on servers that share a cache store: another prints that the command is already running and exits with `0`.
 
 ```shell
 laravel halogen:prune
