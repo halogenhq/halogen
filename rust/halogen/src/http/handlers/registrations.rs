@@ -4,12 +4,12 @@ use laravel::hash::Password;
 use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 use laravel::rate_limit::{self, Limit};
-use laravel::validation::{InvalidInput, ValidationError};
+use laravel::validation::{InvalidInput, Rule, Rules, ValidationError};
 use serde_json::{Map, Value};
 
 use crate::auth::{AuthSlugs, NewAccount, Registration, RegistrationFields, confirmation, login_key, validate};
 use crate::events::{Registered, dispatch_reported, dispatch_security};
-use crate::form::{Form, FormSpec};
+use crate::form::{Form, FormSpec, Wording};
 use crate::http::handlers::auth::throttled;
 use crate::http::handlers::{dashboard, verification};
 use crate::icon_nodes;
@@ -29,10 +29,23 @@ pub(crate) fn routes<P: Registration, I: PanelId>(route: &mut Router, slugs: &Au
 }
 
 #[laravel::input]
-#[validate(anyone)]
+#[validate(anyone, rules = Self::rules)]
 pub(crate) struct NewPassword {
-    #[validate(required, password, confirmed)]
     password: Password,
+}
+
+impl NewPassword {
+    async fn rules(&self, _: &Request, rules: Rules) -> laravel::Result<Rules> {
+        let words = Wording::current().await;
+        Ok(rules.field(
+            "password",
+            [
+                words.rule("validation.required", Rule::required()),
+                Rule::password(),
+                words.rule("validation.confirmed", Rule::confirmed()),
+            ],
+        ))
+    }
 }
 
 pub(crate) async fn create<P: Registration, I: PanelId>(panel: Inject<Panel<P::User, I>>) -> Page {

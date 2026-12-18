@@ -1,5 +1,7 @@
 use std::sync::{Arc, LazyLock};
 
+use laravel::validation::Rule;
+
 use super::RuleKind;
 use crate::i18n::{self, Translator};
 
@@ -34,6 +36,11 @@ impl Wording {
 
     pub(crate) fn message(&self, key: &str) -> String {
         self.translator.message(&self.locale, key).to_owned()
+    }
+
+    /// `rule`, whose failure reads `key`'s message.
+    pub(crate) fn rule(&self, key: &str, rule: Rule) -> Rule {
+        rule.message(self.message(key))
     }
 
     /// The form of `key`'s counted message that the locale's plural rules give `count`.

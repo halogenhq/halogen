@@ -300,19 +300,22 @@ impl FileRules {
         }
     }
 
-    pub(crate) fn rules(&self) -> Vec<Rule> {
+    pub(crate) fn rules(&self, wording: &Wording) -> Vec<Rule> {
         let mut rules = Vec::new();
         if self.image {
-            rules.push(Rule::image());
+            rules.push(wording.rule("validation.image", Rule::image()));
         }
         if !self.accepted_file_types.is_empty() {
-            rules.push(Rule::mimes(self.accepted_file_types.iter().cloned()));
+            rules.push(wording.rule(
+                "validation.mimes",
+                Rule::mimes(self.accepted_file_types.iter().cloned()),
+            ));
         }
         if let Some(min) = self.min_size {
-            rules.push(Rule::min_kilobytes(min as usize));
+            rules.push(wording.rule("validation.min.file", Rule::min_kilobytes(min as usize)));
         }
         if let Some(max) = self.max_size {
-            rules.push(Rule::max_kilobytes(max as usize));
+            rules.push(wording.rule("validation.max.file", Rule::max_kilobytes(max as usize)));
         }
         if let Some(shape) = self.shape() {
             rules.push(Rule::custom(shape));
@@ -1789,7 +1792,7 @@ mod tests {
 
     #[test]
     fn the_rules_check_each_upload() {
-        assert!(FileRules::default().rules().is_empty());
+        assert!(FileRules::default().rules(&Wording::english()).is_empty());
         let rules = FileRules {
             image: true,
             accepted_file_types: vec!["image/png".into()],
@@ -1799,7 +1802,7 @@ mod tests {
             aspect_ratio: None,
             label: None,
         };
-        assert_eq!(rules.rules().len(), 5);
+        assert_eq!(rules.rules(&Wording::english()).len(), 5);
     }
 
     fn png(width: u32, height: u32) -> Vec<u8> {

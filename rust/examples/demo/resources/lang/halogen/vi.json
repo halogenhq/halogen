@@ -1269,5 +1269,11 @@
     "validation.relative.today": "hôm nay",
     "validation.current_password": "Mật khẩu không đúng.",
     "validation.max_blocks.other": "Trường :attribute chỉ chứa tối đa :max khối :label.",
-    "validation.record": "Bản ghi đã chọn không hợp lệ."
+    "validation.record": "Bản ghi đã chọn không hợp lệ.",
+    "validation.extensions": "Trường :attribute phải có một trong các phần mở rộng sau: :values.",
+    "validation.password.letters": "Trường :attribute phải chứa ít nhất một chữ cái.",
+    "validation.password.mixed": "Trường :attribute phải chứa ít nhất một chữ hoa và một chữ thường.",
+    "validation.password.numbers": "Trường :attribute phải chứa ít nhất một chữ số.",
+    "validation.password.symbols": "Trường :attribute phải chứa ít nhất một ký hiệu.",
+    "validation.item": "Mục :position của trường :attribute không hợp lệ."
 }

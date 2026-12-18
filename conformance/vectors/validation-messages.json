@@ -1,5 +1,5 @@
 {
-    "description": "The keys of core's catalog that word the validation messages of a form's fields. `rules` gives each rule that a field applies the key that words its message, by the rule's name in Laravel and, for a rule that counts, the kind of value: `string`, `numeric`, `array` or `file`. The key's English is the framework's own message for the rule, word for word, and each backend reads the key in the request's locale unless the field gives the rule a message of its own. `own` are the keys of the messages that Halogen's own rules give.",
+    "description": "The keys of core's catalog that word the validation messages of Halogen: a form's fields and the endpoints of its own, such as the login, a saved view or a discussion's message. `rules` gives each framework rule the key that words its message, by the rule's name in Laravel and, for a rule that counts, the kind of value: `string`, `numeric`, `array` or `file`. The key's English is the framework's own message for the rule, word for word, and each backend reads the key in the request's locale unless the field gives the rule a message of its own. `own` are the keys of the messages that Halogen's own rules give.",
     "rules": [
         { "rule": "required", "key": "validation.required" },
         { "rule": "required_with", "key": "validation.required_with" },
@@ -65,11 +65,16 @@
         { "rule": "list", "key": "validation.list" },
         { "rule": "date_format", "key": "validation.date_format" },
         { "rule": "boolean", "key": "validation.boolean" },
-        { "rule": "file", "key": "validation.file" }
+        { "rule": "file", "key": "validation.file" },
+        { "rule": "extensions", "key": "validation.extensions" },
+        { "rule": "current_password", "key": "validation.current_password" },
+        { "rule": "password.letters", "key": "validation.password.letters" },
+        { "rule": "password.mixed", "key": "validation.password.mixed" },
+        { "rule": "password.numbers", "key": "validation.password.numbers" },
+        { "rule": "password.symbols", "key": "validation.password.symbols" }
     ],
     "own": [
         "validation.color",
-        "validation.current_password",
         "validation.date_pickable",
         "validation.dimensions.max_height",
         "validation.dimensions.max_width",
@@ -77,6 +82,7 @@
         "validation.dimensions.min_width",
         "validation.dimensions.ratio",
         "validation.invalid",
+        "validation.item",
         "validation.max_blocks",
         "validation.range_order",
         "validation.range_within",

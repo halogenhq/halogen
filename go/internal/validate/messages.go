@@ -77,6 +77,12 @@ var ruleKeys = map[string]string{
 	"date_format":       "validation.date_format",
 	"boolean":           "validation.boolean",
 	"file":              "validation.file",
+	"extensions":        "validation.extensions",
+	"current_password":  "validation.current_password",
+	"password.letters":  "validation.password.letters",
+	"password.mixed":    "validation.password.mixed",
+	"password.numbers":  "validation.password.numbers",
+	"password.symbols":  "validation.password.symbols",
 }
 
 // frameworkMessage returns the message of the framework's rule that failed

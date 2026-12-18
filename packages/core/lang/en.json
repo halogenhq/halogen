@@ -1306,5 +1306,11 @@
     "validation.current_password": "The password is incorrect.",
     "validation.max_blocks.one": "The :attribute field holds at most :max :label block.",
     "validation.max_blocks.other": "The :attribute field holds at most :max :label blocks.",
-    "validation.record": "The selected record is invalid."
+    "validation.record": "The selected record is invalid.",
+    "validation.extensions": "The :attribute field must have one of the following extensions: :values.",
+    "validation.password.letters": "The :attribute field must contain at least one letter.",
+    "validation.password.mixed": "The :attribute field must contain at least one uppercase and one lowercase letter.",
+    "validation.password.numbers": "The :attribute field must contain at least one number.",
+    "validation.password.symbols": "The :attribute field must contain at least one symbol.",
+    "validation.item": "Item :position of the :attribute field is invalid."
 }
