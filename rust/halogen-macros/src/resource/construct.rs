@@ -274,6 +274,7 @@ pub(super) fn facts(parts: &FactParts) -> TokenStream {
         parent,
         active_icon,
         should_register,
+        has_badge,
         ..
     } = navigation;
     let is_resource = manager.is_none();
@@ -320,6 +321,7 @@ pub(super) fn facts(parts: &FactParts) -> TokenStream {
                 parent_item: #parent,
                 active_icon: #active_icon,
                 should_register: #should_register,
+                badge: #has_badge,
             },
             cluster: #cluster,
             is_simple: #is_simple,

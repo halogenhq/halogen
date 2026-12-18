@@ -27,6 +27,7 @@ pub(super) struct Navigation {
     pub(super) parent: TokenStream,
     pub(super) active_icon: TokenStream,
     pub(super) should_register: bool,
+    pub(super) has_badge: bool,
     // It may count records, so it may be `async` and the sidebar loads it after the page.
     pub(super) badge: TokenStream,
 }
@@ -42,7 +43,9 @@ impl Navigation {
         };
         // The badge may count records; the sidebar loads it after the page. A relation manager has no
         // item in the sidebar, and its trait no `navigation_badge`.
-        let navigation_badge = match declaration.function("navigation_badge").filter(|_| manager.is_none()) {
+        let declared_badge = declaration.function("navigation_badge").filter(|_| manager.is_none());
+        let has_badge = declared_badge.is_some();
+        let navigation_badge = match declared_badge {
             // A nested resource's badge counts under the parent record that binds it, and shows nothing
             // while no record binds it.
             Some(badge) if args.parent.is_some() => {
@@ -86,6 +89,7 @@ impl Navigation {
             parent: parent(args.navigation_parent_item.as_ref()),
             active_icon: icon(args.navigation_active_icon.as_ref()),
             should_register: args.navigation,
+            has_badge,
             badge: navigation_badge,
         })
     }

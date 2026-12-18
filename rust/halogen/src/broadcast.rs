@@ -16,12 +16,16 @@
 //! | `halogen.{panel}.{resource}` | A user whom the resource's policy lets `view_any` |
 //! | `halogen.{panel}.{resource}.{key}` | A user who may open the record's View page or edit it |
 //! | `halogen-user.{key}` | The user whose key it is, for their notifications |
+//! | `halogen-navigation.{panel}` | Anyone whom the panel admits, whose browser reloads its badges on `halogen.navigation-badges` |
 //! | A channel of the host's that a list follows ([`LiveEvent`]) | A user whom the policy of a resource whose list follows it lets `view_any` |
 //!
 //! The record's channel is also a presence channel, `presence-halogen.{panel}.{resource}.{key}`,
 //! which the same users join from the record's edit page, as the [`PresenceMember`] that the others
 //! see, and on which each form tells the others the field its user is in
-//! ([`FieldFocus`](crate::schema::props::FieldFocus)). `{panel}` is the panel's path without its
+//! ([`FieldFocus`](crate::schema::props::FieldFocus)). A write of a resource that has a navigation
+//! badge also tells the panel's navigation channel, with nothing in it, so that each browser reloads
+//! its badges under its own user's checks however many badges it shows, and one authorization
+//! serves them all. `{panel}` is the panel's path without its
 //! slashes, as `admin`, after its domain when it has one, as `write.example.com;admin`, so that two
 //! panels on two hosts that share a path broadcast apart, followed in a panel with tenants by the
 //! segment of the tenant that the write was under, its slug in the panel's URLs, as `admin.forge`,
@@ -43,7 +47,7 @@ use laravel::event::Event;
 use laravel::inertia::{self, LiveChannel, LiveListener, Prop};
 use laravel::prelude::*;
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
+use serde_json::{Value, json};
 
 use crate::events::{ActionRan, BulkActionRan, RecordCreated, RecordDeleted, RecordUpdated};
 use crate::macro_support::enqueue;
@@ -53,6 +57,8 @@ use crate::tenancy::Segments;
 use crate::{Panel, PanelId, PanelUser, Resource, schema};
 
 pub(crate) const NOTIFICATION_EVENT: &str = "halogen.notification";
+
+const NAVIGATION_EVENT: &str = "halogen.navigation-badges";
 
 // A bulk action's burst refreshes the list once.
 const RECORDS_THROTTLE: std::time::Duration = std::time::Duration::from_secs(2);
@@ -120,35 +126,52 @@ impl RecordsChanged {
     }
 }
 
+// What a run wrote: the records, and the panel and tenant whose navigation it tells when one had a badge.
+#[derive(Default)]
+struct Written {
+    changes: Vec<RecordsChanged>,
+    badges: Option<Navigation>,
+}
+
+#[derive(Clone)]
+struct Navigation {
+    panel: String,
+    tenant: Option<String>,
+}
+
 // The listeners of a write run in a task of their own once it commits, under the context of the request or the job.
-type Gathering = Arc<Mutex<Option<Vec<RecordsChanged>>>>;
+type Gathering = Arc<Mutex<Option<Written>>>;
 
 #[laravel::once]
 async fn gathering() -> Gathering {
     Gathering::default()
 }
 
-fn changes_of(gathering: &Gathering) -> MutexGuard<'_, Option<Vec<RecordsChanged>>> {
+fn written_of(gathering: &Gathering) -> MutexGuard<'_, Option<Written>> {
     gathering.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 struct OpenGathering(Gathering);
 
 impl OpenGathering {
-    fn end(&self) -> Vec<RecordsChanged> {
-        events_of(changes_of(&self.0).take().unwrap_or_default())
+    fn end(&self) -> Written {
+        let written = written_of(&self.0).take().unwrap_or_default();
+        Written {
+            changes: events_of(written.changes),
+            badges: written.badges,
+        }
     }
 }
 
 // A browser that leaves drops the run halfway, whose writes until then are told too.
 impl Drop for OpenGathering {
     fn drop(&mut self) {
-        let events = self.end();
-        if events.is_empty() || Context::current().is_none() {
+        let written = self.end();
+        if written.changes.is_empty() || Context::current().is_none() {
             return;
         }
         if let Err(error) = laravel::task::background(async move {
-            send(events).await;
+            send(written).await;
             Ok(())
         }) {
             laravel::report(error);
@@ -159,10 +182,10 @@ impl Drop for OpenGathering {
 /// Runs `run`, whose writes the other browsers hear of together once it ends, even when it fails halfway.
 pub(crate) async fn gathered<T>(run: impl Future<Output = T>) -> T {
     let gathering = gathering().await;
-    if changes_of(&gathering).is_some() {
+    if written_of(&gathering).is_some() {
         return run.await;
     }
-    *changes_of(&gathering) = Some(Vec::new());
+    *written_of(&gathering) = Some(Written::default());
     let gathering = OpenGathering(gathering);
     let ran = run.await;
     // In a task, which goes on when the browser leaves meanwhile.
@@ -211,9 +234,17 @@ fn events_of(changes: Vec<RecordsChanged>) -> Vec<RecordsChanged> {
 }
 
 // A broadcast that fails is reported, and the writes, which committed, stand.
-async fn send(events: Vec<RecordsChanged>) {
-    for event in events {
+async fn send(written: Written) {
+    for event in written.changes {
         if let Err(error) = enqueue(broadcast::event(event).to_others()).await {
+            laravel::report(error);
+        }
+    }
+    if let Some(Navigation { panel, tenant }) = written.badges {
+        let told = broadcast::private(navigation_channel(&panel, tenant.as_deref()))
+            .send(NAVIGATION_EVENT, json!({}))
+            .to_others();
+        if let Err(error) = enqueue(told).await {
             laravel::report(error);
         }
     }
@@ -232,6 +263,10 @@ pub(crate) fn record_channel(path: &str, tenant: Option<&str>, slug: &str, key: 
 
 pub(crate) fn user_channel(key: &Value) -> String {
     format!("halogen-user.{}", key_text(key))
+}
+
+pub(crate) fn navigation_channel(path: &str, tenant: Option<&str>) -> String {
+    format!("halogen-navigation.{}", panel_segment(path, tenant))
 }
 
 pub(crate) fn panel_segment(path: &str, tenant: Option<&str>) -> String {
@@ -341,10 +376,27 @@ pub(crate) fn resource_listeners<U>(
     resource: &dyn Resource<U>,
 ) -> laravel::Result<Vec<LiveListener>> {
     let mut listeners = records_listeners(path, tenant, resource.identity().slug())?;
+    listeners.extend(host_listeners(tenant, resource)?);
+    Ok(listeners)
+}
+
+// The host's events that the resource's list follows, on the host's channels.
+pub(crate) fn host_listeners<U>(
+    tenant: Option<&str>,
+    resource: &dyn Resource<U>,
+) -> laravel::Result<Vec<LiveListener>> {
+    let mut listeners = Vec::new();
     for event in resource.schema().live_events() {
         listeners.extend(event.listeners(tenant)?);
     }
     Ok(listeners)
+}
+
+pub(crate) fn navigation_listener(path: &str, tenant: Option<&str>) -> LiveListener {
+    LiveListener::new(
+        LiveChannel::private(navigation_channel(path, tenant)),
+        [NAVIGATION_EVENT],
+    )
 }
 
 pub(crate) fn live(prop: Prop, listeners: &[LiveListener]) -> Prop {
@@ -372,13 +424,23 @@ pub(crate) fn edit_record<U>(panel: &AnyPanel<U>, slug: &str, key: &Value, recor
 
 // The writes that the panel itself made, not those of another panel at the same path on another host.
 pub(crate) fn listen<U>(app: &mut Registrar, panel: &AnyPanel<U>) {
-    let panel: Arc<(String, String, String)> = Arc::new((panel.path.to_string(), panel.name(), panel.channel_path()));
+    // The resources whose writes the navigation's badges count, as the badges' own listeners find them.
+    let badged: HashSet<String> = panel
+        .resources
+        .iter()
+        .filter(|resource| {
+            resource.navigation().should_register_navigation() && resource.navigation().has_navigation_badge()
+        })
+        .map(|resource| resource.identity().slug().to_owned())
+        .collect();
+    let panel: Arc<(String, String, String, HashSet<String>)> =
+        Arc::new((panel.path.to_string(), panel.name(), panel.channel_path(), badged));
     macro_rules! announce {
         ($($event:ty => $deleted:literal),*) => {
             $({
                 let panel = Arc::clone(&panel);
                 app.events().listen(move |event: Event<$event>| {
-                    let (path, name, channel_path) = &*panel;
+                    let (path, name, channel_path, badged) = &*panel;
                     let is_own = event.panel == *path
                         && crate::panel::current_name().is_some_and(|current| current == *name);
                     let changed = is_own.then(|| RecordsChanged {
@@ -389,7 +451,8 @@ pub(crate) fn listen<U>(app: &mut Registrar, panel: &AnyPanel<U>) {
                         actor: event.actor.clone(),
                         deleted: $deleted,
                     });
-                    announce(changed)
+                    let badges = badged.contains(&event.resource);
+                    announce(changed, badges)
                 });
             })*
         };
@@ -403,16 +466,25 @@ pub(crate) fn listen<U>(app: &mut Registrar, panel: &AnyPanel<U>) {
     );
 }
 
-async fn announce(changed: Option<RecordsChanged>) {
+async fn announce(changed: Option<RecordsChanged>, badges: bool) {
     let Some(changed) = changed else {
         return;
     };
+    let badges = badges.then(|| Navigation {
+        panel: changed.panel.clone(),
+        tenant: changed.tenant.clone(),
+    });
     let gathering = gathering().await;
-    if let Some(changes) = &mut *changes_of(&gathering) {
-        gather(changes, changed);
+    if let Some(written) = &mut *written_of(&gathering) {
+        gather(&mut written.changes, changed);
+        written.badges = written.badges.take().or(badges);
         return;
     }
-    send(vec![changed]).await;
+    send(Written {
+        changes: vec![changed],
+        badges,
+    })
+    .await;
 }
 
 pub(crate) fn channels<U: PanelUser, I: PanelId>(panel: &Panel<U, I>) -> Channels {
@@ -423,6 +495,10 @@ pub(crate) fn channels<U: PanelUser, I: PanelId>(panel: &Panel<U, I>) -> Channel
     channels.private(&format!("{prefix}.{{resource}}.{{key}}"), record_channel_access::<U, I>);
     channels.presence(&format!("{prefix}.{{resource}}.{{key}}"), record_presence::<U, I>);
     channels.private("halogen-user.{user}", user_channel_access::<U>);
+    channels.private(
+        &navigation_channel(&panel.channel_path(), tenant),
+        navigation_channel_access::<U>,
+    );
     channels.private(
         &crate::collaboration::sync::channel(&panel.channel_path(), tenant, "{resource}", "{key}", "{field}"),
         crate::collaboration::sync::channel_access::<U, I>,
@@ -551,6 +627,15 @@ async fn may_open<U: PanelUser>(panel: &AnyPanel<U>, user: &U, resource: &str, k
     Ok(false)
 }
 
+// The endpoint admits the panel's users alone, under a tenant its members alone, and each badge counts under its user's
+// checks when the browser reloads them.
+async fn navigation_channel_access<U: PanelUser>(
+    Authenticated(_): Authenticated<U>,
+    Params(tenant): Params<ChannelTenant>,
+) -> laravel::Result<bool> {
+    Ok(tenant.is_current())
+}
+
 async fn user_channel_access<U: PanelUser>(
     Authenticated(user): Authenticated<U>,
     Params(key): Params<String>,
@@ -646,6 +731,12 @@ mod tests {
             "a channel holds no space"
         );
         assert_eq!(user_channel(&json!(42)), "halogen-user.42");
+        assert_eq!(navigation_channel("/admin", None), "halogen-navigation.admin");
+        assert_eq!(
+            navigation_channel("/admin", Some("forge")),
+            "halogen-navigation.admin.forge"
+        );
+        assert_eq!(navigation_channel("/", None), "halogen-navigation.root");
         assert_eq!(
             record_channel("write.example.com/admin", None, "posts", &json!(7)).as_deref(),
             Some("halogen.write.example.com;admin.posts.7"),
@@ -780,6 +871,10 @@ mod tests {
         events.iter().map(|event| event.payload["keys"].clone()).collect()
     }
 
+    fn navigation_told(sent: &BroadcastFake) -> usize {
+        sent.broadcast_named(NAVIGATION_EVENT).len()
+    }
+
     fn application() -> laravel::Application {
         laravel::Application::configure()
             .for_testing(env!("CARGO_MANIFEST_DIR"))
@@ -789,7 +884,7 @@ mod tests {
     #[laravel::test(app = application)]
     async fn a_run_tells_of_its_writes_once_it_ends_and_a_single_write_at_once(_app: laravel::Application) {
         let sent = broadcast::fake();
-        let write = |key: i64| announce(Some(writes("posts", false, [json!(key)])));
+        let write = |key: i64| announce(Some(writes("posts", false, [json!(key)])), true);
         gathered(async {
             write(1).await;
             gathered(write(2)).await;
@@ -797,15 +892,30 @@ mod tests {
         })
         .await;
         assert_eq!(told(&sent), [json!([1, 2])]);
+        assert_eq!(navigation_told(&sent), 1, "the navigation hears of the run once");
         write(3).await;
         assert_eq!(told(&sent), [json!([1, 2]), json!([3])]);
+        assert_eq!(navigation_told(&sent), 2);
+    }
+
+    #[laravel::test(app = application)]
+    async fn the_navigation_hears_of_the_writes_of_a_resource_with_a_badge_alone(_app: laravel::Application) {
+        let sent = broadcast::fake();
+        announce(Some(writes("posts", false, [json!(1)])), false).await;
+        assert_eq!(navigation_told(&sent), 0);
+        let mut counted = writes("comments", false, [json!(2)]);
+        counted.tenant = Some("forge".into());
+        announce(Some(counted), true).await;
+        let told = sent.broadcast_named(NAVIGATION_EVENT);
+        assert_eq!(told[0].payload, json!({}), "it names no resource, record or writer");
+        assert_eq!(told[0].channels, ["private-halogen-navigation.admin.forge"]);
     }
 
     #[laravel::test(app = application)]
     async fn a_run_that_its_browser_left_tells_of_what_it_wrote(_app: laravel::Application) {
         let sent = broadcast::fake();
         let run = gathered(async {
-            announce(Some(writes("posts", false, [json!(1)]))).await;
+            announce(Some(writes("posts", false, [json!(1)])), true).await;
             std::future::pending::<()>().await;
         });
         tokio::time::timeout(Duration::from_millis(10), run)

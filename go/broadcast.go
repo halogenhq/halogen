@@ -32,6 +32,9 @@ const recordsThrottle = 2 * time.Second
 
 const channelTenant = "{tenant}"
 
+// The browsers reload their navigation's badges on it, each under its user's checks.
+const navigationEvent = "halogen.navigation-badges"
+
 const (
 	eventRecords = 100
 	// Reverb refuses a request over 10,000 bytes, which holds each record's channel and its key.
@@ -59,7 +62,10 @@ type panelBroadcasting struct {
 // the tab that wrote them, through the application's default broadcast
 // connection, Reverb's in production. Each page reloads what it shows under
 // its user's own query scope and policy, so the broadcast carries IDs alone.
-// The panel authorizes its private and presence channels at
+// A write of a resource that has a navigation badge also tells the panel's
+// navigation channel, halogen-navigation.{panel}, with nothing in it: every
+// badge of a page follows that one channel, and the page reloads them all
+// under its user's own checks. The panel authorizes its private and presence channels at
 // POST {path}/broadcasting/auth, and under a tenant at
 // POST {path}/{tenant}/broadcasting/auth, behind its own middleware, and
 // adds the Reverb server's origin to its Content Security Policy's
@@ -267,11 +273,27 @@ func (p *panel) announce(ctx context.Context, resource string, key any, actor st
 	if tenant, ok := tenantOf(ctx); ok {
 		changed.Tenant = &tenant.Segment
 	}
-	if run, ok := ctx.Value(gatheringKey{}).(*gathering); !ok || !run.add(changed) {
-		sendChanged(ctx, changed)
+	badges := p.countsInNavigation(resource)
+	if run, ok := ctx.Value(gatheringKey{}).(*gathering); ok && run.add(changed, badges) {
+		return nil
+	}
+	sendChanged(ctx, changed)
+	if badges {
+		sendNavigation(ctx, changed)
 	}
 
 	return nil
+}
+
+// Whether the resource's records count in a badge of the navigation, as liveBadges follows them.
+func (p *panel) countsInNavigation(slug string) bool {
+	for _, resource := range p.resources {
+		if resource.Labels().Slug == slug {
+			return resource.hasNavigationBadge() && !resource.navigationPlace().Without && !resource.isNested()
+		}
+	}
+
+	return false
 }
 
 // A broadcast that fails is reported, and the writes, which committed, stand.
@@ -281,12 +303,39 @@ func sendChanged(ctx context.Context, changed RecordsChanged) {
 	}
 }
 
+// It names nothing, so that a user who can't see the resource learns no more than that a badge may have changed.
+func sendNavigation(ctx context.Context, changed RecordsChanged) {
+	channel := broadcast.Private(navigationChannel(changed.Panel, optional.Value(changed.Tenant)))
+	if err := broadcast.Send(broadcast.ToOthers(ctx), channel, navigationEvent, map[string]any{}); err != nil {
+		laravel.Report(ctx, err)
+	}
+}
+
+// navigationChannel is halogen-navigation.admin, or halogen-navigation.admin.forge under a tenant.
+func navigationChannel(path, tenant string) string {
+	return "halogen-navigation." + panelSegment(path, tenant)
+}
+
+type navigationBroadcast struct{}
+
+// BroadcastOn returns no channel: the live prop names the panel's navigation channel.
+func (navigationBroadcast) BroadcastOn() []broadcast.Channel {
+	return nil
+}
+
+// BroadcastAs returns the name that the event arrives under.
+func (navigationBroadcast) BroadcastAs() string {
+	return navigationEvent
+}
+
 type gatheringKey struct{}
 
 type gathering struct {
 	mu      sync.Mutex
 	changes []RecordsChanged
-	ended   bool
+	// Whether a write was of a resource that has a navigation badge.
+	badges bool
+	ended  bool
 }
 
 // The writes under the returned context are broadcast together by the returned function, which the run's caller defers.
@@ -298,19 +347,25 @@ func gather(ctx context.Context) (context.Context, func()) {
 
 	return context.WithValue(ctx, gatheringKey{}, run), func() {
 		// What a run wrote before its browser left is told too.
-		for _, event := range eventsOf(run.end()) {
-			sendChanged(context.WithoutCancel(ctx), event)
+		ctx := context.WithoutCancel(ctx)
+		changes, badges := run.end()
+		for _, event := range eventsOf(changes) {
+			sendChanged(ctx, event)
+		}
+		if badges && len(changes) > 0 {
+			sendNavigation(ctx, changes[0])
 		}
 	}
 }
 
 // False once the run has ended. A run is one user's, under one panel and tenant.
-func (g *gathering) add(changed RecordsChanged) bool {
+func (g *gathering) add(changed RecordsChanged, badges bool) bool {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	if g.ended {
 		return false
 	}
+	g.badges = g.badges || badges
 	for i := range g.changes {
 		if g.changes[i].Resource == changed.Resource && g.changes[i].Deleted == changed.Deleted {
 			g.changes[i].Keys = append(g.changes[i].Keys, changed.Keys...)
@@ -322,12 +377,12 @@ func (g *gathering) add(changed RecordsChanged) bool {
 	return true
 }
 
-func (g *gathering) end() []RecordsChanged {
+func (g *gathering) end() ([]RecordsChanged, bool) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	g.ended = true
 
-	return g.changes
+	return g.changes, g.badges
 }
 
 // Each record is in one event: in a delete's, rather than that of the action that deleted it.
@@ -402,6 +457,14 @@ func (p *panel) listenersAt(ctx context.Context, resource *resource, slug string
 	}
 	tenant, _ := tenantOf(ctx)
 	listeners := []liveListener{{broadcast.Private(resourceChannel(p.channelPath(), tenant.Segment, slug)), RecordsChanged{}}}
+
+	return append(listeners, hostListeners(ctx, resource)...)
+}
+
+// The host's events that the resource's list follows, on the host's channels.
+func hostListeners(ctx context.Context, resource *resource) []liveListener {
+	tenant, _ := tenantOf(ctx)
+	var listeners []liveListener
 	for _, followed := range resource.liveEvents() {
 		channel := strings.ReplaceAll(followed.Channel, channelTenant, tenant.Segment)
 		listeners = append(listeners, liveListener{broadcast.Private(channel), followed.Event})
@@ -446,10 +509,13 @@ func (p *panel) liveRecord(ctx context.Context, resource *resource, record any, 
 	return prop.LiveOn(broadcast.Private(channel), RecordsChanged{}), channel, nil
 }
 
+// Every badge follows the panel's navigation channel, which one authorization opens however many there are, and the
+// host's channels of the resources' lists.
 func (p *panel) liveBadges(ctx context.Context, prop *inertia.Prop) (*inertia.Prop, error) {
 	if !p.broadcasting.isConnected() {
 		return prop, nil
 	}
+	tenant, _ := tenantOf(ctx)
 	var listeners []liveListener
 	for _, resource := range p.resources {
 		if !resource.hasNavigationBadge() || resource.navigationPlace().Without || resource.isNested() {
@@ -459,9 +525,13 @@ func (p *panel) liveBadges(ctx context.Context, prop *inertia.Prop) (*inertia.Pr
 		if err != nil {
 			return nil, err
 		}
-		if allowed {
-			listeners = append(listeners, p.resourceListeners(ctx, resource)...)
+		if !allowed {
+			continue
 		}
+		if len(listeners) == 0 {
+			listeners = append(listeners, liveListener{broadcast.Private(navigationChannel(p.channelPath(), tenant.Segment)), navigationBroadcast{}})
+		}
+		listeners = append(listeners, hostListeners(ctx, resource)...)
 	}
 	if len(listeners) == 0 {
 		return prop, nil
@@ -575,6 +645,10 @@ func (p *panel) channels() *routing.Channels {
 	})
 	p.users.Private(channels, "halogen-user.{user}", func(r *web.Request, user auth.Authenticatable) (bool, error) {
 		return user.AuthIdentifier() == r.PathValue("user"), nil
+	})
+	// The endpoint admits the panel's users alone, under a tenant its members alone.
+	p.users.Private(channels, navigationChannel(p.channelPath(), tenant), func(r *web.Request, _ auth.Authenticatable) (bool, error) {
+		return isCurrentTenant(r), nil
 	})
 	p.users.Private(channels, collaborationChannel(p.channelPath(), tenant, "{resource}", "{key}", "{field}"), func(r *web.Request, _ auth.Authenticatable) (bool, error) {
 		return p.mayJoinChannel(r)
