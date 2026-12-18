@@ -19,7 +19,7 @@
             "response": {
                 "status": 422,
                 "headers": { "precognition": "true" },
-                "json": { "message": "$any", "errors": { "speakers.1.name": ["The tên field is required."] } }
+                "json": { "message": "$any", "errors": { "speakers.1.name": ["Trường tên là bắt buộc."] } }
             }
         },
         {

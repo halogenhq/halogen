@@ -33,14 +33,14 @@ Register the store with `conversations::<Conversation>()`, then the assistant. T
 ::include[../../../rust/examples/shop/docs/integrations/src/assistant.rs#integrations/assistant/turn-on]{meta='title="src/admin/mod.rs"'}
 
 - `description` is the line under an empty conversation's heading.
-- `suggestions` are the questions that an empty conversation offers to start with, six at most. More fail the boot.
-- `suggestions_with` takes a closure over the user in their place, such as one that offers each role the questions that it may run. The first six show.
+- `suggestions` are the questions that an empty conversation offers to start with, four at most. More fail the boot.
+- `suggestions_with` takes a closure over the user in their place, such as one that offers each role the questions that it may run. The first four show.
 - `instructions` tell the model how your application works, after Halogen's own. A tool's result stays data, whatever they say.
 - `key_bindings` sets the keys that open the assistant, in place of `mod+j`.
 
 Only the host turns the assistant on: a plugin that calls `assistant` fails the boot.
 
-The assistant stays off until a [provider](providers.md) serves it: `AI_PROVIDER` in `.env` with its key, or one that `provider` or `provider_with` sets in code. A provider that `AI_PROVIDER` names without its key or model keeps the assistant off, and `halogen:doctor` reports it. With a provider, the top bar shows the assistant's button. `Cmd+J` or `Ctrl+J`, or **Ask the assistant** in the command palette, opens the side panel, which stays open from page to page.
+The assistant stays off until a [provider](providers.md) serves it: `AI_PROVIDER` in `.env` with its key, or one that `provider` or `provider_with` sets in code. A provider that `AI_PROVIDER` names without its key or model keeps the assistant off, and `halogen:doctor` reports it. With a provider, the top bar shows the assistant's button. `Cmd+J` or `Ctrl+J`, or **Ask the assistant** in the command palette, opens the side panel. From the sidebar's breakpoint up, it docks beside the page and stays open from page to page. Below it, it covers the page and closes as a link brings another page, and opening it again shows the same conversation.
 
 ## Choose who opens it
 
@@ -60,7 +60,7 @@ It has three tools of its own:
 - `suggest-edits` suggests values for a shared form.
 - `show-screen` answers with a screen of tables, figures and charts, which [Save and share the assistant's screens](screens.md) covers.
 
-Each call shows in the conversation as a line that says what it did, with the records that it read or wrote. The line opens to show the call's input and what went to the provider.
+Each call shows in the conversation as a line that says what it did, such as “Read 12 orders”, with the records that it read or wrote. The line opens to show the call's arguments by name, then as JSON, and what went to the provider.
 
 `action::<A>()` lets the assistant propose an action that the panel adds with `Panel::action` or that a page's header holds, under that page's access check and the action's own. The panel fails to boot when nothing of it runs `A`, or when several places do.
 
@@ -68,14 +68,18 @@ Each call shows in the conversation as a line that says what it did, with the re
 
 A create, an update, a delete or an action never runs on the model's word. The panel checks the call first, so nobody is asked about what they may not do. The run then waits with a proposal, whose records and values are frozen on the server. The conversation shows it with **Approve** and **Decline**, or **Approve all** and **Decline all** when a step proposes several writes:
 
-- the action's label, and the records that it writes by title, ten at most with a count of the rest;
+- what it writes in one line, such as “Approve 40 comments”, which heads the proposal;
+- up to five of the records that it writes, with a count of the rest, each by its title and the first line of the list's `card_description()` column, such as a comment's first line, when the user sees that column;
 - each change of a create or an update, from its old value to its new one;
-- the values that an action runs with, under its modal's labels and in its modal's order.
+- the values that an action runs with, under its modal's labels and in its modal's order;
+- for an action or a delete, whether it can be undone. An `undoable()` action can, and so can a delete that the trash keeps for a user whom the policy's `restore` lets take the records back. Any other action or delete can't.
 
 A secret field, such as a password, shows the value that the write puts in it, and keeps the one that it replaces hidden. A bulk action's proposal leaves out each record that the action's policy refuses, that the action hides or disables, or that is gone. A call that leaves none answers the model with the policy's words.
 
 - **Approve** runs the call as the proposal froze it, through every check again: the policies, the action's checks and the record's version of that moment. A bulk action runs on the records that the proposal names, and a delete on the record as the proposal found it. A record that changed since fails the call, which changes nothing.
 - **Decline** tells the model that the user declined, and nothing runs.
+- With several proposals, each one's **Approve** or **Decline** records the user's choice, and every answer goes in one request once the last proposal has one. The step goes on only when each proposal is answered.
+- Once answered, a proposal leaves one line in the conversation, such as “You approved: Approve 40 comments” or “You declined: …”, which opens to its records.
 - A proposal lapses after an hour. A message sent in place of an answer declines every proposal that waits.
 
 An approved action whose run offers **Undo** shows it beside the call's line. A write's [activity log](../resources/activity-log.md) entry reads “via the assistant”, with the conversation that made it.

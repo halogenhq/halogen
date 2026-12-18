@@ -4,10 +4,11 @@
 use laravel::http::header;
 use laravel::prelude::*;
 
-use laravel::validation::InvalidInput;
+use laravel::validation::{InvalidInput, Rule, Rules};
 
 use crate::ai::account::{self, Offer, Refusal};
 use crate::auth::confirmation;
+use crate::form::Wording;
 use crate::panel::AnyPanel;
 use crate::schema::Status;
 use crate::schema::props::CreatedAccessToken;
@@ -29,10 +30,9 @@ pub(crate) fn record_routes<U: PanelUser, I: PanelId>(route: &mut Router) {
 }
 
 #[laravel::input]
-#[validate(authenticated)]
+#[validate(authenticated, rules = Self::rules)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct StoreAccessToken {
-    #[validate(required, max_length(255))]
     name: String,
     #[serde(default)]
     scopes: Vec<String>,
@@ -41,6 +41,19 @@ pub(crate) struct StoreAccessToken {
     #[serde(default)]
     tenants: Vec<String>,
     expires_in_days: u16,
+}
+
+impl StoreAccessToken {
+    async fn rules(&self, _: &Request, rules: Rules) -> laravel::Result<Rules> {
+        let words = Wording::current().await;
+        Ok(rules.field(
+            "name",
+            [
+                words.rule("validation.required", Rule::required()),
+                words.rule("validation.max.string", Rule::max_length(255)),
+            ],
+        ))
+    }
 }
 
 pub(crate) async fn store<U: PanelUser, I: PanelId>(

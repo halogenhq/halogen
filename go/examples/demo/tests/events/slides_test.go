@@ -90,7 +90,7 @@ func TestAnActionsUploadServesThatActionAlone(t *testing.T) {
 	slides := token(uploadFor(organiser, rust, "upload-slides", "slides", deck("Async Rust.pdf")))
 	organiser.PatchJSON(page, map[string]any{"title": "Rust night", "starts_at": "2027-03-04T11:00:00Z", "ends_at": "2027-03-04T14:00:00Z", "slides": []string{slides}}).
 		AssertUnprocessable().
-		AssertInvalidMessage("slides", "The selected slide trình bày is invalid.")
+		AssertInvalidMessage("slides", "Slide trình bày đã chọn không hợp lệ.")
 
 	// And the action refuses the form's.
 	formSlides := token(organiser.WithHeader("Accept", "application/json").Upload("/admin/forge/uploads?"+url.Values{
@@ -100,7 +100,7 @@ func TestAnActionsUploadServesThatActionAlone(t *testing.T) {
 	}.Encode(), nil, deck("Async Rust.pdf")))
 	halogentest.CallAction(organiser.WithHeader("Accept", "application/json"), page, "upload-slides", map[string]any{"slides": []string{formSlides}}).
 		AssertUnprocessable().
-		AssertInvalidMessage("slides", "The selected slides is invalid.")
+		AssertInvalidMessage("slides", "Slides đã chọn không hợp lệ.")
 
 	saved := client.Find[models.Meetup](rust.ID)
 	if len(saved.Slides.V) != 0 {

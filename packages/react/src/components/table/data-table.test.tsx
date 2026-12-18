@@ -190,6 +190,13 @@ describe('the table’s chrome', () => {
         expect(actions.classList).toContain('group-data-[scrolled-end]/table:after:opacity-100');
     });
 
+    it("fills its title's column, whose width the table sizes by the title's measure", () => {
+        const table = renderTable(undefined, { columns: [column('title', 'Title'), column('status', 'Status')] });
+        const title = within(table).getByText('Rust in production').closest('td')!.firstElementChild!;
+        expect(title.className).toMatch(/(^|\s)max-w-50(\s|$)/);
+        expect(title.className).toMatch(/(^|\s)min-w-full(\s|$)/);
+    });
+
     it('keeps an end-aligned title to the end of its cell, under its header', () => {
         const table = renderTable(undefined, { columns: [{ ...column('title', 'Title'), alignment: 'end' }] });
         const title = within(table).getByText('Rust in production').closest('td')!.firstElementChild!;
@@ -334,19 +341,54 @@ describe('cards', () => {
         expect(within(line).getByRole('button', { name: t('table.actions.open') })).not.toBeNull();
     });
 
-    it("keeps the checkbox's place on a card whose record takes none, so that its content lines up with the others'", async () => {
+    it('leads a card with its image, whose box stays in place where the image fails or the record has none', async () => {
         onPhone();
-        renderTable(undefined, {}, { bulkActions: { '1': ['delete'] } });
+        renderTable(
+            undefined,
+            {
+                columns: [
+                    {
+                        ...column('cover', 'Cover'),
+                        component: 'ImageColumn',
+                        decorative: true,
+                        size: 40,
+                        card: 'image',
+                    },
+                    { ...column('title', 'Title'), card: 'title' },
+                ],
+            } as Partial<Resource['table']>,
+            {
+                records: {
+                    ...records,
+                    data: [{ ...data[0], cover: '/covers/rust.png' }, data[1]],
+                } as unknown as Records,
+            },
+        );
         const cards = within(await screen.findByRole('list', { name: 'Posts' })).getAllByRole('listitem');
-        const first = (card: HTMLElement) => card.firstElementChild!.firstElementChild!;
-        expect(first(cards[0]).getAttribute('role')).toBe('checkbox');
-        expect(first(cards[1]).getAttribute('aria-hidden')).toBe('true');
-        expect(first(cards[1]).className).toContain('size-4');
+        const [shown, absent] = cards.map((card) => card.querySelector<HTMLElement>('[data-column="cover"]')!);
+        expect(shown.querySelector('img')!.getAttribute('src')).toBe('/covers/rust.png');
+        expect(absent.querySelector('img')).toBeNull();
+        expect([shown.style.width, absent.style.width]).toEqual(['40px', '40px']);
+        fireEvent.error(shown.querySelector('img')!);
+        expect(shown.querySelector('img')).toBeNull();
+        expect([shown.style.width, shown.style.height]).toEqual(['40px', '40px']);
+    });
 
-        cleanup();
-        renderTable(undefined, {}, { bulkActions: {} });
-        const plain = within(await screen.findByRole('list', { name: 'Posts' })).getAllByRole('listitem');
-        expect(first(plain[0]).getAttribute('aria-hidden')).toBeNull();
+    it("keeps the checkbox's room on a card that can't be selected, so that its lines start where the others' do", async () => {
+        onPhone();
+        renderTable(
+            undefined,
+            { columns: [{ ...column('title', 'Title'), card: 'title' }] } as Partial<Resource['table']>,
+            {
+                bulkActions: { 1: ['delete'] },
+            },
+        );
+        const [selectable, mine] = within(await screen.findByRole('list', { name: 'Posts' })).getAllByRole('listitem');
+        expect(within(selectable).queryByRole('checkbox')).not.toBeNull();
+        expect(within(mine).queryByRole('checkbox')).toBeNull();
+        const room = (mine.firstElementChild as HTMLElement).firstElementChild as HTMLElement;
+        expect(room.getAttribute('aria-hidden')).toBe('true');
+        expect(room.className.split(' ')).toEqual(expect.arrayContaining(['size-4', 'shrink-0']));
     });
 
     it('floats the actions on the first line and keeps the meta level with its labels, uncut by its pair (UX-037, UX-038, UX-040)', async () => {

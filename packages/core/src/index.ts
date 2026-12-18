@@ -119,7 +119,7 @@ export {
 export { listUrl, recordKey, recordUrl, breadcrumbItems, recordTitle, cellState } from './record';
 export { formDraftKey, restoreDraft, rememberDraft } from './remember';
 export { foldSearch, startsWords } from './search-fold';
-export { watchSlowVisits } from './slow-visits';
+export { isPageVisit, watchSlowVisits } from './slow-visits';
 export { watchStuck } from './stuck';
 export {
     MIN_COLUMN_WIDTH,

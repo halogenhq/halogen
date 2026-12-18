@@ -171,7 +171,7 @@ func TestASlotStartsOnAFiveMinuteStep(t *testing.T) {
 	if got := errorNames(t, refused); !slices.Equal(got, []string{"agenda_items.0.starts_at"}) {
 		t.Errorf("the errors name %v", got)
 	}
-	if got := fieldErrors(t, refused)["agenda_items.0.starts_at"]; !slices.Equal(got, []string{"The bắt đầu lúc field's minutes must be a multiple of 5."}) {
+	if got := fieldErrors(t, refused)["agenda_items.0.starts_at"]; !slices.Equal(got, []string{"Số phút của trường bắt đầu lúc phải là bội số của 5."}) {
 		t.Errorf("the slot's start fails %v", got)
 	}
 

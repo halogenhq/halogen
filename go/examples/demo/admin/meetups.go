@@ -587,7 +587,7 @@ func nextMonth() *action.ReplicateAction {
 	return action.NewReplicateAction().
 		Label(newsroom.Words.Label("meetups.duplicate_next_month")).
 		ModalDescription(newsroom.Words.Label("meetups.duplicate_next_month_description")).
-		ExcludedAttributes(func(m *models.Meetup) []any { return []any{&m.Slides, &m.SlideNames} }).
+		ExcludedAttributes(func(m *models.Meetup) []any { return []any{&m.Slides, &m.SlideNames, &m.Photos} }).
 		MutateRecordDataFunc(func(data *form.FormData[models.Meetup], meetup *models.Meetup) {
 			copied := data.Record()
 			data.Set(&copied.StartsAt, meetup.StartsAt.AddDate(0, 1, 0))

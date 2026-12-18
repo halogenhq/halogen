@@ -1,16 +1,29 @@
 use laravel::auth::Auth;
 use laravel::cookie::Cookie;
 use laravel::prelude::*;
-use laravel::validation::InvalidInput;
+use laravel::validation::{InvalidInput, Rule, Rules};
 
+use crate::form::Wording;
 use crate::i18n::LOCALE_COOKIE;
 use crate::{Panel, PanelId, PanelUser};
 
 #[laravel::input]
-#[validate(anyone)]
+#[validate(anyone, rules = Self::rules)]
 pub(crate) struct UpdateLocale {
-    #[validate(required, max_length(35))]
     locale: String,
+}
+
+impl UpdateLocale {
+    async fn rules(&self, _: &Request, rules: Rules) -> laravel::Result<Rules> {
+        let words = Wording::current().await;
+        Ok(rules.field(
+            "locale",
+            [
+                words.rule("validation.required", Rule::required()),
+                words.rule("validation.max.string", Rule::max_length(35)),
+            ],
+        ))
+    }
 }
 
 pub(crate) async fn update<U: PanelUser, I: PanelId>(

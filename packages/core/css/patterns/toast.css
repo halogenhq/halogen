@@ -1,4 +1,13 @@
 /*
+ * The room that a docked side panel takes at the window's end, which the panel measures, so that a region at that end
+ * or in the middle sits beside it rather than over it.
+ */
+:root {
+    --side-panel-inset: 0px;
+    --toast-offset-end: calc(var(--side-panel-inset) + --spacing(4));
+}
+
+/*
  * A toast in a region on the top edge, where the registry's toasts, which rise from the bottom, drop from the top
  * instead: stacked under the front one, spread out while the region is expanded, and sliding in and out upwards. The
  * selectors weigh as the registry's own variants do, so that its swipes still win while the toast leaves.

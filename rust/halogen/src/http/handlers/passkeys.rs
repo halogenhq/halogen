@@ -1,9 +1,11 @@
 use laravel::http::header;
 use laravel::prelude::*;
 use laravel::session::Session;
+use laravel::validation::{Rule, Rules};
 
 use crate::auth::Challenge;
 use crate::auth::multi_factor_authentication::{self as mfa, PasskeyManagement};
+use crate::form::Wording;
 use crate::http::handlers::app_authentication::invalid;
 use crate::http::handlers::multi_factor_challenge::{attempt, multi_factor_authentication};
 use crate::panel::AnyPanel;
@@ -12,12 +14,25 @@ use crate::{Notification, Panel, Status};
 use crate::{PanelId, PanelUser};
 
 #[laravel::input]
-#[validate(authenticated)]
+#[validate(authenticated, rules = Self::rules)]
 pub(crate) struct NewPasskey {
-    #[validate(required, max_length(255))]
     name: String,
-    #[validate(required)]
     credential: String,
+}
+
+impl NewPasskey {
+    async fn rules(&self, _: &Request, rules: Rules) -> laravel::Result<Rules> {
+        let words = Wording::current().await;
+        Ok(rules
+            .field(
+                "name",
+                [
+                    words.rule("validation.required", Rule::required()),
+                    words.rule("validation.max.string", Rule::max_length(255)),
+                ],
+            )
+            .field("credential", [words.rule("validation.required", Rule::required())]))
+    }
 }
 
 pub(crate) async fn create<U: PanelUser, I: PanelId>(
