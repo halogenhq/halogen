@@ -38,6 +38,19 @@ halogen.NewPanel("admin", viewPanel).
 
 The panel installs laravel-health, with its commands and its `health_check_result_history_items` table, so your application doesn't list the package. Run `laravel migrate` to create the table.
 
+## Grant the checks to roles
+
+The panel lists the plugin's checks among its abilities, under the names that a roles plugin keeps its grants by. The Rust edition gives them the same names.
+
+| Ability | Decides | Asks |
+|---|---|---|
+| `HealthPolicy::view` | Who opens the Health page and sees the home dashboard's card | `CanViewHealth` |
+| `RunHealthChecks::authorize` | Who runs **Run checks** | `CanRunHealthChecks` |
+
+`Panel.Abilities` lists `HealthPolicy::view` twice, for the panel, whose home dashboard shows the card, and for the Health page, with `RunHealthChecks::authorize` under the page. The panel's `AuthorizeFunc` hooks answer each check before your user's methods do, so a role that holds `HealthPolicy::view` opens the page whatever `CanViewHealth` says.
+
+The names are the plugin's, and `health.New` declares `HealthPolicy::view`. Give an ability of your own an owner other than `HealthPolicy`, and the policy of a resource over a `Health` model an `Owner`, since one grant would answer both.
+
 ## Schedule the checks
 
 The page shows what the last run found. Schedule the runs in your application's `Options.Schedule`, with the heartbeats that the queue's and the schedule's checks read:
@@ -75,7 +88,7 @@ panel.CatalogTranslations(health.Catalog, "vi", healthVi)
 
 | github.com/halogenhq/halogen-health/go | halogenhq.dev/halogen |
 |---|---|
-| unreleased | v0.0.0-20261217163243-26d13de015d5 |
+| unreleased | v0.0.0-20261218205335-b46086622474 |
 
 The `compatibility` workflow runs the [plugin directory](https://github.com/halogenhq/plugins)'s check on the version that `go.mod` requires. The check signs in `CheckUser`, which sees the results and runs the checks.
 

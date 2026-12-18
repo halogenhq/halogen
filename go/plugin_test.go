@@ -126,6 +126,34 @@ func TestThePluginConforms(t *testing.T) {
 	halogentest.AssertPluginConforms(t, panel(health.New[member](checks).NavigationGroup("Administration")), "health", schemas)
 }
 
+// The names that a roles plugin grants, the same in the Rust edition's test,
+// with what a user who sees the results and can't run the checks gets of each.
+func TestThePanelListsThePluginsChecksByName(t *testing.T) {
+	plugged := panel(health.New[member](checks))
+	ctx := newAppOf(t, plugged).Context()
+	type listed struct {
+		subject    halogen.AbilitySubject
+		slug, name string
+		allowed    bool
+	}
+	var got []listed
+	for _, ability := range plugged.Abilities(ctx) {
+		allowed, err := plugged.Allows(ctx, &viewer, ability)
+		if err != nil || allowed == nil {
+			t.Fatalf("%s answers %v, %v", ability.Name, allowed, err)
+		}
+		got = append(got, listed{ability.Subject, ability.Slug, ability.Name, *allowed})
+	}
+	want := []listed{
+		{halogen.AbilitySubjectPanel, "", "HealthPolicy::view", true},
+		{halogen.AbilitySubjectPage, "health", "HealthPolicy::view", true},
+		{halogen.AbilitySubjectPage, "health", "RunHealthChecks::authorize", false},
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("the panel lists %+v, want %+v", got, want)
+	}
+}
+
 func TestThePageIsEmptyBeforeTheFirstRun(t *testing.T) {
 	page := newApp(t).ActingAs(&admin).Get("/admin/health").AssertOK()
 

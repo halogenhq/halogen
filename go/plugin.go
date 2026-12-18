@@ -24,6 +24,7 @@ import (
 	laravel "go.laravel.com"
 
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/ability"
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/widgets"
 
@@ -36,13 +37,16 @@ import (
 type Plugin[U User] struct {
 	configure []func(*spatie.Config)
 	placement halogen.Placement
+	// Declared once for the page and the summary, since two declarations of
+	// one name stop the boot.
+	view ability.Ability[U]
 }
 
 // New returns the plugin with the checks that configure registers, beside the
 // stores and the notifications that it changes. The runs are kept in the
 // application's database for five days unless it names other stores.
 func New[U User](configure ...func(*spatie.Config)) *Plugin[U] {
-	return &Plugin[U]{configure: configure}
+	return &Plugin[U]{configure: configure, view: ability.New("HealthPolicy", "view", viewsHealth[U])}
 }
 
 // Cluster files the page in the application's cluster, under its path and in
@@ -83,9 +87,9 @@ func (p *Plugin[U]) Install(app *laravel.Registrar) error {
 // Register adds the page where the application files it, and the summary to the
 // home dashboard, for the users who see the checks.
 func (p *Plugin[U]) Register(panel *halogen.Panel[U]) {
-	page := healthPage[U]().Placement(&p.placement)
+	page := healthPage(p.view).Placement(&p.placement)
 	panel.
 		Catalog(Catalog).
 		Pages(page).
-		Widgets(widgets.New(HealthSummary[U]{page: page}).VisibleFor(View[U]))
+		Widgets(widgets.New(HealthSummary[U]{page: page}).VisibleFor(p.view))
 }

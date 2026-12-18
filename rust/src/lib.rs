@@ -29,7 +29,7 @@ mod widgets;
 use std::sync::Arc;
 
 use halogen::i18n::Label;
-use halogen::{Cluster, Panel, PanelId, Placement, Plugin};
+use halogen::{Cluster, Panel, PanelId, Placement, Plugin, ability};
 use laravel::config::{Config, Env};
 use laravel::container::{Container, Registrar};
 use laravel::foundation::{Providers, ServiceProvider};
@@ -103,7 +103,7 @@ impl<U: HealthUser, P: PanelId> Plugin<U, P> for Health {
         panel
             .catalog::<HealthText>()
             .page_with::<HealthPage<U>>(move |page| page.placement(&placement))
-            .widget_with::<HealthSummary<U, P>>(|widget| widget.visible_for(HealthPolicy::view::<U>))
+            .widget_with::<HealthSummary<U, P>>(|widget| widget.visible_for(ability!(HealthPolicy::view::<U>)))
     }
 }
 

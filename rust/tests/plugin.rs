@@ -1,15 +1,16 @@
 //! The Health plugin conforms to the panel's plugin contract, and in an application of its own it
-//! shows the checks' results, the runs before them and the sidebar's count, runs the checks within its
-//! rate limit, says when a run is paused or fails, keeps the results from a user who can't see them and
-//! the run from one who can't run them, and registers laravel-health beside another Spatie package. The
-//! tests run on SQLite, or on the database that `DATABASE_URL` names.
+//! names its checks as the Go edition does, shows the checks' results, the runs before them and the
+//! sidebar's count, runs the checks within its rate limit, says when a run is paused or fails, keeps
+//! the results from a user who can't see them and the run from one who can't run them, and registers
+//! laravel-health beside another Spatie package. The tests run on SQLite, or on the database that
+//! `DATABASE_URL` names.
 
 use std::sync::Arc;
 
 use halogen::testing::prelude::*;
 use halogen::testing::{assert_plugin_conforms, plugin_app};
 use halogen::widgets::Widgets;
-use halogen::{Admin, Dashboard, Panel, PanelPage, Plugin, Status, any_user};
+use halogen::{AbilitySubject, Admin, Dashboard, Panel, PanelPage, Plugin, Status, any_user};
 use halogen_health::spatie_health::checks::{DatabaseCheck, DebugModeCheck, LaravelDatabase, UsedDiskSpaceCheck};
 use halogen_health::spatie_health::config::HealthConfig;
 use halogen_health::spatie_health::integration::{HealthFactory, run};
@@ -223,6 +224,28 @@ fn the_plugin_conforms() {
     })
     .navigation_group("Administration");
     assert_plugin_conforms::<CheckUser, React>(as_the_readme);
+}
+
+/// The names that a roles plugin grants, the same in the Go edition's test, with what a user who sees the results
+/// and can't run the checks gets of each.
+#[laravel::test(app = create)]
+async fn the_panel_lists_the_plugins_checks_by_name(_app: Application) -> laravel::Result<()> {
+    let panel = laravel::resolve::<Panel<Member>>().await?;
+    let mut listed = Vec::new();
+    for ability in panel.abilities() {
+        let allowed = panel.allows(&VIEWER, &ability).await?;
+        listed.push((ability.subject().clone(), ability.ability().name(), allowed));
+    }
+    let health = || AbilitySubject::Page("health".to_owned());
+    assert_eq!(
+        listed,
+        [
+            (AbilitySubject::Panel, "HealthPolicy::view".to_owned(), Some(true)),
+            (health(), "HealthPolicy::view".to_owned(), Some(true)),
+            (health(), "RunHealthChecks::authorize".to_owned(), Some(false)),
+        ]
+    );
+    Ok(())
 }
 
 #[laravel::test(app = create)]
