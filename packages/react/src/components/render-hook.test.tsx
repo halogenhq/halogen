@@ -71,13 +71,14 @@ describe('RenderHook', () => {
         let arrive = () => {};
         const loading = new Promise<void>((done) => (arrive = done));
         vi.mocked(moduleLoading).mockImplementation((name) => (name === 'RenderHookLate' ? loading : undefined));
-        render(<RenderHook hook="contentAfter" />);
+        await act(async () => {
+            render(<RenderHook hook="contentAfter" />);
+        });
         expect(screen.queryByRole('alert')).toBeNull();
 
         registerHalogenComponent('RenderHookLate', () =>
             Promise.resolve({ default: () => <p>Arrived with its module</p> }),
         );
-        // The page suspended inside `render`'s act, whose queue takes the retry.
         await act(async () => {
             arrive();
             await loading;
