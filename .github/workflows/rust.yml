@@ -47,9 +47,11 @@ jobs:
         run: cargo deny --locked --exclude-dev check bans
       # Both editions say the same in the words that they share, from catalogs that differ by what one edition does alone.
       - if: ${{ !cancelled() }}
-        run: >-
-          jq -e -n --slurpfile rust lang/en.json --slurpfile go ../go/lang/en.json
-          '[$rust[0] | to_entries[] | select($go[0][.key] != null and $go[0][.key] != .value)] == []'
+        run: |
+          for locale in en vi; do
+            jq -e -n --slurpfile rust "lang/$locale.json" --slurpfile go "../go/lang/$locale.json" \
+              '[$rust[0] | to_entries[] | select($go[0][.key] != null and $go[0][.key] != .value)] == []'
+          done
 
   # The plugin's tests, `assert_plugin_conforms` among them, on every engine that an application may run its migrations
   # on: SQLite, PostgreSQL, MySQL and MariaDB. Each leg starts the one service it names, since a service whose image is

@@ -205,7 +205,7 @@ async fn the_sidebar_files_the_pages_in_one_group_and_counts_the_failed_jobs(app
         .assert_ok()
         .assert_halogen();
     page.equals("panel.navigation.0.label", "Operations");
-    for (index, label) in ["Queues", "Failed Jobs", "Batches", "Workflows", "Schedule"]
+    for (index, label) in ["Queues", "Failed jobs", "Batches", "Workflows", "Schedule"]
         .iter()
         .enumerate()
     {

@@ -20,7 +20,7 @@
     "queues.empty.description": "The default connection runs a job as it's dispatched, or discards it.",
     "failed_jobs.model": "failed job",
     "failed_jobs.models": "failed jobs",
-    "failed_jobs.navigation": "Failed Jobs",
+    "failed_jobs.navigation": "Failed jobs",
     "failed_jobs.job": "Job",
     "failed_jobs.unknown": "Unknown",
     "failed_jobs.queue": "Queue",
