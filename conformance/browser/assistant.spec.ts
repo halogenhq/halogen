@@ -200,7 +200,7 @@ test('a viewer is offered the question that shows a refusal, and one that the sc
 
     // The script's answer to any other question lists the one that the viewer is offered alone.
     const other = await ask(panel, en, 'What is the weather in Hanoi?');
-    await expect(other).toContainText(newsroom('en')[script.otherwise].split('{questions}')[0].trim());
+    await expect(other).toContainText(newsroom('en')[script.otherwise].split(':questions')[0].trim());
     for (const { ask: question } of script.questions) {
         if (question === offered) await expect(other).toContainText(question);
         else await expect(other).not.toContainText(question);
