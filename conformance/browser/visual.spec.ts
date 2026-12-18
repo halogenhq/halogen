@@ -92,7 +92,15 @@ for (const { width, height, touch, density, colorScheme, webkit } of VARIANTS) {
                 const queue = widget(page, 'Pending comments');
                 await expect(queue.getByRole('button', { name: 'Approve', exact: true })).toHaveCount(10);
             }
-            const full = await page.evaluate(() => document.documentElement.scrollHeight);
+            // The page's height, measured once its fonts are in and its layout has held for a frame, up to its next whole
+            // pixel. The text's line heights leave a fraction, which `scrollHeight` snaps to either side from one run to
+            // the next: the issue wizard measured 951 px in some runs and 952 px in others.
+            const full = await page.evaluate(async () => {
+                await document.fonts.ready;
+                for (let frame = 0; frame < 2; frame++) await new Promise(requestAnimationFrame);
+                const root = document.documentElement;
+                return Math.max(root.scrollHeight, Math.ceil(root.getBoundingClientRect().height));
+            });
             await page.setViewportSize({ width, height: Math.max(height, full) });
             // The taller viewport exposes the comments queue's next page and its rows resize the columns.
             if (name === 'comments-selected') {
