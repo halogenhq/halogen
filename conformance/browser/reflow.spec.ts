@@ -399,7 +399,7 @@ test("the top bar stays on screen and an issue's tools fit a phone", async ({ pa
     await page.goto(new URL(post!, page.url()).pathname);
 
     // Below `sm` a link back up one level, to the post above its edit page, stands for the breadcrumbs.
-    const back = page.getByRole('banner').getByRole('link', { name: /^Back to (?!Posts$)/ });
+    const back = page.getByRole('main').getByRole('link', { name: /^Back to (?!Posts$)/ });
     const breadcrumbs = page.getByRole('navigation', { name: 'Breadcrumb' });
     await expect(back).toBeVisible();
     await expect(breadcrumbs).toBeHidden();
