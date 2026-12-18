@@ -1,5 +1,5 @@
 {
-    "description": "CheckboxList.",
+    "description": "CheckboxList: options in columns, and options under headings with one that the request's user may not check.",
     "cases": [
         {
             "name": "options in columns that can all be checked at once",
@@ -55,6 +55,86 @@
                 {
                     "role": "checkbox",
                     "name": "Social media"
+                }
+            ]
+        },
+        {
+            "name": "options under headings, one of which the user may not check",
+            "operation": "edit",
+            "form": {
+                "columns": {
+                    "default": 1,
+                    "md": 2
+                },
+                "components": [
+                    {
+                        "component": "CheckboxList",
+                        "name": "channels",
+                        "label": "Channels",
+                        "required": false,
+                        "default": [],
+                        "options": [
+                            {
+                                "value": "web",
+                                "label": "Website"
+                            }
+                        ],
+                        "optionGroups": [
+                            {
+                                "label": "Email",
+                                "options": [
+                                    {
+                                        "value": "newsletter",
+                                        "label": "Newsletter"
+                                    },
+                                    {
+                                        "value": "digest",
+                                        "label": "Weekly digest"
+                                    }
+                                ]
+                            },
+                            {
+                                "label": "Paper",
+                                "options": [
+                                    {
+                                        "value": "print",
+                                        "label": "Print"
+                                    }
+                                ]
+                            }
+                        ],
+                        "disabledOptions": [
+                            "print"
+                        ]
+                    }
+                ]
+            },
+            "record": {
+                "channels": [
+                    "newsletter",
+                    "print"
+                ]
+            },
+            "expect": [
+                {
+                    "role": "checkbox",
+                    "name": "Website"
+                },
+                {
+                    "role": "group",
+                    "name": "Email"
+                },
+                {
+                    "role": "checkbox",
+                    "name": "Weekly digest"
+                },
+                {
+                    "role": "group",
+                    "name": "Paper"
+                },
+                {
+                    "role": "checkbox",
+                    "name": "Print"
                 }
             ]
         }

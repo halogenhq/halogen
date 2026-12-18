@@ -1154,6 +1154,7 @@ impl FormSpec {
                         ValidationError::Failed(error) => return Err(error),
                     }
                 }
+                self.check_disabled_options(&item, access, &mut item_errors, &wording);
                 self.resolve_items(operation, &mut item, access, &mut item_errors)
                     .await?;
                 item

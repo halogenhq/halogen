@@ -4,6 +4,8 @@ package admin
 
 //#region forms/checkbox-list/1
 import (
+	"context"
+
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/schema"
@@ -103,7 +105,7 @@ func WishlistNewslettersForm(c *models.Customer) *form.Form {
 	return form.New(
 		form.NewCheckboxList(&c.Newsletters).
 			EnumOptions(models.Newsletters...).
-			DisabledOptionsFunc(func(newsletter string) bool {
+			DisabledOptionsFunc(func(_ context.Context, newsletter string) bool {
 				return newsletter == string(models.NewsletterBackInStock)
 			}),
 	)

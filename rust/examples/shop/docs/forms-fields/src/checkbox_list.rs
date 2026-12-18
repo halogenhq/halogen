@@ -103,7 +103,7 @@ pub mod disabled_options {
             // Back-in-stock emails follow a customer's wishlist, which the store sets up.
             CheckboxList::new(Customer::newsletters)
                 .enum_options()
-                .disabled_options_with(|newsletter: &str| newsletter == "back_in_stock"),
+                .disabled_options_with(|newsletter, _| newsletter == "back_in_stock"),
             //#endregion forms/checkbox-list/7
         ))
     }

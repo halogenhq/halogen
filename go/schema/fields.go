@@ -69,15 +69,34 @@ type CheckboxList struct {
 	MaxItems *int `json:"maxItems,omitzero"`
 	// MinItems is the fewest options that may be checked, when any is.
 	MinItems *int `json:"minItems,omitzero"`
-	// Options is the options, in the order they are shown. A relationship's are loaded from the
-	// field-options endpoint instead.
+	// OptionGroups is the options shown under a heading, after Options, in the order they are shown.
+	OptionGroups []OptionGroup `json:"optionGroups,omitzero"`
+	// Options is the options, in the order they are shown, before those of the groups. A
+	// relationship's, and those of RecordOptions, are loaded from the field-options endpoint instead.
 	Options []SelectOption `json:"options,omitzero"`
+	// RecordOptions is whether the options are those of a related value, which the server decides for
+	// each record and request: the field-options endpoint answers them as [CheckboxListOptions], for
+	// the record that `?record=` names, or for a new one without it.
+	RecordOptions *bool `json:"recordOptions,omitzero"`
 	// Relationship is the relationship whose related records are the options, when the field edits
 	// one.
 	Relationship *Relationship `json:"relationship,omitzero"`
 	// Searchable is whether a search box above the options shows only those whose label holds what is
 	// typed.
 	Searchable *bool `json:"searchable,omitzero"`
+}
+
+// CheckboxListOptions is the options of a [CheckboxList] with RecordOptions, which the
+// field-options endpoint answers for one record and request, in the order they are shown. A value
+// that the record holds and that no option shows stays checked.
+type CheckboxListOptions struct {
+	// DisabledOptions is the values of the options that show but can't be checked, which the server
+	// refuses unless the record holds them.
+	DisabledOptions []string `json:"disabledOptions,omitzero"`
+	// OptionGroups is the options shown under a heading, after Options.
+	OptionGroups []OptionGroup `json:"optionGroups,omitzero"`
+	// Options is the options without a heading.
+	Options []SelectOption `json:"options,omitzero"`
 }
 
 // CodeEditor is an editor of code, which highlights its Language and keeps the text as written. The
@@ -415,7 +434,7 @@ const (
 	LanguageJSON Language = "json"
 )
 
-// OptionGroup is options of a [Select] shown under a heading.
+// OptionGroup is options of a [Select] or a [CheckboxList] shown under a heading.
 type OptionGroup struct {
 	// Label is the group's heading in the list of options.
 	Label string `json:"label"`

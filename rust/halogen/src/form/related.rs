@@ -13,7 +13,7 @@ use super::fields::select::{LabelsFn, SearchFn, SearchOptions};
 use crate::form::{FileRules, KeptUpload};
 use crate::resource::BoxFuture;
 use crate::resource::engine::related_values::RelatedFiles;
-use crate::schema::SelectOption;
+use crate::schema::{CheckboxListOptions, OptionGroup, SelectOption};
 
 /// A field's value that rows outside the record's own hold, such as a media collection's files or a
 /// type of tags, which a plugin keeps in tables of its own. A field takes it with
@@ -78,6 +78,26 @@ pub trait RelatedValue<M>: Send + Sync + 'static {
         async { Ok(Vec::new()) }
     }
 
+    /// Whether the field offers the options that [`options`](Self::options) gives for each record and request,
+    /// which [`CheckboxList::related`](crate::form::CheckboxList::related) checks. None by default, and the list
+    /// fails the boot.
+    const OPTIONS: bool = false;
+
+    /// The options that the field offers for `record`, the record that the page shows or `None` on create, to the
+    /// user and in the locale of `offer`, such as the abilities that a role may hold, grouped by what they guard,
+    /// and disabled where the user doesn't hold them. The page loads them through the field's options route, and
+    /// a save checks its value against them before [`check`](Self::check): a value that is neither an option nor
+    /// held by the record, or a disabled option that the record doesn't hold, is the field's error. A value that
+    /// leaves out a disabled option that the record holds reaches `check` and [`save`](Self::save) as sent.
+    fn options(
+        &self,
+        record: Option<&M>,
+        offer: &Offer<'_>,
+    ) -> impl Future<Output = laravel::Result<RelatedOptions>> + Send {
+        let _ = (record, offer);
+        async { Ok(RelatedOptions::new()) }
+    }
+
     /// The labels of `keys`, which the form holds outside the page of options that it searched, as `(key,
     /// label)` pairs.
     fn labels(
@@ -134,6 +154,139 @@ impl Read {
     /// The request's locale, in which a value's names show, such as a tag's.
     pub fn locale(&self) -> &str {
         &self.locale
+    }
+}
+
+/// Whom and what a field's options are decided for: the request's user and locale, which a
+/// [`CheckboxList`](crate::form::CheckboxList)'s `disabled_options_with` and a [`RelatedValue`]'s
+/// [`options`](RelatedValue::options) read.
+pub struct Offer<'a> {
+    pub(crate) field: &'static str,
+    pub(crate) user: &'a (dyn Any + Send + Sync),
+    pub(crate) locale: String,
+}
+
+impl Offer<'_> {
+    /// The field's name.
+    pub fn field(&self) -> &str {
+        self.field
+    }
+
+    /// The user whom the field shows its options to, when the panel's users are `U`s.
+    pub fn user<U: Any>(&self) -> Option<&U> {
+        self.user.downcast_ref()
+    }
+
+    /// The request's locale, in which the options' labels read.
+    pub fn locale(&self) -> &str {
+        &self.locale
+    }
+}
+
+/// The options that a [`RelatedValue`] offers for a record and a request (see [`RelatedValue::options`]): those
+/// without a heading, then groups under their headings, each in the order given. A label and a heading are words in
+/// the request's locale, as [`Offer::locale`] gives it.
+///
+/// ```ignore
+/// RelatedOptions::new().group(
+///     "Posts",
+///     [RelatedOption::new("PostPolicy::update", "Edit").description("PostPolicy::update").disabled()],
+/// )
+/// ```
+#[derive(Debug, Clone, Default)]
+pub struct RelatedOptions {
+    options: Vec<RelatedOption>,
+    groups: Vec<(String, Vec<RelatedOption>)>,
+}
+
+impl RelatedOptions {
+    /// No options.
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Adds `options` without a heading, after those that it has, shown before the groups: [`RelatedOption`]s, or
+    /// `(value, label)` pairs.
+    pub fn options<O: Into<RelatedOption>>(mut self, options: impl IntoIterator<Item = O>) -> Self {
+        self.options.extend(options.into_iter().map(Into::into));
+        self
+    }
+
+    /// Adds `options` under the heading `label`, after the groups that it has.
+    pub fn group<O: Into<RelatedOption>>(
+        mut self,
+        label: impl Into<String>,
+        options: impl IntoIterator<Item = O>,
+    ) -> Self {
+        self.groups
+            .push((label.into(), options.into_iter().map(Into::into).collect()));
+        self
+    }
+
+    pub(crate) fn into_schema(self) -> CheckboxListOptions {
+        let mut disabled = Vec::new();
+        let mut shown = |options: Vec<RelatedOption>| -> Vec<SelectOption> {
+            options
+                .into_iter()
+                .map(|option| {
+                    if option.disabled {
+                        disabled.push(option.option.value.clone());
+                    }
+                    option.option
+                })
+                .collect()
+        };
+        let options = shown(self.options);
+        let option_groups = self
+            .groups
+            .into_iter()
+            .map(|(label, options)| OptionGroup {
+                label,
+                options: shown(options),
+            })
+            .collect();
+        CheckboxListOptions {
+            options,
+            option_groups,
+            disabled_options: disabled,
+        }
+    }
+}
+
+/// One option of [`RelatedOptions`]: the value that the field holds and its label, with an optional description,
+/// shown but not to be checked when it is [`disabled`](Self::disabled).
+#[derive(Debug, Clone)]
+pub struct RelatedOption {
+    option: SelectOption,
+    disabled: bool,
+}
+
+impl RelatedOption {
+    /// The option of `value`, labelled `label`.
+    pub fn new(value: impl Into<String>, label: impl Into<String>) -> Self {
+        Self {
+            option: SelectOption::new(value, label),
+            disabled: false,
+        }
+    }
+
+    /// Shows `text` under the option's label.
+    pub fn description(mut self, text: impl Into<String>) -> Self {
+        self.option.description = Some(text.into());
+        self
+    }
+
+    /// Shows the option but keeps the user from changing it: a save that checks it is refused unless the record
+    /// holds it.
+    pub fn disabled(mut self) -> Self {
+        self.disabled = true;
+        self
+    }
+}
+
+impl<V: Into<String>, L: Into<String>> From<(V, L)> for RelatedOption {
+    fn from((value, label): (V, L)) -> Self {
+        Self::new(value, label)
     }
 }
 
@@ -292,6 +445,16 @@ impl fmt::Debug for Check<'_> {
         formatter
             .debug_struct("Check")
             .field("creates", &self.creates)
+            .field("locale", &self.locale)
+            .finish_non_exhaustive()
+    }
+}
+
+impl fmt::Debug for Offer<'_> {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("Offer")
+            .field("field", &self.field)
             .field("locale", &self.locale)
             .finish_non_exhaustive()
     }
