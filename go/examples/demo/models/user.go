@@ -206,6 +206,25 @@ func (u User) CanReadLinks() bool {
 	return u.Role.CanEdit() || u.Role == RoleViewer
 }
 
+// CanManageTags reports whether the staff member keeps the meetups' topics on
+// the Tags plugin's page: the editors, as they keep the posts' taxonomy.
+func (u User) CanManageTags() bool {
+	return u.Role.CanEdit()
+}
+
+// CanViewMedia reports whether the staff member sees the meetups' photos on
+// the Media library plugin's page: the community team, who adds them, and the
+// editors.
+func (u User) CanViewMedia() bool {
+	return u.Role.CanModerate()
+}
+
+// CanManageMedia reports whether the staff member renames and deletes the
+// photos there: the editors.
+func (u User) CanManageMedia() bool {
+	return u.Role.CanEdit()
+}
+
 // CanViewHealth reports whether the staff member sees the Health plugin's
 // checks: the admins, who call the host when one fails.
 func (u User) CanViewHealth() bool {

@@ -83,7 +83,7 @@ func TestTheSidebarGathersTheResourcesAndItemsAtTheirDesks(t *testing.T) {
 	if analytics := administration.Items[5]; analytics.OpenURLInNewTab == nil || analytics.ActivePattern != analytics.URL {
 		t.Errorf("the analytics are %+v", analytics)
 	}
-	if got := urls(admin["Events"].Items); !slices.Equal(got, []string{"/admin/forge/meetups", "/admin/forge/venues", "/admin/forge/calendar"}) {
+	if got := urls(admin["Events"].Items); !slices.Equal(got, []string{"/admin/forge/meetups", "/admin/forge/venues", "/admin/forge/calendar", "/admin/forge/topics", "/admin/forge/media-library"}) {
 		t.Errorf("Events holds %v", got)
 	}
 	// The desk's own dashboard leads it.

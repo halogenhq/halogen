@@ -47,7 +47,7 @@ func createMeetupsTable(ctx context.Context) error {
 		table.Integer("reserved_seats").Default(0)
 		table.Boolean("paid").Default(false)
 		table.BigInteger("price").Nullable()
-		table.JSON("topics").Default("[]")
+		table.JSON("hashtags").Default("[]")
 		table.String("keywords").Nullable()
 		table.JSON("languages").Default("[]")
 		table.JSON("audiences").Default("[]")
