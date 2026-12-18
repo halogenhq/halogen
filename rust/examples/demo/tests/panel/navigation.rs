@@ -3,7 +3,7 @@
 //! beside them (T50.6), the Website cluster's one item (T50.3), the resources left out of it, the
 //! items each role may see (T23.1), the Calendar's badge and the sidebar's collapsed state (T23.6);
 //! beside it the resources that the command palette offers Create for on every page (T42.10); the saved
-//! screens, which lead the sidebar of every member whom the assistant admits (T56.8); and the Website
+//! screens, in the assistant's group after the desks for every member whom it admits (T56.8); and the Website
 //! cluster's sub-navigation and path, which lead each role to the members it may open: the
 //! publication's settings, and the Redirects plugin's resource and Check a link page, which the panel
 //! files there with the plugin's configuration (T65.25).
@@ -46,11 +46,10 @@ async fn resources_appear_in_their_desks_by_sort(app: Application) -> laravel::R
     let page = dashboard.assert_halogen();
 
     // The Website cluster groups Redirects and Check a link under one sidebar item, and the Operations cluster the
-    // queue's pages. The saved screens lead, ungrouped, after the panel's own items, of which none is ungrouped.
+    // queue's pages. The saved screens follow the desks, in the assistant's group.
     assert_eq!(
         sidebar(&page),
         json!([
-            [null, ["Screens"]],
             [
                 "Newsroom",
                 [
@@ -76,17 +75,18 @@ async fn resources_appear_in_their_desks_by_sort(app: Application) -> laravel::R
                     "Search Console"
                 ]
             ],
+            ["Assistant", ["Screens"]],
         ])
     );
-    page.equals("panel.navigation.1.icon", "newspaper")
+    page.equals("panel.navigation.0.icon", "newspaper")
+        .equals("panel.navigation.0.collapsible", true)
         .equals("panel.navigation.1.collapsible", true)
         .equals("panel.navigation.2.collapsible", true)
+        .missing("panel.navigation.2.collapsed")
         .equals("panel.navigation.3.collapsible", true)
-        .missing("panel.navigation.3.collapsed")
-        .equals("panel.navigation.4.collapsible", true)
-        .equals("panel.navigation.4.collapsed", true)
+        .equals("panel.navigation.3.collapsed", true)
         .equals(
-            "panel.navigation.1.items.0",
+            "panel.navigation.0.items.0",
             json!({
                 "label": "Posts",
                 "url": "/admin/forge/posts",
@@ -102,24 +102,24 @@ async fn resources_appear_in_their_desks_by_sort(app: Application) -> laravel::R
                 }],
             }),
         )
-        .equals("panel.navigation.1.items.1.url", "/admin/forge/archived-posts")
-        .equals("panel.navigation.1.items.1.icon", "archive")
+        .equals("panel.navigation.0.items.1.url", "/admin/forge/archived-posts")
+        .equals("panel.navigation.0.items.1.icon", "archive")
         .equals(
-            "panel.navigation.1.items.2.url",
+            "panel.navigation.0.items.2.url",
             "http://localhost/admin/forge/posts/create",
         )
-        .missing("panel.navigation.1.items.2.openUrlInNewTab")
-        .equals("panel.navigation.4.items.1.url", "/admin/forge/backups")
-        .equals("panel.navigation.4.items.2.url", "/admin/forge/website")
-        .equals("panel.navigation.4.items.2.icon", "globe")
-        .equals("panel.navigation.4.items.3.url", "/admin/forge/health")
-        .equals("panel.navigation.4.items.4.url", "/admin/forge/operations")
-        .equals("panel.navigation.4.items.4.icon", "server-cog")
-        .equals("panel.navigation.4.items.5.url", "https://analytics.google.com/")
-        .equals("panel.navigation.4.items.5.icon", "chart-line")
-        .equals("panel.navigation.4.items.5.openUrlInNewTab", true)
-        .equals("panel.navigation.4.items.6.url", "/admin/forge/activity")
-        .equals("panel.navigation.4.items.6.icon", "activity");
+        .missing("panel.navigation.0.items.2.openUrlInNewTab")
+        .equals("panel.navigation.3.items.1.url", "/admin/forge/backups")
+        .equals("panel.navigation.3.items.2.url", "/admin/forge/website")
+        .equals("panel.navigation.3.items.2.icon", "globe")
+        .equals("panel.navigation.3.items.3.url", "/admin/forge/health")
+        .equals("panel.navigation.3.items.4.url", "/admin/forge/operations")
+        .equals("panel.navigation.3.items.4.icon", "server-cog")
+        .equals("panel.navigation.3.items.5.url", "https://analytics.google.com/")
+        .equals("panel.navigation.3.items.5.icon", "chart-line")
+        .equals("panel.navigation.3.items.5.openUrlInNewTab", true)
+        .equals("panel.navigation.3.items.6.url", "/admin/forge/activity")
+        .equals("panel.navigation.3.items.6.icon", "activity");
     Ok(())
 }
 
@@ -130,7 +130,6 @@ async fn each_role_sees_the_items_it_may_open(app: Application) -> laravel::Resu
         (
             Role::Author,
             json!([
-                [null, ["Screens"]],
                 [
                     "Newsroom",
                     [["Posts", ["Categories"]], "Archived posts", "New post", "Comments"]
@@ -138,25 +137,26 @@ async fn each_role_sees_the_items_it_may_open(app: Application) -> laravel::Resu
                 ["Events", ["Meetups", "Venues", "Calendar"]],
                 ["Audience", ["Issues"]],
                 ["Administration", ["Staff", "Website"]],
+                ["Assistant", ["Screens"]],
             ]),
         ),
         (
             Role::Contributor,
             json!([
-                [null, ["Screens"]],
                 ["Newsroom", ["Posts", "Archived posts", "New post", "Comments"]],
                 ["Events", ["Meetups", "Venues", "Calendar"]],
                 ["Audience", ["Issues"]],
                 ["Administration", ["Staff"]],
+                ["Assistant", ["Screens"]],
             ]),
         ),
         (
             Role::Moderator,
             json!([
-                [null, ["Screens"]],
                 ["Newsroom", [["Posts", ["Categories"]], "Archived posts", "Comments"]],
                 ["Events", ["Meetups", "Venues", "Calendar", "Photos"]],
                 ["Audience", ["Overview", "Subscribers", "Issues"]],
+                ["Assistant", ["Screens"]],
             ]),
         ),
     ];
@@ -204,11 +204,11 @@ async fn a_members_sidebar_follows_their_role_and_not_their_other_attributes(app
     assert_eq!(
         sidebar(&demoted),
         json!([
-            [null, ["Screens"]],
             ["Newsroom", ["Posts", "Archived posts", "New post", "Comments"]],
             ["Events", ["Meetups", "Venues", "Calendar"]],
             ["Audience", ["Issues"]],
             ["Administration", ["Staff"]],
+            ["Assistant", ["Screens"]],
         ])
     );
     // Both roles see the same user menu.

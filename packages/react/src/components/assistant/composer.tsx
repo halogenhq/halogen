@@ -9,7 +9,7 @@ import {
 import { MESSAGE_LIMIT } from '@halogenhq/core/assistant';
 import { ArrowUpIcon, SquareIcon } from 'lucide-react';
 import { useState, useSyncExternalStore, type KeyboardEvent } from 'react';
-import { controlSurface } from '@/components/fields/control-state';
+import { controlSurface, fieldSurface } from '@/components/fields/control-state';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Toggle } from '@/components/ui/toggle';
@@ -88,7 +88,7 @@ export function Composer({ status, reading, error, failure, onSend, onStop, onRe
                     onChange={(event) => setText(event.target.value)}
                     onKeyDown={keys}
                     rows={2}
-                    className="max-h-40 min-h-control flex-1 resize-none"
+                    className={cn('max-h-40 min-h-control flex-1 resize-none', fieldSurface)}
                     aria-invalid={over > 0 || undefined}
                 />
                 {working ? (
@@ -131,7 +131,8 @@ function state(
             : failure.message;
     }
     if (typeof navigator !== 'undefined' && !navigator.onLine) return t('assistant.offline');
-    if (working) return t('assistant.state.working');
+    // The thread shows that the run works, at the answer's place.
+    if (working) return '';
     switch (status) {
         case 'awaitingApproval':
             return t('assistant.state.waiting');

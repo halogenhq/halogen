@@ -47,7 +47,7 @@
                         "type": "tool-output-available",
                         "toolCallId": "call-1-0",
                         "output": {
-                            "summary": "Đã đọc 10 bản ghi của bình luận",
+                            "summary": "Đã đọc 10 bình luận",
                             "records": "$any"
                         }
                     },
@@ -80,9 +80,11 @@
                         },
                         "approvalDescriptor": {
                             "label": "Duyệt",
+                            "summary": "Duyệt 40 bình luận",
                             "records": "$any",
                             "expiresAt": "$any",
-                            "count": 40
+                            "count": 40,
+                            "undoable": true
                         }
                     },
                     {
@@ -133,12 +135,12 @@
                     {
                         "type": "text-delta",
                         "id": "text-1",
-                        "delta": "Trợ lý này chạy theo kịch bản, không phải một mô hình, nên chỉ biết vài câu"
+                        "delta": "Trợ lý này chạy theo kịch bản, không phải một mô hình, nên chỉ biết vài câu hỏi:\n\n- Duyệt các"
                     },
                     {
                         "type": "text-delta",
                         "id": "text-1",
-                        "delta": " hỏi: Duyệt các bình luận đang chờ không phải thư rác, Xóa các bình luận thư rác."
+                        "delta": " bình luận đang chờ không phải thư rác\n- Xóa các bình luận thư rác\n- Dọn hàng đợi bình luận"
                     },
                     {
                         "type": "text-end",

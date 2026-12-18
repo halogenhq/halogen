@@ -14,6 +14,7 @@ use crate::macro_support::{
     SavedRecord, Trace, Update, Writing, changes, export, export_chunk, has_imported_rows_table, import_row,
     imported_lines, plan_export, prune_imported_rows, restorable, restore_key, store, update, written_by,
 };
+use crate::resource::engine::deletes::may_restore;
 use crate::resource::engine::writes::{preview_store, preview_update};
 use crate::resource::{BoxFuture, ErasedRecord, Preview, Reordering, ResourceAbility, Write};
 use crate::{PanelUser, Resource};
@@ -111,6 +112,13 @@ impl<U: PanelUser> ResourceWrites<U> for DeclaredResource<'_, U> {
             return Box::pin(async { Ok(Vec::new()) });
         }
         restorable(self.engine(Some(user)), keys)
+    }
+
+    fn may_restore<'a>(&'a self, user: &'a U, keys: &'a [String]) -> BoxFuture<'a, bool> {
+        if !self.has_soft_deletes() {
+            return Box::pin(async { Ok(false) });
+        }
+        may_restore(self.engine(Some(user)), keys)
     }
 
     fn restore<'a>(&'a self, user: &'a U, key: &'a str) -> BoxFuture<'a, ()> {

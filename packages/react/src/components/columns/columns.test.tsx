@@ -461,6 +461,36 @@ describe('SelectColumnCell', () => {
         await waitFor(() => expect(announced()).toContain('Không có kết quả'), { timeout: 3000 });
     });
 
+    it("opens its options as wide as they need, with an empty search in a field's look", async () => {
+        const options = [
+            { value: 'uncategorized', label: 'Uncategorized' },
+            { value: 'news', label: 'News' },
+        ];
+        render(
+            <SelectColumnCell
+                column={{ ...base, options, searchableOptions: true }}
+                value="news"
+                record={{}}
+                write={vi.fn()}
+            />,
+        );
+        fireEvent.click(screen.getByText('News'));
+        const search = await screen.findByRole('combobox', { name: 'Search Value' });
+        expect((search as HTMLInputElement).value, 'the chosen label stays on the button').toBe('');
+        expect(search.getAttribute('placeholder')).toBe('Search…');
+        const popup = search.closest('[data-slot="combobox-content"]')!;
+        expect([...popup.classList]).toEqual(
+            expect.arrayContaining(['w-max', 'min-w-(--anchor-width)', 'max-w-(--available-width)']),
+        );
+        expect(search.closest('[data-slot="input-group"]')?.parentElement, 'kept off the popup slab').not.toBe(popup);
+        fireEvent.input(search, { target: { value: 'unc' } });
+        fireEvent.keyDown(search, { key: 'Escape' });
+        await waitFor(() => expect(screen.queryByRole('combobox', { name: 'Search Value' })).toBeNull());
+        fireEvent.click(screen.getByText('News'));
+        const reopened = await screen.findByRole('combobox', { name: 'Search Value' });
+        expect((reopened as HTMLInputElement).value, 'a new opening starts a new search').toBe('');
+    });
+
     it('names a related record after a failed write and a reload, though the search left it out', async () => {
         const request = vi.fn(async () => ({ data: JSON.stringify([{ value: '5', label: 'Go' }]) }));
         vi.spyOn(http, 'getClient').mockReturnValue({ request } as unknown as ReturnType<typeof http.getClient>);
