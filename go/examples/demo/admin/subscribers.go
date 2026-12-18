@@ -65,12 +65,12 @@ func Subscribers() *Resource[models.Subscriber] {
 		GloballySearchableAttributes(func(p *models.Subscriber) []any { return []any{&p.Email, &p.FirstName, &p.LastName} }).
 		RecordTitleAttribute(func(s *models.Subscriber) *string { return &s.Email }).
 		Policy(Policy[models.Subscriber]{
-			ViewAny: policies.ManageSubscribers,
-			Create:  policies.ManageSubscribers,
-			View:    policies.ViewSubscriber,
-			Update:  policies.ManageSubscriber,
-			Delete:  policies.ManageSubscriber,
-			Export:  policies.ExportSubscribers,
+			ViewAny: policies.Subscribers.ViewAny,
+			Create:  policies.Subscribers.ViewAny,
+			View:    policies.Subscribers.View,
+			Update:  policies.Subscribers.Manage,
+			Delete:  policies.Subscribers.Manage,
+			Export:  policies.Subscribers.Export,
 		}).
 		// Readers' personal data stays out of AI clients, whoever connects
 		// them.
@@ -288,7 +288,7 @@ func (RemindPendingReaders) Definition(d *action.Definition[struct{}, struct{}])
 
 // Authorize admits the staff who add readers.
 func (RemindPendingReaders) Authorize(ctx context.Context, user *models.User) error {
-	return policies.ManageSubscribers()(ctx, user)
+	return policies.Subscribers.ViewAny()(ctx, user)
 }
 
 // Handle mails each pending reader of the title and says how many it reminded.
@@ -346,7 +346,7 @@ func (UnsubscribeSelected) Definition(d *action.Definition[models.Subscriber, st
 
 // Authorize lets whoever may change a reader unsubscribe them.
 func (UnsubscribeSelected) Authorize(ctx context.Context, user *models.User, subscriber *models.Subscriber) error {
-	return policies.ManageSubscriber(subscriber)(ctx, user)
+	return policies.Subscribers.Manage(subscriber)(ctx, user)
 }
 
 // Handle unsubscribes the reader.

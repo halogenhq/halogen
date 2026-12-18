@@ -51,7 +51,7 @@ func (CancelMeetup) Definition(d *action.Definition[models.Meetup, CancelMeetupI
 
 // Authorize admits the staff who may edit the meetup.
 func (CancelMeetup) Authorize(ctx context.Context, user *models.User, meetup *models.Meetup) error {
-	return policies.UpdateMeetup(meetup)(ctx, user)
+	return policies.Meetups.Update(meetup)(ctx, user)
 }
 
 // Handle marks the meetup cancelled, with its reason.

@@ -39,7 +39,7 @@ func (rebuildIndex) Handle(context.Context, *models.User, struct{}) (*action.Res
 // The Forge opens no action of its panel to the assistant, so a desk of the test's own does.
 func TestTheAssistantProposesAnActionOfThePanelThatItOpensAndRunsItOnceApproved(t *testing.T) {
 	renderer := halogentest.NewFixtureRenderer()
-	desk := halogen.NewPanel("desk", policies.ViewPanel).Renderer(renderer).
+	desk := halogen.NewPanel("desk", policies.Admin.ViewPanel).Renderer(renderer).
 		Actions(action.NewPanelAction(rebuildIndex{})).
 		Conversations(admin.Conversations).
 		Assistant(assistant.New().Action[rebuildIndex]())

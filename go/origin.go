@@ -204,7 +204,7 @@ func restoreRequest(ctx context.Context, at origin, user auth.Authenticatable) (
 
 func (p *panel) admitAgain(req *web.Request, user auth.Authenticatable) (context.Context, error) {
 	ctx := req.Context()
-	if err := p.access(ctx); err != nil {
+	if err := p.access.Check(ctx); err != nil {
 		return nil, err
 	}
 	if p.tenancy != nil {

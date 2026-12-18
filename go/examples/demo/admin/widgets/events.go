@@ -41,7 +41,7 @@ func (w VenueActivity) Content(ctx context.Context, c *widgets.Context[models.Us
 		empty := widgets.NewEmptyState("No meetups held yet").
 			Description("The meetups that the venue hosts show here once they have taken place.").
 			Icon(schema.IconCalendarDays)
-		if auth.Authorize(ctx, policies.CreateMeetup()) == nil {
+		if auth.Authorize(ctx, policies.Meetups.Create()) == nil {
 			url, err := w.Meetups.CreateURL(ctx)
 			if err != nil {
 				return nil, err

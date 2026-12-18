@@ -34,11 +34,11 @@ func Drafts() *Resource[models.Post] {
 		Slug("drafts").
 		TenantOwnershipRelationship(func(p *models.Post) *int64 { return &p.PublicationID }).
 		Policy(Policy[models.Post]{
-			ViewAny: policies.ViewAnyPosts,
-			Create:  policies.CreatePost,
-			View:    policies.ViewPost,
-			Update:  policies.UpdatePost,
-			Delete:  policies.DeletePost,
+			ViewAny: policies.Posts.ViewAny,
+			Create:  policies.Posts.Create,
+			View:    policies.Posts.View,
+			Update:  policies.Posts.Update,
+			Delete:  policies.Posts.Delete,
 		}).
 		ModelLabel(Words.Label(PortalPost)).
 		PluralModelLabel(Words.Label(PortalPosts)).

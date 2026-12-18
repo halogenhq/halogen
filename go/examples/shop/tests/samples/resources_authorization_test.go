@@ -35,7 +35,7 @@ func TestTheReportSaysWhatTheStaffMayDo(t *testing.T) {
 		"products: ProductPolicy::update depends on the record",
 		"orders: OrderPolicy::export allowed",
 		"categories: CategoryPolicy::reorder denied",
-		"store/settings: Settings::authorize allowed",
+		"Settings: policies::view_panel allowed",
 	} {
 		if !slices.Contains(lines, want) {
 			t.Errorf("the report has no line %q: %v", want, lines)

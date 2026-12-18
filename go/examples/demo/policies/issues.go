@@ -8,33 +8,39 @@ import (
 	"demo/models"
 )
 
-// ViewAnyIssues lets every staff member read the newsletter's issues.
-func ViewAnyIssues() auth.Ability[models.User] {
+// IssuePolicy says who writes and sends the newsletter's issues.
+type IssuePolicy struct{}
+
+// Issues is the issues' policy.
+var Issues IssuePolicy
+
+// ViewAny lets every staff member read the newsletter's issues.
+func (IssuePolicy) ViewAny() auth.Ability[models.User] {
 	return allow
 }
 
-// CreateIssue lets the editors, who write the newsletter, start an issue.
-func CreateIssue() auth.Ability[models.User] {
+// Create lets the editors, who write the newsletter, start an issue.
+func (IssuePolicy) Create() auth.Ability[models.User] {
 	return editors("The editors write the newsletter.")
 }
 
-// UpdateIssue lets the editors compose an issue.
-func UpdateIssue(*models.Issue) auth.Ability[models.User] {
+// Update lets the editors compose an issue.
+func (IssuePolicy) Update(*models.Issue) auth.Ability[models.User] {
 	return editors("The editors write the newsletter.")
 }
 
-// DeleteIssue lets the editors delete an issue.
-func DeleteIssue(*models.Issue) auth.Ability[models.User] {
+// Delete lets the editors delete an issue.
+func (IssuePolicy) Delete(*models.Issue) auth.Ability[models.User] {
 	return editors("The editors write the newsletter.")
 }
 
-// SendTestIssue lets the editors mail an issue to themselves.
-func SendTestIssue(*models.Issue) auth.Ability[models.User] {
+// SendTest lets the editors mail an issue to themselves.
+func (IssuePolicy) SendTest(*models.Issue) auth.Ability[models.User] {
 	return editors("The editors write the newsletter.")
 }
 
-// SendIssue lets the editors send an issue that hasn't gone out.
-func SendIssue(issue *models.Issue) auth.Ability[models.User] {
+// Send lets the editors send an issue that hasn't gone out.
+func (IssuePolicy) Send(issue *models.Issue) auth.Ability[models.User] {
 	if issue.Status == models.IssueStatusSent {
 		return func(context.Context, *models.User) error { return auth.Deny("The issue is already sent.") }
 	}

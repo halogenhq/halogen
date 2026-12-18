@@ -17,11 +17,11 @@ A second factor keeps a leaked password from opening the panel. Users set theirs
 
 ## Configure providers and required enrollment
 
-Shop's team chooses between an authenticator app with recovery codes, emailed codes and passkeys. Admins must set one up. `RequiredFor` takes a function over the user that says who must:
+Shop's team chooses between an authenticator app with recovery codes, emailed codes and passkeys. Admins must set one up. `RequiredFor` takes a policy's function without a record, whose ability allows the users who must:
 
 ::include[../../../go/examples/shop/docs/users-and-access/mfa/admin/panel.go#users-and-access/mfa/1]{meta='title="admin/panel.go"'}
 
-`Required()` asks it of everyone, and without either setter a second factor is optional. The challenge offers a user's active providers in the order that you add them, and opens on the first.
+`Required()` asks it of everyone, and without either setter a second factor is optional. The requirement is one of the panel's [abilities](../resources/authorization.md#list-the-abilities-that-the-panel-checks), so a roles plugin's hook answers it first, here as `admin::requires_second_factor`. The challenge offers a user's active providers in the order that you add them, and opens on the first.
 
 A panel without a profile fails the boot, and so does one with a provider twice:
 

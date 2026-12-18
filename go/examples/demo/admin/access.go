@@ -10,6 +10,7 @@ import (
 	"halogenhq.dev/halogen/schema"
 
 	"demo/models"
+	"demo/policies"
 )
 
 type memberAccess struct {
@@ -17,14 +18,14 @@ type memberAccess struct {
 }
 
 func accessPage() *halogen.RecordPage[memberAccess, models.User, models.User] {
-	return panels.NewRecordPage[memberAccess, models.User]("Access").NavigationIcon(schema.IconShieldCheck).
+	return panels.NewRecordPage[memberAccess, models.User]("Access").NavigationIcon(schema.IconShieldCheck).VisibleFor(policies.Users.ViewAccess).
 		Form(func(p *memberAccess) *form.Form {
 			return form.New(form.NewKeyValue(&p.Abilities).Label("What their role may do").KeyLabel("Ability").ValueLabel("Their role").WithoutAdding().WithoutDeleting().WithoutEditingKeys().WithoutEditingValues())
 		}).
 		MountFunc(func(ctx context.Context, _ *models.User, member *models.User) (*memberAccess, error) {
 			panel := panels.CurrentPanel(ctx)
 			answers := map[string]string{}
-			for _, ability := range panel.Abilities() {
+			for _, ability := range panel.Abilities(ctx) {
 				allowed, err := panel.Allows(ctx, member, ability)
 				if err != nil {
 					return nil, err
@@ -36,7 +37,7 @@ func accessPage() *halogen.RecordPage[memberAccess, models.User, models.User] {
 						answer = "Allowed"
 					}
 				}
-				answers[ability.Subject+" · "+ability.Name] = answer
+				answers[ability.Label+" · "+ability.Name] = answer
 			}
 			return &memberAccess{Abilities: db.JSON[map[string]string]{V: answers}}, nil
 		})

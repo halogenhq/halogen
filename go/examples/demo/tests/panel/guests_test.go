@@ -30,12 +30,12 @@ func TestAccountsGuestPanelOnlyOpensTheListsAndRecordsThePolicyAllows(t *testing
 			GuestView: func(v *models.Venue) auth.GuestAbility[models.User] {
 				return func(_ context.Context, u *models.User) error { return auth.Allow(u == nil && isPublic && v.ID == 1) }
 			},
-			Create: policies.CreateVenue, Update: policies.UpdateVenue, Delete: policies.DeleteVenue,
+			Create: policies.Venues.Create, Update: policies.Venues.Update, Delete: policies.Venues.Delete,
 		}).Form(func(v *models.Venue) *form.Form { return form.New(form.NewTextInput(&v.Name).Required()) }).
 		Infolist(func(v *models.Venue) *entries.Infolist { return entries.New(entries.NewTextEntry(&v.Name)) }).
 		Table(func(v *models.Venue) *table.Table { return table.New(table.NewTextColumn(&v.Name)) })
 	renderer := halogentest.NewFixtureRenderer()
-	details := halogen.NewPage[models.User]("Contact", policies.ViewPanel).
+	details := halogen.NewPage[models.User]("Contact", policies.Admin.ViewPanel).
 		Form(func(u *models.User) *form.Form { return form.New(form.NewTextInput(&u.Email).Disabled()) }).
 		MountFunc(func(ctx context.Context, u *models.User) (*models.User, error) {
 			if err := accounts.RequirePasswordConfirmation(ctx); err != nil {
@@ -43,7 +43,7 @@ func TestAccountsGuestPanelOnlyOpensTheListsAndRecordsThePolicyAllows(t *testing
 			}
 			return u, nil
 		})
-	panel := halogen.NewPanel("public", policies.ViewPanel).Renderer(renderer).GuestAccess().Resources(venues).Pages(details)
+	panel := halogen.NewPanel("public", policies.Admin.ViewPanel).Renderer(renderer).GuestAccess().Resources(venues).Pages(details)
 	client := tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
 		// Beside The Forge's panels, whose Redirects plugin installs the
 		// table that the Forge's migrations constrain.

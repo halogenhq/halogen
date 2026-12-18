@@ -66,13 +66,11 @@ type schemaPage struct {
 	submitLabelKey  *i18n.Label
 	subheadingKey   *i18n.Label
 	maxContentWidth schema.Width
-	abilityName     string
-	// access asks the panel's AuthorizeFunc hooks before ownAccess.
-	access       users.Check
-	ownAccess    users.Ability
-	submitAccess users.Check
-	navigation   pageNavigation
-	form         func(submits bool) (bind.Form, error)
+	opens           *users.Named
+	access          users.Check
+	submitAccess    *users.Named
+	navigation      pageNavigation
+	form            func(submits bool) (bind.Form, error)
 	// input returns a copy of data for a submit to fill, or empty data for nil.
 	input   func(data any) any
 	mount   func(ctx context.Context) (any, error)
@@ -93,7 +91,7 @@ type schemaPage struct {
 	headerActions   []action.Item
 	widgets         [2][]WidgetItem
 	discussions     bool
-	moderators      users.Check
+	moderators      *users.Named
 	badge           func(ctx context.Context) (*schema.NavigationBadge, error)
 
 	booted       bool
@@ -144,15 +142,26 @@ func NewPage[D any, U auth.Authenticatable, T i18n.Words](title T, access func()
 
 func (pg *Page[D, U]) opensFor(access func() auth.Ability[U]) {
 	engine := pg.engine
+	engine.opens = users.NamedOf(access)
 	engine.access = func(ctx context.Context) error {
 		user := users.Held(auth.User[U](ctx))
 		if user == nil {
 			return auth.Allow(false)
 		}
 
-		return decidedOnce(ctx, engine, user, "authorize", func() error { return granted(ctx, user, engine.ability(), engine.ownAccess) })
+		return decidedOnce(ctx, engine, user, "authorize", func() error { return engine.opens.Check(ctx) })
 	}
-	engine.ownAccess = func(ctx context.Context, user auth.Authenticatable) error { return access()(ctx, users.As[U](user)) }
+}
+
+// AccessAbility names the page's access in the panel's abilities and its
+// AuthorizeFunc hooks, in place of the name that its function gives, such as
+// a plugin's HealthPolicy::view for its generic View[U].
+func (pg *Page[D, U]) AccessAbility(name string) *Page[D, U] {
+	if pg.engine.opens != nil {
+		pg.engine.opens.Name = name
+	}
+
+	return pg
 }
 
 // Slug serves the page at slug under the panel, in place of its title's.
@@ -367,7 +376,7 @@ func (pg *Page[D, U]) Store(store PageStore[D, U]) *Page[D, U] {
 // SubmitFor lets only the users whom ability allows submit the form; the
 // others see it read-only, under the denial's message.
 func (pg *Page[D, U]) SubmitFor(ability func() auth.Ability[U]) *Page[D, U] {
-	pg.engine.submitAccess = users.CheckOf(ability)
+	pg.engine.submitAccess = users.NamedOf(ability)
 
 	return pg
 }
@@ -476,7 +485,7 @@ func (pg *schemaPage) maySubmit(ctx context.Context) error {
 		return nil
 	}
 
-	return pg.submitAccess(ctx)
+	return pg.submitAccess.Check(ctx)
 }
 
 // Nil when they may submit.

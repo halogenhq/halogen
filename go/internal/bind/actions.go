@@ -8,12 +8,15 @@ import (
 	"strings"
 	"time"
 
+	"go.laravel.com/auth"
 	"go.laravel.com/db"
 	"go.laravel.com/rate"
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/i18n"
+	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/internal/rows"
+	"halogenhq.dev/halogen/internal/users"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -228,6 +231,10 @@ type Action struct {
 	// or for a URL action whether they see it. It is nil for a built-in,
 	// which the resource's policy authorizes.
 	Authorize func(ctx context.Context, record any) error
+	// Check is what Authorize asks as the panel lists it, which its grants
+	// answer first: an action's own Authorize, such as Publish::authorize,
+	// or a URL action's VisibleFor, nil for a built-in.
+	Check *users.Named
 	// Ability is the ability of the resource's policy that an action that
 	// the panel adds to every resource needs, which the panel checks before
 	// its Authorize, "" for a resource's own action.
@@ -403,6 +410,8 @@ type FormAction struct {
 	// Authorize says whether the user on ctx may run the action on record,
 	// nil on the create page.
 	Authorize func(ctx context.Context, record any) error
+	// Check is Authorize as the panel lists it.
+	Check *users.Named
 	// Handle runs the action on the form's state, by column, and returns
 	// what it changed of the state and its result.
 	Handle func(ctx context.Context, operation schema.Operation, values map[string]jsontext.Value) (schema.FormStatePatch, *Result, error)
@@ -532,4 +541,26 @@ func (a *Action) SetText(key string, label func(ctx context.Context) string) {
 		a.Texts = map[string]func(ctx context.Context) string{}
 	}
 	a.Texts[key] = label
+}
+
+// Authorizes sets the action's Authorize to authorize, its type's own, which
+// the panel asks after its grants, as AsksGrants says. takesRecord is
+// whether it decides for a record.
+func (a *Action) Authorizes[U any](takesRecord bool, authorize func(ctx context.Context, user *U, record any) error) {
+	a.Authorize = func(ctx context.Context, record any) error { return authorize(ctx, auth.User[U](ctx), record) }
+	a.AsksGrants(takesRecord, func(ctx context.Context) auth.Authenticatable { return users.Held(auth.User[U](ctx)) })
+}
+
+// AsksGrants has the action's Authorize ask the panel's grants about the
+// user that user gives first, under the name of its type's method, such as
+// Publish::authorize, which the panel lists.
+func (a *Action) AsksGrants(takesRecord bool, user func(ctx context.Context) auth.Authenticatable) {
+	own, name := a.Authorize, names.Method(names.UpperCamel(TypeName(a.Type)), "Authorize")
+	a.Authorize = func(ctx context.Context, record any) error {
+		return users.Granted(ctx, user(ctx), name, takesRecord, func() error { return own(ctx, record) })
+	}
+	a.Check = users.NamedRecord(name)
+	if !takesRecord {
+		a.Check = users.NamedCheck(name, func(ctx context.Context) error { return a.Authorize(ctx, nil) })
+	}
 }

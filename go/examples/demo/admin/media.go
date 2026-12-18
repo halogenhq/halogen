@@ -33,7 +33,7 @@ func Media() *halogen.StoreResource[stores.MediaFile, models.User] {
 		// token, asks for each image that it places by name, since an editor
 		// may have renamed or deleted it.
 		API(func(*stores.MediaFile) *api.Access { return api.NewReadAccess() }).
-		Policy(policies.Media()).
+		Policy(policies.Media.Policy()).
 		WithoutCreatePage().
 		WithoutViewPage().
 		Form(func(f *stores.MediaFile) *form.Form {

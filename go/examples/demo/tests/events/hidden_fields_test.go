@@ -38,14 +38,14 @@ import (
 // so the resources are these tests', on a panel of their own at /feed.
 
 // The admins alone see what these resources hide.
-var adminsAlone = policies.ViewFee
+var adminsAlone = policies.Posts.ViewFee
 
 func feed(t *testing.T, resources ...halogen.PanelResource[models.User]) *laraveltest.Client {
 	t.Helper()
 	renderer := halogentest.NewFixtureRenderer()
 
 	return tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
-		options.Packages = append(options.Packages, renderer, halogen.NewPanel("feed", policies.ViewPanel).
+		options.Packages = append(options.Packages, renderer, halogen.NewPanel("feed", policies.Admin.ViewPanel).
 			Renderer(renderer).
 			AccessTokens(admin.AccessTokens).
 			ActivityLog(admin.Activity).
@@ -79,7 +79,7 @@ func reads(t *testing.T, client *laraveltest.Client, role models.Role, resource 
 func hiding(slug string) *halogen.Resource[models.Meetup, models.User] {
 	return panels.NewResource[models.Meetup]().Slug(slug).WithoutCreatePage().
 		Policy(Policy[models.Meetup]{
-			ViewAny: policies.ViewAnyMeetups, Create: policies.CreateMeetup, Update: policies.UpdateMeetup, Delete: policies.DeleteMeetup,
+			ViewAny: policies.Meetups.ViewAny, Create: policies.Meetups.Create, Update: policies.Meetups.Update, Delete: policies.Meetups.Delete,
 		}).
 		Table(func(m *models.Meetup) *table.Table { return table.New(table.NewTextColumn(&m.Title)) })
 }
@@ -387,7 +387,7 @@ func TestAProgramNeverReadsTheColumnThatAComputedEntryMasks(t *testing.T) {
 func venues() *halogen.Resource[models.Venue, models.User] {
 	return panels.NewResource[models.Venue]().WithoutCreatePage().WithoutTenantScope().
 		Policy(Policy[models.Venue]{
-			ViewAny: policies.ViewAnyVenues, Create: policies.CreateVenue, Update: policies.UpdateVenue, Delete: policies.DeleteVenue,
+			ViewAny: policies.Venues.ViewAny, Create: policies.Venues.Create, Update: policies.Venues.Update, Delete: policies.Venues.Delete,
 		}).
 		Form(func(v *models.Venue) *form.Form { return form.New(form.NewTextInput(&v.Name)) }).
 		Table(func(v *models.Venue) *table.Table { return table.New(table.NewTextColumn(&v.Name)) })
@@ -593,7 +593,7 @@ func TestARepresentationAsksNoVisibleFuncWhoseRelationshipIsMissing(t *testing.T
 		t.Run(name, func(t *testing.T) {
 			staff := panels.NewResource[models.User]().Slug("staff").WithoutCreatePage().WithoutEditPage().
 				Policy(Policy[models.User]{
-					ViewAny: policies.ViewAnyStaff, View: policies.ViewStaffMember, Create: policies.InviteStaff, Update: policies.UpdateStaffMember, Delete: policies.DeleteStaffMember,
+					ViewAny: policies.Users.ViewAny, View: policies.Users.View, Create: policies.Admin.InviteStaff, Update: policies.Users.Update, Delete: policies.Users.Delete,
 				}).
 				Table(func(u *models.User) *table.Table { return table.New(table.NewTextColumn(&u.Name)) })
 			if test.desk {
@@ -604,7 +604,7 @@ func TestARepresentationAsksNoVisibleFuncWhoseRelationshipIsMissing(t *testing.T
 			titles := func(p *models.Post) *table.Table { return table.New(table.NewTextColumn(&p.Title).Searchable()) }
 			client := feed(t, staff, panels.NewResource[models.Post]().WithoutCreatePage().WithoutEditPage().
 				Policy(Policy[models.Post]{
-					ViewAny: policies.ViewAnyPosts, Create: policies.CreatePost, View: policies.ViewPost, Update: policies.UpdatePost, Delete: policies.DeletePost,
+					ViewAny: policies.Posts.ViewAny, Create: policies.Posts.Create, View: policies.Posts.View, Update: policies.Posts.Update, Delete: policies.Posts.Delete,
 				}).
 				Table(titles).
 				Lenses(panels.NewLens[models.Post]("by-editors").
@@ -673,7 +673,7 @@ func TestAnEntryThatHidesAFieldTakesItOutOfTheTimelineAndARepresentation(t *test
 	}
 	client := feed(t, panels.NewResource[models.Post]().WithoutCreatePage().
 		Policy(Policy[models.Post]{
-			ViewAny: policies.ViewAnyPosts, Create: policies.CreatePost, View: policies.ViewPost, Update: policies.UpdatePost, Delete: policies.DeletePost,
+			ViewAny: policies.Posts.ViewAny, Create: policies.Posts.Create, View: policies.Posts.View, Update: policies.Posts.Update, Delete: policies.Posts.Delete,
 		}).
 		Form(func(p *models.Post) *form.Form {
 			return form.New(
@@ -736,7 +736,7 @@ func TestEveryWayOutHidesAFieldOfTheRelatedRecordThatALayoutEdits(t *testing.T) 
 	venues := func() *halogen.Resource[models.Venue, models.User] {
 		return panels.NewResource[models.Venue]().WithoutCreatePage().
 			Policy(Policy[models.Venue]{
-				ViewAny: policies.ViewAnyVenues, View: policies.ViewVenue, Create: policies.CreateVenue, Update: policies.UpdateVenue, Delete: policies.DeleteVenue,
+				ViewAny: policies.Venues.ViewAny, View: policies.Venues.View, Create: policies.Venues.Create, Update: policies.Venues.Update, Delete: policies.Venues.Delete,
 			}).
 			Table(func(v *models.Venue) *table.Table { return table.New(table.NewTextColumn(&v.Name)) })
 	}
@@ -826,7 +826,7 @@ func TestARepresentationLeavesOutTheRelatedRecordThatAPolicyRefuses(t *testing.T
 	}
 	venues := panels.NewResource[models.Venue]().WithoutCreatePage().
 		Policy(Policy[models.Venue]{
-			ViewAny: policies.ViewAnyVenues, View: admins, Create: policies.ViewAnyVenues, Update: admins, Delete: policies.DeleteVenue,
+			ViewAny: policies.Venues.ViewAny, View: admins, Create: policies.Venues.ViewAny, Update: admins, Delete: policies.Venues.Delete,
 		}).
 		QueryFunc(func(_ context.Context, query *model.Builder[models.Venue], user *models.User) *model.Builder[models.Venue] {
 			return query.WhereEqIf(!user.IsAdmin(), "id", 0)

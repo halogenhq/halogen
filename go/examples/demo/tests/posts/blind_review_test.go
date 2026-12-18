@@ -44,11 +44,11 @@ func blind() *halogen.Panel[models.User] {
 			return query.With("user")
 		}).
 		Policy(Policy[models.Post]{
-			ViewAny: policies.ViewAnyPosts,
-			Create:  policies.CreatePost,
-			View:    policies.ViewPost,
-			Update:  policies.UpdatePost,
-			Delete:  policies.DeletePost,
+			ViewAny: policies.Posts.ViewAny,
+			Create:  policies.Posts.Create,
+			View:    policies.Posts.View,
+			Update:  policies.Posts.Update,
+			Delete:  policies.Posts.Delete,
 		}).
 		RecordTitleFunc(signed).
 		GloballySearchableAttributes(func(p *models.Post) []any {
@@ -85,13 +85,13 @@ func blind() *halogen.Panel[models.User] {
 
 	staff := panels.NewResource[models.User]().WithoutTenantScope().WithoutCreatePage().
 		Policy(Policy[models.User]{
-			ViewAny: policies.ViewAnyStaff, Create: policies.InviteStaff, View: policies.ViewStaffMember,
-			Update: policies.UpdateStaffMember, Delete: policies.DeleteStaffMember,
+			ViewAny: policies.Users.ViewAny, Create: policies.Admin.InviteStaff, View: policies.Users.View,
+			Update: policies.Users.Update, Delete: policies.Users.Delete,
 		}).
 		Form(func(u *models.User) *form.Form { return form.New(form.NewTextInput(&u.Name).Required()) }).
 		Table(func(u *models.User) *table.Table { return table.New(table.NewTextColumn(&u.Name)) })
 
-	return halogen.NewPanel("blind", policies.ViewPanel).
+	return halogen.NewPanel("blind", policies.Admin.ViewPanel).
 		Renderer(react.New()).
 		DatabaseNotifications(admin.Notifications).
 		Tenant[models.Publication]().

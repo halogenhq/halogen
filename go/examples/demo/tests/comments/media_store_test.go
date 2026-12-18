@@ -107,7 +107,7 @@ func TestAScriptKeepsTheLibraryThroughItsStore(t *testing.T) {
 	library := admin.Media().API(func(f *stores.MediaFile) *api.Access {
 		return api.NewReadAccess().Update().Delete().WithoutFields(&f.Size)
 	})
-	client := serve(t, halogen.NewPanel("desk", policies.ViewPanel).
+	client := serve(t, halogen.NewPanel("desk", policies.Admin.ViewPanel).
 		AccessTokens(ai.NewAccessTokens("halogen_access_tokens")).
 		API(api.New()).
 		Resources(library))

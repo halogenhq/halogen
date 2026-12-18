@@ -11,20 +11,43 @@ import (
 	"demo/models"
 )
 
+// AdminPolicy says what each role may do in the admin panel beyond its resources.
+type AdminPolicy struct{}
+
+// Admin is the panel's own policy.
+var Admin AdminPolicy
+
 // ViewPanel lets every staff member into the admin panel.
-func ViewPanel() auth.Ability[models.User] {
+func (AdminPolicy) ViewPanel() auth.Ability[models.User] {
 	return allow
+}
+
+// RequiresMultiFactorAuthentication asks the admins and the editors, who
+// publish, change the settings and keep the staff, for a second factor: the
+// panel sends one without it to set one up before anything else.
+func (AdminPolicy) RequiresMultiFactorAuthentication() auth.Ability[models.User] {
+	return func(_ context.Context, user *models.User) error {
+		return auth.Allow(user.Role.CanEdit())
+	}
 }
 
 // ViewAnalytics lets the admins and editors open the website's analytics
 // from the sidebar.
-func ViewAnalytics() auth.Ability[models.User] {
+func (AdminPolicy) ViewAnalytics() auth.Ability[models.User] {
 	return editors("Only editors read the analytics.")
+}
+
+// ViewActivity lets the editor-in-chief and the board, the admins and the
+// viewers, review the newsroom's changes on the Activity page.
+func (AdminPolicy) ViewActivity() auth.Ability[models.User] {
+	return func(_ context.Context, user *models.User) error {
+		return auth.Allow(user.Role == models.RoleAdmin || user.Role == models.RoleViewer)
+	}
 }
 
 // ViewStyleGuide lets the staff who write and edit open the style guide
 // from the user menu.
-func ViewStyleGuide() auth.Ability[models.User] {
+func (AdminPolicy) ViewStyleGuide() auth.Ability[models.User] {
 	return func(_ context.Context, user *models.User) error {
 		if user.Role == models.RoleEditor || user.Role.IsWriter() {
 			return nil
@@ -36,7 +59,7 @@ func ViewStyleGuide() auth.Ability[models.User] {
 
 // ViewSettings lets the editors, and the viewers and authors who read them,
 // open the publication's settings.
-func ViewSettings() auth.Ability[models.User] {
+func (AdminPolicy) ViewSettings() auth.Ability[models.User] {
 	return func(_ context.Context, user *models.User) error {
 		if user.Role.CanEdit() || user.Role == models.RoleViewer || user.Role == models.RoleAuthor {
 			return nil
@@ -47,7 +70,7 @@ func ViewSettings() auth.Ability[models.User] {
 }
 
 // UpdateSettings lets only the editors save the publication's settings.
-func UpdateSettings() auth.Ability[models.User] {
+func (AdminPolicy) UpdateSettings() auth.Ability[models.User] {
 	return editors("Only editors change the settings.")
 }
 
@@ -67,7 +90,7 @@ func editors(message string) auth.Ability[models.User] {
 
 // ShareScreens lets the editors and the admins share a screen that they
 // saved with the newsroom, and pin it to everyone's sidebar.
-func ShareScreens() auth.Ability[models.User] {
+func (AdminPolicy) ShareScreens() auth.Ability[models.User] {
 	return func(_ context.Context, user *models.User) error {
 		return auth.Allow(user.Role.CanEdit())
 	}

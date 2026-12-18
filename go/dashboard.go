@@ -58,6 +58,7 @@ type dashboard struct {
 	persistFilters               bool
 	filtersInModal               bool
 	columns                      schema.Responsive[int]
+	visibleFor                   *users.Named
 	visible                      users.Check
 	// The widgets get the filters as an any that holds an *F.
 	filtersType reflect.Type
@@ -171,12 +172,13 @@ func (d *Dashboard[U, F]) ResponsiveColumns(columns schema.Responsive[int]) *Das
 // VisibleFor shows the dashboard, its page and its sidebar item, only to
 // the users whom ability allows; any other gets a 403.
 func (d *Dashboard[U, F]) VisibleFor(ability func() auth.Ability[U]) *Dashboard[U, F] {
-	engine, check := d.engine, users.CheckOf(ability)
-	if check == nil {
+	engine := d.engine
+	if engine.visibleFor = users.NamedOf(ability); engine.visibleFor == nil {
+		engine.visible = nil
 		return d
 	}
 	engine.visible = func(ctx context.Context) error {
-		return decidedOnce(ctx, engine, users.Held(auth.User[U](ctx)), "authorize", func() error { return check(ctx) })
+		return decidedOnce(ctx, engine, users.Held(auth.User[U](ctx)), "authorize", func() error { return engine.visibleFor.Check(ctx) })
 	}
 
 	return d
@@ -693,4 +695,9 @@ func (p *panel) dashboardRoutes(route *routing.Router) {
 	for _, dashboard := range p.dashboards {
 		dashboard.routes(route, p)
 	}
+}
+
+// The home dashboard's title is the catalog's Dashboard unless set.
+func (d *dashboard) pageTitle(ctx context.Context) string {
+	return cmp.Or(message(ctx, d.title, d.titleKey), translate(ctx, "pages.dashboard.title", nil))
 }

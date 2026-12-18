@@ -66,7 +66,7 @@ func postInfolist(p *models.Post) *entries.Infolist {
 		// others receive neither the section nor the fee, which reads as the
 		// writers' contracts write it, in đồng as Vietnam writes them,
 		// whatever the admin's language.
-		form.NewSection("Fee").Description("What the magazine pays the writer, in đồng.").VisibleFor(policies.ViewFee).Schema(
+		form.NewSection("Fee").Description("What the magazine pays the writer, in đồng.").VisibleFor(policies.Posts.ViewFee).Schema(
 			entries.NewTextEntry(&p.Fee).Money("VND").Locale("vi-VN").Placeholder("No fee"),
 		),
 		// The editor publishes the post from the heading of when it runs.

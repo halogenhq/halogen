@@ -32,10 +32,10 @@ func lettersDesk(opens func(title int64) bool) *halogen.Panel[models.User] {
 	}
 	blank := func(*masthead) *form.Form { return form.New() }
 
-	return halogen.NewPanel("press", policies.ViewPanel).Renderer(react.New()).
+	return halogen.NewPanel("press", policies.Admin.ViewPanel).Renderer(react.New()).
 		Tenant[models.Publication]().
 		Pages(
-			halogen.NewPage[masthead]("Masthead", policies.ViewPanel).Form(blank),
+			halogen.NewPage[masthead]("Masthead", policies.Admin.ViewPanel).Form(blank),
 			halogen.NewPage[masthead]("Letters", letters).Form(blank),
 		)
 }

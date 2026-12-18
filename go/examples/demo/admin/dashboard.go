@@ -53,15 +53,15 @@ func dashboards(comments *Resource[models.Comment], meetups *Resource[models.Mee
 					Relationship(&f.Category, "name").
 					Label(newsroomCatalog.Label("dashboard.section")).
 					Placeholder(newsroomCatalog.Label("dashboard.every_section")).
-					VisibleFor(policies.ViewAnyCategories),
+					VisibleFor(policies.Categories.ViewAny),
 			).Columns(2)
 		}).
 		Widgets(
 			halogenwidgets.New(widgets.AudienceOverview{Queue: func(ctx context.Context) (string, error) {
 				return halogenwidgets.NewListURL(comments).Tab("pending").URL(ctx)
 			}}).Eager().ColumnSpanFull().Live[models.Comment](),
-			halogenwidgets.New(widgets.WriterFees{}).VisibleFor(policies.ViewFee),
-			halogenwidgets.New(widgets.NewSubscribers{}).VisibleFor(policies.ManageSubscribers).Cache(10*time.Minute, time.Hour),
+			halogenwidgets.New(widgets.WriterFees{}).VisibleFor(policies.Posts.ViewFee),
+			halogenwidgets.New(widgets.NewSubscribers{}).VisibleFor(policies.Subscribers.ViewAny).Cache(10*time.Minute, time.Hour),
 			halogenwidgets.New(widgets.PostsByCategory{}),
 			halogenwidgets.New(widgets.PendingComments{}).Poll(30*time.Second).PlaceholderHeight(320),
 			halogenwidgets.New(widgets.NextMeetup{Calendar: func(ctx context.Context) (string, error) {
@@ -78,7 +78,7 @@ func dashboards(comments *Resource[models.Comment], meetups *Resource[models.Mee
 		NavigationGroup(deskAudience).
 		NavigationSort(0).
 		FiltersInModal().
-		VisibleFor(policies.ManageSubscribers).
+		VisibleFor(policies.Subscribers.ViewAny).
 		Filters(func(f *widgets.DashboardFilters) *form.Form { return form.New(days(f)) }).
 		Widgets(
 			halogenwidgets.New(widgets.NewSubscribers{}).Cache(10*time.Minute, time.Hour).VisibleFrom(schema.ContainerSizeLG),
@@ -102,7 +102,7 @@ func (RemoveBouncedReaders) Definition(d *action.Definition[struct{}, struct{}])
 
 // Authorize admits the staff who manage subscribers.
 func (RemoveBouncedReaders) Authorize(ctx context.Context, user *models.User) error {
-	return policies.ManageSubscribers()(ctx, user)
+	return policies.Subscribers.ViewAny()(ctx, user)
 }
 
 // Handle deletes the title's bounced readers and says how many there were.

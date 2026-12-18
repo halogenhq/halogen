@@ -9,26 +9,32 @@ import (
 	"demo/models"
 )
 
-// ViewAnyMeetups lets every staff member read the meetups: the newsroom
+// MeetupPolicy says who organises the meetups.
+type MeetupPolicy struct{}
+
+// Meetups is the meetups' policy.
+var Meetups MeetupPolicy
+
+// ViewAny lets every staff member read the meetups: the newsroom
 // writes them up and invites readers to them.
-func ViewAnyMeetups() auth.Ability[models.User] {
+func (MeetupPolicy) ViewAny() auth.Ability[models.User] {
 	return allow
 }
 
-// CreateMeetup lets the community team organise a meetup.
-func CreateMeetup() auth.Ability[models.User] {
+// Create lets the community team organise a meetup.
+func (MeetupPolicy) Create() auth.Ability[models.User] {
 	return organises
 }
 
-// UpdateMeetup lets the community team run a meetup's logistics.
-func UpdateMeetup(*models.Meetup) auth.Ability[models.User] {
+// Update lets the community team run a meetup's logistics.
+func (MeetupPolicy) Update(*models.Meetup) auth.Ability[models.User] {
 	return organises
 }
 
-// DeleteMeetup lets the community team delete a meetup, with its agenda,
+// Delete lets the community team delete a meetup, with its agenda,
 // which asks what removing each slot asks: the editors set the programme,
 // and a confirmed slot is never removed.
-func DeleteMeetup(meetup *models.Meetup) auth.Ability[models.User] {
+func (MeetupPolicy) Delete(meetup *models.Meetup) auth.Ability[models.User] {
 	return func(ctx context.Context, user *models.User) error {
 		if err := organises(ctx, user); err != nil {
 			return err

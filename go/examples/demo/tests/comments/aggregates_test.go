@@ -42,10 +42,10 @@ type thread struct {
 func (thread) TableName() string { return "posts" }
 
 func TestTrashAppliesToAggregatesAndCountOrderWithoutAManager(t *testing.T) {
-	each := func(*thread) auth.Ability[models.User] { return policies.ViewAnyPosts() }
+	each := func(*thread) auth.Ability[models.User] { return policies.Posts.ViewAny() }
 	posts := panels.NewResource[thread]().WithoutCreatePage().WithoutProjection().
 		TenantOwnershipRelationship(func(p *thread) *int64 { return &p.PublicationID }).
-		Policy(Policy[thread]{ViewAny: policies.ViewAnyPosts, Create: policies.CreatePost, Update: each, Delete: each}).
+		Policy(Policy[thread]{ViewAny: policies.Posts.ViewAny, Create: policies.Posts.Create, Update: each, Delete: each}).
 		Table(func(p *thread) *table.Table {
 			return table.New(
 				table.NewCountTextColumn(&p.Comments).Sortable(),
@@ -60,9 +60,9 @@ func TestTrashAppliesToAggregatesAndCountOrderWithoutAManager(t *testing.T) {
 	comments := panels.NewResource[models.Comment]().WithoutCreatePage().WithoutTenantScope().
 		SoftDeletes(func(c *models.Comment) **time.Time { return &c.DeletedAt }).
 		Policy(Policy[models.Comment]{
-			ViewAny: policies.ViewAnyComments, Create: policies.CreateComment, Update: policies.ModerateComment, Delete: policies.ModerateComment, Restore: policies.RestoreComment, ForceDelete: policies.ForceDeleteComment,
+			ViewAny: policies.Comments.ViewAny, Create: policies.Comments.Create, Update: policies.Comments.Moderate, Delete: policies.Comments.Moderate, Restore: policies.Comments.Restore, ForceDelete: policies.Comments.ForceDelete,
 		}).Table(func(c *models.Comment) *table.Table { return table.New(table.NewTextColumn(&c.Body)) })
-	panel := halogen.NewPanel("audit", policies.ViewPanel).Renderer(react.New()).Tenant[models.Publication]().Resources(posts, comments)
+	panel := halogen.NewPanel("audit", policies.Admin.ViewPanel).Renderer(react.New()).Tenant[models.Publication]().Resources(posts, comments)
 	client := tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) { options.Packages = append(options.Packages, panel) }))
 	admin := tests.As(t, client, models.RoleAdmin)
 	halogentest.CallAction(admin.From(queue).WithoutRedirects(), queue+"/1", "delete", nil).AssertFound()

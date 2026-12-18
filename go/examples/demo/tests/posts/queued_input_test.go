@@ -51,18 +51,18 @@ func (a fileLater) Definition(d *action.Definition[models.Post, dateline]) *acti
 func TestAnActionReceivesTheSameInputAtOnceAndFromTheQueue(t *testing.T) {
 	var received []dateline
 	client := tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
-		options.Packages = append(options.Packages, halogen.NewPanel("desk", policies.ViewPanel).
+		options.Packages = append(options.Packages, halogen.NewPanel("desk", policies.Admin.ViewPanel).
 			Renderer(react.New()).
 			Tenant[models.Publication]().
 			DatabaseNotifications(admin.Notifications).
 			Resources(panels.NewResource[models.Post]().
 				TenantOwnershipRelationship(func(p *models.Post) *int64 { return &p.PublicationID }).
 				Policy(Policy[models.Post]{
-					ViewAny: policies.ViewAnyPosts,
-					Create:  policies.CreatePost,
-					View:    policies.ViewPost,
-					Update:  policies.UpdatePost,
-					Delete:  policies.DeletePost,
+					ViewAny: policies.Posts.ViewAny,
+					Create:  policies.Posts.Create,
+					View:    policies.Posts.View,
+					Update:  policies.Posts.Update,
+					Delete:  policies.Posts.Delete,
 				}).
 				Form(func(p *models.Post) *form.Form { return form.New(form.NewTextInput(&p.Title).Required()) }).
 				Table(func(p *models.Post) *table.Table { return table.New(table.NewTextColumn(&p.Title)) }).

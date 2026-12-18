@@ -55,7 +55,7 @@ func (Settings) Defaults() Settings {
 // The staff who read the settings open it, and only the editors save it. It
 // sits in the Website cluster.
 func SettingsPage() *halogen.Page[Settings, models.User] {
-	return halogen.NewPage[Settings]("Settings", policies.ViewSettings).AccessAbility("AdminPolicy::view_settings").
+	return halogen.NewPage[Settings]("Settings", policies.Admin.ViewSettings).
 		NavigationIcon(schema.IconSettings).
 		// The settings lead the Website cluster's sub-navigation.
 		NavigationSort(1).
@@ -91,7 +91,7 @@ func SettingsPage() *halogen.Page[Settings, models.User] {
 			Icon(schema.IconWrench).
 			Button().
 			Outlined()).
-		SubmitFor(policies.UpdateSettings).
+		SubmitFor(policies.Admin.UpdateSettings).
 		Store(settings.Store[Settings, models.User]())
 }
 
@@ -116,7 +116,7 @@ func (PurgeCache) Definition(d *action.Definition[struct{}, struct{}]) *action.D
 
 // Authorize admits the staff who may change the settings.
 func (PurgeCache) Authorize(ctx context.Context, user *models.User) error {
-	return policies.UpdateSettings()(ctx, user)
+	return policies.Admin.UpdateSettings()(ctx, user)
 }
 
 // Handle moves the website to the next generation of its cache.
@@ -149,7 +149,7 @@ func (RebuildSearchIndex) Definition(d *action.Definition[struct{}, struct{}]) *
 
 // Authorize admits the staff who may change the settings.
 func (RebuildSearchIndex) Authorize(ctx context.Context, user *models.User) error {
-	return policies.UpdateSettings()(ctx, user)
+	return policies.Admin.UpdateSettings()(ctx, user)
 }
 
 // Handle reindexes each post of the title and says how many the index holds.
@@ -189,7 +189,7 @@ func (SendTestEmail) Definition(d *action.Definition[Settings, struct{}]) *actio
 
 // Authorize admits the staff who may change the settings.
 func (SendTestEmail) Authorize(ctx context.Context, user *models.User, _ *Settings) error {
-	return policies.UpdateSettings()(ctx, user)
+	return policies.Admin.UpdateSettings()(ctx, user)
 }
 
 // Handle validates the contact address the form holds, then mails the user

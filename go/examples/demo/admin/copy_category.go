@@ -32,7 +32,7 @@ func (CopyCategoryToSelected) Definition(d *action.Definition[models.Post, CopyC
 
 // Authorize requires permission to edit the source.
 func (CopyCategoryToSelected) Authorize(ctx context.Context, u *models.User, p *models.Post) error {
-	return policies.UpdatePost(p)(ctx, u)
+	return policies.Posts.Update(p)(ctx, u)
 }
 
 // Handle checks each target before changing its section.
@@ -47,7 +47,7 @@ func (CopyCategoryToSelected) Handle(ctx context.Context, p *models.Post, u *mod
 		if other.ID == p.ID {
 			continue
 		}
-		if policies.UpdatePost(other)(ctx, u) != nil {
+		if policies.Posts.Update(other)(ctx, u) != nil {
 			skipped++
 			continue
 		}

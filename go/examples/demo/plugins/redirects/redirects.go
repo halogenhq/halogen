@@ -184,7 +184,7 @@ func (p *Plugin[U]) Register(panel *halogen.Panel[U]) {
 		}).
 		OpenURLInNewTab().
 		Icon(schema.IconSearchCheck).
-		VisibleFor(Create[U])
+		VisibleFor(RedirectPolicy[U]{}.Create)
 	if group := p.placement.SidebarGroup(); group.Key() != "" {
 		searchConsole.Group(group)
 	}
@@ -213,7 +213,7 @@ func (p *Plugin[U]) Register(panel *halogen.Panel[U]) {
 				PropsFunc(func(ctx context.Context, _ *U, _ halogen.HookPage) (any, error) {
 					return p.brokenLinksNotice(ctx)
 				}).
-				VisibleFor(Create[U]),
+				VisibleFor(RedirectPolicy[U]{}.Create),
 		).
 		AuthenticatedRoutes(func(route *routing.Router) {
 			route.Get("/redirects/broken-links", p.downloadBrokenLinks).Name(brokenLinksRoute)

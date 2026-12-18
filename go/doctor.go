@@ -22,6 +22,7 @@ import (
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/files"
 	"halogenhq.dev/halogen/internal/inspection"
+	"halogenhq.dev/halogen/internal/users"
 )
 
 // Each request inspects every resource's table and counts its rows.
@@ -406,7 +407,7 @@ func (r *resource) policyFunctions() []doctor.Policy {
 	policy := []doctor.Policy{}
 	for _, ability := range abilities {
 		if ability.asked && !reflect.ValueOf(ability.function).IsNil() {
-			policy = append(policy, doctor.Policy{Ability: ability.name, Method: bind.FunctionName(ability.function)})
+			policy = append(policy, doctor.Policy{Ability: ability.name, Method: users.FunctionName(ability.function)})
 		}
 	}
 

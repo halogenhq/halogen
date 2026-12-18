@@ -53,7 +53,7 @@ func Comments() *Resource[models.Comment] {
 		NavigationGroup(deskNewsroom).NavigationIcon(schema.IconMessageSquare).NavigationSort(2).
 		NavigationBadgeFunc(waiting).
 		Policy(Policy[models.Comment]{
-			ViewAny: policies.ViewAnyComments, Create: policies.CreateComment, Update: policies.ModerateComment, Delete: policies.ModerateComment, Restore: policies.RestoreComment, ForceDelete: policies.ForceDeleteComment,
+			ViewAny: policies.Comments.ViewAny, Create: policies.Comments.Create, Update: policies.Comments.Moderate, Delete: policies.Comments.Moderate, Restore: policies.Comments.Restore, ForceDelete: policies.Comments.ForceDelete,
 		}).
 		// A moderator clears the pending queue with an AI client, approving
 		// and flagging comments a page at a time, and deleting the spam once
@@ -124,7 +124,7 @@ func Comments() *Resource[models.Comment] {
 			URLFunc(func(ctx context.Context, _ *models.User) (string, error) {
 				return widgets.NewListURL(comments).Tab("pending").URL(ctx)
 			}).
-			VisibleFor(policies.CreateComment).
+			VisibleFor(policies.Comments.Create).
 			CountBadgeFunc(waiting)).
 		RecordActions(action.NewActionGroup(action.NewRecordAction(Approve{}), action.NewRecordAction(MarkAsSpam{})).ButtonGroup(),
 			action.NewActionGroup(action.NewEditAction(), action.NewDeleteAction(), action.NewRestoreAction(), action.NewForceDeleteAction())).
@@ -161,7 +161,7 @@ type moderate struct{}
 
 // Authorize checks the moderation policy on each selected comment.
 func (moderate) Authorize(ctx context.Context, u *models.User, c *models.Comment) error {
-	return policies.ModerateComment(c)(ctx, u)
+	return policies.Comments.Moderate(c)(ctx, u)
 }
 
 func decision(d *action.Definition[models.Comment, struct{}], status models.CommentStatus) *action.Definition[models.Comment, struct{}] {

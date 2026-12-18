@@ -58,7 +58,7 @@ func rosterDesk() *halogen.Panel[models.User] {
 		}).
 		Table(func(u *models.User) *table.Table { return table.New(table.NewTextColumn(&u.Name)) })
 
-	return halogen.NewPanel("press", policies.ViewPanel).Renderer(react.New()).
+	return halogen.NewPanel("press", policies.Admin.ViewPanel).Renderer(react.New()).
 		Tenant[models.Publication]().
 		Resources(roster)
 }

@@ -57,7 +57,7 @@ var userTables = laravel.OnceFor(func(ctx context.Context, view tableView) (*use
 		return seen, nil
 	}
 	if view.table.ReadOnlyFor != nil {
-		if seen.readOnly, err = view.table.ReadOnlyFor(ctx); err != nil {
+		if seen.readOnly, err = view.table.ReadOnlyFor.Allows(ctx); err != nil {
 			return nil, err
 		}
 	}

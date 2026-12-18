@@ -11,6 +11,7 @@ import (
 	"slices"
 
 	laravel "go.laravel.com"
+	"go.laravel.com/auth"
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
 
@@ -241,23 +242,31 @@ func (r *resource) defaultTransfers(place actionPlace) []bind.ActionItem {
 	return items
 }
 
+// A resource that exports asks the grants about its export whether its policy sets Export or not.
 func (r *resource) authorizeExport(ctx context.Context) error {
 	if err := r.authorizeViewAny(ctx); err != nil {
 		return err
 	}
 
-	return r.asks(ctx, "export", r.policy.export, nil)
+	return r.asks(ctx, "export", func(ctx context.Context, user auth.Authenticatable, _ any) error {
+		if r.policy.export == nil {
+			return nil
+		}
+		return r.policy.export(ctx, user, nil)
+	}, nil)
 }
 
+// A resource that imports asks the grants about its import, then its policy's Import, or the ability that stands in.
 func (r *resource) authorizeImport(ctx context.Context) error {
-	switch {
-	case r.policy.imports != nil:
-		return r.asks(ctx, "import", r.policy.imports, nil)
-	case r.imports != nil && r.imports.UpdateOnly:
-		return r.authorizeViewAny(ctx)
-	}
-
-	return r.authorizeCreate(ctx)
+	return r.asks(ctx, "import", func(ctx context.Context, user auth.Authenticatable, _ any) error {
+		switch {
+		case r.policy.imports != nil:
+			return r.policy.imports(ctx, user, nil)
+		case r.imports != nil && r.imports.UpdateOnly:
+			return r.authorizeViewAny(ctx)
+		}
+		return r.authorizeCreate(ctx)
+	}, nil)
 }
 
 func (r *resource) authorizeTransfer(ctx context.Context, builtin bind.Builtin) error {

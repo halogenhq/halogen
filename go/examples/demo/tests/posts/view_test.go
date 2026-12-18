@@ -314,11 +314,11 @@ func eager() *halogen.Panel[models.User] {
 			return query.With("user")
 		}).
 		Policy(Policy[models.Post]{
-			ViewAny: policies.ViewAnyPosts,
-			Create:  policies.CreatePost,
-			View:    policies.ViewPost,
-			Update:  policies.UpdatePost,
-			Delete:  policies.DeletePost,
+			ViewAny: policies.Posts.ViewAny,
+			Create:  policies.Posts.Create,
+			View:    policies.Posts.View,
+			Update:  policies.Posts.Update,
+			Delete:  policies.Posts.Delete,
 		}).
 		Form(func(p *models.Post) *form.Form {
 			return form.New(form.NewTextInput(&p.Title).Required())
@@ -333,7 +333,7 @@ func eager() *halogen.Panel[models.User] {
 			return table.New(table.NewTextColumn(&p.Title))
 		})
 
-	return halogen.NewPanel("eager", policies.ViewPanel).Impersonation().
+	return halogen.NewPanel("eager", policies.Admin.ViewPanel).Impersonation().
 		Renderer(react.New()).
 		Tenant[models.Publication]().
 		Resources(posts, admin.Staff(posts), admin.Categories(), admin.Tags())

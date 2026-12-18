@@ -46,10 +46,10 @@ func Issues() *Resource[models.Issue] {
 		Discussions().
 		RecordTitleAttribute(func(i *models.Issue) *string { return &i.Subject }).
 		Policy(Policy[models.Issue]{
-			ViewAny: policies.ViewAnyIssues,
-			Create:  policies.CreateIssue,
-			Update:  policies.UpdateIssue,
-			Delete:  policies.DeleteIssue,
+			ViewAny: policies.Issues.ViewAny,
+			Create:  policies.Issues.Create,
+			Update:  policies.Issues.Update,
+			Delete:  policies.Issues.Delete,
 		}).
 		// An editor has an AI client send the issue they approved and follows
 		// the send to the end.
@@ -184,7 +184,7 @@ func (SendTestIssue) Definition(d *action.Definition[models.Issue, struct{}]) *a
 
 // Authorize lets the editors, who write the newsletter, send a test.
 func (SendTestIssue) Authorize(ctx context.Context, user *models.User, issue *models.Issue) error {
-	return policies.SendTestIssue(issue)(ctx, user)
+	return policies.Issues.SendTest(issue)(ctx, user)
 }
 
 // Handle mails the issue to the editor at once, under a subject that marks
@@ -234,7 +234,7 @@ func (SendIssue) Definition(d *action.Definition[models.Issue, struct{}]) *actio
 
 // Authorize lets the editors send an issue that hasn't gone out.
 func (SendIssue) Authorize(ctx context.Context, user *models.User, issue *models.Issue) error {
-	return policies.SendIssue(issue)(ctx, user)
+	return policies.Issues.Send(issue)(ctx, user)
 }
 
 // Handle claims the issue by marking it sent, then queues a job for each

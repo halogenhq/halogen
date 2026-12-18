@@ -28,11 +28,11 @@ func Venues(meetups *Resource[models.Meetup]) *Resource[models.Venue] {
 		GloballySearchableAttributes(func(p *models.Venue) []any { return []any{&p.Name, &p.City} }).
 		RecordTitleAttribute(func(v *models.Venue) *string { return &v.Name }).
 		Policy(Policy[models.Venue]{
-			ViewAny: policies.ViewAnyVenues,
-			View:    policies.ViewVenue,
-			Create:  policies.CreateVenue,
-			Update:  policies.UpdateVenue,
-			Delete:  policies.DeleteVenue,
+			ViewAny: policies.Venues.ViewAny,
+			View:    policies.Venues.View,
+			Create:  policies.Venues.Create,
+			Update:  policies.Venues.Update,
+			Delete:  policies.Venues.Delete,
 		}).
 		Form(venueForm).
 		// A venue's page is mostly about the meetups held there, so their
@@ -55,7 +55,7 @@ func Venues(meetups *Resource[models.Meetup]) *Resource[models.Venue] {
 					Placeholder("No photos").
 					ColumnSpanFull(),
 				entries.NewKeyValueEntry(&v.Details).
-					VisibleFor(policies.ViewVenueDetails).
+					VisibleFor(policies.Venues.ViewDetails).
 					KeyLabel("Detail").
 					ValueLabel("Value").
 					ColumnSpanFull(),
@@ -210,7 +210,7 @@ func venueForm(v *models.Venue) *form.Form {
 		// The door code and the Wi-Fi are the community team's, who open the
 		// venue on the night.
 		form.NewKeyValue(&v.Details).
-			VisibleFor(policies.ViewVenueDetails).
+			VisibleFor(policies.Venues.ViewDetails).
 			KeyLabel("Detail").
 			ValueLabel("Value").
 			KeyPlaceholder("Door code").

@@ -50,10 +50,10 @@ func Meetups() *Resource[models.Meetup] {
 		GloballySearchableAttributes(func(p *models.Meetup) []any { return []any{&p.Title} }).ModifyGlobalSearchQueryFunc(searchMeetups).GlobalSearchResultDetailsFunc(searchMeetupDetails).
 		RecordTitleAttribute(func(m *models.Meetup) *string { return &m.Title }).
 		Policy(Policy[models.Meetup]{
-			ViewAny: policies.ViewAnyMeetups,
-			Create:  policies.CreateMeetup,
-			Update:  policies.UpdateMeetup,
-			Delete:  policies.DeleteMeetup,
+			ViewAny: policies.Meetups.ViewAny,
+			Create:  policies.Meetups.Create,
+			Update:  policies.Meetups.Update,
+			Delete:  policies.Meetups.Delete,
 		}).
 		Form(func(m *models.Meetup) *form.Form {
 			return form.New(

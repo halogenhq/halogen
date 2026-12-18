@@ -66,7 +66,7 @@ func (p *Plugin[U]) brokenLinksNotice(ctx context.Context) (BrokenLinksNoticePro
 
 // GET {panel}/redirects/broken-links.
 func (p *Plugin[U]) downloadBrokenLinks(r *web.Request) *web.Response {
-	if err := auth.Authorize(r, Create[U]()); err != nil {
+	if err := auth.Authorize(r, RedirectPolicy[U]{}.Create()); err != nil {
 		return web.Fail(err)
 	}
 	broken, err := BrokenLinks(r, p.links)

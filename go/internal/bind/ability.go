@@ -2,12 +2,11 @@ package bind
 
 import (
 	"context"
-	"reflect"
-	"runtime"
 	"slices"
-	"strings"
 
 	"go.laravel.com/auth"
+
+	"halogenhq.dev/halogen/internal/users"
 )
 
 // Ability is a policy's ability as a component of a form, an infolist or a
@@ -15,18 +14,17 @@ import (
 type Ability struct {
 	// Allows reports whether the user on ctx may.
 	Allows func(ctx context.Context) (bool, error)
-	// Functions are the policy's functions that decide it, such as
-	// policies.ViewFee, which halogen:mcp names.
-	Functions []string
+	// Checks are the policy's functions that decide it, which the panel
+	// lists, its grants answer and halogen:mcp names.
+	Checks []*users.Named
 }
 
 // AbilityOf returns the ability that a policy's function without a record
 // decides.
 func AbilityOf[U any](ability func() auth.Ability[U]) *Ability {
-	return &Ability{
-		Allows:    func(ctx context.Context) (bool, error) { return auth.Can(ctx, ability()) },
-		Functions: []string{FunctionName(ability)},
-	}
+	check := users.NamedOf(ability)
+
+	return &Ability{Allows: check.Allows, Checks: []*users.Named{check}}
 }
 
 // AllOf returns the ability that a user has who has every one of abilities,
@@ -39,9 +37,9 @@ func AllOf(abilities ...*Ability) *Ability {
 	case 1:
 		return abilities[0]
 	}
-	var functions []string
+	var checks []*users.Named
 	for _, ability := range abilities {
-		functions = append(functions, ability.Functions...)
+		checks = append(checks, ability.Checks...)
 	}
 
 	return &Ability{
@@ -53,15 +51,6 @@ func AllOf(abilities ...*Ability) *Ability {
 			}
 			return true, nil
 		},
-		Functions: functions,
+		Checks: checks,
 	}
-}
-
-// FunctionName returns the name of function with its package's, such as
-// policies.ViewFee, without a generic function's type arguments.
-func FunctionName(function any) string {
-	name := runtime.FuncForPC(reflect.ValueOf(function).Pointer()).Name()
-	name, _, _ = strings.Cut(name, "[")
-
-	return name[strings.LastIndex(name, "/")+1:]
 }

@@ -20,12 +20,12 @@ import (
 // places no panel domain.
 
 func hostedPressDesk() *halogen.Panel[models.User] {
-	return halogen.NewPanel("press", policies.ViewPanel).Renderer(react.New()).
+	return halogen.NewPanel("press", policies.Admin.ViewPanel).Renderer(react.New()).
 		Path("/desk").
 		Domain("press.example.test").
 		Tenant[models.Publication]().
 		TenantDomain("{tenant}.example.test").
-		Pages(halogen.NewPage[masthead]("Masthead", policies.ViewPanel).
+		Pages(halogen.NewPage[masthead]("Masthead", policies.Admin.ViewPanel).
 			Form(func(*masthead) *form.Form { return form.New() }))
 }
 

@@ -76,7 +76,7 @@ func Panel() *halogen.Panel[models.User] {
 
 	renderer := react.New()
 
-	panel := halogen.NewPanel("admin", policies.ViewPanel).
+	panel := halogen.NewPanel("admin", policies.Admin.ViewPanel).
 		Renderer(renderer).
 		BrandLogo("/logo.svg").
 		DarkModeBrandLogo("/logo-dark.svg").
@@ -190,9 +190,9 @@ func Panel() *halogen.Panel[models.User] {
 		Screens(Screens).
 		Assistant(assistant.New().ProviderFunc(func(_ context.Context, user *models.User) (assistant.TextProvider, error) {
 			return script.For(user), nil
-		}).SuggestionsFunc(script.QuestionsFor).ShareScreensFor(policies.ShareScreens).
+		}).SuggestionsFunc(script.QuestionsFor).ShareScreensFor(policies.Admin.ShareScreens).
 			Widgets(halogenwidgets.New(widgets.PostsPerWeek{}))).
-		ActivityLog(Activity).ActivityLogPage(viewActivity).ActivityLogRetention(365*24*time.Hour).
+		ActivityLog(Activity).ActivityLogPage(policies.Admin.ViewActivity).ActivityLogRetention(365*24*time.Hour).
 		Broadcasting().
 		Resources(newsroom(posts, comments, meetups, agenda)...).
 		Dashboards(dashboards(comments, meetups)...).
@@ -227,7 +227,7 @@ func Panel() *halogen.Panel[models.User] {
 	if _, _, shared := models.SharedAccount(); !shared {
 		panel.MultiFactorAuthentication(accounts.NewMultiFactorAuthentication().
 			App(accounts.NewAppAuthentication().Recoverable()).Email(accounts.NewEmailAuthentication()).Passkeys(accounts.NewPasskeyAuthentication()).
-			RequiredFor(func(u *models.User) bool { return u.Role.CanEdit() }))
+			RequiredFor(policies.Admin.RequiresMultiFactorAuthentication))
 	}
 
 	return panel

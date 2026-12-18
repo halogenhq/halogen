@@ -31,7 +31,11 @@ func (p *panel) profileFactors(r *web.Request, props *pages.PagesShow) error {
 
 func (p *panel) factorState(ctx context.Context, user auth.Authenticatable) (schema.MultiFactorAuthenticationState, error) {
 	state := p.factors.State(user)
-	state.ConfirmURL = p.ownURL(ctx, p.path+"/confirm-password")
+	required, err := p.factors.IsRequired(ctx, user)
+	if err != nil {
+		return state, err
+	}
+	state.IsRequired, state.ConfirmURL = required, p.ownURL(ctx, p.path+"/confirm-password")
 	providers, err := p.factorStates(ctx, user)
 	state.Providers = providers
 

@@ -8,35 +8,41 @@ import (
 	"demo/models"
 )
 
-// ViewAnyVenues lets every staff member read the venues, where the meetups
+// VenuePolicy says who keeps the meetups' venues.
+type VenuePolicy struct{}
+
+// Venues is the venues' policy.
+var Venues VenuePolicy
+
+// ViewAny lets every staff member read the venues, where the meetups
 // they write up and attend are held.
-func ViewAnyVenues() auth.Ability[models.User] {
+func (VenuePolicy) ViewAny() auth.Ability[models.User] {
 	return allow
 }
 
-// ViewVenue lets every staff member read a venue's page.
-func ViewVenue(*models.Venue) auth.Ability[models.User] {
+// View lets every staff member read a venue's page.
+func (VenuePolicy) View(*models.Venue) auth.Ability[models.User] {
 	return allow
 }
 
-// CreateVenue lets the community team book a venue.
-func CreateVenue() auth.Ability[models.User] {
+// Create lets the community team book a venue.
+func (VenuePolicy) Create() auth.Ability[models.User] {
 	return books
 }
 
-// UpdateVenue lets the community team fix a venue's details.
-func UpdateVenue(*models.Venue) auth.Ability[models.User] {
+// Update lets the community team fix a venue's details.
+func (VenuePolicy) Update(*models.Venue) auth.Ability[models.User] {
 	return books
 }
 
-// DeleteVenue lets the community team drop a venue.
-func DeleteVenue(*models.Venue) auth.Ability[models.User] {
+// Delete lets the community team drop a venue.
+func (VenuePolicy) Delete(*models.Venue) auth.Ability[models.User] {
 	return books
 }
 
-// ViewVenueDetails lets the admins and the moderators, who open the venue on
+// ViewDetails lets the admins and the moderators, who open the venue on
 // the night, read its details: its door code, its Wi-Fi and who to call.
-func ViewVenueDetails() auth.Ability[models.User] {
+func (VenuePolicy) ViewDetails() auth.Ability[models.User] {
 	return func(_ context.Context, user *models.User) error {
 		return auth.Allow(user.Role == models.RoleAdmin || user.Role == models.RoleModerator)
 	}

@@ -23,7 +23,7 @@ type URLAction[M any] struct {
 
 	url       func(ctx context.Context, record *M) (string, error)
 	visible   func(record *M) bool
-	allows    users.Check
+	allows    *users.Named
 	users     users.Taken
 	newTab    bool
 	labelText string
@@ -72,7 +72,7 @@ func (a *URLAction[M]) VisibleFunc(visible func(record *M) bool) *URLAction[M] {
 // its page creates.
 func (a *URLAction[M]) VisibleFor[U any](ability func() auth.Ability[U]) *URLAction[M] {
 	a.users.Add[U]()
-	a.allows = users.CheckOf(ability)
+	a.allows = users.NamedOf(ability)
 
 	return a
 }
@@ -109,8 +109,7 @@ func (a *URLAction[M]) BindAction(target bind.ActionTarget) (bind.ActionItem, er
 		action.Visible = func(_ context.Context, record any) bool { return a.visible(rows.As[M](record)) }
 	}
 	if a.allows != nil {
-		allows := a.allows
-		action.Authorize = func(ctx context.Context, _ any) error { return allows(ctx) }
+		action.Check, action.Authorize = a.allows, func(ctx context.Context, _ any) error { return a.allows.Check(ctx) }
 	}
 	a.apply(&action.Schema, a.labelText)
 
@@ -128,7 +127,7 @@ type ResourceURLAction struct {
 	trigger[*ResourceURLAction]
 
 	url        func(ctx context.Context) (string, error)
-	allows     users.Check
+	allows     *users.Named
 	countBadge func(ctx context.Context) (*schema.NavigationBadge, error)
 	users      users.Taken
 	newTab     bool
@@ -166,7 +165,7 @@ func (a *ResourceURLAction) URLFunc[U any](url func(ctx context.Context, user *U
 // policy's function without a record.
 func (a *ResourceURLAction) VisibleFor[U any](ability func() auth.Ability[U]) *ResourceURLAction {
 	a.users.Add[U]()
-	a.allows = users.CheckOf(ability)
+	a.allows = users.NamedOf(ability)
 
 	return a
 }
@@ -204,8 +203,7 @@ func (a *ResourceURLAction) BindAction(target bind.ActionTarget) (bind.ActionIte
 		URL:    func(ctx context.Context, _ any) (string, error) { return url(ctx) },
 	}
 	if a.allows != nil {
-		allows := a.allows
-		action.Authorize = func(ctx context.Context, _ any) error { return allows(ctx) }
+		action.Check, action.Authorize = a.allows, func(ctx context.Context, _ any) error { return a.allows.Check(ctx) }
 	}
 	if a.countBadge != nil {
 		action.Schema.CountBadge = new(true)

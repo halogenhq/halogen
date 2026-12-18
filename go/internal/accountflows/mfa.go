@@ -164,7 +164,7 @@ func (m *MultiFactor) codes(user auth.Authenticatable) []string {
 
 // State returns only the settings and the counts that the profile may show.
 func (m *MultiFactor) State(user auth.Authenticatable) schema.MultiFactorAuthenticationState {
-	state := schema.MultiFactorAuthenticationState{IsRequired: m.IsRequired(user)}
+	state := schema.MultiFactorAuthenticationState{}
 	if app := m.settings.App; app != nil {
 		state.App = &schema.AppAuthenticationState{
 			IsEnabled: m.secret(user) != "", CodeLength: 6,
@@ -182,9 +182,19 @@ func (m *MultiFactor) State(user auth.Authenticatable) schema.MultiFactorAuthent
 	return state
 }
 
-// IsRequired reports whether the user must set up a second factor.
-func (m *MultiFactor) IsRequired(user auth.Authenticatable) bool {
-	return m.settings.Required != nil && m.settings.Required(user)
+// IsRequired reports whether user must set up a second factor.
+func (m *MultiFactor) IsRequired(ctx context.Context, user auth.Authenticatable) (bool, error) {
+	if m.settings.Required == nil {
+		return false, nil
+	}
+
+	return m.settings.Required.Allows(m.users.With(ctx, user))
+}
+
+// Requirement returns the ability that requires a second factor, nil for
+// none.
+func (m *MultiFactor) Requirement() *users.Named {
+	return m.settings.Required
 }
 
 func (m *MultiFactor) hasEmail(user auth.Authenticatable) bool {

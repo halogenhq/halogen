@@ -38,7 +38,7 @@ Registration checks the required abilities. For example, leaving out `Delete` pr
 halogen: the admin panel's orders resource: its policy leaves out Delete: set each to the application's ability, such as Delete: policies.DeletePost, or to an ability that returns nil to allow every user whom the panel lets in
 ```
 
-A resource with a trash also needs both recovery abilities. To inspect the checks a panel declares, use `panel.Abilities()`. For checks that need no record, `panel.Allows(ctx, user, ability)` returns the decision and an error. A nil decision means the check needs a record or the panel doesn't recognize it.
+A resource with a trash also needs both recovery abilities. To inspect every check that a panel makes, its own, its resources' and its pages', use `panel.Abilities(ctx)`, which names each one as the [grant hook](../resources/authorization.md#answer-before-the-policies) receives it. For a check that needs no record, `panel.Allows(ctx, user, ability)` returns the decision and an error. A nil decision means the check needs a record or the panel doesn't recognize it.
 
 ## Reachable records
 
@@ -57,6 +57,8 @@ Field abilities control the data that reaches the form and what the server accep
 ::include[../../../go/examples/shop/docs/concepts/authorization/admin/customers.go#concepts/authorization/2]{meta='title="admin/customers.go"'}
 
 Pass `ContactForm` to the resource's `Form` method. If staff should see the number but leave it unchanged, use `EditableFor` in place of `VisibleFor`. In either case, the server excludes a phone value submitted by staff from validation and persistence. Apply the appropriate ability separately wherever else you display the number, including the View page.
+
+An action's `Authorize` and a field's ability are checks of the panel like its policies: the panel lists them, and a hook that a roles plugin adds answers them first. The phone field's `viewPhone` is a function of its own, so a hook receives it as `admin::view_phone`. An ability written as a function literal inside the form has no name, and only its own code decides it.
 
 ## Denials and repeated checks
 

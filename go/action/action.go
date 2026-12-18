@@ -79,9 +79,9 @@ func (a *RecordAction[M, U, I]) BindAction(target bind.ActionTarget) (bind.Actio
 	a.modal.apply(bound)
 	bound.Kind = bind.ActionRecord
 	bound.Type = bind.TypeOf(a.action)
-	bound.Authorize = func(ctx context.Context, record any) error {
-		return a.action.Authorize(ctx, auth.User[U](ctx), rows.As[M](record))
-	}
+	bound.Authorizes(true, func(ctx context.Context, user *U, record any) error {
+		return a.action.Authorize(ctx, user, rows.As[M](record))
+	})
 	bound.Handle = func(ctx context.Context, record any, input any) (*bind.Result, error) {
 		result, err := a.action.Handle(ctx, rows.As[M](record), auth.User[U](ctx), input.(I))
 		return result.bound(), err
@@ -161,9 +161,9 @@ func (a *BulkAction[M, U, I]) BindAction(target bind.ActionTarget) (bind.ActionI
 
 		return validate.Input[I](ctx, values, definition.inputs)
 	}
-	bound.Authorize = func(ctx context.Context, record any) error {
-		return a.action.Authorize(ctx, auth.User[U](ctx), rows.As[M](record))
-	}
+	bound.Authorizes(true, func(ctx context.Context, user *U, record any) error {
+		return a.action.Authorize(ctx, user, rows.As[M](record))
+	})
 	if err := a.bindBulkHandler(bound); err != nil {
 		return bind.ActionItem{}, err
 	}
@@ -214,18 +214,19 @@ func (a *FormAction[M, U]) BindFormAction(probe *bind.Probe) (bind.FormAction, e
 	if problem := definition.formActionProblem(); problem != "" {
 		return bind.FormAction{}, fmt.Errorf("the %s form action %s", name, problem)
 	}
-	action := bound.Schema
+	bound.Type = bind.TypeOf(a.action)
+	bound.Authorizes(true, func(ctx context.Context, user *U, record any) error {
+		return a.action.Authorize(ctx, user, rows.As[M](record))
+	})
 
 	return bind.FormAction{
-		Schema:    schema.FormAction{Action: action},
+		Schema:    schema.FormAction{Action: bound.Schema},
 		Model:     reflect.TypeFor[M](),
 		User:      reflect.TypeFor[U](),
 		RateLimit: bound.RateLimit,
 		Denied:    bound.Denied,
-		Authorize: func(ctx context.Context, record any) error {
-			typed := rows.As[M](record)
-			return a.action.Authorize(ctx, auth.User[U](ctx), typed)
-		},
+		Authorize: bound.Authorize,
+		Check:     bound.Check,
 		Handle: func(ctx context.Context, operation schema.Operation, values map[string]jsontext.Value) (schema.FormStatePatch, *bind.Result, error) {
 			var result *Result
 			patch, err := form.BindState(ctx, probe, operation, values, func(state *form.State) error {

@@ -49,7 +49,7 @@ func replacingDesk(elsewhere func() int64) *halogen.Panel[models.User] {
 		}).
 		Table(func(p *models.Tag) *table.Table { return table.New(table.NewTextColumn(&p.Name)) })
 
-	return halogen.NewPanel("press", policies.ViewPanel).Renderer(react.New()).
+	return halogen.NewPanel("press", policies.Admin.ViewPanel).Renderer(react.New()).
 		Tenant[models.Publication]().
 		Resources(tags)
 }

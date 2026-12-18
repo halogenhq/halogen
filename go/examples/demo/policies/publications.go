@@ -8,14 +8,20 @@ import (
 	"demo/models"
 )
 
-// CreatePublication lets the admins launch a new title, from the page that
+// PublicationPolicy says who registers and keeps a publication in the portal.
+type PublicationPolicy struct{}
+
+// Publications is the publications' policy.
+var Publications PublicationPolicy
+
+// Create lets the admins launch a new title, from the page that
 // registers one.
-func CreatePublication() auth.Ability[models.User] {
+func (PublicationPolicy) Create() auth.Ability[models.User] {
 	return publishes
 }
 
-// UpdatePublication lets the admins edit the current title's profile.
-func UpdatePublication() auth.Ability[models.User] {
+// Update lets the admins edit the current title's profile.
+func (PublicationPolicy) Update() auth.Ability[models.User] {
 	return publishes
 }
 

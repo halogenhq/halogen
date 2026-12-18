@@ -45,7 +45,7 @@ func New() *Assistant {
 // VisibleFor opens the assistant to the users whom the ability that ability
 // returns allows, as VisibleFor(policies.UseAssistant).
 func (a *Assistant) VisibleFor[U any](ability func() auth.Ability[U]) *Assistant {
-	a.settings.VisibleFor, a.settings.User = users.CheckOf(ability), reflect.TypeFor[U]()
+	a.settings.VisibleFor, a.settings.User = users.NamedOf(ability), reflect.TypeFor[U]()
 
 	return a
 }
@@ -63,7 +63,7 @@ func (a *Assistant) Widgets(widgets ...bind.WidgetItem) *Assistant {
 // they may and pin it to their sidebar, as
 // ShareScreensFor(policies.ShareScreens). Nobody shares unless set.
 func (a *Assistant) ShareScreensFor[U any](ability func() auth.Ability[U]) *Assistant {
-	a.settings.ShareScreens, a.settings.ShareScreensUser = users.CheckOf(ability), reflect.TypeFor[U]()
+	a.settings.ShareScreens, a.settings.ShareScreensUser = users.NamedOf(ability), reflect.TypeFor[U]()
 
 	return a
 }

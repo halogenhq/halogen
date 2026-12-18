@@ -735,16 +735,11 @@ func TestAStoreResourcesPolicyNeedsTheAbilitiesOfItsPagesAndActionsAlone(t *test
 
 func TestAViewOnlyStoreResourceOffersNothingThatItsPolicyLeavesOut(t *testing.T) {
 	store := foundClippings{clippings{rows: []clipping{{Name: "hanoi.png", Note: "Old Quarter"}}}}
-	allowed := func(context.Context, *staffer) error { return nil }
-	all := func() auth.Ability[staffer] { return allowed }
 	var ran []string
 	renderer := halogentest.NewFixtureRenderer()
-	panel := halogen.NewPanel("admin", all).Renderer(renderer).
+	panel := halogen.NewPanel("admin", viewClippings).Renderer(renderer).
 		Resources(halogen.NewStoreResource(store, func(c *clipping) *string { return &c.Name }).
-			Policy(halogen.Policy[clipping, staffer]{
-				ViewAny: all,
-				View:    func(*clipping) auth.Ability[staffer] { return allowed },
-			}).
+			Policy(halogen.Policy[clipping, staffer]{ViewAny: viewClippings, View: viewClipping}).
 			WithoutCreatePage().WithoutEditPage().
 			RecordActions(action.NewViewAction()).
 			Table(func(c *clipping) *table.Table { return table.New(table.NewTextColumn(&c.Name).Sortable()) })).
@@ -774,16 +769,22 @@ func TestAViewOnlyStoreResourceOffersNothingThatItsPolicyLeavesOut(t *testing.T)
 	}
 
 	var listed []string
-	for _, ability := range panel.Abilities() {
-		if ability.Subject == "clippings" {
+	for _, ability := range panel.Abilities(t.Context()) {
+		if ability.Subject == halogen.AbilitySubjectResource && ability.Slug == "clippings" {
 			listed = append(listed, ability.Name)
 		}
 	}
-	if want := []string{"clippingPolicy::view_any", "clippingPolicy::view"}; !slices.Equal(listed, want) {
+	if want := []string{"ClippingPolicy::view_any", "ClippingPolicy::view"}; !slices.Equal(listed, want) {
 		t.Errorf("the inventory lists %v, want %v", listed, want)
 	}
-	list := halogen.PanelAbility{Subject: "clippings", PolicyAbility: halogen.PolicyAbility{Name: "clippingPolicy::view_any"}}
+	list := halogen.PanelAbility{Subject: halogen.AbilitySubjectResource, Slug: "clippings", PolicyAbility: halogen.PolicyAbility{Name: "ClippingPolicy::view_any"}}
 	if allows, err := panel.Allows(t.Context(), &staffer{ID: 1}, list); err != nil || allows == nil || !*allows {
 		t.Errorf("Allows answers %v, %v for the list", allows, err)
 	}
 }
+
+func viewClippings() auth.Ability[staffer] {
+	return func(context.Context, *staffer) error { return nil }
+}
+
+func viewClipping(*clipping) auth.Ability[staffer] { return viewClippings() }

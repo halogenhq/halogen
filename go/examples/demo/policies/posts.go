@@ -8,21 +8,27 @@ import (
 	"demo/models"
 )
 
-// ViewAnyPosts lets every staff member list the posts.
-func ViewAnyPosts() auth.Ability[models.User] {
+// PostPolicy says what each role may do with the magazine's posts.
+type PostPolicy struct{}
+
+// Posts is the posts' policy.
+var Posts PostPolicy
+
+// ViewAny lets every staff member list the posts.
+func (PostPolicy) ViewAny() auth.Ability[models.User] {
 	return allow
 }
 
-// ViewPost lets the staff but contributors open a post's View page, which
+// View lets the staff but contributors open a post's View page, which
 // would show a contributor a licensed cover they may not use.
-func ViewPost(*models.Post) auth.Ability[models.User] {
+func (PostPolicy) View(*models.Post) auth.Ability[models.User] {
 	return func(_ context.Context, user *models.User) error {
 		return auth.Allow(user.Role != models.RoleContributor)
 	}
 }
 
-// CreatePost lets the editors and the writers write a post.
-func CreatePost() auth.Ability[models.User] {
+// Create lets the editors and the writers write a post.
+func (PostPolicy) Create() auth.Ability[models.User] {
 	return func(_ context.Context, user *models.User) error {
 		if user.Role.CanEdit() || user.Role.IsWriter() {
 			return nil
@@ -32,8 +38,8 @@ func CreatePost() auth.Ability[models.User] {
 	}
 }
 
-// UpdatePost lets the editors edit any post, and a writer their own.
-func UpdatePost(post *models.Post) auth.Ability[models.User] {
+// Update lets the editors edit any post, and a writer their own.
+func (PostPolicy) Update(post *models.Post) auth.Ability[models.User] {
 	return func(_ context.Context, user *models.User) error {
 		if writes(user, post) {
 			return nil
@@ -43,9 +49,9 @@ func UpdatePost(post *models.Post) auth.Ability[models.User] {
 	}
 }
 
-// DeletePost lets the editors delete any post, and a writer their own, once
+// Delete lets the editors delete any post, and a writer their own, once
 // it's unpublished.
-func DeletePost(post *models.Post) auth.Ability[models.User] {
+func (PostPolicy) Delete(post *models.Post) auth.Ability[models.User] {
 	return func(_ context.Context, user *models.User) error {
 		switch {
 		case post.Published:
@@ -60,7 +66,7 @@ func DeletePost(post *models.Post) auth.Ability[models.User] {
 
 // PublishPosts lets the editors publish the posts they reach, and an author
 // their own: the form's publishing fields are read-only to anyone else.
-func PublishPosts() auth.Ability[models.User] {
+func (PostPolicy) PublishPosts() auth.Ability[models.User] {
 	return func(_ context.Context, user *models.User) error {
 		switch user.Role {
 		case models.RoleAdmin, models.RoleEditor, models.RoleAuthor:
@@ -73,10 +79,10 @@ func PublishPosts() auth.Ability[models.User] {
 	}
 }
 
-// PublishPost lets the editors publish post, and an author their own.
-func PublishPost(post *models.Post) auth.Ability[models.User] {
+// Publish lets the editors publish post, and an author their own.
+func (PostPolicy) Publish(post *models.Post) auth.Ability[models.User] {
 	return func(ctx context.Context, user *models.User) error {
-		if err := PublishPosts()(ctx, user); err != nil {
+		if err := Posts.PublishPosts()(ctx, user); err != nil {
 			return err
 		}
 		if !user.Role.CanEdit() && post.UserID != user.ID {
@@ -88,7 +94,7 @@ func PublishPost(post *models.Post) auth.Ability[models.User] {
 }
 
 // ChangeAuthor lets the editors hand a post to another writer.
-func ChangeAuthor(*models.Post) auth.Ability[models.User] {
+func (PostPolicy) ChangeAuthor(*models.Post) auth.Ability[models.User] {
 	return func(_ context.Context, user *models.User) error {
 		if user.Role.CanEdit() {
 			return nil
@@ -98,23 +104,23 @@ func ChangeAuthor(*models.Post) auth.Ability[models.User] {
 	}
 }
 
-// FeaturePosts lets the editors pin a post to the home page.
-func FeaturePosts() auth.Ability[models.User] {
+// Feature lets the editors pin a post to the home page.
+func (PostPolicy) Feature() auth.Ability[models.User] {
 	return func(_ context.Context, user *models.User) error {
 		return auth.Allow(user.Role.CanEdit())
 	}
 }
 
-// ReadPostsOnly holds for the board's viewers, who read the posts list
+// ReadOnly holds for the board's viewers, who read the posts list
 // without acting on it.
-func ReadPostsOnly() auth.Ability[models.User] {
+func (PostPolicy) ReadOnly() auth.Ability[models.User] {
 	return func(_ context.Context, user *models.User) error {
 		return auth.Allow(user.Role == models.RoleViewer)
 	}
 }
 
 // AssignReviewer lets the editors choose a post's reviewer.
-func AssignReviewer() auth.Ability[models.User] {
+func (PostPolicy) AssignReviewer() auth.Ability[models.User] {
 	return func(_ context.Context, user *models.User) error {
 		if !user.Role.CanEdit() {
 			return auth.Deny("An editor chooses the reviewer.")
@@ -123,16 +129,16 @@ func AssignReviewer() auth.Ability[models.User] {
 	}
 }
 
-// ShareViewsOfPosts lets the editors share their views of the posts with
+// ShareViews lets the editors share their views of the posts with
 // the newsroom, such as the week's tutorials that the desk works through.
-func ShareViewsOfPosts() auth.Ability[models.User] {
+func (PostPolicy) ShareViews() auth.Ability[models.User] {
 	return func(_ context.Context, user *models.User) error {
 		return auth.Allow(user.Role.CanEdit())
 	}
 }
 
 // ViewFee lets the admins see what the magazine pays for a post.
-func ViewFee() auth.Ability[models.User] {
+func (PostPolicy) ViewFee() auth.Ability[models.User] {
 	return func(_ context.Context, user *models.User) error {
 		return auth.Allow(user.IsAdmin())
 	}
@@ -144,6 +150,6 @@ func writes(user *models.User, post *models.Post) bool {
 
 // SyncPartnerFeed lets the editors file the syndication partners' new
 // articles as drafts.
-func SyncPartnerFeed() auth.Ability[models.User] {
+func (PostPolicy) SyncPartnerFeed() auth.Ability[models.User] {
 	return editors("An editor syncs the partner feed.")
 }

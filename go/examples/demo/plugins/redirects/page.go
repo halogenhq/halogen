@@ -29,8 +29,7 @@ type LinksOverview struct {
 // takes the link as the reader pasted it, and Check says where it leads.
 // Checking changes nothing, so the activity log leaves it out.
 func checkLinkPage[U User]() *halogen.Page[LinksOverview, U] {
-	return halogen.NewPage[LinksOverview]("Check a link", ViewAny[U]).
-		AccessAbility("RedirectPolicy::view_any").
+	return halogen.NewPage[LinksOverview]("Check a link", RedirectPolicy[U]{}.ViewAny).
 		Slug("check-link").
 		NavigationIcon(schema.IconSearch).
 		SubmitLabel("Check").

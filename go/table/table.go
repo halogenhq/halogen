@@ -149,7 +149,7 @@ type Table struct {
 	colorModel     reflect.Type
 	recordURL      func(record any) string
 	urlModel       reflect.Type
-	readOnlyFor    func(ctx context.Context) (bool, error)
+	readOnlyFor    *bind.Ability
 	emptyActions   []reflect.Type
 	emptyState     *schema.EmptyStateComponent
 	// The words that a relation manager's table names one record and several with.
@@ -530,7 +530,7 @@ func (t *Table) WithoutRecordURL() *Table {
 // 403, unless the record's View or edit page offers that action too. It is
 // checked on each request.
 func (t *Table) ReadOnlyFor[U any](ability func() auth.Ability[U]) *Table {
-	t.readOnlyFor = func(ctx context.Context) (bool, error) { return auth.Can(ctx, ability()) }
+	t.readOnlyFor = bind.AbilityOf(ability)
 
 	return t
 }

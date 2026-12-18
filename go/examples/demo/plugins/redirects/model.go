@@ -72,9 +72,13 @@ type Redirect struct {
 
 const keptByEditors = "The editors keep the website's links."
 
+// RedirectPolicy says who reads and keeps the website's links, by the
+// methods of the host's user type U.
+type RedirectPolicy[U User] struct{}
+
 // ViewAny lets the users who read the links list the redirects and check
 // where a reader's link leads.
-func ViewAny[U User]() auth.Ability[U] {
+func (RedirectPolicy[U]) ViewAny() auth.Ability[U] {
 	return func(_ context.Context, user *U) error {
 		if !(*user).CanReadLinks() {
 			return auth.Deny(keptByEditors)
@@ -85,7 +89,7 @@ func ViewAny[U User]() auth.Ability[U] {
 
 // Create lets the users who keep the links add a redirect, download the
 // ones that lead nowhere and open Search Console.
-func Create[U User]() auth.Ability[U] {
+func (RedirectPolicy[U]) Create() auth.Ability[U] {
 	return func(_ context.Context, user *U) error {
 		if !(*user).CanKeepLinks() {
 			return auth.Deny(keptByEditors)
@@ -95,11 +99,11 @@ func Create[U User]() auth.Ability[U] {
 }
 
 // Update lets the users who keep the links change a redirect.
-func Update[U User](*Redirect) auth.Ability[U] {
-	return Create[U]()
+func (p RedirectPolicy[U]) Update(*Redirect) auth.Ability[U] {
+	return p.Create()
 }
 
 // Delete lets the users who keep the links remove a redirect.
-func Delete[U User](*Redirect) auth.Ability[U] {
-	return Create[U]()
+func (p RedirectPolicy[U]) Delete(*Redirect) auth.Ability[U] {
+	return p.Create()
 }

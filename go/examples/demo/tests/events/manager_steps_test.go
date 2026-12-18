@@ -31,7 +31,7 @@ func TestAStepOfAManagersFormRunsItsAfterValidation(t *testing.T) {
 		Table(func(m *models.Meetup) *table.Table { return table.New(table.NewTextColumn(&m.Title)) })
 	venues := panels.NewResource[models.Venue]().WithoutCreatePage().WithoutTenantScope().
 		Policy(Policy[models.Venue]{
-			ViewAny: policies.ViewAnyVenues, Create: policies.CreateVenue, Update: policies.UpdateVenue, Delete: policies.DeleteVenue,
+			ViewAny: policies.Venues.ViewAny, Create: policies.Venues.Create, Update: policies.Venues.Update, Delete: policies.Venues.Delete,
 		}).
 		Form(func(v *models.Venue) *form.Form { return form.New(form.NewTextInput(&v.Name)) }).
 		Table(func(v *models.Venue) *table.Table { return table.New(table.NewTextColumn(&v.Name)) }).

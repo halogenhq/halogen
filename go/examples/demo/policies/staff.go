@@ -8,8 +8,14 @@ import (
 	"demo/models"
 )
 
-// ViewAnyStaff lets the staff but moderators list their colleagues.
-func ViewAnyStaff() auth.Ability[models.User] {
+// UserPolicy says who keeps the staff's accounts.
+type UserPolicy struct{}
+
+// Users is the staff's policy.
+var Users UserPolicy
+
+// ViewAny lets the staff but moderators list their colleagues.
+func (UserPolicy) ViewAny() auth.Ability[models.User] {
 	return func(_ context.Context, user *models.User) error {
 		if user.Role == models.RoleModerator {
 			return auth.Deny("Moderators have no staff list.")
@@ -19,8 +25,8 @@ func ViewAnyStaff() auth.Ability[models.User] {
 	}
 }
 
-// ViewStaffMember lets the staff but moderators open a colleague's record.
-func ViewStaffMember(*models.User) auth.Ability[models.User] {
+// View lets the staff but moderators open a colleague's record.
+func (UserPolicy) View(*models.User) auth.Ability[models.User] {
 	return func(_ context.Context, user *models.User) error {
 		return auth.Allow(user.Role != models.RoleModerator)
 	}
@@ -28,13 +34,13 @@ func ViewStaffMember(*models.User) auth.Ability[models.User] {
 
 // InviteStaff lets admins add a colleague, whom the panel invites to set
 // their own password.
-func InviteStaff() auth.Ability[models.User] {
+func (AdminPolicy) InviteStaff() auth.Ability[models.User] {
 	return func(_ context.Context, user *models.User) error { return auth.Allow(user.IsAdmin()) }
 }
 
 // AssignRole lets admins choose a new colleague's role, which is author for
 // anyone else.
-func AssignRole() auth.Ability[models.User] {
+func (UserPolicy) AssignRole() auth.Ability[models.User] {
 	return func(_ context.Context, user *models.User) error {
 		if user.IsAdmin() {
 			return nil
@@ -44,9 +50,9 @@ func AssignRole() auth.Ability[models.User] {
 	}
 }
 
-// UpdateStaffMember lets admins edit anyone, editors anyone but an admin,
+// Update lets admins edit anyone, editors anyone but an admin,
 // and a writer their own record.
-func UpdateStaffMember(member *models.User) auth.Ability[models.User] {
+func (UserPolicy) Update(member *models.User) auth.Ability[models.User] {
 	return func(_ context.Context, user *models.User) error {
 		switch {
 		case user.Role == models.RoleAdmin:
@@ -67,7 +73,7 @@ func UpdateStaffMember(member *models.User) auth.Ability[models.User] {
 // their Staff page: the personal access tokens and the AI clients that act as
 // them, such as a token that a contributor forgot. Staff manage their own on
 // their profile.
-func RevokeAIAccess(member *models.User) auth.Ability[models.User] {
+func (UserPolicy) RevokeAIAccess(member *models.User) auth.Ability[models.User] {
 	return func(_ context.Context, user *models.User) error {
 		switch {
 		case member.ID == user.ID:
@@ -80,9 +86,21 @@ func RevokeAIAccess(member *models.User) auth.Ability[models.User] {
 	}
 }
 
+// ViewAccess lets the admins, who change roles, see what a colleague's role
+// may do on their Access page before they change it.
+func (UserPolicy) ViewAccess(*models.User) auth.Ability[models.User] {
+	return func(_ context.Context, user *models.User) error {
+		if user.IsAdmin() {
+			return nil
+		}
+
+		return auth.Deny("Only admins see what a role may do.")
+	}
+}
+
 // ManageAPITokens lets admins see and rotate the staff's tokens of the
 // magazine's own API, such as a departing writer's.
-func ManageAPITokens() auth.Ability[models.User] {
+func (UserPolicy) ManageAPITokens() auth.Ability[models.User] {
 	return func(_ context.Context, user *models.User) error {
 		if user.IsAdmin() {
 			return nil
@@ -92,8 +110,8 @@ func ManageAPITokens() auth.Ability[models.User] {
 	}
 }
 
-// DeleteStaffMember lets admins delete a colleague, never themselves.
-func DeleteStaffMember(member *models.User) auth.Ability[models.User] {
+// Delete lets admins delete a colleague, never themselves.
+func (UserPolicy) Delete(member *models.User) auth.Ability[models.User] {
 	return func(_ context.Context, user *models.User) error {
 		switch {
 		case member.ID == user.ID:

@@ -34,7 +34,7 @@ type RenderHook[U auth.Authenticatable] struct {
 type renderHook struct {
 	item      schema.RenderHookComponent
 	props     func(ctx context.Context, page HookPage) (any, error)
-	visible   users.Check
+	visible   *users.Named
 	resources []*resource
 	has       bool
 	problems  []error
@@ -87,7 +87,7 @@ func (h *RenderHook[U]) PropsFunc(props func(ctx context.Context, user *U, page 
 // VisibleFor shows the component only to the users whom the ability
 // allows. Guests never see it.
 func (h *RenderHook[U]) VisibleFor(ability func() auth.Ability[U]) *RenderHook[U] {
-	h.engine.visible = users.CheckOf(ability)
+	h.engine.visible = users.NamedOf(ability)
 
 	return h
 }

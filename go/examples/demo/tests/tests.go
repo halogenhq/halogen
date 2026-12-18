@@ -17,6 +17,7 @@ import (
 	"go.laravel.com/model"
 	"go.laravel.com/webtest"
 
+	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/halogentest/conformance"
 
@@ -65,6 +66,23 @@ func NewOf(t testing.TB, options laravel.Options, with ...laraveltest.Option) *l
 		t.Fatal(err)
 	}
 	return client
+}
+
+// Granting returns a client of The Forge whose admin panel asks grant
+// first about each of its checks, as a roles plugin's AuthorizeFunc does:
+// a pointer to true allows the ability, to false denies it, and nil lets
+// the ability decide.
+func Granting(t testing.TB, grant func(user *models.User, ability halogen.PolicyAbility) *bool) *laraveltest.Client {
+	options := bootstrap.Options()
+	for _, pkg := range options.Packages {
+		if panel, ok := pkg.(*halogen.Panel[models.User]); ok && panel.ID() == "admin" {
+			panel.AuthorizeFunc(func(_ context.Context, user *models.User, ability halogen.PolicyAbility) (*bool, error) {
+				return grant(user, ability), nil
+			})
+		}
+	}
+
+	return NewOf(t, options)
 }
 
 // Forge returns The Forge, the seed's first title.

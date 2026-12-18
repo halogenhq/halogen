@@ -8,11 +8,17 @@ import (
 	"demo/models"
 )
 
-// ViewAnyComments lets the staff read the queue.
-func ViewAnyComments() auth.Ability[models.User] { return allow }
+// CommentPolicy says who keeps the comments' moderation queue.
+type CommentPolicy struct{}
 
-// CreateComment lets the moderation team write a comment.
-func CreateComment() auth.Ability[models.User] {
+// Comments is the comments' policy.
+var Comments CommentPolicy
+
+// ViewAny lets the staff read the queue.
+func (CommentPolicy) ViewAny() auth.Ability[models.User] { return allow }
+
+// Create lets the moderation team write a comment.
+func (CommentPolicy) Create() auth.Ability[models.User] {
 	return func(_ context.Context, user *models.User) error {
 		if user.Role.CanModerate() {
 			return nil
@@ -21,15 +27,15 @@ func CreateComment() auth.Ability[models.User] {
 	}
 }
 
-// ModerateComment governs changes to a comment in the queue.
-func ModerateComment(*models.Comment) auth.Ability[models.User] { return CreateComment() }
+// Moderate governs changes to a comment in the queue.
+func (CommentPolicy) Moderate(*models.Comment) auth.Ability[models.User] { return Comments.Create() }
 
-// RestoreComment lets an editor reverse a moderation decision.
-func RestoreComment(*models.Comment) auth.Ability[models.User] {
+// Restore lets an editor reverse a moderation decision.
+func (CommentPolicy) Restore(*models.Comment) auth.Ability[models.User] {
 	return func(_ context.Context, user *models.User) error { return auth.Allow(user.Role.CanEdit()) }
 }
 
-// ForceDeleteComment reserves permanent erasure for admins.
-func ForceDeleteComment(*models.Comment) auth.Ability[models.User] {
+// ForceDelete reserves permanent erasure for admins.
+func (CommentPolicy) ForceDelete(*models.Comment) auth.Ability[models.User] {
 	return func(_ context.Context, user *models.User) error { return auth.Allow(user.IsAdmin()) }
 }

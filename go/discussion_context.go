@@ -93,13 +93,13 @@ func (r *resource) discussionOn(ctx context.Context, record any, may func(schema
 	}
 	canPost := true
 	if r.policy.discuss != nil {
-		if canPost, err = isAllowed(r.asksAlone(ctx, r.policy.discuss, record)); err != nil {
+		if canPost, err = isAllowed(r.asks(ctx, "discuss", r.policy.discuss, record)); err != nil {
 			return nil, err
 		}
 	}
 	canModerate := false
 	if r.policy.moderateDiscussion != nil {
-		if canModerate, err = isAllowed(r.asksAlone(ctx, r.policy.moderateDiscussion, record)); err != nil {
+		if canModerate, err = isAllowed(r.asks(ctx, "moderate_discussion", r.policy.moderateDiscussion, record)); err != nil {
 			return nil, err
 		}
 	}
@@ -422,7 +422,7 @@ func (pg *Page[D, U]) Discussions() *Page[D, U] {
 // the others' messages in the page's discussion, which nobody does unless
 // set.
 func (pg *Page[D, U]) ModerateDiscussionFor(ability func() auth.Ability[U]) *Page[D, U] {
-	pg.engine.moderators = users.CheckOf(ability)
+	pg.engine.moderators = users.NamedOf(ability)
 
 	return pg
 }

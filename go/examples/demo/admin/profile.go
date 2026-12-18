@@ -33,7 +33,7 @@ type Profile struct {
 // the tokens and the AI clients that act as them, below which the panel
 // offers to change the password.
 func ProfilePage() *halogen.Page[Profile, models.User] {
-	return halogen.NewPage[Profile]("Profile", policies.ViewPanel).
+	return halogen.NewPage[Profile]("Profile", policies.Admin.ViewPanel).
 		Form(func(p *Profile) *form.Form {
 			return form.New(
 				// Each section beside its heading, as the panel's own on this page.

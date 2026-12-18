@@ -8,10 +8,10 @@ import (
 	"demo/models"
 )
 
-// DiscussPost lets a post's writer and the editors talk it over in its
+// Discuss lets a post's writer and the editors talk it over in its
 // review thread. The board and the moderators read the thread but write in
 // it no more than in the post.
-func DiscussPost(post *models.Post) auth.Ability[models.User] {
+func (PostPolicy) Discuss(post *models.Post) auth.Ability[models.User] {
 	return func(_ context.Context, user *models.User) error {
 		if writes(user, post) {
 			return nil

@@ -25,7 +25,7 @@ type MultiFactorAuthentication struct {
 	passkeys  *PasskeyAuthentication
 	providers []accountsession.Provider
 	order     []string
-	required  func(user auth.Authenticatable) bool
+	required  *users.Named
 	users     users.Taken
 }
 
@@ -61,18 +61,17 @@ func (m *MultiFactorAuthentication) Passkeys(passkeys *PasskeyAuthentication) *M
 
 // Required requires a second factor of every member.
 func (m *MultiFactorAuthentication) Required() *MultiFactorAuthentication {
-	m.required = func(auth.Authenticatable) bool { return true }
+	m.required = users.NamedCheck("", func(context.Context) error { return nil })
 
 	return m
 }
 
-// RequiredFor requires a second factor of the users whom required names.
-func (m *MultiFactorAuthentication) RequiredFor[U any](required func(user *U) bool) *MultiFactorAuthentication {
+// RequiredFor requires a second factor of the users whom ability allows, a
+// policy's function without a record, as
+// RequiredFor(policies.RequiresSecondFactor).
+func (m *MultiFactorAuthentication) RequiredFor[U any](ability func() auth.Ability[U]) *MultiFactorAuthentication {
 	m.users.Add[U]()
-	m.required = nil
-	if required != nil {
-		m.required = func(user auth.Authenticatable) bool { return required(users.As[U](user)) }
-	}
+	m.required = users.NamedOf(ability)
 
 	return m
 }

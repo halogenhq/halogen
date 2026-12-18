@@ -63,7 +63,7 @@ func (AddSpeakers) Definition(d *action.Definition[models.Meetup, AddSpeakersInp
 
 // Authorize admits the staff who may edit the meetup.
 func (AddSpeakers) Authorize(ctx context.Context, user *models.User, meetup *models.Meetup) error {
-	return policies.UpdateMeetup(meetup)(ctx, user)
+	return policies.Meetups.Update(meetup)(ctx, user)
 }
 
 // Handle appends the speakers to the meetup's lineup.
@@ -121,7 +121,7 @@ func fillTalk(s *models.Speaker) func(ctx context.Context, state *form.State) er
 
 // Authorize admits the staff who may edit the meetup.
 func (AddSpeakersToSelected) Authorize(ctx context.Context, user *models.User, meetup *models.Meetup) error {
-	return policies.UpdateMeetup(meetup)(ctx, user)
+	return policies.Meetups.Update(meetup)(ctx, user)
 }
 
 // Handle appends the speakers to the meetup's lineup, or fails the run when

@@ -31,7 +31,7 @@ func (EmailSelectedSubscribers) Definition(d *action.Definition[models.Subscribe
 
 // Authorize checks the newsletter desk's access to each reader.
 func (EmailSelectedSubscribers) Authorize(ctx context.Context, u *models.User, s *models.Subscriber) error {
-	return policies.ManageSubscriber(s)(ctx, u)
+	return policies.Subscribers.Manage(s)(ctx, u)
 }
 
 // Handle copies readers blind so they never see one another's address.

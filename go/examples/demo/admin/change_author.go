@@ -52,7 +52,7 @@ func (ChangeAuthor) Definition(d *action.Definition[models.Post, ChangeAuthorInp
 
 // Authorize lets an editor hand any post over.
 func (ChangeAuthor) Authorize(ctx context.Context, user *models.User, post *models.Post) error {
-	return policies.ChangeAuthor(post)(ctx, user)
+	return policies.Posts.ChangeAuthor(post)(ctx, user)
 }
 
 // Handle hands post to the chosen writer. Their notification is stored in

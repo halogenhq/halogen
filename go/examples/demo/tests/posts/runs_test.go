@@ -153,23 +153,23 @@ func onWire(t *testing.T) *laraveltest.Client {
 // Its runs race or are hidden: it runs no transaction of its own, the fee's action is the admins' alone, and its
 // toolbar's run compares versions.
 func wire(runs *[]run) *halogen.Panel[models.User] {
-	return halogen.NewPanel("wire", policies.ViewPanel).
+	return halogen.NewPanel("wire", policies.Admin.ViewPanel).
 		Renderer(react.New()).
 		Tenant[models.Publication]().
 		Resources(panels.NewResource[models.Post]().
 			TenantOwnershipRelationship(func(p *models.Post) *int64 { return &p.PublicationID }).
 			Version(func(p *models.Post) *int64 { return &p.LockVersion }).
 			Policy(Policy[models.Post]{
-				ViewAny: policies.ViewAnyPosts,
-				Create:  policies.CreatePost,
-				View:    policies.ViewPost,
-				Update:  policies.UpdatePost,
-				Delete:  policies.DeletePost,
+				ViewAny: policies.Posts.ViewAny,
+				Create:  policies.Posts.Create,
+				View:    policies.Posts.View,
+				Update:  policies.Posts.Update,
+				Delete:  policies.Posts.Delete,
 			}).
 			Form(func(p *models.Post) *form.Form {
 				return form.New(
 					form.NewTextInput(&p.Title).Required(),
-					form.NewTextInput(&p.Fee).VisibleFor(policies.ViewFee).SuffixAction(action.NewFormAction(waiveFee{})),
+					form.NewTextInput(&p.Fee).VisibleFor(policies.Posts.ViewFee).SuffixAction(action.NewFormAction(waiveFee{})),
 				)
 			}).
 			Table(func(p *models.Post) *table.Table {

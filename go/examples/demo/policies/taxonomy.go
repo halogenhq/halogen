@@ -8,9 +8,15 @@ import (
 	"demo/models"
 )
 
-// ViewAnyTags lets the staff but contributors list the tags: an editor tags
+// TagPolicy says who keeps the posts' tags.
+type TagPolicy struct{}
+
+// Tags is the tags' policy.
+var Tags TagPolicy
+
+// ViewAny lets the staff but contributors list the tags: an editor tags
 // a contributor's posts.
-func ViewAnyTags() auth.Ability[models.User] {
+func (TagPolicy) ViewAny() auth.Ability[models.User] {
 	return func(_ context.Context, user *models.User) error {
 		if user.Role == models.RoleContributor {
 			return auth.Deny("An editor tags your posts.")
@@ -20,25 +26,31 @@ func ViewAnyTags() auth.Ability[models.User] {
 	}
 }
 
-// CreateTag lets the editors, who curate the tags, add one.
-func CreateTag() auth.Ability[models.User] {
+// Create lets the editors, who curate the tags, add one.
+func (TagPolicy) Create() auth.Ability[models.User] {
 	return editors("The editors curate the tags.")
 }
 
-// UpdateTag lets the editors rename a tag, and attach it to a post or detach
+// Update lets the editors rename a tag, and attach it to a post or detach
 // it from one.
-func UpdateTag(*models.Tag) auth.Ability[models.User] {
+func (TagPolicy) Update(*models.Tag) auth.Ability[models.User] {
 	return editors("The editors curate the tags.")
 }
 
-// DeleteTag lets the editors delete a tag.
-func DeleteTag(*models.Tag) auth.Ability[models.User] {
+// Delete lets the editors delete a tag.
+func (TagPolicy) Delete(*models.Tag) auth.Ability[models.User] {
 	return editors("The editors curate the tags.")
 }
 
-// ViewAnyCategories lets the staff but contributors list the sections: an
+// CategoryPolicy says who keeps the posts' categories.
+type CategoryPolicy struct{}
+
+// Categories is the categories' policy.
+var Categories CategoryPolicy
+
+// ViewAny lets the staff but contributors list the sections: an
 // editor files a contributor's posts.
-func ViewAnyCategories() auth.Ability[models.User] {
+func (CategoryPolicy) ViewAny() auth.Ability[models.User] {
 	return func(_ context.Context, user *models.User) error {
 		if user.Role == models.RoleContributor {
 			return auth.Deny("An editor files your posts.")
@@ -48,30 +60,30 @@ func ViewAnyCategories() auth.Ability[models.User] {
 	}
 }
 
-// ViewCategory lets the staff but contributors open a section.
-func ViewCategory(*models.Category) auth.Ability[models.User] {
+// View lets the staff but contributors open a section.
+func (CategoryPolicy) View(*models.Category) auth.Ability[models.User] {
 	return func(_ context.Context, user *models.User) error {
 		return auth.Allow(user.Role != models.RoleContributor)
 	}
 }
 
-// CreateCategory lets the editors, who keep the sections, add one.
-func CreateCategory() auth.Ability[models.User] {
+// Create lets the editors, who keep the sections, add one.
+func (CategoryPolicy) Create() auth.Ability[models.User] {
 	return editors("The editors keep the sections.")
 }
 
-// UpdateCategory lets the editors change a section.
-func UpdateCategory(*models.Category) auth.Ability[models.User] {
+// Update lets the editors change a section.
+func (CategoryPolicy) Update(*models.Category) auth.Ability[models.User] {
 	return editors("The editors keep the sections.")
 }
 
-// DeleteCategory lets the editors delete a section.
-func DeleteCategory(*models.Category) auth.Ability[models.User] {
+// Delete lets the editors delete a section.
+func (CategoryPolicy) Delete(*models.Category) auth.Ability[models.User] {
 	return editors("The editors keep the sections.")
 }
 
-// ReorderCategories lets the editors put the sections in the order of the
+// Reorder lets the editors put the sections in the order of the
 // website's menu.
-func ReorderCategories() auth.Ability[models.User] {
+func (CategoryPolicy) Reorder() auth.Ability[models.User] {
 	return editors("The editors keep the sections.")
 }

@@ -22,12 +22,14 @@ Give `Resource.Policy` a `halogen.Policy[M, U]`. A list ability returns `auth.Ab
 
 An ability returns nil to allow the operation. Use `auth.Allow` for a boolean decision or `auth.Deny` to give the user a reason. Propagate errors from database calls. The compiler checks signatures and panel registration reports missing required abilities. A request that only reads asks each ability once about a user, and once about a user and a record. A write asks each time, so a policy can count what the user has written.
 
+The panel [lists each ability on this page and lets a hook answer it first](../resources/authorization.md#answer-before-the-policies): a resource's policy under the name of its policy's type, or else its model's, such as `OrderPolicy::delete`, and any other under the name of the function or the method that you pass. An ability outside a `Policy` that you write as a function literal has no name, and runs as written.
+
 ## Panel and presentation abilities
 
 | Declaration | Decision |
 |---|---|
 | `halogen.NewPanel` | Admit the user at login and on protected requests |
-| Multi-factor authentication's `RequiredFor` | Require setup when the predicate returns true |
+| Multi-factor authentication's `RequiredFor` | Require setup of the users whom the ability allows |
 | `ActivityLogPage` | Show the activity link and allow the page |
 | Navigation and menu `VisibleFor` | Include the item |
 | Render hook or widget visibility | Include the content for this user |
@@ -69,7 +71,7 @@ A relation manager on Edit requires permission to update the owner. On View it r
 |---|---|
 | `halogen.NewPage` access function | The schema page and its navigation item |
 | Schema page `SubmitFor` | Saving after admission. A denial leaves the form read-only. |
-| Record page | The resource's read permission controls admission. `SubmitFor` selects a save ability, with `Update` as the default. |
+| Record page | The resource's read permission controls admission, and `VisibleFor` adds an ability over the record. `SubmitFor` selects a save ability, with `Update` as the default. |
 | Custom page `Authorize` | Page data, handlers and header actions |
 | Dashboard `VisibleFor` | Dashboard access and widget data |
 

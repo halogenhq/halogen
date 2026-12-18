@@ -19,7 +19,7 @@ func redirectResource[U User]() *halogen.Resource[Redirect, U] {
 	}
 
 	return halogen.For[U]().NewResource[Redirect]().
-		Policy(halogen.Policy[Redirect, U]{ViewAny: ViewAny[U], Create: Create[U], Update: Update[U], Delete: Delete[U]}).
+		Policy(halogen.Policy[Redirect, U]{ViewAny: RedirectPolicy[U]{}.ViewAny, Create: RedirectPolicy[U]{}.Create, Update: RedirectPolicy[U]{}.Update, Delete: RedirectPolicy[U]{}.Delete}).
 		WithoutTenantScope().
 		NavigationIcon(schema.IconArrowRightLeft).
 		RecordTitleAttribute(func(r *Redirect) *string { return &r.FromPath }).

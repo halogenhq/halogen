@@ -20,7 +20,7 @@ func apiAccess(u *models.User) form.Component {
 	return form.NewSection("API access").
 		Description("The magazine's API reads the token.").
 		Icon(schema.IconLock).
-		VisibleFor(policies.ManageAPITokens).
+		VisibleFor(policies.Users.ManageAPITokens).
 		Schema(
 			form.NewTextInput(&u.APIToken).
 				Label("API token").
@@ -50,7 +50,7 @@ func (RegenerateAPIToken) Definition(d *action.Definition[models.User, struct{}]
 
 // Authorize lets the admins alone replace a token.
 func (RegenerateAPIToken) Authorize(ctx context.Context, user *models.User, _ *models.User) error {
-	return policies.ManageAPITokens()(ctx, user)
+	return policies.Users.ManageAPITokens()(ctx, user)
 }
 
 // Handle puts a new token in the form.

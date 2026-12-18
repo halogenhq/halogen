@@ -54,7 +54,7 @@ func (ScheduleMeetup) Definition(d *action.Definition[models.Venue, ScheduleMeet
 
 // Authorize admits the staff who organise meetups.
 func (ScheduleMeetup) Authorize(ctx context.Context, user *models.User, _ *models.Venue) error {
-	return policies.CreateMeetup()(ctx, user)
+	return policies.Meetups.Create()(ctx, user)
 }
 
 // Handle books the meetup at the venue and opens its edit page.

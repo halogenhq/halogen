@@ -45,21 +45,21 @@ func replacing(rows ...action.Item) *halogen.Panel[models.User] {
 	}
 	venues := panels.NewResource[models.Venue]().WithoutCreatePage().WithoutTenantScope().
 		Policy(Policy[models.Venue]{
-			ViewAny: policies.ViewAnyVenues, Create: policies.CreateVenue, Update: policies.UpdateVenue, Delete: policies.DeleteVenue,
+			ViewAny: policies.Venues.ViewAny, Create: policies.Venues.Create, Update: policies.Venues.Update, Delete: policies.Venues.Delete,
 		}).
 		Form(func(v *models.Venue) *form.Form { return form.New(form.NewTextInput(&v.Name).Required()) }).
 		Table(func(v *models.Venue) *table.Table { return table.New(table.NewTextColumn(&v.Name)) }).
 		RelationManagers(season)
 	meetups := panels.NewResource[models.Meetup]().WithoutCreatePage().WithoutTenantScope().
 		Policy(Policy[models.Meetup]{
-			ViewAny: policies.ViewAnyMeetups, Create: policies.CreateMeetup, Update: policies.UpdateMeetup, Delete: policies.DeleteMeetup,
+			ViewAny: policies.Meetups.ViewAny, Create: policies.Meetups.Create, Update: policies.Meetups.Update, Delete: policies.Meetups.Delete,
 		}).
 		DeleteRecordFunc(func(ctx context.Context, m *models.Meetup) error {
 			return model.Update(ctx, m, db.Values{"title": "Cancelled"})
 		}).
 		Table(func(m *models.Meetup) *table.Table { return table.New(table.NewTextColumn(&m.Title)) })
 
-	return halogen.NewPanel("seasons", policies.ViewPanel).Renderer(react.New()).
+	return halogen.NewPanel("seasons", policies.Admin.ViewPanel).Renderer(react.New()).
 		Tenant[models.Publication]().
 		Resources(venues, meetups)
 }
