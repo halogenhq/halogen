@@ -42,7 +42,7 @@ Choose [toast placement](toasts.md#place-the-messages) on the panel.
 
 ### Title
 
-Give `Notification::new` an outcome the user can recognize, such as **Order #10263 shipped.**, words, or a catalog's label, which reads in the locale that the notification is sent in. A result that accepts a notification can also take a `String`, a `&str` or a `Label` for the title.
+Give `Notification::new` an outcome the user can recognize, such as **Order #10263 shipped.** It takes words, or a catalog's label, which reads in the locale that the notification is sent in. A result that accepts a notification can also take a `String`, a `&str` or a `Label` for the title.
 
 ### Status
 

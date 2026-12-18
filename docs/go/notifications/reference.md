@@ -42,7 +42,7 @@ Build the content in a function and choose its delivery where you call it. `halo
 
 ### Title
 
-Pass `NewNotification` an outcome that the user recognizes, such as **Order #10263 shipped.** A title is the application's text, never an action's ID: words, or a catalog's label, which reads in the locale that the notification is sent in. An action's `Handle` passes a title to `action.Success` or `action.Danger`, or a whole notification to `action.Notify`.
+Pass `NewNotification` an outcome that the user recognizes, such as **Order #10263 shipped.** A title is the application's text, never an action's ID. It takes words, or a catalog's label, which reads in the locale that the notification is sent in. An action's `Handle` passes a title to `action.Success` or `action.Danger`, or a whole notification to `action.Notify`.
 
 [NewNotification](https://pkg.go.dev/halogenhq.dev/halogen#NewNotification).
 
