@@ -223,6 +223,37 @@
                     "key": "assistant.delete_spam_done"
                 }
             ]
+        },
+        {
+            "key": "assistant.clear_queue",
+            "ask": "Clear the comment queue",
+            "persona": "moderator",
+            "roles": ["moderator"],
+            "steps": [
+                {
+                    "calls": [
+                        {
+                            "tool": "run-action",
+                            "input": {
+                                "resource": "comments",
+                                "action": "approve-selected",
+                                "selection": { "all": true, "read": "pending" }
+                            }
+                        },
+                        {
+                            "tool": "run-action",
+                            "input": {
+                                "resource": "comments",
+                                "action": "delete",
+                                "selection": { "all": true, "read": "spam" }
+                            }
+                        }
+                    ]
+                },
+                {
+                    "key": "assistant.clear_queue_done"
+                }
+            ]
         }
     ],
     "otherwise": "assistant.otherwise",

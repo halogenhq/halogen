@@ -1,8 +1,9 @@
 import type { TextColor } from '@halogenhq/core';
-import { Mark, Node, mergeAttributes, type Editor } from '@tiptap/core';
+import { Extension, Mark, Node, mergeAttributes, type Editor } from '@tiptap/core';
 import Image, { type ImageOptions } from '@tiptap/extension-image';
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
-import type { EditorState } from '@tiptap/pm/state';
+import { Plugin, type EditorState } from '@tiptap/pm/state';
+import type { EditorView } from '@tiptap/pm/view';
 
 declare module '@tiptap/core' {
     interface Commands<ReturnType> {
@@ -212,4 +213,39 @@ export const Grid = Node.create({
 // A floating toolbar shows for the node.
 export function isIn(editor: Editor, name: string): boolean {
     return ancestor(editor.state, name) !== undefined;
+}
+
+type Margin = { top: number; bottom: number; left: number; right: number };
+
+// ProseMirror keeps 5 px around the caret, and scrolls only once it leaves the viewport, whatever covers the page.
+// Before each of its scrolls, the plugin sets both to the document's scroll padding, which holds the top bar and the
+// action bar, with the editor's sticky toolbar under the first, so that typing never leaves the line under a bar. It
+// writes its own props, which ProseMirror's `Plugin` copied from these and reads right after. An editor with a height
+// of its own scrolls inside itself, and keeps ProseMirror's margin.
+export const StickyBarsMargin = Extension.create({
+    name: 'stickyBarsMargin',
+    addProseMirrorPlugins() {
+        return [
+            new Plugin({
+                props: {
+                    handleScrollToSelection(view) {
+                        const clear = clearOfBars(view);
+                        this.props.scrollMargin = clear;
+                        this.props.scrollThreshold = clear;
+                        return false;
+                    },
+                },
+            }),
+        ];
+    },
+});
+
+function clearOfBars(view: EditorView): Margin {
+    if (getComputedStyle(view.dom).overflowY !== 'visible') return { top: 5, bottom: 5, left: 5, right: 5 };
+    const root = getComputedStyle(document.documentElement);
+    const toolbar = view.dom.parentElement?.previousElementSibling;
+    const stuck = toolbar?.getAttribute('role') === 'toolbar' && getComputedStyle(toolbar).position === 'sticky';
+    const top = (parseFloat(root.scrollPaddingTop) || 0) + (stuck ? toolbar.getBoundingClientRect().height : 0);
+    const bottom = parseFloat(root.scrollPaddingBottom) || 0;
+    return { top: Math.max(top, 5), bottom: Math.max(bottom, 5), left: 5, right: 5 };
 }

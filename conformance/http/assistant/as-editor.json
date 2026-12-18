@@ -45,7 +45,7 @@
                         "type": "tool-output-available",
                         "toolCallId": "call-1-0",
                         "output": {
-                            "summary": "Đã đọc 10 bản ghi của bình luận",
+                            "summary": "Đã đọc 10 bình luận",
                             "records": "$any"
                         }
                     },
@@ -76,9 +76,11 @@
                         "approvalId": "$any",
                         "approvalDescriptor": {
                             "label": "Duyệt",
+                            "summary": "Duyệt 40 bình luận",
                             "records": "$any",
                             "expiresAt": "$any",
-                            "count": 40
+                            "count": 40,
+                            "undoable": true
                         }
                     },
                     {
@@ -143,9 +145,11 @@
                         "approvalId": "$any",
                         "approvalDescriptor": {
                             "label": "Xóa",
+                            "summary": "Xóa 10 bình luận",
                             "records": "$any",
                             "expiresAt": "$any",
-                            "destructive": true
+                            "destructive": true,
+                            "undoable": true
                         }
                     },
                     {
@@ -210,7 +214,7 @@
                         "type": "tool-output-available",
                         "toolCallId": "call-1-0",
                         "output": {
-                            "summary": "Đã đọc 8 bản ghi của bài viết",
+                            "summary": "Đã đọc 8 bài viết",
                             "records": "$any"
                         }
                     },
@@ -239,8 +243,10 @@
                         "approvalId": "$any",
                         "approvalDescriptor": {
                             "label": "Xuất bản bài đã chọn",
+                            "summary": "Xuất bản bài đã chọn 8 bài viết",
                             "records": "$any",
-                            "expiresAt": "$any"
+                            "expiresAt": "$any",
+                            "undoable": false
                         }
                     },
                     {
