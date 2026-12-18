@@ -233,8 +233,9 @@ pub struct Proposal {
     /// another write, and for an action without a modal.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub input: Vec<ProposalInput>,
-    /// Whether what it writes can be put back: by the Undo that its step offers, as an undoable
-    /// action's, or from the trash that a delete moves the records to. None for a create and a save.
+    /// Whether the user can put back what it writes: by the Undo that its step offers, as an undoable
+    /// action's, or from the trash that a delete moves the records to, when the policy lets them
+    /// restore each. None for a create and a save.
     pub undoable: Option<bool>,
 }
 

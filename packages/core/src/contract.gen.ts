@@ -507,7 +507,7 @@ export interface Proposal {
      */
     summary: string;
     /**
-     * Whether what it writes can be put back: by the Undo that its step offers, as an undoable action's, or from the trash that a delete moves the records to. Absent for a create and a save.
+     * Whether the user can put back what it writes: by the Undo that its step offers, as an undoable action's, or from the trash that a delete moves the records to, when the policy lets them restore each. Absent for a create and a save.
      */
     undoable?: boolean;
 }

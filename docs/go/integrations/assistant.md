@@ -58,7 +58,7 @@ A create, an update, a delete or an action never runs when the model asks. The a
 - what it writes in one line, such as “Approve 10 comments”, and up to five of the records, with the count of the rest, each by its title and the first line of the list's `CardDescription()` column, such as a comment's first line, when the user sees that column;
 - each change of a create or an update, from its old value to its new one;
 - the values that an action runs with, under its modal's labels and in its modal's order;
-- for an action or a delete, whether it can be undone: an `Undoable` action and a delete that the trash keeps can, any other can't.
+- for an action or a delete, whether it can be undone: an `Undoable` action can, and so can a delete that the trash keeps for a user whom the policy's `Restore` lets take the records back; any other can't.
 
 A secret field, such as a password input, shows the value that the write puts in it, and never the one that it replaces.
 

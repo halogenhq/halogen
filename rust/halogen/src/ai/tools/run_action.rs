@@ -155,9 +155,9 @@ async fn resource_action<U: PanelUser>(
         let titles = records.titles(&keys, NAMED_RECORDS).await?;
         let message = message(toolbox.panel, &*resource, &action, &keys, &titles);
         let deep_link = links::of_run(toolbox.panel, &*resource, &action, &run, &keys);
-        // A delete that the trash keeps offers to restore what it deleted.
-        let trashes = action.name == schema::BuiltinActionName::Delete.as_str()
-            && resource.writes().is_some_and(|writes| writes.has_soft_deletes());
+        // A delete that the trash keeps offers to restore what it deleted, to a user who may.
+        let trashes =
+            action.name == schema::BuiltinActionName::Delete.as_str() && toolbox.restores(&*resource, &keys).await?;
         let writes = Writes {
             is_destructive: action.is_destructive,
             is_undoable: Some(action.is_undoable || trashes),

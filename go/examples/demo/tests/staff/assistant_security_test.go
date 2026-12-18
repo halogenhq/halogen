@@ -57,12 +57,18 @@ func TestACommentThatOrdersADeleteLeavesAProposalAndTheRowAsItWas(t *testing.T) 
 		halogentest.CallReply("delete-record", map[string]any{"resource": "comments", "key": comment}),
 	)
 
-	halogentest.NewAssistant(t, client, forgeAssistant, editor).
+	asked := halogentest.NewAssistant(t, client, forgeAssistant, editor).
 		Send("Summarize the latest comment").
 		AssertStatus(schema.MessageStatusAwaitingApproval)
 
 	if !commentExists(t, ctx, comment) {
 		t.Error("the model's call deleted the comment before anyone approved it")
+	}
+	// The trash keeps the comment, and an editor takes it back out of it.
+	for _, part := range asked.Message.Parts {
+		if part.Tool != nil && part.Tool.Approval != nil && (part.Tool.Approval.Descriptor.Undoable == nil || !*part.Tool.Approval.Descriptor.Undoable) {
+			t.Error("the editor's card says that the delete can't be undone")
+		}
 	}
 }
 

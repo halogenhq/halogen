@@ -228,9 +228,9 @@ type Proposal struct {
 	// practice”` or `Create post`, which heads its card and stays in the conversation once the user
 	// answers.
 	Summary string `json:"summary"`
-	// Undoable is whether what it writes can be put back: by the Undo that its step offers, as an
-	// undoable action's, or from the trash that a delete moves the records to. Absent for a create
-	// and a save.
+	// Undoable is whether the user can put back what it writes: by the Undo that its step offers, as
+	// an undoable action's, or from the trash that a delete moves the records to, when the policy lets
+	// them restore each. Absent for a create and a save.
 	Undoable *bool `json:"undoable,omitzero"`
 }
 

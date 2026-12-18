@@ -149,7 +149,7 @@
                             "records": "$any",
                             "expiresAt": "$any",
                             "destructive": true,
-                            "undoable": true
+                            "undoable": false
                         }
                     },
                     {

@@ -207,6 +207,25 @@ pub fn restorable<'a>(engine: Box<dyn ResourceEngine + 'a>, keys: &'a [String]) 
     })
 }
 
+/// Whether the policy lets the viewer restore each record of their scope among `keys` once a delete
+/// puts it in the trash.
+pub fn may_restore<'a>(engine: Box<dyn ResourceEngine + 'a>, keys: &'a [String]) -> BoxFuture<'a, bool> {
+    Box::pin(async move {
+        let model = engine.model();
+        let records = engine
+            .scoped()
+            .filter(model.route_key_column().is_in(model.parse_route_keys(keys)))
+            .get()
+            .await?;
+        for record in records.iter(engine.slug()) {
+            if !engine.allows(&record, RecordAbility::Restore).await?.allowed() {
+                return Ok(false);
+            }
+        }
+        Ok(true)
+    })
+}
+
 /// Takes the record of the viewer's scope whose route key is `key` out of the trash, once the
 /// policy lets the viewer restore it.
 pub fn restore_key<'a>(

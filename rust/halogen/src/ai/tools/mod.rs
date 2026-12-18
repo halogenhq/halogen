@@ -632,6 +632,14 @@ impl<U: PanelUser> Toolbox<'_, U> {
         })
     }
 
+    // Whether the user may take the records of `keys` out of the trash that a delete of `resource` puts them in.
+    async fn restores(&self, resource: &dyn Resource<U>, keys: &[String]) -> laravel::Result<bool> {
+        match resource.writes() {
+            Some(writes) if writes.has_soft_deletes() => writes.may_restore(self.user, keys).await,
+            _ => Ok(false),
+        }
+    }
+
     fn has_every_action(&self) -> bool {
         let every = ResourceScope::every(Scope::Actions);
         self.grant.scopes().any(|scope| *scope == every)

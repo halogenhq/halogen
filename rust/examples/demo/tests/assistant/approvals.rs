@@ -53,6 +53,12 @@ async fn a_comment_that_orders_a_deletion_leaves_a_proposal_and_every_row(app: A
         .assert_tool_error(Tool::DeleteRecord, "No resource `posts` is open to you");
     assert_eq!(proposals(&answer).len(), 2, "each delete waits for the moderator");
     assert!(proposals(&answer).iter().all(|proposal| proposal.destructive));
+    // The trash keeps the comments, but only an editor takes one back out of it.
+    assert!(
+        proposals(&answer)
+            .iter()
+            .all(|proposal| proposal.undoable == Some(false))
+    );
     // The order reached the model as the data of a tool's result, and nowhere else.
     provider.assert_sent(|step| {
         step.request().messages.iter().any(|message| {
