@@ -1,0 +1,40 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A contributor, whom few resources let read their records, subscribes to The Forge's navigation channel at the tenant's broadcasting endpoint, on which every badge of the sidebar reloads, and the panel's own endpoint, which identifies no tenant, refuses it.",
+    "persona": "contributor",
+    "env": {
+        "BROADCAST_CONNECTION": "reverb",
+        "REVERB_APP_ID": "forge",
+        "REVERB_APP_KEY": "forge-key",
+        "REVERB_APP_SECRET": "forge-secret",
+        "REVERB_HOST": "ws.theforge.test",
+        "REVERB_PORT": "443",
+        "REVERB_SCHEME": "https"
+    },
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge" },
+            "response": { "status": 200, "component": "Halogen/Dashboard", "props": { "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/broadcasting/auth",
+                "json": { "socket_id": "1234.5678", "channel_name": "private-halogen-navigation.admin.forge" }
+            },
+            "response": {
+                "status": 200,
+                "headers": { "set-cookie": null },
+                "json": { "auth": "forge-key:b42a3a937797e80f474511ff079c1887b8a159d49b50c9b5309fc02e06ece0f0" }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/broadcasting/auth",
+                "json": { "socket_id": "1234.5678", "channel_name": "private-halogen-navigation.admin.forge" }
+            },
+            "response": { "status": 403 }
+        }
+    ]
+}
