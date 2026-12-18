@@ -3,6 +3,7 @@ package admin
 
 //#region tables/text-column/1
 import (
+	"context"
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
@@ -276,7 +277,7 @@ func Featured(p *models.Product) *table.Table {
 
 // ShippedTo shows the destination once the parcel has shipped.
 func ShippedTo(o *models.Order) *table.Table {
-	return table.New(table.NewTextColumn(&o.Number).DescriptionFunc(func(order *models.Order) string {
+	return table.New(table.NewTextColumn(&o.Number).DescriptionFunc(func(_ context.Context, order *models.Order) string {
 		if order.ShippedAt == nil {
 			return ""
 		}
@@ -290,7 +291,7 @@ func ShippedTo(o *models.Order) *table.Table {
 
 // DeliveryNote shows the note on the number.
 func DeliveryNote(o *models.Order) *table.Table {
-	return table.New(table.NewTextColumn(&o.Number).TooltipFunc(func(order *models.Order) string {
+	return table.New(table.NewTextColumn(&o.Number).TooltipFunc(func(_ context.Context, order *models.Order) string {
 		if order.Notes == nil {
 			return ""
 		}

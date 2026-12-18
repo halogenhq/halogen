@@ -95,7 +95,7 @@ func columnPresentation(t testing.TB) []conformance.Parts {
 				table.NewTextColumn(&p.Title),
 				table.NewTextColumn(&p.Status).Badge().
 					ColorFunc(func(*presented) schema.Color { return schema.ColorDanger }).
-					DescriptionFunc(func(*presented) string { return "Two seats left" }),
+					DescriptionFunc(func(context.Context, *presented) string { return "Two seats left" }),
 				table.NewIconColumn(&p.Featured).Boolean().
 					IconFunc(func(p *presented) schema.Icon {
 						if p.Featured {
@@ -103,7 +103,7 @@ func columnPresentation(t testing.TB) []conformance.Parts {
 						}
 						return ""
 					}).
-					TooltipFunc(func(*presented) string { return "Pinned to the front page" }),
+					TooltipFunc(func(context.Context, *presented) string { return "Pinned to the front page" }),
 			)
 		}))},
 		{Resource: new(tableOf(t, func(p *presented) *table.Table {

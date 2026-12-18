@@ -312,7 +312,7 @@ func meetupTable(m *models.Meetup) *table.Table {
 				}
 				return schema.IconCalendarX
 			}).
-			TooltipFunc(func(m *models.Meetup) string {
+			TooltipFunc(func(_ context.Context, m *models.Meetup) string {
 				if m.CancellationReason == nil {
 					return ""
 				}
@@ -323,7 +323,7 @@ func meetupTable(m *models.Meetup) *table.Table {
 			Numeric(0).
 			Placeholder("Unlimited").
 			ColorFunc(seatsColor).
-			DescriptionFunc(func(m *models.Meetup) string {
+			DescriptionFunc(func(_ context.Context, m *models.Meetup) string {
 				if m.Capacity == nil || m.ReservedSeats == 0 {
 					return ""
 				}
