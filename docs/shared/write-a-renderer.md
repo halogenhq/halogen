@@ -46,22 +46,27 @@ Create a typed map of every generated `PageComponent`, each page taking its gene
 
 Call core's `trackVisits`, `followPage` and [`followSession`](javascript-core.md#an-ended-session) before the first visit, pass its [`visitOptions`](javascript-core.md#the-visits-that-save-the-session) to `createInertiaApp`, and keep the order that [the server expects of requests](renderer-contract.md#requests).
 
-Load `panel.assetModules` before the first page resolves, and the messages at `panel.catalogUrl` before every page does:
+Load the asset modules that each page needs, and the messages at `panel.catalogUrl`, before the page resolves:
 
 ```ts {title="app.ts"}
 import { keepPageIconNodes, loadCatalog, type SharedProps } from '@halogenhq/core';
-import { loadAssetModules } from '@halogenhq/core/registry';
+import { loadAssetModules, modulesOf } from '@halogenhq/core/registry';
 import type { Page, PageProps } from '@inertiajs/core';
 
 async function resolve(name: string, page: Page<SharedProps & PageProps>) {
     keepPageIconNodes(page.props);
-    const { catalogUrl, assetModules = [] } = page.props.panel;
-    const [component] = await Promise.all([pages[name](), loadCatalog(catalogUrl), loadAssetModules(assetModules)]);
+    const [component] = await Promise.all([
+        pages[name](),
+        loadCatalog(page.props.panel.catalogUrl),
+        loadAssetModules(modulesOf(page)),
+    ]);
     return component;
 }
 ```
 
-`loadCatalog` loads each URL once, so a visit in the same locale waits for nothing, and one that switches it has its words before the page changes. A module that fails to load rejects, as a page's own chunk does, and the next page asks for it again. Set the document's `lang` and `dir` from `panel.locale` and `directionOf(translator(props))` as each page shows, since the server writes them on the first page alone.
+`modulesOf(page)` picks from `panel.assetModules` each module that lists nothing, and each that lists the page's component, a component that its props name outside the shared `panel`, or the component of a render hook that it shows. `loadAssetModules` imports each module once and links its stylesheets, so a plugin's component paints with the page. It resolves when a module fails too, and records the failure for `describeMissing`.
+
+`loadCatalog` loads each URL once, so a visit in the same locale waits for nothing, and one that switches it has its words before the page changes. A catalog's module that fails to load rejects, as a page's own chunk does, and the next page asks for it again. Set the document's `lang` and `dir` from `panel.locale` and `directionOf(translator(props))` as each page shows, since the server writes them on the first page alone.
 
 For an application's page, read `registeredPage` or the custom element's registration, and keep the panel's persistent layout around it, with its title, breadcrumbs, width and authorized header actions.
 
@@ -89,7 +94,9 @@ Load that dynamic icon on no built-in page. Its map names the file of every icon
 
 Support custom fields, columns, entries, widgets, render hooks and pages. A framework's component gets core's custom-props types. A custom element gets its props as properties before it connects, updates in place, the field's change and blur events and the page's layout events, as the [element contract](element-contract.md) says.
 
-Draw every [render hook's place](render-hook-places.md), apply its resource and page filters, and request its computed props. Load the custom icons and the editor extensions that the registry holds.
+Draw every [render hook's place](render-hook-places.md), apply its resource and page filters with core's `placeOf` and `renderHooksAt`, and request its computed props. Load the custom icons and the editor extensions that the registry holds.
+
+A partial reload or a deferred prop can bring a component whose module the page didn't load. When the registry doesn't hold a name, suspend on `moduleLoading(name, panel.assetModules)` behind the component's placeholder, and look the name up again once it settles. Show the missing component's explanation only when `moduleLoading` returns `undefined`.
 
 ## Mark the parts with the CSS hooks
 

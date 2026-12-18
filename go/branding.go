@@ -526,7 +526,6 @@ func (p *panel) rootViewData(r *web.Request) {
 		class += " dark"
 	}
 	namespace := p.rendererBundle.vendorNamespace()
-	modules, stylesheets := p.assets.head(r, p.rendererBundle)
 	stylesheet := view.VendorAsset(r, namespace, "app.css")
 	if p.assets.theme != "" {
 		stylesheet = assets.CurrentURL(r, p.assets.theme)
@@ -535,9 +534,12 @@ func (p *panel) rootViewData(r *web.Request) {
 	inertia.ViewData(r, "class", class)
 	inertia.ViewData(r, "words", func(key string) string { return p.trans(r, key, nil) })
 	inertia.ViewData(r, "appearance", string(choice))
-	inertia.ViewData(r, "modules", modules)
+	inertia.ViewData(r, "head", func(component string, props map[string]any) rootHead {
+		modules, stylesheets, hasOnDemand := p.assets.head(r, p.rendererBundle, shownOn(component, props))
+		moduleLinks, own := p.stylesheetLinks(r, append(p.themeLinks(r), stylesheets...))
+		return rootHead{Modules: modules, Stylesheets: moduleLinks, MarksModuleStylesheets: hasOnDemand, OwnStylesheets: own}
+	})
 	inertia.ViewData(r, "stylesheet", stylesheet)
-	inertia.ViewData(r, "stylesheets", p.stylesheetLinks(r, append(p.themeLinks(r), stylesheets...)))
 	inertia.ViewData(r, "branding", p.look.head(r, p.path, dark))
 	links := func(files []string) []string {
 		links := make([]string, len(files))
@@ -553,6 +555,18 @@ func (p *panel) rootViewData(r *web.Request) {
 		return append([]string{p.catalogURL(r)}, links(p.assets.bundle.Preloads(component))...)
 	})
 	inertia.ViewData(r, "prefetches", func(component string) []string { return links(p.assets.bundle.Prefetches(component)) })
+}
+
+// rootHead is what the root view's head loads for a page: the import map and
+// the preloads of the asset modules that it shows, the themes' and those
+// modules' stylesheets, the meta before which the renderer links the
+// stylesheets of a module that a later page loads, and the panel's own
+// stylesheets, which come last so that the host's rules win.
+type rootHead struct {
+	Modules                template.HTML
+	Stylesheets            []string
+	MarksModuleStylesheets bool
+	OwnStylesheets         []string
 }
 
 func askForScheme(res *web.Response) *web.Response {

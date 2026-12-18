@@ -301,11 +301,14 @@ describe('a screen in a conversation', () => {
         expect(screen.queryByRole('button', { name: /^Filters/ })).toBeNull();
         expect(screen.queryByRole('button', { name: 'Reset' })).toBeNull();
         expect(screen.queryByRole('link', { name: 'Open the list' })).toBeNull();
+        // Under the answer's screen title, as the other parts' headings are, and below the panel's own heading.
+        expect(screen.getByRole('heading', { name: 'To review' }).tagName).toBe('H5');
         cleanup();
 
         render(<ScreenView view={{ ...view, parts: [part] }} place="page" />);
         expect(await screen.findByRole('cell', { name: 'Rust in production' })).toBeTruthy();
         await act(() => vi.dynamicImportSettled());
+        expect(screen.getByRole('heading', { name: 'To review' }).tagName).toBe('H2');
         expect(screen.getByRole('textbox', { name: 'Search' })).toBeTruthy();
         expect(screen.getAllByRole('button', { name: 'View' }).length).toBeGreaterThan(0);
         expect(screen.getByRole('button', { name: 'Reset' })).toBeTruthy();

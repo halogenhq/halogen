@@ -14981,6 +14981,32 @@ export interface HalogenContractV1Shared {
     [k: string]: unknown;
 }
 /**
+ * An ES module that registers the host's or a plugin's components and pages. One that lists none of them loads
+ * with every page of the panel's layout; one that lists them loads with a page that shows one of them, before the page
+ * renders.
+ *
+ * This interface was referenced by `HalogenContractV1Shared`'s JSON-Schema
+ * via the `definition` "AssetModule".
+ */
+export interface AssetModule {
+    /**
+     * The components that it registers, which a page shows as a custom component or in a render hook.
+     */
+    components?: string[];
+    /**
+     * The custom pages that it registers.
+     */
+    pages?: string[];
+    /**
+     * The URLs of the stylesheets that load with it, before what it registers renders.
+     */
+    stylesheets?: string[];
+    /**
+     * Its URL, at its content hash.
+     */
+    url: string;
+}
+/**
  * The logged-in user, as every page shares them.
  *
  * This interface was referenced by `HalogenContractV1Shared`'s JSON-Schema
@@ -15291,10 +15317,9 @@ export interface NavigationItem {
  */
 export interface Panel {
     /**
-     * The URLs of the host's ES modules that register its components and pages, which the
-     * renderer loads before the first page of the panel's layout.
+     * The host's and the plugins' ES modules, which the renderer loads with the pages that need them.
      */
-    assetModules?: string[];
+    assetModules?: AssetModule[];
     /**
      * The panel's assistant, for a user who may open it while a provider serves it.
      */

@@ -10,6 +10,7 @@ import (
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/schema"
 
+	"demo/admin/newsroom"
 	"demo/models"
 	"demo/policies"
 )
@@ -33,7 +34,7 @@ type Profile struct {
 // the tokens and the AI clients that act as them, below which the panel
 // offers to change the password.
 func ProfilePage() *halogen.Page[Profile, models.User] {
-	return halogen.NewPage[Profile]("Profile", policies.ViewPanel).
+	return halogen.NewPage[Profile](newsroom.Words.Label("menu.profile"), policies.ViewPanel).
 		Form(func(p *Profile) *form.Form {
 			return form.New(
 				// Each section beside its heading, as the panel's own on this page.

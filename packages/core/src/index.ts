@@ -117,6 +117,7 @@ export {
 } from './navigation';
 export { listUrl, recordKey, recordUrl, breadcrumbItems, recordTitle, cellState } from './record';
 export { formDraftKey, restoreDraft, rememberDraft } from './remember';
+export { type Place, placeOf, renderHooksAt } from './render-hooks';
 export { foldSearch, startsWords } from './search-fold';
 export { isPageVisit, watchSlowVisits } from './slow-visits';
 export { watchStuck } from './stuck';
@@ -140,6 +141,9 @@ export {
     toastTranslator,
     toastPanelPath,
     toastPlacement,
+    coverWindowBottom,
+    subscribeToWindowBottom,
+    isWindowBottomCovered,
     subscribeToDatabaseNotificationsOpen,
 } from './toast';
 export { CSS_HOOKS, HOOK_STATE, CHART_LABELS_HOOK, type CssHook } from './css-hooks';

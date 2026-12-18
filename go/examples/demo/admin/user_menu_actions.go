@@ -2,7 +2,6 @@ package admin
 
 import (
 	"context"
-	"fmt"
 
 	"go.laravel.com/auth"
 	"go.laravel.com/db"
@@ -13,6 +12,7 @@ import (
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/tenancy"
 
+	"demo/admin/newsroom"
 	"demo/models"
 	"demo/policies"
 )
@@ -35,11 +35,11 @@ type ClearMyDrafts struct{}
 
 // Definition asks the writer to confirm, and says what stays.
 func (ClearMyDrafts) Definition(d *action.Definition[struct{}, struct{}]) *action.Definition[struct{}, struct{}] {
-	return d.Label("Clear my drafts").
+	return d.Label(newsroom.Words.Label("menu.clear_my_drafts")).
 		Icon(schema.IconTrash).
 		Color("danger").
 		RequiresConfirmation().
-		ModalDescription("Your unpublished posts are deleted. Your published posts stay.")
+		ModalDescription(newsroom.Words.Label("menu.clear_my_drafts_description"))
 }
 
 // Authorize offers the action to the writers alone, who keep drafts here.
@@ -80,9 +80,5 @@ func (ClearMyDrafts) Handle(ctx context.Context, user *models.User, _ struct{}) 
 	if err != nil {
 		return nil, err
 	}
-	if count == 1 {
-		return action.Success("Deleted 1 draft."), nil
-	}
-
-	return action.Success(fmt.Sprintf("Deleted %d drafts.", count)), nil
+	return action.Success(newsroom.Words.MessageCount(ctx, "menu.drafts_cleared", count, nil)), nil
 }

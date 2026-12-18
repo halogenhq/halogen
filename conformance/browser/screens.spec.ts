@@ -18,6 +18,14 @@ const TITLE = 'Publishing this quarter';
 // The first cell with text, past a list's selection checkbox, which a screen's table has none of.
 const titlesOf = (table: Locator) => records(table).getByRole('cell').filter({ hasText: /\S/ }).first().allInnerTexts();
 
+// How many lines an element's text takes.
+const linesOf = (element: Locator) =>
+    element.evaluate((node) => {
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        return new Set([...range.getClientRects()].map((rect) => Math.round(rect.bottom))).size;
+    });
+
 test.describe.serial('a screen for the team', () => {
     test('the admin saves the answer as a screen, shares it and pins it', async ({ page }) => {
         await signIn(page, 'admin');
@@ -27,7 +35,7 @@ test.describe.serial('a screen for the team', () => {
         await expect(answer).toContainText(closing(QUESTION, 'en'));
         const screen = answer.getByRole('region', { name: TITLE, exact: true });
         await expect(screen.getByText('Published', { exact: true })).toBeVisible();
-        await expect(screen.getByRole('region', { name: 'Published by section', exact: true })).toBeVisible();
+        await expect(screen.getByRole('region', { name: 'Every published post, by section', exact: true })).toBeVisible();
         await expect(records(screen.getByRole('table')).first()).toBeVisible();
 
         // Saving opens the saved screen. The seed's screen of the same title is the admin's too, so the list's link is
@@ -112,8 +120,10 @@ test.describe.serial('a screen for the team', () => {
         const page = await phone.newPage();
         await signIn(page, 'admin');
         await page.goto('/admin/forge/screens');
-        await page.getByRole('link', { name: TITLE, exact: true }).first().click();
-        const chart = page.getByRole('region', { name: 'Published by section', exact: true });
+        const link = page.getByRole('link', { name: TITLE, exact: true }).first();
+        expect(await linesOf(link), 'the pins, the share and the time wrap under the title').toBe(1);
+        await link.click();
+        const chart = page.getByRole('region', { name: 'Every published post, by section', exact: true });
         const latest = page.getByRole('region', { name: 'The latest', exact: true });
         await expect(chart).toBeVisible();
         const [top, bottom] = [await chart.boundingBox(), await latest.boundingBox()];
@@ -122,6 +132,11 @@ test.describe.serial('a screen for the team', () => {
         await expect(
             latest.getByRole('list', { name: 'The latest', exact: true }).getByRole('listitem').first(),
         ).toBeVisible();
+        await page.getByRole('button', { name: en['actions.more'], exact: true }).click();
+        for (const item of await page.getByRole('menu').getByRole('menuitemcheckbox').all()) {
+            expect(await linesOf(item), 'the menu is as wide as its items').toBe(1);
+        }
+        await page.keyboard.press('Escape');
         await audit(page, "a screen's page on a phone");
     });
 });

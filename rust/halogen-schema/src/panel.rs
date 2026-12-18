@@ -92,10 +92,9 @@ pub struct Panel {
     /// `navigationBadges`.
     #[serde(default, skip_serializing_if = "components::is_false")]
     pub has_navigation_badges: bool,
-    /// The URLs of the host's ES modules that register its components and pages, which the
-    /// renderer loads before the first page of the panel's layout.
+    /// The host's and the plugins' ES modules, which the renderer loads with the pages that need them.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub asset_modules: Vec<String>,
+    pub asset_modules: Vec<AssetModule>,
     /// The icons that replace the panel's own, by the place they show in.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub icons: BTreeMap<IconAlias, Icon>,
@@ -228,6 +227,25 @@ mod by_status {
             })
             .collect()
     }
+}
+
+/// An ES module that registers the host's or a plugin's components and pages. One that lists none of them loads with
+/// every page of the panel's layout; one that lists them loads with a page that shows one of them, before the page
+/// renders.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AssetModule {
+    /// Its URL, at its content hash.
+    pub url: String,
+    /// The components that it registers, which a page shows as a custom component or in a render hook.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub components: Vec<String>,
+    /// The custom pages that it registers.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub pages: Vec<String>,
+    /// The URLs of the stylesheets that load with it, before what it registers renders.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub stylesheets: Vec<String>,
 }
 
 /// The wording of the toast of a failed request.

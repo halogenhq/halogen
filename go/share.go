@@ -427,7 +427,7 @@ func (p *panel) sharePanel(r *web.Request, base string, member bool) inertia.Pro
 		panel["errorNotifications"] = p.errorNotifications.worded(r)
 	}
 	if p.assets != nil && len(p.assets.modules) > 0 {
-		panel["assetModules"] = p.assets.moduleURLs(r)
+		panel["assetModules"] = p.assets.moduleSchemas(r)
 	}
 	if member && p.broadcasting.isConnected() {
 		panel["broadcasting"] = p.broadcasting.connectionAt(path)
