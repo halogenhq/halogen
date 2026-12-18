@@ -49,8 +49,6 @@ pub(crate) enum PermissionsText {
     AssignHeading,
     #[key("assign.description")]
     AssignDescription,
-    #[key("assign.roles")]
-    AssignRoles,
     #[key("assign.give")]
     Give,
     #[key("assign.take")]
@@ -63,8 +61,6 @@ pub(crate) enum PermissionsText {
     UsersRolesFilter,
     #[key("changes.roles")]
     RolesChange,
-    #[key("changes.abilities")]
-    AbilitiesChange,
     #[key("denied.lacks_ability")]
     LacksAbility,
     #[key("denied.lacks_role")]

@@ -19,6 +19,7 @@
 //! rule. The plugin reads a user's grants once for each request. It brings Spatie's tables, which `migrate` runs with
 //! the application's, and says every word from its catalog, `lang/en.json`.
 
+mod abilities;
 mod grants;
 mod roles;
 mod scope;
@@ -166,6 +167,13 @@ where
             return Err(laravel::Error::msg(format!(
                 "the panel `{}` grants the abilities that it checks by their names, which hold `::` and may hold a dot, \
                  a comma or a star, so Spatie's wildcards stay off: unset PERMISSION_WILDCARD",
+                panel.id()
+            )));
+        }
+        if panel.has_tenancy() != R::TEAM.is_some() {
+            return Err(laravel::Error::msg(format!(
+                "the panel `{}` takes `Permissions::teams()` when it has tenants, and `Permissions::new()` when it has \
+                 none",
                 panel.id()
             )));
         }

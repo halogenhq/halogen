@@ -7,7 +7,7 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use halogen::events::{ActionChange, ActionRan, BulkActionRan};
+use halogen::events::{ActionChange, ActionRan, BulkActionRan, RecordUpdated};
 use halogen::form::{Form, TextInput};
 use halogen::table::{Table, TextColumn};
 use halogen::testing::prelude::*;
@@ -211,6 +211,14 @@ fn create_with_tenants() -> Application {
 
 fn create_with_wildcards() -> Application {
     configure(newsroom()).with_env("PERMISSION_WILDCARD", "true").create()
+}
+
+fn create_with_team_roles_and_no_tenants() -> Application {
+    let panel = Panel::new(any_user::<Member>)
+        .renderer::<React>()
+        .plugin::<Permissions<TeamRole>>()
+        .resource::<MemberResource>();
+    configure(panel).create()
 }
 
 fn create_with_teams_and_no_tenants() -> Application {
@@ -504,6 +512,28 @@ async fn a_grant_takes_effect_on_the_next_request(app: Application) -> laravel::
 }
 
 #[laravel::test(app = create)]
+async fn the_activity_log_records_who_changed_a_roles_grants(app: Application) -> laravel::Result<()> {
+    let ada = ada().await?;
+    let writers = role("writers", &["PostPolicy::view_any"]).await?;
+    let events = event::fake();
+    app.patch(format!("/admin/roles/{}", writers.id))
+        .json(json!({ "name": "writers", "abilities": ["PostPolicy::view_any", "PostPolicy::create"] }))
+        .acting_as(&ada)
+        .await
+        .assert_redirect();
+    let updated = events.dispatched::<RecordUpdated>();
+    assert_eq!(updated.len(), 1);
+    assert_eq!(
+        (updated[0].key.clone(), updated[0].actor.clone()),
+        (json!(writers.id), json!(ada.id))
+    );
+    let change = updated[0].change("abilities").expect("the grants changed");
+    assert_eq!(change.old, json!(["PostPolicy::view_any"]));
+    assert_eq!(change.new, json!(["PostPolicy::create", "PostPolicy::view_any"]));
+    Ok(())
+}
+
+#[laravel::test(app = create)]
 async fn the_matrix_groups_the_panels_abilities_under_their_labels(app: Application) -> laravel::Result<()> {
     let bao = bao().await?;
     let writers = role("writers", &[]).await?;
@@ -516,12 +546,12 @@ async fn the_matrix_groups_the_panels_abilities_under_their_labels(app: Applicat
 
     let groups = options["optionGroups"].as_array().expect("the options are grouped");
     let labels: Vec<&str> = groups.iter().filter_map(|group| group["label"].as_str()).collect();
-    assert_eq!(labels, ["roles", "posts", "members"]);
+    assert_eq!(labels, ["posts", "members", "roles"]);
     assert_eq!(
-        groups[1]["options"][0],
+        groups[0]["options"][0],
         json!({ "value": "PostPolicy::view_any", "label": "List", "description": "PostPolicy::view_any" })
     );
-    let posts: Vec<&str> = groups[1]["options"]
+    let posts: Vec<&str> = groups[0]["options"]
         .as_array()
         .expect("the posts' abilities")
         .iter()
@@ -780,6 +810,12 @@ async fn a_global_role_is_read_only_to_a_tenants_admin(app: Application) -> lara
 #[laravel::test(app = create_with_wildcards)]
 #[should_panic(expected = "Spatie's wildcards stay off: unset PERMISSION_WILDCARD")]
 async fn the_boot_fails_with_spaties_wildcards_on(_app: Application) {
+    unreachable!("the application boots before the test");
+}
+
+#[laravel::test(app = create_with_team_roles_and_no_tenants)]
+#[should_panic(expected = "takes `Permissions::teams()` when it has tenants, and `Permissions::new()` when it has none")]
+async fn the_boot_fails_with_a_role_model_that_the_panels_tenants_dont_match(_app: Application) {
     unreachable!("the application boots before the test");
 }
 

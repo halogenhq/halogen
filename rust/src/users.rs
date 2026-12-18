@@ -13,7 +13,7 @@ use serde_json::json;
 use spatie_permission::{GrantModel, Identifier, RoleModel};
 
 use crate::grants::{self, Grants, is_super_admin};
-use crate::roles::{in_scope, matching, name_of, registrar, super_admin_name, team_key};
+use crate::roles::{in_scope, matching, name_of, registrar, super_admin_name};
 use crate::scope::Scope;
 use crate::{PanelRole, PermissionsText, PermissionsUser};
 
@@ -139,35 +139,50 @@ async fn assign<U: PermissionsUser, R: PanelRole>(
     let id = user_key(resource, key).await?;
     let user = registrar.user(scope.subject_of(U::META.morph, &id))?;
     let before: BTreeSet<String> = user.get_role_names().await?.into_iter().collect();
-    let taken: Vec<&R> = chosen
-        .iter()
-        .filter(|role| input.take.contains(&role.grant_key()) && !input.give.contains(&role.grant_key()))
-        .collect();
-    for role in &taken {
-        if is_super_admin(*role, &super_admin)
-            && before.contains(role.grant_name())
-            && registrar
-                .role(role)
-                .await?
-                .models(U::META.morph, scope.team.as_deref())
-                .await?
-                .len()
-                <= 1
-        {
-            return Ok(Err(Refusal {
-                field: "take",
-                message: PermissionsText::LastSuperAdmin.message_with(&[("role", &super_admin)]),
-            }));
-        }
-    }
     let given: Vec<Identifier> = chosen
         .iter()
         .filter(|role| input.give.contains(&role.grant_key()))
         .map(RoleModel::identifier)
         .collect();
-    user.assign_roles(given).await?;
-    for role in taken {
-        user.remove_role(role.identifier()).await?;
+    let taken: Vec<&R> = chosen
+        .iter()
+        .filter(|role| input.take.contains(&role.grant_key()) && !input.give.contains(&role.grant_key()))
+        .collect();
+    // The super-admin role's row stays locked from the count of its holders to the take, so that two editors can't each
+    // take it from one of its last two holders.
+    let kept = Box::pin(db::transaction(async |_| {
+        for role in &taken {
+            if !is_super_admin(*role, &super_admin) || !before.contains(role.grant_name()) {
+                continue;
+            }
+            R::query()
+                .filter(R::META.key.eq(role.grant_key()))
+                .lock_for_update()
+                .first()
+                .await?;
+            let holders = registrar
+                .role(role)
+                .await?
+                .models(U::META.morph, scope.team().as_deref())
+                .await?;
+            if holders.len() <= 1 {
+                return Ok(true);
+            }
+        }
+        // Spatie's assignments open transactions of their own, nested in this one, which 0.1.5 leaves on the
+        // caller's stack.
+        Box::pin(user.assign_roles(given.clone())).await?;
+        for role in &taken {
+            Box::pin(user.remove_role(role.identifier())).await?;
+        }
+        Ok(false)
+    }))
+    .await?;
+    if kept {
+        return Ok(Err(Refusal {
+            field: "take",
+            message: PermissionsText::LastSuperAdmin.message_with(&[("role", &super_admin)]),
+        }));
     }
     let after: BTreeSet<String> = user.get_role_names().await?.into_iter().collect();
     if before != after {
@@ -246,7 +261,7 @@ pub(crate) async fn roles_of<U: PermissionsUser, R: PanelRole>(
             col("model_type").eq(U::META.morph)
                 & col(R::MODEL_MORPH_KEY).is_in(ids.keys().copied().collect::<Vec<_>>()),
         );
-    if let Some(team) = team_key::<R>(scope.team.as_deref())? {
+    if let Some(team) = scope.team {
         assignments = assignments.filter(col(R::TEAM_FOREIGN_KEY).eq(team));
     }
     let assignments: Vec<(i64, i64)> = assignments.get().await?;
@@ -286,9 +301,9 @@ pub(crate) fn holders<U: PermissionsUser, R: PanelRole>(
         let query = db::table(R::MODEL_ROLES)
             .select([R::MODEL_MORPH_KEY])
             .filter(col("model_type").eq(U::META.morph) & col(R::ROLE_PIVOT_KEY).is_in(visible));
-        match team_key::<R>(scope.team.as_deref()) {
-            Ok(Some(team)) => query.filter(col(R::TEAM_FOREIGN_KEY).eq(team)),
-            _ => query,
+        match scope.team {
+            Some(team) => query.filter(col(R::TEAM_FOREIGN_KEY).eq(team)),
+            None => query,
         }
     }
 }

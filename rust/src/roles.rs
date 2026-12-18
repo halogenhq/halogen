@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
 use halogen::cluster::ClusterInfo;
-use halogen::form::{Form, FormData, TextInput};
+use halogen::form::{CheckboxList, Form, FormData, TextInput};
 use halogen::i18n::{Catalog, Label};
 use halogen::table::{Table, TextColumn};
 use halogen::{Icon, Panel, PanelId, Placement, ResourceConfiguration};
@@ -9,8 +9,9 @@ use laravel::auth::Access;
 use laravel::db::{self, Builder, col};
 use laravel::validation::InvalidInput;
 use serde::Serialize;
-use spatie_permission::{GrantModel, PermissionKey, Registrar, Role, RoleModel, TeamRole};
+use spatie_permission::{GrantModel, Registrar, Role, RoleModel, TeamRole};
 
+use crate::abilities::Abilities;
 use crate::grants::{self, is_super_admin};
 use crate::scope::{self, Scope};
 use crate::{PermissionsText, PermissionsUser};
@@ -140,10 +141,17 @@ macro_rules! role_resource {
             }
 
             fn form(form: Form<$role>) -> Form<$role> {
-                form.components((TextInput::new($role::name)
-                    .label(PermissionsText::Name)
-                    .required()
-                    .max_length(255),))
+                form.components((
+                    TextInput::new($role::name)
+                        .label(PermissionsText::Name)
+                        .required()
+                        .max_length(255),
+                    CheckboxList::related("abilities", Abilities::<U, $role>::default())
+                        .label(PermissionsText::Abilities)
+                        .searchable()
+                        .bulk_toggleable()
+                        .columns(2),
+                ))
             }
 
             fn table(table: Table<$role>) -> Table<$role> {
@@ -233,18 +241,15 @@ async fn create<U: PermissionsUser, R: PanelRole>(data: FormData<R>) -> laravel:
     let name = data.get(R::NAME).unwrap_or_default();
     registrar::<R>()
         .await?
-        .create_role(name.trim(), scope.guard, scope.team.as_deref())
+        .create_role(name.trim(), scope.guard, scope.team().as_deref())
         .await
 }
 
 /// The roles of `scope`: its guard's, and under a tenant the tenant's own and the application's.
 pub(crate) fn in_scope<R: PanelRole>(query: Builder<R>, scope: &Scope) -> Builder<R> {
     let query = query.filter(R::GUARD.eq(scope.guard));
-    match (R::TEAM, &scope.team) {
-        (Some(column), Some(team)) => {
-            let team = team.parse::<i64>().unwrap_or_default();
-            query.filter(col(column).is_null() | col(column).eq(team))
-        }
+    match (R::TEAM, scope.team) {
+        (Some(column), Some(team)) => query.filter(col(column).is_null() | col(column).eq(team)),
         (Some(column), None) => query.filter(col(column).is_null()),
         (None, _) => query,
     }
@@ -291,7 +296,7 @@ async fn holders_counted<R: PanelRole>(ids: Vec<i64>) -> laravel::Result<HashMap
         .select((R::ROLE_PIVOT_KEY, col("*").count().alias("users")))
         .filter(col(R::ROLE_PIVOT_KEY).is_in(ids));
     if R::TEAM.is_some()
-        && let Some(team) = team_key::<R>(scope::team().as_deref())?
+        && let Some(team) = scope::tenant()
     {
         query = query.filter(col(R::TEAM_FOREIGN_KEY).eq(team));
     }
@@ -336,11 +341,6 @@ fn named<R: PanelRole>(roles: Vec<R>) -> Vec<(i64, String)> {
         .into_iter()
         .map(|role| (role.grant_key(), role.grant_name().to_owned()))
         .collect()
-}
-
-/// The team column's value of `team`, a tenant's key.
-pub(crate) fn team_key<R: PanelRole>(team: Option<&str>) -> laravel::Result<Option<i64>> {
-    team.map(<R::TeamKey as PermissionKey>::parse).transpose()
 }
 
 pub(crate) async fn registrar<R: PanelRole>() -> laravel::Result<laravel::container::Inject<Registrar<R>>> {
