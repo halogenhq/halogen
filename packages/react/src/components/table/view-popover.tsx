@@ -1,6 +1,7 @@
-import { Settings2Icon } from 'lucide-react';
+import { FilterIcon, Settings2Icon } from 'lucide-react';
 import { useState, type ComponentProps } from 'react';
 import type { FiltersProps } from '@/components/filters/table-filters';
+import { AliasedIcon } from '@/components/icon';
 import { Suspense } from '@/components/suspense';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -33,9 +34,14 @@ export function ViewPopover({ className, sheet, filters, activeFilters: active =
             >
                 <Settings2Icon aria-hidden="true" />
                 {t('table.view')}
+                {/* The count is the filters', which the funnel says, as the wide list's Filters button does. */}
                 {active > 0 && (
                     <>
-                        <span className="font-medium text-muted-foreground tabular-nums" aria-hidden="true">
+                        <span
+                            className="inline-flex items-center gap-0.5 font-medium text-muted-foreground tabular-nums"
+                            aria-hidden="true"
+                        >
+                            <AliasedIcon alias="tablesFiltersTriggerButton" fallback={FilterIcon} />
                             {active}
                         </span>
                         <span className="sr-only">{t('table.filters.active', { count: active })}</span>

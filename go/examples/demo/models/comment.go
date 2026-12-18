@@ -44,9 +44,12 @@ type Comment struct {
 	Status CommentStatus `json:"status" db:",default"`
 	// IPAddress is where the website received the comment from, which
 	// moderators read to spot spam.
-	IPAddress *string   `json:"ip_address" db:"ip_address"`
-	CreatedAt time.Time `json:"created_at"`
-	UpdatedAt time.Time `json:"updated_at"`
+	IPAddress *string `json:"ip_address" db:"ip_address"`
+	// LockVersion counts the saves and the moderators' decisions, so that an
+	// edit opened before a colleague's decision is a conflict.
+	LockVersion int64     `json:"lock_version" db:",default"`
+	CreatedAt   time.Time `json:"created_at"`
+	UpdatedAt   time.Time `json:"updated_at"`
 	// DeletedAt is when a moderator deleted the comment, which keeps it in
 	// the trash until an admin deletes it for good.
 	DeletedAt *time.Time `json:"deleted_at"`

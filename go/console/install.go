@@ -27,7 +27,8 @@ import (
 // (--activity-log), the discussions of records and pages (--discussions),
 // the collaborative fields' drafts (--collaboration), the personal access
 // tokens and the OAuth server with which AI clients act as the users (--ai),
-// and the tables that run the imports (--imports). --agents writes the
+// the assistant's conversations (--assistant), and the tables that run the
+// imports (--imports). --agents writes the
 // halogen agent skill to .agents/skills/halogen and prints the command that a
 // coding agent starts the development server with.
 type installCommand struct {
@@ -133,6 +134,20 @@ var stores = []store{
 		setter: ".OAuth(OAuth)",
 	},
 	{
+		flag: "assistant", usage: "Turn the panel's assistant on, and keep its conversations in the database",
+		file: "conversations", name: "Conversations", constructor: "assistant.NewConversations",
+		doc:   "keeps the users' conversations with the panel's assistant in the\n// halogen_conversations and halogen_conversation_messages tables, encrypted,\n// and the tokens that their steps spent in halogen_conversation_tokens.",
+		table: "halogen_conversations", tables: "halogen_conversations_tables", function: "createConversationsTables", migration: "conversations_migration.go.stub",
+		setter: ".Conversations(Conversations)",
+	},
+	{
+		flag: "assistant",
+		file: "screens", name: "Screens", constructor: "assistant.NewScreens",
+		doc:   "keeps the screens that the panel's assistant composed and the users\n// saved in the halogen_screens table, as their queries.",
+		table: "halogen_screens", function: "createScreensTable", migration: "screens_migration.go.stub",
+		setter: ".Screens(Screens)",
+	},
+	{
 		flag: "imports", usage: "Create the tables of the workflows that run the imports and of the rows that each import has written",
 		table: "imported_rows", function: "createImportedRowsTable", migration: "imported_rows_migration.go.stub",
 	},
@@ -167,6 +182,9 @@ func (i *installCommand) Run(ctx context.Context, c *console.Console) error {
 	var imports []string
 	if set := i.stores["ai"]; set != nil && *set {
 		imports, setters = append(imports, "halogenhq.dev/halogen/mcp"), append(setters, ".MCP(mcp.New())")
+	}
+	if set := i.stores["assistant"]; set != nil && *set {
+		imports, setters = append(imports, "halogenhq.dev/halogen/assistant"), append(setters, ".Assistant(assistant.New())")
 	}
 	data := map[string]any{
 		"Package":      i.dir,

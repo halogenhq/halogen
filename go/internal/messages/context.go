@@ -1,0 +1,31 @@
+package messages
+
+import (
+	"context"
+	"sync"
+
+	"halogenhq.dev/halogen/i18n"
+)
+
+type translatorKey struct{}
+
+// With returns ctx with t, the panel's translator, whose messages Message
+// reads.
+func With(ctx context.Context, t *Translator) context.Context {
+	return context.WithValue(ctx, translatorKey{}, t)
+}
+
+// Message returns key's message in the locale of ctx, from the translator
+// that With gave ctx, or else Halogen's en.
+func Message(ctx context.Context, key string) string {
+	if t, ok := ctx.Value(translatorKey{}).(*Translator); ok {
+		return t.Message(i18n.Locale(ctx), key)
+	}
+	if t, err := english(); err == nil {
+		return t.Message(i18n.English, key)
+	}
+
+	return key
+}
+
+var english = sync.OnceValues(New)

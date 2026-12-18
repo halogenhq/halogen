@@ -1,0 +1,143 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "An error chunk after the first event fails the step after the events before it, and nothing is sent again.",
+    "provider": {
+        "base_url": "https://api.groq.com/openai/v1",
+        "api_key": "gsk-conformance-6d7e8f",
+        "default_model": "openai/gpt-oss-120b"
+    },
+    "request": {
+        "instructions": "You act for a member of The Forge's staff, through the panel's own reads, writes and actions.",
+        "messages": [
+            {
+                "role": "user",
+                "content": [
+                    {
+                        "type": "text",
+                        "text": "How many posts wait for review?"
+                    }
+                ]
+            }
+        ],
+        "tools": [
+            {
+                "name": "list-records",
+                "description": "Lists the records of a resource that the user may see.",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "resource": {
+                            "type": "string"
+                        }
+                    },
+                    "required": [
+                        "resource"
+                    ]
+                }
+            }
+        ],
+        "max_tokens": 1024
+    },
+    "sends": {
+        "method": "POST",
+        "url": "https://api.groq.com/openai/v1/chat/completions",
+        "headers": {
+            "authorization": "Bearer gsk-conformance-6d7e8f"
+        },
+        "body": {
+            "model": "openai/gpt-oss-120b",
+            "stream": true,
+            "stream_options": {
+                "include_usage": true
+            },
+            "max_tokens": 1024,
+            "messages": [
+                {
+                    "role": "system",
+                    "content": "You act for a member of The Forge's staff, through the panel's own reads, writes and actions."
+                },
+                {
+                    "role": "user",
+                    "content": "How many posts wait for review?"
+                }
+            ],
+            "tools": [
+                {
+                    "type": "function",
+                    "function": {
+                        "name": "list-records",
+                        "description": "Lists the records of a resource that the user may see.",
+                        "parameters": {
+                            "type": "object",
+                            "properties": {
+                                "resource": {
+                                    "type": "string"
+                                }
+                            },
+                            "required": [
+                                "resource"
+                            ]
+                        }
+                    }
+                }
+            ]
+        }
+    },
+    "answers": [
+        {
+            "status": 200,
+            "events": [
+                {
+                    "data": {
+                        "id": "chatcmpl-01",
+                        "object": "chat.completion.chunk",
+                        "created": 1797480000,
+                        "model": "openai/gpt-oss-120b",
+                        "choices": [
+                            {
+                                "index": 0,
+                                "delta": {
+                                    "role": "assistant",
+                                    "content": ""
+                                },
+                                "finish_reason": null
+                            }
+                        ]
+                    }
+                },
+                {
+                    "data": {
+                        "id": "chatcmpl-01",
+                        "object": "chat.completion.chunk",
+                        "created": 1797480000,
+                        "model": "openai/gpt-oss-120b",
+                        "choices": [
+                            {
+                                "index": 0,
+                                "delta": {
+                                    "content": "Four"
+                                },
+                                "finish_reason": null
+                            }
+                        ]
+                    }
+                },
+                {
+                    "data": {
+                        "error": {
+                            "message": "The server had an error.",
+                            "type": "server_error"
+                        }
+                    }
+                }
+            ]
+        }
+    ],
+    "events": [
+        {
+            "type": "text_delta",
+            "delta": "Four"
+        }
+    ],
+    "error": {}
+}

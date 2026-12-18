@@ -17,6 +17,7 @@ pub mod action;
 pub mod activity_log;
 pub mod ai;
 pub mod api;
+pub mod assistant;
 pub mod auth;
 mod boot;
 pub mod broadcast;
@@ -70,6 +71,7 @@ mod resource;
 mod resource_url;
 pub mod rich_content;
 mod saved_views;
+pub mod screens;
 pub mod store;
 pub mod table;
 pub mod tenancy;
@@ -90,9 +92,9 @@ pub use dashboard::Dashboard;
 pub use database_notifications::{Database, DatabaseNotificationPage, NotifiableKey};
 pub use discussions::{DiscussionChannel, DiscussionReason};
 pub use halogen_macros::{
-    AccessTokenStore, Action, ActivityLogStore, Blocks, Cluster, CollaborationDraftStore, DatabaseNotificationStore,
-    DiscussionStore, HasColor, HasDescription, HasIcon, HasLabel, HasOptions, Input, OauthStore, Row, SavedViewStore,
-    page, relation_manager, resource,
+    AccessTokenStore, Action, ActivityLogStore, Blocks, Cluster, CollaborationDraftStore, ConversationStore,
+    DatabaseNotificationStore, DiscussionStore, HasColor, HasDescription, HasIcon, HasLabel, HasOptions, Input,
+    OauthStore, Row, SavedViewStore, ScreenStore, page, relation_manager, resource,
 };
 pub use halogen_schema as schema;
 pub use halogen_schema::{

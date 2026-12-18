@@ -34,9 +34,14 @@ impl Kept {
         }
     }
 
-    async fn value<U: PanelUser>(self, panel: &AnyPanel<U>, user: Option<&U>) -> laravel::Result<Value> {
+    async fn value<U: PanelUser>(
+        self,
+        panel: &AnyPanel<U>,
+        user: Option<&U>,
+        impersonated: bool,
+    ) -> laravel::Result<Value> {
         Ok(match (self, user) {
-            (Self::Navigation, _) => serde_json::to_value(navigation(panel, user).await?)?,
+            (Self::Navigation, _) => serde_json::to_value(navigation(panel, user, impersonated).await?)?,
             (Self::CreatableResources, Some(user)) => serde_json::to_value(creatable_resources(panel, user).await?)?,
             (Self::UserMenu, Some(user)) => serde_json::to_value(user_menu(panel, user).await?)?,
             (Self::CreatableResources | Self::UserMenu, None) => Value::Null,
@@ -44,14 +49,15 @@ impl Kept {
     }
 }
 
-/// The props by name, each computed only when a page takes it.
+/// The props by name, each computed only when a page takes it. `impersonated` is whether an admin acts as `user`.
 pub(crate) fn props<U: PanelUser>(
     panel: &Arc<AnyPanel<U>>,
     user: Option<&U>,
+    impersonated: bool,
 ) -> impl Iterator<Item = (&'static str, Prop)> {
     Kept::of(panel, user).iter().map(move |&kept| {
         let (panel, user) = (Arc::clone(panel), user.cloned());
-        let prop = inertia::lazy(async move || kept.value(&panel, user.as_ref()).await);
+        let prop = inertia::lazy(async move || kept.value(&panel, user.as_ref(), impersonated).await);
         (kept.name(), prop)
     })
 }
@@ -59,9 +65,13 @@ pub(crate) fn props<U: PanelUser>(
 /// Shares the props that the user sees on this request, each under a key of its contents. The policies answer for
 /// every visit, so that a role or a permission that changed shows at once wherever the host keeps it, and every
 /// process of a deploy gives what they answer one key.
-pub(crate) async fn share_once<U: PanelUser>(panel: &AnyPanel<U>, user: Option<&U>) -> laravel::Result<()> {
+pub(crate) async fn share_once<U: PanelUser>(
+    panel: &AnyPanel<U>,
+    user: Option<&U>,
+    impersonated: bool,
+) -> laravel::Result<()> {
     for &kept in Kept::of(panel, user) {
-        let (name, value) = (kept.name(), kept.value(panel, user).await?);
+        let (name, value) = (kept.name(), kept.value(panel, user, impersonated).await?);
         let key = once_key(name, &value);
         inertia::share(format!("panel.{name}"), value.into_prop().once_as(key))?;
     }

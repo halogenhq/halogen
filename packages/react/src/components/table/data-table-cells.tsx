@@ -182,7 +182,7 @@ function valueCell(
     return (
         <div
             className={cn(
-                '-my-1 max-w-50 overflow-hidden p-1 @3xl:max-w-82',
+                '-my-1 max-w-50 overflow-hidden p-1 @xl:max-w-72 @3xl:max-w-82',
                 TITLE_ALIGNMENTS[column.alignment ?? 'start'],
             )}
         >
