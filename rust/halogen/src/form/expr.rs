@@ -655,7 +655,14 @@ mod tests {
 
     fn resolve(form: &Form<Post>, input: Value) -> FieldStates {
         form.spec
-            .resolve(Operation::Create, values(input), None, &FieldAccess::default(), &[])
+            .resolve(
+                Operation::Create,
+                values(input),
+                None,
+                &FieldAccess::default(),
+                &[],
+                &crate::form::Wording::english(),
+            )
             .unwrap()
             .0
     }
@@ -697,7 +704,14 @@ mod tests {
         let unsettled = |form: &Form<Post>, input| {
             let error = form
                 .spec
-                .resolve(Operation::Create, values(input), None, &FieldAccess::default(), &[])
+                .resolve(
+                    Operation::Create,
+                    values(input),
+                    None,
+                    &FieldAccess::default(),
+                    &[],
+                    &crate::form::Wording::english(),
+                )
                 .unwrap_err();
             assert_eq!(error.status(), laravel::http::StatusCode::UNPROCESSABLE_ENTITY);
             let invalid = error.downcast_ref::<InvalidInput>().expect("an error bag");

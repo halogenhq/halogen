@@ -13,6 +13,7 @@ import (
 	"go.laravel.com/validation/rule"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -167,17 +168,17 @@ type timeBound struct {
 }
 
 // Validate fails on a time past the bound.
-func (r timeBound) Validate(_ context.Context, field validation.Field) error {
+func (r timeBound) Validate(ctx context.Context, field validation.Field) error {
 	read, ok := momentOf(field.Value, time.UTC)
 	if !ok || !read.hasTime || read.hasDay {
 		return nil
 	}
 	at := read.clock.Format(clockLayouts[0])
 	if r.max && at > r.at {
-		return &validation.Failure{Rule: "max_time", Message: "The :attribute field must be a time before or equal to :time.", Replace: map[string]string{"time": r.at}}
+		return &validation.Failure{Rule: "max_time", Message: messages.Message(ctx, "validation.time_before_or_equal"), Replace: map[string]string{"time": r.at}}
 	}
 	if !r.max && at < r.at {
-		return &validation.Failure{Rule: "min_time", Message: "The :attribute field must be a time after or equal to :time.", Replace: map[string]string{"time": r.at}}
+		return &validation.Failure{Rule: "min_time", Message: messages.Message(ctx, "validation.time_after_or_equal"), Replace: map[string]string{"time": r.at}}
 	}
 
 	return nil

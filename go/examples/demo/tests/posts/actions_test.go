@@ -227,11 +227,11 @@ func TestScheduleInsteadOpensOnPublishsTimeAndPlansThePost(t *testing.T) {
 		AssertJSONPath("fill.publish_on", nextYear.Format(time.RFC3339))
 	halogentest.FooterActionModal(t, editor, "/admin/forge/posts", "publish", "schedule-post", "5", map[string]any{"published_at": "someday"}).
 		AssertStatus(http.StatusUnprocessableEntity).
-		AssertJSONPath("errors.published_at", []string{"The xuất bản lúc field must be a valid date."})
+		AssertJSONPath("errors.published_at", []string{"Trường xuất bản lúc phải là ngày hợp lệ."})
 
 	halogentest.CallFooterAction(editor, "/admin/forge/posts/5", "publish", "schedule-post", map[string]any{"publish_on": date.Now(ctx).UTC()}).
 		AssertStatus(http.StatusUnprocessableEntity).
-		AssertJSONPath("errors.publish_on", []string{"The xuất bản vào field must be a date after now."})
+		AssertJSONPath("errors.publish_on", []string{"Trường xuất bản vào phải là ngày sau bây giờ."})
 	scheduled := halogentest.CallFooterAction(editor.WithHeader("Referer", "/admin/forge/posts"), "/admin/forge/posts/5", "publish", "schedule-post", map[string]any{"publish_on": nextYear})
 	scheduled.AssertInertia("Halogen/Resources/Index")
 	halogentest.AssertNotified(t, scheduled, schema.StatusSuccess, "Đã lên lịch.")

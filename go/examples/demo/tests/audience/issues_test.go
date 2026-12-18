@@ -232,7 +232,7 @@ func TestAnIssueOpensItsEmailWithWhatItLeadsWith(t *testing.T) {
 	minh.GetJSON("/admin/forge/issues/fields/lead_id/options?parent=meetup&search=Wasm").AssertOK().AssertExactJSON([]map[string]any{
 		{"value": strconv.FormatInt(meetup.ID, 10), "label": "Wasm night", "description": "Thursday 11 March 2027, 18:30"},
 	})
-	save("meetup", cancelled.ID).AssertUnprocessable().AssertInvalidMessage("lead_id", "The selected lead is invalid.")
+	save("meetup", cancelled.ID).AssertUnprocessable().AssertInvalidMessage("lead_id", "Lead đã chọn không hợp lệ.")
 
 	sent := mailtest.New(client)
 	for _, lead := range []struct {

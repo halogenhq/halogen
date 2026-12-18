@@ -9,12 +9,12 @@ import (
 	"maps"
 	"slices"
 	"strconv"
-	"strings"
 
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -116,11 +116,11 @@ func morphs(ctx context.Context, inputs []bind.Input, input map[string]any, stor
 			}
 		}
 		if !allowed {
-			message := "The selected :attribute is invalid."
+			message := messages.Message(ctx, "validation.exists")
 			if custom, ok := field.MessagesIn(ctx)["exists"]; ok {
 				message = custom
 			}
-			invalid.Add(column, strings.ReplaceAll(message, ":attribute", field.AttributeIn(ctx)))
+			invalid.Add(column, messages.Attribute(message, field.AttributeIn(ctx)))
 		}
 	}
 	if len(invalid) > 0 {
@@ -145,11 +145,11 @@ func dependentOptions(ctx context.Context, inputs []bind.Input, input map[string
 			return slices.ContainsFunc(options, func(option schema.SelectOption) bool { return option.Value == value })
 		}
 		if slices.ContainsFunc(chosen, func(value string) bool { return !offered(value) }) {
-			message := "The selected :attribute is invalid."
+			message := messages.Message(ctx, "validation.in")
 			if custom, ok := field.MessagesIn(ctx)["in"]; ok {
 				message = custom
 			}
-			invalid.Add(key, strings.ReplaceAll(message, ":attribute", field.AttributeIn(ctx)))
+			invalid.Add(key, messages.Attribute(message, field.AttributeIn(ctx)))
 		}
 		return nil
 	}
@@ -377,11 +377,11 @@ func searchResults(ctx context.Context, inputs []bind.Input, input map[string]an
 		}
 		for _, value := range chosen {
 			if !slices.ContainsFunc(labelled, func(option schema.SelectOption) bool { return option.Value == value }) {
-				message := "The selected :attribute is invalid."
+				message := messages.Message(ctx, "validation.in")
 				if custom, ok := field.MessagesIn(ctx)["in"]; ok {
 					message = custom
 				}
-				invalid.Add(key, strings.ReplaceAll(message, ":attribute", field.AttributeIn(ctx)))
+				invalid.Add(key, messages.Attribute(message, field.AttributeIn(ctx)))
 				return nil
 			}
 		}

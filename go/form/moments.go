@@ -10,6 +10,7 @@ import (
 	"go.laravel.com/validation"
 
 	"halogenhq.dev/halogen/i18n"
+	"halogenhq.dev/halogen/internal/messages"
 )
 
 var wallLayouts = []string{"2006-01-02T15:04:05", "2006-01-02T15:04"}
@@ -118,12 +119,12 @@ func (r onSteps) Validate(ctx context.Context, field validation.Field) error {
 			continue
 		}
 		if unit.name == "seconds" && unit.step == 60 {
-			return &validation.Failure{Rule: "multiple_of", Message: "The :attribute field must be a time in whole minutes."}
+			return &validation.Failure{Rule: "multiple_of", Message: messages.Message(ctx, "validation.whole_minutes")}
 		}
 		return &validation.Failure{
 			Rule:    "multiple_of",
-			Message: "The :attribute field's :unit must be a multiple of :step.",
-			Replace: map[string]string{"unit": unit.name, "step": strconv.Itoa(unit.step)},
+			Message: messages.Message(ctx, "validation.step."+unit.name),
+			Replace: map[string]string{"step": strconv.Itoa(unit.step)},
 		}
 	}
 
@@ -137,16 +138,16 @@ type dateBound struct {
 }
 
 // Validate fails on a date past the bound.
-func (r dateBound) Validate(_ context.Context, field validation.Field) error {
+func (r dateBound) Validate(ctx context.Context, field validation.Field) error {
 	at, ok := momentOf(field.Value, r.zone)
 	if !ok || !at.hasDay {
 		return nil
 	}
 	if r.max && at.day.After(r.day) {
-		return &validation.Failure{Rule: "before_or_equal", Message: "The :attribute field must be a date before or equal to :date.", Replace: map[string]string{"date": r.day.String()}}
+		return &validation.Failure{Rule: "before_or_equal", Message: messages.Message(ctx, "validation.before_or_equal"), Replace: map[string]string{"date": r.day.String()}}
 	}
 	if !r.max && at.day.Before(r.day) {
-		return &validation.Failure{Rule: "after_or_equal", Message: "The :attribute field must be a date after or equal to :date.", Replace: map[string]string{"date": r.day.String()}}
+		return &validation.Failure{Rule: "after_or_equal", Message: messages.Message(ctx, "validation.after_or_equal"), Replace: map[string]string{"date": r.day.String()}}
 	}
 
 	return nil
@@ -167,7 +168,7 @@ func (r unavailable) Validate(ctx context.Context, field validation.Field) error
 		if day == at.day {
 			return &validation.Failure{
 				Rule:    "disabled_dates",
-				Message: "The :attribute field must be a date that can be picked, which :date isn't.",
+				Message: messages.Message(ctx, "validation.date_pickable"),
 				Replace: map[string]string{"date": day.String()},
 			}
 		}
