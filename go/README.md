@@ -4,7 +4,7 @@ A [Halogen](https://github.com/halogenhq/halogen) panel's translatable fields, c
 
 ## Installation
 
-The module has no release yet. It requires Halogen 0.5.0, which is on a branch of Halogen until its release, so add the module at a commit of this repository, which brings the commit of Halogen that its `go.mod` requires:
+The module has no release yet. It requires Halogen 0.5.0, which is on Halogen's `main` until its release, so add the module at a commit of this repository, which brings the commit of Halogen that its `go.mod` requires:
 
 ```shell
 go get github.com/halogenhq/halogen-translatable/go@main

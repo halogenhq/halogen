@@ -38,8 +38,7 @@ laravel-rust = "laravel"
 spatie-laravel-translatable = "spatie_translatable"
 
 # Halogen 0.5.0-dev.0 is a commit between two releases, which crates.io doesn't have: the crate builds it from its
-# repository until it requires a release. This one gives the translation driver the record (halogenhq/halogen,
-# branch `feat/record-aware-translations`), which the plugin needs.
+# repository until it requires a release.
 [patch.crates-io]
-halogen = { git = "https://github.com/halogenhq/halogen", rev = "5c7279fca89da8ae05b971d490c18289516ff39f" }
-halogen-react = { git = "https://github.com/halogenhq/halogen", rev = "5c7279fca89da8ae05b971d490c18289516ff39f" }
+halogen = { git = "https://github.com/halogenhq/halogen", rev = "823e0ab403b5c4efda008c3f290b37a3011cf8dc" }
+halogen-react = { git = "https://github.com/halogenhq/halogen", rev = "823e0ab403b5c4efda008c3f290b37a3011cf8dc" }

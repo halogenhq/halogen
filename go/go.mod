@@ -5,7 +5,7 @@ go 1.27
 require (
 	github.com/spatie/laravel-translatable-go v0.1.3
 	go.laravel.com v0.4.0
-	halogenhq.dev/halogen v0.0.0-20261218025357-5c7279fca89d
+	halogenhq.dev/halogen v0.0.0-20261218071411-823e0ab403b5
 )
 
 require (
