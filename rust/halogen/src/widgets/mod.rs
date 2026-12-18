@@ -21,10 +21,12 @@ mod stats;
 mod table;
 mod widget;
 
-pub(crate) use aggregate::decimal_average;
 pub use aggregate::{
-    Aggregate, AggregateQuery, Aggregates, Function, Number, Partition, PartitionLabels, PartitionValue, StatAggregate,
-    Summable, Trend, TrendRow, TrendValue, Within,
+    Aggregate, AggregateQuery, Aggregates, Function, GroupRow, Grouped, Groups, MAX_GROUPS, Number, Partition,
+    PartitionLabels, PartitionValue, StatAggregate, Summable, Trend, TrendRow, TrendValue, Within,
+};
+pub(crate) use aggregate::{
+    OTHER, arranged, compared, decimal_average, grouped, last_buckets, other, ranked, zero_for_no_sum,
 };
 pub use chart::{ChartFilter, ChartWidget, Dataset};
 pub use halogen_macros::Widget;
@@ -36,5 +38,6 @@ pub use widget::{
     Context, Data, Widget, WidgetConfiguration, WidgetContent, WidgetName, WidgetOptions, WidgetPage, Widgets,
 };
 pub(crate) use widget::{Location, placement_problems, prop_name, props, resource_props};
+pub(crate) use widget::{LoneWidget, lone};
 
 pub use crate::schema::{ChartType, Columns, ContainerSize, Curve, Interval, Responsive};

@@ -169,7 +169,7 @@ async fn link_related_cells(
 
 // `query` as the server reads it for `table`: without its search when the browser searches the records of a client-side
 // table itself.
-fn client_query(table: &TableSpec, query: TableQuery) -> TableQuery {
+pub(super) fn client_query(table: &TableSpec, query: TableQuery) -> TableQuery {
     if !table.is_client_side() {
         return query;
     }

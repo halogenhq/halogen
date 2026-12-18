@@ -6,6 +6,7 @@ package admin
 import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/accounts"
+	"halogenhq.dev/halogen/assistant"
 	"halogenhq.dev/halogen/mcp"
 	"halogenhq.dev/halogen/navigation"
 	"halogenhq.dev/halogen/react"
@@ -72,6 +73,11 @@ func Panel() *halogen.Panel[models.User] {
 		AccessTokens(AccessTokens).
 		OAuth(OAuth).
 		MCP(mcp.New()).
+		// The team asks about the orders and the catalog in its own words, from
+		// every page, once the environment names a provider.
+		Conversations(Conversations).
+		Screens(Screens).
+		Assistant(assistant.New()).
 		Dashboards(ShopDashboard()).
 		Resources(Orders(), Customers(), Products(), Categories(), OrderItems(), Tags()).
 		Pages(SettingsPage().Cluster(halogen.NewCluster("Store").NavigationIcon(schema.IconSettings))).

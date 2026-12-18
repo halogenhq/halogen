@@ -66,8 +66,16 @@ describe('leaveField', () => {
 });
 
 describe('fieldReader', () => {
-    it("answers the same object until the field's value, state, error or patch changes", () => {
-        const shown = { fields: [], values: { title: 'a' }, states: new Map(), errors: {}, patches: {}, locale: null };
+    it("answers the same object until the field's value, state, error, patch or suggestion changes", () => {
+        const shown = {
+            fields: [],
+            values: { title: 'a' },
+            states: new Map(),
+            errors: {},
+            patches: {},
+            suggestions: {},
+            locale: null,
+        };
         let form = shown as unknown as FormSnapshot;
         const getField = fieldReader(() => form);
         const first = getField('title');
@@ -76,6 +84,7 @@ describe('fieldReader', () => {
             state: { hidden: false, required: false, disabled: false },
             error: undefined,
             patch: undefined,
+            suggestion: undefined,
         });
 
         form = {
@@ -85,6 +94,10 @@ describe('fieldReader', () => {
         };
         expect(getField('title')).toBe(first);
         form = { ...form, errors: { title: 'Taken.' } };
-        expect(getField('title')).toEqual({ ...first, error: 'Taken.' });
+        const taken = getField('title');
+        expect(taken).toEqual({ ...first, error: 'Taken.' });
+        const suggestion = { value: 'Async Rust', label: 'Async Rust' };
+        form = { ...form, suggestions: { title: suggestion } };
+        expect(getField('title')).toEqual({ ...taken, suggestion });
     });
 });

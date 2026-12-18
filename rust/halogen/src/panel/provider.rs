@@ -166,6 +166,7 @@ impl ServiceProvider for SharedServiceProvider {
         app.commands().add::<Prune>();
         app.views().namespace("halogen", laravel::embed!("resources/views"));
         app.instance(Panels::default());
+        app.instance(crate::assistant::Answering::default());
     }
 }
 

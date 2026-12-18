@@ -1,10 +1,9 @@
 //#region tutorial/dashboard/5
 //#region widgets/charts/3
-use halogen::widgets::{ChartWidget, Context, Dataset, Widget};
-use halogen::{HasLabel, HasOptions};
+use halogen::widgets::{ChartWidget, Context, Partition, Widget};
 use laravel::time::ToSpan;
 
-use crate::models::{Order, OrderStatus, User};
+use crate::models::{Order, User};
 
 /// How the orders of the last 30 days stand, one slice per status.
 #[derive(Widget)]
@@ -20,23 +19,11 @@ impl Widget for OrdersByStatus {
 
     async fn content(context: &Context<'_, Self>) -> laravel::Result<ChartWidget> {
         let since = laravel::now() - 30.days();
-        let mut counts = Vec::new();
-        for status in OrderStatus::VALUES {
-            let count = context
-                .scope::<Order>(Order::query())
-                .filter(Order::placed_at.ge(&since))
-                .filter(Order::status.eq(*status))
-                .count()
-                .await?;
-            counts.push(count as f64);
-        }
-        Ok(ChartWidget::doughnut()
-            .labels(
-                OrderStatus::VALUES
-                    .iter()
-                    .map(|status| status.label().text()),
-            )
-            .dataset(Dataset::new("Orders", counts)))
+        let orders = context
+            .scope::<Order>(Order::query())
+            .filter(Order::placed_at.ge(&since));
+        let statuses = Partition::of(orders, Order::status).count().await?;
+        Ok(ChartWidget::doughnut().partition("Orders", &statuses))
     }
 }
 //#endregion tutorial/dashboard/5

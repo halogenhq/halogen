@@ -848,7 +848,7 @@ pub(crate) async fn record_view<U: PanelUser, I: PanelId>(
     Ok(super::uncached(view))
 }
 
-async fn member_record_view<U: PanelUser>(
+pub(crate) async fn member_record_view<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: &U,
     resource: &Arc<dyn Resource<U>>,

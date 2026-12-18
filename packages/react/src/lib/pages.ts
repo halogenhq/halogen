@@ -32,6 +32,8 @@ export const pages = {
     'Halogen/Resources/Related': () => import('@/pages/Resources/Related'),
     'Halogen/Activity/Index': () => import('@/pages/Activity/Index'),
     'Halogen/OAuth/Authorize': () => import('@/pages/OAuth/Authorize'),
+    'Halogen/Screens/Index': () => import('@/pages/Screens/Index'),
+    'Halogen/Screens/Show': () => import('@/pages/Screens/Show'),
 } satisfies PageMap;
 
 export function isHalogenPage(name: string): name is PageComponent {

@@ -17,6 +17,7 @@ Keyboard shortcuts invoke the same authorized controls as pointer interactions. 
 | `Cmd+K` / `Ctrl+K` | Opens the command palette |
 | `?` | Opens the available-shortcuts sheet |
 | `Cmd+B` / `Ctrl+B` | Toggles the sidebar |
+| `Cmd+J` / `Ctrl+J` | Opens or closes the assistant, for a user whom it admits, unless the panel binds other keys |
 | First `Tab` | Reaches **Skip to content** |
 
 The palette lists permitted pages and actions, recent records and global search. A panel can configure its palette bindings. The shortcut sheet lists controls available in the present context rather than promising actions the user can't run.
@@ -33,6 +34,16 @@ The palette lists permitted pages and actions, recent records and global search.
 | Slider | Home / End | Moves to a bound |
 
 A locked form offers neither Save nor its shortcut. Inputs, editors and open popups retain the keys they handle. Page shortcuts pause while a dialog is active.
+
+## Assistant
+
+| Keys | Result |
+|---|---|
+| `Enter` | Sends the message, unless an input method is composing |
+| `Shift+Enter` | Starts a new line |
+| `Escape` | Leaves the composer for the page's content, with the conversation left open |
+
+The panel's `panel.assistant.keyBindings` name the keys that open the assistant, `mod+j` unless the host sets others.
 
 ## Reordering
 

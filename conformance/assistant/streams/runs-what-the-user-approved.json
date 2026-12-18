@@ -1,0 +1,286 @@
+{
+    "$schema": "./case.schema.json",
+    "description": "The stream that answers an approval: the message replayed from its row, the answer, the write, then the closing words.",
+    "events": [
+        {
+            "event": "start",
+            "messageId": "01KCV8Y41B7H2C9D3E5F6G8H0J",
+            "metadata": {
+                "conversationId": "01KCV8Y3ZQ5E6WJ1R9T4M2N7PA",
+                "createdAt": "2026-12-17T09:30:00Z",
+                "status": "running"
+            }
+        },
+        {
+            "event": "step-start"
+        },
+        {
+            "event": "text",
+            "id": "text-1",
+            "delta": "I'll publish both."
+        },
+        {
+            "event": "call",
+            "toolCallId": "call-2",
+            "toolName": "run-action",
+            "title": "Publish 2 posts",
+            "input": {
+                "resource": "posts",
+                "action": "publish",
+                "keys": [
+                    12,
+                    14
+                ]
+            }
+        },
+        {
+            "event": "proposal",
+            "toolCallId": "call-2",
+            "approvalId": "01KCV8Y4A2B3C4D5E6F7G8H9JK",
+            "proposal": {
+                "label": "Publish",
+                "records": [
+                    {
+                        "title": "Rust in production",
+                        "url": "/admin/forge/posts/12"
+                    },
+                    {
+                        "title": "Go for the panel",
+                        "url": "/admin/forge/posts/14"
+                    }
+                ],
+                "expiresAt": "2026-12-17T10:30:00Z"
+            }
+        },
+        {
+            "event": "step-end"
+        },
+        {
+            "event": "answer",
+            "approvalId": "01KCV8Y4A2B3C4D5E6F7G8H9JK",
+            "approved": true
+        },
+        {
+            "event": "output",
+            "toolCallId": "call-2",
+            "output": {
+                "summary": "Published 2 posts",
+                "records": [
+                    {
+                        "title": "Rust in production",
+                        "url": "/admin/forge/posts/12"
+                    },
+                    {
+                        "title": "Go for the panel",
+                        "url": "/admin/forge/posts/14"
+                    }
+                ]
+            }
+        },
+        {
+            "event": "step-start"
+        },
+        {
+            "event": "text",
+            "id": "text-2",
+            "delta": "Both are published."
+        },
+        {
+            "event": "step-end"
+        },
+        {
+            "event": "end",
+            "metadata": {
+                "conversationId": "01KCV8Y3ZQ5E6WJ1R9T4M2N7PA",
+                "createdAt": "2026-12-17T09:30:00Z",
+                "status": "completed"
+            }
+        }
+    ],
+    "chunks": [
+        {
+            "type": "start",
+            "messageId": "01KCV8Y41B7H2C9D3E5F6G8H0J",
+            "messageMetadata": {
+                "conversationId": "01KCV8Y3ZQ5E6WJ1R9T4M2N7PA",
+                "createdAt": "2026-12-17T09:30:00Z",
+                "status": "running"
+            }
+        },
+        {
+            "type": "start-step"
+        },
+        {
+            "type": "text-start",
+            "id": "text-1"
+        },
+        {
+            "type": "text-delta",
+            "id": "text-1",
+            "delta": "I'll publish both."
+        },
+        {
+            "type": "text-end",
+            "id": "text-1"
+        },
+        {
+            "type": "tool-input-available",
+            "toolCallId": "call-2",
+            "toolName": "run-action",
+            "input": {
+                "resource": "posts",
+                "action": "publish",
+                "keys": [
+                    12,
+                    14
+                ]
+            },
+            "dynamic": true,
+            "title": "Publish 2 posts"
+        },
+        {
+            "type": "tool-approval-request",
+            "toolCallId": "call-2",
+            "approvalId": "01KCV8Y4A2B3C4D5E6F7G8H9JK",
+            "approvalDescriptor": {
+                "label": "Publish",
+                "records": [
+                    {
+                        "title": "Rust in production",
+                        "url": "/admin/forge/posts/12"
+                    },
+                    {
+                        "title": "Go for the panel",
+                        "url": "/admin/forge/posts/14"
+                    }
+                ],
+                "expiresAt": "2026-12-17T10:30:00Z"
+            }
+        },
+        {
+            "type": "finish-step"
+        },
+        {
+            "type": "tool-approval-response",
+            "approvalId": "01KCV8Y4A2B3C4D5E6F7G8H9JK",
+            "approved": true
+        },
+        {
+            "type": "tool-output-available",
+            "toolCallId": "call-2",
+            "output": {
+                "summary": "Published 2 posts",
+                "records": [
+                    {
+                        "title": "Rust in production",
+                        "url": "/admin/forge/posts/12"
+                    },
+                    {
+                        "title": "Go for the panel",
+                        "url": "/admin/forge/posts/14"
+                    }
+                ]
+            }
+        },
+        {
+            "type": "start-step"
+        },
+        {
+            "type": "text-start",
+            "id": "text-2"
+        },
+        {
+            "type": "text-delta",
+            "id": "text-2",
+            "delta": "Both are published."
+        },
+        {
+            "type": "text-end",
+            "id": "text-2"
+        },
+        {
+            "type": "finish-step"
+        },
+        {
+            "type": "finish",
+            "messageMetadata": {
+                "conversationId": "01KCV8Y3ZQ5E6WJ1R9T4M2N7PA",
+                "createdAt": "2026-12-17T09:30:00Z",
+                "status": "completed"
+            }
+        }
+    ],
+    "message": {
+        "id": "01KCV8Y41B7H2C9D3E5F6G8H0J",
+        "role": "assistant",
+        "metadata": {
+            "conversationId": "01KCV8Y3ZQ5E6WJ1R9T4M2N7PA",
+            "createdAt": "2026-12-17T09:30:00Z",
+            "status": "completed"
+        },
+        "parts": [
+            {
+                "type": "step-start"
+            },
+            {
+                "type": "text",
+                "text": "I'll publish both.",
+                "state": "done"
+            },
+            {
+                "type": "dynamic-tool",
+                "toolName": "run-action",
+                "toolCallId": "call-2",
+                "state": "output-available",
+                "input": {
+                    "resource": "posts",
+                    "action": "publish",
+                    "keys": [
+                        12,
+                        14
+                    ]
+                },
+                "title": "Publish 2 posts",
+                "approval": {
+                    "id": "01KCV8Y4A2B3C4D5E6F7G8H9JK",
+                    "descriptor": {
+                        "label": "Publish",
+                        "records": [
+                            {
+                                "title": "Rust in production",
+                                "url": "/admin/forge/posts/12"
+                            },
+                            {
+                                "title": "Go for the panel",
+                                "url": "/admin/forge/posts/14"
+                            }
+                        ],
+                        "expiresAt": "2026-12-17T10:30:00Z"
+                    },
+                    "approved": true
+                },
+                "output": {
+                    "summary": "Published 2 posts",
+                    "records": [
+                        {
+                            "title": "Rust in production",
+                            "url": "/admin/forge/posts/12"
+                        },
+                        {
+                            "title": "Go for the panel",
+                            "url": "/admin/forge/posts/14"
+                        }
+                    ]
+                }
+            },
+            {
+                "type": "step-start"
+            },
+            {
+                "type": "text",
+                "text": "Both are published.",
+                "state": "done"
+            }
+        ]
+    }
+}

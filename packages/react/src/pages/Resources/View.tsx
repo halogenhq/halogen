@@ -12,7 +12,6 @@ import { chunks } from '@/components/form/form-chunks';
 import { HeaderActions } from '@/components/actions/header-actions';
 import { ActivitySection } from '@/components/activity-timeline';
 import { RecordView } from '@/components/record-view';
-import { RelationManagers } from '@/components/relation-managers/relation-managers';
 import { RenderHook } from '@/components/render-hook';
 import { SubNavigation } from '@/components/sub-navigation';
 import { Widgets } from '@/components/widgets/widget';
@@ -29,6 +28,7 @@ type Props = WithOnceProps<ResourcesViewProps, 'resource'>;
 // Only a user's View page, for an admin who may revoke their AI access, draws it.
 const AiAccess = lazyExport(chunks.AiAccess, 'AiAccess');
 const DiscussionButton = lazyExport(pageChunks.discussionButton, 'DiscussionButton');
+const RelationManagers = lazyExport(pageChunks.relationManagers, 'RelationManagers');
 
 // A lazy section of the infolist loads its entries into `lazyEntries` once it shows, and the record's timeline into
 // `activity` as its section scrolls into view. An admin whom the resource's policy lets revoke it sees the AI access of
@@ -76,13 +76,16 @@ export default function View({
                 {relationManagers.length > 0 && (
                     <>
                         <RenderHook hook="relationManagerBefore" />
-                        <RelationManagers
-                            tabs={relationManagers}
-                            resource={resource}
-                            record={record}
-                            readOnly
-                            content={combined ? { label: t('actions.view'), children: view } : undefined}
-                        />
+                        {/* Until the tabs' code arrives, a combined page shows its own tab alone. */}
+                        <Suspense fallback={combined ? view : null}>
+                            <RelationManagers
+                                tabs={relationManagers}
+                                resource={resource}
+                                record={record}
+                                readOnly
+                                content={combined ? { label: t('actions.view'), children: view } : undefined}
+                            />
+                        </Suspense>
                         <RenderHook hook="relationManagerAfter" />
                     </>
                 )}

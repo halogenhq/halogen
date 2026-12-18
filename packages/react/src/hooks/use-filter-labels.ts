@@ -55,7 +55,11 @@ export function useFilterLabels(filters: Filter[], values: Record<string, Filter
 function optionsOf(filter: Filter, t: Translator): FilterOption[] {
     if (!isBuiltinFilter(filter)) return [];
     switch (filter.component) {
-        case 'TernaryFilter':
+        case 'TernaryFilter': {
+            // A screen's query holds JSON's `true` and `false`, which the server reads as `1` and `0`.
+            const [yes, no] = ternaryOptions(filter, t);
+            return [yes, no, { ...yes, value: 'true' }, { ...no, value: 'false' }];
+        }
         case 'TrashedFilter':
             return ternaryOptions(filter, t);
         case 'SelectFilter':

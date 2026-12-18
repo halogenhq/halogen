@@ -119,6 +119,7 @@ func (p *panel) routes(route *routing.Router) {
 
 func (p *panel) resourceRoutes(route *routing.Router) {
 	gated := route.Middleware(p.panelGate())
+	p.assistantRoutes(gated)
 	p.searchRoute(gated)
 	p.activityRoute(gated)
 	p.dashboardRoutes(gated)
