@@ -257,7 +257,7 @@ func TestATestEmailGoesOutFromTheContactAddressBeforeItIsSaved(t *testing.T) {
 	}
 
 	sendTestEmail(t, editor, "not an address").AssertUnprocessable().
-		AssertJSONPath("errors.contact_email", []string{"Trường contact address phải là địa chỉ email hợp lệ."})
+		AssertJSONPath("errors.contact_email", []string{"The contact address field must be a valid email address."})
 	emails.AssertNothingSent()
 
 	sendTestEmail(t, editor, "desk@example.com").AssertOK().
