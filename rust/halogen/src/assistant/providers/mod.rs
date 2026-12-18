@@ -24,8 +24,8 @@ use super::provider::{
     ToolDefinition, Usage,
 };
 
-// `conformance/assistant/providers/limits.json` holds both editions to these. Its size of an event waits for the SDK
-// to hold one to a size (laravel/rust-framework#1305).
+// `conformance/assistant/providers/limits.json` holds both editions to these. Rust holds an event to no size, as the
+// SDK reads each whole, from an endpoint that the host chose.
 const ATTEMPTS: u32 = 3;
 const IDLE_MINUTES: u64 = 5;
 

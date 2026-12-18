@@ -5,7 +5,7 @@
 - **Source:** D46, D47, D49 to D51, D53, D55, D60, D62, D68, D75 and D80; `roadmap/research/ai-and-mcp-2026-12-05.md`, section 3.8 of `roadmap/research/filament-spec-2026-12-05.md`, and the sources that the [design notes](#design-notes) cite, read on 2026-12-17
 - **Milestone:** M6, wave Y6, before P66 and P71 (D80)
 - **Depends on:** nothing open. It builds on P55's tools in both editions, P54's grants, P53's log, P11's widgets and aggregates, P49's selection and table sources, P38's merge of a record into a form, P42's palette and P64's container-first layout.
-- **Upstream:** U41, Laravel's own AI SDK: Rust's ([laravel/rust-framework#909](https://github.com/laravel/rust-framework/pull/909)) is on its `0.x` branch since `7b2ec14`, which T56.17 builds on; Go's ([laravel/go-framework#741](https://github.com/laravel/go-framework/pull/741)) is open, and Go keeps its own wires until it merges. The SDK's limits in Rust are [laravel/rust-framework#1304](https://github.com/laravel/rust-framework/issues/1304), [#1305](https://github.com/laravel/rust-framework/issues/1305), [#1320](https://github.com/laravel/rust-framework/issues/1320) and [#1321](https://github.com/laravel/rust-framework/issues/1321).
+- **Upstream:** U41, Laravel's own AI SDK: Rust's ([laravel/rust-framework#909](https://github.com/laravel/rust-framework/pull/909)) is on its `0.x` branch since `7b2ec14`, which T56.17 builds on; Go's ([laravel/go-framework#741](https://github.com/laravel/go-framework/pull/741)) is open, and Go keeps its own wires until it merges. Rust's asks of it are [laravel/rust-framework#1304](https://github.com/laravel/rust-framework/issues/1304) and [#1320](https://github.com/laravel/rust-framework/issues/1320).
 - **Priority:** must-v1. It ships whole in a 0.5.x release, for Rust and Go at once. 0.5.0 waits for T56.1 and T56.2 alone.
 - **Goal:** a person asks the panel in their own words. The assistant reads what they may read, proposes what they may change and waits for their yes, and answers with the panel's own tables, stats and charts, which they can keep as a screen.
 
@@ -208,14 +208,14 @@ type TextProvider interface {
 - **Chat Completions' calls.** OpenAI gives each `tool_calls` delta the `index` of its call. Gemini leaves it out and sends each call whole, and an endpoint may give two calls one index with an ID each. Go's wire goes on with the call of a delta's index, or without one with the step's last call, unless the delta carries another ID than that call's, or names a tool with neither an index nor that call's ID. The calls keep the order in which they started.
 - **A call's ID is the provider's,** which may be empty or repeat, in a step or across steps. Nothing but the provider reads it, in the messages of later steps.
 
-**The SDK's limits in Rust**, which `conformance/assistant/providers` lists for Rust with their reasons, each an upstream ask:
+**Rust over the SDK.** `conformance/assistant/providers` lists for Rust the cases that the SDK answers otherwise, with their reasons.
 
-| Limit | Upstream |
+| Where | What Rust does, and why |
 |---|---|
-| An event of a stream is held to no size | [laravel/rust-framework#1305](https://github.com/laravel/rust-framework/issues/1305) |
-| Chat Completions' deltas without an index, or two calls under one index, join into one call | [laravel/rust-framework#1304](https://github.com/laravel/rust-framework/issues/1304) |
-| The SDK's stream reports a step's tokens at its end alone, and keeps those that the provider counted before in `StepFailed`. A step that the provider answered and that ends before its response counts a token for each byte that it sent and wrote, an upper bound, since the SDK offers no count of a request's tokens | [laravel/rust-framework#1321](https://github.com/laravel/rust-framework/issues/1321) |
-| An error quotes what the provider said, a key that it echoed included. The adapter replaces the key of the settings that a host passed, and the environment's, with `[redacted]`; a key inside a `ProviderTarget` or a host's `TextProvider` stays unknown to it | [laravel/rust-framework#1320](https://github.com/laravel/rust-framework/issues/1320) |
+| An event's size | Halogen holds it to no size, as the SDK reads each event whole. The endpoint is one that the host chose, and the run's time and the idle timeout bound a stream. Go's wires hold 1 MiB, since they read the body themselves |
+| A step that ends before its response | The SDK reports a step's tokens at its end alone and offers no count of a request's tokens. So a step that the provider answered and that the user stopped, or whose stream broke, counts a token for each byte that it sent and wrote: more than any tokenizer counts, with no request of its own, and stopping each answer spares nothing |
+| Chat Completions' deltas without an index, or two calls under one index | The SDK joins them into one call ([laravel/rust-framework#1304](https://github.com/laravel/rust-framework/issues/1304)) |
+| An error that quotes a key | The SDK's error quotes what the provider said ([laravel/rust-framework#1320](https://github.com/laravel/rust-framework/issues/1320)). The adapter replaces the key of the settings that a host passed, and the environment's, with `[redacted]`; a key inside a `ProviderTarget` or a host's `TextProvider` stays unknown to it |
 
 **What Halogen keeps** over the SDK: the run, the approvals, the stream, the storage and the tools. The SDK asks for an approval through a synchronous predicate over the arguments, sends one tool output to the model and the browser alike, ends the provider's request when the browser disconnects, and keeps conversations in two tables of its own. The assistant checks a write against the database before it asks, shows the browser less than the model reads, survives a lost connection, and keeps its rows by panel and tenant.
 

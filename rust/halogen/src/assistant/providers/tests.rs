@@ -12,20 +12,20 @@ use serde_json::Value;
 
 use crate::assistant::provider::StepRequest;
 
-// The cases whose answers Laravel's AI SDK doesn't read as the case expects yet, with the reason. A listed case that
-// passes fails the run, so that the list shrinks with the SDK.
+// The cases whose answers Laravel's AI SDK reads otherwise than the case expects, with the reason. A listed case that
+// passes fails the run, so that the list follows the SDK.
 const KNOWN: &[(&str, &str)] = &[
     (
         "anthropic/oversized-event.json",
-        "the SDK holds no event to a size (laravel/rust-framework#1305)",
+        "the SDK reads each event whole, from an endpoint that the host chose",
     ),
     (
         "openai/oversized-event.json",
-        "the SDK holds no event to a size (laravel/rust-framework#1305)",
+        "the SDK reads each event whole, from an endpoint that the host chose",
     ),
     (
         "openai-compatible/oversized-event.json",
-        "the SDK holds no event to a size (laravel/rust-framework#1305)",
+        "the SDK reads each event whole, from an endpoint that the host chose",
     ),
     (
         "openai-compatible/no-index.json",
