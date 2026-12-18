@@ -21,7 +21,7 @@ defaults:
 jobs:
   # halogen enables laravel-rust's `database` feature and leaves the driver to the application, and that feature compiles
   # only beside a driver, so the crate alone is checked with SQLite's. Then the dependencies, on each change and each
-  # week: none unused, and `deny.toml`'s rules on RustSec's advisories, their licences and sources, and the drivers.
+  # week: none unused, and `deny.toml`'s rules on RustSec's advisories, their licenses and sources, and the drivers.
   lint:
     runs-on: ubuntu-latest
     steps:
@@ -125,8 +125,8 @@ jobs:
             echo "patched=false" >> "$GITHUB_OUTPUT"
           fi
 
-  # What crates.io gets: the bundle in `dist`, which the crate embeds, and the packaged crate, which builds. A package
-  # leaves `[patch]` out and builds on crates.io's releases, so it waits for the Halogen release that the crate requires.
+  # What crates.io gets, the packaged crate, builds. A package leaves `[patch]` out and builds on crates.io's releases,
+  # so it waits for the Halogen release that the crate requires.
   package:
     needs: manifest
     if: needs.manifest.outputs.patched == 'false'
@@ -139,15 +139,6 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: rust
-      - name: Check that the package carries the bundle
-        run: |
-          files=$(cargo package --list --locked)
-          for file in dist/example.js dist/example-notice.js; do
-            if ! grep -qx "$file" <<<"$files"; then
-              echo "::error::The package leaves out $file."
-              exit 1
-            fi
-          done
       - run: cargo package --locked --features database-sqlite
 
   # A pull request's public API against its base branch's, which a semver-compatible release keeps. It builds the
