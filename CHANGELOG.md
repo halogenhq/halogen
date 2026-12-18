@@ -15,6 +15,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- Every check that names its ability goes through the grant hook and is listed by the panel's abilities: a record page's `policy`, an action's own `authorize`, the abilities that setters such as `visible_for` and `editable_for` take, a policy's optional methods such as `share_views` and `revoke_ai_access`, a page's submit, and the panel's own, such as its access rule and the activity log page's. Each is named `Owner::method` in both editions, as `PostPolicy::view_fee`, by the rule of `conformance/vectors/ability-names.json`. An ability given as a closure or a function literal has no name that a role could hold, so it isn't listed and the hook doesn't answer it.
+- A listed ability may guard the panel itself, `AbilitySubject::Panel` in Rust and `AbilitySubjectPanel` in Go, and carries the label of what it guards in the reader's locale: `PanelAbility::label` in Rust and `PanelAbility.Label` in Go.
 - `delete-record` takes an optional `version`, as `update-record` does, and deletes nothing with `stale` when the record changed since, in both editions.
 - The test kit's database notifications, for a plugin with a queued action, which needs them: `halogen::testing::FixtureNotification` in Rust and `halogentest.FixtureNotifications()` with `halogentest.FixtureMigrations` in Go keep any user's by their key in `halogen_fixture_notifications`. `assert_plugin_conforms` shows them in its panel, and `plugin_app` migrates their table. The plugin directory's check gives its panel the same.
 - A select filter of a query, which keeps the records that a query of the application's keeps for the chosen values, with choices that a function finds as the user types: `SelectFilter::query` with `query_with`, `search_results_with` and `option_labels_with` in Rust, and `table.NewQuerySelectFilter` with `QueryFunc`, `SearchResultsFunc` and `OptionLabelsFunc` in Go. The query receives only the values that the filter offers. `SelectFilter` in the contract takes `searchResults`, which the filter-options endpoint answers.
@@ -118,6 +120,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- In Rust, `PolicyAbility` names its ability with `owner`, `method` and `name`, which replace `policy`, and a schema page's access is `Page::ability()`, which replaces `Page::ABILITY`.
+- In Go, `Panel.Abilities` takes the request's context, for the labels' locale, and `PanelAbility` says what it guards with `Subject`, `Slug` and `Label`, which replace `Page`. Multi-factor authentication's `RequiredFor` takes an ability, as the other `For` setters do.
 - A denial without a reason of its own, the frameworks' "This action is unauthorized.", reads as the catalog's `errors.descriptions.forbidden` on the error page and in a refused write's toast, which says "You don't have access to this page. Ask an admin if you need it." A policy's own message still shows.
 - A list's toolbar with nothing to show, no search, filters, sort or actions, takes no room above the table, where it left a gap of its height.
 - A compared stat's sparkline takes its comparison's color, as the comparison does, unless the stat sets `chart_color` in Rust or `ChartColor` in Go. It took the stat's color, which could draw a rise in green over a fall.
