@@ -4,7 +4,7 @@ go 1.27
 
 require (
 	github.com/halogenhq/halogen-backup/go v0.0.0-20261218123452-618b5567963c
-	github.com/halogenhq/halogen-health/go v0.0.0-20261218123447-f7ccef981e4d
+	github.com/halogenhq/halogen-health/go v0.0.0-20261218152424-6e28eff1d2cd
 	github.com/halogenhq/halogen-media-library/go v0.0.0-20261218125536-fc5bc39095ca
 	github.com/halogenhq/halogen-operations/go v0.0.0-20261218123459-c9874ecdb749
 	github.com/halogenhq/halogen-settings/go v0.0.0-20261217112739-eb0042538df8

@@ -13,13 +13,12 @@ import (
 // than one of the Website cluster's, so that the sidebar counts what fails.
 func websiteHealth() *health.Plugin[models.User] {
 	return health.New[models.User](func(config *checks.Config) {
-		// Its card shows the share of the disk in use, as 41%.
-		disk := checks.Register("Disk space", checks.UsedDiskSpaceCheck{WarnAbove: 70, FailAbove: 90})
-		disk.Label = "Disk space used"
 		config.Checks = []checks.Registration{
 			checks.Register("Database", checks.DatabaseCheck{}),
 			checks.Register("Cache", checks.CacheCheck{}),
-			disk,
+			// Its card shows the share of the disk in use, as 41%, under the
+			// plugin's name for the check.
+			checks.Register("UsedDiskSpace", checks.UsedDiskSpaceCheck{WarnAbove: 70, FailAbove: 90}),
 		}
 	}).NavigationGroup(deskAdministration)
 }

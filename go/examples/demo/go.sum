@@ -66,8 +66,8 @@ github.com/grpc-ecosystem/grpc-gateway/v2 v2.31.0 h1:Bd7KaOxzULLxtZ/K5s1aLbWhR0+
 github.com/grpc-ecosystem/grpc-gateway/v2 v2.31.0/go.mod h1:nN7ts3dFXKtCZWc//yfkpcQNKJABg16/uDVAZpLDalo=
 github.com/halogenhq/halogen-backup/go v0.0.0-20261218123452-618b5567963c h1:CTMnxuVLMpxMyOoMZarUSFLS6GPAf5Y8B/h679IGHWo=
 github.com/halogenhq/halogen-backup/go v0.0.0-20261218123452-618b5567963c/go.mod h1:u+rBqpYQKgrdqXxkKjAv9JVhCTpmpmEIgBeITWYPmQg=
-github.com/halogenhq/halogen-health/go v0.0.0-20261218123447-f7ccef981e4d h1:Kub/px9PH29cBP2ORaEnXAEDFYv71zISbsNpf5ljnoA=
-github.com/halogenhq/halogen-health/go v0.0.0-20261218123447-f7ccef981e4d/go.mod h1:eCx51onGHMl73tIhlxZmN94P2adDUplOL4SCyamghX4=
+github.com/halogenhq/halogen-health/go v0.0.0-20261218152424-6e28eff1d2cd h1:KcfYNBv0gXrdxoVysYCQXxz/GJkh2Y+2ON922AXIFIk=
+github.com/halogenhq/halogen-health/go v0.0.0-20261218152424-6e28eff1d2cd/go.mod h1:eCx51onGHMl73tIhlxZmN94P2adDUplOL4SCyamghX4=
 github.com/halogenhq/halogen-media-library/go v0.0.0-20261218125536-fc5bc39095ca h1:/rcT7EGiwoqFfjErtec6LYtdcvZgVJsuCT6D+nrhK6U=
 github.com/halogenhq/halogen-media-library/go v0.0.0-20261218125536-fc5bc39095ca/go.mod h1:R7zHIJcmN5Qs6vLNuarKwkyfQ+sO1EOm1o6LqW9yG7k=
 github.com/halogenhq/halogen-operations/go v0.0.0-20261218123459-c9874ecdb749 h1:anM+TW2Sy4GyiIJiExFZmaWcORDRRFRGGSK+Wl0Jygk=
