@@ -15,7 +15,7 @@ The [assistant](assistant.md) answers a question with a screen: tables, figures,
 
 ## Keep the screens that staff save
 
-Run `laravel halogen:install --assistant`, add the migrations that it prints to `All` in `database/migrations/migrations.go`, and run `migrate`. One of them creates the `halogen_screens` table beside the conversations'. A row holds the screen's ULID, its owner's key, its place, its title, its queries as JSON, and whether it is shared and pinned. The place is the panel and, in a panel with tenants, the tenant.
+Run `laravel halogen:install --renderer halogenhq.dev/halogen/react --assistant`, add the migrations that it prints to `All` in `database/migrations/migrations.go`, and run `migrate`. One of them creates the `halogen_screens` table beside the conversations'. A row holds the screen's ULID, its owner's key, its place, its title, its queries as JSON, and whether it is shared and pinned. The place is the panel and, in a panel with tenants, the tenant.
 
 The panel keeps them with `Screens(assistant.NewScreens("halogen_screens"))`, beside `Conversations`. `Register` returns a problem when the panel keeps screens and has no assistant, and when `ShareScreensFor` shares screens that the panel doesn't keep.
 
