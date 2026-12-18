@@ -27,7 +27,7 @@ type healthRun struct {
 	ID         int64     `json:"id"`
 	FinishedAt time.Time `json:"finished_at"`
 	Status     runStatus `json:"status"`
-	// Problems are the labels of the checks that warned or failed, nil when
+	// Problems are the names of the checks that warned or failed, nil when
 	// every check passed.
 	Problems *string `json:"problems"`
 }
@@ -69,13 +69,13 @@ func (healthRuns[U]) Records(ctx context.Context, query halogen.SourceQuery, _ *
 		if err != nil {
 			return page, err
 		}
-		page.Rows[i] = runOf(item.ID, snapshot)
+		page.Rows[i] = runOf(ctx, item.ID, snapshot)
 	}
 
 	return page, nil
 }
 
-func runOf(id int64, snapshot spatie.Snapshot) healthRun {
+func runOf(ctx context.Context, id int64, snapshot spatie.Snapshot) healthRun {
 	run := healthRun{ID: id, FinishedAt: time.Unix(snapshot.FinishedAt, 0).UTC(), Status: runPassed}
 	for _, check := range problems(snapshot) {
 		if check.Status != spatie.Warning {
@@ -84,7 +84,7 @@ func runOf(id int64, snapshot spatie.Snapshot) healthRun {
 			run.Status = runWarning
 		}
 	}
-	if labels := labelsOf(problems(snapshot)); labels != "" {
+	if labels := labelsOf(ctx, problems(snapshot)); labels != "" {
 		run.Problems = &labels
 	}
 
@@ -103,10 +103,10 @@ func problems(snapshot spatie.Snapshot) []spatie.Result {
 	return found
 }
 
-func labelsOf(checks []spatie.Result) string {
+func labelsOf(ctx context.Context, checks []spatie.Result) string {
 	labels := make([]string, len(checks))
 	for i, check := range checks {
-		labels[i] = check.Label
+		labels[i] = checkLabel(ctx, check)
 	}
 
 	return strings.Join(labels, ", ")
@@ -134,6 +134,7 @@ func runsTable[U User]() *halogen.SourceTable[healthRun, U] {
 				DefaultSort(&r.ID, table.SortDirectionDesc).
 				EmptyStateHeading(Catalog.Label(textNoRuns)).
 				EmptyStateDescription(Catalog.Label(textNoRunsDescription)).
+				Heading(Catalog.Label(textRuns)).
 				Paginated(10, 25, 50)
 		},
 	)

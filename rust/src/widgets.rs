@@ -6,7 +6,7 @@ use halogen::{Color, Icon, Page, PanelId};
 use spatie_health::{CheckResult, Status};
 
 use crate::runs::{latest, problems};
-use crate::text::HealthText;
+use crate::text::{HealthText, check_label};
 use crate::{HealthPage, HealthUser};
 
 /// A card for each check, with its last result and what it found.
@@ -39,7 +39,7 @@ fn card(check: &CheckResult) -> Stat {
     } else {
         summary.to_owned()
     };
-    let stat = Stat::new(&check.label, value).icon(icon).color(color);
+    let stat = Stat::new(check_label(check), value).icon(icon).color(color);
     match check.notification_message.as_str() {
         "" => stat,
         message => stat.description(message),
@@ -79,7 +79,7 @@ impl<U: HealthUser, P: PanelId> Widget for HealthSummary<U, P> {
         let stat = match latest().await? {
             None => Stat::new(health, HealthText::SummaryNoResults.message()),
             Some(run) => {
-                let labels: Vec<_> = problems(&run).map(|check| check.label.as_str()).collect();
+                let labels: Vec<_> = problems(&run).map(check_label).collect();
                 if labels.is_empty() {
                     Stat::new(health, HealthText::SummaryAllPass.message()).color(Color::Success)
                 } else {

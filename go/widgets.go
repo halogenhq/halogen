@@ -44,7 +44,7 @@ func card(ctx context.Context, check spatie.Result) *widgets.Stat {
 	if value == "" || value == string(check.Status) {
 		value = Catalog.Message(ctx, verdict(check.Status))
 	}
-	stat := widgets.NewStat(check.Label, value).Icon(icon).Color(color)
+	stat := widgets.NewStat(checkLabel(ctx, check), value).Icon(icon).Color(color)
 	if check.NotificationMessage != "" {
 		stat.Description(check.NotificationMessage)
 	}
@@ -97,7 +97,7 @@ func (s HealthSummary[U]) Content(ctx context.Context, _ *widgets.Context[U, str
 	if latest != nil {
 		if found := problems(*latest); len(found) > 0 {
 			stat = widgets.NewStat(Catalog.Message(ctx, textSummaryAttention), len(found)).
-				Description(labelsOf(found)).
+				Description(labelsOf(ctx, found)).
 				Color(schema.ColorDanger)
 		} else {
 			stat = widgets.NewStat(health, Catalog.Message(ctx, textSummaryAllPass)).Color(schema.ColorSuccess)

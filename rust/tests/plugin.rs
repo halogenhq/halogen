@@ -168,6 +168,29 @@ fn create_with_a_store_that_refuses() -> Application {
     })))
 }
 
+/// The application whose panel speaks Vietnamese, with a check that keeps laravel-health's name and label, and
+/// one that the application labels.
+fn in_vietnamese() -> Application {
+    application(
+        panel(Health::new(|health| {
+            health.checks([
+                RegisteredCheck::new(Finds(|| {
+                    CheckResult::make()
+                        .warning("The disk is almost full (82% used).")
+                        .short_summary("82%")
+                }))
+                .name("UsedDiskSpace"),
+                RegisteredCheck::new(Finds(|| CheckResult::make().ok("")))
+                    .name("Database")
+                    .label("Primary database"),
+            ])?;
+            Ok(())
+        }))
+        .translations("vi", "{}")
+        .locale("vi".to_owned()),
+    )
+}
+
 fn application(panel: Panel<Member>) -> Application {
     let app = plugin_app(env!("CARGO_MANIFEST_DIR"), panel).with_env("HEALTH_NOTIFICATIONS_ENABLED", "false");
     match std::env::var("DATABASE_URL") {
@@ -194,7 +217,7 @@ fn the_plugin_conforms() {
     let as_the_readme = Health::new(|health| {
         health.checks([
             DebugModeCheck::new().registered(),
-            UsedDiskSpaceCheck::new().registered().label("Disk space"),
+            UsedDiskSpaceCheck::new().registered(),
         ])?;
         Ok(())
     })
@@ -274,6 +297,28 @@ async fn runs_the_checks(app: Application) {
             .as_deref()
             .is_some_and(|url| url.ends_with("/admin/health"))
     );
+}
+
+#[laravel::test(app = in_vietnamese)]
+async fn a_built_in_check_reads_in_the_panels_locale_and_one_that_the_application_labels_keeps_its_label(
+    app: Application,
+) {
+    run_checks(&app, &ADMIN)
+        .follow_redirects()
+        .await
+        .assert_halogen()
+        .assert_notified(Status::Warning, "1 kiểm tra cần chú ý.");
+    let page = app
+        .get("/admin/health")
+        .acting_as(&ADMIN)
+        .await
+        .assert_ok()
+        .assert_halogen();
+    let checks = page.widget_data::<HealthChecks<Member>>().await;
+    let labels: Vec<_> = checks.stats.iter().map(|stat| stat.label.as_str()).collect();
+    assert_eq!(labels, ["Dung lượng đĩa đã dùng", "Primary database"]);
+    page.equals("table.resource.table.heading", "Các lần chạy")
+        .equals("table.records.data.0.problems", "Dung lượng đĩa đã dùng");
 }
 
 #[laravel::test(app = create)]
