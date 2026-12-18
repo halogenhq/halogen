@@ -1051,7 +1051,7 @@ async fn notify_reviewer(reviewer: &Value, key: &Value, actor: &Value) -> larave
     let review = NotificationAction::new("Review now")
         .url(PostResource::action_url::<Publish>(&post.id)?)
         .mark_as_read();
-    PostResource::open_the_post(Notification::new("You review a post"), &post, [review])?
+    PostResource::open_the_post(Notification::new(Newsroom::YouReviewAPost), &post, [review])?
         .send_to_database(&reviewer)
         .await
 }
@@ -1080,7 +1080,10 @@ impl PostResource {
         more: impl IntoIterator<Item = NotificationAction>,
     ) -> laravel::Result<Notification> {
         let url = Self::url(ResourcePage::Edit(&post.id))?;
-        let open = NotificationAction::new("Open the post").url(url).mark_as_read();
+        let open = NotificationAction::new("Open the post")
+            .label(Newsroom::OpenThePost)
+            .url(url)
+            .mark_as_read();
         Ok(notification
             .body(post.title.clone())
             .status(Status::Info)

@@ -223,6 +223,8 @@ pub fn panel() -> Panel<User> {
         // The newsroom works on Hanoi time, and staff who work away from it on their own.
         .timezone("Asia/Ho_Chi_Minh")
         .timezone_with(|user: &User| user.timezone.clone())
+        // A notification to a staff member reads in their language, whoever sends it.
+        .preferred_locale_with(|user: &User| Some(user.locale.clone()))
         .translations("vi", include_str!("../../resources/lang/halogen/vi.json"))
         .catalog::<newsroom::Newsroom>()
         .catalog::<Records>()

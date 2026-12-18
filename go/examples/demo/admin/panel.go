@@ -118,6 +118,9 @@ func Panel() *halogen.Panel[models.User] {
 			}
 			return *u.Timezone
 		}).
+		// A notification to a staff member reads in their language, whoever
+		// sends it.
+		PreferredLocaleFunc(func(_ context.Context, u *models.User) string { return u.Locale }).
 		// A writer's covers that wait for a save stay on the private disk,
 		// and abandoned drafts can't fill the newsroom's disk.
 		FilesDisk("local").

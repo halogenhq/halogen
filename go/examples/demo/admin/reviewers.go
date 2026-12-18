@@ -11,6 +11,7 @@ import (
 
 	"halogenhq.dev/halogen"
 
+	"demo/admin/newsroom"
 	"demo/models"
 )
 
@@ -54,7 +55,7 @@ func notifyReviewer(ctx context.Context, posts *Resource[models.Post], reviewer 
 	if err != nil {
 		return err
 	}
-	notification, err := openThePost(ctx, posts, halogen.NewNotification("You review a post"), &post)
+	notification, err := openThePost(ctx, posts, halogen.NewNotification(newsroom.Words.Label("posts.notifications.review")), &post)
 	if err != nil {
 		return err
 	}
