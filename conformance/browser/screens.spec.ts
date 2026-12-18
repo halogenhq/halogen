@@ -74,7 +74,7 @@ test.describe.serial('a screen for the team', () => {
 
         // His posts list holds his own posts alone, in the same order the table sorts them.
         await page.goto('/admin/forge/posts?filter[published]=1&sort=-published_at');
-        const own = await titlesOf(page.getByRole('table', { name: 'Posts', exact: true }));
+        const own = await titlesOf(page.getByRole('table', { name: 'Bài viết', exact: true }));
         expect(shown.length).toBeGreaterThan(0);
         expect(own.slice(0, shown.length), 'the screen counts what he may read').toEqual(shown);
     });

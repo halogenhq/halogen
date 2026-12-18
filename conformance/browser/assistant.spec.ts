@@ -86,7 +86,7 @@ test('the assistant covers a phone, and its table stacks as cards', async ({ bro
     expect(box?.width, 'the assistant takes the whole width').toBe(PHONE.width);
 
     const desk = await ask(panel, vi, 'What waits for a review?');
-    const cards = desk.getByRole('list', { name: 'Posts', exact: true }).getByRole('listitem');
+    const cards = desk.getByRole('list', { name: 'Bài viết', exact: true }).getByRole('listitem');
     await expect(cards.first(), 'the posts in review, as cards').toBeVisible();
     await audit(page, 'the assistant on a phone');
     await page.getByRole('button', { name: vi['layout.close'], exact: true }).click();
@@ -101,7 +101,7 @@ test('a moderator approves the pending comments through the assistant, then undo
     const readers = [`Assistant reader one ${run}`, `Assistant reader two ${run}`];
     for (const reader of readers) await pendingComment(page, reader);
     const pending = `/admin/forge/comments?tab=pending&search=${run}`;
-    const rows = () => records(page.getByRole('table', { name: 'Comments', exact: true }));
+    const rows = () => records(page.getByRole('table', { name: 'Bình luận', exact: true }));
     await page.goto(pending);
     await expect(rows()).toHaveCount(2);
 
@@ -116,13 +116,13 @@ test('a moderator approves the pending comments through the assistant, then undo
     await expect(proposed).toContainText(closing(question));
     // The list behind takes the approval without a reload: its pending tab, which scrolls infinitely, empties.
     await expect(
-        page.getByText(fill(vi['table.no_results.heading'], { label: 'comments' })),
+        page.getByText(fill(vi['table.no_results.heading'], { label: 'bình luận' })),
         'the approved comments leave the pending tab',
     ).toBeVisible();
 
     // A reload keeps the conversation, whose step still offers its Undo.
     await page.goto(pending);
-    await expect(page.getByText(fill(vi['table.no_results.heading'], { label: 'comments' }))).toBeVisible();
+    await expect(page.getByText(fill(vi['table.no_results.heading'], { label: 'bình luận' }))).toBeVisible();
     const reopened = await openAssistant(page, vi);
     const undo = answers(reopened, vi).last().getByRole('button', { name: vi['actions.undo.label'], exact: true });
     await undo.click();
