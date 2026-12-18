@@ -422,7 +422,7 @@ func (l *languages) resolve(r *web.Request, user auth.Authenticatable) (context.
 			formatting = requested
 		}
 	}
-	ctx := localize.WithTranslations(i18n.WithTimezone(i18n.WithLocale(r, locale), zone), l.translated)
+	ctx := messages.With(localize.WithTranslations(i18n.WithTimezone(i18n.WithLocale(r, locale), zone), l.translated), l.translator)
 	if formatting != "" {
 		ctx = i18n.WithFormattingLocale(ctx, formatting)
 	}
