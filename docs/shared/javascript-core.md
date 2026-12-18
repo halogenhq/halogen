@@ -209,7 +209,7 @@ The renderer loads the module before your component renders, so `t` answers at o
 
 ### Numbers, dates, sizes and lengths of time [#numbers-and-dates]
 
-Each function takes the value and one object of options, and returns `null` for a value that it can't read. `formatNumber` comes from the root, `formatDate` from `@halogenhq/core/formatted-date`, and `formatValue` and `replaceValues`, which only a stat uses, from `@halogenhq/core/formatted-value`. The two entries load with the parts that show a date or a stat, rather than with every page. To write as the panel's columns and stats do, pass the shared props' `panel.formattingLocale` as `locale` and `panel.timezone` as `timeZone`.
+Each function takes the value and one object of options, and returns `null` for a value that it can't read. `formatNumber` comes from the root. `formatDate` comes from `@halogenhq/core/formatted-date`, and `formatValue` and `replaceValues`, which only a stat uses, from `@halogenhq/core/formatted-value`. Those two entries load with the parts of a page that show a date or a stat, not with every page. To write as the panel's columns and stats do, pass the shared props' `panel.formattingLocale` as `locale` and `panel.timezone` as `timeZone`.
 
 ```ts {title="resources/js/halogen/order-summary.ts"}
 import { formatNumber, type Panel } from '@halogenhq/core';
@@ -233,7 +233,7 @@ export function orderSummary(total: string, placedAt: string, bytes: number, pan
 | `formatValue(value, format, options)` | The contract's `ValueFormat`, a `moment` with its `format`, `bytes` or `duration`, then `locale` and optional `timeZone` and `now` | The text: a moment as `formatDate` writes it, a count of bytes in the largest unit of 1,000 that keeps it at one or more, and a count of seconds in its largest unit and the one below it |
 | `replaceValues(text, values, options)` | A stat's `descriptionValues`, by name, and the options of `formatValue` | The text with each `:name` that `values` has written in place, and any other `:name` as it is |
 
-Without `locale` and `timeZone`, `formatDate` follows the browser. A calendar date such as `2026-03-04`, a wall time such as `2026-03-04T09:30:00` and a time of day such as `18:30:00` show the day and the time they name in every time zone. A time of day shows its time in every format, with its seconds from a `timeStyle` of `medium` on.
+`formatDate` reads a timestamp, a calendar date such as `2026-03-04`, a wall time such as `2026-03-04T09:30:00` and a time of day such as `18:30:00` or `18:30`. Without `locale` and `timeZone`, it follows the browser. A calendar date, a wall time and a time of day show the day and the time they name in every time zone. A time of day shows its time in every format, `since` included, with its seconds from a `timeStyle` of `medium` on.
 
 ### Color classes
 
@@ -291,11 +291,17 @@ Import these subpaths of `@halogenhq/core` with the feature that needs them.
 | `./number-input` | Read plain digits with `readNumber(text)`, or localized input with `readNumber(text, locale, currency?)`, and show values with `numberInputText` and `currencyAffix` |
 | `./upload`, `./image` | Queue [uploads](uploads.md) and prepare images |
 | `./rich-content`, `./collaboration` | Handle mentions, custom blocks, Markdown images and shared documents |
+| `./markdown` | Render a field's Markdown or HTML with `renderMarkdown`, and an answer of the assistant with `renderAnswer`, both sanitized |
+| `./content-locales` | Point an address at another content locale with `addressInLocale`, and read which locale gave a translatable value with `fallbackLocale` |
 | `./database-notifications` | Run the notifications' drawer with `createDatabaseNotifications` |
 | `./discussions` | Read threads, mentions, unread state and draft keys |
+| `./assistant`, `./assistant-context` | Hold a conversation with the panel's [assistant](assistant-protocol.md) with `createConversation`, and offer what a page shares with a message with `offerContext` |
+| `./screens` | Load the data of a part of a screen that the assistant composed with `screenPartData` |
+| `./side-panel` | Size the side panel beside the page with the `sidePanelHandle` primitive |
 | `./multi-factor-authentication` | Check `isPasskeySupported`, run a passkey's ceremony with `createPasskey` or `getPasskey`, and draw an authenticator app's set-up with `qrCode` |
 | `./chart` | Write a bucket's label with `formatBucket(label, { interval, locale, timeZone })` and a comparison with `comparisonChange(comparison, { locale })`, and find empty charts and partial buckets |
-| `./formatted-value` | Write a stat's moment, size or length of time with `formatValue`, and its description's values with `replaceValues`, as [the root's formats](#numbers-and-dates) do |
+| `./formatted-date` | Write a timestamp, a date or a time of day with `formatDate`, as [the formats](#numbers-and-dates) describe |
+| `./formatted-value` | Write a stat's moment, size or length of time with `formatValue`, and its description's values with `replaceValues` |
 | `./filters`, `./date-filter`, `./query-builder` | Render filter forms, resolve date ranges with `dateRange` and build rules |
 | `./import` | Read a file's header for the columns' mapping |
 | `./table` | Run a list's query with `createListSession`, its selection with `createSelection` and its summaries with `createAllSummaries`, and read its sorts, groups, pages, saved views, summaries and lazy columns |

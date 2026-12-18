@@ -17,13 +17,21 @@ filament: TextEntry
 
 ## Usage
 
-Pass `OrderInfolist` to the order resource's `Infolist` method. The order number takes a full row as a heading, the status shows as a badge and the customer's name comes through the `Customer` relationship. The placement time has an absolute tooltip and the notes take up to four lines.
+Pass `OrderInfolist` to the order resource's `Infolist` method. The order number takes a full row as a heading, the status shows as a badge and the customer's name comes through the `Customer` relationship. The placement time shows how long ago it was, with the exact time in a tooltip, and the notes take up to four lines.
 
 ::include[../../../go/examples/shop/docs/infolists/text-entry/admin/orders.go#infolists/text-entry/1]{meta='title="admin/orders.go"'}
 
 **Binds to:** a field of the probe, including a pointer for a nullable column and a list such as a `db.JSON[[]string]`, a column of a relationship's records, an aggregate's field, the result of `entries.NewComputedTextEntry` and the values that `entries.NewLoadedTextEntry` reads.
 
-**Checked at boot:** the field pointers, and the types that each formatter needs, whatever the entry reads. Date setters need a `time.Time` or a `date.Date`. `Time` also takes a string that holds a time of day, and refuses a `date.Date`, as `TimeStyle` does. `Words`, `Separator`, `Markdown` and `HTML` need text, and `Bulleted` and `ExpandableLimitedList` need a list. The type is the field's, the related column's, what a computed entry's function returns, or the value type of a loaded entry's map. The order number is a string even when it holds only digits.
+**Checked at boot:** the field pointers, and the types that each formatter needs, whatever the entry reads.
+
+- The date setters need a `time.Time` or a `date.Date`.
+- `Time` also takes a string that holds a time of day, with `TimeStyle` beside it. Both refuse a `date.Date`.
+- `Timezone` needs a `time.Time`.
+- `Words`, `Separator`, `Markdown` and `HTML` need text.
+- `Bulleted` and `ExpandableLimitedList` need a list.
+
+The type is the field's, the related column's, what a computed entry's function returns, or the value type of a loaded entry's map. The order number is a string even when it holds only digits.
 
 The boot also refuses a count below 1 for `Limit`, `Words` and `LimitList`, a `LineClamp` outside 1 to 255, and an attachment setter without `HTML`.
 
@@ -133,13 +141,13 @@ Use `Words` when a character limit would cut through a word. This entry shows th
 
 ### Single line [#without_wrap]
 
-Entries wrap by default. `WithoutWrap()` keeps the value on one line and clips it at the entry's edge.
+An entry wraps its text. `WithoutWrap()` keeps the value on one line and clips it at the entry's edge.
 
 [`TextEntry.WithoutWrap` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/entries#TextEntry.WithoutWrap)
 
 ### Size
 
-The text is small by default. `schema.TextSizeLG` suits a product name that heads the page.
+The text is small unless `Size` sets another. `schema.TextSizeLG` suits a product name that heads the page.
 
 ::include[../../../go/examples/shop/docs/infolists/text-entry/admin/products.go#infolists/text-entry/9]{meta='title="admin/products.go"'}
 
@@ -169,7 +177,7 @@ Pass an [icon](../panels/icons.md) to `Icon`. A map pin marks the shipping count
 
 ### Icon color [#icon_color]
 
-`IconColor(schema.ColorSuccess)` colors the pin and leaves the text as it is. Without it, the icon takes the muted text color.
+The icon takes the muted text color. `IconColor(schema.ColorSuccess)` colors the pin and leaves the text as it is.
 
 ::include[../../../go/examples/shop/docs/infolists/text-entry/admin/orders.go#infolists/text-entry/12]{meta='title="admin/orders.go"'}
 
@@ -177,7 +185,7 @@ Pass an [icon](../panels/icons.md) to `Icon`. A map pin marks the shipping count
 
 ### Icon position [#icon_position]
 
-The pin comes before the value by default. `schema.IconPositionAfter` moves it after the country.
+The icon comes before the value. `schema.IconPositionAfter` moves the pin after the country.
 
 ::include[../../../go/examples/shop/docs/infolists/text-entry/admin/orders.go#infolists/text-entry/13]{meta='title="admin/orders.go"'}
 
@@ -185,7 +193,7 @@ The pin comes before the value by default. `schema.IconPositionAfter` moves it a
 
 ### Clipboard copying [#copyable]
 
-`Copyable()` gives the reader a named button beside the value, as on the [SKU](#font_family). The panel confirms the copy.
+`Copyable()` puts a button beside the value, as on the [SKU](#font_family), which screen readers announce as **Copy** and the entry's label. It copies the stored value, a list's items separated by commas, and the panel confirms the copy.
 
 [`TextEntry.Copyable` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/entries#TextEntry.Copyable)
 
@@ -193,7 +201,7 @@ The pin comes before the value by default. `schema.IconPositionAfter` moves it a
 
 ### Badges [#badge]
 
-`Badge()` sets a status apart from the text around it. A badge starts gray. Here each status takes its words and its color from `models.OrderStatuses`.
+`Badge()` sets a status apart from the text around it, one badge for each item of a list. A badge is gray unless `Color` or `Colors` gives it a color. Here each status takes its words and its color from `models.OrderStatuses`.
 
 ::include[../../../go/examples/shop/docs/infolists/text-entry/admin/orders.go#infolists/text-entry/14]{meta='title="admin/orders.go"'}
 
@@ -201,7 +209,7 @@ The pin comes before the value by default. `schema.IconPositionAfter` moves it a
 
 ### Fallback color [#color]
 
-`Color` covers the values that have no color of their own in `Colors`. This entry shows every product name in `schema.ColorSuccess`.
+`Color` covers the values that have no color of their own in `Colors`, and every value when there is no `Colors`. This entry shows every product name in `schema.ColorSuccess`.
 
 ::include[../../../go/examples/shop/docs/infolists/text-entry/admin/products.go#infolists/text-entry/15]{meta='title="admin/products.go"'}
 
@@ -215,17 +223,17 @@ Pass `table.ValueColor` pairs of a value and a `schema.Color` to `Colors`. A lat
 
 ### Value labels [#labels]
 
-Pass `table.ValueLabel` pairs of a value and its words to `Labels`, or of a value and an `i18n.Label`, which each request reads in its own language. A value without a pair shows as stored, and the last pair for a value wins. A value that isn't text, a number or a boolean fails the boot, in a label's pair or a color's.
+Pass `table.ValueLabel` pairs of a value and its words to `Labels`, or of a value and an `i18n.Label`, which each request reads in its own language. A value without a pair shows as stored, and a later pair replaces an earlier one. A value that isn't text, a number or a boolean fails the boot, in a label's pair or a color's.
 
 [`TextEntry.Labels` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/entries#TextEntry.Labels)
 
 ## Dates and times
 
-The request's locale writes the date and the time. For a timestamp, the viewer's [time zone](../panels/time-zones.md) also decides which day and time the entry shows.
+The request's locale writes dates and times. A timestamp shows in the viewer's [time zone](../panels/time-zones.md), which decides its day and its time. A `date.Date` and a time of day name no instant, so they show what the field holds in every zone. A timestamp without a date setter shows its date and time.
 
 ### Calendar date [#date]
 
-`Date()` shows the day the customer placed the order, without the clock.
+`Date()` shows the day that the customer placed the order, without the time.
 
 ::include[../../../go/examples/shop/docs/infolists/text-entry/admin/orders.go#infolists/text-entry/16]{meta='title="admin/orders.go"'}
 
@@ -241,13 +249,13 @@ Use `DateTime()` when the exact time of the shipment matters. A placeholder cove
 
 ### Clock time [#time]
 
-`Time()` keeps only the clock of `PlacedAt`. The locale decides how to write the hour.
+`Time()` shows a time without a date, and leaves out the seconds. On a timestamp, it keeps the time of `PlacedAt` in the viewer's zone. The locale decides how to write the hour.
 
 ::include[../../../go/examples/shop/docs/infolists/text-entry/admin/orders.go#infolists/text-entry/18]{meta='title="admin/orders.go"'}
 
-`Time()` also shows a time of day: a string field, such as an order's `DeliverAfter`, that holds `HH:MM:SS`, as a [TimePicker](../forms/time-picker.md) writes it, or `HH:MM`. A time of day has no date and no time zone, so every viewer reads the time that the field holds, in their locale: `18:30:00` reads 6:30 PM in `en` and 18:30 in `vi`. Without `Time()`, the entry shows the stored `18:30:00`.
+On a string field that holds a time of day, `Time()` shows that time. An order's `DeliverAfter` holds `HH:MM:SS`, as a [TimePicker](../forms/time-picker.md) writes it, and `HH:MM` reads too. A time of day has no date and no time zone, so every viewer reads the time that the field holds, in their own locale: `18:30:00` reads 6:30 PM in `en` and 18:30 in `vi`. Without `Time()`, the entry shows the stored `18:30:00`.
 
-The boot checks the field's type, not the text in it, and a value that isn't a time, such as `soon`, shows as it's stored. `Date()`, `DateTime()`, `Since()`, `DateStyle` and the tooltips refuse a string.
+The boot checks the field's type, not the text in it, so a value that isn't a time, such as `soon`, shows as it's stored. `Date()`, `DateTime()`, `Since()`, `DateStyle` and the tooltips refuse a string.
 
 A `date.Date` has no time of day, so the boot refuses `Time()` on one. For `entries.NewTextEntry(&c.Birthday).Time()` in the customer's infolist, it fails with:
 
@@ -259,13 +267,13 @@ the birthday entry holds a date, which has no time of day that Time and TimeStyl
 
 ### Relative time [#since]
 
-`Since()` describes the distance from the time the page renders, such as **3 days ago**. Hover for the absolute date and time.
+`Since()` describes the distance from the moment the page renders, such as **3 days ago**. The date and time show on hover.
 
 [`TextEntry.Since` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/entries#TextEntry.Since)
 
 ### Date detail [#date_style]
 
-Choose `schema.DateStyleShort`, `DateStyleMedium`, `DateStyleLong` or `DateStyleFull`. The default is medium. This entry spells out the month.
+`DateStyle` sets the length of the date of `Date()` and `DateTime()`: `schema.DateStyleShort`, `DateStyleMedium`, `DateStyleLong` or `DateStyleFull`. It is medium unless set. This entry spells out the month.
 
 ::include[../../../go/examples/shop/docs/infolists/text-entry/admin/orders.go#infolists/text-entry/19]{meta='title="admin/orders.go"'}
 
@@ -273,7 +281,7 @@ Choose `schema.DateStyleShort`, `DateStyleMedium`, `DateStyleLong` or `DateStyle
 
 ### Time detail [#time_style]
 
-`TimeStyle` sets the clock of `Time()` and `DateTime()`. The default, short, leaves out seconds, and `schema.DateStyleMedium` shows them.
+`TimeStyle` sets the length of the time of `Time()` and `DateTime()`. It is short unless set, which leaves out seconds, and `schema.DateStyleMedium` shows them.
 
 ::include[../../../go/examples/shop/docs/infolists/text-entry/admin/orders.go#infolists/text-entry/20]{meta='title="admin/orders.go"'}
 
@@ -283,13 +291,13 @@ On a time of day, the medium style writes `18:30:15` as 6:30:15 PM. `DateStyleLo
 
 ### Calendar date tooltip [#date_tooltip]
 
-`DateTooltip()` shows the calendar date on hover or focus and leaves the value as it is.
+`DateTooltip()` shows the date on hover or focus, and leaves the value as it is. An entry has one date tooltip, so a later tooltip setter replaces it.
 
 [`TextEntry.DateTooltip` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/entries#TextEntry.DateTooltip)
 
 ### Date and time tooltip [#date_time_tooltip]
 
-Pair `DateTimeTooltip()` with a relative placement time, so the reader can check the exact date and time.
+`DateTimeTooltip()` beside a relative placement time lets the user check the exact date and time.
 
 ::include[../../../go/examples/shop/docs/infolists/text-entry/admin/orders.go#infolists/text-entry/21]{meta='title="admin/orders.go"'}
 
@@ -297,29 +305,33 @@ Pair `DateTimeTooltip()` with a relative placement time, so the reader can check
 
 ### Clock time tooltip [#time_tooltip]
 
-Use `TimeTooltip()` beside a calendar date when the timestamp's time matters less than the day.
+`TimeTooltip()` beside a calendar date gives the timestamp's time, when it matters less than the day.
 
 [`TextEntry.TimeTooltip` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/entries#TextEntry.TimeTooltip)
 
 ### Relative time tooltip [#since_tooltip]
 
-Pair `SinceTooltip()` with an absolute timestamp to show the elapsed time on hover or focus.
+`SinceTooltip()` beside an exact timestamp gives how long ago it was.
 
 [`TextEntry.SinceTooltip` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/entries#TextEntry.SinceTooltip)
 
 ### Time zone [#timezone]
 
-An IANA zone shows a shipment in the warehouse's time. This entry uses `America/Chicago`, whatever the viewer's zone.
+`Timezone` takes an IANA zone, which shows a timestamp in that zone whatever the viewer's. This entry shows the shipment in the warehouse's time, `America/Chicago`.
 
 ::include[../../../go/examples/shop/docs/infolists/text-entry/admin/orders.go#infolists/text-entry/22]{meta='title="admin/orders.go"'}
 
-A zone outside the IANA database fails the boot. A calendar date and a wall time describe no instant to shift, so the boot refuses a zone on them:
+A zone outside the IANA database fails the boot. A `date.Date` describes no instant to shift, so the boot refuses a zone on one:
 
 ```text
 the <entry> entry holds a date, which no time zone shifts: drop Timezone
 ```
 
-A string, such as a time of day, takes no zone either.
+Any other type but a `time.Time`, such as a string that holds a time of day, fails with:
+
+```text
+the <entry> entry, whose type is <type>, shows a time in a time zone, which only a time.Time column holds
+```
 
 [`TextEntry.Timezone` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/entries#TextEntry.Timezone)
 
@@ -327,7 +339,7 @@ A string, such as a time of day, takes no zone either.
 
 ### Decimal places [#numeric]
 
-`Numeric` fixes the number of decimal places. The price shows two, with the separators of the formatting locale.
+`Numeric` fixes the number of decimal places, with the formatting locale's separators. The price shows two.
 
 ::include[../../../go/examples/shop/docs/infolists/text-entry/admin/products.go#infolists/text-entry/24]{meta='title="admin/products.go"'}
 
@@ -335,7 +347,7 @@ A string, such as a time of day, takes no zone either.
 
 ### Currency [#money]
 
-Pass `Money` an ISO 4217 code, in either case. Anything other than three ASCII letters fails the boot. The currency sets the precision unless `Numeric` sets it too.
+Pass `Money` an ISO 4217 code, in either case. Anything other than three ASCII letters fails the boot. The currency sets the decimal places unless `Numeric` sets others.
 
 ::include[../../../go/examples/shop/docs/infolists/text-entry/admin/orders.go#infolists/text-entry/25]{meta='title="admin/orders.go"'}
 
@@ -343,7 +355,7 @@ Pass `Money` an ISO 4217 code, in either case. Anything other than three ASCII l
 
 ### Formatting locale [#locale]
 
-This entry writes the total as US English does. `Locale` takes a BCP 47 tag, and a malformed tag fails the boot. The entry's label still follows the panel's language.
+`Locale` takes a BCP 47 tag, which writes the number in place of the page's formatting locale. This entry writes the total as US English does. A malformed tag fails the boot. The entry's label still follows the panel's language.
 
 ::include[../../../go/examples/shop/docs/infolists/text-entry/admin/orders.go#infolists/text-entry/26]{meta='title="admin/orders.go"'}
 
@@ -351,11 +363,11 @@ This entry writes the total as US English does. `Locale` takes a BCP 47 tag, and
 
 ## Lists
 
-A stored or computed list shows on lines or as bullets. A relationship to several records shows the same way.
+A stored or computed list and a relationship to several records show their items separated by commas. The list setters show them on lines, as bullets or as badges.
 
 ### Lines of values [#list]
 
-A customer's tags show separated by commas. `List()` gives each tag a line of its own.
+`List()` gives each of the customer's tags a line of its own.
 
 ::include[../../../go/examples/shop/docs/infolists/text-entry/admin/customers.go#infolists/text-entry/27]{meta='title="admin/customers.go"'}
 
@@ -363,7 +375,7 @@ A customer's tags show separated by commas. `List()` gives each tag a line of it
 
 ### Bullet points [#bulleted]
 
-`Bulleted()` on the same field starts each line with a marker. A value that holds one item fails the boot, as a relationship to one record does.
+`Bulleted()` on the same field starts each line with a bullet. A value that holds one item fails the boot, as a relationship to one record does.
 
 ::include[../../../go/examples/shop/docs/infolists/text-entry/admin/customers.go#infolists/text-entry/28]{meta='title="admin/customers.go"'}
 
@@ -371,7 +383,7 @@ A customer's tags show separated by commas. `List()` gives each tag a line of it
 
 ### Visible item limit [#limit_list]
 
-In the customer's infolist, show the first five order numbers as badges. `LimitList` counts the rest, and takes at least one item. The response still holds every number.
+`LimitList` shows the first items and counts the rest, and takes at least one item. In the customer's infolist, the first five order numbers show as badges. The response still holds every number.
 
 ::include[../../../go/examples/shop/docs/infolists/text-entry/admin/customers.go#infolists/text-entry/29]{meta='title="admin/customers.go"'}
 
@@ -379,7 +391,7 @@ In the customer's infolist, show the first five order numbers as badges. `LimitL
 
 ### List expansion [#expandable_limited_list]
 
-Add `ExpandableLimitedList()` beside `LimitList`, so the reader can show and hide the remaining badges without another request.
+`ExpandableLimitedList()` beside `LimitList` turns the count into a button, which shows the remaining badges and hides them again without another request.
 
 [`TextEntry.ExpandableLimitedList` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/entries#TextEntry.ExpandableLimitedList)
 
@@ -393,11 +405,11 @@ A product keeps its keywords in one string. `Separator` splits it at commas, tri
 
 ## Markdown and HTML
 
-The server sanitizes rich text before it sends the entry's state. The rich editor's allow-list keeps the formatting that the editor writes and drops anything that runs. [Content Security Policy](../deployment/csp.md) covers the browser's rules.
+The server sanitizes rich text before it sends the entry's state. The rich editor's allow-list keeps the formatting that the editor writes and drops anything that runs, so a `<script>` never reaches the page. [Content Security Policy](../deployment/csp.md) covers the browser's own rules.
 
 ### Markdown
 
-The notes take the grid's full width. `Markdown()` turns their text into HTML before the sanitizer runs.
+`Markdown()` turns the notes into HTML before the sanitizer runs. The notes take the grid's full width.
 
 ::include[../../../go/examples/shop/docs/infolists/text-entry/admin/orders.go#infolists/text-entry/31]{meta='title="admin/orders.go"'}
 
@@ -405,7 +417,7 @@ The notes take the grid's full width. `Markdown()` turns their text into HTML be
 
 ### HTML
 
-A product's description is HTML, which `HTML()` shows as it is, sanitized. The full-width entry shows **Not written yet** for a product without one.
+`HTML()` shows HTML that the record stores, such as a product's description, sanitized. This full-width entry shows **Not written yet** for a product without one.
 
 ::include[../../../go/examples/shop/docs/infolists/text-entry/admin/products.go#infolists/text-entry/32]{meta='title="admin/products.go"'}
 
@@ -427,7 +439,7 @@ the description entry's FileAttachmentsDisk and FileAttachmentsVisibility read t
 
 ### Attachments visibility [#file_attachments_visibility]
 
-Pass `schema.FileVisibilityPublic` or `schema.FileVisibilityPrivate` to `FileAttachmentsVisibility`, as the editor's `FileAttachmentsVisibility` does. With a visibility and no disk, the entry reads from the default disk. It needs `HTML()` too.
+Pass `schema.FileVisibilityPublic` or `schema.FileVisibilityPrivate` to `FileAttachmentsVisibility`, as the editor's `FileAttachmentsVisibility` does. With a visibility and no disk, the entry reads the images from the default disk. It needs `HTML()` too.
 
 [`TextEntry.FileAttachmentsVisibility` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/entries#TextEntry.FileAttachmentsVisibility)
 
@@ -445,7 +457,7 @@ The boot checks that the pointer is a relationship's field and that the related 
 
 ## Computed values [#textentrycomputed]
 
-Give `entries.NewComputedTextEntry` a name apart from the form's fields and a function of the request's context and the record. This entry subtracts the cost from the price when the product has a cost, and shows to whom may see the cost.
+`entries.NewComputedTextEntry` takes a name and a function of the request's context and the record. The name also gives the default label, so keep it apart from the form's fields. This entry subtracts the cost from the price when the product has a cost, and shows only to users who may see the cost.
 
 ::include[../../../go/examples/shop/docs/infolists/text-entry/admin/products.go#infolists/text-entry/35]{meta='title="admin/products.go"'}
 
@@ -461,9 +473,9 @@ A computed entry reads only the record. For a value that another service holds, 
 
 ::include[../../../go/examples/shop/docs/infolists/text-entry/admin/deliveries.go#infolists/text-entry/delivery]{meta='title="admin/orders.go"'}
 
-The name, `delivery`, also gives the default label. The View page calls the function with the record's key alone and waits for its answer, and so does a read of the record through the [HTTP API](../integrations/http-api.md) or the [MCP server](../integrations/mcp-server.md). In a [lazy section](entry-basics.md#sectionlazy), the entry loads once its section shows. A user whom the entry is hidden from causes no call.
+The name, `delivery`, also gives the default label. The View page calls the function with the record's key alone and waits for its answer, and so does a read of the record through the [HTTP API](../integrations/http-api.md) or the [MCP server](../integrations/mcp-server.md). In a [lazy section](entry-basics.md#sectionlazy), the entry loads once its section shows. A user from whom the entry is hidden causes no call.
 
-An order that the carrier doesn't know shows the placeholder. An error from the function fails the request, so return an empty map when the page should show without the carrier's answer.
+An order that the map leaves out shows the placeholder. An error from the function fails the request, so return an empty map when the page should show without the carrier's answer.
 
 The map's value type stands in for a field's, so the boot checks the formatters against `string` here. A form never loads the value, so an entry outside an infolist fails the boot:
 
@@ -475,7 +487,7 @@ the delivery entry loads its value from another service, which the View page rea
 
 ## Aggregates
 
-Over the order's `Items`, count the lines, sum their quantities, average their unit prices and check for any line. A line of three units adds one to the line count and three to the unit count.
+Over the order's `Items`, these entries count the lines, sum their quantities, average their unit prices and check for any line. A line of three units adds one to the line count and three to the unit count.
 
 ::include[../../../go/examples/shop/docs/infolists/text-entry/admin/orders.go#infolists/text-entry/36]{meta='title="admin/orders.go"'}
 
@@ -486,7 +498,7 @@ Over the order's `Items`, count the lines, sum their quantities, average their u
 | `NewAvgTextEntry` | `*float64`, `model:"avg=items.unit_price"` | The average, or the placeholder when no value counts |
 | `NewExistsTextEntry` | `*bool`, `model:"exists=items"` | Whether any record matches |
 
-The View page's query computes each aggregate with a subquery and loads no item. A [lazy section](entry-basics.md#sectionlazy) computes it with that section's query. A related resource that soft deletes leaves its trashed records out.
+The View page's query computes each aggregate with a subquery and loads no item. A [lazy section](entry-basics.md#sectionlazy) computes it with that section's query. The related model's resource in the panel applies its scope, which leaves out the records that it soft deletes, and a user whom its `ViewAny` denies sees the placeholder.
 
 Laravel for Go loads an aggregate into the model's field that its tag names, as [table aggregates](../tables/text-column.md) do. A missing field fails the boot, with the field to add. A sum of unit prices, which are decimals, asks for a `*numeric.Decimal`:
 
@@ -504,7 +516,7 @@ the items_count entry aggregates related records, which the View page loads with
 
 ## Testing
 
-The [View test](../testing/resources.md) creates a product, opens it by its slug as an admin and checks the name before formatting. Read a related, aggregate or computed entry's state by its name too. Compare decimals as strings and timestamps in RFC 3339 form.
+The [View test](../testing/resources.md) creates a product, opens it by its slug as an admin and checks the name's state, the value before any formatter. Read a related, aggregate or computed entry's state by its name too. Compare a decimal as a string and a timestamp in RFC 3339 form.
 
 ::include[../../../go/examples/shop/docs/infolists/text-entry/tests/products_test.go#infolists/text-entry/38]{meta='title="tests/products_test.go"'}
 

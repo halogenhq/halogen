@@ -22,7 +22,14 @@ Import `Table` and `TextColumn` from `halogen::table` and `Product` from `crate:
 
 **Binds to:** stored, related, aggregated or computed column values.
 
-**Compiles only on:** the value's type for each format. The date setters need a `Timestamp`, `civil::Date` or `civil::DateTime`. `time` and `time_style` need a `Timestamp`, `civil::DateTime` or `civil::Time`, since a `civil::Date` has no time of day. Amounts need a number, and separators and rich content need text. The list layouts need a list, or a [relationship column](relationship-columns.md#textcolumnrelationship) whose relation may relate several records. A nullable value keeps the options of its type. See the [rejected date example](text-column.md#usage).
+**Compiles only on:** the value's type for each format.
+
+- `time` and `time_style` need a `Timestamp`, `civil::DateTime` or `civil::Time`.
+- The other date setters need a `Timestamp`, `civil::Date` or `civil::DateTime`.
+- Amounts need a number, and separators and rich content need text.
+- The list layouts need a list, or a [relationship column](relationship-columns.md#textcolumnrelationship) whose relation may relate several records.
+
+A nullable value keeps the options of its type. See the [rejected date example](text-column.md#usage).
 
 ## Options
 
@@ -74,13 +81,13 @@ For the placement timestamp, `date_time()` shows the day and the time. A nullabl
 
 ### Clock time [#time]
 
-When the day shows in a [group heading](grouping.md#group-by-day), show the clock alone on each order. The locale decides the clock's notation, and the request's time zone decides a timestamp's time.
+`time()` shows a time without a date, and leaves out the seconds. When the day shows in a [group heading](grouping.md#group-by-day), show the clock alone on each order. The request's time zone decides a timestamp's time, and the locale the clock's notation.
 
 ::include[../../../rust/examples/shop/docs/tables-columns/src/text_formatting.rs#tables/text-formatting/4]{meta='preview="A Placed at column with the times alone: 9:30 AM, 2:12 PM and 8:47 AM."'}
 
-`time` also shows a time of day: a `civil::Time` column, such as the `Order::deliver_after` that a [TimePicker](../forms/time-picker.md) fills. A time of day has no date and no time zone, so every viewer sees the time that the column holds, in their locale: `18:30:00` reads 6:30 PM in `en` and 18:30 in `vi`. Without `time`, the cell shows the stored `18:30:00`.
+On a `civil::Time` column, such as the `Order::deliver_after` that a [TimePicker](../forms/time-picker.md) fills, `time()` shows the time of day. It has no date and no time zone, so every viewer sees the time that the column holds, in their own locale: `18:30:00` reads 6:30 PM in `en` and 18:30 in `vi`. Without `time()`, the cell shows the stored `18:30:00`.
 
-A `civil::Date` has no time of day, so `time` doesn't compile on one. Show it with [`date`](#date).
+A `civil::Date` has no time of day, so `time()` doesn't compile on one, and the compiler's note points to [`date()`](#date).
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.time)
 
@@ -94,7 +101,7 @@ A `civil::Date` has no time of day, so `time` doesn't compile on one. Show it wi
 
 ### Date detail [#date_style]
 
-Import `DateStyle` from `halogen::table`, and choose `Short`, `Medium`, `Long` or `Full`. The date is `Medium` unless it says otherwise. In English, `Long` spells out the placement's month.
+Import `DateStyle` from `halogen::table`, and choose `Short`, `Medium`, `Long` or `Full`. The date is `Medium` unless `date_style` sets another. In English, `Long` spells out the placement's month.
 
 ::include[../../../rust/examples/shop/docs/tables-columns/src/text_formatting.rs#tables/text-formatting/6]{meta='preview="A Placed at column with the dates written out: November 14, 2026, November 20, 2026 and November 21, 2026."'}
 
@@ -102,17 +109,17 @@ Import `DateStyle` from `halogen::table`, and choose `Short`, `Medium`, `Long` o
 
 ### Time detail [#time_style]
 
-`time_style` takes the same `DateStyle`. `Short`, the default, leaves out the seconds, and `Medium` adds them to the order's timestamp.
+`time_style` takes the same `DateStyle`, for the time of `time()` and `date_time()`. `Short`, the default, leaves out the seconds, and `Medium` adds them to the order's timestamp.
 
 ::include[../../../rust/examples/shop/docs/tables-columns/src/text_formatting.rs#tables/text-formatting/7]{meta='preview="A Placed at column with dates and times to the second, such as Nov 14, 2026, 9:30:00 AM."'}
 
-On a time of day, `Medium` writes `18:30:15` as 6:30:15 PM. `Long` and `Full` write the same, since a time of day has no time zone to name. `time_style` compiles on the columns that [`time`](#time) takes, so a `civil::Date` column refuses it.
+On a time of day, `Medium` writes `18:30:15` as 6:30:15 PM. `Long` and `Full` write the same, since a time of day has no time zone to name. `time_style` compiles on the columns that [`time()`](#time) takes, so a `civil::Date` column refuses it.
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.time_style)
 
 ### Calendar date tooltip [#date_tooltip]
 
-The cell keeps the relative placement time. On hover or keyboard focus, `date_tooltip()` shows the calendar date alone.
+The cell keeps the relative placement time. On hover or keyboard focus, `date_tooltip()` shows the calendar date alone. A column has one date tooltip, so a later tooltip setter replaces it.
 
 ::include[../../../rust/examples/shop/docs/tables-columns/src/text_formatting.rs#tables/text-formatting/8]
 
@@ -128,7 +135,7 @@ The cell keeps the relative placement time. On hover or keyboard focus, `date_to
 
 ### Clock time tooltip [#time_tooltip]
 
-When the cell shows the placement's date, `time_tooltip()` lets staff check the time without widening the column.
+When the cell shows the placement's date, `time_tooltip()` lets staff check the timestamp's time without widening the column.
 
 ::include[../../../rust/examples/shop/docs/tables-columns/src/text_formatting.rs#tables/text-formatting/10]
 
@@ -148,7 +155,7 @@ Give `timezone` an IANA zone to show the shipment times in one place for every u
 
 ::include[../../../rust/examples/shop/docs/tables-columns/src/text_formatting.rs#tables/text-formatting/12]{meta='preview="A Shipped at column with 10263’s shipping time in Berlin, Nov 15, 2026, 5:05 PM, and dashes for the orders not shipped."'}
 
-An unknown zone panics as the table is built. A calendar date and a wall time have no instant to shift, so they refuse `timezone` too, and a `civil::Time` column doesn't compile with it.
+An unknown zone panics as the table is built. A calendar date and a wall time have no instant to shift, so a zone on a `civil::Date` or `civil::DateTime` column panics too. A `civil::Time` column doesn't compile with `timezone`.
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.timezone)
 
@@ -156,7 +163,7 @@ An unknown zone panics as the table is built. A calendar date and a wall time ha
 
 ### Decimal places [#numeric]
 
-For a stock count, `numeric(0)` shows whole units, with the locale's separators. A numeric column aligns at the end by default.
+For a stock count, `numeric(0)` shows whole units, with the locale's separators. A numeric column aligns at the end unless `alignment` sets another place.
 
 ::include[../../../rust/examples/shop/docs/tables-columns/src/text_formatting.rs#tables/text-formatting/13]
 
@@ -164,7 +171,7 @@ For a stock count, `numeric(0)` shows whole units, with the locale's separators.
 
 ### Currency [#money]
 
-`money` takes a three-letter ISO 4217 code, which Halogen uppercases. Any other value panics as the table is built. The currency sets the decimal places, unless `numeric` overrides them.
+`money` takes a three-letter ISO 4217 code, which Halogen uppercases. Any other value panics as the table is built. The currency sets the decimal places, unless `numeric` sets others.
 
 ::include[../../../rust/examples/shop/docs/tables-columns/src/text_formatting.rs#tables/text-formatting/14]{meta='preview="A Price column with $249.00 for the headphones and $129.00 for the earbuds."'}
 
