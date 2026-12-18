@@ -11,7 +11,7 @@ An edition's README has its installation, its settings and its tests.
 
 ## Frontend
 
-`ui/src` has the plugin's custom elements, plain ES modules that need no bundler, and `ui/resources` the schemas of their props. `ui/css` is the elements' stylesheet, which Tailwind compiles from the panel's design tokens into `ui/src`. `ui/lang/en.json` is the plugin's catalog, the words of the elements and of both editions' pages and messages. Both editions embed and publish copies of them:
+`ui/src` has the plugin's custom elements, plain ES modules that need no bundler, and `ui/resources` the schemas of their props. `ui/css` is the elements' stylesheet, which Tailwind compiles from the panel's design tokens into `ui/src`. `ui/lang/en.json` and `ui/lang/vi.json` are the plugin's catalog, the words of the elements and of both editions' pages and messages. Both editions embed and publish copies of them:
 
 ```shell
 cd ui

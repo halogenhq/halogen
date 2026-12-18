@@ -230,16 +230,18 @@ func TestAPrivateCollectionsEditPageSavesAfterItsLinksChange(t *testing.T) {
 	}
 }
 
-func TestAPanelInAnotherLocaleShowsTheFieldsWordsInEnglish(t *testing.T) {
-	vietnamese := laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
-		options.Packages[len(options.Packages)-1] = panel(medialibrary.New[user]()).Translations("vi", []byte("{}")).Locale("vi")
-	})
-	client := newApp(t, medialibrary.New[user](), vietnamese)
+func TestAPanelShowsTheFieldsWordsInItsLocaleOrElseInEnglish(t *testing.T) {
+	for locale, want := range map[string]string{"vi": "Thả tệp vào đây, hoặc chọn tệp.", "fr": "Drop files here, or choose them."} {
+		inLocale := laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
+			options.Packages[len(options.Packages)-1] = panel(medialibrary.New[user]()).Translations(locale, []byte("{}")).Locale(locale)
+		})
+		client := newApp(t, medialibrary.New[user](), inLocale)
 
-	page := halogentest.ReadFormPage(t, browser(client, &ada).Get("/admin/meetups/create").AssertOK())
-	labels, _ := page.Field("photos")["props"].(map[string]any)["labels"].(map[string]any)
-	if labels["drop"] != "Drop files here, or choose them." {
-		t.Errorf("the field's words are %v", labels)
+		page := halogentest.ReadFormPage(t, browser(client, &ada).Get("/admin/meetups/create").AssertOK())
+		labels, _ := page.Field("photos")["props"].(map[string]any)["labels"].(map[string]any)
+		if labels["drop"] != want {
+			t.Errorf("in %s, the field's words are %v", locale, labels)
+		}
 	}
 }
 

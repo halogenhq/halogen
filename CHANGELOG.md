@@ -6,7 +6,8 @@ All notable changes to `halogen-media-library` are documented in this file. The 
 
 ### Added
 
-- The `MediaUpload` field, of one collection of a record's media: it uploads files through the panel's upload route and hands each to Spatie's media library as a stream, and reorders, renames, crops and deletes the media. A crop is the media's manipulation, so the original stays whole. The field refuses another record's media as the user types, leaves no file behind when its save rolls back, copies its media to a replicated record, and keeps its signed links out of the edit page's version. Its words come from the plugin's `en` catalog.
+- Vietnamese, beside English, in both editions: the plugin's catalog has `lang/vi.json`, key for key of `lang/en.json`.
+- The `MediaUpload` field, of one collection of a record's media: it uploads files through the panel's upload route and hands each to Spatie's media library as a stream, and reorders, renames, crops and deletes the media. A crop is the media's manipulation, so the original stays whole. The field refuses another record's media as the user types, leaves no file behind when its save rolls back, copies its media to a replicated record, and keeps its signed links out of the edit page's version. Its words come from the plugin's catalog.
 - The `MediaThumbnails` column, which reads a page's media with one query, and entry.
 - The Media page, which lists every collection's media, filtered by owner type, collection and type, with a download of the original, a rename, the conversions generated again on the queue, three times an hour for a user, and a delete, to users that `MediaUser` lets in. A panel with tenants shows it only after `across_tenants()`.
 - A private collection's files reach the browser by a link that lasts thirty minutes: the disk's own where it signs one, else a signed route of the plugin's.

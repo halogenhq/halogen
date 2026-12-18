@@ -332,17 +332,24 @@ async fn a_private_collections_edit_page_saves_after_its_links_change(app: Appli
     Ok(())
 }
 
-fn in_vietnamese() -> Application {
+fn in_locale(locale: &str) -> Application {
     configure(
         panel(MediaLibraryPlugin::default())
-            .translations("vi", "{}")
-            .locale("vi"),
+            .translations(locale, "{}")
+            .locale(locale.to_owned()),
     )
     .create()
 }
 
-#[laravel::test(app = in_vietnamese)]
-async fn a_panel_in_another_locale_shows_the_fields_words_in_english(app: Application) -> laravel::Result<()> {
+fn in_vietnamese() -> Application {
+    in_locale("vi")
+}
+
+fn in_french() -> Application {
+    in_locale("fr")
+}
+
+async fn drop_label(app: &Application) -> laravel::Result<Value> {
     let page = app
         .halogen::<User>()
         .create::<MeetupResource>()
@@ -354,7 +361,20 @@ async fn a_panel_in_another_locale_shows_the_fields_words_in_english(app: Applic
         .resource::<MeetupResource>()
         .form_field(FieldPath::related_value("photos"))
         .clone();
-    assert_eq!(photos["props"]["labels"]["drop"], "Drop files here, or choose them.");
+    Ok(photos["props"]["labels"]["drop"].clone())
+}
+
+#[laravel::test(app = in_vietnamese)]
+async fn a_panel_in_vietnamese_shows_the_fields_words_in_vietnamese(app: Application) -> laravel::Result<()> {
+    assert_eq!(drop_label(&app).await?, "Thả tệp vào đây, hoặc chọn tệp.");
+    Ok(())
+}
+
+#[laravel::test(app = in_french)]
+async fn a_panel_in_a_locale_that_the_plugin_lacks_shows_the_fields_words_in_english(
+    app: Application,
+) -> laravel::Result<()> {
+    assert_eq!(drop_label(&app).await?, "Drop files here, or choose them.");
     Ok(())
 }
 
