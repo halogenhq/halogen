@@ -1,8 +1,10 @@
 use halogen::Color;
+use halogen::i18n::Catalog;
 use halogen::widgets::{Context, Stat, StatsOverviewWidget, Widget};
 use laravel::time::today;
 
 use crate::admin::dashboard::DashboardFilters;
+use crate::admin::newsroom::Newsroom;
 use crate::models::{Post, User};
 
 /// What the title owes its writers for the posts published this month, which only admins see:
@@ -15,7 +17,9 @@ impl Widget for WriterFees {
     type Filters = DashboardFilters;
     type Content = StatsOverviewWidget;
 
-    const HEADING: Option<&'static str> = Some("Writer fees this month");
+    fn heading(_context: &Context<'_, Self>) -> Option<String> {
+        Some(Newsroom::WriterFees.message())
+    }
 
     async fn content(context: &Context<'_, Self>) -> laravel::Result<StatsOverviewWidget> {
         let month = today().first_of_month().at(0, 0, 0, 0).in_tz("UTC")?.timestamp();
@@ -27,13 +31,13 @@ impl Widget for WriterFees {
         };
         Ok(StatsOverviewWidget::new([
             Stat::of(published())
-                .label("Fees")
+                .label(Newsroom::Fees)
                 .sum(Post::fee)
                 .await?
                 .money("VND")
                 .color(Color::Warning),
             Stat::of(published())
-                .label("Highest fee")
+                .label(Newsroom::HighestFee)
                 .max(Post::fee)
                 .await?
                 .money("VND"),

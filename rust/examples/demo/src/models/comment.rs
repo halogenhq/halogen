@@ -1,9 +1,10 @@
+use halogen::i18n::Catalog;
 use laravel::auth::{Access, policy};
 use laravel::model::{BelongsTo, Faker, IntoCreate, create, factory, model};
 use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
 
-use crate::models::{Post, User};
+use crate::models::{Post, Records, User};
 
 /// Where a comment is in the moderation queue.
 #[derive(
@@ -12,8 +13,11 @@ use crate::models::{Post, User};
 #[serde(rename_all = "snake_case")]
 pub enum CommentStatus {
     /// Waiting for a moderator; the website doesn't show it yet.
+    #[label(Records::CommentPending)]
     Pending,
+    #[label(Records::CommentApproved)]
     Approved,
+    #[label(Records::CommentSpam)]
     Spam,
 }
 
@@ -85,7 +89,7 @@ fn moderates(user: &User) -> Access {
     if user.role.can_moderate() {
         Access::allow()
     } else {
-        Access::deny("Only moderators and editors moderate comments.")
+        Access::deny(Records::ModerateComments.message())
     }
 }
 

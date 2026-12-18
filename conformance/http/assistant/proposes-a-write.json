@@ -48,14 +48,14 @@
                             "selection": { "all": true, "read": "pending" }
                         },
                         "dynamic": true,
-                        "title": "Chạy Approve"
+                        "title": "Chạy Duyệt"
                     },
                     {
                         "type": "tool-approval-request",
                         "toolCallId": "call-1-1",
                         "approvalId": { "$capture": "approval" },
                         "approvalDescriptor": {
-                            "label": "Approve",
+                            "label": "Duyệt",
                             "records": "$any",
                             "expiresAt": "$any",
                             "count": 40

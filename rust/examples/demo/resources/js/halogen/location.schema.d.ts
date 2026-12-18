@@ -13,6 +13,14 @@ export interface LocationProps {
      * How close the map that the location links to is.
      */
     zoom: number;
+    /**
+     * The link to the map, whose `:place` the component fills with the coordinates.
+     */
+    openMap: string;
+    /**
+     * In place of the link when there is no location.
+     */
+    noLocation: string;
 }
 /**
  * A place on the map, in degrees.

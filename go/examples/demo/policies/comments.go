@@ -13,11 +13,11 @@ func ViewAnyComments() auth.Ability[models.User] { return allow }
 
 // CreateComment lets the moderation team write a comment.
 func CreateComment() auth.Ability[models.User] {
-	return func(_ context.Context, user *models.User) error {
+	return func(ctx context.Context, user *models.User) error {
 		if user.Role.CanModerate() {
 			return nil
 		}
-		return auth.Deny("Only moderators and editors moderate comments.")
+		return auth.Deny(models.Records.Message(ctx, "refusals.moderate_comments"))
 	}
 }
 

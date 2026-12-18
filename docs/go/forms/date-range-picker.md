@@ -39,6 +39,7 @@ string does not satisfy form.Moment (string missing in time.Time | go.laravel.co
 | Option | Method | Takes | Does |
 |---|---|---|---|
 | [Field label](#label) | `Label` | Words or an `i18n.Label` | Name both ends together. |
+| [End labels](#start_label) | `StartLabel`, `EndLabel` | Words or an `i18n.Label` | Name each end in place of its column. |
 | [Supporting text](#helper_text) | `HelperText` | Words or an `i18n.Label` | Explain the interval. |
 | [Required value](#required) | `Required` | None | Require both ends on Create and Edit. |
 | [Calendar days](#without_time) | `WithoutTime` | None | Pick dates alone. |
@@ -66,7 +67,7 @@ string does not satisfy form.Moment (string missing in time.Time | go.laravel.co
 
 ## Labels
 
-The range has one label, and its two inputs take their names from their columns. The label and the supporting text take words or a [catalog's label](../panels/languages.md#label-your-own-fields-from-a-catalog), which reads in the request's locale.
+The range has one label, and its two inputs take their names from their columns unless `StartLabel` and `EndLabel` name them. Each label and the supporting text take words or a [catalog's label](../panels/languages.md#label-your-own-fields-from-a-catalog), which reads in the request's locale.
 
 ### Field label [#label]
 
@@ -75,6 +76,14 @@ The range has one label, and its two inputs take their names from their columns.
 ::include[../../../go/examples/shop/docs/forms/date-range-picker/admin/fields.go#forms/date-range-picker/3]{meta='title="admin/products.go"'}
 
 [`DateRangePicker.Label` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#DateRangePicker.Label)
+
+### End labels [#start_label]
+
+`StartLabel` and `EndLabel` name the range's two inputs, which otherwise take their columns' names. A catalog's label names them in the reader's language, as a dashboard's **From** and **To** read in Vietnamese.
+
+::include[../../../go/examples/shop/docs/forms/date-range-picker/admin/fields.go#forms/date-range-picker/end-labels]{meta='title="admin/products.go"'}
+
+[`DateRangePicker.StartLabel` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#DateRangePicker.StartLabel)
 
 ### Supporting text [#helper_text]
 

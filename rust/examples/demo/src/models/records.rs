@@ -1,5 +1,6 @@
 /// The words of the magazine's records that the staff read in their language: the kinds, levels and languages of
-/// meetups, the headings that group the levels, where readers subscribed, and the line above the current publication. Its English messages are the catalog's fallback.
+/// meetups, the headings that group the levels, where readers subscribed, the line above the current publication, the
+/// comments' statuses and the policies' refusals. Its English messages are the catalog's fallback.
 #[derive(Clone, Copy, halogen::i18n::Catalog)]
 #[catalog(
     en = include_str!("../../resources/lang/records/en.json"),
@@ -46,4 +47,114 @@ pub enum Records {
     Import,
     #[key("publications.current")]
     CurrentPublication,
+    #[key("comments.statuses.pending")]
+    CommentPending,
+    #[key("comments.statuses.approved")]
+    CommentApproved,
+    #[key("comments.statuses.spam")]
+    CommentSpam,
+    #[key("refusals.writers_keep_drafts")]
+    WritersKeepDrafts,
+    #[key("refusals.admins_see_fees")]
+    AdminsSeeFees,
+    #[key("refusals.already_in_review")]
+    AlreadyInReview,
+    #[key("refusals.pitch_commissioned")]
+    PitchCommissioned,
+    #[key("refusals.already_reviewed")]
+    AlreadyReviewed,
+    #[key("refusals.community_organises_meetups")]
+    CommunityOrganisesMeetups,
+    #[key("refusals.editors_change_settings")]
+    EditorsChangeSettings,
+    #[key("refusals.confirmed_slot")]
+    ConfirmedSlot,
+    #[key("refusals.editors_set_programme")]
+    EditorsSetProgramme,
+    #[key("refusals.editor_files_posts")]
+    EditorFilesPosts,
+    #[key("refusals.editors_keep_sections")]
+    EditorsKeepSections,
+    #[key("refusals.moderate_comments")]
+    ModerateComments,
+    #[key("refusals.issue_sent")]
+    IssueSent,
+    #[key("refusals.editors_write_newsletter")]
+    EditorsWriteNewsletter,
+    #[key("refusals.agenda_has_confirmed_slot")]
+    AgendaHasConfirmedSlot,
+    #[key("refusals.editors_clear_agenda")]
+    EditorsClearAgenda,
+    #[key("refusals.writer_and_editors_discuss")]
+    WriterAndEditorsDiscuss,
+    #[key("refusals.no_posts")]
+    NoPosts,
+    #[key("refusals.edit_own_posts")]
+    EditOwnPosts,
+    #[key("refusals.unpublish_first")]
+    UnpublishFirst,
+    #[key("refusals.delete_own_posts")]
+    DeleteOwnPosts,
+    #[key("refusals.editor_publishes")]
+    EditorPublishes,
+    #[key("refusals.publish_own_posts")]
+    PublishOwnPosts,
+    #[key("refusals.editor_hands_over")]
+    EditorHandsOver,
+    #[key("refusals.editor_syncs_feed")]
+    EditorSyncsFeed,
+    #[key("refusals.editor_chooses_reviewer")]
+    EditorChoosesReviewer,
+    #[key("refusals.export_mailing_list")]
+    ExportMailingList,
+    #[key("refusals.addresses_private")]
+    AddressesPrivate,
+    #[key("refusals.editor_tags_posts")]
+    EditorTagsPosts,
+    #[key("refusals.editors_curate_tags")]
+    EditorsCurateTags,
+    #[key("refusals.no_staff_list")]
+    NoStaffList,
+    #[key("refusals.admins_invite")]
+    AdminsInvite,
+    #[key("refusals.admins_edit_admins")]
+    AdminsEditAdmins,
+    #[key("refusals.cant_edit_staff")]
+    CantEditStaff,
+    #[key("refusals.cant_delete_yourself")]
+    CantDeleteYourself,
+    #[key("refusals.admins_delete_staff")]
+    AdminsDeleteStaff,
+    #[key("refusals.own_role")]
+    OwnRole,
+    #[key("refusals.admins_change_roles")]
+    AdminsChangeRoles,
+    #[key("refusals.manage_on_profile")]
+    ManageOnProfile,
+    #[key("refusals.admins_reset_mfa")]
+    AdminsResetMfa,
+    #[key("refusals.admins_revoke_ai")]
+    AdminsRevokeAi,
+    #[key("refusals.admins_manage_tokens")]
+    AdminsManageTokens,
+    #[key("refusals.community_books_venues")]
+    CommunityBooksVenues,
+    #[key("refusals.editors_keep_settings")]
+    EditorsKeepSettings,
+    #[key("refusals.editors_keep_images")]
+    EditorsKeepImages,
+    #[key("refusals.attach_from_editor")]
+    AttachFromEditor,
+    #[key("refusals.image_in_use")]
+    ImageInUse,
+    #[key("refusals.portal_for_writers")]
+    PortalForWriters,
+    #[key("refusals.publisher_admins")]
+    PublisherAdmins,
+    #[key("refusals.editors_read_analytics")]
+    EditorsReadAnalytics,
+    #[key("refusals.style_guide_writers")]
+    StyleGuideWriters,
+    #[key("refusals.admins_choose_role")]
+    AdminsChooseRole,
 }

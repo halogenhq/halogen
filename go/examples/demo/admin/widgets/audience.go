@@ -7,9 +7,11 @@ import (
 	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/widgets"
 
+	"demo/admin/newsroom"
 	"demo/models"
 )
 
@@ -20,8 +22,8 @@ func subscribed(s *models.Subscriber) *time.Time { return &s.CreatedAt }
 type NewSubscribers struct{}
 
 // Heading titles the chart, whose days the dashboard's filters show.
-func (NewSubscribers) Heading(*widgets.Context[models.User, DashboardFilters]) string {
-	return "New subscribers"
+func (NewSubscribers) Heading(ctx context.Context, _ *widgets.Context[models.User, DashboardFilters]) string {
+	return newsroom.Words.Message(ctx, "widgets.new_subscribers")
 }
 
 // Content counts the readers per day, over the trend's own days unless the
@@ -36,7 +38,7 @@ func (NewSubscribers) Content(ctx context.Context, c *widgets.Context[models.Use
 		return nil, err
 	}
 
-	return widgets.NewLineChart().Trend("Subscribers", trend), nil
+	return widgets.NewLineChart().Trend(newsroom.Words.Message(ctx, "widgets.subscribers"), trend), nil
 }
 
 // GrowthPeriod is the period that the audience's growth covers, which its
@@ -53,12 +55,12 @@ const (
 var growthPeriods = []GrowthPeriod{GrowthPeriodLastYear, GrowthPeriodYearly}
 
 // Label returns the period's label.
-func (p GrowthPeriod) Label() string {
+func (p GrowthPeriod) Label() i18n.Label {
 	if p == GrowthPeriodYearly {
-		return "By year"
+		return newsroom.Words.Label("widgets.by_year")
 	}
 
-	return "Last 12 months"
+	return newsroom.Words.Label("widgets.last_12_months")
 }
 
 // AudienceGrowth is above the subscribers list: the readers who subscribed
@@ -66,8 +68,8 @@ func (p GrowthPeriod) Label() string {
 type AudienceGrowth struct{}
 
 // Heading leaves the period to the chart filter beside it.
-func (AudienceGrowth) Heading(*widgets.Context[models.User, struct{}]) string {
-	return "Audience growth"
+func (AudienceGrowth) Heading(ctx context.Context, _ *widgets.Context[models.User, struct{}]) string {
+	return newsroom.Words.Message(ctx, "widgets.audience_growth")
 }
 
 // Content counts the readers per month, or per year when the chart filter
@@ -85,7 +87,7 @@ func (AudienceGrowth) Content(ctx context.Context, c *widgets.Context[models.Use
 		return nil, err
 	}
 
-	return widgets.NewAreaChart().Trend("Subscribers", buckets).Filter(period, growthPeriods...), nil
+	return widgets.NewAreaChart().Trend(newsroom.Words.Message(ctx, "widgets.subscribers"), buckets).Filter(period, growthPeriods...), nil
 }
 
 // SubscribersByStatus is above the subscribers list: the readers at each
@@ -95,8 +97,8 @@ type SubscribersByStatus struct {
 }
 
 // Heading titles the pie above the subscribers list.
-func (SubscribersByStatus) Heading(*widgets.Context[models.User, struct{}]) string {
-	return "Subscribers by status"
+func (SubscribersByStatus) Heading(ctx context.Context, _ *widgets.Context[models.User, struct{}]) string {
+	return newsroom.Words.Message(ctx, "widgets.subscribers_by_status")
 }
 
 // Content counts the readers of each status in one query, with 0 for a status
@@ -113,5 +115,5 @@ func (w SubscribersByStatus) Content(ctx context.Context, c *widgets.Context[mod
 		return nil, err
 	}
 
-	return widgets.NewPieChart().Partition("Subscribers", groups), nil
+	return widgets.NewPieChart().Partition(newsroom.Words.Message(ctx, "widgets.subscribers"), groups), nil
 }
