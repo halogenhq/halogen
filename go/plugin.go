@@ -19,6 +19,7 @@ package permissions
 import (
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 
 	spatie "github.com/spatie/laravel-permission-go"
@@ -124,3 +125,15 @@ func (p *Plugin[U]) Register(panel *halogen.Panel[U]) {
 		AuthorizeFunc(p.answer).
 		ResourcesFunc(p.addToUsers)
 }
+
+// CheckUser is the user whom the plugin directory's check signs in.
+type CheckUser struct{ ID int64 }
+
+// AuthIdentifier returns the user's key.
+func (u CheckUser) AuthIdentifier() string { return strconv.FormatInt(u.ID, 10) }
+
+// AuthPassword returns no password: the check signs in without one.
+func (CheckUser) AuthPassword() string { return "" }
+
+// AuthRememberToken returns no token.
+func (CheckUser) AuthRememberToken() string { return "" }

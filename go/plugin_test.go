@@ -282,6 +282,10 @@ func TestThePluginConforms(t *testing.T) {
 	halogentest.AssertPluginConforms(t, panel(), "permissions", os.DirFS("."))
 	halogentest.AssertPluginConforms(t, panelOf("admin", permissions.New[user]().SuperAdmin("root").NavigationGroup("Staff")), "permissions", os.DirFS("."))
 	halogentest.AssertPluginConforms(t, panelOf("admin", permissions.New[user]().Cluster(halogen.NewCluster("Staff"))), "permissions", os.DirFS("."))
+	checked := halogen.NewPanel("admin", func() auth.Ability[permissions.CheckUser] {
+		return func(context.Context, *permissions.CheckUser) error { return nil }
+	}).Renderer(react.New()).Plugins(permissions.New[permissions.CheckUser]())
+	halogentest.AssertPluginConforms(t, checked, "permissions", os.DirFS("."))
 }
 
 func TestTheBootFailsWithWildcardsOn(t *testing.T) {
