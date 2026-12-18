@@ -141,7 +141,7 @@
     "assistant.review": "Bài nào đang chờ duyệt?",
     "assistant.review_done": "Đây là các bài viết đang chờ duyệt.",
     "assistant.publish_ready": "Xuất bản các bài đã sẵn sàng",
-    "assistant.publish_ready_done": "Đã xuất bản {0/count} bài viết đã sẵn sàng.",
+    "assistant.publish_ready_done.other": "Đã xuất bản :count bài viết đã sẵn sàng.",
     "assistant.approve_comments": "Duyệt các bình luận đang chờ không phải thư rác",
     "assistant.approve_comments_done": "Đã duyệt các bình luận đang chờ.",
     "assistant.quarter": "Quý này xuất bản thế nào?",

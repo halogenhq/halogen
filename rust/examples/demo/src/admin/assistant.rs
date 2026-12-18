@@ -47,6 +47,8 @@ struct Question {
 #[derive(Deserialize)]
 struct Step {
     key: Option<Words>,
+    // The `{n/pointer}` of the number whose plural form the words take.
+    count: Option<String>,
     #[serde(default)]
     calls: Vec<Call>,
 }
@@ -188,7 +190,16 @@ fn answer(messages: &[Message], role: crate::models::Role) -> laravel::Result<Ve
             })
         })
         .collect::<laravel::Result<_>>()?;
-    let words = step.key.map(|words| words.0.message()).unwrap_or_default();
+    let words = match (step.key, &step.count) {
+        (Some(words), Some(count)) => {
+            let count = looked_up(count, &outputs)
+                .and_then(|count| count.as_u64())
+                .unwrap_or_default();
+            words.0.message_count(count, &[])
+        }
+        (Some(words), None) => words.0.message(),
+        (None, _) => String::new(),
+    };
     Ok(finish(filled(&words, &outputs), calls))
 }
 

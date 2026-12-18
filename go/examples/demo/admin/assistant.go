@@ -43,7 +43,10 @@ type script struct {
 		// Roles are those that may run the question and are offered it.
 		Roles []models.Role `json:"roles"`
 		Steps []struct {
-			Key   newsroom.Key `json:"key"`
+			Key newsroom.Key `json:"key"`
+			// Count is the {n/pointer} of the number whose plural form
+			// the words take.
+			Count string `json:"count"`
 			Calls []struct {
 				Tool  string         `json:"tool"`
 				Input jsontext.Value `json:"input"`
@@ -96,7 +99,7 @@ func (s *Scripted) StreamStep(ctx context.Context, request assistant.StepRequest
 		case read.taken < len(s.script.Questions[read.asked].Steps):
 			step := s.script.Questions[read.asked].Steps[read.taken]
 			if step.Key != "" {
-				text = fill(newsroom.Words.Message(ctx, step.Key), read.outputs)
+				text = fill(stepWords(ctx, step.Key, step.Count, read.outputs), read.outputs)
 			}
 			for i, call := range step.Calls {
 				arguments, err := resolve(ctx, call.Input, read.outputs)
@@ -253,6 +256,18 @@ func (s *Scripted) questionsOf(role models.Role) []newsroom.Key {
 	}
 
 	return keys
+}
+
+// stepWords are a step's words in the language of ctx, in the plural form of
+// the number at count when it names one.
+func stepWords(ctx context.Context, key newsroom.Key, count string, outputs []jsontext.Value) string {
+	if count == "" {
+		return newsroom.Words.Message(ctx, key)
+	}
+	number, _ := lookUp(count, outputs)
+	n, _ := number.(float64)
+
+	return newsroom.Words.MessageCount(ctx, key, int(n), nil)
 }
 
 // errorOf is a failed call's message, which its JSON holds, or its text.

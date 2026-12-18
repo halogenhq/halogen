@@ -80,7 +80,7 @@
                         "type": "string",
                         "pattern": "^[a-z][a-z_]*$"
                     },
-                    "description": "The roles that may do what the question asks, to whom an empty conversation offers it. None offers it to nobody."
+                    "description": "The roles to whom an empty conversation offers the question: those that may do what it asks, and its persona when the question shows that role a refusal. None offers it to nobody."
                 },
                 "steps": {
                     "type": "array",
@@ -124,6 +124,11 @@
                         "key": {
                             "$ref": "#/$defs/Key",
                             "description": "The closing words."
+                        },
+                        "count": {
+                            "type": "string",
+                            "pattern": "^\\{\\d+(/[^}]*)\\}$",
+                            "description": "The {n/pointer} of a number, which picks the words' plural form, as `key.one` and `key.other` in the catalog, and stands for `:count` in them."
                         }
                     }
                 }
