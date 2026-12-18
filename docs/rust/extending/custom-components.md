@@ -148,7 +148,7 @@ The tag takes one grid column and hides on View. `column_start` and `column_orde
 
 ## Keep a related value in your own tables
 
-A field can keep its value in rows outside the record's own, as a plugin's media collection, type of tags or reorder point does, with no column on the model. [Keep a product's reorder point](../plugins/build.md#keep-a-products-reorder-point) builds one for Shop's Stock alerts plugin.
+A field can keep its value in rows outside the record's own, with no column on the model, as a plugin's media collection, type of tags or reorder point does, or the abilities of a role that a checkbox list grants. [Keep a product's reorder point](../plugins/build.md#keep-a-products-reorder-point) builds one for Shop's Stock alerts plugin.
 
 Implement [`RelatedValue<M>`](https://docs.rs/halogen/latest/halogen/form/trait.RelatedValue.html) over the resource's model. Only `Value`, `load` and `save` have no default.
 
@@ -164,14 +164,14 @@ Implement [`RelatedValue<M>`](https://docs.rs/halogen/latest/halogen/form/trait.
 | `search` | `async fn(&self, &str, &Read) -> laravel::Result<Vec<(String, String)>>` | Returns the `(key, label)` pairs whose labels match the typed text, a page at a time. |
 | `labels` | `async fn(&self, &[String], &Read) -> laravel::Result<Vec<(String, String)>>` | Returns the labels of the keys that the form holds outside the page that it searched. |
 | `OPTIONS` | `bool`, `false` by default | Whether the value gives the options of a [`CheckboxList::related`](../forms/checkbox-list.md#checkboxlistrelated) for each record and request, which `options` answers. |
-| `options` | `async fn(&self, Option<&M>, &Offer<'_>) -> laravel::Result<RelatedOptions>` | Returns the options for the record that the page shows, `None` on create, to the user and in the locale of the `Offer`: under headings or without one, each disabled or not. |
+| `options` | `async fn(&self, Option<&M>, &Offer<'_>) -> laravel::Result<RelatedOptions>` | Returns the options for the record that the page shows, `None` on create, to the user and in the locale of the `Offer`: without a heading or under one, each disabled or not. |
 | `replicate` | `async fn(&self, &M, &M, &Save<'_>) -> laravel::Result<()>` | Gives the copy that a `ReplicateAction` made the source's value, in the copy's save, unless the action's `excluded_attributes` names the field. The copy goes without it by default. |
 | `IMPORTS` | `bool`, `false` by default | Whether an import's column may write the value, which `import` reads. |
 | `import` | `async fn(&self, &str, &Check<'_>) -> laravel::Result<Self::Value>` | Returns the value that an import's cell writes, which the save then checks and writes as any other. |
 
-`Read::locale` gives the request's locale, in which names show. `Offer` gives the field's name with `field()`, the user to whom the field shows its options with `user::<User>()` and the locale. `Check` and `Save` give the field's name with `field()`, the user who saves with `user::<User>()`, whether the save creates the record with `creates()` or `created()`, and the locale. `Save::on_rollback(future)` runs the future once the save's transaction has rolled back, as after a later field's error, so that the value removes what it wrote outside the database, such as a file on its disk. A save without a transaction never runs it. `Change::new(old, new)` takes what the activity log shows before and after the save, in what a reader recognizes, such as tags' names rather than their keys.
+Each call takes what it needs of the request. `Read::locale` gives the locale, in which names show. `Offer` gives the field's name with `field()`, the user whom the field shows its options to with `user::<User>()`, and the locale. `Check` and `Save` give the field's name with `field()`, the user who saves with `user::<User>()`, whether the save creates the record with `creates()` or `created()`, and the locale. `Save::on_rollback(future)` runs the future once the save's transaction has rolled back, as after a later field's error, so that the value removes what it wrote outside the database, such as a file on its disk. A save without a transaction never runs it. `Change::new(old, new)` takes what the activity log shows before and after the save, in what a reader recognizes, such as tags' names rather than their keys.
 
-An edit's `check` gets the record that the save writes. A save that checks a version or a form lock reads the record again with its row locked, and any other save, a precognitive one included, checks it as it first read it. A value that names its rows by their keys can be sent another record's, so `check` refuses an item that the record doesn't hold, such as another product's photo.
+An edit's `check` gets the record that the save writes. A save that checks a version or a form lock reads the record again with its row locked, and any other save, a precognitive one included, checks it as it first read it. A value that names its rows by their keys can be sent another record's, so `check` refuses an item that the record doesn't hold, such as another product's photo. A checkbox list's save first refuses what its options don't allow, before `check`.
 
 The edit page's version covers the value, so that a save from a page that another save overtook merges in the form. The version holds what `version` gives of the value. A value whose `load` gives what changes on each read, such as a signed URL that expires, versions what changes with its rows alone, such as their keys and their order. Otherwise each read would give another version, and a save a few seconds later would pass for one that another save overtook.
 
@@ -224,7 +224,7 @@ The boot refuses a field named like a column or a relation of the model:
 ProductResource's field `stock` keeps a related value in rows of its own under the name of a column or a relation of Product: name the field apart from them
 ```
 
-It also reports each string that `problems` returns, as ``ProductResource's field `reorder_below`: <problem>``. An [import](../resources/imports.md) can't write a value whose `IMPORTS` is `false`:
+It also reports each string that `problems` returns, as ``ProductResource's field `reorder_below`: <problem>``. `CheckboxList::related` panics over a value whose `OPTIONS` is `false`, which gives the list no options. An [import](../resources/imports.md) can't write a value whose `IMPORTS` is `false`:
 
 ```text
 the import writes `reorder_below`, a related value that a plugin keeps in rows of its own and reads from no file's text: leave the column out of the import

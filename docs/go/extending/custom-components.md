@@ -150,9 +150,9 @@ The tag takes one grid column and hides on View. `ColumnStart` and `ColumnOrder`
 
 ## Keep a related value in your own tables
 
-A field can keep its value in rows outside the record's own, as a plugin's media collection, type of tags or reorder point does, with no column on the model. [Keep a product's reorder point](../plugins/build.md#keep-a-products-reorder-point) builds one for Shop's Stock alerts plugin.
+A field can keep its value in rows outside the record's own, with no column on the model, as a plugin's media collection, type of tags or reorder point does, or the abilities of a role that a checkbox list grants. [Keep a product's reorder point](../plugins/build.md#keep-a-products-reorder-point) builds one for Shop's Stock alerts plugin.
 
-The model carries the value in a field that no column holds, tagged `db:"-"`, with a json name, as Shop's ``ReorderBelow *int `json:"reorder_below" db:"-"` ``. The json name is the value's key in the form's state, the input and the record's attributes. Implement [`form.RelatedValue[M, V]`](https://pkg.go.dev/halogenhq.dev/halogen/form#RelatedValue) over the resource's model `M` and the field's type `V`, and any of the interfaces beside it:
+The model carries the value in a field that no column holds, tagged `db:"-"`, with a json name, as Shop's ``ReorderBelow *int `json:"reorder_below" db:"-"` `` and ``TagSlugs []string `json:"tag_slugs,omitzero" db:"-"` ``. The json name is the value's key in the form's state, the input and the record's attributes. Implement [`form.RelatedValue[M, V]`](https://pkg.go.dev/halogenhq.dev/halogen/form#RelatedValue) over the resource's model `M` and the field's type `V`, and any of the interfaces beside it:
 
 | Method | Of | Signature and role |
 |---|---|---|
@@ -162,14 +162,14 @@ The model carries the value in a field that no column holds, tagged `db:"-"`, wi
 | `Version` | `form.RelatedVersioner[V]` | `func(value V) any`, what of the value versions the record's edit page, which a save compares with what it reads, as it encodes to JSON. A value without it versions the whole value |
 | `Search` | `form.RelatedSearcher` | `func(ctx context.Context, search string) ([]schema.SelectOption, error)`, the options whose labels match the typed text, a page at a time |
 | `Labels` | `form.RelatedSearcher` | `func(ctx context.Context, keys []string) ([]schema.SelectOption, error)`, the options of the keys that the form holds outside the page that it searched |
-| `Options` | `form.RelatedOptioner[M]` | `func(ctx context.Context, record *M) (schema.CheckboxListOptions, error)`, the options of a [`form.NewRelatedCheckboxList`](../forms/checkbox-list.md#checkboxlistrelated) for the record that the page shows, nil on create, to the user and in the locale of `ctx`: under headings or without one, with those that the user can't change |
+| `Options` | `form.RelatedOptioner[M]` | `func(ctx context.Context, record *M) (schema.CheckboxListOptions, error)`, the options of a [`form.NewRelatedCheckboxList`](../forms/checkbox-list.md#checkboxlistrelated) for the record that the page shows, nil on create, to the user and in the locale of `ctx`: without a heading or under one, with those that the user can't change |
 | `Problems` | The value, optionally | `func() []string`, what the value can't work with, such as a model whose key isn't an integer |
 | `Replicate` | `form.RelatedReplicator[M]` | `func(ctx context.Context, source, replica *M, save *form.Save) error`, which gives the copy that a `ReplicateAction` made the source's value, in the copy's save, unless the action's `ExcludedAttributes` names the field |
 | `Import` | `form.RelatedImporter[V]` | `func(ctx context.Context, cell string) (V, error)`, the value that an import's cell writes |
 
 `form.Check` holds `Field`, the field's name, and `Creates`, whether the save creates the record. `form.Save` holds `Field` and `Created`, whether the save created the record, and the context carries the user who saves to both.
 
-An edit's `Check` gets the record that the save writes. The save opens a transaction for the related value and reads the record again there with its row locked, while a precognitive request and an import's row check the record as they first read it. A value that names its rows by their keys can be sent another record's, so `Check` refuses an item that the record doesn't hold, such as another product's photo. A `*web.InputError` from `Check` names an item by its place, such as `photos.1`, as a repeater's errors do, and a precognitive request gets the errors of the fields that it asks about alone.
+An edit's `Check` gets the record that the save writes. The save opens a transaction for the related value and reads the record again there with its row locked, while a precognitive request and an import's row check the record as they first read it. A value that names its rows by their keys can be sent another record's, so `Check` refuses an item that the record doesn't hold, such as another product's photo. A `*web.InputError` from `Check` names an item by its place, such as `photos.1`, as a repeater's errors do, and a precognitive request gets the errors of the fields that it asks about alone. A checkbox list's save first refuses what its options don't allow, before `Check`.
 
 The edit page's version covers the value, so that a save from a page that another save overtook merges in the form. A save of the value moves the record's version column or `updated_at`, and a model without either versions by a hash of the record's values, which holds what `Version` gives of the value. A value whose `Load` gives what changes on each read, such as a signed URL that expires, versions what changes with its rows alone, such as their keys and their order. Otherwise each read would give another version, and a save a few seconds later would pass for one that another save overtook.
 
@@ -224,7 +224,7 @@ Implement `form.RelatedImporter` for a value that an [import](../resources/impor
 a related value's field of Product is a column: give it a field of its own that no column holds, tagged db:"-"
 ```
 
-It refuses a field that the model's JSON leaves out with `json:"-"` too, and returns each string that a `Problems` method reports, as `the reorder_below field: <problem>`. An [import](../resources/imports.md) can't write a value that doesn't implement `form.RelatedImporter`:
+It refuses a field that the model's JSON leaves out with `json:"-"` too, and returns each string that a `Problems` method reports, as `the reorder_below field: <problem>`. A `form.NewRelatedCheckboxList` over a value that isn't a `form.RelatedOptioner` has no options, and `Register` refuses it. An [import](../resources/imports.md) can't write a value that doesn't implement `form.RelatedImporter`:
 
 ```text
 its import writes reorder_below, a related value that a plugin keeps in rows of its own and reads from no file's text: leave the column out of the import
