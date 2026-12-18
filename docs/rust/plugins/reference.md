@@ -278,11 +278,13 @@ A fixed route answers before a resource's slug. Each handler authorizes its own 
 
 ## Asset modules
 
-A plugin's components come from its own modules, which `register` adds with `asset_module`. The panel loads the plugin's modules for its renderer, and the plugin's custom-element modules only when the plugin has no module for that renderer. One component can then ship as a React component and as a custom element under one name. Two loaded modules that list one name fail the boot. [Targets](../extending/asset-modules.md#targets) shows a plugin with both kinds.
+A plugin's components come from its own modules, which `register` adds with `asset_module`. The panel takes the plugin's modules for its renderer, and the plugin's custom-element modules only when the plugin has no module for that renderer. One component can then ship as a React component and as a custom element under one name. Two of the panel's modules that list one name fail the boot. [Targets](../extending/asset-modules.md#targets) shows a plugin with both kinds.
+
+A plugin's module that lists `components` or `pages` loads with the pages that show one of them, such as the forms that hold its field or the pages that its render hook names. The icons and editor extensions that such a module registers are there on those pages alone. Register them in a module of their own that lists no components or pages, which loads with every page. [Loading and versions](../extending/asset-modules.md#loading-and-versions) lists which pages load each module.
 
 ## Stylesheets
 
-`AssetModule::stylesheets` links a loaded module's CSS after the base stylesheet, and `Panel::stylesheet` links the panel's own files last. The page links each URL once.
+`AssetModule::stylesheets` links a module's CSS after the base stylesheet, on the pages that load the module, and `Panel::stylesheet` links the panel's own files last, on every page, so the application's rules win over the plugin's. A stylesheet that several modules list is linked once.
 
 The boot checks a local file, and the page loads it at its content's hash. A URL on another origin needs the policy's `style-src` to allow it, which the plugin adds with `content_security_policy(Directive::StyleSrc, [..])`. For utilities over the panel's tokens, [compile the plugin's stylesheet](../extending/asset-modules.md#styling-a-plugin) on `@halogenhq/core/plugin.css`.
 

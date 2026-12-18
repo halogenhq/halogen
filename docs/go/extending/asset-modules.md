@@ -11,7 +11,7 @@ prerequisites:
   - concepts/schema-and-renderers
 ---
 
-A `halogen.AssetModule` binds a browser entry, and the [custom components](custom-components.md) it registers, to the panel that serves it. The boot compares the components it lists with what the panel renders. The shared [asset-module contract](../../shared/asset-module-contract.md) defines the registry's loaders and what the browser runs.
+A `halogen.AssetModule` binds a browser entry, and the [custom components](custom-components.md) it registers, to the panel that serves it. The boot compares the components it lists with what the panel renders, and a plugin's module that lists them loads with the pages that show them. The shared [asset-module contract](../../shared/asset-module-contract.md) defines the registry's loaders and what the browser runs.
 
 ## Constructors and options
 
@@ -60,7 +60,7 @@ An application's module may leave out `Schema`, and when it states one, it equal
 
 An embedded module's stylesheets are paths in its files, and a public module's are paths of the public directory. The panel checks each as it starts and versions it by its content. The panel's own `Stylesheet` links a local file or a URL on another origin, which the policy's `style-src` must allow.
 
-The page links the stylesheets of the modules it loads after the panel's stylesheet, then the panel's own `Stylesheet`s, each URL once, however many modules list it. Cascade layers and specificity decide between their rules.
+A module's stylesheets load with it, on the pages that [load the module](#loading-and-versions). The page links the stylesheets of the modules that it loads after the panel's stylesheet and the theme presets, then the panel's own `Stylesheet`s, each URL once, however many modules list it. The renderer links the stylesheets of a module that a later page loads after the other modules', before the panel's own, so the application's rules still come last. Cascade layers and specificity decide between their rules.
 
 ## Styling a plugin
 
@@ -83,23 +83,23 @@ The output holds only the utilities that the plugin's files name. They sit in th
 
 ## Targets
 
-A renderer's value, such as `react.New()`, or its `halogen.RendererID`, targets its framework's components, and `halogen.CustomElements{}` works on any renderer. A panel loads your application's modules for its renderer and its custom-element modules, and an application's module for another renderer fails the boot.
+A renderer's value, such as `react.New()`, or its `halogen.RendererID`, targets its framework's components, and `halogen.CustomElements{}` works on any renderer. A panel takes your application's modules for its renderer and its custom-element modules, and an application's module for another renderer fails the boot.
 
-A plugin carries a module for each renderer it supports, and custom elements for the others. It names a renderer by its ID, so it imports no renderer's package. A panel loads the plugin's modules for its renderer, and the plugin's custom-element modules only when the plugin has no module for that renderer. One component can then ship both ways:
+A plugin carries a module for each renderer it supports, and custom elements for the others. It names a renderer by its ID, so it imports no renderer's package. A panel takes the plugin's modules for its renderer, and the plugin's custom-element modules only when the plugin has no module for that renderer. One component can then ship both ways:
 
 ::include[../../../go/examples/shop/docs/extending/asset-modules/targets/stock_alerts.go#extending/asset-modules/5]{meta='title="admin/plugins/stock_alerts.go"'}
 
-A React panel loads `react/stock-alerts.js` alone, and the browser registers `StockAlertsNotice` once. A panel of another renderer loads `stock-alerts.js` and its stylesheet. Once a plugin has a module for the panel's renderer, its components come from those modules: a component that they don't list fails the boot, even when its custom-element module lists it.
+A React panel loads `react/stock-alerts.js` alone, with the pages that show `StockAlertsNotice`, and the browser registers the notice once. A panel of another renderer loads `stock-alerts.js` and its stylesheet with those pages. Once a plugin has a module for the panel's renderer, its components come from those modules: a component that they don't list fails the boot, even when its custom-element module lists it.
 
 ## Manifests
 
-A component that no loaded module lists fails the boot, naming its owner:
+A component that none of the panel's modules lists fails the boot, naming its owner:
 
 ```text
 halogen: the admin panel's products resource renders the component StockStepper, which none of the panel's asset modules lists: register it in one, and list it, as in NewAssetModule(renderer, url).Components("StockStepper")
 ```
 
-Two modules that the page loads and that list one name fail the boot too, since the browser would register the name twice:
+Two of the panel's modules that list one name fail the boot too, since a page that loads both would register the name twice:
 
 ```text
 halogen: the admin panel's asset module /halogen/elements.js and asset module /build/more.js both list LoginHelp, which the page loads and would register twice: list it in one of them
@@ -117,6 +117,18 @@ The entry's manifest must also hold every chunk key that the entry reaches, and 
 
 ## Loading and versions
 
+The panel chooses its modules by their [targets](#targets), and each page loads the ones that it needs:
+
+| Module | Loads with |
+|---|---|
+| The application's | Every page of the panel's layout |
+| A plugin's that lists `Components` or `Pages` | A page that shows one of them: its custom page, a custom field, column, entry, filter, layout or widget of its props, or the component of a render hook that it shows |
+| A plugin's that lists neither | Every page of the panel's layout |
+
+A plugin's module that lists components or pages brings its icons and editor extensions to those pages alone. Register a plugin's icons and editor extensions in a module of their own, with no `Components` and no `Pages`, which loads with every page.
+
+The first page preloads the modules that it needs and links their stylesheets. Its import map maps the chunks of every embedded module, since a later page may load any of them. The renderer loads each page's modules before it shows the page, so a plugin's component paints with it. A component that a partial reload or a deferred prop brings waits for its module behind its placeholder.
+
 The page loads a module at its content hash and preloads the chunks that its entry imports statically. The chunks that it loads with `import()` load on first use. Vite names each chunk by its content's hash, and a change to a chunk renames it and every chunk that imports it.
 
 | Module | Entry | Chunks |
@@ -129,7 +141,7 @@ The panel serves the files of a public module itself: the entry, the chunks that
 
 A module without a manifest is one file to the panel. The hand-written Stock Alerts entry loads `stock-alerts-notice.js` with `import()`, at the notice's plain URL, which the vendor route revalidates by its ETag. A change to the notice alone leaves the module's version, and the pages that browsers have open, as they were, while the next load fetches the new file. Build a module with Vite to version every file it loads.
 
-Only the modules that the panel loads join its page. A hash of each one's entry and manifest joins the Inertia asset version, so a deploy that changes any chunk makes Inertia reload the page on the next visit. The panel reads the files as it starts. With `APP_DEBUG`, it reads a public module's entry and stylesheets again for each page, so reload the page to see a rebuilt one, and restart the application after a build that renames its chunks. The renderer loads the modules' registrations before it resolves the page.
+Every module that the panel chooses joins the Inertia asset version, whichever pages load it. A hash of each one's entry and manifest joins it, so a deploy that changes any chunk makes Inertia reload the page on the next visit. The panel reads the files as it starts. With `APP_DEBUG`, it reads a public module's entry and stylesheets again for each page, so reload the page to see a rebuilt one, and restart the application after a build that renames its chunks.
 
 ## Building a module
 
@@ -143,7 +155,7 @@ The build empties `public/build/halogen-extensions/`, a directory of its own, an
 
 ## Testing
 
-`halogentest.AssertPanelBoots` checks the configured panel's targets, the modules it loads, their manifests, chunks and schema versions. `halogentest.AssertPluginConforms` runs the same checks for a plugin on the panel that the test builds, so run it with each renderer the plugin has a module for. Start the application to check the public files and their Vite manifests. Validate a component's props against its JSON Schema with `halogentest.AssertCustomProps`, and run the browser's loaders through the frontend's conformance suite. A manifest alone doesn't prove what the component does.
+`halogentest.AssertPanelBoots` checks the configured panel's targets, the modules it chooses, their manifests, chunks and schema versions. `halogentest.AssertPluginConforms` runs the same checks for a plugin on the panel that the test builds, so run it with each renderer the plugin has a module for. Start the application to check the public files and their Vite manifests. Validate a component's props against its JSON Schema with `halogentest.AssertCustomProps`, and run the browser's loaders through the frontend's conformance suite. A manifest alone doesn't prove what the component does.
 
 ## See also
 
