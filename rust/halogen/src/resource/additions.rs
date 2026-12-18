@@ -749,6 +749,10 @@ impl<U: Send + Sync + 'static> ResourceSchema<U> for Added<U> {
         self.inner.schema().form_fields()
     }
 
+    fn translatable_names(&self) -> Vec<&'static str> {
+        self.inner.schema().translatable_names()
+    }
+
     fn form_actions(&self) -> Vec<&FormActionEntry> {
         self.inner.schema().form_actions()
     }

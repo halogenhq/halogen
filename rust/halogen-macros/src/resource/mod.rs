@@ -70,7 +70,6 @@ use self::lenses::Lenses;
 use self::lifecycle::{AfterSave, Lifecycle};
 use self::links::links;
 use self::navigation::Navigation;
-pub(crate) use self::page_methods::two_headings;
 use self::page_methods::{page_heading, record_titles};
 use self::projection::Projection;
 use self::records::{RecordWrites, delete_record_write, record_writes};

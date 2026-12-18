@@ -19,6 +19,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::admin::actions::{ChangeRole, DownloadFeeStatement, RegenerateApiToken, ResetMultiFactorAuthentication};
 use crate::admin::navigation::Desk;
+use crate::admin::newsroom::Newsroom;
 use crate::admin::pages::{AccessPage, ContactDetailsPage};
 use crate::admin::relation_managers::{BeatsRelationManager, PostsRelationManager, ReviewsRelationManager};
 use crate::invitations;
@@ -88,9 +89,9 @@ pub struct StaffInput {
     without_tenant_scope,
     input = StaffInput,
     slug = "staff",
-    model_label = "staff member",
-    plural_model_label = "staff",
-    navigation_label = "Staff",
+    model_label = Newsroom::StaffModel,
+    plural_model_label = Newsroom::StaffPlural,
+    navigation_label = Newsroom::StaffNavigation,
     navigation_icon = Icon::Users,
     navigation_group = Desk::Administration,
     record_title_attribute = User::name,
@@ -275,7 +276,6 @@ impl halogen::ResourceHooks for StaffResource {
                     .tooltip("Counted from the content of their posts")
                     .toggleable(),
             ))
-            .column_borders()
             .filters((
                 TernaryFilter::new(User::email_verified_at)
                     .name("verified")

@@ -162,8 +162,8 @@ pub mod name_individual_records {
 
 pub mod word_page_headings {
     //#region resources/labels-and-urls/6
-    use halogen::ResourcePage;
-    use halogen::form::{Form, TextInput};
+    use halogen::RecordLessPage;
+    use halogen::form::{Form, Operation, TextInput};
     use halogen::schema::PageHeading;
     use halogen::table::{Table, TextColumn};
 
@@ -175,20 +175,33 @@ pub mod word_page_headings {
         record_title_attribute = Order::number
     )]
     impl halogen::ResourceHooks for OrderResource {
-        /// The list says when the team ships, and a shipped order's edit page says it has
-        /// left.
-        async fn record_heading(
-            page: ResourcePage<'_, Order>,
+        /// The list says when the team ships.
+        async fn page_heading(
+            page: RecordLessPage,
             _user: &User,
             _: &(),
         ) -> laravel::Result<PageHeading> {
             Ok(match page {
-                ResourcePage::Index => PageHeading {
+                RecordLessPage::Index => PageHeading {
                     subheading: Some("Paid orders ship within two working days.".into()),
                     ..PageHeading::default()
                 },
-                ResourcePage::Edit(order) if order.status == OrderStatus::Shipped => PageHeading {
-                    subheading: Some("This order has shipped: a change reaches the customer's receipt only.".into()),
+                RecordLessPage::Create => PageHeading::default(),
+            })
+        }
+
+        /// A shipped order's edit page says it has left.
+        async fn record_heading(
+            operation: Operation,
+            order: &Order,
+            _user: &User,
+            _: &(),
+        ) -> laravel::Result<PageHeading> {
+            Ok(match operation {
+                Operation::Edit if order.status == OrderStatus::Shipped => PageHeading {
+                    subheading: Some(
+                        "This order has shipped: a change reaches the customer's receipt only.".into(),
+                    ),
                     ..PageHeading::default()
                 },
                 _ => PageHeading::default(),

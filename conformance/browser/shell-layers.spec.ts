@@ -146,11 +146,11 @@ test('the shell, avatars, banner and action bar', async ({ page, renderer }) => 
     await page.unroute(new RegExp(`/vendor/halogen-${renderer}/app\\.js`));
 
     await page.goto('/admin/forge/venues/1/edit');
-    const avatar = page.getByRole('button', { name: /^Linh Tran/ }).getByRole('img');
-    if (await avatar.isVisible())
-        expect(await avatar.evaluate((image) => getComputedStyle(image.parentElement!, '::after').borderRadius)).toBe(
-            await avatar.evaluate((image) => getComputedStyle(image.parentElement!).borderRadius),
-        );
+    // The avatar is decorative, so Linh Tran's initials find it, and their parent is its root.
+    const avatar = page.getByRole('button', { name: /^Linh Tran/ }).getByText('LT', { exact: true });
+    expect(await avatar.evaluate((initials) => getComputedStyle(initials.parentElement!, '::after').borderRadius)).toBe(
+        await avatar.evaluate((initials) => getComputedStyle(initials.parentElement!).borderRadius),
+    );
     const tone = await page
         .getByRole('button', { name: 'Save changes' })
         .evaluate((button) => getComputedStyle(button.parentElement!).backgroundColor);

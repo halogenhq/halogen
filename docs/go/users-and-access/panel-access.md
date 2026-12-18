@@ -37,7 +37,7 @@ Return `auth.Deny` with a message when a refusal needs one:
 
 ::include[../../../go/examples/shop/docs/users-and-access/panel-access/reason/admin.go#users-and-access/panel-access/3]{meta='title="policies/admin.go"'}
 
-`auth.Allow` turns a condition into `nil` or a denial with the default message, **This action is unauthorized.** `auth.DenyWithStatus` refuses with another status and `auth.DenyAsNotFound` with `404`. The message reaches a signed-in user whom a protected request refuses; at login, a refusal reads as the credential error. Each resource's policy still runs after panel admission; admission doesn't allow every operation.
+`auth.Allow` turns a condition into `nil` or a denial with the default message, **This action is unauthorized.** `auth.DenyWithStatus` refuses with another status and `auth.DenyAsNotFound` with `404`. A signed-in user whom a protected request refuses reads the denial's own message, or for the default one the catalog's `errors.descriptions.forbidden`; at login, a refusal reads as the credential error. Each resource's policy still runs after panel admission; admission doesn't allow every operation.
 
 ## Keep development admission explicit
 

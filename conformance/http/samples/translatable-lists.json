@@ -1,0 +1,217 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "The product list and View page show a summary in the content locale that `?locale=` names: a value that the driver fell back to English for carries its locale, a sort orders by the shown locale's value with the products without one last, a search looks in the shown locale and the fallback with `%` and `_` taken as letters, and the filter of the summaries not translated into a locale keeps those without a value in it.",
+    "persona": "admin",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/products/create" },
+            "response": { "status": 200, "component": "Halogen/Resources/Create" }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/products",
+                "inertia": true,
+                "from": "/admin/products/create",
+                "json": {
+                    "name": "Bamboo Cutting Board",
+                    "slug": "bamboo-cutting-board",
+                    "sku": "KIT-2004",
+                    "price": "35.00",
+                    "category_id": 8,
+                    "summary": { "en": "Kitchen board of end grain bamboo", "vi": "Thớt tre bếp" }
+                }
+            },
+            "response": { "status": 302, "redirect": "/admin/products/bamboo-cutting-board/edit" }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/products",
+                "inertia": true,
+                "from": "/admin/products/create",
+                "json": {
+                    "name": "Linen Tea Towel",
+                    "slug": "linen-tea-towel",
+                    "sku": "KIT-2005",
+                    "price": "12.00",
+                    "category_id": 8,
+                    "summary": { "en": "Kitchen towel of 100% linen" }
+                }
+            },
+            "response": { "status": 302, "redirect": "/admin/products/linen-tea-towel/edit" }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/products",
+                "query": { "locale": "vi", "search": "kitchen", "sort": "summary" }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "resource": {
+                        "table": {
+                            "locales": {
+                                "available": [
+                                    { "code": "en", "label": "English" },
+                                    { "code": "vi", "label": "Vietnamese" }
+                                ],
+                                "active": "en"
+                            },
+                            "$etc": true
+                        },
+                        "$etc": true
+                    },
+                    "query": { "locale": "vi", "$etc": true },
+                    "records": {
+                        "data": [
+                            { "slug": "bamboo-cutting-board", "summary": "Thớt tre bếp", "$etc": true },
+                            {
+                                "slug": "linen-tea-towel",
+                                "summary": "Kitchen towel of 100% linen",
+                                "$locales": { "summary": "en" },
+                                "$etc": true
+                            }
+                        ],
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/products",
+                "query": { "locale": "en", "search": "kitchen", "sort": "-summary" }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "query": { "locale": "en", "$etc": true },
+                    "records": {
+                        "data": [
+                            { "slug": "linen-tea-towel", "summary": "Kitchen towel of 100% linen", "$etc": true },
+                            { "slug": "bamboo-cutting-board", "summary": "Kitchen board of end grain bamboo", "$etc": true }
+                        ],
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/products",
+                "query": { "locale": "vi", "search": "kitchen", "sort": "-summary" }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "records": {
+                        "data": [
+                            { "slug": "bamboo-cutting-board", "$etc": true },
+                            { "slug": "linen-tea-towel", "$etc": true }
+                        ],
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/products", "query": { "locale": "vi", "search": "tre" } },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "records": { "data": [{ "slug": "bamboo-cutting-board", "$etc": true }], "$etc": true },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/products", "query": { "locale": "en", "search": "tre" } },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": { "records": { "data": [], "$etc": true }, "$etc": true }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/products", "query": { "locale": "en", "search": "%" } },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "records": { "data": [{ "slug": "linen-tea-towel", "$etc": true }], "$etc": true },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/products", "query": { "locale": "en", "search": "_" } },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": { "records": { "data": [], "$etc": true }, "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/products",
+                "query": { "locale": "vi", "search": "kitchen", "filter[summary]": "vi" }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "records": { "data": [{ "slug": "linen-tea-towel", "$etc": true }], "$etc": true },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/products/linen-tea-towel", "query": { "locale": "vi" } },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/View",
+                "props": {
+                    "resource": {
+                        "infolist": {
+                            "locales": {
+                                "available": [
+                                    { "code": "en", "label": "English" },
+                                    { "code": "vi", "label": "Vietnamese" }
+                                ],
+                                "active": "en"
+                            },
+                            "$etc": true
+                        },
+                        "$etc": true
+                    },
+                    "record": {
+                        "summary": "Kitchen towel of 100% linen",
+                        "$locales": { "summary": "en" },
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/products/bamboo-cutting-board", "query": { "locale": "vi" } },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/View",
+                "props": { "record": { "summary": "Thớt tre bếp", "$etc": true }, "$etc": true }
+            }
+        }
+    ]
+}

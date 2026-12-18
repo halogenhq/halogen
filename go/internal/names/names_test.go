@@ -87,9 +87,14 @@ func TestOnlyKebabCaseIsKebab(t *testing.T) {
 }
 
 func TestAPanelKeepsItsOwnSegments(t *testing.T) {
-	for segment, want := range map[string]bool{"new": true, "Logout": true, "activity": true, "api": true, "manifest.webmanifest": true, "posts": false} {
+	for segment, want := range map[string]bool{"Logout": true, "api": true, "uploads": true, "new": false, "login": false, "activity": false, "manifest.webmanifest": false, "posts": false} {
 		if got := IsReserved(segment); got != want {
 			t.Errorf("IsReserved(%q) = %v", segment, got)
+		}
+	}
+	for segment, want := range map[string]bool{"New": true, "login": true, "manifest.webmanifest": true, "logout": true, "activity": false, "anvil": false} {
+		if got := IsReservedTenantSlug(segment); got != want {
+			t.Errorf("IsReservedTenantSlug(%q) = %v", segment, got)
 		}
 	}
 	if !IsRecordSegment("edit") || !IsRecordSegment("expansion") || IsRecordSegment("comments") {

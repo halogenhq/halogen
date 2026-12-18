@@ -164,3 +164,10 @@ func TestAnEditorsAgentListsTheImagesAndAWritersIsRefused(t *testing.T) {
 	// A writer's client is refused as the writer is.
 	agentOf(t, client, models.RoleAuthor).Tool("list-records", map[string]any{"resource": "media"}).AssertToolError("forbidden")
 }
+
+func TestThePhotoDeskWeighsAnImageInKilobytes(t *testing.T) {
+	client := tests.New(t)
+	tests.As(t, client, models.RoleEditor).Get("/admin/forge/media").AssertOK().
+		AssertProp("resource.table.columns.1.name", "size").
+		AssertProp("resource.table.columns.1.numeric.divideBy", 1000)
+}

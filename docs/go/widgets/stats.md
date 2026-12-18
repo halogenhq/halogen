@@ -229,7 +229,7 @@ the locale of the Revenue stat: "vi_VN" isn't a BCP 47 language tag, such as "vi
 
 ### Colors
 
-`Color` colors the description and the sparkline together. `DescriptionColor` and `ChartColor` set each apart. A comparison keeps the color of its direction.
+`Color` colors the description and the sparkline together. `DescriptionColor` and `ChartColor` set each apart. A comparison keeps the color of its direction, and so does the sparkline of a compared figure unless `ChartColor` sets one.
 
 ::include[../../../go/examples/shop/docs/widgets/stats/widgets/stats.go#widgets/stats/13]{meta='title="admin/widgets/stats.go"'}
 

@@ -10,7 +10,7 @@ use crate::ai::AiAccess;
 use crate::api::ApiAccess;
 use crate::entries::Infolist;
 use crate::export::ExportAction;
-use crate::form::{Form, FormData, Rules};
+use crate::form::{Form, FormData, Operation, Rules};
 use crate::i18n::Label;
 use crate::import::ImportAction;
 use crate::navigation::Badge;
@@ -203,14 +203,17 @@ pub trait ResourceHooks: ModelResource + Sized {
         async { Ok(PageHeading::default()) }
     }
 
-    /// The heading of each of the resource's pages, the edit and View pages with their record, in
-    /// place of `page_heading`: a resource writes one of the two.
+    /// The heading of `record`'s edit page, for [`Operation::Edit`], or View page, for
+    /// [`Operation::View`], for `user`, under the registration's `configuration`, beside
+    /// `page_heading`, which words the list and the create page. The resource's labels and the
+    /// record's title by default.
     fn record_heading(
-        page: ResourcePage<'_, Self::Model>,
+        operation: Operation,
+        record: &Self::Model,
         user: &Self::User,
         configuration: &Self::Configuration,
     ) -> impl Future<Output = laravel::Result<PageHeading>> + Send {
-        let _ = (page, user, configuration);
+        let _ = (operation, record, user, configuration);
         async { Ok(PageHeading::default()) }
     }
 
@@ -766,13 +769,15 @@ pub trait StoreHooks: StoreResource {
         async { Ok(PageHeading::default()) }
     }
 
-    /// The heading of each of the resource's pages, the edit and View pages with their record, in
-    /// place of `page_heading`: a resource writes one of the two.
+    /// The heading of `record`'s edit page, for [`Operation::Edit`], or View page, for
+    /// [`Operation::View`], for `user`, beside `page_heading`, which words the list and the create
+    /// page. The resource's labels and the record's title by default.
     fn record_heading(
-        page: ResourcePage<'_, Self::Model>,
+        operation: Operation,
+        record: &Self::Model,
         user: &Self::User,
     ) -> impl Future<Output = laravel::Result<PageHeading>> + Send {
-        let _ = (page, user);
+        let _ = (operation, record, user);
         async { Ok(PageHeading::default()) }
     }
 

@@ -153,6 +153,29 @@ describe('createListSession', () => {
         expect(remembered(), "its page's address holds it").toBe('');
     });
 
+    it("shows a list's records in another content locale, and an embedded table's in its page's", () => {
+        const locales = {
+            active: 'en',
+            available: [
+                { code: 'en', label: 'English' },
+                { code: 'vi', label: 'Vietnamese' },
+            ],
+        };
+        const { session } = list({ resource: tableOf({ locales }), query: { ...query, locale: 'en' } });
+        session.showLocale('vi');
+        expect(asked()[1]).toEqual({ locale: 'vi', per_page: 10 });
+
+        window.history.replaceState(null, '', '/admin/posts/7/edit?locale=vi');
+        const embedded = list({
+            resource: tableOf({ locales }),
+            query: { ...query, locale: 'vi' },
+            embedded: { namespace: 'comments', prop: 'relationManager:comments' },
+        });
+        embedded.session.sort('title');
+        expect(asked()[0]).toBe('/admin/posts/7/edit?locale=vi');
+        expect(asked()[1]).toEqual({ 'comments[sort]': 'title', 'comments[per_page]': 10 });
+    });
+
     it('hands each change to what opened the table, when that loads it', () => {
         const load = vi.fn();
         const { session } = list({ embedded: { namespace: 'select', prop: '' }, load });

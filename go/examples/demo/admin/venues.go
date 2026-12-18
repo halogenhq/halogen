@@ -21,6 +21,9 @@ import (
 // night. It leads to meetups, the resource of the nights held around one.
 func Venues(meetups *Resource[models.Meetup]) *Resource[models.Venue] {
 	return panels.NewResource[models.Venue]().
+		ModelLabel(newsroomCatalog.Label("venues.model")).
+		PluralModelLabel(newsroomCatalog.Label("venues.plural")).
+		NavigationLabel(newsroomCatalog.Label("venues.navigation")).
 		WithoutTenantScope().
 		GloballySearchableAttributes(func(p *models.Venue) []any { return []any{&p.Name, &p.City} }).
 		RecordTitleAttribute(func(v *models.Venue) *string { return &v.Name }).
@@ -156,8 +159,9 @@ func venueForm(v *models.Venue) *form.Form {
 	return form.New(
 		form.NewTextInput(&v.Name).Required().MaxLength(255),
 		form.NewTextInput(&v.Capacity).Required().MinValue(1).Suffix("seats"),
-		form.NewFieldset("Address").Columns(2).ColumnSpanFull().Schema(
-			form.NewTextInput(&v.Address).Required().MaxLength(255).ColumnSpanFull(),
+		// A heading over the address rather than a second box in the form's card.
+		form.NewFieldset("Address").WithoutBorder().Columns(2).ColumnSpanFull().Schema(
+			form.NewTextInput(&v.Address).Label("Street").Required().MaxLength(255).ColumnSpanFull(),
 			// Read together on an envelope, so they share one control: the
 			// postcode, then the city.
 			form.NewFusedGroup("Postal code and city").Columns(3).Schema(

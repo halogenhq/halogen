@@ -434,28 +434,34 @@
                                     "$etc": true
                                 },
                                 {
-                                    "name": "user__name",
-                                    "component": "TextEntry",
-                                    "$etc": true
-                                },
-                                {
-                                    "name": "stage",
-                                    "component": "TextEntry",
-                                    "$etc": true
-                                },
-                                {
-                                    "name": "tags__handle",
-                                    "component": "TextEntry",
-                                    "$etc": true
-                                },
-                                {
-                                    "name": "published",
-                                    "component": "IconEntry",
-                                    "$etc": true
-                                },
-                                {
-                                    "name": "visibility",
-                                    "component": "IconEntry",
+                                    "component": "Grid",
+                                    "children": [
+                                        {
+                                            "name": "user__name",
+                                            "component": "TextEntry",
+                                            "$etc": true
+                                        },
+                                        {
+                                            "name": "stage",
+                                            "component": "TextEntry",
+                                            "$etc": true
+                                        },
+                                        {
+                                            "name": "tags__handle",
+                                            "component": "TextEntry",
+                                            "$etc": true
+                                        },
+                                        {
+                                            "name": "published",
+                                            "component": "IconEntry",
+                                            "$etc": true
+                                        },
+                                        {
+                                            "name": "visibility",
+                                            "component": "IconEntry",
+                                            "$etc": true
+                                        }
+                                    ],
                                     "$etc": true
                                 },
                                 {
@@ -474,18 +480,24 @@
                                     "$etc": true
                                 },
                                 {
-                                    "name": "seo_title",
-                                    "component": "TextEntry",
-                                    "$etc": true
-                                },
-                                {
-                                    "name": "slug",
-                                    "component": "TextEntry",
-                                    "$etc": true
-                                },
-                                {
-                                    "name": "canonical_url",
-                                    "component": "TextEntry",
+                                    "component": "Grid",
+                                    "children": [
+                                        {
+                                            "name": "seo_title",
+                                            "component": "TextEntry",
+                                            "$etc": true
+                                        },
+                                        {
+                                            "name": "slug",
+                                            "component": "TextEntry",
+                                            "$etc": true
+                                        },
+                                        {
+                                            "name": "canonical_url",
+                                            "component": "TextEntry",
+                                            "$etc": true
+                                        }
+                                    ],
                                     "$etc": true
                                 },
                                 {

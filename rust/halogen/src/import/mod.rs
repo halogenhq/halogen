@@ -54,7 +54,7 @@ use crate::broadcast::gathered;
 use crate::dialog_options::{FromOptions, Options, OptionsForm};
 use crate::events::ImportEnd;
 use crate::export::{self, file_path, owner, work_directory};
-use crate::form::{FormComponent, FormSpec, FormValue, IntoComponents, disk};
+use crate::form::{Field, FormComponent, FormSpec, FormValue, IntoComponents, disk, translatable};
 use crate::i18n::Label;
 use crate::panel::AnyPanel;
 use crate::relation_manager::{Managed, reach};
@@ -465,27 +465,42 @@ impl Importer {
     }
 
     /// The import's schema, whose columns are labelled as their form fields unless they set a label.
+    /// A translatable field's column is one for each of the panel's content locales, as `summary_vi`
+    /// labelled "Summary (Vietnamese)", whose cells the row writes as the field's map. Its mapping is
+    /// required in the first locale alone, which `required` asks for.
     pub fn to_schema(&self, form: &FormSpec) -> schema::Importer {
-        schema::Importer {
-            columns: self
-                .columns
-                .iter()
-                .map(|column| schema::ImportColumn {
+        let locales = translatable::current()
+            .map(|locales| locales.available)
+            .unwrap_or_default();
+        let mut columns = Vec::new();
+        for column in &self.columns {
+            let field = form.fields().find(|field| field.name() == column.name);
+            let label = column.label.as_ref().map_or_else(
+                || field.map_or_else(|| column.name.into(), |field| field.label()),
+                Label::text,
+            );
+            if !field.is_some_and(Field::is_translatable) {
+                columns.push(schema::ImportColumn {
                     name: column.name.into(),
-                    label: column.label.as_ref().map_or_else(
-                        || {
-                            form.fields()
-                                .find(|field| field.name() == column.name)
-                                .map(|field| field.label())
-                                .unwrap_or_else(|| column.name.into())
-                        },
-                        Label::text,
-                    ),
+                    label,
                     required_mapping: column.required_mapping,
                     guesses: column.guesses.clone(),
                     example: column.example.clone(),
-                })
-                .collect(),
+                });
+                continue;
+            }
+            for (index, locale) in locales.iter().enumerate() {
+                columns.push(schema::ImportColumn {
+                    name: format!("{}_{}", column.name, locale.code),
+                    label: format!("{label} ({})", locale.label),
+                    required_mapping: column.required_mapping && index == 0,
+                    guesses: Vec::new(),
+                    example: column.example.clone().filter(|_| index == 0),
+                });
+            }
+        }
+        schema::Importer {
+            columns,
             max_rows: self.max_rows,
             header_offset: self.header_offset as u64,
             options: self.options_form().map(|options| options.form().to_schema().components),
@@ -560,7 +575,7 @@ impl Importer {
 
     pub(crate) fn example_csv(&self, labels: &schema::Importer) -> String {
         let header = labels.columns.iter().map(|column| (column.label.as_str().into(), true));
-        let examples = self
+        let examples = labels
             .columns
             .iter()
             .map(|column| (column.example.as_deref().unwrap_or("").into(), true));
@@ -581,8 +596,19 @@ impl Importer {
         self.columns.iter().find(|column| column.name == name)
     }
 
+    // The column that `name` maps, and the content locale that it names after the column's, as `summary_vi`.
+    fn column_of<'a>(&self, name: &'a str) -> Option<(&Column, Option<&'a str>)> {
+        if let Some(column) = self.column(name) {
+            return Some((column, None));
+        }
+        self.columns.iter().find_map(|column| {
+            let locale = name.strip_prefix(column.name)?.strip_prefix('_')?;
+            Some((column, Some(locale)))
+        })
+    }
+
     fn sensitive_cells(&self, mapping: &[(String, usize)]) -> Vec<usize> {
-        let is_sensitive = |name: &str| self.column(name).is_some_and(|column| column.is_sensitive);
+        let is_sensitive = |name: &str| self.column_of(name).is_some_and(|(column, _)| column.is_sensitive);
         mapping
             .iter()
             .filter(|(name, _)| is_sensitive(name))
@@ -590,32 +616,37 @@ impl Importer {
             .collect()
     }
 
+    // Each of `labels`' columns, the import's schema, reads the header that the mapping names, or else the first that is
+    // its name, one of its guesses or its label.
     pub(crate) fn map(
         &self,
         headers: &[String],
         mapping: &Map<String, Value>,
         labels: &schema::Importer,
-    ) -> Result<Vec<(String, usize)>, Vec<&'static str>> {
+    ) -> Result<Vec<(String, usize)>, Vec<String>> {
         let position = |header: &str| headers.iter().position(|candidate| candidate.trim() == header.trim());
-        let guess = |column: &Column| {
-            let label = labels.columns.iter().find(|label| label.name == column.name);
+        let guess = |column: &schema::ImportColumn| {
+            let guesses = [&column.name, &column.label].into_iter().chain(&column.guesses);
             headers.iter().position(|header| {
                 let header = header.trim();
-                column.guesses().any(|guess| header.eq_ignore_ascii_case(guess.trim()))
-                    || label.is_some_and(|label| header.eq_ignore_ascii_case(label.label.trim()))
+                guesses.clone().any(|guess| header.eq_ignore_ascii_case(guess.trim()))
             })
         };
         let mut mapped = Vec::new();
         let mut missing = Vec::new();
-        for column in &self.columns {
-            let index = match mapping.get(column.name) {
+        for column in labels
+            .columns
+            .iter()
+            .filter(|column| self.column_of(&column.name).is_some())
+        {
+            let index = match mapping.get(&column.name) {
                 Some(Value::String(header)) if !header.trim().is_empty() => position(header),
                 Some(_) => None,
                 None => guess(column),
             };
             match index {
-                Some(index) => mapped.push((column.name.to_owned(), index)),
-                None if column.required_mapping => missing.push(column.name),
+                Some(index) => mapped.push((column.name.clone(), index)),
+                None if column.required_mapping => missing.push(column.name.clone()),
                 None => {}
             }
         }
@@ -999,10 +1030,22 @@ pub(crate) async fn write_row<U: PanelUser>(
     let mut input = Map::new();
     let fields = resource.schema().form_fields();
     for (name, index) in row.mapping {
-        let column = importer
-            .column(name)
+        let (column, locale) = importer
+            .column_of(name)
             .ok_or_else(|| laravel::Error::msg(format!("the import has no `{name}` column")))?;
         let cell = row.cells.get(*index).map_or("", String::as_str);
+        // A translatable field's locales gather into its map, which the form's write takes as an edit's: the locales
+        // that the file leaves out keep their values.
+        if let Some(locale) = locale {
+            let value = column.text(cell, row.options);
+            if value.is_null() && column.ignores_blank_state {
+                continue;
+            }
+            if let Value::Object(locales) = input.entry(column.name).or_insert_with(|| Value::Object(Map::new())) {
+                locales.insert(locale.to_owned(), value);
+            }
+            continue;
+        }
         // A plugin's related value reads its own cell, as its field takes it.
         let kept = fields
             .iter()
@@ -1124,8 +1167,73 @@ mod tests {
         assert_eq!(importer.map(&file, &mapping, &labels), Ok(vec![("title".into(), 1)]));
         assert_eq!(
             importer.map(&headers(&["Reads"]), &Map::new(), &labels),
-            Err(vec!["title"])
+            Err(vec!["title".to_owned()])
         );
+    }
+
+    fn application() -> laravel::Application {
+        laravel::Application::configure()
+            .for_testing(env!("CARGO_MANIFEST_DIR"))
+            .create()
+    }
+
+    // The content locales are the request's, which the panel's middleware gives it.
+    #[laravel::test(app = application)]
+    async fn a_translatable_column_reads_a_column_of_the_file_for_each_content_locale(_app: laravel::Application) {
+        let locales = [("en", "English"), ("vi", "Vietnamese")].map(|(code, label)| translatable::ContentLocaleSpec {
+            code: code.into(),
+            label: label.into(),
+        });
+        translatable::share(&locales, None, None).await;
+        let form = Form::<Post>::new().components((
+            TextInput::new(Post::TITLE),
+            TextInput::new(Post::HEADLINE).translatable(),
+        ));
+        let action = ImportAction::<Post>::new().columns([
+            ImportColumn::new(Post::TITLE),
+            ImportColumn::new(Post::HEADLINE)
+                .required_mapping()
+                .example("Soft linen"),
+        ]);
+        let labels = action.importer().to_schema(&form.spec);
+        let shown: Vec<(&str, &str, bool, Option<&str>)> = labels
+            .columns
+            .iter()
+            .map(|column| {
+                let example = column.example.as_deref();
+                (
+                    column.name.as_str(),
+                    column.label.as_str(),
+                    column.required_mapping,
+                    example,
+                )
+            })
+            .collect();
+        assert_eq!(
+            shown,
+            [
+                ("title", "Title", false, None),
+                ("headline_en", "Headline (English)", true, Some("Soft linen")),
+                ("headline_vi", "Headline (Vietnamese)", false, None),
+            ]
+        );
+        let file = headers(&["Title", "Headline (Vietnamese)", "headline_en"]);
+        let mapped = action.importer().map(&file, &Map::new(), &labels);
+        assert_eq!(
+            mapped,
+            Ok(vec![
+                ("title".into(), 0),
+                ("headline_en".into(), 2),
+                ("headline_vi".into(), 1)
+            ])
+        );
+        assert_eq!(
+            action.importer().map(&headers(&["Title"]), &Map::new(), &labels),
+            Err(vec!["headline_en".to_owned()])
+        );
+        let (column, locale) = action.importer().column_of("headline_vi").unwrap();
+        assert_eq!((column.name, locale), ("headline", Some("vi")));
+        assert_eq!(column.text("  Vải lanh ", None), json!("Vải lanh"));
     }
 
     #[test]

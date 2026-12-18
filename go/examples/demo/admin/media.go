@@ -22,9 +22,9 @@ import (
 func Media() *halogen.StoreResource[stores.MediaFile, models.User] {
 	return halogen.NewStoreResource(stores.MediaStore{}, func(f *stores.MediaFile) *string { return &f.Name }).
 		Slug("media").
-		ModelLabel("image").
-		PluralModelLabel("images").
-		NavigationLabel("Media").
+		ModelLabel(newsroomCatalog.Label("media.model")).
+		PluralModelLabel(newsroomCatalog.Label("media.plural")).
+		NavigationLabel(newsroomCatalog.Label("media.navigation")).
 		NavigationIcon(schema.IconImages).
 		NavigationGroup(deskNewsroom).
 		NavigationSort(3).
@@ -46,7 +46,8 @@ func Media() *halogen.StoreResource[stores.MediaFile, models.User] {
 		Table(func(f *stores.MediaFile) *table.Table {
 			return table.New(
 				table.NewTextColumn(&f.Name).Label("File name").Searchable().Sortable(),
-				table.NewTextColumn(&f.Size).Numeric(0).Suffix(" bytes").Sortable(),
+				// In kilobytes of 1,000 bytes, as a photo is weighed for the web.
+				table.NewTextColumn(&f.Size).DivideBy(1000).Numeric(1).Suffix(" kB").Sortable(),
 				table.NewTextColumn(&f.ModifiedAt).Label("Uploaded").Since().Sortable(),
 			).DefaultSort(&f.ModifiedAt, table.SortDirectionDesc).Paginated(25, 50)
 		})

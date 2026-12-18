@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
+import { chartColor } from '@halogenhq/core';
 import type { VisitOptions } from '@inertiajs/core';
 import { router } from '@inertiajs/react';
-import { act, cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { StatsOverviewWidget } from '@/components/widgets/stats-overview';
@@ -83,6 +84,37 @@ describe('Widgets', () => {
         );
         expect(container.querySelector('[data-slot="grid-container"].\\@container')).not.toBeNull();
         expect(container.querySelector('.\\@max-3xl\\:hidden')).not.toBeNull();
+    });
+
+    it('gives a row to a widget that it would hold alone, as the last of three on a page', () => {
+        const { container } = render(
+            <Widgets
+                widgets={['first', 'second', 'third'].map((name) => ({ name, component: 'StatsOverviewWidget' }))}
+            />,
+        );
+        const cells = [...container.querySelectorAll<HTMLElement>('[data-halogen-widget]')].map(
+            (widget) => widget.parentElement!,
+        );
+        // From md, two to a row; the third spans its row as at the default size, so it takes no md column of its own.
+        expect(cells.map((cell) => cell.style.getPropertyValue('--grid-column-md'))).toEqual([
+            'span 1 / span 1',
+            'span 1 / span 1',
+            '',
+        ]);
+        expect(cells[2].style.getPropertyValue('--grid-column')).toBe('1 / -1');
+    });
+
+    it("keeps a list's header widgets behind a button on a phone, named by their headings", () => {
+        vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(390);
+        const charts = ['Published per week', 'Readers'].map((heading) => ({
+            name: heading,
+            component: 'ChartWidget',
+            heading,
+        }));
+        const { container } = render(<Widgets widgets={charts} collapsesOnPhone />);
+        expect(container.querySelector('[data-halogen-widget]')).toBeNull();
+        fireEvent.click(screen.getByRole('button', { name: 'Show Published per week and Readers' }));
+        expect(container.querySelectorAll('[data-halogen-widget]')).toHaveLength(2);
     });
 
     it('holds the height that a widget sets for its placeholder while its data loads', () => {
@@ -175,6 +207,20 @@ describe('StatsOverviewWidget', () => {
         expect(published.textContent).toContain('+12% vs the previous 30 days');
         expect(screen.getByText('Pending comments').closest('a')).toBeNull();
         expect(screen.getAllByText(/vs the previous/)).toHaveLength(1);
+    });
+
+    it("draws a compared figure's line in its comparison's colour, unless the stat names one", () => {
+        const stroke = (stat: object) => {
+            render(<StatsOverviewWidget data={{ stats: [{ label: 'Readers', value: 29, chart: [3, 1], ...stat }] }} />);
+            const line = document.querySelector('polyline')?.getAttribute('stroke');
+            cleanup();
+            return line;
+        };
+        expect(stroke({ color: 'success', comparison: { change: -0.065, days: 30 } })).toBe(chartColor('danger', 0));
+        expect(stroke({ comparison: { change: 0.1, days: 30 } })).toBe(chartColor('success', 0));
+        expect(stroke({ comparison: { change: 0, days: 30 } })).toBe(chartColor('gray', 0));
+        expect(stroke({ chartColor: 'info', comparison: { change: -0.5, days: 30 } })).toBe(chartColor('info', 0));
+        expect(stroke({ color: 'warning' })).toBe(chartColor('warning', 0));
     });
 
     it('lays out every tile alike, with a sparkline at the end of the value row rather than under the tile', () => {

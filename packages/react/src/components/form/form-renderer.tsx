@@ -72,6 +72,7 @@ import { useItemContext } from '@/hooks/use-item-context';
 import { useKept } from '@/hooks/use-kept';
 import { cn } from '@/lib/cn';
 import { lazyExport } from '@/lib/lazy';
+import { chunks as pageChunks } from '@/lib/page-chunks';
 
 type Props = {
     store: FormStore;
@@ -109,7 +110,7 @@ const TabsLayout = lazyExport(chunks.Tabs, 'TabsLayout');
 const WizardLayout = lazyExport(chunks.Wizard, 'WizardLayout');
 const EntryView = lazyExport(entryChunk, 'EntryView');
 // Only a form with translatable fields shows it.
-const LocaleSwitcher = lazyExport(() => import('@/components/form/locale-switcher'), 'LocaleSwitcher');
+const LocaleSwitcher = lazyExport(pageChunks.localeSwitcher, 'LocaleSwitcher');
 
 // A conditionally hidden field stays mounted, and is disabled, so that it keeps its value and the browser doesn't
 // validate it. A layout hides while its conditions hide it or every one of its components hides. Each part follows what
@@ -168,7 +169,7 @@ export function FormRenderer({
     const form = translates ? (
         <div className="flex flex-col gap-field">
             <Suspense fallback={<Skeleton className="h-control w-48" />}>
-                <LocaleSwitcher store={store} />
+                <LocaleSwitcher store={store} inAddress={fillsPage} />
             </Suspense>
             {fields}
         </div>
@@ -178,9 +179,11 @@ export function FormRenderer({
     return (
         <FormActionsProvider value={store}>
             {tableOfContents ? (
-                <div className="flex flex-col gap-sections">
-                    <Contents store={store} />
-                    {form}
+                <div className="@container/form">
+                    <div className="flex flex-col gap-sections">
+                        <Contents store={store} />
+                        {form}
+                    </div>
                 </div>
             ) : (
                 form
@@ -189,9 +192,16 @@ export function FormRenderer({
     );
 }
 
+// A form whose sections sit beside each other in a row, from its flex's size, shows them all at once.
 function Contents({ store }: { store: FormStore }) {
     const headings = useFormSelector(store, (form) => sectionHeadings(form.components, form, form.operation));
-    return <TableOfContents headings={headings} />;
+    const row = useFormSelector(store, (form) =>
+        form.components.find(
+            (component): component is Extract<typeof component, { component: 'Flex' }> =>
+                component.component === 'Flex',
+        ),
+    );
+    return <TableOfContents headings={headings} hiddenFrom={row ? (row.from ?? 'default') : undefined} />;
 }
 
 // In a grid of their own columns, one column each.
