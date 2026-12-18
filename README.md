@@ -9,7 +9,7 @@ The application's backups on a page of a [Halogen](https://github.com/halogenhq/
 
 Neither package has a release yet. An edition's README has its installation from this repository, its settings and its tests.
 
-The plugin draws with Halogen's own list and widgets, so it has no frontend of its own and runs on every renderer. Every word that it shows is a key of its catalog, `lang/en.json`, the same in both editions.
+The plugin draws with Halogen's own list and widgets, so it has no frontend of its own and runs on every renderer. Every word that it shows is a key of its catalog, `lang/en.json` and `lang/vi.json`, the same in both editions.
 
 ## What the page does
 
@@ -35,7 +35,7 @@ laravel-backup's Go port keeps two things to itself that the crate gives, so the
 |---|---|---|
 | The disk of a download and a delete | The one that laravel-backup reads | Laravel's disk of the name, so a disk that a custom `ResolveDisk` makes is listed but not reached ([spatie/laravel-backup-go#3](https://github.com/spatie/laravel-backup-go/issues/3)) |
 | Back up now's lock | laravel-backup's own, through its `isolated` option | The lock that the port's `backup:run --isolated` takes, by its name, since the port's `Run` takes none ([spatie/laravel-backup-go#2](https://github.com/spatie/laravel-backup-go/issues/2)) |
-| Another language than English | Waits on [laravel/rust-framework#1293](https://github.com/laravel/rust-framework/issues/1293) | The application gives the plugin's catalog each locale's messages, as the [Go README](go/README.md#languages) shows |
+| Another language than English and Vietnamese | Waits on [laravel/rust-framework#1293](https://github.com/laravel/rust-framework/issues/1293) | The application gives the plugin's catalog each locale's messages, as the [Go README](go/README.md#languages) shows |
 
 ## What it leaves out
 
