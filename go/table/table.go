@@ -972,6 +972,12 @@ func placeOnCards(columns []bound, title string) {
 	if first := slices.IndexFunc(columns, func(column bound) bool { return column.base.Card == "" && column.badge }); first >= 0 {
 		columns[first].base.Card = schema.CardRoleBadge
 	}
+	if first := slices.IndexFunc(columns, func(column bound) bool {
+		hidden := column.base.ToggledHiddenByDefault != nil && *column.base.ToggledHiddenByDefault
+		return column.base.Card == "" && column.image && !hidden
+	}); first >= 0 {
+		columns[first].base.Card = schema.CardRoleImage
+	}
 	// The columns that follow the title say most about it; a key or a date
 	// before it, the least.
 	placed := 0
