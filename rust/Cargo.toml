@@ -42,7 +42,7 @@ spatie-laravel-permission = "spatie_permission"
 # Halogen's main until 0.5.0, which every official plugin requires, at the commit that the tests ran on, and the
 # laravel-rust 0.x that it builds on until Laravel 0.5.0.
 [patch.crates-io]
-halogen = { git = "https://github.com/halogenhq/halogen", rev = "a9abcc21f2994d5dc3ee3060dc355d175335cf84" }
-halogen-react = { git = "https://github.com/halogenhq/halogen", rev = "a9abcc21f2994d5dc3ee3060dc355d175335cf84" }
+halogen = { git = "https://github.com/halogenhq/halogen", rev = "39d5a48a3c63539e8a2db009ee14210a0ed26c6f" }
+halogen-react = { git = "https://github.com/halogenhq/halogen", rev = "39d5a48a3c63539e8a2db009ee14210a0ed26c6f" }
 laravel-rust = { git = "https://github.com/laravel/rust-framework", branch = "0.x" }
 laravel-rust-database-macros = { git = "https://github.com/laravel/rust-framework", branch = "0.x" }
