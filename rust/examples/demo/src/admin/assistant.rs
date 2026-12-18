@@ -134,11 +134,7 @@ fn answer(messages: &[Message], role: crate::models::Role) -> laravel::Result<Ve
         let words = if questions.is_empty() {
             SCRIPT.otherwise_none.0.message()
         } else {
-            SCRIPT
-                .otherwise
-                .0
-                .message()
-                .replace("{questions}", &questions.join(", "))
+            SCRIPT.otherwise.0.message_with(&[("questions", &questions.join(", "))])
         };
         return Ok(finish(words, Vec::new()));
     };
@@ -157,7 +153,7 @@ fn answer(messages: &[Message], role: crate::models::Role) -> laravel::Result<Ve
             .and_then(|output| output.get("message"))
             .and_then(Value::as_str)
             .map_or_else(|| refused.output.clone(), str::to_owned);
-        return Ok(finish(SCRIPT.failed.0.message().replace("{error}", &error), Vec::new()));
+        return Ok(finish(SCRIPT.failed.0.message_with(&[("error", &error)]), Vec::new()));
     }
     let answered = since.iter().filter(|message| message.role == Role::Assistant).count();
     let Some(step) = script.steps.get(answered) else {
