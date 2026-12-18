@@ -1,6 +1,7 @@
 //! The posts' CSV export: the list as the editors plan with it and the syndication partners read it,
 //! streamed during the request, in the list's scope, search, filters and sort, and over a queue batch
-//! once the list is above the row cap.
+//! once the list is above the row cap. A search reads the posts it finds once, whatever plan
+//! PostgreSQL makes of the list.
 
 use app::admin::resources::PostResource;
 use app::models::{Post, Publication, Role, Stage, Tag, User};
@@ -126,6 +127,47 @@ async fn ten_thousand_posts_stream_in_the_scope_search_and_filters_of_the_list(
 
     // The rows were read and sent during the request: nothing waits on a queue worker.
     queue.assert_nothing_pushed();
+    Ok(())
+}
+
+// Nested loops alone are the plan that statistics counting no post lead PostgreSQL to, which would run the search's
+// union again for each post of the list: ten thousand times over ten thousand rows.
+#[cfg(feature = "postgres")]
+#[laravel::test]
+async fn a_search_reads_the_posts_it_finds_once_whatever_postgresql_plans(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let ann = staff(Role::Author).await?;
+    many_posts(&ann, 9_998).await?;
+    create!(Post::factory().published() { user: &ann, title: "Zyzzyva release notes" })
+        .recycle(&forge)
+        .await?;
+    draft(&ann, "Zyzzyva pitch").await?;
+    laravel::db::query!("SET LOCAL enable_hashjoin = off")
+        .statement()
+        .await?;
+    laravel::db::query!("SET LOCAL enable_mergejoin = off")
+        .statement()
+        .await?;
+    // A search that ran its union for each post fails here rather than holding the run.
+    laravel::db::query!("SET LOCAL statement_timeout = '10s'")
+        .statement()
+        .await?;
+
+    app.halogen()
+        .tenant(&forge)
+        .search("zyzzyva")
+        .index::<PostResource>()
+        .acting_as_past_challenge(&ann)
+        .await
+        .assert_halogen()
+        .assert_count_table_records(2);
+    let exported = app
+        .halogen()
+        .tenant(&forge)
+        .search("zyzzyva")
+        .export_rows::<PostResource>(&ann)
+        .await?;
+    assert_eq!(column(&exported, "Title").len(), 2);
     Ok(())
 }
 

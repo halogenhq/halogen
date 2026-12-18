@@ -2,7 +2,6 @@ import {
     afterVisits,
     colorClass,
     fieldErrors,
-    formatDate,
     isConfirmationRequired,
     requestJson,
     type AccessTokenItem,
@@ -14,6 +13,7 @@ import {
     type NewAccessTokenOptions,
     type Translator,
 } from '@halogenhq/core';
+import { formatDate } from '@halogenhq/core/formatted-date';
 import { router, usePage } from '@inertiajs/react';
 import { BotIcon, CopyIcon, KeyRoundIcon } from 'lucide-react';
 import { useEffect, useId, useState, type ReactNode } from 'react';
