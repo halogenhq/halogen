@@ -367,6 +367,23 @@ describe('cards', () => {
         expect([shown.style.width, shown.style.height]).toEqual(['40px', '40px']);
     });
 
+    it("keeps the checkbox's room on a card that can't be selected, so that its lines start where the others' do", async () => {
+        onPhone();
+        renderTable(
+            undefined,
+            { columns: [{ ...column('title', 'Title'), card: 'title' }] } as Partial<Resource['table']>,
+            {
+                bulkActions: { 1: ['delete'] },
+            },
+        );
+        const [selectable, mine] = within(await screen.findByRole('list', { name: 'Posts' })).getAllByRole('listitem');
+        expect(within(selectable).queryByRole('checkbox')).not.toBeNull();
+        expect(within(mine).queryByRole('checkbox')).toBeNull();
+        const room = (mine.firstElementChild as HTMLElement).firstElementChild as HTMLElement;
+        expect(room.getAttribute('aria-hidden')).toBe('true');
+        expect(room.className.split(' ')).toEqual(expect.arrayContaining(['size-4', 'shrink-0']));
+    });
+
     it('floats the actions on the first line and keeps the meta level with its labels, uncut by its pair (UX-037, UX-038, UX-040)', async () => {
         onPhone();
         renderTable(undefined, {

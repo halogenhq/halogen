@@ -54,6 +54,8 @@ type CardProps = {
     layout: ColumnLayout[] | undefined;
     // Titles a card whose columns name no title.
     linkColumn: string | undefined;
+    // Whether the cards take checkboxes, whose room a card that can't be selected keeps.
+    selectable: boolean;
 };
 
 type Props = Omit<CardProps, 'state'> & {
@@ -87,7 +89,7 @@ export function DataTableCards({ label, cards, grid, loading, ...card }: Props) 
 // width. As a table's row does, a card renders again only when what it shows changes, and the selection renders the
 // card's box and its checkbox alone.
 const RecordCard = memo(
-    function RecordCard({ state, columns, layout, linkColumn }: CardProps) {
+    function RecordCard({ state, columns, layout, linkColumn, selectable }: CardProps) {
         const rows = use(RowsContext)!;
         const { record } = state;
         const byName = new Map(columns.map((column) => [column.name, column]));
@@ -100,7 +102,12 @@ const RecordCard = memo(
         const content = (
             <>
                 <div className="flex min-w-0 items-start gap-2">
-                    <SelectRowCheckbox />
+                    {/* As a row keeps its checkbox's cell, so that the card's image and lines start where the others' do. */}
+                    {state.canSelect ? (
+                        <SelectRowCheckbox />
+                    ) : (
+                        selectable && <span aria-hidden="true" className="size-4 shrink-0" />
+                    )}
                     {image && <CardImage column={image} value={record[image.name]} />}
                     <div className="min-w-0 flex-1 flow-root">
                         <div className="float-end -my-0.5 ms-2 flex items-center gap-1 empty:hidden">
@@ -151,6 +158,7 @@ const RecordCard = memo(
         previous.columns === next.columns &&
         previous.layout === next.layout &&
         previous.linkColumn === next.linkColumn &&
+        previous.selectable === next.selectable &&
         sameRow(previous.state, next.state),
 );
 
