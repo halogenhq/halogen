@@ -61,7 +61,8 @@ jobs:
       - run: npm ci
         working-directory: rust/examples/demo/deploy/cloudflare
       # cf builds the image with the runner's Docker and pushes the layers the registry lacks. The secrets file names
-      # APP_KEY, whose value cf takes from the environment.
+      # APP_KEY and GROQ_API_KEY, whose values cf takes from the environment. The container never gets Groq's key: the
+      # Worker adds it to the assistant's requests.
       - name: Deploy
         working-directory: rust/examples/demo/deploy/cloudflare
         env:
@@ -69,8 +70,9 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           CF_SEND_TELEMETRY: 'false'
           APP_KEY: ${{ secrets.APP_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
         run: |
-          echo 'APP_KEY=' > "$RUNNER_TEMP/demo.env"
+          printf 'APP_KEY=\nGROQ_API_KEY=\n' > "$RUNNER_TEMP/demo.env"
           commit=$(git rev-parse --short=12 HEAD)
           npx cf deploy --secrets-file "$RUNNER_TEMP/demo.env" --tag "$commit" --message "main at $commit"
       # The running container keeps its image until its Durable Object runs the new version and replaces it, so the run
