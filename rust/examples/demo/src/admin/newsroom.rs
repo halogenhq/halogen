@@ -372,4 +372,52 @@ pub enum Newsroom {
     QuarterBySection,
     #[key("assistant.quarter_latest")]
     QuarterLatest,
+    #[key("venues.address")]
+    VenuesAddress,
+    #[key("venues.street")]
+    VenuesStreet,
+    #[key("venues.postal_code_and_city")]
+    VenuesPostalCodeAndCity,
+    #[key("venues.country")]
+    VenuesCountry,
+    #[key("venues.country_help")]
+    VenuesCountryHelp,
+    #[key("venues.detail")]
+    VenuesDetail,
+    #[key("venues.value")]
+    VenuesValue,
+    #[key("venues.door_code")]
+    VenuesDoorCode,
+    #[key("venues.details_help")]
+    VenuesDetailsHelp,
+    #[key("venues.location")]
+    VenuesLocation,
+    #[key("venues.no_phone")]
+    VenuesNoPhone,
+    #[key("venues.photo")]
+    VenuesPhoto,
+    #[key("venues.no_photos")]
+    VenuesNoPhotos,
+    #[key("venues.meetups_booked")]
+    VenuesMeetupsBooked,
+    #[key("venues.meetups")]
+    VenuesMeetups,
+    #[key("venues.no_meetups")]
+    VenuesNoMeetups,
+    #[key("venues.starts")]
+    VenuesStarts,
+    #[key("venues.ends")]
+    VenuesEnds,
+    #[key("venues.open_end")]
+    VenuesOpenEnd,
+    #[key("venues.entry")]
+    VenuesEntry,
+    #[key("venues.free")]
+    VenuesFree,
+    #[key("venues.meetups_nearby")]
+    VenuesMeetupsNearby,
+    #[key("venues.kind")]
+    VenuesKind,
+    #[key("venues.reserved")]
+    VenuesReserved,
 }
