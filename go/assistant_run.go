@@ -40,7 +40,9 @@ const (
 	runTimeout     = 5 * time.Minute
 	// The messages of the conversation that a step sends.
 	sentMessages = 40
-	readsAtOnce  = 4
+	// The messages of the conversation that the panel shows.
+	shownMessages = 1_000
+	readsAtOnce   = 4
 	// How often the run writes its row while it works, which a follower reads.
 	runHeartbeat     = time.Second
 	proposalLifetime = time.Hour
@@ -373,7 +375,7 @@ func (p *panel) startRun(r *web.Request, opened assistant.Opened, shared []schem
 // call that a stopped or failed run left without one, as a provider requires.
 // The results of every run but the last are emptied.
 func (p *panel) history(r *web.Request, conversation, running string) ([]assistant.Message, error) {
-	stored, err := p.ai.conversations.Messages(r, conversation)
+	stored, err := p.ai.conversations.Messages(r, conversation, sentMessages+1)
 	if err != nil {
 		return nil, err
 	}

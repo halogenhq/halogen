@@ -23,9 +23,9 @@ type ConversationStore interface {
 	// Find returns the user's conversation id in the place, and false when
 	// they have none of that ID there.
 	Find(ctx context.Context, user, place, id string) (assistant.Conversation, bool, error)
-	// Messages returns the messages of a conversation that Find found, in
-	// their order.
-	Messages(ctx context.Context, id string) ([]assistant.StoredMessage, error)
+	// Messages returns the last limit messages of a conversation that Find
+	// found, in their order.
+	Messages(ctx context.Context, id string, limit int) ([]assistant.StoredMessage, error)
 	// Rename sets the title of the user's conversation id in the place, and
 	// reports whether they have it.
 	Rename(ctx context.Context, user, place, id, title string) (bool, error)

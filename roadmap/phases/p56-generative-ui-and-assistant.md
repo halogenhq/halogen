@@ -258,6 +258,7 @@ P55's eight, through `fn ai()`, with the same names, arguments and answers: `des
 | Tool calls of a run | 20, and 8 of a step |
 | A run | 5 minutes |
 | The conversation that a step sends | Its last 40 messages |
+| The conversation that the panel shows | Its last 1,000 messages |
 | Messages, tokens | `rate_limit`, `daily_token_budget`, checked before each step |
 
 - **A run's 5 minutes hold within a step,** whose stream may keep writing: the step ends at the limit, and the answer fails saying so.

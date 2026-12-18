@@ -172,16 +172,16 @@ func (c *Conversations) Find(ctx context.Context, user, place, id string) (Conve
 	return found[0], true, c.withStatus(ctx, found)
 }
 
-// Messages returns the messages of the conversation id, which the caller
-// found as its owner's, in their order.
-func (c *Conversations) Messages(ctx context.Context, id string) ([]StoredMessage, error) {
-	rows, err := db.Table(c.messages).WhereEq("conversation_id", id).OrderBy("position").Get[messageRow](ctx)
+// Messages returns the last limit messages of the conversation id, which the
+// caller found as its owner's, in their order.
+func (c *Conversations) Messages(ctx context.Context, id string, limit int) ([]StoredMessage, error) {
+	rows, err := db.Table(c.messages).WhereEq("conversation_id", id).OrderByDesc("position").Limit(limit).Get[messageRow](ctx)
 	if err != nil {
 		return nil, err
 	}
 	messages := make([]StoredMessage, len(rows))
 	for i, row := range rows {
-		messages[i] = row.stored(ctx)
+		messages[len(rows)-1-i] = row.stored(ctx)
 	}
 
 	return messages, nil

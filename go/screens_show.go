@@ -205,7 +205,7 @@ func (p *panel) callScreen(r *web.Request) (schema.Screen, string, error) {
 // calledScreen is the screen that the call called of the conversation conversation composed, which the caller found
 // as the user's, or a 404.
 func (p *panel) calledScreen(r *web.Request, conversation, called string) (schema.Screen, error) {
-	messages, err := p.ai.conversations.Messages(r, conversation)
+	messages, err := p.ai.conversations.Messages(r, conversation, shownMessages)
 	if err != nil {
 		return schema.Screen{}, err
 	}

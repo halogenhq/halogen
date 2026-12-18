@@ -13,6 +13,25 @@ import (
 	"demo/tests"
 )
 
+func TestAConversationsMessagesAreItsLastOnesInTheirOrder(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	editor := strconv.FormatInt(tests.Staff(t, ctx, models.RoleEditor).ID, 10)
+	opened, err := admin.Conversations.Open(ctx, editor, "/admin", "Hello", jsontext.Value(`[{"type":"text","text":"Hello","state":"done"}]`))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	last, err := admin.Conversations.Messages(ctx, opened.ConversationID, 1)
+	if err != nil || len(last) != 1 || last[0].ID != opened.AnswerID {
+		t.Errorf("the last message is %+v, not the answer: %v", last, err)
+	}
+	both, err := admin.Conversations.Messages(ctx, opened.ConversationID, 1_000)
+	if err != nil || len(both) != 2 || both[0].ID != opened.MessageID || both[1].ID != opened.AnswerID {
+		t.Errorf("the messages are %+v, not the question and its answer: %v", both, err)
+	}
+}
+
 func TestAPruneDeletesItsOwnPanelsOldConversationsAlone(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
