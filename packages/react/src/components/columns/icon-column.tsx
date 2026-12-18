@@ -75,7 +75,7 @@ export function IconValue({
     placeholder?: string | null;
 }) {
     const t = useTranslator();
-    const size = SIZES[format.size ?? 'md'];
+    const size = SIZES[format.size ?? 'lg'];
     const named = forValue(format.labels, value)?.label;
     if (format.boolean) {
         if (typeof value !== 'boolean') return <Placeholder text={placeholder} />;
