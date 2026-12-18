@@ -1,8 +1,10 @@
+use halogen_translatable::spatie_translatable::{self, HasTranslations};
 use laravel::auth::{Access, policy};
 use laravel::db::Json;
 use laravel::model::{BelongsTo, Faker, IntoCreate, MorphTo, MorphType, create, factory, model, morph};
 use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
+use serde_json::{Map, Value};
 
 use crate::models::{Meetup, Post, Publication, User};
 
@@ -72,8 +74,9 @@ pub struct Issue {
     /// The issue's number, which it keeps once created.
     pub number: i32,
     pub subject: String,
-    /// The line that email clients show after the subject.
-    pub preheader: Option<String>,
+    /// The line that email clients show after the subject, in each language that readers take the
+    /// newsletter in, as `{"en": "..", "vi": ".."}`.
+    pub preheader: Option<Json<Value>>,
     pub lead_type: Option<MorphType<Leadable>>,
     pub lead_id: Option<i64>,
     /// The editor's note that opens the issue, in HTML, which greets each reader through its merge
@@ -97,6 +100,24 @@ pub struct Issue {
     /// None once its post or its meetup is deleted.
     #[morph_to]
     pub lead: MorphTo<Option<Leadable>>,
+}
+
+impl HasTranslations for Issue {
+    const TRANSLATABLE: &'static [&'static str] = &["preheader"];
+
+    fn translation_attribute(&self, column: &str) -> Option<&Value> {
+        match column {
+            "preheader" => self.preheader.as_ref().map(|preheader| &preheader.0),
+            _ => None,
+        }
+    }
+
+    fn translation_attribute_mut(&mut self, column: &str) -> spatie_translatable::Result<&mut Value> {
+        match column {
+            "preheader" => Ok(&mut self.preheader.get_or_insert_with(|| Json(Value::Object(Map::new()))).0),
+            _ => Err(spatie_translatable::Error::UnknownColumn(column.into())),
+        }
+    }
 }
 
 /// The editors compose and send the newsletter; everyone else reads it.

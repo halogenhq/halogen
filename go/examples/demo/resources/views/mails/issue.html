@@ -1,6 +1,7 @@
 {{template "mail::layout" .}}
 
 {{define "content"}}
+{{with .Preheader}}<span style="display:none;max-height:0;overflow:hidden">{{.}}</span>{{end}}
 {{.Intro}}
 {{with .Lead}}
 <h2>{{if .URL}}<a href="{{.URL}}">{{.Title}}</a>{{else}}{{.Title}}{{end}}</h2>

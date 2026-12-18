@@ -221,8 +221,9 @@ func TestTheViewPageSendsTheIssueToTheSubscribedReadersOnce(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, reader := range []models.Subscriber{
-		{Email: "ada@example.com", FirstName: "Ada", Status: models.SubscriberStatusSubscribed},
-		{Email: "linus@example.com", FirstName: "Linus", Status: models.SubscriberStatusUnsubscribed},
+		{Email: "ada@example.com", FirstName: "Ada", Status: models.SubscriberStatusSubscribed, Locale: "en"},
+		{Email: "grace@example.com", FirstName: "Grace", Status: models.SubscriberStatusSubscribed, Locale: "vi"},
+		{Email: "linus@example.com", FirstName: "Linus", Status: models.SubscriberStatusUnsubscribed, Locale: "en"},
 	} {
 		reader.PublicationID = forge.ID
 		if err := model.Create(ctx, &reader); err != nil {
@@ -242,6 +243,7 @@ func TestTheViewPageSendsTheIssueToTheSubscribedReadersOnce(t *testing.T) {
 		PublicationID: forge.ID,
 		Number:        102,
 		Subject:       "Rust 1.92 lands",
+		Preheader:     new(db.NewJSON[any](map[string]any{"en": "Plus: a year of Rust", "vi": "Thêm: một năm Rust"})),
 		Intro:         &greeting,
 		Sections: db.JSON[[]models.IssueSection]{V: []models.IssueSection{
 			{Type: models.IssueSectionHeading, Data: map[string]any{"content": "This week"}},
@@ -278,10 +280,17 @@ func TestTheViewPageSendsTheIssueToTheSubscribedReadersOnce(t *testing.T) {
 	})
 	events.AssertNotDispatched[halogen.BulkActionRan]()
 	sent.AssertSentTimes[admin.IssueEmail](readers)
-	sent.AssertSent(func(_ admin.IssueEmail, email *mail.Email) bool {
-		return email.HasTo("ada@example.com") && email.Subject == "Rust 1.92 lands" &&
-			strings.Contains(email.HTML, "<p>Hi Ada, the release is here.</p>")
-	})
+	// Each reader's note greets them by their own name, under the preheader in their own language.
+	for _, reader := range []struct{ email, name, preheader string }{
+		{"ada@example.com", "Ada", "Plus: a year of Rust"},
+		{"grace@example.com", "Grace", "Thêm: một năm Rust"},
+	} {
+		sent.AssertSent(func(_ admin.IssueEmail, email *mail.Email) bool {
+			return email.HasTo(reader.email) && email.Subject == "Rust 1.92 lands" &&
+				strings.Contains(email.HTML, "<p>Hi "+reader.name+", the release is here.</p>") &&
+				strings.Contains(email.HTML, reader.preheader)
+		})
+	}
 	issue, err := model.Query[models.Issue]().Find(ctx, ready.ID)
 	if err != nil {
 		t.Fatal(err)

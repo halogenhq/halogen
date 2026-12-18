@@ -7,7 +7,8 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.foreign_id("publication_id").constrained().cascade_on_delete();
             table.integer("number");
             table.string("subject");
-            table.string("preheader").nullable();
+            // A map from the newsletter's language to its line.
+            table.json("preheader").nullable();
             table.text("intro").nullable();
             table.json("sections").default("[]");
             table.boolean("track_opens").default(true);
