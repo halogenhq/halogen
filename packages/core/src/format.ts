@@ -97,13 +97,21 @@ export function formatDate(
     value: string,
     { format, locale, timeZone, now = Date.now(), dateStyle = 'medium', timeStyle = 'short' }: DateOptions,
 ): FormattedDate | null {
-    // A calendar date and a wall time have no time zone: they show the day and the time they name, which they hold as
-    // UTC and show in UTC, whatever the browser's zone and the panel's.
+    // A calendar date, a wall time and a time of day have no time zone: they show the day and the time they name, which
+    // they hold as UTC and show in UTC, whatever the browser's zone and the panel's.
     const calendar = /^\d{4}-\d{2}-\d{2}$/.test(value);
     const wall = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/.test(value);
-    const date = new Date(wall ? `${value}Z` : value);
+    const clock = /^\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/.test(value);
+    const date = new Date(clock ? `1970-01-01T${value}Z` : wall ? `${value}Z` : value);
     if (Number.isNaN(date.getTime())) return null;
-    const zone = { timeZone: calendar || wall ? 'UTC' : timeZone };
+    const zone = { timeZone: calendar || wall || clock ? 'UTC' : timeZone };
+    // A time of day has no date to show or count from, and no zone that a long style would name, so every format writes
+    // its time, with seconds from a medium style on.
+    if (clock) {
+        const style = timeStyle === 'short' ? 'short' : 'medium';
+        const full = date.toLocaleTimeString(locale, { timeStyle: 'short', ...zone });
+        return { text: date.toLocaleTimeString(locale, { timeStyle: style, ...zone }), machine: value, full };
+    }
     const styles = {
         date: { dateStyle },
         dateTime: { dateStyle, timeStyle },

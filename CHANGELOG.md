@@ -15,6 +15,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- A text column and a text entry show a time of day with `time()`, as the reader's locale writes it, as 18:30 in Vietnamese and 6:30 PM in English, with its seconds only at `time_style(DateStyle::Medium)` or longer: a `civil::Time` column in Rust and a string field in Go, which `TimePicker` writes. The Forge's agenda shows each slot's start so.
 - The test kit's database notifications, for a plugin with a queued action, which needs them: `halogen::testing::FixtureNotification` in Rust and `halogentest.FixtureNotifications()` with `halogentest.FixtureMigrations` in Go keep any user's by their key in `halogen_fixture_notifications`. `assert_plugin_conforms` shows them in its panel, and `plugin_app` migrates their table. The plugin directory's check gives its panel the same.
 - A select filter of a query, which keeps the records that a query of the application's keeps for the chosen values, with choices that a function finds as the user types: `SelectFilter::query` with `query_with`, `search_results_with` and `option_labels_with` in Rust, and `table.NewQuerySelectFilter` with `QueryFunc`, `SearchResultsFunc` and `OptionLabelsFunc` in Go. The query receives only the values that the filter offers. `SelectFilter` in the contract takes `searchResults`, which the filter-options endpoint answers.
 - The identity of the request's tenant whatever its model, `Publication:3`, which a plugin keeps its own rows apart by: `halogen::tenancy::id()` in Rust and `tenancy.ID(ctx)` in Go.
@@ -108,6 +109,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- In Rust, `time()` and `time_style()` take a column with a time of day, a `Timestamp`, a `civil::DateTime` or a `civil::Time`, through the `TimeOfDay` bound, and a `civil::Date` column fails to compile with them. In Go, `Time` and `TimeStyle` on a `date.Date` field fail the boot.
 - A denial without a reason of its own, the frameworks' "This action is unauthorized.", reads as the catalog's `errors.descriptions.forbidden` on the error page and in a refused write's toast, which says "You don't have access to this page. Ask an admin if you need it." A policy's own message still shows.
 - A list's toolbar with nothing to show, no search, filters, sort or actions, takes no room above the table, where it left a gap of its height.
 - A compared stat's sparkline takes its comparison's color, as the comparison does, unless the stat sets `chart_color` in Rust or `ChartColor` in Go. It took the stat's color, which could draw a rise in green over a fall.

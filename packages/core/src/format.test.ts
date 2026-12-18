@@ -133,6 +133,23 @@ describe('formatDate', () => {
         );
     });
 
+    it('writes a time of day as the locale writes a time, with its seconds only at a longer style, in any zone', () => {
+        const options = { format: 'time', timeZone: 'Asia/Ho_Chi_Minh' } as const;
+        expect(formatDate('18:30:00', { ...options, locale: 'en' })).toEqual({
+            text: '6:30 PM',
+            machine: '18:30:00',
+            full: '6:30 PM',
+        });
+        expect(formatDate('18:30:00', { ...options, locale: 'vi' })?.text).toBe('18:30');
+        expect(formatDate('18:30', { ...options, locale: 'en' })?.text).toBe('6:30 PM');
+        expect(formatDate('18:30:15', { ...options, locale: 'en', timeStyle: 'medium' })?.text).toBe('6:30:15 PM');
+        expect(formatDate('18:30:15', { ...options, locale: 'en', timeStyle: 'full' })?.text, 'no zone to name').toBe(
+            '6:30:15 PM',
+        );
+        expect(formatDate('18:30:00', { format: 'since', locale: 'en' })?.text).toBe('6:30 PM');
+        expect(formatDate('25:00', options)).toBeNull();
+    });
+
     it('formats nothing that isn’t a date', () => {
         expect(formatDate('soon', { format: 'dateTime' })).toBeNull();
     });

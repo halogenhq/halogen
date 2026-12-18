@@ -246,6 +246,15 @@ describe('a date and time column in the panel’s zone', () => {
             shown('2026-03-04T09:30:00Z', 'Asia/Ho_Chi_Minh'),
         );
     });
+
+    it.each(['UTC', 'America/New_York'])('keeps a time of day’s clock in a %s browser, without its seconds', (zone) => {
+        process.env.TZ = zone;
+        expect(text({ format: 'time' }, '18:30:00')).toBe('6:30 PM');
+        cleanup();
+        expect(text({ format: 'time', timeStyle: 'medium' }, '18:30:00'), 'seconds at a longer style').toBe(
+            '6:30:00 PM',
+        );
+    });
 });
 
 describe('ImageColumnCell', () => {
