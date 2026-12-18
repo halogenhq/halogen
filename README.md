@@ -1,37 +1,21 @@
-# halogen-example
+# halogen-translatable
 
-The Example plugin of [Halogen](https://github.com/halogenhq/halogen) panels.
+A [Halogen](https://github.com/halogenhq/halogen) panel's translatable fields, columns and entries over Spatie's [laravel-translatable](https://spatie.be/docs/laravel-translatable-rust) for Laravel for Rust and [its Go port](https://github.com/spatie/laravel-translatable-go). Each locale's value goes through the model's own mutator, accessor and fallback, and Spatie's `TranslationHasBeenSetEvent` reaches the application's listeners, on a create, an edit, an import and in a list, a View page and an export alike.
 
 | Edition | Package |
 |---|---|
-| [Laravel for Rust](rust/README.md) | `halogen-example` |
-| [Laravel for Go](go/README.md) | `github.com/halogenhq/halogen-example/go` |
+| [Laravel for Rust](rust/README.md) | `halogen-translatable` |
+| [Laravel for Go](go/README.md) | `github.com/halogenhq/halogen-translatable/go` |
 
-An edition's README has its installation, its settings and its tests.
+Neither package has a release yet. An edition's README has its installation from this repository, its settings, its compatibility and its tests.
 
-## Frontend
+Halogen draws the fields, the **Content language** switcher, the lists in a locale and the "no translation in" filter, so the plugin has no frontend of its own and runs on every renderer. It is the panel's translation driver: Halogen hands it each locale that a save changes, on a copy of the record, and asks it for a record's value in the shown locale. The panel names the content locales, since Spatie keeps no list of allowed locales.
 
-`ui/src` has the plugin's custom elements, plain ES modules that need no bundler, and `ui/resources` the schemas of their props. Both are copied into each edition, which embeds and publishes them:
-
-```shell
-cd ui
-npm install
-npm test
-npm run build
-```
-
-`npm test` checks the elements against the element contract with `@halogenhq/conformance`, and `npm run build` makes the copies. Commit them, since CI compares them with `ui`.
+The editions differ where their frameworks do. A Go create sets the locales on the new record before it inserts it. Laravel for Rust has no unsaved model for a package to change, so a Rust create inserts empty maps, then sets the locales on the created record and writes them with an update, in the create's transaction: its create events see the empty maps, and the update's events the translations. A Rust panel names its models with `Translatable::model`, since a driver can't name a type from its `TypeId`, where a Go model is translated by the `translatable.Model` methods that it implements.
 
 ## Releases
 
-Every package has the plugin's version, and one tag releases them all:
-
-```shell
-git tag v0.1.0
-git push origin v0.1.0
-```
-
-The `release` workflow publishes nothing unless `CHANGELOG.md` has a section of the version, each manifest that carries a version is at it, and every package builds.
+A tag `vX.Y.Z` releases the crate and the Go module at that version, once `CHANGELOG.md` has a section of it, each manifest is at it and both build. The first one follows Halogen 0.5.0, which both require.
 
 ## Reporting a vulnerability
 

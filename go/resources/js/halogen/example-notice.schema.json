@@ -1,8 +1,0 @@
-{
-    "$schema": "https://json-schema.org/draft/2020-12/schema",
-    "title": "ExampleNoticeProps",
-    "description": "What the `ExampleNotice` component receives from the server's `ExampleNoticeProps`.",
-    "type": "object",
-    "properties": {},
-    "additionalProperties": false
-}

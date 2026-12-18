@@ -41,12 +41,12 @@ jobs:
     uses: halogenhq/plugins/.github/workflows/compatibility.yml@v1 # zizmor: ignore[unpinned-uses] v1 follows Halogen's releases
     with:
       edition: rust
-      package: halogen-example
-      plugin: halogen_example::Example
+      package: halogen-translatable
+      plugin: halogen_translatable::Translatable
 
   go:
     uses: halogenhq/plugins/.github/workflows/compatibility.yml@v1 # zizmor: ignore[unpinned-uses] v1 follows Halogen's releases
     with:
       edition: go
-      package: github.com/halogenhq/halogen-example/go
-      plugin: example.New
+      package: github.com/halogenhq/halogen-translatable/go
+      plugin: translatable.New

@@ -69,7 +69,7 @@ jobs:
       - name: Ask crates.io for the version
         id: published
         run: |
-          status=$(curl -s -o /dev/null -w '%{http_code}' -A "$GITHUB_REPOSITORY" "https://crates.io/api/v1/crates/halogen-example/${TAG#v}")
+          status=$(curl -s -o /dev/null -w '%{http_code}' -A "$GITHUB_REPOSITORY" "https://crates.io/api/v1/crates/halogen-translatable/${TAG#v}")
           echo "status=$status" >> "$GITHUB_OUTPUT"
       - if: steps.published.outputs.status != '200'
         run: rustup toolchain install stable --profile minimal && rustup default stable
@@ -104,4 +104,4 @@ jobs:
           go-version: stable
           cache: false
       - name: Ask the Go module proxy for the version
-        run: GOPROXY=proxy.golang.org go list -m "github.com/halogenhq/halogen-example/go@$TAG"
+        run: GOPROXY=proxy.golang.org go list -m "github.com/halogenhq/halogen-translatable/go@$TAG"
