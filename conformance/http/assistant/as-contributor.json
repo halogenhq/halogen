@@ -39,13 +39,13 @@
                             "read": "pending"
                         },
                         "dynamic": true,
-                        "title": "Liệt kê comments"
+                        "title": "Liệt kê bình luận"
                     },
                     {
                         "type": "tool-output-available",
                         "toolCallId": "call-1-0",
                         "output": {
-                            "summary": "Đã đọc 10 bản ghi của comments",
+                            "summary": "Đã đọc 10 bản ghi của bình luận",
                             "records": "$any"
                         }
                     },
