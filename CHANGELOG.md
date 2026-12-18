@@ -120,6 +120,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `halogen::testing::FixtureUser` derives `Deserialize`, so a plugin's resource whose queued work carries the user runs its jobs with it.
 - Go: an enum's labels may come from a catalog, in the request's locale, as `#[label(Catalog::Key)]` gives them in Rust. A `Label` method returns words or an `i18n.Label`, which `EnumOptions` of a select, a radio, a checkbox list, toggle buttons, a select column and a select filter read, and a chart filter's options. `table.ValueLabel` takes either for the `Labels` of a text or icon column, a group, and a text or icon entry. An export's cells and a group's titles read them in the locale too.
 - A text column and a text entry show a time of day with `time()`, as the reader's locale writes it, as 18:30 in Vietnamese and 6:30 PM in English, with its seconds only at `time_style(DateStyle::Medium)` or longer: a `civil::Time` column in Rust and a string field in Go, which `TimePicker` writes. The Forge's agenda shows each slot's start so.
+- `ReplicateAction` leaves a plugin's related value that copies itself, such as a media collection's files, out of its copy: `excluded_attributes` in Rust takes `Attribute::related_value("photos")` beside the columns, and `ExcludedAttributes` in Go the related value's field. The boot refuses a name that no field of the form keeps a related value under.
 
 ### Changed
 
