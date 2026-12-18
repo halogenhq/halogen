@@ -18,7 +18,7 @@ import (
 // panel: the staff member whom a post names as its reviewer hears of it
 // once the post is saved, with a link that opens Publish on it.
 func Listeners() []laravel.Listener {
-	posts := Posts(Comments())
+	posts := Posts(Comments(), Tags())
 
 	return []laravel.Listener{
 		laravel.Listen(func(ctx context.Context, e halogen.RecordCreated) error {

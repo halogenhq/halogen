@@ -313,7 +313,12 @@ fn violations(body: &Value) -> Option<Vec<Violation>> {
                 .map(|report| violation(&report["body"]))
                 .collect(),
         ),
-        Value::Object(object) => object.get("csp-report").map(|report| vec![violation(report)]),
+        Value::Object(object) => match object.get("csp-report") {
+            Some(report) => Some(vec![violation(report)]),
+            // Safari sends one report of the Reporting API's shape, rather than a list of them.
+            None if body["type"] == "csp-violation" => Some(vec![violation(&body["body"])]),
+            None => None,
+        },
         _ => None,
     }
 }
@@ -400,7 +405,7 @@ mod tests {
     }
 
     #[test]
-    fn both_report_formats_log_without_queries_or_samples() {
+    fn each_report_format_logs_without_queries_or_samples() {
         let reporting_api = json!([
             {
                 "type": "csp-violation",
@@ -439,8 +444,24 @@ mod tests {
             (logged.page.as_str(), logged.blocked.as_str(), logged.source.as_str()),
             ("https://forge.example/admin", "https://evil.example/x.js", "")
         );
+        let safari = json!({
+            "type": "csp-violation",
+            "url": "https://forge.example/admin/meetups",
+            "body": {
+                "documentURL": "https://forge.example/admin/meetups?page=2",
+                "effectiveDirective": "style-src-elem",
+                "blockedURL": "inline",
+                "disposition": "enforce",
+            },
+        });
+        let logged = &violations(&safari).expect("Safari's report")[0];
+        assert_eq!(
+            (logged.page.as_str(), logged.directive.as_str()),
+            ("https://forge.example/admin/meetups", "style-src-elem")
+        );
         assert_eq!(violations(&json!("nonsense")), None);
         assert_eq!(violations(&json!({ "other": 1 })), None);
+        assert_eq!(violations(&json!({ "type": "deprecation", "body": {} })), None);
     }
 
     #[test]
