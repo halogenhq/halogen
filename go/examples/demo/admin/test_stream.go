@@ -32,10 +32,10 @@ func (TestStream) Definition(d *action.Definition[models.Meetup, struct{}]) *act
 // Authorize admits the staff who may create the meetup, or edit it.
 func (TestStream) Authorize(ctx context.Context, user *models.User, meetup *models.Meetup) error {
 	if meetup == nil {
-		return policies.Meetups.Create()(ctx, user)
+		return policies.CreateMeetup()(ctx, user)
 	}
 
-	return policies.Meetups.Update(meetup)(ctx, user)
+	return policies.UpdateMeetup(meetup)(ctx, user)
 }
 
 // Handle asks the stream's address for its headers, and refuses a form that

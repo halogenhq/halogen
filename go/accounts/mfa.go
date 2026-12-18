@@ -69,7 +69,7 @@ func (m *MultiFactorAuthentication) Required() *MultiFactorAuthentication {
 // RequiredFor requires a second factor of the users whom ability allows, a
 // policy's function without a record, as
 // RequiredFor(policies.RequiresSecondFactor).
-func (m *MultiFactorAuthentication) RequiredFor[U any](ability func() auth.Ability[U]) *MultiFactorAuthentication {
+func (m *MultiFactorAuthentication) RequiredFor[U any, A ~func() auth.Ability[U]](ability A) *MultiFactorAuthentication {
 	m.users.Add[U]()
 	m.required = users.NamedOf(ability)
 

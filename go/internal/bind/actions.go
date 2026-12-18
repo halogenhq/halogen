@@ -555,12 +555,23 @@ func (a *Action) Authorizes[U any](takesRecord bool, authorize func(ctx context.
 // user that user gives first, under the name of its type's method, such as
 // Publish::authorize, which the panel lists.
 func (a *Action) AsksGrants(takesRecord bool, user func(ctx context.Context) auth.Authenticatable) {
-	own, name := a.Authorize, names.Method(names.UpperCamel(TypeName(a.Type)), "Authorize")
+	own, name := a.Authorize, AuthorizeName(a.Type)
 	a.Authorize = func(ctx context.Context, record any) error {
 		return users.Granted(ctx, user(ctx), name, takesRecord, func() error { return own(ctx, record) })
 	}
-	a.Check = users.NamedRecord(name)
+	a.Check = users.NamedRecord(name, nil)
 	if !takesRecord {
 		a.Check = users.NamedCheck(name, func(ctx context.Context) error { return a.Authorize(ctx, nil) })
 	}
+}
+
+// AuthorizeName returns the name of the Authorize of the type t, an
+// action's or a page's, such as Publish::authorize: its declared name, as
+// reflect gives it without the type arguments of an instance of a generic
+// type, in upper camel case. It is "" for a name that isn't one, such as one
+// with letters outside ASCII.
+func AuthorizeName(t reflect.Type) string {
+	name, _ := names.Ability(names.UpperCamel(TypeName(t)), "authorize")
+
+	return name
 }

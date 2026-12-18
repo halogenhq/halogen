@@ -203,17 +203,17 @@ func desk() *halogen.Panel[models.User] {
 		return nil
 	}
 
-	return halogen.NewPanel("desk", policies.Admin.ViewPanel).
+	return halogen.NewPanel("desk", policies.ViewPanel).
 		Renderer(react.New()).
 		Tenant[models.Publication]().
 		Resources(panels.NewResource[models.Post]().
 			TenantOwnershipRelationship(func(p *models.Post) *int64 { return &p.PublicationID }).
 			Policy(Policy[models.Post]{
-				ViewAny: policies.Posts.ViewAny,
-				Create:  policies.Posts.Create,
-				View:    policies.Posts.View,
-				Update:  policies.Posts.Update,
-				Delete:  policies.Posts.Delete,
+				ViewAny: policies.ViewAnyPosts,
+				Create:  policies.CreatePost,
+				View:    policies.ViewPost,
+				Update:  policies.UpdatePost,
+				Delete:  policies.DeletePost,
 			}).
 			AfterCreate(refuse).
 			AfterSave(refuse).

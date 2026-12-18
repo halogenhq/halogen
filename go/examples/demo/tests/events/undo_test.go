@@ -39,7 +39,7 @@ func (retag) Handle(ctx context.Context, m *models.Meetup, _ *models.User, _ str
 func withLeaflets() *halogen.Panel[models.User] {
 	leaflets := panels.NewResource[models.Meetup]().Slug("leaflets").WithoutTenantScope().
 		Policy(Policy[models.Meetup]{
-			ViewAny: policies.Meetups.ViewAny, Create: policies.Meetups.Create, Update: policies.Meetups.Update, Delete: policies.Meetups.Delete,
+			ViewAny: policies.ViewAnyMeetups, Create: policies.CreateMeetup, Update: policies.UpdateMeetup, Delete: policies.DeleteMeetup,
 		}).
 		Form(func(m *models.Meetup) *form.Form {
 			return form.New(form.NewTextInput(&m.Title).Required(), form.NewSeparatedTagsInput(&m.Keywords, ","))
@@ -47,7 +47,7 @@ func withLeaflets() *halogen.Panel[models.User] {
 		Table(func(m *models.Meetup) *table.Table { return table.New(table.NewTextColumn(&m.Title)) }).
 		RecordActions(action.NewRecordAction(retag{}))
 
-	return halogen.NewPanel("leaflets", policies.Admin.ViewPanel).Renderer(react.New()).
+	return halogen.NewPanel("leaflets", policies.ViewPanel).Renderer(react.New()).
 		Tenant[models.Publication]().
 		Resources(leaflets)
 }

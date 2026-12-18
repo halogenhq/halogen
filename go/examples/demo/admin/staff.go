@@ -65,14 +65,14 @@ func Staff(posts *Resource[models.Post]) *Resource[models.User] {
 			return query
 		}).
 		Policy(Policy[models.User]{
-			ViewAny: policies.Users.ViewAny,
-			Create:  policies.Admin.InviteStaff,
-			View:    policies.Users.View,
-			Update:  policies.Users.Update,
-			Delete:  policies.Users.Delete,
+			ViewAny: policies.ViewAnyStaff,
+			Create:  policies.InviteStaff,
+			View:    policies.ViewStaffMember,
+			Update:  policies.UpdateStaffMember,
+			Delete:  policies.DeleteStaffMember,
 			// An admin revokes the token that a contributor forgot on an
 			// old laptop.
-			RevokeAIAccess: policies.Users.RevokeAIAccess,
+			RevokeAIAccess: policies.RevokeAIAccess,
 		}).
 		// An AI client reads who works at the newsroom, never the token of
 		// the magazine's own API that an admin sees on a colleague's
@@ -101,7 +101,7 @@ func Staff(posts *Resource[models.Post]) *Resource[models.User] {
 				// changes later through the record's own action, which asks the
 				// admin to confirm it's them.
 				form.NewSelect(&u.Role).EnumOptions(roles...).Required().Default(models.RoleAuthor).
-					EditableFor(policies.Users.AssignRole).DisabledOn(schema.OperationEdit),
+					EditableFor(policies.AssignRole).DisabledOn(schema.OperationEdit),
 				form.NewTextarea(&u.Bio).Rows(3).MaxLength(500).HiddenOn(schema.OperationCreate),
 				// Staff away from the newsroom read every time in their own
 				// zone.
@@ -136,7 +136,7 @@ func Staff(posts *Resource[models.Post]) *Resource[models.User] {
 				table.NewCountTextColumn(&u.Posts).Label("Posts").Numeric(0).Sortable(),
 				table.NewSumTextColumn(&u.Posts, "fee").Label("Fees").Money("VND").
 					HeaderTooltip("What the magazine paid for their posts").
-					VisibleFor(policies.Posts.ViewFee),
+					VisibleFor(policies.ViewFee),
 				table.NewAvgTextColumn(&u.Posts, "reading_time").Label("Average reading time").
 					WrapHeader().Numeric(1).Suffix(" min").Tooltip("Counted from the content of their posts").Toggleable(),
 			).
@@ -188,7 +188,7 @@ func topWriters() *halogen.Lens[models.User, models.User] {
 				table.NewTextColumn(&u.Role).Badge().Labels(roleLabels()...),
 				table.NewCountTextColumn(&u.PostsThisQuarter).Label("Posts this quarter").Numeric(0),
 				table.NewSumTextColumn(&u.PostsThisQuarter, "fee").Label("Fees this quarter").Money("VND").
-					VisibleFor(policies.Posts.ViewFee),
+					VisibleFor(policies.ViewFee),
 			).
 				DefaultSortBy(table.NewNamedSort("output", table.SortDirectionDesc).
 					QueryFunc(func(query *model.Builder[models.User], direction table.SortDirection) *model.Builder[models.User] {
@@ -229,7 +229,7 @@ func (DownloadFeeStatement) Definition(d *action.Definition[models.User, struct{
 
 // Authorize lets the admins, who see the fees, download a statement.
 func (DownloadFeeStatement) Authorize(ctx context.Context, user *models.User, _ *models.User) error {
-	if err := policies.Posts.ViewFee()(ctx, user); err != nil {
+	if err := policies.ViewFee()(ctx, user); err != nil {
 		return auth.Deny(models.Records.Message(ctx, "refusals.admins_see_fees"))
 	}
 
@@ -313,7 +313,7 @@ func StaffPosts(posts *Resource[models.Post]) *halogen.RelationManager[models.Us
 				table.NewTextColumn(&p.Stage).Badge().Labels(stageLabels()...).Colors(stageValueColors()...),
 				table.NewIconColumn(&p.Published).Boolean(),
 				table.NewTextColumn(&p.PublishedAt).Date().Sortable(),
-				table.NewTextColumn(&p.Fee).Money("VND").Default(0).VisibleFor(policies.Posts.ViewFee),
+				table.NewTextColumn(&p.Fee).Money("VND").Default(0).VisibleFor(policies.ViewFee),
 			).SimplePaginate()
 		}).
 		// The writer's posts as the table lists them, the fee among their

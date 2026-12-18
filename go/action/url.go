@@ -70,7 +70,7 @@ func (a *URLAction[M]) VisibleFunc(visible func(record *M) bool) *URLAction[M] {
 // VisibleFor shows the action only to the users whom ability allows, a
 // policy's function without a record, such as the users who may add what
 // its page creates.
-func (a *URLAction[M]) VisibleFor[U any](ability func() auth.Ability[U]) *URLAction[M] {
+func (a *URLAction[M]) VisibleFor[U any, A ~func() auth.Ability[U]](ability A) *URLAction[M] {
 	a.users.Add[U]()
 	a.allows = users.NamedOf(ability)
 
@@ -164,7 +164,7 @@ func (a *ResourceURLAction) URLFunc[U any](url func(ctx context.Context, user *U
 
 // VisibleFor shows the action only to the users whom ability allows, a
 // policy's function without a record.
-func (a *ResourceURLAction) VisibleFor[U any](ability func() auth.Ability[U]) *ResourceURLAction {
+func (a *ResourceURLAction) VisibleFor[U any, A ~func() auth.Ability[U]](ability A) *ResourceURLAction {
 	a.users.Add[U]()
 	a.allows = users.NamedOf(ability)
 

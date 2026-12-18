@@ -26,23 +26,15 @@ type resourcePolicy struct {
 	view, update, delete, restore, forceDelete, viewActivity, discuss, moderateDiscussion policyAbility
 	revokeAIAccess                                                                        policyAbility
 
-	// The host's functions by their abilities' names, which halogen:doctor names.
+	// The host's functions by their abilities' names, which halogen:doctor lists when they are set.
 	functions map[string]any
-	// The type whose methods the host's Policy holds, which names its abilities, "" for its functions.
+	// The Policy's Owner, which names its abilities, "" for the model's.
 	owner string
 }
 
 func policyOf[M any, U auth.Authenticatable](policy Policy[M, U]) resourcePolicy {
-	var owner string
-	switch {
-	case policy.ViewAny != nil:
-		owner = users.OwnerName(policy.ViewAny)
-	case policy.GuestViewAny != nil:
-		owner = users.OwnerName(policy.GuestViewAny)
-	}
-
 	return resourcePolicy{
-		owner:              owner,
+		owner:              policy.Owner,
 		declared:           &policy,
 		guestViewAny:       abilityOver(policy.GuestViewAny),
 		guestView:          recordAbilityOver(policy.GuestView),
@@ -109,11 +101,16 @@ func (r *resource) asks(ctx context.Context, name string, ability policyAbility,
 	return decidedOnce(ctx, r.policy.declared, user, name, ask)
 }
 
-// A resource's abilities are named for its policy as Rust's are for its policy type: the type whose method the Policy's
-// ViewAny is, as PostPolicy for policies.Posts.ViewAny, or the model's policy, PostPolicy for a Post, whatever function
-// decides each ability.
+// A resource's abilities are named for its Policy's Owner, as Rust's are for its policy type, whatever function decides
+// each, and the Owner is the model's policy, PostPolicy for a Post, unless set.
 func (r *resource) abilityName(ability string) string {
-	return names.Method(cmp.Or(r.policy.owner, names.UpperCamel(bind.TypeName(r.model.Type()))+"Policy"), ability)
+	name, _ := names.Ability(r.policyOwner(), ability)
+
+	return name
+}
+
+func (r *resource) policyOwner() string {
+	return cmp.Or(r.policy.owner, names.UpperCamel(bind.TypeName(r.model.Type()))+"Policy")
 }
 
 // A store's policy may leave out the abilities that its pages and actions don't need. Export and import are listed for a
@@ -129,7 +126,7 @@ func (r *resource) listPolicy(list *abilityList) {
 	}
 	record := func(name string, ability policyAbility) {
 		if ability != nil {
-			list.add(users.NamedRecord(r.abilityName(name)))
+			list.add(users.NamedRecord(r.abilityName(name), nil))
 		}
 	}
 	asked("view_any", r.policy.viewAny)

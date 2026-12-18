@@ -117,7 +117,7 @@ func (m *MorphToSelect) ReadOnly() *MorphToSelect {
 // EditableFor lets only the users whom ability allows change the
 // relationship, a policy's function without a record. Any other user sees
 // its record read-only, and the panel neither validates nor writes it.
-func (m *MorphToSelect) EditableFor[U any](ability func() auth.Ability[U]) *MorphToSelect {
+func (m *MorphToSelect) EditableFor[U any, A ~func() auth.Ability[U]](ability A) *MorphToSelect {
 	for _, s := range m.selects() {
 		s.EditableFor(ability)
 	}

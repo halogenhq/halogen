@@ -6,143 +6,113 @@ import (
 	"go.laravel.com/auth"
 
 	"demo/models"
+
+	"halogenhq.dev/halogen/ability"
 )
 
-// PostPolicy says what each role may do with the magazine's posts.
-type PostPolicy struct{}
+// ViewAnyPosts lets every staff member list the posts.
+var ViewAnyPosts = ability.New("PostPolicy", "view_any", allow)
 
-// Posts is the posts' policy.
-var Posts PostPolicy
-
-// ViewAny lets every staff member list the posts.
-func (PostPolicy) ViewAny() auth.Ability[models.User] {
-	return allow
-}
-
-// View lets the staff but contributors open a post's View page, which
+// ViewPost lets the staff but contributors open a post's View page, which
 // would show a contributor a licensed cover they may not use.
-func (PostPolicy) View(*models.Post) auth.Ability[models.User] {
-	return func(_ context.Context, user *models.User) error {
-		return auth.Allow(user.Role != models.RoleContributor)
+var ViewPost = ability.NewRecord("PostPolicy", "view", func(_ context.Context, user *models.User, _ *models.Post) error {
+	return auth.Allow(user.Role != models.RoleContributor)
+})
+
+// CreatePost lets the editors and the writers write a post.
+var CreatePost = ability.New("PostPolicy", "create", func(ctx context.Context, user *models.User) error {
+	if user.Role.CanEdit() || user.Role.IsWriter() {
+		return nil
 	}
-}
 
-// Create lets the editors and the writers write a post.
-func (PostPolicy) Create() auth.Ability[models.User] {
-	return func(ctx context.Context, user *models.User) error {
-		if user.Role.CanEdit() || user.Role.IsWriter() {
-			return nil
-		}
+	return auth.Deny(models.Records.Message(ctx, "refusals.no_posts"))
+})
 
-		return auth.Deny(models.Records.Message(ctx, "refusals.no_posts"))
+// UpdatePost lets the editors edit any post, and a writer their own.
+var UpdatePost = ability.NewRecord("PostPolicy", "update", func(ctx context.Context, user *models.User, post *models.Post) error {
+	if writes(user, post) {
+		return nil
 	}
-}
 
-// Update lets the editors edit any post, and a writer their own.
-func (PostPolicy) Update(post *models.Post) auth.Ability[models.User] {
-	return func(ctx context.Context, user *models.User) error {
-		if writes(user, post) {
-			return nil
-		}
+	return auth.Deny(models.Records.Message(ctx, "refusals.edit_own_posts"))
+})
 
-		return auth.Deny(models.Records.Message(ctx, "refusals.edit_own_posts"))
-	}
-}
-
-// Delete lets the editors delete any post, and a writer their own, once
+// DeletePost lets the editors delete any post, and a writer their own, once
 // it's unpublished.
-func (PostPolicy) Delete(post *models.Post) auth.Ability[models.User] {
-	return func(ctx context.Context, user *models.User) error {
-		switch {
-		case post.Published:
-			return auth.Deny(models.Records.Message(ctx, "refusals.unpublish_first"))
-		case writes(user, post):
-			return nil
-		default:
-			return auth.Deny(models.Records.Message(ctx, "refusals.delete_own_posts"))
-		}
+var DeletePost = ability.NewRecord("PostPolicy", "delete", func(ctx context.Context, user *models.User, post *models.Post) error {
+	switch {
+	case post.Published:
+		return auth.Deny(models.Records.Message(ctx, "refusals.unpublish_first"))
+	case writes(user, post):
+		return nil
+	default:
+		return auth.Deny(models.Records.Message(ctx, "refusals.delete_own_posts"))
 	}
-}
+})
 
 // PublishPosts lets the editors publish the posts they reach, and an author
 // their own: the form's publishing fields are read-only to anyone else.
-func (PostPolicy) PublishPosts() auth.Ability[models.User] {
-	return func(ctx context.Context, user *models.User) error {
-		switch user.Role {
-		case models.RoleAdmin, models.RoleEditor, models.RoleAuthor:
-			return nil
-		case models.RoleContributor:
-			return auth.Deny(models.Records.Message(ctx, "refusals.editor_publishes"))
-		default:
-			return auth.Deny(models.Records.Message(ctx, "refusals.publish_own_posts"))
-		}
-	}
-}
-
-// Publish lets the editors publish post, and an author their own.
-func (PostPolicy) Publish(post *models.Post) auth.Ability[models.User] {
-	return func(ctx context.Context, user *models.User) error {
-		if err := Posts.PublishPosts()(ctx, user); err != nil {
-			return err
-		}
-		if !user.Role.CanEdit() && post.UserID != user.ID {
-			return auth.Deny(models.Records.Message(ctx, "refusals.publish_own_posts"))
-		}
-
+var PublishPosts = ability.New("PostPolicy", "publish_posts", func(ctx context.Context, user *models.User) error {
+	switch user.Role {
+	case models.RoleAdmin, models.RoleEditor, models.RoleAuthor:
 		return nil
+	case models.RoleContributor:
+		return auth.Deny(models.Records.Message(ctx, "refusals.editor_publishes"))
+	default:
+		return auth.Deny(models.Records.Message(ctx, "refusals.publish_own_posts"))
 	}
-}
+})
+
+// PublishPost lets the editors publish post, and an author their own.
+var PublishPost = ability.NewRecord("PostPolicy", "publish", func(ctx context.Context, user *models.User, post *models.Post) error {
+	if err := PublishPosts()(ctx, user); err != nil {
+		return err
+	}
+	if !user.Role.CanEdit() && post.UserID != user.ID {
+		return auth.Deny(models.Records.Message(ctx, "refusals.publish_own_posts"))
+	}
+
+	return nil
+})
 
 // ChangeAuthor lets the editors hand a post to another writer.
-func (PostPolicy) ChangeAuthor(*models.Post) auth.Ability[models.User] {
-	return func(ctx context.Context, user *models.User) error {
-		if user.Role.CanEdit() {
-			return nil
-		}
-
-		return auth.Deny(models.Records.Message(ctx, "refusals.editor_hands_over"))
-	}
-}
-
-// Feature lets the editors pin a post to the home page.
-func (PostPolicy) Feature() auth.Ability[models.User] {
-	return func(_ context.Context, user *models.User) error {
-		return auth.Allow(user.Role.CanEdit())
-	}
-}
-
-// ReadOnly holds for the board's viewers, who read the posts list
-// without acting on it.
-func (PostPolicy) ReadOnly() auth.Ability[models.User] {
-	return func(_ context.Context, user *models.User) error {
-		return auth.Allow(user.Role == models.RoleViewer)
-	}
-}
-
-// AssignReviewer lets the editors choose a post's reviewer.
-func (PostPolicy) AssignReviewer() auth.Ability[models.User] {
-	return func(ctx context.Context, user *models.User) error {
-		if !user.Role.CanEdit() {
-			return auth.Deny(models.Records.Message(ctx, "refusals.editor_chooses_reviewer"))
-		}
+var ChangeAuthor = ability.NewRecord("PostPolicy", "change_author", func(ctx context.Context, user *models.User, _ *models.Post) error {
+	if user.Role.CanEdit() {
 		return nil
 	}
-}
 
-// ShareViews lets the editors share their views of the posts with
-// the newsroom, such as the week's tutorials that the desk works through.
-func (PostPolicy) ShareViews() auth.Ability[models.User] {
-	return func(_ context.Context, user *models.User) error {
-		return auth.Allow(user.Role.CanEdit())
+	return auth.Deny(models.Records.Message(ctx, "refusals.editor_hands_over"))
+})
+
+// FeaturePosts lets the editors pin a post to the home page.
+var FeaturePosts = ability.New("PostPolicy", "feature", func(_ context.Context, user *models.User) error {
+	return auth.Allow(user.Role.CanEdit())
+})
+
+// ReadPostsOnly holds for the board's viewers, who read the posts list
+// without acting on it.
+var ReadPostsOnly = ability.New("PostPolicy", "read_only", func(_ context.Context, user *models.User) error {
+	return auth.Allow(user.Role == models.RoleViewer)
+})
+
+// AssignReviewer lets the editors choose a post's reviewer.
+var AssignReviewer = ability.New("PostPolicy", "assign_reviewer", func(ctx context.Context, user *models.User) error {
+	if !user.Role.CanEdit() {
+		return auth.Deny(models.Records.Message(ctx, "refusals.editor_chooses_reviewer"))
 	}
-}
+	return nil
+})
+
+// ShareViewsOfPosts lets the editors share their views of the posts with
+// the newsroom, such as the week's tutorials that the desk works through.
+var ShareViewsOfPosts = ability.New("PostPolicy", "share_views", func(_ context.Context, user *models.User) error {
+	return auth.Allow(user.Role.CanEdit())
+})
 
 // ViewFee lets the admins see what the magazine pays for a post.
-func (PostPolicy) ViewFee() auth.Ability[models.User] {
-	return func(_ context.Context, user *models.User) error {
-		return auth.Allow(user.IsAdmin())
-	}
-}
+var ViewFee = ability.New("PostPolicy", "view_fee", func(_ context.Context, user *models.User) error {
+	return auth.Allow(user.IsAdmin())
+})
 
 func writes(user *models.User, post *models.Post) bool {
 	return user.Role.CanEdit() || (user.Role.IsWriter() && post.UserID == user.ID)
@@ -150,6 +120,4 @@ func writes(user *models.User, post *models.Post) bool {
 
 // SyncPartnerFeed lets the editors file the syndication partners' new
 // articles as drafts.
-func (PostPolicy) SyncPartnerFeed() auth.Ability[models.User] {
-	return editors("refusals.editor_syncs_feed")
-}
+var SyncPartnerFeed = ability.New("PostPolicy", "sync_partner_feed", editors("refusals.editor_syncs_feed"))

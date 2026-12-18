@@ -6,47 +6,37 @@ import (
 	"go.laravel.com/auth"
 
 	"demo/models"
+
+	"halogenhq.dev/halogen/ability"
 )
 
-// VenuePolicy says who keeps the meetups' venues.
-type VenuePolicy struct{}
-
-// Venues is the venues' policy.
-var Venues VenuePolicy
-
-// ViewAny lets every staff member read the venues, where the meetups
+// ViewAnyVenues lets every staff member read the venues, where the meetups
 // they write up and attend are held.
-func (VenuePolicy) ViewAny() auth.Ability[models.User] {
-	return allow
-}
+var ViewAnyVenues = ability.New("VenuePolicy", "view_any", allow)
 
-// View lets every staff member read a venue's page.
-func (VenuePolicy) View(*models.Venue) auth.Ability[models.User] {
-	return allow
-}
+// ViewVenue lets every staff member read a venue's page.
+var ViewVenue = ability.NewRecord("VenuePolicy", "view", func(ctx context.Context, user *models.User, _ *models.Venue) error {
+	return allow(ctx, user)
+})
 
-// Create lets the community team book a venue.
-func (VenuePolicy) Create() auth.Ability[models.User] {
-	return books
-}
+// CreateVenue lets the community team book a venue.
+var CreateVenue = ability.New("VenuePolicy", "create", books)
 
-// Update lets the community team fix a venue's details.
-func (VenuePolicy) Update(*models.Venue) auth.Ability[models.User] {
-	return books
-}
+// UpdateVenue lets the community team fix a venue's details.
+var UpdateVenue = ability.NewRecord("VenuePolicy", "update", func(ctx context.Context, user *models.User, _ *models.Venue) error {
+	return books(ctx, user)
+})
 
-// Delete lets the community team drop a venue.
-func (VenuePolicy) Delete(*models.Venue) auth.Ability[models.User] {
-	return books
-}
+// DeleteVenue lets the community team drop a venue.
+var DeleteVenue = ability.NewRecord("VenuePolicy", "delete", func(ctx context.Context, user *models.User, _ *models.Venue) error {
+	return books(ctx, user)
+})
 
-// ViewDetails lets the admins and the moderators, who open the venue on
+// ViewVenueDetails lets the admins and the moderators, who open the venue on
 // the night, read its details: its door code, its Wi-Fi and who to call.
-func (VenuePolicy) ViewDetails() auth.Ability[models.User] {
-	return func(_ context.Context, user *models.User) error {
-		return auth.Allow(user.Role == models.RoleAdmin || user.Role == models.RoleModerator)
-	}
-}
+var ViewVenueDetails = ability.New("VenuePolicy", "view_details", func(_ context.Context, user *models.User) error {
+	return auth.Allow(user.Role == models.RoleAdmin || user.Role == models.RoleModerator)
+})
 
 func books(ctx context.Context, user *models.User) error {
 	if user.Role.CanModerate() {

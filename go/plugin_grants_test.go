@@ -3,6 +3,7 @@ package halogen_test
 import (
 	"context"
 	"slices"
+	"strings"
 	"testing"
 
 	laravel "go.laravel.com"
@@ -11,10 +12,17 @@ import (
 	"go.laravel.com/webtest"
 
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/ability"
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/table"
+)
+
+var (
+	viewStaff = ability.New("StaffPolicy", "view_panel", func(context.Context, *staffer) error { return nil })
+	seeTitles = ability.New("PostPolicy", "see_titles", func(context.Context, *staffer) error { return auth.Deny("No.") })
+	readNotes = ability.NewRecord("ClippingPolicy", "read_notes", func(context.Context, *staffer, *clipping) error { return auth.Deny("No.") })
 )
 
 func writePosts() auth.Ability[staffer] {
@@ -22,10 +30,6 @@ func writePosts() auth.Ability[staffer] {
 }
 
 func editPost(*post) auth.Ability[staffer] { return staffersOnly() }
-
-func seeTitles() auth.Ability[staffer] {
-	return func(context.Context, *staffer) error { return auth.Deny("No.") }
-}
 
 func TestAGrantHookAnswersBeforeEachNamedAbility(t *testing.T) {
 	renderer := halogentest.NewFixtureRenderer()
@@ -35,14 +39,14 @@ func TestAGrantHookAnswersBeforeEachNamedAbility(t *testing.T) {
 		Table(func(p *post) *table.Table {
 			return table.New(
 				table.NewTextColumn(&p.Title).VisibleFor(seeTitles),
-				table.NewTextColumn(&p.Body).VisibleFor(func() auth.Ability[staffer] { return writePosts() }),
+				table.NewTextColumn(&p.Body).VisibleFor(writePosts),
 			)
 		})
 	var asked []halogen.PolicyAbility
-	panel := halogen.NewPanel("admin", staffersOnly).Renderer(renderer).Resources(posts).
+	panel := halogen.NewPanel("admin", viewStaff).Renderer(renderer).Resources(posts).
 		AuthorizeFunc(func(_ context.Context, user *staffer, ability halogen.PolicyAbility) (*bool, error) {
 			asked = append(asked, ability)
-			if ability.Name != "PostPolicy::create" && ability.Name != "halogen_test::see_titles" {
+			if ability.Name != "PostPolicy::create" && ability.Name != "PostPolicy::see_titles" {
 				return nil, nil
 			}
 			return new(user.ID == 2), nil
@@ -69,11 +73,11 @@ func TestAGrantHookAnswersBeforeEachNamedAbility(t *testing.T) {
 	for _, ability := range abilities {
 		named = append(named, ability.Name)
 	}
-	want := []string{"halogen_test::staffers_only", "PostPolicy::view_any", "PostPolicy::create", "PostPolicy::update", "PostPolicy::delete", "halogen_test::see_titles"}
+	want := []string{"StaffPolicy::view_panel", "PostPolicy::view_any", "PostPolicy::create", "PostPolicy::update", "PostPolicy::delete", "PostPolicy::see_titles"}
 	if !slices.Equal(named, want) {
-		t.Errorf("the inventory lists %v, want %v: the panel's access, then the posts' policy and the column's named ability, and no anonymous one", named, want)
+		t.Errorf("the inventory lists %v, want %v: the panel's access, then the posts' policy and the column's declared ability, and no plain function", named, want)
 	}
-	for _, name := range []string{"PostPolicy::create", "halogen_test::see_titles"} {
+	for _, name := range []string{"PostPolicy::create", "PostPolicy::see_titles"} {
 		listed := slices.IndexFunc(abilities, func(ability halogen.PanelAbility) bool { return ability.Name == name })
 		if listed < 0 || abilities[listed].Subject != halogen.AbilitySubjectResource || abilities[listed].Slug != "posts" || abilities[listed].Label != "posts" {
 			t.Fatalf("the inventory lists %+v", abilities)
@@ -91,13 +95,9 @@ func TestAGrantHookAnswersBeforeEachNamedAbility(t *testing.T) {
 	}
 }
 
-func readsNotes(*clipping) auth.Ability[staffer] {
-	return func(context.Context, *staffer) error { return auth.Deny("No.") }
-}
-
 func TestAGrantHookAnswersARecordPagesOwnAbility(t *testing.T) {
 	store := editableClippings{clippings: clippings{rows: []clipping{{Name: "hanoi.png", Note: "Old Quarter"}}}, versions: map[string]string{"hanoi.png": "7:1024"}}
-	note := halogen.For[staffer]().NewRecordPage[clippingNote, clipping]("Note").VisibleFor(readsNotes).
+	note := halogen.For[staffer]().NewRecordPage[clippingNote, clipping]("Note").VisibleFor(readNotes).
 		Form(func(n *clippingNote) *form.Form { return form.New(form.NewTextInput(&n.Note)) }).
 		MountFunc(func(_ context.Context, _ *staffer, c *clipping) (*clippingNote, error) {
 			return &clippingNote{Note: c.Note}, nil
@@ -106,7 +106,7 @@ func TestAGrantHookAnswersARecordPagesOwnAbility(t *testing.T) {
 		Resources(clippingResource(store).WithoutCreatePage().RecordActions(action.NewEditAction()).EditHeaderActions().
 			RecordSubNavigation(halogen.For[staffer]().NewSubNavigation[clipping]().View().Edit().Page(note))).
 		AuthorizeFunc(func(_ context.Context, user *staffer, ability halogen.PolicyAbility) (*bool, error) {
-			if ability.Name != "halogen_test::reads_notes" || !ability.TakesRecord {
+			if ability.Name != "ClippingPolicy::read_notes" || !ability.TakesRecord {
 				return nil, nil
 			}
 			return new(user.ID == 1), nil
@@ -116,8 +116,39 @@ func TestAGrantHookAnswersARecordPagesOwnAbility(t *testing.T) {
 	client.ActingAs(&staffer{ID: 1}).Get("/admin/clippings/hanoi.png/note").AssertOK()
 	client.ActingAs(&staffer{ID: 2}).Get("/admin/clippings/hanoi.png/note").AssertForbidden()
 	if !slices.ContainsFunc(panel.Abilities(t.Context()), func(ability halogen.PanelAbility) bool {
-		return ability.Subject == halogen.AbilitySubjectResource && ability.Slug == "clippings" && ability.Name == "halogen_test::reads_notes" && ability.TakesRecord
+		return ability.Subject == halogen.AbilitySubjectResource && ability.Slug == "clippings" && ability.Name == "ClippingPolicy::read_notes" && ability.TakesRecord
 	}) {
 		t.Errorf("the inventory lists %+v", panel.Abilities(t.Context()))
+	}
+}
+
+// A name that isn't one, and one name that two checks declare, would each leave a role's grant answering what it can't
+// tell apart.
+func TestAnAbilitysNameIsOneAndItsOwn(t *testing.T) {
+	allow := func(context.Context, *user) error { return nil }
+	posts := panels.NewResource[post]().Policy(open[post]()).
+		Table(func(p *post) *table.Table {
+			return table.New(
+				table.NewTextColumn(&p.Title).VisibleFor(ability.New("PostPolicy", "ViewTitle", allow)),
+				table.NewTextColumn(&p.Body).VisibleFor(ability.New("PostPolicy", "view_body", allow)),
+			)
+		}).
+		Form(func(p *post) *form.Form {
+			return form.New(form.NewTextInput(&p.Body).VisibleFor(ability.New("PostPolicy", "view_body", allow)))
+		})
+	owned := open[post]()
+	owned.Owner = "post policy"
+	drafts := panels.NewResource[post]().Slug("drafts").Policy(owned).
+		Table(func(p *post) *table.Table { return table.New(table.NewTextColumn(&p.Title)) })
+	message := boot(t, halogen.NewPanel("admin", everyone).Renderer(halogentest.NewFixtureRenderer()).Resources(posts, drafts))
+
+	for _, want := range []string{
+		`its policy's Owner "post policy" names no ability, since the owner isn't an identifier`,
+		`its ability "PostPolicy", "ViewTitle" names nothing: the method isn't in snake case`,
+		"two of its abilities declare PostPolicy::view_body, each with a check of its own",
+	} {
+		if !strings.Contains(message, want) {
+			t.Errorf("the boot error doesn't say %q:\n%s", want, message)
+		}
 	}
 }

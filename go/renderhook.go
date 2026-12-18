@@ -86,7 +86,7 @@ func (h *RenderHook[U]) PropsFunc(props func(ctx context.Context, user *U, page 
 
 // VisibleFor shows the component only to the users whom the ability
 // allows. Guests never see it.
-func (h *RenderHook[U]) VisibleFor(ability func() auth.Ability[U]) *RenderHook[U] {
+func (h *RenderHook[U]) VisibleFor[A ~func() auth.Ability[U]](ability A) *RenderHook[U] {
 	h.engine.visible = users.NamedOf(ability)
 
 	return h

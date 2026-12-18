@@ -31,12 +31,12 @@ func Categories() *Resource[models.Category] {
 		Simple().
 		RecordTitleAttribute(func(c *models.Category) *string { return &c.Name }).
 		Policy(Policy[models.Category]{
-			ViewAny: policies.Categories.ViewAny,
-			Create:  policies.Categories.Create,
-			View:    policies.Categories.View,
-			Update:  policies.Categories.Update,
-			Delete:  policies.Categories.Delete,
-			Reorder: policies.Categories.Reorder,
+			ViewAny: policies.ViewAnyCategories,
+			Create:  policies.CreateCategory,
+			View:    policies.ViewCategory,
+			Update:  policies.UpdateCategory,
+			Delete:  policies.DeleteCategory,
+			Reorder: policies.ReorderCategories,
 		}).
 		Form(func(c *models.Category) *form.Form {
 			return form.New(

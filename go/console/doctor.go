@@ -137,7 +137,7 @@ func printReports(c *console.Console, reports []doctor.PanelReport) {
 			for _, policy := range resource.Policy {
 				rows = append(rows, []string{policy.Ability, policy.Method})
 			}
-			c.Table([]string{"Ability", "Policy function"}, rows)
+			c.Table([]string{"Ability", "Policy method"}, rows)
 			findings(c, resource.Findings)
 		}
 		c.NewLine()

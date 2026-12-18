@@ -196,7 +196,7 @@ func (p *Panel[U]) ActivityLog(log ActivityLogStore[U]) *Panel[U] {
 
 // ActivityLogPage gives the users whom the ability that ability returns
 // allows the Activity page, as ActivityLogPage(policies.ViewActivity).
-func (p *Panel[U]) ActivityLogPage(ability func() auth.Ability[U]) *Panel[U] {
+func (p *Panel[U]) ActivityLogPage[A ~func() auth.Ability[U]](ability A) *Panel[U] {
 	p.engine.checks.sets("ActivityLogPage")
 	if p.engine.activity.log == nil || ability == nil {
 		p.engine.checks.problem(fmt.Errorf("ActivityLogPage needs ActivityLog and an access ability"))

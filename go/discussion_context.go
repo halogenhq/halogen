@@ -421,7 +421,7 @@ func (pg *Page[D, U]) Discussions() *Page[D, U] {
 // ModerateDiscussionFor lets the users whom ability allows edit and delete
 // the others' messages in the page's discussion, which nobody does unless
 // set.
-func (pg *Page[D, U]) ModerateDiscussionFor(ability func() auth.Ability[U]) *Page[D, U] {
+func (pg *Page[D, U]) ModerateDiscussionFor[A ~func() auth.Ability[U]](ability A) *Page[D, U] {
 	pg.engine.moderators = users.NamedOf(ability)
 
 	return pg

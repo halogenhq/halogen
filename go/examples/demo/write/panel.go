@@ -56,7 +56,7 @@ func Panel() *halogen.Panel[models.User] {
 	renderer := react.New()
 	drafts := Drafts()
 
-	return halogen.NewPanel("write", policies.Portal.ViewPortal).
+	return halogen.NewPanel("write", policies.ViewPortal).
 		Path(Path).
 		Renderer(renderer).
 		Favicon("/favicon.ico").

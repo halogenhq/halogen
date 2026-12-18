@@ -529,7 +529,7 @@ func (t *Table) WithoutRecordURL() *Table {
 // selection, and the panel refuses their run of one of its actions with a
 // 403, unless the record's View or edit page offers that action too. It is
 // checked on each request.
-func (t *Table) ReadOnlyFor[U any](ability func() auth.Ability[U]) *Table {
+func (t *Table) ReadOnlyFor[U any, A ~func() auth.Ability[U]](ability A) *Table {
 	t.readOnlyFor = bind.AbilityOf(ability)
 
 	return t

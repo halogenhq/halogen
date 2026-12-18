@@ -20,10 +20,10 @@ import (
 // The Forge's titles take no prefix, so the reference app places none.
 
 func prefixedDesk() *halogen.Panel[models.User] {
-	return halogen.NewPanel("press", policies.Admin.ViewPanel).Renderer(react.New()).
+	return halogen.NewPanel("press", policies.ViewPanel).Renderer(react.New()).
 		Tenant[models.Publication]().
 		TenantRoutePrefix("publication").
-		Profile(halogen.NewPage[masthead]("Profile", policies.Admin.ViewPanel).
+		Profile(halogen.NewPage[masthead]("Profile", policies.ViewPanel).
 			Form(func(*masthead) *form.Form { return form.New() })).
 		MultiFactorAuthentication(accounts.NewMultiFactorAuthentication().
 			App(accounts.NewAppAuthentication().Recoverable()))

@@ -18,7 +18,7 @@ type memberAccess struct {
 }
 
 func accessPage() *halogen.RecordPage[memberAccess, models.User, models.User] {
-	return panels.NewRecordPage[memberAccess, models.User]("Access").NavigationIcon(schema.IconShieldCheck).VisibleFor(policies.Users.ViewAccess).
+	return panels.NewRecordPage[memberAccess, models.User]("Access").NavigationIcon(schema.IconShieldCheck).VisibleFor(policies.ViewAccess).
 		Form(func(p *memberAccess) *form.Form {
 			return form.New(form.NewKeyValue(&p.Abilities).Label("What their role may do").KeyLabel("Ability").ValueLabel("Their role").WithoutAdding().WithoutDeleting().WithoutEditingKeys().WithoutEditingValues())
 		}).

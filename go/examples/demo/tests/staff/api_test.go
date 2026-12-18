@@ -38,8 +38,8 @@ import (
 func withReviewers(_ testing.TB, options *laravel.Options) {
 	reviewers := panels.NewResource[models.User]().Slug("reviewers").WithoutTenantScope().WithoutCreatePage().
 		Policy(Policy[models.User]{
-			ViewAny: policies.Users.ViewAny, Create: policies.Admin.InviteStaff, View: policies.Users.View,
-			Update: policies.Users.Update, Delete: policies.Users.Delete,
+			ViewAny: policies.ViewAnyStaff, Create: policies.InviteStaff, View: policies.ViewStaffMember,
+			Update: policies.UpdateStaffMember, Delete: policies.DeleteStaffMember,
 		}).
 		Form(func(u *models.User) *form.Form { return form.New(form.NewTextInput(&u.Name).Required()) }).
 		Table(func(u *models.User) *table.Table { return table.New(table.NewTextColumn(&u.Name)) }).
@@ -57,8 +57,8 @@ func withReviewers(_ testing.TB, options *laravel.Options) {
 func withCorrespondents(_ testing.TB, options *laravel.Options) {
 	correspondents := panels.NewResource[models.User]().Slug("correspondents").WithoutTenantScope().WithoutCreatePage().
 		Policy(Policy[models.User]{
-			ViewAny: policies.Users.ViewAny, Create: policies.Admin.InviteStaff, View: policies.Users.View,
-			Update: policies.Users.Update, Delete: policies.Users.Delete,
+			ViewAny: policies.ViewAnyStaff, Create: policies.InviteStaff, View: policies.ViewStaffMember,
+			Update: policies.UpdateStaffMember, Delete: policies.DeleteStaffMember,
 		}).
 		Form(func(u *models.User) *form.Form { return form.New(form.NewTextInput(&u.Name).Required()) }).
 		Table(func(u *models.User) *table.Table { return table.New(table.NewTextColumn(&u.Name)) }).

@@ -33,7 +33,7 @@ type NewPublication struct {
 // first member, and takes them there. A slug that another title has, or
 // that one of the panel's own paths takes, is refused.
 func RegisterPublication() *halogen.Page[NewPublication, models.User] {
-	return halogen.NewPage[NewPublication]("Register publication", policies.Publications.Create).
+	return halogen.NewPage[NewPublication]("Register publication", policies.CreatePublication).
 		Slug("new").
 		SubmitLabel("Register publication").
 		Form(func(p *NewPublication) *form.Form {
@@ -79,7 +79,7 @@ type PublicationProfile struct {
 // publication menu links to for the admins, whom the ability lets edit it:
 // its name, its tagline, its logo and its accent.
 func EditPublicationProfile() *halogen.Page[PublicationProfile, models.User] {
-	return halogen.NewPage[PublicationProfile]("Publication profile", policies.Publications.Update).
+	return halogen.NewPage[PublicationProfile]("Publication profile", policies.UpdatePublication).
 		Slug("publication").
 		Form(func(p *PublicationProfile) *form.Form {
 			return form.New(

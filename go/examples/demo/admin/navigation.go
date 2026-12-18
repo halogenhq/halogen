@@ -49,13 +49,13 @@ func sidebarItems(posts *Resource[models.Post]) []*navigation.Item {
 			Icon(schema.IconFilePlus).
 			Group(deskNewsroom).
 			Sort(1).
-			VisibleFor(policies.Posts.Create),
+			VisibleFor(policies.CreatePost),
 		navigation.NewItem(newsroom.Words.Label("desks.analytics")).
 			URL("https://analytics.google.com/").
 			OpenURLInNewTab().
 			Icon(schema.IconChartLine).
 			Group(deskAdministration).
-			VisibleFor(policies.Admin.ViewAnalytics),
+			VisibleFor(policies.ViewAnalytics),
 		activityItem(),
 	}
 }
@@ -67,10 +67,10 @@ func userMenuLinks() []*navigation.MenuItem {
 			URL("/style-guide").
 			OpenURLInNewTab().
 			Icon(schema.IconBookOpen).
-			VisibleFor(policies.Admin.ViewStyleGuide),
+			VisibleFor(policies.ViewStyleGuide),
 		navigation.NewMenuItem("Contributor portal").
 			URL("/write").
 			Icon(schema.IconPenLine).
-			VisibleFor(policies.Portal.ViewPortal),
+			VisibleFor(policies.ViewPortal),
 	}
 }

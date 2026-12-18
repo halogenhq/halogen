@@ -28,8 +28,8 @@ type LinksOverview struct {
 // For the staff who answer a reader whose link no longer works: its form
 // takes the link as the reader pasted it, and Check says where it leads.
 // Checking changes nothing, so the activity log leaves it out.
-func checkLinkPage[U User]() *halogen.Page[LinksOverview, U] {
-	return halogen.NewPage[LinksOverview]("Check a link", RedirectPolicy[U]{}.ViewAny).
+func checkLinkPage[U User](policy policy[U]) *halogen.Page[LinksOverview, U] {
+	return halogen.NewPage[LinksOverview]("Check a link", policy.viewAny).
 		Slug("check-link").
 		NavigationIcon(schema.IconSearch).
 		SubmitLabel("Check").

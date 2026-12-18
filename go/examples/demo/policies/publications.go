@@ -6,24 +6,16 @@ import (
 	"go.laravel.com/auth"
 
 	"demo/models"
+
+	"halogenhq.dev/halogen/ability"
 )
 
-// PublicationPolicy says who registers and keeps a publication in the portal.
-type PublicationPolicy struct{}
-
-// Publications is the publications' policy.
-var Publications PublicationPolicy
-
-// Create lets the admins launch a new title, from the page that
+// CreatePublication lets the admins launch a new title, from the page that
 // registers one.
-func (PublicationPolicy) Create() auth.Ability[models.User] {
-	return publishes
-}
+var CreatePublication = ability.New("PublicationPolicy", "create", publishes)
 
-// Update lets the admins edit the current title's profile.
-func (PublicationPolicy) Update() auth.Ability[models.User] {
-	return publishes
-}
+// UpdatePublication lets the admins edit the current title's profile.
+var UpdatePublication = ability.New("PublicationPolicy", "update", publishes)
 
 func publishes(ctx context.Context, user *models.User) error {
 	if user.IsAdmin() {

@@ -40,10 +40,10 @@ func (LocateOnMap) Definition(d *action.Definition[models.Venue, struct{}]) *act
 // Authorize admits the staff who may create the venue, or edit it.
 func (LocateOnMap) Authorize(ctx context.Context, user *models.User, venue *models.Venue) error {
 	if venue == nil {
-		return policies.Venues.Create()(ctx, user)
+		return policies.CreateVenue()(ctx, user)
 	}
 
-	return policies.Venues.Update(venue)(ctx, user)
+	return policies.UpdateVenue(venue)(ctx, user)
 }
 
 // Handle asks the geocoder for its best match in the venue's country, and

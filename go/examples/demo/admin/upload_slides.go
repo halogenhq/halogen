@@ -45,7 +45,7 @@ func (UploadSlides) Definition(d *action.Definition[models.Meetup, UploadSlidesI
 
 // Authorize lets whoever runs the meetup's logistics upload its decks.
 func (UploadSlides) Authorize(ctx context.Context, user *models.User, meetup *models.Meetup) error {
-	return policies.Meetups.Update(meetup)(ctx, user)
+	return policies.UpdateMeetup(meetup)(ctx, user)
 }
 
 // Handle adds the decks and their names to the meetup's.

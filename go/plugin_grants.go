@@ -12,14 +12,11 @@ import (
 // PolicyAbility is an ability that the panel checks, as its abilities
 // inventory names it and its AuthorizeFunc hooks receive it.
 type PolicyAbility struct {
-	// Name is the ability's name, Owner::method: the type whose method
-	// decides it, in upper camel case, or the package of the function that
-	// does, and the method in snake case, such as PostPolicy::view_fee for
-	// a method value of a PostPolicy, policies::view_fee for
-	// policies.ViewFee, and Publish::authorize for the Authorize of the
-	// action Publish. A resource's Policy names its abilities for the type
-	// whose method its ViewAny is, or else for its model, as
-	// PostPolicy::update.
+	// Name is the ability's name, Owner::method, such as
+	// PostPolicy::view_fee for an ability that ability.New declares so. A
+	// resource's Policy names its abilities after its Owner, as
+	// PostPolicy::update, and an action's own Authorize and a custom page's
+	// are named after their type, as Publish::authorize.
 	Name string
 	// TakesRecord is whether the ability decides for a record, so that only
 	// a record tells what it allows.
@@ -47,10 +44,10 @@ type PolicyAbility struct {
 // SubmitFor, each action's own Authorize and each ability that an XFor
 // setter takes, such as a field's VisibleFor; each schema page's access and
 // SubmitFor, each custom page's and its handlers' Authorize and each
-// dashboard's VisibleFor, with their actions' and fields'. An anonymous
-// function has no name that a role could hold, so an ability that a setter
-// takes as one runs as it is written, without the hooks. A guest skips the
-// hooks, as Laravel for Go denies a guest before an ability runs.
+// dashboard's VisibleFor, with their actions' and fields'. A setter's plain
+// function, which package ability doesn't declare, has no name that a role
+// could hold, so it runs as it is written, without the hooks. A guest skips
+// the hooks, as Laravel for Go denies a guest before an ability runs.
 //
 // The hooks run in the order they were added, the host's and its plugins',
 // and the first that answers decides. A request that only reads asks them

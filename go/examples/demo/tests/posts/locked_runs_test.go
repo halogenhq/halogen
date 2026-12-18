@@ -87,7 +87,7 @@ func retitle() *halogen.RecordPage[retitled, models.Post, models.User] {
 
 func pitches(runs *int) laraveltest.Option {
 	return laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
-		options.Packages = append(options.Packages, halogen.NewPanel("pitches", policies.Admin.ViewPanel).
+		options.Packages = append(options.Packages, halogen.NewPanel("pitches", policies.ViewPanel).
 			Renderer(react.New()).
 			Tenant[models.Publication]().
 			DatabaseTransactions().
@@ -95,9 +95,9 @@ func pitches(runs *int) laraveltest.Option {
 				TenantOwnershipRelationship(func(p *models.Post) *int64 { return &p.PublicationID }).
 				WithoutVersionCheck().
 				Policy(Policy[models.Post]{
-					ViewAny: policies.Posts.ViewAny,
-					Create:  policies.Posts.Create,
-					View:    policies.Posts.View,
+					ViewAny: policies.ViewAnyPosts,
+					Create:  policies.CreatePost,
+					View:    policies.ViewPost,
 					Update:  whilePitched,
 					Delete:  whilePitched,
 				}).
@@ -154,18 +154,18 @@ func publishesFirst(post *models.Post) auth.Ability[models.User] {
 
 func TestACellIsDisabledOrNotOnThePostAsItIsStored(t *testing.T) {
 	client := tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
-		options.Packages = append(options.Packages, halogen.NewPanel("cells", policies.Admin.ViewPanel).
+		options.Packages = append(options.Packages, halogen.NewPanel("cells", policies.ViewPanel).
 			Renderer(react.New()).
 			Tenant[models.Publication]().
 			Resources(panels.NewResource[models.Post]().
 				TenantOwnershipRelationship(func(p *models.Post) *int64 { return &p.PublicationID }).
 				WithoutVersionCheck().
 				Policy(Policy[models.Post]{
-					ViewAny: policies.Posts.ViewAny,
-					Create:  policies.Posts.Create,
-					View:    policies.Posts.View,
+					ViewAny: policies.ViewAnyPosts,
+					Create:  policies.CreatePost,
+					View:    policies.ViewPost,
 					Update:  publishesFirst,
-					Delete:  policies.Posts.Delete,
+					Delete:  policies.DeletePost,
 				}).
 				Form(func(p *models.Post) *form.Form { return form.New(form.NewTextInput(&p.Title).Required()) }).
 				Table(func(p *models.Post) *table.Table {

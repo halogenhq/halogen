@@ -2,10 +2,12 @@ package halogen
 
 import (
 	"context"
+	"fmt"
 	"maps"
 	"slices"
 	"strings"
 
+	"halogenhq.dev/halogen/ability"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/users"
 )
@@ -56,8 +58,8 @@ type PanelAbility struct {
 // abilities of its form, table, infolist, widgets and relation managers. A
 // page lists the ability that lets a user open it, and its actions' and
 // its form's. A permissions editor lists them, grouped by their Label, and
-// AuthorizeFunc answers for them. An ability given as an anonymous function
-// has no name, and isn't listed.
+// AuthorizeFunc answers for them. A plain function, which package ability
+// doesn't declare, has no name, and isn't listed.
 func (p *Panel[U]) Abilities(ctx context.Context) []PanelAbility {
 	listed := p.engine.abilityChecks()
 	abilities := make([]PanelAbility, len(listed))
@@ -105,12 +107,16 @@ func (c abilityCheck) same(other abilityCheck) bool {
 	return c.subject == other.subject && c.slug == other.slug && c.Name == other.Name
 }
 
-// What a panel lists, each subject's abilities under the subject that of sets before them.
+// What a panel lists, each subject's abilities under the subject that of sets before them, and the declarations that
+// name nothing or name another's ability.
 type abilityList struct {
-	subject AbilitySubject
-	slug    string
-	label   func(ctx context.Context) string
-	checks  []abilityCheck
+	subject  AbilitySubject
+	slug     string
+	label    func(ctx context.Context) string
+	checks   []abilityCheck
+	declared map[string]*ability.Declaration
+	problems []error
+	reported map[*ability.Declaration]bool
 }
 
 func (l *abilityList) of(subject AbilitySubject, slug string, label func(ctx context.Context) string) {
@@ -119,15 +125,37 @@ func (l *abilityList) of(subject AbilitySubject, slug string, label func(ctx con
 
 // An ability without a name is listed nowhere, and each subject lists an ability once, where it first shows.
 func (l *abilityList) add(abilities ...*users.Named) {
-	for _, ability := range abilities {
-		if ability == nil || ability.Name == "" {
+	for _, named := range abilities {
+		if named != nil && named.Declared != nil {
+			l.declare(named.Declared)
+		}
+		if named == nil || named.Name == "" {
 			continue
 		}
-		check := abilityCheck{subject: l.subject, slug: l.slug, label: l.label, Named: ability}
+		check := abilityCheck{subject: l.subject, slug: l.slug, label: l.label, Named: named}
 		if !slices.ContainsFunc(l.checks, check.same) {
 			l.checks = append(l.checks, check)
 		}
 	}
+}
+
+// One declaration is one ability wherever it's used, so two of one name would answer one grant with two checks.
+func (l *abilityList) declare(declared *ability.Declaration) {
+	if l.reported[declared] {
+		return
+	}
+	switch first, ok := l.declared[declared.Name]; {
+	case declared.Problem != nil:
+		l.problems = append(l.problems, fmt.Errorf("its ability %q, %q names nothing: %w: declare an owner of an ASCII letter, then ASCII letters, digits and underscores, and a method in snake case, as ability.New(\"PostPolicy\", \"view_fee\", ..)", declared.Owner, declared.Method, declared.Problem))
+	case ok && first != declared:
+		l.problems = append(l.problems, fmt.Errorf("two of its abilities declare %s, each with a check of its own: declare it once, and pass that ability wherever it decides", declared.Name))
+	case !ok:
+		l.declared[declared.Name] = declared
+		return
+	default:
+		return
+	}
+	l.reported[declared] = true
 }
 
 func (l *abilityList) ability(ability *bind.Ability) {
@@ -211,7 +239,23 @@ func (l *abilityList) table(table bind.Table) {
 }
 
 func (p *panel) abilityChecks() []abilityCheck {
-	list := &abilityList{subject: AbilitySubjectPanel, label: func(context.Context) string { return p.brandName }}
+	return p.listAbilities().checks
+}
+
+func (p *panel) abilityProblems() []error {
+	problems := p.listAbilities().problems
+	for i, problem := range problems {
+		problems[i] = fmt.Errorf("halogen: the %s panel: %w", p.id, problem)
+	}
+
+	return problems
+}
+
+func (p *panel) listAbilities() *abilityList {
+	list := &abilityList{
+		subject: AbilitySubjectPanel, label: func(context.Context) string { return p.brandName },
+		declared: map[string]*ability.Declaration{}, reported: map[*ability.Declaration]bool{},
+	}
 	list.add(p.access, p.activity.page)
 	if p.factors != nil {
 		list.add(p.factors.Requirement())
@@ -255,7 +299,7 @@ func (p *panel) abilityChecks() []abilityCheck {
 		}
 	}
 
-	return list.checks
+	return list
 }
 
 func (p *panel) listMenu(list *abilityList, items []*bind.MenuItem, actions map[*bind.MenuItem]*bind.Action) {

@@ -29,10 +29,10 @@ import (
 type masthead struct{}
 
 func pressDesk() *halogen.Panel[models.User] {
-	return halogen.NewPanel("press", policies.Admin.ViewPanel).Renderer(react.New()).
+	return halogen.NewPanel("press", policies.ViewPanel).Renderer(react.New()).
 		Tenant[models.Publication]().
 		TenantDomain("{tenant}.example.test").
-		Pages(halogen.NewPage[masthead]("Masthead", policies.Admin.ViewPanel).
+		Pages(halogen.NewPage[masthead]("Masthead", policies.ViewPanel).
 			Form(func(*masthead) *form.Form { return form.New() }))
 }
 

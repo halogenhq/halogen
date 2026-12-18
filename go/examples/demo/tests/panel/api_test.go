@@ -265,7 +265,7 @@ func (EraseDrafts) Handle(context.Context, *models.User, struct{}) (*action.Resu
 // it adds itself, which pass every check that a page's do.
 func TestAPanelWithoutUIRunsItsOwnActionForWhomItsPolicyAllows(t *testing.T) {
 	options := bootstrap.Options()
-	options.Packages = append(options.Packages, halogen.NewPanel("scripts", policies.Admin.ViewPanel).WithoutUI().
+	options.Packages = append(options.Packages, halogen.NewPanel("scripts", policies.ViewPanel).WithoutUI().
 		AccessTokens(admin.AccessTokens).
 		Actions(action.NewPanelAction(CountDrafts{}), action.NewPanelAction(EraseDrafts{})).
 		API(api.New().Action[CountDrafts]().Action[EraseDrafts]()))
@@ -300,10 +300,10 @@ type feedPost struct {
 }
 
 func TestARepresentationLeavesOutWhatEachPartOfThePanelHidesFromItsUser(t *testing.T) {
-	admins := policies.Posts.ViewFee
+	admins := policies.ViewFee
 	posts := halogen.For[models.User]().NewResource[models.Post]().WithoutCreatePage().
 		Policy(halogen.Policy[models.Post, models.User]{
-			ViewAny: policies.Posts.ViewAny, Create: policies.Posts.Create, View: policies.Posts.View, Update: policies.Posts.Update, Delete: policies.Posts.Delete,
+			ViewAny: policies.ViewAnyPosts, Create: policies.CreatePost, View: policies.ViewPost, Update: policies.UpdatePost, Delete: policies.DeletePost,
 		}).
 		Form(func(p *models.Post) *form.Form {
 			return form.New(
@@ -325,7 +325,7 @@ func TestARepresentationLeavesOutWhatEachPartOfThePanelHidesFromItsUser(t *testi
 			})
 		})
 	options := bootstrap.Options()
-	options.Packages = append(options.Packages, halogen.NewPanel("feed", policies.Admin.ViewPanel).
+	options.Packages = append(options.Packages, halogen.NewPanel("feed", policies.ViewPanel).
 		Renderer(halogentest.NewFixtureRenderer()).
 		AccessTokens(admin.AccessTokens).
 		Resources(posts).

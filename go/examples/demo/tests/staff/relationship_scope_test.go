@@ -52,11 +52,11 @@ func filing(modal action.Item, categories bool) *halogen.Panel[models.User] {
 	resources := []halogen.PanelResource[models.User]{panels.NewResource[models.Post]().
 		TenantOwnershipRelationship(func(p *models.Post) *int64 { return &p.PublicationID }).
 		Policy(Policy[models.Post]{
-			ViewAny: policies.Posts.ViewAny,
-			Create:  policies.Posts.Create,
-			View:    policies.Posts.View,
-			Update:  policies.Posts.Update,
-			Delete:  policies.Posts.Delete,
+			ViewAny: policies.ViewAnyPosts,
+			Create:  policies.CreatePost,
+			View:    policies.ViewPost,
+			Update:  policies.UpdatePost,
+			Delete:  policies.DeletePost,
 		}).
 		Form(func(p *models.Post) *form.Form {
 			return form.New(
@@ -71,17 +71,17 @@ func filing(modal action.Item, categories bool) *halogen.Panel[models.User] {
 		resources = append(resources, panels.NewResource[models.Category]().
 			TenantOwnershipRelationship(func(c *models.Category) *int64 { return &c.PublicationID }).
 			Policy(Policy[models.Category]{
-				ViewAny: policies.Categories.ViewAny,
-				Create:  policies.Categories.Create,
-				View:    policies.Categories.View,
-				Update:  policies.Categories.Update,
-				Delete:  policies.Categories.Delete,
+				ViewAny: policies.ViewAnyCategories,
+				Create:  policies.CreateCategory,
+				View:    policies.ViewCategory,
+				Update:  policies.UpdateCategory,
+				Delete:  policies.DeleteCategory,
 			}).
 			Form(func(c *models.Category) *form.Form { return form.New(form.NewTextInput(&c.Name).Required()) }).
 			Table(func(c *models.Category) *table.Table { return table.New(table.NewTextColumn(&c.Name)) }))
 	}
 
-	return halogen.NewPanel("filing", policies.Admin.ViewPanel).
+	return halogen.NewPanel("filing", policies.ViewPanel).
 		Renderer(react.New()).
 		Tenant[models.Publication]().
 		Resources(resources...)

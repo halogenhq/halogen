@@ -44,15 +44,15 @@ type styleGuide struct{}
 
 // Its sections and its style guide need no subscription.
 func billedDesk() *halogen.Panel[models.User] {
-	return halogen.NewPanel("press", policies.Admin.ViewPanel).Renderer(react.New()).
+	return halogen.NewPanel("press", policies.ViewPanel).Renderer(react.New()).
 		Tenant[models.Publication]().
 		TenantBillingProvider(subscriptions{}).
 		RequiresTenantSubscription().
 		Resources(admin.Tags(), admin.Categories().WithoutTenantSubscription()).
 		Pages(
-			halogen.NewPage[masthead]("Masthead", policies.Admin.ViewPanel).
+			halogen.NewPage[masthead]("Masthead", policies.ViewPanel).
 				Form(func(*masthead) *form.Form { return form.New() }),
-			halogen.NewPage[styleGuide]("Style guide", policies.Admin.ViewPanel).
+			halogen.NewPage[styleGuide]("Style guide", policies.ViewPanel).
 				Form(func(*styleGuide) *form.Form { return form.New() }).
 				WithoutTenantSubscription(),
 		)
@@ -138,7 +138,7 @@ func eventsDesk() *halogen.Panel[models.User] {
 	renderer := react.New()
 	meetups := admin.Meetups().WithoutTenantSubscription()
 
-	return halogen.NewPanel("press", policies.Admin.ViewPanel).Renderer(renderer).
+	return halogen.NewPanel("press", policies.ViewPanel).Renderer(renderer).
 		Tenant[models.Publication]().
 		TenantBillingProvider(subscriptions{}).
 		RequiresTenantSubscription().

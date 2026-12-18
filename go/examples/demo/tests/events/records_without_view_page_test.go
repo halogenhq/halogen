@@ -30,7 +30,7 @@ func programmes() *halogen.Panel[models.User] {
 	meetups := panels.NewResource[models.Meetup]().WithoutCreatePage().WithoutViewPage().WithoutTenantScope().
 		RecordTitleAttribute(func(m *models.Meetup) *string { return &m.Title }).
 		Policy(Policy[models.Meetup]{
-			ViewAny: policies.Meetups.ViewAny, Create: policies.Meetups.Create, Update: policies.Meetups.Update, Delete: policies.Meetups.Delete,
+			ViewAny: policies.ViewAnyMeetups, Create: policies.CreateMeetup, Update: policies.UpdateMeetup, Delete: policies.DeleteMeetup,
 			View: func(m *models.Meetup) auth.Ability[models.User] {
 				return func(context.Context, *models.User) error { return auth.Allow(!m.Online) }
 			},
@@ -40,13 +40,13 @@ func programmes() *halogen.Panel[models.User] {
 	agenda := panels.NewResource[models.AgendaItem]().WithoutCreatePage().WithoutTenantScope().
 		ParentResource(meetups, func(a *models.AgendaItem) **models.Meetup { return &a.Meetup }).
 		Policy(Policy[models.AgendaItem]{
-			ViewAny: policies.AgendaItems.ViewAny, Create: policies.AgendaItems.Create, Update: policies.AgendaItems.Update, Delete: policies.AgendaItems.Delete,
+			ViewAny: policies.ViewAnyAgendaItems, Create: policies.CreateAgendaItem, Update: policies.UpdateAgendaItem, Delete: policies.DeleteAgendaItem,
 		}).
 		Form(func(a *models.AgendaItem) *form.Form { return form.New(form.NewTextInput(&a.Title).Required()) }).
 		Table(titles)
 	meetups.RecordSubNavigation(panels.NewSubNavigation[models.Meetup]().Edit().Relation(slots).Resource(agenda))
 
-	return halogen.NewPanel("programmes", policies.Admin.ViewPanel).Renderer(react.New()).
+	return halogen.NewPanel("programmes", policies.ViewPanel).Renderer(react.New()).
 		Tenant[models.Publication]().
 		Resources(meetups, agenda)
 }

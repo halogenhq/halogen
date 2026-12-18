@@ -12,14 +12,14 @@ import (
 
 // A path tells case and accents apart, so the links are searched and sorted as written. The plugin adds the column of the
 // post that kept the link, whose title the application reads.
-func redirectResource[U User]() *halogen.Resource[Redirect, U] {
+func redirectResource[U User](policy policy[U]) *halogen.Resource[Redirect, U] {
 	labels := make([]i18n.ValueLabel, len(statuses))
 	for i, status := range statuses {
 		labels[i] = table.ValueLabel(status, status.Label())
 	}
 
 	return halogen.For[U]().NewResource[Redirect]().
-		Policy(halogen.Policy[Redirect, U]{ViewAny: RedirectPolicy[U]{}.ViewAny, Create: RedirectPolicy[U]{}.Create, Update: RedirectPolicy[U]{}.Update, Delete: RedirectPolicy[U]{}.Delete}).
+		Policy(halogen.Policy[Redirect, U]{ViewAny: policy.viewAny, Create: policy.create, Update: policy.update, Delete: policy.delete}).
 		WithoutTenantScope().
 		NavigationIcon(schema.IconArrowRightLeft).
 		RecordTitleAttribute(func(r *Redirect) *string { return &r.FromPath }).

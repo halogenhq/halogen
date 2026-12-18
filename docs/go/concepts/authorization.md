@@ -38,7 +38,7 @@ Registration checks the required abilities. For example, leaving out `Delete` pr
 halogen: the admin panel's orders resource: its policy leaves out Delete: set each to the application's ability, such as Delete: policies.DeletePost, or to an ability that returns nil to allow every user whom the panel lets in
 ```
 
-A resource with a trash also needs both recovery abilities. To inspect every check that a panel makes, its own, its resources' and its pages', use `panel.Abilities(ctx)`, which names each one as the [grant hook](../resources/authorization.md#answer-before-the-policies) receives it. For a check that needs no record, `panel.Allows(ctx, user, ability)` returns the decision and an error. A nil decision means the check needs a record or the panel doesn't recognize it.
+A resource with a trash also needs both recovery abilities. To inspect every check that a panel makes, its own, its resources' and its pages', use `panel.Abilities(ctx)`, which names each one as the [grant hook](../resources/authorization.md#answer-before-the-policies) receives it. The policy's abilities take the name of the policy's owner, as `OrderPolicy::delete`. For a check that needs no record, `panel.Allows(ctx, user, ability)` returns the decision and an error. A `nil` decision means the check needs a record or the panel doesn't recognize it.
 
 ## Reachable records
 
@@ -52,13 +52,13 @@ Inside a panel request, `ScopedQuery(ctx)` gives you the resource's scoped query
 
 An [action](../actions/write-an-action.md) checks its own `Authorize` method. Shop's shipping action calls `policies.ShipOrder` for each selected order. A pending order can ship while a delivered order in the same selection stays as it is.
 
-Field abilities control the data that reaches the form and what the server accepts back. In this version of the customer form, only admins receive the phone field and its value.
+[Field abilities](../forms/field-authorization.md) control the data that reaches the form and what the server accepts back. Here `ContactDetailsPolicy::view_phone`, which `ability.New` declares, checks the user's role, and only admins receive the phone field and its value:
 
 ::include[../../../go/examples/shop/docs/concepts/authorization/admin/customers.go#concepts/authorization/2]{meta='title="admin/customers.go"'}
 
 Pass `ContactForm` to the resource's `Form` method. If staff should see the number but leave it unchanged, use `EditableFor` in place of `VisibleFor`. In either case, the server excludes a phone value submitted by staff from validation and persistence. Apply the appropriate ability separately wherever else you display the number, including the View page.
 
-An action's `Authorize` and a field's ability are checks of the panel like its policies: the panel lists them, and a hook that a roles plugin adds answers them first. The phone field's `viewPhone` is a function of its own, so a hook receives it as `admin::view_phone`. An ability written as a function literal inside the form has no name, and only its own code decides it.
+An action's `Authorize` and a declared field ability are checks of the panel like its policies: the panel lists them, and a hook that a roles plugin adds answers them first. The action goes by its type, as `MarkAsShipped::authorize`, and the phone field by the name that its ability declares. A plain policy function or a function literal has no name, and only its own code decides it.
 
 ## Denials and repeated checks
 
@@ -71,6 +71,8 @@ A refused form save can take the user back to the form with a danger toast. A di
 Scoping the query keeps inaccessible records out of the results before pagination. A policy can then use the state of each reachable record. Shop can show the whole order history while allowing shipment only for orders that are pending or processing.
 
 That decision costs one check per selected order. If an ability reads the database, account for those reads when choosing how many records to process together. Test a selection containing both eligible and ineligible orders.
+
+An ability's name is the text that you declare, never one that Go derives from a function, since Go gives a function value no stable name. The same declaration has the same name in the Rust edition, so a role's grants carry across both.
 
 ## See also
 

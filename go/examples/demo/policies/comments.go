@@ -6,36 +6,32 @@ import (
 	"go.laravel.com/auth"
 
 	"demo/models"
+
+	"halogenhq.dev/halogen/ability"
 )
 
-// CommentPolicy says who keeps the comments' moderation queue.
-type CommentPolicy struct{}
+// ViewAnyComments lets the staff read the queue.
+var ViewAnyComments = ability.New("CommentPolicy", "view_any", allow)
 
-// Comments is the comments' policy.
-var Comments CommentPolicy
-
-// ViewAny lets the staff read the queue.
-func (CommentPolicy) ViewAny() auth.Ability[models.User] { return allow }
-
-// Create lets the moderation team write a comment.
-func (CommentPolicy) Create() auth.Ability[models.User] {
-	return func(ctx context.Context, user *models.User) error {
-		if user.Role.CanModerate() {
-			return nil
-		}
-		return auth.Deny(models.Records.Message(ctx, "refusals.moderate_comments"))
+// CreateComment lets the moderation team write a comment.
+var CreateComment = ability.New("CommentPolicy", "create", func(ctx context.Context, user *models.User) error {
+	if user.Role.CanModerate() {
+		return nil
 	}
-}
+	return auth.Deny(models.Records.Message(ctx, "refusals.moderate_comments"))
+})
 
-// Moderate governs changes to a comment in the queue.
-func (CommentPolicy) Moderate(*models.Comment) auth.Ability[models.User] { return Comments.Create() }
+// ModerateComment governs changes to a comment in the queue.
+var ModerateComment = ability.NewRecord("CommentPolicy", "moderate", func(ctx context.Context, user *models.User, _ *models.Comment) error {
+	return CreateComment()(ctx, user)
+})
 
-// Restore lets an editor reverse a moderation decision.
-func (CommentPolicy) Restore(*models.Comment) auth.Ability[models.User] {
-	return func(_ context.Context, user *models.User) error { return auth.Allow(user.Role.CanEdit()) }
-}
+// RestoreComment lets an editor reverse a moderation decision.
+var RestoreComment = ability.NewRecord("CommentPolicy", "restore", func(_ context.Context, user *models.User, _ *models.Comment) error {
+	return auth.Allow(user.Role.CanEdit())
+})
 
-// ForceDelete reserves permanent erasure for admins.
-func (CommentPolicy) ForceDelete(*models.Comment) auth.Ability[models.User] {
-	return func(_ context.Context, user *models.User) error { return auth.Allow(user.IsAdmin()) }
-}
+// ForceDeleteComment reserves permanent erasure for admins.
+var ForceDeleteComment = ability.NewRecord("CommentPolicy", "force_delete", func(_ context.Context, user *models.User, _ *models.Comment) error {
+	return auth.Allow(user.IsAdmin())
+})

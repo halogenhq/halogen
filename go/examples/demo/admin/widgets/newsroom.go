@@ -59,7 +59,7 @@ type AudienceOverview struct {
 // Content leaves the readers out for staff who may not manage subscribers.
 func (w AudienceOverview) Content(ctx context.Context, c *widgets.Context[models.User, DashboardFilters]) (*widgets.StatsOverview, error) {
 	var stats []*widgets.Stat
-	if auth.Authorize(ctx, policies.Subscribers.ViewAny()) == nil {
+	if auth.Authorize(ctx, policies.ManageSubscribers()) == nil {
 		subscribed := func() *model.Builder[models.Subscriber] {
 			return c.Scope(model.Query[models.Subscriber]()).WhereEq("status", models.SubscriberStatusSubscribed)
 		}

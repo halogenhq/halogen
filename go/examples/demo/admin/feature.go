@@ -48,7 +48,7 @@ func (Feature) Definition(d *action.Definition[models.Post, struct{}]) *action.D
 
 // Authorize lets the editors feature posts.
 func (Feature) Authorize(ctx context.Context, user *models.User, _ *models.Post) error {
-	return policies.Posts.Feature()(ctx, user)
+	return policies.FeaturePosts()(ctx, user)
 }
 
 // Handle pins the post, or takes it down.

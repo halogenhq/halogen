@@ -51,16 +51,16 @@ func withListenersThatFail(_ testing.TB, options *laravel.Options) {
 
 // A panel that takes no transaction for its writes, as the magazine's two do.
 func withGallery(_ testing.TB, options *laravel.Options) {
-	options.Packages = append(options.Packages, halogen.NewPanel("gallery", policies.Admin.ViewPanel).
+	options.Packages = append(options.Packages, halogen.NewPanel("gallery", policies.ViewPanel).
 		Renderer(react.New()).
 		Resources(panels.NewResource[models.Venue]().
 			Slug("halls").
 			Policy(Policy[models.Venue]{
-				ViewAny: policies.Venues.ViewAny,
-				View:    policies.Venues.View,
-				Create:  policies.Venues.Create,
-				Update:  policies.Venues.Update,
-				Delete:  policies.Venues.Delete,
+				ViewAny: policies.ViewAnyVenues,
+				View:    policies.ViewVenue,
+				Create:  policies.CreateVenue,
+				Update:  policies.UpdateVenue,
+				Delete:  policies.DeleteVenue,
 			}).
 			AfterSave(func(_ context.Context, v *models.Venue) error {
 				if v.Name == "Refused" {

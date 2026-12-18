@@ -6,46 +6,36 @@ import (
 	"go.laravel.com/auth"
 
 	"demo/models"
+
+	"halogenhq.dev/halogen/ability"
 )
 
-// IssuePolicy says who writes and sends the newsletter's issues.
-type IssuePolicy struct{}
+// ViewAnyIssues lets every staff member read the newsletter's issues.
+var ViewAnyIssues = ability.New("IssuePolicy", "view_any", allow)
 
-// Issues is the issues' policy.
-var Issues IssuePolicy
+// CreateIssue lets the editors, who write the newsletter, start an issue.
+var CreateIssue = ability.New("IssuePolicy", "create", editors("refusals.editors_write_newsletter"))
 
-// ViewAny lets every staff member read the newsletter's issues.
-func (IssuePolicy) ViewAny() auth.Ability[models.User] {
-	return allow
-}
+// UpdateIssue lets the editors compose an issue.
+var UpdateIssue = ability.NewRecord("IssuePolicy", "update", func(ctx context.Context, user *models.User, _ *models.Issue) error {
+	return editors("refusals.editors_write_newsletter")(ctx, user)
+})
 
-// Create lets the editors, who write the newsletter, start an issue.
-func (IssuePolicy) Create() auth.Ability[models.User] {
-	return editors("refusals.editors_write_newsletter")
-}
+// DeleteIssue lets the editors delete an issue.
+var DeleteIssue = ability.NewRecord("IssuePolicy", "delete", func(ctx context.Context, user *models.User, _ *models.Issue) error {
+	return editors("refusals.editors_write_newsletter")(ctx, user)
+})
 
-// Update lets the editors compose an issue.
-func (IssuePolicy) Update(*models.Issue) auth.Ability[models.User] {
-	return editors("refusals.editors_write_newsletter")
-}
+// SendTestIssue lets the editors mail an issue to themselves.
+var SendTestIssue = ability.NewRecord("IssuePolicy", "send_test", func(ctx context.Context, user *models.User, _ *models.Issue) error {
+	return editors("refusals.editors_write_newsletter")(ctx, user)
+})
 
-// Delete lets the editors delete an issue.
-func (IssuePolicy) Delete(*models.Issue) auth.Ability[models.User] {
-	return editors("refusals.editors_write_newsletter")
-}
-
-// SendTest lets the editors mail an issue to themselves.
-func (IssuePolicy) SendTest(*models.Issue) auth.Ability[models.User] {
-	return editors("refusals.editors_write_newsletter")
-}
-
-// Send lets the editors send an issue that hasn't gone out.
-func (IssuePolicy) Send(issue *models.Issue) auth.Ability[models.User] {
+// SendIssue lets the editors send an issue that hasn't gone out.
+var SendIssue = ability.NewRecord("IssuePolicy", "send", func(ctx context.Context, user *models.User, issue *models.Issue) error {
 	if issue.Status == models.IssueStatusSent {
-		return func(ctx context.Context, _ *models.User) error {
-			return auth.Deny(models.Records.Message(ctx, "refusals.issue_sent"))
-		}
+		return auth.Deny(models.Records.Message(ctx, "refusals.issue_sent"))
 	}
 
-	return editors("refusals.editors_write_newsletter")
-}
+	return editors("refusals.editors_write_newsletter")(ctx, user)
+})

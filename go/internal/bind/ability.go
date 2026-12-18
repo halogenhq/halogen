@@ -21,7 +21,7 @@ type Ability struct {
 
 // AbilityOf returns the ability that a policy's function without a record
 // decides.
-func AbilityOf[U any](ability func() auth.Ability[U]) *Ability {
+func AbilityOf[U any, A ~func() auth.Ability[U]](ability A) *Ability {
 	check := users.NamedOf(ability)
 
 	return &Ability{Allows: check.Allows, Checks: []*users.Named{check}}

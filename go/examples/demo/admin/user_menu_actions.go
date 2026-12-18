@@ -68,7 +68,7 @@ func (ClearMyDrafts) Handle(ctx context.Context, user *models.User, _ struct{}) 
 			return 0, err
 		}
 		for _, draft := range drafts {
-			if err := policies.Posts.Delete(&draft)(ctx, user); err != nil {
+			if err := policies.DeletePost(&draft)(ctx, user); err != nil {
 				return 0, err
 			}
 			if err := model.Delete(ctx, &draft); err != nil {

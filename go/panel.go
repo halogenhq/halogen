@@ -128,7 +128,7 @@ type panel struct {
 //
 // A guest goes to the panel's login page, at /id/login, and a user whom
 // access denies gets its denial.
-func NewPanel[U auth.Authenticatable](id string, access func() auth.Ability[U]) *Panel[U] {
+func NewPanel[U auth.Authenticatable, A ~func() auth.Ability[U]](id string, access A) *Panel[U] {
 	model := users.Of[U]()
 	p := &panel{id: id, path: "/" + id, loginField: "email", users: model, jobs: jobsOf[U]{}, access: users.NamedOf(access), encryptHistory: true, accounts: accountflows.New(model)}
 	p.shell.clusterTarget, p.shell.panel, p.shell.user = p.clusterTarget, id, model.Type()

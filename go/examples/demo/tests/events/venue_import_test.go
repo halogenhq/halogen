@@ -39,18 +39,18 @@ func seasons() *halogen.Panel[models.User] {
 		})
 	venues := panels.NewResource[models.Venue]().WithoutCreatePage().WithoutTenantScope().
 		Policy(Policy[models.Venue]{
-			ViewAny: policies.Venues.ViewAny, Create: policies.Venues.Create, Update: policies.Venues.Update, Delete: policies.Venues.Delete,
+			ViewAny: policies.ViewAnyVenues, Create: policies.CreateVenue, Update: policies.UpdateVenue, Delete: policies.DeleteVenue,
 		}).
 		Form(func(v *models.Venue) *form.Form { return form.New(form.NewTextInput(&v.Name).Required()) }).
 		Table(func(v *models.Venue) *table.Table { return table.New(table.NewTextColumn(&v.Name)) }).
 		RelationManagers(season)
 	meetups := panels.NewResource[models.Meetup]().WithoutCreatePage().WithoutTenantScope().
 		Policy(Policy[models.Meetup]{
-			ViewAny: policies.Meetups.ViewAny, Create: policies.Meetups.Create, Update: policies.Meetups.Update, Delete: policies.Meetups.Delete,
+			ViewAny: policies.ViewAnyMeetups, Create: policies.CreateMeetup, Update: policies.UpdateMeetup, Delete: policies.DeleteMeetup,
 		}).
 		Table(func(m *models.Meetup) *table.Table { return table.New(table.NewTextColumn(&m.Title)) })
 
-	return halogen.NewPanel("seasons", policies.Admin.ViewPanel).
+	return halogen.NewPanel("seasons", policies.ViewPanel).
 		Renderer(react.New()).
 		Tenant[models.Publication]().
 		DatabaseNotifications(databasenotifications.New("notifications")).

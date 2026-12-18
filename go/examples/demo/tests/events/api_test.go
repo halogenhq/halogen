@@ -57,7 +57,7 @@ func TestTheProgrammeIsReadUnderItsMeetupAlone(t *testing.T) {
 func withProgrammes(_ testing.TB, options *laravel.Options) {
 	meetups := panels.NewResource[models.Meetup]().WithoutCreatePage().
 		Policy(Policy[models.Meetup]{
-			ViewAny: policies.Meetups.ViewAny, Create: policies.Meetups.Create, Update: policies.Meetups.Update, Delete: policies.Meetups.Delete,
+			ViewAny: policies.ViewAnyMeetups, Create: policies.CreateMeetup, Update: policies.UpdateMeetup, Delete: policies.DeleteMeetup,
 		}).
 		Form(func(m *models.Meetup) *form.Form {
 			return form.New(
@@ -69,7 +69,7 @@ func withProgrammes(_ testing.TB, options *laravel.Options) {
 		}).
 		Table(func(m *models.Meetup) *table.Table { return table.New(table.NewTextColumn(&m.Title)) }).
 		API(func(*models.Meetup) *api.Access { return api.NewReadAccess().Update() })
-	options.Packages = append(options.Packages, halogen.NewPanel("desk", policies.Admin.ViewPanel).
+	options.Packages = append(options.Packages, halogen.NewPanel("desk", policies.ViewPanel).
 		Renderer(halogentest.NewFixtureRenderer()).
 		AccessTokens(admin.AccessTokens).
 		API(api.New()).

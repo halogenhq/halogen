@@ -116,7 +116,7 @@ func (CalendarPage) Title(ctx context.Context) string {
 
 // Authorize lets every staff member open the calendar.
 func (CalendarPage) Authorize(ctx context.Context, user *models.User) error {
-	return policies.Admin.ViewPanel()(ctx, user)
+	return policies.ViewPanel()(ctx, user)
 }
 
 // Props returns the month that query asks for, or else the current month,
@@ -163,7 +163,7 @@ func (c CalendarPage) Props(ctx context.Context, user *models.User, query Calend
 		event := newEvent("meetup", meetup.Title, meetup.StartsAt, nil, nil)
 		organises := false
 		if c.meetups != nil {
-			if organises, err = auth.Allows(ctx, user, policies.Meetups.Update(&meetup)); err != nil {
+			if organises, err = auth.Allows(ctx, user, policies.UpdateMeetup(&meetup)); err != nil {
 				return CalendarProps{}, err
 			}
 		}
@@ -197,7 +197,7 @@ func (c CalendarPage) Props(ctx context.Context, user *models.User, query Calend
 
 // A contributor opens no View page, so their own post leads to its edit page.
 func (c CalendarPage) postURL(ctx context.Context, user *models.User, post *models.Post) (*string, error) {
-	views, err := auth.Allows(ctx, user, policies.Posts.View(post))
+	views, err := auth.Allows(ctx, user, policies.ViewPost(post))
 	if err != nil {
 		return nil, err
 	}
@@ -205,7 +205,7 @@ func (c CalendarPage) postURL(ctx context.Context, user *models.User, post *mode
 		url, err := c.posts.ViewURL(ctx, post)
 		return &url, err
 	}
-	edits, err := auth.Allows(ctx, user, policies.Posts.Update(post))
+	edits, err := auth.Allows(ctx, user, policies.UpdatePost(post))
 	if err != nil || !edits {
 		return nil, err
 	}
@@ -320,7 +320,7 @@ func (MoveMeetup) Handle(ctx context.Context, user *models.User, input MoveMeetu
 	if err != nil {
 		return MovedMeetup{}, err
 	}
-	if err := auth.AuthorizeFor(ctx, user, policies.Meetups.Update(&meetup)); err != nil {
+	if err := auth.AuthorizeFor(ctx, user, policies.UpdateMeetup(&meetup)); err != nil {
 		return MovedMeetup{}, err
 	}
 	zone := i18n.Timezone(ctx)

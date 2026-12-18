@@ -35,16 +35,16 @@ func TestAnAfterHookRunsBeforeItsWritesEvent(t *testing.T) {
 			laravel.ListenAtDispatch(func(context.Context, halogen.RecordUpdated) error { return hook("updated")(nil, nil) }),
 			laravel.ListenAtDispatch(func(context.Context, halogen.RecordDeleted) error { return hook("deleted")(nil, nil) }),
 		)
-		options.Packages = append(options.Packages, halogen.NewPanel("journal", policies.Admin.ViewPanel).
+		options.Packages = append(options.Packages, halogen.NewPanel("journal", policies.ViewPanel).
 			Renderer(react.New()).
 			Resources(panels.NewResource[models.Venue]().
 				Slug("rooms").
 				Policy(Policy[models.Venue]{
-					ViewAny: policies.Venues.ViewAny,
-					View:    policies.Venues.View,
-					Create:  policies.Venues.Create,
-					Update:  policies.Venues.Update,
-					Delete:  policies.Venues.Delete,
+					ViewAny: policies.ViewAnyVenues,
+					View:    policies.ViewVenue,
+					Create:  policies.CreateVenue,
+					Update:  policies.UpdateVenue,
+					Delete:  policies.DeleteVenue,
 				}).
 				AfterCreate(hook("AfterCreate")).
 				AfterSave(hook("AfterSave")).

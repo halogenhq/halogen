@@ -114,12 +114,13 @@ type Plugin[U User] struct {
 	links     PostLinks
 	placement halogen.Placement
 	panel     string
+	policy    policy[U]
 }
 
 // New returns the plugin over posts, the application's resource of the
 // website's posts as the panel registers it, whose links links describes.
 func New[U User](posts halogen.PanelResource[U], links PostLinks) *Plugin[U] {
-	return &Plugin[U]{posts: posts, links: links}
+	return &Plugin[U]{posts: posts, links: links, policy: newPolicy[U]()}
 }
 
 // Cluster files the redirects and Check a link in the application's
@@ -177,14 +178,14 @@ func (p *Plugin[U]) Install(app *laravel.Registrar) error {
 // module that draws them.
 func (p *Plugin[U]) Register(panel *halogen.Panel[U]) {
 	p.panel = panel.ID()
-	resource, page := redirectResource[U](), checkLinkPage[U]()
+	resource, page := redirectResource(p.policy), checkLinkPage(p.policy)
 	searchConsole := navigation.NewItem("Search Console").
 		URLFunc(func(ctx context.Context, _ *U) (string, error) {
 			return "https://search.google.com/search-console/index?resource_id=" + configOf(ctx).SearchConsoleProperty, nil
 		}).
 		OpenURLInNewTab().
 		Icon(schema.IconSearchCheck).
-		VisibleFor(RedirectPolicy[U]{}.Create)
+		VisibleFor(p.policy.create)
 	if group := p.placement.SidebarGroup(); group.Key() != "" {
 		searchConsole.Group(group)
 	}
@@ -213,7 +214,7 @@ func (p *Plugin[U]) Register(panel *halogen.Panel[U]) {
 				PropsFunc(func(ctx context.Context, _ *U, _ halogen.HookPage) (any, error) {
 					return p.brokenLinksNotice(ctx)
 				}).
-				VisibleFor(RedirectPolicy[U]{}.Create),
+				VisibleFor(p.policy.create),
 		).
 		AuthenticatedRoutes(func(route *routing.Router) {
 			route.Get("/redirects/broken-links", p.downloadBrokenLinks).Name(brokenLinksRoute)

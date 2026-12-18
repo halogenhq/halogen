@@ -23,10 +23,10 @@ func Tags() *Resource[models.Tag] {
 		Simple().
 		RecordTitleAttribute(func(t *models.Tag) *string { return &t.Name }).
 		Policy(Policy[models.Tag]{
-			ViewAny: policies.Tags.ViewAny,
-			Create:  policies.Tags.Create,
-			Update:  policies.Tags.Update,
-			Delete:  policies.Tags.Delete,
+			ViewAny: policies.ViewAnyTags,
+			Create:  policies.CreateTag,
+			Update:  policies.UpdateTag,
+			Delete:  policies.DeleteTag,
 		}).
 		Form(func(t *models.Tag) *form.Form {
 			return form.New(

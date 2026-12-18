@@ -42,7 +42,7 @@ func (w VenueActivity) Content(ctx context.Context, c *widgets.Context[models.Us
 		empty := widgets.NewEmptyState(newsroom.Words.Label("widgets.no_meetups_held")).
 			Description(newsroom.Words.Label("widgets.no_meetups_held_description")).
 			Icon(schema.IconCalendarDays)
-		if auth.Authorize(ctx, policies.Meetups.Create()) == nil {
+		if auth.Authorize(ctx, policies.CreateMeetup()) == nil {
 			url, err := w.Meetups.CreateURL(ctx)
 			if err != nil {
 				return nil, err

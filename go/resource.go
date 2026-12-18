@@ -54,6 +54,12 @@ type TableSchema interface {
 // Reorder decides who puts the records of a reorderable table in order, and
 // such a table refuses to boot without it.
 type Policy[M any, U auth.Authenticatable] struct {
+	// Owner names the policy's abilities, Owner::view_any and the rest, as
+	// a roles plugin grants them: PostPolicy unless set, the model's type
+	// name followed by Policy. It is an ASCII letter, then ASCII letters,
+	// digits and underscores, such as MediaPolicy for a model MediaFile.
+	Owner string
+
 	GuestViewAny func() auth.GuestAbility[U]
 	GuestView    func(record *M) auth.GuestAbility[U]
 
@@ -1174,7 +1180,12 @@ func (r *resource) policyProblems() []error {
 		)
 	}
 
-	return r.missingAbilities(abilities...)
+	problems := r.missingAbilities(abilities...)
+	if _, err := names.Ability(r.policyOwner(), "view_any"); err != nil {
+		problems = append(problems, fmt.Errorf("its policy's Owner %q names no ability, since %w: give it an ASCII letter, then ASCII letters, digits and underscores, such as PostPolicy", r.policy.owner, err))
+	}
+
+	return problems
 }
 
 type policyNeed struct {

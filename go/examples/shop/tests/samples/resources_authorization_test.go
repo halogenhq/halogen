@@ -2,6 +2,7 @@ package samples
 
 import (
 	"slices"
+	"strings"
 	"testing"
 
 	laravel "go.laravel.com"
@@ -35,10 +36,30 @@ func TestTheReportSaysWhatTheStaffMayDo(t *testing.T) {
 		"products: ProductPolicy::update depends on the record",
 		"orders: OrderPolicy::export allowed",
 		"categories: CategoryPolicy::reorder denied",
-		"Settings: policies::view_panel allowed",
 	} {
 		if !slices.Contains(lines, want) {
 			t.Errorf("the report has no line %q: %v", want, lines)
+		}
+	}
+}
+
+func TestTheReportListsADeclaredAbilityAlone(t *testing.T) {
+	panel := halogen.NewPanel("admin", policies.ViewPanel).Renderer(react.New()).Resources(authorization.Products())
+	client := tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
+		options.Packages = []laravel.Package{panel}
+	}))
+	for role, want := range map[models.Role]string{models.RoleStaff: "denied", models.RoleAdmin: "allowed"} {
+		member := client.Create(factories.User, func(u *models.User) { u.Role = role })
+		lines, err := authorization.AccessReport(client.Context(), panel, &member)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if line := "products: ProductPolicy::view_cost " + want; !slices.Contains(lines, line) {
+			t.Errorf("the report has no line %q: %v", line, lines)
+		}
+		// The panel's access is a plain function, which has no name.
+		if slices.ContainsFunc(lines, func(line string) bool { return strings.Contains(line, "view_panel") }) {
+			t.Errorf("the report lists the panel's plain access: %v", lines)
 		}
 	}
 }

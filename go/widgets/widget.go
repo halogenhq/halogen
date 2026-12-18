@@ -242,7 +242,7 @@ func (i *Item) PlaceholderHeight(pixels int) *Item {
 // VisibleFor shows the widget only to the users whom ability allows, which
 // the panel checks before it sends the widget's schema and on every reload
 // of its data.
-func (i *Item) VisibleFor[U any](ability func() auth.Ability[U]) *Item {
+func (i *Item) VisibleFor[U any, A ~func() auth.Ability[U]](ability A) *Item {
 	if reflect.TypeFor[U]() != i.user {
 		i.problems = append(i.problems, fmt.Errorf("the %s widget is for %s users, but its VisibleFor ability is for %s users", i.bound.Name, i.user.Name(), reflect.TypeFor[U]().Name()))
 		return i

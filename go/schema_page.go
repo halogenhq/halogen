@@ -118,7 +118,7 @@ type pageNavigation struct {
 // NewPage returns a schema page titled title, words or a catalog's label,
 // which reads in the request's locale, at the slug that the naming rule
 // gives the title's words, which the users whom access allows open.
-func NewPage[D any, U auth.Authenticatable, T i18n.Words](title T, access func() auth.Ability[U]) *Page[D, U] {
+func NewPage[D any, U auth.Authenticatable, T i18n.Words, A ~func() auth.Ability[U]](title T, access A) *Page[D, U] {
 	words, label := messages.WordsOf(title)
 
 	engine := &schemaPage{
@@ -134,15 +134,15 @@ func NewPage[D any, U auth.Authenticatable, T i18n.Words](title T, access func()
 	}
 	page := &Page[D, U]{engine}
 	if access != nil {
-		page.opensFor(access)
+		page.opensFor(users.NamedOf(access))
 	}
 
 	return page
 }
 
-func (pg *Page[D, U]) opensFor(access func() auth.Ability[U]) {
+func (pg *Page[D, U]) opensFor(opens *users.Named) {
 	engine := pg.engine
-	engine.opens = users.NamedOf(access)
+	engine.opens = opens
 	engine.access = func(ctx context.Context) error {
 		user := users.Held(auth.User[U](ctx))
 		if user == nil {
@@ -154,8 +154,8 @@ func (pg *Page[D, U]) opensFor(access func() auth.Ability[U]) {
 }
 
 // AccessAbility names the page's access in the panel's abilities and its
-// AuthorizeFunc hooks, in place of the name that its function gives, such as
-// a plugin's HealthPolicy::view for its generic View[U].
+// AuthorizeFunc hooks, in place of the name that its ability declares, such
+// as HealthPolicy::view for a plain function.
 func (pg *Page[D, U]) AccessAbility(name string) *Page[D, U] {
 	if pg.engine.opens != nil {
 		pg.engine.opens.Name = name
@@ -375,7 +375,7 @@ func (pg *Page[D, U]) Store(store PageStore[D, U]) *Page[D, U] {
 
 // SubmitFor lets only the users whom ability allows submit the form; the
 // others see it read-only, under the denial's message.
-func (pg *Page[D, U]) SubmitFor(ability func() auth.Ability[U]) *Page[D, U] {
+func (pg *Page[D, U]) SubmitFor[A ~func() auth.Ability[U]](ability A) *Page[D, U] {
 	pg.engine.submitAccess = users.NamedOf(ability)
 
 	return pg

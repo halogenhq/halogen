@@ -120,14 +120,14 @@ func Posts(comments *Resource[models.Comment]) *Resource[models.Post] {
 		// SEO title, both without the writers' fees.
 		API(func(p *models.Post) *api.Access { return api.NewReadAccess().Update().WithoutFields(&p.Fee) }).
 		Policy(Policy[models.Post]{
-			ViewAny: policies.Posts.ViewAny,
-			Create:  policies.Posts.Create,
-			View:    policies.Posts.View,
-			Update:  policies.Posts.Update,
-			Delete:  policies.Posts.Delete,
+			ViewAny: policies.ViewAnyPosts,
+			Create:  policies.CreatePost,
+			View:    policies.ViewPost,
+			Update:  policies.UpdatePost,
+			Delete:  policies.DeletePost,
 			// Editors share their views of the posts with the newsroom.
-			ShareViews: policies.Posts.ShareViews,
-			Discuss:    policies.Posts.Discuss,
+			ShareViews: policies.ShareViewsOfPosts,
+			Discuss:    policies.DiscussPost,
 		}).
 		Discussions().
 		Form(func(p *models.Post) *form.Form {
@@ -157,8 +157,8 @@ func Posts(comments *Resource[models.Comment]) *Resource[models.Post] {
 						// An editor files a contributor's post: they see its
 						// category but list none to choose.
 						form.NewGrid().Schema(
-							form.NewSelect(&p.CategoryID).Relationship(&p.Category, "name").Label("Category").EditableFor(policies.Categories.ViewAny),
-							form.NewSelect(&p.SubcategoryID).Label("Subcategory").OptionsFunc(subcategories, &p.CategoryID).EditableFor(policies.Categories.ViewAny),
+							form.NewSelect(&p.CategoryID).Relationship(&p.Category, "name").Label("Category").EditableFor(policies.ViewAnyCategories),
+							form.NewSelect(&p.SubcategoryID).Label("Subcategory").OptionsFunc(subcategories, &p.CategoryID).EditableFor(policies.ViewAnyCategories),
 						),
 						// Writers see the reviewer an editor chose but can't
 						// change it. Only verified staff review, found by name
@@ -166,7 +166,7 @@ func Posts(comments *Resource[models.Comment]) *Resource[models.Post] {
 						// portraits.
 						form.NewSelect(&p.ReviewerID).Relationship(&p.Reviewer, "name").
 							Label("Reviewer").
-							EditableFor(policies.Posts.AssignReviewer).
+							EditableFor(policies.AssignReviewer).
 							QueryFunc(func(_ context.Context, query *model.Builder[models.User], _ *models.User) *model.Builder[models.User] {
 								return query.WhereNotNull("email_verified_at")
 							}).
@@ -212,7 +212,7 @@ func Posts(comments *Resource[models.Comment]) *Resource[models.Post] {
 							Money("VND").
 							MinValue(0).
 							HelperText("What the magazine pays a freelance writer.").
-							VisibleFor(policies.Posts.ViewFee),
+							VisibleFor(policies.ViewFee),
 						entries.NewTextEntry(&p.CreatedAt).Label("Created").DateTime().HiddenOn(schema.OperationCreate),
 						entries.NewComputedTextEntry("word_count", words).Label("Words").HiddenOn(schema.OperationCreate),
 					),
@@ -228,11 +228,11 @@ func Posts(comments *Resource[models.Comment]) *Resource[models.Post] {
 									OnIcon(schema.IconEye).
 									OffIcon(schema.IconEyeOff).
 									OnColor(schema.ColorSuccess).
-									EditableFor(policies.Posts.PublishPosts),
+									EditableFor(policies.PublishPosts),
 								form.NewDateTimePicker(&p.PublishedAt).
 									MinDate(date.Date{Year: 2019, Month: time.April, Day: 1}).
 									VisibleWhen(form.Field(&p.Published).IsTrue()).
-									EditableFor(policies.Posts.PublishPosts),
+									EditableFor(policies.PublishPosts),
 								form.NewDatePicker(&p.ExpiresOn).HelperText("The last day the post is shown."),
 								form.NewRadio(&p.Visibility).
 									EnumOptions(models.VisibilityPublic, models.VisibilityMembers, models.VisibilityPrivate).
@@ -242,7 +242,7 @@ func Posts(comments *Resource[models.Comment]) *Resource[models.Post] {
 								form.NewRadio(&p.CommentsEnabled).Boolean().Default(true).Label("Comments"),
 								form.NewCheckbox(&p.Featured).
 									HelperText("Pin the post to the top of the home page.").
-									VisibleFor(policies.Posts.Feature),
+									VisibleFor(policies.FeaturePosts),
 							),
 						form.NewSection("Search engines").
 							Icon(schema.IconSearch).
@@ -275,16 +275,16 @@ func Posts(comments *Resource[models.Comment]) *Resource[models.Post] {
 				table.NewTextColumn(&p.Slug).FontFamily(schema.FontFamilyMono).Size(schema.TextSizeXS).ToggleableHiddenByDefault(),
 				table.NewTextColumn(&p.Stage).Badge().Labels(stageLabels()...).Colors(stageValueColors()...).Toggleable().CardBadge(),
 				table.NewRelationshipTextColumn(&p.User, "name").Label("Author").URLToRelated().Sortable().Searchable().CardMeta(),
-				table.NewSelectColumn(&p.CategoryID).Relationship(&p.Category, "name").Label("Category").Placeholder("Uncategorized").SearchableOptions().VisibleFor(policies.Categories.ViewAny),
+				table.NewSelectColumn(&p.CategoryID).Relationship(&p.Category, "name").Label("Category").Placeholder("Uncategorized").SearchableOptions().VisibleFor(policies.ViewAnyCategories),
 			).ColumnGroup(table.NewColumnGroup("Publishing",
 				table.NewIconColumn(&p.Published).Boolean().Alignment(schema.AlignmentCenter),
 				table.NewTextColumn(&p.PublishedAt).DateTime().SinceTooltip().Sortable().CardMeta(),
 				table.NewTextColumn(&p.ExpiresOn).Date().ToggleableHiddenByDefault(),
-				table.NewToggleColumn(&p.Featured).OnIcon(schema.IconPin).OffIcon(schema.IconPinOff).VisibleFor(policies.Posts.Feature).ToggleableHiddenByDefault(),
+				table.NewToggleColumn(&p.Featured).OnIcon(schema.IconPin).OffIcon(schema.IconPinOff).VisibleFor(policies.FeaturePosts).ToggleableHiddenByDefault(),
 			)).Columns(
 				table.NewTextInputColumn(&p.ReadingTime).Suffix("min").VisibleFrom(schema.ContainerSize3XL).ToggleableHiddenByDefault(),
 				table.NewTextColumn(&p.SubmittedAt).Label("Submitted").Since().Sortable().ToggleableHiddenByDefault(),
-				table.NewTextColumn(&p.Fee).Money("VND").Default(0).Summarize(table.NewSum().Label("Fees")).VisibleFor(policies.Posts.ViewFee).ToggleableHiddenByDefault(),
+				table.NewTextColumn(&p.Fee).Money("VND").Default(0).Summarize(table.NewSum().Label("Fees")).VisibleFor(policies.ViewFee).ToggleableHiddenByDefault(),
 				table.NewCountTextColumn(&p.Comments).Label("Comments").Numeric(0),
 				// A post that draws abuse closes its comments from the list.
 				table.NewCheckboxColumn(&p.CommentsEnabled).Label("Comments open").ToggleableHiddenByDefault(),
@@ -375,7 +375,7 @@ func Posts(comments *Resource[models.Comment]) *Resource[models.Post] {
 				ColumnManagerColumns(2).
 				// Board members read the list, and nothing on it writes for
 				// them.
-				ReadOnlyFor(policies.Posts.ReadOnly).
+				ReadOnlyFor(policies.ReadPostsOnly).
 				// An empty list offers to pull the syndication partners'
 				// feed.
 				EmptyStateAction[SyncPartnerFeed]()
@@ -577,7 +577,7 @@ func (Publish) Definition(d *action.Definition[models.Post, PublishInput]) *acti
 
 // Authorize lets an editor publish any post, and an author their own.
 func (Publish) Authorize(ctx context.Context, user *models.User, post *models.Post) error {
-	return policies.Posts.Publish(post)(ctx, user)
+	return policies.PublishPost(post)(ctx, user)
 }
 
 // Handle publishes post, with a toast that stays until the user closes it or
@@ -671,7 +671,7 @@ func (SchedulePost) Definition(d *action.Definition[models.Post, SchedulePostInp
 
 // Authorize lets an editor schedule any post, and an author their own.
 func (SchedulePost) Authorize(ctx context.Context, user *models.User, post *models.Post) error {
-	return policies.Posts.Publish(post)(ctx, user)
+	return policies.PublishPost(post)(ctx, user)
 }
 
 // Handle makes post ready to go out at the time the modal set.
@@ -709,7 +709,7 @@ func (PublishSelected) Definition(d *action.Definition[models.Post, struct{}]) *
 
 // Authorize lets an editor publish any post, and an author their own.
 func (PublishSelected) Authorize(ctx context.Context, user *models.User, post *models.Post) error {
-	return policies.Posts.Publish(post)(ctx, user)
+	return policies.PublishPost(post)(ctx, user)
 }
 
 // Handle publishes post, once its review made it ready, as a save.
@@ -736,7 +736,7 @@ func (PublishNow) Definition(d *action.Definition[models.Post, struct{}]) *actio
 
 // Authorize lets the staff who publish posts run it.
 func (PublishNow) Authorize(ctx context.Context, user *models.User, _ *models.Post) error {
-	return policies.Posts.PublishPosts()(ctx, user)
+	return policies.PublishPosts()(ctx, user)
 }
 
 // Handle sets the form's Published and its date.
@@ -827,7 +827,7 @@ func addComment(comments *Resource[models.Comment]) *action.URLAction[models.Pos
 				data.Set(&data.Record().PostID, post.ID)
 			})
 		}).
-		VisibleFor(policies.Comments.Create)
+		VisibleFor(policies.CreateComment)
 }
 
 func uniqueSlug(ctx context.Context, post *models.Post) error {
@@ -927,7 +927,7 @@ func (SyncPartnerFeed) Definition(d *action.Definition[struct{}, struct{}]) *act
 
 // Authorize lets the editors sync the feed.
 func (SyncPartnerFeed) Authorize(ctx context.Context, user *models.User) error {
-	return policies.Posts.SyncPartnerFeed()(ctx, user)
+	return policies.SyncPartnerFeed()(ctx, user)
 }
 
 // Handle files the feed's articles under the title whose posts the editor

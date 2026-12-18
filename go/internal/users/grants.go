@@ -2,12 +2,10 @@ package users
 
 import (
 	"context"
-	"reflect"
-	"runtime"
 
 	"go.laravel.com/auth"
 
-	"halogenhq.dev/halogen/internal/names"
+	"halogenhq.dev/halogen/ability"
 )
 
 // PanelKey keys, on a request's context, the panel that serves it, a
@@ -33,43 +31,59 @@ func Granted(ctx context.Context, user auth.Authenticatable, name string, takesR
 // Named is an ability as a panel lists it and asks it of the request's
 // user, after its grants.
 type Named struct {
-	// Name is the ability's name, such as policies::view_fee, "" for an
-	// anonymous function, which the panel neither lists nor grants.
+	// Name is the ability's name, such as PostPolicy::view_fee, "" for a plain
+	// function, which the panel neither lists nor grants.
 	Name string
-	// Function is the name of the function that decides it, with its
-	// package's, such as policies.ViewFee, which halogen:mcp names.
-	Function string
 	// TakesRecord is whether it decides for a record, so that only a record
 	// tells what it allows.
 	TakesRecord bool
+	// Declared is what package ability's declaration says, nil for a name
+	// that the panel gives, such as a resource's policy's.
+	Declared *ability.Declaration
 	// check asks it of the user on ctx, nil for one that takes a record.
 	check Check
 }
 
-// NamedOf returns ability, a policy's function without a record, as the
-// panel asks it, nil without one.
-func NamedOf[U any](ability func() auth.Ability[U]) *Named {
-	if ability == nil {
-		return nil
+type declares interface {
+	Declaration() *ability.Declaration
+}
+
+// DeclarationOf returns what check declares, nil for a plain function.
+func DeclarationOf(check any) *ability.Declaration {
+	if declared, ok := check.(declares); ok {
+		return declared.Declaration()
 	}
 
-	return named(AbilityName(ability), FunctionName(ability), func(ctx context.Context, user *U) error {
+	return nil
+}
+
+// NamedOf returns check, a policy's function without a record, as the panel
+// asks it, nil without one: under the name that an ability.Ability declares,
+// and with none for a plain function.
+func NamedOf[U any, C ~func() auth.Ability[U]](check C) *Named {
+	if check == nil {
+		return nil
+	}
+	n := &Named{Declared: DeclarationOf(check)}
+	if n.Declared != nil {
+		n.Name = n.Declared.Name
+	}
+	n.check = func(ctx context.Context) error {
+		user := auth.User[U](ctx)
 		if user == nil {
 			return auth.Allow(false)
 		}
 
-		return ability()(ctx, user)
-	})
+		return Granted(ctx, Held(user), n.Name, false, func() error { return check()(ctx, user) })
+	}
+
+	return n
 }
 
 // NamedAs returns ability, such as a custom page's Authorize, which answers
 // a guest too, as the panel asks it under name.
 func NamedAs[U any](name string, ability auth.Ability[U]) *Named {
-	return named(name, "", ability)
-}
-
-func named[U any](name, function string, ability auth.Ability[U]) *Named {
-	n := &Named{Name: name, Function: function}
+	n := &Named{Name: name}
 	n.check = func(ctx context.Context) error {
 		user := auth.User[U](ctx)
 
@@ -79,9 +93,10 @@ func named[U any](name, function string, ability auth.Ability[U]) *Named {
 	return n
 }
 
-// NamedRecord returns the ability that name names, which takes a record.
-func NamedRecord(name string) *Named {
-	return &Named{Name: name, TakesRecord: true}
+// NamedRecord returns the ability over a record that declared declares, or
+// that the panel names name, as the panel lists it.
+func NamedRecord(name string, declared *ability.Declaration) *Named {
+	return &Named{Name: name, TakesRecord: true, Declared: declared}
 }
 
 // NamedCheck returns the ability that check asks of the user on ctx, after
@@ -103,24 +118,4 @@ func (n *Named) Allows(ctx context.Context) (bool, error) {
 	}
 
 	return n.check.Allows(ctx)
-}
-
-// AbilityName returns the name of the ability that function decides, such
-// as policies::view_fee for policies.ViewFee, or "" for an anonymous one.
-func AbilityName(function any) string {
-	return names.Ability(runtime.FuncForPC(reflect.ValueOf(function).Pointer()).Name())
-}
-
-// OwnerName returns the type whose method function is, such as PostPolicy
-// for a method value of a PostPolicy, or "" for a function of a package and
-// an anonymous one.
-func OwnerName(function any) string {
-	return names.Owner(runtime.FuncForPC(reflect.ValueOf(function).Pointer()).Name())
-}
-
-// FunctionName returns the name of function as Go writes it, with its
-// package's, such as policies.ViewFee or policies.PostPolicy.ViewFee,
-// without type arguments.
-func FunctionName(function any) string {
-	return names.Function(runtime.FuncForPC(reflect.ValueOf(function).Pointer()).Name())
 }

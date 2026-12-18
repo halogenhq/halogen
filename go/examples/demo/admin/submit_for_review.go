@@ -38,7 +38,7 @@ func (SubmitForReview) Definition(d *action.Definition[models.Post, struct{}]) *
 func (SubmitForReview) Authorize(ctx context.Context, user *models.User, post *models.Post) error {
 	switch post.Stage {
 	case models.StageDraft:
-		return policies.Posts.Update(post)(ctx, user)
+		return policies.UpdatePost(post)(ctx, user)
 	case models.StageInReview:
 		return auth.Deny(models.Records.Message(ctx, "refusals.already_in_review"))
 	case models.StagePitch:

@@ -139,7 +139,7 @@ func NewCustomPage[U auth.Authenticatable, P, Q any](page CustomPageDefinition[U
 		component: page.Component(),
 		slug:      page.Slug(),
 		title:     page.Title,
-		opens:     users.NamedAs(authorizeOf(page), page.Authorize),
+		opens:     users.NamedAs(bind.AuthorizeName(bind.TypeOf(page)), page.Authorize),
 	}
 	engine.authorize = func(ctx context.Context) error {
 		return decidedOnce(ctx, engine, users.Held(auth.User[U](ctx)), "authorize", func() error { return engine.opens.Check(ctx) })
@@ -282,7 +282,7 @@ func (c *CustomPage[U]) Handler[I, O any](handler PageHandler[U, I, O]) *CustomP
 	}
 	var own *users.Named
 	if authorize, ok := any(handler).(handlerAuthorizer[U]); ok {
-		own = users.NamedAs(authorizeOf(handler), authorize.Authorize)
+		own = users.NamedAs(bind.AuthorizeName(bind.TypeOf(handler)), authorize.Authorize)
 	}
 	c.engine.handlers = append(c.engine.handlers, pageHandler{name: name, authorize: own, run: func(r *web.Request) (any, error) {
 		if own != nil {
@@ -299,11 +299,6 @@ func (c *CustomPage[U]) Handler[I, O any](handler PageHandler[U, I, O]) *CustomP
 	}})
 
 	return c
-}
-
-// The Authorize of a page's or a handler's type goes by the type, as ReportsPage::authorize.
-func authorizeOf(declared any) string {
-	return names.Method(names.UpperCamel(bind.TypeName(bind.TypeOf(declared))), "Authorize")
 }
 
 // PageURL returns the URL of page in the panel of the request on ctx, under

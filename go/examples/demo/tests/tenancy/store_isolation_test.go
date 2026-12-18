@@ -134,7 +134,7 @@ func pitchDesk(store pitchStore) (*halogen.Panel[models.User], *halogen.StoreRes
 		RecordTitleAttribute(func(p *pitch) *string { return &p.Title }).
 		Form(func(p *pitch) *form.Form { return form.New(form.NewTextInput(&p.Angle)) }).
 		Table(func(p *pitch) *table.Table { return table.New(table.NewTextColumn(&p.Title).Sortable().Searchable()) })
-	panel := halogen.NewPanel("pitches", policies.Admin.ViewPanel).Renderer(react.New()).
+	panel := halogen.NewPanel("pitches", policies.ViewPanel).Renderer(react.New()).
 		Tenant[models.Publication]().
 		Resources(pitches)
 

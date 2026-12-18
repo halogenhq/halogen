@@ -17,11 +17,11 @@ import (
 var Activity = activitylog.New[models.User]("activity_log")
 
 func activityItem() *navigation.Item {
-	return navigation.NewItem("Activity").Group(deskAdministration).Icon(schema.IconActivity).VisibleFor(policies.Admin.ViewActivity).
+	return navigation.NewItem("Activity").Group(deskAdministration).Icon(schema.IconActivity).VisibleFor(policies.ViewActivity).
 		URLFunc(func(ctx context.Context, _ *models.User) (string, error) { return halogen.ActivityURL(ctx) })
 }
 
 func staffActivity() *action.URLAction[models.User] {
-	return action.NewURLAction[models.User]("Activity").VisibleFor(policies.Admin.ViewActivity).
+	return action.NewURLAction[models.User]("Activity").VisibleFor(policies.ViewActivity).
 		URLFunc(func(ctx context.Context, user *models.User) (string, error) { return halogen.ActivityURL(ctx, user) })
 }

@@ -376,8 +376,11 @@ func abilitiesOf(component, name, decides string, ability *bind.Ability) []devel
 		return nil
 	}
 	var abilities []development.ComponentAbility
+	// A plain function has no name to give.
 	for _, check := range ability.Checks {
-		abilities = append(abilities, development.ComponentAbility{Component: component, Name: name, Decides: decides, Method: check.Function})
+		if check.Name != "" {
+			abilities = append(abilities, development.ComponentAbility{Component: component, Name: name, Decides: decides, Method: check.Name})
+		}
 	}
 
 	return abilities

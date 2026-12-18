@@ -22,7 +22,6 @@ import (
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/files"
 	"halogenhq.dev/halogen/internal/inspection"
-	"halogenhq.dev/halogen/internal/users"
 )
 
 // Each request inspects every resource's table and counts its rows.
@@ -382,32 +381,32 @@ func (r *resource) inspect(ctx context.Context) ([]string, []doctor.Policy, erro
 	return inspection.Findings(), r.policyFunctions(), nil
 }
 
+// The View page asks Update unless the policy sets View, as Rust's doctor names it.
 func (r *resource) policyFunctions() []doctor.Policy {
 	functions := r.policy.functions
-	view := functions["view"]
+	view := "view"
 	if r.policy.view == nil {
-		view = functions["update"]
+		view = "update"
 	}
 	abilities := []struct {
-		name     string
-		function any
-		asked    bool
+		name, method string
+		asked        bool
 	}{
-		{"view_any", functions["view_any"], true},
-		{"create", functions["create"], true},
+		{"view_any", "view_any", true},
+		{"create", "create", true},
 		{"view", view, true},
-		{"update", functions["update"], true},
-		{"delete", functions["delete"], true},
-		{"restore", functions["restore"], r.hasSoftDeletes()},
-		{"force_delete", functions["force_delete"], r.hasSoftDeletes()},
-		{"export", functions["export"], r.export != nil},
-		{"import", functions["import"], r.imports != nil},
-		{"reorder", functions["reorder"], r.list.Reorder != nil},
+		{"update", "update", true},
+		{"delete", "delete", true},
+		{"restore", "restore", r.hasSoftDeletes()},
+		{"force_delete", "force_delete", r.hasSoftDeletes()},
+		{"export", "export", r.export != nil},
+		{"import", "import", r.imports != nil},
+		{"reorder", "reorder", r.list.Reorder != nil},
 	}
 	policy := []doctor.Policy{}
 	for _, ability := range abilities {
-		if ability.asked && !reflect.ValueOf(ability.function).IsNil() {
-			policy = append(policy, doctor.Policy{Ability: ability.name, Method: users.FunctionName(ability.function)})
+		if ability.asked && !reflect.ValueOf(functions[ability.method]).IsNil() {
+			policy = append(policy, doctor.Policy{Ability: ability.name, Method: r.abilityName(ability.method)})
 		}
 	}
 

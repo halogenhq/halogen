@@ -36,7 +36,7 @@ func withBoards(_ testing.TB, options *laravel.Options) {
 		return func(_ context.Context, user *models.User) error { return auth.Allow(user.Role.CanEdit()) }
 	}
 	options.Packages = append(options.Packages, renderer)
-	for id, access := range map[string]func() auth.Ability[models.User]{"newsroom": policies.Admin.ViewPanel, "studio": editors} {
+	for id, access := range map[string]func() auth.Ability[models.User]{"newsroom": policies.ViewPanel, "studio": editors} {
 		options.Packages = append(options.Packages, halogen.NewPanel(id, access).
 			Renderer(renderer).
 			Tenant[models.Publication]().
