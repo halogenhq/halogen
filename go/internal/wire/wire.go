@@ -42,11 +42,12 @@ func Record(record any) (schema.ResourceRecord, error) {
 	return attributes, nil
 }
 
-// Value returns value, as the json package wrote it, with each integer past
-// JavaScript's exact ones as its text.
+// Value returns value, as the json package wrote it, with each object's
+// members in order and each integer past JavaScript's exact ones as its text.
 func Value(value jsontext.Value) (jsontext.Value, error) {
-	if !hasLongNumber(value) {
-		return value, nil
+	value, err := ordered(value)
+	if err != nil || !hasLongNumber(value) {
+		return value, err
 	}
 	decoder := jsontext.NewDecoder(bytes.NewReader(value))
 	var out bytes.Buffer
@@ -68,6 +69,18 @@ func Value(value jsontext.Value) (jsontext.Value, error) {
 	}
 
 	return jsontext.Value(bytes.TrimSpace(out.Bytes())), nil
+}
+
+// Deterministic reaches only the maps that the encoder writes itself, so a map
+// that a type's own MarshalJSON writes, as db.JSON's does, comes in no order.
+func ordered(value jsontext.Value) (jsontext.Value, error) {
+	if kind := value.Kind(); kind != '{' && kind != '[' {
+		return value, nil
+	}
+	value = value.Clone()
+	err := value.Format(jsontext.ReorderRawObjects(true))
+
+	return value, err
 }
 
 // Every integer of fewer digits is exact, so most values need no second reading.
