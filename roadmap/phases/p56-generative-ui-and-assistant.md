@@ -108,7 +108,7 @@ AI(func(p *models.Post) *ai.Access {
 | `retention` | `Retention` | How long a conversation stays after its last message | 90 days |
 | `key_bindings` | `KeyBindings` | Shortcuts that open it | `mod+j` |
 
-- **The boot refuses** an assistant without `conversations`, `screens` without an assistant, `share_screens_for` without `screens`, an action or a widget that the panel lacks, and a plugin that turns the assistant on or sets its provider (`host_only`).
+- **The boot refuses** an assistant without `conversations`, `screens` without an assistant, `share_screens_for` without `screens`, an action or a widget that the panel lacks, `max_steps` outside 1 to 50, a daily token budget of 0, and a plugin that turns the assistant on or sets its provider (`host_only`).
 - **`halogen:install --assistant`** writes the models (in Rust), the migrations and the two calls. **`halogen:doctor`** reports a missing table, and an assistant that no provider serves.
 - **Both editions' `Assistant`** infers the panel's user from what it takes, so a host writes no type parameter (D77).
 

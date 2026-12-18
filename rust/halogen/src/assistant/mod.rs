@@ -294,8 +294,8 @@ impl<U: Send + Sync + 'static> Assistant<U> {
         self
     }
 
-    /// The calls of the model that one answer makes at most, 10 unless set: a run that reaches them
-    /// ends, with what it wrote.
+    /// The calls of the model that one answer makes at most, from 1 to 50, 10 unless set: a run that
+    /// reaches them ends, with what it wrote.
     #[must_use]
     pub fn max_steps(mut self, steps: u32) -> Self {
         self.max_steps = steps;

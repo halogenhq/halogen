@@ -72,7 +72,8 @@ func (a *Assistant) WithoutDailyTokenBudget() *Assistant {
 	return a
 }
 
-// MaxSteps sets how many times one message calls the model, 10 unless set.
+// MaxSteps sets how many times one message calls the model, from 1 to 50, 10
+// unless set.
 func (a *Assistant) MaxSteps(steps int) *Assistant {
 	a.settings.MaxSteps = steps
 
