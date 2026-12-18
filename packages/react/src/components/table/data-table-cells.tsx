@@ -178,11 +178,12 @@ function valueCell(
     if (!title) return kept;
     // The title's width keeps to the side of the cell that the column aligns its content to, as its header does, and
     // its text cuts itself with an ellipsis, which a box around its lines can't draw. The padding holds the outline of a
-    // link in it.
+    // link in it. Its measure is what it asks of the table, and it fills the share that the table then gives its column:
+    // a percentage's minimum counts for nothing as a table sizes its columns.
     return (
         <div
             className={cn(
-                '-my-1 max-w-50 overflow-hidden p-1 @xl:max-w-72 @3xl:max-w-82',
+                '-my-1 max-w-50 min-w-full overflow-hidden p-1 @xl:max-w-72 @3xl:max-w-82',
                 TITLE_ALIGNMENTS[column.alignment ?? 'start'],
             )}
         >
