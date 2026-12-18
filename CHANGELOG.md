@@ -211,6 +211,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- The panel's `POST {panel}/csp-reports` takes the single report of the Reporting API's shape that Safari sends, which it answered with 400, in both editions.
 - Go: `halogen:prune` reports each part that fails, with its panel, prunes the rest of every panel and exits with `1`, as Rust's does, and a panel's hourly prune goes on past a failing part too. It stopped at the first error, which left the other panels and stores unpruned.
 - Go: `halogen:install` runs a flag on a panel that exists without `--renderer`, as `halogen:install --imports` and `--agents`, which `halogen:doctor` and the agent skill's warning tell the user to run and which failed with a usage error. `--renderer` names a new panel's renderer, as Rust's installer takes it from `HalogenServiceProvider`.
 - An icon column and an icon entry draw their icons at the contract's sizes, 20 px by default for `lg`, where `md`, `lg` and `xl` were each a step larger.
