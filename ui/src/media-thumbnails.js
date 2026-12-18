@@ -25,7 +25,8 @@ class MediaThumbnails extends HTMLElement {
     connectedCallback() {
         if (!this.#row) {
             this.#row = this.appendChild(document.createElement('div'));
-            this.#row.className = 'flex flex-wrap items-center gap-1';
+            // As wide as its thumbnails, so that a list's column holds them on one line, and wrapped within a page's width.
+            this.#row.className = 'flex w-max max-w-full flex-wrap items-center gap-1';
         }
         this.#render();
     }
