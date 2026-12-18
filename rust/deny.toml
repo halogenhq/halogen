@@ -39,6 +39,7 @@ allow-git = [
     "https://github.com/halogenhq/halogen-operations",
     "https://github.com/halogenhq/halogen-settings",
     "https://github.com/halogenhq/halogen-tags",
+    "https://github.com/halogenhq/halogen-translatable",
 ]
 
 [bans]

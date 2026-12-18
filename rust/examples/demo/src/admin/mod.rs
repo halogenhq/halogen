@@ -33,6 +33,7 @@ use halogen::{
 use halogen_forge_theme::Forge;
 use halogen_react::React;
 use halogen_redirects::Redirects;
+use halogen_translatable::Translatable;
 use laravel::http::StatusCode;
 use laravel::http::middleware::CacheHeaders;
 use laravel::time::ToSpan;
@@ -45,8 +46,8 @@ use self::pages::{CalendarPage, EditPublicationProfilePage, PurgeCache, Register
 use self::resources::{PostResource, Shelf};
 use self::widgets::NextMeetupData;
 use crate::models::{
-    AccessToken, ActivityEntry, CollaborationDraft, Conversation, DatabaseNotification, DiscussionMessage, OauthClient,
-    PostPolicy, Publication, Records, SavedView, Screen, User,
+    AccessToken, ActivityEntry, CollaborationDraft, Conversation, DatabaseNotification, DiscussionMessage, Issue,
+    OauthClient, PostPolicy, Publication, Records, SavedView, Screen, User,
 };
 use crate::policies::{AdminPolicy, PortalPolicy};
 use crate::write;
@@ -226,6 +227,9 @@ pub fn panel() -> Panel<User> {
         .translations("vi", include_str!("../../resources/lang/halogen/vi.json"))
         .catalog::<newsroom::Newsroom>()
         .catalog::<Records>()
+        // The newsletter goes out in English and in Vietnamese, each reader's in the language they took.
+        .content_locale("en", Records::English)
+        .content_locale("vi", Records::Vietnamese)
         // A Hanoi newsroom: the staff member's language, or else the browser's first, such as `vi-VN`,
         // which Halogen matches to the `vi` messages.
         .locale_with(|request, user: Option<&User>| match user {
@@ -283,6 +287,8 @@ pub fn panel() -> Panel<User> {
         .plugin_with(topics::plugin())
         // The publication's settings, which the Settings page edits and the website reads, in the plugin's table.
         .plugin::<halogen_settings::Settings>()
+        // The issues' preheaders go through Spatie's laravel-translatable, as the rest of the newsroom's code reads them.
+        .plugin_with(Translatable::new().model::<Issue>())
         // A writer's covers and content images that wait for a save, so that abandoned drafts can't
         // fill the newsroom's disk.
         .max_pending_upload_bytes(64 * 1024 * 1024)

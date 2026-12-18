@@ -16,6 +16,7 @@ import (
 	"golang.org/x/text/language"
 
 	settings "github.com/halogenhq/halogen-settings/go"
+	translatable "github.com/halogenhq/halogen-translatable/go"
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/accounts"
@@ -136,6 +137,10 @@ func Panel() *halogen.Panel[models.User] {
 		Translations("vi", resources.Vietnamese).
 		Catalog(newsroomCatalog).
 		Catalog(models.Records).
+		// The newsletter goes out in English and in Vietnamese, each
+		// reader's in the language they took.
+		ContentLocale("en", models.Records.Label("meetups.languages.en")).
+		ContentLocale("vi", models.Records.Label("meetups.languages.vi")).
 		LocaleFunc(locale).
 		UnsavedChangesAlerts().
 		NavigationGroups(desks()...).
@@ -221,6 +226,9 @@ func Panel() *halogen.Panel[models.User] {
 			queuedWork(),
 			topicsPlugin(),
 			settings.New[models.User](),
+			// The issues' preheaders go through Spatie's laravel-translatable-go,
+			// as the rest of the newsroom's code reads them.
+			translatable.New[models.User](),
 		)
 
 	// The visitors of a public deployment share its account, where one

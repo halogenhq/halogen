@@ -80,7 +80,7 @@ For an action with `requires_version`, take the token from the list's `recordAct
 
 ## Test a queued action
 
-Keep a `queue::fake()` handle alive. Check `assert_action_queued::<A>()` and count jobs with `assert_bulk_batch(n)`. Each bulk job takes up to 100 records. Record and collection actions take one job each.
+Keep a `queue::fake()` handle alive. Check `assert_action_queued::<A>()` and count jobs with `assert_bulk_batch(n)`. Each bulk job takes up to 100 records. A record action, an `atomic` bulk action and a collection action take one job each.
 
 Retrieve the jobs and callback with `queued_run`. Change access before `app.job` runs to check authorization in the restored panel and tenant. Finish with `app.callback(...).finally()`. For a synchronous queue without a fake, inspect the records and completion notices after the request.
 

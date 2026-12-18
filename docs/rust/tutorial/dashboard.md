@@ -11,7 +11,7 @@ prerequisites:
   - tutorial/view-page
 ---
 
-Fill Shop's home page with four figures and two charts. The team compares two 30-day periods and sees how many recent orders still need attention.
+Fill Shop's home page with four figures and two charts. Olivia compares the last 30 days with the 30 before them, and Sam sees how many recent orders still wait to ship.
 
 ![Shop's dashboard with four daily trends, weekly revenue and orders by status.](../../../art/dashboard-light.webp)
 
@@ -21,21 +21,21 @@ Finish [Show an order](view-page.md). Use the seeded sales and the `ShopDashboar
 
 ## The overview compares two periods
 
-Declare `pub mod widgets;` in `src/admin/mod.rs`. Build `ShopOverview` as a [stats widget](../widgets/stats.md). Its `content` method scopes each query through the widget context before it calculates totals.
+Declare `pub mod widgets;` in `src/admin/mod.rs`. Build `ShopOverview` as a [stats widget](../widgets/stats.md). Its `content` method scopes each query through the widget context before it adds anything up.
 
 ::include[../../../rust/examples/shop/src/admin/widgets/shop_overview.rs#tutorial/dashboard/1]{meta='title="src/admin/widgets/shop_overview.rs"'}
 
-The `paid` query holds every status except **Cancelled**. Revenue, order count and average order all use that query. Signups count customers by creation time, including customers who haven't ordered. Each figure and each trend starts from its query and ends in its aggregate, `sum`, `count` or `avg`, which runs it.
+The `paid` query holds every status but **Cancelled**, and **Revenue**, **New orders** and **Average order** read it. **New customers** counts customers by creation time, whether or not they ordered. Each figure and each trend starts from its query and ends in its aggregate, `sum`, `count` or `avg`, which runs it.
 
-In `src/admin/widgets/mod.rs`, declare `mod shop_overview;` and `pub use shop_overview::ShopOverview;`. Load the overview with the dashboard by calling `eager`.
+In `src/admin/widgets/mod.rs`, declare `mod shop_overview;` and `pub use shop_overview::ShopOverview;`. Register the overview with `eager`, so that it comes with the dashboard's first response.
 
 ::include[../../../rust/examples/shop/docs/tutorial/src/dashboard.rs#tutorial/dashboard/2]{meta='title="src/admin/dashboard.rs"'}
 
-Visit `/admin`. Each figure compares the last 30 days with the 30 days before them. The `daily` helper turns each day's aggregate into one point on the chart below the figure.
+Visit `/admin`. Each figure compares the last 30 days with the 30 days before them. The `daily` helper turns each day's aggregate into one point of the line under the figure.
 
 ## Revenue appears in weekly buckets
 
-In `RevenuePerWeek`, start a trend with `Trend::of` over the placement time, bucket it with `Interval::Week` and end it with `sum` over the order total. Apply the same cancellation rule as the overview.
+In `RevenuePerWeek`, start a trend with `Trend::of` over the placement time, bucket it with `Interval::Week` and end it with `sum` over the order total. Apply the overview's cancellation rule.
 
 ::include[../../../rust/examples/shop/src/admin/widgets/revenue_per_week.rs#tutorial/dashboard/3]{meta='title="src/admin/widgets/revenue_per_week.rs"'}
 
@@ -43,7 +43,7 @@ Declare `mod revenue_per_week;` and re-export `RevenuePerWeek` in the widgets mo
 
 ::include[../../../rust/examples/shop/docs/tutorial/src/dashboard.rs#tutorial/dashboard/4]{meta='title="src/admin/dashboard.rs"'}
 
-Scroll to **Revenue per week**. The [area chart](../widgets/charts.md) loads when it comes into view. It covers 16 weeks and labels the vertical axis in whole US dollars.
+Scroll to **Revenue per week**. The [area chart](../widgets/charts.md) asks for its data when it comes into view. It covers 16 weeks and labels the vertical axis in whole US dollars.
 
 ## Recent orders appear by status
 
@@ -55,15 +55,15 @@ Declare `mod orders_by_status;` and export `OrdersByStatus`. Complete `ShopDashb
 
 ::include[../../../rust/examples/shop/src/admin/dashboard.rs#tutorial/dashboard/6]{meta='title="src/admin/dashboard.rs"'}
 
-Ship a recent pending order and reopen `/admin`. In **Orders by status**, the pending count falls by one and the shipped count rises by one. Revenue stays the same.
+Ship a recent pending order and reopen `/admin`. In **Orders by status**, the **Pending** slice falls by one and the **Shipped** slice rises by one. Revenue stays the same, since a shipped order still counts.
 
-Both roles see the same figures because they can read the same customers and orders. Loading charts separately defers work until the team can see it. As the store grows, [check query cost](../concepts/performance.md) for each widget.
+Both roles see the same figures, because both read the same customers and orders. Each chart loads on its own, which defers its query until the team scrolls to it. As the order history grows, [check each widget's query cost](../concepts/performance.md).
 
 ## What you built
 
-- Four scoped statistics with 30-day comparisons and daily trends.
-- A weekly revenue chart that excludes cancellations.
-- A status breakdown of every recent order, in one query.
+- Four scoped figures with 30-day comparisons and daily trends.
+- A weekly revenue chart that leaves out cancellations.
+- A breakdown of every recent order by status, in one query.
 
 ## Next
 
