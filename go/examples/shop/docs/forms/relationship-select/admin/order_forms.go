@@ -55,7 +55,7 @@ func CustomerByEmailForm(o *models.Order) *form.Form {
 func LabelledCustomerForm(o *models.Order) *form.Form {
 	return form.New(
 		form.NewSelect(&o.CustomerID).Relationship(&o.Customer, "name").
-			OptionLabelFunc(func(c *models.Customer) string {
+			OptionLabelFunc(func(_ context.Context, c *models.Customer) string {
 				return fmt.Sprintf("%s (%s)", c.Name, c.Email)
 			}),
 	)
@@ -69,7 +69,7 @@ func LabelledCustomerForm(o *models.Order) *form.Form {
 func DescribedCustomerForm(o *models.Order) *form.Form {
 	return form.New(
 		form.NewSelect(&o.CustomerID).Relationship(&o.Customer, "name").
-			OptionDescriptionFunc(func(c *models.Customer) string { return c.Email }),
+			OptionDescriptionFunc(func(_ context.Context, c *models.Customer) string { return c.Email }),
 	)
 }
 

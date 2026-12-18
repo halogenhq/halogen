@@ -32,7 +32,9 @@ func (CancelMeetup) Definition(d *action.Definition[models.Meetup, CancelMeetupI
 	return d.Label("Cancel meetup").
 		Color(schema.ColorDanger).
 		SlideOver().
-		ModalDescriptionFunc(func(meetup *models.Meetup) string { return "“" + meetup.Title + "” comes off the calendar." }).
+		ModalDescriptionFunc(func(_ context.Context, meetup *models.Meetup) string {
+			return "“" + meetup.Title + "” comes off the calendar."
+		}).
 		Schema(func(in *CancelMeetupInput) []form.Component {
 			return []form.Component{
 				form.NewTextarea(&in.Reason).

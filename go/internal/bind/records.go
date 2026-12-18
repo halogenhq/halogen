@@ -44,7 +44,7 @@ type Records struct {
 	// offer, in Base's order, for a table that lists them.
 	Offered func(ctx context.Context, query OptionsQuery) rows.Rows
 	// Of returns the options of records, in their order.
-	Of func(records []any) []schema.SelectOption
+	Of func(ctx context.Context, records []any) []schema.SelectOption
 }
 
 // Choices are how a select or a filter offers Model's records: by Title, one
@@ -56,8 +56,8 @@ type Choices struct {
 	Model    rows.Model
 	Title    string
 	Search   []string
-	Label    func(record any) string
-	Decorate []func(record any, option *schema.SelectOption)
+	Label    func(ctx context.Context, record any) string
+	Decorate []func(ctx context.Context, record any, option *schema.SelectOption)
 	Limit    int
 	Narrow   func(ctx context.Context, query rows.Rows) rows.Rows
 	// IgnoreRecord leaves out the record that the query's Record names.
@@ -111,7 +111,7 @@ func NewRecords(choices Choices) (Records, error) {
 		return Records{}, fmt.Errorf("a select loads %d options at a time: it loads one at least", choices.Limit)
 	}
 	limit := cmp.Or(choices.Limit, optionsLimit)
-	of := func(found []any) []schema.SelectOption {
+	of := func(ctx context.Context, found []any) []schema.SelectOption {
 		options := make([]schema.SelectOption, len(found))
 		for i, held := range found {
 			record := reflect.ValueOf(held).Elem()
@@ -120,10 +120,10 @@ func NewRecords(choices Choices) (Records, error) {
 				Label: fmt.Sprint(record.FieldByIndex(title).Interface()),
 			}
 			if choices.Label != nil {
-				options[i].Label = choices.Label(held)
+				options[i].Label = choices.Label(ctx, held)
 			}
 			for _, d := range choices.Decorate {
-				d(held, &options[i])
+				d(ctx, held, &options[i])
 			}
 		}
 		return options
@@ -152,7 +152,8 @@ func NewRecords(choices Choices) (Records, error) {
 				return compareKeys(reflect.ValueOf(a).Elem().FieldByIndex(key.Index), reflect.ValueOf(b).Elem().FieldByIndex(key.Index))
 			})
 			keys := make([]string, len(found))
-			for i, option := range of(found) {
+			// The keys alone, whose labels nothing reads.
+			for i, option := range of(context.Background(), found) {
 				keys[i] = option.Value
 			}
 			return keys, nil
@@ -176,13 +177,13 @@ func NewRecords(choices Choices) (Records, error) {
 			most := cmp.Or(query.Limit, limit)
 			if !choices.IgnoreRecord || query.Record == "" {
 				found, err := OrderBy(ctx, q, choices.Title, false).Limit(most).Get(ctx)
-				return of(found), err
+				return of(ctx, found), err
 			}
 			found, err := OrderBy(ctx, q, choices.Title, false).Limit(most + 1).Get(ctx)
 			found = slices.DeleteFunc(found, func(held any) bool {
 				return fmt.Sprint(reflect.ValueOf(held).Elem().FieldByIndex(routed).Interface()) == query.Record
 			})
-			return of(found[:min(len(found), most)]), err
+			return of(ctx, found[:min(len(found), most)]), err
 		},
 		Labels: func(ctx context.Context, from rows.Rows, values []string) ([]schema.SelectOption, error) {
 			if len(values) == 0 {
@@ -192,7 +193,7 @@ func NewRecords(choices Choices) (Records, error) {
 			if err != nil {
 				return nil, err
 			}
-			options := of(found)
+			options := of(ctx, found)
 			slices.SortStableFunc(options, func(a, b schema.SelectOption) int {
 				return cmp.Compare(slices.Index(values, a.Value), slices.Index(values, b.Value))
 			})

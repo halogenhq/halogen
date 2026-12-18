@@ -255,10 +255,14 @@ func (f *field[F]) requestProps(component *schema.Component) (func(ctx context.C
 		ownProps = own.requestOwnProps()
 	}
 	slots := f.presentation.requestSlots()
+	actions, err := f.actions.props(component)
+	if err != nil {
+		return nil, err
+	}
 	liveByDefault := f.presentation.liveValidation == nil
 	seconds, followsSeconds := any(f.self).(interface{ followsSeconds() bool })
 	secondsByDefault := followsSeconds && seconds.followsSeconds()
-	if len(texts) == 0 && ownProps == nil && options == nil && slots == nil && !liveByDefault && !secondsByDefault {
+	if len(texts) == 0 && ownProps == nil && options == nil && slots == nil && actions == nil && !liveByDefault && !secondsByDefault {
 		return nil, nil
 	}
 
@@ -277,6 +281,9 @@ func (f *field[F]) requestProps(component *schema.Component) (func(ctx context.C
 		if slots != nil {
 			maps.Copy(props, slots(ctx))
 		}
+		if actions != nil {
+			maps.Copy(props, actions(ctx))
+		}
 		for prop, label := range texts {
 			props[prop] = label.Message(ctx)
 		}
@@ -294,16 +301,30 @@ func (f *field[F]) requestProps(component *schema.Component) (func(ctx context.C
 // requestOptions returns the bound options of a field whose EnumOptions take
 // a catalog's labels, in the locale of a request, or nil for none.
 func requestOptions(self any, component *schema.Component) (func(ctx context.Context) []schema.SelectOption, error) {
-	own, ok := self.(interface{ optionLabels() messages.Labels })
+	var keys, descriptions messages.Labels
+	if own, ok := self.(interface{ optionLabels() messages.Labels }); ok {
+		keys = own.optionLabels()
+	}
+	if own, ok := self.(interface{ optionDescriptions() messages.Labels }); ok {
+		descriptions = own.optionDescriptions()
+	}
 	// A select whose options are all in groups relabels them with its groups.
-	if !ok || len(own.optionLabels()) == 0 || len(component.Props["options"]) == 0 {
+	if len(keys) == 0 && len(descriptions) == 0 || len(component.Props["options"]) == 0 {
 		return nil, nil
 	}
-	keys := own.optionLabels()
 	var options []schema.SelectOption
 	if err := json.Unmarshal(component.Props["options"], &options); err != nil {
 		return nil, err
 	}
 
-	return func(ctx context.Context) []schema.SelectOption { return bind.LabelOptions(options, keys.In(ctx)) }, nil
+	return func(ctx context.Context) []schema.SelectOption {
+		worded := bind.LabelOptions(options, keys.In(ctx))
+		described := descriptions.In(ctx)
+		for i, option := range worded {
+			if text, ok := described[option.Value]; ok {
+				worded[i].Description = new(text)
+			}
+		}
+		return worded
+	}, nil
 }
