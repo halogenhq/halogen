@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, within } from '@testing-library/react';
-import { afterEach, expect, it } from 'vitest';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, describe, expect, it } from 'vitest';
 import { TableOfContents } from '@/components/layouts/table-of-contents';
 
 afterEach(cleanup);
@@ -28,4 +28,70 @@ it("hides where the form's sections sit side by side, from the size of their row
 
     render(<TableOfContents headings={['Content', 'Publishing']} />);
     expect(screen.getByRole('navigation', { name: 'Contents' }).className).not.toContain('hidden');
+});
+
+describe('the current section', () => {
+    // Each section's top on screen, as the page scrolls; the bars end 100 px down.
+    function page(tops: Record<string, number>, { scrollY = 0, foot = false } = {}) {
+        document.documentElement.style.scrollPaddingTop = '100px';
+        Object.defineProperty(window, 'scrollY', { configurable: true, value: scrollY });
+        const scrollHeight = foot ? scrollY + window.innerHeight : 5000;
+        Object.defineProperty(document.documentElement, 'scrollHeight', { configurable: true, value: scrollHeight });
+        for (const [heading, top] of Object.entries(tops)) {
+            const section = document.getElementById(`section-${heading.toLowerCase().replace(' ', '-')}`)!;
+            section.getBoundingClientRect = () => ({ top }) as DOMRect;
+        }
+    }
+    const scroll = () =>
+        act(async () => {
+            fireEvent.scroll(window);
+            await new Promise((resolve) => requestAnimationFrame(resolve));
+        });
+    const marked = () => screen.getByRole('link', { current: 'location' }).textContent;
+
+    function renderForm() {
+        render(
+            <>
+                <TableOfContents headings={['Content', 'Publishing', 'Search engines']} />
+                <section id="section-content" />
+                <section id="section-publishing" />
+                <section id="section-search-engines" />
+            </>,
+        );
+    }
+
+    afterEach(() => {
+        document.documentElement.style.scrollPaddingTop = '';
+    });
+
+    it('is the last whose top has reached the bars, where a link scrolls it, and the first before any has', async () => {
+        renderForm();
+        page({ Content: 150, Publishing: 900, 'Search engines': 1500 });
+        await scroll();
+        expect(marked()).toBe('Content');
+
+        // The end of Content still shows under the bars, and Publishing starts right under them.
+        page({ Content: -800, Publishing: 100, 'Search engines': 700 }, { scrollY: 900 });
+        await scroll();
+        expect(marked()).toBe('Publishing');
+    });
+
+    it('is the last at the foot of the page, which the last sections never scroll up to the bars from', async () => {
+        renderForm();
+        page({ Content: -1700, Publishing: -10, 'Search engines': 670 }, { scrollY: 2156, foot: true });
+        await scroll();
+        expect(marked()).toBe('Search engines');
+    });
+
+    it('is the one whose link the user followed, until they scroll on their own', async () => {
+        renderForm();
+        page({ Content: -1100, Publishing: 320, 'Search engines': 850 }, { scrollY: 2156, foot: true });
+        fireEvent.click(screen.getByRole('link', { name: 'Publishing' }));
+        await scroll();
+        expect(marked(), 'though the foot keeps it from the bars').toBe('Publishing');
+
+        fireEvent.wheel(window);
+        await scroll();
+        expect(marked()).toBe('Search engines');
+    });
 });
