@@ -945,6 +945,7 @@
     "table.pagination.previous": "Trước",
     "table.pagination.next": "Sau",
     "table.pagination.label": "Phân trang",
+    "table.pagination.label_of": "Chuyển trang :table",
     "table.pagination.go_to_page": "Trang :page",
     "table.pagination.simple_range": ":from đến :to",
     "table.pagination.first": "Đầu",

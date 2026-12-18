@@ -181,6 +181,20 @@ describe('a screen', () => {
         expect(screen.queryByRole('tablist')).toBeNull();
     });
 
+    it('names the pager of each table after its table, beside a page that has its own', async () => {
+        const featured = { ...view.parts[2], heading: 'Featured', dataUrl: '/admin/screens/s1/4' };
+        render(
+            <main>
+                <nav aria-label="Pagination" />
+                <ScreenView view={{ ...view, parts: [view.parts[2], featured] }} place="page" />
+            </main>,
+        );
+        expect(await screen.findByRole('navigation', { name: 'Page through To review' })).toBeTruthy();
+        expect(await screen.findByRole('navigation', { name: 'Page through Featured' })).toBeTruthy();
+        const { violations } = await axe.run(document.body, { runOnly: ['landmark-unique'] });
+        expect(violations).toEqual([]);
+    });
+
     it('shows a part that failed to load with Try again, beside the others', async () => {
         request.mockImplementationOnce(async () => {
             throw new Error('down');

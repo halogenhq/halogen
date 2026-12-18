@@ -976,6 +976,7 @@
     "table.pagination.previous": "Previous",
     "table.pagination.next": "Next",
     "table.pagination.label": "Pagination",
+    "table.pagination.label_of": "Page through :table",
     "table.pagination.go_to_page": "Page :page",
     "table.pagination.simple_range": ":from to :to",
     "table.pagination.first": "First",
