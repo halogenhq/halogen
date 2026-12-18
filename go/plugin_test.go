@@ -197,7 +197,13 @@ func TestThePluginConforms(t *testing.T) {
 
 func TestTheBootRefusesAModelThatDoesntTranslateTheColumn(t *testing.T) {
 	resource := panels.NewResource[untranslated]().
-		Policy(halogen.Policy[untranslated, organizer]{ViewAny: everyone, Create: everyone}).
+		Policy(halogen.Policy[untranslated, organizer]{
+			ViewAny: everyone,
+			View:    func(*untranslated) auth.Ability[organizer] { return everyone() },
+			Create:  everyone,
+			Update:  func(*untranslated) auth.Ability[organizer] { return everyone() },
+			Delete:  func(*untranslated) auth.Ability[organizer] { return everyone() },
+		}).
 		Form(func(m *untranslated) *form.Form { return form.New(form.NewTextInput(&m.Title).Translatable()) }).
 		Table(func(*untranslated) *table.Table { return table.New() })
 	_, err := laravel.New(laravel.Options{Packages: []laravel.Package{panel(resource)}})
