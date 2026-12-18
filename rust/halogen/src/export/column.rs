@@ -463,6 +463,14 @@ impl Sheet {
         names
     }
 
+    /// Each translatable column's name with the locale whose value it writes.
+    pub(crate) fn localized_columns(&self) -> Vec<(&'static str, String)> {
+        self.columns
+            .iter()
+            .filter_map(|column| Some((column.name, column.locale.clone()?)))
+            .collect()
+    }
+
     pub(crate) fn to_schema(&self) -> Vec<schema::ExportColumn> {
         self.columns
             .iter()

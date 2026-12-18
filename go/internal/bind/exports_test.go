@@ -92,6 +92,17 @@ type product struct {
 	Summary map[string]any `json:"summary"`
 }
 
+// The products' own summaries, with no fallback.
+type summaries struct{}
+
+func (summaries) GetTranslation(_ context.Context, record any, _, locale string, _ bool) (any, string, bool, error) {
+	value := record.(*product).Summary[locale]
+
+	return value, locale, value != nil, nil
+}
+
+func (summaries) FallbackLocale(context.Context) string { return "" }
+
 func TestATranslatableColumnWritesAColumnForEachContentLocale(t *testing.T) {
 	locales := []schema.ContentLocale{{Code: "en", Label: "English"}, {Code: "vi", Label: "Vietnamese"}}
 	summary := textOf("summary", schema.TextColumn{})
@@ -106,7 +117,7 @@ func TestATranslatableColumnWritesAColumnForEachContentLocale(t *testing.T) {
 	if chosen, unknown, ok := sheet.Select([]string{"summary_vi"}); !ok || unknown != "" || len(chosen) != 1 {
 		t.Errorf("choosing summary_vi gave %v, %q, %v", chosen.Names(), unknown, ok)
 	}
-	reader := sheet.Reader(t.Context(), &Table{}, nil, time.UTC)
+	reader := sheet.Reader(WithTranslations(t.Context(), summaries{}), &Table{}, nil, time.UTC)
 	for _, c := range []struct {
 		record *product
 		want   []ExportCell
