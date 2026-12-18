@@ -106,10 +106,13 @@ async function missingPage(name: string, isBroken: boolean): Promise<ComponentTy
     const error = { status: 404, message: '' };
     const describe = (props: SharedProps) =>
         describeMissing(translator(props), name, props.panel.assetModules ?? [], isBroken);
-    return Object.assign(() => <ErrorPage error={error} description={describe(usePage().props)} />, {
-        layout: (props: SharedProps): PageLayout => [
-            AppLayout,
-            ErrorPage.layout({ ...props, error, description: describe(props) }),
-        ],
-    });
+    return Object.assign(
+        () => <ErrorPage error={error} description={describe(usePage().props)} loadFailed={isBroken} />,
+        {
+            layout: (props: SharedProps): PageLayout => [
+                AppLayout,
+                ErrorPage.layout({ ...props, error, description: describe(props), loadFailed: isBroken }),
+            ],
+        },
+    );
 }
