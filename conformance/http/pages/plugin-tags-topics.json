@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "The Tags plugin's Topics page at the Events desk, over the seed's ten meetup topics, which both titles share: the editor, who keeps them and reads the panel in Vietnamese, lists them in their order, each named in her language, with how many meetups carry it once the table asks for its lazy columns, and finds one by that name; the meetups list keeps the coming meetups of a topic, with their topics named in her language too. A moderator, who chooses among the topics on a meetup, is refused the page.",
+    "description": "The Tags plugin's Topics page at the Events desk, over the seed's ten meetup topics, which both titles share: the editor, who keeps them and reads the panel in Vietnamese, lists them in their order, each named in her language, with how many meetups carry it once the table asks for its lazy columns, and finds one by that name; the meetups list keeps the coming meetups of a topic, with the upcoming filter named beside it since a filter in the query string leaves the others' defaults off, and their topics named in her language too. A moderator, who chooses among the topics on a meetup, is refused the page.",
     "persona": "editor",
     "steps": [
         {
@@ -59,7 +59,7 @@
             }
         },
         {
-            "request": { "method": "GET", "path": "/admin/forge/meetups", "query": { "filter[topics][]": "1" } },
+            "request": { "method": "GET", "path": "/admin/forge/meetups", "query": { "filter[topics][]": "1", "filter[upcoming]": "1" } },
             "response": {
                 "status": 200,
                 "component": "Halogen/Resources/Index",
@@ -80,7 +80,7 @@
             "request": {
                 "method": "GET",
                 "path": "/admin/forge/meetups",
-                "query": { "filter[topics][]": "1" },
+                "query": { "filter[topics][]": "1", "filter[upcoming]": "1" },
                 "partial": { "component": "Halogen/Resources/Index", "only": ["lazyStates"] }
             },
             "response": {
