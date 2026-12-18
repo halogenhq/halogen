@@ -122,6 +122,32 @@ describe('ChartWidget', () => {
         });
     });
 
+    it("colours each group of one series by a column, as a pie its slices, and a trend's bars alike", () => {
+        vi.stubGlobal('ResizeObserver', undefined);
+        const sections: Chart = {
+            type: 'bar',
+            labels: ['News', 'Guides'],
+            datasets: [{ label: 'Posts', data: [3, 5] }],
+        };
+        const fills = (data: Chart) => {
+            const { container } = render(
+                <ChartWidget data={data} name="part-1" prop="" heading="Published by section" colorsGroups />,
+            );
+            const bars = [...container.querySelectorAll('.recharts-bar-rectangle path')];
+            const shown = bars.map((bar) => bar.getAttribute('fill'));
+            const style = container.querySelector<HTMLElement>('[data-chart]')!.style;
+            cleanup();
+            return { shown, style: (name: string) => style.getPropertyValue(name) };
+        };
+        const grouped = fills(sections);
+        expect(grouped.shown).toEqual(['var(--color-s0)', 'var(--color-s1)']);
+        expect(grouped.style('--color-s1')).not.toBe(grouped.style('--color-s0'));
+        expect(fills({ ...sections, labels: ['2026-11-23', '2026-11-30'], interval: 'week' }).shown).toEqual([
+            'var(--color-d0)',
+            'var(--color-d0)',
+        ]);
+    });
+
     it("rounds only a stack's two ends, so the joins between its series stay square", () => {
         const sections = [
             { label: 'News', data: [1, 2] },

@@ -181,7 +181,7 @@ function Data({
         case 'chart':
             return (
                 <BrowserSuspense fallback={fallback}>
-                    <ChartWidget data={data.chart} name={`part-${index}`} prop="" heading={part.heading} />
+                    <ChartWidget data={data.chart} name={`part-${index}`} prop="" heading={part.heading} colorsGroups />
                 </BrowserSuspense>
             );
         case 'table':
