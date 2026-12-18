@@ -12,6 +12,7 @@ const FORWARDED_HEADERS = ["forwarded", "x-forwarded-for", "x-forwarded-host", "
 interface Env {
 	APP_KEY: string;
 	FORGE: DurableObjectNamespace<Forge>;
+	VERSION: WorkerVersionMetadata;
 }
 
 // The demo's disk as it fell asleep, which starts only on the image that it was taken from.
@@ -57,7 +58,11 @@ export class Forge extends DurableObject<Env> {
 		forwarded.headers.set("x-forwarded-proto", "https");
 		const visitor = request.headers.get("cf-connecting-ip");
 		if (visitor) forwarded.headers.set("x-forwarded-for", visitor);
-		return this.ctx.container!.getTcpPort(PORT).fetch(forwarded);
+		const response = await this.ctx.container!.getTcpPort(PORT).fetch(forwarded);
+		// The container runs this version's image, so the version's tag, its commit, says what answered.
+		const answer = new Response(response.body, response);
+		answer.headers.set("x-forge-version", this.env.VERSION.tag);
+		return answer;
 	}
 
 	async alarm(): Promise<void> {

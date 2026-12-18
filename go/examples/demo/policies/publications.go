@@ -19,10 +19,10 @@ func UpdatePublication() auth.Ability[models.User] {
 	return publishes
 }
 
-func publishes(_ context.Context, user *models.User) error {
+func publishes(ctx context.Context, user *models.User) error {
 	if user.IsAdmin() {
 		return nil
 	}
 
-	return auth.Deny("The publisher's admins look after its titles.")
+	return auth.Deny(models.Records.Message(ctx, "refusals.publisher_admins"))
 }

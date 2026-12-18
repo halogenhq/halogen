@@ -15,7 +15,15 @@ Staff connect a client to the panel's [MCP server](mcp-server.md) or its [HTTP A
 
 ## Enable the authorization server
 
-Run `laravel halogen:install --ai`. Beside the personal access tokens' store, it writes the OAuth server's value and the migration of its five tables. Add the migration that it prints to `All` in `database/migrations/migrations.go`, and run `migrate`. `OAuth` turns the server on, and the one server issues tokens for the panel's MCP server and its HTTP API:
+Run the installer with the `--ai` flag:
+
+```shell
+laravel halogen:install --ai
+```
+
+Beside the [personal access tokens](access.md)' store, it writes the OAuth server's value in `admin/oauth.go` and the migration of its five tables. When the panel's package exists, it prints the setters to add to the panel instead of writing it. Add the `{Name, Run}` line that it prints for each migration to `All` in `database/migrations/migrations.go`, then run `migrate`.
+
+`OAuth` turns the server on, and the one server issues tokens for the panel's MCP server and its HTTP API:
 
 ::include[../../../go/examples/shop/docs/integrations/oauth/admin/panel.go#integrations/oauth/1]{meta='title="admin/panel.go"'}
 
@@ -25,7 +33,7 @@ Run `laravel halogen:install --ai`. Beside the personal access tokens' store, it
 
 With the prefix `halogen_oauth`, the tables are `halogen_oauth_clients`, `halogen_oauth_consents`, `halogen_oauth_authorization_codes`, `halogen_oauth_tokens` and `halogen_oauth_identities`. They keep the clients, the users' consents, the authorization codes, the tokens and the users that an [identity provider](enterprise.md) vouches for. A consent's row keeps its server's URL in `resource`.
 
-The tables keep the SHA-256 hashes of the codes and of the tokens' secrets, never the secrets, and a refresh token rotates in one transaction. With an identity provider, the panel finds its users by a verified email address, so the user type implements `auth.MustVerifyEmail`, as [email verification](../users-and-access/email-verification.md) describes, or the panel refuses to boot.
+The tables keep the SHA-256 hashes of the codes and of the tokens' secrets, never the secrets, and a refresh token rotates in one transaction. With an identity provider, the panel finds its users by a verified email address. So the user type implements `auth.MustVerifyEmail`, as [email verification](../users-and-access/email-verification.md) describes, or the panel refuses to boot.
 
 A panel with neither an MCP server nor an HTTP API has nothing for the tokens to reach, so its `Register` returns an error:
 
@@ -108,7 +116,7 @@ The MCP server's and the API's [rate limits](mcp-server.md#limit-the-rate) count
 
 On the account page, the [AI access section](access.md#let-users-create-tokens) lists each connected client once, with what it may do at each server. **Revoke** removes its consents and its tokens, and the client's next request gets a `401`. An admin whom the users' policy's `RevokeAIAccess` allows does the same on the member's View page. [Client events](access.md#follow-token-and-client-events) record grants, wider scopes and revocations, without the tokens' secrets.
 
-A client revokes a token of its own at `{panel}/oauth/revoke` (RFC 7009). The endpoint answers `200` for a token that it doesn't know or that another client holds.
+A client revokes a token of its own at `{panel}/oauth/revoke` (RFC 7009). The endpoint answers `200` for a token that it doesn't know or that another client holds. Pruning deletes codes and tokens a day after they expire or are revoked, [every hour on the schedule](../deployment/workers.md#schedule-halogenprune).
 
 ## Make the endpoint reachable
 

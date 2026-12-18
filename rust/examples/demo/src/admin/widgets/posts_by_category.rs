@@ -1,7 +1,9 @@
+use halogen::i18n::Catalog;
 use halogen::widgets::{ChartWidget, Context, Partition, Widget};
 use laravel::time::{Timestamp, civil};
 
 use crate::admin::dashboard::DashboardFilters;
+use crate::admin::newsroom::Newsroom;
 use crate::models::{Category, Post, User};
 
 /// The published posts of each section that has any, or of each subsection of the section that the
@@ -18,8 +20,8 @@ impl Widget for PostsByCategory {
     /// Names what the chart splits the posts into: the sections, or the chosen section's subsections.
     fn heading(context: &Context<'_, Self>) -> Option<String> {
         Some(match context.filters().category_id {
-            Some(_) => "Published posts by subsection".into(),
-            None => "Published posts by section".into(),
+            Some(_) => Newsroom::PostsBySubsection.message(),
+            None => Newsroom::PostsBySection.message(),
         })
     }
 
@@ -53,7 +55,7 @@ impl Widget for PostsByCategory {
                     .await?
             }
         };
-        Ok(ChartWidget::doughnut().partition("Posts", &groups))
+        Ok(ChartWidget::doughnut().partition(Newsroom::Posts.message(), &groups))
     }
 }
 

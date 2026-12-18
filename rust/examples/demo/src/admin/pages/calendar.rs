@@ -1,6 +1,7 @@
 use std::future::Future;
 
 use halogen::custom::{CustomPage, PageHandler, PageHandlers};
+use halogen::i18n::Catalog;
 use halogen::i18n::{Label, timezone};
 use halogen::{Badge, Icon, PanelPage, ResourcePage, Width};
 use laravel::auth::{Ability, Access};
@@ -12,7 +13,7 @@ use serde::Serialize;
 use crate::admin::navigation::Desk;
 use crate::admin::newsroom::Newsroom;
 use crate::admin::resources::{MeetupResource, PostResource};
-use crate::models::{Meetup, MeetupPolicy, Post, PostPolicy, User};
+use crate::models::{Meetup, MeetupPolicy, Post, PostPolicy, Records, User};
 use crate::policies::AdminPolicy;
 use crate::write::Write;
 
@@ -235,7 +236,7 @@ impl PageHandler<CalendarPage> for MoveMeetup {
         Ok(if Self::can_move(user) {
             Access::allow()
         } else {
-            Access::deny("The community team organises meetups.")
+            Access::deny(Records::CommunityOrganisesMeetups.message())
         })
     }
 

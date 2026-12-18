@@ -16,7 +16,7 @@ A member of staff can ship an order from its page, ask the panel's assistant to 
 
 ## Three interfaces, one resource
 
-The pages serve people. The AI tools serve models, in two places: the assistant inside the panel and MCP clients outside it. The HTTP API serves scripts.
+The pages serve people. The AI tools serve models, in two places: the [assistant](../integrations/assistant.md) inside the panel and MCP clients outside it. The HTTP API serves scripts.
 
 | | Pages | Assistant | MCP server | HTTP API |
 |---|---|---|---|---|
@@ -25,7 +25,9 @@ The pages serve people. The AI tools serve models, in two places: the assistant 
 | Credential | The browser's session | The browser's session | A personal access token or an OAuth access token | A personal access token or an OAuth access token |
 | Declaration | Registered pages | `fn ai` | `fn ai` | `fn api` |
 | What a resource opens by default | Its registered pages | Its reads | Its reads | Nothing |
-| Answer | Pages, field errors and toasts | A conversation, with proposals | Structured tool results and errors | JSON, entity tags and problem details |
+| Answer | Pages, field errors and toasts | A streamed answer, with proposals, suggested edits and screens | Structured tool results and errors | JSON, entity tags and problem details |
+
+The assistant and an MCP client call the same [tools](../../shared/ai-tools.md), such as `list-records` and `run-action`. The assistant has three more of its own: `get-shared-context` reads what the user shared from the page, `suggest-edits` fills a shared form for the user to accept, and `show-screen` composes a [screen](../integrations/screens.md) that a query fills for each viewer. The [assistant protocol](../../shared/assistant-protocol.md) carries its answer to the browser.
 
 The MCP server runs on [rmcp](https://github.com/modelcontextprotocol/rust-sdk), the official Rust SDK. The [local MCP server for coding agents](../getting-started/coding-agents.md) is another server: it inspects the application over standard input and output, and has no record operations.
 
@@ -44,12 +46,12 @@ The API's declaration also takes a [representation and an input](../integrations
 Every request runs as one user, and three checks decide what it does:
 
 1. The declaration for its interface opens the operation.
-2. A token's grant holds the scope of the operation on this resource: `read`, `write`, `delete` or `actions`. The assistant has no token, and acts in the user's session.
+2. A token's grant holds the scope of the operation on this resource: `read`, `write`, `delete` or `actions`. The assistant has no token: it holds every scope, and acts in the user's session.
 3. The user's [policies and record scopes](authorization.md) allow the request.
 
 The user also passes the panel's own access check, as on a page. A grant that lacks the scope answers `403 insufficient_scope`, and a record outside the user's scope looks missing. A wider grant can't widen the user's policy, no model has an account of its own, and a [token limited to some tenants](../integrations/access.md#limit-a-token-to-some-tenants) finds the others missing.
 
-`without_fields` keeps a field from both AI interfaces, an admin's included. Keeping an order's notes out also rules out filtering, searching and sorting by them, since the matching orders would tell what the notes hold. Keeping a foreign key out keeps its relationship out as well.
+`without_fields` keeps a column from both AI interfaces, an admin's included. Keeping an order's notes out also rules out filtering, searching and sorting by them, since the matching orders would tell what the notes hold. Keeping a foreign key out keeps its relationship out as well.
 
 ## Confirmation and stale writes
 
@@ -61,6 +63,8 @@ Consent to use a tool and the approval of one change are separate decisions. A t
 | A destructive action | The user confirms in a modal. | As any write. | The client asks its user to confirm this call, once, within five minutes. | The request itself confirms the operation. |
 | A conflicting update | The form shows the conflict. | The approved call fails, and the model reads `stale`. | The error `stale` returns the current values and their version. | A `412` returns the current record and its `ETag`. |
 | An update without its version | The form sends it. | `update-record` requires `version`. | `update-record` requires `version`. | A missing `If-Match` answers `428`. |
+
+A proposal freezes the records and the values that it writes, and the user reads them in the panel's words before approving. An action that the user approved shows its toast in the answer, with its **Undo** where the action offers one.
 
 After a conflict, read the changes before deciding whether the update still makes sense. A write that goes through runs the resource's validation, transaction and hooks. Its [write event](../reference/events.md#write-events) carries its origin, so the activity log tells a change through the assistant from one through an AI client or a script.
 
@@ -77,6 +81,5 @@ Filament 6 serves a panel to the browser alone, and its documentation of AI cove
 - How-to: [Choose what each resource opens to AI](../integrations/resource-access.md)
 - How-to: [Add the in-panel assistant](../integrations/assistant.md)
 - How-to: [Serve an HTTP API](../integrations/http-api.md)
-- How-to: [Give clients access](../integrations/access.md)
-- Reference: [HTTP API requests and responses](../../shared/http-api.md)
+- Reference: [AI tools, results and confirmation](../../shared/ai-tools.md)
 - Explanation: [The life of a write](writes.md)

@@ -16,7 +16,7 @@ pub use agenda_overview::AgendaOverview;
 pub use audience_growth::AudienceGrowth;
 pub use audience_overview::AudienceOverview;
 pub use new_subscribers::NewSubscribers;
-pub use next_meetup::{NextMeetup, NextMeetupData};
+pub use next_meetup::{NextMeetup, NextMeetupData, NextMeetupWords};
 pub use pending_comments::PendingComments;
 pub use posts_by_category::PostsByCategory;
 pub use posts_per_week::PostsPerWeek;
