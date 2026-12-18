@@ -322,7 +322,7 @@ func TestTheAudienceDashboardIsTheCommunityTeams(t *testing.T) {
 		t.Fatalf("the seed holds %d bounced readers: %v", bounced, err)
 	}
 	ran := halogentest.CallResourceAction(moderator.From("/admin/forge/audience"), "/admin/forge/audience", "remove-bounced-readers", nil)
-	halogentest.AssertNotified(t, ran, schema.StatusSuccess, strconv.Itoa(bounced)+" bounced readers were removed.")
+	halogentest.AssertNotified(t, ran, schema.StatusSuccess, "Đã xóa "+strconv.Itoa(bounced)+" độc giả bị trả thư.")
 	if left, err := bouncedReaders().Count(ctx); err != nil || left != 0 {
 		t.Errorf("%d bounced readers are left: %v", left, err)
 	}
