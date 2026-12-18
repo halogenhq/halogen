@@ -361,7 +361,8 @@ func (r *resource) listAbilities(list *abilityList) {
 		page.listContent(list)
 	}
 	r.listComponents(list)
-	for _, managed := range r.managers {
+	// A relation page of the sub-navigation is a manager too.
+	for _, managed := range r.relationManagers() {
 		list.actions(managed.manager.headerSet)
 		for _, related := range slices.SortedFunc(maps.Keys(managed.manager.bound), func(a, b *resource) int { return strings.Compare(a.labels.Slug, b.labels.Slug) }) {
 			managed.manager.bound[related].listComponents(list)
