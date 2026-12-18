@@ -42,6 +42,8 @@ const STACK_ALIGNMENTS: Record<Alignment, string> = {
 
 const ONE_COLUMN: ResponsiveCount = { default: 1 };
 
+type ImageColumn = Extract<Column, { component: 'ImageColumn' }>;
+
 // A value without text has no baseline but its bottom edge, which would lift it over its label, so it centres on it.
 const WITHOUT_TEXT = new Set<Column['component']>(['IconColumn', 'ImageColumn', 'ToggleColumn', 'CheckboxColumn']);
 
@@ -89,11 +91,17 @@ const RecordCard = memo(
         const rows = use(RowsContext)!;
         const { record } = state;
         const byName = new Map(columns.map((column) => [column.name, column]));
+        const image = layout?.length
+            ? undefined
+            : columns.find(
+                  (column): column is ImageColumn => column.card === 'image' && column.component === 'ImageColumn',
+              );
         const click = (event: ReactMouseEvent<HTMLLIElement>) => rows.click(event, state);
         const content = (
             <>
                 <div className="flex min-w-0 items-start gap-2">
                     <SelectRowCheckbox />
+                    {image && <CardImage column={image} value={record[image.name]} />}
                     <div className="min-w-0 flex-1 flow-root">
                         <div className="float-end -my-0.5 ms-2 flex items-center gap-1 empty:hidden">
                             {rows.expands && rows.expandToggle(state, true)}
@@ -145,6 +153,36 @@ const RecordCard = memo(
         previous.linkColumn === next.linkColumn &&
         sameRow(previous.state, next.state),
 );
+
+// The card's image keeps its box whether its record has one, it loads or it fails, so that the lines of every card
+// start at one place, with no broken image's glyph.
+function CardImage({ column, value }: { column: ImageColumn; value: unknown }) {
+    const [failed, setFailed] = useState<string | null>(null);
+    const url =
+        (Array.isArray(value) ? value : [value]).find(
+            (each): each is string => typeof each === 'string' && each !== '',
+        ) ??
+        column.defaultUrl ??
+        null;
+    const height = column.size ?? 40;
+    return (
+        <span
+            data-column={column.name}
+            className={cn('flex shrink-0 overflow-hidden bg-muted', column.circular ? 'rounded-full' : 'rounded-md')}
+            style={{ width: column.imageWidth ?? height, height }}
+        >
+            {url && url !== failed && (
+                <img
+                    src={url}
+                    alt={column.decorative ? '' : (column.alt ?? '')}
+                    loading="lazy"
+                    onError={() => setFailed(url)}
+                    className="size-full object-cover"
+                />
+            )}
+        </span>
+    );
+}
 
 // Above the cards, as a table's header checkbox is above its rows, and boxed as a card is, so that its checkbox lines
 // up with theirs.

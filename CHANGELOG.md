@@ -15,6 +15,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- A record's card on a phone leads with an image: `ImageColumn::card_image` in Rust and `CardImage` in Go give an image column the contract's `image` place, and without a place on any column the first image column that isn't hidden at first takes it. The image keeps its box where a record has none or it fails to load.
 - `delete-record` takes an optional `version`, as `update-record` does, and deletes nothing with `stale` when the record changed since, in both editions.
 - The test kit's database notifications, for a plugin with a queued action, which needs them: `halogen::testing::FixtureNotification` in Rust and `halogentest.FixtureNotifications()` with `halogentest.FixtureMigrations` in Go keep any user's by their key in `halogen_fixture_notifications`. `assert_plugin_conforms` shows them in its panel, and `plugin_app` migrates their table. The plugin directory's check gives its panel the same.
 - A select filter of a query, which keeps the records that a query of the application's keeps for the chosen values, with choices that a function finds as the user types: `SelectFilter::query` with `query_with`, `search_results_with` and `option_labels_with` in Rust, and `table.NewQuerySelectFilter` with `QueryFunc`, `SearchResultsFunc` and `OptionLabelsFunc` in Go. The query receives only the values that the filter offers. `SelectFilter` in the contract takes `searchResults`, which the filter-options endpoint answers.

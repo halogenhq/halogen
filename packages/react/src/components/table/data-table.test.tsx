@@ -334,6 +334,39 @@ describe('cards', () => {
         expect(within(line).getByRole('button', { name: t('table.actions.open') })).not.toBeNull();
     });
 
+    it('leads a card with its image, whose box stays in place where the image fails or the record has none', async () => {
+        onPhone();
+        renderTable(
+            undefined,
+            {
+                columns: [
+                    {
+                        ...column('cover', 'Cover'),
+                        component: 'ImageColumn',
+                        decorative: true,
+                        size: 40,
+                        card: 'image',
+                    },
+                    { ...column('title', 'Title'), card: 'title' },
+                ],
+            } as Partial<Resource['table']>,
+            {
+                records: {
+                    ...records,
+                    data: [{ ...data[0], cover: '/covers/rust.png' }, data[1]],
+                } as unknown as Records,
+            },
+        );
+        const cards = within(await screen.findByRole('list', { name: 'Posts' })).getAllByRole('listitem');
+        const [shown, absent] = cards.map((card) => card.querySelector<HTMLElement>('[data-column="cover"]')!);
+        expect(shown.querySelector('img')!.getAttribute('src')).toBe('/covers/rust.png');
+        expect(absent.querySelector('img')).toBeNull();
+        expect([shown.style.width, absent.style.width]).toEqual(['40px', '40px']);
+        fireEvent.error(shown.querySelector('img')!);
+        expect(shown.querySelector('img')).toBeNull();
+        expect([shown.style.width, shown.style.height]).toEqual(['40px', '40px']);
+    });
+
     it('floats the actions on the first line and keeps the meta level with its labels, uncut by its pair (UX-037, UX-038, UX-040)', async () => {
         onPhone();
         renderTable(undefined, {
