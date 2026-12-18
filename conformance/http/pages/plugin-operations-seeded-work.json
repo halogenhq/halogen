@@ -1,7 +1,8 @@
 {
     "$schema": "../case.schema.json",
-    "description": "The Operations plugin's lists in the Operations cluster, over the seed's queued work: the job of a reader's email of #6, which failed yesterday since #6 is a draft, on the database's default queue, without its payload or error; the batches newest first, the export going on and #4's send finished; and the failed import of a sign-up sheet, the one run of a workflow. A viewer, who reads the magazine but not its machinery, is refused the lists.",
+    "description": "The Operations plugin's lists in the Operations cluster, over the seed's queued work: the job of a reader's email of #6, which failed yesterday since #6 is a draft, on the database's default queue, without its payload or error; the batches newest first, the export going on and #4's send finished; and the failed import of a sign-up sheet, the one run of a workflow, which the workflows' store in the database keeps, as it does outside the tests. A viewer, who reads the magazine but not its machinery, is refused the lists.",
     "persona": "admin",
+    "env": { "WORKFLOW_STORE": "database" },
     "steps": [
         {
             "request": { "method": "GET", "path": "/admin/forge/operations/failed-jobs" },
