@@ -31,7 +31,7 @@ Each path below is relative to the module. Application code imports these packag
 | Package | What to look up |
 |---|---|
 | `accounts` | [Account flows](../users-and-access/index.md): login, registration, password reset, email verification and change, impersonation, social login and second factors |
-| `action` | [Record, bulk, page and form actions](../actions/index.md), definitions, built-ins, results and the resource abilities that a panel-wide action checks |
+| `action` | [Record, bulk, page and form actions](../actions/index.md), definitions, built-ins, results, the resource abilities that a panel-wide action checks, and `Changed` with `NewChange`, which report what a run on one record changed beyond its form |
 | `activitylog` | `New`, which keeps the [activity log](../resources/activity-log.md) in a table: it writes the entries and reads them for the timelines and the Activity page |
 | `ai` | What each resource [opens to AI](../integrations/resource-access.md), through `ai.NewAccess` or `ai.NewReadAccess`, [scopes, grants and personal access tokens](../integrations/access.md), and the [OAuth server](../integrations/oauth.md), through which AI clients and scripts act as a user |
 | `api` | [The panel's HTTP API](../integrations/http-api.md), which `api.New` configures, and what each resource opens to it through `api.NewAccess` or `api.NewReadAccess` |
@@ -64,11 +64,11 @@ Each path below is relative to the module. Application code imports these packag
 | Panel and appearance | `NewPanel`, `Panel`, `Renderer`, `NewColors`, `NewFont`, `NewTheme`, `NewThemeColor`, `NewSidebar`, `NewFormDefaults`, `NewIconSet`, `IconSet` |
 | Constructors for the panel's users | `For`, whose `Typed` value has `NewResource`, `NewLens`, `NewRelationManager`, `NewHasOneRelationManager`, `NewRecordPage`, `NewSubNavigation`, `NewDashboard`, `NewRenderHook` and `CurrentPanel` |
 | Models, policies and relations | `Resource`, `Policy`, `PolicyAbility`, `PanelAbility`, `RelationManager`, and `NewRelationGroup`, a tab that groups relation managers |
-| The panel's resources | `PanelResource`, which `Panel.Resources`, `Panel.ResourcesFunc`, `RenderHook.Resources` and `NavigationParentItem` take, and `ResourceAdditions` with `NewPanelColumn`, which `ResourcesFunc` adds to each resource |
+| The panel's resources | `PanelResource`, which `Panel.Resources`, `Panel.ResourcesFunc`, `RenderHook.Resources` and `NavigationParentItem` take, and `ResourceAdditions` with `NewPanelColumn` and `NewPanelFilter`, which `ResourcesFunc` adds to each resource |
 | Pages | `NewPage`, `PageStore`, which [`Page.Store`](../pages/schema-pages.md#read-and-save-through-a-store) takes, `RecordPage`, `NewCustomPage`, `PageHandler`, `PanelPage`, `Dashboard`, `NewCluster`, `Placement`, `PageURL` |
 | External records | `TableSource`, `NewSourceTable`, `NewStoreResource`, `StoreResource`, `StoreFinder`, `StoreCreator`, `StoreUpdater`, `StoreDeleter`, `StoreExister`, `StoreVersioner`, `Stored` |
 | Global search | `GlobalSearchProvider`, which [`Panel.GlobalSearchProviders`](../resources/global-search.md) takes, and the `GlobalSearchGroup` and `GlobalSearchResult` that it answers |
-| Messages and live updates | `NewNotification`, `NewNotificationAction`, [write and broadcast events](events.md) |
+| Messages and live updates | `NewNotification`, `NewNotificationAction`, and the [write and broadcast events](events.md), whose `FieldChange` and `ActionChange` give what a write changed |
 | Stores of optional features | `ActivityLogStore`, `DiscussionStore`, `CollaborationDraftStore`, `DatabaseNotificationStore`, `SavedViewStore`, `ConversationStore`, `ScreenStore` |
 | AI and script access | `MCPServer`, `AIAccess`, `APIServer`, `APIAccess` and `AssistantSettings`, which the constructors of `mcp`, `ai`, `api` and `assistant` return, for `Panel.MCP`, `Resource.AI`, `Panel.API`, `Resource.API` and `Panel.Assistant` |
 | Extensions | `Plugin`, `PluginBooter`, `PluginInstaller`, `PluginSettings`, `PluginOf`, `RenderHook`, `HookPage`, `NewAssetModule`, `NewEmbeddedAssetModule`, `CustomElements`, `RendererID` |
@@ -76,6 +76,8 @@ Each path below is relative to the module. Application code imports these packag
 | Browser protections | `Directive` and its constants, such as `DirectiveImgSrc`, which [`Panel.ContentSecurityPolicy`](../deployment/csp.md) takes |
 
 `PanelResource[U]` is what a panel of users `U` lists. `NewResource` and `NewStoreResource` are the only ways to make one, and the method that carries `U` is unexported, so `Resources` refuses a resource of another user type at compile time. A `PanelResource` offers `Labels`, its slug and [labels](../resources/labels-and-urls.md), which a plugin or a `ResourcesFunc` picks a resource out by.
+
+`ResourcesFunc` hands its function each resource and its `ResourceAdditions`, on which a plugin adds actions, `PanelColumn`s and `PanelFilter`s to every list. A [`PanelFilter`](../resources/list-page.md#add-a-filter) keeps the records whose keys a query of the plugin's own tables selects.
 
 A `Resource` keeps its builder methods, its URL helpers (`IndexURL`, `CreateURL`, `EditURL`, `ViewURL`, their `In` forms, `ActionURL` and `RunURL`), `ScopedQuery`, `Under` and `Clone`. The panel reads everything else of it, such as its lists, finds, writes and policy checks, through methods of its own. A test reaches a resource's boot and schema through `halogentest.AssertResourceBoots` and `halogentest.ResourceSchema`.
 

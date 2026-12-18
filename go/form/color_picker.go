@@ -12,6 +12,7 @@ import (
 	"go.laravel.com/validation/rule"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -105,7 +106,7 @@ type notation struct {
 
 // Validate fails on text that isn't a color written in the format's CSS
 // functions.
-func (n notation) Validate(_ context.Context, field validation.Field) error {
+func (n notation) Validate(ctx context.Context, field validation.Field) error {
 	if field.Empty() {
 		return nil
 	}
@@ -127,5 +128,5 @@ func (n notation) Validate(_ context.Context, field validation.Field) error {
 		}
 	}
 
-	return &validation.Failure{Rule: "color", Message: "The :attribute field must be a valid color."}
+	return &validation.Failure{Rule: "color", Message: messages.Message(ctx, "validation.color")}
 }

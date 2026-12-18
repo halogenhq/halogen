@@ -27,7 +27,7 @@ It writes the store in `admin/activity_log.go` and the migration of its `activit
 
 Add the `{Name, Run}` line that the command prints to `All` in `database/migrations/migrations.go`, then run `laravel migrate`.
 
-Each entry has a ULID, its time, its panel's path and its event. It may carry the actor's key, a resource's slug or a page's path, a record's key, a bulk run's batch and a tenant's key. Keys are text whatever the model's key type. The migration indexes the timelines, the actors and the batches. Deleting a user sets its entries' `user_id` to null. `origin` stays null for the panel's own pages, and `changes` holds a list of `halogen.FieldChange` values.
+Each entry has a ULID, its time, its panel's path and its event. It may carry the actor's key, a resource's slug or a page's path, a record's key, a bulk run's batch and a tenant's key. Keys are text whatever the model's key type. The migration indexes the timelines, the actors and the batches. Deleting a user sets its entries' `user_id` to null. `origin` stays null for the panel's own pages, and `changes` holds a list of `halogen.FieldChange` values, whose `Label` is set on what an action reported beyond the form's fields.
 
 The store writes and reads the entries, and the panel narrows what each reader sees. A log that you keep elsewhere, such as in a search engine, implements `halogen.ActivityLogStore[models.User]`.
 
@@ -54,7 +54,7 @@ Halogen records the panel's own work as it dispatches its [write events](../refe
 - A save of a [schema page](../pages/schema-pages.md), such as the store's settings, writes an entry with the fields that it changed, under the page's path and without a record.
 - A save of a [record page](record-pages.md#react-to-a-save), such as a product's Stock page, is its record's update. Its entry holds the form's columns and the page's own fields that changed. A save that changes nothing writes none.
 
-The changes cover the form's fields, and a [secret](#keep-a-secret-out) is stored as `[redacted]`.
+The changes cover the form's fields, and a [secret](#keep-a-secret-out) is stored as `[redacted]`. An action's run adds [what the action reports](#record-an-actions-own-changes) that it changed beyond them.
 
 An [action on no record](../actions/placing-actions.md#run-an-action-on-no-record) writes an entry once its `Handle` succeeds, with the action's name as its event and no changes. Where the action shows decides what the entry is under.
 
@@ -78,6 +78,18 @@ A resource's `WithoutActivityLog`, or a store resource's, leaves out its writes,
 
 The boot refuses `WithoutActivityLog` on a schema page that has neither a `SubmitFunc` nor `HeaderActions`. Its problem names the page, then says `has no SubmitFunc and no HeaderActions, so the activity log records nothing of it: remove its WithoutActivityLog`. Custom pages and dashboards have no such setter, and the log keeps their header actions' runs.
 
+## Record what an action changed beyond the record [#record-an-actions-own-changes]
+
+An action may write outside its record's columns, as **Set reorder point** does in the Stock alerts plugin's `stock_alert_reorder_points` table. The log reads the record's form before and after the run, so it can't see such a write. The action reports it with `action.Changed`, which takes an `action.NewChange` of the change's name, its label and its values before and after.
+
+::include[../../../go/examples/shop/docs/resources/activity-log/reorder/set_reorder_point.go#resources/activity-log/reorder-point]{meta='title="admin/set_reorder_point.go"'}
+
+List the action on the products with `RecordActions(action.NewRecordAction(SetReorderPoint{}))`. Its entry then holds **Reorder point**, from the product's earlier point, or `null` for one without, to the units entered. Each value is anything that encodes as JSON, and the label is words or a catalog's label, which `Changed` reads in the request's locale.
+
+`Changed` adds the change to the run's `ActionRan`, or to the record's `BulkActionRan` on each record of a bulk run, in [`ActionChanges`](../reference/events.md#write-events). The log stores it after the form's changes, under its name and its label. The timeline and the Activity page show it there to every reader of the entry, since no field's `VisibleFor` covers it. Call `Secret` on a change that no reader may see, and its values that aren't `nil` read `[redacted]`, as a secret field's do.
+
+A change belongs to a run on one record: a record action's, a bulk action's on each record, and those that [`ResourcesFunc`](list-page.md#add-actions-and-columns-to-every-resource) adds. Anywhere else, `Changed` returns an error, which fails the run when `Handle` returns it: a bulk action that receives every record at once, an action on no record and a form action. It also refuses a change without a name or a label, and a value that doesn't encode as JSON. A run that fails or rolls back records none of its changes, and an [undo](../actions/undo.md) puts back the form's fields alone.
+
 ## Keep a secret out of the log [#keep-a-secret-out]
 
 The log stores what each changed field held, so a secret in a plain text field is in the log for everyone who can read the table. Settings pages often hold one, such as a payment gateway's key.
@@ -86,6 +98,7 @@ The log stores what each changed field held, so a secret in a plain text field i
 |---|---|
 | The value of a model's column | Leave it out of the model's JSON with `json:"-"`, as a `crypt.Encrypted` column is. The log stores `[redacted]`. |
 | The value of a schema page's or a record page's field | Bind it to a [`form.Secret`](../forms/text-input.md#secret), or make it a `Password()` input. A repeater with one in its items is redacted whole. |
+| A value that an action reports | Call the change's `Secret`. |
 | Everything about a resource or a schema page | Call its `WithoutActivityLog`. |
 
 A `form.Secret` puts the secret in the data's type, so every field over it is a password, with no setter to forget. No page or modal sends its value to the browser, and the log stores `[redacted]` for it. An entry that the log already holds keeps its values: delete it from the log's table, and replace the secret.
@@ -96,7 +109,7 @@ The timeline loads the 20 most recent entries when the View page asks for them, 
 
 ::include[../../../go/examples/shop/docs/resources/activity-log/policies/activity.go#resources/activity-log/3]{meta='title="policies/policies.go"'}
 
-Without `ViewActivity`, the timeline follows View access. Each read applies the reader's field visibility, to older changes too. Hidden values stay out, a secret reads **changed**, and **Show the change** expands a long value. A reader whom the Activity page admits also gets **View in the activity log**, which opens the record's entries there.
+Without `ViewActivity`, the timeline follows View access. Each read applies the reader's field visibility, to older changes too. Hidden values stay out, a secret reads **changed**, and **Show the change** expands a long value. What an action reported shows to every reader of the entry. A reader whom the Activity page admits also gets **View in the activity log**, which opens the record's entries there.
 
 The record's [pages](record-pages.md) narrow each read too, on the timeline and on the Activity page:
 

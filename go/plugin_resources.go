@@ -19,7 +19,7 @@ import (
 
 // ResourceAdditions is what a panel's ResourcesFunc adds to one of its
 // resources: actions of package action's panel-wide kinds, such as
-// action.NewPanelRecordAction, and columns of its own.
+// action.NewPanelRecordAction, and columns and filters of its own.
 type ResourceAdditions[U auth.Authenticatable] struct {
 	engine *resourceAdditions
 }
@@ -27,6 +27,7 @@ type ResourceAdditions[U auth.Authenticatable] struct {
 type resourceAdditions struct {
 	actions [places][]action.Item
 	columns []*panelColumn
+	filters []*panelFilter
 }
 
 // AddHeaderAction adds an action to the list's header, an
@@ -66,6 +67,14 @@ func (a *ResourceAdditions[U]) AddBulkAction(item action.Item) *ResourceAddition
 // columns.
 func (a *ResourceAdditions[U]) AddColumn(column *PanelColumn[U]) *ResourceAdditions[U] {
 	a.engine.columns = append(a.engine.columns, column.engine)
+
+	return a
+}
+
+// AddFilter adds filter to the list's filters, after the resource's own
+// filters.
+func (a *ResourceAdditions[U]) AddFilter(filter *PanelFilter[U]) *ResourceAdditions[U] {
+	a.engine.filters = append(a.engine.filters, filter.engine)
 
 	return a
 }
@@ -153,16 +162,16 @@ func (c *panelColumn) schema(ctx context.Context) (schema.Column, error) {
 
 // ResourcesFunc adds to each of the panel's resources, its plugins' among
 // them, what add returns, as Filament's plugins reach every resource
-// through configureUsing: actions that each resource's policy still decides
-// and columns of the panel's own. It runs once for each resource as the
-// panel checks its configuration:
+// through configureUsing: actions that each resource's policy still decides,
+// and columns and filters of the panel's own. It runs once for each resource
+// as the panel checks its configuration:
 //
 //	panel.ResourcesFunc(func(resource halogen.PanelResource[models.User], additions *halogen.ResourceAdditions[models.User]) *halogen.ResourceAdditions[models.User] {
 //		return additions.AddRecordAction(action.NewPanelRecordAction(Pin{})).AddColumn(pinned)
 //	})
 //
-// The panel fails to boot when an added action or column takes a name that
-// the resource's own actions or columns use.
+// The panel fails to boot when an added action, column or filter takes a
+// name that the resource's own actions, columns or filters use.
 func (p *Panel[U]) ResourcesFunc(add func(resource PanelResource[U], additions *ResourceAdditions[U]) *ResourceAdditions[U]) *Panel[U] {
 	p.engine.resourcesFuncs = append(p.engine.resourcesFuncs, func(resource any, additions *resourceAdditions) *resourceAdditions {
 		return add(resource.(PanelResource[U]), &ResourceAdditions[U]{additions}).engine
@@ -174,6 +183,9 @@ func (p *Panel[U]) ResourcesFunc(add func(resource PanelResource[U], additions *
 type boundAdditions struct {
 	actions [places][]bind.ActionItem
 	columns []*panelColumn
+	filters []*panelFilter
+	// The list with the filters after its own, for one resource or lens, or nil without filters.
+	list *bind.Table
 }
 
 func (p *panel) bindAdditions(booted map[*resource]bool) []error {
@@ -191,13 +203,13 @@ func (p *panel) bindAdditions(booted map[*resource]bool) []error {
 			additions = add(p.declared[i], additions)
 		}
 		bound, err := p.bindAddition(resource, additions)
+		for _, list := range resource.everyList() {
+			if err == nil {
+				p.additions[list], err = bound.over(list)
+			}
+		}
 		if err != nil {
 			problems = append(problems, fmt.Errorf("halogen: the %s panel's ResourcesFunc on its %s resource: %w", p.id, resource.Labels().Slug, err))
-			continue
-		}
-		p.additions[resource] = bound
-		for _, list := range resource.lensLists {
-			p.additions[list] = bound
 		}
 	}
 
@@ -206,8 +218,8 @@ func (p *panel) bindAdditions(booted map[*resource]bool) []error {
 
 func (p *panel) bindAddition(resource *resource, additions *resourceAdditions) (*boundAdditions, error) {
 	target := bind.ActionTarget{User: p.users.Type(), Resource: &bind.PanelResource{Slug: resource.Labels().Slug, RouteKey: resource.routeKeyOf}}
-	ownActions, ownColumns := ownNames(resource)
-	bound := &boundAdditions{columns: additions.columns}
+	ownActions, ownColumns, ownFilters := ownNames(resource)
+	bound := &boundAdditions{columns: additions.columns, filters: additions.filters}
 	var problems []error
 	for place := range places {
 		seen := map[string]bool{}
@@ -238,23 +250,58 @@ func (p *panel) bindAddition(resource *resource, additions *resourceAdditions) (
 		}
 		columns[column.name] = true
 	}
+	filters := map[string]bool{}
+	for _, filter := range additions.filters {
+		if err := filter.problem(); err != nil {
+			problems = append(problems, err)
+			continue
+		}
+		if slices.Contains(ownFilters, filter.name) || filters[filter.name] {
+			problems = append(problems, fmt.Errorf("it adds the %s filter, whose name the resource's own filters or another addition use: give it another", filter.name))
+		}
+		if resource.records != nil {
+			problems = append(problems, fmt.Errorf("it adds the %s filter to a resource over a record store, which lists its records itself: a filter that the panel adds narrows a model's query", filter.name))
+		}
+		filters[filter.name] = true
+	}
 
 	return bound, errors.Join(problems...)
 }
 
-func ownNames(resource *resource) (actions, columns []string) {
+// over gives list, the resource's or a lens's, the additions, whose filters keep its records by its key.
+func (a *boundAdditions) over(list *resource) (*boundAdditions, error) {
+	if len(a.filters) == 0 {
+		return a, nil
+	}
+	table := list.list
+	table.Filters, table.Schema.Filters = slices.Clone(table.Filters), slices.Clone(table.Schema.Filters)
+	for _, filter := range a.filters {
+		shown, bound, err := filter.bind(list)
+		if err != nil {
+			return nil, err
+		}
+		table.Filters, table.Schema.Filters = append(table.Filters, bound), append(table.Schema.Filters, shown)
+	}
+	over := *a
+	over.list = &table
+
+	return &over, nil
+}
+
+func ownNames(resource *resource) (actions, columns, filters []string) {
 	for place := range places {
 		for _, action := range bind.Actions(resource.boundActions(place)) {
 			actions = append(actions, action.Schema.Name)
 		}
 	}
-
-	columns = resource.columnNames()
-	for _, list := range resource.lensLists {
+	for _, list := range resource.everyList() {
 		columns = append(columns, list.columnNames()...)
+		for _, filter := range list.list.Filters {
+			filters = append(filters, filter.Name)
+		}
 	}
 
-	return actions, columns
+	return actions, columns, filters
 }
 
 func (r *resource) columnNames() []string {
@@ -327,9 +374,18 @@ func (r *resource) additions(ctx context.Context) (shownAdditions, error) {
 	if shown.ToolbarActions, err = actionSchema(ctx, added.actions[placeToolbar]); err != nil {
 		return shown, err
 	}
-	shown.Columns, err = added.shownColumns(ctx)
+	if shown.Columns, err = added.shownColumns(ctx); err != nil {
+		return shown, err
+	}
+	for _, filter := range added.filters {
+		described, err := filter.schema(ctx)
+		if err != nil {
+			return shown, err
+		}
+		shown.Filters = append(shown.Filters, described)
+	}
 
-	return shown, err
+	return shown, nil
 }
 
 func (a *boundAdditions) shownColumns(ctx context.Context) ([]schema.Column, error) {

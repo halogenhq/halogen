@@ -7,13 +7,14 @@ use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 use laravel::rate_limit::{self, Limit};
 use laravel::session::Session;
-use laravel::validation::InvalidInput;
+use laravel::validation::{InvalidInput, Rule, Rules};
 
 use crate::PanelId;
 use crate::auth::confirmation::{self, PATH};
 use crate::auth::multi_factor_authentication as mfa;
 use crate::auth::{Challenge, ChallengeInput, MultiFactorAuthenticationProvider, Prepared};
 use crate::events::{PasswordConfirmationFailed, PasswordConfirmed, dispatch_security};
+use crate::form::Wording;
 use crate::http::handlers::auth::{TURN_SECONDS, throttled};
 use crate::http::handlers::multi_factor_challenge::code_sent;
 use crate::panel::AnyPanel;
@@ -44,10 +45,16 @@ pub(crate) struct ConfirmAnswer {
 }
 
 #[laravel::input]
-#[validate(anyone)]
+#[validate(anyone, rules = Self::rules)]
 pub(crate) struct ResendCode {
-    #[validate(required)]
     provider: String,
+}
+
+impl ResendCode {
+    async fn rules(&self, _: &Request, rules: Rules) -> laravel::Result<Rules> {
+        let words = Wording::current().await;
+        Ok(rules.field("provider", [words.rule("validation.required", Rule::required())]))
+    }
 }
 
 pub(crate) async fn show<U: PanelUser, I: PanelId>(

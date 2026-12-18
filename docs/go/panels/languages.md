@@ -20,7 +20,7 @@ Serve a [panel](index.md) in Spanish, with English for the messages that you hav
 
 ::include[../../../go/examples/shop/docs/panels/languages/spanish/panel.go#panels/languages/1]{meta='title="admin/panel.go"'}
 
-The Go module embeds the English catalog of `packages/core/lang/en.json`. A key that a locale leaves out shows its English message, so you can translate first the messages that your staff meet most. Copy the English catalog's values to translate the whole interface.
+The Go module embeds the English catalog of `packages/core/lang/en.json`. A key that a locale leaves out shows its English message, so you can translate first the messages that your staff meet most. Copy the English catalog's values to translate the whole interface. Its `validation.*` keys word the validation messages of the fields and of the panel's own forms, such as the login, a saved view or a discussion's message. Their English is the framework's own, so a translation of them gives those errors in the locale too.
 
 A message names its values as `:name`, which a translation keeps. A counted message has a form for each [CLDR plural category](../../shared/catalog.md#placeholders-and-plurals) of the locale, as `auth.throttled.one` and `auth.throttled.other`. A tag matches whatever its case, and `pt_BR` reads as `pt-BR`.
 
@@ -118,7 +118,7 @@ Each panel that shows the catalog's labels registers it with `Catalog`, beside t
 
 ::include[../../../go/examples/shop/docs/panels/languages/catalog/panel.go#panels/languages/11]{meta='title="admin/panel.go"'}
 
-The boot checks every declared key in English and in each locale that `Translations` adds, a counted message by its `other` form. It refuses a message whose key the catalog doesn't declare, though the plural forms of a declared key are its own. A missing message names the catalog, the locale and the key:
+The boot checks every declared key in English, in each locale that `Translations` adds and in each locale that the catalog holds, a counted message by its `other` form. It refuses a message whose key the catalog doesn't declare, though the plural forms of a declared key are its own. A missing message names the catalog, the locale and the key:
 
 ```text
 halogen: the admin panel: the shop catalog's es messages lack "low_stock"

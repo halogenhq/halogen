@@ -22,8 +22,8 @@ These types live in `halogenhq.dev/halogen`.
 | `RecordCreated` | A create. Its changes hold each field of the form, each from JSON `null`. |
 | `RecordUpdated` | A save that changes the form's values, with the fields that it changed. A [record page](../resources/record-pages.md)'s save, with the page's own fields beside the form's. A restore from the trash, with no changes, and each record that a reorder moves, with its position. A save that changes nothing fires none. |
 | `RecordDeleted` | A delete, a move to the trash or a delete for good. Its changes hold the values before it. |
-| `ActionRan` | A record action's run, with the form's columns that it changed. |
-| `BulkActionRan` | A bulk action's run on one record, with its changes. `Batch` names the run. A record that the run skipped or rolled back fires none. |
+| `ActionRan` | A record action's run, with the form's columns that it changed and what the action reported beyond them. |
+| `BulkActionRan` | A bulk action's run on one record, with its changes and what the action reported of that record. `Batch` names the run. A record that the run skipped or rolled back fires none. |
 | `PageSaved` | A save of a [schema page](../pages/schema-pages.md) that changes its form's values from what `MountFunc` gave. A save that changes nothing fires none. |
 | `ResourceActionRan` | A resource's action runs on no record, from one of the resource's headers or its toolbar. |
 | `PageActionRan` | A header action runs on a schema page, a [custom page](../pages/custom-pages.md) or a [dashboard](../widgets/dashboards.md). |
@@ -40,6 +40,7 @@ The record and record action events carry these fields:
 | `Origin` | `Origin` | What the user acted through |
 | `Action` | `string` | The action's name, such as `mark-as-shipped`, on the five action events |
 | `Changes` | `[]FieldChange` | The fields that changed |
+| `ActionChanges` | `[]ActionChange` | What the action reported that it changed beyond the form's fields, on `ActionRan` and `BulkActionRan` |
 
 `PageSaved` has `Page`, the page's path such as `website/settings`, in place of `Resource` and `Key`. A `Password` field, and a list whose items hold one, read `[redacted]`, and the user's current password isn't among the changes.
 
@@ -50,6 +51,8 @@ An event is a write's last step. It follows the resource's after hook, such as `
 A [form action](../forms/form-actions.md) fires `ActionRan` on the edit page's record, `ResourceActionRan` from a create page and `PageActionRan` from a schema page's form, with no changes, since the value that it sets reaches the record with the save. An action that [`ResourcesFunc`](../resources/list-page.md#add-actions-and-columns-to-every-resource) adds fires the same events as the resource's own.
 
 A change gives the field's name in `Field` and its JSON in `Old` and `New`, both `jsontext.Value`. A hidden attribute of the model reads `[redacted]`. On the create, update and page events, `Change("stock")` returns the change and whether the field is among them.
+
+An action reports what it changes outside the form, such as the roles that it gives a user in another package's table, with [`action.Changed`](../resources/activity-log.md#record-an-actions-own-changes). Each `ActionChange` gives its `Name`, its `Label` in the run's locale, and its JSON in `Old` and `New`. A secret's values read `[redacted]`, unless they are `null`. An undo puts back the fields of `Changes` alone. The activity log stores each `ActionChange` as a `FieldChange` whose `Label` it sets, after the form's changes, and a form field's `Label` stays empty.
 
 The zero `Origin` is the panel's own pages. A call to the [MCP server](../integrations/mcp-server.md) or to the [HTTP API](../integrations/http-api.md) sets its `Kind` to `schema.ActivityOriginKindMCP` or `schema.ActivityOriginKindAPI`. `Client` is the name of the access token or of the OAuth client, and `Token` the token's ID, never its secret. A write that the user approved in the [assistant](../integrations/assistant.md) sets `Kind` to `schema.ActivityOriginKindAssistant`, with the ID of the conversation in `Conversation` and no client. `halogen.OriginOf(ctx)` reads the origin of a request, and of the jobs and workflows that the request dispatched.
 

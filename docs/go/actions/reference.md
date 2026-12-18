@@ -124,7 +124,7 @@ Page headers and resource triggers share these options. The server checks author
 | `DeselectRecordsAfterCompletion` | None | Clear the selection when done. |
 | `AccessSelectedRecords` | `func(in *I) *[]K` | Fill a field with selected keys. |
 | `InModal` | None | Open the page the action leads to over the list. |
-| `ExcludedAttributes` | `func(p *M) []any` | Omit fields from a replica. |
+| `ExcludedAttributes` | `func(p *M) []any` | Omit fields and related values from a replica. |
 | `MutateRecordDataFunc` | `func(data *form.FormData[M], record *M)` | Edit the values to copy. |
 
 The panel fails to boot with a queued action that downloads, patches rows at once or offers an undo. `ExcludedAttributes` and `MutateRecordDataFunc` belong to `NewReplicateAction`.

@@ -98,8 +98,8 @@ func (r *resource) optionField(field string) (bind.Input, bool) {
 	return bind.Input{}, false
 }
 
-func (r *resource) filterRelated(filter string) (reflect.Type, bool) {
-	for _, bound := range r.list.Filters {
+func (r *resource) filterRelated(ctx context.Context, filter string) (reflect.Type, bool) {
+	for _, bound := range r.listIn(ctx).Filters {
 		if bound.Name == filter && bound.Options != nil {
 			return bound.Related, true
 		}
@@ -109,7 +109,7 @@ func (r *resource) filterRelated(filter string) (reflect.Type, bool) {
 }
 
 func (r *resource) filterOptions(ctx context.Context, filter string, query optionsQuery) ([]schema.SelectOption, error) {
-	for _, bound := range r.list.Filters {
+	for _, bound := range r.listIn(ctx).Filters {
 		if bound.Name != filter || bound.Options == nil {
 			continue
 		}
@@ -440,7 +440,7 @@ func (pg *resourcePages) filterOptions(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	filter := r.PathValue("filter")
-	related, ok := pg.resource.filterRelated(filter)
+	related, ok := pg.resource.filterRelated(r, filter)
 	if !ok || !slices.ContainsFunc(seen.list.Filters, func(shown bind.Filter) bool { return shown.Name == filter }) {
 		return web.Abort(http.StatusNotFound)
 	}

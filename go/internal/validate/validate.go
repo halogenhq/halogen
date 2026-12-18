@@ -22,6 +22,7 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -283,7 +284,8 @@ func (f Form) bound(ctx context.Context, body any, sent map[string]any, states b
 		if err != nil {
 			return Checked{}, err
 		}
-		rules = append(rules, Field{Ptr: checked.Wire.Elem().Field(i).Addr().Interface(), Rules: WithMessages(own, field.MessagesIn(ctx)), Label: field.AttributeIn(ctx)})
+		member := checked.Wire.Elem().Field(i)
+		rules = append(rules, Field{Ptr: member.Addr().Interface(), Rules: WithMessages(own, field.MessagesIn(ctx)), Label: field.AttributeIn(ctx), Invalid: mismatched(ctx, member.Type())})
 	}
 
 	r, err := requestOf(ctx, body)
@@ -323,7 +325,7 @@ func validateTranslations(ctx context.Context, fields []translated, operation sc
 		column, attribute := field.input.Field.Column, field.input.AttributeIn(ctx)
 		values, ok := field.value.(map[string]any)
 		if !ok && field.value != nil {
-			invalid.Add(column, fmt.Sprintf("The %s field is invalid.", attribute))
+			invalid.Add(column, messages.Attribute(messages.Message(ctx, "validation.invalid"), attribute))
 			continue
 		}
 		var required []string
@@ -385,7 +387,7 @@ func (f Form) unsettled(ctx context.Context, columns []string, asked Precognitio
 	for _, column := range columns {
 		at := slices.IndexFunc(f.Inputs, func(field bind.Input) bool { return field.Field.Column == column && field.Writes(f.Operation) })
 		if at >= 0 && asked.Validates(column) {
-			invalid.Add(column, fmt.Sprintf("The %s field's expressions never settle.", f.Inputs[at].AttributeIn(ctx)))
+			invalid.Add(column, messages.Attribute(messages.Message(ctx, "validation.unsettled"), f.Inputs[at].AttributeIn(ctx)))
 		}
 	}
 
@@ -572,32 +574,44 @@ func Wire(inputs []bind.Input, operation schema.Operation) reflect.Value {
 	return reflect.New(reflect.StructOf(fields))
 }
 
-// Field is a form field's validation rules, as Laravel's validator takes
-// them: the pointer to its member of the scratch value, its rules and the
-// label that its messages name it by.
+// Field is a field's validation rules, as Laravel's validator takes them:
+// the pointer to its member of the value, its rules, the label that its
+// messages name it by and the message of a value that its type doesn't take.
 type Field struct {
-	Ptr   any
-	Rules []validation.Rule
-	Label string
+	Ptr     any
+	Rules   []validation.Rule
+	Label   string
+	Invalid string
 }
 
-// FieldSpec returns the field's pointer, rules and label.
+// FieldSpec returns the field's pointer, rules, label and type's message.
 func (f Field) FieldSpec() (ptr any, rules []validation.Rule, label, invalid string) {
-	return f.Ptr, f.Rules, f.Label, ""
+	return f.Ptr, f.Rules, f.Label, f.Invalid
 }
 
-// WithMessages returns rules with the messages that replace those of their
-// failures, by the rule's name, or rules as they are without any.
-func WithMessages(rules []validation.Rule, messages map[string]string) []validation.Rule {
-	if len(messages) == 0 {
-		return rules
+// Worded returns fields whose rules' failures read core's catalog in the
+// request's locale, as a form's fields' do.
+func Worded(fields ...validation.FieldRules) []validation.FieldRules {
+	worded := make([]validation.FieldRules, len(fields))
+	for i, field := range fields {
+		ptr, rules, label, invalid := field.FieldSpec()
+		worded[i] = Field{Ptr: ptr, Rules: WithMessages(rules, nil), Label: label, Invalid: invalid}
 	}
+
+	return worded
+}
+
+// WithMessages returns rules whose failures read in the request's locale:
+// the message that messages gives the rule, by its name, or else the one of
+// core's catalog that words a framework rule's.
+func WithMessages(rules []validation.Rule, messages map[string]string) []validation.Rule {
 	wrapped := make([]validation.Rule, len(rules))
 	for i, inner := range rules {
 		switch inner := inner.(type) {
 		case rule.EachRule:
 			// The messages are the field's own, not its items'.
-			wrapped[i] = inner
+			items, label, invalid := inner.EachSpec()
+			wrapped[i] = rule.Each(WithMessages(items, nil)...).Label(label).Invalid(invalid)
 		case interface{ UnwrapRules() []validation.Rule }:
 			wrapped[i] = rule.When(true, WithMessages(inner.UnwrapRules(), messages)...)
 		default:
@@ -614,15 +628,33 @@ type messageRule struct {
 	messages map[string]string
 }
 
-// Validate runs the inner rule and replaces its failure's message.
+// Validate runs the inner rule and replaces its failures' messages: a
+// password's has one for each requirement that it misses.
 func (m messageRule) Validate(ctx context.Context, field validation.Field) error {
 	err := m.inner.Validate(ctx, field)
+	if joined, ok := err.(interface{ Unwrap() []error }); ok {
+		failures := joined.Unwrap()
+		worded := make([]error, len(failures))
+		for i, failure := range failures {
+			worded[i] = m.word(ctx, failure, field)
+		}
+
+		return errors.Join(worded...)
+	}
+
+	return m.word(ctx, err, field)
+}
+
+func (m messageRule) word(ctx context.Context, err error, field validation.Field) error {
 	failure, ok := errors.AsType[*validation.Failure](err)
 	if !ok {
 		return err
 	}
 	message, ok := m.messages[failure.Rule]
-	if !ok {
+	if !ok && failure.Message == "" {
+		message = frameworkMessage(ctx, failure.Rule, field)
+	}
+	if message == "" {
 		return err
 	}
 	replaced := *failure

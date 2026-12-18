@@ -48,14 +48,15 @@ pub struct ActivityOrigin {
     pub conversation: Option<String>,
 }
 
-/// A field that an entry changed, as the viewer may see it now.
+/// A field that an entry changed, as the viewer may see it now, or what an action reported that it changed beyond
+/// the record's columns.
 #[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ActivityChange {
-    /// The field's name.
+    /// The field's name, or the name of what an action reported.
     pub field: String,
-    /// The field's label.
+    /// The field's label, or the one that the action gave what it reported.
     pub label: String,
     /// The value before the write, `null` for a create.
     pub old: Value,
@@ -99,7 +100,8 @@ pub struct ActivityEntry {
     pub record_url: Option<String>,
     /// How many records the bulk run of the entry wrote, which share its batch.
     pub batch_size: Option<u64>,
-    /// The fields that the write changed and the viewer may see now, in the form's order.
+    /// The fields that the write changed and the viewer may see now, in the form's order, then what an action
+    /// reported that it changed beyond them.
     #[serde(default)]
     pub changes: Vec<ActivityChange>,
     /// When it happened, in RFC 3339.
