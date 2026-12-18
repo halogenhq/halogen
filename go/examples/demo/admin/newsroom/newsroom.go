@@ -93,4 +93,6 @@ var Words = i18n.NewCatalog[Key]("newsroom",
 	"settings.contact_email", "settings.contact_email_help", "settings.comments_enabled",
 	"settings.search_engines_description", "settings.structured_data", "settings.tools", "settings.send_test_email",
 	"settings.purge_cache", "settings.purge_cache_description", "settings.invite_staff",
+	"staff.access", "staff.access_label", "staff.ability", "staff.their_role", "staff.allowed", "staff.denied",
+	"staff.depends_on_the_record", "staff.contact_details", "staff.top_writers",
 ).Messages("en", resources.NewsroomEn).Messages("vi", resources.NewsroomVi)

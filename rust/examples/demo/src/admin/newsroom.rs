@@ -512,4 +512,22 @@ pub enum Newsroom {
     SettingsPurgeCacheDescription,
     #[key("settings.invite_staff")]
     SettingsInviteStaff,
+    #[key("staff.access")]
+    StaffAccess,
+    #[key("staff.access_label")]
+    StaffAccessLabel,
+    #[key("staff.ability")]
+    StaffAbility,
+    #[key("staff.their_role")]
+    StaffTheirRole,
+    #[key("staff.allowed")]
+    StaffAllowed,
+    #[key("staff.denied")]
+    StaffDenied,
+    #[key("staff.depends_on_the_record")]
+    StaffDependsOnTheRecord,
+    #[key("staff.contact_details")]
+    StaffContactDetails,
+    #[key("staff.top_writers")]
+    StaffTopWriters,
 }

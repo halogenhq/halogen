@@ -250,5 +250,14 @@
     "settings.send_test_email": "Send a test email",
     "settings.purge_cache": "Purge the website's cache",
     "settings.purge_cache_description": "Every page renders afresh on its next visit, which slows the website for a while.",
-    "settings.invite_staff": "Invite staff"
+    "settings.invite_staff": "Invite staff",
+    "staff.access": "Access",
+    "staff.access_label": "What their role may do",
+    "staff.ability": "Ability",
+    "staff.their_role": "Their role",
+    "staff.allowed": "Allowed",
+    "staff.denied": "Denied",
+    "staff.depends_on_the_record": "Depends on the record",
+    "staff.contact_details": "Contact details",
+    "staff.top_writers": "Top writers"
 }

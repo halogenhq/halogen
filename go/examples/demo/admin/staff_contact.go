@@ -10,6 +10,7 @@ import (
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/schema"
 
+	"demo/admin/newsroom"
 	"demo/models"
 )
 
@@ -27,7 +28,7 @@ type Contact struct {
 // who may view the record reads them, and the staff policy's Update decides
 // who changes them.
 func ContactDetails() *halogen.RecordPage[Contact, models.User, models.User] {
-	return panels.NewRecordPage[Contact, models.User]("Contact details").
+	return panels.NewRecordPage[Contact, models.User](newsroom.Words.Label("staff.contact_details")).
 		NavigationIcon(schema.IconMail).
 		Form(func(c *Contact) *form.Form {
 			return form.New(

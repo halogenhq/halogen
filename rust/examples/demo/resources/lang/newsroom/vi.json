@@ -249,5 +249,14 @@
     "settings.send_test_email": "Gửi email thử",
     "settings.purge_cache": "Xóa bộ nhớ đệm của trang web",
     "settings.purge_cache_description": "Mọi trang được dựng lại ở lần truy cập tới, nên trang web chậm đi một lúc.",
-    "settings.invite_staff": "Mời nhân sự"
+    "settings.invite_staff": "Mời nhân sự",
+    "staff.access": "Quyền hạn",
+    "staff.access_label": "Vai trò của họ được làm gì",
+    "staff.ability": "Quyền",
+    "staff.their_role": "Vai trò của họ",
+    "staff.allowed": "Được phép",
+    "staff.denied": "Bị từ chối",
+    "staff.depends_on_the_record": "Tùy bản ghi",
+    "staff.contact_details": "Thông tin liên hệ",
+    "staff.top_writers": "Cây bút hàng đầu"
 }

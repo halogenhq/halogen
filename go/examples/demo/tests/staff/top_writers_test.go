@@ -90,7 +90,7 @@ func TestTheQuartersWritersAreListedFromTheMostPostsDown(t *testing.T) {
 		list.Prop[[]schema.SubNavigationItem]("subNavigation"),
 		page.Prop[[]schema.SubNavigationItem]("subNavigation"),
 	} {
-		if len(items) != 2 || items[0].Label != "Nhân sự" || items[0].URL != "/admin/forge/staff" || items[1].Label != "Top writers" || items[1].URL != topWriters {
+		if len(items) != 2 || items[0].Label != "Nhân sự" || items[0].URL != "/admin/forge/staff" || items[1].Label != "Cây bút hàng đầu" || items[1].URL != topWriters {
 			t.Fatalf("the sub-navigation is %+v", items)
 		}
 		if items[active].IsActive == nil || !*items[active].IsActive || items[1-active].IsActive != nil {
@@ -166,7 +166,7 @@ func TestAnAIClientReadsALensByItsName(t *testing.T) {
 	if len(described.Resources) != 1 || len(described.Resources[0].Reads) != 1 {
 		t.Fatalf("the staff are described as %+v", described)
 	}
-	if read := described.Resources[0].Reads[0]; read.Name != "top-writers" || read.Label != "Top writers" || !slices.Equal(read.Search.Columns, []string{"name"}) {
+	if read := described.Resources[0].Reads[0]; read.Name != "top-writers" || read.Label != "Cây bút hàng đầu" || !slices.Equal(read.Search.Columns, []string{"name"}) {
 		t.Errorf("the lens is described as %+v", read)
 	}
 
