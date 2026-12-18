@@ -334,6 +334,21 @@ describe('cards', () => {
         expect(within(line).getByRole('button', { name: t('table.actions.open') })).not.toBeNull();
     });
 
+    it("keeps the checkbox's place on a card whose record takes none, so that its content lines up with the others'", async () => {
+        onPhone();
+        renderTable(undefined, {}, { bulkActions: { '1': ['delete'] } });
+        const cards = within(await screen.findByRole('list', { name: 'Posts' })).getAllByRole('listitem');
+        const first = (card: HTMLElement) => card.firstElementChild!.firstElementChild!;
+        expect(first(cards[0]).getAttribute('role')).toBe('checkbox');
+        expect(first(cards[1]).getAttribute('aria-hidden')).toBe('true');
+        expect(first(cards[1]).className).toContain('size-4');
+
+        cleanup();
+        renderTable(undefined, {}, { bulkActions: {} });
+        const plain = within(await screen.findByRole('list', { name: 'Posts' })).getAllByRole('listitem');
+        expect(first(plain[0]).getAttribute('aria-hidden')).toBeNull();
+    });
+
     it('floats the actions on the first line and keeps the meta level with its labels, uncut by its pair (UX-037, UX-038, UX-040)', async () => {
         onPhone();
         renderTable(undefined, {

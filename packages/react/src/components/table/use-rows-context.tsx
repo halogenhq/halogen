@@ -188,6 +188,7 @@ export function useRowsContext({
             selection,
             selectRow: (key, isSelected, range) =>
                 selection.toggle(key, isSelected, range ? latest.current.selectableRows() : undefined),
+            selectable: rules.selectable,
             choosesOne,
             linkColumns,
             title,
@@ -263,6 +264,7 @@ export function useRowsContext({
         linkColumns,
         title,
         withoutLinks,
+        rules.selectable,
         choosesOne,
         panelPath,
         cards,

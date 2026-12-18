@@ -71,6 +71,8 @@ export type RowsContextValue = {
     selection: Selection;
     // With `range`, the rows from the one clicked last to `key`, as a shift-click selects them.
     selectRow: (key: string, selected: boolean, range: boolean) => void;
+    // Whether some row has a checkbox, whose place a row without one keeps.
+    selectable: boolean;
     choosesOne: boolean;
     // Best first (see `rowLinkColumns`).
     linkColumns: string[];
@@ -237,9 +239,10 @@ export function SelectPageCheckbox({ id }: { id?: string }) {
 
 export function SelectRowCheckbox() {
     const t = useTranslator();
-    const { selection, selectRow } = use(RowsContext)!;
+    const { selection, selectRow, selectable } = use(RowsContext)!;
     const { key, canSelect } = use(RowContext)!;
-    if (!canSelect) return null;
+    // As wide as the checkbox, so that a card's first line starts where the others' do.
+    if (!canSelect) return selectable ? <span aria-hidden="true" className="size-4 shrink-0" /> : null;
     return (
         <WithSnapshot source={selection} select={({ keys }) => keys.has(key)}>
             {(checked) => (
