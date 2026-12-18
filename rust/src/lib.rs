@@ -28,11 +28,12 @@
 //! a user whom `creates_tags_for` allows. A field writes its own type alone, so a tag of another type, such as a role,
 //! is never attached through it. Under a tenant, each type is the tenant's own, stored as `topic:Publication:3`, unless
 //! [`shared_type`](TagsPlugin::shared_type) shares it. The plugin brings Spatie's tables, which `migrate` runs with the
-//! application's.
+//! application's, and says every word from its catalog, `lang/en.json`.
 
 mod display;
 mod page;
 mod tags;
+mod text;
 mod types;
 
 use std::sync::Arc;
@@ -45,10 +46,12 @@ use laravel::event::Dispatcher;
 use laravel::foundation::{Providers, ServiceProvider};
 use laravel::hash::PasswordHash;
 use serde::{Deserialize, Serialize};
+pub use spatie_tags;
 use spatie_tags::HasTags;
 
 pub use self::page::{RenameTag, RenameTagInput, TagPolicy, TagResource, TagsPage};
-pub use self::tags::{SpatieTagsInput, TagChoice, Tags};
+pub use self::tags::{SpatieTagsInput, SpatieTagsInputLabels, SpatieTagsInputProps, TagChoice, Tags};
+pub(crate) use self::text::TagsText;
 use self::types::SharedTypes;
 
 laravel::db::migrations!(fn migrations = "database/migrations");
@@ -164,7 +167,7 @@ impl<U: TagsUser, P: PanelId> Plugin<U, P> for TagsPlugin {
     }
 
     fn register(&self, panel: Panel<U, P>, _config: &()) -> Panel<U, P> {
-        let panel = panel.asset_module(
+        let panel = panel.catalog::<TagsText>().asset_module(
             AssetModule::embedded(CustomElements, "tags", BUNDLE, "halogen-tags.js")
                 .components([<SpatieTagsInput as halogen::custom::CustomField>::COMPONENT])
                 .stylesheets(["halogen-tags.css"])

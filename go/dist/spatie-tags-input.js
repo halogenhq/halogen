@@ -1,36 +1,29 @@
-/**
- * The tags field: the record's tags as chips, and an input that searches the field's type through the field's options
- * as the user types. Choosing a suggestion adds the tag by its ID, and Enter on text that no suggestion matches adds a
- * new tag by its name, which the server creates for a user whom the field lets create tags.
- *
- * @typedef {{ id?: number, name: string }} Tag
- * @typedef {import('@halogenhq/core').HalogenFieldElement<null, Tag[]>} Field
- */
+// The tags field: the record's tags as chips, and a combobox that searches the field's type through the field's options
+// as the user types. A suggestion adds its tag by ID, and the last one adds the typed name as a new tag, which the
+// server creates for a user whom the field lets.
 class SpatieTagsInput extends HTMLElement {
-    /** @type {Tag[]} */
     #value = [];
-    /** @type {Field['options'] | undefined} */
+    #labels = { remove: '', create: '', empty: '' };
     #options;
     #disabled = false;
     #controlId = '';
-    /** @type {Field['describedBy']} */
     #describedBy;
-    /** @type {Field['error']} */
     #error;
-    /** @type {{ value: string, label: string }[]} */
+    // The typed name that the suggestions answer, whether its search answered, how many tags it found, and those of
+    // them that the field doesn't hold.
+    #text = '';
+    #answered = false;
+    #matched = 0;
     #found = [];
     #active = -1;
-    #searched = 0;
-    /** @type {ReturnType<typeof setTimeout> | undefined} */
+    #searches = 0;
     #typing;
-    /** @type {HTMLUListElement | undefined} */
     #chips;
-    /** @type {HTMLInputElement | undefined} */
     #input;
-    /** @type {HTMLUListElement | undefined} */
+    #popup;
+    #empty;
     #list;
 
-    /** @param {Field['value']} value */
     set value(value) {
         this.#value = Array.isArray(value) ? value : [];
         this.#render();
@@ -40,30 +33,30 @@ class SpatieTagsInput extends HTMLElement {
         return this.#value;
     }
 
-    /** @param {Field['options']} options */
+    set component(component) {
+        this.#labels = component?.props?.labels ?? this.#labels;
+        this.#render();
+    }
+
     set options(options) {
         this.#options = options;
     }
 
-    /** @param {boolean} disabled */
     set disabled(disabled) {
         this.#disabled = disabled;
         this.#render();
     }
 
-    /** @param {string} id */
     set controlId(id) {
         this.#controlId = id;
         this.#render();
     }
 
-    /** @param {Field['describedBy']} ids */
     set describedBy(ids) {
         this.#describedBy = ids;
         this.#render();
     }
 
-    /** @param {Field['error']} error */
     set error(error) {
         this.#error = error;
         this.#render();
@@ -79,12 +72,17 @@ class SpatieTagsInput extends HTMLElement {
             this.#input.autocomplete = 'off';
             this.#input.setAttribute('role', 'combobox');
             this.#input.setAttribute('aria-autocomplete', 'list');
-            this.#list = this.appendChild(document.createElement('ul'));
+            this.#popup = this.appendChild(document.createElement('div'));
+            this.#popup.className = 'halogen-tags-popup';
+            this.#empty = this.#popup.appendChild(document.createElement('p'));
+            this.#empty.className = 'halogen-tags-empty';
+            this.#empty.setAttribute('role', 'status');
+            this.#list = this.#popup.appendChild(document.createElement('ul'));
             this.#list.className = 'halogen-tags-suggestions';
             this.#list.setAttribute('role', 'listbox');
             this.#input.addEventListener('input', () => this.#search());
             this.#input.addEventListener('keydown', (event) => this.#key(event));
-            this.#input.addEventListener('blur', () => setTimeout(() => this.#suggest([]), 150));
+            this.#input.addEventListener('blur', () => this.#close());
         }
         this.#render();
     }
@@ -96,72 +94,92 @@ class SpatieTagsInput extends HTMLElement {
     #search() {
         clearTimeout(this.#typing);
         const text = this.#input?.value.trim() ?? '';
-        if (text === '' || !this.#options) {
-            this.#suggest([]);
-            return;
-        }
-        const searched = ++this.#searched;
+        const searched = ++this.#searches;
+        this.#suggest(text, [], false);
+        if (text === '' || !this.#options) return;
         this.#typing = setTimeout(async () => {
+            let found = [];
             try {
-                const found = await this.#options?.search(text);
-                if (searched === this.#searched) this.#suggest(found ?? []);
+                found = (await this.#options?.search(text)) ?? [];
             } catch {
-                if (searched === this.#searched) this.#suggest([]);
+                found = [];
             }
+            if (searched === this.#searches) this.#suggest(text, found, true);
         }, 200);
     }
 
-    /** @param {{ value: string, label: string }[]} found */
-    #suggest(found) {
+    #suggest(text, found, answered) {
         const chosen = new Set(this.#value.map((tag) => String(tag.id)));
+        this.#text = text;
+        this.#answered = answered;
+        this.#matched = found.length;
         this.#found = found.filter((option) => !chosen.has(option.value));
-        this.#active = this.#found.length > 0 ? 0 : -1;
+        this.#active = this.#suggestions().length > 0 ? 0 : -1;
         this.#render();
     }
 
-    /** @param {KeyboardEvent} event */
+    #close() {
+        clearTimeout(this.#typing);
+        ++this.#searches;
+        this.#suggest('', [], false);
+    }
+
+    // The found tags, then the typed name as a new tag unless a found tag or a chosen one has it.
+    #suggestions() {
+        const suggestions = this.#found.map((option) => ({ id: Number(option.value), name: option.label }));
+        const named = (name) => name.toLocaleLowerCase() === this.#text.toLocaleLowerCase();
+        const known = suggestions.some((tag) => named(tag.name)) || this.#value.some((tag) => named(tag.name));
+        if (this.#answered && this.#text !== '' && !known) suggestions.push({ name: this.#text });
+        return suggestions;
+    }
+
     #key(event) {
         const input = this.#input;
         if (!input) return;
+        const suggestions = this.#suggestions();
         if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
             event.preventDefault();
-            if (this.#found.length === 0) return;
+            if (suggestions.length === 0) return;
             const step = event.key === 'ArrowDown' ? 1 : -1;
-            this.#active = (this.#active + step + this.#found.length) % this.#found.length;
+            this.#active = (this.#active + step + suggestions.length) % suggestions.length;
             this.#render();
         } else if (event.key === 'Enter') {
             event.preventDefault();
-            const option = this.#found[this.#active];
             const text = input.value.trim();
-            if (option) this.#add({ id: Number(option.value), name: option.label });
-            else if (text !== '') this.#add({ name: text });
+            const tag = suggestions[this.#active] ?? (text === '' ? undefined : { name: text });
+            if (tag) this.#add(tag);
         } else if (event.key === 'Escape') {
-            this.#suggest([]);
+            this.#close();
         } else if (event.key === 'Backspace' && input.value === '' && this.#value.length > 0) {
             this.#change(this.#value.slice(0, -1));
         }
     }
 
-    /** @param {Tag} tag */
+    // A new tag of a held tag's name, whatever its case, is that tag, which the server finds by its name or slug.
     #add(tag) {
-        const same = (/** @type {Tag} */ held) =>
-            tag.id === undefined ? held.id === undefined && held.name === tag.name : held.id === tag.id;
+        const same = (held) =>
+            tag.id === undefined
+                ? held.name.toLocaleLowerCase() === tag.name.toLocaleLowerCase()
+                : held.id === tag.id;
         if (this.#input) this.#input.value = '';
-        this.#found = [];
+        this.#close();
         if (!this.#value.some(same)) this.#change([...this.#value, tag]);
-        else this.#render();
     }
 
-    /** @param {Tag[]} value */
     #change(value) {
         this.#value = value;
         this.#render();
         this.dispatchEvent(new CustomEvent('halogen-change', { bubbles: true, detail: value }));
     }
 
+    #word(label, name) {
+        return label.replaceAll(':name', () => name);
+    }
+
     #render() {
-        const [chips, input, list] = [this.#chips, this.#input, this.#list];
-        if (!chips || !input || !list) return;
+        const [chips, input, popup, empty, list] = [this.#chips, this.#input, this.#popup, this.#empty, this.#list];
+        if (!chips || !input || !popup || !empty || !list) return;
+        const suggestions = this.#suggestions();
         input.id = this.#controlId;
         input.disabled = this.#disabled;
         input.toggleAttribute('aria-invalid', Boolean(this.#error));
@@ -170,7 +188,7 @@ class SpatieTagsInput extends HTMLElement {
         const listId = `${this.#controlId}-suggestions`;
         list.id = listId;
         input.setAttribute('aria-controls', listId);
-        input.setAttribute('aria-expanded', String(this.#found.length > 0));
+        input.setAttribute('aria-expanded', String(suggestions.length > 0));
         chips.replaceChildren(
             ...this.#value.map((tag, at) => {
                 const chip = document.createElement('li');
@@ -180,22 +198,24 @@ class SpatieTagsInput extends HTMLElement {
                 remove.type = 'button';
                 remove.disabled = this.#disabled;
                 remove.textContent = '×';
-                remove.setAttribute('aria-label', `Remove ${tag.name}`);
+                remove.setAttribute('aria-label', this.#word(this.#labels.remove, tag.name));
                 remove.addEventListener('click', () => this.#change(this.#value.filter((_, kept) => kept !== at)));
                 return chip;
             }),
         );
-        list.hidden = this.#found.length === 0;
+        empty.hidden = !this.#answered || this.#matched > 0;
+        empty.textContent = empty.hidden ? '' : this.#labels.empty;
+        popup.hidden = empty.hidden && suggestions.length === 0;
         list.replaceChildren(
-            ...this.#found.map((option, at) => {
+            ...suggestions.map((tag, at) => {
                 const item = document.createElement('li');
                 item.id = `${listId}-${at}`;
                 item.setAttribute('role', 'option');
                 item.setAttribute('aria-selected', String(at === this.#active));
-                item.textContent = option.label;
+                item.textContent = tag.id === undefined ? this.#word(this.#labels.create, tag.name) : tag.name;
                 item.addEventListener('mousedown', (event) => {
                     event.preventDefault();
-                    this.#add({ id: Number(option.value), name: option.label });
+                    this.#add(tag);
                 });
                 return item;
             }),

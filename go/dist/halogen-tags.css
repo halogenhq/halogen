@@ -49,18 +49,27 @@
     font-size: 0.875rem;
 }
 
-.halogen-tags-suggestions {
+.halogen-tags-popup {
     position: absolute;
     inset-inline: 0;
     top: 100%;
     z-index: 10;
     margin-top: 0.25rem;
     padding: 0.25rem;
-    list-style: none;
     border: 1px solid var(--border);
     border-radius: var(--radius);
     background: var(--popover);
     color: var(--popover-foreground);
+    font-size: 0.875rem;
+}
+
+.halogen-tags-empty {
+    padding: 0.25rem 0.5rem;
+    color: var(--muted-foreground);
+}
+
+.halogen-tags-suggestions {
+    list-style: none;
 }
 
 .halogen-tags-suggestions [role='option'] {

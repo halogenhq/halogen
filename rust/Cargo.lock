@@ -1645,7 +1645,7 @@ dependencies = [
 [[package]]
 name = "halogen"
 version = "0.5.0-dev.0"
-source = "git+https://github.com/halogenhq/halogen?rev=3e6c4de742552e96310ffc854467195e1de5ede0#3e6c4de742552e96310ffc854467195e1de5ede0"
+source = "git+https://github.com/halogenhq/halogen?rev=b37325f98af4b5bfa073bf09c9f7b769296ae9f7#b37325f98af4b5bfa073bf09c9f7b769296ae9f7"
 dependencies = [
  "aide",
  "ammonia",
@@ -1692,7 +1692,7 @@ dependencies = [
 [[package]]
 name = "halogen-macros"
 version = "0.5.0-dev.0"
-source = "git+https://github.com/halogenhq/halogen?rev=3e6c4de742552e96310ffc854467195e1de5ede0#3e6c4de742552e96310ffc854467195e1de5ede0"
+source = "git+https://github.com/halogenhq/halogen?rev=b37325f98af4b5bfa073bf09c9f7b769296ae9f7#b37325f98af4b5bfa073bf09c9f7b769296ae9f7"
 dependencies = [
  "darling",
  "halogen-schema",
@@ -1705,7 +1705,7 @@ dependencies = [
 [[package]]
 name = "halogen-react"
 version = "0.5.0-dev.0"
-source = "git+https://github.com/halogenhq/halogen?rev=3e6c4de742552e96310ffc854467195e1de5ede0#3e6c4de742552e96310ffc854467195e1de5ede0"
+source = "git+https://github.com/halogenhq/halogen?rev=b37325f98af4b5bfa073bf09c9f7b769296ae9f7#b37325f98af4b5bfa073bf09c9f7b769296ae9f7"
 dependencies = [
  "halogen",
  "laravel-rust",
@@ -1714,7 +1714,7 @@ dependencies = [
 [[package]]
 name = "halogen-schema"
 version = "0.5.0-dev.0"
-source = "git+https://github.com/halogenhq/halogen?rev=3e6c4de742552e96310ffc854467195e1de5ede0#3e6c4de742552e96310ffc854467195e1de5ede0"
+source = "git+https://github.com/halogenhq/halogen?rev=b37325f98af4b5bfa073bf09c9f7b769296ae9f7#b37325f98af4b5bfa073bf09c9f7b769296ae9f7"
 dependencies = [
  "pluralizer",
  "serde",

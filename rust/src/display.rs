@@ -4,12 +4,12 @@ use halogen::table::{ByQuery, Loaded, SelectFilter, TextColumn};
 use laravel::db::Builder;
 use spatie_tags::{HasTags, TagQuery};
 
-use crate::{SpatieTagsInput, TagChoice, Tags};
+use crate::{SpatieTagsInput, SpatieTagsInputProps, TagChoice, Tags};
 
 impl<M: HasTags + Send + Sync + 'static> Tags<M> {
     /// The field that writes these tags, under `name`, with every setter of a field.
     pub fn input(self, name: &'static str) -> HostField<M, Vec<TagChoice>> {
-        SpatieTagsInput::related(name, (), self)
+        SpatieTagsInput::related(name, SpatieTagsInputProps::new(), self)
     }
 
     /// A column of the names of these tags that each record carries, as badges in the reader's locale, read for a

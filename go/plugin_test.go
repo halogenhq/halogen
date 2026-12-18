@@ -42,10 +42,29 @@ func (u user) CanManageTags() bool     { return u.ID == ada.ID }
 // topics that exist.
 var ada, bao = user{ID: 1}, user{ID: 2}
 
+func (user) Tenants(ctx context.Context) ([]publication, error) {
+	return model.Query[publication]().OrderBy("id").Get(ctx)
+}
+
+func (user) CanAccessTenant(context.Context, *publication) (bool, error) { return true, nil }
+
+// A publication of the meetups, whose organizers keep its topics apart from
+// another's.
+type publication struct {
+	ID   int64  `json:"id"`
+	Slug string `json:"slug"`
+	Name string `json:"name"`
+}
+
+func (publication) RouteKeyName() string { return "slug" }
+
+func (p publication) TenantName() string { return p.Name }
+
 type meetup struct {
-	ID     int64         `json:"id"`
-	Title  string        `json:"title"`
-	Topics []tags.Choice `json:"topics" db:"-"`
+	ID        int64         `json:"id"`
+	Title     string        `json:"title"`
+	Topics    []tags.Choice `json:"topics" db:"-"`
+	Languages []tags.Choice `json:"languages" db:"-"`
 }
 
 func (meetup) MorphName() string { return "meetup" }
@@ -67,6 +86,10 @@ func topics() *tags.Tags[meetup] {
 	return tags.OfType[meetup]("topic").CreatesTagsFor(createTopics)
 }
 
+func languages() *tags.Tags[meetup] {
+	return tags.OfType[meetup]("language").CreatesTagsFor(createTopics)
+}
+
 var panels = halogen.For[user]()
 
 func plugin() *tags.Plugin[user] {
@@ -74,7 +97,19 @@ func plugin() *tags.Plugin[user] {
 }
 
 func panel() *halogen.Panel[user] {
-	meetups := panels.NewResource[meetup]().
+	return halogen.NewPanel("admin", everyone).Renderer(react.New()).Plugins(plugin()).Resources(meetupsResource())
+}
+
+// Each publication's organizers under /admin/{publication}, who share the
+// meetups' languages.
+func panelWithTenants() *halogen.Panel[user] {
+	return halogen.NewPanel("admin", everyone).Renderer(react.New()).Tenant[publication]().
+		Plugins(plugin().SharedType("language")).Resources(meetupsResource())
+}
+
+func meetupsResource() *halogen.Resource[meetup, user] {
+	return panels.NewResource[meetup]().
+		WithoutTenantScope().
 		Policy(halogen.Policy[meetup, user]{
 			ViewAny: everyone,
 			View:    func(*meetup) auth.Ability[user] { return everyone() },
@@ -83,32 +118,40 @@ func panel() *halogen.Panel[user] {
 			Delete:  func(*meetup) auth.Ability[user] { return everyone() },
 		}).
 		Form(func(m *meetup) *form.Form {
-			return form.New(form.NewTextInput(&m.Title).Required(), topics().Input(&m.Topics))
+			return form.New(form.NewTextInput(&m.Title).Required(), topics().Input(&m.Topics), languages().Input(&m.Languages))
 		}).
 		Table(func(m *meetup) *table.Table {
 			return table.New(table.NewTextColumn(&m.Title), topics().Column("topic_names")).
 				Filters(topics().Filter[user]("topics"), topics().FilterMatchingAll[user]("every_topic"))
 		}).
 		Infolist(func(*meetup) *entries.Infolist { return entries.New(topics().Entry("topic_names")) })
-
-	return halogen.NewPanel("admin", everyone).Renderer(react.New()).Plugins(plugin()).Resources(meetups)
 }
 
-var meetups = db.Migration{Name: "2026_12_17_000001_create_meetups_table", Run: func(ctx context.Context) error {
-	return schema.Create(ctx, "meetups", func(table *schema.Blueprint) {
-		table.ID()
-		table.String("title")
-	})
-}}
+var migrations = []db.Migration{
+	{Name: "2026_12_17_000001_create_meetups_table", Run: func(ctx context.Context) error {
+		return schema.Create(ctx, "meetups", func(table *schema.Blueprint) {
+			table.ID()
+			table.String("title")
+		})
+	}},
+	{Name: "2026_12_18_000000_create_publications_table", Run: func(ctx context.Context) error {
+		return schema.Create(ctx, "publications", func(table *schema.Blueprint) {
+			table.ID()
+			table.String("slug").Unique()
+			table.String("name")
+		})
+	}},
+}
 
-// newApp returns an application on SQLite, or on the database that
-// DATABASE_URL names, with Spatie's tables and the meetups'.
-func newApp(t *testing.T) *laraveltest.Client {
+// newApp returns an application of panel on SQLite, or on the database that
+// DATABASE_URL names, with Spatie's tables, the meetups' and the
+// publications'.
+func newApp(t *testing.T, panel *halogen.Panel[user]) *laraveltest.Client {
 	t.Helper()
 	return laraveltest.New(t, laravel.Options{
 		Drivers:    []db.Driver{sqlite.Driver, postgres.Driver, mysql.Driver},
-		Packages:   []laravel.Package{panel()},
-		Migrations: []db.Migration{meetups},
+		Packages:   []laravel.Package{panel},
+		Migrations: migrations,
 	},
 		laraveltest.Env(map[string]string{"DATABASE_URL": cmp.Or(os.Getenv("DATABASE_URL"), "sqlite::memory:")}),
 		laraveltest.RefreshDatabase,
@@ -143,35 +186,51 @@ func newMeetup(t *testing.T, ctx context.Context, title string, carried ...spati
 func key(id int64) string { return strconv.FormatInt(id, 10) }
 
 func TestThePluginConforms(t *testing.T) {
-	halogentest.AssertPluginConforms(t, halogen.NewPanel("admin", everyone).Renderer(react.New()).Plugins(tags.New[user]()), "tags", os.DirFS("dist"))
-	halogentest.AssertPluginConforms(t, halogen.NewPanel("admin", everyone).Renderer(react.New()).Plugins(plugin()), "tags", os.DirFS("dist"))
+	schemas := os.DirFS("resources/js/halogen")
+	conforms := func(plugin *tags.Plugin[user]) {
+		t.Helper()
+		panel := halogen.NewPanel("admin", everyone).Renderer(react.New()).Plugins(plugin).Resources(meetupsResource())
+		halogentest.AssertPluginConforms(t, panel, "tags", schemas)
+	}
+	conforms(tags.New[user]())
+	conforms(plugin())
+	conforms(tags.New[user]().
+		Page(tags.NewPage("topic").NavigationGroup("Community").NavigationSort(2)).
+		Page(tags.NewUntypedPage().Cluster(halogen.NewCluster("Community")).Slug("labels")).
+		SharedUntyped())
 	checked := halogen.NewPanel("admin", func() auth.Ability[tags.CheckUser] {
 		return func(context.Context, *tags.CheckUser) error { return nil }
 	}).Renderer(react.New()).Plugins(tags.New[tags.CheckUser]())
-	halogentest.AssertPluginConforms(t, checked, "tags", os.DirFS("dist"))
+	halogentest.AssertPluginConforms(t, checked, "tags", schemas)
 }
 
 func TestAFieldWritesItsOwnTypeAndCreatesATagForWhomItLets(t *testing.T) {
-	client := newApp(t)
+	client := newApp(t, panel())
 	ctx := client.Context()
 	role, err := spatie.From(ctx).Create(ctx, map[string]string{"en": "admin"}, new("role"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	client.ActingAs(&ada).PostJSON("/admin/meetups", map[string]any{"title": "Rust Hanoi", "topics": []map[string]any{{"name": "Rust"}}}).AssertRedirect("/admin/meetups/1/edit")
+	client.ActingAs(&ada).WithoutRedirects().
+		PostJSON("/admin/meetups", map[string]any{"title": "Rust Hanoi", "topics": []map[string]any{{"name": "Rust"}}}).AssertFound()
+	saved, err := model.Query[meetup]().First(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
 	attached, err := spatie.From(ctx).Query(spatie.Selection{Type: new("topic")}).Get(ctx)
 	if err != nil || len(attached) != 1 || attached[0].Name.V["en"] != "Rust" {
 		t.Fatalf("the topics are %+v: %v", attached, err)
 	}
 
-	client.ActingAs(&bao).Get("/admin/meetups/1/edit").AssertOK().
+	url := "/admin/meetups/" + key(saved.ID)
+	client.ActingAs(&bao).Get(url+"/edit").AssertOK().
 		AssertProp("record.topics", []map[string]any{{"id": attached[0].ID, "name": "Rust"}})
 	// Bao chooses among the topics that exist, and no field attaches a tag of another type.
 	for _, topics := range [][]map[string]any{{{"name": "Go"}}, {{"id": role.ID, "name": "admin"}}} {
-		client.ActingAs(&bao).PatchJSON("/admin/meetups/1", map[string]any{"title": "Rust Hanoi", "topics": topics}).
+		client.ActingAs(&bao).PatchJSON(url, map[string]any{"title": "Rust Hanoi", "topics": topics}).
 			AssertInvalid("topics.0")
 	}
-	held, err := spatie.For(ctx, &meetup{ID: 1})
+	held, err := spatie.For(ctx, &saved)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -181,7 +240,7 @@ func TestAFieldWritesItsOwnTypeAndCreatesATagForWhomItLets(t *testing.T) {
 }
 
 func TestTheFieldFindsItsTypesTagsAndTheListAndViewPageShowTheirNames(t *testing.T) {
-	client := newApp(t)
+	client := newApp(t, panel())
 	ctx := client.Context()
 	rust, err := spatie.From(ctx).Create(ctx, map[string]string{"en": "Rust", "vi": "Rust"}, new("topic"))
 	if err != nil {
@@ -199,7 +258,7 @@ func TestTheFieldFindsItsTypesTagsAndTheListAndViewPageShowTheirNames(t *testing
 }
 
 func TestAFilterKeepsTheMeetupsWithAnyOrEveryChosenTopic(t *testing.T) {
-	client := newApp(t)
+	client := newApp(t, panel())
 	ctx := client.Context()
 	rust, golang := topic(t, ctx, "Rust"), topic(t, ctx, "Go")
 	admin, err := spatie.From(ctx).Create(ctx, map[string]string{"en": "Rusty admin"}, new("role"))
@@ -228,7 +287,7 @@ func TestAFilterKeepsTheMeetupsWithAnyOrEveryChosenTopic(t *testing.T) {
 }
 
 func TestTheTopicsPageRenamesOrdersAndDeletesTheTypesTags(t *testing.T) {
-	client := newApp(t)
+	client := newApp(t, panel())
 	ctx := client.Context()
 	rust, golang := topic(t, ctx, "Rust"), topic(t, ctx, "Go")
 	if _, err := spatie.From(ctx).Create(ctx, map[string]string{"en": "Rusty admin"}, new("role")); err != nil {
@@ -246,6 +305,8 @@ func TestTheTopicsPageRenamesOrdersAndDeletesTheTypesTags(t *testing.T) {
 
 	halogentest.ReadList(t, client.ActingAs(&ada).Get("/admin/topic-tags").AssertOK()).
 		AssertCountTableRecords(2).AssertCanSeeTableRecords(rust.ID, golang.ID)
+	halogentest.ReadList(t, client.ActingAs(&ada).Get("/admin/topic-tags?search=ru").AssertOK()).
+		AssertCountTableRecords(1).AssertCanSeeTableRecords(rust.ID)
 
 	client.ActingAs(&ada).PostJSON("/admin/topic-tags/"+key(rust.ID)+"/actions/rename-tag",
 		map[string]any{"names": map[string]string{"en": "Rust lang", "vi": "Rust (tiếng Việt)"}})
@@ -274,8 +335,53 @@ func TestTheTopicsPageRenamesOrdersAndDeletesTheTypesTags(t *testing.T) {
 	}
 }
 
+func TestTheTopicsPageIsForWhomTagsUserLets(t *testing.T) {
+	client := newApp(t, panel())
+	ctx := client.Context()
+	rust := topic(t, ctx, "Rust")
+	client.ActingAs(&bao).Get("/admin/topic-tags").AssertForbidden()
+	client.ActingAs(&bao).PostJSON("/admin/topic-tags/"+key(rust.ID)+"/actions/rename-tag",
+		map[string]any{"names": map[string]string{"en": "Rust lang"}}).AssertForbidden()
+	if kept, err := model.Find[spatie.Tag](ctx, rust.ID); err != nil || kept.Name.V["en"] != "Rust" {
+		t.Errorf("the tag is named %v: %v", kept.Name.V, err)
+	}
+}
+
+func TestEachPublicationKeepsItsOwnTopicsAndSharesTheLanguages(t *testing.T) {
+	client := newApp(t, panelWithTenants())
+	ctx := client.Context()
+	forge, anvil := publication{Slug: "forge", Name: "The Forge"}, publication{Slug: "anvil", Name: "The Anvil"}
+	for _, held := range []*publication{&forge, &anvil} {
+		if err := model.Create(ctx, held); err != nil {
+			t.Fatal(err)
+		}
+	}
+	client.ActingAs(&ada).WithoutRedirects().PostJSON("/admin/forge/meetups", map[string]any{
+		"title":     "Rust Hanoi",
+		"topics":    []map[string]any{{"name": "Rust"}},
+		"languages": []map[string]any{{"name": "Vietnamese"}},
+	}).AssertFound()
+	rust, err := spatie.From(ctx).Query(spatie.Selection{Type: new("topic:publication:" + key(forge.ID))}).Get(ctx)
+	if err != nil || len(rust) != 1 {
+		t.Fatalf("The Forge's topics are %+v: %v", rust, err)
+	}
+	vietnamese, err := spatie.From(ctx).Query(spatie.Selection{Type: new("language")}).Get(ctx)
+	if err != nil || len(vietnamese) != 1 {
+		t.Fatalf("the languages are %+v: %v", vietnamese, err)
+	}
+
+	halogentest.ReadList(t, client.ActingAs(&ada).Get("/admin/forge/topic-tags").AssertOK()).
+		AssertCountTableRecords(1).AssertCanSeeTableRecords(rust[0].ID)
+	halogentest.ReadList(t, client.ActingAs(&ada).Get("/admin/anvil/topic-tags").AssertOK()).
+		AssertCountTableRecords(0)
+	client.ActingAs(&ada).GetJSON("/admin/anvil/meetups/fields/topics/options?search=Rust").AssertOK().
+		AssertJSON([]map[string]any{})
+	client.ActingAs(&ada).GetJSON("/admin/anvil/meetups/fields/languages/options?search=Viet").AssertOK().
+		AssertJSON([]map[string]any{{"value": key(vietnamese[0].ID), "label": "Vietnamese"}})
+}
+
 func TestADeletedMeetupLeavesNoAssignmentBehind(t *testing.T) {
-	client := newApp(t)
+	client := newApp(t, panel())
 	ctx := client.Context()
 	held := newMeetup(t, ctx, "Rust Hanoi", topic(t, ctx, "Rust"))
 	if err := model.Delete(ctx, &held); err != nil {

@@ -1,23 +1,45 @@
 # halogen-tags
 
-Spatie's tags in a Halogen panel. A model that carries tags implements `spatie_tags::HasTags`, and `Tags` names one type of them:
+Spatie's tags in a [Halogen](https://github.com/halogenhq/halogen) panel, over [laravel-tags](https://github.com/spatie/laravel-tags-rust). A field writes the tags of one type of a record, a column, an entry and a filter read them, and a page of each type lists its tags. The [repository's README](https://github.com/halogenhq/halogen-tags#readme) says what it does differently from Filament's plugin, how it keeps tenants apart and where the editions differ.
+
+## Installation
+
+The crate has no release yet, so add it to your application from its repository:
+
+```shell
+cargo add halogen-tags --git https://github.com/halogenhq/halogen-tags
+```
+
+A model that carries tags has a morph alias and implements laravel-tags' `HasTags`, which the crate re-exports:
 
 ```rust
-use halogen_tags::{Tags, TagsPage, TagsPlugin, TagsUser};
+use halogen_tags::spatie_tags::{HasTags, Tag};
 
-fn topics() -> Tags<Meetup> {
-    Tags::of_type("topic").creates_tags_for(MeetupPolicy::create_topics)
+#[model(morph = "meetup")]
+pub struct Meetup {
+    pub id: i64,
+    pub title: String,
 }
 
-form.components((topics().input("topics").label("Topics"),))
-table.columns((topics().column("topic_names"),)).filters((topics().filter::<User>("topics"),))
-infolist.components((topics().entry("topic_names"),))
+impl HasTags for Meetup {
+    type Tag = Tag;
+}
+```
 
-impl TagsUser for User {
+Say who manages the tags on their pages:
+
+```rust
+impl halogen_tags::TagsUser for User {
     fn can_manage_tags(&self) -> bool {
-        self.role == Role::Editor
+        self.is_editor()
     }
 }
+```
+
+Then add the plugin to the panel, in `src/admin/mod.rs`, with a page for each type and each model whose tags a field writes:
+
+```rust
+use halogen_tags::{TagsPage, TagsPlugin};
 
 Panel::new(AdminPolicy::view_panel).plugin_with(
     TagsPlugin::default()
@@ -26,31 +48,84 @@ Panel::new(AdminPolicy::view_panel).plugin_with(
 )
 ```
 
-## The field, the column and the entry
+The plugin brings laravel-tags' service provider and its `tags` and `taggables` tables, which `migrate` runs with yours. An application that has them already marks the migration `2026_12_17_000000_create_tags_tables` as run. The plugin reads the assignments' table from laravel-tags' `Config`, so set `TAGS_TABLE` and `TAGS_MORPH_NAME`, or the section in `with_config`, once for both.
 
-- The field's value is `[{ "id": 3, "name": "Rust" }]`, and a new tag is `{ "name": "ai" }`, which a save creates for a user whom `creates_tags_for` allows.
-- The field searches its type's tags in the reader's locale through its options, and writes its type alone through Spatie's `sync_with_type`.
-- The column and the entry show the names of the type's tags as badges, read for a page's records at once.
-- A `ReplicateAction` gives the copy the source's tags, and an import column takes a cell of names separated by commas, each the type's tag of that name or a new one.
+## A type of tags
+
+`Tags` names one type of a model's tags, or the untyped ones with `Tags::untyped()`:
+
+```rust
+use halogen_tags::Tags;
+
+fn topics() -> Tags<Meetup> {
+    Tags::of_type("topic").creates_tags_for(MeetupPolicy::create_topics)
+}
+
+form.components((topics().input("topics").label("Topics"),))
+table.columns((topics().column("topic_names"),)).filters((topics().filter::<User>("topics"),))
+infolist.components((topics().entry("topic_names"),))
+```
+
+- `input(name)` is a field with every setter of a field. Its value is `[{ "id": 3, "name": "Rust" }]`, and a new tag is `{ "name": "ai" }`, which a save creates in the saving user's locale for a user whom `creates_tags_for` allows. It refuses a tag of another type, and a new tag from anyone else, at the tag's place, `topics.0`, as the user types and on save.
+- The field searches its type's tags in the reader's locale, and writes its type alone through laravel-tags' `sync_with_type`.
+- `column(name)` and `entry(name)` show the names of the type's tags as badges, read for a page's records at once.
+- A `ReplicateAction` gives the copy the source's tags, and an import column takes a cell of names separated by commas, each the type's tag of that name or slug, or a new one.
 
 ## The filter
 
-`filter::<User>(name)` keeps the records with any of the chosen tags, through Spatie's `with_any_tags`, and `filter_matching_all::<User>(name)` those with every one of them, through `with_all_tags`. `User` is the panel's user. A filter offers the type's tags as the user types, and a tag of another type in the URL filters by nothing.
+`filter::<User>(name)` keeps the records with any of the chosen tags, through laravel-tags' `with_any_tags`, and `filter_matching_all::<User>(name)` those with every one of them, through `with_all_tags`. `User` is the panel's user. A filter offers the type's tags as the user types, and a tag of another type in the URL filters by nothing.
 
 ## The Tags pages
 
-`TagsPlugin::page(TagsPage::of_type("topic"))` adds the page of a type's tags at `{panel}/topic-tags`, or at the `slug` you give it. It lists the tags with how many records carry them, in the order that Spatie keeps, which a drag changes. **Rename** names a tag in each language, and refuses a name that another tag of the type has in that language. **Delete** removes a tag, and Spatie's foreign key takes it off every record. The users whom `TagsUser::can_manage_tags` lets open it.
+`TagsPage::of_type("topic")` lists the type's tags at `{panel}/topic-tags`, named "topic tags", with how many records carry each, in the order that laravel-tags keeps, which a drag changes. A search finds a tag by its name in the reader's locale. **Rename** names a tag in each language, and refuses a name that another tag of the type has in that language. **Delete** removes a tag, and laravel-tags' foreign key takes it off every record. The users whom `TagsUser::can_manage_tags` lets open the page, and nobody else.
+
+| Setter | What it does |
+|---|---|
+| `TagsPage::untyped()` | The page of the untyped tags, at `{panel}/tags` |
+| `slug("topics")` | Serves the page at `{panel}/topics` |
+| `model_label(..)`, `plural_model_label(..)` | Names a tag and the tags, in words or a catalog's key |
+| `navigation_group(..)`, `navigation_sort(2)` | Files the page in your sidebar group, at its place |
+| `cluster::<C>()` | Files it in your cluster instead |
 
 ## Tenants
 
-Spatie's tags have no tenant column, so under a tenant each type is the tenant's own, stored as `topic:Publication:3` from `halogen::tenancy::id()`, and the untyped tags under the tenant alone. `shared_type("language")` keeps one set of a type's tags for every tenant, and `shared_untyped()` the untyped ones.
+Under a tenant, each type is the tenant's own, stored as `topic:Publication:3` from `halogen::tenancy::id()`, and the untyped tags under `Publication:3`. `shared_type("language")` keeps one set of a type's tags for every tenant, and `shared_untyped()` the untyped ones:
+
+```rust
+TagsPlugin::default()
+    .page(TagsPage::of_type("topic"))
+    .shared_type("language")
+```
 
 ## A deleted owner
 
-`owner::<Meetup>()` registers Spatie's listener of `Meetup`'s `Deleted` event, which takes a deleted meetup's tags off it. Name each model whose tags a field writes. A delete of a query bypasses it, as it does every model event.
+`owner::<Meetup>()` registers laravel-tags' listener of `Meetup`'s `Deleted` event, which takes a deleted meetup's tags off it. Name each model whose tags a field writes. A delete of a query bypasses it, as it does every model event.
 
-## Installation
+## Languages
 
-The plugin brings Spatie's `tags` and `taggables` tables. An application that has them already marks the migration `2026_12_17_000000_create_tags_tables` as run. It reads the assignments' table from Spatie's `Config`.
+The plugin speaks English, from `lang/en.json`. An application can't give it another language yet, which waits on [laravel/rust-framework#1293](https://github.com/laravel/rust-framework/issues/1293).
 
-It requires Halogen 0.5.0 and `spatie-laravel-tags` 0.1.4.
+## Compatibility
+
+| halogen | halogen-tags |
+|---|---|
+| 0.5 | 0.1 |
+
+## Development
+
+The tests run on SQLite, or on the database that `DATABASE_URL` names:
+
+```shell
+cd rust
+cargo clippy --all-targets --features database-sqlite -- -D warnings
+cargo test
+DATABASE_URL=postgres://127.0.0.1/tags cargo test
+```
+
+`dist`, `lang` and `resources/js` are what `ui/` builds, so change them there.
+
+crates.io trusts the `release` workflow once it has the crate, so publish the first version by hand with an API token, before its tag. Then name the repository, `release.yml` and the `release` environment as the crate's trusted publisher.
+
+## License
+
+Licensed under the [MIT license](LICENSE).
