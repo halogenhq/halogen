@@ -63,6 +63,7 @@ import { CustomLayoutView } from '@/components/layouts/custom-layout';
 import * as fieldset from '@/components/layouts/fieldset';
 import * as flex from '@/components/layouts/flex';
 import * as fusedGroup from '@/components/layouts/fused-group';
+import { TableOfContents } from '@/components/layouts/table-of-contents';
 import { SectionBody } from '@/components/patterns/section';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useFocusFirstError } from '@/hooks/use-focus-first-error';
@@ -112,7 +113,6 @@ const EntryView = lazyExport(entryChunk, 'EntryView');
 const FieldSuggestion = lazyExport(() => import('@/components/form/suggestions'), 'FieldSuggestion');
 // Only a form with translatable fields shows it.
 const LocaleSwitcher = lazyExport(pageChunks.localeSwitcher, 'LocaleSwitcher');
-const TableOfContents = lazyExport(() => import('@/components/layouts/table-of-contents'), 'TableOfContents');
 
 // A conditionally hidden field stays mounted, and is disabled, so that it keeps its value and the browser doesn't
 // validate it. A layout hides while its conditions hide it or every one of its components hides. Each part follows what
@@ -194,8 +194,8 @@ export function FormRenderer({
     );
 }
 
-// Only a form that asks for its table of contents loads it, in the room that it takes. One whose sections sit beside
-// each other in a row, from its flex's size, shows them all at once, and so waits for it without that room.
+// A form whose sections sit beside each other in a row, from its flex's size, shows them all at once and hides it. It
+// stays in the form's chunk: a chunk of its own would cost Edit a request for about a kilobyte.
 function Contents({ store }: { store: FormStore }) {
     const headings = useFormSelector(store, (form) => sectionHeadings(form.components, form, form.operation));
     const row = useFormSelector(store, (form) =>
@@ -204,12 +204,7 @@ function Contents({ store }: { store: FormStore }) {
                 component.component === 'Flex',
         ),
     );
-    if (headings.length === 0) return null;
-    return (
-        <Suspense fallback={row ? null : <div aria-hidden="true" className="h-(--section-links-height)" />}>
-            <TableOfContents headings={headings} hiddenFrom={row ? (row.from ?? 'default') : undefined} />
-        </Suspense>
-    );
+    return <TableOfContents headings={headings} hiddenFrom={row ? (row.from ?? 'default') : undefined} />;
 }
 
 // In a grid of their own columns, one column each.
