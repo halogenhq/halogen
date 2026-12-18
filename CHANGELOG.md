@@ -15,6 +15,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- A catalog's boot check covers each locale that the catalog holds, not only the panel's: a `vi.json` that lacks one of its keys fails the boot, a plugin's too, in both editions.
 - Go: an action's `LabelFunc`, `ModalHeadingFunc` and `ModalDescriptionFunc` may return a catalog's label, which reads in the request's locale, as Rust's `label_with` does.
 - A label for each end of a date range, in place of its column's: `start_label` and `end_label` in Rust, `StartLabel` and `EndLabel` in Go, each taking words or a catalog's key.
 - `delete-record` takes an optional `version`, as `update-record` does, and deletes nothing with `stale` when the record changed since, in both editions.

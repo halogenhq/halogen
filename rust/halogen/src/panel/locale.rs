@@ -173,10 +173,11 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
     /// `.label(Forge::StartsAt)`, and which `#[derive(halogen::i18n::Catalog)]` implements.
     ///
     /// The panel fails to boot when a locale of the panel, `en` or one that
-    /// [`translations`](Self::translations) adds, has no messages in the catalog or lacks the message
-    /// of one of its keys, and when the catalog's messages name a key that it doesn't declare. A
-    /// catalog that a plugin registers from its [`register`](crate::Plugin::register) needs `en`
-    /// alone: in a locale that it lacks, its keys read in `en`.
+    /// [`translations`](Self::translations) adds, has no messages in the catalog, when a locale that
+    /// the catalog holds lacks the message of one of its keys, and when the catalog's messages name a
+    /// key that it doesn't declare. A catalog that a plugin registers from its
+    /// [`register`](crate::Plugin::register) needs `en` alone: in a locale that it lacks, its keys
+    /// read in `en`.
     pub fn catalog<C: i18n::Catalog>(mut self) -> Self {
         let plugin = self.checks.plugin();
         let catalogs = &mut self.localization.catalogs;

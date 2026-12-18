@@ -124,7 +124,7 @@ To draw the renderer's own controls, write [custom components](../../shared/cust
 An element that shows words of its own, such as the notice's link, takes them from a catalog that the plugin ships, so they read in each request's locale:
 
 - Derive [`halogen::i18n::Catalog`](../panels/languages.md#label-your-own-fields-from-a-catalog) on an enum of the plugin's, with the JSON messages of `en` and of each other locale that it ships in `#[catalog(..)]`. Register it from `register` with `panel.catalog::<StockAlertsText>()`.
-- The boot refuses a plugin's catalog that lacks `en` or one of its keys there, and a message whose key the catalog doesn't declare. In a locale of the panel that the plugin doesn't ship, and for a key that a locale leaves out, its words read in `en`. List the plugin's locales in its README.
+- The boot refuses a plugin's catalog that lacks `en`, a locale that it ships and that lacks one of its keys, and a message whose key the catalog doesn't declare. In a locale of the panel that the plugin doesn't ship, its words read in `en`. List the plugin's locales in its README.
 - Put the keys in the props as `Label`s, and describe each as a `string` in the component's schema. A custom field's, column's, entry's, filter's or layout's props serialize as each request's schema is built, and a render hook's `props_with` runs in the request, so their labels read in its locale. A render hook's fixed `props` serialize once, in `en`.
 - Leave a message's `:name` placeholders, as in `:count products run low`, for the element to fill with what it shows.
 
