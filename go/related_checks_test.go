@@ -85,12 +85,12 @@ func TestACopyLeavesOutARelatedValueThatItsFormKeeps(t *testing.T) {
 	}
 
 	keeps := workshops(func(w *workshop) []form.Component {
-		return []form.Component{form.NewTextInput(&w.Title), form.NewRelatedCustomField[workshop](&w.Topics, "TopicsInput", workshopTopics{})}
+		return []form.Component{form.NewTextInput(&w.Title).Required(), form.NewRelatedCustomField[workshop](&w.Topics, "TopicsInput", workshopTopics{})}
 	})
 	if err := check(keeps); err != nil {
 		t.Errorf("a copy without the form's topics stops the boot: %v", err)
 	}
-	lacks := workshops(func(w *workshop) []form.Component { return []form.Component{form.NewTextInput(&w.Title)} })
+	lacks := workshops(func(w *workshop) []form.Component { return []form.Component{form.NewTextInput(&w.Title).Required()} })
 	want := "whose ExcludedAttributes leaves the related value topics out of its copies, but no field of the form keeps one under that name"
 	if err := check(lacks); err == nil || !strings.Contains(err.Error(), want) {
 		t.Errorf("a copy without topics that the form doesn't keep boots with %v", err)
