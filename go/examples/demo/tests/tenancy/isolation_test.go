@@ -27,8 +27,8 @@ func TestTheAnvilsPostsStayOutOfTheForgesReach(t *testing.T) {
 	post := create(t, ctx, &models.Post{PublicationID: anvil.ID, UserID: editor.ID, Title: "Rust on the RP2350", Slug: "rust-on-the-rp2350"})
 	section := create(t, ctx, &models.Category{PublicationID: anvil.ID, Name: "Microcontrollers", Slug: "microcontrollers"})
 
-	halogentest.AssertTenantIsolation(t, client, "admin", admin.Posts(admin.Comments()), editor, forge, post)
-	halogentest.AssertTenantOwns(t, client, "admin", admin.Posts(admin.Comments()), editor, forge,
+	halogentest.AssertTenantIsolation(t, client, "admin", admin.Posts(admin.Comments(), admin.Tags()), editor, forge, post)
+	halogentest.AssertTenantOwns(t, client, "admin", admin.Posts(admin.Comments(), admin.Tags()), editor, forge,
 		map[string]any{"title": "Async closures in practice", "publication_id": anvil.ID},
 		map[string]any{"title": "Embassy on the RP2350", "category_id": section.ID},
 	)
