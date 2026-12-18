@@ -278,5 +278,12 @@
     "publications.tagline_help": "Dòng dưới tên tạp chí trên đầu trang web.",
     "publications.accent": "Màu nhấn",
     "publications.accent_help": "Màu nhấn của tên tạp chí trên trang web.",
-    "publications.saved": "Đã lưu ấn phẩm."
+    "publications.saved": "Đã lưu ấn phẩm.",
+    "publications.register": "Đăng ký ấn phẩm",
+    "publications.profile": "Hồ sơ ấn phẩm",
+    "publications.name": "Tên",
+    "publications.slug": "Đường dẫn",
+    "publications.tagline": "Khẩu hiệu",
+    "publications.logo": "Logo",
+    "publications.slug_reserved": "Bảng điều khiển dùng địa chỉ này cho một trang riêng."
 }

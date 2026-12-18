@@ -570,4 +570,18 @@ pub enum Newsroom {
     PublicationsAccentHelp,
     #[key("publications.saved")]
     PublicationsSaved,
+    #[key("publications.register")]
+    PublicationsRegister,
+    #[key("publications.profile")]
+    PublicationsProfile,
+    #[key("publications.name")]
+    PublicationsName,
+    #[key("publications.slug")]
+    PublicationsSlug,
+    #[key("publications.tagline")]
+    PublicationsTagline,
+    #[key("publications.logo")]
+    PublicationsLogo,
+    #[key("publications.slug_reserved")]
+    PublicationsSlugReserved,
 }

@@ -23,15 +23,20 @@ pub struct PublicationProfile {
 /// The current title's profile, at `{publication}/publication` beside the user's own `profile`, which the publication
 /// menu links to for the admins, whom the policy's `update` lets edit it: its name, its tagline, its logo and its
 /// accent.
-#[halogen::page(slug = "publication", title = "Publication profile", policy = PublicationPolicy::update)]
+#[halogen::page(slug = "publication", title = Newsroom::PublicationsProfile, policy = PublicationPolicy::update)]
 impl halogen::Page for EditPublicationProfilePage {
     fn components(form: Form<PublicationProfile>) -> Form<PublicationProfile> {
         form.components((
-            TextInput::new(PublicationProfile::name).required().max_length(255),
+            TextInput::new(PublicationProfile::name)
+                .label(Newsroom::PublicationsName)
+                .required()
+                .max_length(255),
             TextInput::new(PublicationProfile::tagline)
+                .label(Newsroom::PublicationsTagline)
                 .max_length(255)
                 .helper_text(Newsroom::PublicationsTaglineHelp),
             FileUpload::new(PublicationProfile::logo)
+                .label(Newsroom::PublicationsLogo)
                 .image()
                 .disk("public")
                 .directory("publications")

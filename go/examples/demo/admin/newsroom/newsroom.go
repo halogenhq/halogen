@@ -100,4 +100,6 @@ var Words = i18n.NewCatalog[Key]("newsroom",
 	"profile.account", "profile.current_password", "profile.current_password_hint", "profile.about_you",
 	"profile.portrait", "profile.bio_help", "profile.language", "profile.saved",
 	"publications.tagline_help", "publications.accent", "publications.accent_help", "publications.saved",
+	"publications.register", "publications.profile", "publications.name", "publications.slug",
+	"publications.tagline", "publications.logo", "publications.slug_reserved",
 ).Messages("en", resources.NewsroomEn).Messages("vi", resources.NewsroomVi)
