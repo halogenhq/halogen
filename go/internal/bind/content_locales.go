@@ -22,8 +22,8 @@ type Translations interface {
 	// the locale that holds it, and false when neither holds a value.
 	GetTranslation(ctx context.Context, record any, column, locale string, fallback bool) (value any, from string, ok bool, err error)
 	// FallbackLocale returns the locale that a read with the fallback falls
-	// back to, or "" when reads don't fall back.
-	FallbackLocale() string
+	// back to in ctx's application, or "" when reads don't fall back.
+	FallbackLocale(ctx context.Context) string
 }
 
 // WithShownContentLocale returns ctx with locale, one of the content
@@ -63,7 +63,7 @@ func SearchedLocales(ctx context.Context) []string {
 	}
 	locales := []string{shown}
 	if translations, ok := TranslationsOf(ctx); ok {
-		if fallback := translations.FallbackLocale(); fallback != shown && slices.Contains(ContentLocaleCodes(ctx), fallback) {
+		if fallback := translations.FallbackLocale(ctx); fallback != shown && slices.Contains(ContentLocaleCodes(ctx), fallback) {
 			locales = append(locales, fallback)
 		}
 	}

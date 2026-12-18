@@ -134,7 +134,7 @@ Halogen names no translations package. A `halogen.TranslationDriver` works on a 
 | `IsTranslatable` | Whether a model's column holds translations, which the boot asks of each translatable field |
 | `GetTranslation` | The record's value of a column in a locale, with or without the fallback, and the locale that gave it |
 | `SetTranslation`, `ForgetTranslation` | Set or remove a locale's value of a column on the record in memory |
-| `FallbackLocale` | The locale that a read falls back to, which a list's search looks in beside the shown one |
+| `FallbackLocale` | The locale that a read falls back to in the request's application, which a list's search looks in beside the shown one |
 
 Each method takes its locale, since Laravel for Go keeps none of its own. The panel's `TranslationDriver` takes the driver. The Translatable plugin gives one over `laravel-translatable-go`.
 

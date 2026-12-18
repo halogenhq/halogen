@@ -21,14 +21,14 @@ func (translations) IsTranslatable(model any, column string) bool {
 	return isProduct && column == "summary"
 }
 
-func (t translations) GetTranslation(_ context.Context, record any, column, locale string, fallback bool) (any, string, bool, error) {
+func (t translations) GetTranslation(ctx context.Context, record any, column, locale string, fallback bool) (any, string, bool, error) {
 	summary, err := summaryOf(record, column)
 	if err != nil {
 		return nil, "", false, err
 	}
 	locales := []string{locale}
 	if fallback {
-		locales = append(locales, t.FallbackLocale())
+		locales = append(locales, t.FallbackLocale(ctx))
 	}
 	for _, locale := range locales {
 		if value, ok := summary[locale]; ok && value != nil {
@@ -61,7 +61,7 @@ func (translations) ForgetTranslation(_ context.Context, record any, column, loc
 	return nil
 }
 
-func (translations) FallbackLocale() string {
+func (translations) FallbackLocale(context.Context) string {
 	return "en"
 }
 

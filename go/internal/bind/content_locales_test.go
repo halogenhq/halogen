@@ -30,7 +30,7 @@ func (englishFallback) GetTranslation(_ context.Context, record any, column, loc
 	return nil, "", false, nil
 }
 
-func (englishFallback) FallbackLocale() string { return "en" }
+func (englishFallback) FallbackLocale(context.Context) string { return "en" }
 
 func inVietnamese(t *testing.T) context.Context {
 	t.Helper()

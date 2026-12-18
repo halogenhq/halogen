@@ -42,9 +42,9 @@ type TranslationDriver interface {
 	// as the package does.
 	ForgetTranslation(ctx context.Context, record any, column, locale string) error
 	// FallbackLocale returns the locale that a read with the fallback falls
-	// back to, which a list's search looks in beside the shown one, or ""
-	// when reads don't fall back.
-	FallbackLocale() string
+	// back to in ctx's application, which a list's search looks in beside the
+	// shown one, or "" when reads don't fall back.
+	FallbackLocale(ctx context.Context) string
 }
 
 type contentLocale struct {

@@ -101,7 +101,7 @@ func (f *FakeTranslations) ForgetTranslation(_ context.Context, record any, colu
 }
 
 // FallbackLocale returns the Fallback locale, or "" without one.
-func (f *FakeTranslations) FallbackLocale() string {
+func (f *FakeTranslations) FallbackLocale(context.Context) string {
 	return f.fallback
 }
 
