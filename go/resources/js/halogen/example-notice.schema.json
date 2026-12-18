@@ -1,8 +1,0 @@
-{
-    "$schema": "https://json-schema.org/draft/2020-12/schema",
-    "title": "MediaLibraryNoticeProps",
-    "description": "What the `MediaLibraryNotice` component receives from the server's `MediaLibraryNoticeProps`.",
-    "type": "object",
-    "properties": {},
-    "additionalProperties": false
-}

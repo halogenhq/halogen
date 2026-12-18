@@ -1,33 +1,285 @@
-//! The Media library plugin conforms to the panel's plugin contract, and a panel serves its asset module,
-//! in an application of its own on Halogen's plugin harness. The tests run on SQLite, or on the
-//! database that `DATABASE_URL` names.
+//! The plugin conforms to the panel's plugin contract and brings Spatie's library beside another Spatie package, and
+//! its Media page lists every collection's media, downloads, renames, regenerates and deletes them for a user who may,
+//! in a panel with tenants once the host lets it cross them.
 
-use halogen::testing::{FixtureUser, assert_plugin_conforms, plugin_app};
-use halogen::{Panel, any_user};
-use halogen_media_library::MediaLibrary;
+use halogen::action::DeleteAction;
+use halogen::testing::assert_plugin_conforms;
+use halogen::testing::prelude::*;
+use halogen::{AnyPanel, Cluster, HasTenants, Panel, Plugin, Tenant, any_user, i18n::Label};
+use halogen_media_library::spatie_medialibrary::{Media, MediaLibrary, MediaRecord, ModelRef};
+use halogen_media_library::{
+    CheckUser, DownloadMedia, MediaLibraryPlugin, MediaResource, RegenerateConversions, RegenerateMedia, RenameInput,
+    RenameMedia,
+};
 use halogen_react::React;
 use laravel::Application;
-use laravel::foundation::ApplicationBuilder;
+use laravel::model::model;
+use laravel::queue;
+use laravel::storage;
 use laravel::testing::prelude::*;
 
-fn create() -> Application {
-    let panel = Panel::new(any_user::<FixtureUser>)
-        .renderer::<React>()
-        .plugin::<MediaLibrary>();
-    let app: ApplicationBuilder = plugin_app(env!("CARGO_MANIFEST_DIR"), panel);
-    match std::env::var("DATABASE_URL") {
-        Ok(url) => app.with_env("DATABASE_URL", url),
-        Err(_) => app,
+pub mod support;
+
+use support::{Meetup, User, ada, bao, configure, create, meetup, panel};
+
+type MediaPage = MediaResource<User>;
+
+struct Events;
+
+impl Cluster for Events {
+    const SLUG: &'static str = "events";
+
+    fn title() -> Label {
+        "Events".into()
     }
-    .create()
 }
 
 #[test]
 fn the_plugin_conforms() {
-    assert_plugin_conforms::<FixtureUser, React>(MediaLibrary);
+    assert_plugin_conforms::<CheckUser, React>(MediaLibraryPlugin::default());
+    assert_plugin_conforms::<CheckUser, React>(
+        MediaLibraryPlugin::default()
+            .navigation_group("Events")
+            .navigation_label("Meetup photos")
+            .preview("thumb"),
+    );
+    assert_plugin_conforms::<CheckUser, React>(MediaLibraryPlugin::default().cluster::<Events>());
+}
+
+// Every Spatie package's provider is one type, which laravel-rust registers once among the providers that others add.
+fn beside_another_spatie_package() -> Application {
+    configure(panel(MediaLibraryPlugin::default()))
+        .with_providers(|providers| {
+            providers.add(spatie_package_tools::Package::new("other"));
+        })
+        .create()
+}
+
+#[laravel::test(app = beside_another_spatie_package)]
+async fn spatie_s_library_registers_beside_another_spatie_package(app: Application) -> laravel::Result<()> {
+    assert_eq!(MediaRecord::query().count().await?, 0);
+    laravel::resolve::<MediaLibrary>().await?;
+    app.command("media-library:clear --force")
+        .await
+        .assert_successful()
+        .assert_output_contains("0 media deleted");
+    Ok(())
+}
+
+// A PNG image of one transparent pixel.
+const PIXEL: &[u8] = &[
+    0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52, 0x00, 0x00, 0x00,
+    0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x06, 0x00, 0x00, 0x00, 0x1f, 0x15, 0xc4, 0x89, 0x00, 0x00, 0x00, 0x0d, 0x49,
+    0x44, 0x41, 0x54, 0x78, 0x9c, 0x63, 0x00, 0x01, 0x00, 0x00, 0x05, 0x00, 0x01, 0x0d, 0x0a, 0x2d, 0xb4, 0x00, 0x00,
+    0x00, 0x00, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82,
+];
+
+/// A photo of a meetup, added as an application's own code adds one.
+async fn photo(meetup: &Meetup, name: &str) -> laravel::Result<Media> {
+    let library = laravel::resolve::<MediaLibrary>().await?;
+    Ok(library
+        .add_media_from_bytes(&ModelRef::from_model(meetup)?, name, PIXEL)
+        .to_media_collection("photos", None)
+        .await?)
 }
 
 #[laravel::test(app = create)]
-async fn the_panel_serves_the_plugins_module(app: Application) {
-    app.get("/vendor/example/example.js").await.assert_ok();
+async fn the_media_page_lists_every_collection_for_whoever_may_see_it(app: Application) -> laravel::Result<()> {
+    let meetup = meetup("Rust meetup").await?;
+    photo(&meetup, "stage.png").await?;
+    photo(&meetup, "crowd.png").await?;
+
+    app.halogen::<User>()
+        .index::<MediaPage>()
+        .acting_as(&bao())
+        .await
+        .assert_ok()
+        .assert_halogen()
+        .equals("records.data.0.name", "crowd")
+        .equals("records.data.0.owner_type", "meetup")
+        .equals("records.data.0.collection", "photos")
+        .equals("records.data.0.kind", "image")
+        .equals("records.data.1.name", "stage");
+    Ok(())
+}
+
+/// A poster of a meetup, in a collection of its own.
+async fn poster(meetup: &Meetup, name: &str) -> laravel::Result<Media> {
+    let library = laravel::resolve::<MediaLibrary>().await?;
+    Ok(library
+        .add_media_from_bytes(&ModelRef::from_model(meetup)?, name, PIXEL)
+        .to_media_collection("posters", None)
+        .await?)
+}
+
+#[laravel::test(app = create)]
+async fn the_media_page_filters_by_the_owner_types_and_collections_that_its_media_have(
+    app: Application,
+) -> laravel::Result<()> {
+    let meetup = meetup("Rust meetup").await?;
+    photo(&meetup, "stage.png").await?;
+    poster(&meetup, "poster.png").await?;
+
+    let page = app
+        .halogen::<User>()
+        .index::<MediaPage>()
+        .acting_as(&bao())
+        .await
+        .assert_halogen();
+    let options = |name: &str| {
+        page.prop("filters")
+            .and_then(|filters| filters.as_array())
+            .and_then(|filters| filters.iter().find(|filter| filter["name"] == name))
+            .map(|filter| filter["options"].clone())
+    };
+    assert_eq!(options("owner_type"), Some(serde_json::json!({ "meetup": "meetup" })));
+    assert_eq!(
+        options("collection"),
+        Some(serde_json::json!({ "photos": "photos", "posters": "posters" }))
+    );
+
+    app.halogen::<User>()
+        .filter_named("collection", "posters")
+        .index::<MediaPage>()
+        .acting_as(&bao())
+        .await
+        .assert_halogen()
+        .equals("records.data.0.name", "poster")
+        .missing("records.data.1");
+    Ok(())
+}
+
+#[laravel::test(app = create)]
+async fn whoever_manages_the_library_renames_and_deletes(app: Application) -> laravel::Result<()> {
+    let meetup = meetup("Rust meetup").await?;
+    let stage = photo(&meetup, "stage.png").await?;
+    let panel = app.halogen::<User>();
+    let rename = || RenameInput {
+        name: "The stage".into(),
+    };
+
+    panel
+        .call_action::<MediaPage, RenameMedia>(stage.id, rename())
+        .acting_as(&bao())
+        .await
+        .assert_forbidden();
+    panel
+        .call_action::<MediaPage, DeleteAction>(stage.id, ())
+        .acting_as(&bao())
+        .await
+        .assert_forbidden();
+
+    panel
+        .call_action::<MediaPage, RenameMedia>(stage.id, rename())
+        .acting_as(&ada())
+        .await;
+    let library = laravel::resolve::<MediaLibrary>().await?;
+    assert_eq!(library.find(stage.id).await?.name, "The stage");
+
+    panel
+        .call_action::<MediaPage, DeleteAction>(stage.id, ())
+        .acting_as(&ada())
+        .await
+        .assert_redirect();
+    assert!(MediaRecord::query().find(stage.id).await?.is_none());
+    assert!(!storage::disk("public")?.exists(&stage.original_path).await?);
+    Ok(())
+}
+
+#[laravel::test(app = create)]
+async fn an_original_downloads_and_its_conversions_regenerate_on_the_queue(app: Application) -> laravel::Result<()> {
+    let meetup = meetup("Rust meetup").await?;
+    let stage = photo(&meetup, "stage.png").await?;
+    let panel = app.halogen::<User>();
+
+    let started = panel
+        .call_action::<MediaPage, DownloadMedia>(stage.id, ())
+        .acting_as(&bao())
+        .header("x-inertia", "true")
+        .await;
+    started.assert_status(409);
+    let link = started.header("x-inertia-location").expect("the link").to_owned();
+    app.get(link.as_str())
+        .acting_as(&bao())
+        .await
+        .assert_ok()
+        .assert_download("stage.png");
+
+    let queue = queue::fake();
+    panel
+        .call_action::<MediaPage, RegenerateConversions>(stage.id, ())
+        .acting_as(&bao())
+        .await
+        .assert_forbidden();
+    panel
+        .call_action::<MediaPage, RegenerateConversions>(stage.id, ())
+        .acting_as(&ada())
+        .await;
+    queue.assert_pushed_times::<RegenerateMedia>(1);
+    Ok(())
+}
+
+#[laravel::test(app = create)]
+async fn a_user_regenerates_a_media_s_conversions_three_times_an_hour(app: Application) -> laravel::Result<()> {
+    let meetup = meetup("Rust meetup").await?;
+    let stage = photo(&meetup, "stage.png").await?;
+    let panel = app.halogen::<User>();
+    let regenerate = || {
+        panel
+            .call_action::<MediaPage, RegenerateConversions>(stage.id, ())
+            .acting_as(&ada())
+    };
+
+    let queue = queue::fake();
+    for _ in 0..3 {
+        regenerate().await;
+    }
+    regenerate().await.assert_status(429);
+    queue.assert_pushed_times::<RegenerateMedia>(3);
+    Ok(())
+}
+
+/// A team of a panel's tenants, whose media Spatie's table doesn't tell apart.
+#[model]
+pub struct Team {
+    pub id: i64,
+    pub name: String,
+}
+
+impl Tenant for Team {
+    fn name(&self) -> String {
+        self.name.clone()
+    }
+}
+
+impl HasTenants<Team> for User {
+    async fn tenants(&self) -> laravel::Result<Vec<Team>> {
+        Ok(Vec::new())
+    }
+
+    async fn can_access_tenant(&self, _team: &Team) -> laravel::Result<bool> {
+        Ok(false)
+    }
+}
+
+#[laravel::test(app = create)]
+async fn a_panel_with_tenants_boots_the_media_page_once_the_host_lets_it_cross_them(_app: Application) {
+    let panel = Panel::new(any_user::<User>).tenant::<Team>();
+    let panel: &AnyPanel<User> = &panel;
+    let boot = |plugin: MediaLibraryPlugin| async move {
+        <MediaLibraryPlugin as Plugin<User>>::boot(&plugin, panel, &()).await
+    };
+
+    let error = boot(MediaLibraryPlugin::default())
+        .await
+        .expect_err("the Media page would cross the tenants");
+    assert!(
+        error
+            .to_string()
+            .contains("`MediaLibraryPlugin::default().across_tenants()`"),
+        "{error}"
+    );
+    boot(MediaLibraryPlugin::default().across_tenants())
+        .await
+        .expect("the host lets the Media page cross them");
 }

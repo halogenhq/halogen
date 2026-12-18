@@ -1,0 +1,370 @@
+// @vitest-environment jsdom
+import { HALOGEN_CHANGE, type HalogenFieldElement } from '@halogenhq/core';
+import { fireEvent, screen, waitFor, within } from '@testing-library/dom';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { MediaUploadProps, MediaUploadValue } from '../resources/js/halogen/media-upload.schema';
+import { photos, programme, stage, uploadField } from './fixtures';
+
+type Upload = (
+    file: File,
+    options?: { signal?: AbortSignal; onProgress?: (progress: number) => void },
+) => Promise<string>;
+type Field = HalogenFieldElement<MediaUploadProps, MediaUploadValue> & { upload: Upload };
+
+let changes: MediaUploadValue[];
+
+beforeAll(async () => {
+    await import('../src/media-upload.js');
+    document.documentElement.lang = 'en';
+    // jsdom has no object URLs.
+    URL.createObjectURL = vi.fn(() => 'blob:media');
+    URL.revokeObjectURL = vi.fn();
+});
+
+beforeEach(() => {
+    changes = [];
+    document.addEventListener(HALOGEN_CHANGE, record);
+});
+
+afterEach(() => {
+    document.removeEventListener(HALOGEN_CHANGE, record);
+    document.body.replaceChildren();
+});
+
+function record(event: Event) {
+    changes.push((event as CustomEvent<MediaUploadValue>).detail);
+}
+
+function mount({
+    value = photos,
+    props = {},
+    upload = vi.fn<Upload>(() => Promise.resolve('token-1')),
+}: { value?: MediaUploadValue | null; props?: Partial<MediaUploadProps>; upload?: Upload } = {}) {
+    const label = document.body.appendChild(document.createElement('label'));
+    label.htmlFor = 'photos';
+    label.textContent = 'Photos';
+    const field = document.createElement('media-library-upload') as Field;
+    Object.assign(field, { component: uploadField(props), value, upload, controlId: 'photos', disabled: false });
+    document.body.append(field);
+    return { field, upload, picker: screen.getByLabelText<HTMLInputElement>('Photos') };
+}
+
+function choose(picker: HTMLInputElement, ...files: File[]) {
+    fireEvent.change(picker, { target: { files } });
+}
+
+function photo(name = 'crowd.jpg', bytes = 2048, type = 'image/jpeg') {
+    return new File([new Uint8Array(bytes)], name, { type });
+}
+
+describe('MediaUpload', () => {
+    it('puts the token of an upload in the list', async () => {
+        const upload = vi.fn<Upload>(async (_file, options) => {
+            options?.onProgress?.(50);
+            return 'token-1';
+        });
+        const { picker } = mount({ upload });
+
+        choose(picker, photo());
+
+        await waitFor(() =>
+            expect(changes.at(-1)).toEqual([stage, programme, { upload: 'token-1', name: 'crowd' }]),
+        );
+        expect(upload).toHaveBeenCalledWith(expect.any(File), {
+            signal: expect.any(AbortSignal),
+            onProgress: expect.any(Function),
+        });
+        expect(screen.getByRole('status').textContent).toBe('crowd uploaded.');
+    });
+
+    it("names a new media by its file's name without the extension", async () => {
+        const upload = vi.fn<Upload>((file) => Promise.resolve(file.name));
+        const { picker } = mount({ value: [], upload });
+
+        choose(picker, photo('lineup.v2.jpg'), photo('README', 10, ''), photo('.env', 10, ''));
+
+        await waitFor(() =>
+            expect(changes.at(-1)).toEqual([
+                { upload: 'lineup.v2.jpg', name: 'lineup.v2' },
+                { upload: 'README', name: 'README' },
+                { upload: '.env', name: '.env' },
+            ]),
+        );
+        expect(screen.getByRole('textbox', { name: 'Name of lineup.v2.jpg' })).toHaveProperty('value', 'lineup.v2');
+    });
+
+    it('shows the progress of a file on its way', async () => {
+        let progress: ((progress: number) => void) | undefined;
+        const { picker } = mount({
+            upload: (_file, options) => {
+                progress = options?.onProgress;
+                return new Promise(() => {});
+            },
+        });
+
+        choose(picker, photo());
+        progress?.(40);
+
+        const bar = await screen.findByRole('progressbar', { name: 'Uploading crowd' });
+        expect((bar as HTMLProgressElement).value).toBe(40);
+        expect(changes).toEqual([]);
+    });
+
+    it('never uploads a file over the largest size', () => {
+        const { picker, upload } = mount({ props: { maxSize: 1 } });
+
+        choose(picker, photo('poster.jpg', 2048));
+
+        expect(upload).not.toHaveBeenCalled();
+        expect(screen.getByRole('alert').textContent).toBe('The file is larger than 1 kB.');
+        expect(changes).toEqual([]);
+    });
+
+    it('never uploads a type that the collection does not take', () => {
+        const { picker, upload } = mount();
+
+        choose(picker, photo('notes.txt', 10, 'text/plain'));
+
+        expect(upload).not.toHaveBeenCalled();
+        expect(screen.getByRole('alert').textContent).toBe("The collection doesn't take this type of file.");
+    });
+
+    it('never uploads past the most files, counting those that it keeps', () => {
+        const { picker, upload } = mount({ props: { maxFiles: 3 } });
+
+        choose(picker, photo('one.jpg'), photo('two.jpg'));
+
+        expect(upload).toHaveBeenCalledTimes(1);
+        expect(screen.getByRole('alert').textContent).toBe('The collection holds no more files.');
+    });
+
+    it('shows the reason that the server gives for a refused upload', async () => {
+        const { picker } = mount({ upload: () => Promise.reject(new Error('The file must be an image.')) });
+
+        choose(picker, photo());
+
+        expect((await screen.findByRole('alert')).textContent).toBe('The file must be an image.');
+        expect(changes).toEqual([]);
+    });
+
+    it('takes a new file in place of the one of a single file collection', async () => {
+        const { picker } = mount({ value: [stage], props: { maxFiles: 1 } });
+
+        expect(picker.multiple).toBe(false);
+        choose(picker, photo());
+
+        expect(changes[0]).toEqual([]);
+        await waitFor(() => expect(changes.at(-1)).toEqual([{ upload: 'token-1', name: 'crowd' }]));
+    });
+
+    it('reorders with the buttons, which keep the focus', () => {
+        mount();
+
+        const up = screen.getByRole('button', { name: 'Move programme.pdf up' });
+        up.focus();
+        fireEvent.click(up);
+
+        expect(changes.at(-1)).toEqual([programme, stage]);
+        expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Move programme.pdf down' }));
+        expect(screen.getByRole('status').textContent).toBe('programme.pdf moved to place 1 of 2.');
+    });
+
+    it('reorders by dragging', () => {
+        mount();
+        const [first, second] = screen.getAllByRole('listitem');
+
+        fireEvent.pointerDown(first.querySelector('[aria-hidden]')!);
+        const dataTransfer = { setData: vi.fn(), types: ['text/plain'], effectAllowed: '', dropEffect: '' };
+        fireEvent.dragStart(first, { dataTransfer });
+        fireEvent.dragOver(second, { dataTransfer });
+        fireEvent.drop(second, { dataTransfer });
+        fireEvent.dragEnd(first, { dataTransfer });
+
+        expect(changes.at(-1)).toEqual([programme, stage]);
+        expect(first.draggable).toBe(false);
+    });
+
+    it('takes files dropped on it', async () => {
+        mount();
+
+        fireEvent.drop(screen.getByText('Drop files here, or choose them.'), {
+            dataTransfer: { files: [photo()], types: ['Files'] },
+        });
+
+        await waitFor(() => expect(changes.at(-1)).toContainEqual({ upload: 'token-1', name: 'crowd' }));
+    });
+
+    it('removes a media', () => {
+        mount();
+
+        fireEvent.click(screen.getByRole('button', { name: 'Remove stage.jpg' }));
+
+        expect(changes.at(-1)).toEqual([programme]);
+        expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Remove programme.pdf' }));
+    });
+
+    it('stops an upload that is removed on its way', () => {
+        let signal: AbortSignal | undefined;
+        const { picker } = mount({
+            upload: (_file, options) => {
+                signal = options?.signal;
+                return new Promise(() => {});
+            },
+        });
+        choose(picker, photo());
+
+        fireEvent.click(screen.getByRole('button', { name: 'Remove crowd' }));
+
+        expect(signal?.aborted).toBe(true);
+        expect(changes).toEqual([]);
+    });
+
+    it('renames a media', () => {
+        mount();
+
+        fireEvent.input(screen.getByRole('textbox', { name: 'Name of stage.jpg' }), {
+            target: { value: 'The stage' },
+        });
+
+        expect(changes.at(-1)).toEqual([{ ...stage, name: 'The stage' }, programme]);
+    });
+
+    it('keeps the focused input when its own value comes back', () => {
+        const { field } = mount();
+        const name = screen.getByRole('textbox', { name: 'Name of stage.jpg' });
+        name.focus();
+
+        fireEvent.input(name, { target: { value: 'The stage' } });
+        field.value = structuredClone(changes.at(-1)!);
+
+        expect(document.activeElement).toBe(name);
+        expect(screen.getByRole('textbox', { name: 'Name of stage.jpg' })).toBe(name);
+    });
+
+    it('draws another value, such as a reset', () => {
+        const { field } = mount();
+
+        field.value = [programme];
+
+        expect(screen.getAllByRole('listitem')).toHaveLength(1);
+        expect(screen.queryByRole('textbox', { name: 'Name of stage.jpg' })).toBeNull();
+    });
+
+    it('keeps a crop on a new image', async () => {
+        const { picker } = mount({ value: [] });
+        choose(picker, photo());
+        await waitFor(() => expect(changes.at(-1)).toEqual([{ upload: 'token-1', name: 'crowd' }]));
+
+        fireEvent.click(screen.getByRole('button', { name: 'Crop crowd' }));
+        const editor = await screen.findByRole('group', { name: 'Crop crowd' });
+        loadImage(editor, 1200, 800);
+        for (const [side, value] of [
+            ['Left', '100'],
+            ['Top', '50'],
+            ['Width', '800'],
+            ['Height', '600'],
+        ]) {
+            fireEvent.input(within(editor).getByLabelText(side), { target: { value } });
+        }
+        fireEvent.click(within(editor).getByRole('button', { name: 'Apply' }));
+
+        const crop = { x: 100, y: 50, width: 800, height: 600 };
+        expect(changes.at(-1)).toEqual([{ upload: 'token-1', name: 'crowd', crop }]);
+        expect(screen.queryByRole('group', { name: 'Crop crowd' })).toBeNull();
+        expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Crop crowd' }));
+        expect(screen.getByText('Cropped')).toBeTruthy();
+    });
+
+    it('keeps a crop inside the image', async () => {
+        mount();
+
+        fireEvent.click(screen.getByRole('button', { name: 'Crop stage.jpg' }));
+        const editor = await screen.findByRole('group', { name: 'Crop stage.jpg' });
+        loadImage(editor, 1200, 800);
+        fireEvent.input(within(editor).getByLabelText('Left'), { target: { value: '1000' } });
+        fireEvent.input(within(editor).getByLabelText('Width'), { target: { value: '900' } });
+        fireEvent.keyDown(within(editor).getByLabelText('Width'), { key: 'Enter' });
+
+        expect(changes.at(-1)).toEqual([{ ...stage, crop: { x: 1000, y: 0, width: 200, height: 800 } }, programme]);
+    });
+
+    it('keeps the crop of a kept image as it renames it, and removes it', async () => {
+        const crop = { x: 10, y: 0, width: 800, height: 600 };
+        mount({ value: [{ ...stage, crop }] });
+
+        fireEvent.input(screen.getByRole('textbox', { name: 'Name of stage.jpg' }), { target: { value: 'Stage' } });
+        expect(changes.at(-1)).toEqual([{ ...stage, name: 'Stage', crop }]);
+
+        fireEvent.click(screen.getByRole('button', { name: 'Crop Stage' }));
+        const editor = await screen.findByRole('group', { name: 'Crop Stage' });
+        fireEvent.click(within(editor).getByRole('button', { name: 'Remove the crop' }));
+        expect(changes.at(-1)).toEqual([{ ...stage, name: 'Stage' }]);
+    });
+
+    it('crops a kept image from its original, which its preview may have cropped already', async () => {
+        mount({ props: { preview: 'thumb' } });
+
+        fireEvent.click(screen.getByRole('button', { name: 'Crop stage.jpg' }));
+        const editor = await screen.findByRole('group', { name: 'Crop stage.jpg' });
+
+        expect(editor.querySelector('img')?.getAttribute('src')).toBe(stage.original);
+    });
+
+    it('crops no kept image without an original', () => {
+        mount({ value: [{ ...stage, original: null }] });
+
+        expect(screen.queryByRole('button', { name: 'Crop stage.jpg' })).toBeNull();
+    });
+
+    it('leaves the crop as it was when the editor is cancelled', async () => {
+        mount();
+
+        fireEvent.click(screen.getByRole('button', { name: 'Crop stage.jpg' }));
+        const editor = await screen.findByRole('group', { name: 'Crop stage.jpg' });
+        loadImage(editor, 1200, 800);
+        fireEvent.keyDown(editor, { key: 'Escape' });
+
+        expect(changes).toEqual([]);
+        expect(screen.queryByRole('group')).toBeNull();
+    });
+
+    it('honors disabled', () => {
+        const { field, picker, upload } = mount();
+        field.disabled = true;
+
+        choose(picker, photo());
+
+        expect(picker.disabled).toBe(true);
+        expect(upload).not.toHaveBeenCalled();
+        expect(screen.getByRole('textbox', { name: 'Name of stage.jpg' })).toHaveProperty('disabled', true);
+        expect(screen.getByRole('button', { name: 'Remove stage.jpg' })).toHaveProperty('disabled', true);
+    });
+
+    it('describes its control by the helper text and the largest size, and says when it is invalid', () => {
+        const { field, picker } = mount();
+        field.describedBy = 'photos-description';
+        field.error = 'The meetup holds at most 12 photos.';
+
+        expect(picker.getAttribute('aria-describedby')).toBe('photos-description photos-limits');
+        expect(document.getElementById('photos-limits')?.textContent).toBe('Up to 10 MB each.');
+        expect(picker.getAttribute('aria-invalid')).toBe('true');
+        expect(picker.accept).toBe('image/jpeg,image/png,application/pdf');
+    });
+
+    it('connects again without a second control', () => {
+        const { field } = mount();
+
+        field.remove();
+        document.body.append(field);
+
+        expect(field.querySelectorAll('input[type=file]')).toHaveLength(1);
+        expect(screen.getAllByRole('listitem')).toHaveLength(2);
+    });
+});
+
+// jsdom loads no image, so the test gives the editor's its size.
+function loadImage(editor: HTMLElement, width: number, height: number) {
+    const image = editor.querySelector('img')!;
+    Object.defineProperties(image, { naturalWidth: { value: width }, naturalHeight: { value: height } });
+    fireEvent.load(image);
+}

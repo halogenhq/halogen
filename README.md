@@ -1,6 +1,6 @@
 # halogen-media-library
 
-The Media library plugin of [Halogen](https://github.com/halogenhq/halogen) panels.
+The Media library plugin of [Halogen](https://github.com/halogenhq/halogen) panels, over Spatie's media library: a record's collections of files in its form, uploaded, reordered, renamed, cropped and deleted, their thumbnails in a list's column and on the View page, and a Media page that lists every collection's media.
 
 | Edition | Package |
 |---|---|
@@ -11,7 +11,7 @@ An edition's README has its installation, its settings and its tests.
 
 ## Frontend
 
-`ui/src` has the plugin's custom elements, plain ES modules that need no bundler, and `ui/resources` the schemas of their props. Both are copied into each edition, which embeds and publishes them:
+`ui/src` has the plugin's custom elements, plain ES modules that need no bundler, and `ui/resources` the schemas of their props. `ui/css` is the elements' stylesheet, which Tailwind compiles from the panel's design tokens into `ui/src`. `ui/lang/en.json` is the plugin's catalog, the words of the elements and of both editions' pages and messages. Both editions embed and publish copies of them:
 
 ```shell
 cd ui
@@ -20,7 +20,7 @@ npm test
 npm run build
 ```
 
-`npm test` checks the elements against the element contract with `@halogenhq/conformance`, and `npm run build` makes the copies. Commit them, since CI compares them with `ui`.
+`npm test` checks the elements against the element contract with `@halogenhq/conformance`, and their behavior. `npm run build` compiles the stylesheet, then makes the copies. Commit them, since CI compares them with `ui`.
 
 ## Releases
 
