@@ -16,7 +16,6 @@ import (
 	"reflect"
 	"slices"
 	"strconv"
-	"strings"
 
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
@@ -285,7 +284,8 @@ func (f Form) bound(ctx context.Context, body any, sent map[string]any, states b
 		if err != nil {
 			return Checked{}, err
 		}
-		rules = append(rules, Field{Ptr: checked.Wire.Elem().Field(i).Addr().Interface(), Rules: WithMessages(own, field.MessagesIn(ctx)), Label: field.AttributeIn(ctx)})
+		member := checked.Wire.Elem().Field(i)
+		rules = append(rules, Field{Ptr: member.Addr().Interface(), Rules: WithMessages(own, field.MessagesIn(ctx)), Label: field.AttributeIn(ctx), Invalid: mismatched(ctx, member.Type())})
 	}
 
 	r, err := requestOf(ctx, body)
@@ -387,7 +387,7 @@ func (f Form) unsettled(ctx context.Context, columns []string, asked Precognitio
 	for _, column := range columns {
 		at := slices.IndexFunc(f.Inputs, func(field bind.Input) bool { return field.Field.Column == column && field.Writes(f.Operation) })
 		if at >= 0 && asked.Validates(column) {
-			invalid.Add(column, strings.ReplaceAll(messages.Message(ctx, "validation.unsettled"), ":attribute", f.Inputs[at].AttributeIn(ctx)))
+			invalid.Add(column, messages.Attribute(messages.Message(ctx, "validation.unsettled"), f.Inputs[at].AttributeIn(ctx)))
 		}
 	}
 

@@ -69,7 +69,8 @@ func Query(ctx context.Context, inputs []bind.Input, texts map[string]any, targe
 		if rule != nil {
 			own = append(own[:len(own):len(own)], rule)
 		}
-		rules = append(rules, Field{Ptr: wire.Elem().Field(i).Addr().Interface(), Rules: WithMessages(own, field.MessagesIn(ctx)), Label: field.AttributeIn(ctx)})
+		member := wire.Elem().Field(i)
+		rules = append(rules, Field{Ptr: member.Addr().Interface(), Rules: WithMessages(own, field.MessagesIn(ctx)), Label: field.AttributeIn(ctx), Invalid: mismatched(ctx, member.Type())})
 	}
 	failed, err := validation.Validator{}.Validate(ctx, validation.Input{Target: wire.Interface(), Data: sent, Invalid: invalid, Fields: rules})
 	if err != nil || len(failed) > 0 {

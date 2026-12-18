@@ -2,7 +2,10 @@ package validate
 
 import (
 	"context"
+	"reflect"
+	"time"
 
+	"go.laravel.com/date"
 	"go.laravel.com/validation"
 
 	"halogenhq.dev/halogen/internal/messages"
@@ -94,6 +97,32 @@ func frameworkMessage(ctx context.Context, rule string, field validation.Field) 
 		key, ok = ruleKeys[rule]
 	}
 	if !ok {
+		return ""
+	}
+
+	return messages.Message(ctx, key)
+}
+
+// mismatched returns the message of a value that a field of type t doesn't
+// take, by the rule that Laravel's binder names for the type, in the locale
+// of ctx, or "" for a type whose message core's catalog doesn't word.
+func mismatched(ctx context.Context, t reflect.Type) string {
+	for t.Kind() == reflect.Pointer {
+		t = t.Elem()
+	}
+	var key string
+	switch {
+	case t == reflect.TypeFor[time.Time]() || t == reflect.TypeFor[date.Date]():
+		key = "validation.date"
+	case t.Kind() == reflect.String:
+		key = "validation.string"
+	case t.Kind() == reflect.Bool:
+		key = "validation.boolean"
+	case t.Kind() >= reflect.Int && t.Kind() <= reflect.Uint64:
+		key = "validation.integer"
+	case t.Kind() == reflect.Float32 || t.Kind() == reflect.Float64:
+		key = "validation.numeric"
+	default:
 		return ""
 	}
 

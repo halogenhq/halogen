@@ -2,7 +2,10 @@ package messages
 
 import (
 	"context"
+	"strings"
 	"sync"
+	"unicode"
+	"unicode/utf8"
 
 	"halogenhq.dev/halogen/i18n"
 )
@@ -26,6 +29,19 @@ func Message(ctx context.Context, key string) string {
 	}
 
 	return key
+}
+
+// Attribute returns message with attribute in place of its :attribute, and
+// of :Attribute and :ATTRIBUTE in their cases, as Laravel's validator
+// replaces them.
+func Attribute(message, attribute string) string {
+	first, size := utf8.DecodeRuneInString(attribute)
+	capitalized := string(unicode.ToUpper(first)) + attribute[size:]
+	if attribute == "" {
+		capitalized = ""
+	}
+
+	return strings.NewReplacer(":attribute", attribute, ":Attribute", capitalized, ":ATTRIBUTE", strings.ToUpper(attribute)).Replace(message)
 }
 
 // Choice returns the form of key's counted message that the plural rules of

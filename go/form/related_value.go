@@ -3,7 +3,6 @@ package form
 import (
 	"context"
 	"fmt"
-	"strings"
 
 	"go.laravel.com/storage"
 	"go.laravel.com/validation"
@@ -170,7 +169,7 @@ func (s *Save) OnRollback(undo func(ctx context.Context)) {
 func (s *Save) Upload(ctx context.Context, token string) (*Upload, error) {
 	if s.upload == nil {
 		var invalid validation.Errors
-		invalid.Add(s.Field, strings.ReplaceAll(messages.Message(ctx, "validation.in"), ":attribute", s.Field))
+		invalid.Add(s.Field, messages.Attribute(messages.Message(ctx, "validation.in"), s.Field))
 		return nil, &web.InputError{Fields: invalid}
 	}
 	found, err := s.upload(ctx, token)

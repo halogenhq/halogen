@@ -94,7 +94,7 @@ func (pg *resourcePages) updateColumn(r *web.Request) *web.Response {
 	}
 	if column.Choice && !isChoice(column, value) {
 		var invalid validation.Errors
-		invalid.Add(name, strings.ReplaceAll(messages.Message(r, "validation.in"), ":attribute", strings.ToLower(column.LabelIn(r))))
+		invalid.Add(name, messages.Attribute(messages.Message(r, "validation.in"), strings.ToLower(column.LabelIn(r))))
 		return web.Fail(&web.InputError{Fields: invalid})
 	}
 	version, _, err := versionIn(cell)

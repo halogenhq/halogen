@@ -202,7 +202,7 @@ func (r Rules) Problem(ctx context.Context, disk *storage.Disk, path, attribute 
 	if failure == nil {
 		return "", nil
 	}
-	message := strings.ReplaceAll(failure.Message, ":attribute", attribute)
+	message := messages.Attribute(failure.Message, attribute)
 	for name, value := range failure.Replace {
 		message = strings.ReplaceAll(message, ":"+name, value)
 	}

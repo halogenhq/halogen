@@ -9,7 +9,6 @@ import (
 	"maps"
 	"slices"
 	"strconv"
-	"strings"
 
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
@@ -121,7 +120,7 @@ func morphs(ctx context.Context, inputs []bind.Input, input map[string]any, stor
 			if custom, ok := field.MessagesIn(ctx)["exists"]; ok {
 				message = custom
 			}
-			invalid.Add(column, strings.ReplaceAll(message, ":attribute", field.AttributeIn(ctx)))
+			invalid.Add(column, messages.Attribute(message, field.AttributeIn(ctx)))
 		}
 	}
 	if len(invalid) > 0 {
@@ -150,7 +149,7 @@ func dependentOptions(ctx context.Context, inputs []bind.Input, input map[string
 			if custom, ok := field.MessagesIn(ctx)["in"]; ok {
 				message = custom
 			}
-			invalid.Add(key, strings.ReplaceAll(message, ":attribute", field.AttributeIn(ctx)))
+			invalid.Add(key, messages.Attribute(message, field.AttributeIn(ctx)))
 		}
 		return nil
 	}
@@ -382,7 +381,7 @@ func searchResults(ctx context.Context, inputs []bind.Input, input map[string]an
 				if custom, ok := field.MessagesIn(ctx)["in"]; ok {
 					message = custom
 				}
-				invalid.Add(key, strings.ReplaceAll(message, ":attribute", field.AttributeIn(ctx)))
+				invalid.Add(key, messages.Attribute(message, field.AttributeIn(ctx)))
 				return nil
 			}
 		}

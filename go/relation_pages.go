@@ -771,7 +771,7 @@ func linkedKeys(r *web.Request) ([]string, error) {
 	}
 	if len(keys) == 0 {
 		var invalid validation.Errors
-		invalid.Add(linkedField, strings.ReplaceAll(messages.Message(r, "validation.required"), ":attribute", linkedField))
+		invalid.Add(linkedField, messages.Attribute(messages.Message(r, "validation.required"), linkedField))
 		return nil, &web.InputError{Fields: invalid}
 	}
 

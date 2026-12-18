@@ -127,7 +127,7 @@ func validateRelated(ctx context.Context, field bind.Input, value reflect.Value,
 	column := field.Field.Column
 	values, ok := value.Interface().(map[string]any)
 	if !ok && !value.IsNil() {
-		invalid.Add(column, strings.ReplaceAll(messages.Message(ctx, "validation.invalid"), ":attribute", field.AttributeIn(ctx)))
+		invalid.Add(column, messages.Attribute(messages.Message(ctx, "validation.invalid"), field.AttributeIn(ctx)))
 		return invalid, nil
 	}
 	access, err := itemAccess(ctx, field)
@@ -187,7 +187,7 @@ func validateList(ctx context.Context, field bind.Input, list []any, operation s
 			}
 		}
 		if !known {
-			invalid.Add(path, strings.NewReplacer(":position", strconv.Itoa(index+1), ":attribute", attribute).Replace(messages.Message(ctx, "validation.item")))
+			invalid.Add(path, messages.Attribute(strings.ReplaceAll(messages.Message(ctx, "validation.item"), ":position", strconv.Itoa(index+1)), attribute))
 			continue
 		}
 		counts[kind.Block]++
@@ -214,8 +214,8 @@ func validateList(ctx context.Context, field bind.Input, list []any, operation s
 	}
 	for _, kind := range items.Kinds {
 		if kind.MaxItems > 0 && counts[kind.Block] > kind.MaxItems {
-			message := strings.NewReplacer(":attribute", attribute, ":max", strconv.Itoa(kind.MaxItems), ":label", kind.Label.Message(ctx))
-			invalid.Add(column, message.Replace(messages.Choice(ctx, "validation.max_blocks", kind.MaxItems)))
+			message := strings.NewReplacer(":max", strconv.Itoa(kind.MaxItems), ":label", kind.Label.Message(ctx))
+			invalid.Add(column, messages.Attribute(message.Replace(messages.Choice(ctx, "validation.max_blocks", kind.MaxItems)), attribute))
 		}
 	}
 	for _, failure := range distinct(ctx, column, items, list) {
@@ -287,7 +287,7 @@ func distinct(ctx context.Context, column string, items *bind.Items, list []any)
 					if items.Blocks {
 						path = fmt.Sprintf("%s.%d.data.%s", column, index, field.Field.Column)
 					}
-					invalid.Add(path, strings.ReplaceAll(messages.Message(ctx, "validation.distinct"), ":attribute", field.AttributeIn(ctx)))
+					invalid.Add(path, messages.Attribute(messages.Message(ctx, "validation.distinct"), field.AttributeIn(ctx)))
 				}
 				seen = append(seen, held...)
 			}
