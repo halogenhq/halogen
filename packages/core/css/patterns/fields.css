@@ -108,8 +108,13 @@
 /*
  * What the rich editor draws beyond its content: a collapsible section's toggle beside its summary and content, its
  * content hidden while it is closed, the dashed bounds of a grid's columns, and the others' carets with their names.
+ * Its blocks keep clear of a sticky toolbar, whose height the toolbar gives, as the browser moves the caret by itself.
  */
 @utility editor-content {
+    & :where(*) {
+        scroll-margin-top: var(--editor-toolbar-height, 0px);
+    }
+
     & [data-type='details'] {
         @apply my-2 flex gap-1 rounded-md border p-2;
     }

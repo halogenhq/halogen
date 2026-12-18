@@ -196,6 +196,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- The rich editor keeps the line it types on clear of its sticky toolbar and of the form's action bar, as it scrolls the caret into view, where ProseMirror's 5 px margin left the line under either bar.
 - A select cell opens its options as wide as their labels, from its button's width to the room beside it, where they were as narrow as the button and cut each label. Its search, and a searchable filter's, opens empty with its placeholder, in a field's look, where it held the chosen label on the popup's grey slab.
 - Go: a write through the MCP server or the API takes the fields as `describe-resources` gives them, with the titles and the choices in the user's language. A choice field's schema lists the options under a select's headings too, and none that the field disables, as in Rust.
 - Rust: the API's OpenAPI document, which every user shares, reads in English whoever asks for it first, as in Go. It took the language of the first user who asked.

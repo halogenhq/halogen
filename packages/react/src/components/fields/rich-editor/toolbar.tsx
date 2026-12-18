@@ -49,6 +49,7 @@ export function RichEditorToolbar({
     const more = useRef<HTMLButtonElement>(null);
     const visible = useVisibleGroups(toolbar, groups.length);
     const hidden = groups.slice(visible);
+    useStickyHeight(toolbar, sticky);
 
     return (
         <Toolbar
@@ -267,4 +268,22 @@ export function FloatingToolbars({
             </Toolbar>
         </BubbleMenu>
     ));
+}
+
+// A sticky toolbar gives the editor its height, which the content's blocks keep clear of as the browser moves the caret
+// by itself, as an arrow key does (`editor-content`).
+function useStickyHeight(toolbar: RefObject<HTMLDivElement | null>, sticky: boolean) {
+    useLayoutEffect(() => {
+        const element = toolbar.current;
+        const box = element?.parentElement;
+        if (!sticky || !element || !box) return;
+        const observer = new ResizeObserver(() =>
+            box.style.setProperty('--editor-toolbar-height', `${element.offsetHeight}px`),
+        );
+        observer.observe(element);
+        return () => {
+            observer.disconnect();
+            box.style.removeProperty('--editor-toolbar-height');
+        };
+    }, [toolbar, sticky]);
 }
