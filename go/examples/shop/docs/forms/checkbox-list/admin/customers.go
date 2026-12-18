@@ -58,6 +58,23 @@ func NewslettersForm(c *models.Customer) *form.Form {
 
 //#endregion forms/checkbox-list/3
 
+//#region forms/checkbox-list/option-groups
+
+// GroupedNewslettersForm shows the newsletters that save the customer money
+// under a heading of their own.
+func GroupedNewslettersForm(c *models.Customer) *form.Form {
+	return form.New(
+		form.NewCheckboxList(&c.Newsletters).
+			Options(form.Option(string(models.NewsletterNewArrivals), "New arrivals")).
+			OptionGroups(form.NewOptionGroup("Savings",
+				form.Option(string(models.NewsletterOffers), "Offers"),
+				form.Option(string(models.NewsletterBackInStock), "Back in stock"),
+			)),
+	)
+}
+
+//#endregion forms/checkbox-list/option-groups
+
 //#region forms/checkbox-list/4
 
 // EnumNewslettersForm offers every newsletter, by its label.

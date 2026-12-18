@@ -162,6 +162,7 @@ The model carries the value in a field that no column holds, tagged `db:"-"`, wi
 | `Version` | `form.RelatedVersioner[V]` | `func(value V) any`, what of the value versions the record's edit page, which a save compares with what it reads, as it encodes to JSON. A value without it versions the whole value |
 | `Search` | `form.RelatedSearcher` | `func(ctx context.Context, search string) ([]schema.SelectOption, error)`, the options whose labels match the typed text, a page at a time |
 | `Labels` | `form.RelatedSearcher` | `func(ctx context.Context, keys []string) ([]schema.SelectOption, error)`, the options of the keys that the form holds outside the page that it searched |
+| `Options` | `form.RelatedOptioner[M]` | `func(ctx context.Context, record *M) (schema.CheckboxListOptions, error)`, the options of a [`form.NewRelatedCheckboxList`](../forms/checkbox-list.md#checkboxlistrelated) for the record that the page shows, nil on create, to the user and in the locale of `ctx`: under headings or without one, with those that the user can't change |
 | `Problems` | The value, optionally | `func() []string`, what the value can't work with, such as a model whose key isn't an integer |
 | `Replicate` | `form.RelatedReplicator[M]` | `func(ctx context.Context, source, replica *M, save *form.Save) error`, which gives the copy that a `ReplicateAction` made the source's value, in the copy's save, unless the action's `ExcludedAttributes` names the field |
 | `Import` | `form.RelatedImporter[V]` | `func(ctx context.Context, cell string) (V, error)`, the value that an import's cell writes |
@@ -179,6 +180,7 @@ The edit page's version covers the value, so that a save from a page that anothe
 | Constructor | Takes | Gives |
 |---|---|---|
 | `form.NewRelatedCustomField[M]` | A pointer to the probe's field, the component's name and the related value | A field of the component that loads, checks and saves through the value |
+| `form.NewRelatedCheckboxList[M]` | A pointer to the probe's field, a list, and a related value that is a `form.RelatedOptioner[M]` | A [checkbox list](../forms/checkbox-list.md#checkboxlistrelated) of the options that `Options` gives for each record and user, which loads, checks and saves through the value |
 | `table.NewRelatedTextColumn[M, V]` | The column's name and the related value, or any `table.RelatedLoader[M, V]` | A [lazy](../tables/relationship-columns.md#lazy) column that fills a page's cells with one `Load` |
 | `table.NewRelatedCustomColumn[M, V]` | The column's name, the component's name and the related value, or any `table.RelatedLoader[M, V]` | A lazy column of the component, as a media collection's thumbnails, that fills a page's cells with one `Load`. `Props` sets its props. |
 | `entries.NewRelatedTextEntry` | A pointer to the probe's field that the form's field takes | An entry of the value that the View page loads through the field, for a user who sees the field |

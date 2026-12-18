@@ -53,6 +53,26 @@ pub mod options_1 {
     }
 }
 
+pub mod option_groups {
+    use crate::models::{Customer, Newsletter};
+    use halogen::form::{CheckboxList, Form};
+    pub fn form(form: Form<Customer>) -> Form<Customer> {
+        form.components((
+            //#region forms/checkbox-list/option-groups
+            CheckboxList::new(Customer::newsletters)
+                .options([(Newsletter::NewArrivals, "New arrivals")])
+                .option_groups([(
+                    "Savings",
+                    [
+                        (Newsletter::Offers, "Offers"),
+                        (Newsletter::BackInStock, "Back in stock"),
+                    ],
+                )]),
+            //#endregion forms/checkbox-list/option-groups
+        ))
+    }
+}
+
 pub mod enum_options {
     use crate::models::Customer;
     use halogen::form::{CheckboxList, Form};
@@ -149,4 +169,77 @@ pub mod checkboxlistbelongs_many {
             //#endregion forms/checkbox-list/10
         ))
     }
+}
+
+pub mod related {
+    //#region forms/checkbox-list/related
+    use halogen::form::{
+        Change, CheckboxList, Form, Offer, Read, RelatedOption, RelatedOptions,
+        RelatedValue, Save, TextInput,
+    };
+
+    use crate::models::{Product, Tag, User};
+
+    /// A product's labels: the slugs of its tags, which `product_tag` holds. Only an
+    /// admin puts a product on sale.
+    pub struct Labels;
+
+    impl RelatedValue<Product> for Labels {
+        type Value = Vec<String>;
+
+        const OPTIONS: bool = true;
+
+        async fn load(
+            &self,
+            products: &[&Product],
+            _read: &Read,
+        ) -> laravel::Result<Vec<Vec<String>>> {
+            let mut labels = Vec::with_capacity(products.len());
+            for product in products {
+                let tags = product.tags().query().get().await?;
+                labels.push(tags.into_iter().map(|tag| tag.slug).collect());
+            }
+            Ok(labels)
+        }
+
+        async fn options(
+            &self,
+            _product: Option<&Product>,
+            offer: &Offer<'_>,
+        ) -> laravel::Result<RelatedOptions> {
+            let admin = offer.user::<User>().is_some_and(User::is_admin);
+            let tags = Tag::query().order_by(Tag::name.asc()).get().await?;
+            let labels = tags.into_iter().map(|tag| {
+                let label = RelatedOption::new(&tag.slug, tag.name);
+                if tag.slug == "sale" && !admin {
+                    label.disabled()
+                } else {
+                    label
+                }
+            });
+            Ok(RelatedOptions::new().group("Tags", labels))
+        }
+
+        async fn save(
+            &self,
+            product: &Product,
+            labels: Vec<String>,
+            _save: &Save<'_>,
+        ) -> laravel::Result<Option<Change>> {
+            let tags = Tag::query().filter(Tag::slug.is_in(labels)).get().await?;
+            let keys: Vec<i64> = tags.iter().map(|tag| tag.id).collect();
+            product.tags().sync(keys).await?;
+            Ok(None)
+        }
+    }
+
+    pub fn form(form: Form<Product>) -> Form<Product> {
+        form.components((
+            TextInput::new(Product::name).required(),
+            CheckboxList::related("labels", Labels)
+                .columns(3)
+                .searchable(),
+        ))
+    }
+    //#endregion forms/checkbox-list/related
 }
