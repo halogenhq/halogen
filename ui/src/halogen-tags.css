@@ -2,12 +2,16 @@
  * The Tags plugin's stylesheet, which the page links after the panel's own, so that its rules read the panel's design
  * tokens.
  */
+/* The field's frame takes its presses, as the panel's own chips do, at the panel's control height: 44 px on a touch
+   screen. */
 .halogen-tags {
     position: relative;
     display: flex;
     flex-wrap: wrap;
+    align-items: center;
     gap: 0.25rem;
-    padding: 0.25rem;
+    min-height: var(--control-h);
+    padding: 0.125rem 0.25rem;
     border: 1px solid var(--input);
     border-radius: var(--radius);
     background: var(--background);
@@ -50,7 +54,7 @@
 .halogen-tags > input {
     flex: 1 1 8rem;
     min-width: 8rem;
-    height: 1.75rem;
+    height: 1.5rem;
     border: 0;
     outline: none;
     background: transparent;
