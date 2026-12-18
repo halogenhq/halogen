@@ -359,27 +359,38 @@ func (d *DateRangePicker) bindWithin(probe *bind.Probe, outer visibility) (schem
 			return props, nil
 		}})
 	}
-	if err := d.markEnds(&component, outer); err != nil {
+	if err := d.finishEnds(&component, inputs, outer); err != nil {
 		return component, inputs, err
 	}
 
 	return shownWithin(component, inputs, outer)
 }
 
-func (d *DateRangePicker) markEnds(component *schema.Component, outer visibility) error {
-	if !d.start.followsSeconds() {
-		return nil
-	}
+// Each end reads its label from a catalog in the request's locale, and
+// follows the panel's seconds unless the range sets them.
+func (d *DateRangePicker) finishEnds(component *schema.Component, inputs []bind.Input, outer visibility) error {
 	var children []schema.Component
 	if err := json.Unmarshal(component.Props["children"], &children); err != nil {
 		return err
 	}
-	for i := range children {
+	for i, picker := range d.pickers() {
+		label, seconds := picker.labelKey, picker.followsSeconds()
+		if label != nil {
+			inputs[i].LabelKey = label
+			inputs[i].AttributeFunc = func(ctx context.Context) string { return attributeOf(label.Message(ctx)) }
+		}
+		if label == nil && !seconds {
+			continue
+		}
 		outer.adjusting.mark(&children[i], bind.Adjustment{Props: func(ctx context.Context) (map[string]any, error) {
-			if bind.FormDefaultsOf(ctx).WithoutSeconds {
-				return map[string]any{"withoutSeconds": true}, nil
+			props := map[string]any{}
+			if label != nil {
+				props["label"] = label.Message(ctx)
 			}
-			return nil, nil
+			if seconds && bind.FormDefaultsOf(ctx).WithoutSeconds {
+				props["withoutSeconds"] = true
+			}
+			return props, nil
 		}})
 	}
 	encoded, err := json.Marshal(children)
