@@ -287,7 +287,7 @@ func TestThePluginConforms(t *testing.T) {
 func TestTheBootFailsWithWildcardsOn(t *testing.T) {
 	t.Setenv("PERMISSION_WILDCARD", "true")
 	_, err := laravel.New(laravel.Options{Packages: []laravel.Package{panel()}})
-	if err == nil || !strings.Contains(err.Error(), "Spatie's wildcard permissions are on") {
+	if err == nil || !strings.Contains(err.Error(), "wildcard permissions are on") {
 		t.Errorf("the boot says %v", err)
 	}
 }

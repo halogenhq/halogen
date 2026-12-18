@@ -7,7 +7,6 @@ import (
 
 	spatie "github.com/spatie/laravel-permission-go"
 	laravel "go.laravel.com"
-	"go.laravel.com/auth"
 	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen"
@@ -115,19 +114,4 @@ func (p *Plugin[U]) answer(ctx context.Context, user *U, ability halogen.PolicyA
 	}
 
 	return nil, nil
-}
-
-// allows reports whether the user on ctx holds every one of names.
-func (p *Plugin[U]) allows(ctx context.Context, names ...string) (bool, error) {
-	found, err := p.grantsOf(ctx, auth.User[U](ctx))
-	if err != nil {
-		return false, err
-	}
-	for _, name := range names {
-		if !found.holds(name) {
-			return false, nil
-		}
-	}
-
-	return true, nil
 }

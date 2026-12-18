@@ -97,7 +97,7 @@ func (*Plugin[U]) Install(app *laravel.Registrar) error {
 		return err
 	}
 	if wildcards {
-		return errors.New("Spatie's wildcard permissions are on, which would make one grant cover several of the panel's abilities: unset PERMISSION_WILDCARD")
+		return errors.New("wildcard permissions are on, which would make one of Spatie's grants cover several of the panel's abilities: unset PERMISSION_WILDCARD")
 	}
 
 	return nil

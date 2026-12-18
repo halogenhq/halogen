@@ -166,7 +166,7 @@ func TestTheRolesFilterKeepsTheUsersOfTheChosenRoles(t *testing.T) {
 	list("filter[roles][]=" + key(writer.ID)).AssertCountTableRecords(1).AssertCanSeeTableRecords(cam.ID)
 	list("filter[roles][]="+key(writer.ID)+"&filter[roles][]="+key(editor.ID)).AssertCountTableRecords(2).AssertCanSeeTableRecords(bao.ID, cam.ID)
 	// Another panel's role isn't one of the filter's, so the list ignores it.
-	list("filter[roles][]="+key(studio.ID)).AssertCountTableRecords(4)
+	list("filter[roles][]=" + key(studio.ID)).AssertCountTableRecords(4)
 
 	client.ActingAs(&ada).GetJSON("/admin/users/filters/roles/options?search=wri").AssertOK().
 		AssertJSON([]map[string]any{{"value": key(writer.ID), "label": "writer"}})
