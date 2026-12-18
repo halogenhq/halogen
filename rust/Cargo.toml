@@ -41,5 +41,5 @@ spatie-laravel-package-tools = "spatie_package_tools"
 
 # Halogen's main until 0.5.0, which every official plugin requires, at the commit that the tests ran on.
 [patch.crates-io]
-halogen = { git = "https://github.com/halogenhq/halogen", rev = "26d13de015d5b9e169ea3ecd71f29c6674f7a2b7" }
-halogen-react = { git = "https://github.com/halogenhq/halogen", rev = "26d13de015d5b9e169ea3ecd71f29c6674f7a2b7" }
+halogen = { git = "https://github.com/halogenhq/halogen", rev = "7490cacf40fbd92b873ae57a6f4b4a808660da95" }
+halogen-react = { git = "https://github.com/halogenhq/halogen", rev = "7490cacf40fbd92b873ae57a6f4b4a808660da95" }

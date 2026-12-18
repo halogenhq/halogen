@@ -14,4 +14,5 @@ All notable changes to `halogen-health` are documented in this file. The format 
 
 ### Fixed
 
+- A run's status in the runs' table reads in the request's locale, as the rest of the page does. It read in English, the catalog's words at boot.
 - In Rust, laravel-health's service provider registers beside another Spatie package, whether the application or another plugin brings it.
