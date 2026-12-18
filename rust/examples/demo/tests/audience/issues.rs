@@ -628,12 +628,12 @@ async fn the_view_page_sends_the_issue_to_the_subscribed_readers_once(app: Appli
     let forge = forge().await?;
     let editor = staff(Role::Editor).await?;
     let mail = mail::fake();
-    for (email, first_name, status) in [
-        ("ada@example.com", "Ada", SubscriberStatus::Subscribed),
-        ("grace@example.com", "Grace", SubscriberStatus::Subscribed),
-        ("linus@example.com", "Linus", SubscriberStatus::Unsubscribed),
+    for (email, first_name, status, locale) in [
+        ("ada@example.com", "Ada", SubscriberStatus::Subscribed, "en"),
+        ("grace@example.com", "Grace", SubscriberStatus::Subscribed, "vi"),
+        ("linus@example.com", "Linus", SubscriberStatus::Unsubscribed, "en"),
     ] {
-        create!(Subscriber::factory() { email: email, first_name: first_name, status: status })
+        create!(Subscriber::factory() { email: email, first_name: first_name, status: status, locale: locale })
             .recycle(&forge)
             .await?;
     }
@@ -641,6 +641,7 @@ async fn the_view_page_sends_the_issue_to_the_subscribed_readers_once(app: Appli
     let ready = create!(Issue::factory() {
         number: 2,
         subject: "Rust 1.92 lands",
+        preheader: Json(json!({ "en": "Plus: a year of Rust", "vi": "Thêm: một năm Rust" })),
         intro: greeting("first_name", "First name"),
         sections: Json(vec![heading("This week"), story("Rust 1.92")]),
     })
@@ -682,14 +683,17 @@ async fn the_view_page_sends_the_issue_to_the_subscribed_readers_once(app: Appli
         notification.title == "Sent to 2 readers." && notification.status == Status::Success
     });
     mail.assert_sent_times::<Message>(2);
-    // Each reader's note greets them by their own name.
-    for (email, first_name) in [("ada@example.com", "Ada"), ("grace@example.com", "Grace")] {
+    // Each reader's note greets them by their own name, under the preheader in their own language.
+    for (email, first_name, preheader) in [
+        ("ada@example.com", "Ada", "Plus: a year of Rust"),
+        ("grace@example.com", "Grace", "Thêm: một năm Rust"),
+    ] {
         mail.assert_sent_where::<Message>(|sent| {
             sent.has_to(email)
                 && sent.subject() == "Rust 1.92 lands"
-                && sent
-                    .html()
-                    .is_some_and(|html| html.contains(&format!("<p>Hi {first_name}, the release is here.</p>")))
+                && sent.html().is_some_and(|html| {
+                    html.contains(&format!("<p>Hi {first_name}, the release is here.</p>")) && html.contains(preheader)
+                })
         });
     }
     let sent = Issue::find_or_fail(ready.id).await?;
@@ -730,6 +734,62 @@ async fn the_view_page_sends_the_issue_to_the_subscribed_readers_once(app: Appli
         "{refused}"
     );
     mail.assert_sent_times::<Message>(2);
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_preheader_keeps_a_line_in_each_language_and_the_desk_finds_what_waits_for_one(
+    app: Application,
+) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let editor = staff(Role::Editor).await?;
+    let draft = create!(Issue::factory() {
+        number: 1,
+        preheader: Json(json!({ "en": "Watch the stream again", "vi": "Xem lại buổi phát trực tiếp", "fr": "Revoir le direct" })),
+    })
+    .recycle(&forge)
+    .await?;
+    let translated = create!(Issue::factory() {
+        number: 2,
+        preheader: Json(json!({ "en": "Next week in Hanoi", "vi": "Tuần sau tại Hà Nội" })),
+    })
+    .recycle(&forge)
+    .await?;
+
+    // A blank Vietnamese line is removed, and a language that the panel doesn't offer keeps its line.
+    app.halogen()
+        .tenant(&forge)
+        .update::<IssueResource>(
+            draft.id,
+            FormData::new()
+                .set(Issue::subject, "Admin panels, type-safe")
+                .set(
+                    Issue::preheader,
+                    Some(Json(json!({ "en": "Watch the stream again", "vi": " " }))),
+                )
+                .set(Issue::status, IssueStatus::Draft)
+                .set(Issue::track_opens, false),
+        )
+        .acting_as_past_challenge(&editor)
+        .await
+        .assert_redirect();
+    assert_eq!(
+        Issue::find_or_fail(draft.id).await?.preheader,
+        Some(Json(
+            json!({ "en": "Watch the stream again", "fr": "Revoir le direct" })
+        ))
+    );
+
+    app.halogen()
+        .tenant(&forge)
+        .query([("filter[preheader]", "vi")])
+        .index::<IssueResource>()
+        .acting_as_past_challenge(&editor)
+        .await
+        .assert_halogen()
+        .assert_count_table_records(1)
+        .assert_can_see_table_records([draft.id])
+        .assert_can_not_see_table_records([translated.id]);
     Ok(())
 }
 

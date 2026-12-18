@@ -2126,6 +2126,7 @@ dependencies = [
  "halogen-react",
  "halogen-redirects",
  "halogen-settings",
+ "halogen-translatable",
  "laravel-rust",
  "mimalloc",
  "rust_xlsxwriter",
@@ -2570,6 +2571,17 @@ dependencies = [
  "halogen-shop",
  "laravel-rust",
  "serde",
+]
+
+[[package]]
+name = "halogen-translatable"
+version = "0.1.0"
+source = "git+https://github.com/halogenhq/halogen-translatable?branch=main#75a110872a16ec2b530c5a86661df2b90c920832"
+dependencies = [
+ "halogen",
+ "laravel-rust",
+ "serde_json",
+ "spatie-laravel-translatable",
 ]
 
 [[package]]
@@ -6069,6 +6081,19 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b56d9983b19a777fda364a9880cec9c97d6fec9139b8382e4406efb2368cf33b"
 dependencies = [
  "cronexpr",
+ "laravel-rust",
+ "serde",
+ "serde_json",
+ "spatie-laravel-package-tools",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "spatie-laravel-translatable"
+version = "0.1.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "57836bb10ff1c4ba443cd2400a6ba36e577a12d3550a041749f5961fe7763d4a"
+dependencies = [
  "laravel-rust",
  "serde",
  "serde_json",

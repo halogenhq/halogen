@@ -109,7 +109,7 @@ curl -X POST https://shop.example.com/admin/api/orders/actions/mark-selected-as-
 
 Each record is authorized, the input is validated and the action's rate limit applies. The response holds the action's data and one outcome a record: `succeeded`, `rejected`, `failed` or `notAttempted`. A validation error points under `/input` or `/selection`.
 
-A [versioned action](../resources/stale-saves.md#cover-other-edit-paths) needs `If-Match`, with one tag for each key in bulk. `requires_confirmation` asks the panel's users alone, since the call is the confirmation. An action with `requires_password_confirmation` gets a `423` before it runs, and one that returns a file a `406`.
+A [versioned action](../resources/stale-saves.md#cover-other-edit-paths) needs `If-Match`, with one tag for each key in bulk. `requires_confirmation` asks the panel's users alone, since the call is the confirmation. An action with `requires_password_confirmation` answers `423`, and one that answers with a file `406`, before either runs.
 
 ## Follow a queued run
 

@@ -20,7 +20,7 @@ filament: CheckboxList
 
 ::include[../../../rust/examples/shop/docs/forms-fields/src/checkbox_list.rs#forms/checkbox-list/1]{meta='title="src/admin/resources/customers.rs" preview="A customer’s form with a checkbox list of newsletters in two columns, two of the three checked, each with its description."'}
 
-**Binds to:** a list column that a form writes, such as `Json<Vec<Newsletter>>` or `Option<Json<Vec<String>>>`, whose items are text, numbers or an enum that serializes to one. [`CheckboxList::belongs_to_many`](#checkboxlistbelongs_to_many) binds to a belongs-to-many relation instead. The Create page starts with no box checked.
+**Binds to:** a list column that a form writes, such as `Json<Vec<Newsletter>>`, `Option<Json<Vec<String>>>` or a `Vec`, whose items are text, numbers or an enum that serializes to one. [`CheckboxList::belongs_to_many`](#checkboxlistbelongs_to_many) binds to a belongs-to-many relation instead. The Create page starts with no box checked.
 
 **Compiles only on:** a column whose type implements `halogen::form::List`. The server checks each checked value against the options.
 
@@ -54,7 +54,7 @@ error[E0277]: a list modifier can't take a column of type `String`
 | [Maximum count](#max_items) | `max_items` | `u32` | Refuses more checked options than the count. |
 | [Processing limit](#max_items_for_processing) | `max_items_for_processing` | `usize` | Caps how many values a request may carry, 500 by default. |
 | [Unbounded processing](#without_max_items_for_processing) | `without_max_items_for_processing` | None | Removes the cap. |
-| [Option columns](#columns) | `columns` | A number or `Responsive` | Lays the options out in columns. |
+| [Option columns](#columns) | `columns` | A number or a `Responsive` | Lays the options out in columns. |
 | [Column filling order](#grid_direction) | `grid_direction` | `GridDirection` | Fills the columns across or down. |
 | [Search input](#searchable) | `searchable` | None | Filters the options by label. |
 | [Selecting all choices](#bulk_toggleable) | `bulk_toggleable` | None | Checks or clears every enabled option. |
@@ -74,7 +74,7 @@ CustomerResource: `newsletters` names no source of options: give it one with `op
 
 ### Declared choices [#options-1]
 
-`options` takes `(value, label)` pairs, shown in the order given, after the options of an earlier call. A value serializes to a string or a number that the column's items take. Two ordered pairs limit the newsletters to new arrivals and offers, in the shop's own words.
+`options` takes `(value, label)` pairs, shown in the order given, after the options of an earlier call. A value serializes to a string or a number that the column's items take. A label is words or a catalog key, which reads in the request's locale. Two pairs limit the newsletters to `Newsletter::NewArrivals` and `Newsletter::Offers`, in the shop's own words.
 
 ::include[../../../rust/examples/shop/docs/forms-fields/src/checkbox_list.rs#forms/checkbox-list/3]{meta='preview="A Newsletters checkbox list with two boxes, What’s new this week and Sales and coupons, both checked."'}
 
@@ -92,15 +92,15 @@ The panel fails to boot on a value that two options share, in one call or two, a
 
 ### Initial value [#default]
 
-`default` sets the values that the Create page starts checked, and a create that leaves the field out writes them. The Edit page shows the stored values. This form starts with new arrivals and stock alerts checked. A value that the column can't hold stops the boot.
+`default` sets the values that the Create page starts checked, and a create that leaves the field out writes them. The Edit page shows the stored values. This form starts with `NewArrivals` and `BackInStock` checked. A value that the column can't hold stops the boot.
 
-::include[../../../rust/examples/shop/docs/forms-fields/src/checkbox_list.rs#forms/checkbox-list/5]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/checkbox_list.rs#forms/checkbox-list/5]{meta='title="src/admin/resources/customers.rs"'}
 
 [`default` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.CheckboxList.html#method.default)
 
 ### Initial value from the user [#default_with]
 
-`default_with` takes a closure over the user who opens the Create page, and returns the values to check, as `default` takes them. A value that the column can't hold is a server error when the page opens.
+`default_with` takes a closure over the user who opens the Create page, and returns the values to check, as `default` takes them. A create that leaves the field out writes them too. A value that the column can't hold is a server error when the page opens.
 
 [`default_with` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.CheckboxList.html#method.default_with)
 
@@ -110,7 +110,7 @@ A description explains an option. A disabled option stays in sight, and the serv
 
 ### Option descriptions [#descriptions]
 
-`descriptions` puts a line of text under the label of each option it names. `Newsletter::descriptions()`, from `#[derive(HasDescription)]`, gives one for each value. The call may come before or after the options. A value that no option holds stops the boot:
+`descriptions` puts a line of text under the label of each option that it names. `Newsletter::descriptions()`, from `#[derive(HasDescription)]`, gives one for each value. The call may come before or after the options. A value that no option holds stops the boot:
 
 ```text
 CustomerResource: `newsletters` gives a description to `weekly`, which none of its options holds: add the option, or drop the value
@@ -122,7 +122,7 @@ CustomerResource: `newsletters` gives a description to `weekly`, which none of i
 
 ### Unavailable choices [#disabled_options_with]
 
-`disabled_options_with` receives each option's value as a `&str` and disables the options it holds for. Stock alerts stay in sight, since the store sets them up from a customer's wishlist. The predicate checks the serde name `back_in_stock`, and the server refuses that value too.
+`disabled_options_with` receives each option's value as a `&str` and disables the options that it holds for. Stock alerts stay in sight, since the store sets them up from a customer's wishlist. The predicate checks the serde name `back_in_stock`, and the server refuses that value too.
 
 ::include[../../../rust/examples/shop/docs/forms-fields/src/checkbox_list.rs#forms/checkbox-list/7]{meta='preview="A Newsletters checkbox list with New arrivals and Offers checked and the Back in stock box greyed out and disabled."'}
 
@@ -132,7 +132,7 @@ CustomerResource: `newsletters` gives a description to `weekly`, which none of i
 
 The counts bound what the user checks. The processing limit bounds what the server reads.
 
-The server refuses a value outside the options with **The selected newsletters is invalid.** An empty list passes, so add `required` when the user must check at least one box.
+The server refuses a value outside the enabled options with **The selected newsletters is invalid.** An empty list passes, so add `required` when the user must check at least one box.
 
 ### Minimum count [#min_items]
 
@@ -198,13 +198,13 @@ The product form below shows the tags in three columns under a search input.
 
 ::include[../../../rust/examples/shop/docs/forms-fields/src/checkbox_list.rs#forms/checkbox-list/10]{meta='preview="A Tags checkbox list in three columns under a search box, with Wireless, Noise cancelling, Bestseller and Travel checked for the headphones."'}
 
-The search filters the loaded records in the browser. A relationship select searches the database past those 50. `options` and `disabled_options_with` panic on such a list, so the panel fails to boot.
+The search filters the loaded records in the browser, while a relationship select searches the database past those 50. A title column that isn't text doesn't compile. `options` and `disabled_options_with` panic on such a list, so the panel fails to boot.
 
 [`CheckboxList::belongs_to_many` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.CheckboxList.html#method.belongs_to_many)
 
 ## Testing
 
-With the newsletters on `CustomerResource`, this [test](../testing/forms.md) creates a customer as a staff member, with `Newsletter::Offers` checked. It finds the record by email and checks that its JSON list holds that newsletter alone.
+With the newsletters on `CustomerResource`, this [test](../testing/forms.md) creates a customer as a staff member, with `Newsletter::Offers` checked. The create goes on to the created record's Edit page. The test then finds the customer by email and checks that its JSON list holds that newsletter alone.
 
 ::include[../../../rust/examples/shop/docs/forms-fields/tests/samples/checkbox_list.rs#forms/checkbox-list/11]{meta='title="tests/customers.rs"'}
 
