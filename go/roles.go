@@ -34,13 +34,6 @@ type Role struct {
 // TableName returns Spatie's table of roles.
 func (Role) TableName() string { return "roles" }
 
-// The abilities of the roles page that read a role, which hold for a super
-// admin too.
-const (
-	abilityUpdateRole = "RolePolicy::update"
-	abilityDeleteRole = "RolePolicy::delete"
-)
-
 // roles is the panel's Roles page: its roles, each with how many abilities it
 // grants and how many users hold it, under a tenant the tenant's own and the
 // application's.

@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"strconv"
+	"strings"
 
 	spatie "github.com/spatie/laravel-permission-go"
 	laravel "go.laravel.com"
@@ -112,7 +113,9 @@ func (p *Plugin[U]) answer(ctx context.Context, user *U, ability halogen.PolicyA
 	switch {
 	case err != nil:
 		return nil, err
-	case found.superAdmin && ability.Name != abilityUpdateRole && ability.Name != abilityDeleteRole:
+	case found.superAdmin && strings.HasPrefix(ability.Name, "RolePolicy::") && ability.TakesRecord:
+		return nil, nil
+	case found.superAdmin:
 		return new(true), nil
 	case !found.holds(ability.Name):
 		return new(false), nil
