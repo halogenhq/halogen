@@ -67,7 +67,8 @@ type (
 func Panel() *halogen.Panel[models.User] {
 	script := NewScripted()
 	comments := Comments()
-	posts := Posts(comments).NavigationIcon(schema.IconNewspaper).NavigationGroup(deskNewsroom).NavigationSort(1).
+	tags := Tags().NavigationIcon(schema.IconTags).WithoutNavigation()
+	posts := Posts(comments, tags).NavigationIcon(schema.IconNewspaper).NavigationGroup(deskNewsroom).NavigationSort(1).
 		HeaderWidgets(halogenwidgets.New(widgets.PostsPerWeek{}).On(halogenwidgets.PageIndex))
 	meetups := Meetups().NavigationIcon(schema.IconCalendarDays).NavigationGroup(deskEvents).NavigationSort(1)
 	agenda := AgendaItems(meetups).HeaderWidgets(halogenwidgets.New(widgets.AgendaOverview{}).On(halogenwidgets.PageIndex))
@@ -195,7 +196,7 @@ func Panel() *halogen.Panel[models.User] {
 			Widgets(halogenwidgets.New(widgets.PostsPerWeek{}))).
 		ActivityLog(Activity).ActivityLogPage(viewActivity).ActivityLogRetention(365*24*time.Hour).
 		Broadcasting().
-		Resources(newsroomResources(posts, comments, meetups, agenda)...).
+		Resources(newsroomResources(posts, comments, tags, meetups, agenda)...).
 		Dashboards(dashboards(comments, meetups)...).
 		Pages(SettingsPage()).
 		Profile(ProfilePage()).
@@ -217,11 +218,22 @@ func Panel() *halogen.Panel[models.User] {
 		// edits and the website reads, are in the Settings plugin's table.
 		// The admins' backups have an item of their own at the desk, so that
 		// the sidebar counts a destination that missed its night's archive,
-		// and the queued work is the Operations cluster's.
-		Plugins(redirects.New[models.User](posts, postLinks{}).Cluster(Website), websiteHealth(), nightlyBackups(), queuedWork(), settings.New[models.User](),
-			// The issues' preheaders go through Spatie's laravel-translatable-go, as the rest of the newsroom's code
-			// reads them.
-			translatable.New[models.User]())
+		// and the queued work is the Operations cluster's. The meetups'
+		// topics in English and Vietnamese are the editors' to keep on a page
+		// of the Events desk, and so are the photos that the community team
+		// adds to the meetups.
+		Plugins(
+			redirects.New[models.User](posts, postLinks{}).Cluster(Website),
+			websiteHealth(),
+			nightlyBackups(),
+			queuedWork(),
+			topicsPlugin(),
+			photosPlugin(),
+			settings.New[models.User](),
+			// The issues' preheaders go through Spatie's laravel-translatable-go,
+			// as the rest of the newsroom's code reads them.
+			translatable.New[models.User](),
+		)
 
 	// The visitors of a public deployment share its account, where one
 	// visitor's second factor would lock the others out.
@@ -243,14 +255,14 @@ func avatar(u *models.User) *string {
 }
 
 // In the sidebar's order.
-func newsroomResources(posts *Resource[models.Post], comments *Resource[models.Comment], meetups *Resource[models.Meetup], agenda *Resource[models.AgendaItem]) []halogen.PanelResource[models.User] {
+func newsroomResources(posts *Resource[models.Post], comments *Resource[models.Comment], tags *Resource[models.Tag], meetups *Resource[models.Meetup], agenda *Resource[models.AgendaItem]) []halogen.PanelResource[models.User] {
 	return []halogen.PanelResource[models.User]{
 		posts,
 		comments,
 		Media(),
 		archivedPosts(posts),
 		Categories().NavigationIcon(schema.IconFolder).NavigationGroup(deskNewsroom).NavigationSort(3).NavigationParentItem(posts),
-		Tags().NavigationIcon(schema.IconTags).WithoutNavigation(),
+		tags,
 		meetups,
 		agenda,
 		Venues(meetups).NavigationIcon(schema.IconMapPin).NavigationGroup(deskEvents).NavigationSort(2).
