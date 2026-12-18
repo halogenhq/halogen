@@ -2,6 +2,7 @@
 import { act, cleanup, fireEvent, render, renderHook, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import translations from '@halogenhq/core/lang/en.json';
+import { Combobox, ComboboxContent, ComboboxList, ComboboxTrigger } from '@/components/ui/combobox';
 import { Dialog, DialogTitle } from '@/components/ui/dialog';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { ActionButton } from '@/components/patterns/action-button';
@@ -11,6 +12,7 @@ import { DialogContent } from '@/components/patterns/dialog';
 import { EmptyState } from '@/components/patterns/empty-state';
 import { FilterButton, FilterChips } from '@/components/patterns/filter-button';
 import { PageHeader } from '@/components/patterns/page-header';
+import { PopupSearch } from '@/components/patterns/popup-search';
 import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/patterns/responsive-dialog';
 import { Section } from '@/components/patterns/section';
 import { SelectionBar } from '@/components/patterns/selection-bar';
@@ -471,6 +473,25 @@ describe('Section', () => {
         );
         expect(screen.getByRole('region', { name: 'AI access' }).hasAttribute('data-halogen-section')).toBe(true);
         expect(screen.queryByRole('group', { name: 'AI access' })).toBeNull();
+    });
+});
+
+describe('PopupSearch', () => {
+    it("searches a popup's options in a field's look, apart from the popup's own slab", async () => {
+        render(
+            <Combobox<string> items={['news']} defaultOpen>
+                <ComboboxTrigger>Category</ComboboxTrigger>
+                <ComboboxContent>
+                    <PopupSearch label="Search Category" placeholder="Search…" />
+                    <ComboboxList>{(item: string) => item}</ComboboxList>
+                </ComboboxContent>
+            </Combobox>,
+        );
+        const search = await screen.findByRole('combobox', { name: 'Search Category' });
+        expect(search.getAttribute('placeholder')).toBe('Search…');
+        const group = search.closest('[data-slot="input-group"]')!;
+        expect([...group.classList]).toEqual(expect.arrayContaining(['h-control', 'bg-card']));
+        expect(group.parentElement?.getAttribute('data-slot')).not.toBe('combobox-content');
     });
 });
 

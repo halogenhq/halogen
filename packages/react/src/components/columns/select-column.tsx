@@ -5,11 +5,11 @@ import type { ColumnCellProps } from '@/components/columns/column-cell';
 import { fieldSurface } from '@/components/fields/control-state';
 import { useRelatedSearch } from '@/components/fields/select-relationship';
 import { Button } from '@/components/ui/button';
+import { PopupSearch } from '@/components/patterns/popup-search';
 import {
     Combobox,
     ComboboxContent,
     ComboboxEmpty,
-    ComboboxInput,
     ComboboxItem,
     ComboboxList,
     ComboboxTrigger,
@@ -21,6 +21,10 @@ import { useTranslator } from '@/lib/i18n';
 
 // What a cleared choice reads as, unless the column has a placeholder of its own.
 const DASH = '—';
+
+// A cell's trigger is as narrow as its value, so its popup takes its options' width: at least the trigger's, at most the
+// room beside it, where a long label ends in an ellipsis.
+const POPUP = 'w-max min-w-(--anchor-width) max-w-(--available-width)';
 
 export function SelectColumnCell({
     column,
@@ -39,6 +43,7 @@ function OptionsCell({ column, value, write }: ColumnCellProps<SelectColumn>) {
     const announcement = useListAnnouncement();
     const { error, save, disabled } = useCellWrite(write);
     const [button, setButton] = useState<HTMLButtonElement | null>(null);
+    const [query, setQuery] = useState('');
     const placeholder = column.placeholder ?? DASH;
     const clearable = column.nullable === true && column.withoutSelectablePlaceholder !== true;
     const options = column.options ?? [];
@@ -61,6 +66,12 @@ function OptionsCell({ column, value, write }: ColumnCellProps<SelectColumn>) {
                     itemToLabel={(key: string) => labels[key] ?? key}
                     value={chosen}
                     onValueChange={choose}
+                    // The search is the popup's, so it starts empty at each opening, and the focus goes back to the cell.
+                    query={query}
+                    onQueryChange={setQuery}
+                    onOpenChange={(open: boolean) => {
+                        if (open) setQuery('');
+                    }}
                     onOpenChangeComplete={(open: boolean) => {
                         if (!open) button?.focus();
                     }}
@@ -72,13 +83,10 @@ function OptionsCell({ column, value, write }: ColumnCellProps<SelectColumn>) {
                         value={labels[chosen] ?? placeholder}
                         invalid={!!error}
                     />
-                    <ComboboxContent anchor={button}>
-                        <ComboboxInput
-                            autoFocus
-                            showTrigger={false}
+                    <ComboboxContent anchor={button} className={POPUP}>
+                        <PopupSearch
+                            label={t('table.filters.search', { label: column.label })}
                             placeholder={t('forms.fields.select.search')}
-                            aria-label={t('table.filters.search', { label: column.label })}
-                            className={fieldSurface}
                         />
                         <ComboboxEmpty>{t('forms.fields.select.empty')}</ComboboxEmpty>
                         <ComboboxList>
@@ -104,7 +112,7 @@ function OptionsCell({ column, value, write }: ColumnCellProps<SelectColumn>) {
                 >
                     <SelectValue>{() => <span className="truncate">{labels[chosen] ?? placeholder}</span>}</SelectValue>
                 </SelectTrigger>
-                <SelectContent>
+                <SelectContent className={POPUP}>
                     {items.map((item) => (
                         <SelectItem key={item.value} value={item.value} disabled={isDisabled(item.value)}>
                             {item.label}
@@ -153,6 +161,7 @@ function RelationshipCell({
         { url: optionsUrl ?? '', preload: false, params: {} },
         chosen === '' ? [] : [{ value: chosen, label: known[chosen] ?? label ?? chosen }],
     );
+    const [query, setQuery] = useState('');
     const cleared: SelectOption[] = clearable ? [{ value: '', label: placeholder }] : [];
     const items = [...cleared, ...related.options];
     const labelFor = (key: string) => {
@@ -178,20 +187,29 @@ function RelationshipCell({
                 itemToLabel={labelFor}
                 value={chosen}
                 onValueChange={choose}
+                // The search is the popup's, so it starts empty at each opening, and the server searches what it holds.
+                query={query}
+                onQueryChange={(search: string, details: { reason: string; composing?: boolean }) => {
+                    setQuery(search);
+                    related.props.onQueryChange(search, details);
+                }}
+                onOpenChange={(open: boolean) => {
+                    related.props.onOpenChange(open);
+                    if (!open || query === '') return;
+                    setQuery('');
+                    related.props.onQueryChange('', { reason: 'input-change' });
+                }}
                 onOpenChangeComplete={(open: boolean) => {
                     if (!open) button?.focus();
                 }}
                 disabled={disabled || optionsUrl === undefined}
             >
                 <CellTrigger ref={setButton} label={column.label} value={labelFor(chosen)} invalid={!!error} />
-                <ComboboxContent anchor={button}>
+                <ComboboxContent anchor={button} className={POPUP}>
                     {column.searchableOptions === true && (
-                        <ComboboxInput
-                            autoFocus
-                            showTrigger={false}
+                        <PopupSearch
+                            label={t('table.filters.search', { label: column.label })}
                             placeholder={t('forms.fields.select.search')}
-                            aria-label={t('table.filters.search', { label: column.label })}
-                            className={fieldSurface}
                         />
                     )}
                     <ComboboxEmpty>
