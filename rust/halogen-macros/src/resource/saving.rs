@@ -13,7 +13,7 @@ use crate::relation_manager::Manager;
 pub(super) struct Saving {
     pub(super) model_create: TokenStream,
     pub(super) model_update: TokenStream,
-    // The write of a created record's translations, which the create's own events cover.
+    // The update that writes a created record's translations.
     pub(super) model_translations: TokenStream,
     pub(super) relate_data: TokenStream,
     pub(super) relate_created: TokenStream,
@@ -213,11 +213,10 @@ impl Saving {
             },
             None => quote! {
                 #create
-                let create = if quietly { create.quietly() } else { create };
                 create.await
             },
         };
-        let translations = write(quote!(update), quote!(record.update().quietly()), columns, &[]);
+        let translations = write(quote!(update), quote!(record.update()), columns, &[]);
         let model_translations = quote! {
             #translations
             update.await?;
@@ -390,16 +389,10 @@ pub(super) fn save_items(declaration: &Declaration, lifecycle: &Lifecycle, savin
                 ::std::boxed::Box::pin(async move {
                     let (scope, user) = (self.scope, self.user);
                     let using = #create_using;
-                    // The model's own create holds `Created` back until the record holds its translations.
-                    let quietly = translations.is_some() && !#creates_itself && using.is_none();
-                    let mut record = create_record(form, scope, user, using, quietly).await?;
+                    let mut record = create_record(form, scope, user, using).await?;
                     if let ::core::option::Option::Some(translations) = translations {
                         let form = translations.input(&::halogen::ErasedRecord::new(self.slug, &record)).await?;
                         write_translations(&mut record, form).await?;
-                        if quietly {
-                            let model = ::core::clone::Clone::clone(&record);
-                            ::laravel::event::dispatch(::laravel::model::Created { model }).await?;
-                        }
                     }
                     tenant_created(&record, #creates_itself || using.is_some()).await?;
                     ::core::result::Result::Ok(::halogen::ErasedRecord::owned(self.slug, record))

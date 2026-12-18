@@ -86,9 +86,8 @@ pub(super) fn record_writes(parts: RecordWrites) -> TokenStream {
             scope: Scope<'_>,
             user: &#user,
             using: ::core::option::Option<&::halogen::ReplacedCreate<#user>>,
-            quietly: bool,
         ) -> ::laravel::Result<ResourceModel> {
-            let _ = (scope, user, quietly);
+            let _ = (scope, user);
             if let ::core::option::Option::Some(using) = using {
                 let mut form = form;
                 let data = form.take_data::<ResourceModel>();
@@ -104,7 +103,7 @@ pub(super) fn record_writes(parts: RecordWrites) -> TokenStream {
         }
 
         /// Writes the translations that a create set on `record`, which it created, through the
-        /// model's setters, without the model's events, which the create dispatches.
+        /// model's setters, as an update of it.
         async fn write_translations(
             record: &mut ResourceModel,
             form: ::halogen::macro_support::FormInput,
