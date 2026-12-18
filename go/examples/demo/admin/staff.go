@@ -21,6 +21,7 @@ import (
 	"halogenhq.dev/halogen/entries"
 	"halogenhq.dev/halogen/export"
 	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 
@@ -51,9 +52,9 @@ func Staff(posts *Resource[models.Post]) *Resource[models.User] {
 	return panels.NewResource[models.User]().
 		WithoutTenantScope().
 		Slug("staff").
-		ModelLabel("staff member").
-		PluralModelLabel("staff").
-		NavigationLabel("Staff").
+		ModelLabel(newsroomCatalog.Label("staff.model")).
+		PluralModelLabel(newsroomCatalog.Label("staff.plural")).
+		NavigationLabel(newsroomCatalog.Label("staff.navigation")).
 		GloballySearchableAttributes(func(p *models.User) []any { return []any{&p.Name, &p.Email} }).
 		RecordTitleAttribute(func(u *models.User) *string { return &u.Name }).
 		QueryFunc(func(_ context.Context, query *model.Builder[models.User], user *models.User) *model.Builder[models.User] {
@@ -138,8 +139,6 @@ func Staff(posts *Resource[models.Post]) *Resource[models.User] {
 				table.NewAvgTextColumn(&u.Posts, "reading_time").Label("Average reading time").
 					WrapHeader().Numeric(1).Suffix(" min").Tooltip("Counted from the content of their posts").Toggleable(),
 			).
-				// Lines part the figures, which are read across.
-				ColumnBorders().
 				Filters(
 					table.NewTernaryFilter(&u.EmailVerifiedAt).Name("verified").Label("Email verified"),
 					// An editor plans a call across the newsroom by the zones that
@@ -206,8 +205,8 @@ func topWriters() *halogen.Lens[models.User, models.User] {
 
 var roles = []models.Role{models.RoleAdmin, models.RoleEditor, models.RoleAuthor, models.RoleContributor, models.RoleModerator, models.RoleViewer}
 
-func roleLabels() []schema.ValueLabel {
-	labels := make([]schema.ValueLabel, len(roles))
+func roleLabels() []i18n.ValueLabel {
+	labels := make([]i18n.ValueLabel, len(roles))
 	for i, role := range roles {
 		labels[i] = table.ValueLabel(string(role), role.Label())
 	}
@@ -399,8 +398,8 @@ func Beats() *halogen.RelationManager[models.User, models.Category, models.User]
 		ToolbarActions(action.NewDetachBulkAction())
 }
 
-func stageLabels() []schema.ValueLabel {
-	labels := make([]schema.ValueLabel, len(workflow))
+func stageLabels() []i18n.ValueLabel {
+	labels := make([]i18n.ValueLabel, len(workflow))
 	for i, stage := range workflow {
 		labels[i] = table.ValueLabel(string(stage), stage.Label())
 	}

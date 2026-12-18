@@ -1,6 +1,5 @@
 import {
     listUrl,
-    offerContext,
     type Action,
     type BulkActionNames,
     type RecordActionState,
@@ -8,6 +7,7 @@ import {
     type Resource,
     type TableQuery,
 } from '@halogenhq/core';
+import { offerContext } from '@halogenhq/core/assistant-context';
 import { actionsOf, linkedAction, optimisticRows, type RunOptions } from '@halogenhq/core/action-run';
 import {
     bulkActionUrl,

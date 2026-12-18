@@ -51,6 +51,7 @@ function OptionsCell({ column, value, write }: ColumnCellProps<SelectColumn>) {
         if (key !== chosen) save(key === '' ? null : key);
     };
 
+    if (disabled) return <ReadOnlyChoice label={labels[chosen] ?? placeholder} />;
     if (column.searchableOptions === true)
         return (
             <CellControl error={error}>
@@ -115,6 +116,11 @@ function OptionsCell({ column, value, write }: ColumnCellProps<SelectColumn>) {
     );
 }
 
+// A cell that the user can't change reads as its choice, not as a select that does nothing.
+function ReadOnlyChoice({ label }: { label: string }) {
+    return <span className="block truncate">{label}</span>;
+}
+
 // Loads the options as it opens, and searches them on the server. The chosen record shows by the label that its row
 // carries.
 function RelationshipCell({
@@ -160,6 +166,8 @@ function RelationshipCell({
         if (option) setKnown((labels) => ({ ...labels, [option.value]: option.label }));
         if (key !== chosen) save(key === '' ? null : key);
     };
+
+    if (disabled) return <ReadOnlyChoice label={labelFor(chosen)} />;
 
     return (
         <CellControl error={error}>

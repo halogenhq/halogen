@@ -255,6 +255,19 @@ impl<K> KeyOf<K> for K {}
 
 impl<K> KeyOf<K> for Option<K> {}
 
+/// A select's value that chooses one related record, by its key of type `K`, or with an `Option`,
+/// none: what [`Select::edit_option_form`](crate::form::Select::edit_option_form) edits.
+#[diagnostic::on_unimplemented(
+    message = "`edit_option_form` edits the one record that a select chooses, and a `{Self}` select chooses several",
+    label = "this select chooses several records",
+    note = "a select of several records can't tell which one to edit: drop `edit_option_form`, and keep `create_option_form` to add a record"
+)]
+pub trait ChoosesOne<K> {}
+
+impl<K> ChoosesOne<K> for K {}
+
+impl<K> ChoosesOne<K> for Option<K> {}
+
 /// A column type that holds a custom field's, column's or entry's `Value` `V`, or with an `Option`,
 /// may hold none, as [`CustomField::Value`](crate::custom::CustomField::Value) says.
 #[diagnostic::on_unimplemented(
@@ -568,10 +581,36 @@ impl Text for Option<Secret> {
     label = "this column isn't text",
     note = "search matches text with `LIKE`, so only `String` and `Option<String>` columns are searchable"
 )]
-pub trait Searchable {}
+pub trait Searchable {
+    /// Whether the column is JSON, which only a [`translatable`](crate::table::TextColumn::translatable)
+    /// column searches, in its content locales.
+    const LOCALE_MAP: bool = false;
+}
 
 impl Searchable for String {}
 impl Searchable for Option<String> {}
+
+#[diagnostic::do_not_recommend]
+impl Searchable for Json<Value> {
+    const LOCALE_MAP: bool = true;
+}
+
+#[diagnostic::do_not_recommend]
+impl Searchable for Option<Json<Value>> {
+    const LOCALE_MAP: bool = true;
+}
+
+/// A column type that a [`translatable`](crate::table::TextColumn::translatable) column or entry
+/// shows: a JSON map from content locale to value.
+#[diagnostic::on_unimplemented(
+    message = "a column of type `{Self}` holds no translations",
+    label = "this column isn't a JSON map of locales",
+    note = "a translatable column holds a JSON object from content locale to value: declare it as `Json<Value>` or `Option<Json<Value>>`"
+)]
+pub trait LocaleMap {}
+
+impl LocaleMap for Json<Value> {}
+impl LocaleMap for Option<Json<Value>> {}
 
 /// A column type that `Toggle`, `Checkbox`, `Radio::boolean`, `ToggleButtons::boolean` and
 /// `IconColumn::boolean` can show.

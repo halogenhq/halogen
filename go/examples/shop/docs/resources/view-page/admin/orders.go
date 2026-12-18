@@ -6,6 +6,7 @@ package admin
 import (
 	"halogenhq.dev/halogen/entries"
 	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 
@@ -61,8 +62,8 @@ func Orders() *Resource[models.Order] {
 }
 
 // statusLabels are the words of the order's statuses.
-func statusLabels() []schema.ValueLabel {
-	labels := make([]schema.ValueLabel, 0, len(models.OrderStatuses))
+func statusLabels() []i18n.ValueLabel {
+	labels := make([]i18n.ValueLabel, 0, len(models.OrderStatuses))
 	for _, status := range models.OrderStatuses {
 		labels = append(labels, table.ValueLabel(status, status.Label()))
 	}

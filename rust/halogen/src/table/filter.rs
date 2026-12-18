@@ -325,6 +325,9 @@ pub enum Constraint {
     Related(&'static str, Vec<Value>),
     /// The relation of this name relates no record.
     Unrelated(&'static str),
+    /// The translatable column holds no value in the content locale: the locale is absent from its
+    /// map, or its value is blank, as an [`UntranslatedFilter`](super::UntranslatedFilter) asks.
+    Untranslated(&'static str, String),
     /// Every one of the constraints holds, as a group of a query builder's rules asks.
     All(Vec<Constraint>),
     /// One of the constraints holds, as a query builder's "or" block asks.

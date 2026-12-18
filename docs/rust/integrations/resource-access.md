@@ -33,11 +33,11 @@ The assistant and MCP clients read the orders, delete them and run both shipping
 | `description(..)` | Tells the model when to use the resource |
 | `without_fields([..])` | Keeps columns from every AI, an admin's included |
 
-The boot check refuses an access that opens an action, a bulk action or a delete that the resource doesn't run.
+The boot check refuses an access that opens an action, a bulk action or a delete that the resource doesn't run. A delete needs `DeleteAction` among the resource's record actions or a record page's header actions.
 
 ## Keep fields from every AI
 
-`without_fields` takes a column out of the results, the search, the filters, the sorts, the groups and the summaries, and closes the ways around it:
+A record leaves out what the panel hides from the user: a field that the form, the table or the View page hides, an entry whose `visible_for` or `visible_with` refuses this record, and the related record of a hidden relationship field. `without_fields` goes further. It takes a column out of the results, the search, the filters, the sorts, the groups and the summaries, and closes the ways around it:
 
 - A foreign key takes its relationship along. Without `user_id`, no AI reads that user's name, or searches, filters, sorts or groups by it.
 - A closure may read any column, so computed columns and entries leave the results. A record's values come as its model serializes them, beside the entries of the relationships that stay.
@@ -56,7 +56,7 @@ The action's own `authorize` decides, after the page's for a header action. The 
 
 ## See also
 
-- How-to | [Serve an MCP server](mcp-server.md)
-- How-to | [Add the in-panel assistant](assistant.md)
-- Reference | [AI tools, results and confirmation](../../shared/ai-tools.md)
-- Testing | [Test the MCP server](../testing/mcp.md)
+- How-to: [Serve an MCP server](mcp-server.md)
+- How-to: [Add the in-panel assistant](assistant.md)
+- Reference: [AI tools, results and confirmation](../../shared/ai-tools.md)
+- Testing: [Test the MCP server](../testing/mcp.md)

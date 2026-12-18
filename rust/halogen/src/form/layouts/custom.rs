@@ -1,6 +1,5 @@
-use serde_json::Value;
-
 use super::{Frame, LayoutChild, LayoutSpec, layout};
+use crate::custom::HostProps;
 use crate::form::IntoComponents;
 use crate::schema::{self, ColumnSpan, Custom, Responsive, Visibility};
 
@@ -24,7 +23,7 @@ pub struct HostLayout<C: LayoutChild + ?Sized> {
 
 struct HostLayoutFrame {
     component: &'static str,
-    props: Value,
+    props: HostProps,
     column_span: Responsive<ColumnSpan>,
     column_start: Responsive<u8>,
     column_order: Responsive<i16>,
@@ -40,7 +39,7 @@ impl<C: LayoutChild + ?Sized> std::fmt::Debug for HostLayout<C> {
 }
 
 impl<C: LayoutChild + ?Sized> HostLayout<C> {
-    pub(crate) fn new(component: &'static str, props: Value) -> Self {
+    pub(crate) fn new(component: &'static str, props: HostProps) -> Self {
         Self {
             spec: LayoutSpec::new(HostLayoutFrame {
                 component,
@@ -99,7 +98,7 @@ impl Frame for HostLayoutFrame {
             column_order: self.column_order,
             visibility,
             custom: Custom::Layout,
-            props: self.props.clone(),
+            props: self.props.value(),
             children,
         }
         .into()
@@ -108,7 +107,7 @@ impl Frame for HostLayoutFrame {
 
 #[cfg(test)]
 mod tests {
-    use serde_json::{Map, json};
+    use serde_json::{Map, Value, json};
 
     use super::*;
     use crate::entries::{Infolist, TextEntry};
@@ -116,7 +115,7 @@ mod tests {
     use crate::model_column::fixtures::Post;
 
     fn postcard<C: LayoutChild + ?Sized>() -> HostLayout<C> {
-        HostLayout::new("Postcard", json!({ "stamp": "Hà Nội" }))
+        HostLayout::new("Postcard", HostProps::new(json!({ "stamp": "Hà Nội" })))
     }
 
     #[test]

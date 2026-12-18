@@ -21,12 +21,12 @@ func TestTheAdminsSeeTheLastMorningsAndRunTheChecks(t *testing.T) {
 		AssertProp("table.records.total", float64(3)).
 		AssertProp("table.records.data.0.status", "passed").
 		AssertProp("table.records.data.1.status", "warning").
-		AssertProp("table.records.data.1.problems", "Disk space")
+		AssertProp("table.records.data.1.problems", "Disk space used")
 	var labels []string
 	for _, stat := range halogentest.StatsOverviewData[health.HealthChecks[models.User]](t, page).Stats {
 		labels = append(labels, stat.Label)
 	}
-	if !slices.Equal(labels, []string{"Database", "Cache", "Disk space"}) {
+	if !slices.Equal(labels, []string{"Database", "Cache", "Disk space used"}) {
 		t.Errorf("the checks are %v", labels)
 	}
 

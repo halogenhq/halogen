@@ -2,6 +2,7 @@
 import {
     type CustomColumn,
     type CustomColumnProps,
+    type IconColumn,
     type ImageColumn,
     type ResourceRecord,
     type TextColumn,
@@ -292,6 +293,19 @@ describe('IconColumnCell', () => {
         expect(container.querySelector('.flex-wrap')).not.toBeNull();
     });
 
+    it('draws false as a gray cross, and true as a success check, unless the column names their colors', () => {
+        const color = (column: Partial<IconColumn>, value: boolean) => {
+            render(<IconColumnCell column={{ ...base, boolean: true, ...column }} value={value} record={{}} />);
+            const classes = [...screen.getByRole('img').classList];
+            cleanup();
+            return classes;
+        };
+        expect(color({}, false)).toContain('color-gray');
+        expect(color({}, false)).not.toContain('color-danger');
+        expect(color({}, true)).toContain('color-success');
+        expect(color({ falseColor: 'danger' }, false)).toContain('color-danger');
+    });
+
     it('takes the icon, color and tooltip that the row carries for the cell', async () => {
         const record: ResourceRecord = { $cells: { value: { icon: 'eye', color: 'warning', tooltip: 'Half full' } } };
         render(<IconColumnCell column={icons} value="students" record={record} />);
@@ -376,6 +390,20 @@ describe('SelectColumnCell', () => {
     });
 
     // T35.9: a searchable cell announces what its search finds in the panel's language, not UI SDK's English.
+    it('reads as the chosen label, with no control, where the user may not change it', () => {
+        const options = [
+            { value: 'pending', label: 'Pending' },
+            { value: 'approved', label: 'Approved' },
+        ];
+        for (const searchableOptions of [false, true]) {
+            render(<SelectColumnCell column={{ ...base, options, searchableOptions }} value="approved" record={{}} />);
+            expect(screen.queryByRole('button')).toBeNull();
+            expect(screen.queryByRole('combobox')).toBeNull();
+            expect(screen.getByText('Approved')).toBeTruthy();
+            cleanup();
+        }
+    });
+
     it("says how many options a searchable cell's search finds in the panel's language", async () => {
         vi.mocked(usePage).mockReturnValue({
             props: {

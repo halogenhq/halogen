@@ -39,13 +39,13 @@
                             "read": "pending"
                         },
                         "dynamic": true,
-                        "title": "Liệt kê comments"
+                        "title": "Liệt kê bình luận"
                     },
                     {
                         "type": "tool-output-available",
                         "toolCallId": "call-1-0",
                         "output": {
-                            "summary": "Đã đọc 10 bản ghi của comments",
+                            "summary": "Đã đọc 10 bản ghi của bình luận",
                             "records": "$any"
                         }
                     },
@@ -204,13 +204,13 @@
                             "per_page": 50
                         },
                         "dynamic": true,
-                        "title": "Liệt kê posts"
+                        "title": "Liệt kê bài viết"
                     },
                     {
                         "type": "tool-output-available",
                         "toolCallId": "call-1-0",
                         "output": {
-                            "summary": "Đã đọc 8 bản ghi của posts",
+                            "summary": "Đã đọc 8 bản ghi của bài viết",
                             "records": "$any"
                         }
                     },

@@ -81,7 +81,7 @@ test("a Vietnamese browser and the editor's language", async ({ page, browser, r
     await expect(html, 'once the editor chooses English, a visit sets <html lang="en">').toHaveAttribute('lang', 'en');
 
     await chooseLanguage(page, 'Tiếng Việt', 'Save changes', 'Lưu thay đổi');
-    await page.getByRole('link', { name: 'Posts', exact: true }).click();
+    await page.getByRole('link', { name: 'Bài viết', exact: true }).click();
     await page.getByRole('textbox', { name: 'Tìm kiếm' }).waitFor();
     await expect(html, 'and back in Vietnamese once they choose it again').toHaveAttribute('lang', 'vi');
 });

@@ -5,7 +5,9 @@ import (
 	"fmt"
 	"reflect"
 
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -14,7 +16,8 @@ import (
 type IconEntry struct {
 	entry[*IconEntry]
 
-	icon schema.IconEntry
+	icon      schema.IconEntry
+	labelKeys messages.Labels
 }
 
 // NewIconEntry returns an entry of the column of field, a pointer to a field
@@ -80,10 +83,11 @@ func (e *IconEntry) Colors(colors ...schema.ValueColor) *IconEntry {
 }
 
 // Labels sets the words of each value, as table.ValueLabel gives them,
-// which show beside its icon and name it to assistive technology. A later
-// label of a value replaces the earlier one.
-func (e *IconEntry) Labels(labels ...schema.ValueLabel) *IconEntry {
-	e.icon.Labels = bind.AddLabels(e.icon.Labels, labels)
+// which show beside its icon and name it to assistive technology. A
+// catalog's label reads in the request's locale. A later label of a value
+// replaces the earlier one.
+func (e *IconEntry) Labels(labels ...i18n.ValueLabel) *IconEntry {
+	e.icon.Labels = bind.AddLabels(e.icon.Labels, &e.labelKeys, labels)
 
 	return e
 }
@@ -121,6 +125,7 @@ func (e *IconEntry) BindEntry(probe *bind.Probe, place bind.EntryPlace) (schema.
 	}
 	icon := e.icon
 	icon.EntryBase = b.base
+	component, props, err := e.finish(probe, b, schema.BuiltinComponent{IconEntry: &icon}, joinErrors(problems))
 
-	return e.finish(probe, b, schema.BuiltinComponent{IconEntry: &icon}, joinErrors(problems))
+	return component, withLabels(props, icon.Labels, e.labelKeys), err
 }

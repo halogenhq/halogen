@@ -10,6 +10,7 @@ import (
 	"go.laravel.com/date"
 	"go.laravel.com/db"
 
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -44,7 +45,7 @@ func TestEachSetterWritesItsMemberOfTheFormat(t *testing.T) {
 		"Badge":                 {func(f *Formatter[*cell]) { f.Badge() }, text, `{"badge":true}`},
 		"Color":                 {func(f *Formatter[*cell]) { f.Color(schema.ColorPrimary) }, text, `{"color":"primary"}`},
 		"Colors":                {func(f *Formatter[*cell]) { f.Colors(schema.ValueColor{Value: []byte(`"a"`), Color: schema.ColorGray}) }, text, `{"colors":[{"color":"gray","value":"a"}]}`},
-		"Labels":                {func(f *Formatter[*cell]) { f.Labels(schema.ValueLabel{Value: []byte(`"a"`), Label: "A"}) }, text, `{"labels":[{"label":"A","value":"a"}]}`},
+		"Labels":                {func(f *Formatter[*cell]) { f.Labels(i18n.ValueLabel{Value: []byte(`"a"`), Label: i18n.LabelOf("A")}) }, text, `{"labels":[{"label":"A","value":"a"}]}`},
 		"Icon":                  {func(f *Formatter[*cell]) { f.Icon("link") }, text, `{"icon":"link"}`},
 		"Copyable":              {func(f *Formatter[*cell]) { f.Copyable() }, text, `{"copyable":true}`},
 		"Date":                  {func(f *Formatter[*cell]) { f.Date() }, moment, `{"format":"date"}`},
@@ -158,7 +159,7 @@ func TestAFormatRefusesAValueThatItCantShow(t *testing.T) {
 			func(f *Formatter[*cell]) { f.Colors(schema.ValueColor{Color: schema.ColorGray}) }, text, "the cell maps a value that isn't text, a number or a boolean",
 		},
 		"a label of a value that isn't JSON": {
-			func(f *Formatter[*cell]) { f.Labels(schema.ValueLabel{Label: "None"}) }, text, "the cell maps a value that isn't text, a number or a boolean",
+			func(f *Formatter[*cell]) { f.Labels(i18n.ValueLabel{Label: i18n.LabelOf("None")}) }, text, "the cell maps a value that isn't text, a number or a boolean",
 		},
 	}
 	for name, test := range tests {

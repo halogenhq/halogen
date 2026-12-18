@@ -8,6 +8,7 @@ import (
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/grid"
 	"halogenhq.dev/halogen/schema"
@@ -51,19 +52,22 @@ func (t *ToggleButtons) Multiple() *ToggleButtons {
 	return t
 }
 
-// Options sets the options, in the order the buttons show them.
+// Options adds options after those that the buttons offer, in the order
+// the buttons show them.
 func (t *ToggleButtons) Options(options ...schema.SelectOption) *ToggleButtons {
 	t.options = append(t.options, options...)
+	t.fixed = true
 
 	return t
 }
 
-// EnumOptions offers values, such as each constant of an enum type, labelled
-// by their Label method.
-func (t *ToggleButtons) EnumOptions[E Labeled](values ...E) *ToggleButtons {
+// EnumOptions adds an option for each of values, such as each constant of
+// an enum type, labelled by their Label method.
+func (t *ToggleButtons) EnumOptions[E Labeled[T], T i18n.Words](values ...E) *ToggleButtons {
 	for _, value := range values {
-		t.options = append(t.options, Option(fmt.Sprint(value), value.Label()))
+		t.options = append(t.options, enumOption(value, &t.optionKeys))
 	}
+	t.fixed = true
 
 	return t
 }
@@ -181,11 +185,11 @@ func (t *ToggleButtons) bind(probe *bind.Probe) (schema.Component, []bind.Input,
 	if t.multiple && !multiple {
 		problems = append(problems, fmt.Errorf("the %s toggle buttons choose several options, which needs a list column, such as a db.JSON[[]string]", column.Column))
 	}
-	if t.boolean && (valueType(column.Type).Kind() != reflect.Bool || len(t.options) > 0) {
+	if t.boolean && (valueType(column.Type).Kind() != reflect.Bool || t.fixed) {
 		problems = append(problems, fmt.Errorf("the %s toggle buttons choose Yes or No, which needs a bool column and no options", column.Column))
 	}
-	if !t.boolean && len(t.options) == 0 {
-		problems = append(problems, fmt.Errorf("the %s toggle buttons have no options: call Options, EnumOptions or Boolean", column.Column))
+	if !t.boolean && !t.fixed {
+		problems = append(problems, fmt.Errorf("the %s toggle buttons name no source of options: call Options, EnumOptions or Boolean", column.Column))
 	}
 	problems = append(problems, t.check(column.Column, column.Type, map[string]map[string]bool{
 		"color": keysOf(t.colors), "icon": keysOf(t.icons), "tooltip": keysOf(t.tooltips),

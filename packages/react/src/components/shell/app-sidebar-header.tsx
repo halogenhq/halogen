@@ -124,7 +124,10 @@ function SearchField({ onOpen }: { onOpen: () => void }) {
             onClick={onOpen}
             className={cn(
                 controlSurface,
-                'relative hit-area h-control text-muted-foreground max-md:size-8 max-md:px-0 md:w-56 md:justify-start',
+                'relative hit-area h-control text-muted-foreground md:w-56 md:justify-start',
+                // An icon beside the bell on a phone, without the field's box. The outline's dark border outranks a
+                // breakpoint's, so dark mode clears it too.
+                'max-md:size-8 max-md:border-transparent max-md:bg-transparent max-md:px-0 max-md:dark:border-transparent',
             )}
         >
             <SearchIcon aria-hidden="true" />

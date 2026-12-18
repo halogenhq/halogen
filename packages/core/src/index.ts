@@ -30,17 +30,7 @@ export {
 export type { FieldProps, BreadcrumbItem, LayoutProps, WithOnceProps } from './types';
 export { VERSION, LUCIDE_VERSION } from './version';
 export { RECORDS_CHANGED, COLLABORATION_UPDATED } from './broadcast-events';
-export {
-    type ContextOffer,
-    contextOfferId,
-    contextOffers,
-    isShared,
-    offerContext,
-    shareContext,
-    sharedFormValues,
-    subscribeToContextOffers,
-} from './assistant-context';
-export { formatNumber, formatDate, limitWords, splitList } from './format';
+export { formatNumber, formatDate, formatKilobytes, limitWords, splitList } from './format';
 export { loadCatalog, registerCatalog } from './catalog';
 export { type MessageKey, type Translator, translator, directionOf, localeName } from './i18n';
 export { isColor, colorClass, chartColor } from './color-map';
@@ -127,7 +117,7 @@ export {
 } from './navigation';
 export { listUrl, recordKey, recordUrl, breadcrumbItems, recordTitle, cellState } from './record';
 export { formDraftKey, restoreDraft, rememberDraft } from './remember';
-export { foldSearch } from './search-fold';
+export { foldSearch, startsWords } from './search-fold';
 export { watchSlowVisits } from './slow-visits';
 export { watchStuck } from './stuck';
 export {

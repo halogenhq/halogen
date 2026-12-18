@@ -165,6 +165,23 @@ impl<U: PanelUser> ResourceSchema<U> for DeclaredResource<'_, U> {
         self.parts.infolist.as_ref()
     }
 
+    fn translatable_names(&self) -> Vec<&'static str> {
+        let mut names: Vec<&'static str> = Vec::new();
+        for table in self.parts.tables() {
+            names.extend(table.translatable_column_names());
+            names.extend(
+                table
+                    .expansion()
+                    .into_iter()
+                    .flat_map(InfolistSpec::translatable_entries),
+            );
+        }
+        names.extend(self.infolist().into_iter().flat_map(InfolistSpec::translatable_entries));
+        names.sort_unstable();
+        names.dedup();
+        names
+    }
+
     fn expansion(&self) -> Option<&InfolistSpec> {
         self.table().expansion()
     }
@@ -262,6 +279,10 @@ impl<U: PanelUser> ResourceSchema<U> for DeclaredResource<'_, U> {
         }
     }
 
+    fn loads_filter_options(&self) -> bool {
+        self.table().loads_filter_options()
+    }
+
     fn offer_related<'a>(
         &'a self,
         user: Option<&'a U>,
@@ -269,7 +290,7 @@ impl<U: PanelUser> ResourceSchema<U> for DeclaredResource<'_, U> {
         table: &'a mut schema::Table,
     ) -> BoxFuture<'a, ()> {
         let filters = &self.parts.facts.relation_filters;
-        if filters.is_empty() {
+        if filters.is_empty() && !self.table().loads_filter_options() {
             return Box::pin(async { Ok(()) });
         }
         offer_related(self.table(), filters, user, related, table)

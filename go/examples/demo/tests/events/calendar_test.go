@@ -93,9 +93,10 @@ func TestTheCalendarShowsTheMonthsPostsAndMeetupsOnTheirDays(t *testing.T) {
 	written(t, client, models.Post{UserID: editor.ID, Title: "A draft", Stage: models.StageDraft})
 	held(t, client, "Rust Hanoi", now)
 
+	// The editor reads the panel in Vietnamese.
 	page := tests.As(t, client, models.RoleEditor).Get("/admin/forge/calendar").AssertOK().
 		AssertInertia("Calendar").
-		AssertProp("title", "Calendar").
+		AssertProp("title", "Lịch").
 		AssertProp("maxContentWidth", "full").
 		AssertProp("props.month", "2030-03")
 	weeks := page.Prop[[][]admin.CalendarDay]("props.weeks")
@@ -210,7 +211,7 @@ func TestTheCalendarHasASidebarItemAtTheEventsDesk(t *testing.T) {
 			continue
 		}
 		last := group.Items[len(group.Items)-1]
-		if last.Label != "Calendar" || last.URL != "/admin/forge/calendar" || last.Icon != schema.IconCalendar {
+		if last.Label != "Lịch" || last.URL != "/admin/forge/calendar" || last.Icon != schema.IconCalendar {
 			t.Errorf("the Events desk ends with %+v", last)
 		}
 		return

@@ -1,6 +1,6 @@
 use darling::FromDeriveInput;
 use proc_macro2::TokenStream;
-use quote::quote;
+use quote::{format_ident, quote};
 use syn::{DeriveInput, Fields, ItemStruct, Type};
 
 const COLUMNS: [&str; 5] = ["id", "user_id", "data", "read_at", "created_at"];
@@ -36,7 +36,48 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
         #mine.filter(#ident::id.eq(::halogen::macro_support::parse_key::<<#ident as ::laravel::model::Model>::Key>(id)?))
     };
 
+    let queued_job = format_ident!("{ident}QueuedRun");
+    let queued_finished = format_ident!("{ident}QueuedRunFinished");
+
     Ok(quote! {
+        impl ::halogen::action::QueuedActions for #ident {
+            type Job = #queued_job;
+            type Finished = #queued_finished;
+        }
+
+        /// A job of a queued action's run: one chunk of its records, or the whole run of an action
+        /// on no record, as its user, whom the queue reads again by their key.
+        #[derive(::core::clone::Clone, ::laravel::queue::Queueable)]
+        pub struct #queued_job {
+            user: #user,
+            run: ::halogen::action::QueuedRun,
+            chunk: u64,
+        }
+
+        // Run once, since a second try would run a chunk's records again.
+        #[::laravel::queue::job(tries = 1, timeout = ::halogen::macro_support::QUEUED_RUN_TIMEOUT)]
+        impl #queued_job {
+            async fn handle(self) -> ::laravel::Result<()> {
+                ::halogen::macro_support::run_chunk(&self.user, &self.run, self.chunk).await
+            }
+        }
+
+        /// The callback of a queued action's batch, which notifies the user who ran the action of
+        /// what it did, once every job has run or the run was cancelled.
+        #[derive(::core::clone::Clone, ::laravel::queue::Queueable)]
+        pub struct #queued_finished {
+            user: #user,
+            run: ::halogen::action::QueuedRun,
+        }
+
+        #[::laravel::queue::callback]
+        impl #queued_finished {
+            async fn finally(self, batch: &::laravel::queue::Batch) -> ::laravel::Result<()> {
+                let notification = ::halogen::macro_support::finish_run(&self.user, &self.run, batch).await?;
+                notification.send_to_database(&self.user).await
+            }
+        }
+
         impl ::halogen::store::DatabaseNotificationStore<#user> for #ident {
             async fn store(
                 user: ::halogen::NotifiableKey,
@@ -46,6 +87,32 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
                 let data = ::laravel::db::Json(notification);
                 ::laravel::model::create!(#ident { user_id, data }).await?;
                 ::core::result::Result::Ok(())
+            }
+
+            async fn queue_run(
+                user: &#user,
+                run: ::halogen::action::QueuedRun,
+            ) -> ::laravel::Result<::laravel::queue::BatchId> {
+                let jobs: ::std::vec::Vec<#queued_job> = (0..run.chunks())
+                    .map(|chunk| #queued_job {
+                        user: ::core::clone::Clone::clone(user),
+                        run: run.chunk(chunk),
+                        chunk,
+                    })
+                    .collect();
+                // A job that fails leaves the others to run: the notification counts its records as not run.
+                let batch = ::laravel::queue::batch(jobs)
+                    .name(run.batch_name())
+                    .allow_failures()
+                    .finally(#queued_finished {
+                        user: ::core::clone::Clone::clone(user),
+                        run: ::core::clone::Clone::clone(&run),
+                    });
+                let batch = match run.queue() {
+                    ::core::option::Option::Some(queue) => batch.on_queue(queue),
+                    ::core::option::Option::None => batch,
+                };
+                ::halogen::macro_support::enqueue(batch).await
             }
 
             async fn unread_count(user: &#user) -> ::laravel::Result<u64> {
@@ -175,6 +242,18 @@ mod tests {
         assert!(
             tokens.contains(":: laravel :: notification :: Receives < :: halogen :: Database > for User"),
             "{tokens}"
+        );
+        assert!(
+            tokens.contains("pub struct DatabaseNotificationQueuedRun { user : User"),
+            "{tokens}"
+        );
+        assert!(
+            tokens.contains("pub struct DatabaseNotificationQueuedRunFinished { user : User"),
+            "{tokens}"
+        );
+        assert!(
+            tokens.contains(":: halogen :: action :: QueuedActions for DatabaseNotification"),
+            "`halogen::testing` finds a run's jobs through it: {tokens}"
         );
     }
 

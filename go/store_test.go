@@ -482,6 +482,9 @@ func TestAStoreResourcesRecordsCarryTheirTitleAndTheirPagesTheirHeadings(t *test
 	panel := halogen.NewPanel("admin", func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }).Renderer(renderer).
 		Resources(clippingResource(store).WithoutCreatePage().RecordActions(action.NewEditAction()).EditHeaderActions().
 			RecordTitleFunc(func(_ context.Context, c *clipping) string { return "Clipping " + c.Name + " of " + c.Note }).
+			PageHeadingFunc(func(context.Context, halogen.RecordLessPage, *staffer) (schema.PageHeading, error) {
+				return schema.PageHeading{Subheading: new("The press cuttings")}, nil
+			}).
 			RecordHeadingFunc(func(_ context.Context, operation schema.Operation, _ *staffer, c *clipping) (schema.PageHeading, error) {
 				if operation == schema.OperationView {
 					return schema.PageHeading{Subheading: new("Seen in " + c.Note), Breadcrumb: new("Seen")}, nil
@@ -491,7 +494,9 @@ func TestAStoreResourcesRecordsCarryTheirTitleAndTheirPagesTheirHeadings(t *test
 	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}})
 	editor := client.ActingAs(&staffer{ID: 1})
 
-	editor.Get("/admin/clippings").AssertOK().AssertProp("records.data.0.$title", "Clipping hanoi.png of Old Quarter")
+	editor.Get("/admin/clippings").AssertOK().
+		AssertProp("records.data.0.$title", "Clipping hanoi.png of Old Quarter").
+		AssertProp("heading.subheading", "The press cuttings")
 	editor.Get("/admin/clippings/hanoi.png/edit").AssertOK().
 		AssertProp("record.$title", "Clipping hanoi.png of Old Quarter").
 		AssertPropMissing("heading")

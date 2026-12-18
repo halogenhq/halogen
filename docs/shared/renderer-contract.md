@@ -86,7 +86,7 @@ The server reads the links to the pages' code from `manifest.json` and writes ea
 |---|---|
 | `<link rel="modulepreload">`, first | The [module of messages](catalog.md#the-catalogs-module) at `panel.catalogUrl` |
 | `<link rel="modulepreload">`, before the bundle's script | Every chunk that the `app.js` entry imports, then the visited page's own chunk and every chunk it imports |
-| `<link rel="prefetch" as="script">`, after it | What the panel's other pages import beyond those, for the browser to fetch when it is idle |
+| `<link rel="prefetch" as="script" crossorigin>`, after it | What the panel's other pages import beyond those, for the browser to fetch when it is idle, in CORS mode, as a module's import is, so that the import reuses it |
 
 The renderer waits for that module before it draws the page, so it loads beside the code.
 
@@ -196,7 +196,7 @@ An unknown component displays a notice in place. A failed custom page displays a
 | Extensions | Framework components and every [custom-element kind](element-contract.md#properties) receive the documented props |
 | Hooks | Every render-hook place, scope and computed-props request is honored |
 | Styling | Core tokens, patterns, fonts and documented CSS hooks remain available |
-| Icons | An icon that a response names shows in the first render, from its drawing. A custom icon's nodes render, and so does any other name of the contract's Lucide release. |
+| Icons | An icon that a response names shows in the first render, from its drawing, an icon set's included. A custom icon that only the browser names renders from its registered nodes, and so does any other name of the contract's Lucide release. |
 | Words | No render shows a key, the first included, and a visit that switches the locale shows no other language's words |
 | Security | Request nonce and authorized record projections are preserved |
 | Accessibility | Named controls, keyboard operation, focus restoration and WCAG checks hold |

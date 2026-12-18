@@ -67,8 +67,8 @@ impl Dashboard for AdminDashboard {
         form.columns(2).components((
             days(),
             Select::relationship(DashboardFilters::category_id, Category::name)
-                .label("Section")
-                .placeholder("Every section")
+                .label(Newsroom::DashboardSection)
+                .placeholder(Newsroom::DashboardEverySection)
                 .visible_for(CategoryPolicy::view_any),
         ))
     }

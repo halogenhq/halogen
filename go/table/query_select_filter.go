@@ -26,12 +26,13 @@ import (
 type QuerySelectFilter struct {
 	filter
 
-	shown    schema.SelectFilter
-	query    *bind.Callback
-	scope    func(ctx context.Context, query rows.Rows, values []string) rows.Rows
-	search   func(ctx context.Context, search string) ([]schema.SelectOption, error)
-	labels   func(ctx context.Context, values []string) ([]schema.SelectOption, error)
-	problems []error
+	shown      schema.SelectFilter
+	optionKeys messages.Labels
+	query      *bind.Callback
+	scope      func(ctx context.Context, query rows.Rows, values []string) rows.Rows
+	search     func(ctx context.Context, search string) ([]schema.SelectOption, error)
+	labels     func(ctx context.Context, values []string) ([]schema.SelectOption, error)
+	problems   []error
 }
 
 // NewQuerySelectFilter returns a filter named name, its key in
@@ -56,16 +57,17 @@ func NewQuerySelectFilter(name string) *QuerySelectFilter {
 }
 
 // QueryFunc sets the filter's query: what narrow returns from the list's
-// query for the user and the chosen values, those that the filter offers in
+// query for the request's context, the user and the chosen values, those
+// that the filter offers in
 // the order they were chosen, one for a filter that isn't Multiple. A value
 // that it doesn't offer, as one that OptionLabelsFunc leaves out, never
 // reaches narrow, and the list ignores a filter that keeps none.
 //
 // The resource checks M and U against its own when the panel registers.
-func (f *QuerySelectFilter) QueryFunc[M any, U any](narrow func(query *model.Builder[M], user *U, values []string) *model.Builder[M]) *QuerySelectFilter {
+func (f *QuerySelectFilter) QueryFunc[M any, U any](narrow func(ctx context.Context, query *model.Builder[M], user *U, values []string) *model.Builder[M]) *QuerySelectFilter {
 	f.query = &bind.Callback{Model: reflect.TypeFor[M](), User: reflect.TypeFor[U]()}
 	f.scope = func(ctx context.Context, query rows.Rows, values []string) rows.Rows {
-		return rows.Of(narrow(rows.Builder[M](query), auth.User[U](ctx), values))
+		return rows.Of(narrow(ctx, rows.Builder[M](query), auth.User[U](ctx), values))
 	}
 
 	return f
@@ -100,19 +102,31 @@ func (f *QuerySelectFilter) OptionLabelsFunc(labels func(ctx context.Context, va
 // Options sets the options, in the order the filter shows them.
 func (f *QuerySelectFilter) Options(options ...schema.SelectOption) *QuerySelectFilter {
 	f.shown.Options = slices.Clone(options)
+	f.optionKeys = nil
 
 	return f
 }
 
 // EnumOptions offers values, such as each constant of an enum type,
 // labelled by their Label method, as a SelectFilter's EnumOptions does.
-func (f *QuerySelectFilter) EnumOptions[E form.Labeled](values ...E) *QuerySelectFilter {
+func (f *QuerySelectFilter) EnumOptions[E form.Labeled[T], T i18n.Words](values ...E) *QuerySelectFilter {
 	options := make([]schema.SelectOption, len(values))
+	var keys messages.Labels
 	for i, value := range values {
-		options[i] = form.Option(fmt.Sprint(value), value.Label())
+		text := fmt.Sprint(value)
+		options[i] = form.Option(text, keys.Add(text, i18n.LabelOf(value.Label())))
 	}
+	f.Options(options...)
+	f.optionKeys = keys
 
-	return f.Options(options...)
+	return f
+}
+
+func (f *QuerySelectFilter) adjustment() bind.TableAdjustment {
+	adjustment := f.filter.adjustment()
+	adjustment.Options = f.optionKeys.Messages()
+
+	return adjustment
 }
 
 // AlwaysVisible shows the filter whatever the user chooses, as a select

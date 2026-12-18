@@ -42,7 +42,11 @@ func Comments() *Resource[models.Comment] {
 		}
 		return &schema.NavigationBadge{Label: strconv.Itoa(n), Color: schema.ColorWarning}, nil
 	}
-	return comments.TenantOwnershipRelationship(func(c *models.Comment) **models.Post { return &c.Post }).
+	return comments.
+		ModelLabel(newsroomCatalog.Label("comments.model")).
+		PluralModelLabel(newsroomCatalog.Label("comments.plural")).
+		NavigationLabel(newsroomCatalog.Label("comments.navigation")).
+		TenantOwnershipRelationship(func(c *models.Comment) **models.Post { return &c.Post }).
 		SoftDeletes(func(c *models.Comment) **time.Time { return &c.DeletedAt }).
 		// Two moderators work the queue at once, and an edit never undoes a colleague's decision.
 		Version(func(c *models.Comment) *int64 { return &c.LockVersion }).
@@ -98,9 +102,9 @@ func Comments() *Resource[models.Comment] {
 				table.NewDateFilter(&c.CreatedAt).Label("Received").Time(),
 				table.NewTrashedFilter().Label("Deleted comments"),
 			).Tabs(
-				table.NewTab("pending").Icon(schema.IconClock).Filter(&c.Status, models.CommentStatusPending).BadgeCount().BadgeColor(schema.ColorWarning),
-				table.NewTab("approved").Icon(schema.IconCheck).Filter(&c.Status, models.CommentStatusApproved),
-				table.NewTab("spam").Icon(schema.IconShieldX).Filter(&c.Status, models.CommentStatusSpam).BadgeCount().BadgeColor(schema.ColorDanger),
+				table.NewTab("pending").Label(newsroomCatalog.Label("comments.tab_pending")).Icon(schema.IconClock).Filter(&c.Status, models.CommentStatusPending).BadgeCount().BadgeColor(schema.ColorWarning),
+				table.NewTab("approved").Label(newsroomCatalog.Label("comments.tab_approved")).Icon(schema.IconCheck).Filter(&c.Status, models.CommentStatusApproved),
+				table.NewTab("spam").Label(newsroomCatalog.Label("comments.tab_spam")).Icon(schema.IconShieldX).Filter(&c.Status, models.CommentStatusSpam).BadgeCount().BadgeColor(schema.ColorDanger),
 			).DefaultSort(&c.CreatedAt, table.SortDirectionDesc).DefaultGroup(table.NewDateGroup(&c.CreatedAt).Label("Received").Descending()).
 				EmptyStateHeading("No comments yet").EmptyStateDescription("Comments show here once a reader writes one.").EmptyStateIcon(schema.IconMessageSquare).
 				LiveOnChannel[events.CommentPosted]("comments.{tenant}").Poll(30 * time.Second).PollingToggle().

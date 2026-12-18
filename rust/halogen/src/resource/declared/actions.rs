@@ -228,7 +228,9 @@ impl<U: PanelUser> ResourceActions<U> for DeclaredResource<'_, U> {
             action.throttle(user, &self.parts.labels.slug).await?;
             let uploads = UploadTarget::ResourceAction(self.slug().to_owned(), action.name().to_owned());
             let result = trace.write(action.run(user, input, Some(&uploads))).await?;
-            ran_on_resource(user, self.slug(), action.name()).await?;
+            if !result.is_pending_queue() {
+                ran_on_resource(user, self.slug(), action.name()).await?;
+            }
             Ok(result)
         })
     }
@@ -331,6 +333,6 @@ impl<U: PanelUser> ResourceActions<U> for DeclaredResource<'_, U> {
     }
 
     fn queue_run<'a>(&'a self, user: &'a U, run: QueuedRun) -> BoxFuture<'a, BatchId> {
-        self.typed.queue_run(self, user, run)
+        Box::pin(crate::action::queued::queue(user, run, &self.parts.toolbar_actions))
     }
 }

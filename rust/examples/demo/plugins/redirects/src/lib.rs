@@ -52,7 +52,7 @@ use serde_json::Value;
 
 pub use self::broken_links::{BrokenLinksNotice, BrokenLinksNoticeProps, broken_links, download};
 pub use self::model::{Redirect, RedirectFactory, RedirectPolicy, RedirectStatus};
-pub use self::page::{CheckLink, CheckLinkInput, CheckLinkPage, LinksOverview, path_of};
+pub use self::page::{CheckLinkPage, LinksOverview, path_of};
 pub use self::resource::RedirectResource;
 
 /// What the plugin needs from the application's user: who keeps the website's links and who reads
@@ -201,7 +201,8 @@ where
                 additions.add_column(
                     PanelColumn::new("post", post_titles::<U, R>)
                         .label("Post")
-                        .placeholder("Added by an editor"),
+                        .placeholder("Added by an editor")
+                        .toggled_hidden_by_default(),
                 )
             })
             .page_with::<CheckLinkPage<U>>(move |page| page.placement(&placement))

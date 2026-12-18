@@ -11,7 +11,7 @@ use super::definition::{ActionDefinition, ActionSpec, Authorization, Denied, Fil
 use super::impersonate::ImpersonateAction;
 use super::modal::RecordModal;
 use super::queued::assert_queueable;
-use super::result::{ActionResult, is_downloading};
+use super::result::{ActionResult, PendingQueue, is_downloading};
 #[cfg(feature = "dev-mcp")]
 use super::run::declared_input;
 use super::run::{
@@ -50,6 +50,7 @@ pub struct RecordAction<U> {
     pub(super) requires_version: bool,
     undoable: bool,
     queued: bool,
+    run: super::queued::RunOptions,
     without_database_transactions: bool,
     destructive: bool,
     write: Option<ReplacedWrite<U>>,
@@ -214,6 +215,7 @@ impl<U: Send + Sync + 'static> RecordAction<U> {
             requires_version: definition.requires_version,
             undoable: definition.undoable,
             queued: definition.queued,
+            run: definition.run.clone(),
             without_database_transactions: definition.without_database_transactions,
             destructive: definition.destructive,
             write,
@@ -253,6 +255,7 @@ impl<U: Send + Sync + 'static> RecordAction<U> {
             requires_version: false,
             undoable: false,
             queued: false,
+            run: super::queued::RunOptions::default(),
             without_database_transactions: false,
             destructive: false,
             write: None,
@@ -539,7 +542,11 @@ impl<U: Send + Sync + 'static> RecordAction<U> {
             let pending = if downloads {
                 ActionResult::pending_download(input)
             } else {
-                ActionResult::pending_queue(input, self.label_text())
+                ActionResult::pending_queue(PendingQueue {
+                    input,
+                    label: self.label_text(),
+                    options: self.run.clone(),
+                })
             };
             return Ok((pending, StoredFiles::default()));
         }

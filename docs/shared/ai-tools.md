@@ -201,7 +201,7 @@ Over MCP, other failures come before any tool runs:
 
 ## See also
 
-- How-to | [Choose what each resource opens to AI](../rust/integrations/resource-access.md)
-- How-to | [Serve an MCP server](../rust/integrations/mcp-server.md)
-- How-to | [Add the in-panel assistant](../rust/integrations/assistant.md)
-- Explanation | [One panel, three interfaces](../rust/concepts/three-doors.md)
+- How-to: [Choose what each resource opens to AI](../rust/integrations/resource-access.md)
+- How-to: [Serve an MCP server](../rust/integrations/mcp-server.md)
+- How-to: [Add the in-panel assistant](../rust/integrations/assistant.md)
+- Explanation: [One panel, three interfaces](../rust/concepts/three-doors.md)

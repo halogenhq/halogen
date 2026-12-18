@@ -508,6 +508,47 @@ impl TableSpec {
         }
     }
 
+    /// Whether a column that the table shows is [`translatable`](super::TextColumn::translatable).
+    pub fn has_translatable_columns(&self) -> bool {
+        self.iter_columns().any(Column::is_translatable)
+    }
+
+    // Whether the user sees them or not.
+    pub(crate) fn translatable_column_names(&self) -> impl Iterator<Item = &'static str> {
+        self.columns
+            .iter()
+            .map(|column| column.column())
+            .filter(|column| column.is_translatable())
+            .map(Column::name)
+    }
+
+    /// Whether the shown column `name` is [`translatable`](super::TextColumn::translatable), so that
+    /// a sort and a search read it in the request's content locale.
+    pub fn is_translatable(&self, name: &str) -> bool {
+        self.iter_columns()
+            .any(|column| column.is_translatable() && column.name() == name)
+    }
+
+    /// Puts in each row of `records`, the list's paginator, the value of each translatable column in
+    /// the request's content locale, as the panel's translation driver reads it with its fallback,
+    /// and under [`RECORD_LOCALES`](schema::RECORD_LOCALES) the locale that gave each value that
+    /// came from the fallback.
+    pub async fn translate_values(&self, records: &mut Value) {
+        let names: Vec<&str> = self
+            .iter_columns()
+            .filter(|column| column.is_translatable())
+            .map(Column::name)
+            .collect();
+        let rows = records
+            .get_mut("data")
+            .and_then(Value::as_array_mut)
+            .into_iter()
+            .flatten();
+        for row in rows.filter_map(Value::as_object_mut) {
+            crate::form::translatable::translate_shown(row, &names).await;
+        }
+    }
+
     /// The drawings of the icons that the closures of the columns and of the record actions give the
     /// page's records: `records` is the list's paginator, of which only the cells of those columns are
     /// read, and `record_actions` what each action is on each record.
@@ -546,17 +587,9 @@ impl TableSpec {
         let mut constraints: Vec<Constraint> = lens
             .map(|(name, query)| Constraint::Query(query.bind(name, Argument::None)))
             .collect();
-        let mut set: Vec<&str> = Vec::new();
         for (name, value) in values {
-            let (name, value) = (name.as_ref(), value.borrow());
-            if let Some(filter) = self.filter_named(name) {
-                set.push(filter.filter().name());
-                constraints.extend(filter.constraint(value).or_else(|| filter.blank_constraint()));
-            }
-        }
-        for filter in self.shown_filters() {
-            if !set.contains(&filter.filter().name()) {
-                constraints.extend(filter.blank_constraint());
+            if let Some(filter) = self.filter_named(name.as_ref()) {
+                constraints.extend(filter.constraint(value.borrow()));
             }
         }
         let tab = tab.and_then(|name| self.tab_named(name)).or_else(|| self.open_tab());
@@ -623,6 +656,16 @@ impl TableSpec {
     /// Why the table's closures can't run for the panel's user `U`, for `owner`'s boot check: a
     /// filter's, a tab's, the search's or the lens's closure that takes a user of another type.
     pub fn callback_problems<U: 'static>(&self, owner: &str) -> Vec<String> {
+        let options = self.filters.iter().filter_map(|filter| {
+            let (user, user_type) = filter.options_user()?;
+            (user != std::any::TypeId::of::<U>()).then(|| {
+                format!(
+                    "{owner}'s `{}` filter's `options_with` takes a `{user_type}`, but the panel's user is a `{}`",
+                    filter.filter().name(),
+                    std::any::type_name::<U>()
+                )
+            })
+        });
         let filters = self.filters.iter().filter_map(|filter| {
             let closure = filter.filter().closure()?;
             closure.user_problem::<U>(&format!("{owner}'s `{}` filter's `query_with`", filter.filter().name()))
@@ -639,7 +682,7 @@ impl TableSpec {
             .lens_query
             .as_ref()
             .and_then(|(_, closure)| closure.user_problem::<U>(&format!("{owner}'s `query_with`")));
-        filters.chain(tabs).chain(search).chain(lens).collect()
+        options.chain(filters).chain(tabs).chain(search).chain(lens).collect()
     }
 
     // A custom filter's value goes when its input refuses it, and a filter whose options the server finds keeps
@@ -715,6 +758,34 @@ impl TableSpec {
                 (!indicators.is_empty()).then(|| (name.to_owned(), indicators))
             })
             .collect()
+    }
+
+    /// Whether a filter of the table reads its options as each visit of the list asks, with
+    /// [`options_with`](super::SelectFilter::options_with).
+    pub fn loads_filter_options(&self) -> bool {
+        self.filters.iter().any(|filter| filter.options_user().is_some())
+    }
+
+    /// Gives each filter of `schema`, this table's schema, that reads its options with
+    /// [`options_with`](super::SelectFilter::options_with), the options of `user` as its `options`,
+    /// labels keyed by value.
+    pub(crate) async fn fill_loaded_options(
+        &self,
+        schema: &mut schema::Table,
+        user: ErasedUser<'_>,
+    ) -> laravel::Result<()> {
+        for (filter, filter_schema) in self.shown_filters().zip(&mut schema.filters) {
+            let Some(load) = filter.load_options(user) else {
+                continue;
+            };
+            let labels: Map<String, Value> = load
+                .await?
+                .into_iter()
+                .map(|option| (option.value, Value::String(option.label)))
+                .collect();
+            filter_schema.props.insert("options".into(), Value::Object(labels));
+        }
+        Ok(())
     }
 
     /// Whether a relationship filter of the relation `relation` loads its options with the page: one
@@ -826,8 +897,10 @@ impl TableQuery {
     /// - on the table's default tab, or else its first, when it names none of its tabs;
     /// - filtered by the filters' defaults when the query string sets none of the table's filters,
     ///   as when the list first opens. A list whose filters the user cleared sends an empty
-    ///   `filter[]`, which sets none.
+    ///   `filter[]`, which sets none;
+    /// - in the request's content locale, for a table with translatable columns.
     pub fn apply_defaults(mut self, table: &schema::Table, query_string: &str) -> Self {
+        self.locale = table.locales.as_ref().and_then(|_| crate::form::translatable::shown());
         let by_relevance = table.search_mode.orders_by_relevance()
             && self.search.as_deref().is_some_and(|search| !search.trim().is_empty());
         if self.sort.is_empty() && !by_relevance {

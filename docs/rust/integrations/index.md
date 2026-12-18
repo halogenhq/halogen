@@ -56,7 +56,7 @@ Read [One panel, three interfaces](../concepts/three-doors.md) for the boundary,
 
 ## See also
 
-- How-to | [Connect a client](../../shared/connect-clients.md)
-- Testing | [Test the MCP server](../testing/mcp.md)
-- Testing | [Test the HTTP API](../testing/http-api.md)
-- Testing | [Test the assistant](../testing/assistant.md)
+- How-to: [Connect a client](../../shared/connect-clients.md)
+- Testing: [Test the MCP server](../testing/mcp.md)
+- Testing: [Test the HTTP API](../testing/http-api.md)
+- Testing: [Test the assistant](../testing/assistant.md)

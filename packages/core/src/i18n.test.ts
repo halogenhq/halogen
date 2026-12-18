@@ -29,9 +29,9 @@ describe('translator', () => {
     });
 
     it("picks a plural message's form by the count's category in the locale", () => {
-        expect(t('table.pagination.results', { count: 1 })).toBe('Showing 1 result');
-        expect(t('table.pagination.results', { count: 3 })).toBe('Showing 3 results');
-        expect(t('table.pagination.range', { from: 1, to: 1, count: 1 })).toBe('Showing 1 to 1 of 1 result');
+        expect(t('activity.batch', { label: 'Published', count: 1 })).toBe('Published on 1 record');
+        expect(t('activity.batch', { label: 'Published', count: 3 })).toBe('Published on 3 records');
+        expect(t('table.pagination.range', { from: 1, to: 1, count: 1 })).toBe('1 to 1 of 1');
     });
 
     it("falls back to the plural's other form, and to the key", () => {

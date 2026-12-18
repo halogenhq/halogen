@@ -211,7 +211,9 @@ impl<P: PanelPage> PageActions<P> {
             action.throttle(user, &format!("page:{}", P::SLUG)).await?;
             let uploads = UploadTarget::PageAction(path.to_owned(), name.to_owned());
             let result = action.run(user, input, Some(&uploads)).await?;
-            ran_on_page(user, path, action.name()).await?;
+            if !result.is_pending_queue() {
+                ran_on_page(user, path, action.name()).await?;
+            }
             Ok(result)
         };
         crate::page::transaction(transactions && !action.leaves_transactions(), Box::pin(run)).await

@@ -65,6 +65,9 @@ func Posts(comments *Resource[models.Comment]) *Resource[models.Post] {
 	posts := panels.NewResource[models.Post]()
 
 	return posts.
+		ModelLabel(newsroomCatalog.Label("posts.model")).
+		PluralModelLabel(newsroomCatalog.Label("posts.plural")).
+		NavigationLabel(newsroomCatalog.Label("posts.navigation")).
 		TenantOwnershipRelationship(func(p *models.Post) *int64 { return &p.PublicationID }).
 		// The list's many columns and the form's two use the whole window.
 		MaxContentWidth(schema.WidthFull).
@@ -265,27 +268,27 @@ func Posts(comments *Resource[models.Comment]) *Resource[models.Post] {
 		Infolist(postInfolist).
 		Table(func(p *models.Post) *table.Table {
 			return table.New(
-				table.NewTextColumn(&p.ID).Label("ID").Sortable().Toggleable(),
+				table.NewTextColumn(&p.ID).Label("ID").Sortable().ToggleableHiddenByDefault(),
 				table.NewTextColumn(&p.Title).Description(&p.Excerpt).Weight(schema.FontWeightSemibold).IconFunc(pinned).Sortable().Searchable().CardTitle(),
-				table.NewTextColumn(&p.Slug).FontFamily(schema.FontFamilyMono).Size(schema.TextSizeXS).Toggleable(),
+				table.NewTextColumn(&p.Slug).FontFamily(schema.FontFamilyMono).Size(schema.TextSizeXS).ToggleableHiddenByDefault(),
 				table.NewTextColumn(&p.Stage).Badge().Labels(stageLabels()...).Colors(stageValueColors()...).Toggleable().CardBadge(),
 				table.NewRelationshipTextColumn(&p.User, "name").Label("Author").URLToRelated().Sortable().Searchable().CardMeta(),
 				table.NewSelectColumn(&p.CategoryID).Relationship(&p.Category, "name").Label("Category").Placeholder("Uncategorized").SearchableOptions().VisibleFor(policies.ViewAnyCategories),
 			).ColumnGroup(table.NewColumnGroup("Publishing",
 				table.NewIconColumn(&p.Published).Boolean().Alignment(schema.AlignmentCenter),
 				table.NewTextColumn(&p.PublishedAt).DateTime().SinceTooltip().Sortable().CardMeta(),
-				table.NewTextColumn(&p.ExpiresOn).Date().Toggleable(),
-				table.NewToggleColumn(&p.Featured).OnIcon(schema.IconPin).OffIcon(schema.IconPinOff).VisibleFor(policies.FeaturePosts),
+				table.NewTextColumn(&p.ExpiresOn).Date().ToggleableHiddenByDefault(),
+				table.NewToggleColumn(&p.Featured).OnIcon(schema.IconPin).OffIcon(schema.IconPinOff).VisibleFor(policies.FeaturePosts).ToggleableHiddenByDefault(),
 			)).Columns(
 				table.NewTextInputColumn(&p.ReadingTime).Suffix("min").VisibleFrom(schema.ContainerSize3XL).ToggleableHiddenByDefault(),
 				table.NewTextColumn(&p.SubmittedAt).Label("Submitted").Since().Sortable().ToggleableHiddenByDefault(),
-				table.NewTextColumn(&p.Fee).Money("VND").Default(0).Summarize(table.NewSum().Label("Fees")).VisibleFor(policies.ViewFee),
+				table.NewTextColumn(&p.Fee).Money("VND").Default(0).Summarize(table.NewSum().Label("Fees")).VisibleFor(policies.ViewFee).ToggleableHiddenByDefault(),
 				table.NewCountTextColumn(&p.Comments).Label("Comments").Numeric(0),
 				// A post that draws abuse closes its comments from the list.
-				table.NewCheckboxColumn(&p.CommentsEnabled).Label("Comments open"),
+				table.NewCheckboxColumn(&p.CommentsEnabled).Label("Comments open").ToggleableHiddenByDefault(),
 				// Covers are landscape, as the website crops them.
-				table.NewImageColumn(&p.Cover).Alt("Cover").Disk("local").ImageWidth(48).ImageHeight(32),
-				table.NewTextColumn(&p.CreatedAt).DateTime().Label("Created").Sortable().Toggleable(),
+				table.NewImageColumn(&p.Cover).Alt("Cover").Disk("local").ImageWidth(48).ImageHeight(32).ToggleableHiddenByDefault(),
+				table.NewTextColumn(&p.CreatedAt).DateTime().Label("Created").Sortable().ToggleableHiddenByDefault(),
 			).Filters(
 				table.NewTernaryFilter(&p.Published),
 				table.NewTernaryFilter(&p.Cover).Label("Cover").Placeholder("With or without a cover").
@@ -322,15 +325,15 @@ func Posts(comments *Resource[models.Comment]) *Resource[models.Post] {
 					QueryFunc(readingTime).
 					IndicatorsFunc(readingTimeChips),
 			).Tabs(
-				table.NewTab("all").Icon(schema.IconList),
+				table.NewTab("all").Label(newsroomCatalog.Label("posts.tab_all")).Icon(schema.IconList),
 				// The editors' queue: posts in review that no editor took on
 				// yet.
-				table.NewTab("needs_review").Label("No reviewer").Icon(schema.IconScanEye).
+				table.NewTab("needs_review").Label(newsroomCatalog.Label("posts.tab_needs_review")).Icon(schema.IconScanEye).
 					Filter(&p.Stage, models.StageInReview).
 					Constraint(&p.ReviewerID, table.IsNull()).
 					BadgeCount().
 					BadgeColor(schema.ColorWarning),
-				table.NewTab("scheduled").Icon(schema.IconClock).QueryFunc(scheduled).BadgeCount(),
+				table.NewTab("scheduled").Label(newsroomCatalog.Label("posts.tab_scheduled")).Icon(schema.IconClock).QueryFunc(scheduled).BadgeCount(),
 			).
 				// The editors' weekly plan: every stage's posts together, in
 				// the workflow's order, or every section's, when the desk plans
@@ -343,8 +346,11 @@ func Posts(comments *Resource[models.Comment]) *Resource[models.Post] {
 					table.NewSort(&p.Stage, table.SortDirectionAsc),
 					table.NewSort(&p.PublishedAt, table.SortDirectionDesc),
 				).
-				SearchPlaceholder("Search text, author, slug or ID").
-				Searchable(&p.ID, &p.Slug, &p.Excerpt, &p.Content).
+				// An editor finds a post by a phrase of its text, its writer,
+				// its URL or its ID, the most relevant first, or by the subject
+				// of a newsletter issue that led with it.
+				SearchPlaceholder(newsroomCatalog.Label("posts.search")).
+				Searchable(&p.ID, &p.Slug, &p.Excerpt, &p.Content, table.NewRelatedSearch(&p.Issues, "subject")).
 				SearchMode(schema.SearchModeFullText).
 				SearchLanguage("english_unaccent").
 				SearchVector().
@@ -559,7 +565,7 @@ func (Publish) Definition(d *action.Definition[models.Post, PublishInput]) *acti
 				form.NewDateTimePicker(&in.PublishedAt).
 					Label("Publish at").
 					MinDate(date.Date{Year: 2019, Month: time.April, Day: 1}).
-					HelperText("Leave it empty to publish now."),
+					HelperText("The date readers see, now if empty. To publish later, choose Schedule instead."),
 			}
 		}).
 		VisibleFunc(func(post *models.Post) bool { return !post.Published }).
@@ -910,7 +916,7 @@ type feedArticle struct {
 
 // Definition asks the editor to confirm, and says what the sync does.
 func (SyncPartnerFeed) Definition(d *action.Definition[struct{}, struct{}]) *action.Definition[struct{}, struct{}] {
-	return d.Label("Sync partner feed").
+	return d.Label(newsroomCatalog.Label("posts.sync_feed")).
 		RequiresConfirmation().
 		ModalDescription("New articles become drafts, and those already filed take the feed's title and teaser.")
 }

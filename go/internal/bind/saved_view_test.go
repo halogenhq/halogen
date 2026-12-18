@@ -23,8 +23,22 @@ func viewedTable() *Table {
 func TestAViewsQueryWritesBackAsTheListReadsItWithoutItsPage(t *testing.T) {
 	raw := "search=rust&sort=-title&group=stage&per_page=50&tab=spam&filter[status][]=draft&filter[mine]=1&page=3"
 	want := "search=rust&sort=-title&group=stage&per_page=50&tab=spam&filter%5Bmine%5D=1&filter%5Bstatus%5D%5B%5D=draft"
-	if got := ViewQuery(raw, viewedTable()); got != want {
+	if got := ViewQuery(raw, viewedTable(), nil); got != want {
 		t.Fatalf("ViewQuery(%q) = %q, want %q", raw, got, want)
+	}
+}
+
+func TestAViewKeepsTheContentLocaleThatTheListWasAskedFor(t *testing.T) {
+	table := viewedTable()
+	table.Translatable = []string{"summary"}
+	locales := []string{"en", "vi"}
+	for raw, want := range map[string]string{"locale=VI": "locale=vi", "locale=fr": "", "": ""} {
+		if got := ViewQuery(raw, table, locales); got != want {
+			t.Errorf("ViewQuery(%q) = %q, want %q", raw, got, want)
+		}
+	}
+	if got := ViewQuery("locale=vi", viewedTable(), locales); got != "" {
+		t.Errorf("a table without translatable columns keeps %q", got)
 	}
 }
 
@@ -35,7 +49,7 @@ func TestWhatTheTableDroppedStaysDroppedAndWhatTheViewChoseStaysChosen(t *testin
 		"sort=gone&group=gone&page=2":    "",
 		"":                               "",
 	} {
-		if got := ViewQuery(raw, viewedTable()); got != want {
+		if got := ViewQuery(raw, viewedTable(), nil); got != want {
 			t.Errorf("ViewQuery(%q) = %q, want %q", raw, got, want)
 		}
 	}
@@ -69,7 +83,7 @@ func TestSavedViewKeepsOnlyOfferedSelectOptions(t *testing.T) {
 		"filter[status]=unknown":                          "filter%5B%5D=",
 		"filter[status][]=draft&filter[status][]=unknown": "filter%5Bstatus%5D%5B%5D=draft",
 	} {
-		if got := ViewQuery(raw, table); got != want {
+		if got := ViewQuery(raw, table, nil); got != want {
 			t.Errorf("ViewQuery(%q) = %q, want %q", raw, got, want)
 		}
 	}

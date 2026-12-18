@@ -50,19 +50,22 @@ describe('DateFilter', () => {
 
     it('names each end where it shows, and opens the calendar from either end (UX-018)', async () => {
         render(<Filtered filter={received} control={DateFilter} />);
+        // A visible label names each end, as a form's From and To are, rather than a placeholder that typing hides.
         for (const label of ['From', 'Until']) {
-            expect(screen.getByRole('textbox', { name: label }).getAttribute('placeholder')).toBe(label);
+            const input = screen.getByRole<HTMLInputElement>('textbox', { name: label });
+            expect(input.getAttribute('placeholder')).toBeNull();
+            expect(input.labels?.[0]?.textContent).toBe(label);
         }
         fireEvent.click(screen.getByRole('button', { name: 'Choose a date for Until' }));
         expect(await screen.findByRole('grid')).toBeTruthy();
-        expect(screen.getByRole('button', { name: 'Choose a date for Received' })).toBeTruthy();
+        expect(screen.getByRole('button', { name: 'Choose a date for From' })).toBeTruthy();
     });
 
     it('marks the preset that holds the range as UI SDK writes it (U1)', async () => {
         render(<Filtered filter={{ ...received, time: false }} control={DateFilter} />);
-        fireEvent.click(screen.getByRole('button', { name: 'Choose a date for Received' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Choose a date for From' }));
         fireEvent.click(await screen.findByRole('button', { name: 'Today' }));
-        fireEvent.click(screen.getByRole('button', { name: 'Choose a date for Received' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Choose a date for From' }));
         const today = await screen.findByRole('button', { name: 'Today' });
         expect(today.getAttribute('data-selected')).toBe('');
         expect(today.className).toMatch(/(^|\s)data-\[selected\]:bg-inset(\s|$)/);

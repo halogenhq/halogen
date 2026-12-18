@@ -195,6 +195,18 @@ the action `receive-stock` can't check that `sku` is unique: an action's input h
 
 Replace `unique()` with `unique_in(Product::sku)`, which names the table and the column that the rule checks. On a record page, the rule ignores the page's record when it is a record of that column's model.
 
+### A page's version beside a field named version
+
+```text
+SettingsPage has a `version`, which its form sends under the name of its field `version`: rename the field
+```
+
+A schema page with a `version`, its own or its store's, sends it under the name `version`, where a field of that name would overwrite it. Bind the field to another name, such as `release`. The attribute refuses a `version` on a page without a `submit`, which would check no save:
+
+```text
+a page's `version` checks its saves, and it has no `submit` to save: add `submit`, or remove `version`
+```
+
 ### A relationship whose model is unknown
 
 ```text
@@ -225,7 +237,7 @@ Remove `create_option_form`, `create_option_form_with` and `edit_option_form` fr
 ProductResource's record page `actions` takes the path of one of the record's own routes: give it another slug
 ```
 
-A record's own routes take `edit`, `action-modal`, `expansion`, `record-view`, `columns`, `fields`, `actions`, `relations`, `discussion`, `access-tokens` and `ai-clients` under its key. Give the page another slug, such as `stock`.
+A record's own routes take `create`, `edit`, `action-modal`, `expansion`, `record-view`, `columns`, `fields`, `actions`, `action-downloads`, `relations`, `discussion`, `access-tokens` and `ai-clients` under its key. Give the page another slug, such as `stock`.
 
 ### A record page's form that sends no state
 
@@ -471,7 +483,7 @@ Choose a billing slug that no resource or page takes.
 OrderItemResource's slug `create` is one of its parent record's own routes: give it another
 ```
 
-Choose a slug outside the parent record's own routes, such as `items`: `create`, `edit`, `action-modal`, `expansion`, `record-view`, `columns`, `fields`, `actions`, `relations`, `discussion`, `access-tokens` and `ai-clients`.
+Choose a slug outside the parent record's own routes, such as `items`: `create`, `edit`, `action-modal`, `expansion`, `record-view`, `columns`, `fields`, `actions`, `action-downloads`, `relations`, `discussion`, `access-tokens` and `ai-clients`.
 
 ### A nested resource under a nested resource
 

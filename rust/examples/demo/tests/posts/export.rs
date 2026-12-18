@@ -105,7 +105,8 @@ async fn ten_thousand_posts_stream_in_the_scope_search_and_filters_of_the_list(
             .tenant(&forge)
             .search("zyzzyva")
             .sort(Post::stage, SortDirection::Asc)
-            .export::<PostResource>()
+            // The list hides the ID at first, so the export's dialog checks it.
+            .export_with::<PostResource>(ExportChoice::new().columns(["id"]))
             .acting_as_past_challenge(&ann)
             .follow_redirects()
             .await
@@ -157,7 +158,11 @@ async fn an_export_pages_through_ties_and_drafts_in_the_lists_order(app: Applica
     // One query reads the keys in the list's order, and the pages load by key.
     let sorts = Queries::matching(|sql| names(sql, "posts") && sql.contains("order by"));
     let export = async |list: TestPanel<'_, User, Of<Post>>| -> laravel::Result<Vec<String>> {
-        Ok(column(&list.export_rows::<PostResource>(&editor).await?, "ID"))
+        let ids = ExportChoice::new().columns(["id"]);
+        Ok(column(
+            &list.export_rows_with::<PostResource>(&editor, ids).await?,
+            "ID",
+        ))
     };
     let ids = |posts: Vec<&Post>| -> Vec<String> { posts.iter().map(|post| post.id.to_string()).collect() };
 
@@ -216,48 +221,32 @@ async fn an_export_writes_the_columns_that_the_user_sees_as_the_list_shows_them(
             .assert_ok()
             .text(),
     );
+    // The columns that the list shows before the user picks others, then the export's own.
     assert_eq!(
         editors[0],
         [
-            "ID",
             "Title",
-            "Slug",
             "Stage",
             "Author",
             "Category",
             "Published",
             "Published at",
-            "Expires on",
-            "Featured",
             "Comments",
-            "Comments open",
-            "Created",
             "Original URL",
             "Tags",
         ]
     );
     let row = &editors[1];
-    assert_eq!(
-        row[..7],
-        [
-            &syndicated.id.to_string(),
-            "Rust, again",
-            "rust-again",
-            "In review",
-            "Ann Writer",
-            "",
-            "false"
-        ]
-    );
-    assert_eq!(row[10], "2");
-    assert_eq!(row[13], "https://elsewhere.example/rust");
+    assert_eq!(row[..5], ["Rust, again", "In review", "Ann Writer", "", "false"]);
+    assert_eq!(row[6], "2");
+    assert_eq!(row[7], "https://elsewhere.example/rust");
 
-    // Only admins see pay, in the list and in its export. The amount stays a number, and the header
-    // names its currency.
+    // Only admins see pay, in the list and in its export, once they check the fee that the list hides
+    // at first. The amount stays a number, and the header names its currency.
     let admins = rows(
         &app.halogen()
             .tenant(&forge)
-            .export::<PostResource>()
+            .export_with::<PostResource>(ExportChoice::new().columns(["title", "fee"]))
             .acting_as_past_challenge(&admin)
             .follow_redirects()
             .await
@@ -276,12 +265,12 @@ async fn a_vietnamese_admins_export_keeps_the_fee_a_number(app: Application) -> 
         .recycle(&forge)
         .await?;
 
-    // The list writes the fee as "2.500.000 ₫" for Minh, and the file as the number, which a
-    // spreadsheet shows in its own locale.
+    // The list writes the fee as "2.500.000 ₫" for Minh, once he shows it, and the file as the number,
+    // which a spreadsheet shows in its own locale.
     let file = rows(
         &app.halogen()
             .tenant(&forge)
-            .export::<PostResource>()
+            .export_with::<PostResource>(ExportChoice::new().columns(["fee"]))
             .acting_as_past_challenge(&minh)
             .follow_redirects()
             .await

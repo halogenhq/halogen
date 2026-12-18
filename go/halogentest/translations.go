@@ -82,3 +82,8 @@ func (f *FakeTranslations) ForgetTranslation(_ context.Context, translations map
 
 	return nil
 }
+
+// FallbackLocale returns the Fallback locale, or "" without one.
+func (f *FakeTranslations) FallbackLocale() string {
+	return f.fallback
+}

@@ -1,6 +1,6 @@
 ---
 title: Test server extensions and stores
-description: Check plugins in any panel, test a plugin module without an application, and check component props, record stores and renderers.
+description: Check plugins in any panel, test a plugin module without an application, and check component props, record stores, renderers, themes and icon sets.
 type: how-to
 related:
   - testing/index
@@ -11,7 +11,7 @@ prerequisites:
   - testing/set-up
 ---
 
-Start with the contract your extension implements. A plain Go test checks a plugin in a panel, a record store or a renderer's bundle. Use Shop's [`tests.New`](set-up.md) for routes, services and stored records. The checks, such as `AssertPluginConforms`, are in [`halogentest`](https://pkg.go.dev/halogenhq.dev/halogen/halogentest).
+Start with the contract your extension implements. A plain Go test checks a plugin in a panel, a record store, a renderer's bundle, a theme or an icon set. Use Shop's [`tests.New`](set-up.md) for routes, services and stored records. The checks, such as `AssertPluginConforms`, are in [`halogentest`](https://pkg.go.dev/halogenhq.dev/halogen/halogentest).
 
 ## Check a plugin
 
@@ -44,6 +44,8 @@ A plugin in a module of its own, as `make:halogen-plugin --module` writes it, is
 The first test checks that a user of the test's type opens the panel's home. To check the plugin's output, assert its props on the response. `ActingAs` sends each request as the user you pass, so the user type needs no table.
 
 A plugin module imports no database driver, so the options list the drivers that its tests run on. `laraveltest.Env` sets `DATABASE_URL` to SQLite in memory unless the environment names another database. `RefreshDatabase` gives each test a database of its own. The panel's `Register` runs the plugin's `Install`, which adds the banner's migrations and reads its message. Pass `laraveltest.Env` with the plugin's variables to exercise its settings, as the second test does.
+
+A panel with a queued action shows database notifications. Give the test's panel the test kit's own with `DatabaseNotifications(halogentest.FixtureNotifications())`, which keeps any user's by their key, and list `halogentest.FixtureMigrations` in `laravel.Options.Migrations`, which create their table. A queued run's job reads its user again by the user's `ID`, so a test of the run itself declares that field on its user type.
 
 Keep the module's tests on fixtures of their own, since the module imports no application. The CI that the generator writes runs `go test ./...` in the module's `go` directory on SQLite and PostgreSQL. With `--migration`, it runs them on MySQL and MariaDB too. To test the plugin inside an application, use that application's own `tests.New`. [Package and publish a plugin](../plugins/publish.md#test-the-crate) covers the module's layout and its CI.
 
@@ -78,6 +80,8 @@ Import the renderer's package and call the assertion in a plain test.
 The check covers the renderer's ID, its schema version, the bundle's files, the Vite manifest, the shared modules' entries, each page's chunk, the generator stubs and the stylesheet's path in its npm package. It reads the bundle that the package embeds, never the npm package.
 
 For a theme, [`halogentest.AssertThemeConforms(t, theme, renderer)`](../extending/themes.md#check-the-theme) checks that its files load under the default Content Security Policy. The stylesheet may set only the tokens and select only the hooks of the [theme contract's version](../../shared/themes.md#the-contracts-version) that the theme targets. Contrast is checked in each mode and density, outside media queries.
+
+For an [icon set](../panels/icons.md#icon-sets), [`halogentest.AssertIconSetConforms(t, set)`](https://pkg.go.dev/halogenhq.dev/halogen/halogentest#AssertIconSetConforms) checks the rules that the panel's `Register` checks: an ID in kebab case, each name under it, each drawing of SVG's basic shapes with their geometry and paint attributes, and a drawing for each custom icon that the set gives an alias. It also asks for a custom icon of the set's own for every `IconAlias`, which a published set gives, and names each alias that keeps the renderer's icon.
 
 Use [frontend conformance tests](../../shared/frontend-conformance.md) for rendering, custom elements and accessibility.
 

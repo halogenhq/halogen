@@ -1160,6 +1160,11 @@ pub struct TableQuery {
     pub filters: BTreeMap<String, FilterValue>,
     /// The open [`Tab`](crate::table::Tab), `?tab=..`.
     pub tab: Option<String>,
+    /// The content locale that the table's translatable columns show: the page's `?locale=..`, which
+    /// every table and infolist of the page shares, as [`apply_defaults`](Self::apply_defaults) reads
+    /// it for a table with translatable columns.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub locale: Option<String>,
 }
 
 impl TableQuery {

@@ -20,13 +20,14 @@ import {
 } from '@ui-sdk/react/date-picker';
 import { TimeInput } from '@ui-sdk/react/time-input';
 import { CalendarIcon } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 import { controlState } from '@/components/fields/control-state';
 import { POPUP } from '@/components/fields/date-time-picker';
 import type { FilterProps } from '@/components/filters/filter-select';
 import { Button } from '@/components/ui/button';
 import { CalendarMonths } from '@/components/patterns/calendar-months';
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '@/components/ui/input-group';
+import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/cn';
 import { useFormattingLocale, useTimeZone } from '@/lib/format';
 import { useTranslator } from '@/lib/i18n';
@@ -48,6 +49,7 @@ export function DateFilter({ filter, value, onChange, labelId }: FilterProps<Fil
     const locale = useFormattingLocale();
     const controller = useMemo(() => createDatePickerController(), []);
     const [row, setRow] = useState<HTMLElement | null>(null);
+    const id = useId();
     const today = todayIn(timeZone);
     const [from, until] = dateRange(value).map(splitEnd);
     const range = from.date && until.date ? ([from.date, until.date] as [string, string]) : null;
@@ -88,58 +90,59 @@ export function DateFilter({ filter, value, onChange, labelId }: FilterProps<Fil
                     aria-labelledby={labelId}
                     className={cn(
                         'flex flex-col gap-2',
-                        hasTime
-                            ? '@lg/date-filter:flex-row @lg/date-filter:items-center'
-                            : '@2xs/date-filter:flex-row @2xs/date-filter:items-center',
+                        hasTime ? '@lg/date-filter:flex-row' : '@3xs/date-filter:flex-row',
                     )}
                 >
                     {ends.map(({ end, isEnd, label, timeLabel }) => {
-                        const choose = t('forms.fields.date.choose', { label: isEnd ? label : filter.label });
+                        const choose = t('forms.fields.date.choose', { label });
+                        // Each end is named by a label of its own, as a form's From and To are, not by its placeholder.
                         return (
-                            <div key={label} className="flex min-w-0 flex-1 gap-2">
-                                <InputGroup className={cn('h-control min-w-0 flex-1', controlState({}))}>
-                                    <DatePickerInput
-                                        end={isEnd}
-                                        aria-label={label}
-                                        placeholder={label}
-                                        render={<InputGroupInput />}
-                                    />
-                                    <InputGroupAddon align="inline-end">
-                                        {isEnd ? (
-                                            // The picker's trigger is one part, the start's; the end's opens it too.
-                                            <InputGroupButton
-                                                size="icon-xs"
-                                                aria-haspopup="dialog"
-                                                aria-label={choose}
-                                                onClick={() => controller.toggle()}
-                                            >
-                                                <CalendarIcon aria-hidden="true" />
-                                            </InputGroupButton>
-                                        ) : (
-                                            <DatePickerTrigger
-                                                aria-label={choose}
-                                                render={<InputGroupButton size="icon-xs" variant="ghost" />}
-                                            >
-                                                <CalendarIcon aria-hidden="true" />
-                                            </DatePickerTrigger>
-                                        )}
-                                    </InputGroupAddon>
-                                </InputGroup>
-                                {hasTime && (
-                                    <TimeInput
-                                        locale={locale}
-                                        aria-label={timeLabel}
-                                        granularity="minute"
-                                        value={end.time}
-                                        disabled={!end.date}
-                                        onValueChange={(time) => changeTime(isEnd, time)}
-                                        render={<InputGroup />}
-                                        className={cn(
-                                            'h-control w-fit min-w-field-time! shrink-0 time-segments',
-                                            controlState({ disabled: !end.date }),
-                                        )}
-                                    />
-                                )}
+                            <div key={label} className="flex min-w-0 flex-1 flex-col gap-1.5">
+                                <Label htmlFor={`${id}-${isEnd ? 'until' : 'from'}`}>{label}</Label>
+                                <div className="flex min-w-0 gap-2">
+                                    <InputGroup className={cn('h-control min-w-0 flex-1', controlState({}))}>
+                                        <DatePickerInput
+                                            end={isEnd}
+                                            id={`${id}-${isEnd ? 'until' : 'from'}`}
+                                            render={<InputGroupInput />}
+                                        />
+                                        <InputGroupAddon align="inline-end">
+                                            {isEnd ? (
+                                                // The picker's trigger is one part, the start's; the end's opens it too.
+                                                <InputGroupButton
+                                                    size="icon-xs"
+                                                    aria-haspopup="dialog"
+                                                    aria-label={choose}
+                                                    onClick={() => controller.toggle()}
+                                                >
+                                                    <CalendarIcon aria-hidden="true" />
+                                                </InputGroupButton>
+                                            ) : (
+                                                <DatePickerTrigger
+                                                    aria-label={choose}
+                                                    render={<InputGroupButton size="icon-xs" variant="ghost" />}
+                                                >
+                                                    <CalendarIcon aria-hidden="true" />
+                                                </DatePickerTrigger>
+                                            )}
+                                        </InputGroupAddon>
+                                    </InputGroup>
+                                    {hasTime && (
+                                        <TimeInput
+                                            locale={locale}
+                                            aria-label={timeLabel}
+                                            granularity="minute"
+                                            value={end.time}
+                                            disabled={!end.date}
+                                            onValueChange={(time) => changeTime(isEnd, time)}
+                                            render={<InputGroup />}
+                                            className={cn(
+                                                'h-control w-fit min-w-field-time! shrink-0 time-segments',
+                                                controlState({ disabled: !end.date }),
+                                            )}
+                                        />
+                                    )}
+                                </div>
                             </div>
                         );
                     })}

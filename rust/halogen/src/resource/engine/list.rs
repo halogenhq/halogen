@@ -113,6 +113,7 @@ async fn paginate(
     let mut records = page.fill(row_attributes)?;
     resolve_image_urls(table, &mut records, model.route_key, &rows.can).await?;
     viewer.label_related_cells(table, &mut records).await?;
+    table.translate_values(&mut records).await;
     table.render_values(&mut records);
     Ok(IndexRecords {
         record_icon_nodes: table.record_icon_nodes(&records, &rows.record_actions),

@@ -79,9 +79,9 @@ A response carries the [drawing of each icon](icons.md#drawings) that it names. 
 
 Draw an icon's name in this order:
 
-1. `custom:` and a name is an icon of the host, whose nodes `registeredIcon` returns. One that isn't registered leaves its place empty.
-2. `iconNode(name)` returns the drawing of any other name that a response brought. Pass it to the component of your Lucide package that draws a list of nodes, as `lucide-react`'s `Icon` does.
-3. A name without a drawing comes from the browser alone, such as from a host's component. Load your Lucide package's dynamic icon on the first one, behind a placeholder of the icon's size.
+1. `iconNode(name)` returns the drawing of a name that a response brought, a Lucide icon's or an icon set's `custom:` one. Pass it to the component of your Lucide package that draws a list of nodes, as `lucide-react`'s `Icon` does, under the name that your framework gives each SVG attribute, such as `fillRule` for `fill-rule`.
+2. Any other `custom:` name is an icon of the host's asset module, whose nodes `registeredIcon` returns in the browser, after hydration, since a server-rendered page runs no asset module. One that isn't registered leaves its place empty.
+3. Any other Lucide name comes from the browser alone, such as from a host's component. Load your Lucide package's dynamic icon on the first one, behind a placeholder of the icon's size.
 
 Load that dynamic icon for no built-in page. Its map names the file of every icon, and each icon is then a request of its own.
 

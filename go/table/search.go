@@ -121,21 +121,22 @@ func (t *Table) SearchFunc[M, U any](search func(ctx context.Context, query *mod
 	return t
 }
 
-// RelatedSearch is a column of the record that a belongs-to relationship
-// relates to each record, which [Table.Searchable] makes the table's search
-// look in whether a column shows it or not.
+// RelatedSearch is a column of the records that a relationship relates to
+// each record, which [Table.Searchable] makes the table's search look in
+// whether a column shows it or not.
 type RelatedSearch struct {
 	relation any
 	column   string
 }
 
 // NewRelatedSearch returns the column named column of the records that
-// relation, a pointer to the probe's field of a belongs-to relationship,
+// relation, a pointer to the probe's field of a relationship to one model,
 // relates, for Table.Searchable, as staff find an order by its customer's
-// email while the list shows the customer's name:
+// email while the list shows the customer's name. A morph_to relationship
+// relates records of several models and fails the boot:
 //
 //	table.New(...).Searchable(&o.Number, table.NewRelatedSearch(&o.Customer, "email"))
-func NewRelatedSearch[R any](relation **R, column string) *RelatedSearch {
+func NewRelatedSearch[F any](relation *F, column string) *RelatedSearch {
 	return &RelatedSearch{relation: relation, column: column}
 }
 
@@ -144,23 +145,14 @@ func (s *RelatedSearch) bind(probe *bind.Probe) (bind.RelatedColumn, error) {
 	if err != nil {
 		return bind.RelatedColumn{}, err
 	}
-	if relation.Kind != "belongs_to" {
-		return bind.RelatedColumn{}, fmt.Errorf("the search looks in the %s relationship's %s column, whose kind is %s, but it looks through a belongs_to alone", relation.Name, s.column, relation.Kind)
-	}
-	related, err := bind.ColumnOf(relation.Related, s.column)
+	column, err := probe.RelatedColumnOf(relation, s.column)
 	if err != nil {
 		return bind.RelatedColumn{}, err
 	}
+	related, err := bind.ColumnOf(relation.Related, s.column)
+	column.Text = isText(related.Type)
 
-	return bind.RelatedColumn{
-		Relation:   relation.Name,
-		Table:      bind.TableOf(relation.Related),
-		Key:        relation.OwnerKey,
-		Owner:      probe.Table(),
-		ForeignKey: relation.ForeignKey,
-		Column:     s.column,
-		Text:       isText(related.Type),
-	}, nil
+	return column, err
 }
 
 // A full-text search orders what it finds by relevance, and a cursor pages by columns alone.
@@ -201,10 +193,12 @@ func searchModeName(mode schema.SearchMode) string {
 func (t *Table) searching(table *bind.Table, hidden []string) error {
 	for name, searched := range table.Individual {
 		for _, column := range searched.Columns {
-			if !slices.Contains(table.Text, column) || slices.Contains(table.Exact, column) {
+			isText := slices.Contains(table.Text, column) || slices.Contains(table.Translatable, column)
+			if !isText || slices.Contains(table.Exact, column) {
 				searched.Exact = append(searched.Exact, column)
 			}
 		}
+		searched.Translatable = table.Translatable
 		table.Individual[name] = searched
 	}
 	if t.searchMode != schema.SearchModeContains && t.searchMode != "" {

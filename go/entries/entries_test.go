@@ -2,6 +2,7 @@ package entries_test
 
 import (
 	"context"
+	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
 	"net/http"
@@ -19,6 +20,7 @@ import (
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/schema"
+	"halogenhq.dev/halogen/table"
 )
 
 type author struct {
@@ -444,6 +446,38 @@ func TestARepeatableEntrysTableHasAColumnForEachEntry(t *testing.T) {
 	})
 }
 
+func TestASecondSchemaAddsToTheItemsAndASecondTableReplacesTheColumns(t *testing.T) {
+	shown := bound(t, func(p *post) *entries.Infolist {
+		return entries.New(entries.NewRelationshipRepeatableEntry(&p.Comments).
+			Schema(func(c *comment) []form.Component { return []form.Component{entries.NewTextEntry(&c.Body)} }).
+			Table(entries.NewTableColumn("Comment")).
+			Schema(func(c *comment) []form.Component { return []form.Component{entries.NewTextEntry(&c.AuthorID)} }).
+			Table(entries.NewTableColumn("Body"), entries.NewTableColumn("Author")))
+	})
+
+	encoded, err := json.Marshal(shown.Schema.Components[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	var entry struct {
+		Children []struct {
+			Name string `json:"name"`
+		} `json:"children"`
+		Table []struct {
+			Label string `json:"label"`
+		} `json:"table"`
+	}
+	if err := json.Unmarshal(encoded, &entry); err != nil {
+		t.Fatal(err)
+	}
+	if len(entry.Children) != 2 || entry.Children[0].Name != "body" || entry.Children[1].Name != "author_id" {
+		t.Errorf("the items show %+v, want body then author_id", entry.Children)
+	}
+	if len(entry.Table) != 2 || entry.Table[0].Label != "Body" || entry.Table[1].Label != "Author" {
+		t.Errorf("the table's columns are %+v, want Body and Author", entry.Table)
+	}
+}
+
 func TestARepeatableEntrySendsNoChildThatTheUserMayNotSee(t *testing.T) {
 	never := func() auth.Ability[user] {
 		return func(context.Context, *user) error { return auth.Deny("Moderators alone.") }
@@ -549,6 +583,41 @@ func TestARepeatableEntrysChildrenAndHeadersReadInTheRequestsLocale(t *testing.T
 	}
 }
 
+func TestAnEntrysValueLabelsFromACatalogReadInTheRequestsLocale(t *testing.T) {
+	catalog := i18n.NewCatalog("forge", "draft").
+		Messages("en", []byte(`{"draft": "Draft"}`)).
+		Messages("vi", []byte(`{"draft": "Bản nháp"}`))
+	shown := bound(t, func(p *post) *entries.Infolist {
+		return entries.New(
+			entries.NewTextEntry(&p.Slug).Badge().Labels(table.ValueLabel("draft", catalog.Label("draft")), table.ValueLabel("live", "Live")),
+			entries.NewIconEntry(&p.Title).Labels(table.ValueLabel("draft", catalog.Label("draft"))),
+		)
+	})
+	labels := func(locale string) []string {
+		adjusted, err := bind.Adjust(i18n.WithLocale(context.Background(), locale), shown.Adjustments, schema.Form{Columns: shown.Schema.Columns, Components: shown.Schema.Components})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var words []string
+		for _, component := range adjusted.Components {
+			var labels []schema.ValueLabel
+			if err := json.Unmarshal(component.Props["labels"], &labels); err != nil {
+				t.Fatal(err)
+			}
+			for _, label := range labels {
+				words = append(words, label.Label)
+			}
+		}
+		return words
+	}
+	if got := labels("vi"); strings.Join(got, ", ") != "Bản nháp, Live, Bản nháp" {
+		t.Errorf("the labels in vi are %q", got)
+	}
+	if got := labels("en"); strings.Join(got, ", ") != "Draft, Live, Draft" {
+		t.Errorf("the labels in en are %q", got)
+	}
+}
+
 // The View page loads the desk's count and newest ID into it.
 type desk struct {
 	ID          int64  `json:"id"`
@@ -629,4 +698,67 @@ func TestALayoutShownByTheRecordHidesItsEntriesOnTheOthers(t *testing.T) {
 		return entries.New(entries.NewImageEntry(&p.Cover).Decorative().CheckFileExistence())
 	})
 	wantProblem(t, err, "checks its images' files, which it reads from no disk")
+}
+
+func TestACustomEntrysPropsReadACatalogsLabelsInEachRequest(t *testing.T) {
+	catalog := i18n.NewCatalog("tags", "heading", "count").
+		Messages("en", []byte(`{"heading": "Tags", "count": ":count tags"}`)).
+		Messages("vi", []byte(`{"heading": "Thẻ", "count": ":count thẻ"}`))
+	shown := bound(t, func(p *post) *entries.Infolist {
+		return entries.New(
+			entries.NewCustomEntry(&p.Title, "TagsList").Label(catalog.Label("heading")).
+				Props(map[string]any{"heading": catalog.Label("heading"), "count": catalog.Label("count")}),
+		)
+	})
+	for locale, want := range map[string]string{"en": "Tags", "vi": "Thẻ"} {
+		adjusted, err := bind.Adjust(i18n.WithLocale(context.Background(), locale), shown.Adjustments, schema.Form{Columns: shown.Schema.Columns, Components: shown.Schema.Components})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var label string
+		var props map[string]string
+		if err := json.Unmarshal(adjusted.Components[0].Props["label"], &label); err != nil {
+			t.Fatal(err)
+		}
+		if err := json.Unmarshal(adjusted.Components[0].Props["props"], &props); err != nil {
+			t.Fatal(err)
+		}
+		if label != want || props["heading"] != want || props["count"] != ":count "+strings.ToLower(want) {
+			t.Errorf("the entry in %s is labelled %q with the props %v", locale, label, props)
+		}
+	}
+}
+
+// A gallery keeps its photos in a plugin's rows, which no column holds.
+type gallery struct {
+	ID     int64    `json:"id"`
+	Title  string   `json:"title"`
+	Photos []string `json:"photos" db:"-"`
+}
+
+func TestACustomEntryOfARelatedValueShowsWhatTheFieldLoads(t *testing.T) {
+	probe, g := bind.NewProbe[gallery]()
+	shown, err := entries.New(entries.NewRelatedCustomEntry(&g.Photos, "MediaThumbnails")).BindInfolist(probe)
+	if err != nil {
+		t.Fatal(err)
+	}
+	encoded, err := json.Marshal(shown.Schema.Components[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	var component map[string]any
+	if err := json.Unmarshal(encoded, &component); err != nil {
+		t.Fatal(err)
+	}
+	if component["component"] != "MediaThumbnails" || component["custom"] != "entry" || component["name"] != "photos" {
+		t.Errorf("the entry is %s", encoded)
+	}
+	photos, err := shown.Entries[0].State(context.Background(), &gallery{}, schema.ResourceRecord{"photos": jsontext.Value(`["harbour.png"]`)})
+	if err != nil || string(photos.(jsontext.Value)) != `["harbour.png"]` {
+		t.Errorf("the entry shows %v: %v", photos, err)
+	}
+
+	probe, g = bind.NewProbe[gallery]()
+	_, err = entries.New(entries.NewRelatedCustomEntry(&g.Title, "MediaThumbnails")).BindInfolist(probe)
+	wantProblem(t, err, "is a column: give it a field of its own that no column holds")
 }

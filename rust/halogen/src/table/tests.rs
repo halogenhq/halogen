@@ -953,6 +953,16 @@ fn tabs_parse_from_the_query_string_and_open_the_first_by_default() {
 }
 
 #[test]
+fn two_tabs_of_one_name_fail_the_boot() {
+    let twice = tabbed().tabs([Tab::new("published").filter(Post::PUBLISHED, false)]);
+    assert_eq!(
+        twice.spec.list_problems("Posts"),
+        ["Posts's table has two tabs named `published`: keep one"]
+    );
+    assert!(tabbed().spec.list_problems("Posts").is_empty());
+}
+
+#[test]
 fn a_filter_may_be_named_tab_and_reads_filter_tab() {
     let table = tabbed().filters([TernaryFilter::new(Post::FEATURED).name("tab")]);
     let query = TableQuery::parse("filter[tab]=1&tab=published");
@@ -1319,5 +1329,26 @@ fn the_filters_schema_describes_each_filter_a_client_may_send() {
             .unwrap()
             .constraint(&FilterValue::from_json(&json!([1, 100])).unwrap()),
         Some(Constraint::In("views", vec![json!(1), json!(100)]))
+    );
+}
+
+#[test]
+fn a_json_column_searches_its_text_only_once_it_is_translatable() {
+    let untranslated = Table::<Post>::new().columns((TextColumn::new(Post::HEADLINE).searchable(),));
+    assert_eq!(
+        untranslated.spec.list_problems("Posts"),
+        [
+            "Posts's `headline` column searches a JSON column, whose text only a translatable column reads: add \
+             `translatable()` to it"
+        ]
+    );
+    let translated =
+        Table::<Post>::new().columns((TextColumn::new(Post::HEADLINE).translatable().searchable().sortable(),));
+    assert!(translated.spec.list_problems("Posts").is_empty());
+    assert!(translated.spec.is_translatable("headline") && !translated.spec.is_translatable("title"));
+    assert_eq!(
+        translated.to_schema().locales,
+        None,
+        "outside a panel's request, the table names no content locale"
     );
 }

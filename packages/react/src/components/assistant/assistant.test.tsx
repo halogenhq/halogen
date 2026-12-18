@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import { offerContext, type ConversationMessage, type ToolMessagePart } from '@halogenhq/core';
+import type { ConversationMessage, ToolMessagePart } from '@halogenhq/core';
+import { offerContext } from '@halogenhq/core/assistant-context';
 import { router, usePage } from '@inertiajs/react';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import axe from 'axe-core';

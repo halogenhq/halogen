@@ -12,10 +12,14 @@ export const chunks = {
     screenTable: () => import('@/components/screens/screen-table'),
     dashboardFilters: () => import('@/components/widgets/dashboard-filters'),
     headerActions: () => import('@/components/actions/page-header-actions'),
+    // The profile's second factors, with their code inputs.
+    multiFactorAuthentication: () => import('@/components/multi-factor-authentication'),
     relationManager: () => import('@/components/relation-managers/relation-manager-table'),
     recordModal: () => import('@/components/relation-managers/relation-manager-form'),
     // A record's discussion, which only a page that has one starts as it loads.
     discussionButton: () => import('@/components/discussions/discussion-button'),
+    // The content locales' switcher, of a form, a list or an infolist that names them.
+    localeSwitcher: () => import('@/components/form/locale-switcher'),
 };
 
 type Props<Name extends PageComponent> = Extract<InertiaPage, { component: Name }>['props'];
@@ -34,14 +38,25 @@ const starts: { [Name in PageComponent]?: (props: Props<Name>) => void } = {
         void chunks.dashboardFilters();
         startForm(dashboard.filters);
     },
-    'Halogen/Pages/Show': ({ page, record, table, headerWidgets, footerWidgets, discussion }) => {
+    'Halogen/Pages/Show': ({
+        page,
+        record,
+        table,
+        headerWidgets,
+        footerWidgets,
+        discussion,
+        multiFactorAuthentication,
+    }) => {
         startWidgets([...headerWidgets, ...footerWidgets]);
+        if (page.headerActions?.length || discussion) void chunks.headerActions();
         if (discussion) void chunks.discussionButton();
+        if (multiFactorAuthentication) void chunks.multiFactorAuthentication();
         startForm(page.form, !page.submit ? 'view' : record ? 'edit' : 'create');
         if (table) void chunks.tableWidget();
     },
     'Halogen/Resources/Index': ({ resource, recordModal, headerWidgets, footerWidgets }) => {
         startWidgets([...headerWidgets, ...footerWidgets]);
+        startLocales(resource?.table);
         if (recordModal) startRecordModal(resource?.form, recordModal.record ? 'edit' : 'create');
     },
     'Halogen/Screens/Show': ({ view }) => {
@@ -77,8 +92,16 @@ export function startRecordModal(form: Drawn | undefined, operation: Operation) 
     startForm(form, operation);
 }
 
-function startForm(form: Drawn | undefined, operation: Operation = 'create') {
+function startForm(form: (Drawn & Localized) | undefined, operation: Operation = 'create') {
+    startLocales(form);
     if (form) preload(form.components, operation);
+}
+
+type Localized = { locales?: unknown };
+
+// A form, a list or an infolist that names the content locales draws their switcher above it.
+function startLocales(part: Localized | undefined) {
+    if (part?.locales) void chunks.localeSwitcher();
 }
 
 function startWidgets(widgets: Widget[]) {

@@ -1,13 +1,11 @@
+import { colorClass, type ConversationMessageWrite, type MessageStatus } from '@halogenhq/core';
 import {
-    colorClass,
     contextOfferId,
     contextOffers,
     isShared,
     shareContext,
     subscribeToContextOffers,
-    type ConversationMessageWrite,
-    type MessageStatus,
-} from '@halogenhq/core';
+} from '@halogenhq/core/assistant-context';
 import { MESSAGE_LIMIT } from '@halogenhq/core/assistant';
 import { ArrowUpIcon, SquareIcon } from 'lucide-react';
 import { useState, useSyncExternalStore, type KeyboardEvent } from 'react';

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { NumberFormat } from './contract.gen';
-import { formatDate, formatNumber, limitWords, splitList } from './format';
+import { formatDate, formatKilobytes, formatNumber, limitWords, splitList } from './format';
 
 const number = (value: number, options: Intl.NumberFormatOptions) => new Intl.NumberFormat('en', options).format(value);
 
@@ -150,5 +150,14 @@ describe('splitList', () => {
     it('splits text into its items, without spaces and empty items', () => {
         expect(splitList('rust, ops,, async ', ',')).toEqual(['rust', 'ops', 'async']);
         expect(splitList('', ',')).toEqual([]);
+    });
+});
+
+describe('formatKilobytes', () => {
+    it('writes a size in kilobytes, or in megabytes from 1024 up, as the locale does', () => {
+        expect(formatKilobytes(512, 'en')).toBe('512 kB');
+        expect(formatKilobytes(2048, 'en')).toBe('2 MB');
+        expect(formatKilobytes(1536, 'en')).toBe('1.5 MB');
+        expect(formatKilobytes(1536, 'vi')).toBe('1,5 MB');
     });
 });

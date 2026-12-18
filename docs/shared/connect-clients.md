@@ -73,6 +73,6 @@ When you disconnect permanently, revoke the credential in **AI access**. Revoke 
 
 ## See also
 
-- Reference | [AI tools, results and confirmation](ai-tools.md)
-- Explanation | [One panel, three interfaces](../rust/concepts/three-doors.md)
-- Testing | [Test the MCP server](../rust/testing/mcp.md)
+- Reference: [AI tools, results and confirmation](ai-tools.md)
+- Explanation: [One panel, three interfaces](../rust/concepts/three-doors.md)
+- Testing: [Test the MCP server](../rust/testing/mcp.md)

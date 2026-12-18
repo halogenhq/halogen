@@ -35,6 +35,7 @@ laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel'
 |---|---|---|---|
 | [Choices](#options-1) | `Options` | `...schema.SelectOption` | Sets the choices. |
 | [Enum choices](#enum_options) | `EnumOptions` | Values with a `Label` method | Sets an enum's values as the choices. |
+| [Choices read on the server](#options_with) | `OptionsFunc` | `func(ctx context.Context, user *U) ([]schema.SelectOption, error)` | Reads the choices for the user on each visit of the list. |
 | [Empty value text](#placeholder) | `Placeholder` | `string` or an `i18n.Label` | Names the choice that keeps everything, "All" by default. |
 | [Multiple choices](#multiple) | `Multiple` | Nothing | Lets the user pick several choices. |
 | [Empty choice](#empty_option) | `EmptyOption` | Nothing | Adds a choice for the records without a value. |
@@ -45,7 +46,7 @@ laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel'
 | [Initial related choices](#preload) | `Preload` | Nothing | Loads a searchable relationship filter's first records with the page. |
 | [Related choice scope](#query_with) | `QueryFunc` | `func(context.Context, *model.Builder[R], *U) *model.Builder[R]` | Narrows the related records offered. |
 | [Related choice labels](#option_label_with) | `OptionLabelFunc` | `func(*R) string` | Labels each related record. |
-| [Choices of a query](#selectfilterquery) | `table.NewQuerySelectFilter`, `QueryFunc` | A name, then `func(*model.Builder[M], *U, []string) *model.Builder[M]` | Keeps the records that the query keeps for the chosen values. |
+| [Choices of a query](#selectfilterquery) | `table.NewQuerySelectFilter`, `QueryFunc` | A name, then `func(context.Context, *model.Builder[M], *U, []string) *model.Builder[M]` | Keeps the records that the query keeps for the chosen values. |
 | [Choices found on the server](#search_results_with) | `SearchResultsFunc` | `func(ctx, string) ([]schema.SelectOption, error)` | Finds the choices as the user types. |
 | [Labels of found choices](#option_labels_with) | `OptionLabelsFunc` | `func(ctx, []string) ([]schema.SelectOption, error)` | Labels the chosen values, and keeps those it offers. |
 
@@ -63,11 +64,25 @@ Set the choices with `form.Option(value, label)`, in display order, each value o
 
 ### Enum choices [#enum_options]
 
-Call `EnumOptions` with an enum's values, which supply the choices in that order, each labelled by its `Label` method, as Shop's statuses are.
+Call `EnumOptions` with an enum's values, which supply the choices in that order, each labelled by its `Label` method, as Shop's statuses are. The method returns words, or an `i18n.Label`, which each request reads in its own language.
 
 ::include[../../../go/examples/shop/docs/tables/select-filter/admin/filters.go#tables/select-filter/4]{meta='title="admin/products.go"'}
 
 [API reference](https://pkg.go.dev/halogenhq.dev/halogen/table#SelectFilter.EnumOptions)
+
+### Choices read on the server [#options_with]
+
+`OptionsFunc` reads the choices on the server as each visit of the list asks, for choices that only the data knows, such as the distinct values of a plugin's table. Its function takes the request's context and the panel's user and returns `form.Option(value, label)` choices in display order, each value one of the column's as text.
+
+The page loads the choices after the records, as it loads a relationship filter's related records, so the resource's schema, which every user with the same answer shares, holds none. A value outside them filters the list as any value of the column does, within the records that the list shows the user, so keep a record from a user with the resource's scope rather than with the choices. A record store's `Records` receives the chosen value in its `SourceQuery.Filters` as for any select filter.
+
+A filter that also has `Options`, or a relationship, stops the boot, and so does a function over another user type than the panel's:
+
+```text
+its table's shipping_country filter's OptionsFunc takes a *Customer, but the panel's user is *User: write it over *User
+```
+
+[API reference](https://pkg.go.dev/halogenhq.dev/halogen/table#SelectFilter.OptionsFunc)
 
 ### Empty value text [#placeholder]
 
@@ -143,7 +158,7 @@ Label each related record with a function over it, such as a customer's name and
 
 ## Choices of a query [#selectfilterquery]
 
-`table.NewQuerySelectFilter` returns a `*table.QuerySelectFilter` that reads `filter[name]` and constrains no column. Its `QueryFunc` receives the list's query, the panel's user and the chosen values, and returns the narrowed query. On orders, **Customer’s country** keeps the orders of customers who live in one of the chosen countries, which no column of an order holds:
+`table.NewQuerySelectFilter` returns a `*table.QuerySelectFilter` that reads `filter[name]` and constrains no column. Its `QueryFunc` receives the request's context, the list's query, the panel's user and the chosen values, and returns the narrowed query. On orders, **Customer’s country** keeps the orders of customers who live in one of the chosen countries, which no column of an order holds:
 
 ::include[../../../go/examples/shop/docs/tables/select-filter/admin/filters.go#tables/select-filter/customer-country]{meta='title="admin/orders.go"'}
 

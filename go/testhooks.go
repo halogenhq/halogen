@@ -101,6 +101,11 @@ func init() {
 
 		return p.installedPlugins()
 	}
+	testhook.IconSetOf = func(value any) testhook.IconSet {
+		set := value.(*IconSet)
+
+		return testhook.IconSet{ID: set.id, Drawings: set.drawings, Icons: set.icons}
+	}
 	testhook.ThemeOf = func(value any) testhook.Theme {
 		theme := value.(*Theme)
 		read := testhook.Theme{ID: theme.id, Contract: theme.contract}

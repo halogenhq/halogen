@@ -14,6 +14,7 @@ import (
 	"go.laravel.com/auth"
 	"go.laravel.com/model"
 
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/internal/rows"
@@ -106,7 +107,7 @@ func (c *Context[U, F]) Scope[M any](query *model.Builder[M]) *model.Builder[M] 
 
 // ChartFilter returns the option of a chart's filter that the user picked,
 // or else the first of options, which is the default.
-func (c *Context[U, F]) ChartFilter[V Option](options ...V) V {
+func (c *Context[U, F]) ChartFilter[V Option[T], T i18n.Words](options ...V) V {
 	picked := c.run.Query.Get("filter")
 	for _, option := range options {
 		if fmt.Sprint(option) == picked {
@@ -122,10 +123,11 @@ func (c *Context[U, F]) ChartFilter[V Option](options ...V) V {
 }
 
 // Option is an option of a chart's filter: a constant of an enum type, whose
-// text is the value that the query string carries, and its label.
-type Option interface {
+// text is the value that the query string carries, and its label, words or a
+// catalog's label, which reads in the request's locale.
+type Option[T i18n.Words] interface {
 	comparable
-	Label() string
+	Label() T
 }
 
 // Item is a widget as a page places it: where it shows, who sees it, how it

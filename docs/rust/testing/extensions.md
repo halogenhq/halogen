@@ -1,6 +1,6 @@
 ---
 title: Test server extensions and stores
-description: Check plugins in any panel, test a plugin crate without an application of its own, and check component props and record stores.
+description: Check plugins in any panel, test a plugin crate on its own, and check component props, record stores, renderers, themes and icon sets.
 type: how-to
 related:
   - testing/index
@@ -11,7 +11,7 @@ prerequisites:
   - testing/set-up
 ---
 
-Start with the contract your extension implements. A plain Rust test can check a plugin declaration or a renderer bundle. Use a [test application](set-up.md) for routes, services and stored records. Import the checks, such as `assert_plugin_conforms`, from `halogen::testing`.
+Start with the contract your extension implements. A plain Rust test can check a plugin declaration, a renderer bundle, a theme or an icon set. Use a [test application](set-up.md) for routes, services and stored records. Import the checks, such as `assert_plugin_conforms`, from `halogen::testing`.
 
 ## Check a plugin
 
@@ -45,7 +45,7 @@ the panel `suppliers` doesn't add the `maintenance-banner` plugin: add it as the
 
 A plugin crate has no application of its own. `plugin_app(env!("CARGO_MANIFEST_DIR"), panel)` builds one around the panel that a test passes it, signed into by the panel's users. Enable Laravel for Rust's `database-sqlite` feature in development dependencies. `configure` returns the `ApplicationBuilder`, and `create` builds the application for `#[laravel::test(app = create)]`.
 
-A [plugin generic over the user](../plugins/publish.md#make-it-generic-over-the-applications-user) that asks nothing more of it runs on `FixtureUser`:
+A [plugin generic over the user](../plugins/publish.md#make-it-generic-over-the-applications-user) that asks nothing more of it runs on `FixtureUser`, which serializes and deserializes, so a resource whose queued work carries the user runs its jobs with it:
 
 ::include[../../../rust/examples/shop/tests/plugin_crate.rs#testing/extensions/3]{meta='title="tests/common/mod.rs"'}
 
@@ -57,7 +57,9 @@ A plugin with a user trait of its own runs on a user type that its tests declare
 
 Pass a user to `acting_as` on every request. The application's provider looks no user up by key, so a session can't sign one in, and neither can a password.
 
-The builder sets up testing, a session guard and an isolated in-memory database. The application registers the plugin's service provider with the panel, its migrations included. Override `DATABASE_URL` with `with_env` for another engine. Use `plugin_with` to exercise application settings.
+The builder sets up testing, a session guard and an isolated in-memory database. The application registers the plugin's service provider with the panel, its migrations included, and migrates the table of the test kit's database notifications. Override `DATABASE_URL` with `with_env` for another engine. Use `plugin_with` to exercise application settings.
+
+A panel with a queued action shows database notifications. Give the test's panel the test kit's own with `.database_notifications::<FixtureNotification>()`, which keeps any user's by their key. They queue no run, since a job reads its user again by key from a table. A test of the run itself derives `halogen::DatabaseNotificationStore` over a model of the tests' users, with that model's table among the tests' migrations.
 
 Keep this test in a target that uses nothing of an application's crate. Laravel for Rust collects every `#[laravel::auth::page]` that the test binary links, and refuses to start when no route serves one. An application's email verification page also needs a user type that derives `MustVerifyEmail`, which these users don't. To test the plugin inside an application, use that application's own `app`.
 
@@ -95,6 +97,8 @@ Import the renderer type and call the assertion in a plain test.
 ::include[../../../rust/examples/shop/docs/testing/tests/samples/extensions.rs#testing/extensions/7]{meta='title="tests/contract.rs"'}
 
 The check covers the renderer ID, schema version, bundle, manifest, shared modules, generator stubs and stylesheet package path. It doesn't read the npm package. For a theme, `assert_theme_conforms::<T, R>()` checks that its files load under the default Content Security Policy. The stylesheet may set only the tokens and select only the hooks of the [theme contract's version](../../shared/themes.md#the-contracts-version) that the theme targets. Contrast is checked in each mode and density, outside media queries.
+
+For an [icon set](../panels/icons.md#icon-sets), `assert_icon_set_conforms::<S>()` checks the rules that the panel's boot checks: an ID in kebab case, each name under it, each drawing of SVG's basic shapes with their geometry and paint attributes, and a drawing for each custom icon that the set gives a place. It also asks for a custom icon of the set's own for every `IconAlias`, which a published set gives, and names each place that keeps the renderer's icon.
 
 Use [frontend conformance tests](../../shared/frontend-conformance.md) for rendering, custom elements and accessibility.
 

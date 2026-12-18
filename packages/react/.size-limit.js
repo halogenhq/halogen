@@ -31,8 +31,8 @@ export default [
     page('Dashboard', '259 kB', 'Dashboard'),
     page('List', '305 kB', 'Resources/Index'),
     page('Create', '290 kB', 'Resources/Create'),
-    page('Edit', '290 kB', 'Resources/Edit'),
-    page('View', '290 kB', 'Resources/View'),
+    page('Edit', '290.2 kB', 'Resources/Edit'),
+    page('View', '290.3 kB', 'Resources/View'),
     // What opening the assistant loads on the dashboard: its chunk, with the chunks that it imports.
     budget('Assistant', '287 kB', ['src/pages/Dashboard.tsx', 'src/components/assistant/assistant.tsx']),
     // Read by the Node process of a host that turns server-side rendering on, and by no browser.

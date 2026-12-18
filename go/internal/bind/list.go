@@ -62,6 +62,14 @@ type Filter struct {
 	// Preloads is whether the list page sends a relationship's filter its
 	// first options, rather than leaving them to a search.
 	Preloads bool
+	// LoadOptions, when set, returns the options of a select filter's
+	// OptionsFunc for the request on ctx, which the list page reads on each
+	// visit, and LoadOptionsUser is the type of the user that it takes.
+	LoadOptions     func(ctx context.Context) ([]schema.SelectOption, error)
+	LoadOptionsUser reflect.Type
+	// Locales is whether the filter's options are the panel's content
+	// locales, which each request labels.
+	Locales bool
 	// Options, when set, finds the options of a relationship's filter, which
 	// the filter-options endpoint answers with as the user types.
 	Options func(ctx context.Context, query OptionsQuery) ([]schema.SelectOption, error)
@@ -218,12 +226,28 @@ func Constrain(ctx context.Context, q rows.Rows, constraints []Constraint) rows.
 	return q
 }
 
-// RelatedColumn is a column of the record that a belongs-to relationship
-// relates to each record of a list: the relationship, the related model's
-// table, the column of its key that the foreign key holds, the list's table
-// and its foreign key, and the column.
+// RelatedColumn is a column of the records that a relationship relates to
+// each record of a list: the relationship, the related model's table, the
+// related model's column and the list's own column that hold the same value,
+// the list's table, and the column. The two columns are a belongs-to's owner
+// key and foreign key, a has-one's or a has-many's foreign key and local key,
+// the two keys that a join table pairs, or a through relationship's foreign
+// key to the intermediate model and the list's key, which the intermediate
+// model's foreign key holds.
 type RelatedColumn struct {
 	Relation, Table, Key, Owner, ForeignKey, Column string
+	// Kind is the relationship's kind, such as belongs_to.
+	Kind string
+	// Join is the table between the related records and the list's: a
+	// belongs-to-many's or a polymorphic many-to-many's join table, or a
+	// through relationship's intermediate model's table. It is the zero
+	// JoinTable for any other.
+	Join JoinTable
+	// RelatedMorph keeps the related rows of a polymorphic relationship, or
+	// of a through relationship's polymorphic second hop, to those that point
+	// at the model that it relates, and JoinMorph keeps the join table's or
+	// the intermediate table's rows likewise.
+	RelatedMorph, JoinMorph TypeColumn
 	// Text is whether the column holds text, which a sort compares in a
 	// collation.
 	Text bool
@@ -235,6 +259,93 @@ type RelatedColumn struct {
 	Exact bool
 }
 
+// JoinTable is the table between a list's records and their related records,
+// with its column that holds the list's record's key and its column that the
+// related records' key matches.
+type JoinTable struct {
+	Table, Parent, Related string
+}
+
+// TypeColumn is a polymorphic relationship's type column, with the morph name
+// of the model whose rows it keeps. The zero TypeColumn keeps every row.
+type TypeColumn struct {
+	Column, Name string
+}
+
+// RelatedColumnOf returns the column named column of the records that
+// relation, a relationship of the probe's model, relates to each record. A
+// morph-to relationship relates records of several models, which no column
+// names, and fails.
+func (p *Probe) RelatedColumnOf(relation Relation, column string) (RelatedColumn, error) {
+	related := RelatedColumn{Relation: relation.Name, Kind: relation.Kind, Table: TableOf(relation.Related), Owner: p.Table(), Column: column}
+	switch relation.Kind {
+	case "belongs_to":
+		related.Key, related.ForeignKey = relation.OwnerKey, relation.ForeignKey
+	case "has_one", "has_many", "morph_one", "morph_many":
+		related.Key, related.ForeignKey = relation.ForeignKey, relation.LocalKey
+		if relation.Morph != "" {
+			related.RelatedMorph = TypeColumn{Column: relation.Morph + "_type", Name: morphName(p.Type())}
+		}
+	case "belongs_to_many", "morph_to_many", "morphed_by_many":
+		key, err := KeyColumn(relation.Related)
+		if err != nil {
+			return RelatedColumn{}, err
+		}
+		own, err := KeyColumn(p.Type())
+		if err != nil {
+			return RelatedColumn{}, err
+		}
+		related.Key, related.ForeignKey = key, own
+		related.Join = JoinTable{Table: relation.JoinTable, Parent: relation.ParentColumn, Related: relation.RelatedColumn}
+		switch relation.Kind {
+		case "morph_to_many":
+			related.JoinMorph = TypeColumn{Column: relation.Morph + "_type", Name: morphName(p.Type())}
+		case "morphed_by_many":
+			related.JoinMorph = TypeColumn{Column: relation.Morph + "_type", Name: morphName(relation.Related)}
+		}
+	case "has_one_through", "has_many_through":
+		return p.throughColumn(relation, related)
+	case "morph_to":
+		return RelatedColumn{}, fmt.Errorf("the %s relationship is a morph_to, which relates records of several models: search a relationship to one", relation.Name)
+	default:
+		return RelatedColumn{}, fmt.Errorf("the %s relationship is a %s, which a list's search can't look through", relation.Name, relation.Kind)
+	}
+
+	return related, nil
+}
+
+// A through relationship's records are those of the intermediate model's relationship, joined to the intermediate
+// table, which holds the list's record's key, as Laravel for Go reads them.
+func (p *Probe) throughColumn(relation Relation, related RelatedColumn) (RelatedColumn, error) {
+	if len(relation.Through) != 2 {
+		return RelatedColumn{}, fmt.Errorf("the %s relationship names no two hops: tag it through=first.second", relation.Name)
+	}
+	first, err := relationNamed(p.Type(), relation.Through[0])
+	if err != nil {
+		return RelatedColumn{}, err
+	}
+	second, err := relationNamed(first.Related, relation.Through[1])
+	if err != nil {
+		return RelatedColumn{}, err
+	}
+	for _, hop := range []Relation{first, second} {
+		if !slices.Contains([]string{"has_one", "has_many", "morph_one", "morph_many"}, hop.Kind) || hop.OfMany {
+			return RelatedColumn{}, fmt.Errorf("the %s relationship reaches its records through %s, a %s, but a through relationship reaches them through has_one, has_many, morph_one or morph_many relationships without of_many", relation.Name, hop.Name, hop.Kind)
+		}
+	}
+	intermediate := TableOf(first.Related)
+	related.Key, related.ForeignKey = second.ForeignKey, first.LocalKey
+	related.Join = JoinTable{Table: intermediate, Parent: first.ForeignKey, Related: second.LocalKey}
+	if first.Morph != "" {
+		related.JoinMorph = TypeColumn{Column: first.Morph + "_type", Name: morphName(p.Type())}
+	}
+	if second.Morph != "" {
+		related.RelatedMorph = TypeColumn{Column: second.Morph + "_type", Name: morphName(first.Related)}
+	}
+
+	return related, nil
+}
+
 // Name returns the name of the column that shows c, such as author__name.
 func (c RelatedColumn) Name() string {
 	return c.Relation + "__" + c.Column
@@ -243,8 +354,27 @@ func (c RelatedColumn) Name() string {
 // A relationship to the list's own model reads its own rows through the alias.
 const relatedAlias = "halogen_related"
 
-func (c RelatedColumn) where(d db.Dialect) string {
-	return d.Quote(relatedAlias+"."+c.Key) + " = " + d.Quote(c.Owner+"."+c.ForeignKey)
+// The related rows of a list's record, as the from and the where of a subquery, with the morph names that it binds.
+func (c RelatedColumn) relating(d db.Dialect) (string, []any) {
+	from := d.Quote(c.Table + " as " + relatedAlias)
+	owner := d.Quote(c.Owner + "." + c.ForeignKey)
+	relating := from + " where " + d.Quote(relatedAlias+"."+c.Key) + " = " + owner
+	if c.Join != (JoinTable{}) {
+		relating = from + " inner join " + d.Quote(c.Join.Table) + " on " + d.Quote(c.Join.Table+"."+c.Join.Related) + " = " +
+			d.Quote(relatedAlias+"."+c.Key) + " where " + d.Quote(c.Join.Table+"."+c.Join.Parent) + " = " + owner
+	}
+	var names []any
+	for _, typed := range []struct {
+		table string
+		morph TypeColumn
+	}{{relatedAlias, c.RelatedMorph}, {c.Join.Table, c.JoinMorph}} {
+		if typed.morph != (TypeColumn{}) {
+			relating += " and " + d.Quote(typed.table+"."+typed.morph.Column) + " = ?"
+			names = append(names, typed.morph.Name)
+		}
+	}
+
+	return relating, names
 }
 
 // Searched are the columns that a search looks in, and how it matches them.
@@ -255,9 +385,12 @@ type Searched struct {
 	// Exact are those of Columns whose search matches their exact text,
 	// telling case and accents apart, rather than folding them.
 	Exact []string
-	// Related are the columns of the records that a belongs-to relationship
-	// relates.
+	// Related are the columns of the records that a relationship relates.
 	Related []RelatedColumn
+	// Translatable are those of Columns that hold a JSON map of content
+	// locales, whose text the search matches in the request's content locale
+	// and the driver's fallback.
+	Translatable []string
 	// Mode is how the search matches Columns, as Contains does when empty.
 	Mode schema.SearchMode
 	// Language is PostgreSQL's text search configuration of a full-text
@@ -313,36 +446,49 @@ func Search(ctx context.Context, q rows.Rows, searched Searched, search string) 
 		}
 	}
 
-	return containsSearch(ctx, q, searched, words), false, nil
+	found, err := containsSearch(ctx, q, searched, words)
+
+	return found, false, err
 }
 
-func containsSearch(ctx context.Context, q rows.Rows, searched Searched, words []string) rows.Rows {
+func containsSearch(ctx context.Context, q rows.Rows, searched Searched, words []string) (rows.Rows, error) {
 	if len(searched.Columns)+len(searched.Related) == 0 {
-		return q
+		return q, nil
 	}
 	d := db.From(ctx).Dialect()
 	contains := dialect.Contains
 	if searched.Mode == schema.SearchModeTrigram {
 		contains = dialect.Trigram
 	}
+	locales := SearchedLocales(ctx)
 	for _, word := range words {
+		related, err := relatedMatches(ctx, searched, word)
+		if err != nil {
+			return nil, err
+		}
+		if len(searched.Columns) == 0 && len(related) == 0 {
+			q = q.WhereRaw("1 = 0")
+			continue
+		}
 		q = q.WhereGroup(func(group rows.Rows) rows.Rows {
 			for _, column := range searched.Columns {
-				group = group.OrWhereRaw(contains(d, column, word, !slices.Contains(searched.Exact, column)))
+				folded := !slices.Contains(searched.Exact, column)
+				if !slices.Contains(searched.Translatable, column) {
+					group = group.OrWhereRaw(contains(d, column, word, folded))
+					continue
+				}
+				for _, locale := range locales {
+					group = group.OrWhereRaw(dialect.ContainsText(d, dialect.JSONText(d, column, locale), word, folded))
+				}
 			}
-			for _, column := range searched.Related {
-				// The relationship's own scope applies to its options, not to
-				// the text that the list shows, so the subquery reads the
-				// related table as the column does.
-				clause, value := dialect.Contains(d, relatedAlias+"."+column.Column, word, !column.Exact)
-				group = group.OrWhereRaw("exists (select 1 from "+d.Quote(column.Table+" as "+relatedAlias)+
-					" where "+column.where(d)+" and "+clause+")", value)
+			for _, m := range related {
+				group = group.OrWhereGroup(func(either rows.Rows) rows.Rows { return m.narrow(either) })
 			}
 			return group
 		})
 	}
 
-	return q
+	return q, nil
 }
 
 func fullTextSearch(ctx context.Context, q rows.Rows, searched Searched, words []string) (rows.Rows, error) {
@@ -351,14 +497,7 @@ func fullTextSearch(ctx context.Context, q rows.Rows, searched Searched, words [
 		return nil, err
 	}
 	for _, m := range matches {
-		switch {
-		case m.fullText != nil:
-			q = q.WhereFullText(*m.fullText)
-		case m.clause != "":
-			q = q.WhereRaw(m.clause, m.args...)
-		default:
-			q = q.WhereIn(m.column, m.values)
-		}
+		q = m.narrow(q)
 	}
 
 	return q, nil
@@ -458,13 +597,61 @@ func (m match) where(q *db.Query) *db.Query {
 	return q.WhereIn(m.column, m.values)
 }
 
+func (m match) narrow(q rows.Rows) rows.Rows {
+	switch {
+	case m.fullText != nil:
+		return q.WhereFullText(*m.fullText)
+	case m.clause != "":
+		return q.WhereRaw(m.clause, m.args...)
+	}
+
+	return q.WhereIn(m.column, m.values)
+}
+
 const maxRelatedMatches = 1000
+
+// The records whose related record holds word in its column, none when no related record holds it. Through a
+// belongs-to, a short list of the related records' keys comes first, which the foreign key's index finds. Past that
+// many keys, and through any other relationship, a subquery finds them. The relationship's own scope applies to its
+// options, not to the text that the list shows, so the related table is read as the column reads it.
+func relatedMatches(ctx context.Context, searched Searched, word string) ([]match, error) {
+	d := db.From(ctx).Dialect()
+	var matches []match
+	for _, column := range searched.Related {
+		if column.Kind != "belongs_to" {
+			clause, value := dialect.Contains(d, relatedAlias+"."+column.Column, word, !column.Exact)
+			relating, names := column.relating(d)
+			matches = append(matches, match{clause: "exists (select 1 from " + relating + " and " + clause + ")", args: append(names, value)})
+			continue
+		}
+		related := db.Table(column.Table).WhereRaw(dialect.Contains(d, column.Column, word, !column.Exact))
+		keys, err := related.Limit(maxRelatedMatches + 1).Pluck[any](ctx, column.Key)
+		if err != nil {
+			return nil, err
+		}
+		switch {
+		case len(keys) > maxRelatedMatches:
+			matches = append(matches, match{column: searched.Table + "." + column.ForeignKey, values: related.Select(column.Key)})
+		case len(keys) > 0:
+			matches = append(matches, match{column: searched.Table + "." + column.ForeignKey, values: keys})
+		}
+	}
+
+	return matches, nil
+}
 
 func wordMatches(ctx context.Context, listed reflect.Type, searched Searched, word string) ([]match, error) {
 	d := db.From(ctx).Dialect()
 	var matches []match
 	for _, name := range searched.Columns {
 		if slices.Contains(searched.FullText, name) {
+			continue
+		}
+		if slices.Contains(searched.Translatable, name) {
+			for _, locale := range SearchedLocales(ctx) {
+				clause, value := dialect.ContainsText(d, dialect.JSONText(d, searched.Table+"."+name, locale), word, !slices.Contains(searched.Exact, name))
+				matches = append(matches, match{clause: clause, args: []any{value}})
+			}
 			continue
 		}
 		field, err := ColumnOf(listed, name)
@@ -489,23 +676,9 @@ func wordMatches(ctx context.Context, listed reflect.Type, searched Searched, wo
 			matches = append(matches, match{clause: clause, args: []any{value}})
 		}
 	}
-	for _, column := range searched.Related {
-		// A short list of keys reads the foreign key's index, and a long one stays in the database.
-		rows := db.Table(column.Table).WhereRaw(dialect.Contains(d, column.Column, word, !column.Exact))
-		keys, err := rows.Limit(maxRelatedMatches + 1).Pluck[any](ctx, column.Key)
-		if err != nil {
-			return nil, err
-		}
-		related := match{column: searched.Table + "." + column.ForeignKey, values: keys}
-		if len(keys) > maxRelatedMatches {
-			related.values = rows.Select(column.Key)
-		}
-		if len(keys) > 0 {
-			matches = append(matches, related)
-		}
-	}
+	related, err := relatedMatches(ctx, searched, word)
 
-	return matches, nil
+	return append(matches, related...), err
 }
 
 // The terms that MySQL's and MariaDB's index holds no word of, each in the text of one of its columns.

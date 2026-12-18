@@ -223,6 +223,7 @@ func TestAQueryFilterNarrowsTheListByItsFormsInput(t *testing.T) {
 		{words, schema.FilterValue{Fields: map[string]schema.FilterValue{"min": {Value: "many"}}}, false},
 		{long, schema.FilterValue{Value: "false"}, true},
 		{long, schema.FilterValue{Value: "maybe"}, false},
+		{long, schema.FilterValue{}, false},
 	}
 	for _, test := range tests {
 		got, err := test.filter.Constrain(context.Background(), test.value)
@@ -407,6 +408,37 @@ func TestATableOpensItsDefaultTabUntilTheQueryNamesAnother(t *testing.T) {
 	}
 }
 
+func TestATernaryFilterOfAColumnTakesNoQueryFunc(t *testing.T) {
+	_, err := bindTable(t, func(s *story) *table.Table {
+		return table.New(table.NewTextColumn(&s.Title)).Filters(table.NewTernaryFilter(&s.Featured).
+			QueryFunc(func(_ context.Context, query *model.Builder[story], _ *staff, _ bool) *model.Builder[story] {
+				return query
+			}))
+	})
+	if err == nil || !strings.Contains(err.Error(), "a ternary filter of a column keeps its values: drop QueryFunc, or name a filter of a query with NewQueryTernaryFilter") {
+		t.Errorf("a ternary filter of a column with a QueryFunc boots with %v", err)
+	}
+}
+
+func TestADefaultPageSizeOutsideTheSizesFailsTheBoot(t *testing.T) {
+	_, err := bindTable(t, func(s *story) *table.Table {
+		return table.New(table.NewTextColumn(&s.Title)).Paginated(5, 15).DefaultPaginationPageOption(25)
+	})
+	if err == nil || !strings.Contains(err.Error(), "the table's default page size, 25, isn't one of its sizes [5 15]") {
+		t.Errorf("a default page size outside the sizes boots with %v", err)
+	}
+}
+
+func TestTwoTabsOfOneNameFailTheBoot(t *testing.T) {
+	_, err := bindTable(t, func(s *story) *table.Table {
+		return table.New(table.NewTextColumn(&s.Title)).
+			Tabs(table.NewTab("review").Filter(&s.Status, "review"), table.NewTab("review"))
+	})
+	if err == nil || !strings.Contains(err.Error(), "the table has two tabs named review: keep one") {
+		t.Errorf("two tabs of one name boot with %v", err)
+	}
+}
+
 func TestTheLabelsOfACatalogReadInEachRequest(t *testing.T) {
 	catalog := i18n.NewCatalog("newsroom", "headline", "featured", "words", "at_least", "long").
 		Messages("en", []byte(`{"headline": "Headline", "featured": "Featured", "words": "Words", "at_least": "At least", "long": "Long reads"}`)).
@@ -473,6 +505,74 @@ func TestTheLabelsOfACatalogReadInEachRequest(t *testing.T) {
 	}
 	if got := []string{columnLabel(bound.Schema, 0), columnLabel(en, 0), bound.Schema.Filters[0].Label, formLabel(bound.Schema), bound.Schema.Tabs[1].Label}; !slices.Equal(got, []string{"Headline", "Headline", "Featured", "At least", "Long reads"}) {
 		t.Errorf("a request in vi changed the table as it was bound, or another's labels: %q", got)
+	}
+}
+
+type stage string
+
+const (
+	stageDraft  stage = "draft"
+	stageReview stage = "review"
+)
+
+var stages = i18n.NewCatalog("stages", stageDraft, stageReview).
+	Messages("en", []byte(`{"draft": "Draft", "review": "In review"}`)).
+	Messages("vi", []byte(`{"draft": "Bản nháp", "review": "Đang duyệt"}`))
+
+func (s stage) Label() i18n.Label {
+	return stages.Label(s)
+}
+
+func TestAnEnumsLabelsFromACatalogReadInEachRequest(t *testing.T) {
+	bound, err := bindTable(t, func(s *story) *table.Table {
+		return table.New(
+			table.NewTextColumn(&s.Status).Badge().Labels(
+				table.ValueLabel(stageDraft, stageDraft.Label()),
+				table.ValueLabel(stageReview, stageReview.Label()),
+				table.ValueLabel("published", "Live"),
+			),
+		).Filters(table.NewSelectFilter(&s.Status).EnumOptions(stageDraft, stageReview))
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	shown := func(at schema.Table) []string {
+		var labels []schema.ValueLabel
+		if err := json.Unmarshal(at.Columns[0].Props["labels"], &labels); err != nil {
+			t.Fatal(err)
+		}
+		var options schema.FilterOptions
+		if err := json.Unmarshal(at.Filters[0].Props["options"], &options); err != nil {
+			t.Fatal(err)
+		}
+		var words []string
+		for _, label := range labels {
+			words = append(words, label.Label)
+		}
+		for _, option := range options {
+			words = append(words, option.Value+": "+option.Label)
+		}
+		return words
+	}
+	inLocale := func(locale string) []string {
+		adjusted, err := bind.AdjustTable(i18n.WithLocale(context.Background(), locale), bound.Adjustments, bound.Schema)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return shown(adjusted)
+	}
+	english := []string{"Draft", "In review", "Live", "draft: Draft", "review: In review"}
+	if got := shown(bound.Schema); !slices.Equal(got, english) {
+		t.Errorf("the labels at boot are %q", got)
+	}
+	if got := inLocale("vi"); !slices.Equal(got, []string{"Bản nháp", "Đang duyệt", "Live", "draft: Bản nháp", "review: Đang duyệt"}) {
+		t.Errorf("the labels in vi are %q", got)
+	}
+	if got := inLocale("en"); !slices.Equal(got, english) {
+		t.Errorf("the labels in en are %q", got)
+	}
+	if got := shown(bound.Schema); !slices.Equal(got, english) {
+		t.Errorf("a request in vi changed the table as it was bound: %q", got)
 	}
 }
 

@@ -107,7 +107,14 @@ pub(super) async fn list<U: PanelUser>(
         }
         None => (sub_navigation, sub_navigation_icon_nodes),
     };
-    let widgets = resource_props(panel, &user, &resource, Location::Index(query.clone()), query_string).await?;
+    let widgets = resource_props(
+        panel,
+        &user,
+        &resource,
+        Location::Index(Box::new(query.clone())),
+        query_string,
+    )
+    .await?;
     let filters = filters_prop(panel, &user, &resource, &table);
     let (header_actions, action_states) = header_props(&resource, &user, RecordLessPage::Index);
     let action_badges = action_badges(&resource, &user, RecordLessPage::Index, request).await?;
@@ -1201,7 +1208,8 @@ fn drawn_schema<U: PanelUser>(resource: &dyn Resource<U>, answer: &PageAnswer) -
     schema
 }
 
-// Read on each visit, so that a related record created, renamed or deleted since shows.
+// Read on each visit, so that a related record created, renamed or deleted since shows, and so that the options
+// that a filter reads for the user stay out of the schema, which other users share.
 fn filters_prop<U: PanelUser>(
     panel: &Arc<AnyPanel<U>>,
     user: &U,
@@ -1212,7 +1220,7 @@ fn filters_prop<U: PanelUser>(
         .filters
         .iter()
         .any(|filter| filter.props.contains_key("relationship"));
-    if !has_relationships {
+    if !has_relationships && !resource.schema().loads_filter_options() {
         return inertia::null();
     }
     let (panel, user, resource) = (Arc::clone(panel), user.clone(), Arc::clone(resource));

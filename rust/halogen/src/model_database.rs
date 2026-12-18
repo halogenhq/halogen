@@ -66,30 +66,96 @@ pub(crate) fn text_matches(
     folded: bool,
     mode: SearchMode,
 ) -> laravel::Result<Condition> {
-    let driver = connection.driver();
+    let text = SearchedText {
+        sql: quote_column(connection.driver(), column),
+        expr: col(column),
+    };
+    text.matches(connection, term, folded, mode)
+}
+
+// The condition that the JSON column `column` holds text under `locale` that contains `term`, as `text_matches` matches a
+// column's.
+pub(crate) fn translation_matches(
+    connection: &Connection,
+    column: &str,
+    locale: &str,
+    term: &str,
+    folded: bool,
+) -> laravel::Result<Condition> {
+    let sql = json_text(connection.driver(), column, locale);
+    let text = SearchedText {
+        expr: Expr::from(raw!(AssertSqlSafe(sql.clone()))),
+        sql,
+    };
+    text.matches(connection, term, folded, SearchMode::Contains)
+}
+
+// The condition that the JSON column `column` holds no text under `locale`: no such key, `null`, or blank text.
+pub(crate) fn untranslated(driver: Driver, column: &str, locale: &str) -> Condition {
+    let text = json_text(driver, column, locale);
+    raw!(AssertSqlSafe(format!("coalesce(trim({text}), '') = ''"))).into()
+}
+
+/// The text that the JSON column `column`, as a query names it, holds under `locale`, worded for
+/// `driver` as its manual words a member's text: `->>` on PostgreSQL, `json_extract` on SQLite, and
+/// `json_unquote(json_extract(..))` on MySQL and MariaDB, where a JSON `null` would read as the
+/// text `null` without the `json_type` check. A missing key or a `null` is NULL. `locale` is one of
+/// the panel's content locales, a BCP 47 tag of letters, digits and dashes, which the boot checked.
+pub(crate) fn json_text(driver: Driver, column: &str, locale: &str) -> String {
+    debug_assert!(
+        locale.chars().all(|c| c.is_ascii_alphanumeric() || c == '-'),
+        "`{locale}` is a content locale"
+    );
     let quoted = quote_column(driver, column);
-    let collated = |collation: &str| Expr::from(raw!(AssertSqlSafe(format!("{quoted} collate {collation}"))));
-    let pattern = contains_pattern(term);
-    Ok(match (driver, folded) {
-        (Driver::Postgres, true) if mode == SearchMode::Trigram => {
-            Expr::from(raw!(AssertSqlSafe(format!("immutable_unaccent({quoted})"))))
-                .like(raw!("immutable_unaccent({pattern})"))
+    match driver {
+        Driver::Postgres => format!("({quoted} ->> '{locale}')"),
+        Driver::MySql | Driver::MariaDb => {
+            let value = format!("json_extract({quoted}, '$.\"{locale}\"')");
+            format!("(case when json_type({value}) <> 'NULL' then json_unquote({value}) end)")
         }
-        (Driver::Postgres, true) => {
-            Expr::from(raw!(AssertSqlSafe(format!("unaccent({quoted})")))).like(raw!("unaccent({pattern})"))
-        }
-        (Driver::MySql, true) => collated("utf8mb4_0900_ai_ci").like(pattern),
-        (Driver::MariaDb, true) => collated("utf8mb4_uca1400_ai_ci").like(pattern),
-        // SQLite's `like` folds the case of ASCII letters only, until it folds Unicode (U23).
-        (Driver::Sqlite, true) => col(column).contains(term),
-        // SQLite's case-sensitive `like` is a `glob`, whose pattern can't hold a literal `%` or `_`,
-        // so the term is a literal there, which the connection escapes.
-        (Driver::Sqlite, false) => {
-            let term = connection.escape(term)?;
-            raw!(AssertSqlSafe(format!("instr({quoted}, {}) > 0", term.as_str()))).into()
-        }
-        (Driver::Postgres | Driver::MySql | Driver::MariaDb, false) => col(column).like_case_sensitive(pattern),
-    })
+        Driver::Sqlite => format!("json_extract({quoted}, '$.\"{locale}\"')"),
+    }
+}
+
+// Text that a search matches: as SQL, for the conditions that each driver words itself, and as the query builder's
+// expression, for those that it words.
+struct SearchedText {
+    sql: String,
+    expr: Expr,
+}
+
+impl SearchedText {
+    fn matches(
+        self,
+        connection: &Connection,
+        term: &str,
+        folded: bool,
+        mode: SearchMode,
+    ) -> laravel::Result<Condition> {
+        let Self { sql, expr } = self;
+        let collated = |collation: &str| Expr::from(raw!(AssertSqlSafe(format!("{sql} collate {collation}"))));
+        let pattern = contains_pattern(term);
+        Ok(match (connection.driver(), folded) {
+            (Driver::Postgres, true) if mode == SearchMode::Trigram => {
+                Expr::from(raw!(AssertSqlSafe(format!("immutable_unaccent({sql})"))))
+                    .like(raw!("immutable_unaccent({pattern})"))
+            }
+            (Driver::Postgres, true) => {
+                Expr::from(raw!(AssertSqlSafe(format!("unaccent({sql})")))).like(raw!("unaccent({pattern})"))
+            }
+            (Driver::MySql, true) => collated("utf8mb4_0900_ai_ci").like(pattern),
+            (Driver::MariaDb, true) => collated("utf8mb4_uca1400_ai_ci").like(pattern),
+            // SQLite's `like` folds the case of ASCII letters only, until it folds Unicode (U23).
+            (Driver::Sqlite, true) => expr.contains(term),
+            // SQLite's case-sensitive `like` is a `glob`, whose pattern can't hold a literal `%` or `_`,
+            // so the term is a literal there, which the connection escapes.
+            (Driver::Sqlite, false) => {
+                let term = connection.escape(term)?;
+                raw!(AssertSqlSafe(format!("instr({sql}, {}) > 0", term.as_str()))).into()
+            }
+            (Driver::Postgres | Driver::MySql | Driver::MariaDb, false) => expr.like_case_sensitive(pattern),
+        })
+    }
 }
 
 /// Whether a write failed with `error` because another transaction took its unique key since this one read it.
@@ -143,6 +209,21 @@ pub(crate) async fn transaction_on<T>(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn each_engine_reads_a_locales_text_out_of_a_json_column_as_its_manual_words_it() {
+        for (driver, text) in [
+            (Driver::Postgres, r#"("products"."summary" ->> 'pt-BR')"#),
+            (
+                Driver::MySql,
+                "(case when json_type(json_extract(`products`.`summary`, '$.\"pt-BR\"')) <> 'NULL' then \
+                 json_unquote(json_extract(`products`.`summary`, '$.\"pt-BR\"')) end)",
+            ),
+            (Driver::Sqlite, r#"json_extract("products"."summary", '$."pt-BR"')"#),
+        ] {
+            assert_eq!(json_text(driver, "products.summary", "pt-BR"), text, "{driver:?}");
+        }
+    }
 
     #[test]
     fn a_value_is_null_whatever_its_type() {

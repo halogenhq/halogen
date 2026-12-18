@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { choiceLayout, gridColumns, gridItem, tracks } from './grid';
+import { choiceLayout, fillingSpans, gridColumns, gridItem, tracks } from './grid';
 
 describe('a responsive grid', () => {
     it('takes each size’s columns from the size below it, from one', () => {
@@ -67,5 +67,29 @@ describe('a grid’s item', () => {
             style: { '--grid-column': 'span 1 / span 1', '--grid-order': '0', '--grid-order-lg': '2' },
         });
         expect(gridItem(columns, { columnOrder: {} }, 1).className).toBe('col-(--grid-column)');
+    });
+});
+
+describe('fillingSpans', () => {
+    const two = gridColumns({ default: 1, md: 2 });
+
+    it('spans the row with an item that it would hold alone, at the sizes where it would', () => {
+        const [first, second, third] = fillingSpans(two, [{}, {}, {}], 1);
+        expect([first.default, first.md, second.md]).toEqual([1, 1, 1]);
+        expect([third.default, third.md]).toEqual([1, 'full']);
+        expect(fillingSpans(two, [{}], 1)[0].md).toBe('full');
+    });
+
+    it('leaves an item room beside a wider one, and fills after an item that the size hides', () => {
+        const three = gridColumns({ default: 3 });
+        const [wide, narrow] = fillingSpans(three, [{ columnSpan: { default: 2 } }, {}], 1);
+        expect([wide.default, narrow.default]).toEqual([2, 1]);
+        const [hidden, shown] = fillingSpans(two, [{ visibleFrom: 'lg' }, {}], 1);
+        expect([hidden.md, shown.md, shown.lg]).toEqual([1, 'full', 1]);
+    });
+
+    it('keeps the spans of items that a start or an order places', () => {
+        const [first, second, third] = fillingSpans(two, [{}, {}, { columnOrder: { default: -1 } }], 1);
+        expect([first.md, second.md, third.md]).toEqual([1, 1, 1]);
     });
 });

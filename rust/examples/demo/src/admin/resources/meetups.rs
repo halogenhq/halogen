@@ -68,6 +68,9 @@ fn near(query: Builder<Meetup>, _user: &User, Near { place, km }: &Near) -> Buil
 #[halogen::resource(
     model = Meetup,
     policy = MeetupPolicy,
+    model_label = Newsroom::MeetupsModel,
+    plural_model_label = Newsroom::MeetupsPlural,
+    navigation_label = Newsroom::MeetupsNavigation,
     without_tenant_scope,
     navigation_icon = Icon::CalendarDays,
     navigation_group = Desk::Events,
@@ -126,7 +129,7 @@ impl halogen::ResourceHooks for MeetupResource {
                     ])
                     .disabled_options_with(|level| level == "masterclass"),
                 Group::new().columns(2).column_span_full().schema((
-                    // Venues book their rooms by the quarter hour.
+                    // Venues book their rooms by the quarter hour, and the registration closes on one too.
                     DateRangePicker::new(Meetup::starts_at, Meetup::ends_at)
                         .label("When")
                         .timezone(TIMEZONE)
@@ -134,6 +137,7 @@ impl halogen::ResourceHooks for MeetupResource {
                         .column_span_full(),
                     DateTimePicker::new(Meetup::registration_closes_at)
                         .timezone(TIMEZONE)
+                        .minutes_step(15)
                         .before_or_equal(Meetup::starts_at)
                         .helper_text("Registration closes by the start."),
                 )),
@@ -400,15 +404,18 @@ impl halogen::ResourceHooks for MeetupResource {
                     .labels([(true, "Streamed"), (false, "In the room only")])
                     .icon_only()
                     .url_with(|meetup: &Meetup| meetup.stream_url.clone().filter(|_| meetup.online))
-                    .open_url_in_new_tab(),
+                    .open_url_in_new_tab()
+                    .toggleable_hidden_by_default(),
                 TextColumn::new(Meetup::starts_at)
                     .date_time()
-                    .date_style(DateStyle::Full)
                     .sortable()
                     .color_with(|meetup: &Meetup| meetup.cancelled_at.map(|_| Color::Danger))
                     .icon_with(|meetup: &Meetup| meetup.cancelled_at.map(|_| Icon::CalendarX))
                     .tooltip_with(|meetup: &Meetup| meetup.cancellation_reason.clone()),
-                TextColumn::new(Meetup::ends_at).label("Ends").time().toggleable(),
+                TextColumn::new(Meetup::ends_at)
+                    .label("Ends")
+                    .time()
+                    .toggleable_hidden_by_default(),
                 TextColumn::new(Meetup::capacity)
                     .numeric(0)
                     .placeholder("Unlimited")
@@ -424,8 +431,14 @@ impl halogen::ResourceHooks for MeetupResource {
                         (meetup.capacity.is_some() && meetup.reserved_seats > 0)
                             .then(|| format!("{} for sponsors", meetup.reserved_seats))
                     }),
-                TextColumn::new(Meetup::price).money("VND").placeholder("Free"),
-                TextColumn::new(Meetup::languages).list().limit_list(2),
+                TextColumn::new(Meetup::price)
+                    .money("VND")
+                    .placeholder("Free")
+                    .toggleable_hidden_by_default(),
+                TextColumn::new(Meetup::languages)
+                    .list()
+                    .limit_list(2)
+                    .toggleable_hidden_by_default(),
                 IconColumn::exists(Meetup::agenda_items).label("Agenda"),
             ))
             .columns((
@@ -437,12 +450,12 @@ impl halogen::ResourceHooks for MeetupResource {
                         (Audience::Teams, Icon::Users),
                     ])
                     .size(IconSize::Small)
-                    .toggleable(),
+                    .toggleable_hidden_by_default(),
                 TextColumn::new(Meetup::topics)
                     .bulleted()
                     .limit_list(2)
                     .expandable_limited_list()
-                    .toggleable(),
+                    .toggleable_hidden_by_default(),
                 TextColumn::new(Meetup::keywords)
                     .separator(",")
                     .badge()
@@ -486,8 +499,9 @@ impl halogen::ResourceHooks for MeetupResource {
                         vec![Indicator::new(format!("Within {} km of {lat}, {lng}", near.km)).removable()]
                     }),
             ))
-            // Organisers look up what is on in a city, which the list shows only as the venue's name.
-            .searchable([(Meetup::venue, Venue::city)])
+            // Organisers look up what is on in a city, which the list shows only as the venue's name, and the
+            // meetup of a talk on its agenda.
+            .searchable(((Meetup::venue, Venue::city), (Meetup::agenda_items, AgendaItem::title)))
             // Those still to come, the soonest first, then the cancelled ones, then those past.
             .default_sort_by([Sort::named("next_occurrence", SortDirection::Asc).query_with(
                 |query: Builder<Meetup>, direction: Direction| {

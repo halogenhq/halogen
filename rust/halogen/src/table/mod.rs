@@ -55,6 +55,7 @@ pub(crate) use filters::select_filter::option_text;
 pub use filters::select_filter::{ByQuery, EMPTY_OPTION, SelectFilter};
 pub use filters::ternary_filter::TernaryFilter;
 pub use filters::trashed_filter::{Trashed, TrashedFilter};
+pub use filters::untranslated_filter::UntranslatedFilter;
 pub use group::{Group, GroupOrder, GroupSpec, IntoGroups};
 pub use layout::{CollapsiblePanel, ColumnGroup, IntoLayoutComponents, LayoutComponent, Part, Split, Stack};
 pub use pagination::{MAX_CLIENT_SIDE_RECORDS, MAX_SELECTABLE_RECORDS, PER_PAGE_OPTIONS, PaginationMode};

@@ -23,4 +23,4 @@
     with:
       edition: rust
       package: {{ name }}
-      plugin: {{ lib }}::{{ plugin }}{{ renderers }}
+      plugin: {{ lib }}::{{ plugin }}{{ renderers }}{{ mode }}

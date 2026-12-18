@@ -221,6 +221,33 @@ describe('the sidebar', () => {
         expect(within(nav).getByRole('link', { name: 'Dashboard' }).getAttribute('aria-current')).toBe('page');
     });
 
+    it('opens a collapsed group that holds the current page, until the user closes it there', () => {
+        renderLayout('/admin/comments', {
+            navigation: newsroom().map((group) => ({ ...group, collapsible: true, collapsed: true })),
+        });
+        const nav = screen.getByRole('navigation', { name: 'Navigation' });
+        const toggle = within(nav).getByRole('button', { name: 'Newsroom' });
+        expect(toggle.getAttribute('aria-expanded')).toBe('true');
+        expect(
+            within(nav)
+                .getByRole('link', { name: /^Comments/ })
+                .getAttribute('aria-current'),
+        ).toBe('page');
+        fireEvent.click(toggle);
+        expect(toggle.getAttribute('aria-expanded')).toBe('false');
+        cleanup();
+
+        renderLayout('/admin/tags', {
+            navigation: newsroom().map((group) => ({ ...group, collapsible: true, collapsed: true })),
+        });
+        expect(
+            within(screen.getByRole('navigation', { name: 'Navigation' }))
+                .getByRole('button', { name: 'Newsroom' })
+                .getAttribute('aria-expanded'),
+            'a group without the current page keeps its state',
+        ).toBe('false');
+    });
+
     it("heads a group with its label alone, in the sidebar's muted tone", () => {
         const { container } = renderLayout('/admin/posts', {
             navigation: newsroom().map((group) => ({ ...group, icon: 'newspaper', collapsible: true })),
@@ -407,6 +434,14 @@ describe('the topbar (U9)', () => {
         const search = within(screen.getByRole('banner')).getByRole('button', { name: 'Search' }).classList;
         expect([...search]).toEqual(expect.arrayContaining(['max-md:size-8', 'relative', 'hit-area']));
         expect(search).not.toContain('max-md:size-control');
+        // Without the field's box there, as the bell beside it has none.
+        expect([...search]).toEqual(
+            expect.arrayContaining([
+                'max-md:border-transparent',
+                'max-md:bg-transparent',
+                'max-md:dark:border-transparent',
+            ]),
+        );
     });
 
     it('divides the toggle from the breadcrumbs, and from nothing when none follow it', () => {

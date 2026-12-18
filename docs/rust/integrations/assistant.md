@@ -84,7 +84,7 @@ A test replaces the provider with a script, so it needs no key and no network. [
 
 ## See also
 
-- How-to | [Choose the assistant's provider](providers.md)
-- How-to | [Save and share the assistant's screens](screens.md)
-- Testing | [Test the assistant](../testing/assistant.md)
-- Explanation | [One panel, three interfaces](../concepts/three-doors.md)
+- How-to: [Choose the assistant's provider](providers.md)
+- How-to: [Save and share the assistant's screens](screens.md)
+- Testing: [Test the assistant](../testing/assistant.md)
+- Explanation: [One panel, three interfaces](../concepts/three-doors.md)

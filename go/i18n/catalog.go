@@ -2,6 +2,7 @@ package i18n
 
 import (
 	"context"
+	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"fmt"
 	"maps"
@@ -283,4 +284,14 @@ func LabelOf[T Words](words T) Label {
 	}
 
 	return Label{key: any(words).(string)}
+}
+
+// ValueLabel is what shows in place of a value, such as the cells of a
+// column that hold it, as table.ValueLabel gives it: words, or a catalog's
+// label, which reads in the request's locale.
+type ValueLabel struct {
+	// Value is the value, as the record carries it.
+	Value jsontext.Value
+	// Label is what shows for the value.
+	Label Label
 }

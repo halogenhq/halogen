@@ -80,9 +80,9 @@ func TestTheQuartersWritersAreListedFromTheMostPostsDown(t *testing.T) {
 	halogentest.ReadList(t, tests.As(t, client, models.RoleAdmin).Get(topWriters).AssertOK()).
 		AssertTableColumnExists("posts_this_quarter_sum_fee")
 
-	// The list and the lens link to each other.
+	// The list and the lens link to each other, in the editor's Vietnamese.
 	crumbs := page.Prop[[]schema.Breadcrumb]("resource.breadcrumbs")
-	if len(crumbs) != 1 || crumbs[0].Title != "Staff" || crumbs[0].URL == nil || *crumbs[0].URL != "/admin/forge/staff" {
+	if len(crumbs) != 1 || crumbs[0].Title != "Nhân sự" || crumbs[0].URL == nil || *crumbs[0].URL != "/admin/forge/staff" {
 		t.Errorf("the lens's breadcrumbs start with %+v", crumbs)
 	}
 	list := editor.Get("/admin/forge/staff").AssertOK().AssertPropMissing("resource.lens")
@@ -90,7 +90,7 @@ func TestTheQuartersWritersAreListedFromTheMostPostsDown(t *testing.T) {
 		list.Prop[[]schema.SubNavigationItem]("subNavigation"),
 		page.Prop[[]schema.SubNavigationItem]("subNavigation"),
 	} {
-		if len(items) != 2 || items[0].Label != "Staff" || items[0].URL != "/admin/forge/staff" || items[1].Label != "Top writers" || items[1].URL != topWriters {
+		if len(items) != 2 || items[0].Label != "Nhân sự" || items[0].URL != "/admin/forge/staff" || items[1].Label != "Top writers" || items[1].URL != topWriters {
 			t.Fatalf("the sub-navigation is %+v", items)
 		}
 		if items[active].IsActive == nil || !*items[active].IsActive || items[1-active].IsActive != nil {

@@ -18,7 +18,8 @@
 //! `FakeAuthenticator` answers the passkeys' ceremonies. A plugin crate, which has no application of
 //! its own, checks its plugin with [`assert_plugin_conforms`], or with [`assert_plugin_conforms_in`] as
 //! a panel of any ID and tenant adds it, and runs its feature tests in [`plugin_app`] as a
-//! [`FixtureUser`], and a theme crate checks its theme with [`assert_theme_conforms`].
+//! [`FixtureUser`], a theme crate checks its theme with [`assert_theme_conforms`], and an icon set's crate checks
+//! its set with [`assert_icon_set_conforms`].
 //!
 //! The [`prelude`] brings the traits whose methods the tests call, as the framework's own test
 //! prelude does, and [`FormData`]; the types and the functions are imported by their path:
@@ -80,10 +81,12 @@ mod fake_authenticator;
 #[cfg(any(test, feature = "testing"))]
 mod fake_identity_provider;
 mod field_path;
+mod fixture_notification;
 mod form_action;
 mod form_state;
 mod global_search;
 mod http_case;
+mod icon_set;
 mod impersonation;
 mod json;
 mod mcp;
@@ -136,12 +139,14 @@ pub use self::fake_authenticator::FakeAuthenticator;
 #[cfg(any(test, feature = "testing"))]
 pub use self::fake_identity_provider::FakeIdentityProvider;
 pub use self::field_path::{EntryName, FieldPath, IntoEntryName, IntoFieldPath};
+pub use self::fixture_notification::FixtureNotification;
 pub use self::form_action::TestFormAction;
 pub use self::form_state::{FormStateResponse, TestFormState};
 pub use self::global_search::{
     AssertableGlobalSearch, AssertsGlobalSearch, FakeGlobalSearchProvider, SearchedResource,
 };
 pub use self::http_case::HttpCases;
+pub use self::icon_set::assert_icon_set_conforms;
 pub use self::impersonation::{AssertsImpersonation, ImpersonatesUsers};
 pub use self::json::{AssertsHalogenJson, OptionPage};
 pub use self::mcp::{McpResponse, McpToolResult, McpTools, TestMcp};

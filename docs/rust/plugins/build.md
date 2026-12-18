@@ -103,6 +103,16 @@ Register `StockAlertsNotice` in `stock-alerts.js`. Follow the [custom element gu
 
 Compile [plugin styles](../extending/asset-modules.md#styling-a-plugin) from `@halogenhq/core/plugin.css`. Utilities such as `bg-inset` and `p-section` read the panel's colors and spacing. Panel and theme utilities take priority.
 
+## Give the elements words in each locale
+
+An element that shows words of its own, such as the notice's link, takes them from a catalog that the plugin ships, so they read in each request's locale:
+
+- Derive [`halogen::Catalog`](../panels/languages.md#label-your-own-fields-from-a-catalog) on an enum of the plugin's, with a JSON file of messages for `en` and for each other locale that it ships. Register it from `register` with `panel.catalog::<StockAlertsText>()`. The boot refuses a catalog that lacks `en` or one of its keys there, and a key that the catalog doesn't declare. In a locale of the panel that the plugin doesn't ship, and for a key that a locale leaves out, its words read in `en`. List the plugin's locales in its README.
+- Put the keys in the props as `Label`s, and describe each as a `string` in the component's schema. A custom field's, column's, entry's, filter's or layout's props serialize as each request's schema is built, and a render hook's `props_with` runs in the request, so their labels read in its locale. A render hook's fixed `props` serialize once, in `en`.
+- Leave a message's `:name` placeholders, as in `:count products run low`, for the element to fill with what it shows.
+
+[Give the component words](../extending/custom-components.md#give-the-component-words) covers the props' side.
+
 ## Add it to the panel
 
 Export `StockAlerts` and `StockAlertsConfig` from `crate::admin::plugins`. Check that each panel that needs the notice registers the plugin once. To customize an existing registration, replace its default call with `plugin_with`.

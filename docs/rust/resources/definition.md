@@ -123,9 +123,9 @@ The attribute reads `form`, `table`, `lenses`, `infolist`, `export` and `rules` 
 | `navigation_badge` | `async`, `&U, &Self::Parent -> laravel::Result<Option<Badge>>` |
 | `record_title` | `&M -> String` |
 | `page_heading` | `async`, `RecordLessPage`, user and configuration return `laravel::Result<PageHeading>` |
-| `record_heading` | `async`, `ResourcePage<'_, M>`, user and configuration return `laravel::Result<PageHeading>` |
+| `record_heading` | `async`, `Operation`, `&M`, user and configuration return `laravel::Result<PageHeading>` |
 
-`query` receives `None` for a guest, and a resource that no guest reaches returns `halogen::reaches_nothing(query)` for one. `page_heading` words the list and the create page without reading a record. `record_heading` words every page, the edit and View pages with their record, so a resource writes one of the two.
+`query` receives `None` for a guest, and a resource that no guest reaches returns `halogen::reaches_nothing(query)` for one. `page_heading` words the list and the create page, and `record_heading` the edit and View pages with their record.
 
 ### Writes and feedback
 
@@ -280,11 +280,7 @@ Put the actions on the rows to keep the modals, or remove `simple` for full page
 
 ### Two headings
 
-```text
-`record_heading` words every page of the resource, the list and the create page too: remove `page_heading`
-```
-
-Keep `page_heading` to word the list and the create page without a record, or `record_heading` to word every page.
+`page_heading` words the list and the create page, and `record_heading` the edit and View pages, so a resource may write both and the attribute has nothing to refuse. Each page reads the one that covers it.
 
 ### Conflicting version settings
 

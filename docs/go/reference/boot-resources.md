@@ -240,6 +240,18 @@ halogen: the admin panel's products resource: its record action 1: the receive-s
 
 Give the field `UniqueIn`, whose function names the model and the column that the rule checks. On a record page, the rule leaves out the page's record when it is a record of that model. `UniqueInWhere` narrows the check with a query of the model. A dashboard's filters refuse `Unique` too, as [A dashboard filter that needs a resource](#a-dashboard-filter-that-needs-a-resource) shows.
 
+### A page's version beside a field named version
+
+```text
+halogen: the settings page has a VersionFunc, whose version its form sends under the name of its field version: rename the field
+```
+
+A schema page with a `VersionFunc`, its own or its store's, sends the version under the name `version`, where a field of that name would overwrite it. Bind the field to another name, such as `release`. A `VersionFunc` on a page without a `SubmitFunc` checks no save, and fails too:
+
+```text
+halogen: the settings page has no SubmitFunc, so it has no save to check: remove its VersionFunc
+```
+
 ### A relationship whose model is unknown
 
 Go takes a relationship select's model from the type of its relationship's field, as `Relationship(&s.Category, "name")` takes `models.Category`, so the model is always known. The boot checks that the panel has that model's resource, as [A page's relationship to a model without a resource](#a-pages-relationship-to-a-model-without-a-resource) shows. A select whose choices come from `OptionsFunc` or `SearchResultsFunc` reads no resource.

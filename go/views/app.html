@@ -69,7 +69,7 @@
         {{- end}}
         <script type="module" src="{{vendorAsset .Data.assets "app.js"}}" nonce="{{cspNonce}}"></script>
         {{- range call .Data.prefetches .Component}}
-        <link rel="prefetch" as="script" href="{{.}}" nonce="{{cspNonce}}">
+        <link rel="prefetch" as="script" crossorigin href="{{.}}" nonce="{{cspNonce}}">
         {{- end}}
         {{.Head}}
     </head>

@@ -359,10 +359,10 @@ func (r *resource) replicateRelated(ctx context.Context, source, replica any) er
 	return nil
 }
 
-// checkRelatedValues runs the Check of each plugin's value that checked writes, beside its field's rules, with the
-// uploads that session made for the field. A Precognition request, asked, gets the errors of the fields that it asks
-// about alone.
-func (r *resource) checkRelatedValues(ctx context.Context, form validate.Form, checked validate.Checked, session string, asked *validate.Precognition) error {
+// checkRelatedValues runs the Check of each plugin's value that checked writes, beside its field's rules and record,
+// which an edit changes, with the uploads that session made for the field. A Precognition request, asked, gets the
+// errors of the fields that it asks about alone.
+func (r *resource) checkRelatedValues(ctx context.Context, record any, form validate.Form, checked validate.Checked, session string, asked *validate.Precognition) error {
 	for _, i := range checked.Written {
 		input := form.Inputs[i]
 		if input.RelatedValue == nil {
@@ -376,7 +376,7 @@ func (r *resource) checkRelatedValues(ctx context.Context, form validate.Form, c
 				return found, problem == "", err
 			},
 		}
-		err := input.RelatedValue.Check(ctx, checked.Wire.Elem().Field(i).Interface(), check)
+		err := input.RelatedValue.Check(ctx, record, checked.Wire.Elem().Field(i).Interface(), check)
 		if asked != nil {
 			err = asked.FailuresOf(err)
 		}

@@ -1,8 +1,7 @@
-import { rememberedUrl, storageOwnerKey, type Translator, isPanelUrl } from '@halogenhq/core';
+import { rememberedUrl, startsWords, storageOwnerKey, type Translator, isPanelUrl } from '@halogenhq/core';
 import { RECORD_MODAL_VISIT, recordModalUrl } from '@halogenhq/core/record-modal';
 import { router, usePage } from '@inertiajs/react';
 import { CommandInput, CommandStatus, type ListFilter } from '@ui-sdk/react/command';
-import { useShortcutHint } from '@ui-sdk/react/shortcuts';
 import { fuzzyScore } from '@ui-sdk/react/text-match';
 import {
     ArrowDownIcon,
@@ -56,10 +55,13 @@ function Detail({ children }: { children: string }) {
     return <span className="w-1/3 shrink-0 truncate text-end text-xs text-muted-foreground">{children}</span>;
 }
 
-// The server already matched and ordered the global search's records; a keyword counts a little less than the label.
+// The server already matched and ordered the global search's records. The panel's own commands match by the starts of
+// their words, which letters scattered across a label don't, and a keyword counts a little less than the label.
+const wordScore = (text: string, query: string) =>
+    startsWords(text, query) ? Math.max(fuzzyScore(text, query), 0.01) : 0;
 const filter: ListFilter<string> = (item, query) =>
     item.value.startsWith(RECORD_VALUE) ||
-    Math.max(fuzzyScore(item.label, query), ...(item.keywords ?? []).map((word) => fuzzyScore(word, query) * 0.9));
+    Math.max(wordScore(item.label, query), ...(item.keywords ?? []).map((word) => wordScore(word, query) * 0.9));
 
 function searchStatus(t: Translator, state: GlobalSearchState, count: number, others: number): string {
     switch (state) {
@@ -148,6 +150,7 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: Props) {
                 <CommandEmpty>
                     {(state) => (state.empty && !state.loading ? t('command_palette.empty') : null)}
                 </CommandEmpty>
+                {/* Composed commands keep this order: what a search finds before what it creates. */}
                 <CommandList>
                     {recent.length > 0 && (
                         <CommandGroup heading={t('command_palette.recent')}>
@@ -166,6 +169,34 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: Props) {
                             ))}
                         </CommandGroup>
                     )}
+                    <CommandGroup heading={t('command_palette.navigation')}>
+                        {!panel.homeUrl && (
+                            <CommandItem
+                                value={`page:${panel.path}`}
+                                label={t('pages.dashboard.title')}
+                                onSelect={() => visit(panel.path)}
+                            >
+                                <AliasedIcon alias="dashboardNavigationItem" fallback={LayoutGridIcon} />
+                                <Title>{t('pages.dashboard.title')}</Title>
+                            </CommandItem>
+                        )}
+                        {(panel.navigation ?? []).flatMap((group) =>
+                            group.items.map((item) => (
+                                <CommandItem
+                                    key={item.url}
+                                    value={`page:${item.url}`}
+                                    label={item.label}
+                                    keywords={group.label ? [group.label] : undefined}
+                                    onSelect={() => visit(item.url, item.openUrlInNewTab)}
+                                >
+                                    {item.icon ? <Icon name={item.icon} /> : <FileTextIcon />}
+                                    <Title>{item.label}</Title>
+                                    {group.label && <Detail>{group.label}</Detail>}
+                                </CommandItem>
+                            )),
+                        )}
+                    </CommandGroup>
+                    <GlobalSearchResults groups={search.groups} visit={visit} />
                     {(creatable.length > 0 || actions.length > 0) && (
                         <CommandGroup heading={t('command_palette.actions')}>
                             {creatable.map((resource) => {
@@ -201,34 +232,6 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: Props) {
                             })}
                         </CommandGroup>
                     )}
-                    <CommandGroup heading={t('command_palette.navigation')}>
-                        {!panel.homeUrl && (
-                            <CommandItem
-                                value={`page:${panel.path}`}
-                                label={t('pages.dashboard.title')}
-                                onSelect={() => visit(panel.path)}
-                            >
-                                <AliasedIcon alias="dashboardNavigationItem" fallback={LayoutGridIcon} />
-                                <Title>{t('pages.dashboard.title')}</Title>
-                            </CommandItem>
-                        )}
-                        {(panel.navigation ?? []).flatMap((group) =>
-                            group.items.map((item) => (
-                                <CommandItem
-                                    key={item.url}
-                                    value={`page:${item.url}`}
-                                    label={item.label}
-                                    keywords={group.label ? [group.label] : undefined}
-                                    onSelect={() => visit(item.url, item.openUrlInNewTab)}
-                                >
-                                    {item.icon ? <Icon name={item.icon} /> : <FileTextIcon />}
-                                    <Title>{item.label}</Title>
-                                    {group.label && <Detail>{group.label}</Detail>}
-                                </CommandItem>
-                            )),
-                        )}
-                    </CommandGroup>
-                    <GlobalSearchResults groups={search.groups} visit={visit} />
                     {panel.assistant && (
                         <CommandGroup heading={t('assistant.title')}>
                             <CommandItem
@@ -280,11 +283,11 @@ function SearchInput({ placeholder }: { placeholder: string }) {
     );
 }
 
-// The arrows and Enter as icons, since a platform's names for them are English words outside Apple's; a keyboard user
-// hears the list's own semantics, so the hints are for the eye alone, and a touch screen, whatever its width, has none.
+// The arrows and Enter as icons, since a platform's names for them are English words outside Apple's, and Escape as the
+// word on its key, which Apple's ⎋ glyph doesn't read as; a keyboard user hears the list's own semantics, so the hints
+// are for the eye alone, and a touch screen, whatever its width, has none.
 function KeyHints() {
     const t = useTranslator();
-    const escape = useShortcutHint('esc');
     return (
         <div
             aria-hidden="true"
@@ -308,7 +311,7 @@ function KeyHints() {
                 {t('command_palette.keys.open')}
             </span>
             <span className="flex items-center gap-1.5">
-                <Kbd>{escape.text}</Kbd>
+                <Kbd>{t('command_palette.keys.escape')}</Kbd>
                 {t('command_palette.keys.close')}
             </span>
         </div>

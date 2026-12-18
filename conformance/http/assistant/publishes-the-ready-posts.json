@@ -45,12 +45,12 @@
                             "per_page": 50
                         },
                         "dynamic": true,
-                        "title": "Liệt kê posts"
+                        "title": "Liệt kê bài viết"
                     },
                     {
                         "type": "tool-output-available",
                         "toolCallId": "call-1-0",
-                        "output": { "summary": "Đã đọc 8 bản ghi của posts", "records": "$any" }
+                        "output": { "summary": "Đã đọc 8 bản ghi của bài viết", "records": "$any" }
                     },
                     { "type": "finish-step" },
                     { "type": "start-step" },
@@ -123,12 +123,12 @@
                             "per_page": 50
                         },
                         "dynamic": true,
-                        "title": "Liệt kê posts"
+                        "title": "Liệt kê bài viết"
                     },
                     {
                         "type": "tool-output-available",
                         "toolCallId": "call-1-0",
-                        "output": { "summary": "Đã đọc 8 bản ghi của posts", "records": "$any" }
+                        "output": { "summary": "Đã đọc 8 bản ghi của bài viết", "records": "$any" }
                     },
                     { "type": "finish-step" },
                     { "type": "start-step" },

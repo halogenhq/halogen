@@ -23,10 +23,12 @@ type Props = {
 };
 
 // The row of filters under the page header's title, which the server validates from the query string before any widget
-// reads them.
+// reads them. A phone shows the Filters button instead, so that the widgets start on the first screen.
 export function DashboardFilters(props: Props) {
     const t = useTranslator();
+    const phone = useIsBelow('sm');
     const [resetCount, setResetCount] = useState(0);
+    if (phone) return <DashboardFilterTrigger {...props} />;
     return (
         <FiltersForm key={JSON.stringify([props.values, resetCount])} {...props} inline>
             <SubmitButton>{t('widgets.filters.apply')}</SubmitButton>

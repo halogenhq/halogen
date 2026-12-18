@@ -235,6 +235,17 @@ impl<U: PanelUser> AnyPage<U> for RegisteredCluster<U> {
         &()
     }
 
+    fn run_header_action<'a>(
+        &'a self,
+        user: &'a U,
+        action: &'a str,
+        input: serde_json::Map<String, serde_json::Value>,
+        transactions: bool,
+    ) -> BoxFuture<'a, crate::ActionResult> {
+        let _ = (user, action, input, transactions);
+        Box::pin(async { Err(laravel::abort(404)) })
+    }
+
     fn upload_rules<'a>(&'a self, _user: &'a U, _action: Option<&'a str>, _path: &'a str) -> BoxFuture<'a, FileRules> {
         Box::pin(async { Err(laravel::abort(404)) })
     }
@@ -479,6 +490,19 @@ pub(crate) async fn page_props<U: PanelUser>(
     Ok(member_props(panel, user, cluster, path)
         .await?
         .with("breadcrumbs", cluster.breadcrumbs(panel, title)))
+}
+
+// A member of a cluster shows in the cluster's sub-navigation, so a navigation group has no place.
+pub(crate) fn group_problem<U: 'static>(page: &dyn AnyPage<U>, kind: &str, name: &str) -> Option<String> {
+    let cluster = page.cluster()?;
+    let group = page.navigation()?.group?;
+    Some(format!(
+        "the {kind} `{name}` joins the cluster `{}` and the navigation group `{}` in this panel: a member of a \
+         cluster shows in the cluster's sub-navigation, and the cluster's item takes the group, so give the group \
+         to the cluster instead",
+        cluster.name(),
+        group.text()
+    ))
 }
 
 pub(crate) fn problems<U: 'static>(panel: &AnyPanel<U>) -> Vec<String> {

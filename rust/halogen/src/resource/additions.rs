@@ -705,6 +705,10 @@ impl<U: Send + Sync + 'static> ResourceSchema<U> for Added<U> {
         schema
     }
 
+    fn loads_filter_options(&self) -> bool {
+        self.inner.schema().loads_filter_options()
+    }
+
     fn offer_related<'a>(
         &'a self,
         user: Option<&'a U>,
@@ -748,6 +752,10 @@ impl<U: Send + Sync + 'static> ResourceSchema<U> for Added<U> {
 
     fn form_fields(&self) -> Vec<&Field> {
         self.inner.schema().form_fields()
+    }
+
+    fn translatable_names(&self) -> Vec<&'static str> {
+        self.inner.schema().translatable_names()
     }
 
     fn form_actions(&self) -> Vec<&FormActionEntry> {

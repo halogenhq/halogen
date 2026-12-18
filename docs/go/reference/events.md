@@ -11,7 +11,7 @@ prerequisites:
   - concepts/schema-and-renderers
 ---
 
-Halogen's events tell your listeners about the work done through a panel. A direct call to the model package follows Laravel for Go's model events instead. [The life of a write](../concepts/writes.md) explains when the panel validates and saves the record.
+Halogen's events tell your listeners about the work done through a panel: its [writes](../concepts/writes.md), its action runs and its access decisions. A write straight through the model package dispatches Laravel for Go's model events instead. The events of tokens and AI clients live in package `ai`, as [Follow token and client events](../integrations/access.md#follow-token-and-client-events) shows.
 
 ## Write events
 
@@ -19,15 +19,15 @@ These types live in `halogenhq.dev/halogen`.
 
 | Event | When it fires |
 |---|---|
-| `RecordCreated` | A create. The old values are JSON null. |
-| `RecordUpdated` | A save that changes the form's values. A save that changes nothing fires none. |
-| `RecordDeleted` | A delete. The changes hold the values before it. |
-| `ActionRan` | A record action runs. `Action` names it. |
-| `BulkActionRan` | A bulk action runs on one record. `Action` and `Batch` name the run. |
-| `PageSaved` | A save of a [schema page](../pages/schema-pages.md) that changes its form's values from what `MountFunc` gave. |
+| `RecordCreated` | A create. Its changes hold each field of the form, each from JSON `null`. |
+| `RecordUpdated` | A save that changes the form's values, with the fields that it changed. A [record page](../resources/record-pages.md)'s save, with the page's own fields beside the form's. A restore from the trash, with no changes, and each record that a reorder moves, with its position. A save that changes nothing fires none. |
+| `RecordDeleted` | A delete, a move to the trash or a delete for good. Its changes hold the values before it. |
+| `ActionRan` | A record action's run, with the form's columns that it changed. |
+| `BulkActionRan` | A bulk action's run on one record, with its changes. `Batch` names the run. A record that the run skipped or rolled back fires none. |
+| `PageSaved` | A save of a [schema page](../pages/schema-pages.md) that changes its form's values from what `MountFunc` gave. A save that changes nothing fires none. |
 | `ResourceActionRan` | A resource's action runs on no record, from one of the resource's headers or its toolbar. |
 | `PageActionRan` | A header action runs on a schema page, a [custom page](../pages/custom-pages.md) or a [dashboard](../widgets/dashboards.md). |
-| `PanelActionRan` | One of the panel's own actions runs: the user menu's, the tenant menu's, a multi-factor provider's, or an `action.Panel` that the panel's `Actions` adds. |
+| `PanelActionRan` | One of the panel's own actions runs: the user menu's, the tenant menu's, a second factor's, or an `action.Panel` that the panel's `Actions` adds. |
 
 The record and record action events carry these fields:
 
@@ -41,13 +41,15 @@ The record and record action events carry these fields:
 | `Action` | `string` | The action's name, such as `mark-as-shipped`, on the five action events |
 | `Changes` | `[]FieldChange` | The fields that changed |
 
-`PageSaved` has `Page`, the page's path such as `website/settings`, in place of `Resource` and `Key`.
+`PageSaved` has `Page`, the page's path such as `website/settings`, in place of `Resource` and `Key`. A `Password` field, and a list whose items hold one, read `[redacted]`, and the user's current password isn't among the changes.
 
-`ResourceActionRan`, `PageActionRan` and `PanelActionRan` carry no `Key` and no `Changes`. `ResourceActionRan` has `Resource`. `PageActionRan` has `Page` in place of `Resource`, as `PageSaved` does, and it's empty for the home dashboard. `PanelActionRan` has neither.
+`ResourceActionRan`, `PageActionRan` and `PanelActionRan` carry no `Key` and no `Changes`. `ResourceActionRan` has `Resource`. `PageActionRan` has `Page` in place of `Resource`, as `PageSaved` does, empty for the home dashboard. `PanelActionRan` has neither.
 
-Each of the three follows the action's `Handle` once it succeeds, inside the run's transaction when it has one. A refused run, a failed one and a Precognition request fire none. A [form action](../forms/form-actions.md) fires `ActionRan` on the edit page's record, `ResourceActionRan` from a create page and `PageActionRan` from a schema page's form, with no changes: the value it sets reaches the record with the save. An action that [`ResourcesFunc`](../resources/list-page.md#add-actions-and-columns-to-every-resource) adds fires the same events as the resource's own.
+An event is a write's last step. It follows the resource's after hook, such as `AfterSave`, inside the write's transaction when it has one, so a write that rolled back or that its hook refused fires none. A run on no record fires its event once the action's `Handle` succeeds. A refused run, a failed one and a Precognition request fire none.
 
-A change gives the field's name in `Field` and its JSON in `Old` and `New`, both `jsontext.Value`. A hidden attribute of the model reads `[redacted]`, as does a page's `Password` field. On the create, update and page events, `Change("stock")` returns the change and whether the field is among them.
+A [form action](../forms/form-actions.md) fires `ActionRan` on the edit page's record, `ResourceActionRan` from a create page and `PageActionRan` from a schema page's form, with no changes, since the value it sets reaches the record with the save. An action that [`ResourcesFunc`](../resources/list-page.md#add-actions-and-columns-to-every-resource) adds fires the same events as the resource's own.
+
+A change gives the field's name in `Field` and its JSON in `Old` and `New`, both `jsontext.Value`. A hidden attribute of the model reads `[redacted]`. On the create, update and page events, `Change("stock")` returns the change and whether the field is among them.
 
 The zero `Origin` is the panel's own pages. A call to the [MCP server](../integrations/mcp-server.md#limit-the-rate) or to the [HTTP API](../integrations/http-api.md#limits-and-origin) sets its `Kind` to `schema.ActivityOriginKindMCP` or `schema.ActivityOriginKindAPI`. `Client` is the name of the access token or of the OAuth client, and `Token` the token's ID, never its secret. A write that the user approved in the assistant sets `Kind` to `schema.ActivityOriginKindAssistant`, with the ID of the conversation in `Conversation` and no client. `halogen.OriginOf(ctx)` reads the origin of a request, and of the jobs and workflows that the request dispatched.
 
@@ -55,11 +57,11 @@ Pass this `listeners.All` to `laravel.Options.Listeners`. When a save takes the 
 
 ::include[../../../go/examples/shop/docs/reference/events/listeners/products.go#reference/events/1]{meta='title="listeners/products.go"'}
 
-`laravel.ListenAtDispatch` runs the function as the event dispatches. Use `laravel.Listen` for work that waits for the [transaction to commit](https://laravel.com/go/docs/0.x/events#database-transactions). Once the record is saved, a listener's error is reported and the write still answers as saved. In a tenant's request, read the store's key from the context with [`tenancy.Key`](../tenancy/set-up.md#read-the-selected-store).
+`laravel.ListenAtDispatch` runs the function as the event dispatches, inside the write's transaction, where its error rolls the write back. `laravel.Listen` waits for the [transaction to commit](https://laravel.com/go/docs/0.x/events#database-transactions). A listener's error once the record is saved is reported, and the write answers as saved. In a tenant's request, [`tenancy.Key`](../tenancy/set-up.md#read-the-selected-store) and `tenancy.ID` read the tenant from the context.
 
 ## Security events
 
-These types live in the root package too, and each carries `Panel`. Halogen logs failures, a failed import's included, lockouts and refused access at warning level, and the other operations below at info level. Keep the logs that hold logins, email addresses and IP addresses private.
+These types live in the root package too, and each carries `Panel`. Halogen logs failures, a failed import's included, lockouts and refused access at warning level, and the other operations below at info level. It reports a listener's error without failing the request. Keep the logs that hold logins, email addresses and IP addresses private.
 
 | Event | When it fires | Other fields |
 |---|---|---|
@@ -69,12 +71,12 @@ These types live in the root package too, and each carries `Panel`. Halogen logs
 | `LoggedOut` | A sign-out | `Actor` |
 | `PasswordResetRequested` | A reset link is asked for, an unknown address included | `Email`, `IP` |
 | `PasswordReset` | A reset link replaces the password | `Actor`, `IP` |
-| `AuthorizationDenied` | A member's operation is refused, on a page, over MCP or through the HTTP API | `Actor`, `Origin`, `Method`, `Path` without the query string |
-| `ExportDownloaded` | An export is downloaded | `Resource`, `Actor`, `File`, empty for a streamed export |
-| `ImportStarted` | An import is queued | `Resource`, `Actor`, `Rows` as an integer |
-| `ImportEnded` | An import finishes, fails or is cancelled, and once more after each try again | `Resource`, `Actor`, `End`, such as `halogen.ImportEndFailed`, and the rows `Written` and `Refused` by then |
+| `AuthorizationDenied` | A member's operation is refused, on a page, over MCP or through the HTTP API | `Actor`, `Origin`, `Method`, `Path` |
+| `ExportDownloaded` | An export is downloaded | `Resource`, `Actor`, `File` |
+| `ImportStarted` | An import is queued | `Resource`, `Actor`, `Rows` |
+| `ImportEnded` | An import finishes, fails or is cancelled, and once more after each **Try again** | `Resource`, `Actor`, `End`, such as `halogen.ImportEndFailed`, and the rows `Written` and `Refused` by then |
 
-The log line of a refusal names the origin's kind and client, and leaves out the token's ID. `Remembered` is false for the login that asked for the cookie. The events of access tokens and AI clients live in package `ai`, as [Follow token and client events](../integrations/access.md#follow-token-and-client-events) shows.
+`Path` leaves out the query string. The log line of a refusal names the origin's kind and client, and leaves out the token's ID. `File` is empty for a streamed export. An import's counts are `int`. `Remembered` is false for the login that asked for the cookie.
 
 Laravel for Go's own events of package `auth` fire beside these, each once. They name the user and the login, and no panel.
 
@@ -82,7 +84,7 @@ Laravel for Go's own events of package `auth` fire beside these, each once. They
 |---|---|
 | A login attempt | `auth.AttemptingLogin`, then `auth.LoggedIn[U]` or `auth.LoginFailed[U]` |
 | A login over a limit | `auth.LoginThrottled` alone |
-| A login through a provider | The same, whose `Login` is the provider and account ID, such as `github:1234` |
+| A login through a provider | The same, whose `Login` is the provider and the account's ID, such as `github:1234` |
 | A return with a remember cookie | `auth.LoggedIn[U]`, whose `Remember` is true |
 | A sign-up | `auth.Registered[U]`, then `auth.LoggedIn[U]` |
 | A reset | `auth.PasswordResetLinkSent[U]` once a link goes out, and `auth.PasswordReset[U]` |
@@ -107,22 +109,22 @@ These types live in `halogenhq.dev/halogen/accounts`, beside the account feature
 
 ## Realtime events
 
-A broadcast tells a browser what changed, and the browser reloads under its own access rules.
+A broadcast names what changed, and each browser reloads under its own user's policy and scope.
 
 | Type | Private channels | Payload |
 |---|---|---|
-| `halogen.RecordsChanged` | The resource's and, when its key fits, each record's | `Panel`, `Tenant` when the panel has tenants, `Resource`, `Keys` of up to 100 records, `Actor`, `Deleted` |
+| `halogen.RecordsChanged` | The resource's, and each record's that has one | `Panel`, `Tenant` in a panel with tenants, `Resource`, `Keys` of up to 100 records, `Actor`, `Deleted` |
 | `halogen.DiscussionChanged` | The record's or the page's discussion | `Message`, the message's ID |
 
-A resource's channel, such as `halogen.shops.audio.coupons`, holds the tenant's segment before the resource. A slash inside the path becomes a semicolon. A record's channel adds the primary key after a dot, and a key with a dot or another character that a channel can't hold leaves the resource's channel alone. [Notification broadcasts](../../shared/broadcasts.md) go to the recipient.
+A resource's channel is `halogen.{panel}.{resource}`, and a record's adds `.{key}`, its primary key. `{panel}` is the panel's path without its outer slashes, with each inner slash written `;`, `root` for a panel at `/`, and the host before it for a panel on a domain, as `write.example.com;admin`. In a panel with tenants, the tenant's segment follows it, as `halogen.shops.audio.coupons`. A cluster's `/` in a slug is `;` too. A key with a dot, or a character that a channel's name can't hold, leaves the resource's channel alone. [Notification broadcasts](../../shared/broadcasts.md) go to the recipient's `halogen-user.{key}`.
 
 ## Testing events
 
-Install `eventtest.New(client)` before sending the request, then use `halogentest.AssertWriteEvent`, `AssertActionEvent` or `AssertSecurityEvent` with a predicate over the expected type. `AssertWriteEvent` takes `PageSaved` too, and `AssertActionEvent` the three runs on no record. The fake stops the dispatch, so test the listener on its own. For channel delivery, use the broadcast fake with `AssertRecordBroadcast` or `AssertDiscussionBroadcast`.
+Install `eventtest.New(client)` before sending the request, then use `halogentest.AssertWriteEvent`, `AssertActionEvent` or `AssertSecurityEvent` with a predicate over the expected type. `AssertWriteEvent` takes the record events and `PageSaved`, and `AssertActionEvent` the five action events. The fake stops the dispatch, so test a listener on its own. For channel delivery, use the broadcast fake with `AssertRecordBroadcast` or `AssertDiscussionBroadcast`.
 
 ## See also
 
 - How-to: [Set up broadcasting](../realtime/set-up.md)
 - How-to: [Keep an activity log](../resources/activity-log.md)
 - Testing: [Test resource pages and writes](../testing/resources.md)
-- Explanation: [Policies and record scopes](../concepts/authorization.md)
+- Reference: [Plugin registration and lifecycle](../plugins/reference.md#write-events)

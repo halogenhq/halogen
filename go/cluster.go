@@ -150,19 +150,16 @@ func (p *panel) clusters() []*Cluster {
 	return clusters
 }
 
+// The resources, then the pages in the order that the panel added them, whatever their kind.
 func (p *panel) clusterMembers() []any {
-	members := make([]any, 0, len(p.resources)+len(p.pages)+len(p.customPages))
+	members := make([]any, 0, len(p.resources)+len(p.shell.registered))
 	for _, resource := range p.resources {
 		members = append(members, resource)
 	}
-	for _, dashboard := range p.dashboards {
-		members = append(members, dashboard)
-	}
-	for _, page := range p.pages {
-		members = append(members, page)
-	}
-	for _, page := range p.customPages {
-		members = append(members, page)
+	for _, page := range p.shell.registered {
+		if _, ok := page.(*resource); !ok {
+			members = append(members, page)
+		}
 	}
 
 	return members
@@ -334,8 +331,36 @@ func (p *panel) clusterProblems() []error {
 		}
 	}
 	for _, resource := range p.resources {
-		if c := clusterOf(resource); c != nil && resource.isNested() {
+		c := clusterOf(resource)
+		if c == nil {
+			continue
+		}
+		if resource.isNested() {
 			problems = append(problems, fmt.Errorf("halogen: the %s panel's %s resource is nested under a parent's records and joins the cluster %q: its pages live under its parent record, so let its parent join the cluster instead", p.id, resource.Labels().Slug, c.title))
+		}
+		name := "the " + resource.Labels().Slug + " resource"
+		if parent := resource.navigation.parent; parent != nil {
+			problems = append(problems, fmt.Errorf("halogen: %s joins the %s panel's cluster %q, whose sub-navigation doesn't nest: drop its parent, %s", name, p.id, c.title, targetName(parent)))
+		}
+		if resource.navigation.active != "" {
+			problems = append(problems, fmt.Errorf("halogen: %s joins the %s panel's cluster %q, whose sub-navigation keeps its items' icons: drop its NavigationActiveIcon", name, p.id, c.title))
+		}
+	}
+	for _, member := range p.clusterMembers() {
+		c := clusterOf(member)
+		if c == nil {
+			continue
+		}
+		var name string
+		var group i18n.Label
+		switch member := member.(type) {
+		case *resource:
+			name, group = "the "+member.Labels().Slug+" resource", member.navigationPlace().Group
+		case navigationPage:
+			name, group = member.sidebarPlace()
+		}
+		if group.Key() != "" {
+			problems = append(problems, fmt.Errorf("halogen: %s joins the %s panel's cluster %q and the navigation group %q: a member of a cluster shows in the cluster's sub-navigation, and the cluster's item takes the group, so give the group to the cluster instead", name, p.id, c.title, group.Key()))
 		}
 	}
 

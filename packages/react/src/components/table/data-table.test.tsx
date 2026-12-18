@@ -1,13 +1,6 @@
 // @vitest-environment jsdom
-import {
-    contextOffers,
-    type Action,
-    type Records,
-    type RecordActionsPosition,
-    type Resource,
-    type ResourceRecord,
-    type TableQuery,
-} from '@halogenhq/core';
+import type { Action, Records, RecordActionsPosition, Resource, ResourceRecord, TableQuery } from '@halogenhq/core';
+import { contextOffers } from '@halogenhq/core/assistant-context';
 import { ROW_PROPS } from '@halogenhq/core/table';
 import { http, router, usePage } from '@inertiajs/react';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
@@ -266,8 +259,9 @@ describe('the table’s chrome', () => {
         expect(heads(renderTable(undefined, {}, { recordActions: {} }))).not.toContain(t('table.actions.label'));
         cleanup();
 
+        // A page without rows draws no header at all, its actions' column with the rest.
         const empty = { ...records, data: [], total: 0, from: null, to: null } as unknown as Records;
-        expect(heads(renderTable(undefined, {}, { records: empty }))).not.toContain(t('table.actions.label'));
+        expect(within(renderTable(undefined, {}, { records: empty })).queryAllByRole('columnheader')).toHaveLength(0);
         cleanup();
 
         expect(heads(renderTable())).toContain(t('table.actions.label'));
@@ -932,7 +926,7 @@ describe('pages and selection', () => {
             },
         );
         expect(screen.queryByRole('navigation', { name: t('table.pagination.label') })).toBeNull();
-        expect(screen.getByText('Showing 1 to 2')).toBeTruthy();
+        expect(screen.getByText('1 to 2')).toBeTruthy();
     });
 
     it('offers no Previous and Next on the only page', () => {
@@ -1024,6 +1018,22 @@ describe('the toolbar', () => {
     ];
 
     // U1: the search and the toolbar's buttons share one row, and the View button holds the rest.
+    it('takes no room when it has nothing to show, as a list with no search, filters or sort', async () => {
+        const row = () => document.querySelector<HTMLElement>('div.min-h-control.items-center.gap-2')!;
+        await act(async () => {
+            renderTable();
+            await vi.dynamicImportSettled();
+        });
+        expect(row().classList).toContain('hidden');
+        cleanup();
+        await act(async () => {
+            renderTable(undefined, { searchable: true } as Partial<Resource['table']>);
+            await vi.dynamicImportSettled();
+        });
+        expect(row().classList).not.toContain('hidden');
+        expect(screen.getByRole('textbox', { name: t('table.search') })).toBeTruthy();
+    });
+
     it('keeps the search and a View button on one row, the View holding the sort, the group and the columns', async () => {
         renderTable(undefined, {
             searchable: true,
@@ -1453,9 +1463,40 @@ describe('the footer', () => {
         const footer = pager.closest('.\\@container');
         expect(footer).not.toBeNull();
         expect(footer?.firstElementChild?.className).toContain('whitespace-nowrap');
-        expect(screen.getByText('Showing 1 to 2 of 30 results').className).toContain('@xl:block');
+        expect(screen.getByText('1 to 2 of 30').className).toContain('@xl:block');
         expect(screen.getByText('Page 1 of 3').className).toContain('@5xl:hidden');
         expect(within(pager).getByRole('button', { name: 'Page 2' }).closest('ul')?.className).toContain('@5xl:flex');
+    });
+
+    it('draws the summary rows only while a column that summarizes shows', async () => {
+        const fee = {
+            ...column('fee', 'Fee'),
+            toggleable: true,
+            summarizers: [{ kind: 'sum', label: 'Fees' }],
+        };
+        const summaries = { page: { fee: { sum: 30 } }, all: { fee: { sum: 90 } } };
+        for (const [hidden, shown] of [
+            [true, false],
+            [false, true],
+        ] as const) {
+            await act(async () => {
+                renderTable(
+                    undefined,
+                    { columns: [column('title', 'Title'), { ...fee, toggledHiddenByDefault: hidden }] } as Partial<
+                        Resource['table']
+                    >,
+                    { summaries } as Partial<ComponentProps<typeof DataTable>>,
+                );
+                await vi.dynamicImportSettled();
+            });
+            // The footer's code loads after the rows, so it has loaded before a check that it stays away.
+            await act(() => vi.dynamicImportSettled());
+            expect(screen.queryAllByRole('rowheader', { name: 'All posts' })).toHaveLength(shown ? 1 : 0);
+            expect(screen.queryAllByRole('rowheader', { name: 'This page' })).toHaveLength(shown ? 1 : 0);
+            // The table keeps its layout in the browser, which would hide the column again.
+            cleanup();
+            localStorage.clear();
+        }
     });
 
     // B7: a client-side table's summary counts the rows that its search in the browser leaves.
@@ -1471,7 +1512,7 @@ describe('the footer', () => {
             await vi.dynamicImportSettled();
         });
         expect(within(await screen.findByRole('table')).getAllByRole('row')).toHaveLength(2);
-        expect(screen.getByText('Showing 1 to 1 of 1 result')).not.toBeNull();
+        expect(screen.getByText('1 to 1 of 1')).not.toBeNull();
     });
 
     // T49.7: the table is built once, with the features that search in the browser, which fold accents as the server.
@@ -1499,6 +1540,28 @@ describe('the footer', () => {
         const rows = within(await screen.findByRole('table')).getAllByRole('row');
         expect(rows).toHaveLength(2);
         expect(within(rows[1]!).getByText('Hà Nội meetup')).not.toBeNull();
+    });
+});
+
+describe('the empty state', () => {
+    it('stands without the columns’ header, and a search that found nothing offers to clear it', async () => {
+        const onGet = vi.spyOn(router, 'get').mockImplementation(() => {});
+        await act(async () => {
+            renderTable(
+                undefined,
+                {},
+                {
+                    records: { ...records, data: [], total: 0, from: null, to: null } as unknown as Records,
+                    query: { ...query, search: 'nothing' },
+                },
+            );
+            await vi.dynamicImportSettled();
+        });
+        const table = screen.getByRole('table');
+        expect(within(table).queryAllByRole('columnheader')).toHaveLength(0);
+        expect(screen.getByText('No posts match')).toBeTruthy();
+        fireEvent.click(screen.getByRole('button', { name: 'Clear search and filters' }));
+        expect(onGet).toHaveBeenCalled();
     });
 });
 
