@@ -29,6 +29,7 @@ import (
 )
 
 halogen.NewPanel("admin", viewPanel).
+	DatabaseNotifications(databasenotifications.New("notifications")).
 	Plugins(backup.New[models.User](func(cfg *spatie.Config) {
 		cfg.Name = "shop"
 		cfg.Disks = []string{"backups"}
@@ -38,10 +39,10 @@ halogen.NewPanel("admin", viewPanel).
 			Checks: []spatie.HealthCheck{spatie.MaximumAge(24 * time.Hour)},
 		}}
 		cfg.Notifications.MailTo = "ops@example.com"
-	}).NavigationGroup("Administration").Queue("backups"))
+	}).NavigationGroup("Administration"))
 ```
 
-The panel installs laravel-backup with its commands, so your application doesn't list the package. Its [documentation](https://spatie.be/docs/laravel-backup-go) has the other settings. Set `BACKUP_ARCHIVE_PASSWORD` to encrypt the archives.
+**Back up now** runs on the queue and tells who pressed it how it went in a database notification, so the panel keeps [database notifications](https://halogenhq.dev/go/docs/0.x/notifications/database). The panel installs laravel-backup with its commands, so your application doesn't list the package. Its [documentation](https://spatie.be/docs/laravel-backup-go) has the other settings. Set `BACKUP_ARCHIVE_PASSWORD` to encrypt the archives.
 
 ## Settings
 
@@ -49,11 +50,10 @@ The panel installs laravel-backup with its commands, so your application doesn't
 |---|---|
 | `NavigationGroup("Administration")` | Files the page in your sidebar group |
 | `Cluster(cluster)` | Files it in your cluster instead |
-| `Queue("backups")` | Makes the backups on that queue, where a long one holds up no other job |
 
 The page downloads and deletes an archive through Laravel's disk of the destination's name, so keep your backups on disks of the application's configuration rather than ones that `cfg.ResolveDisk` makes, until [spatie/laravel-backup-go#3](https://github.com/spatie/laravel-backup-go/issues/3).
 
-The panel and the queue's workers have to share the default cache store, such as `database` or `redis`, which keeps the run, the reading of the disks and the lock.
+**Back up now** runs on the `backups` queue, where a long backup holds up no other job, so run a worker for it beside your others: `laravel queue:work --queue=backups`. The panel and the workers have to share the default cache store, such as `database` or `redis`, which keeps the reading of the disks and the locks.
 
 ## Languages
 

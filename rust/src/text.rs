@@ -23,10 +23,12 @@ pub(crate) enum BackupText {
     BackUpNow,
     #[key("back_up_now.description")]
     BackUpNowDescription,
-    #[key("back_up_now.queued")]
-    BackUpNowQueued,
-    #[key("back_up_now.busy")]
-    BackUpNowBusy,
+    #[key("back_up_now.made")]
+    BackUpNowMade,
+    #[key("back_up_now.skipped")]
+    BackUpNowSkipped,
+    #[key("back_up_now.failed")]
+    BackUpNowFailed,
     #[key("download.label")]
     Download,
     #[key("denied.view")]
@@ -37,24 +39,12 @@ pub(crate) enum BackupText {
     CantDownload,
     #[key("denied.newest")]
     Newest,
-    #[key("run.waiting")]
-    RunWaiting,
-    #[key("run.running")]
-    RunRunning,
-    #[key("run.finished")]
-    RunFinished,
-    #[key("run.skipped")]
-    RunSkipped,
-    #[key("run.failed")]
-    RunFailed,
-    #[key("run.started_by")]
-    RunStartedBy,
-    #[key("run.failed_for")]
-    RunFailedFor,
-    #[key("scheduled.label")]
-    ScheduledRun,
-    #[key("scheduled.failure")]
-    ScheduledFailure,
+    #[key("last_run.label")]
+    LastRun,
+    #[key("last_run.failed")]
+    LastRunFailed,
+    #[key("last_run.failure")]
+    LastRunFailure,
     #[key("destination.label")]
     Destination,
     #[key("destination.healthy")]

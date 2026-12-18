@@ -7,7 +7,7 @@ All notable changes to `halogen-backup` are documented in this file. The format 
 ### Added
 
 - A Backups page with a card for each monitored destination, which says what is wrong with it, how old its newest archive is and how much room its archives take, and the archives of all of them in one list.
-- **Back up now**, which makes a whole backup on the queue, one at a time and five an hour for each user, and shows who started it, as the panel's user menu names them, and how and when it ended. A scheduled run that fails shows too.
+- **Back up now**, which makes a whole backup on the `backups` queue, one at a time and five an hour for each user, which the panel follows and whose database notification says how it went. A run that fails as a whole, scheduled or not, shows on a card until a run succeeds.
 - Downloads streamed from the disk, behind an ability of their own and the user's password.
 - Deleting an archive, but for the newest of its destination.
 - The number of unhealthy destinations in the sidebar.

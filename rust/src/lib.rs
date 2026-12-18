@@ -1,6 +1,6 @@
 //! The Backup plugin of Halogen panels, over [`spatie-laravel-backup`](spatie_backup): a card for
 //! each destination that says what is wrong with it, the archives on all of them, and a button that
-//! makes a backup on the queue and follows it to its end.
+//! makes a backup on the `backups` queue, which the panel follows to its end.
 //!
 //! The application's user says who sees the backups, who makes them and deletes an archive, and
 //! who downloads one, through [`BackupUser`]:
@@ -22,12 +22,15 @@
 //!     }
 //! }
 //!
-//! Panel::new(AdminPolicy::view_panel).plugin::<Backup>()
+//! Panel::new(AdminPolicy::view_panel)
+//!     .database_notifications::<DatabaseNotification>()
+//!     .plugin::<Backup>()
 //! ```
 //!
 //! The plugin brings the crate's service provider, with its commands and its settings, so the
-//! application doesn't list it. The panel and its workers share the default cache store, which keeps
-//! the run and its lock.
+//! application doesn't list it. The panel keeps database notifications, which tell who pressed the
+//! button how it went, and a worker of the `backups` queue runs the backups. The panel and its workers
+//! share the default cache store, which keeps the reading of the disks and laravel-backup's lock.
 
 mod archives;
 mod backups;
@@ -50,7 +53,6 @@ pub use spatie_backup;
 pub use self::archives::{Archive, Archives};
 pub use self::backups::{BackUpNow, BackupResource, DownloadArchive};
 pub use self::policy::{BackupPolicy, BackupUser};
-pub use self::runs::{MakeBackup, Run, RunState};
 pub(crate) use self::text::BackupText;
 pub use self::widgets::{DestinationCards, LastRun};
 
@@ -58,7 +60,6 @@ pub use self::widgets::{DestinationCards, LastRun};
 #[derive(Clone, Default)]
 pub struct Backup {
     placement: Placement,
-    queue: Option<String>,
 }
 
 impl Backup {
@@ -73,12 +74,6 @@ impl Backup {
         self.placement = self.placement.navigation_group(group);
         self
     }
-
-    /// Makes the backups on `queue`, where a long one holds up no other job.
-    pub fn queue(mut self, queue: impl Into<String>) -> Self {
-        self.queue = Some(queue.into());
-        self
-    }
 }
 
 impl<U: BackupUser, P: PanelId> Plugin<U, P> for Backup {
@@ -89,9 +84,7 @@ impl<U: BackupUser, P: PanelId> Plugin<U, P> for Backup {
 
     fn providers(&self, providers: &mut Providers) {
         providers.add(Spatie(spatie_backup::service_provider()));
-        providers.add(BackupServiceProvider {
-            queue: self.queue.clone(),
-        });
+        providers.add(BackupServiceProvider);
     }
 
     fn register(&self, panel: Panel<U, P>, _config: &()) -> Panel<U, P> {
@@ -101,16 +94,11 @@ impl<U: BackupUser, P: PanelId> Plugin<U, P> for Backup {
     }
 }
 
-pub(crate) struct Queue(pub(crate) Option<String>);
-
-struct BackupServiceProvider {
-    queue: Option<String>,
-}
+struct BackupServiceProvider;
 
 impl ServiceProvider for BackupServiceProvider {
     fn register(&self, app: &mut Registrar) {
         app.instance(Archives);
-        app.instance(Queue(self.queue.clone()));
         let events = app.events();
         events.listen(runs::on_success);
         events.listen(runs::on_failure);

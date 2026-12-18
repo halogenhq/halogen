@@ -1,6 +1,5 @@
 use laravel::cache;
 use laravel::event::Event;
-use laravel::queue::{Queueable, job};
 use laravel::time::{Timestamp, ToSpan};
 use serde::{Deserialize, Serialize};
 use spatie_backup::backup::RunOptions;
@@ -13,90 +12,26 @@ use tokio_util::task::AbortOnDropHandle;
 
 use crate::destinations::{destination_id, forget, found, now};
 
-const RUN: &str = "halogen-backup.run";
 // What `backup:run --isolated` answers while another backup command holds the lock.
 const BUSY: u8 = 75;
 
-/// How far the last "Back up now" has come.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub enum RunState {
-    /// The job waits for a worker.
-    Queued,
-    Running,
-    Finished,
-    /// Another backup command was running, so this one made none.
-    Skipped,
-    Failed(String),
-}
-
-/// The last "Back up now", as the application's cache keeps it.
-#[derive(Clone, Debug, Serialize, Deserialize)]
-pub struct Run {
-    /// Who started it.
-    pub by: String,
-    pub state: RunState,
-    /// When it came to this state.
-    pub at: Timestamp,
-}
-
-impl Run {
-    /// Whether the run still waits or works.
-    pub fn is_on(&self) -> bool {
-        matches!(self.state, RunState::Queued | RunState::Running)
-    }
-
-    pub(crate) async fn last() -> laravel::Result<Option<Self>> {
-        cache::get(RUN).await
-    }
-
-    pub(crate) async fn keep(by: &str, state: RunState) -> laravel::Result<()> {
-        let run = Self {
-            by: by.to_owned(),
-            at: laravel::now().timestamp(),
-            state,
-        };
-        // A worker that dies leaves its run on, for as long as the job's unique lock refuses another.
-        let lifetime = if run.is_on() { 1.day() } else { 30.days() };
-        cache::put(RUN, run, lifetime).await?;
-        Ok(())
-    }
-}
-
-/// Makes a backup as `backup:run --isolated` does, for the user named `by`.
-#[derive(Debug, Clone, Queueable)]
-pub struct MakeBackup {
-    pub by: String,
-}
-
-#[job(name = "halogen-backup.make-backup", timeout = 6.hours(), unique_for = 1.day())]
-impl MakeBackup {
-    async fn handle(self) -> laravel::Result<()> {
-        Run::keep(&self.by, RunState::Running).await?;
-        let manager = laravel::resolve::<Mutex<BackupManager>>().await?;
-        let command = BackupCommand::Run {
-            options: RunOptions::default(),
-            common: CommonOptions {
-                isolated: Some(BUSY),
-                ..CommonOptions::default()
-            },
-        };
-        let now = now().await?;
-        let work = async move { manager.lock().await.execute(&command, now.into()).await };
-        // The archive is made on a task of its own, as the crate's commands do, which a timeout stops too.
-        let (code, _) = AbortOnDropHandle::new(laravel::task::spawn(work)).await??;
-        let state = if code == BUSY {
-            RunState::Skipped
-        } else {
-            RunState::Finished
-        };
-        Run::keep(&self.by, state).await?;
-        forget().await
-    }
-
-    async fn failed(self, error: &laravel::Error) -> laravel::Result<()> {
-        Run::keep(&self.by, RunState::Failed(error.to_string())).await?;
-        forget().await
-    }
+/// Makes a backup as `backup:run --isolated` does, and answers whether it made one: none while another backup command
+/// holds laravel-backup's lock, such as the night's.
+pub(crate) async fn make() -> laravel::Result<bool> {
+    let manager = laravel::resolve::<Mutex<BackupManager>>().await?;
+    let command = BackupCommand::Run {
+        options: RunOptions::default(),
+        common: CommonOptions {
+            isolated: Some(BUSY),
+            ..CommonOptions::default()
+        },
+    };
+    let now = now().await?;
+    let work = async move { manager.lock().await.execute(&command, now.into()).await };
+    // The archive is made on a task of its own, as the crate's commands do, which the run's timeout stops too.
+    let (code, _) = AbortOnDropHandle::new(laravel::task::spawn(work)).await??;
+    forget().await?;
+    Ok(code != BUSY)
 }
 
 /// What the last runs did on one destination, scheduled ones too: the last failure, until a run succeeds.

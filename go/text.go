@@ -23,22 +23,17 @@ const (
 	textEmptyDescription         text = "empty.description"
 	textBackUpNow                text = "back_up_now.label"
 	textBackUpNowDescription     text = "back_up_now.description"
-	textBackUpNowQueued          text = "back_up_now.queued"
-	textBackUpNowBusy            text = "back_up_now.busy"
+	textBackUpNowMade            text = "back_up_now.made"
+	textBackUpNowSkipped         text = "back_up_now.skipped"
+	textBackUpNowFailed          text = "back_up_now.failed"
 	textDownload                 text = "download.label"
 	textCantView                 text = "denied.view"
 	textCantManage               text = "denied.manage"
 	textCantDownload             text = "denied.download"
 	textNewest                   text = "denied.newest"
-	textRunWaiting               text = "run.waiting"
-	textRunRunning               text = "run.running"
-	textRunFinished              text = "run.finished"
-	textRunSkipped               text = "run.skipped"
-	textRunFailed                text = "run.failed"
-	textRunStartedBy             text = "run.started_by"
-	textRunFailedFor             text = "run.failed_for"
-	textScheduledRun             text = "scheduled.label"
-	textScheduledFailure         text = "scheduled.failure"
+	textLastRun                  text = "last_run.label"
+	textLastRunFailed            text = "last_run.failed"
+	textLastRunFailure           text = "last_run.failure"
 	textDestination              text = "destination.label"
 	textHealthy                  text = "destination.healthy"
 	textUnhealthy                text = "destination.unhealthy"
@@ -61,9 +56,9 @@ var english []byte
 var Catalog = i18n.NewCatalog("backup",
 	textBackups, textArchive, textArchives, textArchiveColumn, textDiskColumn, textSizeColumn, textMadeColumn,
 	textMegabytes, textEmptyHeading, textEmptyDescription, textBackUpNow, textBackUpNowDescription,
-	textBackUpNowQueued, textBackUpNowBusy, textDownload, textCantView, textCantManage, textCantDownload, textNewest,
-	textRunWaiting, textRunRunning, textRunFinished, textRunSkipped, textRunFailed, textRunStartedBy,
-	textRunFailedFor, textScheduledRun, textScheduledFailure, textDestination, textHealthy, textUnhealthy,
+	textBackUpNowMade, textBackUpNowSkipped, textBackUpNowFailed, textDownload, textCantView, textCantManage,
+	textCantDownload, textNewest, textLastRun, textLastRunFailed, textLastRunFailure, textDestination, textHealthy,
+	textUnhealthy,
 	textUnreachable, textUsage, textCantRead,
 	textNoArchive, textTooOld, textTooLarge, textRunFailedOnDisk, textNoDestination, textNoDestinationDescription,
 ).Messages("en", english)

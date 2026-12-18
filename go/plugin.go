@@ -1,20 +1,23 @@
 // Package backup is the Backup plugin of Halogen panels, over Spatie's
 // laravel-backup: a card for each destination that says what is wrong with it,
-// the archives on all of them, and a button that makes a backup on the queue
-// and follows it to its end.
+// the archives on all of them, and a button that makes a backup on the backups
+// queue, which the panel follows to its end.
 //
 // The application's user says who sees the backups, who makes them and deletes
 // an archive, and who downloads one, through User, and the panel adds the
 // plugin:
 //
 //	halogen.NewPanel("admin", policies.ViewPanel).
+//		DatabaseNotifications(databasenotifications.New("notifications")).
 //		Plugins(backup.New[models.User](func(cfg *spatie.Config) {
 //			cfg.Disks = []string{"backups"}
 //		}))
 //
 // The plugin installs Spatie's package with its commands, so the application
-// doesn't list it. The panel and its workers share the default cache store,
-// which keeps the run and its lock.
+// doesn't list it. The panel keeps database notifications, which tell who
+// pressed the button how it went, and a worker of the backups queue runs the
+// backups. The panel and its workers share the default cache store, which
+// keeps the reading of the disks and the lock.
 package backup
 
 import (
@@ -29,7 +32,6 @@ import (
 type Plugin[U User] struct {
 	backup    *spatie.Package
 	placement halogen.Placement
-	queue     string
 }
 
 // New returns the plugin over Spatie's package, configured as configure says.
@@ -53,24 +55,15 @@ func (p *Plugin[U]) NavigationGroup[T i18n.Words](label T) *Plugin[U] {
 	return p
 }
 
-// Queue makes the backups on the queue name, where a long one holds up no
-// other job.
-func (p *Plugin[U]) Queue(name string) *Plugin[U] {
-	p.queue = name
-
-	return p
-}
-
 // ID returns the plugin's ID, unique among a panel's plugins.
 func (*Plugin[U]) ID() string { return "backup" }
 
 // Schema returns the version of the schema that the plugin was built for.
 func (*Plugin[U]) Schema() int { return 1 }
 
-// Install installs Spatie's package, the job and the listeners, once for the
+// Install installs Spatie's package and the listeners, once for the
 // application.
 func (p *Plugin[U]) Install(app *laravel.Registrar) error {
-	app.Jobs(MakeBackup{})
 	app.Listeners(listeners()...)
 
 	return p.backup.Register(app)
@@ -79,5 +72,5 @@ func (p *Plugin[U]) Install(app *laravel.Registrar) error {
 // Register adds the page where the application files it, for the users who see
 // the backups.
 func (p *Plugin[U]) Register(panel *halogen.Panel[U]) {
-	panel.Catalog(Catalog).Resources(backupsResource[U](p.queue).Placement(&p.placement))
+	panel.Catalog(Catalog).Resources(backupsResource[U]().Placement(&p.placement))
 }
