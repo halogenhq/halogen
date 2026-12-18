@@ -225,7 +225,7 @@ type SendIssue struct{}
 func (SendIssue) Definition(d *action.Definition[models.Issue, struct{}]) *action.Definition[models.Issue, struct{}] {
 	return d.Label("Send").
 		RequiresConfirmation().
-		ModalDescriptionFunc(func(issue *models.Issue) string {
+		ModalDescriptionFunc(func(_ context.Context, issue *models.Issue) string {
 			return fmt.Sprintf("Every subscribed reader receives #%d now.", issue.Number)
 		}).
 		VisibleFunc(func(issue *models.Issue) bool { return issue.Status != models.IssueStatusSent }).
@@ -388,14 +388,14 @@ func issueLead(ctx context.Context, issue *models.Issue) (*IssueLead, error) {
 		}
 		return shown, err
 	case *models.Meetup:
-		return &IssueLead{Title: lead.Title, Summary: meetupTime(lead)}, nil
+		return &IssueLead{Title: lead.Title, Summary: meetupTime(ctx, lead)}, nil
 	}
 
 	return nil, nil
 }
 
 // meetupTime is when meetup starts, in the newsletter's time zone.
-func meetupTime(meetup *models.Meetup) string {
+func meetupTime(_ context.Context, meetup *models.Meetup) string {
 	zone, err := time.LoadLocation(sendZone)
 	if err != nil {
 		return ""

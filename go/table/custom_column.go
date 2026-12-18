@@ -88,9 +88,9 @@ func (c *CustomColumn) Tooltip[T i18n.Words](tooltip T) *CustomColumn {
 // TooltipFunc sets each record's tooltip to what tooltip returns for it, or
 // none for "", in place of Tooltip's. The list runs it on the server, for
 // each row.
-func (c *CustomColumn) TooltipFunc[M any](tooltip func(record *M) string) *CustomColumn {
+func (c *CustomColumn) TooltipFunc[M any](tooltip func(ctx context.Context, record *M) string) *CustomColumn {
 	c.cells.over(reflect.TypeFor[M](), "TooltipFunc")
-	c.cells.tooltip = func(record any) string { return tooltip(rows.As[M](record)) }
+	c.cells.tooltip = func(ctx context.Context, record any) string { return tooltip(ctx, rows.As[M](record)) }
 
 	return c
 }
@@ -106,9 +106,9 @@ func (c *CustomColumn) Description[V any](field *V) *CustomColumn {
 // DescriptionFunc shows the text that description returns for each record
 // below the component, or none for "", in place of Description's column.
 // The list runs it on the server, for each row.
-func (c *CustomColumn) DescriptionFunc[M any](description func(record *M) string) *CustomColumn {
+func (c *CustomColumn) DescriptionFunc[M any](description func(ctx context.Context, record *M) string) *CustomColumn {
 	c.cells.over(reflect.TypeFor[M](), "DescriptionFunc")
-	c.cells.description = func(record any) string { return description(rows.As[M](record)) }
+	c.cells.description = func(ctx context.Context, record any) string { return description(ctx, rows.As[M](record)) }
 
 	return c
 }

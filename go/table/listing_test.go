@@ -190,7 +190,7 @@ func TestAQueryFilterNarrowsTheListByItsFormsInput(t *testing.T) {
 				QueryFunc(func(_ context.Context, query *model.Builder[story], _ *staff, _ *span) *model.Builder[story] {
 					return query
 				}).
-				IndicatorsFunc(func(i *span) []*table.Indicator {
+				IndicatorsFunc(func(_ context.Context, i *span) []*table.Indicator {
 					var chips []*table.Indicator
 					if i.Min != nil {
 						chips = append(chips, table.NewIndicator("At least").Removing(&i.Min))

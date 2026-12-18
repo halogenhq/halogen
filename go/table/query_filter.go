@@ -132,7 +132,7 @@ type FormQueryFilter[I any] struct {
 	formAdjustments []bind.Adjustment
 	query           *bind.Callback
 	scope           func(ctx context.Context, query rows.Rows, input *I) rows.Rows
-	indicators      func(input *I) []*Indicator
+	indicators      func(ctx context.Context, input *I) []*Indicator
 	problems        []error
 }
 
@@ -194,13 +194,13 @@ func (f *FormQueryFilter[I]) QueryFunc[M any, U any](narrow func(ctx context.Con
 // keeps, for the input that its form's rules validated. Without them, the
 // filter's chip says its label.
 //
-//	f.IndicatorsFunc(func(input *ReadingTime) []*table.Indicator {
+//	f.IndicatorsFunc(func(_ context.Context, input *ReadingTime) []*table.Indicator {
 //		if input.Min == nil {
 //			return nil
 //		}
 //		return []*table.Indicator{table.NewIndicator(fmt.Sprintf("Reads in %d min or more", *input.Min)).Removing(&input.Min)}
 //	})
-func (f *FormQueryFilter[I]) IndicatorsFunc(indicators func(input *I) []*Indicator) *FormQueryFilter[I] {
+func (f *FormQueryFilter[I]) IndicatorsFunc(indicators func(ctx context.Context, input *I) []*Indicator) *FormQueryFilter[I] {
 	f.indicators = indicators
 
 	return f
@@ -256,7 +256,7 @@ func (f *FormQueryFilter[I]) bind(*bind.Probe) (schema.Filter, bind.Filter, erro
 			if err != nil || !ok {
 				return nil, err
 			}
-			return chips(name, indicators(read), bind.ProbeOf(read))
+			return chips(name, indicators(ctx, read), bind.ProbeOf(read))
 		}
 	}
 

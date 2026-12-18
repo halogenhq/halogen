@@ -173,7 +173,9 @@ func Posts(comments *Resource[models.Comment], tags *Resource[models.Tag]) *Reso
 								return query.WhereNotNull("email_verified_at")
 							}).
 							SearchableColumns("name", "email").
-							OptionLabelFunc(func(reviewer *models.User) string { return reviewer.Name + " (" + reviewer.Email + ")" }).
+							OptionLabelFunc(func(_ context.Context, reviewer *models.User) string {
+								return reviewer.Name + " (" + reviewer.Email + ")"
+							}).
 							OptionImageFunc(func(reviewer *models.User) string {
 								if url := avatar(reviewer); url != nil {
 									return *url
@@ -304,7 +306,7 @@ func Posts(comments *Resource[models.Comment], tags *Resource[models.Tag]) *Reso
 					QueryFunc(func(_ context.Context, query *model.Builder[models.User], _ *models.User) *model.Builder[models.User] {
 						return query.WhereIn("role", []models.Role{models.RoleAuthor, models.RoleContributor})
 					}).
-					OptionLabelFunc(func(writer *models.User) string {
+					OptionLabelFunc(func(_ context.Context, writer *models.User) string {
 						if writer.Role == models.RoleContributor {
 							return writer.Name + " (freelance)"
 						}
@@ -518,7 +520,7 @@ func readingTime(_ context.Context, query *model.Builder[models.Post], _ *models
 	return query
 }
 
-func readingTimeChips(input *ReadingTime) []*table.Indicator {
+func readingTimeChips(_ context.Context, input *ReadingTime) []*table.Indicator {
 	var chips []*table.Indicator
 	if input.Min != nil {
 		chips = append(chips, table.NewIndicator(fmt.Sprintf("Reads in %d min or more", *input.Min)).Removing(&input.Min))
@@ -560,7 +562,7 @@ func (Publish) Definition(d *action.Definition[models.Post, PublishInput]) *acti
 	return d.Label(newsroom.Words.Label("posts.publish")).
 		Color(schema.ColorSuccess).
 		RequiresConfirmation().
-		ModalDescriptionFunc(func(post *models.Post) i18n.Label {
+		ModalDescriptionFunc(func(_ context.Context, post *models.Post) i18n.Label {
 			return newsroom.Words.LabelWith("posts.publish_description", map[string]string{"title": post.Title})
 		}).
 		// Alt and Shift with P, which a field's typing never presses.

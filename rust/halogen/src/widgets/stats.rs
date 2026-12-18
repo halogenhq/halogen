@@ -150,10 +150,10 @@ impl Formatted {
 
 impl Stat {
     /// A stat that shows `value` under `label`: a number, a text, or a [`Formatted`] value.
-    pub fn new(label: impl Into<String>, value: impl Into<StatValue>) -> Self {
+    pub fn new(label: impl Into<Label>, value: impl Into<StatValue>) -> Self {
         let StatValue { value, format } = value.into();
         Self(schema::Stat {
-            label: label.into(),
+            label: label.into().text(),
             value,
             value_format: format,
             ..schema::Stat::default()

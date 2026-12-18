@@ -1,6 +1,7 @@
 package admin
 
 import (
+	"context"
 	"fmt"
 
 	"halogenhq.dev/halogen/entries"
@@ -21,7 +22,7 @@ func StockTable(p *models.Product) *table.Table {
 			Sortable().
 			Alignment(schema.AlignmentEnd).
 			Description(&p.SKU).
-			TooltipFunc(func(p *models.Product) string {
+			TooltipFunc(func(_ context.Context, p *models.Product) string {
 				return fmt.Sprintf("%d units on the shelf", p.Stock)
 			}),
 	)

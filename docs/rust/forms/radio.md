@@ -49,7 +49,7 @@ error[E0277]: a boolean component can't show a column of type `OrderStatus`
 | [Boolean choices](#boolean) | `boolean` | Nothing | Offers **Yes** and **No** on a `bool` column. |
 | [Default](#default) | `default` | A value of the column | Starts the Create page with that option chosen. |
 | [Default for the user](#default_with) | `default_with` | `Fn(&User) -> V` | Works the chosen option out for the user. |
-| [Option descriptions](#descriptions) | `descriptions` | `(value, text)` pairs | Puts a line of text under the labels of those options. |
+| [Option descriptions](#descriptions) | `descriptions` | `(value, text)` pairs, the text as words or a catalog key | Puts a line of text under the labels of those options. |
 | [Unavailable choices](#disabled_options_with) | `disabled_options_with` | `Fn(&str) -> bool` | Shows matching options disabled and refuses them. |
 | [Choices in a row](#inline) | `inline` | Nothing | Lays the options out side by side. |
 | [Option columns](#columns) | `columns` | A number or a `Responsive` | Lays the options out in columns. |

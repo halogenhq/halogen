@@ -1,7 +1,9 @@
 package table
 
 import (
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -96,14 +98,18 @@ func (*Panel) layoutComponent() {}
 // [Table.ColumnGroup] adds after the table's other columns.
 type ColumnGroup struct {
 	label      string
+	labelKey   *i18n.Label
 	columns    []Column
 	alignment  schema.Alignment
 	wrapHeader bool
 }
 
-// NewColumnGroup returns a group of columns headed by label.
-func NewColumnGroup(label string, columns ...Column) *ColumnGroup {
-	return &ColumnGroup{label: label, columns: columns}
+// NewColumnGroup returns a group of columns headed by label, words or a
+// catalog's label, which reads in the request's locale.
+func NewColumnGroup[T i18n.Words](label T, columns ...Column) *ColumnGroup {
+	words, key := messages.WordsOf(label)
+
+	return &ColumnGroup{label: words, labelKey: key, columns: columns}
 }
 
 // Alignment aligns the heading over its columns, as schema.AlignmentStart.

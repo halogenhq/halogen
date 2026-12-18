@@ -56,7 +56,7 @@ A `schema.Icon` is a Lucide icon, such as `schema.IconTruck`, or a custom one th
 | [False color](#false_color) | `FalseColor` | `schema.Color` | Colors the false state. |
 | [Record icons](#icon_with) | `IconFunc` | `func(*M) schema.Icon` | Chooses a row's icon. |
 | [Record colors](#color_with) | `ColorFunc` | `func(*M) schema.Color` | Colors a row's icon. |
-| [Record tooltips](#tooltip_with) | `TooltipFunc` | `func(*M) string` | Gives a row's tooltip. |
+| [Record tooltips](#tooltip_with) | `TooltipFunc` | `func(context.Context, *M) string` | Gives a row's tooltip. |
 | [Sorting](#sortable) | `Sortable` | Nothing | Orders the list by the stored value. |
 | [List of icons](#iconcolumnlist) | `table.NewIconColumn` | A list field | Maps each item separately. |
 | [Wrapping](#wrap) | `Wrap` | Nothing | Lets a list's icons take several lines. |
