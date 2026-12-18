@@ -382,8 +382,8 @@ func TestAnActionsOwnChangesFollowItsFormsInTheLogUnderTheirLabels(t *testing.T)
 		return changes
 	}
 
-	halogentest.CallAction(editor.Client, "/admin/clippings/hanoi.png", "license-clipping", nil).AssertOK()
-	halogentest.CallBulkAction(editor.Client, "/admin/clippings", "license-clippings", []any{"hanoi.png", "hue.png"}, nil).AssertOK()
+	halogentest.CallAction(editor.From("/admin/clippings").WithoutRedirects().Client, "/admin/clippings/hanoi.png", "license-clipping", nil).AssertFound()
+	halogentest.CallBulkAction(editor.From("/admin/clippings").WithoutRedirects().Client, "/admin/clippings", "license-clippings", []any{"hanoi.png", "hue.png"}, nil).AssertFound()
 	halogentest.CallAction(editor.From("/admin/clippings").WithoutRedirects().Client, "/admin/clippings", "license-every-clipping", nil).AssertFound()
 	if len(log.entries) != 4 {
 		t.Fatalf("the runs left %+v", log.entries)

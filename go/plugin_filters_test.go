@@ -19,7 +19,7 @@ func TestAPanelFilterKeepsTheRecordsWhoseKeyItsQuerySelectsForTheValuesThatItOff
 	var asked []string
 	selected := db.Table("story_roles").Select("story_id")
 	roles := NewPanelFilter("roles", func(_ context.Context, slug string, values []string, user *storyUser) *db.Query {
-		asked = append(asked, fmt.Sprint(slug, values, user.ID))
+		asked = append(asked, fmt.Sprintf("%s %v %d", slug, values, user.ID))
 		return selected
 	}).Multiple().Options(form.Option("editor", "Editor"), form.Option("writer", "Writer"))
 	everyone := func() auth.Ability[storyUser] { return func(context.Context, *storyUser) error { return nil } }
