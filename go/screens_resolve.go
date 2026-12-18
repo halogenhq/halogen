@@ -440,10 +440,12 @@ func (b *toolbox) resolveChart(r *web.Request, part schema.ScreenChart) resolved
 		if !ok {
 			resolved.faults.Add("interval", "A chart over a date takes an `interval`: day, week, month or year.")
 		}
-		asked.interval, asked.last = interval, 12
-		if part.Last != nil {
+		if part.Last == nil {
+			resolved.faults.Add("last", "A chart over a date takes `last`: how many buckets it covers, up to today's.")
+		} else {
 			asked.last = *part.Last
 		}
+		asked.interval = interval
 	}
 	compute, faults, err := e.aggregating(r, screenQuery(part.Read, part.Search, part.Filters, nil, nil, nil), asked, b.relatedResource)
 	if err != nil {

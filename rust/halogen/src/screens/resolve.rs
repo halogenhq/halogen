@@ -214,6 +214,10 @@ async fn stat<U: PanelUser>(
     })
 }
 
+// What a chart over a date names, with no default: the model says how it buckets the records and how far back.
+const INTERVAL: &str = "A chart over a date takes an `interval`: day, week, month or year.";
+const LAST: &str = "A chart over a date takes `last`: how many buckets it covers, up to today's.";
+
 async fn chart<U: PanelUser>(
     toolbox: &Toolbox<'_, U>,
     chart: &ScreenChart,
@@ -221,11 +225,22 @@ async fn chart<U: PanelUser>(
     faults: &mut Faults,
 ) -> laravel::Result<Option<Resolved>> {
     let split = match (&chart.date, &chart.by) {
-        (Some(date), None) => Split::Time {
-            date: date.clone(),
-            interval: interval(chart.interval.unwrap_or_default()),
-            last: chart.last.unwrap_or(30),
-        },
+        (Some(date), None) => {
+            if chart.interval.is_none() {
+                faults.add(format!("{path}.interval"), INTERVAL);
+            }
+            if chart.last.is_none() {
+                faults.add(format!("{path}.last"), LAST);
+            }
+            let (Some(every), Some(last)) = (chart.interval, chart.last) else {
+                return Ok(None);
+            };
+            Split::Time {
+                date: date.clone(),
+                interval: interval(every),
+                last,
+            }
+        }
         (None, Some(by)) => Split::Values { by: by.clone() },
         (Some(_), Some(_)) => {
             faults.add(path, "A chart is over a `date` or `by` a column, not both.");

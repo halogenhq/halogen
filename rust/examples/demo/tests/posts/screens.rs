@@ -271,6 +271,29 @@ async fn a_screen_past_the_contracts_bounds_is_refused_before_any_read(app: Appl
     Ok(())
 }
 
+// The model says how a chart over a date buckets its records and how far back, which no default guesses.
+#[laravel::test]
+async fn a_chart_over_a_date_names_its_interval_and_how_many_buckets(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let editor = staff(Role::Editor).await?;
+    let undated = json!({ "title": "By week", "parts": [
+        { "type": "chart", "resource": "posts", "chart": "bar", "aggregate": "count", "date": "published_at" }
+    ] });
+    app.halogen()
+        .tenant(&forge)
+        .resolve_screen(&editor, undated)
+        .await
+        .assert_fault(
+            "parts[0].interval",
+            "A chart over a date takes an `interval`: day, week, month or year.",
+        )
+        .assert_fault(
+            "parts[0].last",
+            "A chart over a date takes `last`: how many buckets it covers, up to today's.",
+        );
+    Ok(())
+}
+
 #[laravel::test]
 async fn a_screen_resolves_without_a_conversation_for_its_rules(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
