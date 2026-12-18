@@ -127,11 +127,12 @@ pub(crate) async fn login<P: Login, I: PanelId>(
     let credentials = credentials?;
     let login = values.get(login_field).and_then(Value::as_str).unwrap_or_default();
 
-    // One bucket for the login from the address, and one for the address whatever the login, so
-    // that an address can't try one password on many accounts. The address's logins take turns
+    // One bucket for the login from the network, and one for the network whatever the login, so
+    // that a network can't try one password on many accounts. The network's logins take turns
     // through the check, the password and the count, so that several at once can't all pass the
-    // check before the first failure counts.
-    let ip = request.ip().to_string();
+    // check before the first failure counts. A network is an IPv4 address or an IPv6 `/64`, as the
+    // framework's own limits count.
+    let ip = request.ip_network();
     let buckets = [
         (format!("halogen.login:{}|{ip}", login_key(login)), LOGIN_LIMIT),
         (format!("halogen.login.ip:{ip}"), panel.auth.login_rate_limit),

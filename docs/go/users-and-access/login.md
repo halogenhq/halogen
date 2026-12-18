@@ -29,11 +29,11 @@ The form works before the panel's JavaScript has loaded, and without it. The roo
 
 ## Limit failed logins
 
-Five failures a minute are allowed from one IP address, whatever the logins. `LoginRateLimit` takes another of Laravel for Go's `rate.Limit`:
+Five failures a minute are allowed from one network, an IPv4 address or an IPv6 `/64` as Laravel's own limits count, whatever the logins. `LoginRateLimit` takes another of Laravel for Go's `rate.Limit`:
 
 ::include[../../../go/examples/shop/docs/users-and-access/login/limit/panel.go#users-and-access/login/1]{meta='title="admin/panel.go"'}
 
-A second limit allows five failures a minute for one login from one address, and can't be changed. It reads `Ana@example.com`, `ana@example.com` and `ána@example.com` as one login, since a database may match them to one account. A refusal by a [check of your own](customize-auth-pages.md#check-the-request-before-credentials) counts as a failure too. A success clears the second limit and leaves the first as it is.
+A second limit allows five failures a minute for one login from one network, and can't be changed. It reads `Ana@example.com`, `ana@example.com` and `ána@example.com` as one login, since a database may match them to one account. A refusal by a [check of your own](customize-auth-pages.md#check-the-request-before-credentials) counts as a failure too. A success clears the second limit and leaves the first as it is.
 
 Past either limit, the panel refuses the attempt before it reads the password, dispatches `Lockout`, and shows the wait under the login field without emptying the form. `r.IP()` has to be the client's address for this to work. Behind a load balancer, [trust it as a proxy](https://laravel.com/go/docs/0.x/middleware#trusting-proxies), or every visitor shares one limit.
 

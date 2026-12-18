@@ -31,11 +31,11 @@ Unknown accounts, incorrect passwords and denied admission all produce **These c
 
 ## Limit failed logins
 
-The default allows five failures per minute per IP address. To allow ten, import `laravel::rate_limit::Limit` and pass `Limit::per_minute(10)` to `Panel::login_rate_limit`.
+The default allows five failures per minute per network: an IPv4 address, or an IPv6 `/64`, as Laravel's own limits count. To allow ten, import `laravel::rate_limit::Limit` and pass `Limit::per_minute(10)` to `Panel::login_rate_limit`.
 
 ::include[../../../rust/examples/shop/docs/users-and-access/src/login.rs#users-and-access/login/1]{meta='title="src/admin/mod.rs"'}
 
-A separate limit allows five failures per minute for each login and IP pair. It counts `Ana@example.com`, `ana@example.com` and `ána@example.com` as one login, since a database can match all three to one account. A refusal by a custom authentication check counts against both limits. Success clears the pair's failures and leaves the address count intact.
+A separate limit allows five failures per minute for each login and network. It counts `Ana@example.com`, `ana@example.com` and `ána@example.com` as one login, since a database can match all three to one account. A refusal by a custom authentication check counts against both limits. Success clears the pair's failures and leaves the network's count intact.
 
 Over either limit, the panel skips the password check and shows the wait under the login field. The form keeps its input. Configure trusted proxies so `request.ip()` identifies the client. Otherwise everyone behind a proxy can share one limit.
 
