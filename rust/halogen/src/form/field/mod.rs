@@ -1047,6 +1047,10 @@ impl Field {
         self.editable_for = Some(ability);
     }
 
+    pub(crate) fn own_abilities(&self) -> impl Iterator<Item = &FieldAbility> {
+        self.visible_for.iter().chain(&self.editable_for)
+    }
+
     #[cfg(feature = "dev-mcp")]
     pub(crate) fn abilities(&self) -> impl Iterator<Item = (Decides, &FieldAbility)> {
         let visible = self.visible_for.iter().map(|ability| (Decides::Visible, ability));
@@ -1299,12 +1303,11 @@ impl fmt::Debug for UserDefault {
 type CheckFn = dyn for<'a> Fn(Option<&'a (dyn Any + Send + Sync)>) -> BoxFuture<'a, Access> + Send + Sync;
 
 // A form doesn't name the panel's user type, so the method is boxed over any user: another type than the one it checks
-// is a server error.
+// is a server error. A named method runs after the panel's hooks.
 #[derive(Clone)]
 pub(crate) struct FieldAbility {
     check: Arc<CheckFn>,
-    #[cfg(feature = "dev-mcp")]
-    method: &'static str,
+    ability: Option<crate::PolicyAbility>,
 }
 
 impl FieldAbility {
@@ -1313,6 +1316,7 @@ impl FieldAbility {
         U: Send + Sync + 'static,
         A: Ability<U, (), Mk> + 'static,
     {
+        let named = crate::PolicyAbility::of_function::<A>(false);
         Self {
             check: Arc::new(move |user| {
                 Box::pin(async move {
@@ -1328,17 +1332,15 @@ impl FieldAbility {
                             ),
                         ));
                     };
-                    ability.check(Some(user), ()).await
+                    crate::panel::checked(named, Some(user), ability.check(Some(user), ())).await
                 })
             }),
-            #[cfg(feature = "dev-mcp")]
-            method: type_name::<A>(),
+            ability: named,
         }
     }
 
-    #[cfg(feature = "dev-mcp")]
-    pub(crate) fn method(&self) -> &'static str {
-        self.method
+    pub(crate) fn ability(&self) -> Option<crate::PolicyAbility> {
+        self.ability
     }
 
     pub(crate) async fn allows(&self, user: Option<&(dyn Any + Send + Sync)>) -> laravel::Result<bool> {

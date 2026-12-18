@@ -28,6 +28,7 @@ use crate::events::FieldChange;
 use crate::form::{Field, FieldAccess, FormSpec};
 use crate::i18n::Label;
 use crate::macro_support::FormActionEntry;
+use crate::panel::AbilityList;
 use crate::records::ExposedSchema;
 use crate::relation_manager::RelationManager;
 use crate::schema::{self, props::ColumnSummaries};
@@ -594,6 +595,13 @@ impl<U: Send + Sync + 'static> ResourceCapabilities<U> for Added<U> {
 impl<U: Send + Sync + 'static> ResourceSchema<U> for Added<U> {
     fn problems(&self) -> &[String] {
         self.inner.schema().problems()
+    }
+
+    fn list_abilities<'p>(&'p self, list: &mut AbilityList<'p, U>) {
+        self.inner.schema().list_abilities(list);
+        for action in &self.actions {
+            action.list_abilities(self.inner.identity(), list);
+        }
     }
 
     fn doctor<'a>(&'a self) -> Option<BoxFuture<'a, Inspection>> {

@@ -44,7 +44,8 @@ async fn an_editor_keeps_a_colleagues_contact_details_current(app: Application) 
         .iter()
         .filter_map(|item| item["label"].as_str())
         .collect();
-    assert_eq!(labels, ["View", "Edit", "Contact details", "Access"]);
+    // The Access page is the admins'.
+    assert_eq!(labels, ["View", "Edit", "Contact details"]);
 
     app.halogen()
         .tenant(&forge)

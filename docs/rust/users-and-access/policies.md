@@ -21,7 +21,7 @@ Import `policy` and `Access` from `laravel::auth`. In `OrderPolicy`, listing and
 
 ::include[../../../rust/examples/shop/docs/users-and-access/src/policies.rs#users-and-access/policies/1]{meta='title="src/models/order.rs"'}
 
-This policy allows the team to list, create and update orders. Only admins can delete. The application-specific `ship` method allows pending and processing orders. Call it explicitly from an action or field rule.
+This policy allows the team to list, create and update orders. Only admins can delete. The application-specific `ship` method allows pending and processing orders. Call it from an action or a field rule.
 
 Methods can be synchronous or async and return `bool`, `Access` or a `laravel::Result` of either. Use `Access` to explain a denial. Rust checks required methods at compilation. A request that only reads asks each method once about a user, and once about a user and a record. A write asks each time, so a policy can count what the user has written. [Policies and record scopes](../concepts/authorization.md) explains how lookup limits the records a policy sees.
 
@@ -35,8 +35,11 @@ Methods can be synchronous or async and return `bool`, `Access` or a `laravel::R
 | Navigation or menu `visible_for` | User | Hide the link on denial |
 | Render hook `visible_for` | User | Omit the content on denial |
 | Widget `visible_for` | User | Skip the widget and its content on denial |
+| Assistant `visible_for`, `share_screens_for` | User | Close the assistant, or keep the user's screens to themselves, on denial |
 
-The destination still checks access when its link is hidden. `Panel::authorize_with` receives a user and `PolicyAbility` before the resource and page checks listed by `AnyPanel::abilities`. The first hook returning `Some(true)` or `Some(false)` decides. Return `None` to continue. Guests skip these hooks. An action's own `authorize` and abilities passed to `_for` setters run independently.
+The destination still checks access when its link is hidden. `AnyPanel::abilities` lists each of these abilities under the panel, and the resources' and pages' after them. `Panel::authorize_with` receives a user and the `PolicyAbility` of every check that the list holds before its method runs. The first hook returning `Some(true)` or `Some(false)` decides. Return `None` to continue. Guests skip these hooks.
+
+An ability is named by its function, as `PostPolicy::update` or `policies::view_reports`, and a closure has no name: an ability given as one runs as written, without the hooks, and the list leaves it out. [Answer before the policies](../resources/authorization.md#answer-before-the-policies) shows a hook.
 
 ## Resource abilities
 
@@ -60,11 +63,11 @@ For Orders, user means `&User` and record means `&Order`. Tenant and resource sc
 | `moderate_discussion` | User, record | Denied | Manage other authors' messages |
 | `revoke_ai_access` | User, record | Denied | Revoke another user's clients or tokens |
 
-Write policies see stored values. Apply restrictions on submitted values through validation and field authorization. Import and export checks repeat for queued work and downloads. [Client grants](../integrations/access.md#how-a-grant-meets-the-policies) further limit delegated access.
+The panel lists an optional method that the policy declares, and its hooks answer it. A method that the policy leaves out keeps its default and has nothing to grant. Write policies see stored values. Apply restrictions on submitted values through validation and field authorization. Import and export checks repeat for queued work and downloads. [Client grants](../integrations/access.md#how-a-grant-meets-the-policies) further limit delegated access.
 
 ### Related records
 
-A relation manager needs owner update access on Edit and read access on View. The related resource applies its own scope and `view_any` to the rows. Its policy checks `create` for additions, `update` for edits and association changes, and `delete` for removals.
+A relation manager needs owner update access on Edit and read access on View. The related resource applies its own scope and `view_any` to the rows. Its policy checks `create` for additions, `update` for edits and association changes, and `delete` for removals. The panel lists the manager's own actions and setters' abilities under its owner's resource.
 
 ## Fields, columns and entries
 
@@ -74,8 +77,9 @@ A relation manager needs owner update access on Edit and read access on View. Th
 | Field `editable_for` | User | Show a read-only field and skip validation and writing |
 | Column `visible_for` | User | Omit values and disable searching, sorting and filtering by the column |
 | Entry `visible_for` | User | Omit the entry and its value |
+| URL action `visible_for` | User | Hide the action |
 
-These abilities take no record. Use [field authorization](../forms/field-authorization.md) for write protection even when a display callback hides the field.
+These abilities take no record. The panel lists each one under the resource or the page whose form, table or infolist holds it. Use [field authorization](../forms/field-authorization.md) for write protection even when a display callback hides the field.
 
 ## Pages and dashboards
 
@@ -86,9 +90,10 @@ These abilities take no record. Use [field authorization](../forms/field-authori
 | Schema page `authorize_submit` | User | Allowed after page access |
 | Record page `authorize_submit` | User, record | Resource update access |
 | Custom page `authorize` | User | Required for props, handlers and header actions |
+| Custom page handler `authorize` | User | Allowed after page access |
 | Dashboard `authorize` | User | Allowed for the page and deferred content |
 
-A denied submit leaves the page read-only and skips its handler. Restrict page access separately when the displayed values are sensitive.
+A denied submit leaves the page read-only and skips its handler. Restrict page access separately when the displayed values are sensitive. The panel lists a schema page's and a record page's `policy`, a page's own `authorize_submit`, such as `SettingsPage::authorize_submit`, and a custom page's, a handler's and a dashboard's `authorize`, which its hooks answer. A default `authorize_submit` adds no ability: a schema page's lets in every user who may open the page, and a record page's asks the resource's `update`.
 
 ## Actions
 
@@ -99,9 +104,9 @@ A denied submit leaves the page read-only and skips its handler. Restrict page a
 | `ResourceAction<R>`, `PageAction<P>`, `PanelAction<U>` | User |
 | `FormAction<M>` | User and optional record, absent on Create |
 
-Each trait above requires authorization. Execution checks scoped records again. Bulk actions handle denied records according to their contract.
+Each trait above requires authorization, which the panel lists as `ActionType::authorize` and its hooks answer first. A built-in action that asks the resource's policy, such as `DeleteAction`, adds no ability of its own. Execution checks scoped records again. Bulk actions handle denied records according to their contract.
 
-For actions added through `Panel::resources_with`, `PanelRecordAction` and `PanelBulkAction` default to the resource's `update` ability. `PanelResourceAction` defaults to `view_any` and can also check the user and resource identity.
+For actions added through `Panel::resources_with`, `PanelRecordAction` and `PanelBulkAction` default to the resource's `update` ability. `PanelResourceAction` defaults to `view_any`, and its own `authorize` can also check the user and the resource's identity.
 
 ## Discussions
 
@@ -109,7 +114,7 @@ Context read access governs discussion reads and mention candidates. On records,
 
 ## Impersonation
 
-The user model supplies `HasImpersonation::can_impersonate` for the actor and `can_be_impersonated` for the target. Starting a session also checks the target's panel admission.
+The user model supplies `HasImpersonation::can_impersonate` for the actor and `can_be_impersonated` for the target. Starting a session also checks the target's panel admission. The panel lists the check as `ImpersonateAction::authorize`.
 
 ## Guests
 

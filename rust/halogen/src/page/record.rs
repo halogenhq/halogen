@@ -18,6 +18,7 @@ use crate::http::precognition::Precognition;
 use crate::http::routes::is_record_segment;
 use crate::i18n::Label;
 use crate::icon_nodes;
+use crate::macro_support::hooked;
 use crate::panel::AnyPanel;
 use crate::resource::{BoxFuture, ErasedRecord, Write, WriteKind};
 use crate::schema::{self, Icon, Width};
@@ -89,6 +90,16 @@ pub trait RecordPage: Send + Sync + 'static {
     /// The page's content width, or the panel's.
     const MAX_CONTENT_WIDTH: Option<Width> = None;
 
+    /// The policy method that [`authorize`](Self::authorize) checks, as
+    /// `#[halogen::page(resource = StaffResource, policy = UserPolicy::view_access)]` names it, which
+    /// [`AnyPanel::abilities`](crate::AnyPanel::abilities) lists under the resource and
+    /// [`Panel::authorize_with`](crate::Panel::authorize_with) answers for. None for the resource's
+    /// policy's `view`, which the resource lists, for a page that authorizes otherwise, and for a
+    /// closure, which has no name.
+    fn ability() -> Option<crate::PolicyAbility> {
+        None
+    }
+
     /// Whether `user` may open the page on `record`: the resource's policy's `view` by default.
     fn authorize(
         user: &<Self::Resource as ModelResource>::User,
@@ -114,6 +125,15 @@ pub trait RecordPage: Send + Sync + 'static {
     ) -> impl Future<Output = laravel::Result<ActionResult>> + Send {
         let _ = (user, record, data);
         async { Err(laravel::abort(404)) }
+    }
+
+    /// The page's own [`authorize_submit`](Self::authorize_submit), as `#[halogen::page]` names it
+    /// when the page declares one, `ContactDetailsPage::authorize_submit`, which
+    /// [`AnyPanel::abilities`](crate::AnyPanel::abilities) lists under the resource and
+    /// [`Panel::authorize_with`](crate::Panel::authorize_with) answers for. None for the default,
+    /// the resource's policy's `update`, which the resource lists.
+    fn submit_ability() -> Option<crate::PolicyAbility> {
+        None
     }
 
     /// Whether `user` may submit the page's form on `record`: the resource's policy's `update` by
@@ -166,6 +186,10 @@ pub(crate) struct RecordFrame {
 
 pub(crate) trait AnyRecordPage<U>: Send + Sync {
     fn slug(&self) -> &'static str;
+
+    fn ability(&self) -> Option<crate::PolicyAbility>;
+
+    fn submit_ability(&self) -> Option<crate::PolicyAbility>;
 
     fn label(&self) -> String;
 
@@ -238,7 +262,7 @@ where
         let (form, access) = self.form.schema_for(user).await?;
         let data = P::mount(user, &record).await?;
         let submit_denial = if P::HAS_SUBMIT {
-            denial(P::authorize_submit(user, &record).await?)
+            denial(submit_access::<P>(user, &record).await?)
         } else {
             None
         };
@@ -409,7 +433,17 @@ async fn authorize_submit<P: RecordPage>(user: &User<P>, record: &Model<P>) -> l
     if !P::HAS_SUBMIT {
         return Err(laravel::abort(404));
     }
-    P::authorize_submit(user, record).await?.authorize()
+    submit_access::<P>(user, record).await?.authorize()
+}
+
+// The page's `authorize_submit`, after the panel's hooks when the page declares one.
+async fn submit_access<P: RecordPage>(user: &User<P>, record: &Model<P>) -> laravel::Result<Access> {
+    hooked(
+        P::submit_ability(),
+        Some(user),
+        Box::pin(P::authorize_submit(user, record)),
+    )
+    .await
 }
 
 impl<P: RecordPage> AnyRecordPage<User<P>> for RegisteredRecordPage<P>
@@ -418,6 +452,14 @@ where
 {
     fn slug(&self) -> &'static str {
         P::SLUG
+    }
+
+    fn ability(&self) -> Option<crate::PolicyAbility> {
+        P::ability()
+    }
+
+    fn submit_ability(&self) -> Option<crate::PolicyAbility> {
+        P::submit_ability().filter(|_| P::HAS_SUBMIT)
     }
 
     fn label(&self) -> String {

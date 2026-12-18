@@ -20,7 +20,7 @@ pub use self::options::PageOptions;
 pub use self::record::RecordPage;
 pub(crate) use self::record::{AnyRecordPage, RecordFrame, Submitted};
 pub use self::schema::Page;
-pub(crate) use self::schema::{Registered, VERSION, authorize};
+pub(crate) use self::schema::{Registered, VERSION, authorize, authorize_submit};
 pub use self::store::PageStore;
 pub(crate) use self::sub_navigation::{
     ActivePage, SubPage, parse_record_page_path, record_page_path, relation_slug, sub_navigation, sub_navigation_badges,
@@ -35,6 +35,7 @@ use crate::form::{FileRules, FormSpec};
 use crate::i18n::Label;
 use crate::model_database::transaction_on;
 use crate::navigation::{Badge, NavigationParent};
+use crate::panel::AbilityList;
 use crate::resource::BoxFuture;
 use crate::schema::Icon;
 
@@ -163,6 +164,14 @@ pub(crate) trait AnyPage<U>: Send + Sync + 'static {
 
     fn ability(&self) -> Option<crate::PolicyAbility> {
         None
+    }
+
+    // What the page checks: the method that lets a user open it, and its actions' and its form's abilities.
+    fn abilities<'p>(&'p self, list: &mut AbilityList<'p, U>)
+    where
+        U: Send + Sync + 'static,
+    {
+        list.user(self.ability(), move |user| self.can_access(user));
     }
 
     fn has_discussions(&self) -> bool {

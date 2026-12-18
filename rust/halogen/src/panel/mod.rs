@@ -25,8 +25,8 @@ use std::sync::Arc;
 
 use laravel::auth::Ability;
 
-pub(crate) use self::abilities::before;
-pub use self::abilities::{AbilitySubject, AuthorizeWith, PanelAbility, PolicyAbility};
+pub use self::abilities::{AbilityList, AbilitySubject, AuthorizeWith, PanelAbility, PolicyAbility};
+pub(crate) use self::abilities::{before, checked};
 pub use self::branding::{Colors, Font, ThemeColor};
 pub(crate) use self::branding::{Theme, attribute, css_length};
 pub(crate) use self::mounted::{CURRENT, CURRENT_URL, Panels, current, current_id, current_name, message};

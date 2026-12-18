@@ -10,12 +10,13 @@ use super::definition::{self, Words};
 use super::record_less::Runner;
 use super::run::{assert_no_uploads, check_modal, input_json_schema, modal_for, ran_on_panel, throttle, validated};
 use super::{ActionDefinition, ActionName, ActionResult, Input, RateLimit, assert_not_builtin};
-use crate::PanelUser;
 use crate::form::FormSpec;
-use crate::panel::AnyPanel;
+use crate::macro_support::hooked;
+use crate::panel::{AbilityList, AnyPanel};
 use crate::records::{ActionTarget, ExposedAction};
 use crate::resource::{BoxFuture, ErasedRecord, RecordFn};
 use crate::schema;
+use crate::{PanelUser, PolicyAbility};
 
 /// An action of the panel, which runs for the logged-in user, on no record and no page, such as clearing
 /// their drafts. `authorize` decides who may run it, and `handle` runs it, with the input that its
@@ -124,6 +125,12 @@ impl<U: PanelUser> AnyPanelAction<U> {
         &self.schema.name
     }
 
+    pub(crate) fn abilities<'p>(&'p self, list: &mut AbilityList<'p, U>) {
+        list.user(self.runner.ability(), move |user| {
+            Box::pin(async move { Ok(self.runner.authorize(user).await?.allowed()) })
+        });
+    }
+
     pub(crate) fn label(&self) -> String {
         definition::localized(self.schema.clone(), &self.words).label
     }
@@ -207,8 +214,12 @@ impl<U: PanelUser> AnyPanelAction<U> {
 struct Typed<A, U>(PhantomData<fn() -> (A, U)>);
 
 impl<A: PanelAction<U>, U: PanelUser> Runner<U> for Typed<A, U> {
+    fn ability(&self) -> Option<PolicyAbility> {
+        Some(PolicyAbility::authorize_of::<A>(false))
+    }
+
     fn authorize<'a>(&'a self, user: &'a U) -> BoxFuture<'a, Access> {
-        Box::pin(A::authorize(user))
+        hooked(self.ability(), Some(user), Box::pin(A::authorize(user)))
     }
 
     fn run<'a>(&'a self, user: &'a U, values: Map<String, Value>) -> laravel::Result<BoxFuture<'a, ActionResult>> {

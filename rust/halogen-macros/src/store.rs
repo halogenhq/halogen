@@ -152,14 +152,35 @@ pub(crate) fn expand(args: StoreArgs, block: ItemImpl) -> syn::Result<TokenStrea
             #policy::#method
         }, user #record))
     };
+    // The panel's `authorize_with` hooks answer each of the policy's methods first, by the policy's name.
+    let policy_name = crate::resource::kind::policy_name(policy);
+    let ability = |method: &str, takes_record: bool| {
+        let constructor = if takes_record { quote!(of_record) } else { quote!(new) };
+        quote!(::halogen::PolicyAbility::#constructor(#policy_name, #method))
+    };
+    let hooked = |method: &str, takes_record: bool, check: TokenStream| {
+        let ability = ability(method, takes_record);
+        quote!(::halogen::macro_support::hooked(
+            ::core::option::Option::Some(#ability),
+            ::core::option::Option::Some(user),
+            #check,
+        ))
+    };
     let [view_any, create, update, delete] = [
         ("view_any", false),
         ("create", false),
         ("update", true),
         ("delete", true),
     ]
-    .map(|(method, takes_record)| policy_check(method, takes_record));
-    let view = quote!(view_access(::core::option::Option::Some(user), record, #update));
+    .map(|(method, takes_record)| hooked(method, takes_record, policy_check(method, takes_record)));
+    let view = hooked(
+        "view",
+        true,
+        quote!(view_access(::core::option::Option::Some(user), record, #update)),
+    );
+    let [view_any_ability, create_ability] = [("view_any", false), ("create", false)].map(|(m, r)| ability(m, r));
+    let [view_ability, update_ability, delete_ability] =
+        [("view", true), ("update", true), ("delete", true)].map(|(m, r)| ability(m, r));
     let development = cfg!(feature = "dev-mcp").then(|| crate::resource::development::store_methods(policy, user));
     let view_items =
         crate::resource::view_policy::view_items(policy, &quote!(#user), &quote!(check_record(self, user, record)));
@@ -312,6 +333,15 @@ pub(crate) fn expand(args: StoreArgs, block: ItemImpl) -> syn::Result<TokenStrea
 
             async fn check_view_any(user: &#user) -> ::laravel::Result<::laravel::auth::Access> {
                 #view_any.await
+            }
+
+            fn policy_abilities() -> ::std::vec::Vec<::halogen::PolicyAbility> {
+                let mut abilities = ::std::vec![#view_any_ability, #create_ability];
+                if declares_view(::core::marker::PhantomData::<#user>) {
+                    abilities.push(#view_ability);
+                }
+                abilities.extend([#update_ability, #delete_ability]);
+                abilities
             }
 
             #development

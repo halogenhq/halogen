@@ -33,6 +33,7 @@ pub use crate::import::workflow::{ImportedRow, LIST_ATTRIBUTE};
 pub use crate::model_column::{HasExistsRule, HasKey, HasQuery, HasUniqueInRule, HasUniqueRule, KeyOf, StoredRecords};
 pub use crate::model_database::{connection, is_null, lost_race, tokens_table, transaction};
 pub use crate::page::nested_problems;
+pub use crate::panel::AbilityList;
 pub use crate::records::search::FoundRecord;
 pub use crate::records::shape::withheld_title;
 #[cfg(feature = "dev-mcp")]
@@ -224,22 +225,38 @@ pub fn written_by<U: Authenticatable>(user: &U) -> laravel::Result<(String, Valu
     Ok((panel, serde_json::to_value(user.auth_id())?, Origin::current()))
 }
 
-/// What `user` may do of `ability`, a resource's or a schema page's policy method: what the request's
-/// panel's [`authorize_with`](crate::Panel::authorize_with) hooks answer, or the policy's own `check`
-/// when they all pass. A guest skips the hooks.
+/// What `user` may do of `ability`, a method that the panel names: what the request's panel's
+/// [`authorize_with`](crate::Panel::authorize_with) hooks answer, or `check` when they all pass. A guest
+/// and an ability without a name, a closure's, skip the hooks.
 pub fn hooked<'a, U: Send + Sync + 'static>(
-    ability: crate::PolicyAbility,
+    ability: Option<crate::PolicyAbility>,
     user: Option<&'a U>,
     check: BoxFuture<'a, laravel::auth::Access>,
 ) -> BoxFuture<'a, laravel::auth::Access> {
     Box::pin(async move {
-        if let Some(user) = user
+        if let (Some(ability), Some(user)) = (ability, user)
             && let Some(allowed) = crate::panel::before(user, ability).await?
         {
             return Ok(laravel::auth::Access::from(allowed));
         }
         check.await
     })
+}
+
+/// The ability of the page `T`'s own `method`, which takes a record when `takes_record`, such as
+/// `SettingsPage::authorize_submit`.
+pub fn own_ability<T: ?Sized>(method: &'static str, takes_record: bool) -> crate::PolicyAbility {
+    crate::PolicyAbility::own::<T>(method, takes_record)
+}
+
+/// The ability that `function`, a policy method of the user `U` with the arguments `A` such as
+/// `SettingsPolicy::view`, decides, named by its path, or `None` for a closure.
+pub fn ability_of<U, A, M, F>(function: &F, takes_record: bool) -> Option<crate::PolicyAbility>
+where
+    F: laravel::auth::Ability<U, A, M>,
+{
+    let _ = function;
+    crate::PolicyAbility::of_function::<F>(takes_record)
 }
 
 /// The condition that keeps the records of `model` out of the trash, when the panel's resource of

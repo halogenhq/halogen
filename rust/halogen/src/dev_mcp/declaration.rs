@@ -33,27 +33,27 @@ pub(crate) struct ComponentAbility {
 }
 
 impl ComponentAbility {
-    pub(crate) fn field(name: &str, decides: Decides, ability: &FieldAbility) -> Self {
-        Self {
+    pub(crate) fn field(name: &str, decides: Decides, ability: &FieldAbility) -> Option<Self> {
+        Some(Self {
             decides,
-            ..Self::visible("field", name, ability.method())
-        }
+            ..Self::visible("field", name, ability.ability()?)
+        })
     }
 
-    pub(crate) fn column(name: &str, method: &'static str) -> Self {
-        Self::visible("column", name, method)
+    pub(crate) fn column(name: &str, ability: PolicyAbility) -> Self {
+        Self::visible("column", name, ability)
     }
 
-    pub(crate) fn entry(name: &str, method: &'static str) -> Self {
-        Self::visible("entry", name, method)
+    pub(crate) fn entry(name: &str, ability: PolicyAbility) -> Self {
+        Self::visible("entry", name, ability)
     }
 
-    fn visible(component: &'static str, name: &str, method: &'static str) -> Self {
+    fn visible(component: &'static str, name: &str, ability: PolicyAbility) -> Self {
         Self {
             component,
             name: name.to_owned(),
             decides: Decides::Visible,
-            method: method_name(method),
+            method: ability.name(),
         }
     }
 
@@ -63,16 +63,6 @@ impl ComponentAbility {
             ..self
         }
     }
-}
-
-// `forge::policies::PostPolicy::view_fee`, as `type_name` gives it, is `PostPolicy::view_fee`.
-fn method_name(type_name: &str) -> String {
-    let path = match type_name.find('<') {
-        Some(0) | None => type_name,
-        Some(generics) => type_name[..generics].trim_end_matches(':'),
-    };
-    let start = path.rmatch_indices("::").nth(1).map_or(0, |(index, _)| index + 2);
-    path[start..].to_owned()
 }
 
 /// What a resource's code declares, before any user's policies narrow it, for `halogen:mcp`.
@@ -135,13 +125,12 @@ fn taking_input<'a>(inputs: impl Iterator<Item = (&'a str, Schema)>) -> BTreeMap
 /// Each of `abilities` with the policy method that decides it: `update` decides `view` for a policy without one.
 pub fn policy_methods(abilities: &[PolicyAbility]) -> Vec<(&'static str, String)> {
     let mut methods = Vec::with_capacity(abilities.len() + 1);
-    let declares_view = abilities.iter().any(|ability| ability.name() == "view");
+    let declares_view = abilities.iter().any(|ability| ability.method() == "view");
     for ability in abilities {
-        let method = format!("{}::{}", ability.policy(), ability.name());
-        if ability.name() == "update" && !declares_view {
-            methods.push(("view", method.clone()));
+        if ability.method() == "update" && !declares_view {
+            methods.push(("view", ability.name()));
         }
-        methods.push((ability.name(), method));
+        methods.push((ability.method(), ability.name()));
     }
     methods
 }
@@ -201,19 +190,6 @@ impl<U: Send + 'static> OtherUsers for &Users<U> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn a_method_is_named_by_its_policy() {
-        assert_eq!(
-            method_name("forge::policies::post_policy::PostPolicy::view_fee"),
-            "PostPolicy::view_fee"
-        );
-        assert_eq!(
-            method_name("plugin::Redirects::edit::<forge::models::User>"),
-            "Redirects::edit"
-        );
-        assert_eq!(method_name("may_edit"), "may_edit");
-    }
 
     #[test]
     fn a_policy_without_view_decides_it_by_update() {

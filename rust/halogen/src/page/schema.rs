@@ -15,8 +15,9 @@ use crate::form::state::{after_validation_problem, live_fields_problem};
 use crate::form::{FileRules, Form, FormInput, FormSpec, ItemKeys, Operation, StoredFiles, UploadTarget, store_files};
 use crate::http::user_decisions::decided_once;
 use crate::i18n::Label;
+use crate::macro_support::hooked;
 use crate::navigation::Badge;
-use crate::panel::AnyPanel;
+use crate::panel::{AbilityList, AnyPanel};
 use crate::resource::{BoxFuture, Write, WriteKind};
 use crate::schema::{self, Version, Width};
 use crate::widgets::{WidgetConfiguration, Widgets};
@@ -106,8 +107,10 @@ pub trait Page: PanelPage {
     /// The policy method that [`authorize`](Self::authorize) checks, as `#[halogen::page(policy = SettingsPolicy::view)]`
     /// names it, which [`AnyPanel::abilities`](crate::AnyPanel::abilities) lists and
     /// [`Panel::authorize_with`](crate::Panel::authorize_with) answers for. None for a page that
-    /// authorizes otherwise.
-    const ABILITY: Option<crate::PolicyAbility> = None;
+    /// authorizes otherwise, and for a closure, which has no name.
+    fn ability() -> Option<crate::PolicyAbility> {
+        None
+    }
 
     /// Whether `user` may open the page, usually through a policy method. A user it denies neither
     /// sees the page's item nor may open or submit the page, which is a `403` with the denial's message.
@@ -183,6 +186,15 @@ pub trait Page: PanelPage {
     fn authorize_submit(user: &Self::User) -> impl Future<Output = laravel::Result<Access>> + Send {
         let _ = user;
         async { Ok(Access::allow()) }
+    }
+
+    /// The page's own [`authorize_submit`](Self::authorize_submit), as `#[halogen::page]` names it
+    /// when the page declares one, `SettingsPage::authorize_submit`, which
+    /// [`AnyPanel::abilities`](crate::AnyPanel::abilities) lists and
+    /// [`Panel::authorize_with`](crate::Panel::authorize_with) answers for. None for the default,
+    /// which lets in every user who may open the page.
+    fn submit_ability() -> Option<crate::PolicyAbility> {
+        None
     }
 
     /// Whether `user` may edit and delete the others' messages in the page's discussion. Nobody may
@@ -442,6 +454,11 @@ impl<P: Page> Registered<P> {
     }
 }
 
+/// What the page's `authorize_submit` says of `user`, after the panel's hooks when the page declares one.
+pub(crate) fn authorize_submit<P: Page>(user: &P::User) -> BoxFuture<'_, Access> {
+    hooked(P::submit_ability(), Some(user), Box::pin(P::authorize_submit(user)))
+}
+
 pub(crate) fn authorize<P: Page>(user: &P::User) -> BoxFuture<'_, Access> {
     Box::pin(decided_once(
         TypeId::of::<P>(),
@@ -483,7 +500,22 @@ impl<P: Page> AnyPage<P::User> for Registered<P> {
     }
 
     fn ability(&self) -> Option<crate::PolicyAbility> {
-        P::ABILITY
+        P::ability()
+    }
+
+    fn abilities<'p>(&'p self, list: &mut AbilityList<'p, P::User>) {
+        list.user(P::ability(), move |user| self.can_access(user));
+        list.user(P::submit_ability().filter(|_| P::HAS_SUBMIT), move |user| {
+            Box::pin(async move { Ok(authorize_submit::<P>(user).await?.allowed()) })
+        });
+        self.form.list_abilities(list);
+        self.actions.list_abilities(list);
+        for (_, form) in self.actions.modal_forms() {
+            form.list_abilities(list);
+        }
+        for widget in self.header_widgets.iter().chain(&self.footer_widgets) {
+            widget.list_abilities(list);
+        }
     }
 
     fn has_discussions(&self) -> bool {
@@ -553,7 +585,7 @@ impl<P: Page> AnyPage<P::User> for Registered<P> {
             if !P::HAS_SUBMIT {
                 return Err(laravel::abort(404));
             }
-            P::authorize_submit(user).await?.authorize()?;
+            authorize_submit::<P>(user).await?.authorize()?;
             let operation = Self::operation(P::mount(user).await?.is_some(), true);
             self.form.upload_rules(user, path, operation).await
         })

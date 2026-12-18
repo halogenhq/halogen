@@ -14,7 +14,7 @@ use crate::resource::{
     SaveWrite,
 };
 use crate::schema::BuiltinActionName;
-use crate::{Color, Icon, PanelUser, ResourcePage};
+use crate::{Color, Icon, PanelUser, PolicyAbility, ResourcePage};
 
 /// Opens a record's edit page, for the users whom the policy's `update` allows.
 #[derive(Debug)]
@@ -414,11 +414,13 @@ pub(super) fn assert_own_transaction(name: &str, definition: &ActionSpec, replic
     );
 }
 
-pub(super) fn assert_not_builtin(action: TypeId, name: &str) {
-    let builtins = [
+// The built-ins that ask their resource's policy, whose methods the panel's hooks answer already.
+fn asks_the_policy(action: TypeId) -> bool {
+    [
         TypeId::of::<EditAction>(),
         TypeId::of::<ViewAction>(),
         TypeId::of::<DeleteAction>(),
+        TypeId::of::<ReplicateAction>(),
         TypeId::of::<DeleteBulkAction>(),
         TypeId::of::<crate::export::ExportBulkAction>(),
         TypeId::of::<DetachAction>(),
@@ -429,11 +431,21 @@ pub(super) fn assert_not_builtin(action: TypeId, name: &str) {
         TypeId::of::<super::RestoreBulkAction>(),
         TypeId::of::<super::ForceDeleteAction>(),
         TypeId::of::<super::ForceDeleteBulkAction>(),
-    ];
+    ]
+    .contains(&action)
+}
+
+pub(super) fn assert_not_builtin(action: TypeId, name: &str) {
     assert!(
-        builtins.contains(&action) || BuiltinActionName::ALL.iter().all(|builtin| builtin.as_str() != name),
+        asks_the_policy(action) || BuiltinActionName::ALL.iter().all(|builtin| builtin.as_str() != name),
         "the action `{name}` takes the name of a built-in action: rename its type",
     );
+}
+
+/// The action `A`'s own `authorize`, which the panel's hooks answer first: none for a built-in that
+/// asks its resource's policy.
+pub(crate) fn own_ability<A: 'static>(takes_record: bool) -> Option<PolicyAbility> {
+    (!asks_the_policy(TypeId::of::<A>())).then(|| PolicyAbility::authorize_of::<A>(takes_record))
 }
 
 // The renderer words a built-in by its name in the panel's catalog, so the server does too where it words one.

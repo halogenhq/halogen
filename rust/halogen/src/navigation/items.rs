@@ -10,7 +10,7 @@ use super::build::{Found, activity_url, find, page_url, resource_url};
 use crate::boot::short_name;
 use crate::i18n::Label;
 use crate::page::PanelPage;
-use crate::panel::AnyPanel;
+use crate::panel::{AbilityList, AnyPanel};
 use crate::resource::{BoxAbility, BoxFuture};
 use crate::schema::{self, Color, Icon};
 use crate::{Cluster, PanelUser, Resource};
@@ -134,6 +134,12 @@ impl<U> std::fmt::Debug for NavigationItem<U> {
             .field("group", &self.group)
             .field("new_tab", &self.new_tab)
             .finish_non_exhaustive()
+    }
+}
+
+impl<U: Send + Sync + 'static> NavigationItem<U> {
+    pub(crate) fn abilities<'p>(&'p self, list: &mut AbilityList<'p, U>) {
+        list.ability(self.visible.as_ref());
     }
 }
 

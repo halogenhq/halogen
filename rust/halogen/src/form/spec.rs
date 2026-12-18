@@ -9,6 +9,7 @@ use crate::action::form_action::FormActionEntry;
 #[cfg(feature = "dev-mcp")]
 use crate::dev_mcp::{ComponentAbility, Decides};
 use crate::entries::{EntrySpec, InfolistAccess, entry_states};
+use crate::panel::AbilityList;
 use crate::resource::{BoxFuture, DeclarationId, ErasedRecord};
 use crate::schema::{self, Operation, Responsive, Visibility, Width};
 
@@ -239,12 +240,36 @@ impl FormSpec {
         Ok(access)
     }
 
+    /// Lists in `list` what the form's layouts, fields, entries and actions check: their `visible_for`
+    /// and `editable_for`, and each action's own `authorize`.
+    pub(crate) fn list_abilities<'p, U: Send + Sync + 'static>(&'p self, list: &mut AbilityList<'p, U>) {
+        for component in &self.components {
+            for restriction in component.restrictions() {
+                list.field(Some(restriction.ability));
+            }
+            for entry in component.entries() {
+                list.field(entry.base().visible_ability());
+            }
+            for action in component.form_actions() {
+                list.record(action.ability());
+            }
+        }
+        for field in self.fields() {
+            for ability in field.own_abilities() {
+                list.field(Some(ability));
+            }
+            if let Some(items) = field.items() {
+                items.list_abilities(list);
+            }
+        }
+    }
+
     #[cfg(feature = "dev-mcp")]
     pub(crate) fn abilities(&self) -> Vec<ComponentAbility> {
         let mut abilities = Vec::new();
         for restriction in self.components.iter().flat_map(|component| component.restrictions()) {
             for field in restriction.fields {
-                abilities.push(ComponentAbility::field(
+                abilities.extend(ComponentAbility::field(
                     field.name(),
                     Decides::Visible,
                     restriction.ability,
@@ -253,7 +278,7 @@ impl FormSpec {
         }
         for field in self.fields() {
             for (decides, ability) in field.abilities() {
-                abilities.push(ComponentAbility::field(field.name(), decides, ability));
+                abilities.extend(ComponentAbility::field(field.name(), decides, ability));
             }
             if let Some(items) = field.items() {
                 abilities.extend(items.abilities(field.name()));

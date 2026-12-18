@@ -7,11 +7,12 @@ use laravel::auth::{Ability, Access};
 
 use super::definition::{UserBadgeFn, Words};
 use super::trigger::{Trigger, trigger_methods, trigger_style_methods};
-use crate::Badge;
 use crate::i18n::Label;
+use crate::panel::AbilityList;
 use crate::resource::{BoxAbility, BoxFuture, ErasedRecord, ModelResource, RecordFn};
 use crate::schema::{self, names};
 use crate::url::is_safe_url;
+use crate::{Badge, PolicyAbility};
 
 pub(super) type UserUrlFn<U> = dyn Fn(&U) -> laravel::Result<String> + Send + Sync;
 
@@ -157,6 +158,12 @@ impl UrlActionSpec {
         })
     }
 
+    pub(crate) fn list_abilities<'p, U: Send + Sync + 'static>(&'p self, list: &mut AbilityList<'p, U>) {
+        if let Some(ability) = &self.ability {
+            ability.list_abilities(&self.name, list);
+        }
+    }
+
     pub(crate) async fn is_visible_for(&self, user: &(dyn Any + Send + Sync)) -> laravel::Result<bool> {
         match &self.ability {
             Some(ability) => ability.allows(&self.name, user).await,
@@ -167,27 +174,42 @@ impl UrlActionSpec {
 
 type AnyUserCheck = dyn for<'a> Fn(&'a (dyn Any + Send + Sync)) -> Option<BoxFuture<'a, Access>> + Send + Sync;
 
-// A URL action is typed by its model alone, so the ability's user type is erased and checked once, at boot.
+// A URL action is typed by its model alone, so the ability's user type is erased and checked once, at boot. A named
+// method runs after the panel's hooks.
 pub(super) struct UrlAbility {
     user: TypeId,
     user_type: &'static str,
+    ability: Option<PolicyAbility>,
     check: Box<AnyUserCheck>,
 }
 
 impl UrlAbility {
-    fn new<U, Mk>(ability: impl Ability<U, (), Mk> + 'static) -> Self
+    fn new<U, A, Mk>(ability: A) -> Self
     where
         U: Send + Sync + 'static,
+        A: Ability<U, (), Mk> + 'static,
         Mk: 'static,
     {
+        let named = PolicyAbility::of_function::<A>(false);
         Self {
             user: TypeId::of::<U>(),
             user_type: type_name::<U>(),
+            ability: named,
             check: Box::new(move |user| {
                 let user = user.downcast_ref::<U>()?;
-                Some(Box::pin(ability.check(Some(user), ())))
+                Some(Box::pin(crate::panel::checked(
+                    named,
+                    Some(user),
+                    ability.check(Some(user), ()),
+                )))
             }),
         }
+    }
+
+    pub(super) fn list_abilities<'p, U: Send + Sync + 'static>(&'p self, name: &'p str, list: &mut AbilityList<'p, U>) {
+        list.user(self.ability, move |user| {
+            Box::pin(self.allows(name, user as &(dyn Any + Send + Sync)))
+        });
     }
 
     pub(super) fn assert_user<U: 'static>(&self, name: &str) {

@@ -10,14 +10,15 @@ use serde_json::{Map, Value};
 use super::definition::{self, Authorization, Denied, Words};
 use super::trigger::{Trigger, trigger_methods};
 use super::{ActionDefinition, ActionName, ActionResult, RateLimit, assert_not_builtin};
-use crate::PanelUser;
 use crate::form::state::Reach;
 use crate::form::{Derive, Field, FieldAccess, FormSpec, FormState, Operation};
 use crate::i18n::Label;
 use crate::icon_nodes;
+use crate::macro_support::hooked;
 use crate::model_column::{ModelColumn, Text};
 use crate::resource::{BoxFuture, ErasedRecord, RecordFn};
 use crate::schema::{self, FormActionResult, FormTransform, RecordActionState, names};
+use crate::{PanelUser, PolicyAbility};
 
 /// An action in a form of the model `M`, such as regenerating a staff member's API token beside
 /// its field. It runs on the server with the form's state as the browser holds it, typed by the
@@ -196,11 +197,18 @@ struct Server {
     rate_limit: Option<RateLimit>,
     user: TypeId,
     user_type: &'static str,
+    ability: PolicyAbility,
     authorize: Box<AuthorizeFn>,
     handle: Box<HandleFn>,
 }
 
 impl FormActionEntry {
+    /// The action's own `authorize`, which the panel's hooks answer first, on the record that the form
+    /// edits or on none: none for an action that the browser runs alone.
+    pub(crate) fn ability(&self) -> Option<PolicyAbility> {
+        Some(self.server.as_ref()?.ability)
+    }
+
     pub(crate) fn server<A, M>(field: Option<&'static str>) -> Self
     where
         A: FormAction<M>,
@@ -246,11 +254,13 @@ impl FormActionEntry {
                 rate_limit: definition.rate_limit,
                 user: TypeId::of::<A::User>(),
                 user_type: type_name::<A::User>(),
+                ability: PolicyAbility::authorize_of::<A>(true),
                 authorize: Box::new(|user, record| {
                     Box::pin(async move {
                         let user = user_of::<A, M>(user)?;
                         let record = record.map(ErasedRecord::downcast_ref::<M>).transpose()?;
-                        A::authorize(user, record).await
+                        let check = Box::pin(A::authorize(user, record));
+                        hooked(Some(PolicyAbility::authorize_of::<A>(true)), Some(user), check).await
                     })
                 }),
                 handle: Box::new(|state, user| {

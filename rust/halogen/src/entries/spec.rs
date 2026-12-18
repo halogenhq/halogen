@@ -10,6 +10,7 @@ use crate::form::field::FieldAbility;
 use crate::form::{Field, FormComponentSpec, OPERATIONS, hide_within, translatable};
 use crate::i18n::Label;
 use crate::model_column::{RelationValue, label_for};
+use crate::panel::AbilityList;
 use crate::resource::{BoxFuture, ErasedRecord, RecordFn};
 use crate::schema::{self, Alignment, ColumnSpan, Operation, Responsive, Visibility};
 use crate::url::is_safe_url;
@@ -194,6 +195,12 @@ pub enum ShownAction {
 }
 
 impl ShownAction {
+    pub(crate) fn list_abilities<'p, U: Send + Sync + 'static>(&'p self, list: &mut AbilityList<'p, U>) {
+        if let Self::Url(action) = self {
+            action.list_abilities(list);
+        }
+    }
+
     pub(crate) fn name(&self) -> &str {
         match self {
             Self::Named(name) => name,
@@ -411,9 +418,12 @@ impl EntryBase {
         }
     }
 
-    #[cfg(feature = "dev-mcp")]
-    pub(crate) fn visible_for_method(&self) -> Option<&'static str> {
-        self.visible_for.as_ref().map(FieldAbility::method)
+    pub(crate) fn visible_ability(&self) -> Option<&FieldAbility> {
+        self.visible_for.as_ref()
+    }
+
+    pub(crate) fn shown_suffix(&self) -> Option<&ShownAction> {
+        self.suffix.as_ref()
     }
 
     pub(crate) fn is_visible_on(&self, record: &ErasedRecord<'_>) -> bool {

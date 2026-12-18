@@ -6,7 +6,7 @@ use std::fmt;
 
 use laravel::auth::{Ability, Access};
 
-use crate::http::user_decisions::decided_once;
+use crate::http::user_decisions::{decided_by, decided_once};
 use crate::macro_support::hooked;
 use crate::resource::decisions::decided_at;
 use crate::resource::{BoxFuture, ErasedRecord, RecordAbility, ResourceAbility};
@@ -94,6 +94,8 @@ pub struct Policy<U> {
     pub resource: TypeId,
     /// Whether the policy declares `view`.
     pub declares_view: bool,
+    /// Whether the policy declares the optional method of this name, such as `share_views`.
+    pub declares: fn(&str) -> bool,
     /// Whether the resource soft-deletes its records.
     pub has_trash: bool,
     /// Asks a method of the user, or gives `None` for one that the policy lacks.
@@ -127,15 +129,24 @@ impl<U: PanelUser> Policy<U> {
         self.decided(method, user, check)
     }
 
-    /// What `check` says of `user` in `method`, after the panel's hooks, once while a request only reads.
+    /// What `check` says of `user` in `method`, after the panel's hooks, once while a request only reads: one answer
+    /// for each method, which a field's `visible_for` shares, but for the import, which the resource's own decides
+    /// without the method.
     fn decided<'a>(
         &self,
         method: UserMethod,
         user: Option<&'a U>,
         check: BoxFuture<'a, Access>,
     ) -> BoxFuture<'a, Access> {
-        let check = hooked(self.ability(method), user, check);
-        Box::pin(decided_once(self.resource, method.name(), user, check))
+        let ability = self.ability(method);
+        let check = hooked(Some(ability), user, check);
+        if method == UserMethod::Import {
+            return Box::pin(decided_once(self.resource, method.name(), user, check));
+        }
+        Box::pin(async move {
+            let user = user.map(|user| serde_json::to_string(&user.auth_id())).transpose()?;
+            decided_by(ability, user, check).await
+        })
     }
 
     /// What the policy's `view_any` says of `user`, or of a guest.
@@ -190,7 +201,7 @@ impl<U: PanelUser> Policy<U> {
             return Ok(false);
         }
         match (self.ask)(UserMethod::ShareViews, Some(user)) {
-            Some(check) => Ok(check.await?.allowed()),
+            Some(check) => Ok(self.decided(UserMethod::ShareViews, Some(user), check).await?.allowed()),
             None => Ok(false),
         }
     }
@@ -219,38 +230,51 @@ impl<U: PanelUser> Policy<U> {
                 RecordAbility::ForceDelete => RecordMethod::ForceDelete,
             };
             let check = (self.ask_of)(method, user, record)?.unwrap_or_else(|| answer(Access::from(false)));
-            hooked(self.ability_of(method), user, check).await
+            hooked(Some(self.ability_of(method)), user, check).await
         };
         decided_at(self.resource, user, record, ability, ask).await
     }
 
-    /// What the policy's `view_activity` says of `record` for `user`, or what stands for it.
+    /// What the policy's `view_activity` says of `record` for `user`, after the panel's hooks, or what stands for it.
     pub(super) async fn view_activity(&self, user: &U, record: &ErasedRecord<'_>) -> laravel::Result<Access> {
-        match (self.ask_of)(RecordMethod::ViewActivity, Some(user), record)? {
+        match self.declared_of(RecordMethod::ViewActivity, user, record)? {
             Some(check) => check.await,
             None => self.allows(Some(user), record, RecordAbility::View).await,
         }
     }
 
-    /// What the policy's `discuss` says of `record` for `user`, who `reads` it.
+    /// What the policy's `discuss` says of `record` for `user`, who `reads` it, after the panel's hooks.
     pub(super) async fn discuss(&self, user: &U, record: &ErasedRecord<'_>, reads: Access) -> laravel::Result<Access> {
-        match (self.ask_of)(RecordMethod::Discuss, Some(user), record)? {
+        match self.declared_of(RecordMethod::Discuss, user, record)? {
             Some(check) => check.await,
             None => Ok(reads),
         }
     }
 
-    /// What the policy's `method` says of `record` for `user`, who has it by that method alone.
+    /// What the policy's `method` says of `record` for `user`, who has it by that method alone, after the panel's
+    /// hooks.
     pub(super) async fn granted(
         &self,
         method: RecordMethod,
         user: &U,
         record: &ErasedRecord<'_>,
     ) -> laravel::Result<Access> {
-        match (self.ask_of)(method, Some(user), record)? {
+        match self.declared_of(method, user, record)? {
             Some(check) => check.await,
             None => Ok(Access::from(false)),
         }
+    }
+
+    // The optional `method` on `record`, after the panel's hooks, or `None` when the policy lacks it, which lists no
+    // ability that a hook could answer.
+    fn declared_of<'a>(
+        &self,
+        method: RecordMethod,
+        user: &'a U,
+        record: &'a ErasedRecord<'a>,
+    ) -> laravel::Result<Option<BoxFuture<'a, Access>>> {
+        let ability = self.ability_of(method);
+        Ok((self.ask_of)(method, Some(user), record)?.map(|check| hooked(Some(ability), Some(user), check)))
     }
 }
 
@@ -274,6 +298,23 @@ impl<U> Policy<U> {
             abilities.extend([RecordMethod::Restore, RecordMethod::ForceDelete].map(|method| self.ability_of(method)));
         }
         abilities
+    }
+
+    /// The optional methods that the policy declares, which the hooks answer once the resource asks them.
+    pub(super) fn declared(&self) -> Vec<PolicyAbility> {
+        let users = [UserMethod::Export, UserMethod::Import, UserMethod::ShareViews].map(|method| self.ability(method));
+        let records = [
+            RecordMethod::ViewActivity,
+            RecordMethod::Discuss,
+            RecordMethod::ModerateDiscussion,
+            RecordMethod::RevokeAiAccess,
+        ]
+        .map(|method| self.ability_of(method));
+        users
+            .into_iter()
+            .chain(records)
+            .filter(|ability| (self.declares)(ability.method()))
+            .collect()
     }
 }
 
@@ -393,6 +434,7 @@ mod tests {
             name: "OpenPolicy",
             resource: TypeId::of::<Post>(),
             declares_view,
+            declares: |method| method == "view",
             has_trash: false,
             ask,
             ask_of,

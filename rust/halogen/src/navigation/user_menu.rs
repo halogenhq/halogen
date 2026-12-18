@@ -9,7 +9,7 @@ use crate::PanelUser;
 use crate::action::{AnyPanelAction, PanelAction};
 use crate::i18n::Label;
 use crate::icon_nodes;
-use crate::panel::AnyPanel;
+use crate::panel::{AbilityList, AnyPanel};
 use crate::resource::BoxAbility;
 use crate::schema::{self, Color, Icon};
 
@@ -59,6 +59,13 @@ impl<U> std::fmt::Debug for MenuItem<U> {
 }
 
 impl<U: PanelUser> MenuItem<U> {
+    pub(crate) fn abilities<'p>(&'p self, list: &mut AbilityList<'p, U>) {
+        list.ability(self.visible.as_ref());
+        if let MenuTarget::Action(action) = &self.target {
+            action.abilities(list);
+        }
+    }
+
     /// A link that the panel needs a [`url`](Self::url) for, labelled in words, or by a catalog's key,
     /// which reads in the request's locale.
     pub fn new(label: impl Into<Label>) -> Self {

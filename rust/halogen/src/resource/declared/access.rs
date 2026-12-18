@@ -161,6 +161,7 @@ impl<U: PanelUser> ResourceAuthorization<U> for DeclaredResource<'_, U> {
         if self.table().is_reorderable() {
             abilities.push(policy.ability(super::UserMethod::Reorder));
         }
+        abilities.extend(policy.declared());
         abilities
     }
 

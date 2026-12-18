@@ -14,6 +14,7 @@ use crate::form::{Field, FieldAccess, FormSpec};
 use crate::macro_support::{
     FormActionEntry, create_access, fill_access, form_access, form_for, record_form_access, resource_table, table_for,
 };
+use crate::panel::AbilityList;
 use crate::records::{ExposedActions, ExposedSchema, exposed_schema};
 use crate::relation_manager::RelationManager;
 use crate::resource::engine::options::offer_related;
@@ -114,6 +115,10 @@ impl<U: PanelUser> ResourceParts<U> {
 impl<U: PanelUser> ResourceSchema<U> for DeclaredResource<'_, U> {
     fn problems(&self) -> &[String] {
         &self.parts.problems
+    }
+
+    fn list_abilities<'p>(&'p self, list: &mut AbilityList<'p, U>) {
+        self.parts.list_abilities(list);
     }
 
     fn doctor<'a>(&'a self) -> Option<BoxFuture<'a, Inspection>> {

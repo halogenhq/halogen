@@ -22,6 +22,7 @@ use crate::form::{
 };
 use crate::i18n::Label;
 use crate::model_column::ModelColumn;
+use crate::panel::AbilityList;
 use crate::resource::BoxFuture;
 use crate::schema::{self, Alignment, FormTransform};
 
@@ -892,6 +893,12 @@ impl Items {
             access.read_only.push(field.name());
         }
         Ok(())
+    }
+
+    pub(crate) fn list_abilities<'p, U: Send + Sync + 'static>(&'p self, list: &mut AbilityList<'p, U>) {
+        for kind in self.kinds() {
+            kind.form.list_abilities(list);
+        }
     }
 
     #[cfg(feature = "dev-mcp")]

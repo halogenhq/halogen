@@ -34,6 +34,7 @@ pub(crate) use self::store::{Conversations, of};
 use crate::PanelUser;
 use crate::action::ActionName;
 use crate::i18n::Label;
+use crate::panel::AbilityList;
 use crate::resource::{BoxAbility, BoxFuture};
 use crate::schema::{AssistantPanel, Key, KeyBinding};
 use crate::widgets::{LoneWidget, Widget, lone};
@@ -160,6 +161,14 @@ const MAX_STEPS: u32 = 10;
 const MOST_STEPS: u32 = 50;
 
 impl<U: Send + Sync + 'static> Assistant<U> {
+    pub(crate) fn abilities<'p>(&'p self, list: &mut AbilityList<'p, U>) {
+        list.ability(self.visible_for.as_ref());
+        list.ability(self.share_screens_for.as_ref());
+        for widget in &self.widgets {
+            widget.list_abilities(list);
+        }
+    }
+
     /// An assistant that every user whom the panel admits may open, with `mod+j` as its shortcut.
     pub fn new() -> Self {
         Self {

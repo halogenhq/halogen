@@ -1391,11 +1391,10 @@ clone_replaced!(ReplacedCreate, ReplacedSave, ReplacedDelete);
 type CheckFn<U> = dyn for<'a> Fn(Option<&'a U>) -> BoxFuture<'a, Access> + Send + Sync;
 
 // A method that takes `&User` denies a guest without running, and one that takes `Option<&User>` runs for a guest with
-// `None`, as laravel-rust's `Ability` does.
+// `None`, as laravel-rust's `Ability` does. A named method runs after the panel's hooks.
 pub(crate) struct BoxAbility<U> {
     check: Arc<CheckFn<U>>,
-    #[cfg(feature = "dev-mcp")]
-    method: &'static str,
+    ability: Option<crate::PolicyAbility>,
 }
 
 impl<U: Send + Sync + 'static> BoxAbility<U> {
@@ -1406,22 +1405,25 @@ impl<U: Send + Sync + 'static> BoxAbility<U> {
     {
         Self {
             check: Arc::new(move |user| Box::pin(ability.check(user, ()))),
-            #[cfg(feature = "dev-mcp")]
-            method: std::any::type_name::<F>(),
+            ability: crate::PolicyAbility::of_function::<F>(false),
         }
     }
 
-    #[cfg(feature = "dev-mcp")]
-    pub(crate) fn method(&self) -> &'static str {
-        self.method
+    // Runs without the hooks, which grant nothing that names it.
+    pub(crate) fn unnamed(self) -> Self {
+        Self { ability: None, ..self }
+    }
+
+    pub(crate) fn ability(&self) -> Option<crate::PolicyAbility> {
+        self.ability
     }
 
     pub(crate) fn check<'a>(&'a self, user: &'a U) -> BoxFuture<'a, Access> {
-        (self.check)(Some(user))
+        self.check_viewer(Some(user))
     }
 
     pub(crate) fn check_viewer<'a>(&'a self, user: Option<&'a U>) -> BoxFuture<'a, Access> {
-        (self.check)(user)
+        Box::pin(crate::panel::checked(self.ability, user, (self.check)(user)))
     }
 }
 
@@ -1429,8 +1431,7 @@ impl<U> Clone for BoxAbility<U> {
     fn clone(&self) -> Self {
         Self {
             check: Arc::clone(&self.check),
-            #[cfg(feature = "dev-mcp")]
-            method: self.method,
+            ability: self.ability,
         }
     }
 }

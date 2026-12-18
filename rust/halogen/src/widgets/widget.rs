@@ -16,7 +16,7 @@ use super::chart::{ChartFilter, filter_value};
 use super::table::{self, TableDefaults};
 use crate::action::Input;
 use crate::hash::cache_key;
-use crate::panel::AnyPanel;
+use crate::panel::{AbilityList, AnyPanel};
 use crate::relation_manager::scoped_query;
 use crate::resource::{BoxAbility, BoxFuture, ModelQuery, TableQuery};
 use crate::schema::{self, ColumnSpan, ContainerSize, Responsive};
@@ -698,6 +698,12 @@ impl<U, F> WidgetConfiguration<U, F> {
     }
 }
 
+impl<U: Send + Sync + 'static, F> WidgetConfiguration<U, F> {
+    pub(crate) fn list_abilities<'p>(&'p self, list: &mut AbilityList<'p, U>) {
+        list.ability(self.options.visible_for.as_ref());
+    }
+}
+
 impl<U: PanelUser, F: Input + Sync> WidgetConfiguration<U, F> {
     async fn can_view(&self, panel: &AnyPanel<U>, user: &U) -> laravel::Result<bool> {
         if let Some(ability) = &self.options.visible_for
@@ -846,6 +852,8 @@ async fn resolve<U: PanelUser, F>(
 pub(crate) trait LoneWidget<U>: Send + Sync {
     fn name(&self) -> &str;
 
+    fn list_abilities<'p>(&'p self, list: &mut AbilityList<'p, U>);
+
     fn component(&self) -> &'static str;
 
     // Its data for `user` with `filters`, its typed `Filters` as JSON, and the table's own query of a table widget. None
@@ -862,6 +870,10 @@ pub(crate) trait LoneWidget<U>: Send + Sync {
 impl<U: PanelUser, F: Input + Sync> LoneWidget<U> for WidgetConfiguration<U, F> {
     fn name(&self) -> &str {
         &self.name
+    }
+
+    fn list_abilities<'p>(&'p self, list: &mut AbilityList<'p, U>) {
+        WidgetConfiguration::list_abilities(self, list);
     }
 
     fn component(&self) -> &'static str {

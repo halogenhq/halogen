@@ -10,7 +10,10 @@ use super::bulk::Titles;
 use super::definition::ActionSpec;
 use super::run::{assert_no_uploads, modal_for, validated};
 use super::{ActionDefinition, ActionName, ActionResult, BulkOutcome, Input, RecordLessAction};
+use crate::PolicyAbility;
 use crate::form::FormSpec;
+use crate::macro_support::hooked;
+use crate::panel::AbilityList;
 use crate::resource::{BoxFuture, RecordAbility, ResourceAbility, ResourceIdentity};
 use crate::schema;
 
@@ -266,6 +269,16 @@ impl<U: Send + Sync + 'static> AddedAction<U> {
         self.runner.authorize(user, resource)
     }
 
+    // Its own `authorize` on `resource`, and its modal's abilities.
+    pub(crate) fn list_abilities<'p>(&'p self, resource: &'p dyn ResourceIdentity<U>, list: &mut AbilityList<'p, U>) {
+        list.user(self.runner.ability(), move |user| {
+            Box::pin(async move { Ok(self.runner.authorize(user, resource).await?.allowed()) })
+        });
+        if let Some(form) = self.action.form() {
+            form.list_abilities(list);
+        }
+    }
+
     pub(crate) async fn run(
         &self,
         user: &U,
@@ -325,6 +338,12 @@ fn assert_not_bulk(name: &str, definition: &ActionSpec) {
 
 // What an added action's type does, each of these where its placement calls it.
 trait AddedRunner<U>: Send + Sync {
+    // The action's own `authorize`, which `authorize` asks the panel's hooks about first: none for one that its
+    // placement's policy method decides alone.
+    fn ability(&self) -> Option<PolicyAbility> {
+        None
+    }
+
     fn authorize<'a>(&'a self, user: &'a U, resource: &'a dyn ResourceIdentity<U>) -> BoxFuture<'a, Access> {
         let _ = (user, resource);
         Box::pin(async { Ok(Access::allow()) })
@@ -350,8 +369,12 @@ trait AddedRunner<U>: Send + Sync {
 struct Header<A, U>(PhantomData<fn() -> (A, U)>);
 
 impl<A: PanelResourceAction<U>, U: Send + Sync + 'static> AddedRunner<U> for Header<A, U> {
+    fn ability(&self) -> Option<PolicyAbility> {
+        Some(PolicyAbility::authorize_of::<A>(false))
+    }
+
     fn authorize<'a>(&'a self, user: &'a U, resource: &'a dyn ResourceIdentity<U>) -> BoxFuture<'a, Access> {
-        Box::pin(A::authorize(user, resource))
+        hooked(self.ability(), Some(user), Box::pin(A::authorize(user, resource)))
     }
 
     fn run<'a>(

@@ -15,12 +15,14 @@ use super::{
     ActionDefinition, ActionName, ActionResult, Input, assert_not_builtin, assert_same_panel, overlaps, shows_in,
 };
 use crate::form::{FormSpec, UploadTarget};
+use crate::macro_support::hooked;
 use crate::page::PanelPage;
+use crate::panel::AbilityList;
 use crate::panel_id::PanelKey;
 use crate::records::{ActionTarget, ExposedAction};
 use crate::resource::{BoxFuture, PageHeader};
 use crate::schema::{self, DropdownPlacement};
-use crate::{PanelId, Width};
+use crate::{PanelId, PolicyAbility, Width};
 
 /// An action in the header of the page `P`, a schema [`Page`](crate::Page) or a
 /// [`CustomPage`](crate::custom::CustomPage), such as sending a test email from a settings page. It
@@ -87,6 +89,15 @@ impl<P: PanelPage> std::fmt::Debug for PageActions<P> {
 }
 
 impl<P: PanelPage> PageActions<P> {
+    /// Lists in `list` each action's own `authorize`, in every panel.
+    pub(crate) fn list_abilities<'p>(&'p self, list: &mut AbilityList<'p, P::User>) {
+        for (_, entry) in &self.entries {
+            for action in entry.actions() {
+                action.list_abilities(list);
+            }
+        }
+    }
+
     /// No actions.
     pub fn new() -> Self {
         Self { entries: Vec::new() }
@@ -445,8 +456,12 @@ fn typed<A: PageAction<P>, P: PanelPage>(
 struct Typed<A, P>(PhantomData<fn() -> (A, P)>);
 
 impl<A: PageAction<P>, P: PanelPage> Runner<P::User> for Typed<A, P> {
+    fn ability(&self) -> Option<PolicyAbility> {
+        Some(PolicyAbility::authorize_of::<A>(false))
+    }
+
     fn authorize<'a>(&'a self, user: &'a P::User) -> BoxFuture<'a, Access> {
-        Box::pin(A::authorize(user))
+        hooked(self.ability(), Some(user), Box::pin(A::authorize(user)))
     }
 
     fn run<'a>(

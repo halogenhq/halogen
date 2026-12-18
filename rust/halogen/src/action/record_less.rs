@@ -16,11 +16,13 @@ use super::run::{
 };
 use super::url::{ResourceUrlAction, UserUrlFn};
 use super::{ActionDefinition, ActionName, ActionResult, ActionState, Input, PendingQueue, RateLimit};
-use crate::PanelUser;
 use crate::form::{FormSpec, UploadTarget};
+use crate::macro_support::hooked;
+use crate::panel::AbilityList;
 use crate::resource::{BoxAbility, BoxFuture, ErasedRecord, ModelResource, RecordFn};
 use crate::schema::{self, BuiltinActionName};
 use crate::url::is_safe_url;
+use crate::{PanelUser, PolicyAbility};
 
 /// An action of the resource `R` that runs on no record, such as pulling a partner's feed into the
 /// posts. `authorize` decides whether the user may run it, and `handle` runs it with the input its
@@ -102,6 +104,16 @@ impl<U> std::fmt::Debug for RecordLessAction<U> {
 }
 
 impl<U: Send + Sync + 'static> RecordLessAction<U> {
+    // Its own `authorize`, or the ability of a URL action's `visible_for`.
+    pub(super) fn list_abilities<'p>(&'p self, list: &mut AbilityList<'p, U>) {
+        match &self.runner {
+            Some(runner) => list.user(runner.ability(), move |user| {
+                Box::pin(async move { Ok(runner.authorize(user).await?.allowed()) })
+            }),
+            None => list.ability(self.ability.as_ref()),
+        }
+    }
+
     pub(super) fn resource<A, R>() -> Self
     where
         A: ResourceAction<R>,
@@ -439,6 +451,9 @@ impl<U: PanelUser> RecordLessAction<U> {
 
 // What an action's type does on no record, once the engine authorized the run and found its input valid.
 pub(super) trait Runner<U>: Send + Sync {
+    // The action's own `authorize`, which `authorize` asks the panel's hooks about first.
+    fn ability(&self) -> Option<PolicyAbility>;
+
     fn authorize<'a>(&'a self, user: &'a U) -> BoxFuture<'a, Access>;
 
     fn run<'a>(&'a self, user: &'a U, values: Map<String, Value>) -> laravel::Result<BoxFuture<'a, ActionResult>>;
@@ -449,8 +464,12 @@ pub(super) trait Runner<U>: Send + Sync {
 struct Typed<A, R>(PhantomData<fn() -> (A, R)>);
 
 impl<A: ResourceAction<R>, R: ModelResource> Runner<R::User> for Typed<A, R> {
+    fn ability(&self) -> Option<PolicyAbility> {
+        Some(PolicyAbility::authorize_of::<A>(false))
+    }
+
     fn authorize<'a>(&'a self, user: &'a R::User) -> BoxFuture<'a, Access> {
-        Box::pin(A::authorize(user))
+        hooked(self.ability(), Some(user), Box::pin(A::authorize(user)))
     }
 
     fn run<'a>(

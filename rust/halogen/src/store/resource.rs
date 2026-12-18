@@ -31,6 +31,7 @@ use crate::http::user_decisions::decided_once;
 use crate::i18n::Label;
 use crate::macro_support::{FormActionEntry, FormInput, dispatch_write, form_access, table_for, to_wire, written_by};
 use crate::navigation::{Badge, NavigationParent};
+use crate::panel::AbilityList;
 use crate::records::{ExposedActions, ExposedSchema, exposed_schema};
 use crate::relation_manager::RelationManager;
 use crate::resource::Sealed;
@@ -54,7 +55,7 @@ use crate::schema::{self, BuiltinActionName, Icon, Version, Width, props::Column
 use crate::table::{RecordUrl, Row, SortDirection, SourceQuery, TableAccess, TableSource, TableSpec, records_of};
 use crate::trace::Trace;
 use crate::widgets::{WidgetConfiguration, Widgets};
-use crate::{ModelResource, PanelUser, RecordAbility, Resource, ResourcePage, SubNavigationPage};
+use crate::{ModelResource, PanelUser, PolicyAbility, RecordAbility, Resource, ResourcePage, SubNavigationPage};
 use laravel::validation::InvalidInput;
 
 const READ_PAGE: u64 = 100;
@@ -84,6 +85,10 @@ pub trait StoreResource: ModelResource<User: PanelUser, Model: Row + Clone> + Si
 
     /// Whether the policy's `view_any` lets `user` list the records.
     fn check_view_any(user: &Self::User) -> impl Future<Output = laravel::Result<Access>> + Send;
+
+    /// The policy's methods that the resource's pages call, which the panel lists and its
+    /// [`authorize_with`](crate::Panel::authorize_with) hooks answer first.
+    fn policy_abilities() -> Vec<PolicyAbility>;
 
     /// Each ability with the policy method that decides it, for `halogen:mcp`.
     #[cfg(feature = "dev-mcp")]
@@ -467,6 +472,32 @@ impl<R: StoreResource> StoreParts<R> {
             }
         }
         problems
+    }
+
+    // What its parts check beside its policy, as a declared resource's do.
+    fn list_abilities<'p>(&'p self, list: &mut AbilityList<'p, R::User>) {
+        let declaration = &self.declaration;
+        declaration.form.list_abilities(list);
+        declaration.table.list_abilities(list);
+        if let Some(infolist) = &declaration.infolist {
+            infolist.list_abilities(list);
+        }
+        for actions in self.action_lists() {
+            actions.list_abilities(list);
+            for (_, form) in actions.modal_forms() {
+                form.list_abilities(list);
+            }
+        }
+        self.toolbar_actions.list_abilities(list);
+        for (_, form) in self.toolbar_actions.modal_forms() {
+            form.list_abilities(list);
+        }
+        for widget in self.header_widgets.iter().chain(&self.footer_widgets) {
+            widget.list_abilities(list);
+        }
+        for page in &self.sub_navigation {
+            page.list_abilities(list);
+        }
     }
 
     fn action_lists(&self) -> [&ActionsSpec<R::User>; 5] {
@@ -1092,6 +1123,10 @@ impl<R: StoreResource> ResourceNavigation<R::User> for R {
 impl<R: StoreResource> ResourceSchema<R::User> for R {
     fn problems(&self) -> &[String] {
         &self.parts().problems
+    }
+
+    fn list_abilities<'p>(&'p self, list: &mut AbilityList<'p, R::User>) {
+        self.parts().list_abilities(list);
     }
 
     fn doctor<'a>(&'a self) -> Option<BoxFuture<'a, crate::macro_support::Inspection>> {
@@ -1819,6 +1854,10 @@ impl<R: StoreResource> ResourceWrites<R::User> for R {
 }
 
 impl<R: StoreResource> ResourceAuthorization<R::User> for R {
+    fn abilities(&self) -> Vec<PolicyAbility> {
+        R::policy_abilities()
+    }
+
     /// A store reads its records for a user, so a guest lists none of them.
     fn can_view_any<'a>(&'a self, user: Option<&'a R::User>) -> BoxFuture<'a, bool> {
         Box::pin(async move {

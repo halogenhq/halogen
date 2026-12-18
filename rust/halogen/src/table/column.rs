@@ -270,10 +270,8 @@ impl Column {
         }
     }
 
-    #[cfg(feature = "dev-mcp")]
-    pub(crate) fn visible_for_method<U: Send + Sync + 'static>(&self) -> Option<&'static str> {
-        let ability = self.visible_for.as_ref()?.downcast_ref::<BoxAbility<U>>()?;
-        Some(ability.method())
+    pub(crate) fn visible_ability<U: Send + Sync + 'static>(&self) -> Option<&BoxAbility<U>> {
+        self.visible_for.as_ref()?.downcast_ref::<BoxAbility<U>>()
     }
 
     pub(crate) async fn is_visible_for<U: Send + Sync + 'static>(&self, user: Option<&U>) -> laravel::Result<bool> {

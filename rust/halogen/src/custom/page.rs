@@ -20,6 +20,7 @@ use crate::icon_nodes;
 use crate::macro_support::hooked;
 use crate::navigation::Badge;
 use crate::page::{AnyPage, Navigation, PageOptions, PanelPage, navigation};
+use crate::panel::AbilityList;
 use crate::resource::BoxFuture;
 use crate::schema::{self, Width};
 use crate::{Admin, Panel, PanelId};
@@ -219,11 +220,11 @@ impl<P: CustomPage> RegisteredPage<P> {
 }
 
 fn ability<P: CustomPage>() -> crate::PolicyAbility {
-    crate::PolicyAbility::new(crate::boot::short_name::<P>(), "authorize")
+    crate::PolicyAbility::authorize_of::<P>(false)
 }
 
 pub(super) fn authorize<P: CustomPage>(user: &P::User) -> BoxFuture<'_, Access> {
-    let check = hooked(ability::<P>(), Some(user), Box::pin(P::authorize(user)));
+    let check = hooked(Some(ability::<P>()), Some(user), Box::pin(P::authorize(user)));
     Box::pin(decided_once(TypeId::of::<P>(), "authorize", Some(user), check))
 }
 
@@ -234,6 +235,15 @@ impl<P: CustomPage> AnyPage<P::User> for RegisteredPage<P> {
 
     fn ability(&self) -> Option<crate::PolicyAbility> {
         Some(ability::<P>())
+    }
+
+    fn abilities<'p>(&'p self, list: &mut AbilityList<'p, P::User>) {
+        list.user(self.ability(), move |user| self.can_access(user));
+        self.handlers.list_abilities(list);
+        self.actions.list_abilities(list);
+        for (_, form) in self.actions.modal_forms() {
+            form.list_abilities(list);
+        }
     }
 
     fn as_any(&self) -> &dyn Any {

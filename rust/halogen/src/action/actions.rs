@@ -13,6 +13,7 @@ use super::run::ActionsAccess;
 use super::url::{ResourceUrlAction, UrlAction};
 use super::{Action, Definition};
 use crate::form::FormSpec;
+use crate::panel::AbilityList;
 use crate::panel_id::PanelKey;
 use crate::resource::{ErasedRecord, ModelResource};
 use crate::schema::BuiltinActionName;
@@ -62,6 +63,14 @@ pub(super) enum Entry<U> {
 }
 
 impl<U: Send + Sync + 'static> Entry<U> {
+    pub(super) fn list_abilities<'p>(&'p self, list: &mut AbilityList<'p, U>) {
+        match self {
+            Self::Action(action) => action.list_abilities(list),
+            Self::Group(group) => group.list_abilities(list),
+            Self::RecordLess(action) => action.list_abilities(list),
+        }
+    }
+
     pub(super) fn actions(&self) -> Vec<&RecordAction<U>> {
         match self {
             Self::Action(action) => vec![action],
@@ -224,6 +233,13 @@ impl<R: ModelResource> Actions<R> {
 }
 
 impl<U: Send + Sync + 'static> ActionsSpec<U> {
+    /// Lists in `list` each action's own `authorize` and each URL action's `visible_for`, in every panel.
+    pub(crate) fn list_abilities<'p>(&'p self, list: &mut AbilityList<'p, U>) {
+        for (_, entry) in &self.entries {
+            entry.list_abilities(list);
+        }
+    }
+
     fn add(&mut self, panel: Option<PanelKey>, entry: Entry<U>) {
         for id in entry.ids() {
             assert_new("action", self.ids_in(panel), id);

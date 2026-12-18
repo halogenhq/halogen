@@ -126,7 +126,7 @@ async fn the_panel_lists_the_pages_ability(_app: Application) {
         panel.allows(&DECIDED_BY_POLICY, &abilities[0]).await.unwrap(),
         Some(true)
     );
-    assert_eq!(ReportPage::ABILITY, Some(PolicyAbility::new("ReportPolicy", "view")));
+    assert_eq!(ReportPage::ability(), Some(PolicyAbility::new("ReportPolicy", "view")));
 
     // A custom page lists its own `authorize`, by its type.
     assert_eq!(abilities[1].subject(), &AbilitySubject::Page("desk".to_owned()));
