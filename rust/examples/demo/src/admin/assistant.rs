@@ -109,7 +109,8 @@ fn answer(messages: &[Message], role: crate::models::Role) -> laravel::Result<Ve
         let words = if questions.is_empty() {
             SCRIPT.otherwise_none.clone()
         } else {
-            SCRIPT.otherwise.replace("{questions}", &questions.join(", "))
+            let list: Vec<String> = questions.iter().map(|question| format!("- {question}")).collect();
+            SCRIPT.otherwise.replace("{questions}", &list.join("\n"))
         };
         return Ok(finish(words, Vec::new()));
     };
@@ -329,7 +330,9 @@ mod tests {
         let poem = [Message::user("Write me a poem")];
         let moderator = text_of(&answer(&poem, Staff::Moderator).unwrap());
         assert!(moderator.starts_with("This assistant runs a script"));
-        assert!(moderator.contains("Delete the spam comments"));
+        assert!(
+            moderator.ends_with(":\n\n- Approve the pending comments that aren't spam\n- Delete the spam comments")
+        );
         assert!(!moderator.contains("Publish the ready ones"));
         assert_eq!(text_of(&answer(&poem, Staff::Viewer).unwrap()), SCRIPT.otherwise_none);
     }

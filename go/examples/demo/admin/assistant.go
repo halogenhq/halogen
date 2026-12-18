@@ -188,7 +188,7 @@ func (s *Scripted) otherwise() string {
 		return s.script.OtherwiseNone
 	}
 
-	return strings.ReplaceAll(s.script.Otherwise, "{questions}", strings.Join(asks, ", "))
+	return strings.ReplaceAll(s.script.Otherwise, "{questions}", "- "+strings.Join(asks, "\n- "))
 }
 
 // For is the provider that answers user, whose fallback lists the questions

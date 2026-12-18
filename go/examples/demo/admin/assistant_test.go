@@ -2,7 +2,10 @@ package admin
 
 import (
 	"encoding/json/jsontext"
+	"strings"
 	"testing"
+
+	"demo/models"
 )
 
 func TestACallTakesTheKeysAndTheVersionsOfAnEarlierList(t *testing.T) {
@@ -25,5 +28,16 @@ func TestTheWordsTakeAValueFromACallsOutput(t *testing.T) {
 	outputs := []jsontext.Value{jsontext.Value(`{"count":2,"records":[{"title":"Rust in production"}]}`)}
 	if got := fill("Published the {0/count} posts, first {0/records/0/title}.", outputs); got != "Published the 2 posts, first Rust in production." {
 		t.Errorf("the words are %q", got)
+	}
+}
+
+func TestAnotherQuestionListsTheQuestionsThatTheRoleMayAsk(t *testing.T) {
+	scripted := NewScripted()
+	moderator := scripted.For(&models.User{Role: models.RoleModerator}).otherwise()
+	if !strings.HasSuffix(moderator, ":\n\n- Approve the pending comments that aren't spam\n- Delete the spam comments") {
+		t.Errorf("a moderator reads %q", moderator)
+	}
+	if viewer := scripted.For(&models.User{Role: models.RoleViewer}).otherwise(); viewer != scripted.script.OtherwiseNone {
+		t.Errorf("a viewer reads %q", viewer)
 	}
 }
