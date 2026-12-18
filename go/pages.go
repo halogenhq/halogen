@@ -512,16 +512,26 @@ func (pg *resourcePages) create(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	var tabs []schema.SubNavigationItem
+	var tabBadges *inertia.Prop
+	if c := clusterOf(pg.resource); c != nil {
+		if tabs, tabBadges, err = pg.panel.clusterProps(r, c, pg.resource.listPath()); err != nil {
+			return web.Fail(err)
+		}
+	}
+
 	page := pages.ResourcesCreate{
 		Resource: schemaProp(r, &pg.panel.broadcasting, pg.resource, func() (schemaChanges, error) {
 			fill, err := pg.resource.filledWith(r, fillOf(r.URL.Query()))
-			return schemaChanges{Form: form, Fill: fill}, err
+			return schemaChanges{Crumbs: pg.crumbs(r), Form: form, Fill: fill}, err
 		}),
-		ActionBadges:  actionBadges(pg.placed(placeCreateHeader), actionStates),
-		ActionStates:  actionStates,
-		FormActions:   formActions,
-		HeaderActions: headerActions,
-		IconNodes:     icons.Prop(headerActions, actionStates, formActions),
+		ActionBadges:        actionBadges(pg.placed(placeCreateHeader), actionStates),
+		ActionStates:        actionStates,
+		FormActions:         formActions,
+		HeaderActions:       headerActions,
+		IconNodes:           icons.Prop(headerActions, actionStates, formActions, tabs),
+		SubNavigation:       tabs,
+		SubNavigationBadges: tabBadges,
 		OptionLabels: inertia.Lazy(func(context.Context) (schema.OptionLabels, error) {
 			fill, err := pg.resource.filledWith(r, fillOf(r.URL.Query()))
 			if err != nil {

@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "The Redirects plugin's resource and Check a link page, which the panel files in the Website cluster with the plugin's configuration: an editor opens each under the cluster's path, with the cluster's sub-navigation and its icons' drawings and, on the list, its breadcrumb in the editor's Vietnamese, each linked by its path; their own paths outside the cluster lead nowhere, and a writer, who has no need of the links, is refused the list.",
+    "description": "The Redirects plugin's resource and Check a link page, which the panel files in the Website cluster with the plugin's configuration: an editor opens each under the cluster's path, with the cluster's sub-navigation and its icons' drawings and, on the list and the create page, its breadcrumb in the editor's Vietnamese, each linked by its path; their own paths outside the cluster lead nowhere, and a writer, who has no need of the links, is refused the list.",
     "persona": "editor",
     "steps": [
         {
@@ -25,6 +25,26 @@
                         "search": [["path", {"d": "m21 21-4.34-4.34"}], ["circle", {"cx": "11", "cy": "11", "r": "8"}]],
                         "$etc": true
                     },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/website/redirects/create" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Create",
+                "props": {
+                    "resource": {
+                        "slug": "website/redirects",
+                        "breadcrumbs": [{ "title": "Trang web", "url": "/admin/forge/website" }],
+                        "$etc": true
+                    },
+                    "subNavigation": [
+                        { "label": "Settings", "icon": "settings", "url": "/admin/forge/website/settings" },
+                        { "label": "Redirects", "icon": "arrow-right-left", "url": "/admin/forge/website/redirects", "isActive": true },
+                        { "label": "Check a link", "icon": "search", "url": "/admin/forge/website/check-link" }
+                    ],
                     "$etc": true
                 }
             }
