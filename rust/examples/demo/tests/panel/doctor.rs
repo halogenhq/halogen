@@ -13,6 +13,7 @@ use halogen_health::Health;
 use halogen_operations::Operations;
 use halogen_redirects::Redirects;
 use halogen_settings::Settings;
+use halogen_tags::TagsPlugin;
 use halogen_translatable::Translatable;
 use laravel::http::client;
 use laravel::testing::prelude::*;
@@ -81,6 +82,14 @@ async fn the_report_lists_each_plugin(app: Application) -> laravel::Result<()> {
                 "version": <Operations as Plugin<User>>::VERSION,
                 "schema": 1,
                 "assetModules": [],
+                "configSection": "none",
+            },
+            {
+                "id": "tags",
+                "name": "TagsPlugin",
+                "version": <TagsPlugin as Plugin<User>>::VERSION,
+                "schema": 1,
+                "assetModules": [{ "module": "tags/halogen-tags.js", "renderer": null }],
                 "configSection": "none",
             },
             {

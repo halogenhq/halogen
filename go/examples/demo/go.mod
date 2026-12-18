@@ -7,12 +7,14 @@ require (
 	github.com/halogenhq/halogen-health/go v0.0.0-20261218020305-d5d0d5bb12fd
 	github.com/halogenhq/halogen-operations/go v0.0.0-20261218001559-062d7ced66a5
 	github.com/halogenhq/halogen-settings/go v0.0.0-20261217112739-eb0042538df8
+	github.com/halogenhq/halogen-tags/go v0.0.0-20261218011642-fdb82a80da3c
 	github.com/halogenhq/halogen-translatable/go v0.0.0-20261218030916-75a110872a16
 	github.com/pquerna/otp v1.5.0
 	github.com/reearth/ygo v1.60.0
 	github.com/spatie/laravel-backup-go v0.1.3
 	github.com/spatie/laravel-health-go v0.1.2
 	github.com/spatie/laravel-schedule-monitor-go v0.1.2
+	github.com/spatie/laravel-tags-go v0.1.2
 	github.com/spatie/laravel-translatable-go v0.1.3
 	github.com/xuri/excelize/v2 v2.11.1
 	go.laravel.com v0.4.0

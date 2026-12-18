@@ -217,11 +217,20 @@ func Panel() *halogen.Panel[models.User] {
 		// edits and the website reads, are in the Settings plugin's table.
 		// The admins' backups have an item of their own at the desk, so that
 		// the sidebar counts a destination that missed its night's archive,
-		// and the queued work is the Operations cluster's.
-		Plugins(redirects.New[models.User](posts, postLinks{}).Cluster(Website), websiteHealth(), nightlyBackups(), queuedWork(), settings.New[models.User](),
-			// The issues' preheaders go through Spatie's laravel-translatable-go, as the rest of the newsroom's code
-			// reads them.
-			translatable.New[models.User]())
+		// and the queued work is the Operations cluster's. The meetups'
+		// topics in English and Vietnamese are the editors' to keep on a page
+		// of the Events desk.
+		Plugins(
+			redirects.New[models.User](posts, postLinks{}).Cluster(Website),
+			websiteHealth(),
+			nightlyBackups(),
+			queuedWork(),
+			topicsPlugin(),
+			settings.New[models.User](),
+			// The issues' preheaders go through Spatie's laravel-translatable-go,
+			// as the rest of the newsroom's code reads them.
+			translatable.New[models.User](),
+		)
 
 	// The visitors of a public deployment share its account, where one
 	// visitor's second factor would lock the others out.

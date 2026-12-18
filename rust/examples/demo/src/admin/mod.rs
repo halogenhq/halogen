@@ -14,6 +14,7 @@ pub mod profile;
 pub mod redirects;
 pub mod relation_managers;
 pub mod resources;
+pub mod topics;
 pub mod widgets;
 
 use halogen::ai::Mcp;
@@ -282,6 +283,8 @@ pub fn panel() -> Panel<User> {
         // The queue that sends the issues and the exports, the jobs that failed for good and the schedule's tasks, for
         // the editors and the admins, in the Operations cluster.
         .plugin_with(operations::operations())
+        // The meetups' topics in English and Vietnamese, which the editors keep on a page of the Events desk.
+        .plugin_with(topics::plugin())
         // The publication's settings, which the Settings page edits and the website reads, in the plugin's table.
         .plugin::<halogen_settings::Settings>()
         // The issues' preheaders go through Spatie's laravel-translatable, as the rest of the newsroom's code reads them.

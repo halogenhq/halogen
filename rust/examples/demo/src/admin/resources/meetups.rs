@@ -25,6 +25,7 @@ use crate::admin::navigation::Desk;
 use crate::admin::newsroom::Newsroom;
 use crate::admin::resources::AgendaItemResource;
 use crate::admin::resources::venues::booking_form;
+use crate::admin::topics::topics;
 use crate::models::{
     AgendaItem, Audience, Level, Location, Meetup, MeetupKind, MeetupPolicy, Records, Speaker, User, Venue,
 };
@@ -201,8 +202,10 @@ impl halogen::ResourceHooks for MeetupResource {
             ))
             .components((
                 Fieldset::new("Discovery").without_border().column_span_full().schema((
-                    // Topics read as the website's hashtags: one word each, split as they're typed.
-                    TagsInput::new(Meetup::topics)
+                    // The editors' topics in the reader's language, which the list filters by.
+                    topics().input("topics").label("Topics"),
+                    // The announcements' hashtags: one word each, split as they're typed.
+                    TagsInput::new(Meetup::hashtags)
                         .suggestions(["rust", "laravel", "react", "postgres", "ai"])
                         .tag_prefix("#")
                         .split_keys([SplitKey::Space, SplitKey::Comma])
@@ -343,7 +346,8 @@ impl halogen::ResourceHooks for MeetupResource {
             IconEntry::new(Meetup::online)
                 .boolean()
                 .labels([(true, "Streamed"), (false, "In the room only")]),
-            TextEntry::new(Meetup::topics).badge().placeholder("No topics"),
+            topics().entry("topic_names").label("Topics").placeholder("No topics"),
+            TextEntry::new(Meetup::hashtags).badge().placeholder("No hashtags"),
             TextEntry::new(Meetup::keywords)
                 .separator(",")
                 .badge()
@@ -377,8 +381,8 @@ impl halogen::ResourceHooks for MeetupResource {
     /// The organisers' plan of the coming meetups. A meetup called off shows its date in red, with
     /// the reason on hover; the room's capacity turns amber once sponsors hold half of it, and red
     /// once they hold all of it, with how many seats they hold under it; and the audiences show as
-    /// icons, the topics as bullet points that open to the whole list, and the event page's
-    /// keywords as badges.
+    /// icons, the topics as badges in the reader's language, the hashtags as bullet points that open
+    /// to the whole list, and the event page's keywords as badges. The list filters by topic.
     fn table(table: Table<Meetup>) -> Table<Meetup> {
         table
             .columns((
@@ -453,7 +457,8 @@ impl halogen::ResourceHooks for MeetupResource {
                     ])
                     .size(IconSize::Small)
                     .toggleable_hidden_by_default(),
-                TextColumn::new(Meetup::topics)
+                topics().column("topic_names").label("Topics").toggleable(),
+                TextColumn::new(Meetup::hashtags)
                     .bulleted()
                     .limit_list(2)
                     .expandable_limited_list()
@@ -500,6 +505,7 @@ impl halogen::ResourceHooks for MeetupResource {
                         let Location { lat, lng } = near.place;
                         vec![Indicator::new(format!("Within {} km of {lat}, {lng}", near.km)).removable()]
                     }),
+                topics().filter::<User>("topics").label("Topics"),
             ))
             // Organisers look up what is on in a city, which the list shows only as the venue's name, and the
             // meetup of a talk on its agenda.
