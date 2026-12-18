@@ -2,7 +2,6 @@ package console
 
 import (
 	"context"
-	"fmt"
 	"time"
 
 	"go.laravel.com/console"
@@ -12,9 +11,11 @@ import (
 // application's panels at once, as each panel's hourly task does: the
 // uploads that no save took, and the files of the exports and imports older
 // than the panel's ExportsRetention, with the old rows of its stores, such as
-// the access tokens that expired or were revoked more than a day ago. One run
-// goes at a time on every server that shares the application's cache store:
-// another says that it is already running and stops.
+// the access tokens that expired or were revoked more than a day ago. A part
+// that fails is reported, the rest of the panels' is pruned, and the command
+// exits with status 1. One run goes at a time on every server that shares the
+// application's cache store: another says that it is already running and
+// stops.
 type pruneCommand struct{}
 
 // Name returns the command's name.
@@ -32,21 +33,39 @@ func (*pruneCommand) Isolation([]string) console.Isolation {
 	return console.Isolation{Always: true, ExpiresAfter: 6 * time.Hour}
 }
 
-// Run prunes each panel's files and prints how many it deleted.
+// Run prunes each panel's files and prints how many it deleted, with each
+// part that failed.
 func (*pruneCommand) Run(ctx context.Context, c *console.Console) error {
 	panels := panelsOf(ctx)
 	if len(panels) == 0 {
 		return console.Usagef("no panel to prune: list the application's panels among its packages in bootstrap/app.go")
 	}
-	deleted := 0
+	deleted, failed := 0, false
 	for _, panel := range panels {
 		pruned, err := panel.Prune(ctx)
 		deleted += pruned
-		if err != nil {
-			return fmt.Errorf("the %s panel: %w", panel.ID(), err)
+		for _, err := range unjoined(err) {
+			c.Errorf("The %s panel: %v", panel.ID(), err)
+			failed = true
 		}
+	}
+	if failed {
+		c.Warnf("Deleted %d stale files, and left what failed above.", deleted)
+		return console.Exit(1)
 	}
 	c.Successf("Deleted %d stale files.", deleted)
 
 	return nil
+}
+
+// The errors that err joins, or err alone.
+func unjoined(err error) []error {
+	if joined, ok := err.(interface{ Unwrap() []error }); ok {
+		return joined.Unwrap()
+	}
+	if err == nil {
+		return nil
+	}
+
+	return []error{err}
 }
