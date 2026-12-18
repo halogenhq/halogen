@@ -175,12 +175,13 @@ impl<P: ServiceProvider> ServiceProvider for SpatieMediaLibrary<P> {
     }
 }
 
-/// The route that serves a private collection's files where their disk signs no URL, once for the application,
-/// whichever panels add the plugin.
+/// The Media page's store and the route that serves a private collection's files where their disk signs no URL,
+/// once for the application, whichever panels add the plugin.
 struct MediaLibraryServiceProvider;
 
 impl ServiceProvider for MediaLibraryServiceProvider {
     fn register(&self, app: &mut Registrar) {
+        app.instance(MediaFiles);
         app.routing().routes(|route| {
             route.get(links::FILE_ROUTE, links::serve).middleware(ValidateSignature);
         });
