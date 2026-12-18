@@ -1109,6 +1109,7 @@
     "assistant.state.waiting": "Đang chờ bạn trả lời",
     "assistant.state.stopped": "Đã dừng",
     "assistant.state.failed": "Trợ lý không dùng được.",
+    "assistant.no_answer": "Mô hình không trả lời.",
     "assistant.state.interrupted": "Câu trả lời dừng trước khi xong.",
     "assistant.step.sent": "Những gì đã gửi tới nhà cung cấp AI",
     "assistant.screen.open": "Mở thành trang",

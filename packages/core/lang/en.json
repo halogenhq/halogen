@@ -1139,6 +1139,7 @@
     "assistant.state.waiting": "Waiting for your answer",
     "assistant.state.stopped": "Stopped",
     "assistant.state.failed": "The assistant isn't available.",
+    "assistant.no_answer": "The model returned no answer.",
     "assistant.state.interrupted": "The answer stopped before it ended.",
     "assistant.step.sent": "What went to the AI provider",
     "assistant.screen.open": "Open as a page",
