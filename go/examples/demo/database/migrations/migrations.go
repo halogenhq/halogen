@@ -26,7 +26,7 @@ var All = []db.Migration{
 	{Name: "0001_01_01_000002_create_jobs_table", Run: queue.CreateTables},
 	{Name: "0001_01_01_000003_create_categories_table", Run: createCategoriesTable},
 	{Name: "0001_01_01_000004_create_category_user_table", Run: createCategoryUserTable},
-	{Name: "0001_01_01_000005_create_tags_table", Run: createTagsTable},
+	{Name: "0001_01_01_000005_create_post_tags_table", Run: createPostTagsTable},
 	{Name: "0001_01_01_000006_create_posts_table", Run: createPostsTable},
 	{Name: "0001_01_01_000007_create_post_tag_table", Run: createPostTagTable},
 	{Name: "0001_01_01_000008_create_comments_table", Run: createCommentsTable},

@@ -30,7 +30,7 @@ func programme(t *testing.T, ctx context.Context, title string, slots ...string)
 	starts := time.Date(2027, time.March, 4, 11, 0, 0, 0, time.UTC)
 	meetup := models.Meetup{
 		Title: title, Kind: models.MeetupKindTalk, Level: models.LevelOpen, StartsAt: starts, EndsAt: new(starts.Add(3 * time.Hour)),
-		Topics: db.JSON[[]string]{V: []string{}}, Languages: db.JSON[[]string]{V: []string{"en"}}, Audiences: db.JSON[[]models.Audience]{V: []models.Audience{}},
+		Hashtags: db.JSON[[]string]{V: []string{}}, Languages: db.JSON[[]string]{V: []string{"en"}}, Audiences: db.JSON[[]models.Audience]{V: []models.Audience{}},
 		Slides: db.JSON[[]string]{V: []string{}}, SlideNames: db.JSON[map[string]string]{V: map[string]string{}}, Speakers: db.JSON[[]models.Speaker]{V: []models.Speaker{}},
 	}
 	if err := model.Create(ctx, &meetup); err != nil {

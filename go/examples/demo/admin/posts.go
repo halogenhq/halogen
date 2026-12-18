@@ -32,6 +32,7 @@ import (
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 	"halogenhq.dev/halogen/tenancy"
+	"halogenhq.dev/halogen/widgets"
 
 	"demo/admin/newsroom"
 	"demo/models"
@@ -62,8 +63,9 @@ import (
 // included. A post's writer and the editors talk it over in its review
 // thread, which the board and the moderators read. A writer starts no post
 // past MaxDrafts unpublished ones. A moderator who reads a post files a
-// comment on it through comments, the panel's own.
-func Posts(comments *Resource[models.Comment]) *Resource[models.Post] {
+// comment on it through comments, the panel's own, and the staff who list the
+// tags open tags, which the sidebar leaves out, from the list's header.
+func Posts(comments *Resource[models.Comment], tags *Resource[models.Tag]) *Resource[models.Post] {
 	posts := panels.NewResource[models.Post]()
 
 	return posts.
@@ -425,8 +427,8 @@ func Posts(comments *Resource[models.Comment]) *Resource[models.Post] {
 		// the list above it selects.
 		ToolbarActions(action.NewExportAction(), action.NewBulkAction(PublishSelected{}), action.NewDeleteBulkAction()).
 		// The partners' articles come in from above the list, by their feed
-		// or by their spreadsheet.
-		IndexHeaderActions(action.NewResourceAction(SyncPartnerFeed{}), action.NewImportAction()).
+		// or by their spreadsheet, beside the way to the tags.
+		IndexHeaderActions(action.NewResourceAction(SyncPartnerFeed{}), action.NewImportAction(), allTags(tags)).
 		// The editor publishes, hands over and opens the original of the post
 		// they're reading or editing, as from its row, and previews it as the
 		// website will show it.
@@ -775,6 +777,17 @@ func PostTags() *halogen.RelationManager[models.Post, models.Tag, models.User] {
 		).
 		RecordActions(action.NewEditAction(), action.NewDetachAction()).
 		ToolbarActions(action.NewDetachBulkAction())
+}
+
+// allTags opens the tags' list, where an editor deletes a tag and reads how
+// many posts carry it.
+func allTags(tags *Resource[models.Tag]) *action.ResourceURLAction {
+	return action.NewResourceURLAction("Tags").
+		Icon(schema.IconTags).
+		URLFunc(func(ctx context.Context, _ *models.User) (string, error) {
+			return widgets.NewListURL(tags).URL(ctx)
+		}).
+		VisibleFor(policies.ViewAnyTags)
 }
 
 // The post takes the title's own tag of the handle or the name rather than a second one.
