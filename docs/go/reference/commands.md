@@ -40,7 +40,7 @@ A generator writes into the package of the panel that `--dir` names, `admin` by 
 
 The installer writes the admin panel in `admin/panel.go` and its boot test in `admin/panel_test.go`, each once. The panel's access rule admits users only in the `local` and `testing` environments, and the test's `TestThePanelBoots` runs `halogentest.AssertPanelBoots`.
 
-Each storage flag writes the store's value in the panel's package and its table's migration. The installer then prints the setter that gives the panel the store and the line that adds the migration to `migrations.All`. Run `go mod tidy` after it, which adds the modules that the generated tests import.
+Each storage flag writes the store's value in the panel's package and its table's migration. The installer then prints the setter that gives the panel the store and the line that adds the migration to `migrations.All`. Run `go mod tidy` after it, which adds the modules that the generated tests import. Once the panel exists, a flag runs without `--renderer`, as `laravel halogen:install --imports`, and writes only what it adds.
 
 ```shell
 laravel halogen:install --renderer halogenhq.dev/halogen/react
@@ -48,7 +48,7 @@ laravel halogen:install --renderer halogenhq.dev/halogen/react
 
 | Flag | Also writes |
 |---|---|
-| `--renderer <STRING>` | The import path of the renderer's package, whose `New` the panel draws with |
+| `--renderer <STRING>` | The import path of the renderer's package, whose `New` a new panel draws with. A panel that exists needs none. |
 | `--notifications` | The store and migration of the users' [database notifications](../notifications/database.md) |
 | `--saved-views` | The store and migration of the lists' [saved views](../tables/saved-views.md) |
 | `--activity-log` | The store and migration of the [activity log](../resources/activity-log.md) |
