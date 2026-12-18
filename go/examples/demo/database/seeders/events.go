@@ -1,6 +1,7 @@
 package seeders
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"strings"
@@ -10,6 +11,7 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 
+	medialibrary "github.com/spatie/laravel-medialibrary-go"
 	spatie "github.com/spatie/laravel-tags-go"
 
 	"demo/models"
@@ -242,8 +244,8 @@ var topics = [][2]string{
 	{"Community", "Cộng đồng"},
 }
 
-// The meetups' topics, then five meetups past and three upcoming, and the newsroom's latest post invites its readers to
-// the next.
+// The meetups' topics, then five meetups past and three upcoming, the first two with their photos, and the newsroom's
+// latest post invites its readers to the next.
 func events(ctx context.Context) error {
 	if err := store(ctx, "public", slides); err != nil {
 		return err
@@ -304,6 +306,17 @@ func events(ctx context.Context) error {
 	return model.Update(ctx, &latest, db.Values{"content": content + card})
 }
 
+// photo is a photo of a meetup: its name, and its file's name under
+// media/meetups.
+type photo struct{ name, file string }
+
+// meetupPhotos are the community team's photos of the first two meetups, by
+// the meetup's index in meetups, in their order.
+var meetupPhotos = map[int][]photo{
+	0: {{"Lan Phan on stage", "stage.jpg"}, {"A full house", "audience.jpg"}},
+	1: {{"Tuning at the tables", "workshop.jpg"}},
+}
+
 // The slots are confirmed once the meetup is past, and the first two of an upcoming one.
 func createMeetup(ctx context.Context, index int, e event, venueIDs []int64, topicIDs map[string]int64) error {
 	hour, minute := 18, 30
@@ -358,6 +371,16 @@ func createMeetup(ctx context.Context, index int, e event, venueIDs []int64, top
 	}
 	if err := spatie.Attach(ctx, &meetup, assigned, spatie.Selection{Type: new("topic")}); err != nil {
 		return err
+	}
+	for _, p := range meetupPhotos[index] {
+		contents, err := media.ReadFile("media/meetups/" + p.file)
+		if err != nil {
+			return err
+		}
+		adder := medialibrary.AddMediaFromStream(ctx, &meetup, p.file, bytes.NewReader(contents)).UsingName(p.name)
+		if _, err := adder.ToMediaCollection(ctx, "photos"); err != nil {
+			return err
+		}
 	}
 
 	for i, s := range e.agenda {

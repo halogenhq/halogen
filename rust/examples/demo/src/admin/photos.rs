@@ -1,0 +1,60 @@
+//! The magazine's side of the Media library plugin (`halogen-media-library`, from a repository of its own): the
+//! meetups' photos, Spatie's media of the collection `photos`, which the community team adds to a meetup and the
+//! editors keep on the Photos page of the Events desk, across both titles, since the titles share the meetups.
+
+use halogen_media_library::spatie_medialibrary::{Collection, Conversion, MediaLibrary};
+use halogen_media_library::{MediaCollection, MediaLibraryPlugin, MediaUser, Thumbnails};
+use laravel::container::Registrar;
+use laravel::model::Model;
+
+use crate::admin::navigation::Desk;
+use crate::models::{Meetup, User};
+
+/// The community team sees the photos that it adds to the meetups, and the editors rename and delete them.
+impl MediaUser for User {
+    fn can_view_media(&self) -> bool {
+        self.role.can_moderate()
+    }
+
+    fn can_manage_media(&self) -> bool {
+        self.role.can_edit()
+    }
+}
+
+/// A meetup's photos on the public disk, with the thumbnail that the lists and the meetup's page draw.
+pub fn photos() -> Collection {
+    Collection::new("photos")
+        .accepts_mime_types(["image/jpeg", "image/png", "image/webp"])
+        .conversion(Conversion::new("thumb").width(320))
+}
+
+/// The photos as a meetup's form, its page and its list read them: a dozen at most, in the organiser's order, each
+/// cropped as the announcement needs.
+pub fn meetup_photos() -> MediaCollection<Meetup> {
+    MediaCollection::new(photos())
+        .preview("thumb")
+        .max_files(12)
+        .reorderable()
+        .image_editor()
+}
+
+/// The first three photos of each meetup of a page of the list, read with one query.
+pub fn thumbnails() -> Thumbnails<Meetup> {
+    Thumbnails::new(meetup_photos()).limit(3)
+}
+
+/// Hands Spatie's library the collection, for the page's Regenerate conversions and `media-library:regenerate`.
+pub fn register(app: &mut Registrar) {
+    let mut library = MediaLibrary::from_config(app.config());
+    library.register_collection(Meetup::META.morph, photos());
+    app.instance(library);
+}
+
+/// The Photos page at the Events desk, after the topics, which lists both titles' meetup photos.
+pub fn plugin() -> MediaLibraryPlugin {
+    MediaLibraryPlugin::default()
+        .navigation_group(Desk::Events)
+        .navigation_label("Photos")
+        .preview("thumb")
+        .across_tenants()
+}
