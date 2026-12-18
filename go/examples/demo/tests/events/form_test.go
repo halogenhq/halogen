@@ -91,7 +91,7 @@ func TestEachInputWritesItsColumnAndTheEditPageShowsItBack(t *testing.T) {
 	if defaults.Kind != models.MeetupKindTalk || defaults.Level != models.LevelOpen || !slices.Equal(defaults.Languages.V, []string{"vi"}) {
 		t.Errorf("a meetup of the defaults is a %s %s in %v", defaults.Level, defaults.Kind, defaults.Languages.V)
 	}
-	if defaults.Online || defaults.Paid || len(defaults.Topics.V) != 0 || len(defaults.Audiences.V) != 0 || defaults.Keywords != nil {
+	if defaults.Online || defaults.Paid || len(defaults.Hashtags.V) != 0 || len(defaults.Audiences.V) != 0 || defaults.Keywords != nil {
 		t.Errorf("a meetup of the defaults is %+v", defaults)
 	}
 
@@ -99,7 +99,7 @@ func TestEachInputWritesItsColumnAndTheEditPageShowsItBack(t *testing.T) {
 	moderator.WithoutRedirects().PostJSON("/admin/forge/meetups", input("RustConf Hanoi", map[string]any{
 		"kind":                   "workshop",
 		"level":                  "advanced",
-		"topics":                 []string{"rust", "async"},
+		"hashtags":               []string{"rust", "async"},
 		"keywords":               []string{"systems", "async rust"},
 		"languages":              []string{"en", "vi"},
 		"audiences":              []string{"experts", "teams"},
@@ -109,8 +109,8 @@ func TestEachInputWritesItsColumnAndTheEditPageShowsItBack(t *testing.T) {
 	if written.Kind != models.MeetupKindWorkshop || written.Level != models.LevelAdvanced {
 		t.Errorf("the meetup is a %s %s", written.Level, written.Kind)
 	}
-	if !slices.Equal(written.Topics.V, []string{"rust", "async"}) || written.Keywords == nil || *written.Keywords != "systems,async rust" {
-		t.Errorf("the meetup's topics are %v and its keywords %v", written.Topics.V, written.Keywords)
+	if !slices.Equal(written.Hashtags.V, []string{"rust", "async"}) || written.Keywords == nil || *written.Keywords != "systems,async rust" {
+		t.Errorf("the meetup's hashtags are %v and its keywords %v", written.Hashtags.V, written.Keywords)
 	}
 	if !slices.Equal(written.Languages.V, []string{"en", "vi"}) || !slices.Equal(written.Audiences.V, []models.Audience{models.AudienceExperts, models.AudienceTeams}) {
 		t.Errorf("the meetup is in %v, for %v", written.Languages.V, written.Audiences.V)
@@ -118,7 +118,7 @@ func TestEachInputWritesItsColumnAndTheEditPageShowsItBack(t *testing.T) {
 
 	moderator.Get(meetupURL(written)+"/edit").AssertOK().
 		AssertProp("record.kind", "workshop").
-		AssertProp("record.topics", []string{"rust", "async"}).
+		AssertProp("record.hashtags", []string{"rust", "async"}).
 		AssertProp("record.keywords", []string{"systems", "async rust"}).
 		AssertProp("record.audiences", []string{"experts", "teams"})
 
@@ -128,8 +128,8 @@ func TestEachInputWritesItsColumnAndTheEditPageShowsItBack(t *testing.T) {
 	if cleared.Keywords != nil {
 		t.Errorf("the cleared keywords are %q", *cleared.Keywords)
 	}
-	if !slices.Equal(cleared.Topics.V, []string{"rust", "async"}) {
-		t.Errorf("an update that leaves the topics out left %v", cleared.Topics.V)
+	if !slices.Equal(cleared.Hashtags.V, []string{"rust", "async"}) {
+		t.Errorf("an update that leaves the hashtags out left %v", cleared.Hashtags.V)
 	}
 }
 
@@ -144,7 +144,7 @@ func TestEachInputRejectsWhatItsColumnDoesntTake(t *testing.T) {
 	}{
 		{"kind", "party"},
 		{"level", "masterclass"},
-		{"topics", "rust"},
+		{"hashtags", "rust"},
 		{"languages", []string{}},
 		{"languages", []string{"vi", "en", "fr", "ja"}},
 		{"languages", []string{"tlh"}},

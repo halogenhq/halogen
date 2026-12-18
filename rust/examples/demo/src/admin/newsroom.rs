@@ -534,4 +534,10 @@ pub enum Newsroom {
     MeetupsAddSpeakers,
     #[key("meetups.upload_slides")]
     MeetupsUploadSlides,
+    #[key("meetups.hashtags")]
+    MeetupsHashtags,
+    #[key("meetups.no_hashtags")]
+    MeetupsNoHashtags,
+    #[key("meetups.photos")]
+    MeetupsPhotos,
 }

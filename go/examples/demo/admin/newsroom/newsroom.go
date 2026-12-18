@@ -96,4 +96,5 @@ var Words = i18n.NewCatalog[Key]("newsroom",
 	"staff.access", "staff.access_label", "staff.ability", "staff.their_role", "staff.allowed", "staff.denied",
 	"staff.depends_on_the_record", "staff.contact_details", "staff.top_writers",
 	"meetups.add_speakers", "meetups.upload_slides",
+	"meetups.hashtags", "meetups.no_hashtags", "meetups.photos",
 ).Messages("en", resources.NewsroomEn).Messages("vi", resources.NewsroomVi)

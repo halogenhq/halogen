@@ -260,5 +260,8 @@
     "staff.contact_details": "Thông tin liên hệ",
     "staff.top_writers": "Cây bút hàng đầu",
     "meetups.add_speakers": "Thêm diễn giả",
-    "meetups.upload_slides": "Tải slide lên"
+    "meetups.upload_slides": "Tải slide lên",
+    "meetups.hashtags": "Hashtag",
+    "meetups.no_hashtags": "Chưa có hashtag",
+    "meetups.photos": "Ảnh"
 }

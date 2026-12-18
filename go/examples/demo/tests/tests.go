@@ -6,9 +6,12 @@ package tests
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -17,9 +20,12 @@ import (
 	"go.laravel.com/model"
 	"go.laravel.com/webtest"
 
+	medialibrary "github.com/spatie/laravel-medialibrary-go"
+
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/halogentest/conformance"
 
+	"demo/admin"
 	"demo/bootstrap"
 	"demo/database/seeders"
 	"demo/models"
@@ -59,12 +65,33 @@ func NewOf(t testing.TB, options laravel.Options, with ...laraveltest.Option) *l
 		laraveltest.FakeDisk("local", "public"),
 	}, with...)
 
-	client := laraveltest.New(t, options, with...)
+	client := laraveltest.New(t, WithoutImageMagick(options), with...)
 	// SeedOnce builds server databases before FakeDisk installs each test's library.
-	if err := seeders.ArticleImages(client.Context()); err != nil {
+	if err := errors.Join(seeders.ArticleImages(client.Context()), seeders.MeetupPhotos(client.Context())); err != nil {
 		t.Fatal(err)
 	}
 	return client
+}
+
+// WithoutImageMagick returns options whose media library makes a photo's
+// thumbnail a copy of the photo, since the machines that run the tests have
+// no ImageMagick.
+func WithoutImageMagick(options laravel.Options) laravel.Options {
+	options.Packages = slices.Clone(options.Packages)
+	for i, pkg := range options.Packages {
+		if _, ok := pkg.(*medialibrary.Package); ok {
+			options.Packages[i] = admin.MediaLibrary(func(cfg *medialibrary.Config) { cfg.Processor = copies{} })
+		}
+	}
+	return options
+}
+
+type copies struct{}
+
+func (copies) Supports(m medialibrary.Media) bool { return strings.HasPrefix(m.MIMEType, "image/") }
+
+func (copies) Convert(_ context.Context, photo []byte, _ medialibrary.Media, _ medialibrary.Conversion) ([]byte, medialibrary.ImageInfo, error) {
+	return photo, medialibrary.ImageInfo{Width: 1, Height: 1}, nil
 }
 
 // Forge returns The Forge, the seed's first title.

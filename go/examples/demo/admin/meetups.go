@@ -17,6 +17,8 @@ import (
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 
+	medialibrary "github.com/halogenhq/halogen-media-library/go"
+
 	"demo/admin/newsroom"
 	"demo/models"
 	"demo/policies"
@@ -156,10 +158,13 @@ func Meetups() *Resource[models.Meetup] {
 					DisabledWhen(form.Field(&m.Paid).IsTrue().Not()).
 					ProhibitedUnless(&m.Paid, true),
 				form.NewFieldset("Discovery").WithoutBorder().ColumnSpanFull().Schema(
-					// Topics read as the website's hashtags: one word each,
-					// split as they're typed.
-					form.NewTagsInput(&m.Topics).
-						Label(newsroom.Words.Label("meetups.topics")).
+					// The editors' topics in the reader's language, which
+					// the list filters by.
+					topics().Input(&m.Topics).Label(newsroom.Words.Label("meetups.topics")),
+					// The announcements' hashtags: one word each, split as
+					// they're typed.
+					form.NewTagsInput(&m.Hashtags).
+						Label(newsroom.Words.Label("meetups.hashtags")).
 						Suggestions("rust", "laravel", "react", "postgres", "ai").
 						TagPrefix("#").
 						SplitKeys(schema.SplitKeySpace, schema.SplitKeyComma).
@@ -212,6 +217,9 @@ func Meetups() *Resource[models.Meetup] {
 					HelperText(newsroom.Words.Label("meetups.slides_help")).
 					ColumnSpanFull(),
 				form.NewHidden(&m.SlideNames),
+				// The night's photos, which the event page shows after the
+				// meetup, in the organiser's order.
+				medialibrary.NewMediaUpload(&m.Photos, meetupPhotos()).Label(newsroom.Words.Label("meetups.photos")).ColumnSpanFull(),
 				speakers(m),
 				agenda(m),
 			).Columns(2)
@@ -242,9 +250,11 @@ func meetupInfolist(m *models.Meetup) *entries.Infolist {
 		entries.NewRelationshipTextEntry(&m.Venue, "name").Label(newsroom.Words.Label("search.venue")).Icon(schema.IconMapPin).Placeholder(newsroom.Words.Label("meetups.online_only")),
 		entries.NewIconEntry(&m.Online).Label(newsroom.Words.Label("meetups.online")).Boolean().
 			Labels(table.ValueLabel(true, newsroom.Words.Label("meetups.streamed")), table.ValueLabel(false, newsroom.Words.Label("meetups.in_the_room_only"))),
-		entries.NewTextEntry(&m.Topics).Label(newsroom.Words.Label("meetups.topics")).Badge().Placeholder(newsroom.Words.Label("meetups.no_topics")),
+		topics().Entry("topic_names").Label(newsroom.Words.Label("meetups.topics")).Placeholder(newsroom.Words.Label("meetups.no_topics")),
+		entries.NewTextEntry(&m.Hashtags).Label(newsroom.Words.Label("meetups.hashtags")).Badge().Placeholder(newsroom.Words.Label("meetups.no_hashtags")),
 		entries.NewTextEntry(&m.Keywords).Label(newsroom.Words.Label("meetups.keywords")).Separator(",").Badge().Color(schema.ColorGray).
 			Placeholder(newsroom.Words.Label("meetups.no_keywords")),
+		medialibrary.NewMediaThumbnailsEntry(&m.Photos).Label(newsroom.Words.Label("meetups.photos")).ColumnSpanFull(),
 		entries.NewRepeatableEntry(&m.Speakers).
 			Label(newsroom.Words.Label("meetups.speakers")).
 			Placeholder(newsroom.Words.Label("meetups.no_speakers")).
@@ -272,10 +282,14 @@ func meetupInfolist(m *models.Meetup) *entries.Infolist {
 // date in red, with the reason on hover. The room's capacity turns amber
 // once sponsors hold half of it, and red once they hold all of it, with how
 // many seats they hold under it. The audiences show as icons, the topics as
-// bullet points that open to the whole list, and the event page's keywords
-// as badges.
+// badges in the reader's language, the hashtags as bullet points that open
+// to the whole list, and the event page's keywords as badges. The list
+// filters by topic.
 func meetupTable(m *models.Meetup) *table.Table {
 	return table.New(
+		// The night's first photos beside its title, as the event page leads
+		// with them.
+		medialibrary.NewMediaThumbnailsColumn("thumbnails", thumbnails()).Label(newsroom.Words.Label("meetups.photos")).Toggleable(),
 		table.NewTextColumn(&m.Title).Label(newsroom.Words.Label("meetups.title")).Sortable().Searchable(),
 		table.NewTextColumn(&m.Kind).
 			Label(newsroom.Words.Label("meetups.kind")).
@@ -350,7 +364,8 @@ func meetupTable(m *models.Meetup) *table.Table {
 			).
 			Size(schema.IconSizeSM).
 			ToggleableHiddenByDefault(),
-		table.NewTextColumn(&m.Topics).Label(newsroom.Words.Label("meetups.topics")).Bulleted().LimitList(2).ExpandableLimitedList().ToggleableHiddenByDefault(),
+		topics().Column("topic_names").Label(newsroom.Words.Label("meetups.topics")).Toggleable(),
+		table.NewTextColumn(&m.Hashtags).Label(newsroom.Words.Label("meetups.hashtags")).Bulleted().LimitList(2).ExpandableLimitedList().ToggleableHiddenByDefault(),
 		table.NewTextColumn(&m.Keywords).Label(newsroom.Words.Label("meetups.keywords")).Separator(",").Badge().ToggleableHiddenByDefault(),
 	).Filters(
 		// On by default: organisers plan ahead.
@@ -369,6 +384,7 @@ func meetupTable(m *models.Meetup) *table.Table {
 			IndicatorsFunc(func(n *Near) []*table.Indicator {
 				return []*table.Indicator{table.NewIndicator(fmt.Sprintf("Within %d km of %v, %v", n.Km, n.Place.Lat, n.Place.Lng)).Removable()}
 			}),
+		topics().Filter[models.User]("topics").Label(newsroom.Words.Label("meetups.topics")),
 	).
 		// Organisers look up what is on in a city, which the list shows only
 		// as the venue's name, and the meetup of a talk on its agenda.

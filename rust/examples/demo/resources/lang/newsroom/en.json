@@ -261,5 +261,8 @@
     "staff.contact_details": "Contact details",
     "staff.top_writers": "Top writers",
     "meetups.add_speakers": "Add speakers",
-    "meetups.upload_slides": "Upload slides"
+    "meetups.upload_slides": "Upload slides",
+    "meetups.hashtags": "Hashtags",
+    "meetups.no_hashtags": "No hashtags",
+    "meetups.photos": "Photos"
 }
