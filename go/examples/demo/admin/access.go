@@ -3,8 +3,6 @@ package admin
 import (
 	"context"
 
-	"go.laravel.com/db"
-
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/schema"
@@ -13,7 +11,7 @@ import (
 )
 
 type memberAccess struct {
-	Abilities db.JSON[map[string]string] `json:"abilities"`
+	Abilities map[string]string `json:"abilities"`
 }
 
 func accessPage() *halogen.RecordPage[memberAccess, models.User, models.User] {
@@ -38,6 +36,6 @@ func accessPage() *halogen.RecordPage[memberAccess, models.User, models.User] {
 				}
 				answers[ability.Subject+" · "+ability.Name] = answer
 			}
-			return &memberAccess{Abilities: db.JSON[map[string]string]{V: answers}}, nil
+			return &memberAccess{Abilities: answers}, nil
 		})
 }
