@@ -60,10 +60,10 @@ type ToastPlacement = { side: 'top' | 'bottom'; align: 'start' | 'center' | 'end
 // On a phone, toasts drop from the top while a layer covers the window's bottom, whose controls they would hide.
 export function toastPlacement(
     position: NotificationsPosition = props.panel?.notificationsPosition ?? 'bottom-end',
-    { phone = false }: { phone?: boolean } = {},
+    { phone = false, covered = isWindowBottomCovered() }: { phone?: boolean; covered?: boolean } = {},
 ) {
     const [side, align] = position.split('-') as [ToastPlacement['side'], ToastPlacement['align']];
-    return { side: phone && bottomLayers.size > 0 ? 'top' : side, align } satisfies ToastPlacement;
+    return { side: phone && covered ? 'top' : side, align } satisfies ToastPlacement;
 }
 
 // The open layers that reach the window's bottom on a phone: a sheet, a drawer or the sidebar over the page.

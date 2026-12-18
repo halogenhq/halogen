@@ -46,8 +46,8 @@ const TOP = 'end-0 toast-top';
 export function Toaster() {
     const t = toastTranslator();
     const phone = useIsBelow('sm');
-    useSyncExternalStore(subscribeToWindowBottom, isWindowBottomCovered, () => false);
-    const { side, align } = toastPlacement(undefined, { phone });
+    const covered = useSyncExternalStore(subscribeToWindowBottom, isWindowBottomCovered, () => false);
+    const { side, align } = toastPlacement(undefined, { phone, covered });
     return (
         <ToastRegion
             toaster={toaster}
