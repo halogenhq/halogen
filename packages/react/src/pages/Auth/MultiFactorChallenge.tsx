@@ -3,7 +3,7 @@ import { getPasskey, isPasskeySupported } from '@halogenhq/core/multi-factor-aut
 import { Form, Link, router, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 import { controlSurface } from '@/components/fields/control-state';
-import { CodeField, RecoveryCodeField } from '@/components/multi-factor-authentication';
+import { CodeField, RecoveryCodeField, useRecoveryCode } from '@/components/multi-factor-authentication';
 import { AuthLink, AuthLinkButton } from '@/components/auth-link';
 import { SubmitButton } from '@/components/submit-button';
 import { Button } from '@/components/ui/button';
@@ -29,7 +29,7 @@ export default function MultiFactorChallenge(props: Props) {
     const { providers, provider: current, url, resendUrl, passkeyOptions, hasRecovery, isLoggedIn, loginUrl } = props;
     const { panel } = usePage().props;
     const t = useTranslator();
-    const [recovery, setRecovery] = useState(false);
+    const [recovery, setRecovery] = useRecoveryCode();
     const provider = providers.find((candidate) => candidate.id === current) ?? providers[0];
     const others = providers.filter((candidate) => candidate.id !== provider?.id);
 
@@ -41,12 +41,7 @@ export default function MultiFactorChallenge(props: Props) {
                         <FieldGroup>
                             <input type="hidden" name="provider" value={provider?.id ?? ''} />
                             {recovery || !provider || provider.input.type !== 'code' ? (
-                                <>
-                                    <p className="text-sm text-muted-foreground">
-                                        {t('auth.multi_factor.challenge.recovery')}
-                                    </p>
-                                    <RecoveryCodeField error={errors.recovery_code} disabled={processing} />
-                                </>
+                                <RecoveryCodeField error={errors.recovery_code} disabled={processing} />
                             ) : (
                                 <CodeField length={provider.input.length} error={errors.code} disabled={processing} />
                             )}
@@ -69,7 +64,7 @@ export default function MultiFactorChallenge(props: Props) {
                         </AuthLinkButton>
                     )}
                     {hasRecovery && (
-                        <AuthLinkButton onClick={() => setRecovery((shown) => !shown)}>
+                        <AuthLinkButton onClick={() => setRecovery(!recovery)}>
                             {t(
                                 recovery
                                     ? 'auth.multi_factor.challenge.use_code'

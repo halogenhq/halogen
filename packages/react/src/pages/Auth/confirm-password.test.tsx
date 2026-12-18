@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import type { AuthConfirmPasswordProps, SharedProps } from '@halogenhq/core';
+import * as inertia from '@inertiajs/react';
 import { router, usePage } from '@inertiajs/react';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -41,7 +42,9 @@ describe('the confirm page', () => {
         expect(description(props())).toBe('Enter your password to go on.');
     });
 
-    it("takes a recovery code from a user without their app's phone", () => {
+    it("takes a recovery code from a user without their app's phone, under its own instruction alone", () => {
+        const describe = vi.spyOn(inertia, 'setLayoutProps');
+        const restore = vi.spyOn(inertia, 'resetLayoutProps');
         render(
             <ConfirmPassword
                 {...props({
@@ -53,8 +56,11 @@ describe('the confirm page', () => {
         );
         fireEvent.click(screen.getByRole('button', { name: 'Use a recovery code' }));
         expect(screen.getByLabelText<HTMLInputElement>('Recovery code').name).toBe('recovery_code');
+        expect(describe).toHaveBeenLastCalledWith({ description: 'Enter one of your recovery codes.' });
+        expect(screen.queryByText('Enter one of your recovery codes.')).toBeNull();
         fireEvent.click(screen.getByRole('button', { name: 'Use a code instead' }));
         expect(screen.queryByLabelText('Recovery code')).toBeNull();
+        expect(restore).toHaveBeenCalledOnce();
     });
 
     it('has a user with neither a password nor a second factor log in again', () => {
