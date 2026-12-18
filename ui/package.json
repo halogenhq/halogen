@@ -1,0 +1,20 @@
+{
+    "name": "halogen-example",
+    "private": true,
+    "type": "module",
+    "scripts": {
+        "copy:rust": "rm -rf ../rust/dist ../rust/resources/js && cp -R src ../rust/dist && cp -R resources/js ../rust/resources/js",
+        "copy:go": "rm -rf ../go/dist ../go/resources/js && cp -R src ../go/dist && cp -R resources/js ../go/resources/js",
+        "build": "npm run copy:rust --if-present && npm run copy:go --if-present",
+        "test": "vitest run"
+    },
+    "devDependencies": {
+        "@halogenhq/conformance": "^0.4.1",
+        "@halogenhq/core": "^0.4.1",
+        "@inertiajs/core": "^3.11.0",
+        "@testing-library/dom": "^10.4.2",
+        "axe-core": "^4.14.1",
+        "jsdom": "^31.3.0",
+        "vitest": "^5.1.2"
+    }
+}
