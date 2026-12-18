@@ -79,7 +79,8 @@ func TestARepeaterDescribesItsItemFormToThePage(t *testing.T) {
 	if github, _ := children[3].(map[string]any); github["prefix"] != "github.com/" || github["label"] != "GitHub" {
 		t.Errorf("a speaker's GitHub account is %v", github)
 	}
-	if actions, _ := speakers["extraItemActions"].([]any); len(actions) != 1 {
+	// An icon alone on a phone, so that the speaker's name keeps the item's header.
+	if actions, _ := speakers["extraItemActions"].([]any); len(actions) != 1 || actions[0].(map[string]any)["icon"] != "mail" {
 		t.Errorf("an item's extra actions are %v", speakers["extraItemActions"])
 	}
 }

@@ -451,7 +451,7 @@ func speakers(m *models.Meetup) *form.Repeater {
 		ItemLabel(func(s *models.Speaker) *string { return &s.Name }).
 		ItemNumbers().
 		ExtraItemActions(func(s *models.Speaker) []form.Action {
-			return []form.Action{action.NewCopyClientAction("Copy email", &s.Email)}
+			return []form.Action{action.NewCopyClientAction("Copy email", &s.Email).Icon(schema.IconMail)}
 		}).
 		AddActionLabel("Add speaker").
 		MaxItems(8).

@@ -280,7 +280,7 @@ impl halogen::ResourceHooks for MeetupResource {
                     })
                     .item_label(Speaker::name)
                     .item_numbers()
-                    .extra_item_actions([ClientAction::copy("Copy email", Speaker::email)])
+                    .extra_item_actions([ClientAction::copy("Copy email", Speaker::email).icon(Icon::Mail)])
                     .add_action_label("Add speaker")
                     .max_items(8)
                     .cloneable()
