@@ -4,6 +4,7 @@ package admin
 
 //#region tables/icon-column/1
 import (
+	"context"
 	"time"
 
 	"halogenhq.dev/halogen"
@@ -147,7 +148,7 @@ func StatusTooltipTable(o *models.Order) *table.Table {
 		//#region tables/icon-column/13
 		table.NewIconColumn(&o.Status).
 			Icons(orderStatusIcons()...).
-			TooltipFunc(func(order *models.Order) string { return order.Status.Label() }),
+			TooltipFunc(func(_ context.Context, order *models.Order) string { return order.Status.Label() }),
 		//#endregion tables/icon-column/13
 	)
 }

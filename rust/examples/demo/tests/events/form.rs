@@ -371,6 +371,7 @@ async fn the_stream_key_never_reaches_the_browser(app: Application) -> laravel::
     assert_write_event::<RecordUpdated>(&events, |event| {
         event.changes.contains(&FieldChange {
             field: "stream_key".into(),
+            label: None,
             old: json!(MASKED),
             new: json!(MASKED),
         })

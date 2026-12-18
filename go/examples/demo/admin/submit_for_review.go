@@ -28,7 +28,7 @@ type SubmitForReview struct{}
 func (SubmitForReview) Definition(d *action.Definition[models.Post, struct{}]) *action.Definition[models.Post, struct{}] {
 	return d.Label(newsroom.Words.Label("posts.submit_for_review")).
 		RequiresConfirmation().
-		ModalDescriptionFunc(func(post *models.Post) i18n.Label {
+		ModalDescriptionFunc(func(_ context.Context, post *models.Post) i18n.Label {
 			return newsroom.Words.LabelWith("posts.submit_for_review_description", map[string]string{"title": post.Title})
 		})
 }

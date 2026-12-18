@@ -1,6 +1,7 @@
 package table_test
 
 import (
+	"context"
 	"net/netip"
 	"strings"
 	"testing"
@@ -64,14 +65,14 @@ func TestAnEditableColumnSendsWhatItWritesAndWhichCellsAreReadOnly(t *testing.T)
 	if featured.Disabled == nil || !featured.Disabled(&story{Status: "archived"}) || featured.Disabled(&story{Status: "draft"}) {
 		t.Error("the featured column's cells aren't read-only on an archived story alone")
 	}
-	cells := map[string]func(any) *schema.CellState{}
+	cells := map[string]func(context.Context, any) *schema.CellState{}
 	for _, cell := range bound.Cells {
 		cells[cell.Name] = cell.State
 	}
-	if state := cells["featured"](&story{Status: "archived"}); state == nil || state.Disabled == nil || !*state.Disabled {
+	if state := cells["featured"](t.Context(), &story{Status: "archived"}); state == nil || state.Disabled == nil || !*state.Disabled {
 		t.Errorf("an archived story's cell is %+v", state)
 	}
-	if state := cells["featured"](&story{Status: "draft"}); state != nil {
+	if state := cells["featured"](t.Context(), &story{Status: "draft"}); state != nil {
 		t.Errorf("a draft's cell is %+v", state)
 	}
 	if _, ok := bound.Editable["title"]; ok {

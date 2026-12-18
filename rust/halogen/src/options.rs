@@ -112,14 +112,15 @@ pub trait HasIcon {
 
 /// A value with a sentence that tells what it means, such as the text under a radio's option.
 /// `#[derive(HasDescription)]` describes each variant of a unit-only enum by its
-/// `#[description("..")]`, and leaves a variant without one undescribed.
+/// `#[description("..")]`, words or a catalog's key, and leaves a variant without one undescribed.
 pub trait HasDescription {
-    /// The value's description, if it has one.
-    fn description(&self) -> Option<String>;
+    /// The value's description, if it has one: words, or a catalog's key, whose
+    /// [`text`](Label::text) reads in the request's locale.
+    fn description(&self) -> Option<Label>;
 
     /// Each value that has a description with it, in the order of [`HasOptions::VALUES`], as
     /// [`Radio::descriptions`](crate::form::Radio::descriptions) takes them.
-    fn descriptions() -> Vec<(Self, String)>
+    fn descriptions() -> Vec<(Self, Label)>
     where
         Self: HasOptions,
     {
@@ -266,8 +267,8 @@ mod tests {
     }
 
     impl HasDescription for Status {
-        fn description(&self) -> Option<String> {
-            (*self == Status::InReview).then(|| "An editor reads it.".to_owned())
+        fn description(&self) -> Option<Label> {
+            (*self == Status::InReview).then(|| "An editor reads it.".into())
         }
     }
 
@@ -285,10 +286,11 @@ mod tests {
             Status::icons().into_iter().map(|(_, icon)| icon).collect::<Vec<_>>(),
             [Icon::Pencil, Icon::Eye, Icon::CircleCheck]
         );
-        assert_eq!(
-            Status::descriptions(),
-            [(Status::InReview, "An editor reads it.".to_owned())]
-        );
+        let descriptions: Vec<_> = Status::descriptions()
+            .into_iter()
+            .map(|(status, description)| (status, description.text()))
+            .collect();
+        assert_eq!(descriptions, [(Status::InReview, "An editor reads it.".to_owned())]);
     }
 
     #[test]

@@ -85,6 +85,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::ai::Grant;
+use crate::i18n::Label;
 use crate::macro_support::dispatch;
 
 /// The hidden [context](laravel::context) value that holds the key of the user a panel request is
@@ -156,14 +157,62 @@ pub const MASKED: &str = "[redacted]";
 /// A form field whose column a write changed, with its value before and after. A create's values
 /// were `null` before, and a delete's are `null` after. A secret value is [`MASKED`], unless it is
 /// `null`. A `#[belongs_to_many]` field's values are the keys of the records it links, as text.
+///
+/// The activity log keeps an action's [`ActionChange`] as one too, under the change's name and with its label.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct FieldChange {
     /// The field's name.
     pub field: String,
+    /// The label of an action's own change, which the activity log shows: none for a form field's, which the form
+    /// labels.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub label: Option<String>,
     /// The value before the write.
     pub old: Value,
     /// The value after the write.
     pub new: Value,
+}
+
+/// What an action changed beyond its record's columns, such as the roles that it gave a user through another
+/// package's table, as its `handle` reports it with [`action::changed`](crate::action::changed): its name and its
+/// label, with its value before and after the run.
+///
+/// ```ignore
+/// action::changed(ActionChange::new("roles", "Roles", json!(before), json!(after)))?;
+/// ```
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ActionChange {
+    /// What changed, such as `roles`.
+    pub name: String,
+    /// Its label in the locale of the run's request, such as "Roles".
+    pub label: String,
+    /// The value before the run.
+    pub old: Value,
+    /// The value after the run.
+    pub new: Value,
+}
+
+impl ActionChange {
+    /// The change of `name`, labelled `label`, words or a catalog's key, from `old` to `new`.
+    pub fn new(name: impl Into<String>, label: impl Into<Label>, old: impl Into<Value>, new: impl Into<Value>) -> Self {
+        Self {
+            name: name.into(),
+            label: label.into().text(),
+            old: old.into(),
+            new: new.into(),
+        }
+    }
+
+    /// Masks the values of a secret: each that isn't `null` is [`MASKED`], and the activity log shows that it
+    /// changed alone.
+    pub fn secret(mut self) -> Self {
+        for value in [&mut self.old, &mut self.new] {
+            if !value.is_null() {
+                *value = Value::String(MASKED.to_owned());
+            }
+        }
+        self
+    }
 }
 
 macro_rules! write_event {
@@ -230,6 +279,10 @@ macro_rules! action_event {
             pub action: String,
             /// The columns of the form's fields that the action changed.
             pub changes: Vec<FieldChange>,
+            /// What the action reported that it changed beyond the record's columns, in the order it reported
+            /// them. An undo puts the form's fields back alone.
+            #[serde(default)]
+            pub action_changes: Vec<ActionChange>,
         }
 
         impl $name {

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json/v2"
 	"fmt"
+	"slices"
 
 	laravel "go.laravel.com"
 
@@ -64,10 +65,10 @@ func (p *panel) listenForActivity(app *laravel.Registrar) {
 			return record(ctx, Activity{Actor: e.Actor, Panel: e.Panel, Resource: e.Page, Event: pageSaved, Changes: e.Changes})
 		}),
 		laravel.ListenAtDispatch(func(ctx context.Context, e ActionRan) error {
-			return write(ctx, e.Panel, e.Resource, e.Actor, e.Action, e.Key, "", e.Changes)
+			return write(ctx, e.Panel, e.Resource, e.Actor, e.Action, e.Key, "", withActionChanges(e.Changes, e.ActionChanges))
 		}),
 		laravel.ListenAtDispatch(func(ctx context.Context, e BulkActionRan) error {
-			return write(ctx, e.Panel, e.Resource, e.Actor, e.Action, e.Key, e.Batch, e.Changes)
+			return write(ctx, e.Panel, e.Resource, e.Actor, e.Action, e.Key, e.Batch, withActionChanges(e.Changes, e.ActionChanges))
 		}),
 		laravel.ListenAtDispatch(func(ctx context.Context, e ResourceActionRan) error {
 			return ran(ctx, e.Panel, names.RegisteredSlug(e.Resource), e.Actor, e.Action)
@@ -100,6 +101,17 @@ func (p *panel) listenForActivity(app *laravel.Registrar) {
 			return security(ctx, e.Panel, e.Resource, e.Actor, "import_"+string(e.End), detail("written", e.Written), detail("refused", e.Refused))
 		}),
 	)
+}
+
+// An action's own changes follow the form's, each under its label. The other listeners share the event's list, which
+// stays as it is.
+func withActionChanges(changes []FieldChange, reported []ActionChange) []FieldChange {
+	changes = slices.Clip(changes)
+	for _, change := range reported {
+		changes = append(changes, FieldChange{Field: change.Name, Label: change.Label, Old: change.Old, New: change.New})
+	}
+
+	return changes
 }
 
 func detail(name string, v any) FieldChange {

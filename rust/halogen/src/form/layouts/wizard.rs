@@ -201,7 +201,9 @@ pub struct Step<C: LayoutChild + ?Sized> {
 
 /// What the wizard reads of a [`Step`].
 pub struct StepSpec<C: LayoutChildSpec + ?Sized = dyn FormComponentSpec> {
-    label: String,
+    label: Label,
+    // The label in `en`, which keys it in the query string.
+    name: String,
     description: Option<Label>,
     icon: Option<Icon>,
     columns: Responsive<u8>,
@@ -227,12 +229,15 @@ impl<C: LayoutChild + ?Sized> std::fmt::Debug for Step<C> {
 }
 
 impl<C: LayoutChild + ?Sized> Step<C> {
-    /// A step labelled `label`, whose key in the `step` query string is the label in kebab
-    /// case, as `Event details` is `event-details`.
-    pub fn new(label: impl Into<String>) -> Self {
+    /// A step labelled `label`, words or a catalog's key, which reads in the request's locale. Its
+    /// key in the `step` query string is the label in `en` in kebab case, as `Event details` is
+    /// `event-details`.
+    pub fn new(label: impl Into<Label>) -> Self {
+        let label = label.into();
         Self {
             spec: StepSpec {
-                label: label.into(),
+                name: label.text_in(crate::i18n::FALLBACK),
+                label,
                 description: None,
                 icon: None,
                 columns: Responsive::default(),
@@ -318,7 +323,7 @@ impl<M: 'static> Step<dyn FormComponent<M>> {
         U: Send + Sync + 'static,
         F: for<'s> StateUpdated<'s, M, U> + Send + Sync + 'static,
     {
-        let owner = format!("the step `{}`'s `after_validation`", self.spec.label);
+        let owner = format!("the step `{}`'s `after_validation`", self.spec.name);
         self.spec.after_validation = Some(StateHook::new(owner, hook));
         self
     }
@@ -336,8 +341,8 @@ impl StepSpec {
         }
         let children = children_schema(&self.components, access)?;
         Some(schema::Step {
-            key: names::kebab(&self.label),
-            label: self.label.clone(),
+            key: names::kebab(&self.name),
+            label: self.label.text(),
             description: self.description.as_ref().map(Label::text),
             icon: self.icon,
             columns: self.columns,
@@ -356,7 +361,7 @@ impl StepSpec {
     }
 
     pub(crate) fn label(&self) -> &str {
-        &self.label
+        &self.name
     }
 
     pub(crate) fn after_validation_hook(&self) -> Option<&StateHook> {

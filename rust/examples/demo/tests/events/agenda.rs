@@ -421,6 +421,7 @@ async fn the_records_that_a_save_writes_are_in_its_changes(app: Application) -> 
     assert_write_event::<RecordUpdated>(&events, |event| {
         event.changes.contains(&FieldChange {
             field: "agenda_items".into(),
+            label: None,
             old: item(15),
             new: item(30),
         })

@@ -13,6 +13,7 @@ use serde_json::{Map, Value};
 
 use super::hooks::{StoreAdditions, StoreRegistration, WrittenHooks};
 use super::{Capability, RecordStore, StoreUse, Stored, record_key, store_problems};
+use crate::action::changes as action_changes;
 use crate::action::queued::TimeBudget;
 use crate::action::run::{ran_on_record, ran_on_resource};
 use crate::action::{
@@ -1939,7 +1940,7 @@ impl<R: StoreResource> ResourceActions<R::User> for R {
         version: Option<&'a str>,
         _: &'a [(&'a str, &'a dyn Resource<R::User>)],
     ) -> BoxFuture<'a, ActionResult> {
-        Box::pin(async move {
+        Box::pin(action_changes::collecting(async move {
             let parts = self.parts();
             let name = action;
             let action = parts.record_action(name)?;
@@ -1996,10 +1997,11 @@ impl<R: StoreResource> ResourceActions<R::User> for R {
                 origin,
                 action: action.name().into(),
                 changes: changes(Some(&record), Some(ran))?,
+                action_changes: action_changes::reported(),
             })
             .await?;
             Ok(result)
-        })
+        }))
     }
 
     fn action_modal<'a>(
@@ -2212,12 +2214,12 @@ impl<R: StoreResource> ResourceActions<R::User> for R {
                     allowed.push(record);
                     continue;
                 }
-                let ran = async {
+                let ran = action_changes::collecting(async {
                     let mut ran = ErasedRecord::owned(slug, record.clone());
                     trace.write(run.run(&mut ran)).await?;
                     bulk_action_ran::<R>(slug, user, run.name(), &record, ran.downcast_ref()?).await?;
                     Ok(true)
-                }
+                })
                 .await;
                 outcome.record(key, title, ran);
             }
@@ -2345,6 +2347,7 @@ fn changes<M: Row>(before: Option<&M>, after: Option<&M>) -> laravel::Result<Vec
             let changed = before.is_none() || after.is_none() || old != new;
             changed.then(|| FieldChange {
                 field: name.clone(),
+                label: None,
                 old: old.cloned().unwrap_or(Value::Null),
                 new: new.cloned().unwrap_or(Value::Null),
             })
@@ -2380,6 +2383,7 @@ async fn bulk_action_ran<R: StoreResource>(
         origin,
         action: action.to_owned(),
         changes: changes(Some(before), Some(record))?,
+        action_changes: action_changes::reported(),
     })
     .await
 }

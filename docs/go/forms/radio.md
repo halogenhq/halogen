@@ -37,7 +37,7 @@ filament: Radio
 | [Boolean choices](#boolean) | `Boolean` | Nothing | Offers **Yes** and **No** on a `bool` field. |
 | [Default](#default) | `Default` | A value of the column | Starts the create page with that option chosen. |
 | [Default for the user](#default_with) | `DefaultFunc` | `func(ctx context.Context) (V, error)` | Works the chosen option out for the request. |
-| [Option descriptions](#descriptions) | `Descriptions` | `map[string]string`, by value | Puts a line of text under the labels of those options. |
+| [Option descriptions](#descriptions) | `Descriptions` | A map of words or catalog labels, by value | Puts a line of text under the labels of those options. |
 | [Unavailable choices](#disabled_options_with) | `DisabledOptionsFunc` | `func(value string) bool` | Shows matching options disabled and refuses them. |
 | [Choices in a row](#inline) | `Inline` | Nothing | Lays the options out side by side. |
 | [Option columns](#columns) | `Columns`, `ResponsiveColumns` | `int`, or a `schema.Responsive[int]` | Lays the options out in columns. |

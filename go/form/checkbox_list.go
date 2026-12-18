@@ -1,6 +1,7 @@
 package form
 
 import (
+	"context"
 	"errors"
 	"fmt"
 
@@ -20,7 +21,7 @@ type CheckboxList struct {
 	field[*CheckboxList]
 	choices
 
-	descriptions   map[string]string
+	descriptions   descriptions
 	bulkToggleable bool
 	searchable     bool
 	minItems       int
@@ -83,11 +84,15 @@ func (c *CheckboxList) EnumOptions[E Labeled[T], T i18n.Words](values ...E) *Che
 }
 
 // Descriptions shows a line under the labels of the options of their
-// values.
-func (c *CheckboxList) Descriptions(descriptions map[string]string) *CheckboxList {
-	c.descriptions = descriptions
+// values: words, or a catalog's label, which reads in the request's locale.
+func (c *CheckboxList) Descriptions[T i18n.Words](given map[string]T) *CheckboxList {
+	c.descriptions = descriptionsOf(given)
 
 	return c
+}
+
+func (c *CheckboxList) requestOwnProps() func(ctx context.Context) (map[string]any, error) {
+	return c.descriptions.requestOwnProps()
 }
 
 // BulkToggleable offers to check or uncheck every option at once.
@@ -191,7 +196,7 @@ func (c *CheckboxList) bind(probe *bind.Probe) (schema.Component, []bind.Input, 
 	if c.relationship != nil && (c.fixed || c.disabledFunc != nil) {
 		problems = append(problems, fmt.Errorf("the %s checkbox list offers a relationship's records, which take no Options or DisabledOptionsFunc", column.Column))
 	}
-	problems = append(problems, c.check(column.Column, column.Type, map[string]map[string]bool{"description": keysOf(c.descriptions)})...)
+	problems = append(problems, c.check(column.Column, column.Type, map[string]map[string]bool{"description": keysOf(c.descriptions.words)})...)
 	var own []validation.Rule
 	if c.processing > 0 {
 		own = append(own, itemsCap{max: c.processing})
@@ -219,7 +224,7 @@ func (c *CheckboxList) bind(probe *bind.Probe) (schema.Component, []bind.Input, 
 	list := &schema.CheckboxList{
 		FieldBase:       resolved.base,
 		Columns:         c.columns,
-		Descriptions:    c.descriptions,
+		Descriptions:    c.descriptions.words,
 		DisabledOptions: c.disabledValues(),
 		GridDirection:   c.gridDirection,
 		Options:         c.options,

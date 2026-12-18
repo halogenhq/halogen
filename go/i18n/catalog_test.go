@@ -143,3 +143,13 @@ func TestACatalogHasEveryKeyInEveryLocaleOfThePanel(t *testing.T) {
 		}
 	}
 }
+
+func TestALocaleThatTheCatalogHoldsCoversItsKeysThoughThePanelDoesntShowIt(t *testing.T) {
+	catalog := i18n.NewCatalog("forge", forgeCalendar, forgeStartsAt).
+		Messages("en", []byte(`{"calendar": "Calendar", "starts_at": "Starts"}`)).
+		Messages("vi", []byte(`{"calendar": "Lịch"}`))
+	got := fmt.Sprint(catalog.Problems([]string{"en"}, nil))
+	if want := `the forge catalog's vi messages lack "starts_at"`; !strings.Contains(got, want) {
+		t.Errorf("the problems don't say %s: %s", want, got)
+	}
+}

@@ -199,7 +199,9 @@ pub struct Tab<C: LayoutChild + ?Sized> {
 }
 
 pub(super) struct TabSpec<C: LayoutChildSpec + ?Sized> {
-    label: String,
+    label: Label,
+    // The label in `en`, which keys it in the query string.
+    name: String,
     icon: Option<Icon>,
     badge: Option<Label>,
     badge_count: Option<&'static str>,
@@ -221,12 +223,15 @@ impl<C: LayoutChild + ?Sized> std::fmt::Debug for Tab<C> {
 }
 
 impl<C: LayoutChild + ?Sized> Tab<C> {
-    /// A tab labelled `label`, whose key in the `tab` query string is the label in kebab case,
-    /// as `Search engines` is `search-engines`.
-    pub fn new(label: impl Into<String>) -> Self {
+    /// A tab labelled `label`, words or a catalog's key, which reads in the request's locale. Its key
+    /// in the `tab` query string is the label in `en` in kebab case, as `Search engines` is
+    /// `search-engines`.
+    pub fn new(label: impl Into<Label>) -> Self {
+        let label = label.into();
         Self {
             spec: TabSpec {
-                label: label.into(),
+                name: label.text_in(crate::i18n::FALLBACK),
+                label,
                 icon: None,
                 badge: None,
                 badge_count: None,
@@ -303,8 +308,8 @@ impl<M: 'static> Tab<dyn FormComponent<M>> {
 impl<C: LayoutChildSpec + ?Sized> TabSpec<C> {
     fn with_children(&self, children: Vec<schema::Component>) -> schema::Tab {
         schema::Tab {
-            key: names::kebab(&self.label),
-            label: self.label.clone(),
+            key: names::kebab(&self.name),
+            label: self.label.text(),
             icon: self.icon,
             badge: self.badge.as_ref().map(Label::text),
             badge_count: self.badge_count.map(Into::into),

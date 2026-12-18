@@ -21,13 +21,14 @@ type AccessTokenItem struct {
 	Name string `json:"name"`
 }
 
-// ActivityChange is a field that an entry changed, as the viewer may see it now.
+// ActivityChange is a field that an entry changed, as the viewer may see it now, or what an action
+// reported that it changed beyond the record's columns.
 type ActivityChange struct {
 	// Component is the form's field, which formats both values as the record's View page would.
 	Component *Component `json:"component,omitzero"`
-	// Field is the field's name.
+	// Field is the field's name, or the name of what an action reported.
 	Field string `json:"field"`
-	// Label is the field's label.
+	// Label is the field's label, or the one that the action gave what it reported.
 	Label string `json:"label"`
 	// Masked is whether the value is secret: the activity log shows that it changed alone, and a
 	// proposal the value that it writes, with `old` null.
@@ -44,7 +45,8 @@ type ActivityEntry struct {
 	Actor *PanelUser `json:"actor,omitzero"`
 	// BatchSize is how many records the bulk run of the entry wrote, which share its batch.
 	BatchSize *int64 `json:"batchSize,omitzero"`
-	// Changes is the fields that the write changed and the viewer may see now, in the form's order.
+	// Changes is the fields that the write changed and the viewer may see now, in the form's order,
+	// then what an action reported that it changed beyond them.
 	Changes []ActivityChange `json:"changes"`
 	// CreatedAt is when it happened, in RFC 3339.
 	CreatedAt string `json:"createdAt"`
