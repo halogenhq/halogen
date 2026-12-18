@@ -253,7 +253,7 @@ pub struct UnorderedList<M> {
 }
 
 struct UnorderedListSpec {
-    items: Vec<Label>,
+    items: Vec<String>,
     column_span: Responsive<ColumnSpan>,
     column_start: Responsive<u8>,
     column_order: Responsive<i16>,
@@ -270,8 +270,8 @@ impl<M> std::fmt::Debug for UnorderedList<M> {
 }
 
 impl<M> UnorderedList<M> {
-    /// A list of `items`, in order: words, or a catalog's keys, which read in the request's locale.
-    pub fn new<I: Into<Label>>(items: impl IntoIterator<Item = I>) -> Self {
+    /// A list of `items`, in order.
+    pub fn new<I: Into<String>>(items: impl IntoIterator<Item = I>) -> Self {
         Self {
             spec: UnorderedListSpec {
                 items: items.into_iter().map(Into::into).collect(),
@@ -288,7 +288,7 @@ impl<M> UnorderedList<M> {
 impl UnorderedListSpec {
     fn to_builtin(&self) -> schema::prime::UnorderedList {
         schema::prime::UnorderedList {
-            items: self.items.iter().map(Label::text).collect(),
+            items: self.items.clone(),
             column_span: self.column_span,
             column_start: self.column_start,
             column_order: self.column_order,

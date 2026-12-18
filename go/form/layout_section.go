@@ -38,11 +38,14 @@ type Section struct {
 	components       []Component
 }
 
-// NewSection returns a section headed by heading:
+// NewSection returns a section headed by heading, words or a catalog's
+// label, which reads in the request's locale:
 //
 //	form.NewSection("Publishing").Schema(form.NewToggle(&p.Published))
-func NewSection(heading string) *Section {
-	s := &Section{heading: heading}
+func NewSection[T i18n.Words](heading T) *Section {
+	words, key := messages.WordsOf(heading)
+	s := &Section{heading: words}
+	s.texts.set("heading", key)
 	s.self = s
 
 	return s
@@ -288,6 +291,7 @@ type Fieldset struct {
 	layout[*Fieldset]
 
 	label         string
+	texts         textKeys
 	columns       schema.Responsive[int]
 	withoutBorder bool
 	inlineLabel   bool
@@ -298,8 +302,10 @@ type Fieldset struct {
 // NewFieldset returns a fieldset whose legend is label:
 //
 //	form.NewFieldset("Address").Schema(form.NewTextInput(&v.Street), form.NewTextInput(&v.City))
-func NewFieldset(label string) *Fieldset {
-	f := &Fieldset{label: label, columns: grid.Columns(2)}
+func NewFieldset[T i18n.Words](label T) *Fieldset {
+	words, key := messages.WordsOf(label)
+	f := &Fieldset{label: words, columns: grid.Columns(2)}
+	f.texts.set("label", key)
 	f.self = f
 
 	return f
@@ -392,6 +398,7 @@ func (f *Fieldset) bindWithin(probe *bind.Probe, outer visibility) (schema.Compo
 	}
 	component, inputs, err := builtin(schema.BuiltinComponent{Fieldset: fieldset}, content.inputs, err, contentErr)
 	content.adjust(&component, shown)
+	markTexts(&component, outer, f.texts)
 
 	return component, inputs, err
 }
