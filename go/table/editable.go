@@ -179,6 +179,7 @@ type SelectColumn struct {
 
 	relationship                 func(*bind.Probe, bind.Field) (*bind.CellRelationship, error)
 	choices                      []schema.SelectOption
+	choiceKeys                   messages.Labels
 	disabledOptions              func(value string) bool
 	searchableOptions            bool
 	placeholder                  string
@@ -205,10 +206,12 @@ func (c *SelectColumn) Options(options ...schema.SelectOption) *SelectColumn {
 }
 
 // EnumOptions offers values, such as each constant of an enum type,
-// labelled by their Label method.
-func (c *SelectColumn) EnumOptions[E form.Labeled](values ...E) *SelectColumn {
+// labelled by their Label method: words, or a catalog's label, which reads
+// in the request's locale.
+func (c *SelectColumn) EnumOptions[E form.Labeled[T], T i18n.Words](values ...E) *SelectColumn {
 	for _, value := range values {
-		c.choices = append(c.choices, form.Option(fmt.Sprint(value), value.Label()))
+		text := fmt.Sprint(value)
+		c.choices = append(c.choices, form.Option(text, c.choiceKeys.Add(text, i18n.LabelOf(value.Label()))))
 	}
 
 	return c
@@ -304,7 +307,7 @@ func (c *SelectColumn) bind(probe *bind.Probe) (bound, error) {
 		}
 	}
 
-	return bound{base: &selectColumn.ColumnBase, label: c.labelKey, source: shown, cell: cell, editable: &editable, builtin: schema.BuiltinColumn{SelectColumn: selectColumn}}, errors.Join(problems...)
+	return bound{base: &selectColumn.ColumnBase, label: c.labelKey, source: shown, cell: cell, editable: &editable, builtin: schema.BuiltinColumn{SelectColumn: selectColumn}, options: c.choiceKeys}, errors.Join(problems...)
 }
 
 // TextInputColumn is a single-line input in each row that writes the

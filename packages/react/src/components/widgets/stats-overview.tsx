@@ -49,6 +49,9 @@ function StatCard({ stat }: { stat: Stat }) {
     const description =
         stat.description && replaceValues(stat.description, stat.descriptionValues, { locale, timeZone });
     const descriptionColor = stat.descriptionColor ?? stat.color;
+    // A compared figure's line follows its comparison, so that it never rises in green over a fall.
+    const change = stat.comparison ? comparisonChange(stat.comparison, { locale }) : null;
+    const lineColor = stat.chartColor ?? (change ? (TREND_COLORS[change.direction] ?? 'gray') : stat.color);
     const content = (
         <CardContent className="flex flex-col gap-1">
             <dl className="flex flex-col gap-1">
@@ -60,7 +63,7 @@ function StatCard({ stat }: { stat: Stat }) {
                 <dd className="flex flex-wrap items-end justify-between gap-x-3">
                     <span className="text-stat tabular-nums">{value ?? '—'}</span>
                     {stat.chart && stat.chart.length > 1 && (
-                        <Sparkline points={stat.chart} color={chartColor(stat.chartColor ?? stat.color, 0)} />
+                        <Sparkline points={stat.chart} color={chartColor(lineColor, 0)} />
                     )}
                 </dd>
                 {stat.comparison && <Comparison comparison={stat.comparison} />}
@@ -101,13 +104,14 @@ function StatCard({ stat }: { stat: Stat }) {
     );
 }
 
+const TREND_COLORS = { up: 'success', down: 'danger', flat: null } as const;
+
 function Comparison({ comparison }: { comparison: StatComparison }) {
     const t = useTranslator();
     const change = comparisonChange(comparison, { locale: useFormattingLocale() });
     if (!change) return null;
-    const color = { up: 'success', down: 'danger', flat: null } as const;
     const icon = { up: TrendingUpIcon, down: TrendingDownIcon, flat: null } as const;
-    const tone = color[change.direction];
+    const tone = TREND_COLORS[change.direction];
     const TrendIcon = icon[change.direction];
     return (
         <dd

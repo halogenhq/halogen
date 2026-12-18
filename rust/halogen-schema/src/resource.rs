@@ -58,6 +58,11 @@ pub struct Resource {
 /// named so.
 pub const RECORD_TITLE: &str = "$title";
 
+/// The key under which a record, a list's row or an infolist's entry states carry the content
+/// locale that gave each translatable column's or entry's value, by name, where the shown locale had
+/// none and the translation driver fell back to another.
+pub const RECORD_LOCALES: &str = "$locales";
+
 /// What a page shows above its content in place of its defaults, each part that is set: the title
 /// of the browser's tab, the heading, which follows the title unless set, the line under the
 /// heading, and the page's own breadcrumb, the last.
@@ -172,6 +177,10 @@ pub struct Infolist {
     pub columns: Responsive<u8>,
     /// The infolist's entries and layouts, in order.
     pub components: Vec<Component>,
+    /// The content locales of an infolist with translatable entries, which a switcher above it
+    /// offers. The page's `?locale=` names the one that the entries show, or else `active`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub locales: Option<FormLocales>,
 }
 
 impl Infolist {

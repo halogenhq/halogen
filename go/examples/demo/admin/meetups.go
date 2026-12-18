@@ -13,6 +13,7 @@ import (
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/entries"
 	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 
@@ -36,6 +37,9 @@ var meetupLanguages = []schema.SelectOption{
 // online, which every title shares and the community team runs.
 func Meetups() *Resource[models.Meetup] {
 	return panels.NewResource[models.Meetup]().
+		ModelLabel(newsroomCatalog.Label("meetups.model")).
+		PluralModelLabel(newsroomCatalog.Label("meetups.plural")).
+		NavigationLabel(newsroomCatalog.Label("meetups.navigation")).
 		WithoutTenantScope().
 		GloballySearchableAttributes(func(p *models.Meetup) []any { return []any{&p.Title} }).ModifyGlobalSearchQueryFunc(searchMeetups).GlobalSearchResultDetailsFunc(searchMeetupDetails).
 		RecordTitleAttribute(func(m *models.Meetup) *string { return &m.Title }).
@@ -64,7 +68,8 @@ func Meetups() *Resource[models.Meetup] {
 					).
 					DisabledOptionsFunc(func(level string) bool { return level == string(models.LevelMasterclass) }),
 				form.NewGroup().Columns(2).ColumnSpanFull().Schema(
-					// Venues book their rooms by the quarter hour.
+					// Venues book their rooms by the quarter hour, and the
+					// registration closes on one too.
 					form.NewDateRangePicker(&m.StartsAt, &m.EndsAt).
 						Label("When").
 						Timezone(meetupZone).
@@ -72,6 +77,7 @@ func Meetups() *Resource[models.Meetup] {
 						ColumnSpanFull(),
 					form.NewDateTimePicker(&m.RegistrationClosesAt).
 						Timezone(meetupZone).
+						MinutesStep(15).
 						BeforeOrEqual(&m.StartsAt).
 						HelperText("Registration closes by the start."),
 				),
@@ -478,8 +484,8 @@ func levelOption(level models.Level) schema.SelectOption {
 }
 
 // labelsOf gives each of values its label, as a column or an entry shows it.
-func labelsOf[E ~string](values []E, label func(E) string) []schema.ValueLabel {
-	labels := make([]schema.ValueLabel, 0, len(values))
+func labelsOf[E ~string](values []E, label func(E) string) []i18n.ValueLabel {
+	labels := make([]i18n.ValueLabel, 0, len(values))
 	for _, value := range values {
 		labels = append(labels, table.ValueLabel(value, label(value)))
 	}

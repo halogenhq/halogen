@@ -5,7 +5,9 @@ import (
 	"fmt"
 	"reflect"
 
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/schema"
 )
@@ -23,6 +25,7 @@ type IconColumn struct {
 	icons      []schema.ValueIcon
 	colors     []schema.ValueColor
 	labels     []schema.ValueLabel
+	labelKeys  messages.Labels
 	iconOnly   bool
 	size       schema.IconSize
 	wrap       bool
@@ -74,7 +77,7 @@ func NewJoinRowIconColumn[J, V any](field func(row *J) *V) *IconColumn {
 }
 
 // Boolean shows a bool column's value as a check in the success color, or a
-// cross in the danger color.
+// gray cross.
 func (c *IconColumn) Boolean() *IconColumn {
 	c.boolean = true
 
@@ -128,10 +131,11 @@ func (c *IconColumn) Colors(colors ...schema.ValueColor) *IconColumn {
 
 // Labels sets the words of the values, as table.ValueLabel(true, "Live")
 // gives them, which show beside their icons, or with IconOnly, on hover and
-// focus of them, and name the icons to assistive technology. A later label
-// of a value replaces the earlier one.
-func (c *IconColumn) Labels(labels ...schema.ValueLabel) *IconColumn {
-	c.labels = bind.AddLabels(c.labels, labels)
+// focus of them, and name the icons to assistive technology. A catalog's
+// label reads in the request's locale. A later label of a value replaces
+// the earlier one.
+func (c *IconColumn) Labels(labels ...i18n.ValueLabel) *IconColumn {
+	c.labels = bind.AddLabels(c.labels, &c.labelKeys, labels)
 
 	return c
 }
@@ -258,5 +262,5 @@ func (c *IconColumn) bind(probe *bind.Probe) (bound, error) {
 	cell, err := c.cells.state(probe, field.Column)
 	problems = append(problems, err)
 
-	return bound{base: &icon.ColumnBase, label: c.labelKey, source: shown, builtin: schema.BuiltinColumn{IconColumn: icon}, cell: cell, cellIcon: c.cells.icon != nil}, errors.Join(problems...)
+	return bound{base: &icon.ColumnBase, label: c.labelKey, source: shown, builtin: schema.BuiltinColumn{IconColumn: icon}, cell: cell, cellIcon: c.cells.icon != nil, labels: c.labelKeys}, errors.Join(problems...)
 }

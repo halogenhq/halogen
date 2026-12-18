@@ -14,6 +14,7 @@ use laravel::time::{Timestamp, Weekday};
 
 use crate::admin::actions::{SendIssue, SendTestIssue};
 use crate::admin::navigation::Desk;
+use crate::admin::newsroom::Newsroom;
 use crate::http::handlers::posts;
 use crate::models::{
     HeadingBlock, Issue, IssuePolicy, IssueSection, IssueStatus, Meetup, Post, Publication, SponsorBlock, StoryBlock,
@@ -75,6 +76,9 @@ async fn fill_story(state: &mut FormState<StoryBlock>, _user: &User) -> laravel:
 #[halogen::resource(
     model = Issue,
     policy = IssuePolicy,
+    model_label = Newsroom::IssuesModel,
+    plural_model_label = Newsroom::IssuesPlural,
+    navigation_label = Newsroom::IssuesNavigation,
     tenant = Publication,
     tenant_ownership_relationship = Issue::publication_id,
     discussions,

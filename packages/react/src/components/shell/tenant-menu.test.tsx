@@ -133,6 +133,10 @@ describe('the tenant menu', () => {
             ['Register publication', 'https://example.com/admin/new'],
         ]);
         expect(within(menu).getByRole('list', { name: 'Switch to' })).toBeTruthy();
+        // The current tenant leads, checked, and isn't a link to itself.
+        const current = menu.querySelector('[aria-current="true"]')!;
+        expect(current.textContent).toBe('TFThe Forge');
+        expect(current.querySelector('.lucide-check')).not.toBeNull();
         expect(reload).not.toHaveBeenCalled();
         const { violations } = await axe.run(document.body, {
             runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa'] },

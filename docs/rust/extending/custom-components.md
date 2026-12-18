@@ -66,6 +66,14 @@ Generate the TypeScript declarations after each schema change. `--unreachableDef
 npx json2ts -i 'resources/js/halogen/*.schema.json' -o resources/js/halogen --unreachableDefinitions
 ```
 
+## Give the component words
+
+The panel draws a field's label, helper text and error. Words that the component shows itself, such as a button's caption, belong in its props, as a [`Label`](https://docs.rs/halogen/latest/halogen/i18n/struct.Label.html): a variant of your [`#[derive(halogen::Catalog)]`](../panels/languages.md#label-your-own-fields-from-a-catalog) enum, or words, which read the same in every locale. The panel serializes the props each time it builds a request's schema, and a label serializes as its text in that request's locale. Its schema describes it as a `string`.
+
+A message keeps its `:name` placeholders, such as `:count of :max units`, which the component fills from what it shows. Register the catalog on each panel that shows the component with `Panel::catalog`, whose boot check refuses a locale of the panel that lacks one of its keys. A plugin registers its own from `register`, and needs `en` alone, as [Build a plugin](../plugins/build.md#give-the-elements-words-in-each-locale) shows.
+
+`Props` is `Serialize + Send + Sync + 'static`, since the panel keeps the value for every request. The constructor serializes it once too, so props that don't serialize keep the panel from booting.
+
 ## Bind the field to a column
 
 Import `StockStepper` and `StockStepperProps` from `crate::admin::components`. Bring `CustomField` into scope for the constructor. This `ProductResource` makes the name searchable and adds a required stepper that moves in tens.
@@ -149,7 +157,8 @@ Implement [`RelatedValue<M>`](https://docs.rs/halogen/latest/halogen/form/trait.
 | `Value` | `Serialize + DeserializeOwned + JsonSchema` | The value's type. The form's state, the input and the record's attributes hold its JSON under the field's name, and the HTTP API and the MCP server describe it with its JSON Schema. |
 | `load` | `async fn(&self, &[&M], &Read) -> laravel::Result<Vec<Self::Value>>` | Returns the value of each record, in their order. |
 | `save` | `async fn(&self, &M, Self::Value, &Save<'_>) -> laravel::Result<Option<Change>>` | Writes the value beside the record, and returns its change for the activity log when it changed. |
-| `check` | `async fn(&self, &Self::Value, &Check<'_>) -> laravel::Result<()>` | Checks the whole value before the save's transaction, and on a precognitive request, which gets the errors of the fields that it asks about alone. Every value passes by default. |
+| `check` | `async fn(&self, Option<&M>, &Self::Value, &Check<'_>) -> laravel::Result<()>` | Checks the whole value beside the record that an edit changes, `None` on create, before the save writes anything, and on a precognitive request, which gets the errors of the fields that it asks about alone. Every value passes by default. |
+| `version` | `fn(&self, &Self::Value) -> Value` | Says what of the value versions the record's edit page, which a save compares with what it reads. The value's JSON by default. |
 | `problems` | `fn(&self) -> Vec<String>` | Says what the value can't work with, such as a model whose key isn't an integer. None by default. |
 | `SEARCHES` | `bool`, `false` by default | Whether the field offers options that `search` and `labels` answer. |
 | `search` | `async fn(&self, &str, &Read) -> laravel::Result<Vec<(String, String)>>` | Returns the `(key, label)` pairs whose labels match the typed text, a page at a time. |
@@ -160,6 +169,10 @@ Implement [`RelatedValue<M>`](https://docs.rs/halogen/latest/halogen/form/trait.
 
 `Read::locale` gives the request's locale, in which names show. `Check` and `Save` give the field's name with `field()`, the user who saves with `user::<User>()`, whether the save creates the record with `creates()` or `created()`, and the locale. `Save::on_rollback(future)` runs the future once the save's transaction has rolled back, as after a later field's error, so that the value removes what it wrote outside the database, such as a file on its disk. A save without a transaction never runs it. `Change::new(old, new)` takes what the activity log shows before and after the save, in what a reader recognizes, such as tags' names rather than their keys.
 
+An edit's `check` gets the record that the save writes. A save that checks a version or a form lock reads it again with its row locked, and any other save, a precognitive one included, checks the record as it first read it. A value that names its rows by their keys can be sent another record's, so `check` refuses an item that the record doesn't hold, such as another product's photo.
+
+The edit page's version covers the value, so that a save from a page that another save overtook merges in the form. The version holds what `version` gives of the value. A value whose `load` gives what changes on each read, such as a signed URL that expires, versions what changes with its rows alone, such as their keys and their order. Otherwise each read would give another version, and a save a few seconds later would be taken for one that another save overtook.
+
 ### Give a field, a column and an entry the value
 
 | Constructor | Takes | Gives |
@@ -168,6 +181,7 @@ Implement [`RelatedValue<M>`](https://docs.rs/halogen/latest/halogen/form/trait.
 | `TextColumn::related` | The column's name and the related value | A [lazy](../tables/relationship-columns.md#lazy) column that fills a page's cells with one `load` |
 | `CustomColumn::related` | The column's name, the component's props and the related value | A lazy column of the component, as a media collection's thumbnails, that fills a page's cells with one `load`. `RelatedValue::Value` is the component's `Value` or an `Option` of it. |
 | `TextEntry::related::<R>` | The form field's name | An entry of the value that the View page loads through the field, for a user who sees the field |
+| `CustomEntry::related::<R, _>` | The form field's name and the component's props | An entry of the component, as a media collection's thumbnails, that shows the value that the View page loads through the field, for a user who sees the field. `RelatedValue::Value` is the component's `Value` or an `Option` of it. |
 
 The field's rules, visibility and conditions decide what reaches `check` and `save`, and the form and the View page never `load` the value for a user who doesn't see the field. A column loads the values itself, so give it the field's `visible_for`. Its cells show a placeholder until the page holds their values, and the list can't sort or search it, since a column of type `TextColumn<M, V, Loaded>` or `HostColumn<M, V, Loaded>` has no `sortable` or `searchable`. A custom column's component gets each value as [Draw a column or entry](../../shared/custom-components.md#draw-a-column-or-entry) describes.
 

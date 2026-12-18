@@ -86,8 +86,10 @@ export function AiAccess({ state }: { state: AiAccessState }) {
     const t = useTranslator();
     return (
         // A region, which a page reaches among its others.
+        // The user's own sits on their profile, beside its heading as the profile's sections do.
         <Section
             role="region"
+            aside={state.isOwn}
             title={t('ai.title')}
             description={t(state.isOwn ? 'ai.description' : 'ai.record_description')}
         >

@@ -205,10 +205,11 @@ func TestARelatedFieldThatUploadsSendsItsRulesAndTakesTheFilesThatTheSaveFinds(t
 type scanned struct {
 	labels
 	checked *form.Check
+	of      *clipping
 }
 
-func (s *scanned) Check(ctx context.Context, tokens []string, check *form.Check) error {
-	s.checked = check
+func (s *scanned) Check(ctx context.Context, record *clipping, tokens []string, check *form.Check) error {
+	s.checked, s.of = check, record
 	var invalid validation.Errors
 	for i, token := range tokens {
 		scan, err := check.Upload(ctx, token)
@@ -234,20 +235,64 @@ func TestARelatedValueChecksWhatTheSaveWritesWithTheUploadsThatItFinds(t *testin
 		return files.Token{Name: "scan.png"}, token == "mine", nil
 	}}
 
-	err := value.Check(ctx, []string{"mine", "another session's"}, finds)
+	err := value.Check(ctx, nil, []string{"mine", "another session's"}, finds)
 	if invalid, ok := errors.AsType[*web.InputError](err); !ok || len(invalid.Fields.Messages("labels.1")) == 0 || len(invalid.Fields.Messages("labels.0")) > 0 {
 		t.Errorf("the check of a scan that waits and one that doesn't fails with %v", err)
 	}
-	if kept.checked == nil || kept.checked.Field != "labels" || !kept.checked.Creates {
-		t.Errorf("the value checks for %+v", kept.checked)
+	if kept.checked == nil || kept.checked.Field != "labels" || !kept.checked.Creates || kept.of != nil {
+		t.Errorf("a create's value checks for %+v, beside %v", kept.checked, kept.of)
 	}
-	if err := value.Check(ctx, []string{"mine"}, finds); err != nil {
-		t.Errorf("the check of a scan that waits fails with %v", err)
+	edited := &clipping{ID: 7}
+	if err := value.Check(ctx, edited, []string{"mine"}, finds); err != nil || kept.of != edited {
+		t.Errorf("an edit's scan that waits checks beside %v and fails with %v", kept.of, err)
 	}
-	if err := value.Check(ctx, []string{"mine"}, bind.RelatedCheck{Field: "labels"}); err == nil {
+	if err := value.Check(ctx, &story{}, []string{"mine"}, finds); err == nil {
+		t.Error("a value over clippings checks beside a story")
+	}
+	if err := value.Check(ctx, nil, []string{"mine"}, bind.RelatedCheck{Field: "labels"}); err == nil {
 		t.Error("a check that finds no upload, as an import's, passes a scan")
 	}
-	if err := erased(t, labels{}).Check(ctx, []string{"mine"}, bind.RelatedCheck{Field: "labels"}); err != nil {
+	if err := erased(t, labels{}).Check(ctx, edited, []string{"mine"}, bind.RelatedCheck{Field: "labels"}); err != nil {
 		t.Errorf("labels that check nothing fail with %v", err)
+	}
+}
+
+// signedScans keeps a clipping's scans, whose URLs each read signs again.
+type signedScans struct{ labels }
+
+func (signedScans) Version(urls []string) any {
+	paths := make([]string, len(urls))
+	for i, url := range urls {
+		paths[i], _, _ = strings.Cut(url, "?")
+	}
+
+	return paths
+}
+
+func TestARelatedValueVersionsWhatItsVersionerGives(t *testing.T) {
+	value := erased(t, signedScans{})
+	version := func(urls ...string) string {
+		t.Helper()
+		versioned, versions, err := value.Version(urls)
+		if err != nil || !versions {
+			t.Fatalf("the scans version as %v: %v", versions, err)
+		}
+		encoded, err := json.Marshal(versioned)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(encoded)
+	}
+	if version("a.png?signature=1") != version("a.png?signature=2") {
+		t.Error("a signature that each read changes moves the version")
+	}
+	if version("a.png?signature=1") == version("b.png?signature=1") {
+		t.Error("another scan versions the same")
+	}
+	if _, _, err := value.Version("a.png"); err == nil {
+		t.Error("scans version a value of another type")
+	}
+	if _, versions, err := erased(t, labels{}).Version([]string{"news"}); err != nil || versions {
+		t.Errorf("labels without a versioner version themselves: %v", err)
 	}
 }

@@ -157,6 +157,15 @@ describe("a dashboard's filters", () => {
         expect(container.querySelector('[data-halogen-section]')).toBeNull();
     });
 
+    it('gives a phone the Filters button in place of the row, so that the widgets start on the first screen', async () => {
+        mockPage();
+        vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(390);
+        await draw(layoutOf(page({ filters })).headerFilters);
+        expect(screen.queryByRole('form')).toBeNull();
+        expect(screen.getByRole('button', { name: /^Filters/ })).toBeTruthy();
+        vi.restoreAllMocks();
+    });
+
     it('holds the place of its fields and buttons while its code loads', () => {
         mockPage();
         const form = { ...filters, components: [...filters.components, hidden] } as unknown as Form;

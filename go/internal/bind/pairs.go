@@ -5,6 +5,8 @@ import (
 	"encoding/json/jsontext"
 	"slices"
 
+	"halogenhq.dev/halogen/i18n"
+	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -21,9 +23,41 @@ func AddColors(colors, added []schema.ValueColor) []schema.ValueColor {
 }
 
 // AddLabels adds each of added to labels, in place of an earlier label of
-// its value.
-func AddLabels(labels, added []schema.ValueLabel) []schema.ValueLabel {
-	return byValue(labels, added, func(label schema.ValueLabel) jsontext.Value { return label.Value })
+// its value, in its words as they read at boot, and keeps a catalog's label
+// in keys, by its value's JSON, for each request to read in its locale.
+func AddLabels(labels []schema.ValueLabel, keys *messages.Labels, added []i18n.ValueLabel) []schema.ValueLabel {
+	for _, label := range added {
+		words := keys.Add(string(label.Value), label.Label)
+		labels = byValue(labels, []schema.ValueLabel{{Value: label.Value, Label: words}}, func(label schema.ValueLabel) jsontext.Value { return label.Value })
+	}
+
+	return labels
+}
+
+// LabelValues returns labels with the words that words give their values,
+// by the values' JSON, in place of their own.
+func LabelValues(labels []schema.ValueLabel, words map[string]string) []schema.ValueLabel {
+	labels = slices.Clone(labels)
+	for i, label := range labels {
+		if text, ok := words[string(label.Value)]; ok {
+			labels[i].Label = text
+		}
+	}
+
+	return labels
+}
+
+// LabelOptions returns options with the words that words give their values
+// in place of their labels.
+func LabelOptions(options []schema.SelectOption, words map[string]string) []schema.SelectOption {
+	options = slices.Clone(options)
+	for i, option := range options {
+		if text, ok := words[option.Value]; ok {
+			options[i].Label = text
+		}
+	}
+
+	return options
 }
 
 // The renderer shows a value by the first pair it finds, so an earlier pair of the value goes.

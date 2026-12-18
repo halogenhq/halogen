@@ -66,7 +66,9 @@ func NewRelatedCustomColumn[M, V any](name, component string, value RelatedLoade
 }
 
 // Props sets the host's own props, which the component receives as they
-// encode to JSON.
+// encode to JSON, each time the panel builds a request's schema: an
+// i18n.Label in them encodes as its message in the request's locale, with
+// its :name placeholders for the component to fill.
 func (c *CustomColumn) Props(props any) *CustomColumn {
 	c.hostProps = props
 
@@ -142,11 +144,7 @@ func (c *CustomColumn) bind(probe *bind.Probe) (bound, error) {
 	if err != nil {
 		return bound{}, err
 	}
-	props := c.hostProps
-	if props == nil {
-		props = map[string]any{}
-	}
-	encoded, err := json.Marshal(props)
+	encoded, requestProps, err := messages.Props(c.hostProps)
 	if err != nil {
 		return bound{}, fmt.Errorf("the %s column's props: %w", shown.field.Column, err)
 	}
@@ -170,7 +168,7 @@ func (c *CustomColumn) bind(probe *bind.Probe) (bound, error) {
 	cell, err := c.cells.state(probe, shown.field.Column)
 	problems = append(problems, err)
 
-	return bound{base: &custom.ColumnBase, label: c.labelKey, source: shown, custom: custom, cell: cell}, errors.Join(problems...)
+	return bound{base: &custom.ColumnBase, label: c.labelKey, source: shown, custom: custom, hostProps: requestProps, cell: cell}, errors.Join(problems...)
 }
 
 func (b bound) schema() (schema.Column, error) {

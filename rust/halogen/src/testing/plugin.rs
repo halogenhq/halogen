@@ -1,11 +1,13 @@
 use serde::Serialize;
 use serde_json::Value;
 
+use super::FixtureNotification;
 use crate::{Admin, Panel, PanelId, PanelUser, Plugin, Renderer, any_user, schema};
 
 /// Asserts that `plugin`, as the host configures it, conforms to the panel's contract in a panel
 /// [`Admin`](crate::Admin) of its own, without tenants, as [`assert_plugin_conforms_in`] checks it in
-/// the panel that a test builds.
+/// the panel that a test builds. The panel shows [`FixtureNotification`]s, as a panel with a queued
+/// action must.
 ///
 /// ```ignore
 /// #[test]
@@ -34,7 +36,10 @@ where
     R: Renderer,
     U: PanelUser,
 {
-    assert_plugin_conforms_in::<P, R, U, Admin>(Panel::new(any_user).plugin_with(plugin));
+    let panel = Panel::new(any_user)
+        .database_notifications::<FixtureNotification>()
+        .plugin_with(plugin);
+    assert_plugin_conforms_in::<P, R, U, Admin>(panel);
 }
 
 /// Asserts that the plugin `P`, as `panel` adds it, conforms to the panel's contract: its bundle was

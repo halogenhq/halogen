@@ -124,9 +124,10 @@ func TestAnEditorSyncsThePartnerFeedFromTheListsHeader(t *testing.T) {
 		{"title": "Fresh from the partner", "url": "https://blog.example.org/fresh"},
 	}))
 
+	// The editor reads the panel in Vietnamese.
 	list := editor.Get("/admin/forge/posts").AssertOK()
 	halogentest.AssertHeaderActionVisible(t, list, "sync-partner-feed")
-	halogentest.AssertActionHasLabel(t, list, "sync-partner-feed", "Sync partner feed")
+	halogentest.AssertActionHasLabel(t, list, "sync-partner-feed", "Đồng bộ nguồn tin đối tác")
 	halogentest.CallResourceAction(editor.From("/admin/forge/posts"), "/admin/forge/posts", "sync-partner-feed", nil).
 		AssertRedirect("/admin/forge/posts").
 		AssertFlash("toasts.0.title", "Synced the partner feed: 1 new, 1 updated.")

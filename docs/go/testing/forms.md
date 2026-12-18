@@ -58,7 +58,7 @@ Fake the panel's files disk, where uploads wait, which is the default `local` di
 
 ::include[../../../go/examples/shop/docs/testing/forms/tests/uploads_test.go#testing/forms/3]{meta='title="tests/uploads_test.go"'}
 
-`Submitted` returns what the edit form sends as the page opens it, so the update changes the photos alone. A file field in a repeater's or a builder's items takes its path through the list, the list's name and the field's joined by a dot, and its token goes in the submitted item. A guest's upload answers `401`, a refused one `403`, an unknown field or a record outside the scope `404`, and an invalid file `422` on `file`. A token of another field, or a path that the record doesn't hold, fails the save's validation.
+`Submitted` returns what the edit form sends as the page opens it, so the update changes the photos alone. A file field in a repeater's or a builder's items takes its path through the list, the list's name and the field's joined by a dot, and its token goes in the submitted item. A related value's field that takes uploads goes by its json name, as `reorder_below` would, and its tokens go in the field's value, which the value's `Check` finds with `check.Upload`. A guest's upload answers `401`, a refused one `403`, an unknown field or a record outside the scope `404`, and an invalid file `422` on `file`. A token of another field, or a path that the record doesn't hold, fails the save's validation.
 
 ## See also
 

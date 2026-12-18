@@ -187,13 +187,22 @@ impl<M> ImportColumn<M> {
 }
 
 impl Column {
-    pub(super) fn value(&self, cell: &str, options: Option<&Options>) -> Value {
+    // The cell's text once cast and trimmed, which a translatable field's locale takes as it is, and `null` for a
+    // blank cell.
+    pub(super) fn text(&self, cell: &str, options: Option<&Options>) -> Value {
         let cast = self.cast.as_ref().and_then(|cast| cast.of(options));
         let cast = cast.map(|cast| cast(cell.trim()).unwrap_or_default());
-        let cell = cast.as_deref().unwrap_or(cell).trim();
-        if cell.is_empty() {
-            return Value::Null;
+        match cast.as_deref().unwrap_or(cell).trim() {
+            "" => Value::Null,
+            cell => Value::String(cell.to_owned()),
         }
+    }
+
+    pub(super) fn value(&self, cell: &str, options: Option<&Options>) -> Value {
+        let Value::String(cell) = self.text(cell, options) else {
+            return Value::Null;
+        };
+        let cell = cell.as_str();
         if self.related.is_some() {
             return Value::String(cell.to_owned());
         }
@@ -209,10 +218,6 @@ impl Column {
             Value::String(cell.to_owned())
         };
         (self.decode)(value)
-    }
-
-    pub(super) fn guesses(&self) -> impl Iterator<Item = &str> {
-        std::iter::once(self.name).chain(self.guesses.iter().map(String::as_str))
     }
 }
 
@@ -254,7 +259,7 @@ mod tests {
         let tags = ImportColumn::<Post>::new(Post::TAGS).separator("|").column;
         assert_eq!(tags.value("rust| web, async", None), json!(["rust", "web, async"]));
         let guessed = ImportColumn::<Post>::new(Post::TITLE).guess(["Headline"]).column;
-        assert_eq!(guessed.guesses().collect::<Vec<_>>(), ["title", "Headline"]);
+        assert_eq!(guessed.guesses, ["Headline"]);
     }
 
     #[test]

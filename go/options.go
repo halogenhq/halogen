@@ -122,6 +122,21 @@ func (r *resource) filterOptions(ctx context.Context, filter string, query optio
 	return nil, web.Errorf(http.StatusNotFound, "Not Found")
 }
 
+// filterLoader returns the function that reads the options of filter's OptionsFunc for a request, or nil.
+func (r *resource) filterLoader(filter string) func(ctx context.Context) ([]schema.SelectOption, error) {
+	for _, bound := range r.list.Filters {
+		if bound.Name == filter {
+			return bound.LoadOptions
+		}
+	}
+
+	return nil
+}
+
+func (r *resource) loadsFilterOptions() bool {
+	return slices.ContainsFunc(r.list.Filters, func(filter bind.Filter) bool { return filter.LoadOptions != nil })
+}
+
 func (r *resource) filterPreloads(filter string) bool {
 	for _, bound := range r.list.Filters {
 		if bound.Name == filter {

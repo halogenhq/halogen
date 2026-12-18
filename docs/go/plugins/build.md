@@ -129,6 +129,16 @@ Style the element with the panel's own utilities. A stylesheet that imports `@ha
 
 To draw a renderer's own controls, use [custom components](../../shared/custom-components.md) instead, and build them as the last section describes.
 
+## Give the elements words in each locale
+
+An element that shows words of its own, such as the notice's link, takes them from a catalog that the plugin ships, so they read in each request's locale:
+
+- Give the plugin a key type and a catalog of [`i18n.NewCatalog`](../panels/languages.md#label-your-own-fields-from-a-catalog), with the embedded JSON messages of `en` and of each other locale that it ships. Register it from `Register` with `panel.Catalog(text)`. The boot refuses a catalog that lacks `en` or one of its keys there, and a key that the catalog doesn't declare. In a locale of the panel that the plugin doesn't ship, and for a key that a locale leaves out, its words read in `en`. List the plugin's locales in its README.
+- Put the catalog's `i18n.Label`s in the props, and describe each as a `string` in the component's schema. A custom field's, column's, entry's, filter's or layout's props and a render hook's `PropsFunc` encode in each request's locale. A render hook's `Props` encode once, in `en`.
+- Leave a message's `:name` placeholders, as in `:count products run low`, for the element to fill with what it shows.
+
+[Give the component words](../extending/custom-components.md#give-the-component-words) covers the props' side.
+
 ## Add it to the panel
 
 List `plugins.New()` on the panel with `Plugins`, or the value with its setters. Shop's `Install` reads `STOCK_ALERTS_THRESHOLD`, 10 units by default, and keeps it with the registrar's `Services`. A plugin in a module of its own adds its migrations and listeners from the same `Install`, as the [reference](reference.md#installation) shows. An application then installs it with `go get` and one line on the panel. [Install and configure a plugin](install.md) covers the application's side.

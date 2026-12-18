@@ -4,6 +4,7 @@ use halogen::form::{Form, TextInput};
 use halogen::table::{SortDirection, Table, TextColumn};
 
 use crate::admin::navigation::Desk;
+use crate::admin::newsroom::Newsroom;
 use crate::policies::MediaPolicy;
 use crate::stores::{MediaFile, MediaStore};
 
@@ -16,9 +17,9 @@ use crate::stores::{MediaFile, MediaStore};
     store = MediaStore,
     policy = MediaPolicy,
     slug = "media",
-    model_label = "image",
-    plural_model_label = "images",
-    navigation_label = "Media",
+    model_label = Newsroom::MediaModel,
+    plural_model_label = Newsroom::MediaPlural,
+    navigation_label = Newsroom::MediaNavigation,
     navigation_icon = Icon::Images,
     navigation_group = Desk::Newsroom,
     navigation_sort = 3,
@@ -42,7 +43,12 @@ impl halogen::StoreHooks for MediaResource {
                     .label("File name")
                     .sortable()
                     .searchable(),
-                TextColumn::new(MediaFile::size).numeric(0).suffix(" bytes").sortable(),
+                // In kilobytes of 1,000 bytes, as a photo is weighed for the web.
+                TextColumn::new(MediaFile::size)
+                    .divide_by(1000)
+                    .numeric(1)
+                    .suffix(" kB")
+                    .sortable(),
                 TextColumn::new(MediaFile::modified_at)
                     .label("Uploaded")
                     .since()

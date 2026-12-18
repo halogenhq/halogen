@@ -59,7 +59,7 @@ Each true or false override enables boolean display on its own.
 
 ### Boolean display [#boolean]
 
-Add this entry to the product infolist's component tuple. `IconEntry::boolean()` uses a success check for true and a danger cross for false. The default labels are **Yes** and **No**.
+Add this entry to the product infolist's component tuple. `IconEntry::boolean()` uses a success check for true and a gray cross for false. The default labels are **Yes** and **No**.
 
 ::include[../../../rust/examples/shop/docs/infolists/src/icon_entry.rs#infolists/icon-entry/4]{meta='title="src/admin/resources/products.rs" preview="A Featured entry with a green check and the label Yes for the headphones."'}
 
@@ -89,7 +89,7 @@ With `halogen::Color` in scope, set `true_color` to `Color::Info`. This product 
 
 ### False color [#false_color]
 
-In a customer infolist, repeat the stored addresses. Import `RepeatableEntry` and `TextEntry` beside `IconEntry` and use `Address` and `Customer` from your models. `false_color(Color::Gray)` softens the cross on secondary addresses.
+In a customer infolist, repeat the stored addresses. Import `RepeatableEntry` and `TextEntry` beside `IconEntry` and use `Address` and `Customer` from your models. `false_color(Color::Gray)` names the cross's color on secondary addresses, which is gray by default.
 
 ::include[../../../rust/examples/shop/docs/infolists/src/icon_entry.rs#infolists/icon-entry/7]{meta='title="src/admin/resources/customers.rs" preview="Home shows a green check with Yes, and Office shows a gray cross with No."'}
 

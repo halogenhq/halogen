@@ -48,6 +48,27 @@ type Entry struct {
 	// them, are attributes.
 	Items    []Entry
 	Repeated func(record any, attributes schema.ResourceRecord) ([]any, error)
+	// Translatable is whether the entry shows a translatable column's value
+	// in the request's content locale.
+	Translatable bool
+}
+
+// Translatable returns the names of the infolist's translatable entries.
+func (i *Infolist) Translatable() []string {
+	return TranslatableEntries(i.Entries)
+}
+
+// TranslatableEntries returns the names of the translatable ones among
+// entries.
+func TranslatableEntries(entries []Entry) []string {
+	var names []string
+	for _, entry := range entries {
+		if entry.Translatable {
+			names = append(names, entry.Name)
+		}
+	}
+
+	return names
 }
 
 // IsComputed reports whether a function computes the entry's state, whatever

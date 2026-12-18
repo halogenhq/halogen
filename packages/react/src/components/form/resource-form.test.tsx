@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 import type { Component, Resource } from '@halogenhq/core';
-import { router } from '@inertiajs/react';
+import { router, usePage } from '@inertiajs/react';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ResourceForm } from '@/components/form/resource-form';
+import { english } from '@/test/catalog';
 
 const renders = vi.hoisted(() => ({ form: 0 }));
 
@@ -140,5 +141,35 @@ describe('ResourceForm', () => {
         act(() => void document.dispatchEvent(new CustomEvent('inertia:success', { detail: { page: {} } })));
         expect(remembered.get(key)).toBeNull();
         expect(title().value).toBe('Spring');
+    });
+
+    it("writes the content locale that it switches to into the page's address, without a request", async () => {
+        vi.mocked(usePage).mockReturnValue({
+            url: '/admin/products/7/edit?tab=seo',
+            props: { panel: { locale: 'en', catalogUrl: english }, auth: { user: null } },
+        } as unknown as ReturnType<typeof usePage>);
+        const locales = {
+            available: [
+                { code: 'en', label: 'English' },
+                { code: 'vi', label: 'Vietnamese' },
+            ],
+            active: 'en',
+        };
+        const products = {
+            slug: 'products',
+            modelLabel: 'product',
+            recordRouteKeyName: 'id',
+            recordTitleAttribute: 'name',
+            form: { columns: {}, components: [{ ...text('summary', 'Summary'), translatable: true }], locales },
+            table: {},
+        } as unknown as Resource;
+        render(<ResourceForm resource={products} record={{ id: 7, summary: { en: 'Linen', vi: 'Vải lanh' } }} />);
+        fireEvent.click(await screen.findByRole('button', { name: 'Vietnamese' }));
+        expect((screen.getByRole('textbox', { name: /Summary/ }) as HTMLInputElement).value).toBe('Vải lanh');
+        expect(router.replace).toHaveBeenCalledExactlyOnceWith({
+            url: '/admin/products/7/edit?tab=seo&locale=vi',
+            preserveScroll: true,
+            preserveState: true,
+        });
     });
 });

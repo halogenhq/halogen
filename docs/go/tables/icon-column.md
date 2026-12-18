@@ -44,7 +44,7 @@ laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel'
 |---|---|---|---|
 | [Value icons](#icons) | `Icons` | `...schema.ValueIcon` | Maps values to symbols. |
 | [Value colors](#colors) | `Colors` | `...schema.ValueColor` | Maps values to panel colors. |
-| [Value labels](#labels) | `Labels` | `...schema.ValueLabel` | Names each symbol. |
+| [Value labels](#labels) | `Labels` | `...i18n.ValueLabel` | Names each symbol. |
 | [Icons only](#icon_only) | `IconOnly` | None | Shows labels on hover or focus. |
 | [Size](#size) | `Size` | `schema.IconSize` | Sets the icon dimensions. |
 | [Boolean display](#boolean) | `Boolean` | None | Displays a check or cross. |
@@ -82,7 +82,7 @@ Pair the shared icons with a smaller color map. Here `schema.ColorWarning` highl
 
 ### Value labels [#labels]
 
-Use `Labels` to place a name beside each icon, each pair from `table.ValueLabel`. Assistive technology reads that label in place of the symbol. A boolean column takes boolean values, as in `Labels(table.ValueLabel(true, "Featured"), table.ValueLabel(false, "Not featured"))`. Repeating a value replaces its label.
+Use `Labels` to place a name beside each icon, each pair from `table.ValueLabel` with words or an `i18n.Label`, which each request reads in its own language. Assistive technology reads that label in place of the symbol. A boolean column takes boolean values, as in `Labels(table.ValueLabel(true, "Featured"), table.ValueLabel(false, "Not featured"))`. Repeating a value replaces its label.
 
 Without a label, the accessible name comes from the value. Boolean icons use localized yes and no names.
 
@@ -106,7 +106,7 @@ Pair `IconOnly` with `Labels` when space is tight. Hovering or focusing the icon
 
 ### Boolean display [#boolean]
 
-On the products table, `Boolean` draws a success check for featured products and a danger cross for the rest. The shapes and accessible names distinguish the states without color.
+On the products table, `Boolean` draws a success check for featured products and a gray cross for the rest. The shapes and accessible names distinguish the states without color.
 
 ::include[../../../go/examples/shop/docs/tables/icon-column/admin/products.go#tables/icon-column/6]{meta='title="admin/products.go"'}
 

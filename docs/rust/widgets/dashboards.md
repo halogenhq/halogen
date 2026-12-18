@@ -26,7 +26,7 @@ Replace the installer's home registration with `dashboard::<ShopDashboard>()`. T
 
 ## Arrange the grid
 
-The default grid fits two columns once each has at least 14 rem. Stats overviews and tables span the grid. Charts and custom widgets take one column.
+The default grid fits two columns once each has at least 14 rem. Stats overviews and tables span the grid. Charts and custom widgets take one column, or the whole row where no other widget shares it.
 
 Import `Columns`, `ContainerSize` and `Responsive` from `halogen::widgets`. This method on the dashboard switches from one column to three at `Xl3`.
 

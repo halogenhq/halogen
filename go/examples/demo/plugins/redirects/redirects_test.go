@@ -354,10 +354,12 @@ func TestCheckALinkSaysWhereItLeads(t *testing.T) {
 		t.Fatal(err)
 	}
 	reader := client.ActingAs(viewer).From("/admin/check-link")
-	reader.Get("/admin/check-link").AssertOK().AssertProp("record.post_links", "/posts/{slug}").AssertProp("record.kept", float64(1))
-	leads := halogentest.CallResourceAction(reader.Client, "/admin/check-link", "check-link", map[string]any{"link": "https://theforge.example/posts/a-headline/?utm_source=mail"})
+	reader.Get("/admin/check-link").AssertOK().AssertProp("record.post_links", "/posts/{slug}").AssertProp("record.kept", float64(1)).
+		AssertProp("page.submitLabel", "Check")
+	leads := reader.PatchJSON("/admin/check-link", map[string]any{"link": "https://theforge.example/posts/a-headline/?utm_source=mail"}).AssertOK()
 	halogentest.AssertNotified(t, leads, haloschema.StatusSuccess, "/posts/a-headline leads to /posts/the-headline, with a 302.")
-	served := halogentest.CallResourceAction(reader.Client, "/admin/check-link", "check-link", map[string]any{"link": "/about"})
+	served := reader.PatchJSON("/admin/check-link", map[string]any{"link": "/about"}).AssertOK()
 	halogentest.AssertNotified(t, served, haloschema.StatusInfo, "/about has no redirect: the website serves it as it is.")
-	halogentest.CallResourceAction(client.ActingAs(writer).Client, "/admin/check-link", "check-link", map[string]any{"link": "/about"}).AssertForbidden()
+	reader.PatchJSON("/admin/check-link", map[string]any{"link": ""}).AssertUnprocessable()
+	client.ActingAs(writer).PatchJSON("/admin/check-link", map[string]any{"link": "/about"}).AssertForbidden()
 }

@@ -45,7 +45,7 @@ the panel `suppliers` doesn't add the `maintenance-banner` plugin: add it as the
 
 A plugin crate has no application of its own. `plugin_app(env!("CARGO_MANIFEST_DIR"), panel)` builds one around the panel that a test passes it, signed into by the panel's users. Enable Laravel for Rust's `database-sqlite` feature in development dependencies. `configure` returns the `ApplicationBuilder`, and `create` builds the application for `#[laravel::test(app = create)]`.
 
-A [plugin generic over the user](../plugins/publish.md#make-it-generic-over-the-applications-user) that asks nothing more of it runs on `FixtureUser`:
+A [plugin generic over the user](../plugins/publish.md#make-it-generic-over-the-applications-user) that asks nothing more of it runs on `FixtureUser`, which serializes and deserializes, so a resource whose queued work carries the user runs its jobs with it:
 
 ::include[../../../rust/examples/shop/tests/plugin_crate.rs#testing/extensions/3]{meta='title="tests/common/mod.rs"'}
 
@@ -57,7 +57,9 @@ A plugin with a user trait of its own runs on a user type that its tests declare
 
 Pass a user to `acting_as` on every request. The application's provider looks no user up by key, so a session can't sign one in, and neither can a password.
 
-The builder sets up testing, a session guard and an isolated in-memory database. The application registers the plugin's service provider with the panel, its migrations included. Override `DATABASE_URL` with `with_env` for another engine. Use `plugin_with` to exercise application settings.
+The builder sets up testing, a session guard and an isolated in-memory database. The application registers the plugin's service provider with the panel, its migrations included, and migrates the table of the test kit's database notifications. Override `DATABASE_URL` with `with_env` for another engine. Use `plugin_with` to exercise application settings.
+
+A panel with a queued action shows database notifications. Give the test's panel the test kit's own with `.database_notifications::<FixtureNotification>()`, which keeps any user's by their key. They queue no run, since a job reads its user again by key from a table. A test of the run itself derives `halogen::DatabaseNotificationStore` over a model of the tests' users, with that model's table among the tests' migrations.
 
 Keep this test in a target that uses nothing of an application's crate. Laravel for Rust collects every `#[laravel::auth::page]` that the test binary links, and refuses to start when no route serves one. An application's email verification page also needs a user type that derives `MustVerifyEmail`, which these users don't. To test the plugin inside an application, use that application's own `app`.
 

@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"go.laravel.com/date"
+	"go.laravel.com/db"
 
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
@@ -40,6 +41,24 @@ type TextColumn struct {
 	lazy         bool
 	newTab       bool
 	toRelated    bool
+	translatable bool
+}
+
+// Translatable shows a translatable column's value in the list's content
+// locale, which a switcher above the table picks and the list keeps in its
+// query as ?locale=vi. The panel's TranslationDriver reads the value, and a
+// value that it fell back to another locale for is marked with that locale.
+// A sort orders by the content locale's value, and a search looks in it and
+// in the driver's fallback locale. The column's field is a db.JSON[any]:
+//
+//	table.NewTextColumn(&p.Summary).Translatable().Sortable().Searchable()
+//
+// The panel fails to boot without content locales or a driver, and when the
+// driver doesn't translate the column.
+func (c *TextColumn) Translatable() *TextColumn {
+	c.translatable = true
+
+	return c
 }
 
 // Its own name keeps the embedded setters' type unexported.
@@ -507,9 +526,24 @@ func (c *TextColumn) bind(probe *bind.Probe) (bound, error) {
 		link, err = c.relatedLink(probe, field.Column)
 		problems = append(problems, err)
 	}
-	column := bound{base: &text.ColumnBase, text: true, badge: badge, label: c.labelKey, source: shown, builtin: schema.BuiltinColumn{TextColumn: text}, cell: cell, cellIcon: c.cells.icon != nil, link: link, action: c.action, summaries: summaries, render: render}
+	switch localeMap := isLocaleMap(field.Type); {
+	case c.translatable && !localeMap:
+		problems = append(problems, fmt.Errorf("the %s column is Translatable, which shows a value of a JSON map of content locales: make its field a db.JSON[any], or drop Translatable", field.Column))
+	case c.searchable && localeMap && !c.translatable:
+		problems = append(problems, fmt.Errorf("the %s column searches a JSON column, whose text only a translatable column reads: add Translatable", field.Column))
+	}
+	column := bound{base: &text.ColumnBase, text: true, badge: badge, label: c.labelKey, source: shown, builtin: schema.BuiltinColumn{TextColumn: text}, cell: cell, cellIcon: c.cells.icon != nil, link: link, action: c.action, summaries: summaries, render: render, labels: textformat.ValueLabels(&c.formatter), translatable: c.translatable}
 
 	return column, errors.Join(problems...)
+}
+
+// A translatable column's field: a JSON map of content locales.
+func isLocaleMap(t reflect.Type) bool {
+	if t.Kind() == reflect.Pointer {
+		t = t.Elem()
+	}
+
+	return t == reflect.TypeFor[db.JSON[any]]()
 }
 
 func isText(t reflect.Type) bool {

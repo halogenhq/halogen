@@ -190,6 +190,7 @@ function ManagerForm({
     onCancel,
 }: FormProps) {
     const t = useTranslator();
+    const { url } = usePage();
     const endpoint: FormEndpoint = record
         ? { method: 'patch', url: recordUrl(managerUrl, resource, record) }
         : { method: 'post', url: managerUrl };
@@ -199,12 +200,15 @@ function ManagerForm({
         : { url: `${managerUrl}/form-state`, action: 'create' };
     const operation = readOnly ? 'view' : record ? 'edit' : 'create';
     const form = lockedForm ?? resource.form;
+    // The modal opens on the content locale that its page shows, which the page's `?locale=` names.
     const store = useFormStore({
         components: form.components,
         operation,
         record,
         endpoint: readOnly ? undefined : endpoint,
         live: readOnly ? undefined : live,
+        locales: form.locales,
+        address: url,
     });
     const processing = useFormSelector(store, (form) => form.processing);
     const conflicts = useFormSelector(store, (form) => form.conflicts);

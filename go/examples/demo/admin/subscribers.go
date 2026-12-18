@@ -18,6 +18,7 @@ import (
 	"halogenhq.dev/halogen/export"
 	"halogenhq.dev/halogen/export/xlsx"
 	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/imports"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
@@ -56,6 +57,9 @@ type SubscriberImportOptions struct {
 // since the double opt-in mail that a create sends mustn't wait on one.
 func Subscribers() *Resource[models.Subscriber] {
 	return panels.NewResource[models.Subscriber]().
+		ModelLabel(newsroomCatalog.Label("subscribers.model")).
+		PluralModelLabel(newsroomCatalog.Label("subscribers.plural")).
+		NavigationLabel(newsroomCatalog.Label("subscribers.navigation")).
 		TenantOwnershipRelationship(func(s *models.Subscriber) *int64 { return &s.PublicationID }).
 		WithoutDatabaseTransactions().
 		GloballySearchableAttributes(func(p *models.Subscriber) []any { return []any{&p.Email, &p.FirstName, &p.LastName} }).
@@ -393,8 +397,8 @@ func statusColors() []schema.ValueColor {
 	}
 }
 
-func statusLabels() []schema.ValueLabel {
-	labels := make([]schema.ValueLabel, len(subscriberStatuses))
+func statusLabels() []i18n.ValueLabel {
+	labels := make([]i18n.ValueLabel, len(subscriberStatuses))
 	for i, status := range subscriberStatuses {
 		labels[i] = table.ValueLabel(status.Value, status.Label)
 	}

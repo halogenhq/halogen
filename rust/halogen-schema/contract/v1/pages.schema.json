@@ -2751,7 +2751,7 @@
                             "type": "object"
                         },
                         "filters": {
-                            "description": "The table's filters with their related records, which each visit reads again, unlike the\nkept schema: none when the table has no relationship filter.",
+                            "description": "The table's filters with the options that each visit reads again for the user, unlike the\nkept schema: a relationship filter's related records and a select filter's options that a closure\nreads. None when the table has neither.",
                             "items": {
                                 "$ref": "./schema.schema.json#/$defs/Filter"
                             },

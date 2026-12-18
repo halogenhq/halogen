@@ -30,7 +30,7 @@ async fn a_vi_override_changes_the_toast(app: Application) -> laravel::Result<()
         .follow_redirects()
         .await
         .assert_halogen()
-        .assert_notified(Status::Success, "Đã tạo category");
+        .assert_notified(Status::Success, "Đã tạo chuyên mục");
     app.halogen()
         .tenant(&forge)
         .update::<CategoryResource>("tin-tuc", section("Tin mới", "tin-tuc"))
@@ -38,7 +38,7 @@ async fn a_vi_override_changes_the_toast(app: Application) -> laravel::Result<()
         .follow_redirects()
         .await
         .assert_halogen()
-        .assert_notified(Status::Success, "Đã lưu category");
+        .assert_notified(Status::Success, "Đã lưu chuyên mục");
 
     // The staff member's language wins over the browser's.
     app.halogen()

@@ -103,8 +103,9 @@ pub use hooks::{RelationManagerHooks, ResourceHooks, StoreHooks};
 pub use http::middleware::is_session_read_only;
 pub use icon_set::IconSet;
 pub use model_column::{
-    Boolean, Code, DateTime, FileNames, FilePath, HasRelation, HoldsValue, IntoModelColumns, ModelColumn, MorphColumn,
-    Numeric, Position, RichContent, Searchable, SliderValue, Ternary, Text, TextInputValue, TextList, TextMap, Time,
+    Boolean, Code, DateTime, FileNames, FilePath, HasRelation, HoldsValue, IntoModelColumns, LocaleMap, ModelColumn,
+    MorphColumn, Numeric, Position, RichContent, Searchable, SliderValue, Ternary, Text, TextInputValue, TextList,
+    TextMap, Time,
 };
 pub use navigation::{Badge, MenuItem, NavigationBuilder, NavigationGroup, NavigationItem, NavigationParent, Sidebar};
 pub use notification::{Notification, NotificationAction};

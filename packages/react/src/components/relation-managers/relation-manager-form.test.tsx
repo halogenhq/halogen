@@ -46,6 +46,35 @@ describe('RelationManagerForm', () => {
         expect(screen.getByRole('button', { name: 'Save changes' })).toBeDefined();
     });
 
+    it("opens on the content locale that the page's address names", async () => {
+        vi.mocked(usePage).mockReturnValue({
+            url: '/admin/staff/1?locale=vi',
+            props: { panel: { locale: 'en', catalogUrl: english }, auth: { user: null } },
+        } as unknown as ReturnType<typeof usePage>);
+        const locales = {
+            available: [
+                { code: 'en', label: 'English' },
+                { code: 'vi', label: 'Vietnamese' },
+            ],
+            active: 'en',
+        };
+        render(
+            <RelationManagerForm
+                resource={
+                    { ...resource, form: { components: [{ ...title, translatable: true }], locales } } as Resource
+                }
+                managerUrl="/admin/staff/1/relations/posts"
+                record={
+                    { id: 7, title: { en: 'Ownership, explained', vi: 'Quyền sở hữu, giải thích' } } as ResourceRecord
+                }
+                only={['relationManagers.posts']}
+                onClosed={() => {}}
+            />,
+        );
+        expect(((await screen.findByLabelText(/Title/)) as HTMLInputElement).value).toBe('Quyền sở hữu, giải thích');
+        expect((await screen.findByRole('button', { name: 'Vietnamese' })).getAttribute('aria-pressed')).toBe('true');
+    });
+
     it('shows a locked record read-only, under the reason, with nothing to save', async () => {
         open({
             components: [

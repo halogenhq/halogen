@@ -329,6 +329,10 @@
                     ],
                     "description": "The group that keeps the records together, which orders them before the sort, `?group=stage`\nor `?group=-stage` for the groups from the highest value down."
                 },
+                "locale": {
+                    "description": "The content locale that the table's translatable columns show, `?locale=..`: one of the\ntable's `locales`, or else their `active`. A table without translatable columns has none.",
+                    "type": "string"
+                },
                 "page": {
                     "description": "The page, `?page=..`.",
                     "minimum": 0,
@@ -433,6 +437,10 @@
                 "tab": {
                     "type": "string",
                     "description": "The open tab."
+                },
+                "locale": {
+                    "type": "string",
+                    "description": "The content locale that the table's translatable columns show."
                 },
                 "filter": {
                     "anyOf": [

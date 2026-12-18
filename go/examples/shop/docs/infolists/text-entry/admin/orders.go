@@ -5,6 +5,7 @@ package admin
 //#region infolists/text-entry/1
 import (
 	"halogenhq.dev/halogen/entries"
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 
@@ -14,7 +15,7 @@ import (
 // OrderInfolist shows an order's number as a heading over its status, its
 // customer, its total, how long ago it was placed and its notes.
 func OrderInfolist(o *models.Order) *entries.Infolist {
-	var labels []schema.ValueLabel
+	var labels []i18n.ValueLabel
 	var colors []schema.ValueColor
 	for _, status := range models.OrderStatuses {
 		labels = append(labels, table.ValueLabel(status, status.Label()))
@@ -109,7 +110,7 @@ func PinAfterInfolist(o *models.Order) *entries.Infolist {
 
 // StatusInfolist shows the status as a badge in its color.
 func StatusInfolist(o *models.Order) *entries.Infolist {
-	var labels []schema.ValueLabel
+	var labels []i18n.ValueLabel
 	var colors []schema.ValueColor
 	for _, status := range models.OrderStatuses {
 		labels = append(labels, table.ValueLabel(status, status.Label()))

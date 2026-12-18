@@ -62,6 +62,14 @@ type Filter struct {
 	// Preloads is whether the list page sends a relationship's filter its
 	// first options, rather than leaving them to a search.
 	Preloads bool
+	// LoadOptions, when set, returns the options of a select filter's
+	// OptionsFunc for the request on ctx, which the list page reads on each
+	// visit, and LoadOptionsUser is the type of the user that it takes.
+	LoadOptions     func(ctx context.Context) ([]schema.SelectOption, error)
+	LoadOptionsUser reflect.Type
+	// Locales is whether the filter's options are the panel's content
+	// locales, which each request labels.
+	Locales bool
 	// Options, when set, finds the options of a relationship's filter, which
 	// the filter-options endpoint answers with as the user types.
 	Options func(ctx context.Context, query OptionsQuery) ([]schema.SelectOption, error)
@@ -379,6 +387,10 @@ type Searched struct {
 	Exact []string
 	// Related are the columns of the records that a relationship relates.
 	Related []RelatedColumn
+	// Translatable are those of Columns that hold a JSON map of content
+	// locales, whose text the search matches in the request's content locale
+	// and the driver's fallback.
+	Translatable []string
 	// Mode is how the search matches Columns, as Contains does when empty.
 	Mode schema.SearchMode
 	// Language is PostgreSQL's text search configuration of a full-text
@@ -448,6 +460,7 @@ func containsSearch(ctx context.Context, q rows.Rows, searched Searched, words [
 	if searched.Mode == schema.SearchModeTrigram {
 		contains = dialect.Trigram
 	}
+	locales := SearchedLocales(ctx)
 	for _, word := range words {
 		related, err := relatedMatches(ctx, searched, word)
 		if err != nil {
@@ -459,7 +472,14 @@ func containsSearch(ctx context.Context, q rows.Rows, searched Searched, words [
 		}
 		q = q.WhereGroup(func(group rows.Rows) rows.Rows {
 			for _, column := range searched.Columns {
-				group = group.OrWhereRaw(contains(d, column, word, !slices.Contains(searched.Exact, column)))
+				folded := !slices.Contains(searched.Exact, column)
+				if !slices.Contains(searched.Translatable, column) {
+					group = group.OrWhereRaw(contains(d, column, word, folded))
+					continue
+				}
+				for _, locale := range locales {
+					group = group.OrWhereRaw(dialect.ContainsText(d, dialect.JSONText(d, column, locale), word, folded))
+				}
 			}
 			for _, m := range related {
 				group = group.OrWhereGroup(func(either rows.Rows) rows.Rows { return m.narrow(either) })
@@ -625,6 +645,13 @@ func wordMatches(ctx context.Context, listed reflect.Type, searched Searched, wo
 	var matches []match
 	for _, name := range searched.Columns {
 		if slices.Contains(searched.FullText, name) {
+			continue
+		}
+		if slices.Contains(searched.Translatable, name) {
+			for _, locale := range SearchedLocales(ctx) {
+				clause, value := dialect.ContainsText(d, dialect.JSONText(d, searched.Table+"."+name, locale), word, !slices.Contains(searched.Exact, name))
+				matches = append(matches, match{clause: clause, args: []any{value}})
+			}
 			continue
 		}
 		field, err := ColumnOf(listed, name)

@@ -23,6 +23,29 @@ func TestAPatternMatchesTheUsersTextLiterally(t *testing.T) {
 	}
 }
 
+func TestEachEngineReadsALocalesTextOutOfAJSONColumnAsItsManualWordsIt(t *testing.T) {
+	for d, want := range map[db.Dialect]string{
+		db.Postgres: `("products"."summary" ->> 'pt-BR')`,
+		db.MySQL:    "(case when json_type(json_extract(`products`.`summary`, '$.\"pt-BR\"')) <> 'NULL' then json_unquote(json_extract(`products`.`summary`, '$.\"pt-BR\"')) end)",
+		db.SQLite:   `json_extract("products"."summary", '$."pt-BR"')`,
+	} {
+		if got := dialect.JSONText(d, "products.summary", "pt-BR"); got != want {
+			t.Errorf("%s reads %s, not %s", d, got, want)
+		}
+	}
+	text := dialect.JSONText(db.MySQL, "summary", "vi")
+	if got, want := dialect.CollateJSONText(db.MySQL, text, false), text+" collate utf8mb4_0900_ai_ci"; got != want {
+		t.Errorf("MySQL orders a translation's text as %s, not %s", got, want)
+	}
+	if got, want := dialect.Untranslated(db.SQLite, "summary", "vi"), `coalesce(trim(json_extract("summary", '$."vi"')), '') = ''`; got != want {
+		t.Errorf("a missing translation is %s, not %s", got, want)
+	}
+	clause, value := dialect.ContainsText(db.Postgres, `("summary" ->> 'vi')`, "100%", true)
+	if clause != `unaccent(("summary" ->> 'vi')) ilike unaccent(?) escape '!'` || value != "%100!%%" {
+		t.Errorf("a translation's search is %s with %v", clause, value)
+	}
+}
+
 func TestEachEngineFoldsCaseAndAccentsOrMatchesTheExactText(t *testing.T) {
 	for _, c := range []struct {
 		dialect db.Dialect

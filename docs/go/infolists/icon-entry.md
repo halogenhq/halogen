@@ -48,7 +48,7 @@ laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel'
 | [False color](#false_color) | `FalseColor` | `schema.Color` | Chooses a tone for false. |
 | [Value icons](#icons) | `Icons` | `schema.ValueIcon` pairs | Maps values to icons. |
 | [Value colors](#colors) | `Colors` | `schema.ValueColor` pairs | Maps values to colors. |
-| [Value labels](#labels) | `Labels` | `schema.ValueLabel` pairs | Names the icons. |
+| [Value labels](#labels) | `Labels` | `i18n.ValueLabel` pairs | Names the icons. |
 | [Icon without visible text](#icon_only) | `IconOnly` | None | Moves labels into tooltips. |
 | [Size](#size) | `Size` | `schema.IconSize` | Sets the icon's size. |
 | [Wrapping](#wrap) | `Wrap` | None | Wraps a list of icons. |
@@ -59,7 +59,7 @@ laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel'
 
 ### Boolean display [#boolean]
 
-`Boolean` shows true as a check in the success color and false as a cross in the danger color. Their accessible names, **Yes** and **No**, keep the meaning without relying on color:
+`Boolean` shows true as a check in the success color and false as a gray cross. Their accessible names, **Yes** and **No**, keep the meaning without relying on color:
 
 ::include[../../../go/examples/shop/docs/infolists/icon-entry/admin/products.go#infolists/icon-entry/4]{meta='title="admin/products.go"'}
 
@@ -89,7 +89,7 @@ laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel'
 
 ### False color [#false_color]
 
-`FalseColor` replaces the danger color of false, and makes the entry boolean. In a customer's addresses, every address but the primary one shows a gray cross:
+`FalseColor` sets the color of false, gray by default, and makes the entry boolean. In a customer's addresses, every address but the primary one shows a gray cross:
 
 ::include[../../../go/examples/shop/docs/infolists/icon-entry/admin/customers.go#infolists/icon-entry/7]{meta='title="admin/customers.go"'}
 
@@ -113,7 +113,7 @@ laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel'
 
 ### Value labels [#labels]
 
-`Labels` maps values to the words that name them, each pair from `table.ValueLabel`. A value without words shows its own.
+`Labels` maps values to the words that name them, each pair from `table.ValueLabel` with words or an `i18n.Label`, which each request reads in its own language. A value without words shows its own.
 
 [`IconEntry.Labels` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/entries#IconEntry.Labels)
 
