@@ -483,7 +483,7 @@ export interface Proposal {
      */
     count?: number;
     /**
-     * Whether it can't be undone.
+     * Whether it destroys or unlinks what it writes, as a delete does.
      */
     destructive?: boolean;
     /**
@@ -502,6 +502,10 @@ export interface Proposal {
      * The records that it writes, up to ten of them by title.
      */
     records: ProposalRecord[];
+    /**
+     * Whether what it writes can be put back: by the Undo that its step offers, as an undoable action's, or from the trash that a delete moves the records to. Absent for a create and a save.
+     */
+    undoable?: boolean;
 }
 /**
  * A value that an action runs with, as the model wrote it.
@@ -534,6 +538,10 @@ export interface ProposalInput {
  * via the `definition` "ProposalRecord".
  */
 export interface ProposalRecord {
+    /**
+     * The first line of what the list's card shows under its title, such as a comment's first line, when the user sees that column.
+     */
+    description?: string;
     /**
      * Its title.
      */

@@ -753,7 +753,7 @@ func (b *toolbox) deleteRecord(r *web.Request, asked deleteArguments, approved a
 		if err != nil {
 			return toolReply{}, err
 		}
-		asks := &proposal{message: message, page: page, label: label, keys: []string{key}, destructive: true, version: sent}
+		asks := &proposal{message: message, page: page, label: label, keys: []string{key}, destructive: true, undoable: e.resource.hasSoftDeletes(), version: sent}
 		// An approval deletes the record as the user saw it when asked, which a change since refuses.
 		if sent == "" && !e.resource.withoutVersionCheck {
 			held, err := e.resource.formVersion(r, record)

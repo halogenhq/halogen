@@ -298,6 +298,8 @@ pub(crate) struct Writes {
     pub(crate) records: Vec<ProposalRecord>,
     pub(crate) changes: Vec<ActivityChange>,
     pub(crate) is_destructive: bool,
+    /// Whether what it writes can be put back, by its step's Undo or from the trash. None for a create and a save.
+    pub(crate) is_undoable: Option<bool>,
     /// The record's version as the proposal found it, at which an approval writes it alone.
     pub(crate) version: Option<Value>,
     /// The values that an action runs with, under its modal's fields.
@@ -585,13 +587,17 @@ impl<U: PanelUser> Toolbox<'_, U> {
         changes: &[FieldChange],
     ) -> laravel::Result<Writes> {
         let named = &keys[..keys.len().min(PROPOSED_RECORDS)];
-        let titles = self.records(resource).titles(named, PROPOSED_RECORDS).await?;
+        let titles = self.records(resource).described_titles(named).await?;
         let values: Vec<Value> = named.iter().map(|key| key_value(key)).collect();
         let links = resource.reads().record_links(self.user, &values).await?;
         let records = titles
             .into_iter()
             .zip(links)
-            .map(|(title, url)| ProposalRecord { title, url })
+            .map(|((title, description), url)| ProposalRecord {
+                title,
+                url,
+                description,
+            })
             .collect();
         let changes = if changes.is_empty() {
             Vec::new()
@@ -606,6 +612,7 @@ impl<U: PanelUser> Toolbox<'_, U> {
             records,
             changes,
             is_destructive: false,
+            is_undoable: None,
             version: None,
             input: Vec::new(),
         })

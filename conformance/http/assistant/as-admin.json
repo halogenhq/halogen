@@ -78,7 +78,8 @@
                             "label": "Approve",
                             "records": "$any",
                             "expiresAt": "$any",
-                            "count": 40
+                            "count": 40,
+                            "undoable": true
                         }
                     },
                     {
@@ -145,7 +146,8 @@
                             "label": "Delete",
                             "records": "$any",
                             "expiresAt": "$any",
-                            "destructive": true
+                            "destructive": true,
+                            "undoable": true
                         }
                     },
                     {
@@ -240,7 +242,8 @@
                         "approvalDescriptor": {
                             "label": "Publish selected",
                             "records": "$any",
-                            "expiresAt": "$any"
+                            "expiresAt": "$any",
+                            "undoable": false
                         }
                     },
                     {

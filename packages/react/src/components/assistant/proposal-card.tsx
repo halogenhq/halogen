@@ -1,13 +1,16 @@
-import type { ActivityChange, ApprovalsWrite, ProposalInput, ToolMessagePart } from '@halogenhq/core';
+import type { ActivityChange, ApprovalsWrite, Proposal, ProposalInput, ToolMessagePart } from '@halogenhq/core';
 import { colorClass } from '@halogenhq/core';
 import { controlSurface } from '@/components/fields/control-state';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
+// The records that a card names before it counts the rest.
+const NAMED_RECORDS = 5;
+
 // The proposals of a step, which wait in the conversation, not in a modal, so that the page goes on working beside
-// them. Their words are the server's: the action, its records, each field from its old value to the proposed one, and
-// the values that an action runs with, shown as text.
+// them. Their words are the server's: the action, its records with the line that tells each apart, each field from its
+// old value to the proposed one, the values that an action runs with, shown as text, and whether it can be undone.
 export function ProposalCard({
     calls,
     onAnswer,
@@ -25,34 +28,12 @@ export function ProposalCard({
             {calls.map((call) => {
                 const proposal = call.approval?.descriptor;
                 if (!proposal) return null;
-                // The approval runs on every record that the proposal froze, so the card counts those it doesn't name.
-                const unnamed = (proposal.count ?? 0) - proposal.records.length;
                 return (
                     <div key={call.toolCallId} className="flex flex-col gap-2">
                         <p className={cn('font-medium', proposal.destructive && colorClass('danger', 'text'))}>
                             {proposal.label}
                         </p>
-                        {proposal.records.length > 0 && (
-                            // A gap between the links keeps each a 24 px target, which stacked lines of text aren't.
-                            <ul className="flex list-disc flex-col gap-2 ps-5">
-                                {proposal.records.map((record, index) => (
-                                    <li key={index}>
-                                        {record.url ? (
-                                            <a className="link-underline" href={record.url}>
-                                                {record.title}
-                                            </a>
-                                        ) : (
-                                            record.title
-                                        )}
-                                    </li>
-                                ))}
-                                {unnamed > 0 && (
-                                    <li className="text-muted-foreground">
-                                        {t('assistant.proposal.more', { count: unnamed })}
-                                    </li>
-                                )}
-                            </ul>
-                        )}
+                        <ProposalRecords proposal={proposal} />
                         {proposal.changes && proposal.changes.length > 0 && (
                             <dl className="flex flex-col gap-1">
                                 {proposal.changes.map((change) => (
@@ -66,6 +47,15 @@ export function ProposalCard({
                                     <InputValue key={input.field} input={input} />
                                 ))}
                             </dl>
+                        )}
+                        {proposal.undoable !== undefined && (
+                            <p className="text-muted-foreground">
+                                {t(
+                                    proposal.undoable
+                                        ? 'assistant.proposal.undoable'
+                                        : 'assistant.proposal.not_undoable',
+                                )}
+                            </p>
                         )}
                         {calls.length > 1 && (
                             <div className="flex gap-2">
@@ -107,6 +97,35 @@ export function ProposalCard({
                 </Button>
             </div>
         </section>
+    );
+}
+
+// A proposal's records, each with the first line that tells it apart, and how many more the approval writes.
+export function ProposalRecords({ proposal }: { proposal: Proposal }) {
+    const t = useTranslator();
+    const named = proposal.records.slice(0, NAMED_RECORDS);
+    // The approval runs on every record that the proposal froze, so the card counts those it doesn't name.
+    const unnamed = (proposal.count ?? proposal.records.length) - named.length;
+    if (named.length === 0) return null;
+    return (
+        // A gap between the links keeps each a 24 px target, which stacked lines of text aren't.
+        <ul className="flex list-disc flex-col gap-2 ps-5">
+            {named.map((record, index) => (
+                <li key={index}>
+                    {record.url ? (
+                        <a className="link-underline" href={record.url}>
+                            {record.title}
+                        </a>
+                    ) : (
+                        record.title
+                    )}
+                    {record.description && <p className="truncate text-muted-foreground">{record.description}</p>}
+                </li>
+            ))}
+            {unnamed > 0 && (
+                <li className="text-muted-foreground">{t('assistant.proposal.more', { count: unnamed })}</li>
+            )}
+        </ul>
     );
 }
 

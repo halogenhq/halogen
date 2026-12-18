@@ -58,6 +58,7 @@ pub(super) async fn call<U: PanelUser>(
         let deep_link = links::of_record(toolbox.panel, &*resource, DeleteAction::NAME, &key);
         let writes = Writes {
             is_destructive: true,
+            is_undoable: Some(resource.writes().is_some_and(|writes| writes.has_soft_deletes())),
             version,
             ..toolbox.writes(&*resource, label, vec![key], &[]).await?
         };

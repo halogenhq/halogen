@@ -402,6 +402,7 @@ impl<U: PanelUser> Calls<'_, U> {
                 count,
                 destructive: writes.is_destructive,
                 input: writes.input,
+                undoable: writes.is_undoable,
             },
         }
     }
@@ -438,7 +439,11 @@ impl<U: PanelUser> Calls<'_, U> {
                 }),
                 None => None,
             };
-            records.push(ProposalRecord { title, url });
+            records.push(ProposalRecord {
+                title,
+                url,
+                ..ProposalRecord::default()
+            });
         }
         records
     }

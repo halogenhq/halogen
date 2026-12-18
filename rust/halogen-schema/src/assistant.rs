@@ -223,13 +223,16 @@ pub struct Proposal {
     pub changes: Vec<ActivityChange>,
     /// How many records it writes, when there are more than `records` names.
     pub count: Option<u64>,
-    /// Whether it can't be undone.
+    /// Whether it destroys or unlinks what it writes, as a delete does.
     #[serde(default, skip_serializing_if = "crate::components::is_false")]
     pub destructive: bool,
     /// The values that an action runs with, in its modal's order, under its fields' labels. Empty for
     /// another write, and for an action without a modal.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub input: Vec<ProposalInput>,
+    /// Whether what it writes can be put back: by the Undo that its step offers, as an undoable
+    /// action's, or from the trash that a delete moves the records to. None for a create and a save.
+    pub undoable: Option<bool>,
 }
 
 /// A value that an action runs with, as the model wrote it.
@@ -256,6 +259,9 @@ pub struct ProposalRecord {
     pub title: String,
     /// Its page, when it has one that the user may open.
     pub url: Option<String>,
+    /// The first line of what the list's card shows under its title, such as a comment's first
+    /// line, when the user sees that column.
+    pub description: Option<String>,
 }
 
 /// What the user reads of a tool's result, by the tool: a screen for `show-screen`, suggestions for

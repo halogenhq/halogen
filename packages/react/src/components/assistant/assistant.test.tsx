@@ -194,6 +194,34 @@ describe('a proposal', () => {
         render(<ProposalCard calls={[call]} onAnswer={vi.fn()} />);
         const items = screen.getAllByRole('listitem').map((item) => item.textContent);
         expect(items).toEqual(['First pending comment', 'and 39 more records']);
+        // A save says nothing of an undo, which another save gives.
+        expect(screen.queryByText('You can undo this.')).toBeNull();
+        expect(screen.queryByText("This can't be undone.")).toBeNull();
+    });
+
+    it('names five records with the line that tells each apart, counts the rest, and says whether it can be undone', () => {
+        const call = proposal('a5', 'First pending comment');
+        call.approval!.descriptor = {
+            label: 'Approve',
+            expiresAt: '2026-12-17T09:00:00Z',
+            records: Array.from({ length: 7 }, (_, index) => ({
+                title: `Comment by Thu Ha Nguyen ${index + 1}`,
+                description: `Line ${index + 1} of the comment`,
+            })),
+            count: 12,
+            undoable: true,
+        };
+        render(<ProposalCard calls={[call]} onAnswer={vi.fn()} />);
+        const items = screen.getAllByRole('listitem').map((item) => item.textContent);
+        expect(items).toHaveLength(6);
+        expect(items[0]).toBe('Comment by Thu Ha Nguyen 1Line 1 of the comment');
+        expect(items[5]).toBe('and 7 more records');
+        expect(screen.getByText('You can undo this.')).toBeTruthy();
+        cleanup();
+
+        call.approval!.descriptor = { ...call.approval!.descriptor, undoable: false };
+        render(<ProposalCard calls={[call]} onAnswer={vi.fn()} />);
+        expect(screen.getByText("This can't be undone.")).toBeTruthy();
     });
 });
 

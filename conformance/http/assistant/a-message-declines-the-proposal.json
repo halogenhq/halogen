@@ -82,7 +82,8 @@
                             "label": "Approve",
                             "records": "$any",
                             "expiresAt": "$any",
-                            "count": 40
+                            "count": 40,
+                            "undoable": true
                         }
                     },
                     {

@@ -1123,6 +1123,8 @@
     "assistant.proposal.change": ":old → :new",
     "assistant.proposal.masked": ":new, thay cho một giá trị được giữ kín",
     "assistant.proposal.more.other": "và :count bản ghi khác",
+    "assistant.proposal.undoable": "Bạn có thể hoàn tác việc này.",
+    "assistant.proposal.not_undoable": "Việc này không thể hoàn tác.",
     "assistant.calls.describe_resources": "Tra cứu các tài nguyên của bảng quản trị",
     "assistant.calls.list_records": "Liệt kê :resource",
     "assistant.calls.get_record": "Đọc một bản ghi của :resource",

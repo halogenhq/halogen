@@ -55,9 +55,10 @@ It has three tools of its own. `get-shared-context` reads what the user shared, 
 
 A create, an update, a delete or an action never runs when the model asks. The answer waits for the user with a card, with **Approve** and **Decline**, or **Approve all** and **Decline all** for several. The card shows:
 
-- the action's label and the records that it writes, by title;
+- the action's label and up to five of the records that it writes, with the count of the rest, each by its title and the first line of the list's `CardDescription()` column, such as a comment's first line, when the user sees that column;
 - each change of a create or an update, from its old value to its new one;
-- the values that an action runs with, under its modal's labels and in its modal's order.
+- the values that an action runs with, under its modal's labels and in its modal's order;
+- for an action or a delete, whether it can be undone: an `Undoable` action and a delete that the trash keeps can, any other can't.
 
 A secret field, such as a password input, shows the value that the write puts in it, and never the one that it replaces.
 

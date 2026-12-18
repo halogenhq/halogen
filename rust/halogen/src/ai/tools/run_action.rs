@@ -155,8 +155,12 @@ async fn resource_action<U: PanelUser>(
         let titles = records.titles(&keys, NAMED_RECORDS).await?;
         let message = message(toolbox.panel, &*resource, &action, &keys, &titles);
         let deep_link = links::of_run(toolbox.panel, &*resource, &action, &run, &keys);
+        // A delete that the trash keeps offers to restore what it deleted.
+        let trashes = action.name == schema::BuiltinActionName::Delete.as_str()
+            && resource.writes().is_some_and(|writes| writes.has_soft_deletes());
         let writes = Writes {
             is_destructive: action.is_destructive,
+            is_undoable: Some(action.is_undoable || trashes),
             input: shown,
             ..toolbox.writes(&*resource, action.label.clone(), keys, &[]).await?
         };
@@ -315,6 +319,7 @@ async fn panel_action<U: PanelUser>(
             writes: Writes {
                 label: action.label.clone(),
                 is_destructive: action.is_destructive,
+                is_undoable: Some(false),
                 input: proposed_input(&action.fields, &arguments.input),
                 ..Writes::default()
             },
@@ -582,6 +587,7 @@ mod tests {
             label: "Publish".into(),
             target,
             is_destructive: false,
+            is_undoable: false,
             requires_confirmation: true,
             requires_password_confirmation: false,
             requires_version,

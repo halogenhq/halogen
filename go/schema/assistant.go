@@ -213,7 +213,7 @@ type Proposal struct {
 	Changes []ActivityChange `json:"changes,omitzero"`
 	// Count is how many records it writes, when there are more than `records` names.
 	Count *int64 `json:"count,omitzero"`
-	// Destructive is whether it can't be undone.
+	// Destructive is whether it destroys or unlinks what it writes, as a delete does.
 	Destructive bool `json:"destructive,omitzero"`
 	// ExpiresAt is when it lapses, in RFC 3339.
 	ExpiresAt string `json:"expiresAt"`
@@ -224,6 +224,10 @@ type Proposal struct {
 	Label string `json:"label"`
 	// Records is the records that it writes, up to ten of them by title.
 	Records []ProposalRecord `json:"records"`
+	// Undoable is whether what it writes can be put back: by the Undo that its step offers, as an
+	// undoable action's, or from the trash that a delete moves the records to. Absent for a create
+	// and a save.
+	Undoable *bool `json:"undoable,omitzero"`
 }
 
 // ProposalInput is a value that an action runs with, as the model wrote it.
@@ -240,6 +244,9 @@ type ProposalInput struct {
 
 // ProposalRecord is a record that a proposal writes.
 type ProposalRecord struct {
+	// Description is the first line of what the list's card shows under its title, such as a
+	// comment's first line, when the user sees that column.
+	Description *string `json:"description,omitzero"`
 	// Title is its title.
 	Title string `json:"title"`
 	// URL is its page, when it has one that the user may open.

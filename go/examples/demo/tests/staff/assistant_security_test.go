@@ -272,6 +272,39 @@ func TestAnApprovalRunsOnTheRecordsThatItsSelectionMatchedWhenProposed(t *testin
 	}
 }
 
+func TestAnApprovalsCardQuotesEachCommentsFirstLineAndSaysThatItCanBeUndone(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	moderator := tests.Staff(t, ctx, models.RoleModerator)
+	posts, err := db.Table("posts").WhereEq("publication_id", tests.Forge(t, ctx).ID).Pluck[int64](ctx, "id")
+	if err != nil || len(posts) == 0 {
+		t.Fatalf("The Forge has no posts: %v", err)
+	}
+	comment := models.Comment{PostID: posts[0], AuthorName: "Thu Ha Nguyen", AuthorEmail: "thu.ha@readers.test", Body: "Great read.\n\nThe second paragraph.", Status: models.CommentStatusPending}
+	if err := model.Create(ctx, &comment); err != nil {
+		t.Fatal(err)
+	}
+	halogentest.FakeAssistant(t, client).Script(
+		halogentest.CallReply("run-action", map[string]any{"resource": "comments", "action": "approve-selected", "keys": []int64{comment.ID}}),
+	)
+
+	asked := halogentest.NewAssistant(t, client, forgeAssistant, moderator).Send("Approve that comment").
+		AssertStatus(schema.MessageStatusAwaitingApproval)
+
+	for _, part := range asked.Message.Parts {
+		if part.Tool == nil || part.Tool.Approval == nil || part.Tool.Approval.Descriptor == nil {
+			continue
+		}
+		proposal := part.Tool.Approval.Descriptor
+		if len(proposal.Records) != 1 || proposal.Records[0].Description == nil || *proposal.Records[0].Description != "Great read." {
+			t.Errorf("the card names %+v", proposal.Records)
+		}
+		if proposal.Undoable == nil || !*proposal.Undoable {
+			t.Error("the card doesn't say that the approval can be undone")
+		}
+	}
+}
+
 func TestAProposalLeavesOutTheRecordsThatTheActionDoesntTake(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
