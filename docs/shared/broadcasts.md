@@ -21,12 +21,13 @@ The names below leave out the `private-` prefix that the transport adds to a pri
 | `halogen.{panel}.{resource}.{key}` | `RecordsChanged` for the record, and `DiscussionChanged` for its discussion |
 | `halogen.{panel}.{page}` | `DiscussionChanged` for a page's discussion |
 | `presence-halogen.{panel}.{resource}.{key}` | The users who have the record open, and the field each one is in |
+| `halogen-navigation.{panel}` | `halogen.navigation-badges` for the navigation's badges |
 | `halogen-user.{key}` | The user's notifications and the progress of their queued runs |
 | `halogen-collaboration.{panel}.{resource}.{key}.{field}` | The updates of a collaborative field's document |
 
 `{panel}` is the panel's path without its slashes, or `root` for `/`. A panel with a domain puts the domain and `;` before it, and a tenant's page adds `.{tenant}` after it. `{resource}` is the resource's slug, with a cluster's `/` written `;`. `{key}` is a record's primary key, and a record whose key holds a dot has no channel of its own.
 
-The shared `panel.broadcasting` object holds `key`, `wsHost`, `wsPort`, `forceTls` and `authEndpoint`. `key` is the Reverb application's public key, never its secret. `authEndpoint` is `{panel}/broadcasting/auth`, or `{panel}/{tenant}/broadcasting/auth` on a tenant's page, which authorizes each private channel under the panel's access, the tenant's membership and the record's policy.
+The shared `panel.broadcasting` object holds `key`, `wsHost`, `wsPort`, `forceTls` and `authEndpoint`. `key` is the Reverb application's public key, never its secret. `authEndpoint` is `{panel}/broadcasting/auth`, or `{panel}/{tenant}/broadcasting/auth` on a tenant's page. It authorizes each private channel under the panel's access, the tenant's membership and the record's policy. The navigation channel needs the panel's access and the tenant's membership alone.
 
 ## Events
 
@@ -34,6 +35,7 @@ The shared `panel.broadcasting` object holds `key`, `wsHost`, `wsPort`, `forceTl
 |---|---|---|
 | `RecordsChanged` | `panel`, `tenant`, `resource`, `keys`, `actor`, `deleted` | Reloads the props that show those records, under the viewer's policy |
 | `DiscussionChanged` | `message`, the message's ID | Reloads the discussion |
+| `halogen.navigation-badges` | An empty object | Reloads the navigation's badges, which the server counts under the viewer's access |
 | `halogen.notification` | A `Notification` | Shows the user's notification |
 | `halogen.queued-run` | `id`, the run's batch | Reloads the run's progress |
 | `halogen.collaboration` | `update`, a string or `null` | Applies the update, or fetches the state that it lacks |
@@ -56,6 +58,10 @@ Each of the six `RecordsChanged` properties is required. `tenant` is `null` outs
 A single write sends its event as it commits, with one key. A bulk action, an import's chunk and a reorder send theirs as the run ends: one event for up to 100 records, each record once. An event holds fewer records where long keys would take the request past the 10,000 bytes that Reverb accepts by default. Deleted records go in an event of their own. An event of several records goes to the resource's channel once and to the channel of each record that it names.
 
 A list counts each changed key once. A list that refreshes itself reloads on the first event, then at most once every two seconds while more arrive.
+
+### Navigation badges
+
+A write of a resource that has a navigation badge also sends `halogen.navigation-badges` to the panel's navigation channel: once for a single write, and once for a whole run. Its payload is `{}`, since anyone whom the panel admits may follow the channel. Every badge of the sidebar reloads on that one channel, so a page needs one authorization however many badges it shows, and the badges reload at most once every two seconds.
 
 ### Your application's events [#application-events]
 

@@ -19,7 +19,9 @@ Call `Broadcasting` on every panel that needs it:
 
 ::include[../../../go/examples/shop/docs/realtime/set-up/admin/panel.go#realtime/set-up/1]{meta='title="admin/panel.go"'}
 
-Once a write of the panel commits, the panel broadcasts a `halogen.RecordsChanged` that names its panel, tenant, resource, writer, the primary keys and whether the records were deleted. A bulk action, an import or a reorder sends one event for up to 100 records. Each recipient reloads them through its own access rules. A change made outside the panel reaches its pages through an [event of your own](live-data.md#follow-your-own-event) or polling.
+Once a write of the panel commits, the panel broadcasts a `halogen.RecordsChanged` that names its panel, tenant, resource, writer, the primary keys and whether the records were deleted. A bulk action, an import or a reorder sends one event for up to 100 records. Each recipient reloads them through its own access rules.
+
+A write of a resource that has a navigation badge also sends `halogen.navigation-badges` to the panel's navigation channel, once for a whole run. The event carries nothing. Every badge in the sidebar follows that one channel, so a page asks for one authorization however many badges it shows, and each browser counts its badges again under its own user's access. A change made outside the panel reaches its pages through an [event of your own](live-data.md#follow-your-own-event) or polling.
 
 ## Connect to Reverb
 
@@ -47,7 +49,7 @@ A `log` or `discard` connection, or a Reverb connection without a key, gives the
 
 ## Run a queue worker
 
-A record's broadcast waits on the queue, so run a [queue worker](https://laravel.com/go/docs/0.x/queues#running-the-worker) as well as Reverb. A broadcast that can't be queued is reported, and a job that can't reach Reverb fails in the worker; neither undoes the committed write. [Run realtime in production](../deployment/realtime.md) covers the processes a deploy runs.
+A record's broadcast waits on the queue, so run a [queue worker](https://laravel.com/go/docs/0.x/queues#running-the-worker) as well as Reverb. A broadcast that can't be queued is reported, and a job that can't reach Reverb fails in the worker. Neither undoes the committed write. [Run realtime in production](../deployment/realtime.md) covers the processes a deploy runs.
 
 ## Know the channels
 
@@ -56,6 +58,7 @@ A record's broadcast waits on the queue, so run a [queue worker](https://laravel
 | `halogen.{panel}.{resource}` | The resource policy's `ViewAny` |
 | `halogen.{panel}.{resource}.{key}` | The record's `View`, or else its `Update`, within the user's scope |
 | `presence-halogen.{panel}.{resource}.{key}` | The record channel's access |
+| `halogen-navigation.{panel}` | The panel's admission |
 | `halogen-user.{key}` | The matching user |
 | A channel that a list follows (`LiveOnChannel`) | The `ViewAny` of a resource whose list follows it |
 
@@ -63,9 +66,11 @@ The table leaves out the transport's `private-` prefix. The panel authorizes the
 
 `{panel}` is the panel's path without its outer slashes, with each inner slash written `;`, and `root` for a panel at `/`. `{resource}` writes the `/` of a resource's path as `;` too. A cluster's resource is `store;settings`, and a nested resource joins its parent's slug, the parent record's route key and its own slug, as `orders;1042;items`, whose channels the panel authorizes to a user who may view that order. [Broadcasts](../../shared/broadcasts.md) defines the wire names and data.
 
+Anyone whom the panel admits may follow the navigation channel. A staff member who can't list orders therefore learns that some resource with a badge changed at that moment, though never which resource, which record or who wrote it. Each such write makes every open page of the panel reload its badges, at most once every two seconds, and only the counts that the user may see come back.
+
 ## Broadcast under tenants
 
-A tenant's channels hold the tenant's URL segment after the panel's, as `halogen.admin.acme.orders`. The panel authorizes them at `POST {path}/{tenant}/broadcasting/auth`, once it has checked that the user belongs to the tenant, and refuses another tenant's channels there. The endpoint outside the tenant authorizes the user's notification channel alone.
+A tenant's channels hold the tenant's URL segment after the panel's, as `halogen.admin.acme.orders` and `halogen-navigation.admin.acme`. The panel authorizes them at `POST {path}/{tenant}/broadcasting/auth`, once it has checked that the user belongs to the tenant, and refuses another tenant's channels there. The endpoint outside the tenant authorizes the user's notification channel alone.
 
 ## Send a notification to open tabs
 

@@ -87,7 +87,7 @@ Define `navigation_badge` on `OrderResource`. The async method takes `&User` and
 
 ::include[../../../rust/examples/shop/docs/realtime/src/live_data.rs#realtime/live-data/7]{meta='title="src/admin/resources/orders.rs"'}
 
-An unscoped count could reveal orders the viewer can't read. The badge follows the resource channel and the list's application events.
+An unscoped count could reveal orders the viewer can't read. Every write of a resource that has a badge tells the panel's navigation channel, and the sidebar's badges reload together on it and on the events that their resources' lists follow. A page authorizes that channel once, however many badges it shows, and each reload counts every badge again under the viewer's access, at most once every two seconds. [Know the channels](set-up.md#know-the-channels) says what that channel tells someone who can't list orders.
 
 Sub-navigation badges load after the page opens. A [nested resource](../resources/nested-resources.md) follows changes under the current parent. In a [cluster](../panels/clusters.md), each member's badge follows its resource for viewers with `view_any`.
 
