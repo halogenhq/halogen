@@ -125,7 +125,7 @@ func TestACreateOptionFormWithBindsItsOwnFormOverTheRelatedModel(t *testing.T) {
 }
 
 func TestAListOfChoicesTakesNoChoice(t *testing.T) {
-	options := []schema.SelectOption{form.Option("email", "Email"), form.Option("sms", "SMS")}
+	options := []form.SelectOption{form.Option("email", "Email"), form.Option("sms", "SMS")}
 	for name, build := range map[string]func(i *issue) form.Component{
 		"a multiple select": func(i *issue) form.Component { return form.NewSelect(&i.Channels).Multiple().Options(options...) },
 		"a checkbox list":   func(i *issue) form.Component { return form.NewCheckboxList(&i.Channels).Options(options...) },
@@ -152,7 +152,7 @@ func TestAListOfChoicesTakesNoChoice(t *testing.T) {
 	}
 }
 
-var zones = []schema.SelectOption{form.Option("Asia/Ho_Chi_Minh", "Ho Chi Minh City"), form.Option("Europe/Berlin", "Berlin")}
+var zones = []schema.SelectOption{{Value: "Asia/Ho_Chi_Minh", Label: "Ho Chi Minh City"}, {Value: "Europe/Berlin", Label: "Berlin"}}
 
 func searchZones(_ context.Context, search string) ([]schema.SelectOption, error) {
 	var found []schema.SelectOption
@@ -222,7 +222,7 @@ func TestADependentSelectOffersNothingWhileAParentHasNoValue(t *testing.T) {
 			form.NewTextInput(&s.Title),
 			form.NewSelect(&s.Status).OptionsFunc(func(context.Context, []string) ([]schema.SelectOption, error) {
 				called = true
-				return []schema.SelectOption{form.Option("draft", "Draft")}, nil
+				return []schema.SelectOption{{Value: "draft", Label: "Draft"}}, nil
 			}, &s.Title),
 		)
 	})

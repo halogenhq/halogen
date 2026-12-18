@@ -1384,7 +1384,7 @@ impl Grouped for Option<bool> {
 fn options_as_json<T: HasOptions + Serialize>() -> Vec<(Value, String)> {
     T::options()
         .into_iter()
-        .map(|(value, label)| (serde_json::to_value(value).unwrap_or(Value::Null), label))
+        .map(|(value, label)| (serde_json::to_value(value).unwrap_or(Value::Null), label.text()))
         .collect()
 }
 
@@ -1553,12 +1553,12 @@ mod tests {
     }
 
     impl crate::HasLabel for Design {
-        fn label(&self) -> String {
+        fn label(&self) -> Label {
             match self {
                 Self::Classic => "Classic",
                 Self::Birthday => "Birthday",
             }
-            .to_owned()
+            .into()
         }
     }
 

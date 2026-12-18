@@ -1,7 +1,8 @@
 # The Forge, built on the demo workflow's Ubuntu 26.04 runner and copied in as is, since the binary needs the C library it
-# was linked against. The scheduler reads its cron timezones from the system's tz database, which the base image leaves out.
+# was linked against. The scheduler reads its cron timezones from the system's tz database, which the base image leaves out,
+# and the Backup plugin dumps the SQLite database with sqlite3.
 FROM --platform=linux/amd64 public.ecr.aws/docker/library/ubuntu:26.04
-RUN apt-get update && apt-get install -y --no-install-recommends tzdata && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends sqlite3 tzdata && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY app/ /app/
 ENV APP_NAME="The Forge" \

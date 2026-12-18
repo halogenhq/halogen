@@ -6,6 +6,7 @@ import (
 
 	"go.laravel.com/model"
 
+	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/widgets"
 
@@ -90,7 +91,7 @@ func (AudienceGrowth) Content(ctx context.Context, c *widgets.Context[models.Use
 // SubscribersByStatus is above the subscribers list: the readers at each
 // place of the double opt-in, labelled as the list's statuses are.
 type SubscribersByStatus struct {
-	Statuses []schema.SelectOption
+	Statuses []form.SelectOption
 }
 
 // Heading titles the pie above the subscribers list.
@@ -101,8 +102,12 @@ func (SubscribersByStatus) Heading(*widgets.Context[models.User, struct{}]) stri
 // Content counts the readers of each status in one query, with 0 for a status
 // that no reader has, so that it still shows in the legend.
 func (w SubscribersByStatus) Content(ctx context.Context, c *widgets.Context[models.User, struct{}]) (*widgets.Chart, error) {
+	statuses := make([]schema.SelectOption, len(w.Statuses))
+	for i, status := range w.Statuses {
+		statuses[i] = schema.SelectOption{Value: status.Value, Label: status.Label.Message(ctx)}
+	}
 	groups, err := widgets.NewValuesPartition(c.Scope(model.Query[models.Subscriber]()), func(s *models.Subscriber) *models.SubscriberStatus { return &s.Status }).
-		Options(w.Statuses...).
+		Options(statuses...).
 		Count(ctx)
 	if err != nil {
 		return nil, err

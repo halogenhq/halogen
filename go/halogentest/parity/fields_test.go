@@ -102,8 +102,8 @@ func selectField(t testing.TB) []conformance.Parts {
 		{Form: new(formOf(t, func(p *story) *form.Form {
 			return form.New(form.NewSelect(&p.Category).
 				OptionGroups(
-					form.OptionGroup("Engineering", form.Option("rust", "Rust"), form.Option("web", "Web")),
-					form.OptionGroup("Community", form.Option("events", "Events"), form.Option("jobs", "Jobs")),
+					form.NewOptionGroup("Engineering", form.Option("rust", "Rust"), form.Option("web", "Web")),
+					form.NewOptionGroup("Community", form.Option("events", "Events"), form.Option("jobs", "Jobs")),
 				).
 				DisabledOptionsFunc(func(category string) bool { return category == "jobs" }))
 		}))},
@@ -117,7 +117,7 @@ func selectField(t testing.TB) []conformance.Parts {
 			return form.New(
 				form.NewSelect(&p.Status).Options(form.Option("draft", "Draft"), form.Option("published", "Published")),
 				form.NewSelect(&p.Category).OptionsFunc(func(context.Context, []string) ([]schema.SelectOption, error) {
-					return []schema.SelectOption{form.Option("rust", "Rust")}, nil
+					return []schema.SelectOption{{Value: "rust", Label: "Rust"}}, nil
 				}, &p.Status),
 			)
 		}))},
@@ -166,12 +166,12 @@ func selectSearchResults(t testing.TB) []conformance.Parts {
 		{Form: new(formOf(t, func(p *story) *form.Form {
 			return form.New(form.NewSelect(&p.Category).
 				SearchResultsFunc(func(_ context.Context, search string) ([]schema.SelectOption, error) {
-					return []schema.SelectOption{form.Option(search, search)}, nil
+					return []schema.SelectOption{{Value: search, Label: search}}, nil
 				}).
 				OptionLabelsFunc(func(_ context.Context, values []string) ([]schema.SelectOption, error) {
 					var labelled []schema.SelectOption
 					for _, value := range values {
-						labelled = append(labelled, form.Option(value, value))
+						labelled = append(labelled, schema.SelectOption{Value: value, Label: value})
 					}
 					return labelled, nil
 				}))

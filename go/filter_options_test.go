@@ -47,9 +47,9 @@ func TestASelectFiltersOptionsComeFromItsFunctionOnEachVisit(t *testing.T) {
 			return table.New(table.NewTextColumn(&c.Name)).Filters(table.NewSelectFilter(&c.Note).
 				OptionsFunc(func(_ context.Context, user *staffer) ([]schema.SelectOption, error) {
 					reads++
-					options := []schema.SelectOption{form.Option("Old Quarter", "Old Quarter")}
+					options := []schema.SelectOption{{Value: "Old Quarter", Label: "Old Quarter"}}
 					if user.ID == 1 {
-						options = append(options, form.Option("Citadel", "Citadel"))
+						options = append(options, schema.SelectOption{Value: "Citadel", Label: "Citadel"})
 					}
 					return options, nil
 				}))

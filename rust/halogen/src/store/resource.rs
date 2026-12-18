@@ -323,6 +323,7 @@ impl<R: StoreResource> StoreParts<R> {
                 || !self.toolbar_actions.to_schema().is_empty(),
         };
         problems.extend(store_problems::<R::User, R::Store>(name, uses, &self.declaration.table));
+        problems.extend(self.declaration.table.callback_problems::<R::User>(name));
         if self.declaration.form.fields().next().is_none() {
             for (page, has, opt_out) in [
                 ("a Create page", pages.create, "without_create_page"),
@@ -1190,6 +1191,24 @@ impl<R: StoreResource> ResourceSchema<R::User> for R {
             table,
             ..parts.settings()
         }
+    }
+
+    fn loads_filter_options(&self) -> bool {
+        self.parts().table().loads_filter_options()
+    }
+
+    /// A store's table has no relationship filter, so it offers what each select filter's `options_with` gives
+    /// `user` alone.
+    fn offer_related<'a>(
+        &'a self,
+        user: Option<&'a R::User>,
+        related: &'a [(&'a str, &'a dyn Resource<R::User>)],
+        table: &'a mut schema::Table,
+    ) -> BoxFuture<'a, ()> {
+        if !self.parts().table().loads_filter_options() {
+            return Box::pin(async { Ok(()) });
+        }
+        crate::resource::engine::options::offer_related(self.parts().table(), &[], user, related, table)
     }
 
     fn form_access<'a>(&'a self, user: &'a R::User) -> BoxFuture<'a, Arc<FieldAccess>> {

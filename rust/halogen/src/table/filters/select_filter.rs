@@ -9,7 +9,7 @@ use serde_json::{Map, Value, json};
 
 use crate::form::json_schema::{self, array_of, one_of};
 use crate::form::{FormValue, OPTIONS_LIMIT, relation_name};
-use crate::i18n::Label;
+use crate::i18n::{CatalogLabels, Label};
 use crate::model_column::{HasQuery, HasRelation, Marker, ModelColumn, Searchable};
 use crate::options::{EnumColumn, enum_options};
 use crate::resource::engine::viewer::ErasedUser;
@@ -54,6 +54,7 @@ struct SelectFilterSpec {
     decode: fn(&str) -> Option<Value>,
     value_json_schema: fn() -> Schema,
     options: Vec<String>,
+    option_labels: CatalogLabels<String>,
     relationship: Option<RecordOptions>,
     loader: Option<OptionsLoader>,
     search: Option<Arc<SearchFn>>,
@@ -302,6 +303,7 @@ impl<M, V, R> SelectFilter<M, V, R> {
                 decode,
                 value_json_schema,
                 options: Vec::new(),
+                option_labels: CatalogLabels::default(),
                 relationship: None,
                 loader: None,
                 search: None,
@@ -312,8 +314,9 @@ impl<M, V, R> SelectFilter<M, V, R> {
     }
 
     /// Sets the choices, as `(value, label)` pairs in the order they are shown, each value one of
-    /// the column's, such as `[(Stage::Draft, "Draft")]` or `[(1, "Low"), (2, "High")]`. Only these
-    /// values filter the table then; any other value is ignored.
+    /// the column's, such as `[(Stage::Draft, "Draft")]` or `[(1, "Low"), (2, "High")]`. A label is
+    /// words or a catalog's key, which reads in the request's locale. Only these values filter the
+    /// table then; any other value is ignored.
     ///
     /// # Panics
     ///
@@ -321,7 +324,7 @@ impl<M, V, R> SelectFilter<M, V, R> {
     /// [`search_results_with`](SelectFilter::search_results_with) finds the options, so that the panel
     /// fails to boot.
     #[track_caller]
-    pub fn options<O: Serialize, L: Into<String>>(mut self, options: impl IntoIterator<Item = (O, L)>) -> Self {
+    pub fn options<O: Serialize, L: Into<Label>>(mut self, options: impl IntoIterator<Item = (O, L)>) -> Self {
         let name = self.spec.filter.name();
         assert!(
             self.spec.loader.is_none(),
@@ -333,6 +336,7 @@ impl<M, V, R> SelectFilter<M, V, R> {
         );
         let mut labels = Map::new();
         self.spec.options.clear();
+        self.spec.option_labels = CatalogLabels::default();
         for (value, label) in options {
             let value = serde_json::to_value(value)
                 .ok()
@@ -343,7 +347,8 @@ impl<M, V, R> SelectFilter<M, V, R> {
                 (self.spec.decode)(&value).is_some(),
                 "the option `{value}` of the `{name}` filter isn't a value of its column"
             );
-            labels.insert(value.clone(), Value::String(label.into()));
+            let label = self.spec.option_labels.add(value.clone(), label.into());
+            labels.insert(value.clone(), Value::String(label));
             self.spec.options.push(value);
         }
         self.spec.schema.options = Some(labels);
@@ -518,13 +523,16 @@ filter!(SelectFilter<M, V, R>);
 
 impl FilterSpec for SelectFilterSpec {
     fn to_schema(&self) -> schema::Filter {
-        schema::SelectFilter {
+        let mut schema = schema::SelectFilter {
             filter: self.filter.base(),
             placeholder: self.placeholder.as_ref().map(Label::text),
             empty_option_label: self.empty_option_label.as_ref().map(Label::text),
             ..self.schema.clone()
+        };
+        if let Some(options) = &mut schema.options {
+            self.option_labels.relabel_map(options);
         }
-        .into()
+        schema.into()
     }
 
     fn filter(&self) -> &Filter {

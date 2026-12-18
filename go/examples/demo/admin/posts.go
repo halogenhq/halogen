@@ -858,7 +858,7 @@ func subcategories(ctx context.Context, parents []string) ([]schema.SelectOption
 		return nil, err
 	}
 	for _, child := range children {
-		options = append(options, form.Option(strconv.FormatInt(child.ID, 10), child.Name))
+		options = append(options, schema.SelectOption{Value: strconv.FormatInt(child.ID, 10), Label: child.Name})
 	}
 
 	return options, nil

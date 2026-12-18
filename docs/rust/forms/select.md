@@ -112,7 +112,7 @@ A source that gives no option boots, such as a query of the meetups to come that
 
 ### Grouped choices [#option_groups]
 
-`option_groups` takes `(heading, options)` pairs, each group's options as `options` takes them, and adds the groups after those of an earlier call. The customer's countries sit under **North America** and **Europe**. A value is one option across the groups, and options without a group come first.
+`option_groups` takes `(heading, options)` pairs, each group's options as `options` takes them, and adds the groups after those of an earlier call. A heading, like an option's label, is words or a [catalog's key](../panels/languages.md#label-your-own-fields-from-a-catalog), which reads in the request's locale. The customer's countries sit under **North America** and **Europe**. A value is one option across the groups, and options without a group come first.
 
 ::include[../../../rust/examples/shop/docs/forms-fields/src/select.rs#forms/select/5]{meta='title="src/admin/resources/customers.rs"'}
 

@@ -99,10 +99,10 @@ func (f *QuerySelectFilter) OptionLabelsFunc(labels func(ctx context.Context, va
 	return f
 }
 
-// Options sets the options, in the order the filter shows them.
-func (f *QuerySelectFilter) Options(options ...schema.SelectOption) *QuerySelectFilter {
-	f.shown.Options = slices.Clone(options)
-	f.optionKeys = nil
+// Options sets the options, in the order the filter shows them, as
+// form.Option("draft", "Draft") gives each.
+func (f *QuerySelectFilter) Options(options ...form.SelectOption) *QuerySelectFilter {
+	f.shown.Options, f.optionKeys = shownOptions(options)
 
 	return f
 }
@@ -110,16 +110,7 @@ func (f *QuerySelectFilter) Options(options ...schema.SelectOption) *QuerySelect
 // EnumOptions offers values, such as each constant of an enum type,
 // labelled by their Label method, as a SelectFilter's EnumOptions does.
 func (f *QuerySelectFilter) EnumOptions[E form.Labeled[T], T i18n.Words](values ...E) *QuerySelectFilter {
-	options := make([]schema.SelectOption, len(values))
-	var keys messages.Labels
-	for i, value := range values {
-		text := fmt.Sprint(value)
-		options[i] = form.Option(text, keys.Add(text, i18n.LabelOf(value.Label())))
-	}
-	f.Options(options...)
-	f.optionKeys = keys
-
-	return f
+	return f.Options(enumOptions[E, T](values)...)
 }
 
 func (f *QuerySelectFilter) adjustment() bind.TableAdjustment {

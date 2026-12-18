@@ -7,7 +7,6 @@ import (
 
 	"go.laravel.com/model"
 
-	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/schema"
 
 	"shop/models"
@@ -24,7 +23,7 @@ func Subcategories(ctx context.Context, parents []string) ([]schema.SelectOption
 	}
 	options := make([]schema.SelectOption, len(categories))
 	for i, category := range categories {
-		options[i] = form.Option(strconv.FormatInt(category.ID, 10), category.Name)
+		options[i] = schema.SelectOption{Value: strconv.FormatInt(category.ID, 10), Label: category.Name}
 	}
 
 	return options, nil

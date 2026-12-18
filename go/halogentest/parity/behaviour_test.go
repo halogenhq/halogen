@@ -101,7 +101,7 @@ func selectParents(t testing.TB) []conformance.Parts {
 				form.NewSelect(&p.Status).Options(form.Option("draft", "Draft"), form.Option("published", "Published")),
 				form.NewTextInput(&p.ReadingTime),
 				form.NewSelect(&p.Category).OptionsFunc(func(context.Context, []string) ([]schema.SelectOption, error) {
-					return []schema.SelectOption{form.Option("rust", "Rust")}, nil
+					return []schema.SelectOption{{Value: "rust", Label: "Rust"}}, nil
 				}, &p.Status, &p.ReadingTime),
 			)
 		}))},

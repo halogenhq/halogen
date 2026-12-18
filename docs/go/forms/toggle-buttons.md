@@ -28,7 +28,7 @@ The products resource ends its form with the product's status as joined buttons,
 
 | Option | Method | Takes | Does |
 |---|---|---|---|
-| [Declared choices](#options-1) | [`Options`](https://pkg.go.dev/halogenhq.dev/halogen/form#ToggleButtons.Options), [`EnumOptions`](https://pkg.go.dev/halogenhq.dev/halogen/form#ToggleButtons.EnumOptions) | `...schema.SelectOption`, or `...E` | Sets the choices, in order. |
+| [Declared choices](#options-1) | [`Options`](https://pkg.go.dev/halogenhq.dev/halogen/form#ToggleButtons.Options), [`EnumOptions`](https://pkg.go.dev/halogenhq.dev/halogen/form#ToggleButtons.EnumOptions) | `...form.SelectOption`, or `...E` | Sets the choices, in order. |
 | [Boolean choices](#boolean) | [`Boolean`](https://pkg.go.dev/halogenhq.dev/halogen/form#ToggleButtons.Boolean) | Nothing | Offers Yes and No. |
 | [Initial value](#default) | [`Default`](https://pkg.go.dev/halogenhq.dev/halogen/form#ToggleButtons.Default) | A value of the column | Starts a create on a choice. |
 | [Initial value from the user](#default_with) | [`DefaultFunc`](https://pkg.go.dev/halogenhq.dev/halogen/form#ToggleButtons.DefaultFunc) | `func(ctx context.Context) (V, error)` | Starts a create on the request's choice. |
@@ -52,7 +52,7 @@ Each value fits the column's type, or its items' type on a list column, and each
 
 ### Declared choices [#options-1]
 
-`Options` takes `form.Option(value, label)` pairs, and `EnumOptions` values of a type that implements `form.Labeled`, labelled by their `Label` method, here one button per order status, in order. A repeated value and a value that the column can't hold each stop the boot.
+`Options` takes `form.Option(value, label)` pairs, whose label is words or a catalog's label, and `EnumOptions` values of a type that implements `form.Labeled`, labelled by their `Label` method, here one button per order status, in order. A repeated value and a value that the column can't hold each stop the boot.
 
 ::include[../../../go/examples/shop/docs/forms/toggle-buttons/admin/products.go#forms/toggle-buttons/3]{meta='title="admin/products.go"'}
 

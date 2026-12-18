@@ -295,7 +295,8 @@ func (f *field[F]) requestProps(component *schema.Component) (func(ctx context.C
 // a catalog's labels, in the locale of a request, or nil for none.
 func requestOptions(self any, component *schema.Component) (func(ctx context.Context) []schema.SelectOption, error) {
 	own, ok := self.(interface{ optionLabels() messages.Labels })
-	if !ok || len(own.optionLabels()) == 0 {
+	// A select whose options are all in groups relabels them with its groups.
+	if !ok || len(own.optionLabels()) == 0 || len(component.Props["options"]) == 0 {
 		return nil, nil
 	}
 	keys := own.optionLabels()

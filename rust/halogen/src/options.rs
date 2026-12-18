@@ -5,12 +5,14 @@ use serde::de::DeserializeOwned;
 use serde_json::Value;
 
 use crate::form::FormValue;
+use crate::i18n::Label;
 use crate::schema::{Color, Icon};
 
 /// A value with a label, such as an enum's variant that shows as words. `#[derive(HasLabel)]` labels
 /// each variant of a unit-only enum by its name, as "In review" for `InReview`, by its
-/// `#[label("..")]`, or by a catalog's key, `#[label(Forge::InReview)]`, and turns each value into its
-/// [`Label`](crate::i18n::Label), which a setter of shown words takes, as a navigation group does.
+/// `#[label("..")]`, or by a catalog's key, `#[label(Forge::InReview)]`, which reads in the request's
+/// locale wherever the panel shows it, and turns each value into its [`Label`], which a setter of
+/// shown words takes, as a navigation group does.
 ///
 /// ```ignore
 /// #[derive(Clone, Copy, Debug, Serialize, Deserialize, Enum, HasLabel, HasOptions)]
@@ -23,13 +25,14 @@ use crate::schema::{Color, Icon};
 /// }
 /// ```
 pub trait HasLabel {
-    /// The text that shows for the value.
-    fn label(&self) -> String;
+    /// What shows for the value: words, or a catalog's key, whose [`text`](Label::text) reads in the
+    /// request's locale.
+    fn label(&self) -> Label;
 }
 
 /// A reference labels as its value does.
 impl<T: HasLabel + ?Sized> HasLabel for &T {
-    fn label(&self) -> String {
+    fn label(&self) -> Label {
         (**self).label()
     }
 }
@@ -42,8 +45,9 @@ pub trait HasOptions: HasLabel + Clone + Sized + 'static {
     /// Every value of the type, in the order the inputs show them.
     const VALUES: &'static [Self];
 
-    /// Each value with its label, as `options(..)` and `TextColumn::labels` take them.
-    fn options() -> Vec<(Self, String)> {
+    /// Each value with its label, as `options(..)` and `TextColumn::labels` take them, which a
+    /// catalog's key words in each request's locale.
+    fn options() -> Vec<(Self, Label)> {
         Self::VALUES
             .iter()
             .map(|value| (value.clone(), value.label()))
@@ -144,7 +148,7 @@ impl<E: HasOptions + Serialize + DeserializeOwned + Send> FormValue for E {
         crate::form::json_schema::one_of(
             E::options()
                 .into_iter()
-                .map(|(value, label)| (Self::encode(value), label)),
+                .map(|(value, label)| (Self::encode(value), label.text())),
         )
     }
 }
@@ -182,7 +186,7 @@ impl<E: HasOptions + Serialize> EnumColumn for Option<Json<Vec<E>>> {
     type Enum = E;
 }
 
-pub(crate) fn enum_options<V: EnumColumn>() -> Vec<(V::Enum, String)> {
+pub(crate) fn enum_options<V: EnumColumn>() -> Vec<(V::Enum, Label)> {
     V::Enum::options()
 }
 
@@ -191,6 +195,7 @@ pub(crate) mod fixtures {
     use serde::{Deserialize, Serialize};
 
     use super::{HasLabel, HasOptions};
+    use crate::i18n::Label;
 
     #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
     #[serde(rename_all = "snake_case")]
@@ -201,7 +206,7 @@ pub(crate) mod fixtures {
     }
 
     impl HasLabel for Status {
-        fn label(&self) -> String {
+        fn label(&self) -> Label {
             match self {
                 Status::Draft => "Draft",
                 Status::InReview => "In review",
@@ -225,8 +230,12 @@ mod tests {
 
     #[test]
     fn options_are_every_value_with_its_label() {
+        let options: Vec<(Status, String)> = Status::options()
+            .into_iter()
+            .map(|(value, label)| (value, label.text()))
+            .collect();
         assert_eq!(
-            Status::options(),
+            options,
             [
                 (Status::Draft, "Draft".to_owned()),
                 (Status::InReview, "In review".to_owned()),

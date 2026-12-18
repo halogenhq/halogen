@@ -41,7 +41,7 @@ mod timezone;
 #[cfg(test)]
 pub(crate) use catalog::tests::Forge as TestCatalog;
 pub use catalog::{Catalog, Label, Messages};
-pub(crate) use catalog::{CatalogCheck, problems as catalog_problems};
+pub(crate) use catalog::{CatalogCheck, CatalogLabels, problems as catalog_problems};
 pub use format::formatting_locale;
 pub(crate) use format::{is_currency, set_formatting_locale, tag_problem};
 pub use halogen_macros::Catalog;
@@ -302,6 +302,20 @@ fn hidden(key: &str) -> Option<String> {
 
 pub(crate) fn set_locale(locale: &str) {
     laravel::context::add_hidden(LOCALE, locale);
+}
+
+/// Runs `build` in the fallback locale, for what every request shares whichever request builds it, such as the API's
+/// document.
+pub(crate) fn in_fallback_locale<T>(build: impl FnOnce() -> T) -> T {
+    let locale = hidden(LOCALE);
+    if locale.is_some() {
+        laravel::context::forget_hidden(LOCALE);
+    }
+    let built = build();
+    if let Some(locale) = locale {
+        set_locale(&locale);
+    }
+    built
 }
 
 #[cfg(test)]

@@ -2,8 +2,10 @@ use std::marker::PhantomData;
 
 use laravel::db::Json;
 use serde::Serialize;
+use serde_json::Value;
 
 use super::CellStates;
+use crate::i18n::{CatalogLabels, Label};
 use crate::model_column::{Boolean, HasRelation, Marker, ModelColumn, RelationSource, RelationValue};
 use crate::resource::{ErasedRecord, RecordFn};
 use crate::schema::{self, CellState, Color, Icon, IconSize, ValueColor, ValueIcon, ValueLabel};
@@ -35,6 +37,7 @@ pub struct IconColumn<M, V, S = Stored> {
 struct IconColumnSpec {
     column: Column,
     builtin: schema::IconColumn,
+    labels: CatalogLabels<Value>,
     cells: CellStates,
 }
 
@@ -134,6 +137,7 @@ impl<M, V, S> IconColumn<M, V, S> {
             spec: IconColumnSpec {
                 column,
                 builtin: schema::IconColumn::default(),
+                labels: CatalogLabels::default(),
                 cells: CellStates::default(),
             },
             model: PhantomData,
@@ -279,23 +283,22 @@ impl<M, V, S> IconColumn<M, V, S> {
 
     /// Names each value's icon, as in `[(true, "Streamed"), (false, "In the room only")]`: the label
     /// shows beside the icon, or on hover and focus of it with [`icon_only`](Self::icon_only), and
-    /// assistive technology reads it. A later label for the same value replaces the earlier one.
+    /// assistive technology reads it. A catalog's key reads in the request's locale. A later label for
+    /// the same value replaces the earlier one.
     ///
     /// # Panics
     ///
     /// When a value doesn't serialize to JSON, so that the panel fails to boot.
     #[track_caller]
-    pub fn labels<K: Into<V>, L: Into<String>>(mut self, labels: impl IntoIterator<Item = (K, L)>) -> Self
+    pub fn labels<K: Into<V>, L: Into<Label>>(mut self, labels: impl IntoIterator<Item = (K, L)>) -> Self
     where
         V: Serialize,
     {
         for (value, label) in labels {
             let value = self.spec.column.value(value.into());
             self.spec.builtin.labels.retain(|entry| entry.value != value);
-            self.spec.builtin.labels.push(ValueLabel {
-                value,
-                label: label.into(),
-            });
+            let label = self.spec.labels.add(value.clone(), label.into());
+            self.spec.builtin.labels.push(ValueLabel { value, label });
         }
         self
     }
@@ -310,10 +313,12 @@ impl<M, V, S> IconColumn<M, V, S> {
 
 impl IconColumnSpec {
     fn to_builtin(&self) -> schema::IconColumn {
-        schema::IconColumn {
+        let mut builtin = schema::IconColumn {
             column: self.column.base(),
             ..self.builtin.clone()
-        }
+        };
+        self.labels.relabel(&mut builtin.labels);
+        builtin
     }
 }
 

@@ -39,14 +39,14 @@ func (workshopTopics) Save(context.Context, *workshop, []topic, *form.Save) (*fo
 }
 
 func (workshopTopics) Search(context.Context, string) ([]schema.SelectOption, error) {
-	return []schema.SelectOption{form.Option("1", "Rust")}, nil
+	return []schema.SelectOption{{Value: "1", Label: "Rust"}}, nil
 }
 
 func (workshopTopics) Labels(_ context.Context, keys []string) ([]schema.SelectOption, error) {
 	var labelled []schema.SelectOption
 	for _, key := range keys {
 		if key == "2" {
-			labelled = append(labelled, form.Option(key, "Go"))
+			labelled = append(labelled, schema.SelectOption{Value: key, Label: "Go"})
 		}
 	}
 	return labelled, nil

@@ -44,7 +44,7 @@ pub struct GroupSpec {
     collapsible: bool,
     descending: bool,
     date: bool,
-    labels: Vec<(Value, String)>,
+    labels: Vec<(Value, Label)>,
     relation: Option<GroupRelation>,
 }
 
@@ -115,15 +115,15 @@ impl<M, V> Group<M, V> {
 
     /// Titles each group by its value's label, as in `Stage::options()` for a type that implements
     /// [`HasOptions`](crate::HasOptions), and orders the groups as the labels are, rather than by the
-    /// value: the stages of the editors' plan in their workflow's order. The values without a label
-    /// follow them. A cursor-paginated table can't order its groups by labels, which the panel
-    /// checks at boot.
+    /// value: the stages of the editors' plan in their workflow's order. A catalog's key reads in the
+    /// request's locale. The values without a label follow them. A cursor-paginated table can't
+    /// order its groups by labels, which the panel checks at boot.
     ///
     /// # Panics
     ///
     /// When a value doesn't serialize to JSON, so that the panel fails to boot.
     #[track_caller]
-    pub fn labels<K: Into<V>, L: Into<String>>(mut self, labels: impl IntoIterator<Item = (K, L)>) -> Self
+    pub fn labels<K: Into<V>, L: Into<Label>>(mut self, labels: impl IntoIterator<Item = (K, L)>) -> Self
     where
         V: Serialize,
     {
@@ -259,7 +259,7 @@ impl GroupSpec {
 
     fn title(&self, value: &Value, key: &str) -> Option<String> {
         if let Some((_, label)) = self.labels.iter().find(|(labelled, _)| labelled == value) {
-            return Some(label.clone());
+            return Some(label.text());
         }
         match self.relation {
             Some(_) => option_text(value),

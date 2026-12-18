@@ -209,9 +209,10 @@ func TestAQueuedRunIsCancelledByTheMemberWhoStartedIt(t *testing.T) {
 }
 
 // The editor sends an issue from its View page to every subscribed reader
-// of the title, each greeted by their own name, on the queue, which the
-// tests run at once, and a notification tells them how many it reached. A
-// sent issue goes out once, and one without a section never.
+// of the title, each greeted by their own name by a job of their own, on the
+// queue, which the tests run at once, and a notification tells them how many
+// it reached. A sent issue goes out once, one without a section never, and
+// a reader's job of an issue that isn't sent fails.
 func TestTheViewPageSendsTheIssueToTheSubscribedReadersOnce(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
@@ -276,8 +277,8 @@ func TestTheViewPageSendsTheIssueToTheSubscribedReadersOnce(t *testing.T) {
 		return e.Action == "send-issue" && e.Key == strconv.FormatInt(ready.ID, 10)
 	})
 	events.AssertNotDispatched[halogen.BulkActionRan]()
-	sent.AssertQueuedTimes[admin.IssueEmail](readers)
-	sent.AssertQueued(func(_ admin.IssueEmail, email mail.QueuedEmail) bool {
+	sent.AssertSentTimes[admin.IssueEmail](readers)
+	sent.AssertSent(func(_ admin.IssueEmail, email *mail.Email) bool {
 		return email.HasTo("ada@example.com") && email.Subject == "Rust 1.92 lands" &&
 			strings.Contains(email.HTML, "<p>Hi Ada, the release is here.</p>")
 	})
@@ -292,7 +293,17 @@ func TestTheViewPageSendsTheIssueToTheSubscribedReadersOnce(t *testing.T) {
 	// A sent issue goes out once.
 	halogentest.AssertRecordActionHidden(t, linh.Get(view), "send-issue")
 	halogentest.CallAction(linh, view, "send-issue", nil).AssertForbidden()
-	sent.AssertQueuedTimes[admin.IssueEmail](readers)
+	sent.AssertSentTimes[admin.IssueEmail](readers)
+
+	ada, err := model.Query[models.Subscriber]().WhereEq("email", "ada@example.com").First(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	refused := client.Attempt(admin.SendIssueEmail{Issue: empty.ID, Reader: ada.ID}).AssertFailed()
+	if refused.Err == nil || !strings.Contains(refused.Err.Error(), "issue #101 hasn't been sent, so it goes to no reader") {
+		t.Errorf("the draft's email failed with %v", refused.Err)
+	}
+	sent.AssertSentTimes[admin.IssueEmail](readers)
 }
 
 // Two editors who send the same issue at once both find it unsent, and
@@ -336,7 +347,7 @@ func TestOfTwoSendsOfAnIssueAtOnceOneMailsTheReaders(t *testing.T) {
 	if _, err := (admin.SendIssue{}).Handle(ctx, &second, nil, struct{}{}); web.StatusOf(err) != http.StatusForbidden {
 		t.Errorf("the second send fails with %v, want a 403", err)
 	}
-	sent.AssertQueuedTimes[admin.IssueEmail](readers)
+	sent.AssertSentTimes[admin.IssueEmail](readers)
 	if first.Status != models.IssueStatusSent || first.SentAt == nil {
 		t.Errorf("the sent issue is %s, sent at %v", first.Status, first.SentAt)
 	}
