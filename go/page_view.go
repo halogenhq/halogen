@@ -327,7 +327,7 @@ func entryStates(ctx context.Context, record any, shown []bind.Entry) (schema.En
 		}
 	}
 
-	return states, bind.TranslateRecord(ctx, states.Values, bind.TranslatableEntries(shown))
+	return states, bind.TranslateRecord(ctx, record, states.Values, bind.TranslatableEntries(shown))
 }
 
 func modalContent(ctx context.Context, content *bind.Infolist, record any) (*schema.EntryStates, error) {
