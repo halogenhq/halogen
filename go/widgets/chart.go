@@ -5,7 +5,9 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"slices"
 
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/icons"
 	"halogenhq.dev/halogen/internal/localize"
@@ -16,9 +18,10 @@ import (
 // Chart is a chart of datasets over labels, which loads once it scrolls
 // into view.
 type Chart struct {
-	chart      schema.Chart
-	emptyState *EmptyState
-	problems   []error
+	chart        schema.Chart
+	filterLabels []i18n.Label
+	emptyState   *EmptyState
+	problems     []error
 }
 
 // NewChart returns an empty chart of type chartType.
@@ -153,10 +156,12 @@ func (c *Chart) Curve(curve schema.Curve) *Chart {
 // Filter shows the chart's filter, its options in order, selected picked,
 // which the user's pick reloads the chart with; the widget reads it with
 // Context.ChartFilter.
-func (c *Chart) Filter[V Option](picked V, options ...V) *Chart {
+func (c *Chart) Filter[V Option[T], T i18n.Words](picked V, options ...V) *Chart {
 	filter := &schema.ChartFilter{Value: fmt.Sprint(picked), Options: make([]schema.ChartFilterOption, 0, len(options))}
+	c.filterLabels = make([]i18n.Label, 0, len(options))
 	for _, option := range options {
-		filter.Options = append(filter.Options, schema.ChartFilterOption{Value: fmt.Sprint(option), Label: option.Label()})
+		filter.Options = append(filter.Options, schema.ChartFilterOption{Value: fmt.Sprint(option)})
+		c.filterLabels = append(c.filterLabels, i18n.LabelOf(option.Label()))
 	}
 	c.chart.Filter = filter
 
@@ -170,10 +175,18 @@ func (c *Chart) EmptyState(empty *EmptyState) *Chart {
 	return c
 }
 
-// Schema returns the chart as the contract describes it, with its empty
-// state's labels in the locale of ctx.
+// Schema returns the chart as the contract describes it, with its filter's
+// and its empty state's labels in the locale of ctx.
 func (c *Chart) Schema(ctx context.Context) schema.Chart {
 	chart := c.chart
+	if chart.Filter != nil {
+		filter := *chart.Filter
+		filter.Options = slices.Clone(filter.Options)
+		for i, label := range c.filterLabels {
+			filter.Options[i].Label = label.Message(ctx)
+		}
+		chart.Filter = &filter
+	}
 	if chart.Labels == nil {
 		chart.Labels = []string{}
 	}

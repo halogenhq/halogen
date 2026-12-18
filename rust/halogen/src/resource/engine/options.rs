@@ -9,6 +9,7 @@ use super::model::ModelFacts;
 use super::query::ModelQuery;
 use super::records::Records;
 use super::search::trashed_scope;
+use super::viewer::ErasedUser;
 use crate::PanelUser;
 use crate::form::OPTIONS_LIMIT;
 use crate::macro_support::table_for;
@@ -128,7 +129,8 @@ pub fn link_options<'a>(
 
 /// Gives each relationship filter of `table` in `schema`, of the relations `filters`, the options that
 /// its related resource in `related` offers `user`: one record more than the page carries, which tells
-/// that the filter searches the rest, and none to a guest or to a filter that searches them all.
+/// that the filter searches the rest, and none to a guest or to a filter that searches them all. A
+/// select filter's `options_with` gives `user` its options too.
 pub fn offer_related<'a, U: PanelUser>(
     table: &'a TableSpec,
     filters: &'a [&'a str],
@@ -148,6 +150,9 @@ pub fn offer_related<'a, U: PanelUser>(
                 options = resource.reads().record_options(user, &asked).await?.into_items();
             }
             table.fill_relationship_options(schema, filter, options);
+        }
+        if let Some(user) = user {
+            table.fill_loaded_options(schema, ErasedUser::new(user)).await?;
         }
         Ok(())
     })

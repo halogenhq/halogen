@@ -18,6 +18,7 @@ import (
 	"halogenhq.dev/halogen/export"
 	"halogenhq.dev/halogen/export/xlsx"
 	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/imports"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
@@ -396,8 +397,8 @@ func statusColors() []schema.ValueColor {
 	}
 }
 
-func statusLabels() []schema.ValueLabel {
-	labels := make([]schema.ValueLabel, len(subscriberStatuses))
+func statusLabels() []i18n.ValueLabel {
+	labels := make([]i18n.ValueLabel, len(subscriberStatuses))
 	for i, status := range subscriberStatuses {
 		labels[i] = table.ValueLabel(status.Value, status.Label)
 	}

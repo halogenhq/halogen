@@ -70,6 +70,7 @@ impl RelatedValue for LinkFact {
         form: &'a FormSpec,
         writer: &'a dyn Writer,
         input: &'a FormInput,
+        _: Option<&'a ErasedRecord<'a>>,
         stored: Option<&'a Map<String, Value>>,
         _: &'a RelatedFiles,
     ) -> BoxFuture<'a, ()> {

@@ -3,6 +3,7 @@ package admin
 
 //#region tables/index/2
 import (
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 
@@ -11,7 +12,7 @@ import (
 
 // ProductsTable shows the category and price beside each product.
 func ProductsTable(p *models.Product) *table.Table {
-	var labels []schema.ValueLabel
+	var labels []i18n.ValueLabel
 	var colors []schema.ValueColor
 	for _, status := range models.ProductStatuses {
 		labels = append(labels, table.ValueLabel(status, status.Label()))

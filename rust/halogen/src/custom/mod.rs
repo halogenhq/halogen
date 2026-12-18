@@ -17,6 +17,7 @@ mod page;
 #[cfg(test)]
 mod tests;
 
+pub(crate) use self::components::HostProps;
 pub use self::components::{
     CustomColumn, CustomEntry, CustomField, CustomFilter, CustomLayout, HostColumn, HostEntry, HostField,
 };

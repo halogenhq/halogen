@@ -656,6 +656,16 @@ impl TableSpec {
     /// Why the table's closures can't run for the panel's user `U`, for `owner`'s boot check: a
     /// filter's, a tab's, the search's or the lens's closure that takes a user of another type.
     pub fn callback_problems<U: 'static>(&self, owner: &str) -> Vec<String> {
+        let options = self.filters.iter().filter_map(|filter| {
+            let (user, user_type) = filter.options_user()?;
+            (user != std::any::TypeId::of::<U>()).then(|| {
+                format!(
+                    "{owner}'s `{}` filter's `options_with` takes a `{user_type}`, but the panel's user is a `{}`",
+                    filter.filter().name(),
+                    std::any::type_name::<U>()
+                )
+            })
+        });
         let filters = self.filters.iter().filter_map(|filter| {
             let closure = filter.filter().closure()?;
             closure.user_problem::<U>(&format!("{owner}'s `{}` filter's `query_with`", filter.filter().name()))
@@ -672,7 +682,7 @@ impl TableSpec {
             .lens_query
             .as_ref()
             .and_then(|(_, closure)| closure.user_problem::<U>(&format!("{owner}'s `query_with`")));
-        filters.chain(tabs).chain(search).chain(lens).collect()
+        options.chain(filters).chain(tabs).chain(search).chain(lens).collect()
     }
 
     // A custom filter's value goes when its input refuses it, and a filter whose options the server finds keeps
@@ -748,6 +758,34 @@ impl TableSpec {
                 (!indicators.is_empty()).then(|| (name.to_owned(), indicators))
             })
             .collect()
+    }
+
+    /// Whether a filter of the table reads its options as each visit of the list asks, with
+    /// [`options_with`](super::SelectFilter::options_with).
+    pub fn loads_filter_options(&self) -> bool {
+        self.filters.iter().any(|filter| filter.options_user().is_some())
+    }
+
+    /// Gives each filter of `schema`, this table's schema, that reads its options with
+    /// [`options_with`](super::SelectFilter::options_with), the options of `user` as its `options`,
+    /// labels keyed by value.
+    pub(crate) async fn fill_loaded_options(
+        &self,
+        schema: &mut schema::Table,
+        user: ErasedUser<'_>,
+    ) -> laravel::Result<()> {
+        for (filter, filter_schema) in self.shown_filters().zip(&mut schema.filters) {
+            let Some(load) = filter.load_options(user) else {
+                continue;
+            };
+            let labels: Map<String, Value> = load
+                .await?
+                .into_iter()
+                .map(|option| (option.value, Value::String(option.label)))
+                .collect();
+            filter_schema.props.insert("options".into(), Value::Object(labels));
+        }
+        Ok(())
     }
 
     /// Whether a relationship filter of the relation `relation` loads its options with the page: one

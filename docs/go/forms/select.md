@@ -93,6 +93,8 @@ Give the select one source of options. Each value is the text that the browser s
 
 ::include[../../../go/examples/shop/docs/forms/select/admin/order_forms.go#forms/select/4]{meta='title="admin/order_forms.go"'}
 
+`Label` returns words, or an `i18n.Label` of your catalog, which each request reads in its own language. A string type's constants can be the catalog's keys, so that `Label` returns `catalog.Label(s)`. Radios, checkbox lists, toggle buttons, select columns and select filters read `EnumOptions` the same way.
+
 [`Select.EnumOptions` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#Select.EnumOptions)
 
 ### Grouped choices [#option_groups]

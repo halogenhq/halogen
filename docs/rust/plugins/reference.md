@@ -340,7 +340,7 @@ Fix the reported problems together. The plugins' startup hooks run only once the
 
 ## Testing
 
-`assert_plugin_conforms::<User, R>(plugin)` takes the plugin's value, as `plugin_with` does, and checks it on an admin panel without tenants. It round-trips the schemas of its resources and render hooks, and with `contract-checks` it validates the props that the plugin sets once against the component schemas under `MANIFEST_DIR`. `assert_plugin_conforms_in::<P, R, _, _>(panel)` checks the plugin as your panel adds it, with the panel's ID, tenants and resources.
+`assert_plugin_conforms::<User, R>(plugin)` takes the plugin's value, as `plugin_with` does, and checks it on an admin panel without tenants, whose database notifications are the test kit's `FixtureNotification`, so that a plugin with a queued action boots. It round-trips the schemas of its resources and render hooks, and with `contract-checks` it validates the props that the plugin sets once against the component schemas under `MANIFEST_DIR`. `assert_plugin_conforms_in::<P, R, _, _>(panel)` checks the plugin as your panel adds it, with the panel's ID, tenants and resources.
 
 Neither runs the service providers or the async `boot`, nor reads public files, and both read the config section's default. Test the plugin with its deployment settings on your panel with `assert_panel_boots`, and its widget on the home dashboard with `assert_widget_visible::<W>()`. A standalone crate's feature tests run on `plugin_app`. [Test server extensions](../testing/extensions.md) covers each.
 

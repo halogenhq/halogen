@@ -1227,6 +1227,9 @@ func (r *resource) callbackProblems(table bind.Table) []error {
 		if filter.Query != nil {
 			problems = append(problems, filter.Query.Check("its table's "+filter.Name+" filter", model, user))
 		}
+		if filter.LoadOptions != nil && filter.LoadOptionsUser != user {
+			problems = append(problems, fmt.Errorf("its table's %s filter's OptionsFunc takes a *%s, but the panel's user is *%s: write it over *%s", filter.Name, filter.LoadOptionsUser.Name(), user.Name(), user.Name()))
+		}
 	}
 	for _, tab := range table.Tabs {
 		if tab.Query != nil {

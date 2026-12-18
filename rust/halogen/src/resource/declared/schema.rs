@@ -279,6 +279,10 @@ impl<U: PanelUser> ResourceSchema<U> for DeclaredResource<'_, U> {
         }
     }
 
+    fn loads_filter_options(&self) -> bool {
+        self.table().loads_filter_options()
+    }
+
     fn offer_related<'a>(
         &'a self,
         user: Option<&'a U>,
@@ -286,7 +290,7 @@ impl<U: PanelUser> ResourceSchema<U> for DeclaredResource<'_, U> {
         table: &'a mut schema::Table,
     ) -> BoxFuture<'a, ()> {
         let filters = &self.parts.facts.relation_filters;
-        if filters.is_empty() {
+        if filters.is_empty() && !self.table().loads_filter_options() {
             return Box::pin(async { Ok(()) });
         }
         offer_related(self.table(), filters, user, related, table)

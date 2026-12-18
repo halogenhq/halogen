@@ -282,9 +282,10 @@ func (pg *resourcePages) completeRows(r *web.Request, listing recordList) error 
 	return pg.imageURLs(r, listing.Rows, &listing.Records)
 }
 
-// A filter whose related records the user may not list offers none.
+// A filter whose related records the user may not list offers none. The options that a filter reads for the user
+// stay out of the schema, which other users share.
 func (pg *resourcePages) filtersProp(r *web.Request, filters []schema.Filter) *inertia.Prop {
-	if !slices.ContainsFunc(filters, func(filter schema.Filter) bool { return filter.Props["relationship"] != nil }) {
+	if !slices.ContainsFunc(filters, func(filter schema.Filter) bool { return filter.Props["relationship"] != nil }) && !pg.resource.loadsFilterOptions() {
 		return nil
 	}
 
@@ -296,6 +297,14 @@ func (pg *resourcePages) filtersProp(r *web.Request, filters []schema.Filter) *i
 		filled := make([]schema.Filter, len(declared.Table.Filters))
 		for i, filter := range declared.Table.Filters {
 			filled[i] = filter
+			if load := pg.resource.filterLoader(filter.Name); load != nil {
+				found, err := load(ctx)
+				if err != nil {
+					return nil, err
+				}
+				filled[i] = withAllOptions(filter, found)
+				continue
+			}
 			related, ok := pg.resource.filterRelated(filter.Name)
 			if !ok || !pg.resource.filterPreloads(filter.Name) {
 				continue
@@ -320,11 +329,18 @@ func (pg *resourcePages) filtersProp(r *web.Request, filters []schema.Filter) *i
 }
 
 func withOptions(filter schema.Filter, found []schema.SelectOption) schema.Filter {
-	props := maps.Clone(filter.Props)
 	if len(found) > optionsLimit {
-		found = found[:optionsLimit]
-		props["searchable"] = jsontext.Value("true")
+		filter.Props = ownProps(filter)
+		filter.Props["searchable"] = jsontext.Value("true")
+
+		return withAllOptions(filter, found[:optionsLimit])
 	}
+
+	return withAllOptions(filter, found)
+}
+
+func withAllOptions(filter schema.Filter, found []schema.SelectOption) schema.Filter {
+	props := ownProps(filter)
 	labels := jsontext.Value("{")
 	for i, option := range found {
 		if i > 0 {
@@ -338,6 +354,16 @@ func withOptions(filter schema.Filter, found []schema.SelectOption) schema.Filte
 	filter.Props = props
 
 	return filter
+}
+
+// A copy of filter's props to change, which a filter with none of its own, as a bare select filter, holds as nil.
+func ownProps(filter schema.Filter) map[string]jsontext.Value {
+	props := maps.Clone(filter.Props)
+	if props == nil {
+		props = map[string]jsontext.Value{}
+	}
+
+	return props
 }
 
 func isForbidden(err error) bool {

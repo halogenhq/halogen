@@ -8,6 +8,7 @@ use super::*;
 use crate::action::Input;
 use crate::entries::InfolistComponent;
 use crate::form::{FormComponent, HostLayout, Operation, RelatedValue};
+use crate::i18n::{Label, TestCatalog};
 use crate::model_column::fixtures::Post;
 use crate::resource::ErasedRecord;
 use crate::schema;
@@ -142,6 +143,85 @@ fn a_custom_columns_cells_and_a_custom_entry_carry_their_props() {
         })
     );
     assert_eq!(entry.entries()[0].entry.base().name(), "title");
+}
+
+/// Each post's scans, whose URLs carry a signature that each read signs again.
+struct Scans;
+
+impl RelatedValue<Post> for Scans {
+    type Value = Vec<String>;
+
+    async fn load(&self, records: &[&Post], _read: &crate::form::Read) -> laravel::Result<Vec<Vec<String>>> {
+        Ok(records.iter().map(|_| Vec::new()).collect())
+    }
+
+    fn version(&self, urls: &Vec<String>) -> Value {
+        json!(urls.iter().map(|url| url.split('?').next()).collect::<Vec<_>>())
+    }
+
+    async fn save(
+        &self,
+        _record: &Post,
+        _value: Vec<String>,
+        _save: &crate::form::Save<'_>,
+    ) -> laravel::Result<Option<crate::form::Change>> {
+        Ok(None)
+    }
+}
+
+#[test]
+fn a_related_value_versions_what_its_version_gives() {
+    let scans = Box::new(Labels::related::<Post, _>("scans", (), Scans)).into_spec();
+    let scans = scans.fields()[0].related_value().expect("a related value");
+    let signed = |urls: Value| scans.versioned(urls);
+    assert_eq!(
+        signed(json!(["a.png?signature=1"])),
+        signed(json!(["a.png?signature=2"])),
+        "a signature that each read changes moves no version"
+    );
+    assert_ne!(
+        signed(json!(["a.png?signature=1"])),
+        signed(json!(["b.png?signature=1"]))
+    );
+    assert_eq!(
+        signed(json!({ "a": 1 })),
+        json!({ "a": 1 }),
+        "a value that it doesn't read versions as it is"
+    );
+
+    let labels = Box::new(Labels::related::<Post, _>("labels", (), Labels)).into_spec();
+    let labels = labels.fields()[0].related_value().expect("a related value");
+    assert_eq!(
+        labels.versioned(json!(["news"])),
+        json!(["news"]),
+        "a value versions its JSON by default"
+    );
+}
+
+#[test]
+fn a_custom_entry_of_a_related_value_is_named_after_its_field() {
+    struct LabelList;
+
+    impl CustomEntry for LabelList {
+        const COMPONENT: &'static str = "LabelList";
+        type Props = ();
+        type Value = Vec<String>;
+    }
+
+    let entry = LabelList::related::<Labels, Post>("labels", ()).label("Labels");
+    let entry: Box<dyn InfolistComponent<Post>> = Box::new(entry);
+    let entry = entry.into_spec();
+    assert_eq!(
+        serde_json::to_value(entry.to_schema()).unwrap(),
+        json!({
+            "component": "LabelList",
+            "custom": "entry",
+            "name": "labels",
+            "label": "Labels",
+            "props": null,
+        })
+    );
+    assert_eq!(entry.entries()[0].entry.base().name(), "labels");
 }
 
 #[test]
@@ -299,6 +379,108 @@ fn custom_filters_and_layouts_name_their_component() {
         schema,
         json!({ "component": "Postcard", "custom": "layout", "props": null, "children": [] })
     );
+}
+
+/// A plugin's words from its own catalog, which its component shows.
+#[derive(Serialize)]
+struct WordedProps {
+    heading: Label,
+    count: Label,
+}
+
+fn worded() -> WordedProps {
+    WordedProps {
+        heading: TestCatalog::Calendar.into(),
+        count: TestCatalog::MeetupsThisWeek.into(),
+    }
+}
+
+struct Worded;
+
+impl CustomField for Worded {
+    const COMPONENT: &'static str = "WordedField";
+    type Props = WordedProps;
+    type Value = String;
+}
+
+impl CustomColumn for Worded {
+    const COMPONENT: &'static str = "WordedColumn";
+    type Props = WordedProps;
+    type Value = String;
+}
+
+impl CustomEntry for Worded {
+    const COMPONENT: &'static str = "WordedEntry";
+    type Props = WordedProps;
+    type Value = String;
+}
+
+impl CustomLayout for Worded {
+    const COMPONENT: &'static str = "WordedLayout";
+    type Props = WordedProps;
+}
+
+#[derive(Serialize, serde::Deserialize)]
+struct Within {
+    km: u32,
+}
+
+impl Input for Within {}
+
+impl CustomFilter for Worded {
+    const COMPONENT: &'static str = "WordedFilter";
+    type Props = WordedProps;
+    type Value = Within;
+}
+
+fn application() -> laravel::Application {
+    laravel::Application::configure()
+        .for_testing(env!("CARGO_MANIFEST_DIR"))
+        .create()
+}
+
+#[laravel::test(app = application)]
+fn a_catalogs_label_in_a_custom_components_props_reads_in_the_requests_locale(_app: laravel::Application) {
+    let field = Box::new(<Worded as CustomField>::new(Post::TITLE, worded())).into_spec();
+    let column: Box<dyn TableColumn<Post>> = Box::new(<Worded as CustomColumn>::new(Post::TITLE, worded()));
+    let column = column.into_spec();
+    let entry: Box<dyn InfolistComponent<Post>> = Box::new(<Worded as CustomEntry>::new(Post::TITLE, worded()));
+    let entry = entry.into_spec();
+    let filter = TableFilter::into_spec(Box::new(<Worded as CustomFilter>::new::<Post>("near", worded())));
+    let layout: HostLayout<dyn FormComponent<Post>> = <Worded as CustomLayout>::new(worded());
+    let layout = Box::new(layout).into_spec();
+    let props = || {
+        [
+            serde_json::to_value(field.to_schema()).unwrap(),
+            serde_json::to_value(column.to_schema()).unwrap(),
+            serde_json::to_value(entry.to_schema()).unwrap(),
+            serde_json::to_value(filter.to_schema()).unwrap(),
+            serde_json::to_value(layout.to_schema()).unwrap(),
+        ]
+        .map(|schema| schema["props"].clone())
+    };
+    assert_eq!(
+        props(),
+        [(); 5].map(|()| json!({ "heading": "Calendar", "count": ":count meetups this week" }))
+    );
+    crate::i18n::set_locale("vi");
+    assert_eq!(
+        props(),
+        [(); 5].map(|()| json!({ "heading": "Lịch", "count": ":count buổi gặp tuần này" })),
+        "each schema serializes the props again, in the request's locale"
+    );
+}
+
+#[test]
+#[should_panic(expected = "a custom component's props must serialize to JSON")]
+fn props_that_dont_serialize_keep_the_panel_from_booting() {
+    struct Keyed;
+    impl CustomColumn for Keyed {
+        const COMPONENT: &'static str = "Keyed";
+        type Props = std::collections::BTreeMap<(u8, u8), u8>;
+        type Value = String;
+    }
+    let _ = Keyed::new(Post::TITLE, [((1, 2), 3)].into());
 }
 
 #[test]

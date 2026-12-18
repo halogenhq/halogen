@@ -3,6 +3,7 @@ package admin
 
 //#region tables/text-column/1
 import (
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 
@@ -11,7 +12,7 @@ import (
 
 // OrdersTable shows the destination, status and total of each order.
 func OrdersTable(o *models.Order) *table.Table {
-	var labels []schema.ValueLabel
+	var labels []i18n.ValueLabel
 	var colors []schema.ValueColor
 	for _, status := range models.OrderStatuses {
 		labels = append(labels, table.ValueLabel(status, status.Label()))
@@ -248,7 +249,7 @@ func Market(c *models.Customer) *table.Table {
 
 // Stages uses the status labels and colors.
 func Stages(o *models.Order) *table.Table {
-	var labels []schema.ValueLabel
+	var labels []i18n.ValueLabel
 	var colors []schema.ValueColor
 	for _, status := range models.OrderStatuses {
 		labels = append(labels, table.ValueLabel(status, status.Label()))

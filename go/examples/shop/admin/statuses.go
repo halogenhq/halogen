@@ -2,6 +2,7 @@ package admin
 
 import (
 	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 )
@@ -23,8 +24,8 @@ func statusOptions[S status](statuses []S) []schema.SelectOption {
 	return options
 }
 
-func statusLabels[S status](statuses []S) []schema.ValueLabel {
-	labels := make([]schema.ValueLabel, 0, len(statuses))
+func statusLabels[S status](statuses []S) []i18n.ValueLabel {
+	labels := make([]i18n.ValueLabel, 0, len(statuses))
 	for _, s := range statuses {
 		labels = append(labels, table.ValueLabel(s, s.Label()))
 	}
