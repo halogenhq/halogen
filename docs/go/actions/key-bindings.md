@@ -50,6 +50,8 @@ Leave these combinations free. An action that takes one fails the boot check.
 |---|---|
 | `?` | Shows the shortcuts |
 | `Cmd+K` / `Ctrl+K` | Opens the [command palette](../panels/command-palette.md) |
+| `Cmd+J` / `Ctrl+J` | Opens the [assistant](../integrations/assistant.md) |
+| `Cmd+B` / `Ctrl+B` | Shows or hides the sidebar |
 | `Cmd+S` / `Ctrl+S` | Saves a create or edit form |
 
 ## Resolve boot errors [#what-the-boot-check-refuses]
@@ -70,7 +72,7 @@ Change one binding. A row action clashes with a header action even when their bu
 laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's orders resource: its edit page's mark-as-shipped action binds mod+s, which saves the form: give it another key
 ```
 
-Choose a combination outside the [kept keys](#keys-the-panel-keeps). `mod+k` and `?` fail the same way on every page, with what the panel does with them.
+Choose a combination outside the [kept keys](#keys-the-panel-keeps). `mod+k`, `mod+j`, `mod+b` and `?` fail the same way on every page, with what the panel does with them.
 
 ### Enter without a modifier
 

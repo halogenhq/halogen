@@ -82,7 +82,7 @@ Character shortcuts pause while typing in a field. Bindings using primary or Alt
 
 Wire bindings use `mod`, `alt`, `shift`, then the key, for example `mod+shift+p`. Letters and digits match physical keys; punctuation and `?` match characters.
 
-Boot checks reject duplicate page bindings, reserved palette and help bindings, a Create/Edit save binding, unmodified Enter, unreliable punctuation combinations and bulk-action bindings. [Bind action keys](../rust/actions/key-bindings.md) documents the declarations and diagnostics. A browser implementation must not turn a refused or hidden action into an active shortcut.
+Boot checks reject duplicate page bindings, reserved palette, help, assistant and sidebar bindings, a Create/Edit save binding, unmodified Enter, unreliable punctuation combinations and bulk-action bindings. [Bind action keys](../rust/actions/key-bindings.md) documents the declarations and diagnostics. A browser implementation must not turn a refused or hidden action into an active shortcut.
 
 ## See also
 

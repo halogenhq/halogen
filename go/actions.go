@@ -232,7 +232,12 @@ func flatActions(items []schema.ActionItem) []schema.Action {
 	return actions
 }
 
-var panelKeyBindings = map[string]string{"mod+k": "opens the command palette", "?": "opens the keyboard shortcuts sheet"}
+var panelKeyBindings = map[string]string{
+	"mod+k": "opens the command palette",
+	"?":     "opens the keyboard shortcuts sheet",
+	"mod+j": "opens the assistant",
+	"mod+b": "shows or hides the sidebar",
+}
 
 var formSave = map[string]string{"mod+s": "saves the form"}
 

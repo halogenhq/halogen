@@ -3,8 +3,10 @@ use crate::resource::PageHeaders;
 use crate::schema::{self, ActionItem};
 use crate::{Key, KeyBinding};
 
-const PANEL_KEY_BINDINGS: [(KeyBinding, &str); 2] = [
+const PANEL_KEY_BINDINGS: [(KeyBinding, &str); 4] = [
     (KeyBinding::primary(Key::K), "opens the command palette"),
+    (KeyBinding::primary(Key::J), "opens the assistant"),
+    (KeyBinding::primary(Key::B), "shows or hides the sidebar"),
     (
         KeyBinding::new(Key::Slash).shift(),
         "opens the keyboard shortcuts sheet",
@@ -162,15 +164,19 @@ mod tests {
     fn an_action_may_not_take_the_panels_shortcuts_or_enter_alone() {
         let palette = action("search", [KeyBinding::primary(Key::K)]);
         let sheet = action("help", [KeyBinding::new(Key::Slash).shift()]);
+        let assistant = action("ask", [KeyBinding::primary(Key::J)]);
+        let sidebar = action("bold", [KeyBinding::primary(Key::B)]);
         let enter = action(
             "save",
             [KeyBinding::new(Key::Enter).shift(), KeyBinding::primary(Key::Enter)],
         );
         assert_eq!(
-            page_problems("Settings", [&[palette, sheet, enter][..]]),
+            page_problems("Settings", [&[palette, sheet, assistant, sidebar, enter][..]]),
             [
                 "Settings's action `search` binds `mod+k`, which opens the command palette: give it another key",
                 "Settings's action `help` binds `?`, which opens the keyboard shortcuts sheet: give it another key",
+                "Settings's action `ask` binds `mod+j`, which opens the assistant: give it another key",
+                "Settings's action `bold` binds `mod+b`, which shows or hides the sidebar: give it another key",
                 "Settings's action `save` binds `shift+enter`, which also presses the focused button: hold `mod` or \
                  `alt` with it, as in `KeyBinding::primary(Key::Enter)`",
             ]
