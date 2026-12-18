@@ -27,30 +27,42 @@ var lastNames = []string{
 }
 
 type issue struct {
-	subject   string
-	preheader string
-	intro     string
+	subject string
+	// The preheader in English and in Vietnamese: a draft's waits for its
+	// Vietnamese.
+	preheader, vietnamese string
+	intro                 string
 	// The title of the post, or of the meetup, that the issue leads with.
 	post, meetup string
 }
 
+// The preheader in each language that the newsletter's readers take it in.
+func (is issue) preheaders() *db.JSON[any] {
+	lines := map[string]any{"en": is.preheader}
+	if is.vietnamese != "" {
+		lines["vi"] = is.vietnamese
+	}
+
+	return new(db.NewJSON[any](lines))
+}
+
 var issues = []issue{
-	{"Rust 1.92 lands", "Plus: a year of Rust in production", "The release we've been waiting for is here.", "Rust 1.92: what changed", ""},
-	{"Faster queries, fewer indexes", "Our PostgreSQL workshop, written up", "Bring a slow query to our next workshop.", "", "Hands-on PostgreSQL tuning"},
-	{"Forms everyone can fill in", "Accessible React, step by step", "Accessibility is a feature. Here's how to ship it.", "A field guide to accessible forms", ""},
-	{"Admin panels, type-safe", "Watch the stream again", "Thanks to everyone who joined us online.", "", "Type-safe admin panels"},
-	{"WebAssembly beyond the browser", "Next week in Hanoi", "Our next meetup is about the server side of WebAssembly.", "", "WebAssembly beyond the browser"},
-	{"The year in review", "Our best stories of the year", "A draft of the year's last issue.", "", ""},
+	{"Rust 1.92 lands", "Plus: a year of Rust in production", "Thêm: một năm chạy Rust trong sản xuất", "The release we've been waiting for is here.", "Rust 1.92: what changed", ""},
+	{"Faster queries, fewer indexes", "Our PostgreSQL workshop, written up", "Ghi chép buổi workshop PostgreSQL của chúng tôi", "Bring a slow query to our next workshop.", "", "Hands-on PostgreSQL tuning"},
+	{"Forms everyone can fill in", "Accessible React, step by step", "React dễ tiếp cận, từng bước một", "Accessibility is a feature. Here's how to ship it.", "A field guide to accessible forms", ""},
+	{"Admin panels, type-safe", "Watch the stream again", "Xem lại buổi phát trực tiếp", "Thanks to everyone who joined us online.", "", "Type-safe admin panels"},
+	{"WebAssembly beyond the browser", "Next week in Hanoi", "Tuần sau tại Hà Nội", "Our next meetup is about the server side of WebAssembly.", "", "WebAssembly beyond the browser"},
+	{"The year in review", "Our best stories of the year", "", "A draft of the year's last issue.", "", ""},
 }
 
 // Numbered from 1, as The Forge's are.
 var anvilIssues = []issue{
 	{
-		"Rust on the ESP32", "Plus: six RISC-V boards on our bench",
+		"Rust on the ESP32", "Plus: six RISC-V boards on our bench", "Thêm: sáu bo mạch RISC-V trên bàn thử của chúng tôi",
 		"Our first issue, for everyone who builds the hardware and the code on it.",
 		"Rust on the ESP32-C6, a field guide", "",
 	},
-	{"Firmware that updates itself", "Over the air, and back again", "A draft of our second issue.", "", ""},
+	{"Firmware that updates itself", "Over the air, and back again", "", "A draft of our second issue.", "", ""},
 }
 
 // The Forge's first readers joined at the edges of 2024 in Hanoi, which a filter in the panel's zone and one in UTC
@@ -116,7 +128,7 @@ func audience(ctx context.Context) error {
 			PublicationID: forge.ID,
 			Number:        number,
 			Subject:       is.subject,
-			Preheader:     &is.preheader,
+			Preheader:     is.preheaders(),
 			Intro:         &intro,
 			Sections:      db.NewJSON(sections(is.subject)),
 			TrackOpens:    new(number != 3),
@@ -148,7 +160,7 @@ func audience(ctx context.Context) error {
 			PublicationID: anvil.ID,
 			Number:        int32(i + 1),
 			Subject:       is.subject,
-			Preheader:     &is.preheader,
+			Preheader:     is.preheaders(),
 			Intro:         new("<p>" + is.intro + "</p>"),
 			Sections:      db.NewJSON(sections(is.subject)),
 			Status:        models.IssueStatusDraft,

@@ -51,7 +51,8 @@ func createIssuesTable(ctx context.Context) error {
 		table.ForeignID("publication_id").Constrained().CascadeOnDelete()
 		table.Integer("number")
 		table.String("subject")
-		table.String("preheader").Nullable()
+		// A map from the newsletter's language to its line.
+		table.JSON("preheader").Nullable()
 		// The post or the meetup that the issue leads with.
 		table.NullableMorphs("lead")
 		table.Text("intro").Nullable()
