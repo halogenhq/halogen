@@ -56,7 +56,8 @@ export function usePinnedOffsets(table: TableRef, key: string) {
 }
 
 // A sticky header sticks within its nearest scrolling box, which the box is, so the header moves down by as much as the
-// table's top has gone under the page's top bar, and no further than the table's last row.
+// table's top has gone under the page's top bar, and no further than the table's last row: its cells read the offset
+// from `--table-head-offset`.
 export function useStickyHeader(table: TableRef, head: RefObject<HTMLTableSectionElement | null>) {
     useEffect(() => {
         const box = boxOf(table);
@@ -69,7 +70,7 @@ export function useStickyHeader(table: TableRef, head: RefObject<HTMLTableSectio
             const top = bar ? bar.getBoundingClientRect().bottom : 0;
             const bounds = box.getBoundingClientRect();
             const offset = Math.max(0, Math.min(top - bounds.top, bounds.height - header.offsetHeight));
-            header.style.setProperty('transform', offset > 0 ? `translateY(${offset}px)` : '');
+            header.style.setProperty('--table-head-offset', `${offset}px`);
         };
         const schedule = () => {
             frame ||= requestAnimationFrame(update);

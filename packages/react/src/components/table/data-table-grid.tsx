@@ -86,6 +86,10 @@ const VERTICAL_ALIGNMENTS: Record<VerticalAlignment, string> = {
 
 const COLUMN_BORDERS = '[&_td:not(:last-child)]:border-e [&_th:not(:last-child)]:border-e';
 
+// Above the rows' pinned cells (z-1), and its own pinned cells above the cells that scroll under them.
+const HEADER =
+    'relative z-2 [&_th]:translate-y-(--table-head-offset) [&_th]:bg-card [&_th:not([data-pinned])]:relative [&_th:not([data-pinned])]:z-3';
+
 const VISIBLE_FROM: Record<ContainerSize, string> = {
     xs: 'hidden @xs:table-cell',
     sm: 'hidden @sm:table-cell',
@@ -224,7 +228,7 @@ export function DataTableGrid({
                     'text-muted-foreground',
                     header.column.id === SELECT ? SELECT_CELL : columnClassName(column),
                     column?.wrapHeader && 'whitespace-normal',
-                    pinnedClassName(header.column, 'z-1', 'bg-card'),
+                    pinnedClassName(header.column, 'z-4', 'bg-card'),
                 )}
                 style={cellStyle(header.column)}
                 aria-sort={
@@ -327,11 +331,13 @@ export function DataTableGrid({
                     {heading ?? resource.navigationLabel}
                 </caption>
                 {/* Without rows, the empty state stands alone: a header of every column would only widen the table. */}
+                {/* Each header cell carries the header's offset, layer and surface: WebKit stacks no table section of
+                    its own, so a row's pinned or positioned cells would draw over a header that moved as one. */}
                 <TableHeader
                     ref={head}
                     data-halogen-table-header=""
                     hidden={!loading && table.getRowModel().rows.length === 0}
-                    className="relative z-2 bg-card"
+                    className={HEADER}
                 >
                     {grouped && (
                         <TableRow className="hover:bg-transparent">
