@@ -10,6 +10,7 @@ import (
 	"go.laravel.com/queue"
 
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/ability"
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/entries"
 	"halogenhq.dev/halogen/i18n"
@@ -225,12 +226,12 @@ func (RetryBatch[U]) Handle(ctx context.Context, batch *Batch, _ *U, _ struct{})
 	return action.Success(Catalog.MessageCount(ctx, textBatchesRetryDone, retried, nil)), nil
 }
 
-func batchesResource[U User]() *halogen.StoreResource[Batch, U] {
+func batchesResource[U User](viewAny ability.Ability[U]) *halogen.StoreResource[Batch, U] {
 	cancel := func() *action.RecordAction[Batch, U, struct{}] { return action.NewRecordAction(CancelBatch[U]{}) }
 	retry := func() *action.RecordAction[Batch, U, struct{}] { return action.NewRecordAction(RetryBatch[U]{}) }
 
 	return halogen.NewStoreResource(Batches[U]{}, func(b *Batch) *string { return &b.ID }).
-		Policy(policy[Batch, U]()).
+		Policy(policy[Batch](viewAny)).
 		ModelLabel(Catalog.Label(textBatchesModel)).
 		PluralModelLabel(Catalog.Label(textBatchesModels)).
 		NavigationLabel(Catalog.Label(textBatchesNavigation)).

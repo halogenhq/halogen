@@ -17,7 +17,7 @@ func (u User) CanViewOperations() bool   { return u.IsStaff() }
 func (u User) CanManageOperations() bool { return u.IsAdmin() }
 ```
 
-Managing it forgets a failed job, cancels a batch or a run, and retries a job, a batch's failed jobs or a run, which does its work again.
+Managing it forgets a failed job, cancels a batch or a run, and retries a job, a batch's failed jobs or a run, which does its work again. A hook of `Panel.AuthorizeFunc` answers these checks first, by [their names](../README.md#who-sees-it), such as `OperationsPolicy::view_any`, which a role grants.
 
 Then add the plugin to the panel, in `admin/panel.go`:
 

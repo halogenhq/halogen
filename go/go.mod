@@ -4,8 +4,8 @@ go 1.27
 
 require (
 	github.com/spatie/laravel-schedule-monitor-go v0.1.2
-	go.laravel.com v0.4.0
-	halogenhq.dev/halogen v0.0.0-20261218000947-b37325f98af4
+	go.laravel.com v0.4.1-0.20261217164652-b0e5362cfb23
+	halogenhq.dev/halogen v0.0.0-20261218205335-b46086622474
 )
 
 require (

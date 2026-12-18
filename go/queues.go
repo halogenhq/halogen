@@ -12,13 +12,13 @@ import (
 	"go.laravel.com/queue"
 
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/ability"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/widgets"
 )
 
-func queuesPage[U User](queues []Queue) *halogen.Page[struct{}, U] {
-	return halogen.NewPage[struct{}](Catalog.Label(textQueuesTitle), View[U]).
-		AccessAbility("OperationsPolicy::view_any").
+func queuesPage[U User](viewAny ability.Ability[U], queues []Queue) *halogen.Page[struct{}, U] {
+	return halogen.NewPage[struct{}](Catalog.Label(textQueuesTitle), viewAny).
 		Slug("queues").
 		NavigationIcon(schema.IconLayers).
 		NavigationSort(1).

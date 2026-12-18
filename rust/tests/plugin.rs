@@ -7,7 +7,7 @@ use halogen::action::{DeleteAction, DeleteBulkAction};
 use halogen::store::RecordStore;
 use halogen::testing::prelude::*;
 use halogen::testing::{assert_plugin_conforms, plugin_app};
-use halogen::{Cluster, Panel, Plugin, Status, any_user};
+use halogen::{AbilitySubject, Cluster, Panel, Plugin, Status, any_user};
 use halogen_operations::spatie_schedule_monitor::{Config, MonitoredTask, ScheduleMonitor};
 use halogen_operations::{
     BatchResource, Batches, CancelBatch, CancelRun, CheckUser, FailedJobResource, FailedJobs, Operations,
@@ -193,6 +193,54 @@ fn the_plugin_conforms() {
     );
     assert_plugin_conforms::<Member, React>(Operations::default().cluster::<Support>());
     assert_plugin_conforms::<CheckUser, React>(Operations::default());
+}
+
+/// The abilities that a roles plugin grants, with the Go edition's names and answers. Go lists its retries of a failed
+/// job, a selection of them and a batch's beside them.
+#[laravel::test(app = create)]
+async fn the_panel_lists_the_plugins_abilities_under_the_names_of_both_editions(
+    _app: Application,
+) -> laravel::Result<()> {
+    let panel = laravel::resolve::<Panel<Member>>().await?;
+    let mut listed = Vec::new();
+    for ability in panel.abilities() {
+        let (AbilitySubject::Resource(slug) | AbilitySubject::Page(slug)) = ability.subject() else {
+            panic!("the panel lists {ability:?} of its own");
+        };
+        let answer = match panel.allows(&bao(), &ability).await? {
+            Some(true) => "allowed",
+            Some(false) => "denied",
+            None => "depends on the record",
+        };
+        listed.push(format!("{slug} · {}: {answer}", ability.ability().name()));
+    }
+    listed.sort();
+    assert_eq!(
+        listed,
+        [
+            "batches · CancelBatch::authorize: depends on the record",
+            "batches · OperationsPolicy::create: denied",
+            "batches · OperationsPolicy::delete: depends on the record",
+            "batches · OperationsPolicy::update: depends on the record",
+            "batches · OperationsPolicy::view: depends on the record",
+            "batches · OperationsPolicy::view_any: allowed",
+            "failed-jobs · OperationsPolicy::create: denied",
+            "failed-jobs · OperationsPolicy::delete: depends on the record",
+            "failed-jobs · OperationsPolicy::update: depends on the record",
+            "failed-jobs · OperationsPolicy::view: depends on the record",
+            "failed-jobs · OperationsPolicy::view_any: allowed",
+            "queues · OperationsPolicy::view_any: allowed",
+            "schedule · OperationsPolicy::view_any: allowed",
+            "workflow-runs · CancelRun::authorize: depends on the record",
+            "workflow-runs · OperationsPolicy::create: denied",
+            "workflow-runs · OperationsPolicy::delete: depends on the record",
+            "workflow-runs · OperationsPolicy::update: depends on the record",
+            "workflow-runs · OperationsPolicy::view: depends on the record",
+            "workflow-runs · OperationsPolicy::view_any: allowed",
+            "workflow-runs · RetryRun::authorize: depends on the record",
+        ]
+    );
+    Ok(())
 }
 
 #[laravel::test(app = create)]

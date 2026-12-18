@@ -10,6 +10,7 @@ import (
 	"go.laravel.com/workflow"
 
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/ability"
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/entries"
 	"halogenhq.dev/halogen/form"
@@ -305,12 +306,12 @@ func (CancelRun[U]) Handle(ctx context.Context, run *WorkflowRun, _ *U, _ struct
 	return action.Success(Catalog.Message(ctx, textRunsCancelDone)), nil
 }
 
-func workflowRunsResource[U User]() *halogen.StoreResource[WorkflowRun, U] {
+func workflowRunsResource[U User](viewAny ability.Ability[U]) *halogen.StoreResource[WorkflowRun, U] {
 	retry := func() *action.RecordAction[WorkflowRun, U, struct{}] { return action.NewRecordAction(RetryRun[U]{}) }
 	cancel := func() *action.RecordAction[WorkflowRun, U, struct{}] { return action.NewRecordAction(CancelRun[U]{}) }
 
 	return halogen.NewStoreResource(WorkflowRuns[U]{}, func(r *WorkflowRun) *string { return &r.ID }).
-		Policy(policy[WorkflowRun, U]()).
+		Policy(policy[WorkflowRun](viewAny)).
 		ModelLabel(Catalog.Label(textRunsModel)).
 		PluralModelLabel(Catalog.Label(textRunsModels)).
 		NavigationLabel(Catalog.Label(textRunsNavigation)).
