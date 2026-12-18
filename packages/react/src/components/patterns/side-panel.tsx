@@ -8,6 +8,7 @@ import {
     useCallback,
     useEffect,
     useId,
+    useLayoutEffect,
     useMemo,
     useRef,
     useState,
@@ -20,7 +21,7 @@ import { Suspense } from '@/components/suspense';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetClose, SheetDescription, SheetTitle } from '@/components/ui/sheet';
 import { useShellSidebar } from '@/hooks/use-shell-sidebar';
-import { useTranslator } from '@/lib/i18n';
+import { useDirection, useTranslator } from '@/lib/i18n';
 import { lazyExport } from '@/lib/lazy';
 import { useAuth, usePanel } from '@/lib/panel-context';
 
@@ -74,6 +75,8 @@ export function SidePanelDock({ children }: { children: ReactNode }) {
     const [width, setWidth] = useState(() => readJson<number>(widthKey) ?? WIDTH);
     const panelId = useId();
     const titleId = useId();
+    const [docked, setDocked] = useState<HTMLElement | null>(null);
+    useToastInset(docked, useDirection() === 'rtl');
     const heading = useRef<HTMLHeadingElement>(null);
     const openedId = opened?.id;
     // The focus goes to the panel as one opens, so that a screen reader reads where it is, and back to what opened it as
@@ -153,6 +156,7 @@ export function SidePanelDock({ children }: { children: ReactNode }) {
                 <div className="flex min-w-0 flex-1 flex-col overflow-x-clip">{children}</div>
                 {!overPage && isOpen && (
                     <section
+                        ref={setDocked}
                         id={panelId}
                         aria-labelledby={titleId}
                         style={{ width, blockSize: 'calc(100svh - var(--topbar-height))' }}
@@ -188,6 +192,27 @@ export function SidePanelDock({ children }: { children: ReactNode }) {
             )}
         </>
     );
+}
+
+// A toast at the window's end sits beside the docked panel rather than over its composer: `toast.css` moves the
+// toasts' region by the room that the panel takes from that edge (`--side-panel-inset`).
+function useToastInset(panel: HTMLElement | null, rtl: boolean) {
+    useLayoutEffect(() => {
+        if (!panel) return;
+        const root = document.documentElement;
+        const measure = () => {
+            const { left, right } = panel.getBoundingClientRect();
+            root.style.setProperty('--side-panel-inset', `${Math.max(0, rtl ? right : root.clientWidth - left)}px`);
+        };
+        measure();
+        const observer = new ResizeObserver(measure);
+        observer.observe(panel);
+        observer.observe(root);
+        return () => {
+            observer.disconnect();
+            root.style.removeProperty('--side-panel-inset');
+        };
+    }, [panel, rtl]);
 }
 
 const NO_PLACE: Place = {

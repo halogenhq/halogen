@@ -157,6 +157,26 @@ describe('the side panel', () => {
         expect(screen.getByRole('region', { name: 'Notes' })).toBeTruthy();
     });
 
+    it("gives the toasts the room that it takes at the window's end while it docks", async () => {
+        const root = document.documentElement;
+        const inset = () => root.style.getPropertyValue('--side-panel-inset');
+        vi.spyOn(root, 'clientWidth', 'get').mockReturnValue(1440);
+        vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ left: 984, right: 1432 } as DOMRect);
+        renderPage(1440);
+        fireEvent.click(screen.getByRole('button', { name: 'Open Notes' }));
+        await screen.findByRole('region', { name: 'Notes' });
+        expect(inset()).toBe('456px');
+        fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+        expect(inset()).toBe('');
+        cleanup();
+
+        renderPage(390);
+        fireEvent.click(screen.getByRole('button', { name: 'Open Notes' }));
+        await screen.findByRole('dialog', { name: 'Notes' });
+        expect(inset()).toBe('');
+        vi.restoreAllMocks();
+    });
+
     it('closes with the page whose owner leaves', async () => {
         const { rerender } = renderPage(1440);
         fireEvent.click(screen.getByRole('button', { name: 'Open Notes' }));
