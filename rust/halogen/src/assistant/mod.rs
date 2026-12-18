@@ -151,7 +151,7 @@ impl Answering {
 }
 
 /// The most suggestions that an empty conversation shows.
-const MAX_SUGGESTIONS: usize = 6;
+const MAX_SUGGESTIONS: usize = 4;
 /// The steps of a run unless set, and the most that `max_steps` allows.
 const MAX_STEPS: u32 = 10;
 const MOST_STEPS: u32 = 50;
@@ -208,7 +208,7 @@ impl<U: Send + Sync + 'static> Assistant<U> {
         self
     }
 
-    /// The questions that an empty conversation offers to start with, six at most.
+    /// The questions that an empty conversation offers to start with, four at most.
     #[must_use]
     pub fn suggestions<I>(mut self, suggestions: I) -> Self
     where
@@ -220,7 +220,7 @@ impl<U: Send + Sync + 'static> Assistant<U> {
     }
 
     /// The questions that an empty conversation offers each user, such as those that their role may run, in place of
-    /// `suggestions`. The first six show.
+    /// `suggestions`. The first four show.
     #[must_use]
     pub fn suggestions_with<F, I>(mut self, suggestions: F) -> Self
     where

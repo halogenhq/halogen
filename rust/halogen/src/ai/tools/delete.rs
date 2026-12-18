@@ -56,8 +56,10 @@ pub(super) async fn call<U: PanelUser>(
             &[("action", &label), ("record", &format!("“{title}”"))],
         );
         let deep_link = links::of_record(toolbox.panel, &*resource, DeleteAction::NAME, &key);
+        let restores = toolbox.restores(&*resource, std::slice::from_ref(&key)).await?;
         let writes = Writes {
             is_destructive: true,
+            is_undoable: Some(restores),
             version,
             ..toolbox.writes(&*resource, label, vec![key], &[]).await?
         };
