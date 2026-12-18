@@ -210,9 +210,10 @@ func TestTheCalendarHasASidebarItemAtTheEventsDesk(t *testing.T) {
 		if group.Label == nil || *group.Label != "Sự kiện" {
 			continue
 		}
-		last := group.Items[len(group.Items)-1]
-		if last.Label != "Lịch" || last.URL != "/admin/forge/calendar" || last.Icon != schema.IconCalendar {
-			t.Errorf("the Events desk ends with %+v", last)
+		// After the meetups and the venues, and before the topics.
+		calendar := group.Items[2]
+		if calendar.Label != "Lịch" || calendar.URL != "/admin/forge/calendar" || calendar.Icon != schema.IconCalendar {
+			t.Errorf("the Events desk's third item is %+v", calendar)
 		}
 		return
 	}

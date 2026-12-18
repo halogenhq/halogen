@@ -117,9 +117,10 @@ func Header(added map[string][]string, nonce, reportURL string) string {
 }
 
 // StoreReport logs the browsers' reports of what a panel's policy refused.
-// It takes both the Reporting API's application/reports+json list and
-// report-uri's application/csp-report object, logs up to 20 violations of
-// each, and answers 204, or 400 to a body that is neither.
+// It takes the Reporting API's application/reports+json list, one report of
+// that shape, as Safari sends, and report-uri's application/csp-report
+// object, logs up to 20 violations of each, and answers 204, or 400 to a
+// body that is none of them.
 func StoreReport(r *web.Request) *web.Response {
 	body, err := io.ReadAll(r.Body)
 	if err != nil {
@@ -157,10 +158,18 @@ func violations(body []byte) ([]violation, bool) {
 		}
 		return found, true
 	}
-	var object map[string]map[string]jsontext.Value
+	var object struct {
+		Type   string                    `json:"type"`
+		Body   map[string]jsontext.Value `json:"body"`
+		Report map[string]jsontext.Value `json:"csp-report"`
+	}
 	if json.Unmarshal(body, &object) == nil {
-		if report, ok := object["csp-report"]; ok {
-			return []violation{violationOf(report)}, true
+		switch {
+		case object.Report != nil:
+			return []violation{violationOf(object.Report)}, true
+		// Safari sends one report of the Reporting API's shape, rather than a list of them.
+		case object.Type == "csp-violation":
+			return []violation{violationOf(object.Body)}, true
 		}
 	}
 

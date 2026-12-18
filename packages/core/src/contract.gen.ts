@@ -15249,7 +15249,8 @@ export interface NavigationItem {
     activeIcon?: Icon;
     /**
      * The item is active on the pages whose path matches this pattern, in which `*` matches any run of
-     * characters: `/admin/posts*` covers the list and every page under it. A pattern with a query string,
+     * characters, and one that ends the pattern after a segment's name keeps to that segment: `/admin/posts*`
+     * covers the list and every page under it, never `/admin/posts-archive`. A pattern with a query string,
      * such as `/admin/posts?tab=draft`, matches the page's path and query string.
      */
     activePattern: string;
