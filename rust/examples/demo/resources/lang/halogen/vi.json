@@ -1106,6 +1106,8 @@
     "assistant.retry_in.other": "Thử lại sau :count giây.",
     "assistant.offline": "Bạn đang ngoại tuyến. Câu trả lời vẫn tiếp tục, và hiện ra khi bạn có mạng lại.",
     "assistant.state.working": "Đang làm…",
+    "assistant.state.provider_waits.one": "Mô hình đang bận. Hỏi lại sau :count giây…",
+    "assistant.state.provider_waits.other": "Mô hình đang bận. Hỏi lại sau :count giây…",
     "assistant.state.waiting": "Đang chờ bạn trả lời",
     "assistant.state.stopped": "Đã dừng",
     "assistant.state.failed": "Trợ lý không dùng được.",

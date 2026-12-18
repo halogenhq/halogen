@@ -88,6 +88,8 @@ type ConversationSnapshot = {
     reading: boolean;
     // What the last run failed with, from its stream.
     error?: string;
+    // The seconds that the run waits for its provider, as on a rate limit, while it waits.
+    waiting?: number;
     failure?: ConversationFailure;
 };
 
@@ -181,7 +183,7 @@ export function createConversation(initial: ConversationOptions): ConversationSe
                 const conversation = opened
                     ? { id: message.metadata.conversationId, title, lastMessageAt: message.metadata.createdAt }
                     : snapshot.conversation;
-                show({ conversation, messages: place(message), error: reader.error() });
+                show({ conversation, messages: place(message), error: reader.error(), waiting: reader.waiting() });
                 if (opened) options.onOpened?.(conversation!);
             });
         } catch (failure) {
@@ -191,7 +193,7 @@ export function createConversation(initial: ConversationOptions): ConversationSe
         } finally {
             if (reading === controller) {
                 reading = undefined;
-                show({ reading: false });
+                show({ reading: false, waiting: undefined });
             }
             if (wrote.size > 0) showWrites(wrote);
         }

@@ -197,6 +197,10 @@ func TestEachWireAnswersItsCases(t *testing.T) {
 
 						break
 					}
+					// A wait is the run's to show, which the cases leave to each edition.
+					if _, ok := event.(Wait); ok {
+						continue
+					}
 					got = append(got, shown(event))
 				}
 				if got == nil {

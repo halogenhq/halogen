@@ -80,10 +80,14 @@ impl Provider {
 
 /// Streams one step of `request` from `provider`. A refusal before the model's first event is asked again, twice at
 /// most, after a 429, a 5xx or a lost connection, and a stream that sends nothing for five minutes fails. An error never
-/// shows a key that the provider echoed.
-pub(crate) async fn stream_step(provider: &Provider, request: &StepRequest) -> laravel::Result<StepStream> {
+/// shows a key that the provider echoed. `waits` hears of each wait before a request is asked again.
+pub(crate) async fn stream_step(
+    provider: &Provider,
+    request: &StepRequest,
+    waits: &(dyn Fn(Duration) + Sync),
+) -> laravel::Result<StepStream> {
     let keys = provider.keys();
-    let mut events = streamed(&provider.target, request)
+    let mut events = streamed(&provider.target, request, waits)
         .await
         .map_err(|error| redacted(error, &keys))?;
     Ok(Box::pin(try_stream! {
@@ -126,7 +130,11 @@ fn redacted(error: laravel::Error, keys: &[String]) -> laravel::Error {
     .into()
 }
 
-async fn streamed(provider: &ProviderTarget, request: &StepRequest) -> laravel::Result<StepStream> {
+async fn streamed(
+    provider: &ProviderTarget,
+    request: &StepRequest,
+    waits: &(dyn Fn(Duration) + Sync),
+) -> laravel::Result<StepStream> {
     let mut attempt = 1;
     loop {
         let mut events = Box::pin(prompt(provider, request).stream());
@@ -166,7 +174,9 @@ async fn streamed(provider: &ProviderTarget, request: &StepRequest) -> laravel::
         };
         match transient(&error) {
             Some(wait) if attempt < ATTEMPTS => {
-                task::sleep(wait.unwrap_or_else(|| Duration::from_millis(500) * 2u32.pow(attempt - 1))).await;
+                let wait = wait.unwrap_or_else(|| Duration::from_millis(500) * 2u32.pow(attempt - 1));
+                waits(wait);
+                task::sleep(wait).await;
                 attempt += 1;
             }
             _ => return Err(error),

@@ -45,6 +45,17 @@ func TestARequestTooLargeForTheModelSaysSo(t *testing.T) {
 		AssertFailed("The request is too large for the model.")
 }
 
+// A provider's ask to wait, as on a rate limit, shows in the stream before the answer.
+func TestAWaitForTheProviderShowsInTheStream(t *testing.T) {
+	client := tests.New(t)
+	editor := tests.Staff(t, client.Context(), models.RoleEditor)
+	halogentest.FakeAssistant(t, client).Script(halogentest.TextReply("The desk is clear.").Waited(1500 * time.Millisecond))
+
+	halogentest.NewAssistant(t, client, forgeAssistant, editor).Send("Is the desk clear?").
+		AssertWaited(2).
+		AssertText("The desk is clear.")
+}
+
 func TestAConversationIsItsPlacesAlone(t *testing.T) {
 	client := tests.New(t)
 	admin := tests.Staff(t, client.Context(), models.RoleAdmin)

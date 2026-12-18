@@ -26,6 +26,7 @@ type runEvent struct {
 	Proposal   *schema.Proposal                    `json:"proposal,omitzero"`
 	Approved   bool                                `json:"approved,omitzero"`
 	Reason     string                              `json:"reason,omitzero"`
+	Seconds    int64                               `json:"seconds,omitzero"`
 }
 
 // A chunker writes a run's events as the AI SDK's chunks: a text's
@@ -79,6 +80,8 @@ func (c *chunker) chunks(event runEvent) ([]schema.MessageChunk, error) {
 		chunk.MessageMetadata = &schema.MessageMetadataChunk{MessageMetadata: metadataOf(event)}
 	case "step-end":
 		chunk.FinishStep = &schema.FinishStepChunk{}
+	case "wait":
+		chunk.Wait = &schema.WaitChunk{Data: schema.Wait{Seconds: event.Seconds}, Transient: true}
 	case "error":
 		chunk.Error = &schema.ErrorChunk{ErrorText: event.ErrorText}
 	case "stop":

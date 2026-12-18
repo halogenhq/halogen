@@ -1136,6 +1136,8 @@
     "assistant.retry_in.other": "Try again in :count seconds.",
     "assistant.offline": "You're offline. The answer goes on, and shows when you're back.",
     "assistant.state.working": "Working…",
+    "assistant.state.provider_waits.one": "The model is busy. Asking again in :count second…",
+    "assistant.state.provider_waits.other": "The model is busy. Asking again in :count seconds…",
     "assistant.state.waiting": "Waiting for your answer",
     "assistant.state.stopped": "Stopped",
     "assistant.state.failed": "The assistant isn't available.",

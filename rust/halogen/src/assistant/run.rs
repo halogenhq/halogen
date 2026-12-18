@@ -24,7 +24,9 @@ use crate::ai::Grant;
 use crate::events::{AuthorizationDenied, Origin, dispatch_security};
 use crate::macro_support::pinned;
 use crate::panel::AnyPanel;
-use crate::schema::{ApprovalAnswer, ConversationPart, MessageChunk, SharedContext, ToolApproval, ToolMessagePart};
+use crate::schema::{
+    ApprovalAnswer, ConversationPart, MessageChunk, SharedContext, ToolApproval, ToolMessagePart, Wait, WaitChunk,
+};
 
 /// A run's longest time, from its start or from the approval that resumes it.
 const RUN_TIME: Duration = Duration::from_secs(5 * 60);
@@ -377,7 +379,20 @@ impl<U: PanelUser> Working<U> {
     async fn stream(&mut self, request: &StepRequest) -> laravel::Result<Streamed> {
         self.written = None;
         let beat = self.beat();
-        let answering = task::timeout(self.time_left(), providers::stream_step(&self.run.provider, request));
+        // The browser hears of each wait for the provider, in the protocol's transient data part.
+        let sink = self.run.sink.clone();
+        let waits = move |wait: Duration| {
+            if let Some(sink) = &sink {
+                let data = Wait {
+                    seconds: wait.as_secs() + u64::from(wait.subsec_nanos() > 0),
+                };
+                let _ = sink.send(MessageChunk::Wait(WaitChunk { data, transient: true }));
+            }
+        };
+        let answering = task::timeout(
+            self.time_left(),
+            providers::stream_step(&self.run.provider, request, &waits),
+        );
         let mut events = match beating(HEARTBEAT, || beat.touch(), answering).await? {
             Ok(Ok(events)) => events,
             Ok(Err(error)) => return Ok(Streamed::Failed(error)),

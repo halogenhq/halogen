@@ -13,6 +13,8 @@ type MessageReader = {
     error: () => string | undefined;
     // Whether the user stopped the run.
     aborted: () => boolean;
+    // The seconds that the run waits for its provider, as on a rate limit, until the stream goes on.
+    waiting: () => number | undefined;
     finished: () => boolean;
 };
 
@@ -25,6 +27,7 @@ export function createMessageReader(): MessageReader {
     let error: string | undefined;
     let aborted = false;
     let finished = false;
+    let waiting: number | undefined;
 
     const started = (): ConversationMessage => {
         if (!message) throw new Error('A stream begins with `start`.');
@@ -51,6 +54,11 @@ export function createMessageReader(): MessageReader {
     const callOf = (toolCallId: string) => call((part) => part.toolCallId === toolCallId, toolCallId);
 
     const read = (chunk: MessageChunk) => {
+        if (chunk.type === 'data-wait') {
+            waiting = chunk.data.seconds;
+            return;
+        }
+        waiting = undefined;
         switch (chunk.type) {
             case 'start':
                 message = { id: chunk.messageId, role: 'assistant', metadata: chunk.messageMetadata, parts: [] };
@@ -131,7 +139,14 @@ export function createMessageReader(): MessageReader {
         }
     };
 
-    return { read, message: () => message, error: () => error, aborted: () => aborted, finished: () => finished };
+    return {
+        read,
+        message: () => message,
+        error: () => error,
+        aborted: () => aborted,
+        finished: () => finished,
+        waiting: () => waiting,
+    };
 }
 
 // Reads the stream of a response to its end, `data: [DONE]`, and hands each chunk to `read`. A response that isn't a

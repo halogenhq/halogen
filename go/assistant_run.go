@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"net/http"
 	"slices"
 	"strconv"
@@ -705,6 +706,9 @@ func (x *run) step(ctx context.Context, tools []assistant.ToolDefinition) (done,
 		switch event := event.(type) {
 		case assistant.TextDelta:
 			x.emit(runEvent{Event: "text", ID: text, Delta: event.Delta})
+		case assistant.Wait:
+			// The browser hears of the wait, which no message keeps.
+			x.live.publish(runEvent{Event: "wait", Seconds: int64(math.Ceil(event.Duration.Seconds()))}, false)
 		case assistant.Usage:
 			x.going = event
 		case assistant.StepResponse:

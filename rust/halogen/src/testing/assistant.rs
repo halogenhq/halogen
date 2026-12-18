@@ -528,6 +528,8 @@ pub struct AssistantAnswer {
     conversation: Option<String>,
     state: Option<MessageStatus>,
     error: Option<String>,
+    // The seconds of each wait for the provider that the stream told.
+    waits: Vec<u64>,
 }
 
 impl AssistantAnswer {
@@ -543,6 +545,7 @@ impl AssistantAnswer {
             conversation: None,
             state: None,
             error: None,
+            waits: Vec::new(),
         };
         if status != StatusCode::OK {
             return answer;
@@ -618,6 +621,7 @@ impl AssistantAnswer {
             MessageChunk::FinishStep => {
                 transcript.step_end();
             }
+            MessageChunk::Wait(wait) => self.waits.push(wait.data.seconds),
             MessageChunk::Error(error) => self.error = Some(error.error_text.clone()),
             MessageChunk::Abort(_) => {
                 transcript.close_text();
@@ -702,6 +706,21 @@ impl AssistantAnswer {
             "the answer ended {:?}{}",
             self.state,
             self.failure()
+        );
+        self
+    }
+
+    /// Asserts that the stream told of a wait of `seconds` for the provider, as on its overload.
+    ///
+    /// # Panics
+    ///
+    /// When it told of none such.
+    #[track_caller]
+    pub fn assert_waited(&self, seconds: u64) -> &Self {
+        assert!(
+            self.waits.contains(&seconds),
+            "the stream told of the waits {:?}",
+            self.waits
         );
         self
     }

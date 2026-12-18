@@ -13,6 +13,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"go.laravel.com/auth"
 	"go.laravel.com/laraveltest"
@@ -32,6 +33,7 @@ type Reply struct {
 	held    bool
 	failure string
 	status  int
+	wait    time.Duration
 }
 
 // A Call is a call of the tool named Tool, such as run-action, whose Input
@@ -86,6 +88,14 @@ func (r Reply) Usage(input, output int64) Reply {
 // meanwhile.
 func (r Reply) Held() Reply {
 	r.held = true
+
+	return r
+}
+
+// Waited has the step ask the run to wait for d first, as a provider does on
+// a rate limit, which the stream tells the user.
+func (r Reply) Waited(d time.Duration) Reply {
+	r.wait = d
 
 	return r
 }
@@ -177,6 +187,9 @@ func (f *AssistantFake) StreamStep(ctx context.Context, request assistant.StepRe
 			calls[i] = assistant.ToolCall{ID: fmt.Sprintf("call_%d", i), Name: call.Tool, Arguments: arguments}
 		}
 		f.mu.Unlock()
+		if reply.wait > 0 && !yield(assistant.Wait{Duration: reply.wait}, nil) {
+			return
+		}
 		if reply.failure != "" && reply.status != 0 {
 			yield(nil, &refusal{status: reply.status, message: reply.failure})
 
@@ -480,6 +493,8 @@ type AssistantAnswer struct {
 	body    string
 	texts   map[string]int
 	err     string
+	// waits are the seconds of each wait for the provider that the stream told.
+	waits []int64
 }
 
 func (a *AssistantAnswer) apply(chunk schema.MessageChunk) {
@@ -530,6 +545,8 @@ func (a *AssistantAnswer) apply(chunk schema.MessageChunk) {
 		a.Message.Metadata = chunk.Finish.MessageMetadata
 	case chunk.Error != nil:
 		a.err = chunk.Error.ErrorText
+	case chunk.Wait != nil:
+		a.waits = append(a.waits, chunk.Wait.Data.Seconds)
 	}
 }
 
@@ -574,6 +591,17 @@ func (a *AssistantAnswer) AssertStatus(status schema.MessageStatus) *AssistantAn
 	a.t.Helper()
 	if a.streamed() && a.Message.Metadata.Status != status {
 		a.t.Errorf("halogentest: the answer ended %q, not %q%s", a.Message.Metadata.Status, status, a.failure())
+	}
+
+	return a
+}
+
+// AssertWaited fails the test unless the stream told of a wait of seconds
+// for the provider.
+func (a *AssistantAnswer) AssertWaited(seconds int64) *AssistantAnswer {
+	a.t.Helper()
+	if a.streamed() && !slices.Contains(a.waits, seconds) {
+		a.t.Errorf("halogentest: the stream told of the waits %v, not of %d seconds", a.waits, seconds)
 	}
 
 	return a
