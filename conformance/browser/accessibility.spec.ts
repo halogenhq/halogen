@@ -416,6 +416,46 @@ test.describe('on a phone', () => {
         expect.soft(await smallTargets(page, 44), 'every control in the sidebar is 44 px').toEqual([]);
     });
 
+    test("a value's tooltip is a 24 px target with a mouse and 44 px on a coarse pointer", async ({ browser }) => {
+        // The target that a press meets, probed a pixel at a time from its middle, so a neighbour's hit area counts.
+        const pressable = (locator: Locator) =>
+            locator.evaluate((element) => {
+                element.scrollIntoView({ block: 'center' });
+                const box = element.getBoundingClientRect();
+                const [x, y] = [box.left + box.width / 2, box.top + box.height / 2];
+                const meets = (dx: number, dy: number) => element.contains(document.elementFromPoint(x + dx, y + dy));
+                const reach = (dx: number, dy: number) => {
+                    let n = 0;
+                    while (n < 30 && meets(dx * (n + 1), dy * (n + 1))) n++;
+                    return n;
+                };
+                return { width: reach(-1, 0) + reach(1, 0) + 1, height: reach(0, -1) + reach(0, 1) + 1 };
+            });
+        for (const [hasTouch, min] of [
+            [false, 24],
+            [true, 44],
+        ] as const) {
+            const context = await browser.newContext({
+                viewport: { width: 390, height: 844 },
+                isMobile: hasTouch,
+                hasTouch,
+            });
+            const page = await context.newPage();
+            await signIn(page, 'admin');
+            // A comment's card, whose lines sit close, and a post's View page.
+            for (const path of ['/admin/forge/comments?tab=pending', '/admin/forge/posts/1']) {
+                await page.goto(path);
+                const trigger = page.getByRole('main').getByRole('button', { name: /ago$/ }).first();
+                await expect(trigger).toBeVisible();
+                // The probe steps a pixel from the middle, so a target can read a pixel short.
+                const target = await pressable(trigger);
+                expect.soft(target.width, `the trigger on ${path} is ${min} px wide`).toBeGreaterThanOrEqual(min - 1);
+                expect.soft(target.height, `the trigger on ${path} is ${min} px high`).toBeGreaterThanOrEqual(min - 1);
+            }
+            await context.close();
+        }
+    });
+
     test("a group's buttons are each a whole target, since they touch and no hit area reaches past them", async ({
         page,
     }) => {
