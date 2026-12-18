@@ -9,6 +9,7 @@ import (
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/schema"
 
+	medialibrary "github.com/halogenhq/halogen-media-library/go"
 	tags "github.com/halogenhq/halogen-tags/go"
 )
 
@@ -188,6 +189,9 @@ type Meetup struct {
 	Audiences db.JSON[[]Audience] `json:"audiences"`
 	// Description is the short public blurb, as TipTap JSON.
 	Description *db.JSON[map[string]any] `json:"description"`
+	// Photos are the night's photos, Spatie's media of the collection photos,
+	// which the Media library plugin writes.
+	Photos []medialibrary.MediaItem `json:"photos" db:"-"`
 	// Slides are the paths of the speakers' decks on the public disk, as
 	// PDFs, after the meetup.
 	Slides db.JSON[[]string] `json:"slides"`

@@ -12,6 +12,7 @@ mod form;
 mod hidden_fields;
 mod list;
 mod mcp;
+mod meetup_photos;
 mod photos;
 mod reactivity;
 mod selects;

@@ -10,6 +10,7 @@ pub mod navigation;
 pub mod newsroom;
 pub mod operations;
 pub mod pages;
+pub mod photos;
 pub mod profile;
 pub mod redirects;
 pub mod relation_managers;
@@ -285,6 +286,9 @@ pub fn panel() -> Panel<User> {
         .plugin_with(operations::operations())
         // The meetups' topics in English and Vietnamese, which the editors keep on a page of the Events desk.
         .plugin_with(topics::plugin())
+        // The meetups' photos, which the community team adds to a meetup and the editors keep on a page of the Events
+        // desk.
+        .plugin_with(photos::plugin())
         // The publication's settings, which the Settings page edits and the website reads, in the plugin's table.
         .plugin::<halogen_settings::Settings>()
         // The issues' preheaders go through Spatie's laravel-translatable, as the rest of the newsroom's code reads them.

@@ -5,6 +5,7 @@ go 1.27
 require (
 	github.com/halogenhq/halogen-backup/go v0.0.0-20261218123452-618b5567963c
 	github.com/halogenhq/halogen-health/go v0.0.0-20261218123447-f7ccef981e4d
+	github.com/halogenhq/halogen-media-library/go v0.0.0-20261218095653-457b4a90df34
 	github.com/halogenhq/halogen-operations/go v0.0.0-20261218123459-c9874ecdb749
 	github.com/halogenhq/halogen-settings/go v0.0.0-20261217112739-eb0042538df8
 	github.com/halogenhq/halogen-tags/go v0.0.0-20261218123506-b96a62eb9a72
@@ -13,6 +14,7 @@ require (
 	github.com/reearth/ygo v1.60.0
 	github.com/spatie/laravel-backup-go v0.1.3
 	github.com/spatie/laravel-health-go v0.1.2
+	github.com/spatie/laravel-medialibrary-go v0.1.4
 	github.com/spatie/laravel-schedule-monitor-go v0.1.2
 	github.com/spatie/laravel-tags-go v0.1.2
 	github.com/spatie/laravel-translatable-go v0.1.3
@@ -77,6 +79,9 @@ require (
 	github.com/segmentio/encoding v0.5.4 // indirect
 	github.com/shirou/gopsutil/v4 v4.26.11 // indirect
 	github.com/spatie/db-dumper-go v0.1.1 // indirect
+	github.com/spatie/image-go v0.1.1 // indirect
+	github.com/spatie/image-optimizer-go v0.1.0 // indirect
+	github.com/spatie/temporary-directory-go v0.1.0 // indirect
 	github.com/tdewolff/parse/v2 v2.25.0 // indirect
 	github.com/tiendc/go-deepcopy v1.7.2 // indirect
 	github.com/tinylib/msgp v1.6.4 // indirect

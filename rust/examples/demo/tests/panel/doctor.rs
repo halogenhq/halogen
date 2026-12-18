@@ -10,6 +10,7 @@ use app::models::User;
 use halogen::Plugin;
 use halogen_backup::Backup;
 use halogen_health::Health;
+use halogen_media_library::MediaLibraryPlugin;
 use halogen_operations::Operations;
 use halogen_redirects::Redirects;
 use halogen_settings::Settings;
@@ -90,6 +91,14 @@ async fn the_report_lists_each_plugin(app: Application) -> laravel::Result<()> {
                 "version": <TagsPlugin as Plugin<User>>::VERSION,
                 "schema": 1,
                 "assetModules": [{ "module": "tags/halogen-tags.js", "renderer": null }],
+                "configSection": "none",
+            },
+            {
+                "id": "media-library",
+                "name": "MediaLibraryPlugin",
+                "version": <MediaLibraryPlugin as Plugin<User>>::VERSION,
+                "schema": 1,
+                "assetModules": [{ "module": "media-library-panel/media-library.js", "renderer": null }],
                 "configSection": "none",
             },
             {

@@ -87,7 +87,10 @@
                 "status": 200,
                 "component": "Halogen/Resources/Index",
                 "props": {
-                    "lazyStates": { "6": { "topic_names": { "$contains": ["Rust", "WebAssembly"] } }, "8": { "topic_names": { "$contains": ["Rust", "Bất đồng bộ"] } } },
+                    "lazyStates": {
+                        "6": { "topic_names": { "$contains": ["Rust", "WebAssembly"] }, "$etc": true },
+                        "8": { "topic_names": { "$contains": ["Rust", "Bất đồng bộ"] }, "$etc": true }
+                    },
                     "$etc": true
                 }
             }

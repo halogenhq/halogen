@@ -17,6 +17,8 @@ import (
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 
+	medialibrary "github.com/halogenhq/halogen-media-library/go"
+
 	"demo/admin/newsroom"
 	"demo/models"
 	"demo/policies"
@@ -202,6 +204,9 @@ func Meetups() *Resource[models.Meetup] {
 					HelperText("The speakers' decks, after the meetup.").
 					ColumnSpanFull(),
 				form.NewHidden(&m.SlideNames),
+				// The night's photos, which the event page shows after the
+				// meetup, in the organiser's order.
+				medialibrary.NewMediaUpload(&m.Photos, meetupPhotos()).Label("Photos").ColumnSpanFull(),
 				speakers(m),
 				agenda(m),
 			).Columns(2)
@@ -233,6 +238,7 @@ func meetupInfolist(m *models.Meetup) *entries.Infolist {
 		topics().Entry("topic_names").Label("Topics").Placeholder("No topics"),
 		entries.NewTextEntry(&m.Hashtags).Badge().Placeholder("No hashtags"),
 		entries.NewTextEntry(&m.Keywords).Separator(",").Badge().Color(schema.ColorGray).Placeholder("No keywords"),
+		medialibrary.NewMediaThumbnailsEntry(&m.Photos).Label("Photos").ColumnSpanFull(),
 		entries.NewRepeatableEntry(&m.Speakers).
 			Label("Speakers").
 			Placeholder("No guest speakers").
@@ -263,6 +269,9 @@ func meetupInfolist(m *models.Meetup) *entries.Infolist {
 // filters by topic.
 func meetupTable(m *models.Meetup) *table.Table {
 	return table.New(
+		// The night's first photos beside its title, as the event page leads
+		// with them.
+		medialibrary.NewMediaThumbnailsColumn("thumbnails", thumbnails()).Label("Photos").Toggleable(),
 		table.NewTextColumn(&m.Title).Sortable().Searchable(),
 		table.NewTextColumn(&m.Kind).
 			Badge().
