@@ -1016,6 +1016,12 @@ pub trait ResourceAuthorization<U>: Send + Sync + Sealed {
         Vec::new()
     }
 
+    /// The policy's type, which tells the abilities that [`abilities`](Self::abilities) lists apart
+    /// from another policy's of the same name. None by default.
+    fn policy_type(&self) -> Option<TypeId> {
+        None
+    }
+
     /// Whether the policy's `reorder` lets `user` put the records of a
     /// [`reorderable`](crate::table::Table::reorderable) table in order. False for a table that isn't
     /// reorderable.

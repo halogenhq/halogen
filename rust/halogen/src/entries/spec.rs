@@ -1,7 +1,6 @@
 use std::any::{Any, TypeId};
 use std::fmt;
 
-use laravel::auth::Ability;
 use serde_json::{Map, Value};
 
 use super::{EntryRelationSpec, InfolistAccess, InfolistComponentSpec};
@@ -342,7 +341,7 @@ impl EntryBase {
     pub(crate) fn set_visible_to<U, A, Mk>(&mut self, ability: A)
     where
         U: Send + Sync + 'static,
-        A: Ability<U, (), Mk> + 'static,
+        A: crate::IntoAbility<U, (), Mk>,
     {
         self.visible_for = Some(FieldAbility::new(ability));
     }

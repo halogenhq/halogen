@@ -1,6 +1,6 @@
 ---
 title: "Policy methods"
-description: Look up the authorization abilities used by panels, resources, fields, pages, actions and account features.
+description: Look up the authorization abilities used by panels, resources, fields, pages, actions and account features, with the name of each.
 type: reference
 related:
   - concepts/authorization
@@ -37,13 +37,13 @@ Methods can be synchronous or async and return `bool`, `Access` or a `laravel::R
 | Widget `visible_for` | User | Skip the widget and its content on denial |
 | Assistant `visible_for`, `share_screens_for` | User | Close the assistant, or keep the user's screens to themselves, on denial |
 
-The destination still checks access when its link is hidden. `AnyPanel::abilities` lists each of these abilities under the panel, and the resources' and pages' after them. `Panel::authorize_with` receives a user and the `PolicyAbility` of every check that the list holds before its method runs. The first hook returning `Some(true)` or `Some(false)` decides. Return `None` to continue. Guests skip these hooks.
+The destination still checks access when its link is hidden. Each of these takes a function, or a named one from `halogen::ability!`: `visible_for(ability!(ReportPolicy::view_revenue))` is the ability `ReportPolicy::view_revenue`, named by the path's last two segments. `AnyPanel::abilities` lists the panel's named abilities, and the resources' and pages' after them. `Panel::authorize_with` receives a user and the `PolicyAbility` of every check that the list holds before its method runs. The first hook returning `Some(true)` or `Some(false)` decides. Return `None` to continue. Guests skip these hooks.
 
-An ability is named by its function, as `PostPolicy::update` or `policies::view_reports`, and a closure has no name: an ability given as one runs as written, without the hooks, and the list leaves it out. [Answer before the policies](../resources/authorization.md#answer-before-the-policies) shows a hook.
+A function passed without `ability!`, or a closure, runs as written but has no name. The list leaves it out, no hook answers it and no role can grant it. A name's owner is an identifier that starts with a letter and its method is in snake case, and the panel refuses to boot over a malformed name or two different checks under one name. [List the abilities that the panel checks](../resources/authorization.md#list-the-abilities-that-the-panel-checks) shows a report and a hook.
 
 ## Resource abilities
 
-For Orders, user means `&User` and record means `&Order`. Tenant and resource scopes constrain record lookup first.
+For Orders, user means `&User` and record means `&Order`. Tenant and resource scopes constrain record lookup first. The panel names each method by the resource's `policy`, as `OrderPolicy::update`.
 
 | Ability | Arguments | Requirement or default | Where it runs |
 |---|---|---|---|
@@ -67,7 +67,7 @@ The panel lists an optional method that the policy declares, and its hooks answe
 
 ### Related records
 
-A relation manager needs owner update access on Edit and read access on View. The related resource applies its own scope and `view_any` to the rows. Its policy checks `create` for additions, `update` for edits and association changes, and `delete` for removals. The panel lists the manager's own actions and setters' abilities under its owner's resource.
+A relation manager needs owner update access on Edit and read access on View. The related resource applies its own scope and `view_any` to the rows. Its policy checks `create` for additions, `update` for edits and association changes, and `delete` for removals. The panel lists the manager's own actions and setters' named abilities under its owner's resource.
 
 ## Fields, columns and entries
 
@@ -79,7 +79,7 @@ A relation manager needs owner update access on Edit and read access on View. Th
 | Entry `visible_for` | User | Omit the entry and its value |
 | URL action `visible_for` | User | Hide the action |
 
-These abilities take no record. The panel lists each one under the resource or the page whose form, table or infolist holds it. Use [field authorization](../forms/field-authorization.md) for write protection even when a display callback hides the field.
+These abilities take no record. Pass `ability!(ProductPolicy::view_cost)` for one that a role decides: the panel lists it under the resource or the page whose form, table or infolist holds it, once however many setters take it. Use [field authorization](../forms/field-authorization.md) for write protection even when a display callback hides the field.
 
 ## Pages and dashboards
 
@@ -93,7 +93,17 @@ These abilities take no record. The panel lists each one under the resource or t
 | Custom page handler `authorize` | User | Allowed after page access |
 | Dashboard `authorize` | User | Allowed for the page and deferred content |
 
-A denied submit leaves the page read-only and skips its handler. Restrict page access separately when the displayed values are sensitive. The panel lists a schema page's and a record page's `policy`, a page's own `authorize_submit`, such as `SettingsPage::authorize_submit`, and a custom page's, a handler's and a dashboard's `authorize`, which its hooks answer. A default `authorize_submit` adds no ability: a schema page's lets in every user who may open the page, and a record page's asks the resource's `update`.
+A denied submit leaves the page read-only and skips its handler. Restrict page access separately when the displayed values are sensitive.
+
+The panel lists these checks under these names, which its hooks answer:
+
+| Check | Name |
+|---|---|
+| A schema or record page's `policy = ReportPolicy::view_revenue` | The path's last two segments, `ReportPolicy::view_revenue`. A function of one segment, such as `can_view_reports`, has no name. |
+| A page's own `authorize_submit` | The page's type, as `SettingsPage::authorize_submit` |
+| A custom page's, a handler's or a dashboard's `authorize` | The trait's `OWNER` constant, as `ReportsPage::authorize` for `const OWNER: &'static str = "ReportsPage";`. Without it, the check has no name. |
+
+A default `authorize_submit` adds no ability: a schema page's lets in every user who may open the page, and a record page's asks the resource's `update`.
 
 ## Actions
 
@@ -104,7 +114,7 @@ A denied submit leaves the page read-only and skips its handler. Restrict page a
 | `ResourceAction<R>`, `PageAction<P>`, `PanelAction<U>` | User |
 | `FormAction<M>` | User and optional record, absent on Create |
 
-Each trait above requires authorization, which the panel lists as `ActionType::authorize` and its hooks answer first. A built-in action that asks the resource's policy, such as `DeleteAction`, adds no ability of its own. Execution checks scoped records again. Bulk actions handle denied records according to their contract.
+Each trait above requires authorization. The panel lists an action's own `authorize` as `RefundOrder::authorize`, by the type that `#[derive(Action)]` writes as `ActionName::OWNER`, and its hooks answer it first. A hand-written `ActionName` sets `OWNER` itself, and leaves the check unnamed without it. A built-in action that asks the resource's policy, such as `DeleteAction`, adds no ability of its own. Execution checks scoped records again. Bulk actions handle denied records according to their contract.
 
 For actions added through `Panel::resources_with`, `PanelRecordAction` and `PanelBulkAction` default to the resource's `update` ability. `PanelResourceAction` defaults to `view_any`, and its own `authorize` can also check the user and the resource's identity.
 

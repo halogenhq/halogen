@@ -24,7 +24,7 @@ use super::{
 use crate::form::FormSpec;
 use crate::i18n::Label;
 use crate::macro_support::hooked;
-use crate::panel::AbilityList;
+use crate::panel::{AbilityList, Decider};
 use crate::panel_id::PanelKey;
 use crate::resource::{BoxFuture, ErasedRecord, ModelResource, RecordFn, TableQuery};
 use crate::schema::{self, BuiltinActionName};
@@ -579,7 +579,10 @@ impl<U: Send + Sync + 'static> BulkEntry<U> {
             Self::RecordLess(action) => action.list_abilities(list),
             entry => {
                 for action in entry.actions() {
-                    list.record(action.runner.ability());
+                    list.record(
+                        action.runner.ability(),
+                        Some(Decider::Type(action.runner.action_type())),
+                    );
                 }
             }
         }
@@ -1350,6 +1353,8 @@ trait BulkRunner<U>: Send + Sync {
     // The action's own `authorize`, which `authorize` asks the panel's hooks about first.
     fn ability(&self) -> Option<PolicyAbility>;
 
+    fn action_type(&self) -> TypeId;
+
     fn authorize<'a>(&'a self, user: &'a U, record: &'a ErasedRecord<'_>) -> BoxFuture<'a, Access>;
 
     fn decode(&self, values: Map<String, Value>) -> laravel::Result<BulkHandler<U>>;
@@ -1376,6 +1381,10 @@ struct Typed<A, R>(PhantomData<fn() -> (A, R)>);
 impl<A: BulkAction<R>, R: ModelResource> BulkRunner<R::User> for Typed<A, R> {
     fn ability(&self) -> Option<PolicyAbility> {
         own_ability::<A>(true)
+    }
+
+    fn action_type(&self) -> TypeId {
+        TypeId::of::<A>()
     }
 
     fn authorize<'a>(&'a self, user: &'a R::User, record: &'a ErasedRecord<'_>) -> BoxFuture<'a, Access> {
@@ -1413,6 +1422,10 @@ struct Collected<A, R>(PhantomData<fn() -> (A, R)>);
 impl<A: BulkCollectionAction<R>, R: ModelResource> BulkRunner<R::User> for Collected<A, R> {
     fn ability(&self) -> Option<PolicyAbility> {
         own_ability::<A>(true)
+    }
+
+    fn action_type(&self) -> TypeId {
+        TypeId::of::<A>()
     }
 
     fn authorize<'a>(&'a self, user: &'a R::User, record: &'a ErasedRecord<'_>) -> BoxFuture<'a, Access> {

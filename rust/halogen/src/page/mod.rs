@@ -171,7 +171,7 @@ pub(crate) trait AnyPage<U>: Send + Sync + 'static {
     where
         U: Send + Sync + 'static,
     {
-        list.user(self.ability(), move |user| self.can_access(user));
+        list.user(self.ability(), None, move |user| self.can_access(user));
     }
 
     fn has_discussions(&self) -> bool {

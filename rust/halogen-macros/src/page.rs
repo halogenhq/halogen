@@ -398,11 +398,12 @@ fn added_items(args: &Args, block: &ItemImpl, page: &syn::Ident, record: bool) -
         )
     });
     let store_hooks = store.map(store_hooks);
-    // The page's own `authorize_submit` is the ability of its type, which the panel lists and its hooks answer.
+    // The page's own `authorize_submit` is named by its type, which the panel lists and its hooks answer.
     let submit_ability = function("authorize_submit").map(|declared| {
+        let ability = policy_ability(&quote!(::core::stringify!(#page)), &quote!("authorize_submit"), record);
         quote_spanned! {declared.sig.ident.span()=>
             fn submit_ability() -> ::core::option::Option<::halogen::PolicyAbility> {
-                ::core::option::Option::Some(::halogen::macro_support::own_ability::<Self>("authorize_submit", #record))
+                ::core::option::Option::Some(#ability)
             }
         }
     });
@@ -416,15 +417,9 @@ fn added_items(args: &Args, block: &ItemImpl, page: &syn::Ident, record: bool) -
             // The page's own policy method, which the panel lists under the resource and its `authorize_with`
             // hooks answer first.
             let authorize = args.policy.as_ref().map(|policy| {
+                let ability = named_policy(policy, true);
                 quote_spanned! {policy.span()=>
-                    fn ability() -> ::core::option::Option<::halogen::PolicyAbility> {
-                        ::halogen::macro_support::ability_of::<
-                            <#resource as ::halogen::ModelResource>::User,
-                            &<#resource as ::halogen::ModelResource>::Model,
-                            _,
-                            _,
-                        >(&#policy, true)
-                    }
+                    #ability
 
                     async fn authorize(
                         user: &<#resource as ::halogen::ModelResource>::User,
@@ -497,11 +492,10 @@ fn schema_items(args: &Args, common: TokenStream) -> TokenStream {
         .as_ref()
         .expect("`Args::parse` requires a schema page's policy");
     // The policy method names the ability that the panel's `authorize_with` hooks answer first and that
-    // `AnyPanel::abilities` lists, by its path, which a closure lacks.
+    // `AnyPanel::abilities` lists, by its path's last two segments, which a function of one segment lacks.
+    let ability = named_policy(policy, false);
     let authorize = quote_spanned! {policy.span()=>
-        fn ability() -> ::core::option::Option<::halogen::PolicyAbility> {
-            ::halogen::macro_support::ability_of::<Self::User, (), _, _>(&#policy, false)
-        }
+        #ability
 
         fn authorize(
             user: &Self::User,
@@ -519,6 +513,30 @@ fn schema_items(args: &Args, common: TokenStream) -> TokenStream {
         #discussions
         #without_activity_log
         #authorize
+    }
+}
+
+// The page's `fn ability`, named by the last two segments of its policy method's path: none for a function of one
+// segment, which names no owner.
+fn named_policy(policy: &Path, takes_record: bool) -> Option<TokenStream> {
+    let (owner, method) = crate::ability::owner_and_method(policy)?;
+    let ability = policy_ability(
+        &quote!(::core::stringify!(#owner)),
+        &quote!(::core::stringify!(#method)),
+        takes_record,
+    );
+    Some(quote_spanned! {policy.span()=>
+        fn ability() -> ::core::option::Option<::halogen::PolicyAbility> {
+            ::core::option::Option::Some(#ability)
+        }
+    })
+}
+
+fn policy_ability(owner: &TokenStream, method: &TokenStream, takes_record: bool) -> TokenStream {
+    if takes_record {
+        quote!(::halogen::PolicyAbility::of_record(#owner, #method))
+    } else {
+        quote!(::halogen::PolicyAbility::new(#owner, #method))
     }
 }
 
@@ -790,16 +808,21 @@ mod tests {
                 }
             }
         );
-        for policy in [quote!(policies::SettingsPolicy::view), quote!(can_view_settings)] {
-            let tokens = expand(quote!(policy = #policy), page.clone()).unwrap().to_string();
-            assert!(
-                tokens.contains(&format!(
-                    ":: halogen :: macro_support :: ability_of :: < Self :: User , () , _ , _ > (& {policy} , false)"
-                )),
-                "{tokens}"
-            );
-            assert!(tokens.contains(":: halogen :: macro_support :: hooked"), "{tokens}");
-        }
+        let tokens = expand(quote!(policy = policies::SettingsPolicy::view), page.clone())
+            .unwrap()
+            .to_string();
+        assert!(
+            tokens.contains(
+                ":: halogen :: PolicyAbility :: new (:: core :: stringify ! (SettingsPolicy) , :: core :: stringify ! \
+                 (view))"
+            ),
+            "{tokens}"
+        );
+        assert!(tokens.contains(":: halogen :: macro_support :: hooked"), "{tokens}");
+
+        // A function of one segment names no owner, so the page names no ability and its check runs as written.
+        let tokens = expand(quote!(policy = can_view_settings), page).unwrap().to_string();
+        assert!(!tokens.contains("fn ability"), "{tokens}");
 
         let record = expand(
             quote!(resource = StaffResource, policy = UserPolicy::view_access),
@@ -830,7 +853,9 @@ mod tests {
         .unwrap()
         .to_string();
         assert!(
-            tokens.contains(":: halogen :: macro_support :: own_ability :: < Self > (\"authorize_submit\" , false)"),
+            tokens.contains(
+                ":: halogen :: PolicyAbility :: new (:: core :: stringify ! (SettingsPage) , \"authorize_submit\")"
+            ),
             "{tokens}"
         );
 

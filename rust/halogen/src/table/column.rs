@@ -474,7 +474,7 @@ macro_rules! column {
             pub fn visible_for<U, F, K>(mut self, ability: F) -> Self
             where
                 U: Send + Sync + 'static,
-                F: ::laravel::auth::Ability<U, (), K> + 'static,
+                F: $crate::IntoAbility<U, (), K>,
                 K: 'static,
             {
                 self.spec.column.set_visible_for($crate::resource::BoxAbility::new(ability));

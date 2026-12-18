@@ -251,7 +251,7 @@ impl FormSpec {
                 list.field(entry.base().visible_ability());
             }
             for action in component.form_actions() {
-                list.record(action.ability());
+                list.record(action.ability(), action.decider());
             }
         }
         for field in self.fields() {

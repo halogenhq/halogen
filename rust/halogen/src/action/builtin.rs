@@ -442,10 +442,10 @@ pub(super) fn assert_not_builtin(action: TypeId, name: &str) {
     );
 }
 
-/// The action `A`'s own `authorize`, which the panel's hooks answer first: none for a built-in that
-/// asks its resource's policy.
-pub(crate) fn own_ability<A: 'static>(takes_record: bool) -> Option<PolicyAbility> {
-    (!asks_the_policy(TypeId::of::<A>())).then(|| PolicyAbility::authorize_of::<A>(takes_record))
+/// The action `A`'s own `authorize`, named by its type, which the panel's hooks answer first: none for
+/// a built-in that asks its resource's policy, and for an action that names no type.
+pub(crate) fn own_ability<A: ActionName + 'static>(takes_record: bool) -> Option<PolicyAbility> {
+    PolicyAbility::authorize(A::OWNER, takes_record).filter(|_| !asks_the_policy(TypeId::of::<A>()))
 }
 
 // The renderer words a built-in by its name in the panel's catalog, so the server does too where it words one.

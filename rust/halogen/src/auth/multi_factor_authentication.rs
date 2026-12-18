@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use laravel::auth::{Ability, Authenticatable};
+use laravel::auth::Authenticatable;
 use laravel::mail::Address;
 use laravel::prelude::*;
 use laravel::session::Session;
@@ -171,7 +171,7 @@ impl<U: Authenticatable> MultiFactorAuthentication<U> {
     /// the set-up page until they do.
     pub fn required_for<F, M>(mut self, ability: F) -> Self
     where
-        F: Ability<U, (), M> + 'static,
+        F: crate::IntoAbility<U, (), M>,
         M: 'static,
     {
         self.required = Some(BoxAbility::new(ability));

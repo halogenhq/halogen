@@ -4,7 +4,6 @@ use std::marker::PhantomData;
 use std::sync::Arc;
 use std::time::Duration;
 
-use laravel::auth::Ability;
 use laravel::db::Builder;
 use laravel::inertia::{self, LiveListener, Props};
 use laravel::model::Model;
@@ -382,7 +381,7 @@ impl<U: Send + Sync + 'static> WidgetOptions<U> {
     /// data, and its content never runs for them, which every reload of its data checks again.
     pub fn visible_for<F, M>(mut self, ability: F) -> Self
     where
-        F: Ability<U, (), M> + 'static,
+        F: crate::IntoAbility<U, (), M>,
         M: 'static,
     {
         self.visible_for = Some(BoxAbility::new(ability));

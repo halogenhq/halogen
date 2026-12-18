@@ -19,7 +19,7 @@ use crate::icon_nodes;
 use crate::macro_support::hooked;
 use crate::navigation::Badge;
 use crate::page::{AnyPage, Navigation, PanelPage, navigation};
-use crate::panel::{AbilityList, AnyPanel};
+use crate::panel::{AbilityList, AnyPanel, Decider};
 use crate::resource::{BoxFuture, RecordOptions};
 use crate::schema::{self, Columns, Version};
 use crate::widgets::{Location, WidgetConfiguration, Widgets, filters, props};
@@ -80,6 +80,12 @@ pub trait Dashboard: PanelPage {
     /// The filters that the widgets read: a struct that derives `halogen::Input`, or `()` for a
     /// dashboard without filters.
     type Filters: Input + Sync;
+
+    /// The dashboard's type's name, such as `AudienceDashboard`, which names its own
+    /// [`authorize`](Self::authorize) for the panel's [`abilities`](crate::AnyPanel::abilities) and
+    /// its [`authorize_with`](crate::Panel::authorize_with) hooks: `AudienceDashboard::authorize`.
+    /// Empty, by default, leaves the check unnamed, so that it runs as written.
+    const OWNER: &'static str = "";
 
     /// Whether the browser remembers the filters that the user applied last, as a list remembers its
     /// query: a visit to the dashboard without filters in its query string, such as from the
@@ -252,8 +258,11 @@ impl<D: Dashboard> RegisteredDashboard<D> {
 }
 
 pub(crate) fn authorize<D: Dashboard>(user: &D::User) -> BoxFuture<'_, Access> {
-    let ability = Some(PolicyAbility::authorize_of::<D>(false));
-    let check = hooked(ability, Some(user), Box::pin(D::authorize(user)));
+    let check = hooked(
+        PolicyAbility::authorize(D::OWNER, false),
+        Some(user),
+        Box::pin(D::authorize(user)),
+    );
     Box::pin(decided_once(TypeId::of::<D>(), "authorize", Some(user), check))
 }
 
@@ -407,11 +416,12 @@ impl<D: Dashboard> AnyPage<D::User> for RegisteredDashboard<D> {
     }
 
     fn ability(&self) -> Option<PolicyAbility> {
-        Some(PolicyAbility::authorize_of::<D>(false))
+        PolicyAbility::authorize(D::OWNER, false)
     }
 
     fn abilities<'p>(&'p self, list: &mut AbilityList<'p, D::User>) {
-        list.user(self.ability(), move |user| self.can_access(user));
+        let decider = Some(Decider::Type(TypeId::of::<D>()));
+        list.user(self.ability(), decider, move |user| self.can_access(user));
         self.filters.list_abilities(list);
         for widget in &self.widgets {
             widget.list_abilities(list);

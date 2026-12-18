@@ -92,6 +92,8 @@ pub struct Policy<U> {
     pub name: &'static str,
     /// The resource, which keys what the policy said of a record.
     pub resource: TypeId,
+    /// The policy's type, which tells its abilities apart from another policy's of the same name.
+    pub policy: TypeId,
     /// Whether the policy declares `view`.
     pub declares_view: bool,
     /// Whether the policy declares the optional method of this name, such as `share_views`.
@@ -433,6 +435,7 @@ mod tests {
         Policy {
             name: "OpenPolicy",
             resource: TypeId::of::<Post>(),
+            policy: TypeId::of::<OpenPolicy>(),
             declares_view,
             declares: |method| method == "view",
             has_trash: false,

@@ -1394,28 +1394,28 @@ type CheckFn<U> = dyn for<'a> Fn(Option<&'a U>) -> BoxFuture<'a, Access> + Send 
 // `None`, as laravel-rust's `Ability` does. A named method runs after the panel's hooks.
 pub(crate) struct BoxAbility<U> {
     check: Arc<CheckFn<U>>,
-    ability: Option<crate::PolicyAbility>,
+    named: Option<(crate::PolicyAbility, TypeId)>,
 }
 
 impl<U: Send + Sync + 'static> BoxAbility<U> {
     pub(crate) fn new<F, M>(ability: F) -> Self
     where
-        F: Ability<U, (), M> + 'static,
-        M: 'static,
+        F: crate::IntoAbility<U, (), M>,
     {
+        let (function, named) = ability.into_named();
         Self {
-            check: Arc::new(move |user| Box::pin(ability.check(user, ()))),
-            ability: crate::PolicyAbility::of_function::<F>(false),
+            check: Arc::new(move |user| Box::pin(function.check(user, ()))),
+            named,
         }
     }
 
-    // Runs without the hooks, which grant nothing that names it.
-    pub(crate) fn unnamed(self) -> Self {
-        Self { ability: None, ..self }
+    pub(crate) fn ability(&self) -> Option<crate::PolicyAbility> {
+        self.named.map(|(ability, _)| ability)
     }
 
-    pub(crate) fn ability(&self) -> Option<crate::PolicyAbility> {
-        self.ability
+    pub(crate) fn decider(&self) -> Option<crate::panel::Decider> {
+        self.named
+            .map(|(_, function)| crate::panel::Decider::Function(function))
     }
 
     pub(crate) fn check<'a>(&'a self, user: &'a U) -> BoxFuture<'a, Access> {
@@ -1423,7 +1423,7 @@ impl<U: Send + Sync + 'static> BoxAbility<U> {
     }
 
     pub(crate) fn check_viewer<'a>(&'a self, user: Option<&'a U>) -> BoxFuture<'a, Access> {
-        Box::pin(crate::panel::checked(self.ability, user, (self.check)(user)))
+        Box::pin(crate::panel::checked(self.ability(), user, (self.check)(user)))
     }
 }
 
@@ -1431,7 +1431,7 @@ impl<U> Clone for BoxAbility<U> {
     fn clone(&self) -> Self {
         Self {
             check: Arc::clone(&self.check),
-            ability: self.ability,
+            named: self.named,
         }
     }
 }

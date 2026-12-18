@@ -4,8 +4,6 @@ use std::fmt::Display;
 use std::future::Future;
 use std::sync::Arc;
 
-use laravel::auth::Ability;
-
 use super::build::{Found, activity_url, find, page_url, resource_url};
 use crate::boot::short_name;
 use crate::i18n::Label;
@@ -291,7 +289,7 @@ impl<U: PanelUser> NavigationItem<U> {
     /// `AdminPolicy::view_reports`, allows.
     pub fn visible_for<F, M>(mut self, ability: F) -> Self
     where
-        F: Ability<U, (), M> + 'static,
+        F: crate::IntoAbility<U, (), M>,
         M: 'static,
     {
         self.visible = Some(BoxAbility::new(ability));

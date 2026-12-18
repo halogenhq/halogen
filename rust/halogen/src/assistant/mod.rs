@@ -17,7 +17,6 @@ use std::fmt;
 use std::future::Future;
 use std::sync::Arc;
 
-use laravel::auth::Ability;
 use laravel::rate_limit::Limit;
 use laravel::time::{ToSpan, ZonedDateTimeArithmetic};
 
@@ -193,7 +192,7 @@ impl<U: Send + Sync + 'static> Assistant<U> {
     #[must_use]
     pub fn visible_for<F, M>(mut self, ability: F) -> Self
     where
-        F: Ability<U, (), M> + 'static,
+        F: crate::IntoAbility<U, (), M>,
         M: 'static,
     {
         self.visible_for = Some(BoxAbility::new(ability));
@@ -206,7 +205,7 @@ impl<U: Send + Sync + 'static> Assistant<U> {
     #[must_use]
     pub fn share_screens_for<F, M>(mut self, ability: F) -> Self
     where
-        F: Ability<U, (), M> + 'static,
+        F: crate::IntoAbility<U, (), M>,
         M: 'static,
     {
         self.share_screens_for = Some(BoxAbility::new(ability));

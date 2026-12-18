@@ -277,6 +277,7 @@ pub(super) fn resource_kind(args: &Args, context: &Context, narrow: &TokenStream
             ::halogen::macro_support::Policy {
                 name: #policy_name,
                 resource: ::core::any::TypeId::of::<#resource>(),
+                policy: ::core::any::TypeId::of::<#policy>(),
                 declares_view: #declares_view,
                 declares: |method| {
                     #[allow(unused_imports)]

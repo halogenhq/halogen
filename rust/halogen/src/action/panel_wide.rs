@@ -13,7 +13,7 @@ use super::{ActionDefinition, ActionName, ActionResult, BulkOutcome, Input, Reco
 use crate::PolicyAbility;
 use crate::form::FormSpec;
 use crate::macro_support::hooked;
-use crate::panel::AbilityList;
+use crate::panel::{AbilityList, Decider};
 use crate::resource::{BoxFuture, RecordAbility, ResourceAbility, ResourceIdentity};
 use crate::schema;
 
@@ -271,9 +271,11 @@ impl<U: Send + Sync + 'static> AddedAction<U> {
 
     // Its own `authorize` on `resource`, and its modal's abilities.
     pub(crate) fn list_abilities<'p>(&'p self, resource: &'p dyn ResourceIdentity<U>, list: &mut AbilityList<'p, U>) {
-        list.user(self.runner.ability(), move |user| {
-            Box::pin(async move { Ok(self.runner.authorize(user, resource).await?.allowed()) })
-        });
+        list.user(
+            self.runner.ability(),
+            self.runner.action_type().map(Decider::Type),
+            move |user| Box::pin(async move { Ok(self.runner.authorize(user, resource).await?.allowed()) }),
+        );
         if let Some(form) = self.action.form() {
             form.list_abilities(list);
         }
@@ -344,6 +346,10 @@ trait AddedRunner<U>: Send + Sync {
         None
     }
 
+    fn action_type(&self) -> Option<TypeId> {
+        None
+    }
+
     fn authorize<'a>(&'a self, user: &'a U, resource: &'a dyn ResourceIdentity<U>) -> BoxFuture<'a, Access> {
         let _ = (user, resource);
         Box::pin(async { Ok(Access::allow()) })
@@ -370,7 +376,11 @@ struct Header<A, U>(PhantomData<fn() -> (A, U)>);
 
 impl<A: PanelResourceAction<U>, U: Send + Sync + 'static> AddedRunner<U> for Header<A, U> {
     fn ability(&self) -> Option<PolicyAbility> {
-        Some(PolicyAbility::authorize_of::<A>(false))
+        PolicyAbility::authorize(A::OWNER, false)
+    }
+
+    fn action_type(&self) -> Option<TypeId> {
+        Some(TypeId::of::<A>())
     }
 
     fn authorize<'a>(&'a self, user: &'a U, resource: &'a dyn ResourceIdentity<U>) -> BoxFuture<'a, Access> {

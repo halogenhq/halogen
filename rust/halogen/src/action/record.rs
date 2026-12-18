@@ -24,7 +24,7 @@ use crate::auth::confirmation;
 use crate::form::{FormSpec, StoredFiles, UploadTarget};
 use crate::i18n::Label;
 use crate::icon_nodes;
-use crate::panel::AbilityList;
+use crate::panel::{AbilityList, Decider};
 use crate::records::StaleRecord;
 use crate::resource::{BoxFuture, ErasedRecord, ModelResource, RecordFn, ReplacedDelete, ReplacedSave};
 use crate::{NotificationAction, PanelUser, ResourcePage, schema};
@@ -123,7 +123,7 @@ impl<U: Send + Sync + 'static> RecordAction<U> {
     pub(super) fn list_abilities<'p>(&'p self, list: &mut AbilityList<'p, U>) {
         match &self.kind {
             Kind::Run(run) => {
-                list.record(run.runner.ability());
+                list.record(run.runner.ability(), Some(Decider::Type(run.runner.action_type())));
                 for footer in &run.footers {
                     footer.action.list_abilities(list);
                 }

@@ -12,7 +12,7 @@ use super::run::{assert_no_uploads, check_modal, input_json_schema, modal_for, r
 use super::{ActionDefinition, ActionName, ActionResult, Input, RateLimit, assert_not_builtin};
 use crate::form::FormSpec;
 use crate::macro_support::hooked;
-use crate::panel::{AbilityList, AnyPanel};
+use crate::panel::{AbilityList, AnyPanel, Decider};
 use crate::records::{ActionTarget, ExposedAction};
 use crate::resource::{BoxFuture, ErasedRecord, RecordFn};
 use crate::schema;
@@ -126,9 +126,11 @@ impl<U: PanelUser> AnyPanelAction<U> {
     }
 
     pub(crate) fn abilities<'p>(&'p self, list: &mut AbilityList<'p, U>) {
-        list.user(self.runner.ability(), move |user| {
-            Box::pin(async move { Ok(self.runner.authorize(user).await?.allowed()) })
-        });
+        list.user(
+            self.runner.ability(),
+            Some(Decider::Type(self.runner.action_type())),
+            move |user| Box::pin(async move { Ok(self.runner.authorize(user).await?.allowed()) }),
+        );
     }
 
     pub(crate) fn label(&self) -> String {
@@ -215,7 +217,11 @@ struct Typed<A, U>(PhantomData<fn() -> (A, U)>);
 
 impl<A: PanelAction<U>, U: PanelUser> Runner<U> for Typed<A, U> {
     fn ability(&self) -> Option<PolicyAbility> {
-        Some(PolicyAbility::authorize_of::<A>(false))
+        PolicyAbility::authorize(A::OWNER, false)
+    }
+
+    fn action_type(&self) -> TypeId {
+        TypeId::of::<A>()
     }
 
     fn authorize<'a>(&'a self, user: &'a U) -> BoxFuture<'a, Access> {

@@ -1307,21 +1307,22 @@ type CheckFn = dyn for<'a> Fn(Option<&'a (dyn Any + Send + Sync)>) -> BoxFuture<
 #[derive(Clone)]
 pub(crate) struct FieldAbility {
     check: Arc<CheckFn>,
-    ability: Option<crate::PolicyAbility>,
+    named: Option<(crate::PolicyAbility, TypeId)>,
 }
 
 impl FieldAbility {
     pub(crate) fn new<U, A, Mk>(ability: A) -> Self
     where
         U: Send + Sync + 'static,
-        A: Ability<U, (), Mk> + 'static,
+        A: crate::IntoAbility<U, (), Mk>,
     {
-        let named = crate::PolicyAbility::of_function::<A>(false);
+        let (function, named) = ability.into_named();
+        let name = named.map(|(ability, _)| ability);
         Self {
             check: Arc::new(move |user| {
                 Box::pin(async move {
                     let Some(user) = user else {
-                        return ability.check(None, ()).await;
+                        return function.check(None, ()).await;
                     };
                     let Some(user) = user.downcast_ref::<U>() else {
                         return Err(laravel::abort_with(
@@ -1332,15 +1333,20 @@ impl FieldAbility {
                             ),
                         ));
                     };
-                    crate::panel::checked(named, Some(user), ability.check(Some(user), ())).await
+                    crate::panel::checked(name, Some(user), function.check(Some(user), ())).await
                 })
             }),
-            ability: named,
+            named,
         }
     }
 
     pub(crate) fn ability(&self) -> Option<crate::PolicyAbility> {
-        self.ability
+        self.named.map(|(ability, _)| ability)
+    }
+
+    pub(crate) fn decider(&self) -> Option<crate::panel::Decider> {
+        self.named
+            .map(|(_, function)| crate::panel::Decider::Function(function))
     }
 
     pub(crate) async fn allows(&self, user: Option<&(dyn Any + Send + Sync)>) -> laravel::Result<bool> {

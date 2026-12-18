@@ -191,6 +191,8 @@ pub(crate) trait AnyRecordPage<U>: Send + Sync {
 
     fn submit_ability(&self) -> Option<crate::PolicyAbility>;
 
+    fn page_type(&self) -> TypeId;
+
     fn label(&self) -> String;
 
     fn icon(&self) -> Option<Icon>;
@@ -460,6 +462,10 @@ where
 
     fn submit_ability(&self) -> Option<crate::PolicyAbility> {
         P::submit_ability().filter(|_| P::HAS_SUBMIT)
+    }
+
+    fn page_type(&self) -> TypeId {
+        TypeId::of::<P>()
     }
 
     fn label(&self) -> String {

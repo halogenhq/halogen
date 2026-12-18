@@ -457,7 +457,11 @@ struct Typed<A, P>(PhantomData<fn() -> (A, P)>);
 
 impl<A: PageAction<P>, P: PanelPage> Runner<P::User> for Typed<A, P> {
     fn ability(&self) -> Option<PolicyAbility> {
-        Some(PolicyAbility::authorize_of::<A>(false))
+        PolicyAbility::authorize(A::OWNER, false)
+    }
+
+    fn action_type(&self) -> TypeId {
+        TypeId::of::<A>()
     }
 
     fn authorize<'a>(&'a self, user: &'a P::User) -> BoxFuture<'a, Access> {

@@ -12,7 +12,7 @@ use serde::de::DeserializeOwned;
 
 use super::page::{CustomPage, RegisteredPage, authorize};
 use crate::macro_support::hooked;
-use crate::panel::AbilityList;
+use crate::panel::{AbilityList, Decider};
 use crate::resource::BoxFuture;
 use crate::tenancy::Segments;
 use crate::{Admin, Panel, PanelId, PolicyAbility};
@@ -66,6 +66,12 @@ pub trait PageHandler<P: CustomPage>: Send + Sync + 'static {
     /// What the handler answers, as JSON.
     type Output: Serialize + Send;
 
+    /// The handler's type's name, such as `MoveMeetup`, which names its own
+    /// [`authorize`](Self::authorize) for the panel's [`abilities`](crate::AnyPanel::abilities) and
+    /// its [`authorize_with`](crate::Panel::authorize_with) hooks: `MoveMeetup::authorize`. Empty, by
+    /// default, leaves the check unnamed, so that it runs as written.
+    const OWNER: &'static str = "";
+
     /// Whether `user`, who may open the page, may call the handler. Everyone who may open the page
     /// may by default.
     fn authorize(user: &P::User) -> impl Future<Output = laravel::Result<Access>> + Send {
@@ -113,7 +119,8 @@ struct Handler<U> {
     name: &'static str,
     run: Run<U>,
     // Its own `authorize`, after the panel's hooks.
-    ability: PolicyAbility,
+    ability: Option<PolicyAbility>,
+    handler: TypeId,
     authorize: Authorize<U>,
 }
 
@@ -164,7 +171,8 @@ impl<P: CustomPage> PageHandlers<P> {
         self.handlers.push(Handler {
             name,
             run: run::<P, H>,
-            ability: PolicyAbility::authorize_of::<H>(false),
+            ability: PolicyAbility::authorize(H::OWNER, false),
+            handler: TypeId::of::<H>(),
             authorize: authorize_handler::<P, H>,
         });
         self
@@ -174,7 +182,7 @@ impl<P: CustomPage> PageHandlers<P> {
     pub(super) fn list_abilities<'p>(&'p self, list: &mut AbilityList<'p, P::User>) {
         for handler in &self.handlers {
             let authorize = handler.authorize;
-            list.user(Some(handler.ability), move |user| {
+            list.user(handler.ability, Some(Decider::Type(handler.handler)), move |user| {
                 Box::pin(async move { Ok(authorize(user).await?.allowed()) })
             });
         }
@@ -201,7 +209,7 @@ impl<P: CustomPage> Default for PageHandlers<P> {
 // The handler's own `authorize`, after the panel's hooks.
 fn authorize_handler<P: CustomPage, H: PageHandler<P>>(user: &P::User) -> BoxFuture<'_, Access> {
     hooked(
-        Some(PolicyAbility::authorize_of::<H>(false)),
+        PolicyAbility::authorize(H::OWNER, false),
         Some(user),
         Box::pin(H::authorize(user)),
     )

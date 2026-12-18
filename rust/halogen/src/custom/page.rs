@@ -20,7 +20,7 @@ use crate::icon_nodes;
 use crate::macro_support::hooked;
 use crate::navigation::Badge;
 use crate::page::{AnyPage, Navigation, PageOptions, PanelPage, navigation};
-use crate::panel::AbilityList;
+use crate::panel::{AbilityList, Decider};
 use crate::resource::BoxFuture;
 use crate::schema::{self, Width};
 use crate::{Admin, Panel, PanelId};
@@ -95,6 +95,12 @@ pub trait CustomPage: PanelPage {
     /// [`requires_tenant_subscription`](crate::Panel::requires_tenant_subscription), `Some(false)`.
     /// None follows the panel.
     const REQUIRES_TENANT_SUBSCRIPTION: Option<bool> = None;
+
+    /// The page's type's name, such as `CalendarPage`, which names its own
+    /// [`authorize`](Self::authorize) for the panel's [`abilities`](crate::AnyPanel::abilities) and
+    /// its [`authorize_with`](crate::Panel::authorize_with) hooks: `CalendarPage::authorize`. Empty,
+    /// by default, leaves the check unnamed, so that it runs as written.
+    const OWNER: &'static str = "";
 
     /// Whether `user` may open the page, usually through a policy method. A user it denies neither
     /// sees the page's item nor may open the page, which is a `403` with the denial's message.
@@ -219,12 +225,12 @@ impl<P: CustomPage> RegisteredPage<P> {
     }
 }
 
-fn ability<P: CustomPage>() -> crate::PolicyAbility {
-    crate::PolicyAbility::authorize_of::<P>(false)
-}
-
 pub(super) fn authorize<P: CustomPage>(user: &P::User) -> BoxFuture<'_, Access> {
-    let check = hooked(Some(ability::<P>()), Some(user), Box::pin(P::authorize(user)));
+    let check = hooked(
+        crate::PolicyAbility::authorize(P::OWNER, false),
+        Some(user),
+        Box::pin(P::authorize(user)),
+    );
     Box::pin(decided_once(TypeId::of::<P>(), "authorize", Some(user), check))
 }
 
@@ -234,11 +240,12 @@ impl<P: CustomPage> AnyPage<P::User> for RegisteredPage<P> {
     }
 
     fn ability(&self) -> Option<crate::PolicyAbility> {
-        Some(ability::<P>())
+        crate::PolicyAbility::authorize(P::OWNER, false)
     }
 
     fn abilities<'p>(&'p self, list: &mut AbilityList<'p, P::User>) {
-        list.user(self.ability(), move |user| self.can_access(user));
+        let decider = Some(Decider::Type(TypeId::of::<P>()));
+        list.user(self.ability(), decider, move |user| self.can_access(user));
         self.handlers.list_abilities(list);
         self.actions.list_abilities(list);
         for (_, form) in self.actions.modal_forms() {

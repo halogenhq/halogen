@@ -23,7 +23,7 @@ use halogen::table::{
 use halogen::widgets::{WidgetPage, Widgets};
 use halogen::{
     Color, HasColor, HasDescription, HasIcon, HasOptions, Icon, Notification, NotificationAction, RecordLessPage,
-    ResourceConfiguration, ResourcePage, Status, SubNavigation, Width,
+    ResourceConfiguration, ResourcePage, Status, SubNavigation, Width, ability,
 };
 use laravel::db::Builder;
 use laravel::event::{Event, listener};
@@ -290,17 +290,17 @@ impl halogen::ResourceHooks for PostResource {
                     Grid::new().schema((
                         Select::relationship(Post::category_id, Category::name)
                             .label("Category")
-                            .editable_for(CategoryPolicy::view_any),
+                            .editable_for(ability!(CategoryPolicy::view_any)),
                         Select::new(Post::subcategory_id)
                             .label("Subcategory")
                             .options_with(Post::category_id, subcategories)
-                            .editable_for(CategoryPolicy::view_any),
+                            .editable_for(ability!(CategoryPolicy::view_any)),
                     )),
                     // Writers see the reviewer an editor chose but can't change it. Only verified staff
                     // review, found by name or email, and the editor tells them apart by their portraits.
                     Select::relationship(Post::reviewer_id, User::name)
                         .label("Reviewer")
-                        .editable_for(PostPolicy::assign_reviewer)
+                        .editable_for(ability!(PostPolicy::assign_reviewer))
                         .query_with(|query, _user: &User| query.filter(User::email_verified_at.is_not_null()))
                         .searchable_columns([User::name, User::email])
                         .option_label_with(|reviewer: &User| format!("{} ({})", reviewer.name, reviewer.email))
@@ -414,7 +414,7 @@ impl halogen::ResourceHooks for PostResource {
                         .money("VND")
                         .min_value(0)
                         .helper_text("What the magazine pays a freelance writer.")
-                        .visible_for(PostPolicy::view_fee),
+                        .visible_for(ability!(PostPolicy::view_fee)),
                     TextEntry::new(Post::created_at)
                         .label("Created")
                         .date_time()
@@ -437,11 +437,11 @@ impl halogen::ResourceHooks for PostResource {
                                 .on_icon(Icon::Eye)
                                 .off_icon(Icon::EyeOff)
                                 .on_color(Color::Success)
-                                .editable_for(PostPolicy::publish_posts),
+                                .editable_for(ability!(PostPolicy::publish_posts)),
                             DateTimePicker::new(Post::published_at)
                                 .min_date(Self::FOUNDED_ON)
                                 .visible_when(field(Post::published).is_true())
-                                .editable_for(PostPolicy::publish_posts),
+                                .editable_for(ability!(PostPolicy::publish_posts)),
                             DatePicker::new(Post::expires_on).helper_text("The last day the post is shown."),
                             Radio::new(Post::visibility)
                                 .enum_options()
@@ -454,7 +454,7 @@ impl halogen::ResourceHooks for PostResource {
                                 .label("Comments"),
                             Checkbox::new(Post::featured)
                                 .helper_text("Pin the post to the top of the home page.")
-                                .visible_for(PostPolicy::feature),
+                                .visible_for(ability!(PostPolicy::feature)),
                         )),
                     Section::new("Search engines")
                         .icon(Icon::Search)
@@ -552,7 +552,7 @@ impl halogen::ResourceHooks for PostResource {
             // Only the admins who pay the writers see what a post earns, and the others never receive it.
             Section::new("Fee")
                 .description("What the magazine pays the writer, in đồng.")
-                .visible_for(PostPolicy::view_fee)
+                .visible_for(ability!(PostPolicy::view_fee))
                 .schema((TextEntry::new(Post::fee)
                     .money("VND")
                     .locale("vi-VN")
@@ -629,7 +629,7 @@ impl halogen::ResourceHooks for PostResource {
                     .label("Category")
                     .placeholder("Uncategorized")
                     .searchable_options()
-                    .visible_for(CategoryPolicy::view_any),
+                    .visible_for(ability!(CategoryPolicy::view_any)),
             ))
             .column_group(ColumnGroup::new(
                 "Publishing",
@@ -645,7 +645,7 @@ impl halogen::ResourceHooks for PostResource {
                     ToggleColumn::new(Post::featured)
                         .on_icon(Icon::Pin)
                         .off_icon(Icon::PinOff)
-                        .visible_for(PostPolicy::feature)
+                        .visible_for(ability!(PostPolicy::feature))
                         .toggleable_hidden_by_default(),
                 ),
             ))
@@ -667,7 +667,7 @@ impl halogen::ResourceHooks for PostResource {
                     .money("VND")
                     .default(0)
                     .summarize(Sum::new().label("Fees"))
-                    .visible_for(PostPolicy::view_fee)
+                    .visible_for(ability!(PostPolicy::view_fee))
                     .toggleable_hidden_by_default(),
                 TextColumn::count(Post::comments).label("Comments").numeric(0),
                 // A post that draws abuse closes its comments from the list.
@@ -831,7 +831,7 @@ impl halogen::ResourceHooks for PostResource {
             .selectable()
             .column_manager_layout(ColumnManagerLayout::Modal)
             .column_manager_columns(2)
-            .read_only_for(PostPolicy::read_only)
+            .read_only_for(ability!(PostPolicy::read_only))
             .empty_state_action::<SyncPartnerFeed>()
     }
 

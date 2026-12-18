@@ -335,6 +335,10 @@ pub(crate) fn expand(args: StoreArgs, block: ItemImpl) -> syn::Result<TokenStrea
                 #view_any.await
             }
 
+            fn policy_type() -> ::core::any::TypeId {
+                ::core::any::TypeId::of::<#policy>()
+            }
+
             fn policy_abilities() -> ::std::vec::Vec<::halogen::PolicyAbility> {
                 let mut abilities = ::std::vec![#view_any_ability, #create_ability];
                 if declares_view(::core::marker::PhantomData::<#user>) {

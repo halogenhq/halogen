@@ -6,7 +6,7 @@ use laravel::inertia;
 
 use super::record::{AnyRecordPage, RecordPage, RegisteredRecordPage};
 use crate::http::routes::is_record_segment;
-use crate::panel::{AbilityList, AnyPanel};
+use crate::panel::{AbilityList, AnyPanel, Decider};
 use crate::relation_manager::{OwnedBy, RelationManager};
 use crate::resource::engine::managers::ManagesRelation;
 use crate::resource::{ErasedRecord, key_segment};
@@ -155,8 +155,8 @@ impl<U> SubNavigationPage<U> {
     {
         match &self.kind {
             SubPage::Page(page) => {
-                list.record(page.ability());
-                list.record(page.submit_ability());
+                list.record(page.ability(), None);
+                list.record(page.submit_ability(), Some(Decider::Type(page.page_type())));
                 page.form().list_abilities(list);
             }
             SubPage::Relation(manager) => manager.manager().list_abilities(list),

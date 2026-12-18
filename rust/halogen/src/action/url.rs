@@ -8,7 +8,7 @@ use laravel::auth::{Ability, Access};
 use super::definition::{UserBadgeFn, Words};
 use super::trigger::{Trigger, trigger_methods, trigger_style_methods};
 use crate::i18n::Label;
-use crate::panel::AbilityList;
+use crate::panel::{AbilityList, Decider};
 use crate::resource::{BoxAbility, BoxFuture, ErasedRecord, ModelResource, RecordFn};
 use crate::schema::{self, names};
 use crate::url::is_safe_url;
@@ -107,7 +107,7 @@ impl<M: 'static> UrlAction<M> {
     /// `CommentPolicy::create`, allows: the page that it opens checks the same policy, so a user it
     /// denies would only reach a `403`. The panel fails to boot when `U` isn't the user of the
     /// action's resource.
-    pub fn visible_for<U, Mk>(mut self, ability: impl Ability<U, (), Mk> + 'static) -> Self
+    pub fn visible_for<U, Mk>(mut self, ability: impl crate::IntoAbility<U, (), Mk>) -> Self
     where
         U: Send + Sync + 'static,
         Mk: 'static,
@@ -179,7 +179,7 @@ type AnyUserCheck = dyn for<'a> Fn(&'a (dyn Any + Send + Sync)) -> Option<BoxFut
 pub(super) struct UrlAbility {
     user: TypeId,
     user_type: &'static str,
-    ability: Option<PolicyAbility>,
+    named: Option<(PolicyAbility, TypeId)>,
     check: Box<AnyUserCheck>,
 }
 
@@ -187,27 +187,28 @@ impl UrlAbility {
     fn new<U, A, Mk>(ability: A) -> Self
     where
         U: Send + Sync + 'static,
-        A: Ability<U, (), Mk> + 'static,
-        Mk: 'static,
+        A: crate::IntoAbility<U, (), Mk>,
     {
-        let named = PolicyAbility::of_function::<A>(false);
+        let (function, named) = ability.into_named();
+        let name = named.map(|(ability, _)| ability);
         Self {
             user: TypeId::of::<U>(),
             user_type: type_name::<U>(),
-            ability: named,
+            named,
             check: Box::new(move |user| {
                 let user = user.downcast_ref::<U>()?;
                 Some(Box::pin(crate::panel::checked(
-                    named,
+                    name,
                     Some(user),
-                    ability.check(Some(user), ()),
+                    function.check(Some(user), ()),
                 )))
             }),
         }
     }
 
     pub(super) fn list_abilities<'p, U: Send + Sync + 'static>(&'p self, name: &'p str, list: &mut AbilityList<'p, U>) {
-        list.user(self.ability, move |user| {
+        let decider = self.named.map(|(_, function)| Decider::Function(function));
+        list.user(self.named.map(|(ability, _)| ability), decider, move |user| {
             Box::pin(self.allows(name, user as &(dyn Any + Send + Sync)))
         });
     }
@@ -318,7 +319,7 @@ impl<R: ModelResource> ResourceUrlAction<R> {
 
     /// Shows the action only to the users whom `ability`, a policy method without a record such as
     /// `CommentPolicy::create`, allows.
-    pub fn visible_for<Mk: 'static>(mut self, ability: impl Ability<R::User, (), Mk> + 'static) -> Self {
+    pub fn visible_for<Mk: 'static>(mut self, ability: impl crate::IntoAbility<R::User, (), Mk>) -> Self {
         self.ability = Some(BoxAbility::new(ability));
         self
     }

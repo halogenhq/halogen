@@ -2,8 +2,6 @@ use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use laravel::auth::Ability;
-
 use super::build::is_visible;
 use crate::PanelUser;
 use crate::action::{AnyPanelAction, PanelAction};
@@ -124,7 +122,7 @@ impl<U: PanelUser> MenuItem<U> {
     /// `AdminPolicy::view_billing`, allows.
     pub fn visible_for<F, M>(mut self, ability: F) -> Self
     where
-        F: Ability<U, (), M> + 'static,
+        F: crate::IntoAbility<U, (), M>,
         M: 'static,
     {
         self.visible = Some(BoxAbility::new(ability));

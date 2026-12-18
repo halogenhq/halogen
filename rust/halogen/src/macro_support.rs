@@ -243,22 +243,6 @@ pub fn hooked<'a, U: Send + Sync + 'static>(
     })
 }
 
-/// The ability of the page `T`'s own `method`, which takes a record when `takes_record`, such as
-/// `SettingsPage::authorize_submit`.
-pub fn own_ability<T: ?Sized>(method: &'static str, takes_record: bool) -> crate::PolicyAbility {
-    crate::PolicyAbility::own::<T>(method, takes_record)
-}
-
-/// The ability that `function`, a policy method of the user `U` with the arguments `A` such as
-/// `SettingsPolicy::view`, decides, named by its path, or `None` for a closure.
-pub fn ability_of<U, A, M, F>(function: &F, takes_record: bool) -> Option<crate::PolicyAbility>
-where
-    F: laravel::auth::Ability<U, A, M>,
-{
-    let _ = function;
-    crate::PolicyAbility::of_function::<F>(takes_record)
-}
-
 /// The condition that keeps the records of `model` out of the trash, when the panel's resource of
 /// that model soft-deletes them, which a relationship's aggregates over its records filter by: the
 /// panel that serves the request, or whose request dispatched the current job. None when the panel

@@ -98,6 +98,33 @@ pub mod list_abilities_panel_checks {
     //#endregion resources/authorization/3
 }
 
+pub mod name_an_ability {
+    //#region resources/authorization/named-ability
+    use halogen::ability;
+    use halogen::form::{Form, TextInput};
+    use halogen::table::{Table, TextColumn};
+
+    use crate::models::{Product, ProductPolicy};
+
+    #[halogen::resource(model = Product, policy = ProductPolicy)]
+    impl halogen::ResourceHooks for ProductResource {
+        fn form(form: Form<Product>) -> Form<Product> {
+            form.components((
+                TextInput::new(Product::name).required(),
+                TextInput::new(Product::cost)
+                    .prefix("$")
+                    .min_value(0.0)
+                    .visible_for(ability!(ProductPolicy::view_cost)),
+            ))
+        }
+
+        fn table(table: Table<Product>) -> Table<Product> {
+            table.columns((TextColumn::new(Product::name).searchable(),))
+        }
+    }
+    //#endregion resources/authorization/named-ability
+}
+
 pub mod answer_policies {
     //#region resources/authorization/4
     use halogen::{Panel, PolicyAbility};

@@ -227,6 +227,12 @@ impl<U: Send + Sync + 'static> Footer<U> {
 pub trait ActionName {
     /// The action's name, such as `publish-selected`.
     const NAME: &'static str;
+
+    /// The type's name, such as `PublishSelected`, which names the action's own `authorize` for the
+    /// panel's [`abilities`](crate::AnyPanel::abilities) and its
+    /// [`authorize_with`](crate::Panel::authorize_with) hooks: `PublishSelected::authorize`. The
+    /// derive writes it. Empty, by default, leaves the check unnamed, so that it runs as written.
+    const OWNER: &'static str = "";
 }
 
 /// An action on the records of the resource `R`, such as publishing a post.

@@ -1,3 +1,4 @@
+use std::any::TypeId;
 use std::marker::PhantomData;
 use std::sync::Arc;
 
@@ -30,6 +31,8 @@ pub(super) trait Runner<U>: Send + Sync {
     // The action's own `authorize`, which `authorize` asks the panel's hooks about first.
     fn ability(&self) -> Option<PolicyAbility>;
 
+    fn action_type(&self) -> TypeId;
+
     fn authorize<'a>(&'a self, user: &'a U, record: &'a ErasedRecord<'_>) -> BoxFuture<'a, Access>;
 
     // Fails for values that the action's input can't hold, as `run` does before it runs.
@@ -50,6 +53,10 @@ pub(super) struct Typed<A, R>(pub(super) PhantomData<fn() -> (A, R)>);
 impl<A: Action<R>, R: ModelResource> Runner<R::User> for Typed<A, R> {
     fn ability(&self) -> Option<PolicyAbility> {
         own_ability::<A>(true)
+    }
+
+    fn action_type(&self) -> TypeId {
+        TypeId::of::<A>()
     }
 
     fn authorize<'a>(&'a self, user: &'a R::User, record: &'a ErasedRecord<'_>) -> BoxFuture<'a, Access> {

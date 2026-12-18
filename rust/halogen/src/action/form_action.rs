@@ -16,6 +16,7 @@ use crate::i18n::Label;
 use crate::icon_nodes;
 use crate::macro_support::hooked;
 use crate::model_column::{ModelColumn, Text};
+use crate::panel::Decider;
 use crate::resource::{BoxFuture, ErasedRecord, RecordFn};
 use crate::schema::{self, FormActionResult, FormTransform, RecordActionState, names};
 use crate::{PanelUser, PolicyAbility};
@@ -197,7 +198,8 @@ struct Server {
     rate_limit: Option<RateLimit>,
     user: TypeId,
     user_type: &'static str,
-    ability: PolicyAbility,
+    ability: Option<PolicyAbility>,
+    action: TypeId,
     authorize: Box<AuthorizeFn>,
     handle: Box<HandleFn>,
 }
@@ -206,7 +208,11 @@ impl FormActionEntry {
     /// The action's own `authorize`, which the panel's hooks answer first, on the record that the form
     /// edits or on none: none for an action that the browser runs alone.
     pub(crate) fn ability(&self) -> Option<PolicyAbility> {
-        Some(self.server.as_ref()?.ability)
+        self.server.as_ref()?.ability
+    }
+
+    pub(crate) fn decider(&self) -> Option<Decider> {
+        Some(Decider::Type(self.server.as_ref()?.action))
     }
 
     pub(crate) fn server<A, M>(field: Option<&'static str>) -> Self
@@ -254,13 +260,14 @@ impl FormActionEntry {
                 rate_limit: definition.rate_limit,
                 user: TypeId::of::<A::User>(),
                 user_type: type_name::<A::User>(),
-                ability: PolicyAbility::authorize_of::<A>(true),
+                ability: PolicyAbility::authorize(A::OWNER, true),
+                action: TypeId::of::<A>(),
                 authorize: Box::new(|user, record| {
                     Box::pin(async move {
                         let user = user_of::<A, M>(user)?;
                         let record = record.map(ErasedRecord::downcast_ref::<M>).transpose()?;
                         let check = Box::pin(A::authorize(user, record));
-                        hooked(Some(PolicyAbility::authorize_of::<A>(true)), Some(user), check).await
+                        hooked(PolicyAbility::authorize(A::OWNER, true), Some(user), check).await
                     })
                 }),
                 handle: Box::new(|state, user| {

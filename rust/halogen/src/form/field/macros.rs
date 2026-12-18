@@ -352,7 +352,7 @@ macro_rules! field {
             /// a record such as `PostPolicy::publish`, which the server calls when it builds the page
             /// and again when it validates. For any other user, the pages leave the field and its
             /// value out, and the server neither validates nor writes it.
-            pub fn visible_for<U, Mk>(mut self, ability: impl ::laravel::auth::Ability<U, (), Mk> + 'static) -> Self
+            pub fn visible_for<U, Mk>(mut self, ability: impl $crate::IntoAbility<U, (), Mk>) -> Self
             where
                 U: Send + Sync + 'static,
             {
@@ -363,7 +363,7 @@ macro_rules! field {
             /// Lets only the users that `ability` allows change the field, as
             /// [`visible_for`](Self::visible_for) lets them see it. Any other user sees it read-only,
             /// and the server neither validates nor writes it.
-            pub fn editable_for<U, Mk>(mut self, ability: impl ::laravel::auth::Ability<U, (), Mk> + 'static) -> Self
+            pub fn editable_for<U, Mk>(mut self, ability: impl $crate::IntoAbility<U, (), Mk>) -> Self
             where
                 U: Send + Sync + 'static,
             {

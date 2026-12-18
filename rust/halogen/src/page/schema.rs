@@ -17,7 +17,7 @@ use crate::http::user_decisions::decided_once;
 use crate::i18n::Label;
 use crate::macro_support::hooked;
 use crate::navigation::Badge;
-use crate::panel::{AbilityList, AnyPanel};
+use crate::panel::{AbilityList, AnyPanel, Decider};
 use crate::resource::{BoxFuture, Write, WriteKind};
 use crate::schema::{self, Version, Width};
 use crate::widgets::{WidgetConfiguration, Widgets};
@@ -504,8 +504,9 @@ impl<P: Page> AnyPage<P::User> for Registered<P> {
     }
 
     fn abilities<'p>(&'p self, list: &mut AbilityList<'p, P::User>) {
-        list.user(P::ability(), move |user| self.can_access(user));
-        list.user(P::submit_ability().filter(|_| P::HAS_SUBMIT), move |user| {
+        list.user(P::ability(), None, move |user| self.can_access(user));
+        let page = Some(Decider::Type(TypeId::of::<P>()));
+        list.user(P::submit_ability().filter(|_| P::HAS_SUBMIT), page, move |user| {
             Box::pin(async move { Ok(authorize_submit::<P>(user).await?.allowed()) })
         });
         self.form.list_abilities(list);

@@ -90,6 +90,9 @@ pub trait StoreResource: ModelResource<User: PanelUser, Model: Row + Clone> + Si
     /// [`authorize_with`](crate::Panel::authorize_with) hooks answer first.
     fn policy_abilities() -> Vec<PolicyAbility>;
 
+    /// The policy's type, which tells its abilities apart from another policy's of the same name.
+    fn policy_type() -> TypeId;
+
     /// Each ability with the policy method that decides it, for `halogen:mcp`.
     #[cfg(feature = "dev-mcp")]
     fn policy_methods() -> Vec<(&'static str, String)>;
@@ -1856,6 +1859,10 @@ impl<R: StoreResource> ResourceWrites<R::User> for R {
 impl<R: StoreResource> ResourceAuthorization<R::User> for R {
     fn abilities(&self) -> Vec<PolicyAbility> {
         R::policy_abilities()
+    }
+
+    fn policy_type(&self) -> Option<TypeId> {
+        Some(R::policy_type())
     }
 
     /// A store reads its records for a user, so a guest lists none of them.

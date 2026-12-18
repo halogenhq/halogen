@@ -1,6 +1,6 @@
 ---
 title: Authorize a resource
-description: Authorize resource operations with policies, list every ability the panel checks, answer them ahead of the policies, and handle denials.
+description: Authorize resource operations with policies, name and list every ability that the panel checks, answer them before the policies, and handle denials.
 type: how-to
 related:
   - resources/scoping
@@ -53,7 +53,7 @@ A custom action checks its own `authorize`, and a [record page](record-pages.md)
 
 ## List the abilities that the panel checks
 
-Build a role report from `Panel::abilities`. It lists every ability that the panel checks, once each, with what it guards: the panel itself, a resource or a page. The panel's own come first, then each resource's, then each page's, plugins' included:
+Build a role report from `Panel::abilities`. It lists every named ability that the panel checks, once for each part of the panel that it guards: the panel itself, a resource or a page. The panel's own come first, then each resource's, then each page's, plugins' included:
 
 | Guards | Abilities |
 |---|---|
@@ -61,13 +61,34 @@ Build a role report from `Panel::abilities`. It lists every ability that the pan
 | A resource | The policy's methods that its pages call, its export, import and reorder, and the optional methods that the policy declares, such as `share_views` and `revoke_ai_access`. Then its record pages' `policy` and own `authorize_submit`, each action's own `authorize`, and the abilities that its fields, layouts, columns, entries, widgets, URL actions and relation managers take with an `_for` setter |
 | A page | A [schema page](../pages/schema-pages.md)'s policy method and its own `authorize_submit`, a [custom page](../pages/custom-pages.md)'s and a dashboard's `authorize`, a custom page's handlers' `authorize`, and its actions' and fields' abilities |
 
-Each ability is named `Owner::method`: the type whose method decides it, such as the policy `ProductPolicy` or the action `RefundOrder`, or the module of a free function, such as `policies::view_reports`. The method keeps its name, so `ProductPolicy::update` and `RefundOrder::authorize` are two abilities. The built-in actions, such as `DeleteAction`, ask the resource's policy and add no name of their own.
+An ability's name is `Owner::method`, and you declare it once, with the ability:
+
+| Ability | Named by | Name |
+|---|---|---|
+| A resource's policy methods | `policy = ProductPolicy` on the resource | `ProductPolicy::update` |
+| A schema or record page's policy | `policy = ReportPolicy::view_revenue` on the page | `ReportPolicy::view_revenue` |
+| A page's own `authorize_submit` | The page's type | `SettingsPage::authorize_submit` |
+| An action's own `authorize` | Its type, which `#[derive(Action)]` writes as `ActionName::OWNER` | `RefundOrder::authorize` |
+| A custom page's, a dashboard's or a page handler's `authorize` | Its `OWNER` constant, such as `const OWNER: &'static str = "ReportsPage";` | `ReportsPage::authorize` |
+| A function that `Panel::new` or an `_for` setter takes | `halogen::ability!`, as `ability!(ProductPolicy::view_cost)` | `ProductPolicy::view_cost` |
+
+`ability!` takes the function's path and names it by the path's last two segments, without their generic arguments, so `ability!(policies::view_reports)` is `policies::view_reports`. Here a product's cost shows to the users whom `view_cost` allows, and a role can grant it:
+
+::include[../../../rust/examples/shop/docs/resources/src/authorization.rs#resources/authorization/named-ability]{meta='title="src/admin/resources/products.rs"'}
+
+A function passed without `ability!`, such as `visible_for(ProductPolicy::view_cost)`, or a closure, runs as written but has no name. The report leaves it out, the hooks never see it, and no role can grant it, so a permissions editor shows only named abilities. A page's `policy` of one segment, such as `policy = can_view_reports`, has no owner and no name, nor has a custom page, a dashboard or a handler without `OWNER`. The built-in actions, such as `DeleteAction`, ask the resource's policy and add no name of their own.
+
+The owner is an identifier that starts with a letter, and the method is in snake case. One function named in several places, such as `view_cost` on a field and a column, is one ability, listed once for each part that it guards. The panel refuses to boot over a malformed name, and over two different checks under one name, such as two actions named `Publish` in two modules:
+
+```text
+the resource `products` checks the ability `ProductPolicy::viewCost`, which names nothing: the method isn't in snake case. Name an ability `Owner::method`, an identifier and a method in snake case, such as `PostPolicy::view_fee`
+```
+
+`access_report` resolves `Panel<User>` and prints each ability with the label of what it guards:
 
 ::include[../../../rust/examples/shop/docs/resources/src/authorization.rs#resources/authorization/3]{meta='title="src/admin/access.rs"'}
 
-`access_report` resolves `Panel<User>` and prints each ability with the label of what it guards, in the user's language: the panel's brand name, a resource's plural label such as "products", or a page's title. A role editor groups abilities by that label. `Panel::allows` answers what the member's role gets of an ability that takes the user alone, as the panel would check it. An ability that takes a record, such as `update`, answers `None`, since the report has no record.
-
-Give policies, actions and pages distinct type names, across modules too, since two owners of one name share their abilities' names.
+The label is in the user's language: the panel's brand name, a resource's plural label such as "products", or a page's title. A role editor groups abilities by that label. `Panel::allows` answers what the member's role gets of an ability that takes the user alone, as the panel would check it. An ability that takes a record, such as `update`, answers `None`, since the report has no record.
 
 ## Answer before the policies
 
@@ -77,13 +98,13 @@ Register `verified_catalog` with `Panel::authorize_with` on the panel that serve
 
 An unverified user loses the controls that create, edit and delete products, and their direct requests answer `403`. For every other check the hook returns `None`, which leaves the decision to the next hook or the method itself.
 
-Your hooks and plugins' hooks run in the order they were registered. The first `Some(true)` allows, and the first `Some(false)` denies. Guests skip the hooks. A denial of `ReportsPage::authorize` hides the page and blocks its handlers and header actions too. A request that only reads asks the hooks once about each ability of a user, so a navigation item's `visible_for(ProductPolicy::create)` and the resource's own `create` get one answer.
+Your hooks and plugins' hooks run in the order they were registered. The first `Some(true)` allows, and the first `Some(false)` denies. Guests skip the hooks. A denial of `ReportsPage::authorize` hides the page and blocks its handlers and header actions too. A request that only reads asks the hooks once about each ability of a user, so a navigation item's `visible_for(ability!(ProductPolicy::create))` and the resource's own `create` get one answer.
 
-The hooks answer every ability that the report lists, and nothing else. An ability given as a closure, such as `visible_for(|user: &User| user.is_admin())`, has no name that a role could hold: it runs as written, without the hooks, and the report leaves it out. Pass a named method when a role editor should decide it. The hooks can't widen a tenant's or a resource's query scope, and a record outside the scope stays a `404`.
+The hooks answer every ability that the report lists, and nothing else. Name a check with `ability!` or `OWNER` when a role editor should decide it. The hooks can't widen a tenant's or a resource's query scope, and a record outside the scope stays a `404`.
 
 ### Grants that a roles table keeps
 
-A role editor can list `Panel::abilities` and store grants under each ability's `name()`, such as `ProductPolicy::update`. Resolve the user's roles by the user's key and the model's alias in the hook. A plugin over the Spatie permission schema, for example, reads the assignments from `model_has_roles`.
+A role editor can list `Panel::abilities` and store grants under each ability's `name()`, such as `ProductPolicy::update`. The name is the text that you declared, so it stays the same across releases of Rust and Halogen, and the Go edition gives the same declaration the same name. Resolve the user's roles by the user's key and the model's alias in the hook. A plugin over the Spatie permission schema, for example, reads the assignments from `model_has_roles`.
 
 To put **Assign roles** on the users resource alone, add it in [`Panel::resources_with`](list-page.md#add-actions-and-columns-to-every-resource), whose closure receives each resource's `ResourceIdentity`. Compare its `model()` with `TypeId::of::<User>()`, or its `slug()` with `"users"`, and add the action to that resource's `ResourceAdditions`.
 
@@ -91,7 +112,9 @@ To put **Assign roles** on the users resource alone, add it in [`Panel::resource
 
 If staff can list products but can't open one, check whether View falls back to `update`. Add a [separate View ability](view-page.md#separate-reading-from-editing) for readers. If staff can list too many rows, narrow the [query scope](scoping.md).
 
-If a hook misses a check, compare its name with the access report. A check that the report leaves out, such as a closure's, never reaches the hook.
+If a hook misses a check, look for its name in the access report. A check that the report leaves out, such as a function passed without `ability!`, never reaches the hook.
+
+If the panel refuses to boot over two checks under one name, rename one owner, or name the same function in both places.
 
 ## See also
 
