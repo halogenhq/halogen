@@ -14,6 +14,7 @@ use crate::resource::BoxFuture;
 
 pub(crate) type BoxLocaleResolver<U> = Arc<dyn Fn(&Request, Option<&U>) -> Option<String> + Send + Sync>;
 pub(crate) type BoxTimezoneResolver<U> = Arc<dyn Fn(&U) -> Option<String> + Send + Sync>;
+pub(crate) type BoxPreferredLocale<U> = Arc<dyn Fn(&U) -> Option<String> + Send + Sync>;
 pub(crate) type BoxLocaleChanged<U> = Arc<dyn for<'a> Fn(&'a U, &'a str) -> BoxFuture<'a, ()> + Send + Sync>;
 
 /// A catalog that the panel registered: `plugin` names the plugin whose `register` did, whose catalog needs
@@ -29,6 +30,7 @@ pub(crate) struct Localization<U> {
     pub(crate) locale: Cow<'static, str>,
     pub(crate) locale_resolver: Option<BoxLocaleResolver<U>>,
     pub(crate) locale_changed: Option<BoxLocaleChanged<U>>,
+    pub(crate) preferred_locale_resolver: Option<BoxPreferredLocale<U>>,
     pub(crate) translator: Arc<Translator>,
     pub(crate) catalogs: Vec<RegisteredCatalog>,
     pub(crate) timezone: Cow<'static, str>,
@@ -45,6 +47,7 @@ impl<U> Default for Localization<U> {
             locale: Cow::Borrowed(i18n::FALLBACK),
             locale_resolver: None,
             locale_changed: None,
+            preferred_locale_resolver: None,
             translator: Arc::default(),
             catalogs: Vec::new(),
             timezone: Cow::Borrowed(i18n::UTC),
@@ -63,6 +66,7 @@ impl<U> Clone for Localization<U> {
             locale: self.locale.clone(),
             locale_resolver: self.locale_resolver.clone(),
             locale_changed: self.locale_changed.clone(),
+            preferred_locale_resolver: self.preferred_locale_resolver.clone(),
             translator: Arc::clone(&self.translator),
             catalogs: self.catalogs.clone(),
             timezone: self.timezone.clone(),
@@ -228,6 +232,25 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
     {
         self.checks.sets("timezone_with");
         self.localization.timezone_resolver = Some(Arc::new(resolve));
+        self
+    }
+
+    /// Picks the locale of a user whom a notification goes to, outside their own requests, as Laravel's
+    /// `HasLocalePreference`: [`Notification::send_to_database`](crate::Notification::send_to_database) and
+    /// [`broadcast`](crate::Notification::broadcast) word a notification in it. A user whose locale is `None`, or
+    /// isn't one that the panel has messages for, gets the current request's.
+    ///
+    /// ```ignore
+    /// Panel::new(AdminPolicy::view_panel)
+    ///     .translations("vi", include_str!("../lang/vi.json"))
+    ///     .preferred_locale_with(|user: &User| Some(user.locale.clone()))
+    /// ```
+    pub fn preferred_locale_with<F>(mut self, resolve: F) -> Self
+    where
+        F: Fn(&U) -> Option<String> + Send + Sync + 'static,
+    {
+        self.checks.sets("preferred_locale_with");
+        self.localization.preferred_locale_resolver = Some(Arc::new(resolve));
         self
     }
 

@@ -60,7 +60,7 @@ the panel's locale `es` has no messages: add them with `Panel::translations("es"
 
 The closure takes the `&Request` and the user, `None` for a guest, and returns an `Option<String>`. `None`, or a locale without messages, gives the panel's own `Panel::locale`. A regional tag takes its language's messages, as `es-MX` reads `es`.
 
-The jobs that a request dispatches keep its locale. Your code reads it with `halogen::i18n::locale()`, which gives `en` outside a request. Numbers and dates follow the request's locale too, unless the panel [picks another for them](time-zones.md#write-numbers-in-the-readers-locale).
+The jobs that a request dispatches keep its locale. Your code reads it with `halogen::i18n::locale()`, which gives `en` outside a request. A user's own locale outside their requests comes from `Panel::preferred_locale_with`, such as `.preferred_locale_with(|user: &User| Some(user.locale.clone()))`, and a [notification](../notifications/database.md#send-a-notification-to-a-user) sent to them reads in it. Numbers and dates follow the request's locale too, unless the panel [picks another for them](time-zones.md#write-numbers-in-the-readers-locale).
 
 The request's locale is the language of the panel's words. The languages in which a [translatable field](../forms/translatable-fields.md#name-the-panels-content-locales) keeps its values are the panel's content locales, a separate list. `Panel::content_locale` adds one with its label for the form's switcher, such as `content_locale("vi", "Tiếng Việt")`, so an editor can write Vietnamese in an English panel.
 

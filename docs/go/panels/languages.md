@@ -60,7 +60,7 @@ halogen: the admin panel: the panel's locale "es" has no messages: add them with
 
 The function takes the `*web.Request` and the user, `nil` for a guest, and returns a tag or an error. An empty tag, or a locale without messages, gives the panel's own `Locale`. A regional tag takes its language's messages, as `es-MX` reads `es`.
 
-The jobs that a request dispatches keep its locale. Your code reads it with `i18n.Locale(ctx)`, which gives `en` outside a request. Numbers and dates follow the request's locale too, unless the panel [picks another for them](time-zones.md#write-numbers-in-the-readers-locale).
+The jobs that a request dispatches keep its locale. Your code reads it with `i18n.Locale(ctx)`, which gives `en` outside a request. A user's own locale outside their requests comes from `PreferredLocaleFunc`, such as `PreferredLocaleFunc(func(ctx context.Context, user *models.User) string { return user.Locale })`, and a [notification](../notifications/database.md#send-a-notification-to-a-user) sent to them reads in it. Numbers and dates follow the request's locale too, unless the panel [picks another for them](time-zones.md#write-numbers-in-the-readers-locale).
 
 The request's locale is the language of the panel's words. The languages in which a [translatable field](../forms/translatable-fields.md#name-the-panels-content-locales) keeps its values are the panel's content locales, a separate list. `ContentLocale` adds one with its label for the form's switcher, such as `ContentLocale("vi", "Tiếng Việt")`, so an editor can write Vietnamese in an English panel.
 

@@ -224,6 +224,11 @@ impl Label {
 
     /// The label's text in the request's locale.
     pub fn text(&self) -> String {
+        self.text_in(&super::locale())
+    }
+
+    /// The label's text in `locale`.
+    pub(crate) fn text_in(&self, locale: &str) -> String {
         match &self.0 {
             Text::Words(words) => words.clone(),
             Text::Key {
@@ -232,10 +237,9 @@ impl Label {
                 count,
                 values,
             } => {
-                let locale = super::locale();
                 let message = match count {
-                    Some(count) => messages().plural_message(&locale, key, *count),
-                    None => messages().message(&locale, key),
+                    Some(count) => messages().plural_message(locale, key, *count),
+                    None => messages().message(locale, key),
                 };
                 let mut replacements: Vec<(&str, &dyn Display)> = values
                     .iter()
