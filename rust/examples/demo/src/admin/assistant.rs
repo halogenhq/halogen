@@ -7,11 +7,11 @@ use std::future::Future;
 use std::sync::LazyLock;
 
 use halogen::assistant::Settings;
+use halogen::i18n::Catalog;
 use laravel::ai::{
     ContentPart, FinishReason, Message, ProviderTarget, Role, StepEvent, StepRequest, StepResponse, StepStream,
     TextProvider, ToolCall, ToolResult, custom_provider,
 };
-use halogen::i18n::Catalog;
 use laravel::stream::StreamExt;
 use serde::{Deserialize, Deserializer};
 use serde_json::Value;
