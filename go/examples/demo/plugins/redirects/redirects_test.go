@@ -199,6 +199,9 @@ func TestTheBannerOfAPostsEditPageListsItsOwnOldLinks(t *testing.T) {
 	if links, ok := props["oldLinks"].([]any); props["postPath"] != "/posts/" || !ok || len(links) != 1 || links[0] != "/posts/rust-in-2026" {
 		t.Errorf("the banner's props are %v", props)
 	}
+	if props["kept"] != "Renamed posts keep their old :path links." || props["oldLinksLead"] != "This post's old links lead here: :links." {
+		t.Errorf("the banner's words are %v", props)
+	}
 }
 
 func TestADeletedPostsOldLinksAreForgottenAndAnEditorsStay(t *testing.T) {
@@ -355,9 +358,13 @@ func TestCheckALinkSaysWhereItLeads(t *testing.T) {
 	}
 	reader := client.ActingAs(viewer).From("/admin/check-link")
 	reader.Get("/admin/check-link").AssertOK().AssertProp("record.post_links", "/posts/{slug}").AssertProp("record.kept", float64(1)).
-		AssertProp("page.submitLabel", "Check")
-	leads := reader.PatchJSON("/admin/check-link", map[string]any{"link": "https://theforge.example/posts/a-headline/?utm_source=mail"}).AssertOK()
+		AssertProp("record.link", "").AssertProp("record.answer", "").AssertProp("page.submitLabel", "Check")
+	link := "https://theforge.example/posts/a-headline/?utm_source=mail"
+	leads := reader.PatchJSON("/admin/check-link", map[string]any{"link": link}).AssertOK()
 	halogentest.AssertNotified(t, leads, haloschema.StatusSuccess, "/posts/a-headline leads to /posts/the-headline, with a 302.")
+	reader.Get("/admin/check-link").AssertProp("record.link", link).
+		AssertProp("record.answer", "/posts/a-headline leads to /posts/the-headline, with a 302.")
+	client.ActingAs(editor).Get("/admin/check-link").AssertProp("record.link", "")
 	served := reader.PatchJSON("/admin/check-link", map[string]any{"link": "/about"}).AssertOK()
 	halogentest.AssertNotified(t, served, haloschema.StatusInfo, "/about has no redirect: the website serves it as it is.")
 	reader.PatchJSON("/admin/check-link", map[string]any{"link": ""}).AssertUnprocessable()

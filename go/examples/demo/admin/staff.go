@@ -176,6 +176,7 @@ func Staff(posts *Resource[models.Post]) *Resource[models.User] {
 // The quarter's writers, from the most posts that readers got down.
 func topWriters() *halogen.Lens[models.User, models.User] {
 	return panels.NewLens[models.User]("top-writers").
+		Label(newsroom.Words.Label("staff.top_writers")).
 		Icon(schema.IconTrophy).
 		Table(func(u *models.User) *table.Table {
 			return table.New(

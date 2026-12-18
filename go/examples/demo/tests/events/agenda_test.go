@@ -170,7 +170,8 @@ func TestThePrintedProgrammeIsItsMeetupsSlotsInOrder(t *testing.T) {
 	programme(t, ctx, "Rust Saigon", "Keynote")
 
 	file := halogentest.ExportRows(t, editor, "/admin/forge/meetups/"+itoa(hanoi.ID)+"/agenda-items", halogentest.ExportChoice{})
-	title := slices.Index(file[0], "Title")
+	// The editor reads Vietnamese, as the export's header does.
+	title := slices.Index(file[0], "Tiêu đề")
 	if title < 0 {
 		t.Fatalf("the file's header is %q", file[0])
 	}

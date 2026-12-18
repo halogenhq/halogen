@@ -79,7 +79,8 @@ func TestARepeaterDescribesItsItemFormToThePage(t *testing.T) {
 	if github, _ := children[3].(map[string]any); github["prefix"] != "github.com/" || github["label"] != "GitHub" {
 		t.Errorf("a speaker's GitHub account is %v", github)
 	}
-	if actions, _ := speakers["extraItemActions"].([]any); len(actions) != 1 {
+	// An icon alone on a phone, so that the speaker's name keeps the item's header.
+	if actions, _ := speakers["extraItemActions"].([]any); len(actions) != 1 || actions[0].(map[string]any)["icon"] != "mail" {
 		t.Errorf("an item's extra actions are %v", speakers["extraItemActions"])
 	}
 }
@@ -163,7 +164,7 @@ func TestTwoSpeakersCanNotShareAGitHubAccount(t *testing.T) {
 	if got := errorNames(t, invalid); !slices.Equal(got, []string{"speakers.3.github"}) {
 		t.Errorf("the errors name %v", got)
 	}
-	if got := fieldErrors(t, invalid)["speakers.3.github"]; !slices.Equal(got, []string{"Trường GitHub account có giá trị trùng lặp."}) {
+	if got := fieldErrors(t, invalid)["speakers.3.github"]; !slices.Equal(got, []string{"Trường tài khoản GitHub có giá trị trùng lặp."}) {
 		t.Errorf("the fourth speaker's account fails %v", got)
 	}
 	if meetups(t, ctx) != 0 {
@@ -250,7 +251,7 @@ func TestTheViewPageShowsTheSpeakersAsARunningOrder(t *testing.T) {
 	tests.As(t, client, models.RoleModerator).Get(meetupURL(meetup)).AssertOK().
 		AssertProp("resource.infolist.components.11.component", "RepeatableEntry").
 		AssertProp("resource.infolist.components.11.name", "speakers").
-		AssertProp("resource.infolist.components.11.table.0.label", "Speaker").
+		AssertProp("resource.infolist.components.11.table.0.label", "Diễn giả").
 		AssertProp("resource.infolist.components.11.table.3.hiddenHeaderLabel", true).
 		AssertProp("resource.infolist.components.11.children.3.iconOnly", true).
 		AssertProp("record.speakers.0.values.name", "Linh").

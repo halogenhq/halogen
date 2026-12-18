@@ -224,7 +224,7 @@ describe('an entry’s presentation', () => {
         expect(screen.queryByRole('button', { name: 'Publish' })).toBeNull();
     });
 
-    it('draws its items as rows between hairlines inside a card, and as cards of their own outside one', () => {
+    it('draws its items as rows between hairlines inside a card, under hairlines in a grid there, and as cards outside one', () => {
         const comments = {
             component: 'RepeatableEntry',
             name: 'comments',
@@ -253,10 +253,13 @@ describe('an entry’s presentation', () => {
         const rows = items(comments, true);
         expect(rows.list).toContain('entry-rows');
         expect(rows.item).not.toMatch(/\b(rounded-lg|border|p-4)\b/);
+        // In a grid inside a card, each item sits under a hairline, so that one never runs into the next.
         const grid = items({ ...comments, grid: { default: 2 } } as EntryComponent, true);
         expect(grid.list).not.toContain('entry-rows');
-        expect(grid.list).toContain('gap-3');
+        expect(grid.list).toContain('entry-grid');
         expect(grid.item).not.toContain('border');
+        const plainGrid = items({ ...comments, grid: { default: 2 }, contained: false } as EntryComponent, true);
+        expect(plainGrid.list).not.toContain('entry-grid');
         const cards = items(comments);
         expect(cards.list).not.toContain('entry-rows');
         expect(cards.item).toContain('rounded-lg');

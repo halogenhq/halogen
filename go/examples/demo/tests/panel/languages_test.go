@@ -56,10 +56,15 @@ func TestAPageNamesItsLocaleAndTheModuleOfItsMessages(t *testing.T) {
 		t.Errorf("the editor's messages don't hold %s:\n%s", want, module.Body)
 	}
 
-	tests.As(t, client, models.RoleAdmin).
+	// Linh Tran reads English, in which a tenant is a publication too.
+	english := tests.As(t, client, models.RoleAdmin).
 		WithHeader("Accept-Language", vietnamese).
 		Get("/admin/forge/categories").
 		AssertProp("panel.locale", "en")
+	module = client.Get(english.Prop[string]("panel.catalogUrl")).AssertOK()
+	if want := `"ai.tokens.all_tenants":"Every publication of yours, now and later"`; !strings.Contains(module.Body, want) {
+		t.Errorf("the admin's messages don't hold %s:\n%s", want, module.Body)
+	}
 }
 
 func TestAGuestGetsTheBrowsersLanguage(t *testing.T) {

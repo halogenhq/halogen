@@ -4,6 +4,7 @@ use laravel::auth::Access;
 use laravel::db::Json;
 use serde::{Deserialize, Serialize};
 
+use crate::admin::newsroom::Newsroom;
 use crate::admin::resources::MeetupResource;
 use crate::models::{Meetup, MeetupPolicy, Speaker, User};
 
@@ -22,16 +23,23 @@ fn speakers() -> Repeater<AddSpeakersInput, Speaker> {
         .schema(|speaker: Form<Speaker>| {
             speaker.columns(2).components((
                 TextInput::new(Speaker::name)
+                    .label(Newsroom::MeetupsSpeakerName)
                     .required()
                     .max_length(100)
                     .live_on_blur()
                     .after_state_updated(fill_talk),
-                TextInput::new(Speaker::topic).required(),
-                TextInput::new(Speaker::minutes).required().min_value(5).max_value(120),
+                TextInput::new(Speaker::topic)
+                    .label(Newsroom::MeetupsSpeakerTopic)
+                    .required(),
+                TextInput::new(Speaker::minutes)
+                    .label(Newsroom::MeetupsMinutes)
+                    .required()
+                    .min_value(5)
+                    .max_value(120),
             ))
         })
         .item_label(Speaker::name)
-        .add_action_label("Add speaker")
+        .add_action_label(Newsroom::MeetupsAddSpeaker)
         .min_items(1)
         .max_items(LINEUP)
         // The speakers are appended, so their order in the modal doesn't matter.
@@ -76,6 +84,7 @@ impl Action<MeetupResource> for AddSpeakers {
         // A long list of speakers needs the room of a panel that slides over the page, and is costly to
         // type again, so a stray click beside the panel leaves it open.
         definition
+            .label(Newsroom::MeetupsAddSpeakers)
             .slide_over()
             .without_closing_by_clicking_away()
             .schema((speakers(),))
@@ -105,7 +114,7 @@ impl BulkAction<MeetupResource> for AddSpeakersToSelected {
         definition: ActionDefinition<Meetup, AddSpeakersInput>,
     ) -> ActionDefinition<Meetup, AddSpeakersInput> {
         definition
-            .label("Add speakers")
+            .label(Newsroom::MeetupsAddSpeakers)
             .slide_over()
             .schema((speakers(),))
             .atomic()

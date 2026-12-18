@@ -21,6 +21,8 @@ import type { LayoutProps } from '@/types';
 type Props = Omit<ErrorProps, keyof SharedProps> & {
     // What the page says in place of its status's message, as for a host's page that doesn't render.
     description?: string;
+    // A page whose code failed to load says so in place of its status, and offers to load it again.
+    loadFailed?: boolean;
 };
 
 // A member sees the page inside the panel's layout, whose header says the message; anyone else on a page of its own.
@@ -34,10 +36,10 @@ export default function Error(props: Props) {
     );
 }
 
-function ErrorContent({ error, description }: Props) {
+function ErrorContent({ error, description, loadFailed }: Props) {
     const props = usePage().props;
     const t = useTranslator();
-    const { title } = describeError(t, error.status);
+    const title = loadFailed ? t('errors.load_failed') : describeError(t, error.status).title;
     const member = isMember(props);
     const actions = (
         <div className={cn('flex flex-wrap gap-2', !member && 'justify-center')}>
@@ -50,7 +52,14 @@ function ErrorContent({ error, description }: Props) {
                     {t('errors.actions.back')}
                 </Button>
             )}
-            {props.auth?.user ? (
+            {loadFailed ? (
+                <Button
+                    className={cn('h-control', colorClass('primary', 'solid'))}
+                    onClick={() => window.location.reload()}
+                >
+                    {t('errors.actions.reload')}
+                </Button>
+            ) : props.auth?.user ? (
                 <Button
                     className={cn('h-control', colorClass('primary', 'solid'))}
                     render={<PanelLink href={props.panel.homeUrl ?? props.panel.path} />}
@@ -79,7 +88,7 @@ function ErrorContent({ error, description }: Props) {
         >
             <Head title={title} />
             <div className="flex max-w-md flex-col items-center gap-1">
-                <p className="text-label text-muted-foreground">{error.status}</p>
+                {!loadFailed && <p className="text-label text-muted-foreground">{error.status}</p>}
                 <h1 className="page-title">{title}</h1>
                 <p className="mt-1 text-sm text-pretty text-muted-foreground">
                     {description ?? errorDescription(t, error)}
@@ -101,7 +110,7 @@ function homeLabel({ panel }: SharedProps, t: ReturnType<typeof useTranslator>) 
 // A member's error page sits under the sidebar's item of the URL, such as Posts.
 Error.layout = (props: Props & SharedProps): LayoutProps => {
     const t = translator(props);
-    const { title } = describeError(t, props.error.status);
+    const title = props.loadFailed ? t('errors.load_failed') : describeError(t, props.error.status).title;
     const url = window.location.pathname + window.location.search;
     const item = navigationItems(props.panel?.navigation ?? []).find(
         (candidate) => candidate.url !== url && matches(candidate.activePattern, url),

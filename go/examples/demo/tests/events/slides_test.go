@@ -90,7 +90,7 @@ func TestAnActionsUploadServesThatActionAlone(t *testing.T) {
 	slides := token(uploadFor(organiser, rust, "upload-slides", "slides", deck("Async Rust.pdf")))
 	organiser.PatchJSON(page, map[string]any{"title": "Rust night", "starts_at": "2027-03-04T11:00:00Z", "ends_at": "2027-03-04T14:00:00Z", "slides": []string{slides}}).
 		AssertUnprocessable().
-		AssertInvalidMessage("slides", "Slides đã chọn không hợp lệ.")
+		AssertInvalidMessage("slides", "Slide trình bày đã chọn không hợp lệ.")
 
 	// And the action refuses the form's.
 	formSlides := token(organiser.WithHeader("Accept", "application/json").Upload("/admin/forge/uploads?"+url.Values{

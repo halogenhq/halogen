@@ -10,6 +10,7 @@ import (
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/form"
 
+	"demo/admin/newsroom"
 	"demo/models"
 	"demo/policies"
 )
@@ -28,7 +29,7 @@ type UploadSlides struct{}
 
 // Definition is the modal's decks.
 func (UploadSlides) Definition(d *action.Definition[models.Meetup, UploadSlidesInput]) *action.Definition[models.Meetup, UploadSlidesInput] {
-	return d.Schema(func(in *UploadSlidesInput) []form.Component {
+	return d.Label(newsroom.Words.Label("meetups.upload_slides")).Schema(func(in *UploadSlidesInput) []form.Component {
 		return []form.Component{
 			form.NewFileUpload(&in.Slides).
 				Disk("public").

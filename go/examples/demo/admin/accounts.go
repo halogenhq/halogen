@@ -21,6 +21,7 @@ import (
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/tenancy"
 
+	"demo/admin/newsroom"
 	"demo/models"
 )
 
@@ -96,7 +97,7 @@ type invitations struct {
 
 // Definition collects the staff who join this title together.
 func (InviteStaff) Definition(d *action.Definition[struct{}, invitations]) *action.Definition[struct{}, invitations] {
-	return d.Label("Invite staff").Icon(schema.IconUserPlus).SlideOver().ModalSubmitActionLabel("Send invitations").
+	return d.Label(newsroom.Words.Label("settings.invite_staff")).Icon(schema.IconUserPlus).SlideOver().ModalSubmitActionLabel("Send invitations").
 		Schema(func(p *invitations) []form.Component {
 			return []form.Component{form.NewRepeater(&p.Staff).Schema(func(i *invitee) []form.Component {
 				return []form.Component{

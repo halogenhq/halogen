@@ -2,8 +2,8 @@
  * The Redirects plugin's notice for editors at the end of the sidebar's navigation, a custom element that every
  * renderer hosts: how many redirects lead to a post that no longer exists, with a link that downloads their list. It
  * shows nothing when none does, and hides while the sidebar shows only icons. The renderer sets its render hook's
- * props, which the panel computes on each visit, as the `props` property, which renders it again, into its light DOM,
- * where the plugin's stylesheet styles it.
+ * props, which the panel computes on each visit in the user's language, as the `props` property, which renders it
+ * again, into its light DOM, where the plugin's stylesheet styles it.
  *
  * @typedef {import('../resources/js/halogen/broken-links-notice.schema').BrokenLinksNoticeProps} BrokenLinksNoticeProps
  */
@@ -28,16 +28,16 @@ class BrokenLinksNotice extends HTMLElement {
     #render() {
         if (!this.isConnected || !this.#props) return;
         this.replaceChildren();
-        const { count, url } = this.#props;
+        const { count, url, lead, download } = this.#props;
         if (count === 0) return;
         const notice = this.appendChild(document.createElement('p'));
         notice.className = 'px-4 py-2 text-sm text-muted-foreground in-data-[collapsible=icon]:hidden';
-        notice.append(`${count === 1 ? '1 redirect leads' : `${count} redirects lead`} nowhere. `);
+        notice.append(`${lead} `);
         const link = notice.appendChild(document.createElement('a'));
         link.href = url;
         link.className = 'text-primary-text underline underline-offset-4';
         link.download = 'broken-links.csv';
-        link.textContent = 'Download the list';
+        link.textContent = download;
     }
 }
 

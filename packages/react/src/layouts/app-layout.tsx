@@ -1,4 +1,10 @@
-import { MAX_WIDTHS, navigationPlace, watchSlowVisits, type BreadcrumbItem } from '@halogenhq/core';
+import {
+    MAX_WIDTHS,
+    navigationPlace,
+    watchSlowVisits,
+    type BreadcrumbItem,
+    type SubNavigationItem,
+} from '@halogenhq/core';
 import { Head, usePage } from '@inertiajs/react';
 import { prepareAnnouncements } from '@ui-sdk/core';
 import {
@@ -71,6 +77,7 @@ function Shell({
     const pageTitle = `${title} · ${panel.brandName}`;
     const place = navigationPlace(panel);
     const crumbs = breadcrumbs.length ? breadcrumbs : [{ title }];
+    const { subNavigation: tabs } = page.props as { subNavigation?: SubNavigationItem[] };
     const width = maxContentWidth ?? panel.maxContentWidth;
     const heading = useRef<HTMLElement | null>(null);
     // Transfer focus from the placeholder only if the user left it there.
@@ -107,6 +114,7 @@ function Shell({
                     <ContentBreadcrumbs
                         title={title}
                         breadcrumbs={crumbs}
+                        tabs={tabs}
                         withToggle={!!panel.withoutTopbar && place !== 'none'}
                     />
                 )
@@ -164,7 +172,13 @@ function Shell({
             */}
                 <SidebarInset className="sticky-action-bar-frame min-w-0 md:peer-data-[variant=inset]:overflow-clip md:peer-data-[variant=inset]:ring-1 md:peer-data-[variant=inset]:ring-border">
                     {!panel.withoutTopbar && (
-                        <AppSidebarHeader title={title} breadcrumbs={crumbs} place={place} onSearch={search} />
+                        <AppSidebarHeader
+                            title={title}
+                            breadcrumbs={crumbs}
+                            tabs={tabs}
+                            place={place}
+                            onSearch={search}
+                        />
                     )}
                     <ImpersonationBanner />
                     <NetworkStatus />
@@ -262,10 +276,12 @@ function MobileSidebar() {
 function ContentBreadcrumbs({
     title,
     breadcrumbs,
+    tabs,
     withToggle,
 }: {
     title: string;
     breadcrumbs: BreadcrumbItem[];
+    tabs: SubNavigationItem[] | undefined;
     withToggle: boolean;
 }) {
     const panel = usePanel();
@@ -275,7 +291,7 @@ function ContentBreadcrumbs({
     return (
         <div className="flex min-h-control min-w-0 items-center gap-2 empty:hidden">
             {toggle && <SidebarToggle />}
-            <PageBreadcrumbs title={title} breadcrumbs={breadcrumbs} />
+            <PageBreadcrumbs title={title} breadcrumbs={breadcrumbs} tabs={tabs} />
         </div>
     );
 }

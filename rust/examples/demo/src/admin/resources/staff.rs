@@ -296,6 +296,7 @@ impl halogen::ResourceHooks for StaffResource {
     fn lenses() -> Vec<Lens<User>> {
         vec![
             Lens::new("top-writers")
+                .label(Newsroom::StaffTopWriters)
                 .icon(Icon::Trophy)
                 .table(|table| {
                     table
