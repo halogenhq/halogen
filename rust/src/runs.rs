@@ -8,7 +8,7 @@ use spatie_health::stores::{HealthHistory, HistoryModel};
 use spatie_health::{CheckResult, Snapshot, Status};
 
 use crate::HealthUser;
-use crate::text::HealthText;
+use crate::text::{HealthText, check_label};
 
 /// How a run ended, which is how its worst check did.
 #[derive(
@@ -52,13 +52,13 @@ pub(crate) struct HealthRun {
     id: i64,
     finished_at: Timestamp,
     status: RunStatus,
-    /// The labels of the checks that warned or failed, or none when every check passed.
+    /// The names of the checks that warned or failed, or none when every check passed.
     problems: Option<String>,
 }
 
 impl HealthRun {
     fn new(id: i64, snapshot: &Snapshot) -> laravel::Result<Self> {
-        let labels: Vec<_> = problems(snapshot).map(|check| check.label.as_str()).collect();
+        let labels: Vec<_> = problems(snapshot).map(check_label).collect();
         Ok(Self {
             id,
             finished_at: Timestamp::from_second(i64::try_from(snapshot.finished_at)?)?,
@@ -75,6 +75,7 @@ pub(crate) struct HealthRuns;
 impl HealthRuns {
     pub(crate) fn table<U: HealthUser>() -> PageTable<U> {
         let table = Table::new()
+            .heading(HealthText::Runs)
             .columns((
                 TextColumn::new(HealthRun::finished_at)
                     .label(HealthText::Finished)

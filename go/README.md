@@ -30,8 +30,8 @@ import (
 halogen.NewPanel("admin", viewPanel).
 	Plugins(health.New[models.User](func(config *checks.Config) {
 		config.Checks = []checks.Registration{
-			checks.Register("Debug mode", checks.DebugModeCheck{}),
-			checks.Register("Disk space", checks.UsedDiskSpaceCheck{WarnAbove: 70, FailAbove: 90}),
+			checks.Register("DebugMode", checks.DebugModeCheck{}),
+			checks.Register("UsedDiskSpace", checks.UsedDiskSpaceCheck{WarnAbove: 70, FailAbove: 90}),
 		}
 	}).NavigationGroup("Administration"))
 ```
@@ -62,7 +62,7 @@ The table of runs reads `health_check_result_history_items`, the table of the po
 
 `Cluster(cluster)` files the page in a cluster instead of a sidebar group. A home dashboard leaves the card out with `WithoutPanelWidgets("health-summary")`.
 
-The plugin's texts are in its catalog, in English and Vietnamese: `lang/en.json` and `lang/vi.json`. A panel in another locale shows them in English until you give it that locale's messages, key for key, in the panel:
+The plugin's texts are in its catalog, in English and Vietnamese: `lang/en.json` and `lang/vi.json`. The catalog names each check that laravel-health builds in, registered under the name that its README gives it, such as **Disk space used** for `UsedDiskSpace`, in the request's locale. A check with another name or a `Label`, and a check of your own, shows its label. A panel in another locale shows them in English until you give it that locale's messages, key for key, in the panel:
 
 ```go
 //go:embed lang/vendor/halogen-health/vi.json

@@ -185,6 +185,30 @@ func runsTheChecks(t *testing.T, client *laraveltest.Client) {
 	}
 }
 
+// A check that keeps laravel-health's name and label reads in the panel's
+// locale, and one that the application labels keeps its label.
+func TestABuiltInCheckReadsInThePanelsLocaleAndOneThatTheApplicationLabelsKeepsItsLabel(t *testing.T) {
+	inVietnamese := func(config *spatie.Config) {
+		config.NotificationsEnabled = false
+		database := spatie.Register("Database", finds(spatie.Result{Status: spatie.OK}))
+		database.Label = "Primary database"
+		config.Checks = []spatie.Registration{
+			spatie.Register("UsedDiskSpace", finds(spatie.Result{Status: spatie.Warning, ShortSummary: "82%"})),
+			database,
+		}
+	}
+	client := newAppOf(t, panel(health.New[member](inVietnamese)).Translations("vi", []byte("{}")).Locale("vi"))
+	halogentest.AssertNotified(t, runChecks(client, &admin), schema.StatusWarning, "1 kiểm tra cần chú ý.")
+
+	page := client.ActingAs(&admin).Get("/admin/health").AssertOK()
+	cards := halogentest.StatsOverviewData[health.HealthChecks[member]](t, page).Stats
+	if len(cards) != 2 || cards[0].Label != "Dung lượng đĩa đã dùng" || cards[1].Label != "Primary database" {
+		t.Errorf("the cards are %+v", cards)
+	}
+	page.AssertProp("table.resource.table.heading", "Các lần chạy").
+		AssertProp("table.records.data.0.problems", "Dung lượng đĩa đã dùng")
+}
+
 func TestTheHistoryListsTheRunsNewestFirstAPageAtATime(t *testing.T) {
 	client := newApp(t)
 	ctx := client.Context()
