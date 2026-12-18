@@ -26,18 +26,17 @@ The request checks the input and the user's access, counts the run against the a
 |---|---|
 | Record action | One job |
 | Bulk action | The selected route keys, frozen up to 100,000 records, in jobs of 100 records each |
+| `atomic` bulk action | One job that writes the whole selection in one transaction |
 | Bulk collection action | One job, whose `handle` takes every selected record that the user may run it on, up to the table's `max_selectable_records` |
 | Action on no record | One job |
 
-An `atomic` bulk action keeps its jobs of 100 records, and each job rolls back its own records when one of them fails.
+An `atomic` run writes every selected record or none: a failure on any record rolls back the others, and the notification counts them as not attempted. Its one job takes the action's [`timeout`](#queue-and-timeout), a minute unless you give it more, so give an atomic action that runs on large selections the time that the whole selection needs. A job that runs out rolls back every record, which fails as out of time.
 
 The same action queues from a [relation manager's](../resources/relation-managers.md) rows or toolbar, whose jobs are the manager's own, and from a plugin's resources and pages that are generic over the panel's user. A form action, which runs beside a field as the form changes, and the panel's own header actions run during the request, and `queued` on either stops the boot.
 
 ## Queue an action on no record
 
 `queued` works on a `ResourceAction` in a list's header and on a `PageAction` in the header of a page or a dashboard, such as a backup that a maintenance page starts. The run is one job, which calls the action's `handle` as the request would have. Its notification is the toast that `handle` returns, or one that says the action finished.
-
-A queued action on no record takes no upload in its modal, since a job has no session to read the files from.
 
 ## Give the runs a queue and a timeout [#queue-and-timeout]
 
@@ -75,7 +74,11 @@ A queued run ends after its request, so it can't answer with a file, show its ou
 the action `archive-selected` runs on the queue, after the request: it can't download a file, show its outcome at once or offer an undo
 ```
 
-A `timeout` or `without_overlapping` without `queued` stops the boot too.
+A `timeout` or `without_overlapping` without `queued` stops the boot too. A job has no session, so it can't take the files that a modal uploads, and a queued action whose modal has a file field stops the boot:
+
+```text
+the action `archive-selected` runs on the queue, whose jobs have no session for the files that its modal uploads: drop its `queued()` or its file fields
+```
 
 The jobs come from `#[derive(halogen::DatabaseNotificationStore)]`, beside the panel's notification model, over the application's user model, which the queue stores by its key and reads again when a job runs. A panel without `database_notifications` fails its boot when one of its resources, relation managers or pages has a queued action, naming each:
 
