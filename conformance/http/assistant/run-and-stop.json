@@ -27,12 +27,12 @@
                     {
                         "type": "text-delta",
                         "id": "text-1",
-                        "delta": "Trợ lý này chạy theo kịch bản, không phải một mô hình, nên chỉ biết vài câu hỏi: Bài nào đang chờ duyệt?, Xuất bản các bài đã"
+                        "delta": "Trợ lý này chạy theo kịch bản, không phải một mô hình, nên chỉ biết vài câu hỏi:\n\n- Bài nào đang chờ duyệt?\n- Xuất bản các bài đã"
                     },
                     {
                         "type": "text-delta",
                         "id": "text-1",
-                        "delta": " sẵn sàng, Duyệt các bình luận đang chờ không phải thư rác, Quý này xuất bản thế nào?, Rút gọn đoạn trích, Xóa các bình luận thư rác."
+                        "delta": " sẵn sàng\n- Duyệt các bình luận đang chờ không phải thư rác\n- Quý này xuất bản thế nào?\n- Rút gọn đoạn trích\n- Xóa các bình luận thư rác"
                     },
                     { "type": "text-end", "id": "text-1" },
                     { "type": "finish-step" },

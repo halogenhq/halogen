@@ -41,7 +41,7 @@ import { useTranslator } from '@/lib/i18n';
 import { lazyExport } from '@/lib/lazy';
 import { useAuth, usePanel } from '@/lib/panel-context';
 import { CustomBlock, type BlockEdit } from './custom-block';
-import { AttachedImage, Grid, GridColumn, Lead, Small, TextColorMark } from './extensions';
+import { AttachedImage, Grid, GridColumn, Lead, Small, StickyBarsMargin, TextColorMark } from './extensions';
 import { editorTriggers, MentionNode, mergeTagNode, tiptapAdapter, triggerMenuKeys } from './mentions';
 import { FloatingToolbars, RichEditorToolbar, toolsOf } from './toolbar';
 import { ToolsProvider } from './tools-context';
@@ -491,6 +491,7 @@ function editorExtensions(
             ...(settings.resizableImages && { resize: { enabled: true, alwaysPreserveAspectRatio: true } }),
         }),
         Placeholder.configure({ placeholder: settings.placeholder }),
+        StickyBarsMargin,
         ...declared,
         ...registered,
     ];

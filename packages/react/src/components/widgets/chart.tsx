@@ -59,10 +59,12 @@ type Props = {
     // Picking another filter reloads it alone.
     prop: string;
     heading?: string | null;
+    // One series over the groups of a column, rather than over time, colours each group's bar, as a pie its slices.
+    colorsGroups?: boolean;
 };
 
 // Assistive technology reads the table of the values, as the drawing itself is hidden from it.
-export function ChartWidget({ data, name, prop, heading }: Props) {
+export function ChartWidget({ data, name, prop, heading, colorsGroups = false }: Props) {
     const t = useTranslator();
     const [open, setOpen] = useState(true);
     const controls = data.filter || data.collapsible;
@@ -89,12 +91,12 @@ export function ChartWidget({ data, name, prop, heading }: Props) {
                     )}
                 </div>
             )}
-            {open && <Body data={data} heading={heading} />}
+            {open && <Body data={data} heading={heading} colorsGroups={colorsGroups} />}
         </div>
     );
 }
 
-function Body({ data, heading }: { data: Chart; heading?: string | null }) {
+function Body({ data, heading, colorsGroups }: { data: Chart; heading?: string | null; colorsGroups: boolean }) {
     const t = useTranslator();
     if (isChartEmpty(data)) {
         return data.emptyState ? (
@@ -106,7 +108,7 @@ function Body({ data, heading }: { data: Chart; heading?: string | null }) {
     return (
         <>
             <div aria-hidden>
-                <Drawing data={data} />
+                <Drawing data={data} colorsGroups={colorsGroups} />
             </div>
             <details className="text-sm">
                 <summary className="cursor-pointer text-muted-foreground">{t('widgets.chart.data')}</summary>
@@ -216,7 +218,7 @@ function box(data: Chart, height: number): CSSProperties {
     return { blockSize: `${Math.min(data.maxHeight ?? height, height)}px` };
 }
 
-function Drawing({ data }: { data: Chart }) {
+function Drawing({ data, colorsGroups }: { data: Chart; colorsGroups: boolean }) {
     const format = useFormats(data);
     const sides = useAxisSides();
     switch (data.type) {
@@ -231,10 +233,14 @@ function Drawing({ data }: { data: Chart }) {
             return <Points data={data} />;
     }
     const config = seriesConfig(data.datasets);
+    const groups =
+        colorsGroups && data.type === 'bar' && !data.interval && data.datasets.length === 1 && !data.datasets[0].color;
+    // The tooltip's swatch takes a bar's own `fill`.
     const rows = data.labels.map((label, row) =>
         Object.fromEntries([
             ['label', label],
             ...data.datasets.map((dataset, index) => [`d${index}`, dataset.data?.[row] ?? 0]),
+            ...(groups ? [['fill', `var(--color-s${row})`]] : []),
         ]),
     );
     const partial = (index: number) => isPartialBucket(data, index);
@@ -256,7 +262,12 @@ function Drawing({ data }: { data: Chart }) {
                     >
                         {rows.map((_, row) => (
                             // The bucket still in progress is paler, as its figure isn't final.
-                            <Cell key={row} fillOpacity={partial(row) ? 0.45 : 1} />
+                            <Cell
+                                key={row}
+                                // Recharts lays a cell's props over its bar's, so an absent fill keeps the series' own.
+                                {...(groups ? { fill: `var(--color-s${row})` } : {})}
+                                fillOpacity={partial(row) ? 0.45 : 1}
+                            />
                         ))}
                     </Bar>
                 );
@@ -302,7 +313,11 @@ function Drawing({ data }: { data: Chart }) {
         <ChartContainer
             config={config}
             className="aspect-auto w-full"
-            style={{ ...box(data, horizontal ? 320 : 256), ...seriesColors(data.datasets) }}
+            style={{
+                ...box(data, horizontal ? 320 : 256),
+                ...seriesColors(data.datasets),
+                ...(groups ? labelColors(data.labels) : {}),
+            }}
         >
             <Cartesian
                 data={rows}
@@ -385,6 +400,13 @@ function seriesColors(datasets: ChartDataset[]): CSSProperties {
     );
 }
 
+function labelColors(labels: string[]): CSSProperties {
+    return markColors(
+        labels.map((_, index) => chartColor(null, index)),
+        's',
+    );
+}
+
 // A polar area's slices are as wide as each other and as long as their value.
 function Slices({ data }: { data: Chart }) {
     const format = useFormats(data);
@@ -392,10 +414,7 @@ function Slices({ data }: { data: Chart }) {
     const config: ChartConfig = Object.fromEntries(
         data.labels.map((label, index) => [`s${index}`, { label: format.longLabel(label) }]),
     );
-    const colors = markColors(
-        data.labels.map((_, index) => chartColor(null, index)),
-        's',
-    );
+    const colors = labelColors(data.labels);
     const slices = data.labels.map((label, index) => ({
         key: `s${index}`,
         label,

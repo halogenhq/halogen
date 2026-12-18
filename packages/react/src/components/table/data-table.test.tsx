@@ -190,6 +190,13 @@ describe('the table’s chrome', () => {
         expect(actions.classList).toContain('group-data-[scrolled-end]/table:after:opacity-100');
     });
 
+    it("fills its title's column, whose width the table sizes by the title's measure", () => {
+        const table = renderTable(undefined, { columns: [column('title', 'Title'), column('status', 'Status')] });
+        const title = within(table).getByText('Rust in production').closest('td')!.firstElementChild!;
+        expect(title.className).toMatch(/(^|\s)max-w-50(\s|$)/);
+        expect(title.className).toMatch(/(^|\s)min-w-full(\s|$)/);
+    });
+
     it('keeps an end-aligned title to the end of its cell, under its header', () => {
         const table = renderTable(undefined, { columns: [{ ...column('title', 'Title'), alignment: 'end' }] });
         const title = within(table).getByText('Rust in production').closest('td')!.firstElementChild!;

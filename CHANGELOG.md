@@ -121,6 +121,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- An action's key binding may not take `mod+j`, which opens the assistant, or `mod+b`, which shows or hides the sidebar, in either edition: the boot names them as it names `mod+k` and `?`.
 - A denial without a reason of its own, the frameworks' "This action is unauthorized.", reads as the catalog's `errors.descriptions.forbidden` on the error page and in a refused write's toast, which says "You don't have access to this page. Ask an admin if you need it." A policy's own message still shows.
 - A list's toolbar with nothing to show, no search, filters, sort or actions, takes no room above the table, where it left a gap of its height.
 - A compared stat's sparkline takes its comparison's color, as the comparison does, unless the stat sets `chart_color` in Rust or `ChartColor` in Go. It took the stat's color, which could draw a rise in green over a fall.
@@ -212,6 +213,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- The rich editor keeps the line it types on clear of its sticky toolbar and of the form's action bar, as it scrolls the caret into view, where ProseMirror's 5 px margin left the line under either bar.
+- A select cell opens its options as wide as their labels, from its button's width to the room beside it, where they were as narrow as the button and cut each label. Its search, and a searchable filter's, opens empty with its placeholder, in a field's look, where it held the chosen label on the popup's grey slab.
 - The panel's `POST {panel}/csp-reports` takes the single report of the Reporting API's shape that Safari sends, which it answered with 400, in both editions.
 - Go: `halogen:prune` reports each part that fails, with its panel, prunes the rest of every panel and exits with `1`, as Rust's does, and a panel's hourly prune goes on past a failing part too. It stopped at the first error, which left the other panels and stores unpruned.
 - Go: `halogen:install` runs a flag on a panel that exists without `--renderer`, as `halogen:install --imports` and `--agents`, which `halogen:doctor` and the agent skill's warning tell the user to run and which failed with a usage error. `--renderer` names a new panel's renderer, as Rust's installer takes it from `HalogenServiceProvider`.

@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "The sidebar orders a group's items by their navigation sort, lowest first, and the rest as the panel added them: its resources first, then its pages, each cluster where its first member came, then its own items. The items without a group lead, the admin's saved screens among them. Administration's resources, Staff and the Backup plugin's archives, come first, then the Website cluster, the Health plugin's page and the Operations cluster, and the panel's links and the Redirects plugin's follow them. Events' Topics, the Tags plugin's page, follows the Calendar by its sort, and Photos, the Media library plugin's page, which has none, comes last.",
+    "description": "The sidebar orders a group's items by their navigation sort, lowest first, and the rest as the panel added them: its resources first, then its pages, each cluster where its first member came, then its own items. Administration's resources, Staff and the Backup plugin's archives, come first, then the Website cluster, the Health plugin's page and the Operations cluster, and the panel's links and the Redirects plugin's follow them. Events' Topics, the Tags plugin's page, follows the Calendar by its sort, and Photos, the Media library plugin's page, which has none, comes last. The admin's saved screens follow the desks, in the assistant's group.",
     "persona": "admin",
     "steps": [
         {
@@ -11,7 +11,6 @@
                 "props": {
                     "panel": {
                         "navigation": [
-                            { "items": [{ "label": "Screens", "$etc": true }], "$etc": true },
                             { "label": "Newsroom", "$etc": true },
                             {
                                 "label": "Events",
@@ -46,7 +45,8 @@
                                     { "label": "Search Console", "$etc": true }
                                 ],
                                 "$etc": true
-                            }
+                            },
+                            { "label": "Assistant", "items": [{ "label": "Screens", "$etc": true }], "$etc": true }
                         ],
                         "$etc": true
                     },
