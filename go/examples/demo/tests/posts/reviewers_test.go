@@ -47,6 +47,21 @@ func TestTheReviewerThatANewPostNamesIsNotified(t *testing.T) {
 	halogentest.AssertDatabaseNotificationNotSent[*halogen.Notification](t, notifications, *tests.Staff(t, ctx, models.RoleEditor))
 }
 
+func TestAReviewerReadsTheQueuedNotificationInTheirLanguage(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	notifications := notificationtest.New(client)
+	admin := tests.As(t, client, models.RoleAdmin)
+	reviewer := *tests.Staff(t, ctx, models.RoleEditor)
+
+	admin.WithoutRedirects().PostJSON("/admin/forge/posts", map[string]any{
+		"title": "Xem giúp tôi", "stage": models.StageInReview, "reviewer_id": reviewer.ID,
+	}).AssertFound()
+	halogentest.AssertDatabaseNotificationSent[*halogen.Notification](t, notifications, reviewer, func(n schema.Notification) bool {
+		return n.Title == "Bạn duyệt một bài viết" && len(n.Actions) == 2 && n.Actions[0].Label == "Mở bài viết"
+	})
+}
+
 func TestTheReviewerAnEditChoosesIsNotifiedUnlessTheyChoseThemselves(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
