@@ -18,6 +18,7 @@ import (
 	"halogenhq.dev/halogen/internal/icons"
 	"halogenhq.dev/halogen/internal/pages"
 	"halogenhq.dev/halogen/internal/panelsession"
+	"halogenhq.dev/halogen/internal/validate"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -172,7 +173,7 @@ func (p *panel) validatedEmail(r *web.Request) (string, error) {
 		Email string `json:"email"`
 	}
 	label := strings.ToLower(p.trans(r, "auth.login.fields.email", nil))
-	if err := r.ValidateInto(&input, rule.Field(&input.Email, rule.Required, rule.Email).Label(label)); err != nil {
+	if err := r.ValidateInto(&input, validate.Worded(rule.Field(&input.Email, rule.Required, rule.Email).Label(label))...); err != nil {
 		return "", err
 	}
 
@@ -228,10 +229,10 @@ func (p *panel) resetPassword(r *web.Request) *web.Response {
 		}
 	}
 	var form newPassword
-	if err := r.ValidateInto(&form,
+	if err := r.ValidateInto(&form, validate.Worded(
 		rule.Field(&form.Token, rule.Required),
 		rule.Field(&form.Password, rule.Required, rule.Password, rule.Confirmed),
-	); err != nil {
+	)...); err != nil {
 		return web.Fail(err)
 	}
 	_, authenticate, err := p.account.pages.resetPassword.Read(r)

@@ -31,10 +31,12 @@ pub(crate) async fn update<U: PanelUser, I: PanelId>(
     if let BuiltinColumn::SelectColumn(select) = &schema
         && !is_option(select, update.get("value").unwrap_or(&Value::Null))
     {
-        // laravel-rust's own wording of its `in` rule, as the form's choices word it.
         let label = select.column.label.to_lowercase();
         let mut errors = InvalidInput::new();
-        errors.add(&column, format!("The selected {label} is invalid."));
+        errors.add(
+            &column,
+            crate::form::with_attribute(&crate::form::word("validation.in").await, &label),
+        );
         return Err(errors.into());
     }
     let value = update.remove("value").unwrap_or_default();

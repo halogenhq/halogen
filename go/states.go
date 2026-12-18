@@ -177,10 +177,10 @@ type formStateUpdate struct {
 // The browser names the save that the state is authorized as where the route serves two.
 func saveStateOf(r *web.Request) (formStateUpdate, schema.Operation, error) {
 	var update formStateUpdate
-	if err := r.ValidateInto(&update,
+	if err := r.ValidateInto(&update, validate.Worded(
 		rule.Field(&update.Action, rule.Required, rule.In("create", "update")),
 		rule.Field(&update.Field, rule.Required),
-	); err != nil {
+	)...); err != nil {
 		return update, "", err
 	}
 	if update.Action == "create" {
@@ -255,7 +255,7 @@ func (pg *resourcePages) relationFormState(r *web.Request) *web.Response {
 
 func answerState(r *web.Request, inputs []bind.Input, operation schema.Operation) *web.Response {
 	var update formStateUpdate
-	if err := r.ValidateInto(&update, rule.Field(&update.Field, rule.Required)); err != nil {
+	if err := r.ValidateInto(&update, validate.Worded(rule.Field(&update.Field, rule.Required))...); err != nil {
 		return web.Fail(err)
 	}
 

@@ -3,10 +3,12 @@ use laravel::http::header;
 use laravel::prelude::*;
 use laravel::rate_limit::{self, Limit};
 use laravel::routing::Router;
+use laravel::validation::{Rule, Rules};
 use serde_json::Value;
 
 use crate::discussions::context::{self, Context, DiscussionKey};
 use crate::discussions::{DiscussionDelivery, DiscussionReason, NewMessage, StoredMessage, markdown, mentions};
+use crate::form::Wording;
 use crate::page::Page;
 use crate::panel::AnyPanel;
 use crate::tenancy::Segments;
@@ -35,25 +37,50 @@ pub(crate) struct MentionQuery {
 }
 
 #[laravel::input]
-#[validate(authenticated)]
+#[validate(authenticated, rules = Self::rules)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct StoreMessage {
-    #[validate(required, max_length(10000))]
     body: String,
-    #[validate(max_length(26))]
     parent_id: Option<String>,
     #[serde(default)]
     mentions: Vec<Value>,
 }
 
+impl StoreMessage {
+    async fn rules(&self, _: &Request, rules: Rules) -> laravel::Result<Rules> {
+        let words = Wording::current().await;
+        Ok(rules
+            .field(
+                "body",
+                [
+                    words.rule("validation.required", Rule::required()),
+                    words.rule("validation.max.string", Rule::max_length(10_000)),
+                ],
+            )
+            .field("parentId", [words.rule("validation.max.string", Rule::max_length(26))]))
+    }
+}
+
 #[laravel::input]
-#[validate(authenticated)]
+#[validate(authenticated, rules = Self::rules)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct UpdateMessage {
-    #[validate(required, max_length(10000))]
     body: String,
     #[serde(default)]
     mentions: Vec<Value>,
+}
+
+impl UpdateMessage {
+    async fn rules(&self, _: &Request, rules: Rules) -> laravel::Result<Rules> {
+        let words = Wording::current().await;
+        Ok(rules.field(
+            "body",
+            [
+                words.rule("validation.required", Rule::required()),
+                words.rule("validation.max.string", Rule::max_length(10_000)),
+            ],
+        ))
+    }
 }
 
 pub(crate) async fn index<U: PanelUser, I: PanelId>(

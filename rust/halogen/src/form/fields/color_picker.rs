@@ -2,6 +2,7 @@ use std::marker::PhantomData;
 
 use laravel::validation::{self, Message, Rule, RuleError, ValidationRule};
 
+use crate::form::word;
 use crate::form::{Field, FormValue, field};
 use crate::model_column::{ModelColumn, Text};
 use crate::schema::{self, ColorFormat};
@@ -137,7 +138,7 @@ impl ValidationRule for Notation {
         match field.value {
             None => Ok(()),
             Some(value) if value.is_null() || value.as_str().is_some_and(|text| self.reads(text)) => Ok(()),
-            _ => Err(field.reject(Message::new("The :attribute field must be a valid color."))),
+            _ => Err(field.reject(Message::new(word("validation.color").await))),
         }
     }
 }

@@ -70,7 +70,9 @@ Resource rules supplement field rules for writable values. A rule targeting a co
 
 ## Word the messages
 
-Name the shipment date with `validation_attribute`. Override `RuleKind::Required` with `validation_message`. When a shipped order lacks a date, the user sees **A shipped order needs its ship date.**
+A rule's message is a `validation.*` key of [Halogen's catalog](../panels/languages.md#load-an-interface-catalog), read in the request's locale: `validation.max.string` for `max_length`, `validation.after` for `after`, and so on. Its English is the framework's own message, and a panel's translations word it in their language.
+
+Name the shipment date with `validation_attribute`. Override `RuleKind::Required` with `validation_message`, which wins over the catalog's message. When a shipped order lacks a date, the user sees **A shipped order needs its ship date.**
 
 ::include[../../../rust/examples/shop/docs/forms/src/validation.rs#forms/validation/7]{meta='title="src/admin/resources/products.rs"'}
 
