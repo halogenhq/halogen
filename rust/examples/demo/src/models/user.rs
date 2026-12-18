@@ -3,6 +3,7 @@ use halogen::auth::{
     AppAuthentication, HasAppAuthentication, HasAppAuthenticationRecovery, HasEmailAuthentication,
     HasEmailChangeVerification, HasImpersonation, HasPasskeys, HasSocialLogin, Passkey,
 };
+use halogen::i18n::Catalog;
 use laravel::auth::social;
 use laravel::auth::{Access, Authenticatable, MustVerifyEmail, RememberToken, policy};
 use laravel::crypt::Encrypted;
@@ -15,7 +16,7 @@ use laravel::validation::InvalidInput;
 use serde::{Deserialize, Serialize};
 
 use crate::admin::auth::shared_account;
-use crate::models::{Category, Post, Publication};
+use crate::models::{Category, Post, Publication, Records};
 
 /// What a staff member does at the magazine, which decides what the panel lets them do.
 #[derive(
@@ -287,7 +288,7 @@ pub struct UserPolicy;
 impl UserPolicy {
     pub fn view_any(user: &User) -> Access {
         match user.role {
-            Role::Moderator => Access::deny("Moderators have no staff list."),
+            Role::Moderator => Access::deny(Records::NoStaffList.message()),
             _ => Access::allow(),
         }
     }
@@ -301,7 +302,7 @@ impl UserPolicy {
         if user.is_admin() {
             Access::allow()
         } else {
-            Access::deny("Only admins invite staff.")
+            Access::deny(Records::AdminsInvite.message())
         }
     }
 
@@ -310,19 +311,19 @@ impl UserPolicy {
         match user.role {
             Role::Admin => Access::allow(),
             Role::Editor if record.role != Role::Admin => Access::allow(),
-            Role::Editor => Access::deny("Only admins edit another admin."),
+            Role::Editor => Access::deny(Records::AdminsEditAdmins.message()),
             Role::Author | Role::Contributor if record.id == user.id => Access::allow(),
-            _ => Access::deny("You can't edit staff."),
+            _ => Access::deny(Records::CantEditStaff.message()),
         }
     }
 
     pub fn delete(user: &User, record: &User) -> Access {
         if user.id == record.id {
-            Access::deny("You can't delete yourself.")
+            Access::deny(Records::CantDeleteYourself.message())
         } else if user.is_admin() {
             Access::allow()
         } else {
-            Access::deny("Only admins delete staff.")
+            Access::deny(Records::AdminsDeleteStaff.message())
         }
     }
 
@@ -335,11 +336,11 @@ impl UserPolicy {
     /// always keeps an admin.
     pub fn change_role(user: &User, member: &User) -> Access {
         if user.id == member.id {
-            Access::deny("You can't change your own role.")
+            Access::deny(Records::OwnRole.message())
         } else if user.is_admin() {
             Access::allow()
         } else {
-            Access::deny("Only admins change roles.")
+            Access::deny(Records::AdminsChangeRoles.message())
         }
     }
 
@@ -347,11 +348,11 @@ impl UserPolicy {
     /// codes. Staff manage their own on their profile.
     pub fn reset_multi_factor_authentication(user: &User, member: &User) -> Access {
         if user.id == member.id {
-            Access::deny("Manage your own on your profile.")
+            Access::deny(Records::ManageOnProfile.message())
         } else if user.is_admin() {
             Access::allow()
         } else {
-            Access::deny("Only admins reset multi-factor authentication.")
+            Access::deny(Records::AdminsResetMfa.message())
         }
     }
 
@@ -360,11 +361,11 @@ impl UserPolicy {
     /// their profile.
     pub fn revoke_ai_access(user: &User, member: &User) -> Access {
         if user.id == member.id {
-            Access::deny("Manage your own on your profile.")
+            Access::deny(Records::ManageOnProfile.message())
         } else if user.is_admin() {
             Access::allow()
         } else {
-            Access::deny("Only admins revoke a colleague's AI access.")
+            Access::deny(Records::AdminsRevokeAi.message())
         }
     }
 
@@ -383,7 +384,7 @@ impl UserPolicy {
         if user.is_admin() {
             Access::allow()
         } else {
-            Access::deny("Only admins manage API tokens.")
+            Access::deny(Records::AdminsManageTokens.message())
         }
     }
 }

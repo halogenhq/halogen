@@ -68,14 +68,14 @@
                             }
                         },
                         "dynamic": true,
-                        "title": "Chạy Approve"
+                        "title": "Chạy Duyệt"
                     },
                     {
                         "type": "tool-approval-request",
                         "toolCallId": "call-1-1",
                         "approvalId": "$any",
                         "approvalDescriptor": {
-                            "label": "Approve",
+                            "label": "Duyệt",
                             "records": "$any",
                             "expiresAt": "$any",
                             "count": 40
@@ -231,14 +231,14 @@
                             "versions": "$any"
                         },
                         "dynamic": true,
-                        "title": "Chạy Publish selected"
+                        "title": "Chạy Xuất bản bài đã chọn"
                     },
                     {
                         "type": "tool-approval-request",
                         "toolCallId": "call-1-1",
                         "approvalId": "$any",
                         "approvalDescriptor": {
-                            "label": "Publish selected",
+                            "label": "Xuất bản bài đã chọn",
                             "records": "$any",
                             "expiresAt": "$any"
                         }

@@ -7,6 +7,7 @@ import { NavBadge } from '@/components/shell/nav-main';
 import { RenderHook } from '@/components/render-hook';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useIsBelow } from '@/hooks/use-breakpoint';
+import { useSelectedTabInView } from '@/hooks/use-selected-tab-in-view';
 import { watchScrollEdges } from '@/hooks/use-table-scrolling';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
@@ -28,9 +29,10 @@ export function SubNavigation({ items, children }: Props) {
     const edges = useRef<HTMLDivElement>(null);
     const [row, setRow] = useState<HTMLDivElement | null>(null);
     useEffect(() => watchScrollEdges(edges.current, row), [row]);
+    const active = items?.find((item) => item.isActive)?.url ?? null;
+    useSelectedTabInView(row, active);
     if (!items?.length) return children;
     const column = position !== 'top' && !narrow;
-    const active = items.find((item) => item.isActive)?.url ?? null;
     const label = t('layout.sub_navigation');
     return (
         <div

@@ -4,6 +4,7 @@ use halogen::table::{SelectFilter, Table, TextColumn};
 use halogen::{HasOptions, Icon};
 
 use crate::admin::actions::{Approve, MarkAsSpam};
+use crate::admin::newsroom::Newsroom;
 use crate::models::{Comment, CommentStatus, Post};
 
 /// A post's comments, on the post's Comments page: the moderators work through one post's thread
@@ -19,31 +20,39 @@ impl halogen::RelationManagerHooks for CommentsRelationManager {
     fn form(form: Form<Comment>) -> Form<Comment> {
         form.components((
             TextInput::new(Comment::author_name)
-                .label("Author")
+                .label(Newsroom::CommentAuthor)
                 .required()
                 .max_length(255),
-            MarkdownEditor::new(Comment::body).required(),
+            MarkdownEditor::new(Comment::body)
+                .label(Newsroom::CommentBody)
+                .required(),
         ))
     }
 
     fn table(table: Table<Comment>) -> Table<Comment> {
         table
             .columns((
-                TextColumn::new(Comment::author_name).label("Author").searchable(),
+                TextColumn::new(Comment::author_name)
+                    .label(Newsroom::CommentAuthor)
+                    .searchable(),
                 TextColumn::new(Comment::body)
+                    .label(Newsroom::CommentBody)
                     .searchable()
                     .markdown()
                     .line_clamp(2)
                     .grow(),
                 TextColumn::new(Comment::status)
+                    .label(Newsroom::CommentStatusLabel)
                     .badge()
                     .labels(CommentStatus::options()),
                 TextColumn::new(Comment::created_at)
-                    .label("Received")
+                    .label(Newsroom::CommentReceived)
                     .since()
                     .sortable(),
             ))
-            .filters((SelectFilter::new(Comment::status).options(CommentStatus::options()),))
+            .filters((SelectFilter::new(Comment::status)
+                .label(Newsroom::CommentStatusLabel)
+                .options(CommentStatus::options()),))
     }
 
     fn record_actions(actions: Actions<Self>) -> Actions<Self> {

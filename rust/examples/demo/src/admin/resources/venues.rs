@@ -155,7 +155,7 @@ impl halogen::ResourceHooks for VenueResource {
                 .key_label("Detail")
                 .value_label("Value")
                 .column_span_full(),
-            LocationEntry::new(Venue::location, LocationProps { zoom: 16 })
+            LocationEntry::new(Venue::location, LocationProps::at(16))
                 .label("Location")
                 .column_span_full(),
             TextEntry::count(Venue::meetups)
@@ -202,10 +202,8 @@ impl halogen::ResourceHooks for VenueResource {
                     TextColumn::new(Venue::capacity).numeric(0).suffix(" seats").sortable(),
                 ))
                 .from(ContainerSize::Xs),
-                CollapsiblePanel::new((
-                    LocationColumn::new(Venue::location, LocationProps { zoom: 15 }).label("Location"),
-                ))
-                .collapsed(),
+                CollapsiblePanel::new((LocationColumn::new(Venue::location, LocationProps::at(15)).label("Location"),))
+                    .collapsed(),
             ))
             .content_grid(
                 Responsive::new(1)

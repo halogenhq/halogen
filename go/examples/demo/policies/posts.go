@@ -29,37 +29,37 @@ func (PostPolicy) View(*models.Post) auth.Ability[models.User] {
 
 // Create lets the editors and the writers write a post.
 func (PostPolicy) Create() auth.Ability[models.User] {
-	return func(_ context.Context, user *models.User) error {
+	return func(ctx context.Context, user *models.User) error {
 		if user.Role.CanEdit() || user.Role.IsWriter() {
 			return nil
 		}
 
-		return auth.Deny("You don't write posts.")
+		return auth.Deny(models.Records.Message(ctx, "refusals.no_posts"))
 	}
 }
 
 // Update lets the editors edit any post, and a writer their own.
 func (PostPolicy) Update(post *models.Post) auth.Ability[models.User] {
-	return func(_ context.Context, user *models.User) error {
+	return func(ctx context.Context, user *models.User) error {
 		if writes(user, post) {
 			return nil
 		}
 
-		return auth.Deny("You can only edit your own posts.")
+		return auth.Deny(models.Records.Message(ctx, "refusals.edit_own_posts"))
 	}
 }
 
 // Delete lets the editors delete any post, and a writer their own, once
 // it's unpublished.
 func (PostPolicy) Delete(post *models.Post) auth.Ability[models.User] {
-	return func(_ context.Context, user *models.User) error {
+	return func(ctx context.Context, user *models.User) error {
 		switch {
 		case post.Published:
-			return auth.Deny("Unpublish the post before deleting it.")
+			return auth.Deny(models.Records.Message(ctx, "refusals.unpublish_first"))
 		case writes(user, post):
 			return nil
 		default:
-			return auth.Deny("You can only delete your own posts.")
+			return auth.Deny(models.Records.Message(ctx, "refusals.delete_own_posts"))
 		}
 	}
 }
@@ -67,14 +67,14 @@ func (PostPolicy) Delete(post *models.Post) auth.Ability[models.User] {
 // PublishPosts lets the editors publish the posts they reach, and an author
 // their own: the form's publishing fields are read-only to anyone else.
 func (PostPolicy) PublishPosts() auth.Ability[models.User] {
-	return func(_ context.Context, user *models.User) error {
+	return func(ctx context.Context, user *models.User) error {
 		switch user.Role {
 		case models.RoleAdmin, models.RoleEditor, models.RoleAuthor:
 			return nil
 		case models.RoleContributor:
-			return auth.Deny("An editor publishes your posts.")
+			return auth.Deny(models.Records.Message(ctx, "refusals.editor_publishes"))
 		default:
-			return auth.Deny("You can only publish your own posts.")
+			return auth.Deny(models.Records.Message(ctx, "refusals.publish_own_posts"))
 		}
 	}
 }
@@ -86,7 +86,7 @@ func (PostPolicy) Publish(post *models.Post) auth.Ability[models.User] {
 			return err
 		}
 		if !user.Role.CanEdit() && post.UserID != user.ID {
-			return auth.Deny("You can only publish your own posts.")
+			return auth.Deny(models.Records.Message(ctx, "refusals.publish_own_posts"))
 		}
 
 		return nil
@@ -95,12 +95,12 @@ func (PostPolicy) Publish(post *models.Post) auth.Ability[models.User] {
 
 // ChangeAuthor lets the editors hand a post to another writer.
 func (PostPolicy) ChangeAuthor(*models.Post) auth.Ability[models.User] {
-	return func(_ context.Context, user *models.User) error {
+	return func(ctx context.Context, user *models.User) error {
 		if user.Role.CanEdit() {
 			return nil
 		}
 
-		return auth.Deny("An editor hands posts over.")
+		return auth.Deny(models.Records.Message(ctx, "refusals.editor_hands_over"))
 	}
 }
 
@@ -121,9 +121,9 @@ func (PostPolicy) ReadOnly() auth.Ability[models.User] {
 
 // AssignReviewer lets the editors choose a post's reviewer.
 func (PostPolicy) AssignReviewer() auth.Ability[models.User] {
-	return func(_ context.Context, user *models.User) error {
+	return func(ctx context.Context, user *models.User) error {
 		if !user.Role.CanEdit() {
-			return auth.Deny("An editor chooses the reviewer.")
+			return auth.Deny(models.Records.Message(ctx, "refusals.editor_chooses_reviewer"))
 		}
 		return nil
 	}
@@ -151,5 +151,5 @@ func writes(user *models.User, post *models.Post) bool {
 // SyncPartnerFeed lets the editors file the syndication partners' new
 // articles as drafts.
 func (PostPolicy) SyncPartnerFeed() auth.Ability[models.User] {
-	return editors("An editor syncs the partner feed.")
+	return editors("refusals.editor_syncs_feed")
 }

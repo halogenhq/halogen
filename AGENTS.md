@@ -82,7 +82,7 @@ A published package carries only its own directory, so each backend holds copies
 | `rust/halogen/src/console/stubs/plugin`, the generators' stubs of a plugin's repository that both editions write | `go/console/stubs/plugin` | You, in the commit that changes them |
 | `packages/core/css/contrast.json`, `packages/core/css/theme-contract.json` | `rust/halogen/resources/`, `go/internal/themecheck/` | You, in the commit that changes them |
 | `docs`, each edition's pages with the shared ones as Markdown with their samples | `rust/halogen/resources/dev-mcp/docs.json`, `go/internal/devmcp/resources/docs.json` | CI |
-| `rust/examples/demo/resources/lang/halogen` | `go/examples/demo/resources/lang/halogen` | CI |
+| `rust/examples/demo/resources/lang`, The Forge's catalogs: its Vietnamese messages of Halogen's and its own words | `go/examples/demo/resources/lang` | CI |
 | The Forge's theme and asset module | `rust/examples/demo/public/build`, which the Go Forge links | CI |
 
 `npm run copies` builds the frontend and the docs and writes CI's copies, `npm run copies:check` compares each with its source, and `npm run copies:restore` puts the committed ones back. Build them to try a change, and restore them before you commit: a pull request contains no build output and none of CI's copies. After a merge that changes their sources, `build.yml` commits them to `main` as Halogen Bot.

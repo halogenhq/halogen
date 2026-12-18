@@ -1,6 +1,7 @@
 use std::collections::BTreeMap;
 
 use halogen::form::FormValue;
+use halogen::i18n::Catalog;
 use laravel::auth::{Access, policy};
 use laravel::db::{self, Json};
 use laravel::model::{Faker, HasMany, IntoCreate, create, factory, model};
@@ -8,7 +9,7 @@ use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::models::{Meetup, Role, User};
+use crate::models::{Meetup, Records, Role, User};
 
 /// What a venue offers the meetups held there, each with the icon of its button in the form.
 #[derive(
@@ -138,7 +139,7 @@ fn books(user: &User) -> Access {
     if user.role.can_moderate() {
         Access::allow()
     } else {
-        Access::deny("The community team books venues.")
+        Access::deny(Records::CommunityBooksVenues.message())
     }
 }
 

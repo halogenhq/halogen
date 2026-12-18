@@ -1,26 +1,41 @@
 package models
 
 import (
-	_ "embed"
-
 	"halogenhq.dev/halogen/i18n"
-)
 
-var (
-	//go:embed lang/records/en.json
-	recordsEn []byte
-	//go:embed lang/records/vi.json
-	recordsVi []byte
+	"demo/resources"
 )
 
 // Records are the words of the magazine's records that the staff read in
 // their language: the kinds, levels and languages of meetups, the headings
-// that group the levels, and where readers subscribed. Its English messages are the
-// catalog's fallback.
+// that group the levels, where readers subscribed, the line above the
+// current publication, the comments' statuses and the policies' refusals.
+// Its English messages are the catalog's fallback.
 var Records = i18n.NewCatalog("records",
-	"meetups.kinds.talk", "meetups.kinds.workshop", "meetups.kinds.social",
-	"meetups.levels.open", "meetups.levels.beginner", "meetups.levels.intermediate", "meetups.levels.advanced", "meetups.levels.masterclass",
-	"meetups.level_groups.hands_on", "meetups.level_groups.deep_dives",
-	"meetups.languages.vi", "meetups.languages.en", "meetups.languages.zh", "meetups.languages.ja", "meetups.languages.ko", "meetups.languages.fr",
+	"meetups.kinds.talk", "meetups.kinds.workshop", "meetups.kinds.social", "meetups.levels.open",
+	"meetups.levels.beginner", "meetups.levels.intermediate", "meetups.levels.advanced",
+	"meetups.levels.masterclass", "meetups.level_groups.hands_on", "meetups.level_groups.deep_dives",
+	"meetups.languages.vi", "meetups.languages.en", "meetups.languages.zh", "meetups.languages.ja",
+	"meetups.languages.ko", "meetups.languages.fr",
 	"subscribers.sources.website", "subscribers.sources.panel", "subscribers.sources.import",
-).Messages("en", recordsEn).Messages("vi", recordsVi)
+	"publications.current",
+	"comments.statuses.pending", "comments.statuses.approved", "comments.statuses.spam",
+	"refusals.writers_keep_drafts", "refusals.admins_see_fees", "refusals.already_in_review",
+	"refusals.pitch_commissioned", "refusals.already_reviewed", "refusals.community_organises_meetups",
+	"refusals.editors_change_settings", "refusals.confirmed_slot", "refusals.editors_set_programme",
+	"refusals.editor_files_posts", "refusals.editors_keep_sections", "refusals.moderate_comments",
+	"refusals.issue_sent", "refusals.editors_write_newsletter", "refusals.agenda_has_confirmed_slot",
+	"refusals.editors_clear_agenda", "refusals.writer_and_editors_discuss", "refusals.no_posts",
+	"refusals.edit_own_posts", "refusals.unpublish_first", "refusals.delete_own_posts",
+	"refusals.editor_publishes", "refusals.publish_own_posts", "refusals.editor_hands_over",
+	"refusals.editor_syncs_feed", "refusals.editor_chooses_reviewer", "refusals.export_mailing_list",
+	"refusals.addresses_private", "refusals.editor_tags_posts", "refusals.editors_curate_tags",
+	"refusals.no_staff_list", "refusals.admins_invite", "refusals.admins_edit_admins",
+	"refusals.cant_edit_staff", "refusals.cant_delete_yourself", "refusals.admins_delete_staff",
+	"refusals.own_role", "refusals.admins_change_roles", "refusals.manage_on_profile",
+	"refusals.admins_reset_mfa", "refusals.admins_revoke_ai", "refusals.admins_manage_tokens",
+	"refusals.community_books_venues", "refusals.editors_keep_settings", "refusals.editors_keep_images",
+	"refusals.attach_from_editor", "refusals.image_in_use", "refusals.portal_for_writers",
+	"refusals.publisher_admins", "refusals.editors_read_analytics", "refusals.style_guide_writers",
+	"refusals.admins_choose_role",
+).Messages("en", resources.RecordsEn).Messages("vi", resources.RecordsVi)

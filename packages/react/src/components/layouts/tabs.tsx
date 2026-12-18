@@ -1,10 +1,11 @@
 import { colorClass, type Tab, type Tabs as TabsComponent } from '@halogenhq/core';
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { Icon } from '@/components/icon';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useIsBelow } from '@/hooks/use-breakpoint';
 import { useQueryKey } from '@/hooks/use-query-key';
+import { useSelectedTabInView } from '@/hooks/use-selected-tab-in-view';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
@@ -30,6 +31,8 @@ export function TabsLayout({ component, tabs, renderTab }: Props) {
     const contained = component.contained ?? true;
     const root = useRef<HTMLDivElement>(null);
     const panels = useRef(new Map<string, HTMLElement>());
+    const [row, setRow] = useState<HTMLDivElement | null>(null);
+    useSelectedTabInView(row, open);
 
     useEffect(() => {
         const element = root.current;
@@ -60,6 +63,7 @@ export function TabsLayout({ component, tabs, renderTab }: Props) {
             {/* The builder takes no label for its tabs, so they are named as Filament names an unlabeled set. The selected
                 tab's bar hangs under it, which the scrolling list keeps room for rather than clip. */}
             <TabsList
+                ref={setRow}
                 variant="line"
                 aria-label={t('forms.layouts.tabs')}
                 className={

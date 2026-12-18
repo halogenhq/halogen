@@ -22,6 +22,12 @@ func (AdminPolicy) ViewPanel() auth.Ability[models.User] {
 	return allow
 }
 
+// ViewAnalytics lets the admins and editors open the website's analytics
+// from the sidebar.
+func (AdminPolicy) ViewAnalytics() auth.Ability[models.User] {
+	return editors("refusals.editors_read_analytics")
+}
+
 // RequiresMultiFactorAuthentication asks the admins and the editors, who
 // publish, change the settings and keep the staff, for a second factor: the
 // panel sends one without it to set one up before anything else.
@@ -29,12 +35,6 @@ func (AdminPolicy) RequiresMultiFactorAuthentication() auth.Ability[models.User]
 	return func(_ context.Context, user *models.User) error {
 		return auth.Allow(user.Role.CanEdit())
 	}
-}
-
-// ViewAnalytics lets the admins and editors open the website's analytics
-// from the sidebar.
-func (AdminPolicy) ViewAnalytics() auth.Ability[models.User] {
-	return editors("Only editors read the analytics.")
 }
 
 // ViewActivity lets the editor-in-chief and the board, the admins and the
@@ -48,43 +48,45 @@ func (AdminPolicy) ViewActivity() auth.Ability[models.User] {
 // ViewStyleGuide lets the staff who write and edit open the style guide
 // from the user menu.
 func (AdminPolicy) ViewStyleGuide() auth.Ability[models.User] {
-	return func(_ context.Context, user *models.User) error {
+	return func(ctx context.Context, user *models.User) error {
 		if user.Role == models.RoleEditor || user.Role.IsWriter() {
 			return nil
 		}
 
-		return auth.Deny("The style guide is the writers'.")
+		return auth.Deny(models.Records.Message(ctx, "refusals.style_guide_writers"))
 	}
 }
 
 // ViewSettings lets the editors, and the viewers and authors who read them,
 // open the publication's settings.
 func (AdminPolicy) ViewSettings() auth.Ability[models.User] {
-	return func(_ context.Context, user *models.User) error {
+	return func(ctx context.Context, user *models.User) error {
 		if user.Role.CanEdit() || user.Role == models.RoleViewer || user.Role == models.RoleAuthor {
 			return nil
 		}
 
-		return auth.Deny("The editors keep the publication's settings.")
+		return auth.Deny(models.Records.Message(ctx, "refusals.editors_keep_settings"))
 	}
 }
 
 // UpdateSettings lets only the editors save the publication's settings.
 func (AdminPolicy) UpdateSettings() auth.Ability[models.User] {
-	return editors("Only editors change the settings.")
+	return editors("refusals.editors_change_settings")
 }
 
 func allow(context.Context, *models.User) error {
 	return nil
 }
 
-func editors(message string) auth.Ability[models.User] {
-	return func(_ context.Context, user *models.User) error {
+// The refusal is a key of the Records catalog, read in the request's
+// language.
+func editors(refusal string) auth.Ability[models.User] {
+	return func(ctx context.Context, user *models.User) error {
 		if user.Role.CanEdit() {
 			return nil
 		}
 
-		return auth.Deny(message)
+		return auth.Deny(models.Records.Message(ctx, refusal))
 	}
 }
 

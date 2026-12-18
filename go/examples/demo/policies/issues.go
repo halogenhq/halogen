@@ -21,29 +21,31 @@ func (IssuePolicy) ViewAny() auth.Ability[models.User] {
 
 // Create lets the editors, who write the newsletter, start an issue.
 func (IssuePolicy) Create() auth.Ability[models.User] {
-	return editors("The editors write the newsletter.")
+	return editors("refusals.editors_write_newsletter")
 }
 
 // Update lets the editors compose an issue.
 func (IssuePolicy) Update(*models.Issue) auth.Ability[models.User] {
-	return editors("The editors write the newsletter.")
+	return editors("refusals.editors_write_newsletter")
 }
 
 // Delete lets the editors delete an issue.
 func (IssuePolicy) Delete(*models.Issue) auth.Ability[models.User] {
-	return editors("The editors write the newsletter.")
+	return editors("refusals.editors_write_newsletter")
 }
 
 // SendTest lets the editors mail an issue to themselves.
 func (IssuePolicy) SendTest(*models.Issue) auth.Ability[models.User] {
-	return editors("The editors write the newsletter.")
+	return editors("refusals.editors_write_newsletter")
 }
 
 // Send lets the editors send an issue that hasn't gone out.
 func (IssuePolicy) Send(issue *models.Issue) auth.Ability[models.User] {
 	if issue.Status == models.IssueStatusSent {
-		return func(context.Context, *models.User) error { return auth.Deny("The issue is already sent.") }
+		return func(ctx context.Context, _ *models.User) error {
+			return auth.Deny(models.Records.Message(ctx, "refusals.issue_sent"))
+		}
 	}
 
-	return editors("The editors write the newsletter.")
+	return editors("refusals.editors_write_newsletter")
 }

@@ -17,6 +17,7 @@ import (
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 
+	"demo/admin/newsroom"
 	"demo/models"
 	"demo/policies"
 )
@@ -43,9 +44,9 @@ func languageOption(code string) form.SelectOption {
 // online, which every title shares and the community team runs.
 func Meetups() *Resource[models.Meetup] {
 	return panels.NewResource[models.Meetup]().
-		ModelLabel(newsroomCatalog.Label("meetups.model")).
-		PluralModelLabel(newsroomCatalog.Label("meetups.plural")).
-		NavigationLabel(newsroomCatalog.Label("meetups.navigation")).
+		ModelLabel(newsroom.Words.Label("meetups.model")).
+		PluralModelLabel(newsroom.Words.Label("meetups.plural")).
+		NavigationLabel(newsroom.Words.Label("meetups.navigation")).
 		WithoutTenantScope().
 		GloballySearchableAttributes(func(p *models.Meetup) []any { return []any{&p.Title} }).ModifyGlobalSearchQueryFunc(searchMeetups).GlobalSearchResultDetailsFunc(searchMeetupDetails).
 		RecordTitleAttribute(func(m *models.Meetup) *string { return &m.Title }).

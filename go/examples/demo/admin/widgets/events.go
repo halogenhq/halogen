@@ -16,6 +16,7 @@ import (
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/widgets"
 
+	"demo/admin/newsroom"
 	"demo/models"
 	"demo/policies"
 )
@@ -38,31 +39,31 @@ func (w VenueActivity) Content(ctx context.Context, c *widgets.Context[models.Us
 	}
 	last, err := held().OrderByDesc("starts_at").First(ctx)
 	if _, none := errors.AsType[*db.NotFoundError](err); none {
-		empty := widgets.NewEmptyState("No meetups held yet").
-			Description("The meetups that the venue hosts show here once they have taken place.").
+		empty := widgets.NewEmptyState(newsroom.Words.Label("widgets.no_meetups_held")).
+			Description(newsroom.Words.Label("widgets.no_meetups_held_description")).
 			Icon(schema.IconCalendarDays)
 		if auth.Authorize(ctx, policies.Meetups.Create()) == nil {
 			url, err := w.Meetups.CreateURL(ctx)
 			if err != nil {
 				return nil, err
 			}
-			empty.Action("Plan a meetup", url)
+			empty.Action(newsroom.Words.Label("widgets.plan_meetup"), url)
 		}
 		return widgets.NewStatsOverview().EmptyState(empty), nil
 	}
 	if err != nil {
 		return nil, err
 	}
-	meetups, err := widgets.NewStatAggregate(held()).Label("Meetups held").Count(ctx)
+	meetups, err := widgets.NewStatAggregate(held()).Label(newsroom.Words.Label("widgets.meetups_held")).Count(ctx)
 	if err != nil {
 		return nil, err
 	}
-	seats, err := widgets.NewStatAggregate(held()).Label("Seats reserved").Sum(ctx, func(m *models.Meetup) *int32 { return &m.ReservedSeats })
+	seats, err := widgets.NewStatAggregate(held()).Label(newsroom.Words.Label("widgets.seats_reserved")).Sum(ctx, func(m *models.Meetup) *int32 { return &m.ReservedSeats })
 	if err != nil {
 		return nil, err
 	}
 
-	return widgets.NewStatsOverview(meetups.Description("The last one :last").DescriptionValue("last", widgets.Since(last.StartsAt)), seats), nil
+	return widgets.NewStatsOverview(meetups.Description(newsroom.Words.Label("widgets.last_meetup")).DescriptionValue("last", widgets.Since(last.StartsAt)), seats), nil
 }
 
 // AgendaOverview is a meetup's programme at a glance, above its Agenda
@@ -99,11 +100,11 @@ func (AgendaOverview) Content(ctx context.Context, c *widgets.Context[models.Use
 		agreed = schema.ColorSuccess
 	}
 	stats := []*widgets.Stat{
-		widgets.NewStat("Slots", len(slots)).Icon(schema.IconListOrdered),
-		widgets.NewStat("Confirmed", confirmed).Icon(schema.IconCircleCheck).Color(agreed),
+		widgets.NewStat(newsroom.Words.Message(ctx, "widgets.slots"), len(slots)).Icon(schema.IconListOrdered),
+		widgets.NewStat(newsroom.Words.Message(ctx, "widgets.confirmed"), confirmed).Icon(schema.IconCircleCheck).Color(agreed),
 	}
 	if len(slots) > 0 {
-		stats = append(stats, widgets.NewStat("Ends at", fmt.Sprintf("%02d:%02d", int(ends.Hours()), int(ends.Minutes())%60)).Icon(schema.IconClock))
+		stats = append(stats, widgets.NewStat(newsroom.Words.Message(ctx, "widgets.ends_at"), fmt.Sprintf("%02d:%02d", int(ends.Hours()), int(ends.Minutes())%60)).Icon(schema.IconClock))
 	}
 
 	return widgets.NewStatsOverview(stats...), nil

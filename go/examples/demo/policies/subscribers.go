@@ -35,22 +35,22 @@ func (SubscriberPolicy) View(*models.Subscriber) auth.Ability[models.User] {
 }
 
 // Readers' addresses are private.
-func manages(_ context.Context, user *models.User) error {
+func manages(ctx context.Context, user *models.User) error {
 	if user.Role.CanModerate() {
 		return nil
 	}
 
-	return auth.Deny("Readers' addresses are private.")
+	return auth.Deny(models.Records.Message(ctx, "refusals.addresses_private"))
 }
 
 // Export lets the admins and the moderators export the mailing
 // list, which leaves the panel for the mailing service and the sponsors.
 func (SubscriberPolicy) Export() auth.Ability[models.User] {
-	return func(_ context.Context, user *models.User) error {
+	return func(ctx context.Context, user *models.User) error {
 		if user.Role == models.RoleAdmin || user.Role == models.RoleModerator {
 			return nil
 		}
 
-		return auth.Deny("Only admins and moderators export the mailing list.")
+		return auth.Deny(models.Records.Message(ctx, "refusals.export_mailing_list"))
 	}
 }

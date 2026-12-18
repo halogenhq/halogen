@@ -27,11 +27,13 @@ import (
 	"halogenhq.dev/halogen/entries"
 	"halogenhq.dev/halogen/export"
 	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/imports"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 	"halogenhq.dev/halogen/tenancy"
 
+	"demo/admin/newsroom"
 	"demo/models"
 	"demo/policies"
 	"demo/services"
@@ -65,9 +67,9 @@ func Posts(comments *Resource[models.Comment]) *Resource[models.Post] {
 	posts := panels.NewResource[models.Post]()
 
 	return posts.
-		ModelLabel(newsroomCatalog.Label("posts.model")).
-		PluralModelLabel(newsroomCatalog.Label("posts.plural")).
-		NavigationLabel(newsroomCatalog.Label("posts.navigation")).
+		ModelLabel(newsroom.Words.Label("posts.model")).
+		PluralModelLabel(newsroom.Words.Label("posts.plural")).
+		NavigationLabel(newsroom.Words.Label("posts.navigation")).
 		TenantOwnershipRelationship(func(p *models.Post) *int64 { return &p.PublicationID }).
 		// The list's many columns and the form's two use the whole window.
 		MaxContentWidth(schema.WidthFull).
@@ -325,15 +327,15 @@ func Posts(comments *Resource[models.Comment]) *Resource[models.Post] {
 					QueryFunc(readingTime).
 					IndicatorsFunc(readingTimeChips),
 			).Tabs(
-				table.NewTab("all").Label(newsroomCatalog.Label("posts.tab_all")).Icon(schema.IconList),
+				table.NewTab("all").Label(newsroom.Words.Label("posts.tab_all")).Icon(schema.IconList),
 				// The editors' queue: posts in review that no editor took on
 				// yet.
-				table.NewTab("needs_review").Label(newsroomCatalog.Label("posts.tab_needs_review")).Icon(schema.IconScanEye).
+				table.NewTab("needs_review").Label(newsroom.Words.Label("posts.tab_needs_review")).Icon(schema.IconScanEye).
 					Filter(&p.Stage, models.StageInReview).
 					Constraint(&p.ReviewerID, table.IsNull()).
 					BadgeCount().
 					BadgeColor(schema.ColorWarning),
-				table.NewTab("scheduled").Label(newsroomCatalog.Label("posts.tab_scheduled")).Icon(schema.IconClock).QueryFunc(scheduled).BadgeCount(),
+				table.NewTab("scheduled").Label(newsroom.Words.Label("posts.tab_scheduled")).Icon(schema.IconClock).QueryFunc(scheduled).BadgeCount(),
 			).
 				// The editors' weekly plan: every stage's posts together, in
 				// the workflow's order, or every section's, when the desk plans
@@ -349,7 +351,7 @@ func Posts(comments *Resource[models.Comment]) *Resource[models.Post] {
 				// An editor finds a post by a phrase of its text, its writer,
 				// its URL or its ID, the most relevant first, or by the subject
 				// of a newsletter issue that led with it.
-				SearchPlaceholder(newsroomCatalog.Label("posts.search")).
+				SearchPlaceholder(newsroom.Words.Label("posts.search")).
 				Searchable(&p.ID, &p.Slug, &p.Excerpt, &p.Content, table.NewRelatedSearch(&p.Issues, "subject")).
 				SearchMode(schema.SearchModeFullText).
 				SearchLanguage("english_unaccent").
@@ -553,19 +555,20 @@ type Publish struct {
 // Definition shows the action on the posts that aren't published yet, with
 // the headline that readers will see in its modal.
 func (Publish) Definition(d *action.Definition[models.Post, PublishInput]) *action.Definition[models.Post, PublishInput] {
-	return d.Color(schema.ColorSuccess).
+	return d.Label(newsroom.Words.Label("posts.publish")).
+		Color(schema.ColorSuccess).
 		RequiresConfirmation().
-		ModalDescriptionFunc(func(post *models.Post) string {
-			return "Readers see “" + post.Title + "” on the website."
+		ModalDescriptionFunc(func(post *models.Post) i18n.Label {
+			return newsroom.Words.LabelWith("posts.publish_description", map[string]string{"title": post.Title})
 		}).
 		// Alt and Shift with P, which a field's typing never presses.
 		KeyBindings(action.NewKeyBinding(action.KeyP).Alt().Shift()).
 		Schema(func(in *PublishInput) []form.Component {
 			return []form.Component{
 				form.NewDateTimePicker(&in.PublishedAt).
-					Label("Publish at").
+					Label(newsroom.Words.Label("posts.publish_at")).
 					MinDate(date.Date{Year: 2019, Month: time.April, Day: 1}).
-					HelperText("The date readers see, now if empty. To publish later, choose Schedule instead."),
+					HelperText(newsroom.Words.Label("posts.publish_at_help")),
 			}
 		}).
 		VisibleFunc(func(post *models.Post) bool { return !post.Published }).
@@ -613,11 +616,11 @@ func (p Publish) Handle(ctx context.Context, post *models.Post, user *models.Use
 		return nil, err
 	}
 
-	return action.Notify(halogen.NewNotification("Published.").
+	return action.Notify(halogen.NewNotification(newsroom.Words.Message(ctx, "posts.published")).
 		Status(schema.StatusSuccess).
 		Body(post.Title).
 		Persistent().
-		Actions(halogen.NewNotificationAction("View post").URL(view))), nil
+		Actions(halogen.NewNotificationAction(newsroom.Words.Message(ctx, "posts.view")).URL(view))), nil
 }
 
 // The link marks the notification read.
@@ -651,18 +654,18 @@ type SchedulePost struct{}
 
 // Definition asks for a time to come.
 func (SchedulePost) Definition(d *action.Definition[models.Post, SchedulePostInput]) *action.Definition[models.Post, SchedulePostInput] {
-	return d.Label("Schedule instead").
+	return d.Label(newsroom.Words.Label("posts.schedule_instead")).
 		Schema(func(in *SchedulePostInput) []form.Component {
 			return []form.Component{
 				form.NewDateTimePicker(&in.PublishOn).
-					Label("Publish on").
+					Label(newsroom.Words.Label("posts.publish_on")).
 					Required().
 					AfterDate(form.RelativeDateNow).
-					HelperText("The post waits in the editorial calendar until then."),
+					HelperText(newsroom.Words.Label("posts.publish_on_help")),
 			}
 		}).
-		ModalHeading("Schedule the post").
-		ModalSubmitActionLabel("Schedule").
+		ModalHeading(newsroom.Words.Label("posts.schedule_heading")).
+		ModalSubmitActionLabel(newsroom.Words.Label("posts.schedule")).
 		ModalIcon(schema.IconCalendarClock)
 }
 
@@ -678,7 +681,7 @@ func (SchedulePost) Handle(ctx context.Context, post *models.Post, _ *models.Use
 		return nil, err
 	}
 
-	return action.Success("Scheduled."), nil
+	return action.Success(newsroom.Words.Message(ctx, "posts.scheduled")), nil
 }
 
 // Fill starts the modal from the time that Publish's modal holds.
@@ -695,8 +698,9 @@ type PublishSelected struct{}
 
 // Definition asks the editor to confirm, and clears the selection after.
 func (PublishSelected) Definition(d *action.Definition[models.Post, struct{}]) *action.Definition[models.Post, struct{}] {
-	return d.RequiresConfirmation().
-		ModalDescription("Readers see the selected posts that are ready at once.").
+	return d.Label(newsroom.Words.Label("posts.publish_selected")).
+		RequiresConfirmation().
+		ModalDescription(newsroom.Words.Label("posts.publish_selected_description")).
 		DeselectRecordsAfterCompletion().
 		RateLimit(rate.PerMinute(10)).
 		VisibleFunc(func(post *models.Post) bool { return !post.Published }).
@@ -711,7 +715,7 @@ func (PublishSelected) Authorize(ctx context.Context, user *models.User, post *m
 // Handle publishes post, once its review made it ready, as a save.
 func (PublishSelected) Handle(ctx context.Context, post *models.Post, _ *models.User, _ struct{}) error {
 	if post.Stage != models.StageReady {
-		return action.Skip("not ready")
+		return action.Skip(newsroom.Words.Message(ctx, "posts.not_ready"))
 	}
 
 	return model.Update(ctx, post, db.Values{"published": true, "published_at": date.Now(ctx).UTC(), "lock_version": nextVersion})
@@ -727,7 +731,7 @@ type PublishNow struct{}
 
 // Definition labels the action, a button beside the section's heading.
 func (PublishNow) Definition(d *action.Definition[models.Post, struct{}]) *action.Definition[models.Post, struct{}] {
-	return d.Label("Publish now")
+	return d.Label(newsroom.Words.Label("posts.publish_now"))
 }
 
 // Authorize lets the staff who publish posts run it.
@@ -916,7 +920,7 @@ type feedArticle struct {
 
 // Definition asks the editor to confirm, and says what the sync does.
 func (SyncPartnerFeed) Definition(d *action.Definition[struct{}, struct{}]) *action.Definition[struct{}, struct{}] {
-	return d.Label(newsroomCatalog.Label("posts.sync_feed")).
+	return d.Label(newsroom.Words.Label("posts.sync_feed")).
 		RequiresConfirmation().
 		ModalDescription("New articles become drafts, and those already filed take the feed's title and teaser.")
 }
