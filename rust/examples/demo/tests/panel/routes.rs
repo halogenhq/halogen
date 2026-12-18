@@ -213,6 +213,26 @@ async fn inertia_visits_use_the_panel_version(app: Application) -> laravel::Resu
 }
 
 #[laravel::test]
+async fn a_plugins_module_loads_with_the_pages_that_show_its_components(app: Application) -> laravel::Result<()> {
+    let admin = staff(Role::Admin).await?;
+    let tags = r#"href="http://localhost/vendor/tags/"#;
+    let dashboard = app.get("/admin/forge").acting_as_past_challenge(&admin).await.text();
+    assert!(
+        !dashboard.contains(tags),
+        "the dashboard, which shows no tags, loads the Tags plugin's module"
+    );
+    assert!(dashboard.contains(r#"<meta name="halogen-module-stylesheets" content="">"#));
+    let meetup = app
+        .get("/admin/forge/meetups/6/edit")
+        .acting_as_past_challenge(&admin)
+        .await
+        .text();
+    assert!(meetup.contains(r#"<link rel="modulepreload" href="http://localhost/vendor/tags/halogen-tags.js?id="#));
+    assert!(meetup.contains(r#"<link rel="stylesheet" href="http://localhost/vendor/tags/halogen-tags.css?id="#));
+    Ok(())
+}
+
+#[laravel::test]
 async fn each_asset_module_loads_at_its_content_hash(app: Application) -> laravel::Result<()> {
     let editor = staff(Role::Editor).await?;
     let page = app.get("/admin/forge").acting_as_past_challenge(&editor).await;
@@ -221,7 +241,8 @@ async fn each_asset_module_loads_at_its_content_hash(app: Application) -> larave
         .prop("panel.assetModules")
         .cloned()
         .unwrap_or_default();
-    let [extensions, redirects] = [&modules[0], &modules[1]].map(|url| url.as_str().unwrap_or_default().to_owned());
+    let [extensions, redirects] =
+        [&modules[0], &modules[1]].map(|module| module["url"].as_str().unwrap_or_default().to_owned());
     // The demo's own module, from `public`, at its content hash.
     assert!(
         extensions.starts_with("/build/halogen-extensions/extensions.js?id="),

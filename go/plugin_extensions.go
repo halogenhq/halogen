@@ -142,17 +142,16 @@ func (p *panel) loadStylesheets(public string) error {
 	return nil
 }
 
-func (p *panel) stylesheetLinks(ctx context.Context, modules []string) []string {
-	var links []string
+func (p *panel) stylesheetLinks(ctx context.Context, modules []string) (moduleLinks, own []string) {
 	for _, link := range modules {
-		if !slices.Contains(links, link) {
-			links = append(links, link)
+		if !slices.Contains(moduleLinks, link) {
+			moduleLinks = append(moduleLinks, link)
 		}
 	}
 	for _, path := range p.extensions.links {
-		if link := assets.CurrentURL(ctx, path); !slices.Contains(links, link) {
-			links = append(links, link)
+		if link := assets.CurrentURL(ctx, path); !slices.Contains(moduleLinks, link) && !slices.Contains(own, link) {
+			own = append(own, link)
 		}
 	}
-	return links
+	return moduleLinks, own
 }

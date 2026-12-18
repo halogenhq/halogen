@@ -65,7 +65,7 @@ export { label };
 		regexp.MustCompile(`"[^"]*/vendor/reports/reports-C3y4\.js":"[^"]*/vendor/reports/reports-C3y4\.js\?id=[^"]+"`),
 		regexp.MustCompile(`<link rel="modulepreload" href="[^"]*/vendor/reports/extensions\.js\?id=[^"]+" nonce="[^"]+"><link rel="modulepreload" href="[^"]*/vendor/reports/shared-B1x2\.js\?id=[^"]+" nonce="[^"]+">`),
 		regexp.MustCompile(`<link rel="stylesheet" href="[^"]*/vendor/reports/extensions\.css\?id=[^"]+">`),
-		regexp.MustCompile(`"assetModules":\["[^"]*/vendor/reports/extensions\.js\?id=[^"]+"\]`),
+		regexp.MustCompile(`"assetModules":\[\{"url":"[^"]*/vendor/reports/extensions\.js\?id=[^"]+"\}\]`),
 	} {
 		if !want.MatchString(body) {
 			t.Errorf("the page doesn't hold %s:\n%s", want, body)
@@ -75,6 +75,48 @@ export { label };
 		t.Errorf("the page loads the manifest or preloads a chunk that the module imports with import():\n%s", body)
 	}
 	client.Get("/vendor/reports/reports-C3y4.js").AssertOK()
+}
+
+type pagedBanner struct {
+	module *halogen.AssetModule
+	page   schema.PageComponent
+}
+
+func (pagedBanner) ID() string  { return "banner" }
+func (pagedBanner) Schema() int { return schema.VersionNumber }
+func (b pagedBanner) Register(panel *halogen.Panel[user]) {
+	panel.RenderHooks(panels.NewRenderHook(schema.RenderHookBodyEnd, "BannerNotice").Pages(b.page))
+	panel.AssetModules(b.module)
+}
+
+func TestAPluginsModuleLoadsWithThePagesThatShowItsComponents(t *testing.T) {
+	renderer := halogentest.NewFixtureRenderer()
+	files := fstest.MapFS{"banner.js": {Data: []byte("export {};\n")}, "banner.css": {Data: []byte(".banner {}\n")}}
+	login := func(page schema.PageComponent) string {
+		module := halogen.NewEmbeddedAssetModule(renderer, "banner", files, "banner.js").
+			Components("BannerNotice").Stylesheets("banner.css").Schema(schema.VersionNumber)
+		panel := halogen.NewPanel("admin", everyone).Renderer(renderer).Plugins(pagedBanner{module, page})
+		return laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}}).Get("/admin/login").AssertOK().Body
+	}
+	preload := regexp.MustCompile(`<link rel="modulepreload" href="[^"]*/vendor/banner/banner\.js\?id=[^"]+"`)
+	stylesheet := regexp.MustCompile(`<link rel="stylesheet" href="[^"]*/vendor/banner/banner\.css\?id=[^"]+">`)
+
+	elsewhere := login(schema.PageComponentDashboard)
+	if preload.MatchString(elsewhere) || stylesheet.MatchString(elsewhere) {
+		t.Errorf("the login page loads the module of a banner that only the dashboard shows:\n%s", elsewhere)
+	}
+	for _, want := range []*regexp.Regexp{
+		regexp.MustCompile(`"assetModules":\[\{"components":\["BannerNotice"\],"stylesheets":\["[^"]*/vendor/banner/banner\.css\?id=[^"]+"\],"url":"[^"]*/vendor/banner/banner\.js\?id=[^"]+"\}\]`),
+		regexp.MustCompile(`<meta name="halogen-module-stylesheets" content="">`),
+	} {
+		if !want.MatchString(elsewhere) {
+			t.Errorf("the login page doesn't hold %s:\n%s", want, elsewhere)
+		}
+	}
+
+	if here := login(schema.PageComponentAuthLogin); !preload.MatchString(here) || !stylesheet.MatchString(here) {
+		t.Errorf("the login page doesn't load the module of the banner that it shows:\n%s", here)
+	}
 }
 
 func TestAModuleWithoutAManifestIsOneFile(t *testing.T) {

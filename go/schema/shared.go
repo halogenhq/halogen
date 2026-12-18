@@ -2,6 +2,21 @@ package schema
 
 import "encoding/json/jsontext"
 
+// AssetModule is an ES module that registers the host's or a plugin's components and pages. One
+// that lists none of them loads with every page of the panel's layout; one that lists them loads
+// with a page that shows one of them, before the page renders.
+type AssetModule struct {
+	// Components is the components that it registers, which a page shows as a custom component or
+	// in a render hook.
+	Components []string `json:"components,omitzero"`
+	// Pages is the custom pages that it registers.
+	Pages []string `json:"pages,omitzero"`
+	// Stylesheets is the URLs of the stylesheets that load with it, before what it registers renders.
+	Stylesheets []string `json:"stylesheets,omitzero"`
+	// URL is its URL, at its content hash.
+	URL string `json:"url"`
+}
+
 // Auth is the logged-in user, as every page shares them.
 type Auth struct {
 	// Impersonation is the impersonation that the user is in, when another user acts as them.
@@ -204,9 +219,9 @@ const (
 
 // Panel is the panel shared with every page.
 type Panel struct {
-	// AssetModules is the URLs of the host's ES modules that register its components and pages, which
-	// the renderer loads before the first page of the panel's layout.
-	AssetModules []string `json:"assetModules,omitzero"`
+	// AssetModules is the host's and the plugins' ES modules, which the renderer loads with the pages
+	// that need them.
+	AssetModules []AssetModule `json:"assetModules,omitzero"`
 	// Assistant is the panel's assistant, for a user who may open it while a provider serves it.
 	Assistant *AssistantPanel `json:"assistant,omitzero"`
 	// BrandLogo is the logo shown instead of the brand name, whose text alternative is the brand name.

@@ -120,6 +120,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- A plugin's asset module loads with the pages that show one of its components or pages, rather than with every page, with its stylesheets. `panel.assetModules` holds an object for each module, its `url` and, for a plugin's, the `components`, `pages` and `stylesheets` that it lists. In `@halogenhq/core/registry`, `loadAssetModules` takes those objects, `modulesOf(page)` gives a page's modules and `moduleLoading(name, modules)` loads the module of a component that a later response brings. The application's own modules load with every page as before.
 - A denial without a reason of its own, the frameworks' "This action is unauthorized.", reads as the catalog's `errors.descriptions.forbidden` on the error page and in a refused write's toast, which says "You don't have access to this page. Ask an admin if you need it." A policy's own message still shows.
 - A list's toolbar with nothing to show, no search, filters, sort or actions, takes no room above the table, where it left a gap of its height.
 - A compared stat's sparkline takes its comparison's color, as the comparison does, unless the stat sets `chart_color` in Rust or `ChartColor` in Go. It took the stat's color, which could draw a rise in green over a fall.

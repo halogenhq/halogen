@@ -18,6 +18,7 @@ const renderHooks: RenderHookComponent[] = [
         pages: ['Halogen/Resources/Edit'],
     },
     { hook: 'pageHeaderHeadingAfter', component: 'RenderHookNotice', props: { text: 'On tags' }, resources: ['tags'] },
+    { hook: 'contentAfter', component: 'RenderHookLate', props: null },
     {
         hook: 'pageHeaderHeadingAfter',
         component: 'RenderHookNotice',
@@ -30,7 +31,15 @@ vi.mock('@inertiajs/react', async (original) => ({
     ...(await original<typeof import('@inertiajs/react')>()),
     usePage: () => ({
         component: 'Halogen/Resources/Edit',
-        props: { panel: { locale: 'en', catalogUrl: english, renderHooks }, resource: { slug: 'posts' } },
+        props: {
+            panel: {
+                locale: 'en',
+                catalogUrl: english,
+                renderHooks,
+                assetModules: [{ url: '/vendor/late/late.js', components: ['RenderHookLate'] }],
+            },
+            resource: { slug: 'posts' },
+        },
     }),
 }));
 
@@ -55,6 +64,14 @@ describe('RenderHook', () => {
         expect(screen.queryByText('On lists')).toBeNull();
     });
 
+    it("waits for the module of a component that the page's modules didn't load, and names it when it fails", async () => {
+        vi.spyOn(console, 'error').mockImplementation(() => {});
+        render(<RenderHook hook="contentAfter" />);
+        expect((await screen.findByRole('alert')).textContent).toContain(
+            'since the asset module /vendor/late/late.js failed to load',
+        );
+    });
+
     it('renders nothing for a hook without components', () => {
         const { container } = render(<RenderHook hook="loginFormAfter" />);
         expect(container.innerHTML).toBe('');
@@ -67,6 +84,12 @@ describe('renderHooksOn', () => {
             component: 'Halogen/Resources/Edit',
             props: { panel: { renderHooks }, resource: { slug: 'posts' } },
         } as unknown as Parameters<typeof renderHooksOn>[0];
-        expect(renderHooksOn(page)).toEqual([renderHooks[0], renderHooks[1], renderHooks[2], renderHooks[3]]);
+        expect(renderHooksOn(page)).toEqual([
+            renderHooks[0],
+            renderHooks[1],
+            renderHooks[2],
+            renderHooks[3],
+            renderHooks[5],
+        ]);
     });
 });

@@ -34,6 +34,7 @@ vi.mock(import('@/lib/panel-context'), async (original) => {
     const context = await original();
     const { use } = await import('react');
     const { usePage } = await import('@inertiajs/react');
+    const { placeOf } = await import('@halogenhq/core');
     return {
         ...context,
         usePanel: () => {
@@ -49,7 +50,7 @@ vi.mock(import('@/lib/panel-context'), async (original) => {
             return use(context.LocaleContext) ?? locale;
         },
         usePlace: () => {
-            const place = context.placeOf(usePage());
+            const place = placeOf(usePage());
             return use(context.PlaceContext) ?? place;
         },
     };

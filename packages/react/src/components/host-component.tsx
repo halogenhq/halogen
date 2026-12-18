@@ -1,5 +1,5 @@
-import { describeMissing, registeredElement } from '@halogenhq/core/registry';
-import { type ReactNode } from 'react';
+import { describeMissing, moduleLoading, registeredComponent, registeredElement } from '@halogenhq/core/registry';
+import { use, type ReactNode } from 'react';
 import { Suspense } from '@/components/suspense';
 import { HostElement } from '@/components/host-element';
 import { useIsHydrated } from '@/hooks/use-hydrated';
@@ -19,6 +19,41 @@ type Props<P> = {
 // the server's page holds `fallback` in their place.
 export function HostComponent<P extends object>({ name, props, fallback = null }: Props<P>) {
     if (!useIsHydrated()) return fallback;
+    return (
+        <AfterModuleOf name={name} fallback={fallback}>
+            <RegisteredComponent name={name} props={props} fallback={fallback} />
+        </AfterModuleOf>
+    );
+}
+
+// `children` once the asset module that lists `name` has loaded, as when a partial reload brings a component that the
+// page didn't show, and `fallback` until then.
+export function AfterModuleOf({
+    name,
+    fallback,
+    children,
+}: {
+    name: string;
+    fallback: ReactNode;
+    children: ReactNode;
+}) {
+    const modules = usePanel()?.assetModules;
+    const loading =
+        registeredElement(name) || registeredComponent(name) ? undefined : moduleLoading(name, modules ?? []);
+    if (!loading) return children;
+    return (
+        <Suspense fallback={fallback}>
+            <Settled loading={loading}>{children}</Settled>
+        </Suspense>
+    );
+}
+
+function Settled({ loading, children }: { loading: Promise<void>; children: ReactNode }) {
+    use(loading);
+    return children;
+}
+
+function RegisteredComponent<P extends object>({ name, props, fallback }: Required<Props<P>>) {
     if (registeredElement(name)) {
         return (
             <Suspense fallback={fallback}>
