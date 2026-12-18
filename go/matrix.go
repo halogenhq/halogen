@@ -10,6 +10,7 @@ import (
 	"go.laravel.com/auth"
 	"go.laravel.com/str"
 
+	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/schema"
 )
@@ -108,39 +109,43 @@ func (a abilities[U]) Save(ctx context.Context, record *Role, value []string, _ 
 	return &form.Change{Old: stored, New: slices.Sorted(maps.Keys(kept))}, nil
 }
 
-// matrix returns the matrix's options: the panel's abilities grouped by what
-// they guard, in the panel's order, each name once, in the first group that
-// lists it, then the names of record that the panel no longer checks. The
-// names that the editor doesn't hold are disabled.
-func (a abilities[U]) matrix(ctx context.Context, record *Role) ([]schema.OptionGroup, []string, error) {
+// Options returns the matrix's options for record, nil on create: the
+// panel's abilities grouped by what they guard, in the panel's order, each
+// name once, in the first group that lists it, then the names that record
+// grants and the panel no longer checks. The names that the editor doesn't
+// hold are disabled.
+func (a abilities[U]) Options(ctx context.Context, record *Role) (schema.CheckboxListOptions, error) {
+	var options schema.CheckboxListOptions
 	stored, err := a.granted(ctx, record)
 	if err != nil {
-		return nil, nil, err
+		return options, err
 	}
 	found, err := a.plugin.grantsOf(ctx, auth.User[U](ctx))
 	if err != nil {
-		return nil, nil, err
+		return options, err
 	}
-	var groups []schema.OptionGroup
-	var disabled []string
 	listed := map[string]bool{}
 	option := func(name string) schema.SelectOption {
 		listed[name] = true
 		if !found.holds(name) {
-			disabled = append(disabled, name)
+			options.DisabledOptions = append(options.DisabledOptions, name)
 		}
 		return schema.SelectOption{Value: name, Label: abilityLabel(ctx, name), Description: new(name)}
 	}
-	var subject *[2]any
+	type guarded struct {
+		subject halogen.AbilitySubject
+		slug    string
+	}
+	var last *guarded
 	for _, ability := range a.plugin.panel.Abilities(ctx) {
 		if listed[ability.Name] {
 			continue
 		}
-		if at := [2]any{ability.Subject, ability.Slug}; subject == nil || *subject != at {
-			subject = &at
-			groups = append(groups, schema.OptionGroup{Label: ability.Label})
+		if at := (guarded{ability.Subject, ability.Slug}); last == nil || *last != at {
+			last = &at
+			options.OptionGroups = append(options.OptionGroups, schema.OptionGroup{Label: ability.Label})
 		}
-		group := &groups[len(groups)-1]
+		group := &options.OptionGroups[len(options.OptionGroups)-1]
 		group.Options = append(group.Options, option(ability.Name))
 	}
 	stale := schema.OptionGroup{Label: Catalog.Message(ctx, textNoLongerChecked)}
@@ -150,10 +155,10 @@ func (a abilities[U]) matrix(ctx context.Context, record *Role) ([]schema.Option
 		}
 	}
 	if len(stale.Options) > 0 {
-		groups = append(groups, stale)
+		options.OptionGroups = append(options.OptionGroups, stale)
 	}
 
-	return slices.DeleteFunc(groups, func(group schema.OptionGroup) bool { return len(group.Options) == 0 }), disabled, nil
+	return options, nil
 }
 
 // methods are the words of the methods that most policies and pages declare.

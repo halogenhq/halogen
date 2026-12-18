@@ -59,7 +59,10 @@ func (p *Plugin[U]) roles() *halogen.Resource[Role, U] {
 		}).
 		RecordTitleAttribute(func(r *Role) *string { return &r.Name }).
 		Form(func(r *Role) *form.Form {
-			return form.New(form.NewTextInput(&r.Name).Label(Catalog.Label(textFormName)).Required().MaxLength(191))
+			return form.New(
+				form.NewTextInput(&r.Name).Label(Catalog.Label(textFormName)).Required().MaxLength(191),
+				form.NewRelatedCheckboxList[Role](&r.Abilities, abilities[U]{p}).Label(Catalog.Label(textFormAbilities)),
+			)
 		}).
 		RulesFunc(func(r *Role) *string { return &r.Name }, p.nameRules).
 		Table(func(r *Role) *table.Table {

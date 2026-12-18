@@ -5,7 +5,7 @@ go 1.27
 require (
 	github.com/spatie/laravel-permission-go v0.1.4
 	go.laravel.com v0.4.1-0.20261217164652-b0e5362cfb23
-	halogenhq.dev/halogen v0.0.0-20261218205446-2db0040561f6
+	halogenhq.dev/halogen v0.0.0-20261218221312-39d5a48a3c63
 )
 
 require (
