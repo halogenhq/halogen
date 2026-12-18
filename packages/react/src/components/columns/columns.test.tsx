@@ -298,8 +298,19 @@ describe('IconColumnCell', () => {
         const { container } = render(
             <IconColumnCell column={{ ...icons, size: 'lg', wrap: true }} value={['students']} record={{}} />,
         );
-        expect((await screen.findByRole('img', { name: 'students' })).classList).toContain('size-6');
+        expect(
+            (await screen.findByRole('img', { name: 'students' })).classList,
+            '20 px, as the contract says',
+        ).toContain('size-5');
         expect(container.querySelector('.flex-wrap')).not.toBeNull();
+        cleanup();
+        render(<IconColumnCell column={{ ...icons, size: 'md' }} value="students" record={{}} />);
+        expect((await screen.findByRole('img', { name: 'students' })).classList, 'md is 18 px').toContain('size-4.5');
+        cleanup();
+        render(<IconColumnCell column={icons} value="students" record={{}} />);
+        expect((await screen.findByRole('img', { name: 'students' })).classList, 'large by default').toContain(
+            'size-5',
+        );
     });
 
     it('draws false as a gray cross, and true as a success check, unless the column names their colors', () => {
