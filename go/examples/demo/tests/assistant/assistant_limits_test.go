@@ -1,4 +1,4 @@
-package staff_test
+package assistant_test
 
 import (
 	"net/http"
