@@ -2379,7 +2379,7 @@ dependencies = [
 [[package]]
 name = "halogen-media-library"
 version = "0.1.0"
-source = "git+https://github.com/halogenhq/halogen-media-library?branch=main#c487ed15bd616723969aa4373f947d409b1ed81f"
+source = "git+https://github.com/halogenhq/halogen-media-library?branch=main#457b4a90df34f6822cea96c79913a61b0b4e9893"
 dependencies = [
  "halogen",
  "laravel-rust",
