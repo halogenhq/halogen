@@ -304,6 +304,15 @@ pub(crate) fn set_locale(locale: &str) {
     laravel::context::add_hidden(LOCALE, locale);
 }
 
+/// The locale that the current request's panel set, if any.
+pub(crate) fn current_locale() -> Option<String> {
+    hidden(LOCALE)
+}
+
+pub(crate) fn forget_locale() {
+    laravel::context::forget_hidden(LOCALE);
+}
+
 /// Runs `build` in the fallback locale, for what every request shares whichever request builds it, such as the API's
 /// document.
 pub(crate) fn in_fallback_locale<T>(build: impl FnOnce() -> T) -> T {
