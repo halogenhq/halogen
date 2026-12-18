@@ -1,4 +1,5 @@
-import { formatDate, type SavedScreen, type ScreensShowProps, type SharedProps } from '@halogenhq/core';
+import { type SavedScreen, type ScreensShowProps, type SharedProps } from '@halogenhq/core';
+import { formatDate } from '@halogenhq/core/formatted-date';
 import { ScreenActions } from '@/components/screens/screen-actions';
 import { ScreenView } from '@/components/screens/screen-view';
 import AppLayout from '@/layouts/app-layout';

@@ -666,7 +666,8 @@ impl FormInput {
         }
     }
 
-    fn of(values: Map<String, Value>) -> Self {
+    /// The input of a write of `values` alone.
+    pub(crate) fn of(values: Map<String, Value>) -> Self {
         Self {
             values,
             inputs: Map::new(),
@@ -765,13 +766,6 @@ impl FormInput {
         // Each check spends one of the user's guesses, which typing mustn't.
         if check.is_none() {
             check_current_passwords(form, user, &input).await?;
-        }
-        if form.has_translatable() {
-            let panel = crate::panel::current::<U>().await?;
-            let driver = panel.localization.translation_driver.as_deref().ok_or_else(|| {
-                laravel::abort_with(500, "a translatable field needs the panel's `translation_driver`")
-            })?;
-            form.write_translations(&mut input, record, driver, &super::translatable::codes())?;
         }
         let mut writable: Vec<&str> = form.writable(operation);
         for name in &imported {
@@ -955,6 +949,14 @@ impl FormInput {
 
     pub(crate) fn writes(&self, field: &str) -> bool {
         self.values.contains_key(field)
+    }
+
+    pub(crate) fn remove(&mut self, field: &str) -> Option<Value> {
+        self.values.remove(field)
+    }
+
+    pub(crate) fn extend(&mut self, values: Map<String, Value>) {
+        self.values.extend(values);
     }
 
     /// Keeps `record`, which the save created for the form's layout over `relation`, for the write of
