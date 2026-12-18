@@ -322,6 +322,10 @@ pub enum Newsroom {
     AssistantOtherwiseNone,
     #[key("assistant.failed")]
     AssistantFailed,
+    #[key("assistant.declined")]
+    AssistantDeclined,
+    #[key("assistant.declined_some")]
+    AssistantDeclinedSome,
     #[key("comments.post")]
     CommentPost,
     #[key("comments.author")]

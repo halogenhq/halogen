@@ -30,6 +30,9 @@ struct Script {
     #[serde(rename = "otherwiseNone")]
     otherwise_none: Words,
     failed: Words,
+    declined: Words,
+    #[serde(rename = "declinedSome")]
+    declined_some: Words,
 }
 
 #[derive(Deserialize)]
@@ -139,22 +142,30 @@ fn answer(messages: &[Message], role: crate::models::Role) -> laravel::Result<Ve
         };
         return Ok(finish(words, Vec::new()));
     };
-    let results: Vec<&ToolResult> = since
-        .iter()
-        .flat_map(|message| &message.content)
-        .filter_map(|part| match part {
-            ContentPart::ToolResult(result) => Some(result),
-            _ => None,
-        })
-        .collect();
-    if let Some(refused) = results.iter().find(|result| result.failed || result.denied) {
-        let output = serde_json::from_str::<Value>(&refused.output).ok();
+    let results: Vec<&ToolResult> = since.iter().flat_map(|message| tool_results(message)).collect();
+    if let Some(failed) = results.iter().find(|result| result.failed && !result.denied) {
+        let output = serde_json::from_str::<Value>(&failed.output).ok();
         let error = output
             .as_ref()
             .and_then(|output| output.get("message"))
             .and_then(Value::as_str)
-            .map_or_else(|| refused.output.clone(), str::to_owned);
+            .map_or_else(|| failed.output.clone(), str::to_owned);
         return Ok(finish(SCRIPT.failed.0.message().replace("{error}", &error), Vec::new()));
+    }
+    // The last step's results answer its proposals, which the user may decline all or some of.
+    let last: Vec<&ToolResult> = since
+        .iter()
+        .rfind(|message| message.role == Role::Tool)
+        .map(|message| tool_results(message).collect())
+        .unwrap_or_default();
+    let declined = last.iter().filter(|result| result.denied).count();
+    if declined > 0 {
+        let words = if declined == last.len() {
+            SCRIPT.declined
+        } else {
+            SCRIPT.declined_some
+        };
+        return Ok(finish(words.0.message(), Vec::new()));
     }
     let answered = since.iter().filter(|message| message.role == Role::Assistant).count();
     let Some(step) = script.steps.get(answered) else {
@@ -179,6 +190,14 @@ fn answer(messages: &[Message], role: crate::models::Role) -> laravel::Result<Ve
         .collect::<laravel::Result<_>>()?;
     let words = step.key.map(|words| words.0.message()).unwrap_or_default();
     Ok(finish(filled(&words, &outputs), calls))
+}
+
+// The results of a message's tool calls.
+fn tool_results(message: &Message) -> impl Iterator<Item = &ToolResult> {
+    message.content.iter().filter_map(|part| match part {
+        ContentPart::ToolResult(result) => Some(result),
+        _ => None,
+    })
 }
 
 // The text of a message's text parts.

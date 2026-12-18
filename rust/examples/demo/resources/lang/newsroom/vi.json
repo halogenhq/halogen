@@ -155,6 +155,8 @@
     "assistant.otherwise": "Trợ lý này chạy theo kịch bản, không phải một mô hình, nên chỉ biết vài câu hỏi:\n\n{questions}",
     "assistant.otherwise_none": "Trợ lý này chạy theo kịch bản, không phải một mô hình, và không có câu hỏi nào của nó mà bạn được hỏi.",
     "assistant.failed": "Tôi không làm được việc đó: {error}",
+    "assistant.declined": "Không có gì được chạy, vì bạn đã từ chối.",
+    "assistant.declined_some": "Tôi đã chạy những gì bạn đồng ý, và không chạy những gì bạn từ chối.",
     "comments.post": "Bài viết",
     "comments.author": "Người bình luận",
     "comments.author_name": "Tên người bình luận",

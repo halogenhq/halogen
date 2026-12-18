@@ -8,7 +8,9 @@
         "questions",
         "otherwise",
         "otherwiseNone",
-        "failed"
+        "failed",
+        "declined",
+        "declinedSome"
     ],
     "properties": {
         "$schema": {
@@ -31,7 +33,15 @@
         },
         "failed": {
             "$ref": "#/$defs/Key",
-            "description": "The answer, in place of the next step, once a call fails or is declined: {error} is what the call answered."
+            "description": "The answer, in place of the next step, once a call fails: {error} is what the call answered."
+        },
+        "declined": {
+            "$ref": "#/$defs/Key",
+            "description": "The answer, in place of the next step, once the user declines each proposal of a step."
+        },
+        "declinedSome": {
+            "$ref": "#/$defs/Key",
+            "description": "The answer, in place of the next step, once the user declines some proposals of a step and approves the others, which ran."
         }
     },
     "$defs": {

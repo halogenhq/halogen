@@ -53,6 +53,8 @@ type script struct {
 	Otherwise     newsroom.Key `json:"otherwise"`
 	OtherwiseNone newsroom.Key `json:"otherwiseNone"`
 	Failed        newsroom.Key `json:"failed"`
+	Declined      newsroom.Key `json:"declined"`
+	DeclinedSome  newsroom.Key `json:"declinedSome"`
 }
 
 // Scripted is the demo's provider: it answers the questions of its script
@@ -87,6 +89,10 @@ func (s *Scripted) StreamStep(ctx context.Context, request assistant.StepRequest
 		case read.asked < 0:
 		case read.failure != "":
 			text = strings.ReplaceAll(newsroom.Words.Message(ctx, s.script.Failed), "{error}", read.failure)
+		case read.declined > 0 && read.declined == read.answered:
+			text = newsroom.Words.Message(ctx, s.script.Declined)
+		case read.declined > 0:
+			text = newsroom.Words.Message(ctx, s.script.DeclinedSome)
 		case read.taken < len(s.script.Questions[read.asked].Steps):
 			step := s.script.Questions[read.asked].Steps[read.taken]
 			if step.Key != "" {
@@ -123,12 +129,13 @@ func (s *Scripted) StreamStep(ctx context.Context, request assistant.StepRequest
 }
 
 // asked is what the conversation's messages tell the script: the question of the last user message, the steps that
-// its answer took, the outputs of its calls in order, the error of the first one that failed or was declined, and how
-// many user messages there are.
+// its answer took, the outputs of its calls in order, the error of the first one that failed, how many calls the last
+// step made and how many of them the user declined, and how many user messages there are.
 type asked struct {
 	asked, taken, users int
 	outputs             []jsontext.Value
 	failure             string
+	answered, declined  int
 }
 
 func (s *Scripted) read(ctx context.Context, messages []assistant.Message) asked {
@@ -158,10 +165,14 @@ func (s *Scripted) read(ctx context.Context, messages []assistant.Message) asked
 		case assistant.RoleAssistant:
 			read.taken++
 		case assistant.RoleTool:
+			read.answered, read.declined = 0, 0
 			for _, part := range message.Content {
 				if result, ok := part.(assistant.ToolResult); ok {
 					read.outputs = append(read.outputs, jsontext.Value(result.Output))
-					if (result.Failed || result.Denied) && read.failure == "" {
+					read.answered++
+					if result.Denied {
+						read.declined++
+					} else if result.Failed && read.failure == "" {
 						read.failure = errorOf(result.Output)
 					}
 				}

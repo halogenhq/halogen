@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "The moderator declines the proposal with her reason: the call ends denied, the script answers with the refusal that the model read, and every comment stays pending.",
+    "description": "The moderator declines the proposal with her reason: the call ends denied, the script says that nothing ran since she declined it, rather than that it failed, and every comment stays pending.",
     "persona": "moderator",
     "steps": [
         {
@@ -145,8 +145,8 @@
                     { "type": "tool-output-denied", "toolCallId": "call-1-1" },
                     { "type": "start-step" },
                     { "type": "text-start", "id": "text-1" },
-                    { "type": "text-delta", "id": "text-1", "delta": "Tôi không làm được việc đó: The" },
-                    { "type": "text-delta", "id": "text-1", "delta": " user declined this call, so nothing ran." },
+                    { "type": "text-delta", "id": "text-1", "delta": "Không có gì được chạy," },
+                    { "type": "text-delta", "id": "text-1", "delta": " vì bạn đã từ chối." },
                     { "type": "text-end", "id": "text-1" },
                     { "type": "finish-step" },
                     {

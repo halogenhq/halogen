@@ -157,6 +157,8 @@
     "assistant.otherwise": "This assistant runs a script, not a model, so it knows a few questions alone:\n\n{questions}",
     "assistant.otherwise_none": "This assistant runs a script, not a model, and none of its questions is one that you may ask.",
     "assistant.failed": "I couldn't do that: {error}",
+    "assistant.declined": "Nothing ran, since you declined it.",
+    "assistant.declined_some": "I ran what you approved, and nothing that you declined.",
     "comments.post": "Post",
     "comments.author": "Author",
     "comments.author_name": "Author name",

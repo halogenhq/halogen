@@ -258,5 +258,7 @@
     ],
     "otherwise": "assistant.otherwise",
     "otherwiseNone": "assistant.otherwise_none",
-    "failed": "assistant.failed"
+    "failed": "assistant.failed",
+    "declined": "assistant.declined",
+    "declinedSome": "assistant.declined_some"
 }
