@@ -8,7 +8,8 @@ use super::pages::by_keys;
 use super::query::ModelQuery;
 use super::records::Records;
 use super::search::{filtered, with_keys, without_keys};
-use crate::export::{CHUNK_SIZE, Export, ExportRequest, ExportSpec, QueuedExport};
+use crate::export::{CHUNK_SIZE, Export, ExportRequest, ExportSpec, QueuedExport, Sheet};
+use crate::form::translatable;
 use crate::macro_support::validate_filters;
 use crate::resource::{BoxFuture, ErasedRecord};
 use crate::table::TableSpec;
@@ -43,7 +44,7 @@ pub fn export<'a>(
             sort,
             action.row_cap(),
         );
-        let attributes = move |record: &ErasedRecord<'_>| model.shown_attributes(record, &shown);
+        let attributes = localized_attributes(model, &sheet, shown).await;
         Ok(action.prepare((sheet, format), rows, request, pages, attributes))
     })
 }
@@ -86,9 +87,31 @@ pub fn export_chunk<'a>(
             slug: engine.slug().to_owned(),
         };
         let pages = frozen_pages(pages, export.keys(chunk).await?);
-        let attributes = move |record: &ErasedRecord<'_>| model.shown_attributes(record, &shown);
+        let attributes = localized_attributes(model, &sheet, shown).await;
         export.write_part(chunk, sheet, pages, attributes).await
     })
+}
+
+// A record's JSON with the values of `shown`, its relation columns among them, and each of a translatable column's maps
+// as the panel's driver reads it in the sheet's locales, through the model's accessor.
+async fn localized_attributes(
+    model: &'static ModelFacts,
+    sheet: &Sheet,
+    shown: Vec<&'static str>,
+) -> impl Fn(&ErasedRecord<'_>) -> laravel::Result<Value> + Send + 'static {
+    let localized = sheet.localized_columns();
+    let driver = if localized.is_empty() {
+        None
+    } else {
+        translatable::driver().await
+    };
+    move |record: &ErasedRecord<'_>| {
+        let mut attributes = model.shown_attributes(record, &shown)?;
+        if let (Some(driver), Value::Object(attributes)) = (&driver, &mut attributes) {
+            translatable::localize(attributes, record, &localized, &**driver)?;
+        }
+        Ok(attributes)
+    }
 }
 
 // The records that `request` exports: those that its query's search, filters and tab select, or of those, the selected
