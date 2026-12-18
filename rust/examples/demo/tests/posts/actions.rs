@@ -423,7 +423,7 @@ async fn the_new_author_is_one_the_modals_select_offers(app: Application) -> lar
         .acting_as_past_challenge(&editor)
         .await
         .assert_unprocessable()
-        .assert_invalid_messages(&[("user_id", "The selected new author is invalid.")]);
+        .assert_invalid_messages(&[("user_id", "New author đã chọn không hợp lệ.")]);
     app.post(&url)
         .json(json!({}))
         .acting_as_past_challenge(&editor)
@@ -567,7 +567,7 @@ async fn schedule_instead_opens_on_publishs_time_and_plans_the_post(app: Applica
     footer_modal(json!({ "published_at": "someday" }))
         .await
         .assert_unprocessable()
-        .assert_invalid_messages(&[("published_at", "The publish at field must be a valid date.")]);
+        .assert_invalid_messages(&[("published_at", "Trường publish at phải là ngày hợp lệ.")]);
 
     let schedule = |publish_on: Timestamp| {
         app.halogen()
@@ -583,7 +583,7 @@ async fn schedule_instead_opens_on_publishs_time_and_plans_the_post(app: Applica
     schedule(Timestamp::now())
         .await
         .assert_unprocessable()
-        .assert_invalid_messages(&[("publish_on", "The publish on field must be a date after now.")]);
+        .assert_invalid_messages(&[("publish_on", "Trường publish on phải là ngày sau bây giờ.")]);
     schedule(next_year)
         .from("/admin/forge/posts")
         .follow_redirects()

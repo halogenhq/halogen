@@ -209,7 +209,7 @@ async fn a_slot_starts_on_a_five_minute_step(app: Application) -> laravel::Resul
     assert_eq!(error_names(&refused), ["agenda_items.0.starts_at"]);
     assert_eq!(
         refused.json()["errors"]["agenda_items.0.starts_at"][0],
-        "The starts at field's minutes must be a multiple of 5."
+        "Số phút của trường starts at phải là bội số của 5."
     );
 
     let mut on_step = slot(None, "Lightning talks", 30);

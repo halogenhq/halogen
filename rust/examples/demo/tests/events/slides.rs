@@ -140,7 +140,7 @@ async fn an_actions_upload_serves_that_action_alone(app: Application) -> laravel
         .header("accept", "application/json")
         .await
         .assert_unprocessable()
-        .assert_invalid_messages(&[("slides", "The selected slides is invalid.")]);
+        .assert_invalid_messages(&[("slides", "Slides đã chọn không hợp lệ.")]);
     assert!(Meetup::find_or_fail(rust.id).await?.slides.0.is_empty());
 
     // And the action refuses the form's.
@@ -159,7 +159,7 @@ async fn an_actions_upload_serves_that_action_alone(app: Application) -> laravel
         .header("accept", "application/json")
         .await
         .assert_unprocessable()
-        .assert_invalid_messages(&[("slides", "The selected slides is invalid.")]);
+        .assert_invalid_messages(&[("slides", "Slides đã chọn không hợp lệ.")]);
     assert!(Meetup::find_or_fail(rust.id).await?.slides.0.is_empty());
     Ok(())
 }

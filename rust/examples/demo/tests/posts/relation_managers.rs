@@ -217,7 +217,7 @@ async fn an_attach_that_loses_a_race_finds_the_tag_attached(app: Application) ->
     .await?;
     theirs?;
     mine.assert_unprocessable()
-        .assert_invalid_messages(&[("records", "The selected record is invalid.")]);
+        .assert_invalid_messages(&[("records", "Bản ghi đã chọn không hợp lệ.")]);
     Ok(())
 }
 

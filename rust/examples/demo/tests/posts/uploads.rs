@@ -192,7 +192,7 @@ async fn a_save_takes_no_other_posts_path_and_no_forged_token(app: Application) 
             .header("accept", "application/json")
             .await
             .assert_unprocessable()
-            .assert_invalid_messages(&[("cover", "The selected cover is invalid.")]);
+            .assert_invalid_messages(&[("cover", "Cover đã chọn không hợp lệ.")]);
         app.halogen()
             .tenant(&forge)
             .store_raw::<PostResource>(

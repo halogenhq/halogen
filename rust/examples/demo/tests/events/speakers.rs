@@ -177,7 +177,7 @@ async fn each_item_is_validated_on_its_own_and_its_errors_name_it(app: Applicati
     );
     assert_eq!(
         invalid.json()["errors"]["speakers.1.name"],
-        json!(["The name field is required."])
+        json!(["Trường name là bắt buộc."])
     );
     assert_eq!(Meetup::query().count().await?, 0, "nothing is written");
 
