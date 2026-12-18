@@ -16,6 +16,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Added
 
 - `delete-record` takes an optional `version`, as `update-record` does, and deletes nothing with `stale` when the record changed since, in both editions.
+- The test kit's database notifications, for a plugin with a queued action, which needs them: `halogen::testing::FixtureNotification` in Rust and `halogentest.FixtureNotifications()` with `halogentest.FixtureMigrations` in Go keep any user's by their key in `halogen_fixture_notifications`. `assert_plugin_conforms` shows them in its panel, and `plugin_app` migrates their table. The plugin directory's check gives its panel the same.
 - A select filter of a query, which keeps the records that a query of the application's keeps for the chosen values, with choices that a function finds as the user types: `SelectFilter::query` with `query_with`, `search_results_with` and `option_labels_with` in Rust, and `table.NewQuerySelectFilter` with `QueryFunc`, `SearchResultsFunc` and `OptionLabelsFunc` in Go. The query receives only the values that the filter offers. `SelectFilter` in the contract takes `searchResults`, which the filter-options endpoint answers.
 - The identity of the request's tenant whatever its model, `Publication:3`, which a plugin keeps its own rows apart by: `halogen::tenancy::id()` in Rust and `tenancy.ID(ctx)` in Go.
 - A text entry of values that another service holds, such as where a carrier has an order: `TextEntry::loaded` in Rust and `entries.NewLoadedTextEntry` in Go. It takes the loaded column's key and function, so one function serves both, and the View page, the HTTP API and the MCP server load it with the record. A form refuses one, at compile time in Rust and at boot in Go.
@@ -101,6 +102,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `assert_icon_set_conforms::<S>()` in `halogen::testing` and `halogentest.AssertIconSetConforms(t, set)` check a set's rules and that it gives every `IconAlias` an icon that it draws, as the plugin directory's `icon-set` check does.
 - `make:halogen-icon-set` writes an icon set's repository in both editions, with its drawings, tests and CI, release and compatibility workflows, the last with the directory's `mode: icon-set`. `halogen:doctor` lists a panel's icon sets, `iconSets` in its JSON.
 - A theme's repository that `make:halogen-theme --crate` or `--module` writes runs the plugin directory's check of a theme in its `compatibility.yml`, with `mode: theme`, from which the directory reads its type.
+- A related value checks its whole value beside the field's rules and the record that an edit changes, none on create, so that it refuses an item that another record holds: `check(record, value, check)` in Rust, and `form.RelatedChecker[M, V]` in Go, whose `Check` finds the field's uploads as Rust's does. Both editions check an upload against the field's rules again at the save, and a precognitive request gets a check's errors of the fields that it asks about alone.
+- A custom component's props hold a catalog's label for the words that the component shows itself, which it receives in the request's locale, with the `:name` placeholders for it to fill: `halogen::i18n::Label` serializes as its text in Rust, and an `i18n.Label` encodes as its message in Go. The panel serializes a custom field's, column's, entry's, filter's and layout's props as it builds each request's schema, and a render hook's computed props in the request.
+- A catalog that a plugin registers, from `Plugin::register` in Rust and `Register` in Go, needs `en` alone, so that a plugin that ships English boots in a panel of any locale. Its words read in `en` in a locale that it lacks. An application's own catalog still needs each of the panel's locales.
+- A select filter reads its choices on the server as each visit of the list asks, such as the distinct values of a plugin's table: `SelectFilter::options_with` in Rust, whose async closure takes the panel's user, and `OptionsFunc` in Go. The list page loads them with a relationship filter's related records, in its `filters` prop, so the resource's schema, which users share, holds none. A record store's list receives the chosen value as for any select filter.
+- `FieldPath::related_value` in `halogen::testing` names the field of a related value, for a form's assertions and its uploads.
+- A related value shows on the View page through a component of its own, such as a media collection's thumbnails: `CustomEntry::related::<R, _>(name, props)` in Rust and `entries.NewRelatedCustomEntry(&p.Field, component)` in Go. `EntryName::related_value` names its entry in a Rust test.
+- A related value says what of its value versions the record's edit page, so that what it loads for show alone, such as a signed URL that expires, moves no version, and a save a few seconds later isn't taken for one that another save overtook: `version` in Rust, the value's JSON by default, and `form.RelatedVersioner` in Go.
+- `halogen::testing::FixtureUser` derives `Deserialize`, so a plugin's resource whose queued work carries the user runs its jobs with it.
+- Go: an enum's labels may come from a catalog, in the request's locale, as `#[label(Catalog::Key)]` gives them in Rust. A `Label` method returns words or an `i18n.Label`, which `EnumOptions` of a select, a radio, a checkbox list, toggle buttons, a select column and a select filter read, and a chart filter's options. `table.ValueLabel` takes either for the `Labels` of a text or icon column, a group, and a text or icon entry. An export's cells and a group's titles read them in the locale too.
 
 ### Changed
 
@@ -183,6 +193,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Breaking:** Rust: a `TernaryFilter`'s `query_with` takes the choice as a `bool`, and runs only once the user chooses yes or no, as Go's `QueryFunc` does. A blank filter keeps every record, a guest's list included. `query_with` on a ternary filter of a column fails the boot, as in Go: name a filter of a query with `TernaryFilter::query`.
 - **Breaking:** Rust: a default page size outside the table's sizes, and two tabs of one name, fail the boot, as in Go. The list opened at the first size, and the second tab hid behind the first.
 - Go: a list's search looks in a column of the records of any relationship to one model, polymorphic and through ones included, through `table.NewRelatedSearch` or a relationship column's `Searchable`, as in Rust. A `morph_to` fails the boot, as it fails to compile in Rust. Through a `belongs_to`, every search mode reads up to 1,000 matching keys first, where the full-text mode alone did.
+- **Breaking:** Rust: the `Props` of `CustomField`, `CustomColumn`, `CustomEntry`, `CustomFilter` and `CustomLayout` are `Send + Sync + 'static`, since the panel keeps them and serializes them for each request.
+- **Breaking:** Go: `table.ValueLabel` returns an `i18n.ValueLabel`, which the `Labels` of `TextColumn`, `IconColumn`, `Group`, `TextEntry` and `IconEntry` take, in place of a `schema.ValueLabel`. `form.Labeled` and `widgets.Option` take their label's type, as `form.Labeled[string]`, which `EnumOptions` and `Chart.Filter` infer. The 0.5 upgrade guide gives the change.
 
 ### Fixed
 
@@ -240,6 +252,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Rust: a store resource's form and a filter's form take the form's check at boot, and a custom block's form as it loads, as a resource's form does. An expression cycle or an invalid `regex` there went unreported.
 - Rust: `#[halogen::page]` and `#[halogen::resource]` take a type with several arguments, as `store = TenantStore<Settings, Shop>`, whose comma ended the argument.
 - Go: a schema page's save whose data can't be read toasts and goes back, as in Rust. It answered a `500`.
+- Go: an `i18n.Label` in a render hook's props encodes as its message, in the request's locale for `PropsFunc`'s, as in Rust. It encoded as `{}`.
 
 ## [0.4.1] - 2026-12-17
 

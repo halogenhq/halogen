@@ -3,6 +3,7 @@ package admin
 //#region infolists/entry-basics/13
 import (
 	"halogenhq.dev/halogen/entries"
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 
@@ -12,7 +13,7 @@ import (
 // StatusInfolist shows an order's status as a badge, with Mark as shipped
 // beside it.
 func StatusInfolist(o *models.Order) *entries.Infolist {
-	labels := make([]schema.ValueLabel, 0, len(models.OrderStatuses))
+	labels := make([]i18n.ValueLabel, 0, len(models.OrderStatuses))
 	colors := make([]schema.ValueColor, 0, len(models.OrderStatuses))
 	for _, status := range models.OrderStatuses {
 		labels = append(labels, table.ValueLabel(status, status.Label()))

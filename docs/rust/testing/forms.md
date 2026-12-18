@@ -21,7 +21,7 @@ Visit Create as an admin. Shop's product form should include the SKU and categor
 
 `form_field(Product::sku)` returns the field's props. The test reads `required` and `maxLength` to check the 32-character limit. Check initial values on Create and stored values on Edit.
 
-The field assertions take a column of the resource's model, a key of its extra input, or a `FieldPath`. A column of another model doesn't compile. A field in a repeater's items is `FieldPath::item(Customer::addresses, Address::city)`, in a builder's blocks `FieldPath::block(Category::page, PageBlock::banner, BannerBlock::image)`, and a `belongs_to_many` select `FieldPath::relationship(Product::tags)`.
+The field assertions take a column of the resource's model, a key of its extra input, or a `FieldPath`. A column of another model doesn't compile. A field in a repeater's items is `FieldPath::item(Customer::addresses, Address::city)`, in a builder's blocks `FieldPath::block(Category::page, PageBlock::banner, BannerBlock::image)`, in a layout over a related record `FieldPath::related(Order::customer, Customer::email)`, a `belongs_to_many` select `FieldPath::relationship(Product::tags)`, and a plugin's field over a related value `FieldPath::related_value("reorder_below")`, by the name that `CustomField::related` gives it.
 
 For [validation](../forms/validation.md) without a save, send a `precognitive()` request. Check the result with `assert_successful_precognition` or `assert_precognition_invalid([Product::sku])`.
 
@@ -72,7 +72,7 @@ Fake the public disk and open the product's Edit page. Upload an 800 by 800 imag
 
 `assert_upload_token()` reads the token for the `laravel::db::Json` list. `submitted()` keeps the product's name, slug, SKU, price and category as the form sends them. After saving, read the stored path, check its `products/` prefix and look for the file on the fake disk.
 
-An upload's token belongs to the session that uploaded it, the field's path and the form it serves, and expires after a day. That is why the save takes `with_cookies_from(&uploaded)`. Upload for a field in a list's items by its `FieldPath`, such as the banner block's `page.banner.image`, and put the token inside the item. For an action's modal, `action_upload::<R, A>(key, field, file)` names the action and a key of its input. Try a token from another field and a stored path that the record doesn't own: both saves fail.
+An upload's token belongs to the session that uploaded it, the field's path and the form it serves, and expires after a day. That is why the save takes `with_cookies_from(&uploaded)`. Upload for a field in a list's items by its `FieldPath`, such as the banner block's `page.banner.image`, and put the token inside the item. A related value's field that takes uploads goes by `FieldPath::related_value`, and the save sends its tokens in the field's value, which the value's `check` finds with `Check::upload`. For an action's modal, `action_upload::<R, A>(key, field, file)` names the action and a key of its input. Try a token from another field and a stored path that the record doesn't own: both saves fail.
 
 Check anonymous requests (`401`), denied access (`403`) and unknown fields or unreachable records (`404`). An invalid file answers `422` on `file`, which `assert_upload_invalid()` checks.
 

@@ -262,11 +262,25 @@ impl<'f> EditForm<'f> {
     // A has-many repeater's related records and a join row change without the record, whose version column stays as it
     // was, so the token is a hash of the column's value and of `projected`, the edit record, which holds them.
     fn version_of(&self, record: &ErasedRecord<'_>, projected: &Value) -> laravel::Result<Value> {
+        let projected = self.versioned(projected);
         let mut column = self.version_column(record)?;
         if self.hashes_unversioned() {
             column = column.map(|column| version_token(None, &Value::Array(vec![column, projected.clone()])));
         }
-        Ok(version_token(column, projected))
+        Ok(version_token(column, &projected))
+    }
+
+    // `projected` with what each related value versions, in place of what it loaded to show.
+    fn versioned(&self, projected: &Value) -> Value {
+        let mut projected = projected.clone();
+        if let Value::Object(values) = &mut projected {
+            for value in self.related_values() {
+                if let Some(held) = values.get_mut(value.name()) {
+                    *held = value.versioned(std::mem::take(held));
+                }
+            }
+        }
+        projected
     }
 
     fn version_column(&self, record: &ErasedRecord<'_>) -> laravel::Result<Option<Value>> {
@@ -762,7 +776,7 @@ fn validate<'a>(
         // A Precognition request gets the errors of the fields that it asks about alone, as of the fields' rules.
         let precognition = Precognition::current();
         for value in edit.related_values() {
-            let checked = value.check(form, writer, &input, stored.as_ref(), files).await;
+            let checked = value.check(form, writer, &input, record, stored.as_ref(), files).await;
             Precognition::asked(precognition.as_ref(), checked)?;
         }
         writer

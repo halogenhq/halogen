@@ -558,7 +558,7 @@ func (r *resource) validate(ctx context.Context, operation schema.Operation, rec
 	if err != nil {
 		return written{}, err
 	}
-	if err := r.checkRelatedValues(ctx, form, checked, w.session, w.check); err != nil {
+	if err := r.checkRelatedValues(ctx, record, form, checked, w.session, w.check); err != nil {
 		return written{}, err
 	}
 	if w.check != nil {
@@ -999,7 +999,7 @@ func (r *resource) formVersion(ctx context.Context, record any) (schema.RecordVe
 	if err != nil || !hasChildren(r.inputs) && !joins {
 		return version, err
 	}
-	attributes, err := r.editAttributes(record)
+	attributes, err := r.versionedAttributes(record)
 	if err != nil {
 		return schema.RecordVersion{}, err
 	}
@@ -1046,7 +1046,7 @@ func (r *resource) recordVersion(_ context.Context, record any) (schema.RecordVe
 			return schema.StringVersion(stamp), nil
 		}
 	}
-	attributes, err := r.editAttributes(record)
+	attributes, err := r.versionedAttributes(record)
 	if err != nil {
 		return schema.RecordVersion{}, err
 	}
@@ -1057,6 +1057,38 @@ func (r *resource) recordVersion(_ context.Context, record any) (schema.RecordVe
 	}
 
 	return hashVersion(attributes)
+}
+
+// versionedAttributes returns record's edit attributes as they version it: each plugin's value as its
+// form.RelatedVersioner gives, in place of what it loaded to show.
+func (r *resource) versionedAttributes(record any) (schema.ResourceRecord, error) {
+	attributes, err := r.editAttributes(record)
+	if err != nil {
+		return nil, err
+	}
+	fields := reflect.ValueOf(record).Elem()
+	for _, input := range r.inputs {
+		if _, held := attributes[input.Field.Column]; !held || input.RelatedValue == nil {
+			continue
+		}
+		// A record that its list read holds no value, which versions as it encodes.
+		value := fields.FieldByIndex(input.Field.Index)
+		if value.IsZero() {
+			continue
+		}
+		version, versions, err := input.RelatedValue.Version(value.Interface())
+		if err != nil {
+			return nil, err
+		}
+		if !versions {
+			continue
+		}
+		if attributes[input.Field.Column], err = json.Marshal(version, json.Deterministic(true)); err != nil {
+			return nil, err
+		}
+	}
+
+	return attributes, nil
 }
 
 func hashVersion(of any) (schema.RecordVersion, error) {

@@ -86,7 +86,7 @@ The server reads the links to the pages' code from `manifest.json` and writes ea
 |---|---|
 | `<link rel="modulepreload">`, first | The [module of messages](catalog.md#the-catalogs-module) at `panel.catalogUrl` |
 | `<link rel="modulepreload">`, before the bundle's script | Every chunk that the `app.js` entry imports, then the visited page's own chunk and every chunk it imports |
-| `<link rel="prefetch" as="script">`, after it | What the panel's other pages import beyond those, for the browser to fetch when it is idle |
+| `<link rel="prefetch" as="script" crossorigin>`, after it | What the panel's other pages import beyond those, for the browser to fetch when it is idle, in CORS mode, as a module's import is, so that the import reuses it |
 
 The renderer waits for that module before it draws the page, so it loads beside the code.
 

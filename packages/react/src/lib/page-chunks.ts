@@ -12,6 +12,8 @@ export const chunks = {
     screenTable: () => import('@/components/screens/screen-table'),
     dashboardFilters: () => import('@/components/widgets/dashboard-filters'),
     headerActions: () => import('@/components/actions/page-header-actions'),
+    // The profile's second factors, with their code inputs.
+    multiFactorAuthentication: () => import('@/components/multi-factor-authentication'),
     relationManager: () => import('@/components/relation-managers/relation-manager-table'),
     recordModal: () => import('@/components/relation-managers/relation-manager-form'),
     // A record's discussion, which only a page that has one starts as it loads.
@@ -36,9 +38,19 @@ const starts: { [Name in PageComponent]?: (props: Props<Name>) => void } = {
         void chunks.dashboardFilters();
         startForm(dashboard.filters);
     },
-    'Halogen/Pages/Show': ({ page, record, table, headerWidgets, footerWidgets, discussion }) => {
+    'Halogen/Pages/Show': ({
+        page,
+        record,
+        table,
+        headerWidgets,
+        footerWidgets,
+        discussion,
+        multiFactorAuthentication,
+    }) => {
         startWidgets([...headerWidgets, ...footerWidgets]);
+        if (page.headerActions?.length || discussion) void chunks.headerActions();
         if (discussion) void chunks.discussionButton();
+        if (multiFactorAuthentication) void chunks.multiFactorAuthentication();
         startForm(page.form, !page.submit ? 'view' : record ? 'edit' : 'create');
         if (table) void chunks.tableWidget();
     },

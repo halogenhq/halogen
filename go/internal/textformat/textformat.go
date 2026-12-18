@@ -16,6 +16,7 @@ import (
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/localize"
 	"halogenhq.dev/halogen/internal/markdown"
+	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/internal/optional"
 	"halogenhq.dev/halogen/schema"
 )
@@ -37,6 +38,8 @@ type Formatter[S any] struct {
 	problems  []error
 	// The catalog's labels of the prefix and the suffix by their prop, which each request reads in its locale.
 	texts map[string]*i18n.Label
+	// The catalog's labels of the values, by their JSON.
+	labels messages.Labels
 }
 
 // Texts returns the catalog's labels of f's prefix and suffix by their prop,
@@ -44,6 +47,12 @@ type Formatter[S any] struct {
 // locale.
 func Texts[S any](f *Formatter[S]) map[string]*i18n.Label {
 	return f.texts
+}
+
+// ValueLabels returns the catalog's labels among those of f's values, by
+// their JSON, which the column or the entry reads in each request's locale.
+func ValueLabels[S any](f *Formatter[S]) messages.Labels {
+	return f.labels
 }
 
 // RendersHTML reports whether f shows its text as HTML.
@@ -139,10 +148,10 @@ func (f *Formatter[S]) Colors(colors ...schema.ValueColor) S {
 }
 
 // Labels shows a label in place of each value that labels name, as
-// table.ValueLabel("published", "Live") gives one. A later label of a value
-// replaces the earlier one.
-func (f *Formatter[S]) Labels(labels ...schema.ValueLabel) S {
-	f.format.Labels = bind.AddLabels(f.format.Labels, labels)
+// table.ValueLabel("published", "Live") gives one. A catalog's label reads in
+// the request's locale. A later label of a value replaces the earlier one.
+func (f *Formatter[S]) Labels(labels ...i18n.ValueLabel) S {
+	f.format.Labels = bind.AddLabels(f.format.Labels, &f.labels, labels)
 
 	return f.self
 }

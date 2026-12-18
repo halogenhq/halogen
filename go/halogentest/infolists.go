@@ -149,10 +149,11 @@ func (p *InfolistPage) operation() schema.Operation {
 	return schema.OperationCreate
 }
 
+// A built-in entry's component ends in Entry, and a custom entry's is the host's own, which says it's one.
 func isEntry(component map[string]any) bool {
 	name, _ := component["component"].(string)
 
-	return strings.HasSuffix(name, "Entry")
+	return strings.HasSuffix(name, "Entry") || component["custom"] == "entry"
 }
 
 func findEntry(components []any, name, lazy string) (map[string]any, string, bool) {

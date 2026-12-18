@@ -223,7 +223,7 @@ The tables below list the page-specific properties from `pages.schema.json`. Nul
 | `can` | Optional | What the user may do to each record of the page, absent where `records` is. |
 | `canCreate` | Required | Whether the user may create a record. |
 | `filterIndicators` | Optional | What the custom filters that the query sets keep, by filter name, as their `indicators` say: none for a filter without them, whose chip shows its label. |
-| `filters` | Optional, nullable | The table's filters with their related records, which each visit reads again, unlike the kept schema: none when the table has no relationship filter. |
+| `filters` | Optional, nullable | The table's filters with the options that each visit reads again for the user, unlike the kept schema: a relationship filter's related records and a select filter's options that a closure reads. None when the table has neither. |
 | `footerWidgets` | Required | The widgets below the table that the user may see. |
 | `groups` | Optional, nullable | The groups of the page's records, in order, when the query groups them. |
 | `headerActions` | Required | The header's actions, such as the import, which run on no record. |

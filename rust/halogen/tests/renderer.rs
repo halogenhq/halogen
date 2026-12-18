@@ -100,7 +100,7 @@ async fn the_root_view_preloads_the_first_pages_chunks_before_the_script(app: Ap
 
 /// The files of the bundle that `html` prefetches, in order.
 fn prefetched(html: &str) -> Vec<&str> {
-    html.split(r#"<link rel="prefetch" as="script" href="http://localhost/vendor/halogen-fixture/"#)
+    html.split(r#"<link rel="prefetch" as="script" crossorigin href="http://localhost/vendor/halogen-fixture/"#)
         .skip(1)
         .map(|rest| &rest[..rest.find('"').expect("a closing quote")])
         .collect()

@@ -358,7 +358,7 @@ func shownFields(components []*formComponent, operation schema.Operation) []*for
 
 	return slices.DeleteFunc(shown, func(component *formComponent) bool {
 		_, children := component.props["children"]
-		return component.name == "" || children && component.kind != "Repeater" && !component.isRelated() || strings.HasSuffix(component.kind, "Entry")
+		return component.name == "" || children && component.kind != "Repeater" && !component.isRelated() || isEntry(component.props)
 	})
 }
 

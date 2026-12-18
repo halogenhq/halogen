@@ -23,7 +23,7 @@ A widget's `Heading` method gives its heading for the request, and its `Descript
 
 **Binds to:** labelled numeric datasets, coordinate points, or aggregates over model columns.
 
-**Compiles only on:** a `widgets.Summable` column for numeric aggregates, a `widgets.Moment` column for trends, a pointer to a belongs-to relationship's field for a partition by related records, labelled by a pointer to the related model's `string` field, and a comparable column for a partition by values. A chart filter's options are a `widgets.Option`: a comparable type with a `Label() string` method.
+**Compiles only on:** a `widgets.Summable` column for numeric aggregates, a `widgets.Moment` column for trends, a pointer to a belongs-to relationship's field for a partition by related records, labelled by a pointer to the related model's `string` field, and a comparable column for a partition by values. A chart filter's options are a `widgets.Option`: a comparable type with a `Label` method that returns words or an `i18n.Label`, which each request reads in its own language.
 
 <details>
 <summary>Compiler rejection</summary>

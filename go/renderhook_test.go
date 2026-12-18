@@ -13,6 +13,7 @@ import (
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
 
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/internal/users"
 	"halogenhq.dev/halogen/schema"
@@ -111,5 +112,29 @@ func TestAPageThatIsNoResourcesGivesItsHooksNoResource(t *testing.T) {
 	}
 	if page := panel.engine.hookPage("/admin/settings", "/admin"); page != (HookPage{}) {
 		t.Errorf("the settings page is %+v, where a schema page is no resource's", page)
+	}
+}
+
+func TestARenderHooksComputedPropsReadACatalogsLabelsInTheRequestsLocale(t *testing.T) {
+	catalog := i18n.NewCatalog("alerts", "download").
+		Messages("en", []byte(`{"download": "Download the :count products"}`)).
+		Messages("vi", []byte(`{"download": "Tải :count sản phẩm"}`))
+	words := map[string]any{"download": catalog.Label("download")}
+	computed := func(context.Context, *storyUser, HookPage) (any, error) { return words, nil }
+	panel := NewPanel("admin", func() auth.Ability[storyUser] { return func(context.Context, *storyUser) error { return nil } }).RenderHooks(
+		For[storyUser]().NewRenderHook(schema.RenderHookSidebarNavEnd, "stock-alerts-notice").PropsFunc(computed),
+		For[storyUser]().NewRenderHook(schema.RenderHookBodyEnd, "stock-alerts-banner").Props(words),
+	)
+	panel.engine.renderHooks[0].item.PropsKey = new("0")
+
+	if got := string(panel.engine.renderHooks[1].item.Props); got != `{"download":"Download the :count products"}` {
+		t.Errorf("the props that the hook sets once are %s", got)
+	}
+	props, err := panel.engine.renderHookProps(auth.WithUser(i18n.WithLocale(context.Background(), "vi"), &storyUser{}), HookPage{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := string(props["0"]); got != `{"download":"Tải :count sản phẩm"}` {
+		t.Errorf("the props that the hook computes in vi are %s", got)
 	}
 }

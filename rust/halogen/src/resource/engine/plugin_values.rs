@@ -58,6 +58,14 @@ where
         self.value.problems()
     }
 
+    // A field that formats its state otherwise holds what its value doesn't read, which versions as it is.
+    fn versioned(&self, value: Value) -> Value {
+        match serde_json::from_value::<R::Value>(value.clone()) {
+            Ok(typed) => self.value.version(&typed),
+            Err(_) => value,
+        }
+    }
+
     fn load<'a>(&'a self, _: &'a EditForm<'a>, record: &'a ErasedRecord<'a>, _: bool) -> BoxFuture<'a, Option<Value>> {
         Box::pin(async move {
             let record = record.downcast_ref::<M>()?;
@@ -77,6 +85,7 @@ where
         form: &'a FormSpec,
         writer: &'a dyn Writer,
         input: &'a FormInput,
+        record: Option<&'a ErasedRecord<'a>>,
         stored: Option<&'a Map<String, Value>>,
         files: &'a RelatedFiles,
     ) -> BoxFuture<'a, ()> {
@@ -85,6 +94,7 @@ where
                 return Ok(());
             };
             let value = decode::<R::Value>(self.name, sent.clone())?;
+            let record = record.map(ErasedRecord::downcast_ref::<M>).transpose()?;
             let check = Check {
                 field: self.name,
                 user: writer.user().as_any(),
@@ -93,7 +103,7 @@ where
                 files: Some(files),
                 rules: uploads_of(form, self.name),
             };
-            self.value.check(&value, &check).await
+            self.value.check(record, &value, &check).await
         })
     }
 

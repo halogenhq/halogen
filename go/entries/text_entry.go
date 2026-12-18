@@ -275,8 +275,9 @@ func (e *TextEntry) BindEntry(probe *bind.Probe, place bind.EntryPlace) (schema.
 	for prop, label := range textformat.Texts(&e.formatter) {
 		e.setText(prop, label)
 	}
+	component, props, err := e.finish(probe, b, schema.BuiltinComponent{TextEntry: &text}, joinErrors([]error{err, formatErr}))
 
-	return e.finish(probe, b, schema.BuiltinComponent{TextEntry: &text}, joinErrors([]error{err, formatErr}))
+	return component, withLabels(props, format.Labels, textformat.ValueLabels(&e.formatter)), err
 }
 
 // A translatable entry's field: a JSON map of content locales.

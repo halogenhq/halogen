@@ -93,7 +93,7 @@ Pass the order number to `show::<OrderResource>`. When you choose a fixture outs
 
 ::include[../../../rust/examples/shop/docs/testing/tests/samples/resources.rs#testing/resources/7]{meta='title="tests/orders.rs"'}
 
-Check the number's state, the shipment time's entry and the visible `EditAction`. The entry assertions take a column, or an `EntryName`: `EntryName::relationship(Order::customer, Customer::name)` for a relationship's entry, and `EntryName::computed("margin")` for the entry that `TextEntry::computed("margin", ..)` declares on a product. For a hidden entry, `assert_infolist_entry_hidden` also accepts an entry absent from the user's schema. Check access to the record in a separate request.
+Check the number's state, the shipment time's entry and the visible `EditAction`. The entry assertions take a column, or an `EntryName`: `EntryName::relationship(Order::customer, Customer::name)` for a relationship's entry, `EntryName::computed("margin")` for the entry that `TextEntry::computed("margin", ..)` declares on a product, and `EntryName::related_value("reorder_below")` for the entry of a related value, named after the form's field. For a hidden entry, `assert_infolist_entry_hidden` also accepts an entry absent from the user's schema. Check access to the record in a separate request.
 
 ## Test the trash
 

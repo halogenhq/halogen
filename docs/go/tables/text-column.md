@@ -68,7 +68,7 @@ Keep the number as text, and call `DateTime()` on `&o.PlacedAt`.
 | [Badges](#badge) | [`Badge`](https://pkg.go.dev/halogenhq.dev/halogen/table#TextColumn) | None | Shows the value in a badge. |
 | [Fallback color](#color) | [`Color`](https://pkg.go.dev/halogenhq.dev/halogen/table#TextColumn) | `schema.Color` | Chooses the base color. |
 | [Value colors](#colors) | [`Colors`](https://pkg.go.dev/halogenhq.dev/halogen/table#TextColumn) | `...schema.ValueColor` | Maps stored values to colors. |
-| [Value labels](#labels) | [`Labels`](https://pkg.go.dev/halogenhq.dev/halogen/table#TextColumn) | `...schema.ValueLabel` | Replaces stored values with labels. |
+| [Value labels](#labels) | [`Labels`](https://pkg.go.dev/halogenhq.dev/halogen/table#TextColumn) | `...i18n.ValueLabel` | Replaces stored values with labels. |
 | [Record descriptions](#description_with) | [`DescriptionFunc`](https://pkg.go.dev/halogenhq.dev/halogen/table#TextColumn.DescriptionFunc) | `func(*M) string` | Writes each row's supporting line. |
 | [Record tooltips](#tooltip_with) | [`TooltipFunc`](https://pkg.go.dev/halogenhq.dev/halogen/table#TextColumn.TooltipFunc) | `func(*M) string` | Writes each row's tooltip. |
 | [Record colors](#color_with) | [`ColorFunc`](https://pkg.go.dev/halogenhq.dev/halogen/table#TextColumn.ColorFunc) | `func(*M) schema.Color` | Picks each row's color. |
@@ -232,7 +232,7 @@ On a searchable text column, `WithoutSearchFolding()` tells case and accents apa
 
 ### Value labels [#labels]
 
-`Labels` takes `table.ValueLabel` pairs of a stored value and the text that shows for it. A later pair for the same value wins, and a value without a pair shows as it is.
+`Labels` takes `table.ValueLabel` pairs of a stored value and what shows for it: words, or an `i18n.Label`, which each request reads in its own language. When a status's `Label` method returns a catalog's label, each stage reads in the reader's language. A later pair for the same value wins, and a value without a pair shows as it is.
 
 ::include[../../../go/examples/shop/docs/tables/text-column/admin/columns.go#tables/text-column/27]{meta='title="admin/columns.go"'}
 

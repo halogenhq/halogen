@@ -93,7 +93,7 @@ Give each bound a `#[diagnostic::on_unimplemented]` that says what to write inst
 
 ### Labels are worded per request
 
-A label, a placeholder or a title takes `impl Into<Label>`: words, or a variant of the host's `#[derive(halogen::Catalog)]` enum. Resolve it when the request's schema is built, never at boot, since one panel answers in several locales. An action keeps its `Label` beside its schema, for the toast and the queued run. Halogen's own text is a key of `packages/core/lang/en.json`.
+A label, a placeholder or a title takes `impl Into<Label>`: words, or a variant of the host's `#[derive(halogen::Catalog)]` enum. Resolve it when the request's schema is built, never at boot, since one panel answers in several locales. A host component's `Props` may hold a `Label` too, so they serialize as the schema is built, and Go encodes an `i18n.Label` in them with the request's locale. An action keeps its `Label` beside its schema, for the toast and the queued run. Halogen's own text is a key of `packages/core/lang/en.json`.
 
 What only the model reads, as the assistant's `instructions` and a resource's AI `description`, is a `String`: the user never sees it.
 

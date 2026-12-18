@@ -5,6 +5,7 @@ import (
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 )
@@ -12,7 +13,7 @@ import (
 // A path tells case and accents apart, so the links are searched and sorted as written. The plugin adds the column of the
 // post that kept the link, whose title the application reads.
 func redirectResource[U User]() *halogen.Resource[Redirect, U] {
-	labels := make([]schema.ValueLabel, len(statuses))
+	labels := make([]i18n.ValueLabel, len(statuses))
 	for i, status := range statuses {
 		labels[i] = table.ValueLabel(status, status.Label())
 	}

@@ -5,6 +5,7 @@ package admin
 //#region infolists/icon-entry/1
 import (
 	"halogenhq.dev/halogen/entries"
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 
@@ -46,8 +47,8 @@ func statusColors() []schema.ValueColor {
 }
 
 // statusLabels are the words of the product's statuses.
-func statusLabels() []schema.ValueLabel {
-	labels := make([]schema.ValueLabel, 0, len(models.ProductStatuses))
+func statusLabels() []i18n.ValueLabel {
+	labels := make([]i18n.ValueLabel, 0, len(models.ProductStatuses))
 	for _, status := range models.ProductStatuses {
 		labels = append(labels, table.ValueLabel(status, status.Label()))
 	}

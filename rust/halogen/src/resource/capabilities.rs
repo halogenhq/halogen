@@ -410,10 +410,17 @@ pub trait ResourceSchema<U>: Send + Sync + Sealed {
     /// [`form_schema_for`](Self::form_schema_for)), and a relationship filter offers no record yet.
     fn schema_for(&self, answer: &SchemaAnswer) -> schema::Resource;
 
+    /// Whether a filter of the table reads its options as each visit of the list asks, with
+    /// [`SelectFilter::options_with`](crate::table::SelectFilter::options_with), which
+    /// [`offer_related`](Self::offer_related) gives it. None by default.
+    fn loads_filter_options(&self) -> bool {
+        false
+    }
+
     /// Offers the records that `user` may see in the relationship filters of `table`, the schema of
     /// the resource's table: for a filter whose relation is in `related`, those of the related
-    /// model's resource. A guest is offered none. Does nothing by default, as for a table without
-    /// such a filter.
+    /// model's resource, and the options that a select filter's `options_with` gives `user`. A guest
+    /// is offered none. Does nothing by default, as for a table without such a filter.
     fn offer_related<'a>(
         &'a self,
         user: Option<&'a U>,

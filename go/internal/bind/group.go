@@ -43,8 +43,8 @@ type GroupLabel struct {
 	Value any
 	// JSON is the value as the records hold it on the wire.
 	JSON jsontext.Value
-	// Label is the group's title.
-	Label string
+	// Label is the group's title, which reads in the request's locale.
+	Label i18n.Label
 }
 
 // OpenGroup returns the group that query opens, and false for none.
@@ -76,7 +76,7 @@ func (g Group) RecordGroups(ctx context.Context, writer *wire.Writer, records []
 		}
 		group := schema.RecordGroup{Key: key, Start: int64(i), Count: 1}
 		if key != nil {
-			if group.Title, err = g.title(writer, record, value, *key); err != nil {
+			if group.Title, err = g.title(ctx, writer, record, value, *key); err != nil {
 				return nil, err
 			}
 		}
@@ -108,10 +108,10 @@ func (g Group) key(ctx context.Context, value jsontext.Value) *string {
 	return &text
 }
 
-func (g Group) title(writer *wire.Writer, record any, value jsontext.Value, key string) (*string, error) {
+func (g Group) title(ctx context.Context, writer *wire.Writer, record any, value jsontext.Value, key string) (*string, error) {
 	for _, label := range g.Labels {
 		if sameJSON(label.JSON, value) {
-			return &label.Label, nil
+			return new(label.Label.Message(ctx)), nil
 		}
 	}
 	if g.Related == nil {

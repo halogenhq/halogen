@@ -45,6 +45,8 @@ The first test checks that a user of the test's type opens the panel's home. To 
 
 A plugin module imports no database driver, so the options list the drivers that its tests run on. `laraveltest.Env` sets `DATABASE_URL` to SQLite in memory unless the environment names another database. `RefreshDatabase` gives each test a database of its own. The panel's `Register` runs the plugin's `Install`, which adds the banner's migrations and reads its message. Pass `laraveltest.Env` with the plugin's variables to exercise its settings, as the second test does.
 
+A panel with a queued action shows database notifications. Give the test's panel the test kit's own with `DatabaseNotifications(halogentest.FixtureNotifications())`, which keeps any user's by their key, and list `halogentest.FixtureMigrations` in `laravel.Options.Migrations`, which create their table. A queued run's job reads its user again by the user's `ID`, so a test of the run itself declares that field on its user type.
+
 Keep the module's tests on fixtures of their own, since the module imports no application. The CI that the generator writes runs `go test ./...` in the module's `go` directory on SQLite and PostgreSQL. With `--migration`, it runs them on MySQL and MariaDB too. To test the plugin inside an application, use that application's own `tests.New`. [Package and publish a plugin](../plugins/publish.md#test-the-crate) covers the module's layout and its CI.
 
 ## Check a custom component's props

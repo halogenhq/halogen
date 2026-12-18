@@ -62,6 +62,11 @@ type Filter struct {
 	// Preloads is whether the list page sends a relationship's filter its
 	// first options, rather than leaving them to a search.
 	Preloads bool
+	// LoadOptions, when set, returns the options of a select filter's
+	// OptionsFunc for the request on ctx, which the list page reads on each
+	// visit, and LoadOptionsUser is the type of the user that it takes.
+	LoadOptions     func(ctx context.Context) ([]schema.SelectOption, error)
+	LoadOptionsUser reflect.Type
 	// Locales is whether the filter's options are the panel's content
 	// locales, which each request labels.
 	Locales bool

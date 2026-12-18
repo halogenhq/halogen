@@ -15,6 +15,7 @@ import (
 	"go.laravel.com/inertia"
 	"go.laravel.com/web"
 
+	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/internal/users"
 	"halogenhq.dev/halogen/schema"
 )
@@ -57,9 +58,10 @@ func (Typed[U]) NewRenderHook(hook schema.RenderHook, component string) *RenderH
 }
 
 // Props sets the props that the component receives on every page, for
-// every user who sees it.
+// every user who sees it, encoded once: an i18n.Label in them encodes as its
+// message in en. PropsFunc's props read in the request's locale.
 func (h *RenderHook[U]) Props(props any) *RenderHook[U] {
-	encoded, err := json.Marshal(props)
+	encoded, err := messages.PropsIn(context.Background(), props)
 	if err != nil {
 		h.engine.problems = append(h.engine.problems, fmt.Errorf("its props don't encode as JSON: %w", err))
 	}
@@ -70,7 +72,9 @@ func (h *RenderHook[U]) Props(props any) *RenderHook[U] {
 
 // PropsFunc computes the props that the component receives for the user on
 // the page it renders on, once a page that shows it asks for them, such as a
-// count of the user's records. Guests never see it.
+// count of the user's records. An i18n.Label in them encodes as its message
+// in the request's locale, with its :name placeholders for the component to
+// fill. Guests never see it.
 func (h *RenderHook[U]) PropsFunc(props func(ctx context.Context, user *U, page HookPage) (any, error)) *RenderHook[U] {
 	h.engine.item.Props, h.engine.props, h.engine.has = jsontext.Value("null"), nil, true
 	if props != nil {
@@ -193,7 +197,7 @@ func (p *panel) renderHookProps(ctx context.Context, page HookPage) (map[string]
 		if err != nil {
 			return nil, err
 		}
-		encoded, err := json.Marshal(value)
+		encoded, err := messages.PropsIn(ctx, value)
 		if err != nil {
 			return nil, err
 		}

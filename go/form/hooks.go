@@ -11,6 +11,7 @@ import (
 
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -98,7 +99,10 @@ func (f *field[F]) MutateDehydratedStateFunc[V any](hook func(value V) V) F {
 func (f *field[F]) finish(component *schema.Component, input *bind.Input, outer visibility) error {
 	problems := f.hook(input)
 	input.LabelKey = f.labelKey
-	props := f.requestProps()
+	props, err := f.requestProps(component)
+	if err != nil {
+		problems = append(problems, fmt.Errorf("the %s field's options: %w", input.Field.Column, err))
+	}
 	if props != nil {
 		outer.adjusting.mark(component, bind.Adjustment{Props: props})
 	}
@@ -223,7 +227,11 @@ func hydrate(hooks []typedHook, stored jsontext.Value) (jsontext.Value, error) {
 	return stored, nil
 }
 
-func (f *field[F]) requestProps() func(ctx context.Context) (map[string]any, error) {
+func (f *field[F]) requestProps(component *schema.Component) (func(ctx context.Context) (map[string]any, error), error) {
+	options, err := requestOptions(f.self, component)
+	if err != nil {
+		return nil, err
+	}
 	texts := map[string]i18n.Label{}
 	labels := map[string]*i18n.Label{
 		"label":           f.labelKey,
@@ -250,8 +258,8 @@ func (f *field[F]) requestProps() func(ctx context.Context) (map[string]any, err
 	liveByDefault := f.presentation.liveValidation == nil
 	seconds, followsSeconds := any(f.self).(interface{ followsSeconds() bool })
 	secondsByDefault := followsSeconds && seconds.followsSeconds()
-	if len(texts) == 0 && ownProps == nil && slots == nil && !liveByDefault && !secondsByDefault {
-		return nil
+	if len(texts) == 0 && ownProps == nil && options == nil && slots == nil && !liveByDefault && !secondsByDefault {
+		return nil, nil
 	}
 
 	return func(ctx context.Context) (map[string]any, error) {
@@ -262,6 +270,9 @@ func (f *field[F]) requestProps() func(ctx context.Context) (map[string]any, err
 				return nil, err
 			}
 			maps.Copy(props, own)
+		}
+		if options != nil {
+			props["options"] = options(ctx)
 		}
 		if slots != nil {
 			maps.Copy(props, slots(ctx))
@@ -277,5 +288,21 @@ func (f *field[F]) requestProps() func(ctx context.Context) (map[string]any, err
 			props["withoutSeconds"] = true
 		}
 		return props, nil
+	}, nil
+}
+
+// requestOptions returns the bound options of a field whose EnumOptions take
+// a catalog's labels, in the locale of a request, or nil for none.
+func requestOptions(self any, component *schema.Component) (func(ctx context.Context) []schema.SelectOption, error) {
+	own, ok := self.(interface{ optionLabels() messages.Labels })
+	if !ok || len(own.optionLabels()) == 0 {
+		return nil, nil
 	}
+	keys := own.optionLabels()
+	var options []schema.SelectOption
+	if err := json.Unmarshal(component.Props["options"], &options); err != nil {
+		return nil, err
+	}
+
+	return func(ctx context.Context) []schema.SelectOption { return bind.LabelOptions(options, keys.In(ctx)) }, nil
 }
