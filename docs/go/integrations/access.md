@@ -11,17 +11,25 @@ prerequisites:
   - integrations
 ---
 
-Give a client a personal access token that reads orders and products. Its owner keeps control of the grant and revokes it from their account. The resource, the token and the user's policy each limit a request.
+Give a client a personal access token that reads orders and products. Its owner keeps control of the grant and revokes it from their account. [APIs and AI](index.md) explains how a resource, a token and the user's policy each limit a request.
 
 ## Register the token store
 
-Run `laravel halogen:install --ai`, add the migrations that it prints to `migrations.All`, and migrate. Give the panel the token store beside its [MCP server](mcp-server.md):
+Run the installer with the `--ai` flag:
+
+```shell
+laravel halogen:install --ai
+```
+
+It writes the token store in `admin/access_tokens.go`, the [OAuth server](oauth.md)'s in `admin/oauth.go`, and a migration for each. When the panel's package exists, it prints the setters to add to the panel instead of writing it. Add the `{Name, Run}` line that it prints for each migration to `All` in `database/migrations/migrations.go`, then run `migrate`.
+
+Give the panel the token store beside its [MCP server](mcp-server.md):
 
 ::include[../../../go/examples/shop/docs/integrations/access/admin/panel.go#integrations/access/1]{meta='title="admin/panel.go"'}
 
-`Prefix` replaces the default `halogen_` with `shop_`, so a secret scanner tells whose a leaked token is. `MaxLifetime` lowers the longest lifetime from 90 days to 30. Every token expires, even under the default.
+`Prefix` replaces the default `halogen_` prefix with `shop_`, so a secret scanner tells whose a leaked token is. `MaxLifetime` lowers the longest lifetime from 90 days to 30. Every token expires, even under the default.
 
-The store takes the name of its table, which the generated migration creates:
+`ai.NewAccessTokens` takes the name of its table, which the generated migration creates:
 
 ::include[../../../go/examples/shop/database/migrations/ai_access.go#integrations/access/2]{meta='title="database/migrations/create_access_tokens_table.go"'}
 
@@ -90,7 +98,7 @@ A client sends the credential in the `Authorization` header:
 Authorization: Bearer shop_01jf8z7w2m3k4q5r6s7t8v9w0x...
 ```
 
-A token is a prefix, a ULID, a random secret and a checksum. Halogen parses it from the end, so a changed prefix leaves the existing tokens working. It refuses a malformed value before any lookup, and compares hashes in constant time.
+A token is a prefix, a ULID, 40 random letters and digits, and a CRC32 checksum, which lets a secret scanner check a leaked one offline. Halogen parses it from the end, so a changed prefix leaves the existing tokens working. It refuses a malformed value before any lookup, and compares hashes in constant time.
 
 A missing, expired or revoked token gets a `401` challenge, which names the metadata of the panel's MCP server:
 
@@ -125,7 +133,7 @@ Halogen logs these [security events](../reference/events.md#security-events) thr
 
 ## Test token authentication
 
-`halogentest.CreateAccessToken(t, client, "admin", &user, ai.TokenOptions{Grant: ReadOrders()})` creates a token without the password confirmation and returns its plain text, which `client.WithToken` sends. It holds `ai.ScopeRead` over every resource for the longest lifetime unless the options say otherwise. It dispatches no event. `halogentest.ReadAIAccess` reads what the account page lists.
+`halogentest.CreateAccessToken(t, client, "admin", &user, ai.TokenOptions{Grant: ReadOrders()})` creates a token without the password confirmation and returns its plain text, which `client.WithToken` sends. It holds `ai.ScopeRead` over every resource for the longest lifetime unless the options say otherwise, and it dispatches no event. `halogentest.ReadAIAccess` reads what the account page lists.
 
 Check that an accepted token and a revoked one differ, then change the user's access and call again, which the policy still decides. The account page's own request dispatches `ai.AccessTokenCreated`, whose actor `halogentest.AssertSecurityEvent` checks on the event fake. [Test the MCP server](../testing/mcp.md#create-an-access-token) calls the server with a token.
 

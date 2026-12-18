@@ -12,24 +12,24 @@ prerequisites:
   - concepts/authorization
 ---
 
-Shop opens the same resources to its team's browsers, to AI clients, to the assistant inside the panel and to scripts. Choose the interface, then what it opens and who holds a credential for it.
+Shop opens the same resources to its team's browsers, to AI clients, to the assistant inside the panel and to scripts. Choose the interface, then what each resource opens to it and who holds a credential for it.
 
 ## Interfaces and access
 
 | Interface | Caller | Configuration |
 |---|---|---|
 | Panel pages | A signed-in user in the browser | Resource and page registration |
-| Assistant | A model, for the signed-in user beside it | `Panel::assistant`, a provider in `.env`, and each resource's `fn ai` |
-| MCP | An AI client, for its user | `Panel::mcp` and each resource's `fn ai` |
-| HTTP API | A script, for its user | `Panel::api` and each resource's `fn api` |
+| Assistant | A model, for the signed-in user beside it | `Panel::assistant` with `Panel::conversations`, a provider in `.env`, and each resource's [`fn ai`](resource-access.md) |
+| MCP | An AI client, for its user | `Panel::mcp`, a credential store, and each resource's `fn ai` |
+| HTTP API | A script, for its user | `Panel::api`, a credential store, and each resource's `fn api` |
 
-Every operation needs the resource's declaration, the credential's grant and the user's policy together. A token's grant holds `read`, `write`, `delete` and `actions`, each over every resource or some. The assistant holds no token and acts in the user's session. None of them widens what the user may do.
+Every operation needs the resource's declaration, the credential's grant and the user's policy together. A resource opens its reads to AI unless `fn ai` says otherwise, and nothing to the HTTP API unless `fn api` opens it. A token's grant holds `read`, `write`, `delete` and `actions`, each over every resource or some. The assistant holds no token: it acts in the user's session, with every scope. None of them widens what the user may do.
 
 ## Writes and accountability
 
-Every interface writes through the resource's validation, scoped record lookup, transaction, hooks and write events, and a version guards a write against values that changed since. Over MCP, a destructive operation asks the client's user first. In the assistant, every write waits for its user's approval.
+Every interface writes through the resource's validation, scoped record lookup, transaction, hooks and write events, and a version guards a write against values that changed since it was read. Over MCP, a destructive operation asks the client's user first. In the assistant, every write is a proposal that waits for its user's approval.
 
-The activity log names the person and the interface: “via the assistant”, the AI client's name, or “via the API”. Creating a token, a consent, a scope's step-up and a revocation emit security events, which never hold a secret.
+The activity log names the person and the interface: "Ada via the assistant", "Ada via Claude" with the AI client's name, or "Ada via the API". Creating a token, a client's consent, a scope's step-up, a revocation and a refused grant emit security events, which never hold a secret.
 
 ## Why it works this way
 
@@ -53,6 +53,7 @@ Read [One panel, three interfaces](../concepts/three-doors.md) for the boundary,
 
 - [AI tools](../../shared/ai-tools.md)
 - [HTTP API](../../shared/http-api.md)
+- [Assistant protocol](../../shared/assistant-protocol.md)
 
 ## See also
 

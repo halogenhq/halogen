@@ -24,6 +24,7 @@ export default defineConfig({
 		env: {
 			APP_KEY: bindings.secret(),
 			FORGE: bindings.durableObject({ worker: "halogen-demo", exportName: "Forge" }),
+			VERSION: bindings.versionMetadata(),
 		},
 		exports: {
 			Forge: exports.durableObject({ storage: "sqlite", container: forge }),
