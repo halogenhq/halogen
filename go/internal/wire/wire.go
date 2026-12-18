@@ -24,7 +24,8 @@ const (
 // Record returns every attribute of record's JSON. A large key is the same
 // text that the record's URLs and abilities name (D1).
 func Record(record any) (schema.ResourceRecord, error) {
-	encoded, err := json.Marshal(record)
+	// A map's keys keep one order, as the page's own encoding gives them.
+	encoded, err := json.Marshal(record, json.Deterministic(true))
 	if err != nil {
 		return nil, err
 	}

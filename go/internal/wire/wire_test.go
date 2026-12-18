@@ -2,6 +2,9 @@ package wire_test
 
 import (
 	"encoding/json/jsontext"
+	"fmt"
+	"slices"
+	"strings"
 	"testing"
 
 	"halogenhq.dev/halogen/internal/wire"
@@ -28,5 +31,37 @@ func TestAnIntegerPastJavaScriptsExactRangeReachesTheBrowserAsItsText(t *testing
 		if string(got) != want {
 			t.Errorf("%s reaches the browser as %s, not %s", value, got, want)
 		}
+	}
+}
+
+func TestAMapsKeysReachTheBrowserInOneOrder(t *testing.T) {
+	type access struct {
+		Abilities map[string]string `json:"abilities"`
+	}
+	abilities := map[string]string{}
+	for i := range 40 {
+		abilities[fmt.Sprintf("ability %02d", i)] = "Allowed"
+	}
+	record, err := wire.Record(access{Abilities: abilities})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	decoder := jsontext.NewDecoder(strings.NewReader(string(record["abilities"])))
+	if _, err := decoder.ReadToken(); err != nil {
+		t.Fatal(err)
+	}
+	for decoder.PeekKind() != '}' {
+		name, err := decoder.ReadToken()
+		if err != nil {
+			t.Fatal(err)
+		}
+		names = append(names, name.String())
+		if err := decoder.SkipValue(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(names) != 40 || !slices.IsSorted(names) {
+		t.Errorf("the abilities reach the browser as %v, not in their keys' order", names)
 	}
 }
