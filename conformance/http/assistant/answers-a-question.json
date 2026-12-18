@@ -27,12 +27,12 @@
                     {
                         "type": "text-delta",
                         "id": "text-1",
-                        "delta": "This assistant runs a script, not a model, so it knows a few questions alone: What waits for a review?, Publish the"
+                        "delta": "This assistant runs a script, not a model, so it knows a few questions alone:\n\n- What waits for a review?\n- Publish the"
                     },
                     {
                         "type": "text-delta",
                         "id": "text-1",
-                        "delta": " ready ones, Approve the pending comments that aren't spam, How did publishing go this quarter?, Tighten the excerpt, Delete the spam comments."
+                        "delta": " ready ones\n- Approve the pending comments that aren't spam\n- How did publishing go this quarter?\n- Tighten the excerpt\n- Delete the spam comments"
                     },
                     { "type": "text-end", "id": "text-1" },
                     { "type": "finish-step" },
@@ -68,7 +68,7 @@
                                 { "type": "step-start" },
                                 {
                                     "type": "text",
-                                    "text": "This assistant runs a script, not a model, so it knows a few questions alone: What waits for a review?, Publish the ready ones, Approve the pending comments that aren't spam, How did publishing go this quarter?, Tighten the excerpt, Delete the spam comments.",
+                                    "text": "This assistant runs a script, not a model, so it knows a few questions alone:\n\n- What waits for a review?\n- Publish the ready ones\n- Approve the pending comments that aren't spam\n- How did publishing go this quarter?\n- Tighten the excerpt\n- Delete the spam comments",
                                     "state": "done"
                                 }
                             ]

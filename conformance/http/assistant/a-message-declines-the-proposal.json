@@ -140,7 +140,7 @@
                     {
                         "type": "text-delta",
                         "id": "text-1",
-                        "delta": " questions alone: Approve the pending comments that aren't spam, Delete the spam comments."
+                        "delta": " questions alone:\n\n- Approve the pending comments that aren't spam\n- Delete the spam comments"
                     },
                     {
                         "type": "text-end",
