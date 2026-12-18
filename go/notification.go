@@ -183,16 +183,31 @@ func (n *Notification) localized(ctx context.Context) schema.Notification {
 // SendToDatabase stores the notification in user's notifications at once,
 // through the channel of the store that a panel's DatabaseNotifications
 // takes and shows, in the locale that the panel's PreferredLocaleFunc picks
-// for user, or else the locale of ctx:
-//
-//	notification.Queue[any](ctx, halogen.NewNotification("Export ready"), user)
-//
-// stores it from the queue instead, in its words as they are. It fails, and stores nothing, when an
-// action opens a URL whose scheme isn't http, https, mailto or tel, or when
-// the store fails. Laravel's notifications panic when no panel of the
-// application takes a store.
+// for user, or else the locale of ctx. QueueToDatabase stores it from the
+// queue instead. It fails, and stores nothing, when an action opens a URL
+// whose scheme isn't http, https, mailto or tel, or when the store fails.
+// Laravel's notifications panic when no panel of the application takes a
+// store.
 func (n *Notification) SendToDatabase(ctx context.Context, user auth.Authenticatable) error {
 	return notification.Send[any](ctx, &Notification{toast: n.localized(recipientContext(ctx, user))}, user)
+}
+
+// QueueToDatabase queues the notification for each of users, as
+// notification.Queue does, worded in each one's locale as SendToDatabase
+// picks it, and stores it from the queue once the current database
+// transaction commits. It fails, and queues nothing, when an action opens a
+// URL whose scheme isn't http, https, mailto or tel.
+func (n *Notification) QueueToDatabase(ctx context.Context, users ...auth.Authenticatable) error {
+	if err := checkNotification(n.toast); err != nil {
+		return err
+	}
+	for _, user := range users {
+		if err := notification.Queue[any](ctx, &Notification{toast: n.localized(recipientContext(ctx, user))}, user); err != nil {
+			return err
+		}
+	}
+
+	return nil
 }
 
 // recipientContext returns ctx in the locale that the panel of ctx picks for

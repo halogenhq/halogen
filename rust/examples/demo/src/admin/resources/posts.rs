@@ -1051,8 +1051,9 @@ async fn notify_reviewer(reviewer: &Value, key: &Value, actor: &Value) -> larave
     let review = NotificationAction::new("Review now")
         .url(PostResource::action_url::<Publish>(&post.id)?)
         .mark_as_read();
+    // Queued, so that the reviewer hears of the review once the save commits.
     PostResource::open_the_post(Notification::new(Newsroom::YouReviewAPost), &post, [review])?
-        .send_to_database(&reviewer)
+        .queue_to_database(&[reviewer])
         .await
 }
 

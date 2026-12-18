@@ -191,8 +191,7 @@ impl Notification {
     /// Stores the notification in the user's notifications at once, through the panel's
     /// [`Database`] channel, in the user's locale: the one that the current panel's
     /// [`preferred_locale_with`](crate::Panel::preferred_locale_with) gives them, or else the current request's.
-    /// `notification::to(&users).queue(notification)` stores it from the queue instead, once the current database
-    /// transaction commits, in the locale of the request that queues it.
+    /// [`queue_to_database`](Self::queue_to_database) stores it from the queue instead.
     ///
     /// # Errors
     ///
@@ -201,6 +200,24 @@ impl Notification {
     pub async fn send_to_database<N: Receives<Database> + PanelUser + Sync>(self, user: &N) -> laravel::Result<()> {
         let locale = recipient_locale(user).await;
         notification::to::<N>(user).send(self.worded_in(&locale)).await
+    }
+
+    /// Queues the notification for each of `users`, as `notification::to(&users).queue(..)` does, in each one's
+    /// locale as [`send_to_database`](Self::send_to_database) picks it, and stores it from the queue once the
+    /// current database transaction commits.
+    ///
+    /// # Errors
+    ///
+    /// Fails when an action's URL has a scheme other than `http`, `https`, `mailto` or `tel`, or when the queue fails.
+    pub async fn queue_to_database<N: Receives<Database> + PanelUser + Sync>(self, users: &[N]) -> laravel::Result<()> {
+        check(&self.in_locale(&i18n::locale()))?;
+        for user in users {
+            let locale = recipient_locale(user).await;
+            notification::to::<N>(user)
+                .queue(self.clone().worded_in(&locale))
+                .await?;
+        }
+        Ok(())
     }
 
     /// Shows the notification as a toast in each page of a panel that `user` has open, in every
