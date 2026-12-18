@@ -14,6 +14,7 @@ use super::pages::{Listing, NumberedPage, counts};
 use super::query::ModelQuery;
 use super::records::Records;
 use super::search::{filtered, trashed_scope, with_keys, without_keys};
+use crate::form::translatable;
 use crate::macro_support::validate_filters;
 use crate::resource::{Abilities, BoxFuture, ErasedRecord, IndexRecords, Narrowing, TableQuery};
 use crate::schema::props::{ColumnSummaries, RecordGroup};
@@ -113,7 +114,6 @@ async fn paginate(
     let mut records = page.fill(row_attributes)?;
     resolve_image_urls(table, &mut records, model.route_key, &rows.can).await?;
     viewer.label_related_cells(table, &mut records).await?;
-    table.translate_values(&mut records).await;
     table.render_values(&mut records);
     Ok(IndexRecords {
         record_icon_nodes: table.record_icon_nodes(&records, &rows.record_actions),
@@ -317,10 +317,19 @@ impl RowsOf<'_> {
                 versions.record_actions || versions.toolbar_actions || writes_cells,
             )
             .await?;
+        let translated = table.translatable_columns();
+        let shown = if translated.is_empty() {
+            None
+        } else {
+            translatable::shown_in().await
+        };
         let mut page = Rows::default();
         let mut keys = Vec::with_capacity(records.len());
         for (record, answers) in records.iter(slug).zip(answers) {
-            let row = self.row(&record)?;
+            let mut row = self.row(&record)?;
+            if let (Some((driver, locale)), Value::Object(values)) = (&shown, &mut row) {
+                translatable::translate(values, &record, &translated, &**driver, locale)?;
+            }
             let key = engine.model().route_key_in(&row)?;
             match table.record_url_of(&record) {
                 RecordUrl::Page => {}

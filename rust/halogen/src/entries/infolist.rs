@@ -676,7 +676,7 @@ impl InfolistSpec {
             .map(|shown| shown.entry)
             .collect();
         let mut states = entry_states(entries.iter().copied(), Operation::View, record, attributes, access)?;
-        translate_states(entries.iter().copied(), &mut states).await;
+        translate_states(entries.iter().copied(), record, &mut states).await?;
         resolve_states(entries, &mut states).await?;
         Ok(states)
     }

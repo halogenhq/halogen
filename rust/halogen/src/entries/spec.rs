@@ -152,17 +152,24 @@ pub(crate) fn entry_states<'a>(
     Ok(states)
 }
 
-// A translatable entry shows its value in the request's content locale.
+// A translatable entry shows `record`'s value in the request's content locale.
 pub(crate) async fn translate_states<'a>(
     entries: impl IntoIterator<Item = &'a dyn EntrySpec>,
+    record: &ErasedRecord<'_>,
     states: &mut schema::EntryStates,
-) {
+) -> laravel::Result<()> {
     let names: Vec<&str> = entries
         .into_iter()
         .filter(|entry| entry.base().is_translatable())
         .map(|entry| entry.base().name())
         .collect();
-    translatable::translate_shown(&mut states.values, &names).await;
+    if names.is_empty() {
+        return Ok(());
+    }
+    match translatable::shown_in().await {
+        Some((driver, locale)) => translatable::translate(&mut states.values, record, &names, &*driver, &locale),
+        None => Ok(()),
+    }
 }
 
 pub(crate) async fn resolve_states<'a>(

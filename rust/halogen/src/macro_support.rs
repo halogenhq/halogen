@@ -76,7 +76,8 @@ pub use crate::resource::engine::relations::{
 pub use crate::resource::engine::viewer::Viewer;
 pub use crate::resource::engine::writer::{ChildAccess, Writer, Writing};
 pub use crate::resource::engine::writes::{
-    EditForm, Mask, PlainColumn, RecordSave, SavedPage, SecretColumn, WriteFacts, changes, store, update,
+    CreatedTranslations, EditForm, Mask, PlainColumn, RecordSave, SavedPage, SecretColumn, WriteFacts, changes, store,
+    update,
 };
 pub use crate::resource::engine::{ResourceEngine, RowAnswers, VersionedActions};
 pub use crate::resource::writes::database_transactions;

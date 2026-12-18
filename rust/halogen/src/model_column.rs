@@ -1029,6 +1029,7 @@ pub(crate) mod fixtures {
 
     use super::{HasExistsRule, HasKey, HasQuery, HasRelation, HasUniqueInRule, HasUniqueRule, ModelColumn};
 
+    #[derive(serde::Serialize, serde::Deserialize)]
     pub struct Post;
 
     pub struct User;

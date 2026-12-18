@@ -19,6 +19,7 @@ use crate::action::version_text;
 use crate::events::{FieldChange, MASKED, RecordCreated, RecordUpdated};
 use crate::form::input::FormInput;
 use crate::form::spec::FormSpec;
+use crate::form::translatable::Translating;
 use crate::form::{ItemKeys, Operation, StoredFiles};
 use crate::http::precognition::Precognition;
 use crate::macro_support::{boxed, dispatch_write, pinned};
@@ -324,8 +325,14 @@ pub trait RecordSave: Send + Sync {
     fn before_create(&self) -> Option<BoxFuture<'_, ()>>;
 
     /// Inserts the record that `form` describes through the model's setters, or through the
-    /// action's or the resource's replaced create.
-    fn insert(&self, form: FormInput) -> BoxFuture<'_, ErasedRecord<'static>>;
+    /// action's or the resource's replaced create. With `translations`, `form` holds each
+    /// translatable column's empty map, and the insert then writes the maps that `translations`
+    /// sets on the record it created, before the model's `Created` event reaches its listeners.
+    fn insert<'a>(
+        &'a self,
+        form: FormInput,
+        translations: Option<CreatedTranslations<'a>>,
+    ) -> BoxFuture<'a, ErasedRecord<'static>>;
 
     /// The resource's `after_create`.
     fn after_create<'a>(&'a self, record: &'a ErasedRecord<'a>) -> Option<BoxFuture<'a, ()>>;
@@ -345,6 +352,31 @@ pub trait RecordSave: Send + Sync {
 
     /// The resource's `after_save`.
     fn after_save<'a>(&'a self, record: &'a ErasedRecord<'a>) -> Option<BoxFuture<'a, ()>>;
+}
+
+/// The translations of a create, which its insert sets on the record that it created through the
+/// panel's translation driver.
+pub struct CreatedTranslations<'a> {
+    translating: &'a Translating,
+    model: &'a ModelFacts,
+}
+
+impl std::fmt::Debug for CreatedTranslations<'_> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("CreatedTranslations").finish_non_exhaustive()
+    }
+}
+
+impl CreatedTranslations<'_> {
+    /// The input that writes each translatable column as the driver leaves it, once it has set the
+    /// create's translations on a copy of `record`.
+    ///
+    /// # Errors
+    ///
+    /// When the driver, the model's mutator or a listener of the package's event fails.
+    pub async fn input(&self, record: &ErasedRecord<'_>) -> laravel::Result<FormInput> {
+        Ok(FormInput::of(self.translating.values(self.model, record).await?))
+    }
 }
 
 /// The page and the toast that a resource's hooks choose for a record that a save wrote.
@@ -418,7 +450,16 @@ pub(crate) async fn store_copy(
             checked: None,
         };
         let related = related_values.write_preceding(preceding, &mut form).await?;
-        let record = trace.write(save.insert(form)).await?;
+        // laravel-rust has no unsaved model for the driver to set translations on, so they go on the created one.
+        let translating = Translating::take(declared, &mut form).await?;
+        if let Some(translating) = &translating {
+            form.extend(translating.empty());
+        }
+        let translations = translating.as_ref().map(|translating| CreatedTranslations {
+            translating,
+            model: edit.model,
+        });
+        let record = trace.write(save.insert(form, translations)).await?;
         let mut changes = changes(edit.model, edit.writes, None, Some(&record))?;
         changes.extend(related);
         let write = RelatedWrite {
@@ -546,6 +587,9 @@ pub(crate) async fn update_record(
             hook.await?;
         }
         let before = edit.model.copy(&record)?;
+        if let Some(translating) = Translating::take(edit.form, &mut form).await? {
+            form.extend(translating.values(edit.model, &record).await?);
+        }
         let preceding = PrecedingWrite {
             edit: &edit,
             writer,

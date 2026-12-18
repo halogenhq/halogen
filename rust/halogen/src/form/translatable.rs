@@ -5,8 +5,10 @@ use laravel::context::Context;
 use laravel::validation::InvalidInput;
 use serde_json::{Map, Value};
 
-use super::{Field, FormSpec};
+use super::{Field, FormInput, FormSpec};
 use crate::i18n::{self, Label};
+use crate::resource::engine::model::ModelFacts;
+use crate::resource::{BoxFuture, ErasedRecord};
 use crate::schema::{ContentLocale, FormLocales, RECORD_LOCALES};
 
 // Hidden, as the locale is, and the jobs that the request dispatches inherit them.
@@ -31,32 +33,57 @@ pub struct Translation {
     pub locale: String,
 }
 
-/// Reads and writes a translatable field's column, a JSON object from content locale to value. A
-/// plugin implements it over its translations package and hands it to
+/// Reads and writes a translatable field's column of a record, a JSON object from content locale to
+/// value. A plugin implements it over its translations package and hands it to
 /// [`Panel::translation_driver`](crate::Panel::translation_driver), so that Halogen names no
-/// package. Each method takes its locale, since laravel-rust keeps none of its own.
+/// package. Each method takes its locale, since laravel-rust keeps none of its own, and the record,
+/// a record of the resource's model, so that the package runs the model's own mutator, accessor and
+/// fallback, and dispatches its events.
 pub trait TranslationDriver: Send + Sync + 'static {
     /// Whether `column` of the model `model` holds translations, which the boot asks of each
     /// translatable field.
     fn is_translatable(&self, model: TypeId, column: &str) -> bool;
 
-    /// What `translations`, the column's value, holds in `locale`, or with `fallback` in the
-    /// locale that the package falls back to. `None` when neither holds a value.
-    fn get_translation(&self, translations: &Value, locale: &str, fallback: bool) -> Option<Translation>;
-
-    /// Sets `locale`'s value in `translations` to `value`.
+    /// What `record`'s `column` holds in `locale`, through the model's accessor, or with `fallback`
+    /// in the locale that the package falls back to for `record`. `None` when neither holds a value.
     ///
     /// # Errors
     ///
-    /// When the package refuses the value.
-    fn set_translation(&self, translations: &mut Value, locale: &str, value: Value) -> laravel::Result<()>;
+    /// When the column holds no map of locales, or the accessor fails.
+    fn get_translation(
+        &self,
+        record: &ErasedRecord<'_>,
+        column: &str,
+        locale: &str,
+        fallback: bool,
+    ) -> laravel::Result<Option<Translation>>;
 
-    /// Removes `locale`'s value from `translations`.
+    /// Sets `locale`'s value of `record`'s `column` to `value` in memory, as the package's setter
+    /// does: through the model's mutator, dispatching the package's event. The write that follows
+    /// stores the column.
     ///
     /// # Errors
     ///
-    /// When the package can't change the value.
-    fn forget_translation(&self, translations: &mut Value, locale: &str) -> laravel::Result<()>;
+    /// When the package or the mutator refuses the value, or a listener fails.
+    fn set_translation<'a>(
+        &'a self,
+        record: &'a mut ErasedRecord<'static>,
+        column: &'a str,
+        locale: &'a str,
+        value: Value,
+    ) -> BoxFuture<'a, ()>;
+
+    /// Removes `locale`'s value of `record`'s `column` in memory, as the package does.
+    ///
+    /// # Errors
+    ///
+    /// When the package can't change the column.
+    fn forget_translation<'a>(
+        &'a self,
+        record: &'a mut ErasedRecord<'static>,
+        column: &'a str,
+        locale: &'a str,
+    ) -> BoxFuture<'a, ()>;
 
     /// The locale that a read with the fallback falls back to, which a list's search looks in beside
     /// the shown one, or `None` when reads don't fall back.
@@ -121,15 +148,10 @@ pub(crate) async fn driver() -> Option<Arc<dyn TranslationDriver>> {
     request_driver().await?.get().cloned()
 }
 
-/// Puts in `values` the value of each of `names` in the request's content locale, as [`translate`]
-/// does, in a request of a panel with a translation driver.
-pub(crate) async fn translate_shown(values: &mut Map<String, Value>, names: &[&str]) {
-    if names.is_empty() {
-        return;
-    }
-    if let (Some(driver), Some(locale)) = (driver().await, shown()) {
-        translate(values, names, &*driver, &locale);
-    }
+/// The panel's translation driver and the content locale that the request's tables and infolists
+/// show, in a request of a panel with a translation driver.
+pub(crate) async fn shown_in() -> Option<(Arc<dyn TranslationDriver>, String)> {
+    Some((driver().await?, shown()?))
 }
 
 /// The locales whose values a search of a translatable column looks in: the shown one, then the
@@ -145,16 +167,22 @@ pub(crate) async fn searched_locales() -> Vec<String> {
     locales
 }
 
-/// Puts in `values`, a row's or an infolist's, the value of each of `names` in `locale`, as `driver`
-/// reads it with its fallback, and under [`RECORD_LOCALES`] the locale that gave each value that
-/// came from the fallback.
-pub(crate) fn translate(values: &mut Map<String, Value>, names: &[&str], driver: &dyn TranslationDriver, locale: &str) {
+/// Puts in `values`, `record`'s row or infolist, the value of each of `names` in `locale`, as
+/// `driver` reads it from `record` with its fallback, and under [`RECORD_LOCALES`] the locale that
+/// gave each value that came from the fallback.
+pub(crate) fn translate(
+    values: &mut Map<String, Value>,
+    record: &ErasedRecord<'_>,
+    names: &[&str],
+    driver: &dyn TranslationDriver,
+    locale: &str,
+) -> laravel::Result<()> {
     let mut fallbacks = Map::new();
     for name in names {
         let Some(value) = values.get_mut(*name) else {
             continue;
         };
-        *value = match driver.get_translation(value, locale, true) {
+        *value = match driver.get_translation(record, name, locale, true)? {
             Some(translation) => {
                 if translation.locale != locale {
                     fallbacks.insert((*name).to_owned(), Value::String(translation.locale));
@@ -167,6 +195,28 @@ pub(crate) fn translate(values: &mut Map<String, Value>, names: &[&str], driver:
     if !fallbacks.is_empty() {
         values.insert(RECORD_LOCALES.into(), Value::Object(fallbacks));
     }
+    Ok(())
+}
+
+/// Puts in `attributes`, `record`'s, the map of each of `localized`'s columns with its value in the
+/// locale that comes with it, as `driver` reads it from `record` without its fallback.
+pub(crate) fn localize(
+    attributes: &mut Map<String, Value>,
+    record: &ErasedRecord<'_>,
+    localized: &[(&'static str, String)],
+    driver: &dyn TranslationDriver,
+) -> laravel::Result<()> {
+    let mut maps: Map<String, Value> = Map::new();
+    for (column, locale) in localized {
+        let value = driver
+            .get_translation(record, column, locale, false)?
+            .map_or(Value::Null, |translation| translation.value);
+        if let Value::Object(map) = maps.entry(*column).or_insert_with(|| Value::Object(Map::new())) {
+            map.insert(locale.clone(), value);
+        }
+    }
+    attributes.extend(maps);
+    Ok(())
 }
 
 /// The locale whose value an expression reads, and the one that a field requires unless it names
@@ -250,39 +300,100 @@ impl FormSpec {
         }
     }
 
-    /// Writes each translatable field's valid values over what `record` stores through `driver`:
-    /// the value of each of `locales`, the panel's, a blank one removing the locale, and the
-    /// locales that the panel doesn't list as they are.
-    pub(crate) fn write_translations(
+    /// Takes out of `input` each translatable field's map of locales that the write holds, for
+    /// [`Translating`] to set on the record.
+    pub(crate) fn take_translations(&self, input: &mut FormInput) -> Vec<(&'static str, Map<String, Value>)> {
+        self.fields()
+            .filter(|field| field.is_translatable())
+            .filter_map(|field| match input.remove(field.name())? {
+                Value::Object(sent) => Some((field.name(), sent)),
+                _ => None,
+            })
+            .collect()
+    }
+}
+
+/// The translatable columns of a write with the maps of locales that it sends, which the panel's
+/// driver sets on a copy of the record: the value of each content locale that differs from the
+/// stored one, a blank one removing the locale. A locale that the panel doesn't list keeps its stored
+/// value, and an unchanged one isn't set again, so that its mutator doesn't run on a value that it
+/// gave.
+pub(crate) struct Translating {
+    driver: Arc<dyn TranslationDriver>,
+    locales: Vec<String>,
+    sent: Vec<(&'static str, Map<String, Value>)>,
+}
+
+impl Translating {
+    /// The write's translations, which `form` takes out of `input`. `None` when the form writes no
+    /// translatable field.
+    ///
+    /// # Errors
+    ///
+    /// A `500` when the panel has no translation driver, which its boot refuses.
+    pub(crate) async fn take(form: &FormSpec, input: &mut FormInput) -> laravel::Result<Option<Self>> {
+        if !form.has_translatable() {
+            return Ok(None);
+        }
+        let sent = form.take_translations(input);
+        if sent.is_empty() {
+            return Ok(None);
+        }
+        let driver = driver()
+            .await
+            .ok_or_else(|| laravel::abort_with(500, "a translatable field needs the panel's `translation_driver`"))?;
+        Ok(Some(Self {
+            driver,
+            locales: codes(),
+            sent,
+        }))
+    }
+
+    /// The columns' empty maps, which a create inserts before [`values`](Self::values) sets them on
+    /// the record that it created.
+    pub(crate) fn empty(&self) -> Map<String, Value> {
+        self.sent
+            .iter()
+            .map(|(column, _)| ((*column).to_owned(), Value::Object(Map::new())))
+            .collect()
+    }
+
+    /// The values that the driver leaves in each column of a copy of `record`, as `model` reads them,
+    /// once it has set the write's translations over what `record` holds.
+    pub(crate) async fn values(
         &self,
-        input: &mut Map<String, Value>,
-        record: Option<&Map<String, Value>>,
-        driver: &dyn TranslationDriver,
-        locales: &[String],
-    ) -> laravel::Result<()> {
-        for field in self.fields().filter(|field| field.is_translatable()) {
-            let Some(sent) = input.get_mut(field.name()) else {
-                continue;
-            };
-            let mut written = match record.and_then(|record| record.get(field.name())) {
-                Some(stored @ Value::Object(_)) => stored.clone(),
-                _ => Value::Object(Map::new()),
-            };
-            let Value::Object(mut sent_map) = sent.take() else {
-                *sent = written;
-                continue;
-            };
-            for locale in locales {
-                match sent_map.remove(locale) {
-                    Some(value) if !is_blank(&value) => driver.set_translation(&mut written, locale, value)?,
-                    Some(_) => driver.forget_translation(&mut written, locale)?,
-                    None => {}
+        model: &ModelFacts,
+        record: &ErasedRecord<'_>,
+    ) -> laravel::Result<Map<String, Value>> {
+        let mut copy = model.copy(record)?;
+        let mut values = Map::new();
+        for (column, sent) in &self.sent {
+            for (locale, change) in changes(&model.attribute(record, column)?, sent, &self.locales) {
+                match change {
+                    Some(value) => self.driver.set_translation(&mut copy, column, locale, value).await?,
+                    None => self.driver.forget_translation(&mut copy, column, locale).await?,
                 }
             }
-            *sent = written;
+            values.insert((*column).to_owned(), model.attribute(&copy, column)?);
         }
-        Ok(())
+        Ok(values)
     }
+}
+
+// What a write changes of `held`, a column's stored map, with `sent`: each of `locales` whose value it sets, or with
+// `None`, removes.
+fn changes<'a>(held: &Value, sent: &Map<String, Value>, locales: &'a [String]) -> Vec<(&'a str, Option<Value>)> {
+    locales
+        .iter()
+        .filter_map(|locale| {
+            let stored = held.get(locale).filter(|value| !value.is_null());
+            match sent.get(locale)? {
+                value if is_blank(value) => stored.is_some().then_some((locale.as_str(), None)),
+                value if stored == Some(value) => None,
+                value => Some((locale.as_str(), Some(value.clone()))),
+            }
+        })
+        .collect()
 }
 
 pub(crate) fn is_blank(value: &Value) -> bool {
@@ -454,18 +565,19 @@ mod tests {
     }
 
     #[test]
-    fn a_save_writes_the_panels_locales_and_keeps_the_others() {
-        let form = Form::<Post>::new().components((TextInput::new(Post::HEADLINE).translatable(),));
-        let stored = object(json!({ "headline": { "en": "Hello", "vi": "Chào", "fr": "Bonjour" } }));
-        let mut input = object(json!({ "headline": { "en": "Hi", "vi": null, "fr": "Salut" } }));
-        let codes = ["en".to_owned(), "vi".to_owned()];
-        form.spec
-            .write_translations(&mut input, Some(&stored), &FakeTranslations::new(), &codes)
-            .unwrap();
+    fn a_save_sets_the_changed_locales_and_removes_the_blank_ones() {
+        let held = json!({ "en": "Hello", "vi": "Chào", "fr": "Bonjour" });
+        let sent = object(json!({ "en": "Hi", "vi": null, "fr": "Salut", "de": "Hallo" }));
+        let locales = ["en".to_owned(), "vi".to_owned(), "de".to_owned()];
         assert_eq!(
-            Value::Object(input),
-            json!({ "headline": { "en": "Hi", "fr": "Bonjour" } }),
-            "a blank locale is removed, and one that the panel doesn't list keeps its stored value"
+            changes(&held, &sent, &locales),
+            [("en", Some(json!("Hi"))), ("vi", None), ("de", Some(json!("Hallo")))],
+            "a locale that the panel doesn't list keeps its stored value"
+        );
+        let unchanged = object(json!({ "en": "Hello", "vi": "  ", "de": null }));
+        assert!(
+            changes(&json!({ "en": "Hello" }), &unchanged, &locales).is_empty(),
+            "an unchanged locale isn't set again, and a blank one that nothing holds isn't removed"
         );
     }
 
@@ -568,16 +680,40 @@ mod tests {
         assert_eq!(active(&codes, "fr"), "en");
     }
 
+    #[derive(serde::Serialize, serde::Deserialize)]
+    struct Towel {
+        slug: String,
+        summary: Value,
+        tagline: Value,
+        note: Value,
+    }
+
+    struct TowelColumn(&'static str);
+
+    impl crate::model_column::ModelColumn<Towel> for TowelColumn {
+        type Value = Value;
+
+        fn name(&self) -> &'static str {
+            self.0
+        }
+    }
+
     #[test]
     fn a_shown_value_comes_from_its_locale_or_the_fallback_which_marks_it() {
-        let driver = FakeTranslations::new().fallback("en");
-        let mut row = object(json!({
-            "slug": "towel",
-            "summary": { "en": "Linen", "vi": "Vải lanh" },
-            "tagline": { "en": "Woven tight" },
-            "note": null,
-        }));
-        translate(&mut row, &["summary", "tagline", "note"], &driver, "vi");
+        let names = ["summary", "tagline", "note"];
+        let driver = names
+            .into_iter()
+            .fold(FakeTranslations::new().fallback("en"), |driver, name| {
+                driver.translates(TowelColumn(name))
+            });
+        let towel = Towel {
+            slug: "towel".into(),
+            summary: json!({ "en": "Linen", "vi": "Vải lanh" }),
+            tagline: json!({ "en": "Woven tight" }),
+            note: Value::Null,
+        };
+        let mut row = object(serde_json::to_value(&towel).unwrap());
+        translate(&mut row, &ErasedRecord::new("towels", &towel), &names, &driver, "vi").unwrap();
         assert_eq!(
             Value::Object(row),
             json!({
