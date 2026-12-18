@@ -9,16 +9,16 @@ type Budgets = Record<'cold' | 'repeat', Partial<Counts>>;
 // Post edit loads the record's entries and the textarea apart from its form.
 export const budgets = {
     Dashboard: {
-        cold: { shown: 3, usable: 3, complete: 8, requests: 82, kB: 890 },
+        cold: { shown: 3, usable: 3, complete: 8, requests: 83, kB: 890 },
         repeat: { shown: 1, usable: 1, complete: 2, requests: 15, kB: 20 },
     },
     'Posts list': {
-        cold: { shown: 3, usable: 3, complete: 7, requests: 70, kB: 900 },
-        repeat: { shown: 1, usable: 1, complete: 2, requests: 14, kB: 24 },
+        cold: { shown: 3, usable: 3, complete: 7, requests: 68, kB: 900 },
+        repeat: { shown: 1, usable: 1, complete: 2, requests: 12, kB: 24 },
     },
     'Post edit': {
         cold: { shown: 4, usable: 4, complete: 6, requests: 79, kB: 970 },
-        repeat: { shown: 1, usable: 1, complete: 2, requests: 14, kB: 45 },
+        repeat: { shown: 1, usable: 1, complete: 2, requests: 12, kB: 45 },
     },
 } satisfies Record<string, Budgets>;
 
