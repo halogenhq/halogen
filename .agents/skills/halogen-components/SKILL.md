@@ -9,7 +9,7 @@ This skill follows one feature from its declaration to the page that a user sees
 
 The path, in order, in one change:
 
-1. Name the feature and its setters. Decide what its rules are in each panel and under a tenant.
+1. Name the feature and its setters. Decide its rules in each panel and under a tenant.
 2. Describe what goes on the wire in `contract/v1`, then the schema's type, the corpus case and the parity declarations.
 3. Write the builder, and everything that the server decides.
 4. Put the rules that two renderers would share in `@halogenhq/core`. Draw in the renderer.
@@ -27,7 +27,7 @@ Load `halogen-frontend` with the renderer's half, `ui-sdk` with anything that a 
 
 | Layer | Place |
 |---|---|
-| Forms | `rust/halogen/src/form/`: `fields/`, `layouts/`, `rules/`, `field/macros.rs`, `expr.rs`, `live.rs`, `input.rs` |
+| Forms | `rust/halogen/src/form/`: `fields/`, `layouts/`, `rules/`, `field/macros.rs`, `expr.rs`, `live.rs`, `input.rs`, `related.rs` |
 | Tables | `rust/halogen/src/table/`: `columns/`, `filters/`, `builder.rs`, `to_schema.rs`, and a file per part of the query |
 | Entries, widgets, actions | `entries/`, `widgets/` and `action/` in `rust/halogen/src/` |
 | Pages | `page/`, `custom/`, `dashboard.rs`, `cluster.rs`, `relation_manager.rs` |
@@ -92,13 +92,18 @@ Give each bound a `#[diagnostic::on_unimplemented]` that says what to write inst
 
 ### Labels are worded per request
 
-A label, a placeholder or a title takes `impl Into<Label>`: words, or a variant of the host's `#[derive(halogen::Catalog)]` enum. Resolve it when the request's schema is built, never at boot, since one panel answers in several locales. A host component's `Props` may hold a `Label` too, so they serialize as the schema is built, and Go encodes an `i18n.Label` in them with the request's locale. An action keeps its `Label` beside its schema, for the toast and the queued run. Halogen's own text is a key of `packages/core/lang/en.json`.
+A label, a placeholder or a title takes `impl Into<Label>`: words, or a variant of the host's `#[derive(halogen::Catalog)]` enum. Resolve it when the request's schema is built, never at boot, since one panel answers in several locales.
+
+- A host component's `Props` may hold a `Label`, so they serialize as the schema is built. Go encodes an `i18n.Label` in them with the request's locale.
+- An action keeps its `Label` beside its schema, for the toast and the queued run.
+- The application's catalog needs every locale of the panel. A catalog that a plugin registers from its `register` needs `en` alone, and reads in `en` where it lacks a locale or a key.
+- Halogen's own text is a key of `packages/core/lang/en.json`.
 
 An enum's colours, icons, labels and descriptions are lists that the host passes, as `.colors(Stage::colors())`, from `HasColor`, `HasIcon`, `HasOptions` and `HasDescription`.
 
 ### Sizes follow the container
 
-Spans, starts and orders take `impl Into<Responsive<T>>` keyed by `ContainerSize`, and grids take `impl Into<Columns>`. A bare column count is spread over the container's sizes by the server (`halogen-schema`'s `components/responsive.rs`), so every renderer gets the same steps. `ScreenSize` is for what depends on the window, such as the sidebar.
+Spans, starts and orders take `impl Into<Responsive<T>>` keyed by `ContainerSize`, and grids take `impl Into<Columns>`. The server spreads a bare column count over the container's sizes (`halogen-schema`'s `components/responsive.rs`), so every renderer gets the same steps. `ScreenSize` is for what depends on the window, such as the sidebar.
 
 ### Features and drivers
 
@@ -124,6 +129,7 @@ A record changes through its resource's form and generated write, which hold the
 - an editable cell is an update of one field, which needs a field on the edit form;
 - an undo puts back the fields that `ActionRan` and `BulkActionRan` recorded, through the same update;
 - an option form and a has-many repeater use the related resource's write, under its policy;
+- a related value saves in the record's transaction, through its `RelatedValue`'s `check` and `save`;
 - a host's `create_record`, or `CreateAction::create_with`, replaces the model operation inside the path.
 
 ### What shows before the reply
@@ -157,7 +163,7 @@ A file goes to `{panel}/uploads` before the save. Its `UploadTarget` says what t
 
 What the types can't catch is a problem of the boot, which reports all of them at once (`BootChecks` in `rust/halogen/src/boot.rs`). Name the resource, the component and what to write instead. A constructor panics with `#[track_caller]` only for what is wrong on its own.
 
-Each area has its function, and a new check joins it: `Form::check`, `Table::list_problems`, `source_problems`, `editable_problems`, `tenant_problems`, `navigation`'s `problems`, `action/key_binding.rs`. Two general rules:
+Each area has its function, and a check that you add joins it: `Form::check`, `Table::list_problems`, `source_problems`, `editable_problems`, `tenant_problems`, `navigation`'s `problems`, `action/key_binding.rs`. Two general rules:
 
 - A label is never empty (D37).
 - A setting without effect is refused, not ignored.
@@ -233,7 +239,7 @@ When P56 adds it, D49 holds: a step runs only if the user's abilities, the crede
 
 ## A host's or a plugin's own component
 
-The Rust type says what it is, and the asset module who draws it. The declaration is the same for both.
+The Rust type says what it is, and the asset module who draws it. The declaration is the same for a host and a plugin.
 
 | The component is | Declared with |
 |---|---|
@@ -242,7 +248,7 @@ The Rust type says what it is, and the asset module who draws it. The declaratio
 | Something at a place of the layout | `HookComponent` (`render_hook.rs`) |
 | A whole page | `CustomPage` with its `PageHandler`s (`custom/`) |
 
-Each has a `COMPONENT` and typed `Props`. The props' JSON Schema is written beside the component and typed by the project's `types:halogen` (D15, D32).
+Each has a `COMPONENT` and typed props: a `Props` type, or a custom widget's own serialized value. A field's, column's, entry's, filter's and layout's `Props` are `Serialize + Send + Sync + 'static`, since the panel keeps them for every request. The props' JSON Schema is written beside the component and typed by the project's `types:halogen` (D15, D32).
 
 | Target | Choose it for | Registered with |
 |---|---|---|
@@ -251,6 +257,8 @@ Each has a `COMPONENT` and typed `Props`. The props' JSON Schema is written besi
 
 - `make:halogen-component` writes the type, the props' schema, the component and its registration. `--element` writes a custom element.
 - A field keeps its rules, its conditions and its visibility on the server, as a built-in does.
+- A field whose value lives in rows of its own, such as a plugin's tags or media, takes a `RelatedValue<M>` (`form/related.rs`) through `CustomField::related`. `TextColumn::related`, `CustomColumn::related`, `TextEntry::related` and `CustomEntry::related` show it. Go's is `form.RelatedValue[M, V]`, which the vocabulary's table describes.
+- A select filter over values that only the data knows reads them for the user on each visit with `options_with`, outside the schema that every user shares.
 - The boot refuses a component that no module of the panel lists. In the browser, one that fails to load says so in its place, and the panel goes on.
 - A host module takes UI SDK through `@halogenhq/react`. An import of its own would bring a second instance.
 
@@ -271,7 +279,7 @@ The map has one row per feature: its place, why it belongs there, and its docs p
 ## Before you finish
 
 - The names are the vocabulary's, and no setter takes a `bool`.
-- The contract, its two copies, the schema's type and the generated TypeScript agree, with a corpus case for each new state.
+- The contract, its two copies, the schema's type and the generated TypeScript agree, with a corpus case for each state that the feature adds.
 - Both languages declare the case, or `known-missing.json` has it with its phase.
 - A misuse fails to compile or to boot, with a message that says what to write.
 - The denied user, the other tenant and the stale version are tested, and what a user may not see is absent from the props.
