@@ -223,6 +223,8 @@ pub fn panel() -> Panel<User> {
         // The newsroom works on Hanoi time, and staff who work away from it on their own.
         .timezone("Asia/Ho_Chi_Minh")
         .timezone_with(|user: &User| user.timezone.clone())
+        // A tenant is a publication, in English as in Vietnamese.
+        .translations("en", include_str!("../../resources/lang/halogen/en.json"))
         .translations("vi", include_str!("../../resources/lang/halogen/vi.json"))
         .catalog::<newsroom::Newsroom>()
         .catalog::<Records>()

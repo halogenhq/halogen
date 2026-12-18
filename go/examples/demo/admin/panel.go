@@ -135,6 +135,8 @@ func Panel() *halogen.Panel[models.User] {
 		// An editor opens the posts from a link many times a day, so a
 		// deploy that sets INERTIA_SSR sends the rows with the page.
 		SSR().
+		// A tenant is a publication, in English as in Vietnamese.
+		Translations("en", resources.English).
 		Translations("vi", resources.Vietnamese).
 		Catalog(newsroom.Words).
 		Catalog(models.Records).
