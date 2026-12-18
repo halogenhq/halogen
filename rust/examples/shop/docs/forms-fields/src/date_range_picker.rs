@@ -83,6 +83,21 @@ pub mod helper_text {
     }
 }
 
+pub mod end_labels {
+    use crate::models::Product;
+    use halogen::form::{DateRangePicker, Form};
+    pub fn form(form: Form<Product>) -> Form<Product> {
+        form.components((
+            //#region forms/date-range-picker/end-labels
+            DateRangePicker::new(Product::sale_starts_at, Product::sale_ends_at)
+                .label("Sale")
+                .start_label("Starts")
+                .end_label("Ends"),
+            //#endregion forms/date-range-picker/end-labels
+        ))
+    }
+}
+
 pub mod required {
     //#region forms/date-range-picker/5
     use halogen::form::*;

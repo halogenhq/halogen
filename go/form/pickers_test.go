@@ -2,6 +2,7 @@ package form_test
 
 import (
 	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"reflect"
 	"slices"
 	"strings"
@@ -104,6 +105,33 @@ func TestADateRangeIsLabelledFromItsStartUnlessLabelSaysOtherwise(t *testing.T) 
 		if got := string(bound.Schema.Components[0].Props["label"]); got != `"`+label+`"` {
 			t.Errorf("the range is labelled %s, not %q", got, label)
 		}
+	}
+}
+
+func TestEachEndOfADateRangeTakesALabelOfItsOwn(t *testing.T) {
+	labelled := func(build func(i *issue) *form.Form) []string {
+		t.Helper()
+		var children []struct {
+			Label string `json:"label"`
+		}
+		if err := json.Unmarshal(mustBindIssue(t, build).Schema.Components[0].Props["children"], &children); err != nil {
+			t.Fatal(err)
+		}
+		var labels []string
+		for _, child := range children {
+			labels = append(labels, child.Label)
+		}
+		return labels
+	}
+	if got := labelled(func(i *issue) *form.Form {
+		return form.New(form.NewDateRangePicker(&i.StartsAt, &i.LaunchAt).Label("Days").StartLabel("From").EndLabel("To"))
+	}); !slices.Equal(got, []string{"From", "To"}) {
+		t.Errorf("the ends are labelled %q", got)
+	}
+	if got := labelled(func(i *issue) *form.Form {
+		return form.New(form.NewDateRangePicker(&i.StartsAt, &i.LaunchAt))
+	}); !slices.Equal(got, []string{"Starts at", "Launch at"}) {
+		t.Errorf("the ends are named %q, not after their columns", got)
 	}
 }
 

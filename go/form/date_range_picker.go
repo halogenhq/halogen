@@ -56,6 +56,21 @@ func (d *DateRangePicker) Label[T i18n.Words](label T) *DateRangePicker {
 	return d
 }
 
+// StartLabel labels the range's first end in place of its column's name:
+// words, or a catalog's label, which reads in the request's locale.
+func (d *DateRangePicker) StartLabel[T i18n.Words](label T) *DateRangePicker {
+	d.start.Label(label)
+
+	return d
+}
+
+// EndLabel labels the range's last end, as StartLabel labels its first.
+func (d *DateRangePicker) EndLabel[T i18n.Words](label T) *DateRangePicker {
+	d.end.Label(label)
+
+	return d
+}
+
 // HelperText sets the text under the inputs: words, or a catalog's label,
 // which reads in the request's locale.
 func (d *DateRangePicker) HelperText[T i18n.Words](text T) *DateRangePicker {
