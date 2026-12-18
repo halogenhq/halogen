@@ -99,7 +99,7 @@ test("a meetup's speakers' table keeps each word of its cells whole on a phone",
     const table = page.getByRole('table').filter({ hasText: 'Components in practice' });
     await table.waitFor();
     // Each cell's room against the widest of its words, as one line in the cell's own font.
-    const cells = await table.locator('tbody td').evaluateAll((cells) =>
+    const cells = await table.getByRole('cell').evaluateAll((cells) =>
         cells.map((cell) => {
             const style = getComputedStyle(cell);
             const room = cell.clientWidth - parseFloat(style.paddingInlineStart) - parseFloat(style.paddingInlineEnd);
