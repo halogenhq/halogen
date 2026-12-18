@@ -562,7 +562,7 @@ func (Publish) Definition(d *action.Definition[models.Post, PublishInput]) *acti
 	return d.Label(newsroom.Words.Label("posts.publish")).
 		Color(schema.ColorSuccess).
 		RequiresConfirmation().
-		ModalDescriptionFunc(func(post *models.Post) i18n.Label {
+		ModalDescriptionFunc(func(_ context.Context, post *models.Post) i18n.Label {
 			return newsroom.Words.LabelWith("posts.publish_description", map[string]string{"title": post.Title})
 		}).
 		// Alt and Shift with P, which a field's typing never presses.

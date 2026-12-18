@@ -15,7 +15,7 @@ type feature struct{ runs }
 
 func (feature) Definition(d *Definition[comment, struct{}]) *Definition[comment, struct{}] {
 	return d.
-		LabelFunc(func(c *comment) string {
+		LabelFunc(func(_ context.Context, c *comment) string {
 			if c.Pinned {
 				return "Unpin"
 			}
@@ -38,7 +38,7 @@ func (feature) Handle(context.Context, *comment, *editor, struct{}) (*Result, er
 type styledSelected struct{ runs }
 
 func (styledSelected) Definition(d *Definition[comment, struct{}]) *Definition[comment, struct{}] {
-	return d.LabelFunc(func(*comment) string { return "Pin" }).
+	return d.LabelFunc(func(context.Context, *comment) string { return "Pin" }).
 		SuccessNotificationTitle("Pinned.").
 		FailureNotificationTitle("Some comments weren't pinned.")
 }
@@ -183,13 +183,13 @@ func (decided) Definition(d *Definition[comment, struct{}]) *Definition[comment,
 		Messages("en", []byte(`{"pin": "Pin", "unpin": "Unpin", "pin_heading": "Pin :status comment?"}`)).
 		Messages("vi", []byte(`{"pin": "Ghim", "unpin": "Bỏ ghim", "pin_heading": "Ghim bình luận :status?"}`))
 	return d.
-		LabelFunc(func(c *comment) i18n.Label {
+		LabelFunc(func(_ context.Context, c *comment) i18n.Label {
 			return words.Label(map[bool]string{true: "unpin", false: "pin"}[c.Pinned])
 		}).
-		ModalHeadingFunc(func(c *comment) i18n.Label {
+		ModalHeadingFunc(func(_ context.Context, c *comment) i18n.Label {
 			return words.LabelWith("pin_heading", map[string]string{"status": c.Status})
 		}).
-		ModalDescriptionFunc(func(c *comment) string { return c.Status })
+		ModalDescriptionFunc(func(_ context.Context, c *comment) string { return c.Status })
 }
 
 func (decided) Handle(context.Context, *comment, *editor, struct{}) (*Result, error) {

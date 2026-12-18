@@ -124,7 +124,7 @@ func TestAPanelRefusesAdditionsThatTakeAResourcesOwnNames(t *testing.T) {
 type featureClipping struct{ pinClipping }
 
 func (featureClipping) Definition(d *action.Definition[struct{}, struct{}]) *action.Definition[struct{}, struct{}] {
-	return d.Name("feature").LabelFunc(func(*struct{}) string { return "Feature" })
+	return d.Name("feature").LabelFunc(func(context.Context, *struct{}) string { return "Feature" })
 }
 
 // It reads its badge for each request, which only a resource's own action on no record does.

@@ -35,7 +35,7 @@ type countBadge struct {
 // reads in the request's locale, as one action reads "Feature" or
 // "Unfeature":
 //
-//	d.LabelFunc(func(post *models.Post) string {
+//	d.LabelFunc(func(_ context.Context, post *models.Post) string {
 //		if post.Featured {
 //			return "Unfeature"
 //		}
@@ -43,8 +43,8 @@ type countBadge struct {
 //	})
 //
 // Only a record action has a record to read it from.
-func (d *Definition[M, I]) LabelFunc[L i18n.Words](label func(record *M) L) *Definition[M, I] {
-	d.style.label = func(ctx context.Context, record *M) string { return i18n.LabelOf(label(record)).Message(ctx) }
+func (d *Definition[M, I]) LabelFunc[L i18n.Words](label func(ctx context.Context, record *M) L) *Definition[M, I] {
+	d.style.label = func(ctx context.Context, record *M) string { return i18n.LabelOf(label(ctx, record)).Message(ctx) }
 
 	return d
 }
