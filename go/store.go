@@ -308,6 +308,13 @@ func (r *resource) createStored(ctx context.Context, w write) (_ any, err error)
 			return nil, err
 		}
 	}
+	if hasTranslatable(&written) {
+		created := r.model.New()
+		r.apply(created, written)
+		if err := r.translate(ctx, created, nil, &written); err != nil {
+			return nil, err
+		}
+	}
 	record, err := r.records.create(ctx, data, values)
 	if err != nil {
 		return nil, err
@@ -372,6 +379,11 @@ func (r *resource) updateStored(ctx context.Context, stored any, w write) (err e
 	}
 	if r.beforeSave != nil {
 		if err := r.beforeSave(ctx, stored); err != nil {
+			return err
+		}
+	}
+	if hasTranslatable(&written) {
+		if err := r.translate(ctx, r.model.Copy(stored), stored, &written); err != nil {
 			return err
 		}
 	}

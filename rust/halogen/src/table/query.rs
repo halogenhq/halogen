@@ -529,24 +529,12 @@ impl TableSpec {
             .any(|column| column.is_translatable() && column.name() == name)
     }
 
-    /// Puts in each row of `records`, the list's paginator, the value of each translatable column in
-    /// the request's content locale, as the panel's translation driver reads it with its fallback,
-    /// and under [`RECORD_LOCALES`](schema::RECORD_LOCALES) the locale that gave each value that
-    /// came from the fallback.
-    pub async fn translate_values(&self, records: &mut Value) {
-        let names: Vec<&str> = self
-            .iter_columns()
+    /// The names of the translatable columns, whose values a row shows in the request's content locale.
+    pub(crate) fn translatable_columns(&self) -> Vec<&'static str> {
+        self.iter_columns()
             .filter(|column| column.is_translatable())
             .map(Column::name)
-            .collect();
-        let rows = records
-            .get_mut("data")
-            .and_then(Value::as_array_mut)
-            .into_iter()
-            .flatten();
-        for row in rows.filter_map(Value::as_object_mut) {
-            crate::form::translatable::translate_shown(row, &names).await;
-        }
+            .collect()
     }
 
     /// The drawings of the icons that the closures of the columns and of the record actions give the
