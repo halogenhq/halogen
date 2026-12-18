@@ -284,10 +284,12 @@ type Action struct {
 	// nil for the delete.
 	Delete func(ctx context.Context, record any) error
 	// Excluded are the columns that the built-in Replicate leaves out of the
-	// copy, and Mutate what changes the values of copied, the copy of
-	// record, nil for nothing.
-	Excluded []string
-	Mutate   func(copied any, values *FormValues, record any)
+	// copy, ExcludedRelatedValues the fields of the related values that the
+	// copy goes without, and Mutate what changes the values of copied, the
+	// copy of record, nil for nothing.
+	Excluded              []string
+	ExcludedRelatedValues []string
+	Mutate                func(copied any, values *FormValues, record any)
 	// Create is a relation manager's Create's write in place of the insert,
 	// nil for the insert.
 	Create func(ctx context.Context, record any) (any, error)

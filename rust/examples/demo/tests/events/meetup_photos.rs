@@ -5,6 +5,7 @@
 use app::admin::photos::plugin;
 use app::admin::resources::MeetupResource;
 use app::models::{Meetup, Role, User};
+use halogen::action::ReplicateAction;
 use halogen::testing::prelude::*;
 use halogen::testing::{FieldPath, assert_plugin_conforms};
 use halogen_media_library::spatie_medialibrary::{Media, MediaLibrary, ModelRef};
@@ -127,5 +128,32 @@ async fn the_editors_keep_the_photos_page_which_the_community_team_reads(app: Ap
         .await;
     let library = laravel::resolve::<MediaLibrary>().await?;
     assert_eq!(library.find(stage.id).await?.name, "Lan Phan on stage");
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_meetups_photos_stay_with_it_when_its_duplicated_as_next_months(app: Application) -> laravel::Result<()> {
+    let _public = storage::fake("public")?;
+    let forge = forge().await?;
+    let moderator = staff(Role::Moderator).await?;
+    let march = meetup("Rust Hanoi").await?;
+    stage(&march).await?;
+
+    app.halogen()
+        .tenant(&forge)
+        .call_action::<MeetupResource, ReplicateAction>(march.id, ())
+        .acting_as_past_challenge(&moderator)
+        .await;
+    let april = Meetup::first_where(Meetup::id.ne(march.id)).await?.expect("the copy");
+    let library = laravel::resolve::<MediaLibrary>().await?;
+    let (kept, taken) = (
+        library.get_media(&ModelRef::from_model(&march)?, "photos").await?,
+        library.get_media(&ModelRef::from_model(&april)?, "photos").await?,
+    );
+    assert_eq!(
+        (kept.len(), taken.len()),
+        (1, 0),
+        "this month's photo stays this month's"
+    );
     Ok(())
 }

@@ -15,6 +15,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- `ReplicateAction` leaves a plugin's related value that copies itself, such as a media collection's files, out of its copy: `excluded_attributes` in Rust takes `Attribute::related_value("photos")` beside the columns, and `ExcludedAttributes` in Go the related value's field. The boot refuses a name that no field of the form keeps a related value under.
 - A record's card on a phone leads with an image: `ImageColumn::card_image` in Rust and `CardImage` in Go give an image column the contract's `image` place, and without a place on any column the first image column that isn't hidden at first takes it. The image keeps its box where a record has none or it fails to load.
 - A notification reads in its recipient's language: `send_to_database` and `broadcast` (`SendToDatabase` and `Broadcast` in Go) word a title, body or action label from a catalog in the locale that the panel's `preferred_locale_with` (`PreferredLocaleFunc`) gives the user, as Laravel's `HasLocalePreference`, or else in the current one. `queue_to_database` (`QueueToDatabase`) queues it for several users, each in their own. `Notification::new` (`NewNotification`) takes a catalog's label, and a Rust job keeps the locale of the request that dispatched it.
 - Go: an action's `LabelFunc`, `ModalHeadingFunc` and `ModalDescriptionFunc` may return a catalog's label, which reads in the request's locale, as Rust's `label_with` does.
