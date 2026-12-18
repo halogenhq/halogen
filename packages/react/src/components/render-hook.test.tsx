@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import type { RenderHookComponent, RenderHookProps } from '@halogenhq/core';
 import { moduleLoading, registerHalogenComponent } from '@halogenhq/core/registry';
-import { cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { RenderHook, renderHooksOn } from '@/components/render-hook';
 import { english } from '@/test/catalog';
@@ -77,7 +77,11 @@ describe('RenderHook', () => {
         registerHalogenComponent('RenderHookLate', () =>
             Promise.resolve({ default: () => <p>Arrived with its module</p> }),
         );
-        arrive();
+        // The page suspended inside `render`'s act, whose queue takes the retry.
+        await act(async () => {
+            arrive();
+            await loading;
+        });
         expect(await screen.findByText('Arrived with its module')).toBeTruthy();
         expect(screen.queryByRole('alert')).toBeNull();
     });
