@@ -7,7 +7,6 @@ import (
 	"strconv"
 	"time"
 
-	"go.laravel.com/queue"
 	"go.laravel.com/rate"
 
 	"halogenhq.dev/halogen"
@@ -17,49 +16,37 @@ import (
 	"halogenhq.dev/halogen/widgets"
 )
 
-// BackUpNow queues a whole backup, as backup:run --isolated makes it.
-type BackUpNow[U User] struct{ queue string }
+// BackUpNow makes a whole backup on the backups queue, as backup:run
+// --isolated makes it, one at a time and for six hours at most. The page
+// follows it, and its notification says how it went.
+type BackUpNow[U User] struct{}
 
-// Definition labels the action.
+// Definition queues the action on the backups queue, one run at a time.
 func (BackUpNow[U]) Definition(d *action.Definition[struct{}, struct{}]) *action.Definition[struct{}, struct{}] {
 	return d.Label(Catalog.Label(textBackUpNow)).
 		Icon(schema.IconDatabaseBackup).
 		RateLimit(rate.PerHour(5)).
 		RequiresConfirmation().
-		ModalDescription(Catalog.Label(textBackUpNowDescription))
+		ModalDescription(Catalog.Label(textBackUpNowDescription)).
+		Queue("backups").
+		Timeout(6 * time.Hour).
+		WithoutOverlapping()
 }
 
 // Authorize lets the users who change the backups make one.
 func (BackUpNow[U]) Authorize(ctx context.Context, user *U) error { return Manage[U]()(ctx, user) }
 
-// Handle queues the backup, unless one is on its way.
-func (a BackUpNow[U]) Handle(ctx context.Context, user *U, _ struct{}) (*action.Result, error) {
-	run, ran, err := lastRun(ctx)
-	if err != nil {
-		return nil, err
-	}
-	if ran && run.IsOn() {
-		busy := halogen.NewNotification(Catalog.Message(ctx, textBackUpNowBusy)).Status(schema.StatusWarning)
-
-		return action.Notify(busy), nil
-	}
-	by, err := halogen.UserNameOf(ctx, user)
-	if err != nil {
-		return nil, err
-	}
-	if err := keepRun(ctx, by, RunStateQueued, ""); err != nil {
-		return nil, err
-	}
-	if a.queue == "" {
-		_, err = queue.Dispatch(ctx, MakeBackup{By: by})
-	} else {
-		_, err = queue.OnQueue(a.queue).Dispatch(ctx, MakeBackup{By: by})
-	}
-	if err != nil {
-		return nil, errors.Join(err, keepRun(ctx, by, RunStateFailed, err.Error()))
+// Handle makes the backup, and tells how it went.
+func (BackUpNow[U]) Handle(ctx context.Context, _ *U, _ struct{}) (*action.Result, error) {
+	made, err := makeBackup(ctx)
+	switch {
+	case err != nil:
+		return action.Danger(Catalog.MessageWith(ctx, textBackUpNowFailed, map[string]string{"error": err.Error()})), nil
+	case !made:
+		return action.Notify(halogen.NewNotification(Catalog.Message(ctx, textBackUpNowSkipped)).Status(schema.StatusWarning)), nil
 	}
 
-	return action.Success(Catalog.Message(ctx, textBackUpNowQueued)), nil
+	return action.Success(Catalog.Message(ctx, textBackUpNowMade)), nil
 }
 
 // DownloadArchive streams an archive from its disk, once the user has
@@ -91,7 +78,7 @@ func (DownloadArchive[U]) Handle(ctx context.Context, archive *Archive, _ *U, _ 
 	}), nil
 }
 
-func backupsResource[U User](queue string) *halogen.StoreResource[Archive, U] {
+func backupsResource[U User]() *halogen.StoreResource[Archive, U] {
 	return halogen.NewStoreResource(Archives[U]{}, func(a *Archive) *string { return &a.ID }).
 		Slug("backups").
 		Policy(policy[U]()).
@@ -130,7 +117,7 @@ func backupsResource[U User](queue string) *halogen.StoreResource[Archive, U] {
 			widgets.New(LastRun[U]{}).Poll(10*time.Second),
 			widgets.New(DestinationCards[U]{}).Poll(10*time.Second),
 		).
-		IndexHeaderActions(action.NewResourceAction(BackUpNow[U]{queue: queue})).
+		IndexHeaderActions(action.NewResourceAction(BackUpNow[U]{})).
 		RecordActions(action.NewRecordAction(DownloadArchive[U]{}), action.NewDeleteAction()).
 		// Each deletion reads the disks, and a selection could take all but one archive at a press.
 		ToolbarActions()

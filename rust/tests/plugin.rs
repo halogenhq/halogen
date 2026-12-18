@@ -1,6 +1,6 @@
 //! The Backup plugin conforms to the panel's plugin contract, and in an application of its own it shows the archives and
-//! what is wrong with each destination, follows a backup to its end, keeps downloads and deletions to who may, and
-//! registers laravel-backup beside another Spatie package. The tests run on SQLite, or on the database that
+//! what is wrong with each destination, makes a backup on its queue one at a time, keeps downloads and deletions to who
+//! may, and registers laravel-backup beside another Spatie package. The tests run on SQLite, or on the database that
 //! `DATABASE_URL` names.
 
 use std::fs::{self, File};
@@ -10,29 +10,35 @@ use std::time::Duration;
 use halogen::action::DeleteAction;
 use halogen::store::RecordStore;
 use halogen::testing::prelude::*;
-use halogen::testing::{assert_plugin_conforms, plugin_app};
-use halogen::{Cluster, Panel, Plugin, Status, any_user};
+use halogen::testing::{FixtureNotification, assert_plugin_conforms, plugin_app};
+use halogen::{Cluster, Notification, Panel, Plugin, Status, any_user};
 use halogen_backup::spatie_backup::Config;
 use halogen_backup::spatie_backup::events::BackupHasFailed;
 use halogen_backup::{
-    BackUpNow, Backup, BackupResource, BackupUser, CheckUser, DestinationCards, DownloadArchive, LastRun, MakeBackup,
+    BackUpNow, Backup, BackupResource, BackupUser, CheckUser, DestinationCards, DownloadArchive, LastRun,
 };
 use halogen_react::React;
 use laravel::Application;
 use laravel::auth::Authenticatable;
 use laravel::axum::body::Body;
 use laravel::config::filesystems::LocalDisk;
+use laravel::db::Json;
 use laravel::foundation::Providers;
 use laravel::hash::PasswordHash;
 use laravel::http::{Next, Request, Response, header, middleware};
+use laravel::model::{create, model};
+use laravel::str::Ulid;
 use laravel::stream::StreamExt;
 use laravel::testing::prelude::*;
-use laravel::time::ToSpan;
-use laravel::{cache, event, queue};
+use laravel::time::{Timestamp, ToSpan};
+use laravel::{cache, event, notification, queue};
 use serde::Serialize;
 use spatie_package_tools::Package;
 
+laravel::db::migrations!(fn migrations = "tests/database/migrations");
+
 type Backups = BackupResource<Member>;
+type StaffBackups = BackupResource<Staffer>;
 
 const OLD: &str = "2020-01-01-00-00-00.zip";
 const NEW: &str = "2020-01-02-00-00-00.zip";
@@ -53,16 +59,34 @@ fn archive(root: &Path, name: &str, size: u64) {
 }
 
 fn create() -> Application {
-    application(Panel::new(any_user::<Member>).renderer::<React>().plugin::<Backup>())
+    application(panel().plugin::<Backup>())
+}
+
+// A panel with a queued action keeps database notifications, here the test kit's.
+fn panel() -> Panel<Member> {
+    Panel::new(any_user::<Member>)
+        .renderer::<React>()
+        .database_notifications::<FixtureNotification>()
+}
+
+// A run reads its user again by key, so its tests run on a model of the staff, with notifications of their own.
+fn create_for_runs() -> Application {
+    application(
+        Panel::new(any_user::<Staffer>)
+            .renderer::<React>()
+            .database_notifications::<DatabaseNotification>()
+            .plugin::<Backup>(),
+    )
 }
 
 // The newest archive is a tebibyte, which no download buffers in time, and a second destination's disk is a file,
 // which can't be listed.
-fn application(panel: Panel<Member>) -> Application {
+fn application<U: BackupUser>(panel: Panel<U>) -> Application {
     let root = root();
     archive(&root, OLD, 1024);
     archive(&root, NEW, 1 << 40);
     let app = plugin_app(env!("CARGO_MANIFEST_DIR"), panel)
+        .with_migrations(migrations())
         .with_config(move |config, _| {
             config
                 .filesystems
@@ -114,6 +138,56 @@ async fn first_chunk_of_a_download(request: Request, next: Next) -> laravel::Res
 struct Member {
     id: i64,
     name: String,
+}
+
+/// A member of the staff kept in a table, who presses "Back up now" in the tests of its run, which the queue reads
+/// again by key.
+#[model(table = "members")]
+struct Staffer {
+    id: i64,
+    name: String,
+}
+
+impl Authenticatable for Staffer {
+    type Id = i64;
+
+    fn auth_id(&self) -> i64 {
+        self.id
+    }
+
+    fn auth_password(&self) -> Option<&PasswordHash> {
+        None
+    }
+
+    fn remember_token(&self) -> Option<&str> {
+        None
+    }
+}
+
+impl BackupUser for Staffer {
+    fn can_view_backups(&self) -> bool {
+        true
+    }
+
+    fn can_manage_backups(&self) -> bool {
+        true
+    }
+
+    fn can_download_backups(&self) -> bool {
+        true
+    }
+}
+
+/// The staff's notifications, which tell who pressed "Back up now" how it went.
+#[model(table = "notifications")]
+#[derive(halogen::DatabaseNotificationStore)]
+#[database_notification(user = Staffer)]
+struct DatabaseNotification {
+    id: Ulid,
+    user_id: i64,
+    data: Json<halogen::schema::Notification>,
+    read_at: Option<Timestamp>,
+    created_at: Timestamp,
 }
 
 impl Member {
@@ -185,6 +259,7 @@ async fn assert_last_run(app: &Application, texts: &[&str]) {
         .assert_ok()
         .assert_halogen();
     let run = page.widget_data::<LastRun<Member>>().await;
+    assert_eq!(run.stats.len(), 1, "one card of the last run");
     let shown = format!(
         "{} {}",
         run.stats[0].value,
@@ -208,7 +283,7 @@ impl Cluster for Support {
 #[test]
 fn the_plugin_conforms() {
     assert_plugin_conforms::<Member, React>(Backup::default());
-    assert_plugin_conforms::<Member, React>(Backup::default().navigation_group("Administration").queue("backups"));
+    assert_plugin_conforms::<Member, React>(Backup::default().navigation_group("Administration"));
     assert_plugin_conforms::<Member, React>(Backup::default().cluster::<Support>());
     assert_plugin_conforms::<CheckUser, React>(Backup::default());
 }
@@ -332,62 +407,98 @@ async fn an_archive_that_became_the_newest_since_the_list_was_read_stays(app: Ap
 }
 
 #[laravel::test(app = create)]
-async fn back_up_now_is_queued_once_and_followed_to_its_end(app: Application) -> laravel::Result<()> {
-    let panel = app.halogen::<Member>();
-    let queue = queue::fake();
-    panel
+async fn back_up_now_is_for_who_makes_the_backups(app: Application) {
+    app.halogen::<Member>()
         .call_resource_action::<Backups, BackUpNow>(())
         .acting_as(&bao())
         .await
         .assert_forbidden();
-    for _ in 0..2 {
-        panel
-            .call_resource_action::<Backups, BackUpNow>(())
-            .acting_as(&ada())
-            .await;
-    }
-    queue.assert_pushed_times::<MakeBackup>(1);
-    assert_last_run(&app, &["Waiting for a worker", "Started by Ada"]).await;
-    drop(queue);
+}
 
-    MakeBackup { by: "Ada".into() }.dispatch_sync().await?;
-    assert_last_run(&app, &["Finished"]).await;
+/// "Back up now" runs on the `backups` queue, one run at a time, and its notification tells the member how it went.
+#[laravel::test(app = create_for_runs)]
+async fn back_up_now_makes_a_backup_on_its_queue_one_at_a_time(app: Application) -> laravel::Result<()> {
+    let ada = create!(Staffer { id: 1, name: "Ada" }).await?;
+    let queue = queue::fake();
+    let notifications = notification::fake();
+    let back_up = || {
+        app.halogen::<Staffer>()
+            .call_resource_action::<StaffBackups, BackUpNow>(())
+            .acting_as(&ada)
+            .from("/admin/backups")
+            .follow_redirects()
+    };
+    back_up()
+        .await
+        .assert_halogen()
+        .assert_notified(Status::Info, "Back up now is running in the background.");
+    back_up()
+        .await
+        .assert_halogen()
+        .assert_notified(Status::Warning, "Back up now is running already.");
+    assert_eq!(queue.batches().len(), 1, "the refused press queues nothing");
+    assert_eq!(queue.batches()[0].queue(), Some("backups"));
+
+    let (jobs, finished) = queue.queued_run::<StaffBackups, DatabaseNotification, Staffer>();
+    for job in jobs {
+        app.job(job).await.assert_succeeded();
+    }
+    app.callback(finished).finally().await?;
+    notifications.assert_database_notification_sent::<Notification>(&ada, |notification| {
+        notification.title == "The backup is made." && notification.status == Status::Success
+    });
     app.get("/admin/backups")
-        .acting_as(&bao())
+        .acting_as(&ada)
         .await
         .assert_halogen()
         .equals("records.total", 3);
     Ok(())
 }
 
-#[laravel::test(app = create)]
-async fn a_user_starts_five_backups_an_hour_at_most(app: Application) {
-    let panel = app.halogen::<Member>();
-    let _queue = queue::fake();
-    for _ in 0..5 {
-        panel
-            .call_resource_action::<Backups, BackUpNow>(())
-            .acting_as(&ada())
+#[laravel::test(app = create_for_runs)]
+async fn a_member_starts_five_backups_an_hour_at_most(app: Application) -> laravel::Result<()> {
+    let ada = create!(Staffer { id: 1, name: "Ada" }).await?;
+    let queue = queue::fake();
+    let _notifications = notification::fake();
+    let back_up = || {
+        app.halogen::<Staffer>()
+            .call_resource_action::<StaffBackups, BackUpNow>(())
+            .acting_as(&ada)
             .from("/admin/backups")
-            .await
-            .assert_redirect();
+    };
+    for _ in 0..5 {
+        back_up().await.assert_redirect();
+        let (_, finished) = queue.queued_run::<StaffBackups, DatabaseNotification, Staffer>();
+        app.callback(finished).finally().await?;
     }
-    panel
-        .call_resource_action::<Backups, BackUpNow>(())
-        .acting_as(&ada())
-        .from("/admin/backups")
-        .await
-        .assert_status(429);
+    back_up().await.assert_status(429);
+    Ok(())
 }
 
-#[laravel::test(app = create)]
-async fn a_backup_that_finds_another_running_is_skipped(app: Application) -> laravel::Result<()> {
+#[laravel::test(app = create_for_runs)]
+async fn a_backup_that_finds_another_running_makes_none(app: Application) -> laravel::Result<()> {
+    let ada = create!(Staffer { id: 1, name: "Ada" }).await?;
+    let queue = queue::fake();
+    let notifications = notification::fake();
+    app.halogen::<Staffer>()
+        .call_resource_action::<StaffBackups, BackUpNow>(())
+        .acting_as(&ada)
+        .await;
+    let (jobs, finished) = queue.queued_run::<StaffBackups, DatabaseNotification, Staffer>();
     // The lock that `--isolated` takes.
     let held = cache::lock("spatie-backup", 1.hour())?;
-    held.get(|| async { MakeBackup { by: "Ada".into() }.dispatch_sync().await })
-        .await?
-        .expect("the lock");
-    assert_last_run(&app, &["Skipped"]).await;
+    held.get(|| async {
+        for job in jobs {
+            app.job(job).await.assert_succeeded();
+        }
+        Ok::<_, laravel::Error>(())
+    })
+    .await?
+    .expect("the lock");
+    app.callback(finished).finally().await?;
+    notifications.assert_database_notification_sent::<Notification>(&ada, |notification| {
+        notification.title == "No backup was made: another one was running." && notification.status == Status::Warning
+    });
     Ok(())
 }
 
@@ -415,24 +526,6 @@ async fn the_sidebar_counts_the_destinations_that_backup_monitor_found_unhealthy
         .equals("navigationBadges./admin/backups.label", "2");
 }
 
-#[laravel::test(app = create)]
-async fn a_toast_says_when_a_backup_is_on_its_way_already(app: Application) {
-    let _queue = queue::fake();
-    let panel = app.halogen::<Member>();
-    panel
-        .call_resource_action::<Backups, BackUpNow>(())
-        .acting_as(&ada())
-        .await;
-    panel
-        .call_resource_action::<Backups, BackUpNow>(())
-        .acting_as(&ada())
-        .from("/admin/backups")
-        .follow_redirects()
-        .await
-        .assert_halogen()
-        .assert_notified(Status::Warning, "A backup is on its way already.");
-}
-
 /// The settings of the other package.
 #[derive(Clone, Debug, PartialEq)]
 struct OtherConfig(&'static str);
@@ -457,12 +550,7 @@ impl Plugin<Member> for OtherPackage {
 
 /// The application whose panel adds the other plugin first, since Laravel keeps the first provider of a type.
 fn create_beside_another_package() -> Application {
-    application(
-        Panel::new(any_user::<Member>)
-            .renderer::<React>()
-            .plugin::<OtherPackage>()
-            .plugin::<Backup>(),
-    )
+    application(panel().plugin::<OtherPackage>().plugin::<Backup>())
 }
 
 #[laravel::test(app = create_beside_another_package)]

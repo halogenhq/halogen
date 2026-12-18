@@ -30,13 +30,14 @@ impl halogen_backup::BackupUser for User {
 }
 ```
 
-Then add the plugin to the panel, in `src/admin/mod.rs`:
+Then add the plugin to the panel, in `src/admin/mod.rs`. **Back up now** runs on the queue and tells who pressed it how it went in a database notification, so the panel keeps [database notifications](https://halogenhq.dev/rust/docs/0.x/notifications/database):
 
 ```rust
 use halogen_backup::Backup;
 
 Panel::new(AdminPolicy::view_panel)
-    .plugin_with(Backup::default().navigation_group("Administration").queue("backups"))
+    .database_notifications::<DatabaseNotification>()
+    .plugin_with(Backup::default().navigation_group("Administration"))
 ```
 
 The panel brings laravel-backup's service provider, with its commands and its settings, so your application lists no provider of it.
@@ -47,7 +48,6 @@ The panel brings laravel-backup's service provider, with its commands and its se
 |---|---|
 | `navigation_group("Administration")` | Files the page in your sidebar group |
 | `cluster::<C>()` | Files it in your cluster instead |
-| `queue("backups")` | Makes the backups on that queue, where a long one holds up no other job |
 
 Name the backup, its disks and what it monitors in `with_config`. The page shows the monitored destinations, so monitor each disk that you back up to:
 
@@ -66,7 +66,7 @@ use halogen_backup::spatie_backup::Config;
 
 laravel-backup's [documentation](https://spatie.be/docs/laravel-backup-rust) has the other settings. Set `BACKUP_ARCHIVE_PASSWORD` to encrypt the archives.
 
-The panel and the queue's workers have to share the default cache store, such as `database` or `redis`, which keeps the run, the reading of the disks and the lock.
+**Back up now** runs on the `backups` queue, where a long backup holds up no other job, so run a worker for it beside your others: `laravel queue:work --queue=backups`. The panel and the workers have to share the default cache store, such as `database` or `redis`, which keeps the reading of the disks and the locks.
 
 ## Languages
 

@@ -25,20 +25,23 @@ import (
 	"go.laravel.com/db/sqlite"
 	"go.laravel.com/event"
 	"go.laravel.com/laraveltest"
-	"go.laravel.com/queue"
+	"go.laravel.com/notificationtest"
 	"go.laravel.com/queuetest"
+	"go.laravel.com/schema"
 	"go.laravel.com/storage"
+	"go.laravel.com/webtest"
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/react"
-	"halogenhq.dev/halogen/schema"
+	halogenschema "halogenhq.dev/halogen/schema"
 
 	backup "github.com/halogenhq/halogen-backup/go"
 )
 
-// user is the tests' user. The first makes the backups, deletes and
-// downloads the archives, the second sees them, and the third doesn't.
+// user is the tests' user, in the users table, by whose ID a queued run reads
+// them again. The first makes the backups, deletes and downloads the
+// archives, the second sees them, and the third doesn't.
 type user struct {
 	ID   int64  `json:"id"`
 	Name string `json:"name"`
@@ -68,8 +71,20 @@ func everyone() auth.Ability[user] {
 	return func(context.Context, *user) error { return nil }
 }
 
+// A run tells who pressed "Back up now" how it went in a database
+// notification, here the test kit's.
 func panel(plugin *backup.Plugin[user]) *halogen.Panel[user] {
-	return halogen.NewPanel("admin", everyone).Renderer(react.New()).Plugins(plugin)
+	return halogen.NewPanel("admin", everyone).
+		Renderer(react.New()).
+		DatabaseNotifications(halogentest.FixtureNotifications()).
+		Plugins(plugin)
+}
+
+func createUsersTable(ctx context.Context) error {
+	return schema.Create(ctx, "users", func(table *schema.Blueprint) {
+		table.ID()
+		table.String("name")
+	})
 }
 
 // newApp returns an application whose disk has two archives of the backup
@@ -95,15 +110,22 @@ func newApp(t *testing.T) *laraveltest.Client {
 		cfg.Notifications.Channels = map[string][]string{}
 	})
 	client := laraveltest.New(t, laravel.Options{
-		Drivers:  []db.Driver{sqlite.Driver, postgres.Driver, mysql.Driver},
-		Packages: []laravel.Package{panel(plugin)},
+		Drivers:    []db.Driver{sqlite.Driver, postgres.Driver, mysql.Driver},
+		Migrations: append([]db.Migration{{Name: "0001_01_01_000000_create_users_table", Run: createUsersTable}}, halogentest.FixtureMigrations...),
+		Packages:   []laravel.Package{panel(plugin)},
 		Configure: func(cfg *config.Config, _ *config.Env) {
 			cfg.Filesystems.Disks["backups"] = config.LocalDisk{Root: t.TempDir()}
 			cfg.Filesystems.Disks["broken"] = config.LocalDisk{Root: filepath.Join(files, "notes.txt")}
 		},
 	},
 		laraveltest.Env(map[string]string{"DATABASE_URL": cmp.Or(os.Getenv("DATABASE_URL"), "sqlite::memory:")}),
+		laraveltest.RefreshDatabase,
 	)
+	for _, member := range []user{ada, bao, eve} {
+		if err := db.Table("users").Insert(client.Context(), db.Values{"id": member.ID, "name": member.Name}); err != nil {
+			t.Fatal(err)
+		}
+	}
 	for name, size := range map[string]int64{older: 1024, newer: large} {
 		if err := storage.Use("backups").Put(client.Context(), "shop/"+name, []byte("archive")); err != nil {
 			t.Fatal(err)
@@ -132,7 +154,7 @@ func key(name string) string {
 func record(name string) string { return "/admin/backups/" + key(name) }
 
 // cards returns the cards of the widget W, as Bao sees them.
-func cards[W any](t *testing.T, client *laraveltest.Client) []schema.Stat {
+func cards[W any](t *testing.T, client *laraveltest.Client) []halogenschema.Stat {
 	t.Helper()
 	page := client.ActingAs(&bao).Get("/admin/backups").AssertOK()
 	stats := halogentest.StatsOverviewData[W](t, page).Stats
@@ -145,7 +167,7 @@ func cards[W any](t *testing.T, client *laraveltest.Client) []schema.Stat {
 
 // assertCard asserts that card has the value, and each of texts in its
 // description.
-func assertCard(t *testing.T, card schema.Stat, value string, texts ...string) {
+func assertCard(t *testing.T, card halogenschema.Stat, value string, texts ...string) {
 	t.Helper()
 	var shown any
 	if err := json.Unmarshal(card.Value, &shown); err != nil {
@@ -164,11 +186,11 @@ func assertCard(t *testing.T, card schema.Stat, value string, texts ...string) {
 func TestThePluginConforms(t *testing.T) {
 	schemas := os.DirFS(t.TempDir())
 	halogentest.AssertPluginConforms(t, panel(backup.New[user]()), "backup", schemas)
-	halogentest.AssertPluginConforms(t, panel(backup.New[user]().NavigationGroup("Administration").Queue("backups")), "backup", schemas)
+	halogentest.AssertPluginConforms(t, panel(backup.New[user]().NavigationGroup("Administration")), "backup", schemas)
 	halogentest.AssertPluginConforms(t, panel(backup.New[user]().Cluster(halogen.NewCluster("Support"))), "backup", schemas)
 	checked := halogen.NewPanel("admin", func() auth.Ability[backup.CheckUser] {
 		return func(context.Context, *backup.CheckUser) error { return nil }
-	}).Renderer(react.New()).Plugins(backup.New[backup.CheckUser]())
+	}).Renderer(react.New()).DatabaseNotifications(halogentest.FixtureNotifications()).Plugins(backup.New[backup.CheckUser]())
 	halogentest.AssertPluginConforms(t, checked, "backup", schemas)
 }
 
@@ -240,51 +262,78 @@ func TestAnArchiveThatBecameTheNewestSinceTheListWasReadStays(t *testing.T) {
 		t.Fatal(err)
 	}
 	ran := halogentest.CallAction(client.ActingAs(&ada).From("/admin/backups").Client, record(older), "delete", nil)
-	halogentest.AssertNotified(t, ran, schema.StatusDanger, "It is the newest archive of its destination.")
+	halogentest.AssertNotified(t, ran, halogenschema.StatusDanger, "It is the newest archive of its destination.")
 	if exists, err := storage.Use("backups").Exists(client.Context(), "shop/"+older); err != nil || !exists {
 		t.Errorf("the archive is there: %t, %v", exists, err)
 	}
 }
 
-func TestBackUpNowIsQueuedOnce(t *testing.T) {
+// "Back up now" runs on the backups queue, one run at a time, and its
+// notification tells the user how it went.
+func TestBackUpNowMakesABackupOnItsQueueOneAtATime(t *testing.T) {
 	client := newApp(t)
 	halogentest.CallResourceAction(client.ActingAs(&bao).Client, "/admin/backups", "back-up-now", nil).AssertForbidden()
-	fake := queuetest.New(client)
-	for range 2 {
-		halogentest.CallResourceAction(client.ActingAs(&ada).Client, "/admin/backups", "back-up-now", nil)
+	queue := queuetest.New(client)
+	notifications := notificationtest.New(client)
+	press := func() *webtest.Response {
+		return halogentest.CallResourceAction(client.ActingAs(&ada).From("/admin/backups").Client, "/admin/backups", "back-up-now", nil)
 	}
-	fake.AssertPushedTimes[backup.MakeBackup](1)
-	assertCard(t, cards[backup.LastRun[user]](t, client)[0], "Waiting for a worker", "Started by Ada")
+	halogentest.AssertNotified(t, press(), halogenschema.StatusInfo, "Back up now is running in the background.")
+	halogentest.AssertNotified(t, press(), halogenschema.StatusWarning, "Back up now is running already.")
+	if batches := queue.Batches(); len(batches) != 1 || batches[0].Queue != "backups" {
+		t.Fatalf("the presses queued %+v", batches)
+	}
+
+	finish(t, client, queue)
+	halogentest.AssertDatabaseNotificationSent[*halogen.Notification](t, notifications, &ada, func(n halogenschema.Notification) bool {
+		return n.Title == "The backup is made." && n.Status == halogenschema.StatusSuccess
+	})
+	client.ActingAs(&bao).Get("/admin/backups").AssertOK().AssertProp("records.total", 3)
 }
 
-func TestABackupIsFollowedToItsEnd(t *testing.T) {
-	client := newApp(t)
-	if err := queue.DispatchSync(client.Context(), backup.MakeBackup{By: "Ada"}); err != nil {
-		t.Fatal(err)
+// finish runs the last run's jobs, as a worker would, then its callback and
+// the job that tells the user how it went.
+func finish(t *testing.T, client *laraveltest.Client, queue *queuetest.Fake) {
+	t.Helper()
+	batch := halogentest.QueuedRun(t, queue, "backups")
+	for _, job := range batch.Jobs {
+		client.Attempt(job).AssertSucceeded()
 	}
-	assertCard(t, cards[backup.LastRun[user]](t, client)[0], "Finished", "Started by Ada")
-	client.ActingAs(&bao).Get("/admin/backups").AssertOK().AssertProp("records.total", 3)
+	halogentest.RunBatchFinally(t, client.Context(), batch, false)
+	client.Attempt(halogentest.QueuedRunFinish(t, queue, "backups")).AssertSucceeded()
 }
 
 func TestAUserStartsFiveBackupsAnHourAtMost(t *testing.T) {
 	client := newApp(t)
-	queuetest.New(client)
-	for range 5 {
-		halogentest.CallResourceAction(client.ActingAs(&ada).From("/admin/backups").Client, "/admin/backups", "back-up-now", nil).AssertOK()
+	queue := queuetest.New(client)
+	notificationtest.New(client)
+	press := func() *webtest.Response {
+		return halogentest.CallResourceAction(client.ActingAs(&ada).From("/admin/backups").Client, "/admin/backups", "back-up-now", nil)
 	}
-	halogentest.CallResourceAction(client.ActingAs(&ada).From("/admin/backups").Client, "/admin/backups", "back-up-now", nil).AssertTooManyRequests()
+	for range 5 {
+		press().AssertOK()
+		finish(t, client, queue)
+	}
+	press().AssertTooManyRequests()
 }
 
-func TestABackupThatFindsAnotherRunningIsSkipped(t *testing.T) {
+func TestABackupThatFindsAnotherRunningMakesNone(t *testing.T) {
 	client := newApp(t)
+	queue := queuetest.New(client)
+	notifications := notificationtest.New(client)
+	halogentest.CallResourceAction(client.ActingAs(&ada).Client, "/admin/backups", "back-up-now", nil)
 	// The lock that backup:run --isolated takes.
-	held, err := cache.Lock("spatie.backup", time.Hour).Run(client.Context(), func(ctx context.Context) error {
-		return queue.DispatchSync(ctx, backup.MakeBackup{By: "Ada"})
+	held, err := cache.Lock("spatie.backup", time.Hour).Run(client.Context(), func(context.Context) error {
+		finish(t, client, queue)
+
+		return nil
 	})
 	if err != nil || !held {
 		t.Fatalf("the lock is held: %t, %v", held, err)
 	}
-	assertCard(t, cards[backup.LastRun[user]](t, client)[0], "Skipped: another backup was running")
+	halogentest.AssertDatabaseNotificationSent[*halogen.Notification](t, notifications, &ada, func(n halogenschema.Notification) bool {
+		return n.Title == "No backup was made: another one was running." && n.Status == halogenschema.StatusWarning
+	})
 }
 
 func TestAScheduledRunThatFailsShowsWhy(t *testing.T) {
@@ -302,12 +351,4 @@ func TestTheSidebarCountsTheDestinationsThatBackupMonitorFoundUnhealthy(t *testi
 	client.ActingAs(&bao).Get("/admin/backups").AssertOK().
 		ReloadOnly("navigationBadges").AssertOK().
 		AssertProp("navigationBadges", map[string]any{"/admin/backups": map[string]any{"label": "2", "color": "danger"}})
-}
-
-func TestAToastSaysWhenABackupIsOnItsWayAlready(t *testing.T) {
-	client := newApp(t)
-	queuetest.New(client)
-	halogentest.CallResourceAction(client.ActingAs(&ada).Client, "/admin/backups", "back-up-now", nil)
-	ran := halogentest.CallResourceAction(client.ActingAs(&ada).From("/admin/backups").Client, "/admin/backups", "back-up-now", nil)
-	halogentest.AssertNotified(t, ran, schema.StatusWarning, "A backup is on its way already.")
 }

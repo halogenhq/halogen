@@ -11,59 +11,22 @@ import (
 	"halogenhq.dev/halogen/widgets"
 )
 
-// LastRun shows the last "Back up now", and the last scheduled run when it
-// failed as a whole.
+// LastRun shows the last run, scheduled or started with "Back up now", when
+// it failed as a whole, until a run succeeds.
 type LastRun[U User] struct{}
 
-// Content returns the runs' cards.
+// Content returns the card of the failed run.
 func (LastRun[U]) Content(ctx context.Context, _ *widgets.Context[U, struct{}]) (*widgets.StatsOverview, error) {
-	run, ran, err := lastRun(ctx)
-	if err != nil {
-		return nil, err
-	}
 	failed, err := outcomeOf(ctx, wholeRun)
-	if err != nil {
-		return nil, err
-	}
-	var cards []*widgets.Stat
-	if ran {
-		cards = append(cards, runCard(ctx, run))
-	}
-	// A failure of "Back up now" is told by its event first, just before the job ends.
-	told := ran && run.State == RunStateFailed && !failed.FailedAt.After(run.At)
-	if failed.Failure != "" && !told {
-		cards = append(cards, widgets.NewStat(Catalog.Message(ctx, textScheduledRun), Catalog.Message(ctx, textRunFailed)).
-			Description(Catalog.MessageWith(ctx, textScheduledFailure, map[string]string{"error": failed.Failure})).
-			DescriptionValue("failed", widgets.Since(failed.FailedAt)).
-			Icon(schema.IconCircleX).
-			Color(schema.ColorDanger))
+	if err != nil || failed.Failure == "" {
+		return widgets.NewStatsOverview(), err
 	}
 
-	return widgets.NewStatsOverview(cards...), nil
-}
-
-func runCard(ctx context.Context, run Run) *widgets.Stat {
-	value, icon, color := textRunFailed, schema.IconCircleX, schema.ColorDanger
-	switch run.State {
-	case RunStateQueued:
-		value, icon, color = textRunWaiting, schema.IconClock, schema.ColorInfo
-	case RunStateRunning:
-		value, icon, color = textRunRunning, schema.IconLoaderCircle, schema.ColorInfo
-	case RunStateFinished:
-		value, icon, color = textRunFinished, schema.IconCircleCheck, schema.ColorSuccess
-	case RunStateSkipped:
-		value, icon, color = textRunSkipped, schema.IconCircleMinus, schema.ColorWarning
-	}
-	description := Catalog.MessageWith(ctx, textRunStartedBy, map[string]string{"name": run.By})
-	if run.State == RunStateFailed {
-		description = Catalog.MessageWith(ctx, textRunFailedFor, map[string]string{"name": run.By, "error": run.Error})
-	}
-
-	return widgets.NewStat(Catalog.Message(ctx, textBackUpNow), Catalog.Message(ctx, value)).
-		Description(description).
-		DescriptionValue("at", widgets.Since(run.At)).
-		Icon(icon).
-		Color(color)
+	return widgets.NewStatsOverview(widgets.NewStat(Catalog.Message(ctx, textLastRun), Catalog.Message(ctx, textLastRunFailed)).
+		Description(Catalog.MessageWith(ctx, textLastRunFailure, map[string]string{"error": failed.Failure})).
+		DescriptionValue("failed", widgets.Since(failed.FailedAt)).
+		Icon(schema.IconCircleX).
+		Color(schema.ColorDanger)), nil
 }
 
 // DestinationCards shows a card for each destination that the application

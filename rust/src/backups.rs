@@ -9,7 +9,7 @@ use laravel::rate_limit::Limit;
 use laravel::time::ToSpan;
 
 use crate::destinations;
-use crate::runs::{MakeBackup, Run, RunState};
+use crate::runs;
 use crate::widgets::{DestinationCards, LastRun};
 use crate::{Archive, Archives, BackupPolicy, BackupText, BackupUser};
 
@@ -85,7 +85,8 @@ impl<U: BackupUser> halogen::StoreHooks for BackupResource<U> {
     }
 }
 
-/// Queues a whole backup, as `backup:run --isolated` makes it.
+/// Makes a whole backup on the `backups` queue, as `backup:run --isolated` makes it, one at a time and for six hours
+/// at most. The page follows it, and its notification says how it went.
 #[derive(Action)]
 pub struct BackUpNow;
 
@@ -99,29 +100,23 @@ impl<U: BackupUser> ResourceAction<BackupResource<U>> for BackUpNow {
             .rate_limit(Limit::per_hour(5))
             .requires_confirmation()
             .modal_description(BackupText::BackUpNowDescription)
+            .queue("backups")
+            .timeout(6.hours())
+            .without_overlapping()
     }
 
     async fn authorize(user: &U) -> laravel::Result<Access> {
         Ok(BackupPolicy::manage(user))
     }
 
-    async fn handle(user: &U, _input: ()) -> laravel::Result<ActionResult> {
-        if Run::last().await?.is_some_and(|run| run.is_on()) {
-            let notification = Notification::new(BackupText::BackUpNowBusy.message()).status(Status::Warning);
-            return Ok(ActionResult::notify(notification));
-        }
-        let by = halogen::user_name(user).await?;
-        Run::keep(&by, RunState::Queued).await?;
-        let job = MakeBackup { by: by.clone() }.dispatch();
-        let queued = match laravel::resolve::<crate::Queue>().await?.0.clone() {
-            Some(queue) => job.on_queue(queue).await,
-            None => job.await,
-        };
-        if let Err(error) = queued {
-            Run::keep(&by, RunState::Failed(error.to_string())).await?;
-            return Err(error);
-        }
-        Ok(ActionResult::success(BackupText::BackUpNowQueued.message()))
+    async fn handle(_user: &U, _input: ()) -> laravel::Result<ActionResult> {
+        Ok(match runs::make().await {
+            Ok(true) => ActionResult::success(BackupText::BackUpNowMade.message()),
+            Ok(false) => {
+                ActionResult::notify(Notification::new(BackupText::BackUpNowSkipped.message()).status(Status::Warning))
+            }
+            Err(error) => ActionResult::danger(BackupText::BackUpNowFailed.message_with(&[("error", &error)])),
+        })
     }
 }
 
