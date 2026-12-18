@@ -1,5 +1,5 @@
 //! The staff list: search, sort, filter and pages, what each role may do to each member, the
-//! columns only admins see, and the records it projects.
+//! columns only admins see, the portrait that leads each member's card on a phone, and the records it projects.
 
 use app::admin::resources::StaffResource;
 use app::models::{Post, Role, User};
@@ -95,6 +95,20 @@ async fn staff_are_listed_with_search_sort_filter_and_pages(app: Application) ->
         .await
         .assert_halogen()
         .equals("records.data.0.name", "Zelda");
+    Ok(())
+}
+
+// No column of the list takes a place on the card, so the portrait takes the image's by default.
+#[laravel::test]
+async fn each_members_card_leads_with_their_portrait(app: Application) -> laravel::Result<()> {
+    let admin = staff(Role::Admin).await?;
+    app.get("/admin/forge/staff")
+        .acting_as_past_challenge(&admin)
+        .await
+        .assert_halogen()
+        .equals("resource.table.columns.0.name", "avatar")
+        .equals("resource.table.columns.0.card", "image")
+        .equals("resource.table.columns.1.card", "title");
     Ok(())
 }
 

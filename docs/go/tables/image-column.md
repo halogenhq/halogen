@@ -55,6 +55,7 @@ laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel'
 | [Stack ring](#ring) | `Ring` | `int64` pixels | Sets the ring that keeps stacked images apart. |
 | [Visible value limit](#limit) | `Limit` | `int64` | Shows that many images, then the count of the others. |
 | [Wrapping](#wrap) | `Wrap` | None | Wraps a list's images onto more lines. |
+| [Card image](#card_image) | `CardImage` | None | Leads a phone's card with the first image. |
 | [Sorting](#sortable) | `Sortable` | None | Lets users sort by the column. |
 
 `Label` names the column. The setters that every column shares are in the [table package's documentation](https://pkg.go.dev/halogenhq.dev/halogen/table).
@@ -182,6 +183,14 @@ laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel'
 `Wrap` lets a list's images continue on more lines where the cell is narrow, in place of one line.
 
 [API reference](https://pkg.go.dev/halogenhq.dev/halogen/table#ImageColumn.Wrap)
+
+## On a phone
+
+### Card image [#card_image]
+
+`CardImage` shows the column's first image at the start of the record's card, which a phone shows in place of the row. The image sits in a box of the column's size, which keeps its place where a record has no image or its image fails to load, so the lines of every card start together. Without a role on any column, the first image column that isn't hidden at first takes this place. [Lay out a table on every screen](layout.md#choose-what-a-card-shows) covers the card's other places.
+
+[API reference](https://pkg.go.dev/halogenhq.dev/halogen/table#ImageColumn.CardImage)
 
 ## Sorting
 
