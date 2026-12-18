@@ -38,7 +38,10 @@ const masked = (root: Page | Locator): Locator[] => [
     root.getByRole('time', { includeHidden: true }),
     widget(root, 'Audience growth').getByRole('img', { includeHidden: true }),
     widget(root, 'Writer fees this month').getByRole('definition'),
-    root.locator('[data-slot="field"]:has(label[for="photos"]) img'),
+    root
+        .locator('[data-halogen-field]')
+        .filter({ has: root.getByText('Photos', { exact: true }) })
+        .getByAltText('', { exact: true }),
 ];
 
 /**
