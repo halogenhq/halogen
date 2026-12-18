@@ -61,7 +61,7 @@ impl Publish {
         // as a toast in each page of the panel that the author has open.
         if post.user_id != user.id {
             let author = User::find_or_fail(post.user_id).await?;
-            let published = PostResource::open_the_post(Notification::new("Published"), post, [])?
+            let published = PostResource::open_the_post(Notification::new(Newsroom::PublishedNotification), post, [])?
                 .status(Status::Success)
                 .icon(Icon::Send);
             published.clone().send_to_database(&author).await?;
