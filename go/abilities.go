@@ -117,6 +117,15 @@ type abilityList struct {
 	declared map[string]*ability.Declaration
 	problems []error
 	reported map[*ability.Declaration]bool
+	policies []policyName
+}
+
+// A name that a resource's policy goes by, from its Owner or else its model's, which two different policies share
+// only by an Owner that both set.
+type policyName struct {
+	name      string
+	resource  *resource
+	defaulted bool
 }
 
 func (l *abilityList) of(subject AbilitySubject, slug string, label func(ctx context.Context) string) {
@@ -137,6 +146,39 @@ func (l *abilityList) add(abilities ...*users.Named) {
 			l.checks = append(l.checks, check)
 		}
 	}
+}
+
+// A grant of a name that a model's policy takes by default would answer another check too, of a policy that a clone
+// doesn't share or of an ability that ability.New declares, so the defaulted name refuses both. One Owner that two
+// policies set shares them on purpose.
+func (l *abilityList) policyProblems() []error {
+	var problems []error
+	pairs, declared := map[[2]*resource]bool{}, map[*resource]bool{}
+	for _, defaulted := range l.policies {
+		if !defaulted.defaulted {
+			continue
+		}
+		r, owner := defaulted.resource, ownerOf(defaulted.name)
+		for _, other := range l.policies {
+			if other.name != defaulted.name || other.resource.policy.declared == r.policy.declared || pairs[[2]*resource{r, other.resource}] {
+				continue
+			}
+			pairs[[2]*resource{r, other.resource}], pairs[[2]*resource{other.resource, r}] = true, true
+			problems = append(problems, fmt.Errorf("its %s and %s resources' policies both go by %s, which the %s resource's takes from its model: give each policy an Owner of its own, or both the same Owner to share their grants", r.labels.Slug, other.resource.labels.Slug, owner, r.labels.Slug))
+		}
+		if _, ok := l.declared[defaulted.name]; ok && !declared[r] {
+			declared[r] = true
+			problems = append(problems, fmt.Errorf("its %s resource's policy goes by %s, which it takes from its model, and an ability that ability.New declares does too: give the policy an Owner", r.labels.Slug, owner))
+		}
+	}
+
+	return problems
+}
+
+func ownerOf(name string) string {
+	owner, _, _ := strings.Cut(name, "::")
+
+	return owner
 }
 
 // One declaration is one ability wherever it's used, so two of one name would answer one grant with two checks.
@@ -243,7 +285,8 @@ func (p *panel) abilityChecks() []abilityCheck {
 }
 
 func (p *panel) abilityProblems() []error {
-	problems := p.listAbilities().problems
+	list := p.listAbilities()
+	problems := append(list.problems, list.policyProblems()...)
 	for i, problem := range problems {
 		problems[i] = fmt.Errorf("halogen: the %s panel: %w", p.id, problem)
 	}

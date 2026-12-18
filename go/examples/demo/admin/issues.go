@@ -47,6 +47,7 @@ func Issues() *Resource[models.Issue] {
 		Discussions().
 		RecordTitleAttribute(func(i *models.Issue) *string { return &i.Subject }).
 		Policy(Policy[models.Issue]{
+			Owner:   "IssuePolicy",
 			ViewAny: policies.ViewAnyIssues,
 			Create:  policies.CreateIssue,
 			Update:  policies.UpdateIssue,

@@ -116,9 +116,17 @@ func (r *resource) policyOwner() string {
 // A store's policy may leave out the abilities that its pages and actions don't need. Export and import are listed for a
 // resource that exports or imports, and the other optional abilities once the policy sets them.
 func (r *resource) listPolicy(list *abilityList) {
+	named := func(name string) string {
+		named := r.abilityName(name)
+		if named != "" {
+			list.policies = append(list.policies, policyName{named, r, r.policy.owner == ""})
+		}
+
+		return named
+	}
 	user := func(name string, set bool, check users.Check) {
 		if set {
-			list.add(users.NamedCheck(r.abilityName(name), check))
+			list.add(users.NamedCheck(named(name), check))
 		}
 	}
 	asked := func(name string, ability policyAbility) {
@@ -126,7 +134,7 @@ func (r *resource) listPolicy(list *abilityList) {
 	}
 	record := func(name string, ability policyAbility) {
 		if ability != nil {
-			list.add(users.NamedRecord(r.abilityName(name), nil))
+			list.add(users.NamedRecord(named(name), nil))
 		}
 	}
 	asked("view_any", r.policy.viewAny)

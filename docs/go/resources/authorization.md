@@ -95,6 +95,12 @@ The owner is an ASCII letter, then ASCII letters, digits and underscores, and th
 laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel: its ability "ProductPolicy", "viewCost" names nothing: the method isn't in snake case: declare an owner of an ASCII letter, then ASCII letters, digits and underscores, and a method in snake case, as ability.New("PostPolicy", "view_fee", ..)
 ```
 
+To share a policy across resources on purpose, give each resource's `halogen.Policy` the same `Owner`. Its abilities stay one name each, listed under each resource, so a role that holds `ProductPolicy::update` gets it on every one, and a resource's `Clone` shares its policy too. A name that a policy takes from its model is that policy's alone: the boot stops when another resource's policy, or an ability that `ability.New` declares, has it too, such as a plugin's resource over a `Tag` model beside your own, since one role grant would cover both. Set `Owner` on your own policy, which renames its abilities:
+
+```text
+laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel: its tags and labels resources' policies both go by TagPolicy, which the tags resource's takes from its model: give each policy an Owner of its own, or both the same Owner to share their grants
+```
+
 `AccessReport` prints each ability with the label of what it guards:
 
 ::include[../../../go/examples/shop/docs/resources/authorization/admin/access.go#resources/authorization/3]{meta='title="admin/access.go"'}

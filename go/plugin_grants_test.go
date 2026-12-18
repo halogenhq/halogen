@@ -1,6 +1,7 @@
 package halogen_test
 
 import (
+	"cmp"
 	"context"
 	"slices"
 	"strings"
@@ -180,5 +181,51 @@ func TestABootNeverCallsAPlainAbility(t *testing.T) {
 
 	if abilities := panel.Abilities(t.Context()); len(called) > 0 || len(abilities) != 4 {
 		t.Errorf("the boot called %v, and the panel lists %+v: the posts' policy alone", called, abilities)
+	}
+}
+
+// A grant of PostPolicy::create would answer both resources and the navigation item, each with a check of its own.
+func TestAPolicyNameThatAModelGivesIsOnePolicysAlone(t *testing.T) {
+	resource := func(slug string, policy halogen.Policy[post, user]) *halogen.Resource[post, user] {
+		return panels.NewResource[post]().Slug(slug).Policy(policy).
+			Table(func(p *post) *table.Table { return table.New(table.NewTextColumn(&p.Title)) })
+	}
+	create := ability.New("PostPolicy", "create", func(context.Context, *user) error { return nil })
+	message := boot(t, halogen.NewPanel("admin", everyone).Renderer(halogentest.NewFixtureRenderer()).
+		Resources(resource("posts", open[post]()), resource("drafts", open[post]())).
+		NavigationItems(navigation.NewItem("Write").URL("/admin/posts/create").VisibleFor(create)))
+
+	for _, want := range []string{
+		"its posts and drafts resources' policies both go by PostPolicy, which the posts resource's takes from its model: give each policy an Owner of its own, or both the same Owner to share their grants",
+		"its posts resource's policy goes by PostPolicy, which it takes from its model, and an ability that ability.New declares does too: give the policy an Owner",
+	} {
+		if !strings.Contains(message, want) {
+			t.Errorf("the boot error doesn't say %q:\n%s", want, message)
+		}
+	}
+}
+
+func TestOneOwnerSharesAPolicysNameOnPurpose(t *testing.T) {
+	shared := func(slug string) *halogen.Resource[post, user] {
+		policy := open[post]()
+		policy.Owner = "PostPolicy"
+
+		return panels.NewResource[post]().Slug(slug).Policy(policy).
+			Table(func(p *post) *table.Table { return table.New(table.NewTextColumn(&p.Title)) })
+	}
+	create := ability.New("PostPolicy", "create", func(context.Context, *user) error { return nil })
+	panel := halogen.NewPanel("admin", everyone).Renderer(halogentest.NewFixtureRenderer()).
+		Resources(shared("posts"), shared("drafts")).
+		NavigationItems(navigation.NewItem("Write").URL("/admin/posts/create").VisibleFor(create))
+	halogentest.AssertPanelBoots(t, panel)
+
+	var listed []string
+	for _, ability := range panel.Abilities(t.Context()) {
+		if ability.Name == "PostPolicy::create" {
+			listed = append(listed, cmp.Or(ability.Slug, "the panel"))
+		}
+	}
+	if want := []string{"the panel", "posts", "drafts"}; !slices.Equal(listed, want) {
+		t.Errorf("PostPolicy::create is listed for %v, want %v", listed, want)
 	}
 }
