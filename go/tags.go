@@ -133,7 +133,7 @@ func filterOf[M, U any](t *Tags[M], name string, all bool) *table.QuerySelectFil
 		Multiple().
 		SearchResultsFunc(t.Search).
 		OptionLabelsFunc(t.Labels).
-		QueryFunc(func(query *model.Builder[M], _ *U, values []string) *model.Builder[M] {
+		QueryFunc(func(_ context.Context, query *model.Builder[M], _ *U, values []string) *model.Builder[M] {
 			ids := idsOf(values)
 			pivots, morph, key := pivotsOf(), model.MorphName[M](), keyColumn[M]()
 			if !all {
