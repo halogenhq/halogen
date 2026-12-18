@@ -17,11 +17,12 @@ use std::fmt;
 use std::future::Future;
 use std::sync::Arc;
 
-use laravel::ai::{IntoProvider, ProviderTarget};
+use laravel::ai::IntoProvider;
 use laravel::auth::Ability;
 use laravel::rate_limit::Limit;
 use laravel::time::{ToSpan, ZonedDateTimeArithmetic};
 
+pub(crate) use self::providers::Provider;
 pub use self::settings::Settings;
 pub use self::store::{
     ConversationCursor, ConversationRow, ConversationStore, MessageRow, NewConversation, NewMessage,
@@ -61,10 +62,10 @@ pub struct Assistant<U> {
     pub(crate) max_steps: u32,
 }
 
-type BoxProviderWith<U> = Arc<dyn for<'a> Fn(&'a U) -> BoxFuture<'a, ProviderTarget> + Send + Sync>;
+type BoxProviderWith<U> = Arc<dyn for<'a> Fn(&'a U) -> BoxFuture<'a, Provider> + Send + Sync>;
 
 enum Source<U> {
-    Fixed(ProviderTarget),
+    Fixed(Provider),
     PerUser(BoxProviderWith<U>),
 }
 
@@ -111,7 +112,7 @@ impl<U> Clone for Source<U> {
 )]
 pub trait ProviderWith<'a, U: 'a>: Fn(&'a U) -> Self::Future {
     /// The provider that it gives.
-    type Provider: IntoProvider;
+    type Provider: IntoProvider + 'static;
     /// The callback's future.
     type Future: Future<Output = laravel::Result<Self::Provider>> + Send + 'a;
 }
@@ -120,7 +121,7 @@ impl<'a, U: 'a, F, Fut, P> ProviderWith<'a, U> for F
 where
     F: Fn(&'a U) -> Fut,
     Fut: Future<Output = laravel::Result<P>> + Send + 'a,
-    P: IntoProvider,
+    P: IntoProvider + 'static,
 {
     type Provider = P;
     type Future = Fut;
@@ -138,10 +139,10 @@ pub(crate) fn budget_day(zone: &str) -> laravel::Result<(laravel::time::Timestam
 
 /// The provider that answers in every panel's place, which the test kit's fake sets with `app.swap`.
 #[derive(Clone, Default)]
-pub(crate) struct Answering(pub(crate) Option<ProviderTarget>);
+pub(crate) struct Answering(pub(crate) Option<Provider>);
 
 impl Answering {
-    async fn provider() -> Option<ProviderTarget> {
+    async fn provider() -> Option<Provider> {
         laravel::resolve::<Self>()
             .await
             .ok()
@@ -308,8 +309,8 @@ impl<U: Send + Sync + 'static> Assistant<U> {
     /// assistant.provider(OpenAiCompatible::new("https://api.groq.com/openai/v1").api_key(key).default_model("openai/gpt-oss-120b"))
     /// ```
     #[must_use]
-    pub fn provider(mut self, provider: impl IntoProvider) -> Self {
-        self.provider = Some(Source::Fixed(provider.into_provider()));
+    pub fn provider(mut self, provider: impl IntoProvider + 'static) -> Self {
+        self.provider = Some(Source::Fixed(Provider::new(provider)));
         self
     }
 
@@ -325,24 +326,25 @@ impl<U: Send + Sync + 'static> Assistant<U> {
     {
         self.provider = Some(Source::PerUser(Arc::new(move |user| {
             let provider = provider(user);
-            Box::pin(async move { Ok(provider.await?.into_provider()) })
+            Box::pin(async move { Ok(Provider::new(provider.await?)) })
         })));
         self
     }
 
     /// The provider that answers `user`: [`provider_with`](Self::provider_with)'s, the one that
     /// [`provider`](Self::provider) sets, or the environment's, which may be none.
-    pub(crate) async fn provider_for(&self, user: &U) -> laravel::Result<Option<ProviderTarget>> {
+    pub(crate) async fn provider_for(&self, user: &U) -> laravel::Result<Option<Provider>> {
         if let Some(provider) = Answering::provider().await {
             return Ok(Some(provider));
         }
         match &self.provider {
             Some(Source::PerUser(provider)) => Ok(Some(provider(user).await?)),
             Some(Source::Fixed(provider)) => Ok(Some(provider.clone())),
-            None => laravel::config()
+            None => Ok(laravel::config()
                 .section::<Settings>()
                 .provider()
-                .map_err(laravel::Error::msg),
+                .map_err(laravel::Error::msg)?
+                .map(Provider::new)),
         }
     }
 

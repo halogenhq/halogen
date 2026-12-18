@@ -15,8 +15,8 @@ use tokio::sync::Notify;
 
 use super::{PassesMultiFactorChallenges, TestPanel};
 use crate::ai::Tool;
-use crate::assistant::Answering;
 use crate::assistant::transcript::Transcript;
+use crate::assistant::{Answering, Provider};
 use crate::resource::key_segment;
 use crate::schema::{
     ConversationPart, MessageChunk, MessageStatus, SharedContext, SharedForm, SharedList, SharedRecord,
@@ -36,7 +36,9 @@ pub trait FakesAssistant {
 impl FakesAssistant for Application {
     fn fake_assistant(&self) -> FakeAssistant {
         let script = Arc::new(Script::default());
-        self.swap(Answering(Some(custom_provider(Scripted(Arc::clone(&script))))));
+        self.swap(Answering(Some(Provider::new(custom_provider(Scripted(Arc::clone(
+            &script,
+        )))))));
         FakeAssistant {
             script: Arc::clone(&script),
             _strays: Arc::new(Strays(script)),

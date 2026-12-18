@@ -35,18 +35,6 @@ const KNOWN: &[(&str, &str)] = &[
         "openai-compatible/reused-index.json",
         "the SDK merges two calls that share an index (laravel/rust-framework#1304)",
     ),
-    (
-        "anthropic/key-hidden.json",
-        "the SDK's error quotes what the provider said, the key that it echoed included",
-    ),
-    (
-        "openai/key-hidden.json",
-        "the SDK's error quotes what the provider said, the key that it echoed included",
-    ),
-    (
-        "openai-compatible/key-hidden.json",
-        "the SDK's error quotes what the provider said, the key that it echoed included",
-    ),
 ];
 
 // A case of `conformance/assistant/providers`, which `case.schema.json` describes. The requests are the SDK's own, so
@@ -120,7 +108,7 @@ fn cases(wire: &str) -> Vec<(PathBuf, Case)> {
         .collect()
 }
 
-fn provider(wire: &str, settings: &Settings) -> ProviderTarget {
+fn provider(wire: &str, settings: &Settings) -> super::Provider {
     let key = settings.api_key.clone().unwrap_or_default();
     match wire {
         "anthropic" => {
@@ -131,7 +119,7 @@ fn provider(wire: &str, settings: &Settings) -> ProviderTarget {
             if let Some(model) = &settings.default_model {
                 anthropic = anthropic.default_model(model);
             }
-            anthropic.into()
+            super::Provider::new(anthropic)
         }
         "openai" => {
             let mut openai = OpenAi::with_api_key(key);
@@ -141,7 +129,7 @@ fn provider(wire: &str, settings: &Settings) -> ProviderTarget {
             if let Some(model) = &settings.default_model {
                 openai = openai.default_model(model);
             }
-            openai.into()
+            super::Provider::new(openai)
         }
         _ => {
             let url = settings
@@ -155,7 +143,7 @@ fn provider(wire: &str, settings: &Settings) -> ProviderTarget {
             if let Some(model) = &settings.default_model {
                 compatible = compatible.default_model(model);
             }
-            compatible.into()
+            super::Provider::new(compatible)
         }
     }
 }
@@ -295,6 +283,20 @@ fn the_adapter_holds_to_the_shared_limits() {
     let limits: Limits = serde_json::from_str(&text).expect("the limits are JSON");
     assert_eq!(super::ATTEMPTS, limits.attempts);
     assert_eq!(super::IDLE_MINUTES * 60, limits.idle_seconds);
+}
+
+#[test]
+fn an_error_that_quotes_a_key_shows_it_redacted_and_keeps_its_status() {
+    let key = "sk-conformance-echoed".to_owned();
+    let refused: laravel::Error =
+        laravel::ai::ProviderError::new("anthropic", Some(401), format!("invalid x-api-key: {key}"), false).into();
+    let shown = super::redacted(refused, std::slice::from_ref(&key));
+    assert_eq!(shown.to_string(), "invalid x-api-key: [redacted]");
+    assert!(!format!("{shown:?}").contains(&key));
+    assert_eq!(super::statuses(&shown), [401]);
+
+    let unrelated = super::redacted(laravel::Error::msg("overloaded"), &[key]);
+    assert_eq!(unrelated.to_string(), "overloaded");
 }
 
 #[test]

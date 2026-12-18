@@ -4,17 +4,21 @@
 #[cfg(test)]
 mod tests;
 
+use std::any::Any;
+use std::fmt;
 use std::future::Future;
 use std::time::Duration;
 
 use laravel::ai::{
-    self, AnonymousAgent, Event, Overloaded, PendingPrompt, ProviderOptions, ProviderTarget, RateLimited,
+    self, AnonymousAgent, Event, IntoProvider, Overloaded, PendingPrompt, ProviderOptions, ProviderTarget, RateLimited,
 };
+use laravel::config::ai::{Anthropic, OpenAi, OpenAiCompatible};
 use laravel::http::client;
 use laravel::stream::{StreamExt, try_stream};
 use laravel::task;
 use serde_json::{Map, Value, json};
 
+use super::Settings;
 use super::provider::{
     ContentPart, FinishReason, Message, ReplayBlock, Role, StepEvent, StepRequest, StepResponse, StepStream, ToolCall,
     ToolDefinition, Usage,
@@ -25,9 +29,103 @@ use super::provider::{
 const ATTEMPTS: u32 = 3;
 const IDLE_MINUTES: u64 = 5;
 
+/// The provider of a run, with the key that its errors never show where Halogen knows it: that of the SDK's settings
+/// that a host named in code, and the environment's.
+#[derive(Clone)]
+pub(crate) struct Provider {
+    target: ProviderTarget,
+    key: Option<String>,
+}
+
+impl Provider {
+    pub(crate) fn new<P: IntoProvider + 'static>(provider: P) -> Self {
+        let named = &provider as &dyn Any;
+        let key = named
+            .downcast_ref::<Anthropic>()
+            .and_then(|settings| settings.api_key.clone())
+            .or_else(|| {
+                named
+                    .downcast_ref::<OpenAi>()
+                    .and_then(|settings| settings.api_key.clone())
+            })
+            .or_else(|| {
+                named
+                    .downcast_ref::<OpenAiCompatible>()
+                    .and_then(|settings| settings.api_key.clone())
+            });
+        Self {
+            target: provider.into_provider(),
+            key,
+        }
+    }
+
+    // Each key that an error might quote: the provider's own, and those of the environment, which a target that the
+    // host built from them doesn't show.
+    fn keys(&self) -> Vec<String> {
+        let config = laravel::config();
+        let settings = config.section::<Settings>();
+        [
+            self.key.clone(),
+            settings.anthropic_api_key.clone(),
+            settings.openai_api_key.clone(),
+            settings.ollama_api_key.clone(),
+        ]
+        .into_iter()
+        .flatten()
+        .filter(|key| !key.trim().is_empty())
+        .collect()
+    }
+}
+
 /// Streams one step of `request` from `provider`. A refusal before the model's first event is asked again, twice at
-/// most, after a 429, a 5xx or a lost connection, and a stream that sends nothing for five minutes fails.
-pub(crate) async fn stream_step(provider: &ProviderTarget, request: &StepRequest) -> laravel::Result<StepStream> {
+/// most, after a 429, a 5xx or a lost connection, and a stream that sends nothing for five minutes fails. An error never
+/// shows a key that the provider echoed.
+pub(crate) async fn stream_step(provider: &Provider, request: &StepRequest) -> laravel::Result<StepStream> {
+    let keys = provider.keys();
+    let mut events = streamed(&provider.target, request)
+        .await
+        .map_err(|error| redacted(error, &keys))?;
+    Ok(Box::pin(try_stream! {
+        while let Some(event) = events.next().await {
+            yield event.map_err(|error| redacted(error, &keys))?;
+        }
+    }))
+}
+
+/// A provider's failure whose words quoted a key, with the key replaced.
+#[derive(Debug)]
+struct Redacted {
+    statuses: Vec<u16>,
+    message: String,
+}
+
+impl fmt::Display for Redacted {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.message)
+    }
+}
+
+impl std::error::Error for Redacted {}
+
+fn redacted(error: laravel::Error, keys: &[String]) -> laravel::Error {
+    let (shown, debug) = (error.to_string(), format!("{error:?}"));
+    if !keys
+        .iter()
+        .any(|key| shown.contains(key.as_str()) || debug.contains(key.as_str()))
+    {
+        return error;
+    }
+    let message = keys
+        .iter()
+        .fold(shown, |message, key| message.replace(key.as_str(), "[redacted]"));
+    Redacted {
+        statuses: statuses(&error),
+        message,
+    }
+    .into()
+}
+
+async fn streamed(provider: &ProviderTarget, request: &StepRequest) -> laravel::Result<StepStream> {
     let mut attempt = 1;
     loop {
         let mut events = Box::pin(prompt(provider, request).stream());
@@ -77,7 +175,9 @@ pub(crate) async fn stream_step(provider: &ProviderTarget, request: &StepRequest
 
 /// The HTTP statuses that `error`, a provider's refusal, may have had, as far as the SDK keeps them.
 pub(crate) fn statuses(error: &laravel::Error) -> Vec<u16> {
-    if error.is::<RateLimited>() {
+    if let Some(redacted) = error.downcast_ref::<Redacted>() {
+        redacted.statuses.clone()
+    } else if error.is::<RateLimited>() {
         vec![429]
     } else if error.is::<Overloaded>() {
         vec![503, 529]
