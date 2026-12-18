@@ -179,9 +179,10 @@ func TestTheRecordsPolicyDecidesWhoChangesItsMedia(t *testing.T) {
 	client := newApp(t, medialibrary.New[user]())
 	m := createWithPhotos(t, client, browser(client, &ada), "stage.png")
 
-	writer(browser(client, &cam)).PatchJSON(record(m), map[string]any{"title": "Rust meetup", "photos": []any{}}).AssertForbidden()
+	// The panel answers a refused write with the list and a toast that says why.
+	writer(browser(client, &cam)).PatchJSON(record(m), map[string]any{"title": "Rust meetup", "photos": []any{}}).AssertRedirect("/admin/meetups")
 	if found := media(t, client, m, "photos"); len(found) != 1 {
-		t.Errorf("the meetup has %d photos", len(found))
+		t.Errorf("the refused edit left the meetup %d photos", len(found))
 	}
 }
 

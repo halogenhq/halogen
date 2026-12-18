@@ -27,7 +27,8 @@ pub mod support;
 use support::{Meetup, MeetupResource, REFUSED, User, ada, cam, configure, create, kept, media, meetup, panel, upload};
 
 /// Uploads `names` for `field` of the create form, or of `meetup`'s edit form, in one session, with the response
-/// whose cookies the save takes.
+/// whose cookies the save takes: the first's, which starts the session. An upload only reads the session, so the later
+/// ones send no cookie.
 async fn uploads(
     app: &Application,
     field: &'static str,
@@ -39,7 +40,7 @@ async fn uploads(
     for name in names {
         let (response, token) = upload(app, field, meetup, name, session.as_ref()).await;
         items.push(json!({ "upload": token, "name": name }));
-        session = Some(response);
+        session.get_or_insert(response);
     }
     (session.expect("an upload"), items)
 }
@@ -242,8 +243,12 @@ async fn the_records_policy_decides_who_changes_its_media(app: Application) -> l
         .update_raw::<MeetupResource>(meetup.id, json!({ "title": "Rust meetup", "photos": [] }))
         .acting_as(&cam())
         .await
-        .assert_forbidden();
-    assert_eq!(media(&meetup, "photos").await?.len(), 1);
+        .assert_redirect();
+    assert_eq!(
+        media(&meetup, "photos").await?.len(),
+        1,
+        "the refused edit kept the photo"
+    );
     Ok(())
 }
 
