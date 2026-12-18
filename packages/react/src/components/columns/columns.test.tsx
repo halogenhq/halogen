@@ -246,6 +246,15 @@ describe('a date and time column in the panel’s zone', () => {
             shown('2026-03-04T09:30:00Z', 'Asia/Ho_Chi_Minh'),
         );
     });
+
+    it.each(['UTC', 'America/New_York'])('keeps a time of day’s clock in a %s browser, without its seconds', (zone) => {
+        process.env.TZ = zone;
+        expect(text({ format: 'time' }, '18:30:00')).toBe('6:30 PM');
+        cleanup();
+        expect(text({ format: 'time', timeStyle: 'medium' }, '18:30:00'), 'seconds at a longer style').toBe(
+            '6:30:00 PM',
+        );
+    });
 });
 
 describe('ImageColumnCell', () => {
@@ -289,8 +298,19 @@ describe('IconColumnCell', () => {
         const { container } = render(
             <IconColumnCell column={{ ...icons, size: 'lg', wrap: true }} value={['students']} record={{}} />,
         );
-        expect((await screen.findByRole('img', { name: 'students' })).classList).toContain('size-6');
+        expect(
+            (await screen.findByRole('img', { name: 'students' })).classList,
+            '20 px, as the contract says',
+        ).toContain('size-5');
         expect(container.querySelector('.flex-wrap')).not.toBeNull();
+        cleanup();
+        render(<IconColumnCell column={{ ...icons, size: 'md' }} value="students" record={{}} />);
+        expect((await screen.findByRole('img', { name: 'students' })).classList, 'md is 18 px').toContain('size-4.5');
+        cleanup();
+        render(<IconColumnCell column={icons} value="students" record={{}} />);
+        expect((await screen.findByRole('img', { name: 'students' })).classList, 'large by default').toContain(
+            'size-5',
+        );
     });
 
     it('draws false as a gray cross, and true as a success check, unless the column names their colors', () => {

@@ -1,15 +1,5 @@
 import { trim, trimEnd } from './whitespace';
-import type { DateFormat, DateStyle, NumberFormat } from './contract.gen';
-
-const units: [Intl.RelativeTimeFormatUnit, number][] = [
-    ['year', 365 * 24 * 60 * 60],
-    ['month', 30 * 24 * 60 * 60],
-    ['week', 7 * 24 * 60 * 60],
-    ['day', 24 * 60 * 60],
-    ['hour', 60 * 60],
-    ['minute', 60],
-    ['second', 1],
-];
+import type { NumberFormat } from './contract.gen';
 
 export function decimalParts(text: string) {
     const parts = /^([+-]?)(\d*)(?:\.(\d*))?$/.exec(text);
@@ -75,64 +65,6 @@ export function shifted(text: string, places: number): string {
     if (places === 0) return text;
     const digits = text.padStart(places + 1, '0');
     return digits.slice(0, -places) + '.' + digits.slice(-places);
-}
-
-// `machine` is for `<time dateTime>`, and `full` for its title.
-export type FormattedDate = { text: string; machine: string; full: string };
-
-// The locale and the time zone default to the browser's: pass `panel.formattingLocale` and `panel.timezone` to write a
-// moment as the panel's columns do.
-export type DateOptions = {
-    format: DateFormat;
-    locale?: string;
-    timeZone?: string;
-    now?: number;
-    dateStyle?: DateStyle;
-    timeStyle?: DateStyle;
-};
-
-// `value` is a timestamp, a calendar date such as `2026-03-04` or a wall time such as `2026-03-04T09:30:00`. Null when it
-// is none of them.
-export function formatDate(
-    value: string,
-    { format, locale, timeZone, now = Date.now(), dateStyle = 'medium', timeStyle = 'short' }: DateOptions,
-): FormattedDate | null {
-    // A calendar date and a wall time have no time zone: they show the day and the time they name, which they hold as
-    // UTC and show in UTC, whatever the browser's zone and the panel's.
-    const calendar = /^\d{4}-\d{2}-\d{2}$/.test(value);
-    const wall = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/.test(value);
-    const date = new Date(wall ? `${value}Z` : value);
-    if (Number.isNaN(date.getTime())) return null;
-    const zone = { timeZone: calendar || wall ? 'UTC' : timeZone };
-    const styles = {
-        date: { dateStyle },
-        dateTime: { dateStyle, timeStyle },
-        time: { timeStyle },
-    } satisfies Record<Exclude<DateFormat, 'since'>, Intl.DateTimeFormatOptions>;
-    const full = date.toLocaleString(locale, {
-        ...(calendar ? { dateStyle: 'medium' } : { dateStyle: 'medium', timeStyle: 'short' }),
-        ...zone,
-    });
-    const machine = calendar || wall ? value : date.toISOString();
-    if (format === 'since') return { text: since(wall ? inZone(date, timeZone) : date, now, locale), machine, full };
-    return { text: date.toLocaleString(locale, { ...styles[format], ...zone }), machine, full };
-}
-
-// The moment when the clocks of `timeZone`, or else the browser's, show the wall time that `wall` holds as UTC.
-function inZone(wall: Date, timeZone?: string): Date {
-    const name = new Intl.DateTimeFormat('en-US', { timeZone, timeZoneName: 'longOffset' })
-        .formatToParts(wall)
-        .find((part) => part.type === 'timeZoneName')?.value;
-    const [, sign, hours, minutes] = /^GMT([+-])(\d{2}):(\d{2})$/.exec(name ?? '') ?? [];
-    const offset = sign ? (sign === '+' ? 1 : -1) * (Number(hours) * 60 + Number(minutes)) : 0;
-    return new Date(wall.getTime() - offset * 60_000);
-}
-
-// In the largest unit that fits, such as "3 days ago" or "in 2 hours".
-function since(date: Date, now: number, locale?: string) {
-    const seconds = Math.round((date.getTime() - now) / 1000);
-    const [unit, size] = units.find(([, size]) => Math.abs(seconds) >= size) ?? units[units.length - 1];
-    return new Intl.RelativeTimeFormat(locale, { numeric: 'auto' }).format(Math.round(seconds / size), unit);
 }
 
 // Words are what the viewer's locale segments, so text without spaces between its words cuts too.

@@ -99,11 +99,17 @@ func Bind[S any](f *Formatter[S], shown reflect.Type, exempt bool, what string) 
 		problems = append(problems, zoneProblem(*format.Timezone, shown, exempt, what))
 	}
 	if !exempt {
-		if format.Format != "" && !isMoment(shown) {
+		// A time of day is text, HH:MM:SS, as a TimePicker writes it, which Time
+		// and TimeStyle show.
+		clock := isText(shown) && format.Format == schema.DateFormatTime
+		if format.Format != "" && !isMoment(shown) && !clock {
 			problems = append(problems, fmt.Errorf("%s, whose type is %s, shows a date, which only a time.Time or a date.Date column holds", what, shown))
 		}
-		if (format.DateStyle != "" || format.TimeStyle != "" || format.DateTooltip != "") && !isMoment(shown) {
+		if (format.DateStyle != "" || format.DateTooltip != "" || (format.TimeStyle != "" && !clock)) && !isMoment(shown) {
 			problems = append(problems, fmt.Errorf("%s's date styles and tooltips are a date's, which only a time.Time or a date.Date column holds", what))
+		}
+		if (format.Format == schema.DateFormatTime || format.TimeStyle != "") && bind.ValueType(shown) == reflect.TypeFor[date.Date]() {
+			problems = append(problems, fmt.Errorf("%s holds a date, which has no time of day that Time and TimeStyle show: show it with Date", what))
 		}
 		if (optional.Value(format.Bulleted) || optional.Value(format.ExpandableLimitedList)) && !bind.IsList(shown) {
 			problems = append(problems, fmt.Errorf("%s, whose type is %s, holds no list, which Bulleted and ExpandableLimitedList show", what, shown))
@@ -185,8 +191,10 @@ func (f *Formatter[S]) DateTime() S {
 	return f.self
 }
 
-// Time shows a timestamp's time without its date, as in "2:30 PM", in the
-// viewer's locale and the panel's time zone.
+// Time shows a time without its date, as in "2:30 PM", in the viewer's
+// locale: a timestamp's in the panel's time zone, and a time of day, as
+// "18:30:00", as it is. It leaves out the seconds, which TimeStyle with
+// schema.DateStyleMedium shows.
 func (f *Formatter[S]) Time() S {
 	f.format.Format = schema.DateFormatTime
 

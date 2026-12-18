@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { NumberFormat } from './contract.gen';
-import { formatDate, formatKilobytes, formatNumber, limitWords, splitList } from './format';
+import { formatKilobytes, formatNumber, limitWords, splitList } from './format';
 
 const number = (value: number, options: Intl.NumberFormatOptions) => new Intl.NumberFormat('en', options).format(value);
 
@@ -64,77 +64,6 @@ describe('formatNumber', () => {
         for (const value of ['', ' ', 'abc', null, undefined, true, [1], Number.NaN]) {
             expect(formatNumber(value, { locale: 'en' })).toBeNull();
         }
-    });
-});
-
-describe('formatDate', () => {
-    it('writes a date in the locale it is given, whatever the browser’s', () => {
-        const date = formatDate('2026-03-04', { format: 'date', locale: 'vi' });
-        expect(date?.text).toBe(new Date('2026-03-04').toLocaleString('vi', { dateStyle: 'medium', timeZone: 'UTC' }));
-        const now = Date.parse('2026-03-04T12:00:00Z');
-        expect(formatDate('2026-03-01T12:00:00Z', { format: 'since', locale: 'vi', now })?.text).toBe(
-            new Intl.RelativeTimeFormat('vi', { numeric: 'auto' }).format(-3, 'day'),
-        );
-    });
-
-    it('shows a calendar date as the day it names', () => {
-        const date = formatDate('2026-03-04', { format: 'date' });
-        expect(date?.machine).toBe('2026-03-04');
-        expect(date?.text).toBe(
-            new Date('2026-03-04').toLocaleString(undefined, { dateStyle: 'medium', timeZone: 'UTC' }),
-        );
-    });
-
-    it('shows how long ago a moment was', () => {
-        const now = Date.parse('2026-03-04T12:00:00Z');
-        expect(formatDate('2026-03-01T12:00:00Z', { format: 'since', now })?.text).toBe(
-            new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' }).format(-3, 'day'),
-        );
-    });
-
-    it('shows a moment in the time zone it is given, whatever the browser’s', () => {
-        const options = { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Ho_Chi_Minh' } as const;
-        const date = formatDate('2026-03-04T20:00:00Z', { format: 'dateTime', timeZone: 'Asia/Ho_Chi_Minh' });
-        expect(date?.text).toBe(new Date('2026-03-04T20:00:00Z').toLocaleString(undefined, options));
-        expect(date?.machine).toBe('2026-03-04T20:00:00.000Z');
-        const day = formatDate('2026-03-04', { format: 'date', timeZone: 'America/Los_Angeles' });
-        expect(day?.text, 'a calendar date keeps its day in any zone').toBe(
-            new Date('2026-03-04').toLocaleString(undefined, { dateStyle: 'medium', timeZone: 'UTC' }),
-        );
-    });
-
-    it('shows a wall time’s clock in any zone, and how long ago it was in the panel’s', () => {
-        const options = { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' } as const;
-        const wall = formatDate('2026-03-04T09:30:00', { format: 'dateTime', timeZone: 'Asia/Ho_Chi_Minh' });
-        expect(wall?.text).toBe(new Date('2026-03-04T09:30:00Z').toLocaleString(undefined, options));
-        expect(wall?.machine).toBe('2026-03-04T09:30:00');
-        const now = Date.parse('2026-03-04T04:30:00Z');
-        expect(formatDate('2026-03-04T09:30:00', { format: 'since', timeZone: 'Asia/Ho_Chi_Minh', now })?.text).toBe(
-            new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' }).format(-2, 'hour'),
-        );
-    });
-
-    it('writes the date and the time at the lengths it is given', () => {
-        const date = formatDate('2026-03-04T20:00:00Z', {
-            format: 'dateTime',
-            timeZone: 'UTC',
-            dateStyle: 'long',
-            timeStyle: 'medium',
-        });
-        expect(date?.text).toBe(
-            new Date('2026-03-04T20:00:00Z').toLocaleString(undefined, {
-                dateStyle: 'long',
-                timeStyle: 'medium',
-                timeZone: 'UTC',
-            }),
-        );
-        expect(formatDate('2026-03-04T20:00:00Z', { format: 'time', timeZone: 'UTC', timeStyle: 'full' })?.text).toBe(
-            new Date('2026-03-04T20:00:00Z').toLocaleString(undefined, { timeStyle: 'full', timeZone: 'UTC' }),
-        );
-    });
-
-    it('formats nothing that isn’t a date', () => {
-        expect(formatDate('soon', { format: 'dateTime' })).toBeNull();
     });
 });
 

@@ -12,7 +12,7 @@ prerequisites:
 filament: TextColumn
 ---
 
-Use [`TextColumn`](text-column.md) to show dates, amounts, lists and rich text in a format that suits each value.
+Use [`TextColumn`](text-column.md) to show dates, times, amounts, lists and rich text in a format that suits each value.
 
 ## Usage
 
@@ -22,7 +22,7 @@ Import `Table` and `TextColumn` from `halogen::table` and `Product` from `crate:
 
 **Binds to:** stored, related, aggregated or computed column values.
 
-**Compiles only on:** the value's type for each format. Dates need a temporal type, amounts a number, separators and rich content text. The list layouts need a list, or a [relationship column](relationship-columns.md#textcolumnrelationship), whose relation may relate several records. A nullable value keeps the options of its type. See the [rejected date example](text-column.md#usage).
+**Compiles only on:** the value's type for each format. The date setters need a `Timestamp`, `civil::Date` or `civil::DateTime`. `time` and `time_style` need a `Timestamp`, `civil::DateTime` or `civil::Time`, since a `civil::Date` has no time of day. Amounts need a number, and separators and rich content need text. The list layouts need a list, or a [relationship column](relationship-columns.md#textcolumnrelationship) whose relation may relate several records. A nullable value keeps the options of its type. See the [rejected date example](text-column.md#usage).
 
 ## Options
 
@@ -30,13 +30,13 @@ Import `Table` and `TextColumn` from `halogen::table` and `Product` from `crate:
 |---|---|---|---|
 | [Calendar date](#date) | `date` | None | Shows the calendar day. |
 | [Date and time](#date_time) | `date_time` | None | Shows the date and the clock time. |
-| [Clock time](#time) | `time` | None | Shows the time alone. |
+| [Clock time](#time) | `time` | None | Shows a timestamp's time, or a time of day. |
 | [Relative time](#since) | `since` | None | Shows the time elapsed or remaining. |
 | [Date detail](#date_style) | `date_style` | `DateStyle` | Chooses the date's level of detail. |
 | [Time detail](#time_style) | `time_style` | `DateStyle` | Chooses the clock's precision. |
 | [Calendar date tooltip](#date_tooltip) | `date_tooltip` | None | Shows the calendar date on hover. |
 | [Date and time tooltip](#date_time_tooltip) | `date_time_tooltip` | None | Shows the full timestamp on hover. |
-| [Clock time tooltip](#time_tooltip) | `time_tooltip` | None | Shows the time of day on hover. |
+| [Clock time tooltip](#time_tooltip) | `time_tooltip` | None | Shows the timestamp's time on hover. |
 | [Relative time tooltip](#since_tooltip) | `since_tooltip` | None | Shows the relative time on hover. |
 | [Time zone](#timezone) | `timezone` | IANA zone | Shows an instant in a chosen zone. |
 | [Decimal places](#numeric) | `numeric` | `u8` decimals | Sets the digits after the decimal separator. |
@@ -74,9 +74,13 @@ For the placement timestamp, `date_time()` shows the day and the time. A nullabl
 
 ### Clock time [#time]
 
-When the day shows in a [group heading](grouping.md#group-by-day), show the clock alone on each order. The locale decides the clock's notation.
+When the day shows in a [group heading](grouping.md#group-by-day), show the clock alone on each order. The locale decides the clock's notation, and the request's time zone decides a timestamp's time.
 
 ::include[../../../rust/examples/shop/docs/tables-columns/src/text_formatting.rs#tables/text-formatting/4]{meta='preview="A Placed at column with the times alone: 9:30 AM, 2:12 PM and 8:47 AM."'}
+
+`time` also shows a time of day: a `civil::Time` column, such as the `Order::deliver_after` that a [TimePicker](../forms/time-picker.md) fills. A time of day has no date and no time zone, so every viewer sees the time that the column holds, in their locale: `18:30:00` reads 6:30 PM in `en` and 18:30 in `vi`. Without `time`, the cell shows the stored `18:30:00`.
+
+A `civil::Date` has no time of day, so `time` doesn't compile on one. Show it with [`date`](#date).
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.time)
 
@@ -101,6 +105,8 @@ Import `DateStyle` from `halogen::table`, and choose `Short`, `Medium`, `Long` o
 `time_style` takes the same `DateStyle`. `Short`, the default, leaves out the seconds, and `Medium` adds them to the order's timestamp.
 
 ::include[../../../rust/examples/shop/docs/tables-columns/src/text_formatting.rs#tables/text-formatting/7]{meta='preview="A Placed at column with dates and times to the second, such as Nov 14, 2026, 9:30:00 AM."'}
+
+On a time of day, `Medium` writes `18:30:15` as 6:30:15 PM. `Long` and `Full` write the same, since a time of day has no time zone to name. `time_style` compiles on the columns that [`time`](#time) takes, so a `civil::Date` column refuses it.
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.time_style)
 
@@ -142,7 +148,7 @@ Give `timezone` an IANA zone to show the shipment times in one place for every u
 
 ::include[../../../rust/examples/shop/docs/tables-columns/src/text_formatting.rs#tables/text-formatting/12]{meta='preview="A Shipped at column with 10263’s shipping time in Berlin, Nov 15, 2026, 5:05 PM, and dashes for the orders not shipped."'}
 
-An unknown zone panics as the table is built. A calendar date and a wall time have no instant to shift, so they refuse `timezone` too.
+An unknown zone panics as the table is built. A calendar date and a wall time have no instant to shift, so they refuse `timezone` too, and a `civil::Time` column doesn't compile with it.
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.timezone)
 
