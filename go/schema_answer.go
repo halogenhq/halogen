@@ -237,6 +237,7 @@ type shownAdditions struct {
 	RecordActions  []schema.ActionItem `json:"recordActions,omitempty"`
 	ToolbarActions []schema.ActionItem `json:"toolbarActions,omitempty"`
 	Columns        []schema.Column     `json:"columns,omitempty"`
+	Filters        []schema.Filter     `json:"filters,omitempty"`
 }
 
 type accessView struct {
@@ -383,6 +384,7 @@ func (d declaration) build(answer *schemaAnswer) (schema.Resource, error) {
 		table.ToolbarActions = append(table.ToolbarActions, answer.Added.ToolbarActions...)
 	}
 	table.Columns = slices.Concat(table.Columns, answer.Added.Columns)
+	table.Filters = slices.Concat(table.Filters, answer.Added.Filters)
 	if table, err = answer.Table.Table(table); err != nil {
 		return schema.Resource{}, err
 	}
@@ -622,7 +624,7 @@ func (r *resource) schemaRevision() string {
 }
 
 func (r *resource) tableFor(ctx context.Context) (*userTable, error) {
-	return userTables(ctx, tableView{viewerOf(ctx, r.users), &r.list, r.keptOut(ctx)})
+	return userTables(ctx, tableView{viewerOf(ctx, r.users), r.listIn(ctx), r.keptOut(ctx)})
 }
 
 func (r *resource) fieldAccess(ctx context.Context) (bind.Access, error) {

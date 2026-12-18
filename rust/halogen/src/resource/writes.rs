@@ -59,6 +59,7 @@ pub(crate) fn linked_change<K: ToString>(
     let new = sorted_keys(after);
     (old != new).then(|| FieldChange {
         field: field.to_owned(),
+        label: None,
         old,
         new,
     })
