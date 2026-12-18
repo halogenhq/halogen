@@ -211,20 +211,26 @@ func TestAFieldWritesItsOwnTypeAndCreatesATagForWhomItLets(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	client.ActingAs(&ada).PostJSON("/admin/meetups", map[string]any{"title": "Rust Hanoi", "topics": []map[string]any{{"name": "Rust"}}}).AssertRedirect("/admin/meetups/1/edit")
+	client.ActingAs(&ada).WithoutRedirects().
+		PostJSON("/admin/meetups", map[string]any{"title": "Rust Hanoi", "topics": []map[string]any{{"name": "Rust"}}}).AssertFound()
+	saved, err := model.Query[meetup]().First(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
 	attached, err := spatie.From(ctx).Query(spatie.Selection{Type: new("topic")}).Get(ctx)
 	if err != nil || len(attached) != 1 || attached[0].Name.V["en"] != "Rust" {
 		t.Fatalf("the topics are %+v: %v", attached, err)
 	}
 
-	client.ActingAs(&bao).Get("/admin/meetups/1/edit").AssertOK().
+	url := "/admin/meetups/" + key(saved.ID)
+	client.ActingAs(&bao).Get(url+"/edit").AssertOK().
 		AssertProp("record.topics", []map[string]any{{"id": attached[0].ID, "name": "Rust"}})
 	// Bao chooses among the topics that exist, and no field attaches a tag of another type.
 	for _, topics := range [][]map[string]any{{{"name": "Go"}}, {{"id": role.ID, "name": "admin"}}} {
-		client.ActingAs(&bao).PatchJSON("/admin/meetups/1", map[string]any{"title": "Rust Hanoi", "topics": topics}).
+		client.ActingAs(&bao).PatchJSON(url, map[string]any{"title": "Rust Hanoi", "topics": topics}).
 			AssertInvalid("topics.0")
 	}
-	held, err := spatie.For(ctx, &meetup{ID: 1})
+	held, err := spatie.For(ctx, &saved)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -350,11 +356,11 @@ func TestEachPublicationKeepsItsOwnTopicsAndSharesTheLanguages(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	client.ActingAs(&ada).PostJSON("/admin/forge/meetups", map[string]any{
+	client.ActingAs(&ada).WithoutRedirects().PostJSON("/admin/forge/meetups", map[string]any{
 		"title":     "Rust Hanoi",
 		"topics":    []map[string]any{{"name": "Rust"}},
 		"languages": []map[string]any{{"name": "Vietnamese"}},
-	}).AssertRedirect("/admin/forge/meetups/1/edit")
+	}).AssertFound()
 	rust, err := spatie.From(ctx).Query(spatie.Selection{Type: new("topic:publication:" + key(forge.ID))}).Get(ctx)
 	if err != nil || len(rust) != 1 {
 		t.Fatalf("The Forge's topics are %+v: %v", rust, err)
