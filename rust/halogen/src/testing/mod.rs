@@ -80,6 +80,7 @@ mod fake_authenticator;
 #[cfg(any(test, feature = "testing"))]
 mod fake_identity_provider;
 mod field_path;
+mod fixture_notification;
 mod form_action;
 mod form_state;
 mod global_search;
@@ -135,6 +136,7 @@ pub use self::fake_authenticator::FakeAuthenticator;
 #[cfg(any(test, feature = "testing"))]
 pub use self::fake_identity_provider::FakeIdentityProvider;
 pub use self::field_path::{EntryName, FieldPath, IntoEntryName, IntoFieldPath};
+pub use self::fixture_notification::FixtureNotification;
 pub use self::form_action::TestFormAction;
 pub use self::form_state::{FormStateResponse, TestFormState};
 pub use self::global_search::{

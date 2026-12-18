@@ -146,7 +146,7 @@ A generic declaration has these limits:
 
 - Keep the policy's methods on a plain implementation, since `#[policy]` rejects generic implementations and generic abilities.
 - Leave out the `user` argument, since the declaration takes its user from its parameter.
-- Leave out `export` and `import`, which the macro rejects. A queue restores a job by its type, so a queued action of a generic resource answers `404`, and its other actions run in the request.
+- Leave out `export` and `import`, which the macro rejects. A queued action runs on the jobs of the application's notification store, as the application's own do.
 
 For the application's own records, define a trait that the application implements for its resource, and take that resource as a type parameter of the plugin. Redirects reads posts through `PostLinks` and stores their keys in `post_id`.
 
@@ -272,10 +272,10 @@ A package leaves `[patch]` out and builds on crates.io's releases alone. While t
 
 Test the crate with `halogen::testing`:
 
-- `assert_plugin_conforms::<U, R>(plugin)` boots the plugin in an `Admin` panel of its own on the renderer `R`, checks the schema versions and the modules' lists, and reads back each resource's and render hook's schema. Run it for each renderer that you support, with each value of the plugin that your README shows.
+- `assert_plugin_conforms::<U, R>(plugin)` boots the plugin in an `Admin` panel of its own on the renderer `R`, with the test kit's database notifications, `FixtureNotification`, which a queued action needs. It checks the schema versions and the modules' lists, and reads back each resource's and render hook's schema. Run it for each renderer that you support, with each value of the plugin that your README shows.
 - With the `contract-checks` feature, which the generated dev-dependencies turn on, it checks the props that each component receives once against `resources/js/halogen/<name>.schema.json` under `MANIFEST_DIR`. A mismatch names the owner, the component, the JSON pointer and the rule.
 - `assert_plugin_conforms_in::<P, R, _, _>(panel)` checks the plugin in a panel that the test builds, for another panel ID, tenants or a resource that the plugin requires.
-- `plugin_app(env!("CARGO_MANIFEST_DIR"), panel)` gives the feature tests an application of their own, which registers the plugin's service provider and migrates its tables on SQLite in memory. The generated test passes `DATABASE_URL` through `with_env` when it's set.
+- `plugin_app(env!("CARGO_MANIFEST_DIR"), panel)` gives the feature tests an application of their own, which registers the plugin's service provider and migrates its tables and those of the test kit's notifications on SQLite in memory. The generated test passes `DATABASE_URL` through `with_env` when it's set. A panel with a queued action shows `FixtureNotification`s, as [Test a plugin crate](../testing/extensions.md#test-a-plugin-crate) describes.
 
 Test a configured message too, since the default section leaves the banner's module unloaded. For props that `props_with` computes on each visit, `assert_render_hook_props` reloads them in a request and checks them against the component's schema.
 
@@ -308,7 +308,7 @@ Once the plugin is listed, the directory runs the same check each night on every
 
 ### Check a plugin that needs the application's types
 
-The check's application signs in a user of its own and has the plugin's tables, with no model or resource of a host. A plugin that asks nothing of the user beyond `PanelUser` is checked with `FixtureUser`. A plugin whose user trait asks more exports a user type that implements it, with every ability that the check opens:
+The check's application signs in a user of its own and has the plugin's tables and the test kit's notifications, with no model or resource of a host. A plugin that asks nothing of the user beyond `PanelUser` is checked with `FixtureUser`. A plugin whose user trait asks more exports a user type that implements it, with every ability that the check opens:
 
 ::include[../../../rust/examples/shop/docs/plugins/src/publish.rs#plugins/publish/directory-check]{meta='title="rust/src/lib.rs"'}
 
@@ -323,7 +323,7 @@ with:
 
 Run your conformance test over it too, as `assert_plugin_conforms::<CheckUser, React>(Announcements)`, so a change that breaks the check fails your own tests first.
 
-A plugin with a type parameter exports an alias that fills it with a resource of the crate's own, as Redirects would with `halogen_redirects::check::Checked[halogen_redirects::check::CheckUser]`. The check's database holds the plugin's tables alone, so that resource answers the plugin with fixed values. Give every setting a default, since the check sets none. The directory's guide has [an alias and its module](https://github.com/halogenhq/plugins/blob/main/CONTRIBUTING.md#check-a-plugin-that-needs-the-hosts-types).
+A plugin with a type parameter exports an alias that fills it with a resource of the crate's own, as Redirects would with `halogen_redirects::check::Checked[halogen_redirects::check::CheckUser]`. The check's database holds the plugin's tables and the test kit's notifications alone, so that resource answers the plugin with fixed values. Give every setting a default, since the check sets none. The directory's guide has [an alias and its module](https://github.com/halogenhq/plugins/blob/main/CONTRIBUTING.md#check-a-plugin-that-needs-the-hosts-types).
 
 ## Publish
 

@@ -134,7 +134,9 @@ export default function Show({
                 <RenderHook hook="pageHeaderWidgetsAfter" />
                 {form}
                 {isProfile && <UpdatePasswordForm />}
-                {multiFactorAuthentication && <MultiFactorAuthentication state={multiFactorAuthentication} />}
+                {multiFactorAuthentication && (
+                    <MultiFactorAuthentication state={multiFactorAuthentication} aside={isProfile} />
+                )}
                 {components.length < page.form.components.length && (
                     <Suspense fallback={null}>
                         <AiAccessContent />

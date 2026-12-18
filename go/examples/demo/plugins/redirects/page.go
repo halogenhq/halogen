@@ -10,27 +10,38 @@ import (
 	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen"
-	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/entries"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/schema"
 )
 
-// LinksOverview is what the Check a link page shows of the website's links.
+// LinksOverview is what the Check a link page shows of the website's links,
+// with the link that its form checks.
 type LinksOverview struct {
+	// Link is the link as the reader sent it.
+	Link string `json:"link"`
 	// PostLinks is where the website serves a post, as /posts/{slug}.
 	PostLinks string `json:"post_links"`
 	Kept      int    `json:"kept"`
 }
 
-// For the staff who answer a reader whose link no longer works, as the reader pasted it.
+// For the staff who answer a reader whose link no longer works: its form
+// takes the link as the reader pasted it, and Check says where it leads.
+// Checking changes nothing, so the activity log leaves it out.
 func checkLinkPage[U User]() *halogen.Page[LinksOverview, U] {
 	return halogen.NewPage[LinksOverview]("Check a link", ViewAny[U]).
 		AccessAbility("RedirectPolicy::view_any").
 		Slug("check-link").
 		NavigationIcon(schema.IconSearch).
+		SubmitLabel("Check").
+		WithoutActivityLog().
 		Form(func(o *LinksOverview) *form.Form {
 			return form.New(
+				form.NewTextInput(&o.Link).
+					Label("Link").
+					Required().
+					MaxLength(2048).
+					HelperText("Paste the link that the reader sent, such as https://theforge.example/posts/a-headline."),
 				entries.NewTextEntry(&o.PostLinks).Label("Post links"),
 				entries.NewTextEntry(&o.Kept).Label("Old links kept"),
 			)
@@ -43,47 +54,25 @@ func checkLinkPage[U User]() *halogen.Page[LinksOverview, U] {
 
 			return &LinksOverview{PostLinks: configOf(ctx).PostPath + "{slug}", Kept: kept}, nil
 		}).
-		HeaderActions(action.NewPageAction(CheckLink[U]{}))
-}
-
-// CheckLinkInput is the link that CheckLink checks.
-type CheckLinkInput struct {
-	Link string `json:"link"`
-}
-
-// CheckLink tells where a link of the website leads, whether the reader
-// pasted it whole, with its query string, or only its path.
-type CheckLink[U User] struct{}
-
-// Definition asks for the link as the reader sent it.
-func (CheckLink[U]) Definition(d *action.Definition[struct{}, CheckLinkInput]) *action.Definition[struct{}, CheckLinkInput] {
-	return d.Label("Check a link").
-		Icon(schema.IconSearch).
-		ModalDescription("Paste the link that the reader sent, such as https://theforge.example/posts/a-headline.").
-		ModalSubmitActionLabel("Check").
-		Schema(func(i *CheckLinkInput) []form.Component {
-			return []form.Component{form.NewTextInput(&i.Link).Label("Link").Required().MaxLength(2048)}
+		SubmitFunc(func(ctx context.Context, _ *U, checked LinksOverview) (*halogen.Notification, error) {
+			return whereItLeads(ctx, checked.Link)
 		})
 }
 
-// Authorize lets the users who read the links check one.
-func (CheckLink[U]) Authorize(ctx context.Context, user *U) error {
-	return ViewAny[U]()(ctx, user)
-}
-
-// Handle says where the link's path leads, or that the website serves it
-// as it is.
-func (CheckLink[U]) Handle(ctx context.Context, _ *U, input CheckLinkInput) (*action.Result, error) {
-	path := PathOf(input.Link)
+// whereItLeads says where the path of link leads, or that the website
+// serves it as it is, whether the reader pasted it whole, with its query
+// string, or only its path.
+func whereItLeads(ctx context.Context, link string) (*halogen.Notification, error) {
+	path := PathOf(link)
 	redirect, err := model.Query[Redirect]().WhereEq("from_path", path).First(ctx)
 	switch {
 	case db.IsNotFound(err):
-		return action.Notify(halogen.NewNotification(path + " has no redirect: the website serves it as it is.").Status(schema.StatusInfo)), nil
+		return halogen.NewNotification(path + " has no redirect: the website serves it as it is.").Status(schema.StatusInfo), nil
 	case err != nil:
 		return nil, err
 	}
 
-	return action.Notify(halogen.NewNotification(fmt.Sprintf("%s leads to %s, with a %d.", path, redirect.ToPath, redirect.Status.Code())).Status(schema.StatusSuccess)), nil
+	return halogen.NewNotification(fmt.Sprintf("%s leads to %s, with a %d.", path, redirect.ToPath, redirect.Status.Code())).Status(schema.StatusSuccess), nil
 }
 
 // PathOf returns the path of link, without its scheme and host, its query

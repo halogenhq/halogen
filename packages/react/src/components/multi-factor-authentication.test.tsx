@@ -60,6 +60,14 @@ describe('MultiFactorAuthentication', () => {
         expect(screen.getByText('Added 4 Mar 2026')).toBeTruthy();
         expect(screen.getAllByText('On')).toHaveLength(2);
         expect(screen.getByText('Off')).toBeTruthy();
+        // The panel's square status badges, and no filled button: the factors are choices of equal weight.
+        for (const state of [...screen.getAllByText('On'), screen.getByText('Off')]) {
+            expect(state.closest('[data-halogen-badge]')).not.toBeNull();
+        }
+        expect(screen.getAllByText('On')[0].closest('[data-halogen-color]')?.getAttribute('data-halogen-color')).toBe(
+            'success',
+        );
+        for (const button of screen.getAllByRole('button')) expect(button.className).not.toContain('color-primary');
     });
 
     it("is a section card as wide as the profile's others, named for the factors it groups", () => {

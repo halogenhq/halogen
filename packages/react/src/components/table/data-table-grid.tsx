@@ -326,7 +326,13 @@ export function DataTableGrid({
                 <caption tabIndex={-1} className="sr-only">
                     {heading ?? resource.navigationLabel}
                 </caption>
-                <TableHeader ref={head} data-halogen-table-header="" className="relative z-2 bg-card">
+                {/* Without rows, the empty state stands alone: a header of every column would only widen the table. */}
+                <TableHeader
+                    ref={head}
+                    data-halogen-table-header=""
+                    hidden={!loading && table.getRowModel().rows.length === 0}
+                    className="relative z-2 bg-card"
+                >
                     {grouped && (
                         <TableRow className="hover:bg-transparent">
                             {reordering && <ReorderHead rowSpan={2} />}

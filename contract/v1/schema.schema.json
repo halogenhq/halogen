@@ -5519,7 +5519,7 @@
                         },
                         "falseColor": {
                             "$ref": "#/$defs/Color",
-                            "description": "The color of `false`. It defaults to danger."
+                            "description": "The color of `false`. It defaults to gray."
                         },
                         "falseIcon": {
                             "$ref": "./icons.schema.json#/$defs/Icon",
@@ -5590,7 +5590,7 @@
                         },
                         "falseColor": {
                             "$ref": "#/$defs/Color",
-                            "description": "The color of `false`. It defaults to danger."
+                            "description": "The color of `false`. It defaults to gray."
                         },
                         "falseIcon": {
                             "$ref": "./icons.schema.json#/$defs/Icon",

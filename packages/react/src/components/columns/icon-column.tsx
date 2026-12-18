@@ -78,7 +78,7 @@ export function IconValue({
     const named = forValue(format.labels, value)?.label;
     if (format.boolean) {
         if (typeof value !== 'boolean') return <Placeholder text={placeholder} />;
-        const tone = own?.color ?? (value ? (format.trueColor ?? 'success') : (format.falseColor ?? 'danger'));
+        const tone = own?.color ?? (value ? (format.trueColor ?? 'success') : (format.falseColor ?? 'gray'));
         const name = own?.icon ?? (value ? format.trueIcon : format.falseIcon);
         const className = cn(size, colorClass(tone, 'text'));
         const label = named ?? t(value ? 'values.true' : 'values.false');

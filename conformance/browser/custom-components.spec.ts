@@ -134,7 +134,7 @@ test("the host's page, field, column, entry and theme", { tag: '@react' }, async
     await page.goto('/admin/forge/venues/create');
     await page.getByLabel('Name', { exact: true }).fill(venue);
     await page.getByLabel('Capacity', { exact: true }).fill('60');
-    await page.getByLabel('Address', { exact: true }).fill('12 Hang Bac');
+    await page.getByLabel('Street', { exact: true }).fill('12 Hang Bac');
     await page.getByLabel('City', { exact: true }).fill('Hanoi');
     await page.getByLabel('Country', { exact: true }).fill('VN');
     const latitude = page.getByRole('spinbutton', { name: 'Latitude' });

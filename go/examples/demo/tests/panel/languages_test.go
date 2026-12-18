@@ -33,7 +33,7 @@ func TestAStaffMembersLanguageWordsTheToasts(t *testing.T) {
 	tests.As(t, client, models.RoleEditor).
 		WithHeader("Referer", list).
 		PostJSON("/admin/forge/categories", section("Tin tức", "tin-tuc")).
-		AssertFlash("toasts.0.title", "Đã tạo category")
+		AssertFlash("toasts.0.title", "Đã tạo chuyên mục")
 
 	// Linh Tran, the admin, reads English, whatever the browser's language.
 	tests.As(t, client, models.RoleAdmin).

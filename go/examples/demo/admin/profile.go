@@ -36,12 +36,13 @@ func ProfilePage() *halogen.Page[Profile, models.User] {
 	return halogen.NewPage[Profile]("Profile", policies.ViewPanel).
 		Form(func(p *Profile) *form.Form {
 			return form.New(
-				form.NewSection("Account").Schema(
+				// Each section beside its heading, as the panel's own on this page.
+				form.NewSection("Account").Aside().Schema(
 					form.NewTextInput(&p.Name).Required().MaxLength(255),
 					form.NewTextInput(&p.Email).Email().Required().MaxLength(255),
 					form.NewTextInput(&p.CurrentPassword).Password().CurrentPassword().Hint("Needed to change your email address."),
 				),
-				form.NewSection("About you").Schema(
+				form.NewSection("About you").Aside().Schema(
 					// The staff form's portrait: a square that the editor crops
 					// round.
 					form.NewFileUpload(&p.Avatar).

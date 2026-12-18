@@ -30,11 +30,11 @@ async fn the_admins_see_the_last_mornings_and_run_the_checks(app: Application) -
         .assert_halogen();
     let checks = page.widget_data::<HealthChecks<User>>().await;
     let labels: Vec<_> = checks.stats.iter().map(|stat| stat.label.as_str()).collect();
-    assert_eq!(labels, ["Database", "Cache", "Disk space"]);
+    assert_eq!(labels, ["Database", "Cache", "Disk space used"]);
     page.equals("table.records.total", 3)
         .equals("table.records.data.0.status", "passed")
         .equals("table.records.data.1.status", "warning")
-        .equals("table.records.data.1.problems", "Disk space");
+        .equals("table.records.data.1.problems", "Disk space used");
 
     app.halogen()
         .tenant(&forge)

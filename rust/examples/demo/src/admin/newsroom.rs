@@ -1,7 +1,8 @@
 /// The staff panel's own words where its Vietnamese staff read them beside Halogen's messages: the
-/// desks of the sidebar with the links that the panel adds, the dashboard's filter, the details under
-/// the global search's results, the posts' shelves, the comments' titles, the line above the current
-/// title in the tenant menu and the queued tools' labels. Its English messages are the catalog's fallback.
+/// desks of the sidebar with the links that the panel adds, the names of the newsroom's records, the
+/// dashboard's filter, the details under the global search's results, the posts' shelves, tabs and
+/// search, the comments' tabs and titles, the calendar's title, the line above the current title in
+/// the tenant menu and the queued tools' labels. Its English messages are the catalog's fallback.
 #[derive(Clone, Copy, halogen::i18n::Catalog)]
 #[catalog(
     en = include_str!("../../resources/lang/newsroom/en.json"),
@@ -50,6 +51,82 @@ pub enum Newsroom {
     CommentTitle,
     #[key("publications.current")]
     CurrentPublication,
+    #[key("posts.model")]
+    PostsModel,
+    #[key("posts.plural")]
+    PostsPlural,
+    #[key("posts.navigation")]
+    PostsNavigation,
+    #[key("posts.tab_all")]
+    PostsTabAll,
+    #[key("posts.tab_needs_review")]
+    PostsTabNeedsReview,
+    #[key("posts.tab_scheduled")]
+    PostsTabScheduled,
+    #[key("posts.search")]
+    PostsSearch,
+    #[key("posts.sync_feed")]
+    PostsSyncFeed,
+    #[key("comments.model")]
+    CommentsModel,
+    #[key("comments.plural")]
+    CommentsPlural,
+    #[key("comments.navigation")]
+    CommentsNavigation,
+    #[key("comments.tab_pending")]
+    CommentsTabPending,
+    #[key("comments.tab_approved")]
+    CommentsTabApproved,
+    #[key("comments.tab_spam")]
+    CommentsTabSpam,
+    #[key("categories.model")]
+    CategoriesModel,
+    #[key("categories.plural")]
+    CategoriesPlural,
+    #[key("categories.navigation")]
+    CategoriesNavigation,
+    #[key("media.model")]
+    MediaModel,
+    #[key("media.plural")]
+    MediaPlural,
+    #[key("media.navigation")]
+    MediaNavigation,
+    #[key("meetups.model")]
+    MeetupsModel,
+    #[key("meetups.plural")]
+    MeetupsPlural,
+    #[key("meetups.navigation")]
+    MeetupsNavigation,
+    #[key("venues.model")]
+    VenuesModel,
+    #[key("venues.plural")]
+    VenuesPlural,
+    #[key("venues.navigation")]
+    VenuesNavigation,
+    #[key("subscribers.model")]
+    SubscribersModel,
+    #[key("subscribers.plural")]
+    SubscribersPlural,
+    #[key("subscribers.navigation")]
+    SubscribersNavigation,
+    #[key("issues.model")]
+    IssuesModel,
+    #[key("issues.plural")]
+    IssuesPlural,
+    #[key("issues.navigation")]
+    IssuesNavigation,
+    #[key("staff.model")]
+    StaffModel,
+    #[key("staff.plural")]
+    StaffPlural,
+    #[key("staff.navigation")]
+    StaffNavigation,
+    #[key("dashboard.section")]
+    DashboardSection,
+    #[key("dashboard.every_section")]
+    DashboardEverySection,
+    #[key("calendar.title")]
+    CalendarTitle,
     #[key("settings.rebuild_search_index")]
     RebuildSearchIndex,
     #[key("subscribers.remind_pending_readers")]
