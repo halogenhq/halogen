@@ -1,5 +1,6 @@
 use halogen::action::{
-    ActionGroup, Actions, BulkActions, ClientAction, DeleteAction, DeleteBulkAction, EditAction, ReplicateAction,
+    ActionGroup, Actions, Attribute, BulkActions, ClientAction, DeleteAction, DeleteBulkAction, EditAction,
+    ReplicateAction,
 };
 use halogen::custom::CustomField;
 use halogen::entries::{IconEntry, Infolist, RepeatableEntry, TableColumn, TextEntry};
@@ -541,8 +542,10 @@ impl halogen::ResourceHooks for MeetupResource {
                 .add_with::<ReplicateAction>(|definition| {
                     definition
                         .label("Duplicate as next month's meetup")
-                        .modal_description("The copy starts a month later, without this meetup's slides and agenda.")
-                        .excluded_attributes((Meetup::slides, Meetup::slide_names))
+                        .modal_description(
+                            "The copy starts a month later, without this meetup's slides, photos and agenda.",
+                        )
+                        .excluded_attributes((Meetup::slides, Meetup::slide_names, Attribute::related_value("photos")))
                         .mutate_record_data_with(|data, meetup: &Meetup| {
                             let next_month = |at: Timestamp| at.plus(1.month());
                             data.insert(Meetup::starts_at, next_month(meetup.starts_at));

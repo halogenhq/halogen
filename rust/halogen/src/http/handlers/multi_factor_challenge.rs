@@ -6,11 +6,12 @@ use laravel::inertia::{self, props};
 use laravel::prelude::*;
 use laravel::rate_limit::TooManyAttempts;
 use laravel::session::Session;
-use laravel::validation::InvalidInput;
+use laravel::validation::{InvalidInput, Rule, Rules};
 
 use crate::auth::multi_factor_authentication::{self as mfa, PendingChallenge, PendingState};
 use crate::auth::{Challenge, ChallengeInput, MultiFactorAuthentication, Prepared, attempt_challenge, confirmation};
 use crate::events::{LoggedIn, dispatch_security};
+use crate::form::Wording;
 use crate::http::handlers::dashboard;
 use crate::http::middleware::panel_access;
 use crate::panel::AnyPanel;
@@ -35,10 +36,16 @@ pub(crate) struct ChallengeAnswer {
 }
 
 #[laravel::input]
-#[validate(anyone)]
+#[validate(anyone, rules = Self::rules)]
 pub(crate) struct ResendCode {
-    #[validate(required)]
     provider: String,
+}
+
+impl ResendCode {
+    async fn rules(&self, _: &Request, rules: Rules) -> laravel::Result<Rules> {
+        let words = Wording::current().await;
+        Ok(rules.field("provider", [words.rule("validation.required", Rule::required())]))
+    }
 }
 
 enum Challenged<U> {

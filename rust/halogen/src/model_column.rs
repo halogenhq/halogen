@@ -130,6 +130,9 @@ pub trait HasExistsRule<M> {
 
     /// The column's `exists` rule.
     fn exists_rule(self) -> Self::Exists;
+
+    /// `rule`, which reports `message` when no matching row exists.
+    fn exists_message(rule: Self::Exists, message: String) -> Self::Exists;
 }
 
 impl<M: Model, T> HasExistsRule<M> for Column<M, T>
@@ -140,6 +143,10 @@ where
 
     fn exists_rule(self) -> Exists {
         Rule::exists(self)
+    }
+
+    fn exists_message(rule: Exists, message: String) -> Exists {
+        rule.message(message)
     }
 }
 
@@ -1055,6 +1062,14 @@ pub(crate) mod fixtures {
 
     pub struct Column<T, M = Post>(&'static str, PhantomData<fn() -> (T, M)>);
 
+    impl<T, M> Clone for Column<T, M> {
+        fn clone(&self) -> Self {
+            *self
+        }
+    }
+
+    impl<T, M> Copy for Column<T, M> {}
+
     impl<T, M> ModelColumn<M> for Column<T, M> {
         type Value = T;
 
@@ -1073,6 +1088,10 @@ pub(crate) mod fixtures {
 
         fn exists_rule(self) -> Self::Exists {
             laravel::validation::Rule::one_of(["1", "2"])
+        }
+
+        fn exists_message(rule: Self::Exists, message: String) -> Self::Exists {
+            rule.message(message)
         }
     }
 

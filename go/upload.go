@@ -181,7 +181,7 @@ func (p *panel) upload(r *web.Request) *web.Response {
 	var form uploadBody
 	fileRules, _ := field.UploadRules()
 	rules := append([]validation.Rule{rule.Required, rule.File}, fileRules.Validation()...)
-	if err := r.ValidateInto(&form, validate.Field{Ptr: &form.File, Rules: rules, Label: field.AttributeIn(r)}); err != nil {
+	if err := r.ValidateInto(&form, validate.Field{Ptr: &form.File, Rules: validate.WithMessages(rules, nil), Label: field.AttributeIn(r)}); err != nil {
 		return web.Fail(err)
 	}
 	binding := authorized.target.Binding(authorized.sent.Field)
