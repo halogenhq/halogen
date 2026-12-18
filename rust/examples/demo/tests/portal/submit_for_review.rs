@@ -76,7 +76,7 @@ async fn a_contributor_sends_their_draft_from_its_edit_page_in_the_portal(app: A
         .follow_redirects()
         .await
         .assert_halogen()
-        .flash("toasts.0.title", "Sent for review.")
+        .flash("toasts.0.title", "Đã gửi duyệt.")
         .flash("toasts.0.body", "Rust on the ESP32")
         .flash("toasts.0.status", "success");
     assert_eq!(Post::find_or_fail(draft.id).await?.stage, Stage::InReview);

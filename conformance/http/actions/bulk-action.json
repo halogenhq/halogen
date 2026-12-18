@@ -27,7 +27,7 @@
                 "status": 200,
                 "component": "Halogen/Resources/Index",
                 "flash": {
-                    "toasts": [{ "status": "warning", "title": "Publish selected: đã xong 1, bỏ qua 2.", "body": "Đã bỏ qua Rust 1.92 in practice. Đã bỏ qua Laravel for Rust in practice: not ready." }]
+                    "toasts": [{ "status": "warning", "title": "Xuất bản bài đã chọn: đã xong 1, bỏ qua 2.", "body": "Đã bỏ qua Rust 1.92 in practice. Đã bỏ qua Laravel for Rust in practice: chưa sẵn sàng." }]
                 },
                 "props": { "$etc": true }
             }

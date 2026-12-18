@@ -276,10 +276,10 @@ func TestTheAssistantSuggestsTheQuestionsThatTheUsersRoleMayRun(t *testing.T) {
 		}
 		return suggestions
 	}
-	if suggestions := offered(editor); !slices.Contains(suggestions, "Publish the ready ones") {
+	if suggestions := offered(editor); !slices.Contains(suggestions, "Xuất bản các bài đã sẵn sàng") {
 		t.Errorf("the editor is offered %q", suggestions)
 	}
-	if suggestions := offered(moderator); !slices.Contains(suggestions, "Approve the pending comments that aren't spam") || slices.Contains(suggestions, "Publish the ready ones") {
+	if suggestions := offered(moderator); !slices.Contains(suggestions, "Duyệt các bình luận đang chờ không phải thư rác") || slices.Contains(suggestions, "Xuất bản các bài đã sẵn sàng") {
 		t.Errorf("the moderator is offered %q", suggestions)
 	}
 	if suggestions := offered(viewer); len(suggestions) > 0 {

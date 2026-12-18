@@ -15,7 +15,7 @@ type OrdersToShip struct{}
 
 //#region widgets/write-a-widget/3
 
-func (OrdersToShip) Heading(c *widgets.Context[models.User, struct{}]) string {
+func (OrdersToShip) Heading(_ context.Context, c *widgets.Context[models.User, struct{}]) string {
 	return "To ship, " + c.User().Name
 }
 

@@ -45,7 +45,7 @@ func TestTheChartCountsThePostsTheListShows(t *testing.T) {
 	ctx := client.Context()
 	editor, author := tests.As(t, client, models.RoleEditor), tests.As(t, client, models.RoleAuthor)
 	index := editor.Get("/admin/forge/posts").AssertOK().
-		AssertProp("headerWidgets.0.heading", "Published per week").
+		AssertProp("headerWidgets.0.heading", "Bài xuất bản mỗi tuần").
 		AssertProp("headerWidgets.0.whenVisible", true).
 		AssertProp("footerWidgets", []any{}).
 		AssertPropMissing("widget:posts-per-week")
@@ -67,7 +67,7 @@ func TestTheChartCountsThePostsTheListShows(t *testing.T) {
 	if got := published(after) - published(before); got != 2 {
 		t.Errorf("the chart counts %v more posts, not 2", got)
 	}
-	if last := after.Datasets[len(after.Datasets)-1]; last.Label != "No section" {
+	if last := after.Datasets[len(after.Datasets)-1]; last.Label != "Không có chuyên mục" {
 		t.Errorf("the unfiled posts show as %s", last.Label)
 	}
 	// The "My posts" toggle narrows the chart as it narrows the list.

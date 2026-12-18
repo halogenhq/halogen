@@ -36,7 +36,7 @@ A generator writes into a panel's package and names a model by its type in the `
 
 ## Installation [#halogeninstall]
 
-`halogen:install` writes the admin panel in `admin/panel.go` and its boot test in `admin/panel_test.go`, each once. `--renderer`, which the command requires, names the import path of the renderer's package, whose `New` the panel draws with, and `--dir` names another package directory, which is also the panel's ID and path. The test's `TestThePanelBoots` runs `halogentest.AssertPanelBoots`. The command prints the line that lists the panel in `bootstrap/app.go`. Run `go mod tidy` after it, which adds the modules that the generated tests import.
+`halogen:install` writes the admin panel in `admin/panel.go` and its boot test in `admin/panel_test.go`, each once. On the first install, `--renderer` names the import path of the renderer's package, whose `New` the panel draws with, and `--dir` names another package directory, which is also the panel's ID and path. The test's `TestThePanelBoots` runs `halogentest.AssertPanelBoots`. The command prints the line that lists the panel in `bootstrap/app.go`. Run `go mod tidy` after it, which adds the modules that the generated tests import.
 
 ```shell
 laravel halogen:install --renderer halogenhq.dev/halogen/react
@@ -44,7 +44,7 @@ laravel halogen:install --renderer halogenhq.dev/halogen/react
 
 The panel's access rule admits signed-in users in the `local` and `testing` environments only. Replace it with your own rule before you deploy.
 
-Each storage flag writes the store's value in the panel's package and its table's migration, and gives the panel the store, or prints the setter when the panel exists. It prints the line that adds the migration to `All` in `database/migrations/migrations.go`.
+Each storage flag writes the store's value in the panel's package and its table's migration, and gives the panel the store, or prints the setter when the panel exists. It prints the line that adds the migration to `All` in `database/migrations/migrations.go`. Once the panel exists, a flag runs without `--renderer`, as `laravel halogen:install --imports`, and adds only what it writes.
 
 | Flag | Also writes |
 |---|---|
@@ -55,6 +55,7 @@ Each storage flag writes the store's value in the panel's package and its table'
 | `--collaboration` | The drafts of the [collaborative fields](../realtime/collaborative-editing.md) |
 | `--imports` | The migration of the `imported_rows` table of the [imports](../resources/imports.md), and the line that adds the workflow tables with `workflow.CreateTables` |
 | `--ai` | The users' [personal access tokens](../integrations/access.md) and the [OAuth server](../integrations/oauth.md), with the MCP server that AI clients reach through them |
+| `--assistant` | The [assistant](../integrations/assistant.md)'s conversations and saved [screens](../integrations/screens.md), with the setter that turns the assistant on |
 | `--agents` | The [agent skill](../getting-started/coding-agents.md#install-the-skill) in `.agents/skills/halogen`, and prints the command that starts the development server |
 
 ## User creation [#makehalogen-user]
@@ -299,7 +300,7 @@ Only a build with the `halogen_dev_mcp` tag has the command. The server lists no
 
 ## Retention cleanup [#halogenprune]
 
-`halogen:prune` deletes each listed panel's expired files and stored rows at once. An error stops the command, which names the panel and exits with `1`. One prune runs at a time on the servers that share a cache store: another prints that the command is already running and exits with `0`.
+`halogen:prune` deletes each listed panel's expired files and stored rows at once. A part that fails is reported with its panel's ID, the rest of every panel's cleanup still runs, and the command exits with `1`. While the record of an import's rows can't be deleted, the panel's export and import files stay, since the files are how the panel knows its imports. One prune runs at a time on the servers that share a cache store: another prints that the command is already running and exits with `0`.
 
 ```shell
 laravel halogen:prune

@@ -4,6 +4,8 @@ import (
 	"time"
 
 	"go.laravel.com/model"
+
+	"halogenhq.dev/halogen/i18n"
 )
 
 // CommentStatus is where a comment is in the moderation queue.
@@ -18,16 +20,10 @@ const (
 	CommentStatusSpam     CommentStatus = "spam"
 )
 
-// Label names the moderation status in the queue.
-func (s CommentStatus) Label() string {
-	switch s {
-	case CommentStatusApproved:
-		return "Approved"
-	case CommentStatusSpam:
-		return "Spam"
-	default:
-		return "Pending"
-	}
+// Label names the moderation status in the queue, in the reader's
+// language.
+func (s CommentStatus) Label() i18n.Label {
+	return Records.Label("comments.statuses." + string(s))
 }
 
 // Comment is a reader's comment on a post, written on the website and
