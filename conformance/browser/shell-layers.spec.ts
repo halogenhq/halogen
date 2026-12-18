@@ -64,7 +64,10 @@ test('the focus stays clear of the sticky layers', async ({ page }) => {
     await page.getByRole('button', { name: 'Save changes' }).focus();
     await walk(page, 40, 'Shift+Tab');
 
+    // The section links show while the post form's sections stack, in a form narrower than its row's 48rem.
+    await page.setViewportSize({ width: 760, height: 900 });
     const links = page.getByRole('navigation', { name: 'Contents' });
+    await links.waitFor();
     // The Tags input, a toolbar of its chips, comes first in the form.
     const toolbar = page.getByRole('toolbar', { name: 'Formatting of Content' });
     await toolbar.scrollIntoViewIfNeeded();
