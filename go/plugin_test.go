@@ -257,8 +257,8 @@ func TestTheListAndTheViewPageFallBackToTheModelsOwnLocaleThroughTheAccessor(t *
 	held := newMeetup(t, client.Context(), map[string]any{"vi": "Gặp mặt Rust"}, "Hanoi")
 
 	client.ActingAs(&ada).Get("/admin/meetups?locale=en").AssertOK().
-		AssertProp("table.records.data.0.title", "Gặp mặt Rust (Hanoi)").
-		AssertProp("table.records.data.0.$locales", map[string]any{"title": "vi"})
+		AssertProp("records.data.0.title", "Gặp mặt Rust (Hanoi)").
+		AssertProp("records.data.0.$locales", map[string]any{"title": "vi"})
 	client.ActingAs(&ada).Get("/admin/meetups/"+strconv.FormatInt(held.ID, 10)+"?locale=en").AssertOK().
 		AssertProp("record.title", "Gặp mặt Rust (Hanoi)")
 }
@@ -268,8 +268,8 @@ func TestTheEditFormShowsWhatTheColumnStores(t *testing.T) {
 	held := newMeetup(t, client.Context(), map[string]any{"en": "Rust meetup"}, "Berlin")
 
 	client.ActingAs(&ada).Get("/admin/meetups?locale=vi").AssertOK().
-		AssertProp("table.records.data.0.title", "Rust meetup (Berlin)").
-		AssertProp("table.records.data.0.$locales", map[string]any{"title": "en"})
+		AssertProp("records.data.0.title", "Rust meetup (Berlin)").
+		AssertProp("records.data.0.$locales", map[string]any{"title": "en"})
 	client.ActingAs(&ada).Get("/admin/meetups/"+strconv.FormatInt(held.ID, 10)+"/edit").AssertOK().
 		AssertProp("record.title", map[string]any{"en": "Rust meetup"})
 }
