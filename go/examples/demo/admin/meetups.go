@@ -268,6 +268,9 @@ func meetupInfolist(m *models.Meetup) *entries.Infolist {
 // filters by topic.
 func meetupTable(m *models.Meetup) *table.Table {
 	return table.New(
+		// The night's first photos beside its title, as the event page leads
+		// with them.
+		medialibrary.NewMediaThumbnailsColumn("thumbnails", thumbnails()).Label("Photos").Toggleable(),
 		table.NewTextColumn(&m.Title).Sortable().Searchable(),
 		table.NewTextColumn(&m.Kind).
 			Badge().
@@ -339,7 +342,6 @@ func meetupTable(m *models.Meetup) *table.Table {
 			Size(schema.IconSizeSM).
 			ToggleableHiddenByDefault(),
 		topics().Column("topic_names").Label("Topics").Toggleable(),
-		medialibrary.NewMediaThumbnailsColumn("thumbnails", thumbnails()).Label("Photos").Toggleable(),
 		table.NewTextColumn(&m.Hashtags).Bulleted().LimitList(2).ExpandableLimitedList().ToggleableHiddenByDefault(),
 		table.NewTextColumn(&m.Keywords).Separator(",").Badge().ToggleableHiddenByDefault(),
 	).Filters(

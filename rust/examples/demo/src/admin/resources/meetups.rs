@@ -393,6 +393,10 @@ impl halogen::ResourceHooks for MeetupResource {
     fn table(table: Table<Meetup>) -> Table<Meetup> {
         table
             .columns((
+                // The night's first photos beside its title, as the event page leads with them.
+                MediaThumbnails::column("thumbnails", thumbnails())
+                    .label("Photos")
+                    .toggleable(),
                 TextColumn::new(Meetup::title).sortable().searchable(),
                 TextColumn::new(Meetup::kind)
                     .badge()
@@ -465,9 +469,6 @@ impl halogen::ResourceHooks for MeetupResource {
                     .size(IconSize::Small)
                     .toggleable_hidden_by_default(),
                 topics().column("topic_names").label("Topics").toggleable(),
-                MediaThumbnails::column("thumbnails", thumbnails())
-                    .label("Photos")
-                    .toggleable(),
                 TextColumn::new(Meetup::hashtags)
                     .bulleted()
                     .limit_list(2)
