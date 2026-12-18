@@ -54,9 +54,9 @@ export function DashboardFilterTrigger(props: Props) {
         <div className="flex min-w-0 flex-col gap-2">
             <Popover presentation={phone ? 'sheet' : 'popover'} open={open} onOpenChange={setOpen}>
                 <PopoverTrigger render={<FilterButton count={active} className="self-start" />} />
-                <PopoverContent align="start" className="responsive-dialog w-80">
+                <PopoverContent align="start" className="responsive-dialog w-80 max-w-(--available-width) p-4">
                     <div className="flex items-center justify-between gap-2">
-                        <PopoverTitle>{t('table.filters.label')}</PopoverTitle>
+                        <PopoverTitle className="text-section-title">{t('table.filters.label')}</PopoverTitle>
                         {active > 0 && (
                             <Button
                                 variant="ghost"

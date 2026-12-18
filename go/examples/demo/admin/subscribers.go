@@ -358,13 +358,13 @@ func (UnsubscribeSelected) Handle(ctx context.Context, subscriber *models.Subscr
 
 // In the order of the double opt-in.
 var subscriberStatuses = []form.SelectOption{
-	form.Option(string(models.SubscriberStatusPending), "Pending"),
-	form.Option(string(models.SubscriberStatusSubscribed), "Subscribed"),
-	form.Option(string(models.SubscriberStatusUnsubscribed), "Unsubscribed"),
-	form.Option(string(models.SubscriberStatusBounced), "Bounced"),
+	form.Option(string(models.SubscriberStatusPending), models.Records.Label("subscribers.statuses.pending")),
+	form.Option(string(models.SubscriberStatusSubscribed), models.Records.Label("subscribers.statuses.subscribed")),
+	form.Option(string(models.SubscriberStatusUnsubscribed), models.Records.Label("subscribers.statuses.unsubscribed")),
+	form.Option(string(models.SubscriberStatusBounced), models.Records.Label("subscribers.statuses.bounced")),
 }
 
-var locales = []form.SelectOption{form.Option("en", "English"), form.Option("vi", "Vietnamese")}
+var locales = []form.SelectOption{languageOption("en"), languageOption("vi")}
 
 func editions() []form.SelectOption {
 	options := make([]form.SelectOption, len(models.Editions))

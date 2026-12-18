@@ -356,6 +356,7 @@
     "errors.method_not_allowed": "Phương thức không được phép",
     "errors.content_too_large": "Nội dung quá lớn",
     "errors.error": "Lỗi",
+    "errors.load_failed": "Trang này không tải được",
     "errors.expired": "Trang đã hết hạn nên chưa có gì được lưu. Hãy thử lại.",
     "errors.session_ended": "Phiên đăng nhập của bạn đã kết thúc",
     "errors.descriptions.forbidden": "Bạn không có quyền truy cập trang này. Hãy hỏi quản trị viên nếu bạn cần.",
@@ -376,6 +377,7 @@
     "errors.actions.back": "Quay lại",
     "errors.actions.go_to": "Về :label",
     "errors.actions.login": "Đăng nhập",
+    "errors.actions.reload": "Tải lại",
 
     "actions.cancel": "Hủy",
     "actions.clear": "Bỏ chọn",
@@ -1012,6 +1014,8 @@
     "widgets.filters.label": "Bộ lọc",
     "widgets.show": "Hiện :headings",
     "widgets.show_unnamed": "Hiện phần tóm tắt",
+    "widgets.hide": "Ẩn :headings",
+    "widgets.hide_unnamed": "Ẩn phần tóm tắt",
     "widgets.filters.apply": "Áp dụng",
     "widgets.filters.reset": "Đặt lại",
 

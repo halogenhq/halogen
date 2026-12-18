@@ -10,7 +10,9 @@ use laravel::auth::Authenticated;
 use laravel::http::{IntoResponse, Response, header};
 use serde::Serialize;
 
-use crate::{PostLinks, Redirect, RedirectPolicy, RedirectsConfig, RedirectsUser};
+use halogen::i18n::Catalog;
+
+use crate::{PostLinks, Redirect, RedirectPolicy, RedirectsConfig, RedirectsText, RedirectsUser};
 
 /// What `BrokenLinksNotice` receives as `props`, which
 /// `resources/js/halogen/broken-links-notice.schema.json` describes.
@@ -21,6 +23,10 @@ pub struct BrokenLinksNoticeProps {
     pub count: usize,
     /// Where their list downloads, as a CSV file.
     pub url: String,
+    /// How many lead nowhere, in the user's language.
+    pub lead: String,
+    /// The label of the link to their list, in the user's language.
+    pub download: String,
 }
 
 /// The editors' notice at the end of the sidebar's navigation: how many redirects lead nowhere, with a
@@ -38,9 +44,12 @@ where
     U: RedirectsUser,
     R: PostLinks,
 {
+    let count = broken_links::<R>().await?.len();
     Ok(BrokenLinksNoticeProps {
-        count: broken_links::<R>().await?.len(),
+        count,
         url: laravel::url::route(download::<U, R>, ())?,
+        lead: RedirectsText::BrokenLead.message_count(count as u64, &[]),
+        download: RedirectsText::Download.message(),
     })
 }
 

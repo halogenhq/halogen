@@ -13,6 +13,7 @@ import (
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 
+	"demo/admin/newsroom"
 	"demo/models"
 	"demo/policies"
 )
@@ -25,7 +26,9 @@ func AgendaItems(meetups *Resource[models.Meetup]) *Resource[models.AgendaItem] 
 	return panels.NewResource[models.AgendaItem]().
 		WithoutTenantScope().
 		ParentResource(meetups, func(a *models.AgendaItem) **models.Meetup { return &a.Meetup }).
-		NavigationLabel("Agenda").
+		ModelLabel(newsroom.Words.Label("agenda.model")).
+		PluralModelLabel(newsroom.Words.Label("agenda.plural")).
+		NavigationLabel(newsroom.Words.Label("meetups.agenda")).
 		ParentNavigationBadgeFunc(func(ctx context.Context, _ *models.User, m *models.Meetup) (*schema.NavigationBadge, error) {
 			n, err := model.Related[models.AgendaItem](m).WhereEq("confirmed", false).Count(ctx)
 			if err != nil || n == 0 {
@@ -48,19 +51,19 @@ func AgendaItems(meetups *Resource[models.Meetup]) *Resource[models.AgendaItem] 
 		}).
 		Form(func(a *models.AgendaItem) *form.Form {
 			return form.New(
-				form.NewTextInput(&a.Title).Required().MaxLength(255),
-				form.NewTimePicker(&a.StartsAt).Required().MinutesStep(5),
-				form.NewTextInput(&a.Minutes).MinValue(5).MaxValue(240),
-				form.NewToggle(&a.Confirmed).HelperText("Agreed with its speaker: it can move, but not go."),
+				form.NewTextInput(&a.Title).Label(newsroom.Words.Label("meetups.title")).Required().MaxLength(255),
+				form.NewTimePicker(&a.StartsAt).Label(newsroom.Words.Label("meetups.starts_at")).Required().MinutesStep(5),
+				form.NewTextInput(&a.Minutes).Label(newsroom.Words.Label("meetups.minutes")).MinValue(5).MaxValue(240),
+				form.NewToggle(&a.Confirmed).Label(newsroom.Words.Label("agenda.confirmed")).HelperText(newsroom.Words.Label("agenda.confirmed_help")),
 			)
 		}).
 		Table(func(a *models.AgendaItem) *table.Table {
 			return table.New(
 				table.NewTextColumn(&a.Position).Label("#"),
-				table.NewTextColumn(&a.Title).Searchable(),
-				table.NewTextColumn(&a.StartsAt).Time(),
-				table.NewTextColumn(&a.Minutes).Numeric(0),
-				table.NewToggleColumn(&a.Confirmed),
+				table.NewTextColumn(&a.Title).Label(newsroom.Words.Label("meetups.title")).Searchable(),
+				table.NewTextColumn(&a.StartsAt).Label(newsroom.Words.Label("meetups.starts_at")).Time(),
+				table.NewTextColumn(&a.Minutes).Label(newsroom.Words.Label("meetups.minutes")).Numeric(0),
+				table.NewToggleColumn(&a.Confirmed).Label(newsroom.Words.Label("agenda.confirmed")),
 			).DefaultSort(&a.Position, table.SortDirectionAsc)
 		}).
 		// The programme as the venue prints it for the evening, in the

@@ -104,7 +104,7 @@ describe('Widgets', () => {
         expect(cells[2].style.getPropertyValue('--grid-column')).toBe('1 / -1');
     });
 
-    it("keeps a list's header widgets behind a button on a phone, named by their headings", () => {
+    it("keeps a list's header widgets behind a button on a phone, named by their headings, which hides them again", () => {
         vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(390);
         const charts = ['Published per week', 'Readers'].map((heading) => ({
             name: heading,
@@ -113,8 +113,15 @@ describe('Widgets', () => {
         }));
         const { container } = render(<Widgets widgets={charts} collapsesOnPhone />);
         expect(container.querySelector('[data-halogen-widget]')).toBeNull();
-        fireEvent.click(screen.getByRole('button', { name: 'Show Published per week and Readers' }));
+        const show = screen.getByRole('button', { name: 'Show Published per week and Readers' });
+        expect(show.getAttribute('aria-expanded')).toBe('false');
+        fireEvent.click(show);
         expect(container.querySelectorAll('[data-halogen-widget]')).toHaveLength(2);
+        const hide = screen.getByRole('button', { name: 'Hide Published per week and Readers' });
+        expect(hide.getAttribute('aria-expanded')).toBe('true');
+        expect(document.getElementById(hide.getAttribute('aria-controls')!)).not.toBeNull();
+        fireEvent.click(hide);
+        expect(container.querySelector('[data-halogen-widget]')).toBeNull();
     });
 
     it('holds the height that a widget sets for its placeholder while its data loads', () => {

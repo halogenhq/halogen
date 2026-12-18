@@ -22,10 +22,14 @@ pub const EDITIONS: [(&str, &str); 4] = [
 #[serde(rename_all = "snake_case")]
 pub enum SubscriberStatus {
     /// Hasn't opened the confirmation email yet.
+    #[label(Records::SubscriberPending)]
     Pending,
+    #[label(Records::SubscriberSubscribed)]
     Subscribed,
+    #[label(Records::SubscriberUnsubscribed)]
     Unsubscribed,
     /// Their address no longer takes mail.
+    #[label(Records::SubscriberBounced)]
     Bounced,
 }
 

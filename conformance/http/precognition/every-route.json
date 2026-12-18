@@ -48,7 +48,7 @@
             "response": {
                 "status": 422,
                 "headers": { "precognition": "true", "precognition-success": null },
-                "json": { "message": "$any", "errors": { "site_name": ["Trường site name là bắt buộc."] } }
+                "json": { "message": "$any", "errors": { "site_name": ["Trường tên trang là bắt buộc."] } }
             }
         },
         {

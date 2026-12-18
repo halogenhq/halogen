@@ -145,7 +145,7 @@ func (w *Writer) read(record any) error {
 		}
 	}
 	w.encoded.Reset()
-	if err := json.MarshalWrite(&w.encoded, record, json.Deterministic(true)); err != nil {
+	if err := json.MarshalWrite(&w.encoded, record); err != nil {
 		return err
 	}
 	// The values outlive the buffer, which the next record takes. They need about as much room as the last record's.

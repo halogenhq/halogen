@@ -25,7 +25,7 @@ const (
 // Record returns every attribute of record's JSON. A large key is the same
 // text that the record's URLs and abilities name (D1).
 func Record(record any) (schema.ResourceRecord, error) {
-	encoded, err := json.Marshal(record, json.Deterministic(true))
+	encoded, err := json.Marshal(record)
 	if err != nil {
 		return nil, err
 	}
@@ -71,8 +71,8 @@ func Value(value jsontext.Value) (jsontext.Value, error) {
 	return jsontext.Value(bytes.TrimSpace(out.Bytes())), nil
 }
 
-// Deterministic reaches only the maps that the encoder writes itself, so a map
-// that a type's own MarshalJSON writes, as db.JSON's does, comes in no order.
+// A map comes in no set order, whether the encoder writes it or a type's own
+// MarshalJSON does, as db.JSON's does.
 func ordered(value jsontext.Value) (jsontext.Value, error) {
 	if kind := value.Kind(); kind != '{' && kind != '[' {
 		return value, nil
