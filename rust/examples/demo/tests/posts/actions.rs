@@ -1079,7 +1079,14 @@ async fn a_queued_atomic_run_past_its_timeout_publishes_nothing(app: Application
     queue.assert_bulk_batch(1);
     let (jobs, finished) = queue.queued_run::<UnhurriedPostResource, DatabaseNotification, _>();
     for job in jobs {
-        app.job(job).await.assert_failed();
+        let ran = app.job(job).await;
+        let error = ran.error().map(|error| format!("{error:#}"));
+        assert!(
+            error
+                .as_deref()
+                .is_some_and(|error| error.contains("ran longer than its timeout")),
+            "the job ended with {error:?}"
+        );
     }
     app.callback(finished).failed_jobs(1).finally().await?;
 
