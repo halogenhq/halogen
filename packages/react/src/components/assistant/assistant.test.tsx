@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
-import type { ConversationMessage, ToolMessagePart } from '@halogenhq/core';
+import { userStorageKey, type ConversationMessage, type ToolMessagePart } from '@halogenhq/core';
 import { offerContext } from '@halogenhq/core/assistant-context';
-import { router, usePage } from '@inertiajs/react';
+import { http, router, usePage } from '@inertiajs/react';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import axe from 'axe-core';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Assistant } from '@/components/assistant/assistant';
 import { Composer } from '@/components/assistant/composer';
 import { Message } from '@/components/assistant/message';
 import { ProposalCard } from '@/components/assistant/proposal-card';
@@ -328,6 +329,57 @@ describe('a message', () => {
         expect(post).toHaveBeenCalledWith('/admin/undo/u1', {}, expect.anything());
         expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
         post.mockRestore();
+    });
+});
+
+describe('the assistant', () => {
+    it('opens the kept conversation again, without the suggestions of an empty one while it loads', async () => {
+        vi.mocked(usePage).mockReturnValue({
+            url: '/admin/posts',
+            component: 'Halogen/Resources/Index',
+            props: {
+                panel: {
+                    path: '/admin',
+                    locale: 'en',
+                    catalogUrl: english,
+                    assistant: {
+                        conversationsUrl: '/admin/assistant/conversations',
+                        suggestions: ['What waits for a review?'],
+                    },
+                },
+                auth: { user: { id: 1 } },
+            },
+        } as unknown as ReturnType<typeof usePage>);
+        localStorage.setItem(userStorageKey('assistant', { auth: { user: { id: 1 } } } as never, '/admin'), 'c1');
+        let respond: (data: object) => void = () => {};
+        const request = vi.fn(
+            () => new Promise((resolve) => (respond = (data) => resolve({ data: JSON.stringify(data) }))),
+        );
+        const client = vi.spyOn(http, 'getClient').mockReturnValue({ request } as never);
+        render(<Assistant tools={() => null} />);
+        expect(request).toHaveBeenCalledWith(expect.objectContaining({ url: '/admin/assistant/conversations/c1' }));
+        expect(screen.queryByRole('list', { name: 'Questions to start with' })).toBeNull();
+
+        const created = { conversationId: 'c1', createdAt: '2026-12-17T08:00:00Z' };
+        await act(async () =>
+            respond({
+                conversation: { id: 'c1', title: 'Which posts wait?', lastMessageAt: created.createdAt },
+                messages: [
+                    { id: 'm1', role: 'user', metadata: created, parts: [{ type: 'text', text: 'Which posts wait?' }] },
+                    {
+                        id: 'm2',
+                        role: 'assistant',
+                        metadata: { ...created, status: 'completed' },
+                        parts: [{ type: 'text', text: 'Two posts wait.', state: 'done' }],
+                    },
+                ],
+            }),
+        );
+        expect(screen.getByText('Which posts wait?')).toBeTruthy();
+        expect(screen.getByText('Two posts wait.')).toBeTruthy();
+        expect(screen.queryByRole('list', { name: 'Questions to start with' })).toBeNull();
+        client.mockRestore();
+        localStorage.clear();
     });
 });
 

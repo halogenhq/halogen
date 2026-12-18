@@ -1,4 +1,5 @@
-import { readJson, userStorageKey, writeJson } from '@halogenhq/core';
+import { isPageVisit, readJson, userStorageKey, writeJson } from '@halogenhq/core';
+import { router } from '@inertiajs/react';
 import { DialogContent } from '@ui-sdk/react/dialog';
 import { XIcon } from 'lucide-react';
 import {
@@ -50,8 +51,9 @@ const WIDTH = 448;
 // The place beside the page, at its end side, which the assistant and a record's discussion take one at a time. From
 // the sidebar's breakpoint up it docks, and the page, which follows its container, takes the rest of the width. The
 // page's element stays as it is as the panel opens and closes, so that nothing of the page mounts again. Below the
-// breakpoint it covers the page, without a backdrop, so that it stays a non-modal dialog. The panel lives in the
-// persistent layout, so it stays open from page to page while its owner does.
+// breakpoint it covers the page, without a backdrop, so that it stays a non-modal dialog, and closes as the page behind
+// it changes. The panel lives in the persistent layout, so a docked one stays open from page to page while its owner
+// does.
 export function SidePanelProvider({ children }: { children: ReactNode }) {
     const [opened, setOpened] = useState<Opened | null>(null);
     const [target, setTarget] = useState<HTMLElement | null>(null);
@@ -88,6 +90,18 @@ export function SidePanelDock({ children }: { children: ReactNode }) {
                 (opener.current as HTMLElement | null)?.focus?.();
         };
     }, [openedId]);
+    // Over the page, a link's visit closes it as it starts, so that the tap shows the page, and a write's as it lands on
+    // another page.
+    useEffect(() => {
+        if (!overPage || !isOpen) return;
+        const stops = [
+            router.on('before', ({ detail: { visit } }) => {
+                if (isPageVisit(visit)) setOpened(null);
+            }),
+            router.on('navigate', () => setOpened(null)),
+        ];
+        return () => stops.forEach((stop) => stop());
+    }, [overPage, isOpen, setOpened]);
 
     const content = (dialog: boolean) => {
         if (!opened) return null;

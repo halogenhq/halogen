@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import type { PendingVisit } from '@inertiajs/core';
 import { usePage } from '@inertiajs/react';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { useState } from 'react';
@@ -113,6 +114,47 @@ describe('the side panel', () => {
         renderPage(1440);
         fireEvent.click(screen.getByRole('button', { name: 'Open Notes' }));
         expect((await screen.findByRole('region', { name: 'Notes' })).style.width).toBe('464px');
+    });
+
+    it('closes over the page as a link visits a page or a write lands on another, and stays docked beside it', async () => {
+        const visit = (options: Partial<PendingVisit> = {}) => ({
+            visit: {
+                method: 'get',
+                url: new URL('/admin/comments', window.location.href),
+                only: [],
+                except: [],
+                reset: [],
+                async: false,
+                prefetch: false,
+                component: null,
+                ...options,
+            },
+        });
+        const fire = (type: 'before' | 'navigate', detail: object) =>
+            act(() => void document.dispatchEvent(new CustomEvent(`inertia:${type}`, { detail, cancelable: true })));
+        const open = async (role: 'dialog' | 'region') => {
+            fireEvent.click(screen.getByRole('button', { name: 'Open Notes' }));
+            return screen.findByRole(role, { name: 'Notes' });
+        };
+
+        renderPage(390);
+        await open('dialog');
+        fire('before', visit({ async: true }));
+        fire('before', visit({ prefetch: true }));
+        fire('before', visit({ method: 'post' }));
+        expect(screen.getByRole('dialog', { name: 'Notes' })).toBeTruthy();
+        fire('before', visit());
+        expect(screen.queryByRole('dialog')).toBeNull();
+        await open('dialog');
+        fire('navigate', { page: {}, type: 'visit' });
+        expect(screen.queryByRole('dialog')).toBeNull();
+        cleanup();
+
+        renderPage(1440);
+        await open('region');
+        fire('before', visit());
+        fire('navigate', { page: {}, type: 'visit' });
+        expect(screen.getByRole('region', { name: 'Notes' })).toBeTruthy();
     });
 
     it('closes with the page whose owner leaves', async () => {

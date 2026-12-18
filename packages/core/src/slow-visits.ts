@@ -3,17 +3,19 @@ import { router, type PendingVisit } from '@inertiajs/core';
 // In milliseconds, before the layout swaps the page that the visit leaves for a skeleton.
 export const SLOW_VISIT_DELAY = 300;
 
-// A write shows its own progress, a prefetch, async or partial reload stays on the page, and an instant visit renders
-// its page at once.
-export function awaitsAnotherPage(visit: PendingVisit, location: Pick<Location, 'pathname'>): boolean {
+// A visit that brings a whole page: a write, a prefetch, and an async or partial reload stay on the page.
+export function isPageVisit(visit: PendingVisit): boolean {
     return (
         visit.method === 'get' &&
         !visit.prefetch &&
         !visit.async &&
-        visit.only.length === 0 &&
-        !visit.component &&
-        visit.url.pathname !== location.pathname
+        [visit.only, visit.except, visit.reset].every((props) => props.length === 0)
     );
+}
+
+// A page visit to another path, but an instant one, which renders its page at once.
+export function awaitsAnotherPage(visit: PendingVisit, location: Pick<Location, 'pathname'>): boolean {
+    return isPageVisit(visit) && !visit.component && visit.url.pathname !== location.pathname;
 }
 
 // A visit that another one supersedes is forgotten for it. Returns the function that stops.

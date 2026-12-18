@@ -46,7 +46,7 @@ export function Assistant({ tools }: { tools: (content: ReactNode) => ReactNode 
                 }}
             >
                 {messages.length === 0 ? (
-                    <Empty onAsk={(text) => void session.send(text)} />
+                    !conversation.opening && <Empty onAsk={(text) => void session.send(text)} />
                 ) : (
                     <ol className="flex flex-col gap-6">
                         {messages.map((message, index) => (
