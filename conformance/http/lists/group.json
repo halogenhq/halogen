@@ -26,8 +26,8 @@
                         "$etc": true
                     },
                     "groups": [
-                        { "key": "pitch", "title": "Pitch", "start": 0, "count": 7 },
-                        { "key": "draft", "title": "Draft", "start": 7, "count": 3 }
+                        { "key": "pitch", "title": "Đề xuất", "start": 0, "count": 7 },
+                        { "key": "draft", "title": "Bản nháp", "start": 7, "count": 3 }
                     ],
                     "query": { "group": { "name": "stage", "descending": false }, "$etc": true },
                     "$etc": true

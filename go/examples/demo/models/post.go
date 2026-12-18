@@ -10,6 +10,7 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -27,20 +28,10 @@ const (
 	StageReady Stage = "ready"
 )
 
-// Label returns the stage's name, as the panel shows it.
-func (s Stage) Label() string {
-	switch s {
-	case StagePitch:
-		return "Pitch"
-	case StageDraft:
-		return "Draft"
-	case StageInReview:
-		return "In review"
-	case StageReady:
-		return "Ready"
-	}
-
-	return string(s)
+// Label returns the stage's name, as the panel shows it, in the reader's
+// language.
+func (s Stage) Label() i18n.Label {
+	return Records.Label("posts.stages." + string(s))
 }
 
 // Color returns the color of the stage's button on the form.
@@ -83,16 +74,10 @@ const (
 	VisibilityPrivate Visibility = "private"
 )
 
-// Label returns the visibility's name, as the panel shows it.
-func (v Visibility) Label() string {
-	switch v {
-	case VisibilityMembers:
-		return "Members"
-	case VisibilityPrivate:
-		return "Private"
-	}
-
-	return "Public"
+// Label returns the visibility's name, as the panel shows it, in the
+// reader's language.
+func (v Visibility) Label() i18n.Label {
+	return Records.Label("posts.visibilities." + string(v))
 }
 
 // Description returns who reads a post of the visibility, under its label.

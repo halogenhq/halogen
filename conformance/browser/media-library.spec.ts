@@ -20,7 +20,7 @@ test('an editor browses, renames and deletes the images of the articles', async 
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Thư viện ảnh');
 
     // The largest first, then a search by name.
-    await page.getByRole('button', { name: 'Size' }).click();
+    await page.getByRole('button', { name: 'Dung lượng' }).click();
     await page.getByRole('textbox', { name: vi['table.search'], exact: true }).fill('crowd');
     await expect(records(images(page)), 'the search finds the crowd photo alone').toHaveCount(1);
     await expect(records(images(page)).first()).toContainText('hanoi-meetup-crowd.jpg');
@@ -28,7 +28,7 @@ test('an editor browses, renames and deletes the images of the articles', async 
     // A rename from the image's edit page, which the list then shows, and back to its seeded name.
     const rename = async (from: string, to: string) => {
         await page.goto(`/admin/forge/media/${from}/edit`);
-        await page.getByLabel('File name', { exact: true }).fill(to);
+        await page.getByLabel('Tên tệp', { exact: true }).fill(to);
         await page.getByRole('button', { name: vi['resources.form.save'], exact: true }).click();
         const saved = vi['resources.notifications.saved'].replace(':label', 'ảnh');
         await toast(page, saved, vi['notifications.heading']).first().waitFor();

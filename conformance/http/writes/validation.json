@@ -22,7 +22,7 @@
             "response": {
                 "status": 200,
                 "component": "Halogen/Resources/Index",
-                "errors": { "name": "The name field is required.", "handle": "The handle has already been taken." },
+                "errors": { "name": "The tên field is required.", "handle": "The hashtag has already been taken." },
                 "props": { "records": { "total": 12, "$etc": true }, "$etc": true }
             }
         },
@@ -33,8 +33,8 @@
                 "json": {
                     "message": "$any",
                     "errors": {
-                        "name": ["The name has already been taken."],
-                        "handle": ["The handle field must only contain letters and numbers."]
+                        "name": ["The tên has already been taken."],
+                        "handle": ["The hashtag field must only contain letters and numbers."]
                     }
                 }
             }

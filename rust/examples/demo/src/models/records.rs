@@ -1,6 +1,7 @@
 /// The words of the magazine's records that the staff read in their language: the kinds, levels and languages of
 /// meetups, the headings that group the levels, where readers subscribed, the line above the current publication, the
-/// comments' statuses and the policies' refusals. Its English messages are the catalog's fallback.
+/// comments' statuses, the posts' stages and visibilities and the policies' refusals. Its English messages are the
+/// catalog's fallback.
 #[derive(Clone, Copy, halogen::i18n::Catalog)]
 #[catalog(
     en = include_str!("../../resources/lang/records/en.json"),
@@ -53,6 +54,20 @@ pub enum Records {
     CommentApproved,
     #[key("comments.statuses.spam")]
     CommentSpam,
+    #[key("posts.stages.pitch")]
+    StagePitch,
+    #[key("posts.stages.draft")]
+    StageDraft,
+    #[key("posts.stages.in_review")]
+    StageInReview,
+    #[key("posts.stages.ready")]
+    StageReady,
+    #[key("posts.visibilities.public")]
+    VisibilityPublic,
+    #[key("posts.visibilities.members")]
+    VisibilityMembers,
+    #[key("posts.visibilities.private")]
+    VisibilityPrivate,
     #[key("refusals.writers_keep_drafts")]
     WritersKeepDrafts,
     #[key("refusals.admins_see_fees")]

@@ -33,13 +33,15 @@ impl halogen::ResourceHooks for CategoryResource {
     fn form(form: Form<Category>) -> Form<Category> {
         form.components((
             TextInput::new(Category::name)
+                .label(Newsroom::CategoryName)
                 .required()
                 .max_length(255)
                 .unique_where(|rule| rule.filter(Category::parent_id.is_null()))
-                .validation_message(RuleKind::Unique, "A top-level category already has this :attribute."),
+                .validation_message(RuleKind::Unique, Newsroom::CategoryNameTaken),
             TextInput::new(Category::slug)
+                .label(Newsroom::CategorySlug)
                 .derive_from(Category::name, Derive::Slug)
-                .hint("Follows the name until you edit it")
+                .hint(Newsroom::CategorySlugHint)
                 // A renamed section takes a slug of its new name again.
                 .hint_client_action(ClientAction::set(
                     "Generate from name",
@@ -58,14 +60,15 @@ impl halogen::ResourceHooks for CategoryResource {
             // Sections nest, so an editor picks the parent in the tree of the sections, which leaves out
             // the category itself and those under it.
             Select::tree(Category::parent_id, Category::name, Category::parent_id)
-                .label("Parent")
+                .label(Newsroom::CategoryParent)
                 .ignore_record(),
             // The website's theme holds a palette of accents, which a new section picks from.
             ColorPicker::new(Category::color)
+                .label(Newsroom::CategoryColor)
                 .swatches([
                     "#1d4ed8", "#0891b2", "#7c3aed", "#16a34a", "#0d9488", "#ea580c", "#db2777",
                 ])
-                .helper_text("The section's accent on the website."),
+                .helper_text(Newsroom::CategoryColorHelp),
         ))
     }
 
@@ -76,10 +79,17 @@ impl halogen::ResourceHooks for CategoryResource {
     fn table(table: Table<Category>) -> Table<Category> {
         table
             .columns((
-                TextColumn::new(Category::name).sortable().searchable(),
-                TextColumn::new(Category::slug),
-                ColorColumn::new(Category::color).label("Accent").copyable(),
-                TextColumn::count(Category::posts).label("Posts").sortable(),
+                TextColumn::new(Category::name)
+                    .label(Newsroom::CategoryName)
+                    .sortable()
+                    .searchable(),
+                TextColumn::new(Category::slug).label(Newsroom::CategorySlug),
+                ColorColumn::new(Category::color)
+                    .label(Newsroom::CategoryAccent)
+                    .copyable(),
+                TextColumn::count(Category::posts)
+                    .label(Newsroom::CategoryPosts)
+                    .sortable(),
             ))
             .client_side()
             .default_sort(Category::position, SortDirection::Asc)
