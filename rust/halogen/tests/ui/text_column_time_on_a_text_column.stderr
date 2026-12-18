@@ -1,0 +1,28 @@
+error[E0277]: `time` can't show the time of a column of type `String`
+ --> tests/ui/text_column_time_on_a_text_column.rs:8:72
+  |
+8 |     let _ = Table::<Post>::new().columns((TextColumn::new(Post::title).time(),));
+  |                                                                        ^^^^ this column isn't a `Timestamp`, a `DateTime` or a `Time`
+  |
+  = help: the trait `TimeOfDay` is not implemented for `String`
+  = note: `time` takes a `Timestamp`, `civil::DateTime` or `civil::Time` column, or an `Option` of one; a `civil::Date` has no time of day, so `date` shows it
+help: the following other types implement trait `TimeOfDay`
+ --> src/model_column.rs
+  |
+  | impl TimeOfDay for Timestamp {}
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `jiff::timestamp::Timestamp`
+  | impl TimeOfDay for civil::DateTime {}
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `jiff::civil::datetime::DateTime`
+  | impl TimeOfDay for civil::Time {}
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `jiff::civil::time::Time`
+  | impl<T: TimeOfDay> TimeOfDay for Option<T> {}
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Option<T>`
+note: required by a bound in `halogen::table::TextColumn::<M, V, S>::time`
+ --> src/table/columns/text_column.rs
+  |
+  | impl<M, V, S> TextColumn<M, V, S> {
+...
+  |     pub fn time(self) -> Self
+  |     where
+  |         V: TimeOfDay,
+  |            ^^^^^^^^^ required by this bound in `TextColumn::<M, V, S>::time`

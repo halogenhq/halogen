@@ -116,6 +116,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - A related value says what of its value versions the record's edit page, so that what it loads for show alone, such as a signed URL that expires, moves no version, and a save a few seconds later isn't taken for one that another save overtook: `version` in Rust, the value's JSON by default, and `form.RelatedVersioner` in Go.
 - `halogen::testing::FixtureUser` derives `Deserialize`, so a plugin's resource whose queued work carries the user runs its jobs with it.
 - Go: an enum's labels may come from a catalog, in the request's locale, as `#[label(Catalog::Key)]` gives them in Rust. A `Label` method returns words or an `i18n.Label`, which `EnumOptions` of a select, a radio, a checkbox list, toggle buttons, a select column and a select filter read, and a chart filter's options. `table.ValueLabel` takes either for the `Labels` of a text or icon column, a group, and a text or icon entry. An export's cells and a group's titles read them in the locale too.
+- A text column and a text entry show a time of day with `time()`, as the reader's locale writes it, as 18:30 in Vietnamese and 6:30 PM in English, with its seconds only at `time_style(DateStyle::Medium)` or longer: a `civil::Time` column in Rust and a string field in Go, which `TimePicker` writes. The Forge's agenda shows each slot's start so.
 
 ### Changed
 
@@ -202,9 +203,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Breaking:** Rust: the `Props` of `CustomField`, `CustomColumn`, `CustomEntry`, `CustomFilter` and `CustomLayout` are `Send + Sync + 'static`, since the panel keeps them and serializes them for each request.
 - **Breaking:** Go: `table.ValueLabel` returns an `i18n.ValueLabel`, which the `Labels` of `TextColumn`, `IconColumn`, `Group`, `TextEntry` and `IconEntry` take, in place of a `schema.ValueLabel`. `form.Labeled` and `widgets.Option` take their label's type, as `form.Labeled[string]`, which `EnumOptions` and `Chart.Filter` infer. The 0.5 upgrade guide gives the change.
 - **Breaking:** Rust: an enum's labels read in the request's locale, as Go's do. `HasLabel::label` returns a `Label`, words or a catalog's key, and `HasOptions::options` gives `(value, Label)` pairs. `labels` of a text or icon column, a group, and a text or icon entry, `options` of a select, a radio, a checkbox list, toggle buttons, a select column, a select filter and the query builder's `SelectConstraint`, toggle buttons' `tooltips` and a rich editor's `merge_tags` take an `impl Into<Label>`, which each request words. A chart filter's options and an export's cells read them in the locale too. `Label` implements `Display`.
+- `formatDate` comes from `@halogenhq/core/formatted-date`, out of the root, so that it loads with the parts that show a date rather than with every page's first visit, the login's included.
+- In Rust, `time()` and `time_style()` take a column with a time of day, a `Timestamp`, a `civil::DateTime` or a `civil::Time`, through the `TimeOfDay` bound, and a `civil::Date` column fails to compile with them. In Go, `Time` and `TimeStyle` on a `date.Date` field fail the boot.
+- **Breaking:** the translation driver works on the record, so a translations package runs the model's mutator, accessor and fallback and dispatches its events: its reads and writes take the record and the column, in place of the column's map. A save sets only the locales that it changes, after the save hooks, on a copy of the stored record, and a list, the View page and an export read through it. A create sets them on the new record before the insert in Go, and in Rust, which has no unsaved model, inserts empty maps, sets them on the created record and writes them with an update in its transaction, so `Created` sees the empty maps and the `Updated` that follows the translations. `FakeTranslations` follows, and in Rust needs its models to derive `Deserialize`. The 0.5 upgrade guides give the signatures.
 
 ### Fixed
 
+- An icon column and an icon entry draw their icons at the contract's sizes, 20 px by default for `lg`, where `md`, `lg` and `xl` were each a step larger.
 - Go: a write through the MCP server or the API takes the fields as `describe-resources` gives them, with the titles and the choices in the user's language. A choice field's schema lists the options under a select's headings too, and none that the field disables, as in Rust.
 - Rust: the API's OpenAPI document, which every user shares, reads in English whoever asks for it first, as in Go. It took the language of the first user who asked.
 - A form's table of contents shows while its sections stack, and hides where its flex sets them side by side, all in view, with the page's sticky offset following it.
@@ -262,6 +267,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Rust: `#[halogen::page]` and `#[halogen::resource]` take a type with several arguments, as `store = TenantStore<Settings, Shop>`, whose comma ended the argument.
 - Go: a schema page's save whose data can't be read toasts and goes back, as in Rust. It answered a `500`.
 - Go: an `i18n.Label` in a render hook's props encodes as its message, in the request's locale for `PropsFunc`'s, as in Rust. It encoded as `{}`.
+- On PostgreSQL, a full-text search that also finds records outside its index, such as by an author's name, reads the keys that it finds in one query, and the list, its count, its export and the global search match them as one array. PostgreSQL could join the union of those keys as a nested loop and run it again for each row, when its statistics counted no row, and an export of 10,000 posts ran out its 5 minutes. MySQL, MariaDB and SQLite keep the union, which they read once.
 
 ## [0.4.1] - 2026-12-17
 

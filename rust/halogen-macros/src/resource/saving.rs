@@ -13,6 +13,8 @@ use crate::relation_manager::Manager;
 pub(super) struct Saving {
     pub(super) model_create: TokenStream,
     pub(super) model_update: TokenStream,
+    // The update that writes a created record's translations.
+    pub(super) model_translations: TokenStream,
     pub(super) relate_data: TokenStream,
     pub(super) relate_created: TokenStream,
     // The action's replaced write that a replaceable save writes through, if any.
@@ -214,6 +216,12 @@ impl Saving {
                 create.await
             },
         };
+        let translations = write(quote!(update), quote!(record.update()), columns, &[]);
+        let model_translations = quote! {
+            #translations
+            update.await?;
+            ::core::result::Result::Ok(())
+        };
         let model_update = match &replaced_save {
             Some(call) => quote! {
                 let mut form = form;
@@ -233,6 +241,7 @@ impl Saving {
         Ok(Self {
             model_create,
             model_update,
+            model_translations,
             relate_data,
             relate_created,
             create_using,
@@ -372,14 +381,19 @@ pub(super) fn save_items(declaration: &Declaration, lifecycle: &Lifecycle, savin
                 #before_create
             }
 
-            fn insert(
-                &self,
+            fn insert<'a>(
+                &'a self,
                 form: ::halogen::macro_support::FormInput,
-            ) -> ::halogen::macro_support::BoxFuture<'_, ::halogen::ErasedRecord<'static>> {
+                translations: ::core::option::Option<::halogen::macro_support::CreatedTranslations<'a>>,
+            ) -> ::halogen::macro_support::BoxFuture<'a, ::halogen::ErasedRecord<'static>> {
                 ::std::boxed::Box::pin(async move {
                     let (scope, user) = (self.scope, self.user);
                     let using = #create_using;
-                    let record = create_record(form, scope, user, using).await?;
+                    let mut record = create_record(form, scope, user, using).await?;
+                    if let ::core::option::Option::Some(translations) = translations {
+                        let form = translations.input(&::halogen::ErasedRecord::new(self.slug, &record)).await?;
+                        write_translations(&mut record, form).await?;
+                    }
                     tenant_created(&record, #creates_itself || using.is_some()).await?;
                     ::core::result::Result::Ok(::halogen::ErasedRecord::owned(self.slug, record))
                 })

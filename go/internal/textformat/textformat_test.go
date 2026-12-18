@@ -143,6 +143,15 @@ func TestAFormatRefusesAValueThatItCantShow(t *testing.T) {
 		"words of a number": {
 			func(f *Formatter[*cell]) { f.Words(3) }, reflect.TypeFor[int](), "holds no text",
 		},
+		"a date's time of day": {
+			func(f *Formatter[*cell]) { f.Time() }, reflect.TypeFor[date.Date](), "the cell holds a date, which has no time of day that Time and TimeStyle show: show it with Date",
+		},
+		"a date's time style": {
+			func(f *Formatter[*cell]) { f.DateTime().formatter.TimeStyle(schema.DateStyleMedium) }, reflect.TypeFor[*date.Date](), "which has no time of day",
+		},
+		"a date style of a time of day": {
+			func(f *Formatter[*cell]) { f.Time().formatter.DateStyle(schema.DateStyleLong) }, text, "the cell's date styles and tooltips are a date's",
+		},
 		"a time zone of a date": {
 			func(f *Formatter[*cell]) { f.Timezone("Asia/Ho_Chi_Minh") }, reflect.TypeFor[*date.Date](), "the cell holds a date, which no time zone shifts: drop Timezone",
 		},
@@ -186,6 +195,16 @@ func TestAComputedValueSkipsTheChecksOfItsType(t *testing.T) {
 	for _, want := range []string{"Mars/Olympus", "LineClamp"} {
 		if err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("a computed value's problem %v doesn't say %q", err, want)
+		}
+	}
+}
+
+func TestATimeOfDayIsTextThatTimeShows(t *testing.T) {
+	for _, shown := range []reflect.Type{reflect.TypeFor[string](), reflect.TypeFor[*string]()} {
+		c := newCell()
+		c.formatter.Time().formatter.TimeStyle(schema.DateStyleMedium)
+		if format := bound(t, c, shown); format.Format != schema.DateFormatTime || format.TimeStyle != schema.DateStyleMedium {
+			t.Errorf("a %s's time of day is %+v", shown, format)
 		}
 	}
 }

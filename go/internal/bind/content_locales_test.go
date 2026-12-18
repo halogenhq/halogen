@@ -9,10 +9,14 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
+// A towel's translations, by column.
+type towel map[string]map[string]any
+
 // Falls back to English.
 type englishFallback struct{}
 
-func (englishFallback) GetTranslation(_ context.Context, translations map[string]any, locale string, fallback bool) (any, string, bool, error) {
+func (englishFallback) GetTranslation(_ context.Context, record any, column, locale string, fallback bool) (any, string, bool, error) {
+	translations := record.(towel)[column]
 	locales := []string{locale}
 	if fallback {
 		locales = append(locales, "en")
@@ -26,7 +30,7 @@ func (englishFallback) GetTranslation(_ context.Context, translations map[string
 	return nil, "", false, nil
 }
 
-func (englishFallback) FallbackLocale() string { return "en" }
+func (englishFallback) FallbackLocale(context.Context) string { return "en" }
 
 func inVietnamese(t *testing.T) context.Context {
 	t.Helper()
@@ -45,7 +49,8 @@ func TestAShownValueComesFromItsLocaleOrTheFallbackWhichMarksIt(t *testing.T) {
 		"tagline": []byte(`{"en":"Woven tight"}`),
 		"note":    []byte(`null`),
 	}
-	if err := bind.TranslateRecord(inVietnamese(t), row, []string{"summary", "tagline", "note"}); err != nil {
+	record := towel{"summary": {"en": "Linen", "vi": "Vải lanh"}, "tagline": {"en": "Woven tight"}}
+	if err := bind.TranslateRecord(inVietnamese(t), record, row, []string{"summary", "tagline", "note"}); err != nil {
 		t.Fatal(err)
 	}
 	want := map[string]string{
