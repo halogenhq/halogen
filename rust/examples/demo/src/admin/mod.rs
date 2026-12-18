@@ -43,7 +43,7 @@ use self::resources::{PostResource, Shelf};
 use self::widgets::NextMeetupData;
 use crate::models::{
     AccessToken, ActivityEntry, CollaborationDraft, DatabaseNotification, DiscussionMessage, OauthClient, PostPolicy,
-    Publication, SavedView, User,
+    Publication, Records, SavedView, User,
 };
 use crate::policies::{AdminPolicy, PortalPolicy};
 use crate::write;
@@ -207,6 +207,7 @@ pub fn panel() -> Panel<User> {
         .timezone_with(|user: &User| user.timezone.clone())
         .translations("vi", include_str!("../../resources/lang/halogen/vi.json"))
         .catalog::<newsroom::Newsroom>()
+        .catalog::<Records>()
         // A Hanoi newsroom: the staff member's language, or else the browser's first, such as `vi-VN`,
         // which Halogen matches to the `vi` messages.
         .locale_with(|request, user: Option<&User>| match user {

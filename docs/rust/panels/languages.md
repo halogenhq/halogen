@@ -96,6 +96,7 @@ Every setter whose argument the panel shows takes `impl Into<Label>`: a `&str`, 
 - validation messages and the names they give a field
 - page titles, navigation labels and navigation groups
 - the labels of a column's, an entry's and a group's values, and of a select's, a radio's and a filter's options, with an enum's `#[label(ShopText::LowStock)]`, which `HasLabel` derives
+- the headings of a select's option groups
 
 Helper text, hints and text slots also take Markdown. A constructor that names its component by its words, such as `Section::new("Shipping")` or `Tab::new("Details")`, takes words alone.
 

@@ -14,6 +14,7 @@ import (
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
 
+	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/icons"
 	"halogenhq.dev/halogen/internal/optional"
@@ -104,22 +105,22 @@ func (p *panel) activityListing(ctx context.Context) (*activityListing, bind.Tab
 	}
 	listing := &activityListing{panel: p, resources: map[string]*resource{}, projections: map[string]*activityProjection{}}
 	tr := func(name string) string { return p.trans(ctx, "activity."+name, nil) }
-	var people, resources, kinds []schema.SelectOption
+	var people, resources, kinds []form.SelectOption
 	for _, user := range actors {
 		actor, err := p.panelUser(user)
 		if err != nil {
 			return nil, bind.Table{}, err
 		}
-		people = append(people, schema.SelectOption{Value: user.AuthIdentifier(), Label: actor.Name})
+		people = append(people, form.Option(user.AuthIdentifier(), actor.Name))
 	}
-	slices.SortFunc(people, func(a, b schema.SelectOption) int { return strings.Compare(a.Value, b.Value) })
+	slices.SortFunc(people, func(a, b form.SelectOption) int { return strings.Compare(a.Value, b.Value) })
 	for _, event := range activityEvents {
-		kinds = append(kinds, schema.SelectOption{Value: event, Label: tr("event." + event)})
+		kinds = append(kinds, form.Option(event, tr("event."+event)))
 	}
 	ran := func(actions map[string]string) {
 		for _, name := range slices.Sorted(maps.Keys(actions)) {
-			if !slices.ContainsFunc(kinds, func(option schema.SelectOption) bool { return option.Value == name }) {
-				kinds = append(kinds, schema.SelectOption{Value: name, Label: actions[name]})
+			if !slices.ContainsFunc(kinds, func(option form.SelectOption) bool { return option.Value == name }) {
+				kinds = append(kinds, form.Option(name, actions[name]))
 			}
 		}
 	}
@@ -138,7 +139,7 @@ func (p *panel) activityListing(ctx context.Context) (*activityListing, bind.Tab
 		}
 		labels := logged.Labels()
 		listing.resources[labels.Slug], listing.projections[labels.Slug] = logged, pr
-		resources = append(resources, schema.SelectOption{Value: labels.Slug, Label: labels.In(ctx).NavigationLabel})
+		resources = append(resources, form.Option(labels.Slug, labels.In(ctx).NavigationLabel))
 		ran(pr.actions)
 	}
 	for _, page := range p.loggedPages() {
@@ -152,7 +153,7 @@ func (p *panel) activityListing(ctx context.Context) (*activityListing, bind.Tab
 			return nil, bind.Table{}, err
 		}
 		listing.projections[page.path] = pr
-		resources = append(resources, schema.SelectOption{Value: page.path, Label: pr.label})
+		resources = append(resources, form.Option(page.path, pr.label))
 		ran(pr.actions)
 	}
 	if listing.actions, err = p.ownActionLabels(ctx); err != nil {

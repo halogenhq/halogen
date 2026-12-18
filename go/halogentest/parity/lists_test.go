@@ -28,7 +28,7 @@ func init() {
 	})
 }
 
-var statuses = []schema.SelectOption{{Value: "draft", Label: "Draft"}, {Value: "published", Label: "Published"}}
+var statuses = []form.SelectOption{form.Option("draft", "Draft"), form.Option("published", "Published")}
 
 func filterLayouts(t testing.TB) []conformance.Parts {
 	filtered := func(p *post) *table.Table {

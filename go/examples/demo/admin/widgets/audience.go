@@ -6,6 +6,7 @@ import (
 
 	"go.laravel.com/model"
 
+	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/widgets"
 
@@ -90,7 +91,7 @@ func (AudienceGrowth) Content(ctx context.Context, c *widgets.Context[models.Use
 // SubscribersByStatus is above the subscribers list: the readers at each
 // place of the double opt-in, labelled as the list's statuses are.
 type SubscribersByStatus struct {
-	Statuses []schema.SelectOption
+	Statuses []form.SelectOption
 }
 
 // Heading titles the pie above the subscribers list.
@@ -108,7 +109,7 @@ func (w SubscribersByStatus) Content(ctx context.Context, c *widgets.Context[mod
 		if err != nil {
 			return nil, err
 		}
-		labels[i], counts[i] = status.Label, float64(count)
+		labels[i], counts[i] = status.Label.Message(ctx), float64(count)
 	}
 
 	return widgets.NewPieChart().Labels(labels...).Dataset(widgets.NewDataset("Subscribers", counts...)), nil

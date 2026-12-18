@@ -32,7 +32,7 @@ its table's status column writes through the form's field of the same column, wh
 
 | Option | Method | Takes | Does |
 |---|---|---|---|
-| [Choices](#options-1) | `Options` | `...schema.SelectOption` | Sets the values and labels, in display order. |
+| [Choices](#options-1) | `Options` | `...form.SelectOption` | Sets the values and labels, in display order. |
 | [Enum choices](#enum_options) | `EnumOptions` | Values that implement `form.Labeled` | Reads the labels from the values. |
 | [Disabled choices](#disabled_options_with) | `DisabledOptionsFunc` | `func(string) bool` | Marks some choices unavailable. |
 | [Related records](#selectcolumnrelationship) | `Relationship` | A relationship's pointer and a title column | Loads the choices from a resource. |

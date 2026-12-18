@@ -397,11 +397,11 @@ func (c channel) Label() i18n.Label {
 	return channels.Label(c)
 }
 
-func TestEnumOptionsFromACatalogReadInEachRequest(t *testing.T) {
+func TestOptionsFromACatalogReadInEachRequest(t *testing.T) {
 	bound := mustBindIssue(t, func(i *issue) *form.Form {
 		return form.New(
 			form.NewSelect(&i.Status).EnumOptions(channelEmail, channelSMS).Descriptions(map[string]string{"sms": "To a phone."}),
-			form.NewCheckboxList(&i.Channels).EnumOptions(channelEmail, channelSMS),
+			form.NewCheckboxList(&i.Channels).Options(form.Option("email", channels.Label(channelEmail)), form.Option("sms", channels.Label(channelSMS))),
 		)
 	})
 	labels := func(at bind.Form, i int) []string {
@@ -429,5 +429,42 @@ func TestEnumOptionsFromACatalogReadInEachRequest(t *testing.T) {
 	vi.Schema = adjusted
 	if got := slices.Concat(labels(vi, 0), labels(vi, 1)); !slices.Equal(got, []string{"Thư điện tử", "Tin nhắn", "To a phone.", "Thư điện tử", "Tin nhắn"}) {
 		t.Errorf("the options in vi are %q", got)
+	}
+}
+
+func TestAnOptionGroupsHeadingAndEnumOptionsFromACatalogReadInEachRequest(t *testing.T) {
+	bound := mustBindIssue(t, func(i *issue) *form.Form {
+		return form.New(
+			form.NewSelect(&i.Status).OptionGroups(
+				form.NewOptionGroup(channels.Label(channelEmail)).EnumOptions(channelEmail),
+				form.NewOptionGroup("Phone", form.Option("call", "Call")).EnumOptions(channelSMS),
+			),
+		)
+	})
+	headings := func(at bind.Form) []string {
+		var groups []schema.OptionGroup
+		if err := json.Unmarshal(at.Schema.Components[0].Props["optionGroups"], &groups); err != nil {
+			t.Fatal(err)
+		}
+		var words []string
+		for _, group := range groups {
+			words = append(words, group.Label+":")
+			for _, option := range group.Options {
+				words = append(words, option.Label)
+			}
+		}
+		return words
+	}
+	if got := headings(bound); !slices.Equal(got, []string{"Email:", "Email", "Phone:", "Call", "Text message"}) {
+		t.Errorf("the groups at boot are %q", got)
+	}
+	adjusted, err := bind.Adjust(i18n.WithLocale(context.Background(), "vi"), bound.Adjustments, bound.Schema)
+	if err != nil {
+		t.Fatal(err)
+	}
+	vi := bound
+	vi.Schema = adjusted
+	if got := headings(vi); !slices.Equal(got, []string{"Thư điện tử:", "Thư điện tử", "Phone:", "Call", "Tin nhắn"}) {
+		t.Errorf("the groups in vi are %q", got)
 	}
 }

@@ -30,7 +30,7 @@ func Customers() *halogen.Resource[models.Customer, models.User] {
 			return form.New(
 				form.NewTextInput(&c.Name).Required().MaxLength(255),
 				form.NewTextInput(&c.Email).Email().Required().Unique(),
-				form.NewSelect(&c.Country).Options(named(countries)...).Searchable().Required(),
+				form.NewSelect(&c.Country).Options(countries...).Searchable().Required(),
 				form.NewSelect(&c.Region).
 					Label("State, province or territory").
 					OptionsFunc(regions, &c.Country),
@@ -42,7 +42,13 @@ func Customers() *halogen.Resource[models.Customer, models.User] {
 }
 
 // countries are the ones the shop ships to.
-var countries = []string{"Australia", "Canada", "Germany", "Japan", "United States"}
+var countries = []form.SelectOption{
+	form.Option("Australia", "Australia"),
+	form.Option("Canada", "Canada"),
+	form.Option("Germany", "Germany"),
+	form.Option("Japan", "Japan"),
+	form.Option("United States", "United States"),
+}
 
 // regions returns the regions the shop ships to in the customer's country,
 // or none where an address names none.
@@ -63,7 +69,7 @@ func regions(_ context.Context, parents []string) ([]schema.SelectOption, error)
 func named(names []string) []schema.SelectOption {
 	options := make([]schema.SelectOption, len(names))
 	for i, name := range names {
-		options[i] = form.Option(name, name)
+		options[i] = schema.SelectOption{Value: name, Label: name}
 	}
 
 	return options

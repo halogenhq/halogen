@@ -19,7 +19,6 @@ import (
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/navigation"
-	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 	"halogenhq.dev/halogen/tenancy"
 )
@@ -229,7 +228,7 @@ func TestATenantsColumnHoldsItsKeyAndNoUserWritesIt(t *testing.T) {
 		}).
 		Table(func(a *article) *table.Table {
 			return table.New(table.NewTextColumn(&a.Title), table.NewTextColumn(&a.MagazineID).Searchable()).
-				Filters(table.NewSelectFilter(&a.MagazineID).Options(schema.SelectOption{Value: "1", Label: "The Forge"}))
+				Filters(table.NewSelectFilter(&a.MagazineID).Options(form.Option("1", "The Forge")))
 		})
 	refuses(t, magazines().Resources(written),
 		"its form field magazine_id writes the column magazine_id, which holds the record's tenant",

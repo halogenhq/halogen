@@ -412,22 +412,34 @@ func (f *SelectFilter) Label[T i18n.Words](label T) *SelectFilter {
 //
 //	table.NewSelectFilter(&p.Stage).EnumOptions(models.StageDraft, models.StagePublished)
 func (f *SelectFilter) EnumOptions[E form.Labeled[T], T i18n.Words](values ...E) *SelectFilter {
-	options := make([]schema.SelectOption, len(values))
-	var keys messages.Labels
-	for i, value := range values {
-		text := fmt.Sprint(value)
-		options[i] = form.Option(text, keys.Add(text, i18n.LabelOf(value.Label())))
-	}
-	f.Options(options...)
-	f.optionKeys = keys
-
-	return f
+	return f.Options(enumOptions[E, T](values)...)
 }
 
-// Options sets the options, in the order the filter shows them.
-func (f *SelectFilter) Options(options ...schema.SelectOption) *SelectFilter {
-	f.shown.Options = slices.Clone(options)
-	f.optionKeys = nil
+func enumOptions[E form.Labeled[T], T i18n.Words](values []E) []form.SelectOption {
+	options := make([]form.SelectOption, len(values))
+	for i, value := range values {
+		options[i] = form.Option(fmt.Sprint(value), value.Label())
+	}
+
+	return options
+}
+
+// shownOptions returns options as they read at boot, with the catalog's
+// labels among them for each request to read in its locale.
+func shownOptions(options []form.SelectOption) ([]schema.SelectOption, messages.Labels) {
+	var keys messages.Labels
+	shown := make([]schema.SelectOption, len(options))
+	for i, option := range options {
+		shown[i] = keys.Option(option.Value, option.Label)
+	}
+
+	return shown, keys
+}
+
+// Options sets the options, in the order the filter shows them, as
+// form.Option("draft", "Draft") gives each.
+func (f *SelectFilter) Options(options ...form.SelectOption) *SelectFilter {
+	f.shown.Options, f.optionKeys = shownOptions(options)
 
 	return f
 }

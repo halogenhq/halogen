@@ -32,7 +32,7 @@ filament: Radio
 
 | Option | Method | Takes | Does |
 |---|---|---|---|
-| [Declared choices](#options-1) | `Options` | `...schema.SelectOption`, from `form.Option` | Offers the options in the order given. |
+| [Declared choices](#options-1) | `Options` | `...form.SelectOption`, from `form.Option` | Offers the options in the order given. |
 | [Enum choices](#enum_options) | `EnumOptions` | Values of a type with a `Label` method | Offers each value, labelled by its `Label` method. |
 | [Boolean choices](#boolean) | `Boolean` | None | Offers **Yes** and **No** on a `bool` column. |
 | [Initial value](#default) | `Default` | A value of the column's type | Starts the create page with that option chosen. |

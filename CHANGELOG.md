@@ -79,6 +79,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - A plugin's related value shows in a list through its own component, such as a media collection's thumbnails: `CustomColumn::related` in Rust and `table.NewRelatedCustomColumn` in Go. The column is lazy: its cells show a placeholder until one `load` reads the page's values, and the list can't sort or search it.
 - `CustomColumn` in the contract takes `lazy`, which `awaitsLazyState` and `awaitingLazyStates` of `@halogenhq/core/table` read as a `TextColumn`'s, and `runElements` checks. In Rust, that is the optional field `lazy` of `halogen::schema::CustomColumn`: end a literal of the struct with `..Default::default()`.
 - A related value removes what it wrote outside the database once the save rolls back, with `Save::on_rollback` in Rust and `save.OnRollback` in Go; copies itself to a record that `ReplicateAction` made, with `replicate` in Rust and `form.RelatedReplicator` in Go; and reads an import's cell, with `IMPORTS` and `import` in Rust and `form.RelatedImporter` in Go.
+- An option's label and an option group's heading may come from a catalog, in the request's locale, in both editions. In Rust, `option_groups` takes an `impl Into<Label>` for each heading, as `options` does for each label. In Go, `form.Option` and `form.NewOptionGroup` take words or an `i18n.Label`, and a group takes `EnumOptions` for an enum's constants.
+- Go: the query builder's `SelectConstraint` takes `EnumOptions`, whose catalog's labels each request words, as a select filter's do.
+- The Forge labels the kinds, levels and languages of meetups, the headings that group the levels, and where readers subscribed from its `records` catalog, so the staff read them in their language.
 - Go: a related value checks its whole value beside the field's rules with `form.RelatedChecker`, whose `form.Check` finds the field's uploads, as Rust's `check` does. Both editions check an upload against the field's rules again at the save, and a precognitive request gets a check's errors of the fields that it asks about alone.
 - A reorderable table and a has-many repeater keep their order in a nullable integer column too, as Spatie's `order_column`, which a write fills: an `Option` of `i16`, `i32` or `i64` in Rust, and a pointer to an integer in Go.
 - Go: a table paged by cursor sorts by a related record's column when neither it nor the foreign key may hold NULL, as Rust does. The page reads its records' keys through the join, then the records.
@@ -150,6 +153,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Breaking:** `@halogenhq/core` exports `keepPageOnRefusal` in place of `refusedWriteToasts`.
 - **Breaking:** `@halogenhq/core/table` exports no `listParams`, `querySearches`, `searchParams`, `sameSearches`, `groupParam`, `GROUP`, `sortLevels`, `namespaced`, `withoutNamespace`, `withoutCarriedTotal` or `arrivalQuery`. `createListSession` runs them.
 - **Breaking:** `@halogenhq/core/table` exports no `rangeKeys`, `exceptAfter` or `TableSelection`, and `selectionCount` takes the snapshot of a `createSelection`.
+- **Breaking:** Go: `form.Option` returns a `form.SelectOption`, whose label each request reads in its locale, which the `Options` of a select, a radio, a checkbox list, toggle buttons, a select column, a select filter, a query select filter and a select constraint take in place of a `schema.SelectOption`. A function that finds options for a request, and a form state's `SetOptions`, keep `schema.SelectOption` values in words. `Select.OptionGroups` takes the `*form.OptionGroup` that `form.NewOptionGroup(label, options...)` returns. The 0.5 upgrade guide gives the changes.
 - **Breaking:** Rust: `record_heading` words the Edit and View pages, and takes the page's `Operation` and its record in place of a `ResourcePage`, as Go's `RecordHeadingFunc` does. A resource may write it beside `page_heading`, which the attribute refused.
 - **Breaking:** Rust: the boot refuses a schema page with a `version` whose form has a field named `version`, which failed the page's requests, and `#[halogen::page]` refuses a `version` without a `submit`, as Go's boot does.
 - **Breaking:** Rust: `Credential::Oauth` takes the client's registered `name`. A write through the HTTP API with an OAuth token names the client by it in `Origin::Api`, as Go and the MCP server do, where it held the client's row ID.
@@ -192,6 +196,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- Go: a write through the MCP server or the API takes the fields as `describe-resources` gives them, with the titles and the choices in the user's language. A choice field's schema lists the options under a select's headings too, and none that the field disables, as in Rust.
+- Rust: the API's OpenAPI document, which every user shares, reads in English whoever asks for it first, as in Go. It took the language of the first user who asked.
 - A form's table of contents shows while its sections stack, and hides where its flex sets them side by side, all in view, with the page's sticky offset following it.
 - On a phone the top bar's search is an icon without a field's box, as the bell beside it is.
 - The tenant menu leads with the current tenant, checked, above the others to switch to.

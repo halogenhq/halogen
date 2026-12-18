@@ -132,6 +132,7 @@ func Panel() *halogen.Panel[models.User] {
 		SSR().
 		Translations("vi", resources.Vietnamese).
 		Catalog(newsroomCatalog).
+		Catalog(models.Records).
 		LocaleFunc(locale).
 		UnsavedChangesAlerts().
 		NavigationGroups(desks()...).

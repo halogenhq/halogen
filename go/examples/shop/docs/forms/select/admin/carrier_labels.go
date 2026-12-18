@@ -21,7 +21,7 @@ func carrierCountriesMatching(_ context.Context, search string) ([]schema.Select
 	var options []schema.SelectOption
 	for _, country := range carrierCountries {
 		if strings.Contains(strings.ToLower(country), search) {
-			options = append(options, form.Option(country, country))
+			options = append(options, schema.SelectOption{Value: country, Label: country})
 		}
 	}
 
@@ -34,7 +34,7 @@ func carrierLabels(_ context.Context, values []string) ([]schema.SelectOption, e
 	var options []schema.SelectOption
 	for _, value := range values {
 		if slices.Contains(carrierCountries, value) {
-			options = append(options, form.Option(value, strings.ToUpper(value)))
+			options = append(options, schema.SelectOption{Value: value, Label: strings.ToUpper(value)})
 		}
 	}
 
