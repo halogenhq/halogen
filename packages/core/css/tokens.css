@@ -384,6 +384,21 @@
         @apply font-sans;
         font-optical-sizing: auto;
     }
+
+    /*
+     * iOS zooms into a text entry under 16 px as it takes the focus, so on a coarse pointer every one is 16 px or more,
+     * at any width: Tailwind's two sizes under 16 px read 16 px on it, and one that inherits its size never drops below.
+     */
+    @media (pointer: coarse) {
+        input,
+        textarea,
+        select,
+        [contenteditable]:not([contenteditable='false']) {
+            --text-xs: 1rem;
+            --text-sm: 1rem;
+            font-size: max(1rem, 1em);
+        }
+    }
 }
 
 /*
