@@ -65,6 +65,11 @@ class SpatieTagsInput extends HTMLElement {
     connectedCallback() {
         if (!this.#input) {
             this.className = 'halogen-tags';
+            // A group frames the chips and the input, and a press on the frame types into the input.
+            this.setAttribute('role', 'group');
+            this.addEventListener('click', (event) => {
+                if (event.target === this) this.#input?.focus();
+            });
             this.#chips = this.appendChild(document.createElement('ul'));
             this.#chips.className = 'halogen-tags-chips';
             this.#input = this.appendChild(document.createElement('input'));
