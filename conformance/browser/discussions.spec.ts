@@ -14,10 +14,10 @@ async function staffPage(browser: Browser, role: Role) {
     return page;
 }
 
-/** Opens the Discussion sheet of the page's record. */
+/** Opens the Discussion of the page's record, which docks beside the page on a desktop's screen. */
 async function openDiscussion(page: Page) {
     await page.getByRole('button', { name: /^Thảo luận/ }).click();
-    const sheet = page.getByRole('dialog', { name: 'Thảo luận' });
+    const sheet = page.getByRole('region', { name: 'Thảo luận' });
     await expect(sheet).toBeVisible();
     return sheet;
 }

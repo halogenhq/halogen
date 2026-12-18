@@ -31,7 +31,7 @@ pub use crate::form::json_schema::of as member_json_schema;
 pub use crate::form::spec::FormSpec;
 pub use crate::import::workflow::{ImportedRow, LIST_ATTRIBUTE};
 pub use crate::model_column::{HasExistsRule, HasKey, HasQuery, HasUniqueInRule, HasUniqueRule, KeyOf, StoredRecords};
-pub use crate::model_database::{connection, is_null, lost_race, transaction};
+pub use crate::model_database::{connection, is_null, lost_race, tokens_table, transaction};
 pub use crate::page::nested_problems;
 pub use crate::records::search::FoundRecord;
 pub use crate::records::shape::withheld_title;
@@ -40,11 +40,13 @@ pub use crate::resource::ResourceDevelopment;
 pub use crate::resource::attributes::{attribute_of, attributes_of};
 pub use crate::resource::decisions::{Decisions, ReadRecord, decided, reading};
 pub use crate::resource::engine::actions::{ActionRun, Selected, run_action, run_bulk, run_related_action};
+pub use crate::resource::engine::aggregates::{Aggregated, Aggregation, Split};
 pub use crate::resource::engine::boot::table_problems;
 pub use crate::resource::engine::children::{ChildFact, tenant_create};
 pub use crate::resource::engine::columns::{
-    ColumnFact, ColumnType, DescribedColumn, Named, NullableColumn, RequiredColumn, TextColumnType, TypedColumn,
-    UndescribedColumn, UnsearchedColumnType, UntypedColumn, ValueColumnType,
+    ColumnFact, ColumnKind, ColumnType, DateColumn, Decoded, DescribedColumn, GroupedColumn, Named, NullableColumn,
+    NumberColumn, OtherColumn, RequiredColumn, TextColumnType, TypedColumn, UndescribedColumn, UnsearchedColumnType,
+    UntypedColumn, ValueColumnType,
 };
 pub use crate::resource::engine::deletes::{
     DeleteWrite, Deleting, RecordDelete, Trash, delete, deleted_twice, force_delete, restorable, restore, restore_key,
@@ -83,7 +85,7 @@ pub use crate::resource::writes::database_transactions;
 pub use crate::resource::{
     Abilities, BoxFuture, Declared, DeclaredResource, Exposure, FormRecord, IndexRecords, Labels, LensSpec, Missing,
     Narrowing, NavigationFacts, OptionalMethod, OptionalMethods, PageHeader, PageHeaders, ParentRecord, Policy,
-    RecordLessPage, RecordMethod, RecordOptions, Related, Reordering, ResourceActions, ResourceActivityLog,
+    Preview, RecordLessPage, RecordMethod, RecordOptions, Related, Reordering, ResourceActions, ResourceActivityLog,
     ResourceAuthorization, ResourceCapabilities, ResourceDiscussions, ResourceExports, ResourceFacts,
     ResourceGlobalSearch, ResourceImports, ResourceNavigation, ResourceParts, ResourcePolicy, ResourceReads,
     ResourceSchema, ResourceTenancy, ResourceWrites, Revisions, SavedRecord, SchemaAnswer, TableActions,

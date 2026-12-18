@@ -116,7 +116,7 @@ describe('FormRenderer', () => {
         expect(document.getElementById('code-error')?.textContent).toBe("This field's conditions never settle.");
     });
 
-    it('shows disabled and read-only fields, which submit nothing, and describes a field by its hint', () => {
+    it('shows disabled and read-only fields, which submit nothing, and describes a field by its hint', async () => {
         const schema = [
             { component: 'TextInput', name: 'code', label: 'Code', required: false, readOnly: true, hint: 'Fixed' },
             { component: 'Toggle', name: 'pinned', label: 'Pinned', required: false, readOnly: true },
@@ -129,7 +129,7 @@ describe('FormRenderer', () => {
         expect(code.getAttribute('aria-describedby')).toBe('code-hint');
         expect(document.getElementById('code-hint')?.textContent).toBe('Fixed');
         expect(screen.getByRole('switch').hasAttribute('data-disabled')).toBe(true);
-        expect(screen.getByLabelText('Notes')).toHaveProperty('disabled', true);
+        expect(await screen.findByLabelText('Notes')).toHaveProperty('disabled', true);
         expect(screen.getByText('Title').className).toContain('sr-only');
         expect(store.current.submitted).toEqual({ title: 'T' });
     });

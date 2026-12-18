@@ -3,7 +3,7 @@ title: Connect an MCP client
 description: Connect an assistant to a panel over Streamable HTTP, choose a credential and check access with a read-only request.
 type: how-to
 related:
-  - shared/mcp-tools
+  - shared/ai-tools
   - integrations/access
   - integrations/oauth
 prerequisites:
@@ -73,6 +73,6 @@ When you disconnect permanently, revoke the credential in **AI access**. Revoke 
 
 ## See also
 
-- Reference | [MCP tools, results and confirmation](mcp-tools.md)
-- Explanation | [One panel, three interfaces](../rust/concepts/three-doors.md)
-- Testing | [Test the MCP server](../rust/testing/mcp.md)
+- Reference: [AI tools, results and confirmation](ai-tools.md)
+- Explanation: [One panel, three interfaces](../rust/concepts/three-doors.md)
+- Testing: [Test the MCP server](../rust/testing/mcp.md)

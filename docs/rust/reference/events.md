@@ -68,12 +68,12 @@ Halogen logs each security event through `tracing` before it calls the listeners
 | `LoggedOut` | A logout | `actor` | `info` |
 | `PasswordResetRequested` | A reset link asked for, an unknown address included | `email`, `ip` | `info` |
 | `PasswordReset` | A password that a reset link replaced, which signs out the other sessions | `actor`, `ip` | `info` |
-| `AuthorizationDenied` | A signed-in user's `403`, on a page, over MCP or through the HTTP API, or a save that a policy refuses with a toast | `actor`, `origin`, `method`, `path` | `warn` |
+| `AuthorizationDenied` | A signed-in user's `403`, on a page, over MCP, through the HTTP API or in a tool call of the assistant, or a save that a policy refuses with a toast | `actor`, `origin`, `method`, `path` | `warn` |
 | `ExportDownloaded` | A streamed export, or a queued export's file, downloaded | `resource`, `actor`, `file` | `info` |
 | `ImportStarted` | An import queued | `resource`, `actor`, `rows` | `info` |
 | `ImportEnded` | An import that finished, failed or was cancelled, and once more after each **Try again** | `resource`, `actor`, `end`, such as `ImportEnd::Failed`, and the rows `written` and `refused` by then | `info`, or `warn` for a failure |
 
-`path` leaves out the query string. The log line of a denial names the origin's kind and client, and leaves out the token's ID. `file` is `None` for a streamed export. An import's counts are `u64`. `remembered` is false for the login that asked for the cookie.
+`path` leaves out the query string. A tool call's is its endpoint's: `{panel}/mcp`, or the conversation's `{panel}/assistant/conversations/{id}`, with `POST`. The log line of a denial names the origin's kind and client, and leaves out the token's ID. `file` is `None` for a streamed export. An import's counts are `u64`. `remembered` is false for the login that asked for the cookie.
 
 Laravel's own events of `laravel::auth::events` fire beside these, each once. They name the user and the login, and no panel.
 

@@ -23,7 +23,7 @@
     "posts.plural": "posts",
     "posts.navigation": "Posts",
     "posts.tab_all": "All",
-    "posts.tab_needs_review": "Needs review",
+    "posts.tab_needs_review": "No reviewer",
     "posts.tab_scheduled": "Scheduled",
     "posts.search": "Search text, author, slug or ID",
     "posts.sync_feed": "Sync partner feed",

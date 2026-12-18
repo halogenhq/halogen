@@ -27,5 +27,7 @@
   "src/pages/Resources/View.svelte": { "file": "assets/Resources-View.js", "name": "View", "src": "src/pages/Resources/View.svelte", "isDynamicEntry": true, "imports": ["_shell.js"] },
   "src/pages/Resources/Related.svelte": { "file": "assets/Resources-Related.js", "name": "Related", "src": "src/pages/Resources/Related.svelte", "isDynamicEntry": true, "imports": ["_shell.js"] },
   "src/pages/Activity/Index.svelte": { "file": "assets/Activity-Index.js", "name": "Index", "src": "src/pages/Activity/Index.svelte", "isDynamicEntry": true, "imports": ["_shell.js"] },
-  "src/pages/OAuth/Authorize.svelte": { "file": "assets/OAuth-Authorize.js", "name": "Authorize", "src": "src/pages/OAuth/Authorize.svelte", "isDynamicEntry": true, "imports": ["_shell.js"] }
+  "src/pages/OAuth/Authorize.svelte": { "file": "assets/OAuth-Authorize.js", "name": "Authorize", "src": "src/pages/OAuth/Authorize.svelte", "isDynamicEntry": true, "imports": ["_shell.js"] },
+  "src/pages/Screens/Index.svelte": { "file": "assets/Screens-Index.js", "name": "Index", "src": "src/pages/Screens/Index.svelte", "isDynamicEntry": true, "imports": ["_shell.js"] },
+  "src/pages/Screens/Show.svelte": { "file": "assets/Screens-Show.js", "name": "Show", "src": "src/pages/Screens/Show.svelte", "isDynamicEntry": true, "imports": ["_shell.js"] }
 }

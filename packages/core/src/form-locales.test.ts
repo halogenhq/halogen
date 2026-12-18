@@ -92,6 +92,36 @@ describe('a translatable field', () => {
     });
 });
 
+describe("a translatable field's suggestion", () => {
+    it('is for the locale that shows as it comes, which Accept writes whichever locale shows then', () => {
+        const form = session({ title: { en: 'Meetup', vi: 'Gặp mặt' } });
+        form.setLocale('vi');
+        form.suggest([{ field: 'title', label: 'Title', value: 'Buổi gặp mặt' }]);
+        expect(form.getField('title').suggestion?.value).toBe('Buổi gặp mặt');
+        form.setLocale('en');
+        expect(form.getField('title').suggestion).toBeUndefined();
+        form.acceptSuggestion('title.vi');
+        expect(form.getSnapshot().values.title).toEqual({ en: 'Meetup', vi: 'Buổi gặp mặt' });
+    });
+
+    it('keeps a path that names its locale as it is', () => {
+        const form = session({ title: { en: 'Meetup', vi: 'Gặp mặt' } });
+        form.suggest([{ field: 'title.vi', label: 'Title', value: 'Buổi gặp mặt' }]);
+        expect(form.getSnapshot().suggestions).toHaveProperty(['title.vi']);
+        form.acceptSuggestion('title.vi');
+        expect(form.getSnapshot().values.title).toEqual({ en: 'Meetup', vi: 'Buổi gặp mặt' });
+    });
+
+    it("leaves the user's own edit of that locale on Accept all", () => {
+        const form = session({ title: { en: 'Meetup', vi: 'Gặp mặt' } });
+        form.setLocale('vi');
+        form.suggest([{ field: 'title', label: 'Title', value: 'Buổi gặp mặt' }]);
+        form.setValue('title', 'Họp mặt');
+        form.acceptSuggestions();
+        expect(form.getSnapshot().values.title).toEqual({ en: 'Meetup', vi: 'Họp mặt' });
+    });
+});
+
 describe('a value that the server translated', () => {
     it('names the locale that gave it where the shown one had none', () => {
         const row = { summary: 'Linen', tagline: 'Vải', $locales: { summary: 'en' } };

@@ -28,24 +28,19 @@ func (OrdersByStatus) Description() string {
 	return "Placed in the last 30 days."
 }
 
-// Content counts the orders of each status, so that one without orders still
-// has its label.
+// Content counts the orders of each status in one query, with 0 for a
+// status that no order holds, so that it still has its label.
 func (OrdersByStatus) Content(ctx context.Context, c *widgets.Context[models.User, struct{}]) (*widgets.Chart, error) {
 	since := date.Now(ctx).Add(-30 * 24 * time.Hour)
-	labels := make([]string, len(models.OrderStatuses))
-	counts := make([]float64, len(models.OrderStatuses))
-	for i, status := range models.OrderStatuses {
-		count, err := c.Scope(model.Query[models.Order]()).
-			WhereGe("placed_at", since).
-			WhereEq("status", status).
-			Count(ctx)
-		if err != nil {
-			return nil, err
-		}
-		labels[i], counts[i] = status.Label(), float64(count)
+	recent := c.Scope(model.Query[models.Order]()).WhereGe("placed_at", since)
+	groups, err := widgets.NewValuesPartition(recent, func(o *models.Order) *models.OrderStatus { return &o.Status }).
+		EnumOptions(models.OrderStatuses...).
+		Count(ctx)
+	if err != nil {
+		return nil, err
 	}
 
-	return widgets.NewDoughnutChart().Labels(labels...).Dataset(widgets.NewDataset("Orders", counts...)), nil
+	return widgets.NewDoughnutChart().Partition("Orders", groups), nil
 }
 
 //#endregion tutorial/dashboard/5

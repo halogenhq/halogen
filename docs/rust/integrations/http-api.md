@@ -50,7 +50,7 @@ Scripts read and update the orders and run both shipping actions. None of them l
 | `representation::<T>()`, `input::<I>()` | Replaces the shape of a record and of a write. |
 | `description(..)` | Describes the resource in the OpenAPI document. |
 
-What AI clients reach is declared apart, in [`fn ai`](mcp-server.md#choose-what-each-resource-opens), so opening one interface opens nothing in the other. An operation that the access doesn't open answers `404`. The boot check refuses an access that opens an action, a bulk action, a delete or a relation manager that the resource doesn't have. It also refuses an open resource whose slug is `actions`, `runs` or `search`, the API's own paths.
+What AI clients reach is declared apart, in [`fn ai`](resource-access.md), so opening one interface opens nothing in the other. An operation that the access doesn't open answers `404`. The boot check refuses an access that opens an action, a bulk action, a delete or a relation manager that the resource doesn't have. It also refuses an open resource whose slug is `actions`, `runs` or `search`, the API's own paths.
 
 A token needs `read` to read, `write` to create, update and link, `delete` to delete and `actions` to run an action. A missing scope gets a `403` whose challenge says `error="insufficient_scope"` and names the scope. The user's policy then decides on each record.
 

@@ -3494,7 +3494,7 @@
             ]
         },
         "DateFormat": {
-            "description": "How a `TextColumn` shows a timestamp or a date.",
+            "description": "How a `TextColumn` or a `TextEntry` shows a timestamp, a date or a time of day.",
             "oneOf": [
                 {
                     "const": "date",
@@ -3506,7 +3506,7 @@
                 },
                 {
                     "const": "time",
-                    "description": "The time without the date, as in \"2:30 PM\"."
+                    "description": "The time without the date, as in \"2:30 PM\": a timestamp's in the viewer's time zone, and a time of day, as \"18:30:00\", as it is."
                 },
                 {
                     "const": "since",
@@ -6984,6 +6984,14 @@
                 {
                     "const": "Halogen/OAuth/Authorize",
                     "description": "The consent page, where a logged-in user lets an MCP client act as them."
+                },
+                {
+                    "const": "Halogen/Screens/Index",
+                    "description": "The screens that the assistant composed and the users saved."
+                },
+                {
+                    "const": "Halogen/Screens/Show",
+                    "description": "A screen, a saved one or one of a conversation."
                 }
             ]
         },
@@ -9985,7 +9993,7 @@
                 },
                 "format": {
                     "$ref": "#/$defs/DateFormat",
-                    "description": "Shows a timestamp or a date in the viewer's locale and time zone."
+                    "description": "Shows a timestamp, a date or a time of day in the viewer's locale, and a timestamp in their time zone."
                 },
                 "html": {
                     "description": "Whether to show the value as rich content. The server sanitizes the HTML or renders it from Markdown.",

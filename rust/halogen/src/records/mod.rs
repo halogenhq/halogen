@@ -24,6 +24,7 @@ use std::collections::BTreeMap;
 use std::fmt;
 use std::sync::Arc;
 
+use laravel::http::StatusCode;
 use laravel::queue::BatchId;
 use laravel::validation::InvalidInput;
 use serde::{Deserialize, Serialize};
@@ -31,6 +32,7 @@ use serde_json::{Map, Value};
 
 pub use self::error::{ResourceError, StaleRecord};
 pub use self::query::ListQuery;
+pub(crate) use self::query::page_size;
 use self::query::table_query;
 pub use self::schema::{ActionTarget, ExposedAction, ExposedField, ExposedSchema};
 pub(crate) use self::schema::{DescribedRecords, ExposedActions, exposed_schema};
@@ -38,17 +40,22 @@ use self::shape::{
     KeptOut, column_labels, entry_labels, field_labels, shaped, shows_relation, text, with_every_column, withheld_title,
 };
 use crate::action::{
-    ActionName, ActionResult, BulkOutcome, DeleteAction, MAX_QUEUED_RECORDS, QueuedRun, Selection, version_text,
+    ActionName, ActionResult, BulkCheck, BulkOutcome, DeleteAction, MAX_QUEUED_RECORDS, QueuedRun, Selection,
+    version_text,
 };
 use crate::broadcast::gathered;
 use crate::entries::infolist::InfolistSpec;
-use crate::http::precognition;
+use crate::events::FieldChange;
+use crate::http::precognition::{self, Precognition};
 use crate::panel::AnyPanel;
+use crate::resource::engine::aggregates::{Aggregated, Aggregation};
 use crate::resource::pages::refuse_read_only;
 use crate::resource::withheld::Withheld;
-use crate::resource::{Exposure, Narrowing, RecordAbility, RunsOn, SchemaAnswer, TableQuery, Update, Write, WriteKind};
-use crate::schema::RECORD_TITLE;
+use crate::resource::{
+    Exposure, Narrowing, Preview, RecordAbility, RunsOn, SchemaAnswer, TableQuery, Update, Write, WriteKind,
+};
 use crate::schema::props::{ColumnSummaries, RecordGroup, TableSummaries};
+use crate::schema::{EditSuggestion, EditSuggestions, RECORD_TITLE};
 use crate::table::PaginationMode;
 use crate::table::spec::TableSpec;
 use crate::{PanelUser, Resource, ResourcePage};
@@ -57,6 +64,9 @@ use crate::{PanelUser, Resource, ResourcePage};
 pub const MAX_PER_PAGE: u64 = 50;
 
 const CURSOR_LIFETIME_SECONDS: i64 = 3_600;
+
+// The records that a refused run names by title, before it counts the rest.
+const STALE_TITLES: usize = 3;
 
 /// Who reads and writes through a [`UserRecords`], which decides what the resource opens.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -141,6 +151,10 @@ pub struct ListedRecord {
     pub title: Option<String>,
     /// The values of the columns that the user sees, by name.
     pub attributes: Map<String, Value>,
+    /// The record's version, where an action that requires versions may run on it: the version that
+    /// its run sends back, as the list's own selection does.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub version: Option<Value>,
 }
 
 /// A record as its View page shows it to the user.
@@ -305,10 +319,17 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
     }
 
     async fn described(&self) -> laravel::Result<ExposedSchema> {
-        self.resource()
+        let mut described = self
+            .resource()
             .schema()
             .exposed_schema(self.user, self.exposure())
-            .await
+            .await?;
+        for action in &mut described.actions {
+            if let Some(key) = crate::action::builtin_label_key(&action.name) {
+                action.label = self.panel.trans(key, &[]);
+            }
+        }
+        Ok(described)
     }
 
     // Takes the name of a lens out of `read`, since none of the resource's tabs are the lens's.
@@ -402,6 +423,7 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
                     row.get(attribute).filter(|_| !kept_out.holds(attribute)).cloned()
                 });
                 ListedRecord {
+                    version: index.record_versions.get(&key).cloned(),
                     key,
                     title: title.as_ref().and_then(text),
                     attributes: shaped(row, &kept_out, &labels),
@@ -427,6 +449,39 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
             groups: index.groups,
             summaries,
         })
+    }
+
+    // What the list that `request` reads offers the user, with its lens when `read` names one. A query that the list
+    // doesn't offer is invalid, as in `list`.
+    pub(crate) async fn checked(
+        &self,
+        mut request: ListQuery,
+    ) -> Result<(Option<Arc<dyn Resource<U>>>, ExposedSchema), ResourceError> {
+        let lens = self.lens(&mut request.read);
+        let list = self.over(lens.as_ref());
+        let schema = list.described().await?;
+        table_query(&schema, &list.resource().schema().declared().table, request)?;
+        Ok((lens, schema))
+    }
+
+    // What `aggregation` computes over the records that `request` matches, by the names of the columns that the list
+    // shows the user, without those that the interface keeps out. A name or a query that the list doesn't offer is
+    // invalid, as in `list`.
+    pub(crate) async fn aggregate(
+        &self,
+        mut request: ListQuery,
+        aggregation: Aggregation,
+    ) -> Result<Aggregated, ResourceError> {
+        let lens = self.lens(&mut request.read);
+        let list = self.over(lens.as_ref());
+        let schema = list.described().await?;
+        let query = table_query(&schema, &list.resource().schema().declared().table, request)?;
+        let withheld = self.kept_out().fields.to_vec();
+        Ok(list
+            .resource()
+            .reads()
+            .aggregate(self.user, query, aggregation, withheld)
+            .await?)
     }
 
     pub(crate) async fn paginated(
@@ -872,16 +927,158 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
                     title: saved.title,
                 })
             }
-            Update::Conflict(mut conflict) => {
-                let access = self.resource().schema().form_access(self.user).await?;
-                access.hide_in(&mut conflict.theirs);
-                let kept_out = self.kept_out();
-                conflict.theirs.retain(|name, _| !kept_out.holds(name));
-                let label = self.resource().identity().model_label();
-                let message = self.panel.trans("actions.changed_since_opened", &[("label", &label)]);
-                let stale = StaleRecord::new(message, Some(conflict.version));
-                Err(ResourceError::Stale(Box::new(stale.holding(conflict.theirs))))
+            Update::Conflict(conflict) => Err(self.stale(conflict).await?),
+        }
+    }
+
+    // A save that overtook the version of an update, with what the record holds now of what the user may read.
+    async fn stale(&self, mut conflict: crate::schema::Conflict) -> Result<ResourceError, ResourceError> {
+        let access = self.resource().schema().form_access(self.user).await?;
+        access.hide_in(&mut conflict.theirs);
+        let kept_out = self.kept_out();
+        conflict.theirs.retain(|name, _| !kept_out.holds(name));
+        let label = self.resource().identity().model_label();
+        let message = self.panel.trans("actions.changed_since_opened", &[("label", &label)]);
+        let stale = StaleRecord::new(message, Some(conflict.version));
+        Ok(ResourceError::Stale(Box::new(stale.holding(conflict.theirs))))
+    }
+
+    /// What [`create`](Self::create) would write from `values`, as its event would carry it, without
+    /// writing it: the rules, the policy and the resource's `mutate_before_create` run, and its other
+    /// hooks don't.
+    ///
+    /// # Errors
+    ///
+    /// As [`create`](Self::create).
+    pub(crate) async fn preview_create(&self, values: Map<String, Value>) -> Result<Vec<FieldChange>, ResourceError> {
+        let schema = self.described().await?;
+        let values = self.input(values, &schema.create)?;
+        let related = self.panel.related_resources(self.resource());
+        let write = Write::new(WriteKind::Program, values, None);
+        match self.writes()?.preview(self.user, None, write, &related).await? {
+            Preview::Changes(changes) => Ok(changes),
+            Preview::Conflict(_) => Err(laravel::Error::msg("a create's preview met a version").into()),
+        }
+    }
+
+    /// What [`update`](Self::update) would write, as [`preview_create`](Self::preview_create) tells a
+    /// create's.
+    ///
+    /// # Errors
+    ///
+    /// As [`update`](Self::update).
+    pub(crate) async fn preview_update(
+        &self,
+        key: &str,
+        version: Option<Value>,
+        values: Map<String, Value>,
+    ) -> Result<Vec<FieldChange>, ResourceError> {
+        let schema = self.described().await?;
+        let values = self.input(values, &schema.update)?;
+        let related = self.panel.related_resources(self.resource());
+        let write = Write::new(WriteKind::Program, values, version);
+        match self.writes()?.preview(self.user, Some(key), write, &related).await? {
+            Preview::Changes(changes) => Ok(changes),
+            Preview::Conflict(conflict) => Err(self.stale(conflict).await?),
+        }
+    }
+
+    /// The values of the user's form of the record of `key`, or of a create without one, that the model
+    /// may read: those of the fields that the write takes from the user through AI, but secrets.
+    ///
+    /// # Errors
+    ///
+    /// When the resource's schema fails to build.
+    pub(crate) async fn shared_values(
+        &self,
+        key: Option<&str>,
+        values: Map<String, Value>,
+    ) -> Result<Map<String, Value>, ResourceError> {
+        let schema = self.described().await?;
+        let takes = if key.is_some() { &schema.update } else { &schema.create };
+        let empty = Map::new();
+        let properties = takes.get("properties").and_then(Value::as_object).unwrap_or(&empty);
+        Ok(values
+            .into_iter()
+            .filter(|(name, _)| {
+                properties
+                    .get(name)
+                    .is_some_and(|property| property.get("writeOnly") != Some(&Value::Bool(true)))
+            })
+            .collect())
+    }
+
+    /// Checks values that the assistant suggests for the user's form of the record of `key`, or of a
+    /// create without one, as that form's input beside the rest of its `values`, which the browser sent.
+    /// Each names a field that the write takes from the user, or an item's field by its path, as
+    /// `chapters.2.title`. Nothing is saved: the user accepts a suggestion into the form, and saves it.
+    ///
+    /// # Errors
+    ///
+    /// [`Invalid`](ResourceError::Invalid) for a field that the user can't fill, hidden, locked or kept
+    /// from AI, for an item that the form doesn't hold, and for a value that the field's rules refuse. A
+    /// key that the user may not edit fails as [`update`](Self::update) does.
+    pub(crate) async fn check_suggestions(
+        &self,
+        key: Option<&str>,
+        values: Map<String, Value>,
+        suggested: Vec<(String, Value)>,
+    ) -> Result<EditSuggestions, ResourceError> {
+        let schema = self.described().await?;
+        let takes = if key.is_some() { &schema.update } else { &schema.create };
+        let empty = Map::new();
+        let properties = takes.get("properties").and_then(Value::as_object).unwrap_or(&empty);
+        let mut input: Map<String, Value> = values
+            .into_iter()
+            .filter(|(name, _)| properties.contains_key(name))
+            .collect();
+        let mut invalid = InvalidInput::new();
+        let mut suggestions = Vec::new();
+        for (path, value) in suggested {
+            let name = path.split('.').next().unwrap_or_default();
+            if !properties.contains_key(name) {
+                invalid.add(path.clone(), format!("`{name}` isn't a field that the user may fill."));
+                continue;
             }
+            let label = schema
+                .fields
+                .iter()
+                .find(|field| field.name == name)
+                .map_or_else(|| name.to_owned(), |field| field.label.clone());
+            if !place(&mut input, &path, value.clone()) {
+                invalid.add(path.clone(), format!("`{path}` isn't an item of the user's form."));
+                continue;
+            }
+            suggestions.push(EditSuggestion {
+                field: path,
+                label,
+                value,
+            });
+        }
+        if !invalid.is_empty() {
+            return Err(invalid.into());
+        }
+        let only = suggestions.iter().map(|suggestion| suggestion.field.clone()).collect();
+        let write = Write {
+            check: Some(Precognition::of_fields(only)),
+            ..Write::new(WriteKind::Program, input, None)
+        };
+        let related = self.panel.related_resources(self.resource());
+        let checked = match key {
+            Some(key) => self.writes()?.update(self.user, key, write, &related).await.map(drop),
+            None => self.writes()?.store(self.user, write, &related).await.map(drop),
+        };
+        match checked {
+            Err(error) if error.status() == StatusCode::NO_CONTENT => Ok(EditSuggestions {
+                resource: self.resource().identity().slug().to_owned(),
+                key: key.map(|key| Value::String(key.to_owned())),
+                suggestions,
+            }),
+            Err(error) => Err(error.into()),
+            Ok(()) => Err(laravel::Error::msg(
+                "a check of suggestions saved: the write path must stop a Precognition write",
+            )
+            .into()),
         }
     }
 
@@ -1029,6 +1226,16 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
         })
     }
 
+    // The title of each record of `keys`, JSON values of the model's key, that the user may view, `None` for one that they
+    // may not, or that isn't there. One query reads them.
+    pub(crate) async fn viewable_titles(&self, keys: &[Value]) -> Result<Vec<Option<String>>, ResourceError> {
+        let records = self.resource().reads().viewable_records(self.user, keys).await?;
+        Ok(records
+            .iter()
+            .map(|record| record.as_ref().map(|record| self.title_of(record)).transpose())
+            .collect::<laravel::Result<_>>()?)
+    }
+
     pub(crate) async fn titles(&self, keys: &[String], limit: usize) -> Result<Vec<String>, ResourceError> {
         let mut titles = Vec::new();
         for key in keys.iter().take(limit) {
@@ -1040,6 +1247,15 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
             titles.push(self.title_of(&owner)?);
         }
         Ok(titles)
+    }
+
+    // What the bulk action would take of the records whose route keys are `keys`, without running it.
+    pub(crate) async fn check_bulk(&self, action: &ExposedAction, keys: &[String]) -> Result<BulkCheck, ResourceError> {
+        Ok(self
+            .resource()
+            .actions()
+            .check_bulk_action(self.user, &action.name, keys)
+            .await?)
     }
 
     // A client never asks the user to confirm a run that would fail.
@@ -1175,8 +1391,11 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
         refuse_read_only(self.resource(), self.user, &action.name, on).await
     }
 
-    // A client's run of the selection checks every version before it runs, where the panel's skips each such record.
+    // A client's run of the selection checks every version before it runs, where the panel's skips each such record. The
+    // refusal names each record that changed, by its title, so the user knows that none of the others ran either.
     async fn stale_versions(&self, keys: &[String], versions: &BTreeMap<String, String>) -> laravel::Result<()> {
+        let mut stale = Vec::new();
+        let mut version = None;
         for key in keys {
             let Some(sent) = versions.get(key) else {
                 continue;
@@ -1188,11 +1407,26 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
                 .await?;
             let current = self.resource().reads().page_version(&owner).await?;
             if current.as_ref().is_some_and(|current| version_text(current) != *sent) {
-                let message = format!("The record `{key}` changed since its version was read.");
-                return Err(StaleRecord::new(message, current).into_error());
+                stale.push(format!("“{}”", self.title_of(&owner)?));
+                version = current;
             }
         }
-        Ok(())
+        let count = stale.len();
+        if count == 0 {
+            return Ok(());
+        }
+        let records = match stale.split_off(count.min(STALE_TITLES)) {
+            more if more.is_empty() => stale.join(", "),
+            more => self.panel.trans(
+                "bulk_actions.records_and_more",
+                &[("records", &stale.join(", ")), ("more", &more.len())],
+            ),
+        };
+        let message = crate::i18n::replace(
+            &self.panel.trans_choice("ai.errors.stale", count),
+            &[("records", &records)],
+        );
+        Err(StaleRecord::new(message, version.filter(|_| count == 1)).into_error())
     }
 
     fn writes(&self) -> laravel::Result<&dyn crate::resource::ResourceWrites<U>> {
@@ -1239,4 +1473,68 @@ fn refuse_download(result: ActionResult) -> laravel::Result<ActionResult> {
 
 fn now() -> i64 {
     laravel::now().timestamp().as_second()
+}
+
+// Puts `value` at `path` in `values`: a field's name, or an item's field under its list and index, as
+// `chapters.2.title`. The item must be there already.
+fn place(values: &mut Map<String, Value>, path: &str, value: Value) -> bool {
+    let mut names = path.split('.');
+    let Some(name) = names.next() else {
+        return false;
+    };
+    let rest: Vec<&str> = names.collect();
+    let Some((last, items)) = rest.split_last() else {
+        values.insert(name.to_owned(), value);
+        return true;
+    };
+    let mut at = match values.get_mut(name) {
+        Some(at) => at,
+        None => return false,
+    };
+    for step in items {
+        let next = match at {
+            Value::Array(items) => step.parse::<usize>().ok().and_then(|index| items.get_mut(index)),
+            Value::Object(fields) => fields.get_mut(*step),
+            _ => None,
+        };
+        let Some(next) = next else {
+            return false;
+        };
+        at = next;
+    }
+    match at {
+        Value::Object(fields) => {
+            fields.insert((*last).to_owned(), value);
+            true
+        }
+        _ => false,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+
+    #[test]
+    fn a_suggestion_takes_a_field_or_an_item_that_is_there() {
+        let Value::Object(mut values) =
+            json!({ "title": "Draft", "chapters": [{ "title": "One" }, { "title": "Two" }] })
+        else {
+            unreachable!()
+        };
+        assert!(place(&mut values, "title", json!("Rust in production")));
+        assert!(place(&mut values, "chapters.1.title", json!("Second")));
+        assert_eq!(
+            Value::Object(values.clone()),
+            json!({ "title": "Rust in production", "chapters": [{ "title": "One" }, { "title": "Second" }] })
+        );
+        for path in ["chapters.2.title", "chapters.x.title", "tags.0.name", "title.0"] {
+            assert!(
+                !place(&mut values, path, json!("x")),
+                "{path} takes a suggestion, with no item there"
+            );
+        }
+    }
 }

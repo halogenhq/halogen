@@ -23,7 +23,7 @@ A chart loads its data and its drawing code as it scrolls into view, unless its 
 
 **Binds to:** labelled datasets of numbers, coordinate points, or aggregates over model columns.
 
-**Compiles only on:** a `widgets.Summable` column for `Sum`, `Avg`, `Min` and `Max`, a `widgets.Moment` column for a trend, and a relationship's pointer field for a partition, labelled by the related model's `string` field. A chart filter's options are a `widgets.Option`: a comparable type with a `Label` method that returns words or an `i18n.Label`, which each request reads in its own language.
+**Compiles only on:** a `widgets.Summable` column for `Sum`, `Avg`, `Min` and `Max`, a `widgets.Moment` column for a trend, a comparable column for a partition by values, and a relationship's pointer field for a partition by related records, labelled by the related model's `string` field. A chart filter's options are a `widgets.Option`: a comparable type with a `Label` method that returns words or an `i18n.Label`, which each request reads in its own language.
 
 <details>
 <summary>Compiler rejection</summary>
@@ -43,7 +43,7 @@ string does not satisfy "halogenhq.dev/halogen/widgets".Moment (string missing i
 | [Chart kinds](#chart-kinds) | `widgets.NewChart`, named constructors | `schema.ChartType`, or nothing | Chooses the drawing. |
 | [Category data](#category-data) | `Labels`, `Dataset` | `...string`, a `*widgets.Dataset` | Sets the categories and adds a series. |
 | [Trends](#trends) | `Trend` | A label, `[]widgets.TrendValue` | Adds a series of time buckets. |
-| [Partitions](#partitions) | `Partition` | A label, `[]widgets.PartitionValue` | Adds a series of related groups. |
+| [Partitions](#partitions) | `Partition` | A label, `[]widgets.PartitionValue` | Adds a series of groups, by a column's values or by related records. |
 | [Stacking and direction](#stacking-and-direction) | `Stacked`, `Horizontal` | Nothing | Stacks the series or turns bars sideways. |
 | [Value formatting](#value-formatting) | `YAxis`, `Locale` | `schema.NumberFormat`, a language tag | Formats the dates and the values. |
 | [Drawing size and lines](#drawing-size-and-lines) | `Curve`, `MaxHeight`, `Collapsible` | `schema.Curve`, pixels, nothing | Sets the line's shape, the height and folding. |
@@ -58,7 +58,7 @@ A widget's place, span, loading, refreshes and audience belong to `widgets.Item`
 
 ::include[../../../go/examples/shop/docs/widgets/charts/widgets/charts.go#widgets/charts/2]{meta='title="admin/widgets/charts.go"'}
 
-A pie, doughnut or polar area chart draws its first dataset, a slice per label. A polar area chart's slices have equal angles, and their length is their value. `OrdersByStatus` counts the orders placed in the last 30 days for each status, labelled by its `Label` method, and draws them as a doughnut.
+A pie, doughnut or polar area chart draws its first dataset, a slice per label. A polar area chart's slices have equal angles, and their length is their value. `OrdersByStatus` draws a doughnut from a [partition](#partitions) of the orders placed in the last 30 days by status.
 
 ::include[../../../go/examples/shop/admin/widgets/orders_by_status.go#widgets/charts/3]{meta='title="admin/widgets/orders_by_status.go"'}
 
@@ -103,19 +103,25 @@ Each trend runs its own query, so trends drawn together need the same range. Thi
 
 ## Partitions
 
-A partition groups the query's rows by a belongs-to relationship and joins the related model for the groups' labels. `UnitsByProduct` groups the scoped order items by product and sums their quantities. Horizontal bars leave room for long names.
+A partition groups the query's rows in one `GROUP BY`, and its terminal call, `Count`, `Sum`, `Avg`, `Min` or `Max`, takes the request's context. `Count` takes no field, and the others a `widgets.Summable` one. An average of a `numeric.Decimal` column divides each group's exact sum by its count, as a trend's does.
+
+`widgets.NewValuesPartition` takes the query and a function that returns the address of a column whose values name the groups. A `bool` column has a group for `true` and one for `false`, which read as the panel's messages `values.true` and `values.false`, **Yes** and **No** in English. Any other column takes its groups from `Options` or `EnumOptions`, as a select field does: `OrdersByStatus` has a slice for each `OrderStatus`, in their order, with `0` for a status that no order holds. A row without a value, or of a value that the options lack, counts under **Other**, the panel's message `widgets.chart.other`, which shows when its value isn't `0`. A partition shows 49 values at most, and the rows of the values past them count under **Other** too. A column that is neither a `bool` nor given options fails the terminal call:
+
+```text
+a partition by status names a group by each of its values: give it Options or EnumOptions
+```
+
+`widgets.NewPartition` groups by a belongs-to relationship and joins the related model for the groups' labels. `UnitsByProduct` groups the scoped order items by product and sums their quantities. Horizontal bars leave room for long names.
 
 ::include[../../../go/examples/shop/docs/widgets/charts/widgets/units_by_product.go#widgets/charts/8]{meta='title="admin/widgets/units_by_product.go"'}
 
-`widgets.NewPartition` takes the query and a function that returns the address of the relationship's field, and `Labels` one that returns the address of the related model's text field. The terminal call, `Count`, `Sum`, `Avg`, `Min` or `Max`, takes the request's context and runs one `GROUP BY`. `Count` takes no field, and the others a numeric one. The groups are ordered by their labels, and rows without a related record are left out. An average of a `numeric.Decimal` column divides each group's exact sum by its count, as a trend's does.
-
-A relationship of another kind fails the terminal call with an error, and so does a partition without `Labels`:
+`NewPartition` takes a function that returns the address of the relationship's field, and `Labels` one that returns the address of the related model's text field. Its groups are ordered by their labels, and rows without a related record are left out. A relationship of another kind fails the terminal call with an error, and so does a partition without `Labels`:
 
 ```text
 a partition by product labels its groups by a column of the related model: give it Labels
 ```
 
-[Partition API](https://pkg.go.dev/halogenhq.dev/halogen/widgets#Partition)
+[Partition API](https://pkg.go.dev/halogenhq.dev/halogen/widgets#Partition), [ValuesPartition API](https://pkg.go.dev/halogenhq.dev/halogen/widgets#ValuesPartition)
 
 ## Appearance
 

@@ -665,6 +665,20 @@ impl<T: DateTime> DateTime for Option<T> {
     const WITHOUT_TIMEZONE: bool = T::WITHOUT_TIMEZONE;
 }
 
+/// A column type whose time `TextColumn::time` and `TextEntry::time` can show: an instant, a date
+/// and a time of day, or a time of day alone, such as an agenda's start.
+#[diagnostic::on_unimplemented(
+    message = "`time` can't show the time of a column of type `{Self}`",
+    label = "this column isn't a `Timestamp`, a `DateTime` or a `Time`",
+    note = "`time` takes a `Timestamp`, `civil::DateTime` or `civil::Time` column, or an `Option` of one; a `civil::Date` has no time of day, so `date` shows it"
+)]
+pub trait TimeOfDay {}
+
+impl TimeOfDay for Timestamp {}
+impl TimeOfDay for civil::DateTime {}
+impl TimeOfDay for civil::Time {}
+impl<T: TimeOfDay> TimeOfDay for Option<T> {}
+
 /// The type column of a `#[morph_to]` relation, which [`MorphToSelect`](crate::form::MorphToSelect)
 /// writes: laravel-rust's `MorphType` of the relation's `#[morph]` enum, or an `Option` of one.
 #[diagnostic::on_unimplemented(

@@ -23,7 +23,7 @@ A chart loads its data and its drawing code as it scrolls into view, unless you 
 
 **Binds to:** labelled datasets of numbers, coordinate points, or aggregates over model columns.
 
-**Compiles only on:** a numeric column for `sum`, `avg`, `min` and `max`, a date or time column for a trend, and a text column of the related model for a partition's labels, whose key the partition's foreign key holds. A chart filter is a type that implements `ChartFilter`.
+**Compiles only on:** a numeric column for `sum`, `avg`, `min` and `max`, a date or time column for a trend, and for a partition a column whose type has options or is a `bool`, or a foreign key with a text column of the related model for its labels, whose key the foreign key holds. A chart filter is a type that implements `ChartFilter`.
 
 ## Options
 
@@ -32,7 +32,7 @@ A chart loads its data and its drawing code as it scrolls into view, unless you 
 | [Chart kinds](#chart-kinds) | `ChartWidget::new`, named constructors | `ChartType`, or nothing | Chooses the drawing. |
 | [Category data](#category-data) | `labels`, `dataset` | Labels, a `Dataset` | Sets the categories and adds a series. |
 | [Trends](#trends) | `trend` | A label, `&[TrendValue]` | Adds a series of time buckets. |
-| [Partitions](#partitions) | `partition` | A label, `&[PartitionValue]` | Adds a series of related groups. |
+| [Partitions](#partitions) | `partition` | A label, `&[PartitionValue]` | Adds a series of groups, by a column's values or by related records. |
 | [Stacking and direction](#stacking-and-direction) | `stacked`, `horizontal` | Nothing | Stacks the series or turns bars sideways. |
 | [Value formatting](#value-formatting) | `y_axis`, `locale` | `NumberFormat`, a language tag | Formats the dates and the values. |
 | [Drawing size and lines](#drawing-size-and-lines) | `curve`, `max_height`, `collapsible` | `Curve`, pixels, nothing | Sets the line's shape, the height and folding. |
@@ -47,7 +47,7 @@ A widget's place, span, loading, refreshes and audience belong to its registrati
 
 ::include[../../../rust/examples/shop/docs/widgets/src/charts.rs#widgets/charts/2]{meta='preview="A bar chart of orders on Mon, Tue and Wed, at 12, 9 and 15."'}
 
-A pie, doughnut or polar area chart draws its first dataset, a slice per label. A polar area chart's slices have equal angles, and their length is their value. `OrdersByStatus` counts the orders placed in the last 30 days for each status, labelled by `HasLabel`, and draws them as a doughnut.
+A pie, doughnut or polar area chart draws its first dataset, a slice per label. A polar area chart's slices have equal angles, and their length is their value. `OrdersByStatus` draws a doughnut from a [partition](#partitions) of the orders placed in the last 30 days by status.
 
 ::include[../../../rust/examples/shop/src/admin/widgets/orders_by_status.rs#widgets/charts/3]{meta='title="src/admin/widgets/orders_by_status.rs"'}
 
@@ -92,11 +92,15 @@ Each trend runs its own query, so trends drawn together need the same range. Thi
 
 ## Partitions
 
-A partition groups the query's rows by a foreign key and joins the related model for the groups' labels. `UnitsByProduct` groups the scoped order items by product and sums their quantities. Horizontal bars leave room for long names.
+A partition groups the query's rows by one column in a single `GROUP BY`. `Partition::of` takes the scoped query and the column, and the terminal call, `count`, `sum`, `avg`, `min` or `max`, ends the chain. `count` takes no column, and the others a numeric one. An average of a `Decimal` column divides each group's exact sum by its count, as a trend's does.
+
+A column whose type has options, such as an enum that derives `HasOptions`, or a `bool`, names the groups by its values. `OrdersByStatus` has a slice for each `OrderStatus`, in the enum's order, with `0` for a status that no order holds. `true` and `false` read as the panel's messages `values.true` and `values.false`, **Yes** and **No** in English. Rows without a value count under **Other**, the panel's message `widgets.chart.other`, which shows when its value isn't `0`. A partition shows 49 values at most, and the rows of the values past them count under **Other** too.
+
+A foreign key names its groups by the related records once `labels` names the related model's text column. `UnitsByProduct` groups the scoped order items by product, joins the products for their names and sums their quantities. Horizontal bars leave room for long names.
 
 ::include[../../../rust/examples/shop/docs/widgets/src/charts.rs#widgets/charts/8]{meta='title="src/admin/widgets/units_by_product.rs"'}
 
-`Partition::of` takes the query and the foreign key, and `labels` the related model's text column. The terminal call, `count`, `sum`, `avg`, `min` or `max`, runs once the partition has its labels, as one `GROUP BY`. `count` takes no column, and the others a numeric one. The groups are ordered by their labels, and rows without a related record are left out. An average of a `Decimal` column divides each group's exact sum by its count, as a trend's does. A label of a model whose key the foreign key can't hold doesn't compile.
+These groups are ordered by their labels, and rows without a related record are left out. A label of a model whose key the foreign key can't hold doesn't compile, and neither does an aggregate of a partition by a column that has neither options nor `true` and `false`, before `labels` names its related column.
 
 [Partition API](https://docs.rs/halogen/latest/halogen/widgets/struct.Partition.html)
 
