@@ -5,10 +5,11 @@ use laravel::inertia;
 use laravel::prelude::*;
 use laravel::session::Session;
 use laravel::time::Timestamp;
-use laravel::validation::InvalidInput;
+use laravel::validation::{InvalidInput, Rule, Rules};
 use serde::{Deserialize, Serialize};
 
 use crate::auth::multi_factor_authentication::{self as mfa, AppManagement};
+use crate::form::Wording;
 use crate::http::handlers::multi_factor_challenge::{attempt, multi_factor_authentication};
 use crate::panel::AnyPanel;
 use crate::schema::props::AppAuthenticationSecret;
@@ -27,10 +28,16 @@ struct PendingSecret {
 }
 
 #[laravel::input]
-#[validate(authenticated)]
+#[validate(authenticated, rules = Self::rules)]
 pub(crate) struct ConfirmSecret {
-    #[validate(required)]
     code: String,
+}
+
+impl ConfirmSecret {
+    async fn rules(&self, _: &Request, rules: Rules) -> laravel::Result<Rules> {
+        let words = Wording::current().await;
+        Ok(rules.field("code", [words.rule("validation.required", Rule::required())]))
+    }
 }
 
 // The session keeps it, encrypted, for 10 minutes, until a code confirms it.

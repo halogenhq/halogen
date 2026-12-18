@@ -96,7 +96,11 @@ where
         if T::NULLABLE && K::NULLABLE {
             let names = [kind.field.name(), record.field.name()];
             for (field, other) in [(&mut kind.field, names[1]), (&mut record.field, names[0])] {
-                field.rules_mut().add(RuleKind::Required, Rule::required_with([other]));
+                field.rules_mut().add_keyed(
+                    RuleKind::Required,
+                    "validation.required_with",
+                    Rule::required_with([other]),
+                );
             }
         }
         let select = Self {

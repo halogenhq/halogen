@@ -12,6 +12,7 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"halogenhq.dev/halogen/internal/validate"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -59,7 +60,7 @@ func (r *resource) reorder(req *web.Request) (bool, error) {
 		Keys []string `json:"keys"`
 	}
 	limit := r.list.Schema.MaxSelectableRecords
-	if err := req.ValidateInto(&input, rule.Field(&input.Keys, rule.Required, rule.Max(limit), rule.Each(rule.Distinct))); err != nil {
+	if err := req.ValidateInto(&input, validate.Worded(rule.Field(&input.Keys, rule.Required, rule.Max(limit), rule.Each(rule.Distinct)))...); err != nil {
 		return false, err
 	}
 	keys := input.Keys

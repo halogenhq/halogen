@@ -24,6 +24,7 @@ import (
 
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/files"
+	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/internal/richtext"
 	"halogenhq.dev/halogen/schema"
 )
@@ -532,7 +533,7 @@ func (s *settling) field(input bind.Input, path, key string, value any, stored [
 	}
 	ids, ok := fileIDs(input, value, base)
 	if !ok {
-		s.invalid.Add(key, rejected(attribute))
+		s.invalid.Add(key, rejected(s.ctx, attribute))
 		return value, nil, nil
 	}
 	binding := s.target.Binding(path)
@@ -594,7 +595,7 @@ func (s *settling) field(input bind.Input, path, key string, value any, stored [
 func (s *settling) take(upload *files.Upload, binding, id, attribute string, uploaded map[string]string) (string, string, error) {
 	token, ok := s.token(id, binding)
 	if !ok {
-		return "", rejected(attribute), nil
+		return "", rejected(s.ctx, attribute), nil
 	}
 	for _, other := range s.pending {
 		if other.token.Disk == token.Disk && other.token.Path == token.Path {
@@ -620,7 +621,7 @@ func (s *settling) take(upload *files.Upload, binding, id, attribute string, upl
 func Waiting(ctx context.Context, session string, target files.Target, path, id string, rules files.Rules, attribute string) (files.Token, string, error) {
 	token, ok := newSettling(ctx, session, target).token(id, target.Binding(path))
 	if !ok {
-		return files.Token{}, rejected(attribute), nil
+		return files.Token{}, rejected(ctx, attribute), nil
 	}
 	problem, err := waits(ctx, token, rules, attribute)
 	if err != nil || problem != "" {
@@ -644,14 +645,14 @@ func waits(ctx context.Context, token files.Token, rules files.Rules, attribute 
 		return "", err
 	}
 	if !exists {
-		return rejected(attribute), nil
+		return rejected(ctx, attribute), nil
 	}
 
 	return rules.Problem(ctx, disk, token.Path, attribute)
 }
 
-func rejected(attribute string) string {
-	return fmt.Sprintf("The selected %s is invalid.", attribute)
+func rejected(ctx context.Context, attribute string) string {
+	return messages.Attribute(messages.Message(ctx, "validation.in"), attribute)
 }
 
 func (s *settling) replace(upload *files.Upload, held []string, kept map[string]bool) {

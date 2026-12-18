@@ -122,7 +122,7 @@ Use `unique` to check the resource model's table. `unique_where` restricts that 
 | `unique_in` | Typed column of any model | `unique` | The :attribute has already been taken. |
 | `unique_in_where` | Column and `Fn(Unique) -> Unique` | `unique` | The :attribute has already been taken. |
 | `exists_in` | Compatible typed column | `exists` | The selected :attribute is invalid. |
-| `exists_in_where` | Column and `FnOnce(Exists) -> Exists` | `exists` | The selected :attribute is invalid. |
+| `exists_in_where` | Column and `Fn(Exists) -> Exists`, run for each request | `exists` | The selected :attribute is invalid. |
 
 `unique_in(Product::sku)` checks the named model's connection and table. The check excludes the current record when the model matches. A tenant-owned resource limits the check to the current tenant.
 
