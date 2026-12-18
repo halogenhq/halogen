@@ -118,7 +118,7 @@ Each panel that shows the catalog's labels registers it with `catalog::<ShopText
 
 ::include[../../../rust/examples/shop/docs/panels/src/languages.rs#panels/languages/11]{meta='title="src/admin/mod.rs"'}
 
-The boot checks every declared key in English and in each locale that `Panel::translations` adds, a counted message by its `other` form. It refuses a message whose key the catalog doesn't declare, though the plural forms of a declared key are its own. A missing message names the catalog, the locale and the key:
+The boot checks every declared key in English, in each locale that `Panel::translations` adds and in each locale that the catalog holds, a counted message by its `other` form. It refuses a message whose key the catalog doesn't declare, though the plural forms of a declared key are its own. A missing message names the catalog, the locale and the key:
 
 ```text
 the `ShopText` catalog's `es` messages lack `low_stock`
