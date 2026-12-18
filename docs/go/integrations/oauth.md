@@ -15,10 +15,10 @@ Staff connect a client to the panel's [MCP server](mcp-server.md) or its [HTTP A
 
 ## Enable the authorization server
 
-Run the installer with the `--ai` flag, beside the renderer that every run names:
+Run the installer with the `--ai` flag:
 
 ```shell
-laravel halogen:install --renderer halogenhq.dev/halogen/react --ai
+laravel halogen:install --ai
 ```
 
 Beside the [personal access tokens](access.md)' store, it writes the OAuth server's value in `admin/oauth.go` and the migration of its five tables. When the panel's package exists, it prints the setters to add to the panel instead of writing it. Add the `{Name, Run}` line that it prints for each migration to `All` in `database/migrations/migrations.go`, then run `migrate`.

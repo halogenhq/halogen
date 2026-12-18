@@ -218,7 +218,7 @@ When the workflow store is the database, as `WORKFLOW_STORE=database` chooses, o
 The database has no `workflow_runs` table, which the imports' workflow runs in: run `halogen:install --imports` and migrate.
 ```
 
-Run `laravel halogen:install --renderer halogenhq.dev/halogen/react --imports`, add the lines that it prints to `All`, and migrate. [Give imports their tables](workers.md#give-imports-their-tables) shows the migrations.
+Run `laravel halogen:install --imports`, add the lines that it prints to `All`, and migrate. [Give imports their tables](workers.md#give-imports-their-tables) shows the migrations.
 
 ### The panel's own findings
 

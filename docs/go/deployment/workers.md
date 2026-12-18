@@ -39,10 +39,10 @@ A denial, or an error with a 4xx status such as a missing record, fails a job fo
 
 ## Give imports their tables
 
-An import runs in the workflow tables and records each row it writes in the `imported_rows` table. Run the installer with the `--imports` flag. It needs `--renderer` on every run, and when the panel's package exists it warns and goes on to the tables:
+An import runs in the workflow tables and records each row it writes in the `imported_rows` table. Run the installer with the `--imports` flag:
 
 ```shell
-laravel halogen:install --renderer halogenhq.dev/halogen/react --imports
+laravel halogen:install --imports
 ```
 
 The installer writes the `imported_rows` migration and prints the line that adds it to `All` in `database/migrations/migrations.go`. It prints the line of the workflow tables too, which run Laravel for Go's `workflow.CreateTables`, unless `migrations.go` already names it:

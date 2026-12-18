@@ -15,10 +15,10 @@ Give each order a discussion of its own, or let the team share a thread on the s
 
 ## Turn discussions on
 
-Run the installer with the `--discussions` flag, beside the renderer that every run names:
+Run the installer with the `--discussions` flag:
 
 ```shell
-laravel halogen:install --renderer halogenhq.dev/halogen/react --discussions
+laravel halogen:install --discussions
 ```
 
 It writes the store in `admin/discussions.go`, `discussions.New[models.User]("halogen_discussion_messages")`, and the migration of its table. Add the `{Name, Run}` line that it prints to `All` in `database/migrations/migrations.go`, then run `migrate`. When the panel's package exists, the installer prints the setter instead of adding it.

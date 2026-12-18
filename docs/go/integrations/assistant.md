@@ -15,7 +15,7 @@ The assistant answers your team's questions in the side panel beside any page, f
 
 ## Turn the assistant on
 
-Run `laravel halogen:install --renderer halogenhq.dev/halogen/react --assistant`. It writes the conversations' store in `admin/conversations.go`, the screens' store in `admin/screens.go`, and a migration for each. Add the `{Name, Run}` line that it prints for each migration to `All` in `database/migrations/migrations.go`, then run `migrate`. The migrations create four tables:
+Run `laravel halogen:install --assistant`. It writes the conversations' store in `admin/conversations.go`, the screens' store in `admin/screens.go`, and a migration for each. Add the `{Name, Run}` line that it prints for each migration to `All` in `database/migrations/migrations.go`, then run `migrate`. The migrations create four tables:
 
 | Table | Holds |
 |---|---|

@@ -15,10 +15,10 @@ Show who changed an order, which fields changed and where the request came from.
 
 ## Define log storage
 
-Run the installer with the `--activity-log` flag, beside the renderer that every run names:
+Run the installer with the `--activity-log` flag:
 
 ```shell
-laravel halogen:install --renderer halogenhq.dev/halogen/react --activity-log
+laravel halogen:install --activity-log
 ```
 
 It writes the store in `admin/activity_log.go` and the migration of its `activity_log` table. The store is a `*activitylog.Log[models.User]`, typed by the panel's user.

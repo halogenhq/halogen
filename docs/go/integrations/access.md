@@ -15,10 +15,10 @@ Give a client a personal access token that reads orders and products. Its owner 
 
 ## Register the token store
 
-Run the installer with the `--ai` flag, beside the renderer that every run names:
+Run the installer with the `--ai` flag:
 
 ```shell
-laravel halogen:install --renderer halogenhq.dev/halogen/react --ai
+laravel halogen:install --ai
 ```
 
 It writes the token store in `admin/access_tokens.go`, the [OAuth server](oauth.md)'s in `admin/oauth.go`, and a migration for each. When the panel's package exists, it prints the setters to add to the panel instead of writing it. Add the `{Name, Run}` line that it prints for each migration to `All` in `database/migrations/migrations.go`, then run `migrate`.

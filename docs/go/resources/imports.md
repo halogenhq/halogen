@@ -89,7 +89,7 @@ The start's request may hold the import's `MaxBytes` and a mebibyte for its mapp
 Run [queue workers](../deployment/workers.md) and create the job batch tables with `queue.CreateTables`. The panel's [database notifications](../notifications/database.md) come from the installer's `--notifications` flag, and the import's receipts from its `--imports` flag:
 
 ```shell
-laravel halogen:install --renderer halogenhq.dev/halogen/react --imports
+laravel halogen:install --imports
 ```
 
 It writes the `imported_rows` migration, and prints the line that adds the workflow tables' `workflow.CreateTables` to `All` unless `migrations.go` names it already. [Give imports their tables](../deployment/workers.md#give-imports-their-tables) shows both.

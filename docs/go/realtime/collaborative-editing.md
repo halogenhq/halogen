@@ -16,10 +16,10 @@ Two admins edit the same product description and see each other's carets. Their 
 
 ## Keep the drafts
 
-Run the installer with the `--collaboration` flag, beside the renderer that every run names:
+Run the installer with the `--collaboration` flag:
 
 ```shell
-laravel halogen:install --renderer halogenhq.dev/halogen/react --collaboration
+laravel halogen:install --collaboration
 ```
 
 It writes the draft store in `admin/collaboration_drafts.go` and the migration of its table, `halogen_collaboration_drafts`. Add the `{Name, Run}` line that it prints to `All` in `database/migrations/migrations.go`, then run `migrate`.
