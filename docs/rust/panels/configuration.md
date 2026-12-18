@@ -34,7 +34,7 @@ Every method that takes a length of time takes `impl Into<laravel::time::ZonedDa
 | `renderer` | None | Renderer required for browser pages |
 | `authorize_with` | No hooks | [Policy checks](../users-and-access/policies.md) |
 | `resource`, `configured_resource` | None | [Resource](../resources/index.md) with default or explicit configuration |
-| `resources_with` | No callbacks | Extend registered resources at boot |
+| `resources_with` | No callbacks | [Actions, columns and filters](../resources/list-page.md#add-actions-and-columns-to-every-resource) on every resource, at boot |
 | `page`, `page_with` | None | [Schema pages](../pages/schema-pages.md) and registration options |
 | `custom_page`, `custom_page_with` | None | [Custom pages](../pages/custom-pages.md) and registration options |
 | `dashboard` | None | [Dashboard](../widgets/dashboards.md) |
@@ -131,6 +131,7 @@ Rust checks user model bounds for each feature. Multi-factor authentication requ
 | `favicon`, `touch_icon`, `theme_color` | None | Browser metadata |
 | `manifest` | Off | Serve a web manifest |
 | `colors`, `icons` | Theme palette and built-in icons | [Colors](colors.md) and [aliases](icons.md) |
+| `icon_set` | No sets | A crate's [icon set](icons.md#icon-sets), under the panel's own `icons` |
 | `font`, `mono_font`, `serif_font` | Inter, JetBrains Mono, system serif | Font families |
 | `density` | `Comfortable` | Control spacing |
 | `default_theme_mode` | `System` | Starting appearance |
@@ -143,7 +144,10 @@ Rust checks user model bounds for each feature. Multi-factor authentication requ
 |---|---|---|
 | `locale`, `locale_with` | `en`, browser choice when available | [Interface language](languages.md) and request resolver |
 | `locales`, `on_locale_changed` | No menu choice or callback | Offer languages and save preferences |
+| `preferred_locale_with` | The request's or the job's locale | A user's locale for the [notifications](../notifications/database.md#send-a-notification-to-a-user) sent to them |
 | `translations`, `catalog` | English interface, no application catalogs | Override messages and register typed labels |
+| `content_locale` | None | A [content locale](../forms/translatable-fields.md#name-the-panels-content-locales) of translatable fields, with its label |
+| `translation_driver` | None | The [driver](../forms/translatable-fields.md#write-a-driver) that reads and writes translatable values |
 | `timezone`, `timezone_with` | UTC, no user override | [IANA zone](time-zones.md) and user resolver |
 | `formatting_locale`, `formatting_locale_with` | Request language | Fixed or per-request number and date conventions |
 
@@ -179,7 +183,10 @@ Declare [ownership or sharing](../tenancy/ownership.md) on each model-backed res
 | `global_search_debounce`, `global_search_key_bindings` | 500 milliseconds, `Cmd+K` / `Ctrl+K` | [Palette delay and shortcuts](command-palette.md) |
 | `global_search_provider`, `without_global_search` | No providers, search on | Add [sources](../resources/global-search.md) or disable record search |
 | `access_tokens`, `oauth` | Off | [Client grants](../integrations/access.md) and [OAuth storage](../integrations/oauth.md) |
+| `dynamic_client_registration` | Off | [Clients that register themselves](../integrations/oauth.md#identify-the-client), with `oauth` |
 | `mcp`, `api`, `without_ui` | Browser pages only | Serve [MCP](../integrations/mcp-server.md) or an [HTTP API](../integrations/http-api.md), optionally without pages |
+| `assistant`, `conversations` | Off | The [in-panel assistant](../integrations/assistant.md) and the store of its conversations, which it requires |
+| `screens` | Off | The assistant's [saved screens](../integrations/screens.md) |
 | `asset_module`, `stylesheet` | No additions | [Application assets](../extending/asset-modules.md) |
 | `theme`, `theme_preset` | Renderer defaults | [Theme files or preset](../extending/themes.md) |
 | `render_hook`, `render_hook_with` | None | [Render hooks](../extending/render-hooks.md) |

@@ -127,9 +127,9 @@ pub use render_hook::RenderHook;
 pub use render_hook::{HookComponent, HookPage, HookRegistration};
 pub use renderer::Renderer;
 pub use resource::{
-    ColumnValues, CreateWrite, DeleteWrite, ErasedRecord, Lens, ModelQuery, ModelResource, PanelColumn, RecordAbility,
-    RecordLessPage, ReplacedCreate, ReplacedDelete, ReplacedSave, Resource, ResourceAbility, ResourceAdditions,
-    ResourceConfiguration, ResourceIdentity, SaveWrite, SoftDeletes, reaches_nothing,
+    ColumnValues, CreateWrite, DeleteWrite, ErasedRecord, Lens, ModelQuery, ModelResource, PanelColumn, PanelFilter,
+    RecordAbility, RecordLessPage, ReplacedCreate, ReplacedDelete, ReplacedSave, Resource, ResourceAbility,
+    ResourceAdditions, ResourceConfiguration, ResourceIdentity, SaveWrite, SoftDeletes, reaches_nothing,
 };
 pub use resource_url::{RedirectPage, ResourcePage};
 pub use saved_views::{NewSavedView, SavedViewChanges};

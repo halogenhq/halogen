@@ -177,10 +177,11 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
     /// `.label(Forge::StartsAt)`, and which `#[derive(halogen::i18n::Catalog)]` implements.
     ///
     /// The panel fails to boot when a locale of the panel, `en` or one that
-    /// [`translations`](Self::translations) adds, has no messages in the catalog or lacks the message
-    /// of one of its keys, and when the catalog's messages name a key that it doesn't declare. A
-    /// catalog that a plugin registers from its [`register`](crate::Plugin::register) needs `en`
-    /// alone: in a locale that it lacks, its keys read in `en`.
+    /// [`translations`](Self::translations) adds, has no messages in the catalog, when a locale that
+    /// the catalog holds lacks the message of one of its keys, and when the catalog's messages name a
+    /// key that it doesn't declare. A catalog that a plugin registers from its
+    /// [`register`](crate::Plugin::register) needs `en` alone: in a locale that it lacks, its keys
+    /// read in `en`.
     pub fn catalog<C: i18n::Catalog>(mut self) -> Self {
         let plugin = self.checks.plugin();
         let catalogs = &mut self.localization.catalogs;
@@ -403,7 +404,7 @@ mod tests {
     use crate::panel::tests::User;
 
     #[test]
-    fn a_catalog_key_missing_from_a_locale_of_the_panel_fails_the_boot() {
+    fn a_catalog_key_missing_from_a_locale_that_the_catalog_holds_fails_the_boot_once() {
         use std::sync::LazyLock;
 
         use crate::i18n::{Catalog, Messages};
@@ -435,12 +436,13 @@ mod tests {
                 .catalog::<Desk>()
                 .catalog::<Desk>()
         };
-        assert!(panel().check().is_ok(), "the panel's one locale is `en`");
-        assert_eq!(
-            panel().translations("vi", "{}").check().unwrap_err().problems,
-            ["the `Desk` catalog's `vi` messages lack `newsroom`"],
-            "once, however often the catalog is registered"
-        );
+        for panel in [panel(), panel().translations("vi", "{}")] {
+            assert_eq!(
+                panel.check().unwrap_err().problems,
+                ["the `Desk` catalog's `vi` messages lack `newsroom`"],
+                "once, however often the catalog is registered, whether or not the panel shows `vi`"
+            );
+        }
     }
 
     #[derive(Clone, Copy)]

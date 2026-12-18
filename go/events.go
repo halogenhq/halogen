@@ -72,6 +72,22 @@ func withOrigin(ctx context.Context, origin Origin) context.Context {
 // the column's value before and after, as the record's JSON writes it.
 type FieldChange struct {
 	Field string
+	// Label is the label of what an action changed beyond the form's fields,
+	// which the activity log holds after the form's changes, and empty for a
+	// field of the form.
+	Label string `json:",omitzero"`
+	Old   jsontext.Value
+	New   jsontext.Value
+}
+
+// ActionChange is what an action's run changed of its record beyond the
+// form's fields, as the action reported it with action.Changed, such as the
+// roles that it gave a user in another package's table: its name, its label
+// in the run's locale, and its values before and after as JSON. A secret's
+// values read [redacted], unless they are null.
+type ActionChange struct {
+	Name  string
+	Label string
 	Old   jsontext.Value
 	New   jsontext.Value
 }
