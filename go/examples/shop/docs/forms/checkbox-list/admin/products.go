@@ -26,9 +26,9 @@ func TagsForm(p *models.Product) *form.Form {
 
 //#region forms/checkbox-list/related
 
-// Labels keeps a product's labels, the slugs of its tags, in product_tag.
-// Only an admin puts a product on sale.
-type Labels struct{}
+// TagSlugs keeps a product's tags by slug in its product_tag rows. Only an
+// admin puts a product on sale.
+type TagSlugs struct{}
 
 type tagRow struct {
 	ID   int64  `db:"id"`
@@ -36,24 +36,24 @@ type tagRow struct {
 	Slug string `db:"slug"`
 }
 
-// Load returns the labels of each of products.
-func (Labels) Load(ctx context.Context, products []*models.Product) ([][]string, error) {
-	labels := make([][]string, len(products))
+// Load returns the slugs of the tags of each of products.
+func (TagSlugs) Load(ctx context.Context, products []*models.Product) ([][]string, error) {
+	slugs := make([][]string, len(products))
 	for i, product := range products {
 		tags, err := db.Table("product_tag").WhereEq("product_id", product.ID).Pluck[int64](ctx, "tag_id")
 		if err != nil {
 			return nil, err
 		}
-		if labels[i], err = db.Table("tags").WhereIn("id", tags).Pluck[string](ctx, "slug"); err != nil {
+		if slugs[i], err = db.Table("tags").WhereIn("id", tags).Pluck[string](ctx, "slug"); err != nil {
 			return nil, err
 		}
 	}
 
-	return labels, nil
+	return slugs, nil
 }
 
 // Options offers every tag, and keeps the sale from a staff member.
-func (Labels) Options(ctx context.Context, _ *models.Product) (schema.CheckboxListOptions, error) {
+func (TagSlugs) Options(ctx context.Context, _ *models.Product) (schema.CheckboxListOptions, error) {
 	tags, err := db.Table("tags").OrderBy("name").Get[tagRow](ctx)
 	if err != nil {
 		return schema.CheckboxListOptions{}, err
@@ -70,9 +70,9 @@ func (Labels) Options(ctx context.Context, _ *models.Product) (schema.CheckboxLi
 	return options, nil
 }
 
-// Save writes product's labels in place of those that it had.
-func (Labels) Save(ctx context.Context, product *models.Product, labels []string, _ *form.Save) (*form.Change, error) {
-	tags, err := db.Table("tags").WhereIn("slug", labels).Pluck[int64](ctx, "id")
+// Save links product to the tags of slugs in place of those that it had.
+func (TagSlugs) Save(ctx context.Context, product *models.Product, slugs []string, _ *form.Save) (*form.Change, error) {
+	tags, err := db.Table("tags").WhereIn("slug", slugs).Pluck[int64](ctx, "id")
 	if err != nil {
 		return nil, err
 	}
@@ -90,11 +90,11 @@ func (Labels) Save(ctx context.Context, product *models.Product, labels []string
 	return nil, db.Table("product_tag").Insert(ctx, rows...)
 }
 
-// LabelsForm checks a product's labels in three columns.
-func LabelsForm(p *models.Product) *form.Form {
+// TagSlugsForm checks a product's tags in three columns.
+func TagSlugsForm(p *models.Product) *form.Form {
 	return form.New(
 		form.NewTextInput(&p.Name).Required(),
-		form.NewRelatedCheckboxList[models.Product](&p.Labels, Labels{}).Columns(3).Searchable(),
+		form.NewRelatedCheckboxList[models.Product](&p.TagSlugs, TagSlugs{}).Columns(3).Searchable(),
 	)
 }
 

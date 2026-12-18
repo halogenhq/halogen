@@ -180,11 +180,11 @@ pub mod related {
 
     use crate::models::{Product, Tag, User};
 
-    /// A product's labels: the slugs of its tags, which `product_tag` holds. Only an
-    /// admin puts a product on sale.
-    pub struct Labels;
+    /// A product's tags by slug, which its `product_tag` rows hold. Only an admin puts
+    /// a product on sale.
+    pub struct TagSlugs;
 
-    impl RelatedValue<Product> for Labels {
+    impl RelatedValue<Product> for TagSlugs {
         type Value = Vec<String>;
 
         const OPTIONS: bool = true;
@@ -194,12 +194,12 @@ pub mod related {
             products: &[&Product],
             _read: &Read,
         ) -> laravel::Result<Vec<Vec<String>>> {
-            let mut labels = Vec::with_capacity(products.len());
+            let mut slugs = Vec::with_capacity(products.len());
             for product in products {
                 let tags = product.tags().query().get().await?;
-                labels.push(tags.into_iter().map(|tag| tag.slug).collect());
+                slugs.push(tags.into_iter().map(|tag| tag.slug).collect());
             }
-            Ok(labels)
+            Ok(slugs)
         }
 
         async fn options(
@@ -209,24 +209,24 @@ pub mod related {
         ) -> laravel::Result<RelatedOptions> {
             let admin = offer.user::<User>().is_some_and(User::is_admin);
             let tags = Tag::query().order_by(Tag::name.asc()).get().await?;
-            let labels = tags.into_iter().map(|tag| {
-                let label = RelatedOption::new(&tag.slug, tag.name);
+            let options = tags.into_iter().map(|tag| {
+                let option = RelatedOption::new(&tag.slug, tag.name);
                 if tag.slug == "sale" && !admin {
-                    label.disabled()
+                    option.disabled()
                 } else {
-                    label
+                    option
                 }
             });
-            Ok(RelatedOptions::new().group("Tags", labels))
+            Ok(RelatedOptions::new().group("Tags", options))
         }
 
         async fn save(
             &self,
             product: &Product,
-            labels: Vec<String>,
+            slugs: Vec<String>,
             _save: &Save<'_>,
         ) -> laravel::Result<Option<Change>> {
-            let tags = Tag::query().filter(Tag::slug.is_in(labels)).get().await?;
+            let tags = Tag::query().filter(Tag::slug.is_in(slugs)).get().await?;
             let keys: Vec<i64> = tags.iter().map(|tag| tag.id).collect();
             product.tags().sync(keys).await?;
             Ok(None)
@@ -236,7 +236,7 @@ pub mod related {
     pub fn form(form: Form<Product>) -> Form<Product> {
         form.components((
             TextInput::new(Product::name).required(),
-            CheckboxList::related("labels", Labels)
+            CheckboxList::related("tag_slugs", TagSlugs)
                 .columns(3)
                 .searchable(),
         ))
