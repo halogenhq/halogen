@@ -80,7 +80,8 @@ export function DataTablePagination({ records, table, searchCapped = false, onCh
     const extremes = table.extremePaginationLinks
         ? extremePages(records, capped !== null)
         : { first: null, last: null };
-    const pager = !table.withoutPagination || previous || next;
+    // One page has nowhere to turn.
+    const pager = previous || next;
     // A capped total knows no last page, whose number the links and the field would guess.
     const pages = capped === null ? numbered : null;
 

@@ -304,6 +304,8 @@ var pageProps = map[string]reflect.Type{
 	"ResourcesIndexProps":                             reflect.TypeFor[schema.ResourcesIndexProps](),
 	"ResourcesRelatedProps":                           reflect.TypeFor[schema.ResourcesRelatedProps](),
 	"ResourcesViewProps":                              reflect.TypeFor[schema.ResourcesViewProps](),
+	"ScreensIndexProps":                               reflect.TypeFor[schema.ScreensIndexProps](),
+	"ScreensShowProps":                                reflect.TypeFor[schema.ScreensShowProps](),
 }
 
 type definition struct {

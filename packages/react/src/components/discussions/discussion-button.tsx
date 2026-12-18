@@ -3,6 +3,7 @@ import { fetchThread, lastSeenKey, readLastSeen } from '@halogenhq/core/discussi
 import { usePage } from '@inertiajs/react';
 import { MessageCircleIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { useSidePanel } from '@/components/patterns/side-panel';
 import { controlSurface } from '@/components/fields/control-state';
 import { Suspense } from '@/components/suspense';
 import { Button } from '@/components/ui/button';
@@ -19,11 +20,18 @@ export function DiscussionButton({ discussion }: { discussion: Discussion }) {
     const t = useTranslator();
     const { props } = usePage();
     const seenKey = lastSeenKey(props, discussion.url);
-    const [open, setOpen] = useState(false);
+    const side = useSidePanel('discussion', {
+        title: t('discussions.title'),
+        description: t('discussions.description'),
+    });
+    const open = side.isOpen;
     const [unread, setUnread] = useState(0);
 
     useEffect(() => {
-        if (open) return;
+        if (open) {
+            setUnread(0);
+            return;
+        }
         const seen = readLastSeen(seenKey);
         if (!discussion.latest || discussion.latest === seen) {
             setUnread(0);
@@ -43,10 +51,9 @@ export function DiscussionButton({ discussion }: { discussion: Discussion }) {
                 variant="outline"
                 // The header's controls share the density's control height, and a phone's icon alone is as wide.
                 className={cn('h-control max-sm:min-w-control', controlSurface)}
-                aria-haspopup="dialog"
                 aria-expanded={open}
                 aria-label={unread > 0 ? t('discussions.button_unread', { count: unread }) : undefined}
-                onClick={() => setOpen(true)}
+                onClick={side.open}
             >
                 <MessageCircleIcon aria-hidden />
                 <span className="max-sm:sr-only">{t('discussions.button')}</span>
@@ -56,17 +63,10 @@ export function DiscussionButton({ discussion }: { discussion: Discussion }) {
                     </span>
                 )}
             </Button>
-            {open && (
+            {side.portal(
                 <Suspense fallback={null}>
-                    <DiscussionSheet
-                        discussion={discussion}
-                        seenKey={seenKey}
-                        onClose={() => {
-                            setOpen(false);
-                            setUnread(0);
-                        }}
-                    />
-                </Suspense>
+                    <DiscussionSheet discussion={discussion} seenKey={seenKey} />
+                </Suspense>,
             )}
         </>
     );

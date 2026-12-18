@@ -1,0 +1,382 @@
+//! The newsroom's assistant without a key: a provider of The Forge's own that answers the questions of
+//! `conformance/assistant/script.json` with real tool calls, words its answers from what the calls
+//! returned, and says that it is a script to any other question. `AI_PROVIDER` replaces it with a model.
+
+use std::future::Future;
+use std::sync::LazyLock;
+
+use halogen::assistant::{
+    BoxTextProvider, ContentPart, FinishReason, Message, Role, Settings, StepEvent, StepRequest, StepResponse,
+    StepStream, TextProvider, ToolCall, ToolResult, Usage,
+};
+use laravel::stream::StreamExt;
+use serde::Deserialize;
+use serde_json::Value;
+
+/// The script, which the Go Forge reads too, from its copy.
+static SCRIPT: LazyLock<Script> = LazyLock::new(|| {
+    serde_json::from_str(include_str!("../../../../../conformance/assistant/script.json"))
+        .expect("conformance/assistant/script.json is the script that script.schema.json describes")
+});
+
+#[derive(Deserialize)]
+struct Script {
+    questions: Vec<Question>,
+    otherwise: String,
+    #[serde(rename = "otherwiseNone")]
+    otherwise_none: String,
+    failed: String,
+}
+
+#[derive(Deserialize)]
+struct Question {
+    ask: String,
+    #[serde(default)]
+    roles: Vec<crate::models::Role>,
+    steps: Vec<Step>,
+}
+
+#[derive(Deserialize)]
+struct Step {
+    #[serde(default)]
+    text: String,
+    #[serde(default)]
+    calls: Vec<Call>,
+}
+
+#[derive(Deserialize)]
+struct Call {
+    tool: String,
+    input: Value,
+}
+
+/// The questions of the script that an empty conversation offers `role`: those that the role may do.
+pub fn suggestions(role: crate::models::Role) -> Vec<String> {
+    SCRIPT
+        .questions
+        .iter()
+        .filter(|question| question.roles.contains(&role))
+        .map(|question| question.ask.clone())
+        .collect()
+}
+
+/// The screen that the script shows under `title`, as `show-screen` takes it.
+pub fn screen(title: &str) -> Option<halogen::schema::Screen> {
+    SCRIPT
+        .questions
+        .iter()
+        .flat_map(|question| &question.steps)
+        .flat_map(|step| &step.calls)
+        .find(|call| call.tool == "show-screen" && call.input["title"] == title)
+        .and_then(|call| serde_json::from_value(call.input.clone()).ok())
+}
+
+/// The provider that `AI_PROVIDER` names, or else the script, as `role` asks it.
+pub async fn provider(role: crate::models::Role) -> laravel::Result<BoxTextProvider> {
+    let named = laravel::config()
+        .section::<Settings>()
+        .provider()
+        .map_err(laravel::Error::msg)?;
+    Ok(named.unwrap_or_else(|| BoxTextProvider::new(Scripted(role))))
+}
+
+/// The script, as a provider, for a user of the role that it holds.
+#[derive(Debug, Clone, Copy)]
+pub struct Scripted(crate::models::Role);
+
+impl TextProvider for Scripted {
+    fn stream_step(&self, request: &StepRequest) -> impl Future<Output = laravel::Result<StepStream>> + Send {
+        let events = answer(&request.messages, self.0);
+        async move { Ok(laravel::stream::iter(events?.into_iter().map(Ok)).boxed()) }
+    }
+}
+
+// One step of the conversation that `messages` holds: the next step of the question that its last user message asks.
+// Any other message gets the questions that `role` may ask.
+fn answer(messages: &[Message], role: crate::models::Role) -> laravel::Result<Vec<StepEvent>> {
+    let Some(asked) = messages.iter().rposition(|message| message.role == Role::User) else {
+        return Ok(finish(String::new(), Vec::new()));
+    };
+    let since = &messages[asked + 1..];
+    let text = words(&messages[asked]);
+    let question = text.split("\n\n<context>").next().unwrap_or_default().trim();
+    let Some(script) = SCRIPT
+        .questions
+        .iter()
+        .find(|known| known.ask.trim().eq_ignore_ascii_case(question))
+    else {
+        let questions = suggestions(role);
+        let words = if questions.is_empty() {
+            SCRIPT.otherwise_none.clone()
+        } else {
+            SCRIPT.otherwise.replace("{questions}", &questions.join(", "))
+        };
+        return Ok(finish(words, Vec::new()));
+    };
+    let results: Vec<&ToolResult> = since
+        .iter()
+        .flat_map(|message| &message.content)
+        .filter_map(|part| match part {
+            ContentPart::ToolResult(result) => Some(result),
+            _ => None,
+        })
+        .collect();
+    if let Some(refused) = results.iter().find(|result| result.failed || result.denied) {
+        let output = serde_json::from_str::<Value>(&refused.output).ok();
+        let error = output
+            .as_ref()
+            .and_then(|output| output.get("message"))
+            .and_then(Value::as_str)
+            .map_or_else(|| refused.output.clone(), str::to_owned);
+        return Ok(finish(SCRIPT.failed.replace("{error}", &error), Vec::new()));
+    }
+    let answered = since.iter().filter(|message| message.role == Role::Assistant).count();
+    let Some(step) = script.steps.get(answered) else {
+        return Ok(finish(String::new(), Vec::new()));
+    };
+    let outputs: Vec<Value> = results
+        .iter()
+        .map(|result| serde_json::from_str(&result.output).unwrap_or(Value::Null))
+        .collect();
+    // Each step numbers its calls from 0 again, as some endpoints do: the panel names the calls itself.
+    let calls = step
+        .calls
+        .iter()
+        .enumerate()
+        .map(|(index, call)| {
+            Ok(ToolCall {
+                id: format!("call_{index}"),
+                name: call.tool.clone(),
+                arguments: resolved(&call.input, &outputs)?,
+            })
+        })
+        .collect::<laravel::Result<_>>()?;
+    Ok(finish(filled(&step.text, &outputs), calls))
+}
+
+// The text of a message's text parts.
+fn words(message: &Message) -> String {
+    message
+        .content
+        .iter()
+        .filter_map(|part| match part {
+            ContentPart::Text { text } => Some(text.as_str()),
+            _ => None,
+        })
+        .collect::<Vec<_>>()
+        .join("\n\n")
+}
+
+// The words of a step with each `{n/pointer}` in place: the value at the pointer in the n-th call's output.
+fn filled(text: &str, outputs: &[Value]) -> String {
+    let mut filled = String::new();
+    let mut rest = text;
+    while let Some(open) = rest.find('{') {
+        let Some(close) = rest[open..].find('}') else {
+            break;
+        };
+        let placeholder = &rest[open + 1..open + close];
+        let value = placeholder.split_once('/').and_then(|(call, pointer)| {
+            let output = outputs.get(call.parse::<usize>().ok()?)?;
+            output.pointer(&format!("/{pointer}"))
+        });
+        filled.push_str(&rest[..open]);
+        match value {
+            Some(Value::String(text)) => filled.push_str(text),
+            Some(value) => filled.push_str(&value.to_string()),
+            None => filled.push_str(&rest[open..=open + close]),
+        }
+        rest = &rest[open + close + 1..];
+    }
+    filled.push_str(rest);
+    filled
+}
+
+// A call's input with the values of the earlier calls' outputs that it names: a string that is `{n/pointer}` alone
+// becomes the value there, and `{ "$each": "{n/pointer}", "key": k, "value": v }` an object of each listed item's `k`
+// field to its `v` field.
+fn resolved(input: &Value, outputs: &[Value]) -> laravel::Result<Value> {
+    match input {
+        Value::String(text) if is_reference(text) => looked_up(text, outputs).ok_or_else(|| {
+            laravel::Error::msg(format!("the script names {text}, which no earlier call's output holds"))
+        }),
+        Value::Array(items) => items.iter().map(|item| resolved(item, outputs)).collect(),
+        Value::Object(fields) => match fields.get("$each").and_then(Value::as_str) {
+            Some(each) => {
+                let field = |name: &str| fields.get(name).and_then(Value::as_str).unwrap_or_default();
+                let Some(Value::Array(items)) = looked_up(each, outputs) else {
+                    return Err(laravel::Error::msg(format!(
+                        "the script takes each of {each}, which no earlier call's output lists"
+                    )));
+                };
+                Ok(items
+                    .iter()
+                    .map(|item| {
+                        let key = match &item[field("key")] {
+                            Value::String(key) => key.clone(),
+                            key => key.to_string(),
+                        };
+                        (key, item[field("value")].clone())
+                    })
+                    .collect())
+            }
+            None => fields
+                .iter()
+                .map(|(name, value)| Ok((name.clone(), resolved(value, outputs)?)))
+                .collect(),
+        },
+        other => Ok(other.clone()),
+    }
+}
+
+// Whether `text` is a `{n/pointer}` alone.
+fn is_reference(text: &str) -> bool {
+    text.strip_prefix('{')
+        .and_then(|text| text.strip_suffix('}'))
+        .and_then(|name| name.split_once('/'))
+        .is_some_and(|(call, pointer)| {
+            !call.is_empty() && call.bytes().all(|byte| byte.is_ascii_digit()) && !pointer.contains(['{', '}'])
+        })
+}
+
+// The value of a `{n/pointer}`, whose `*` takes each item of a list.
+fn looked_up(name: &str, outputs: &[Value]) -> Option<Value> {
+    let (call, pointer) = name.strip_prefix('{')?.strip_suffix('}')?.split_once('/')?;
+    let output = outputs.get(call.parse::<usize>().ok()?)?;
+    walked(output, &pointer.split('/').collect::<Vec<_>>())
+}
+
+fn walked(value: &Value, tokens: &[&str]) -> Option<Value> {
+    let Some((token, rest)) = tokens.split_first() else {
+        return Some(value.clone());
+    };
+    match (value, *token) {
+        (Value::Array(items), "*") => items.iter().map(|item| walked(item, rest)).collect(),
+        (Value::Array(items), index) => walked(items.get(index.parse::<usize>().ok()?)?, rest),
+        (Value::Object(fields), name) => walked(fields.get(name)?, rest),
+        _ => None,
+    }
+}
+
+// A step's events: its words in two deltas, the first half of its words and then a space and the rest, its calls,
+// and its end.
+fn finish(text: String, calls: Vec<ToolCall>) -> Vec<StepEvent> {
+    let mut events = Vec::new();
+    let words: Vec<&str> = text.split(' ').collect();
+    if !text.is_empty() {
+        let half = words.len().div_ceil(2);
+        events.push(StepEvent::TextDelta {
+            delta: words[..half].join(" "),
+        });
+        if half < words.len() {
+            events.push(StepEvent::TextDelta {
+                delta: format!(" {}", words[half..].join(" ")),
+            });
+        }
+    }
+    events.extend(calls.iter().cloned().map(StepEvent::ToolCall));
+    let finish_reason = if calls.is_empty() {
+        FinishReason::Stop
+    } else {
+        FinishReason::ToolCalls
+    };
+    events.push(StepEvent::Finish(StepResponse {
+        text,
+        tool_calls: calls,
+        finish_reason,
+        usage: Usage::default(),
+        replay_blocks: Vec::new(),
+    }));
+    events
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+    use crate::models::Role as Staff;
+
+    fn text_of(events: &[StepEvent]) -> String {
+        events
+            .iter()
+            .filter_map(|event| match event {
+                StepEvent::TextDelta { delta } => Some(delta.as_str()),
+                _ => None,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_question_that_the_script_knows_gets_its_first_step() {
+        let events = answer(
+            &[Message::user(
+                "  approve the pending comments that aren't spam \n\n<context>\nToday</context>",
+            )],
+            Staff::Moderator,
+        )
+        .unwrap();
+        let Some(StepEvent::Finish(response)) = events.last() else {
+            panic!("the step ends with its response");
+        };
+        assert_eq!(response.finish_reason, FinishReason::ToolCalls);
+        assert_eq!(response.tool_calls[0].id, "call_0");
+        assert_eq!(response.tool_calls[0].name, "list-records");
+    }
+
+    #[test]
+    fn another_question_hears_that_the_assistant_runs_a_script_and_the_questions_that_the_role_may_ask() {
+        let poem = [Message::user("Write me a poem")];
+        let moderator = text_of(&answer(&poem, Staff::Moderator).unwrap());
+        assert!(moderator.starts_with("This assistant runs a script"));
+        assert!(moderator.contains("Delete the spam comments"));
+        assert!(!moderator.contains("Publish the ready ones"));
+        assert_eq!(text_of(&answer(&poem, Staff::Viewer).unwrap()), SCRIPT.otherwise_none);
+    }
+
+    #[test]
+    fn a_refused_call_ends_the_script_with_its_words() {
+        let messages = [
+            Message::user("Approve the pending comments that aren't spam"),
+            Message {
+                role: Role::Tool,
+                content: vec![ContentPart::ToolResult(ToolResult {
+                    id: "call_0".to_owned(),
+                    name: "list-records".to_owned(),
+                    output: json!({ "error": "forbidden", "message": "Only moderators approve comments." }).to_string(),
+                    failed: true,
+                    denied: false,
+                })],
+                replay_blocks: Vec::new(),
+            },
+        ];
+        assert_eq!(
+            text_of(&answer(&messages, Staff::Moderator).unwrap()),
+            "I couldn't do that: Only moderators approve comments."
+        );
+    }
+
+    #[test]
+    fn the_words_take_a_value_from_a_call_s_output() {
+        let outputs = [json!({ "count": 2, "records": [{ "title": "Rust in production" }] })];
+        assert_eq!(
+            filled("Published the {0/count} posts, first {0/records/0/title}.", &outputs),
+            "Published the 2 posts, first Rust in production."
+        );
+    }
+
+    #[test]
+    fn a_call_takes_the_keys_and_the_versions_of_an_earlier_list() {
+        let outputs = [json!({ "records": [{ "key": "4", "version": 7 }, { "key": "12", "version": 3 }] })];
+        let input = json!({
+            "action": "publish-selected",
+            "keys": "{0/records/*/key}",
+            "versions": { "$each": "{0/records}", "key": "key", "value": "version" },
+        });
+        assert_eq!(
+            resolved(&input, &outputs).unwrap(),
+            json!({ "action": "publish-selected", "keys": ["4", "12"], "versions": { "4": 7, "12": 3 } })
+        );
+        assert!(resolved(&json!({ "keys": "{1/records/*/key}" }), &outputs).is_err());
+    }
+}

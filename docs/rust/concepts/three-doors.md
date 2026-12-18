@@ -1,9 +1,10 @@
 ---
 title: One panel, three interfaces
-description: Compare how pages, MCP tools and HTTP requests authenticate, select records, confirm actions and handle conflicting updates.
+description: Compare how pages, the AI tools and the HTTP API authenticate, select records, confirm writes and handle conflicting updates.
 type: explanation
 related:
-  - integrations/mcp-server
+  - integrations/resource-access
+  - integrations/assistant
   - integrations/http-api
   - integrations/access
   - concepts/writes
@@ -11,17 +12,20 @@ prerequisites:
   - concepts/authorization
 ---
 
-A member of staff can ship an order from its page, ask an AI client such as Claude to ship it, or run a warehouse script that ships it. Each request reaches the same resource. When its policy allows shipping only while an order is open, all three clients meet that rule, because all three run the resource's own handlers.
+A member of staff can ship an order from its page, ask the panel's assistant to ship it, have an AI client such as Claude ship it, or run a warehouse script that ships it. Each request reaches the same resource. When its policy allows shipping only while an order is open, every one of them meets that rule, because all of them run the resource's own handlers.
 
-## Three clients, one resource
+## Three interfaces, one resource
 
-| | Pages | MCP server | HTTP API |
-|---|---|---|---|
-| Client | A panel user in the browser | An AI client acting for a user | A script acting for a user |
-| Example path | `/admin/orders` | `POST /admin/mcp` | `/admin/api/orders` |
-| Credential | The browser's session | A personal access token or an OAuth access token | A personal access token or an OAuth access token |
-| What a resource opens by default | Its registered pages | Its reads | Nothing |
-| Answer | Pages, field errors and toasts | Structured tool results and errors | JSON, entity tags and problem details |
+The pages serve people. The AI tools serve models, in two places: the assistant inside the panel and MCP clients outside it. The HTTP API serves scripts.
+
+| | Pages | Assistant | MCP server | HTTP API |
+|---|---|---|---|---|
+| Client | A user in the browser | A model, for the user beside it | An AI client, for its user | A script, for its user |
+| Example path | `/admin/orders` | `/admin/assistant/conversations` | `POST /admin/mcp` | `/admin/api/orders` |
+| Credential | The browser's session | The browser's session | A personal access token or an OAuth access token | A personal access token or an OAuth access token |
+| Declaration | Registered pages | `fn ai` | `fn ai` | `fn api` |
+| What a resource opens by default | Its registered pages | Its reads | Its reads | Nothing |
+| Answer | Pages, field errors and toasts | A conversation, with proposals | Structured tool results and errors | JSON, entity tags and problem details |
 
 The MCP server runs on [rmcp](https://github.com/modelcontextprotocol/rust-sdk), the official Rust SDK. The [local MCP server for coding agents](../getting-started/coding-agents.md) is another server: it inspects the application over standard input and output, and has no record operations.
 
@@ -29,48 +33,50 @@ A panel with `Panel::without_ui` serves the MCP server, the API or both, with no
 
 ## Independent access declarations
 
-Each interface has its own declaration on the resource, since an AI client and a script need different things. Suppose the AI client should ship one order at a time, while the warehouse script ships a selection. In `OrderResource`, `fn ai` returns `AiAccess::read().action::<MarkAsShipped>()`, and `fn api` returns `ApiAccess::read().bulk_action::<MarkSelectedAsShipped>()`.
+Models and scripts need different things, so each has its own declaration on the resource. Suppose a model should ship one order at a time, while the warehouse script ships a selection. In `OrderResource`, `fn ai` returns `AiAccess::read().action::<MarkAsShipped>()`, and `fn api` returns `ApiAccess::read().bulk_action::<MarkSelectedAsShipped>()`.
 
-That gives the AI client the record action and the script the bulk action. Each action must already belong to the resource, which the boot checks. Opening an operation to one interface opens nothing to the other, so `AiAccess::none()` closes the resource to AI clients while the script keeps working.
+The assistant and MCP clients then get the record action, and the script the bulk action. Each action must already belong to the resource, which the boot checks. Opening an operation to one interface opens nothing to the other, so `AiAccess::none()` closes the resource to every model while the script keeps working. [Choose what each resource opens to AI](../integrations/resource-access.md) covers `fn ai`.
 
 The API's declaration also takes a [representation and an input](../integrations/http-api.md#shape-what-scripts-read-and-write) of your own, a type that the API answers with and one that it reads a write from, in place of the View page's fields and the form's.
 
 ## Effective permissions
 
-For a client with a bearer credential, the panel checks three things:
+Every request runs as one user, and three checks decide what it does:
 
-1. The interface's declaration opens the operation.
-2. The credential grants the scope of the operation on this resource.
+1. The declaration for its interface opens the operation.
+2. A token's grant holds the scope of the operation on this resource: `read`, `write`, `delete` or `actions`. The assistant has no token, and acts in the user's session.
 3. The user's [policies and record scopes](authorization.md) allow the request.
 
-The user also passes the panel's own access check, as on a page. A grant that lacks the scope answers `403 insufficient_scope`, and a record outside the user's scope looks missing. A wider grant can't widen the user's policy, and a [token limited to some tenants](../integrations/access.md#limit-a-token-to-some-tenants) finds the others missing.
+The user also passes the panel's own access check, as on a page. A grant that lacks the scope answers `403 insufficient_scope`, and a record outside the user's scope looks missing. A wider grant can't widen the user's policy, no model has an account of its own, and a [token limited to some tenants](../integrations/access.md#limit-a-token-to-some-tenants) finds the others missing.
 
-A declaration keeps fields out with `without_fields`. Keeping an order's notes out also rules out filtering, searching and sorting by them, since the matching orders would tell what the notes hold. Keeping a foreign key out keeps its relationship out as well.
+`without_fields` keeps a field from both AI interfaces, an admin's included. Keeping an order's notes out also rules out filtering, searching and sorting by them, since the matching orders would tell what the notes hold. Keeping a foreign key out keeps its relationship out as well.
 
 ## Confirmation and stale writes
 
-Consent to use a tool and confirmation of one change are separate decisions. A token may allow deletes while the server still asks the user to approve each delete.
+Consent to use a tool and the approval of one change are separate decisions. A token may allow deletes while the server still asks its user about each one.
 
-| Situation | Pages | MCP server | HTTP API |
-|---|---|---|---|
-| A destructive action | The user confirms in a modal. | The server has the client ask its user to confirm this call, once, within five minutes. | The request itself confirms the operation. |
-| A conflicting update | The form shows the conflict. | The error `stale` returns the current values and their version. | A `412` returns the current record and its `ETag`. |
-| An update without its version | The form sends it. | `update-record` requires `version`. | A missing `If-Match` answers `428`. |
+| Situation | Pages | Assistant | MCP server | HTTP API |
+|---|---|---|---|---|
+| A write | The user submits it. | The user approves the proposal, within an hour. | It runs, but a destructive one. | The request runs it. |
+| A destructive action | The user confirms in a modal. | As any write. | The client asks its user to confirm this call, once, within five minutes. | The request itself confirms the operation. |
+| A conflicting update | The form shows the conflict. | The approved call fails, and the model reads `stale`. | The error `stale` returns the current values and their version. | A `412` returns the current record and its `ETag`. |
+| An update without its version | The form sends it. | `update-record` requires `version`. | `update-record` requires `version`. | A missing `If-Match` answers `428`. |
 
-After a conflict, read the changes before deciding whether the update still makes sense. A write that goes through runs the resource's validation, transaction and hooks. Its [write event](../reference/events.md#write-events) carries its origin, so the activity log tells an AI client's change from a script's.
+After a conflict, read the changes before deciding whether the update still makes sense. A write that goes through runs the resource's validation, transaction and hooks. Its [write event](../reference/events.md#write-events) carries its origin, so the activity log tells a change through the assistant from one through an AI client or a script.
 
 ## Why it works this way
 
 A rule about orders belongs to the order resource. When every client runs the resource's handlers, a team that adds a client adds no second copy of its validation, scope and policy, and a change to the policy reaches every client at once.
 
-Each interface describes those handlers in its client's terms. An AI client discovers a few tools and asks for a resource's schema when it needs one. A script uses resource URLs, HTTP preconditions and the OpenAPI document. A person sees forms, confirmation dialogs and toasts.
+Each interface describes those handlers in its client's terms. A model discovers a few tools and asks for a resource's schema when it needs one. A script uses resource URLs, HTTP preconditions and the OpenAPI document. A person sees forms, confirmation dialogs and toasts. The assistant puts the person and the model on one page: the model proposes, and the person decides.
 
-Filament 6 serves a panel to the browser alone, and its documentation of AI covers coding agents through Laravel Boost. Halogen opens the resources themselves to the other two clients, so a script and an AI client inherit the rules that the panel's pages keep.
+Filament 6 serves a panel to the browser alone, and its documentation of AI covers coding agents through Laravel Boost. Halogen opens the resources themselves to models and scripts, so the assistant, an AI client and a script inherit the rules that the panel's pages keep.
 
 ## See also
 
-- How-to | [Serve an MCP server](../integrations/mcp-server.md)
-- How-to | [Serve an HTTP API](../integrations/http-api.md)
-- How-to | [Give clients access](../integrations/access.md)
-- Reference | [HTTP API requests and responses](../../shared/http-api.md)
-- Explanation | [The life of a write](writes.md)
+- How-to: [Choose what each resource opens to AI](../integrations/resource-access.md)
+- How-to: [Add the in-panel assistant](../integrations/assistant.md)
+- How-to: [Serve an HTTP API](../integrations/http-api.md)
+- How-to: [Give clients access](../integrations/access.md)
+- Reference: [HTTP API requests and responses](../../shared/http-api.md)
+- Explanation: [The life of a write](writes.md)

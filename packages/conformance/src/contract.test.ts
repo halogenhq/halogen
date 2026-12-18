@@ -13,6 +13,7 @@ const contract = join(import.meta.dirname, '../../../contract/v1');
 const corpus = join(import.meta.dirname, '../../../conformance/corpus');
 const presence = join(import.meta.dirname, '../../../conformance/contract/v1');
 const devMcp = join(import.meta.dirname, '../../../conformance/dev-mcp');
+const assistant = join(import.meta.dirname, '../../../conformance/assistant');
 
 const ajv = new Ajv2020({ strict: true, allowUnionTypes: true, allErrors: true });
 addFormats(ajv);
@@ -154,5 +155,34 @@ describe("the development server's data", () => {
         const isCases = ajv.compile(json(join(devMcp, 'cases.schema.json')) as object);
         expect(isCases(json(join(devMcp, 'cases.json'))) ? [] : problems(isCases.errors)).toEqual([]);
         expect([...new Set(cases.map(({ tool }) => tool))].sort()).toEqual(tools.map(({ name }) => name).sort());
+    });
+});
+
+describe("the assistant's cases", () => {
+    const streams = join(assistant, 'streams');
+    const streamCase = pathToFileURL(join(streams, 'case.schema.json')).href;
+    ajv.addSchema(json(join(streams, 'case.schema.json')) as object, streamCase);
+    const cases = readdirSync(streams).filter((name) => name.endsWith('.json') && name !== 'case.schema.json');
+
+    it.each(cases)('%s is a stream case', (file) => {
+        expect(validate(streamCase, json(join(streams, file)))).toEqual([]);
+    });
+
+    it('send every chunk of the contract', () => {
+        type Chunks = { MessageChunk: { oneOf: { $ref: string }[] } } & Record<
+            string,
+            { properties: { type: { const: string } } }
+        >;
+        const { $defs } = json(join(contract, 'assistant.schema.json')) as { $defs: Chunks };
+        const types = $defs.MessageChunk.oneOf.map(
+            ({ $ref }) => $defs[$ref.slice('#/$defs/'.length)].properties.type.const,
+        );
+        const sent = cases.flatMap((file) => (json(join(streams, file)) as { chunks: { type: string }[] }).chunks);
+        expect([...new Set(sent.map(({ type }) => type))].sort()).toEqual(types.sort());
+    });
+
+    it('hold a script of the format that the scripted provider reads', () => {
+        const isScript = ajv.compile(json(join(assistant, 'script.schema.json')) as object);
+        expect(isScript(json(join(assistant, 'script.json'))) ? [] : problems(isScript.errors)).toEqual([]);
     });
 });

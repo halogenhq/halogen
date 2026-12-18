@@ -36,6 +36,11 @@ impl BulkAction<PostResource> for PublishSelected {
         if post.stage != Stage::Ready {
             return Err(Skip("not ready".into()).into());
         }
-        post.update().published(true).published_at(Timestamp::now()).await
+        let lock_version = post.lock_version + 1;
+        post.update()
+            .published(true)
+            .published_at(Timestamp::now())
+            .lock_version(lock_version)
+            .await
     }
 }

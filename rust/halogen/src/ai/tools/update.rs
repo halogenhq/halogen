@@ -2,10 +2,10 @@ use schemars::JsonSchema;
 use serde::Deserialize;
 use serde_json::{Map, Value};
 
-use super::{Answer, Key, Refusal, ToolError, Toolbox, truncated};
+use super::{Answer, Approval, Key, Proposal, Refusal, Reply, ToolError, Toolbox, truncated};
 use crate::PanelUser;
 use crate::ai::Operation;
-use crate::records::ResourceError;
+use crate::records::{ResourceError, StaleRecord};
 
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -22,7 +22,11 @@ pub(super) struct Arguments {
     values: Map<String, Value>,
 }
 
-pub(super) async fn call<U: PanelUser>(toolbox: &Toolbox<'_, U>, arguments: Arguments) -> Result<Answer, Refusal> {
+pub(super) async fn call<U: PanelUser>(
+    toolbox: &Toolbox<'_, U>,
+    arguments: Arguments,
+    approval: &dyn Approval,
+) -> Result<Reply, Refusal> {
     let Arguments {
         resource: slug,
         parent,
@@ -30,12 +34,27 @@ pub(super) async fn call<U: PanelUser>(toolbox: &Toolbox<'_, U>, arguments: Argu
         version,
         values,
     } = arguments;
+    let key = key.into_text();
     let resource = toolbox.resource(&slug, parent, Operation::Update).await?;
-    let updated = toolbox
-        .records(&*resource)
-        .update(&key.into_text(), Some(version), values)
-        .await;
-    match updated {
+    let records = toolbox.records(&*resource);
+    if approval.asks_every_write() && !approval.is_given().await? {
+        let changes = match records.preview_update(&key, Some(version), values.clone()).await {
+            Err(ResourceError::Stale(record)) => return Err(stale(*record)),
+            changes => changes?,
+        };
+        let label = toolbox.panel.trans("actions.save", &[]);
+        let message = toolbox.panel.trans("ai.proposals.run", &[("action", &label)]);
+        let writes = toolbox
+            .writes(&*resource, label, vec![key], &changes)
+            .await?
+            .revealing(&values);
+        return Ok(Reply::Proposal(Proposal {
+            message,
+            deep_link: None,
+            writes,
+        }));
+    }
+    match records.update(&key, Some(version), values).await {
         Ok(saved) => Ok(Answer {
             about: format!("the record of `{slug}` that was saved"),
             value: super::payload(super::Saved {
@@ -43,23 +62,26 @@ pub(super) async fn call<U: PanelUser>(toolbox: &Toolbox<'_, U>, arguments: Argu
                 key: saved.key,
                 title: saved.title,
             }),
-        }),
-        Err(ResourceError::Stale(stale)) => {
-            let current: Map<String, Value> = stale
-                .values
-                .unwrap_or_default()
-                .into_iter()
-                .map(|(name, value)| (name, truncated(value)))
-                .collect();
-            Err(ToolError::new(
-                "stale",
-                "Someone saved the record after the version that you sent, so nothing was written. Read its current \
-                 values, then update it again with its current version if the change still holds.",
-            )
-            .with("current", Value::Object(current))
-            .with("version", stale.version.unwrap_or_default())
-            .into())
         }
+        .into()),
+        Err(ResourceError::Stale(record)) => Err(stale(*record)),
         Err(error) => Err(error.into()),
     }
+}
+
+fn stale(record: StaleRecord) -> Refusal {
+    let current: Map<String, Value> = record
+        .values
+        .unwrap_or_default()
+        .into_iter()
+        .map(|(name, value)| (name, truncated(value)))
+        .collect();
+    ToolError::new(
+        "stale",
+        "Someone saved the record after the version that you sent, so nothing was written. Read its current values, \
+         then update it again with its current version if the change still holds.",
+    )
+    .with("current", Value::Object(current))
+    .with("version", record.version.unwrap_or_default())
+    .into()
 }

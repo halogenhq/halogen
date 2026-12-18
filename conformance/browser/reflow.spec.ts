@@ -464,7 +464,8 @@ test("the comment queue's status and time sit level with each comment", async ({
     await signIn(page, 'moderator');
     await page.goto('/admin/forge/comments');
     await page.waitForLoadState('networkidle');
-    const row = records(page.getByRole('table', { name: 'Comments', exact: true })).first();
+    // The moderator reads the queue under The Forge's Vietnamese name for it.
+    const row = records(page.getByRole('table', { name: 'Bình luận', exact: true })).first();
     const middle = async (part: Locator) => {
         const box = (await part.boundingBox())!;
         return box.y + box.height / 2;
@@ -976,14 +977,25 @@ test.describe("the panel's details hold (P72)", () => {
             ).toHaveText(/^Current publication\s*The Forge$/);
             if (variant.touch) await page.keyboard.press('Escape');
 
-            // Audits 4 and 16: the dashboard's filters sit in its header, with no card of their own, and every stat
-            // tile reads its label, then its value with the sparkline at the row's end.
-            const filters = page.locator('[data-halogen-page-header]').getByRole('form', { name: 'Filters' });
-            await expect(filters, "the filters sit in the dashboard's header").toBeVisible();
-            expect(
-                await filters.evaluate((form) => form.closest('[data-halogen-card], [data-halogen-section]') === null),
-                'with no card of their own',
-            ).toBe(true);
+            // Audits 4 and 16: the dashboard's filters sit in its header, with no card of their own, where a phone keeps
+            // them behind a button so that the widgets start on the first screen, and every stat tile reads its label,
+            // then its value with the sparkline at the row's end.
+            const header = page.locator('[data-halogen-page-header]');
+            if (variant.touch) {
+                await expect(
+                    header.getByRole('button', { name: /^Filters/ }),
+                    "a phone's dashboard offers its filters from a button in its header",
+                ).toBeVisible();
+            } else {
+                const filters = header.getByRole('form', { name: 'Filters' });
+                await expect(filters, "the filters sit in the dashboard's header").toBeVisible();
+                expect(
+                    await filters.evaluate(
+                        (form) => form.closest('[data-halogen-card], [data-halogen-section]') === null,
+                    ),
+                    'with no card of their own',
+                ).toBe(true);
+            }
             const tiles = await page.locator('[data-halogen-stat]').evaluateAll((stats) =>
                 stats.map((stat) => {
                     const term = stat.querySelector('dt')!.getBoundingClientRect();

@@ -92,7 +92,15 @@ for (const { width, height, touch, density, colorScheme, webkit } of VARIANTS) {
                 const queue = widget(page, 'Pending comments');
                 await expect(queue.getByRole('button', { name: 'Approve', exact: true })).toHaveCount(10);
             }
-            const full = await page.evaluate(() => document.documentElement.scrollHeight);
+            // The page's height, measured once its fonts are in and its layout has held for a frame, up to its next whole
+            // pixel. The text's line heights leave a fraction, which `scrollHeight` snaps to either side from one run to
+            // the next: the issue wizard measured 951 px in some runs and 952 px in others.
+            const full = await page.evaluate(async () => {
+                await document.fonts.ready;
+                for (let frame = 0; frame < 2; frame++) await new Promise(requestAnimationFrame);
+                const root = document.documentElement;
+                return Math.max(root.scrollHeight, Math.ceil(root.getBoundingClientRect().height));
+            });
             await page.setViewportSize({ width, height: Math.max(height, full) });
             // The taller viewport exposes the comments queue's next page and its rows resize the columns.
             if (name === 'comments-selected') {
@@ -123,18 +131,13 @@ for (const { width, height, touch, density, colorScheme, webkit } of VARIANTS) {
             await signIn(tab, 'admin');
             await openDashboard(tab);
             await page(tab, 'dashboard');
-            // The top bar is the `<header>` of the page's `<main>`, which is no landmark of its own, so its box is
-            // read from the search button it holds, and shot as the window holds it over the scrolled page.
+            // The top bar is no landmark of its own, so it is found by its CSS hook, and shot as the window holds it over
+            // the scrolled page. Its own parts alone are masked: the mask of a dated part that scrolled under it would
+            // cover it.
             await tab.evaluate(() => window.scrollTo(0, 600));
-            const bar = await tab
-                .getByRole('main')
-                .getByRole('button', { name: /^Search/ })
-                .first()
-                .evaluate((search) => {
-                    const { x, y, width, height } = search.closest('header')!.getBoundingClientRect();
-                    return { x, y, width, height };
-                });
-            await expect.soft(tab).toHaveScreenshot(`top-bar-${variant}.png`, { clip: bar, ...options(tab) });
+            const header = tab.locator('[data-halogen-topbar]');
+            const bar = (await header.boundingBox())!;
+            await expect.soft(tab).toHaveScreenshot(`top-bar-${variant}.png`, { clip: bar, ...options(header) });
         });
 
         test('the lists', async ({ page: tab }) => {

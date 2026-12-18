@@ -262,14 +262,15 @@ func (b *Bundle) Preloads(component string) []string {
 // panel's pages loads beyond those that Preloads returns for component, each
 // once, for the browser to fetch once it is idle. A visit opens none of the
 // pages of a guest, of an OAuth client or of a failure, so it has none of
-// theirs.
+// theirs. The screens' pages load on intent, as the assistant does, so no
+// other page fetches their code.
 func (b *Bundle) Prefetches(component string) []string {
 	files := b.Preloads(component)
 	preloaded := len(files)
 	for _, other := range schema.PageComponents() {
 		name := string(other)
 		if other == schema.PageComponentError || strings.HasPrefix(name, "Halogen/Auth/") ||
-			strings.HasPrefix(name, "Halogen/OAuth/") {
+			strings.HasPrefix(name, "Halogen/OAuth/") || strings.HasPrefix(name, "Halogen/Screens/") {
 			continue
 		}
 		b.page(name, &files)

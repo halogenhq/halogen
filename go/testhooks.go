@@ -2,13 +2,17 @@ package halogen
 
 import (
 	"context"
+	"encoding/json/jsontext"
 	"fmt"
 	"reflect"
 	"strings"
 
+	"go.laravel.com/auth"
+
 	"halogenhq.dev/halogen/ai"
 	"halogenhq.dev/halogen/internal/stylesheet"
 	"halogenhq.dev/halogen/internal/testhook"
+	"halogenhq.dev/halogen/schema"
 )
 
 func init() {
@@ -63,6 +67,23 @@ func init() {
 		}
 
 		return p.ai.tokens.Create(ctx, user, token)
+	}
+	testhook.ResolveScreen = func(ctx context.Context, panel, tenant string, user any, screen jsontext.Value) (schema.ScreenView, []testhook.ScreenFault, error) {
+		viewer, ok := user.(auth.Authenticatable)
+		if !ok {
+			return schema.ScreenView{}, nil, fmt.Errorf("halogen: %T isn't a panel's user", user)
+		}
+		p, req, err := restoreRequest(ctx, origin{Panel: panel, Tenant: tenant}, viewer)
+		if err != nil {
+			return schema.ScreenView{}, nil, err
+		}
+		admitted, err := p.admitAgain(req, viewer)
+		if err != nil {
+			return schema.ScreenView{}, nil, err
+		}
+		req = req.WithContext(admitted)
+
+		return p.resolvedScreen(req, screen)
 	}
 	testhook.APIActionPath = func(ctx context.Context, panel string, action reflect.Type) (string, error) {
 		p, err := registeredPanel(ctx, panel)

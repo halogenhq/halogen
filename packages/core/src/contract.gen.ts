@@ -116,6 +116,969 @@ export interface RunStatus {
     status: RunState;
 }
 /**
+ * A part of a message, told apart by its `type`.
+ *
+ * This interface was referenced by `HalogenContractV1Assistant`'s JSON-Schema
+ * via the `definition` "ConversationPart".
+ */
+export type ConversationPart = TextMessagePart | StepStartMessagePart | ToolMessagePart;
+/**
+ * An event of a run's stream, the JSON of a server-sent `data:` line, in the AI SDK's UI message stream protocol, version 1.
+ *
+ * This interface was referenced by `HalogenContractV1Assistant`'s JSON-Schema
+ * via the `definition` "MessageChunk".
+ */
+export type MessageChunk =
+    | StartChunk
+    | StartStepChunk
+    | TextStartChunk
+    | TextDeltaChunk
+    | TextEndChunk
+    | ToolInputAvailableChunk
+    | ToolApprovalRequestChunk
+    | ToolApprovalResponseChunk
+    | ToolOutputAvailableChunk
+    | ToolOutputErrorChunk
+    | ToolOutputDeniedChunk
+    | MessageMetadataChunk
+    | FinishStepChunk
+    | ErrorChunk
+    | AbortChunk
+    | FinishChunk;
+/**
+ * The writer of a message.
+ *
+ * This interface was referenced by `HalogenContractV1Assistant`'s JSON-Schema
+ * via the `definition` "MessageRole".
+ */
+export type MessageRole = 'user' | 'assistant';
+/**
+ * The state of an answer's run.
+ *
+ * This interface was referenced by `HalogenContractV1Assistant`'s JSON-Schema
+ * via the `definition` "MessageStatus".
+ */
+export type MessageStatus = 'running' | 'awaitingApproval' | 'completed' | 'stopped' | 'failed' | 'interrupted';
+/**
+ * What a message shares, by reference. The server reads each again as the user.
+ *
+ * This interface was referenced by `HalogenContractV1Assistant`'s JSON-Schema
+ * via the `definition` "SharedContext".
+ */
+export type SharedContext = SharedRecord | SharedList | SharedSelection | SharedForm | SharedScreen;
+/**
+ * Whether more of a text may come.
+ *
+ * This interface was referenced by `HalogenContractV1Assistant`'s JSON-Schema
+ * via the `definition` "TextState".
+ */
+export type TextState = 'streaming' | 'done';
+/**
+ * The state of a call of a tool.
+ *
+ * This interface was referenced by `HalogenContractV1Assistant`'s JSON-Schema
+ * via the `definition` "ToolCallState".
+ */
+export type ToolCallState =
+    | 'input-available'
+    | 'approval-requested'
+    | 'approval-responded'
+    | 'output-available'
+    | 'output-error'
+    | 'output-denied';
+/**
+ * What the user reads of a tool's result, by the tool: a screen for `show-screen`, suggestions for `suggest-edits`, and a summary for any other.
+ *
+ * This interface was referenced by `HalogenContractV1Assistant`'s JSON-Schema
+ * via the `definition` "ToolOutput".
+ */
+export type ToolOutput = ToolSummary | ScreenOutput | EditSuggestions;
+
+/**
+ * The panel's assistant: a user's conversations, the requests that go on with them, and the events of a run's stream, in the AI SDK's UI message stream protocol.
+ */
+export interface HalogenContractV1Assistant {
+    [k: string]: unknown;
+}
+/**
+ * The user's stop of the run.
+ *
+ * This interface was referenced by `HalogenContractV1Assistant`'s JSON-Schema
+ * via the `definition` "AbortChunk".
+ */
+export interface AbortChunk {
+    /**
+     * Why it stopped.
+     */
+    reason?: string;
+    type: 'abort';
+}
+/**
+ * The user's answer to a proposal.
+ *
+ * This interface was referenced by `HalogenContractV1Assistant`'s JSON-Schema
+ * via the `definition` "ApprovalAnswer".
+ */
+export interface ApprovalAnswer {
+    /**
+     * Whether it may run.
+     */
+    approved: boolean;
+    /**
+     * The proposal's ID.
+     */
+    id: string;
+    /**
+     * What the model should know of a refusal.
+     */
+    reason?: string;
+}
+/**
+ * The JSON body that answers the proposals of a message, `POST {conversation}/approvals`. It names each one that waits, and answers with the stream.
+ *
+ * This interface was referenced by `HalogenContractV1Assistant`'s JSON-Schema
+ * via the `definition` "ApprovalsWrite".
+ */
+export interface ApprovalsWrite {
+    /**
+     * An answer to each proposal.
+     *
+     * @minItems 1
+     */
+    answers: [ApprovalAnswer, ...ApprovalAnswer[]];
+}
+/**
+ * The panel's assistant, as every page of a user who may open it shares it.
+ *
+ * This interface was referenced by `HalogenContractV1Assistant`'s JSON-Schema
+ * via the `definition` "AssistantPanel".
+ */
+export interface AssistantPanel {
+    /**
+     * Whether the user may share a screen with the team and pin it for them.
+     */
+    canShareScreens?: boolean;
+    /**
+     * Where the user's conversations answer, `{panel}/assistant/conversations`, which the URL of each, of its messages and of its run extend.
+     */
+    conversationsUrl: string;
+    /**
+     * The text under the heading of an empty conversation.
+     */
+    description?: string;
+    /**
+     * The keyboard shortcuts that open the assistant, in one string, each apart by a space, as UI SDK takes them: `mod+j`.
+     */
+    keyBindings?: string;
+    /**
+     * The page that lists the saved screens, in a panel that keeps them.
+     */
+    screensUrl?: string;
+    /**
+     * The questions to start with, as the user would ask them.
+     *
+     * @maxItems 6
+     */
+    suggestions?:
+        | []
+        | [string]
+        | [string, string]
+        | [string, string, string]
+        | [string, string, string, string]
+        | [string, string, string, string, string]
+        | [string, string, string, string, string, string];
+}
+/**
+ * A conversation of the user, in one panel and tenant.
+ *
+ * This interface was referenced by `HalogenContractV1Assistant`'s JSON-Schema
+ * via the `definition` "Conversation".
+ */
+export interface Conversation {
+    /**
+     * Its ID, a ULID.
+     */
+    id: string;
+    /**
+     * When its last message was written, in RFC 3339.
+     */
+    lastMessageAt: string;
+    /**
+     * The run of its last answer, when it is `running` or `awaitingApproval`.
+     */
+    status?: MessageStatus;
+    /**
+     * The first message's words until the user renames it.
+     */
+    title: string;
+}
+/**
+ * A message of a conversation, a `UIMessage` of the AI SDK.
+ *
+ * This interface was referenced by `HalogenContractV1Assistant`'s JSON-Schema
+ * via the `definition` "ConversationMessage".
+ */
+export interface ConversationMessage {
+    /**
+     * Its ID, a ULID.
+     */
+    id: string;
+    /**
+     * What the panel says of the message beside its parts.
+     */
+    metadata: ConversationMessageMetadata;
+    /**
+     * What it holds, in order.
+     */
+    parts: ConversationPart[];
+    /**
+     * Who wrote it.
+     */
+    role: MessageRole;
+}
+/**
+ * What the panel says of a message beside its parts.
+ *
+ * This interface was referenced by `HalogenContractV1Assistant`'s JSON-Schema
+ * via the `definition` "ConversationMessageMetadata".
+ */
+export interface ConversationMessageMetadata {
+    /**
+     * The conversation that the message belongs to, which a first message has just opened.
+     */
+    conversationId: string;
+    /**
+     * When it was written, in RFC 3339.
+     */
+    createdAt: string;
+    /**
+     * What the user shared with the message, as its chips name it.
+     */
+    shared?: SharedContextLabel[];
+    /**
+     * Where the run of an answer is. The user's own message has none.
+     */
+    status?: MessageStatus;
+}
+/**
+ * What a message shared, as the conversation shows it.
+ *
+ * This interface was referenced by `HalogenContractV1Assistant`'s JSON-Schema
+ * via the `definition` "SharedContextLabel".
+ */
+export interface SharedContextLabel {
+    /**
+     * Its words, such as a record's title.
+     */
+    label: string;
+    /**
+     * Where it leads, while it has a page that the user may open.
+     */
+    url?: string;
+}
+/**
+ * A text of a message: the user's as they typed it, the assistant's as Markdown.
+ *
+ * This interface was referenced by `HalogenContractV1Assistant`'s JSON-Schema
+ * via the `definition` "TextMessagePart".
+ */
+export interface TextMessagePart {
+    /**
+     * Whether more of it may come.
+     */
+    state?: TextState;
+    /**
+     * The text.
+     */
+    text: string;
+    type: 'text';
+}
+/**
+ * The start of a step of the run, one call of the model.
+ *
+ * This interface was referenced by `HalogenContractV1Assistant`'s JSON-Schema
+ * via the `definition` "StepStartMessagePart".
+ */
+export interface StepStartMessagePart {
+    type: 'step-start';
+}
+/**
+ * A call of a tool, as the AI SDK's `dynamic-tool` part. `output`, `errorText` and `approval` follow its `state`.
+ *
+ * This interface was referenced by `HalogenContractV1Assistant`'s JSON-Schema
+ * via the `definition` "ToolMessagePart".
+ */
+export interface ToolMessagePart {
+    /**
+     * The proposal that the call waits or waited for.
+     */
+    approval?: ToolApproval;
+    /**
+     * Why the call did nothing.
+     */
+    errorText?: string;
+    /**
+     * The arguments that the model sent.
+     */
+    input: {};
+    /**
+     * What the user reads of the call's result. What the model read is `GET {conversation}/calls/{call}`.
+     */
+    output?: ToolOutput;
+    /**
+     * Where the call is.
+     */
+    state: ToolCallState;
+    /**
+     * What the call does, in the user's words.
+     */
+    title?: string;
+    /**
+     * The call's ID in the conversation.
+     */
+    toolCallId: string;
+    /**
+     * The tool's wire name, such as `list-records`.
+     */
+    toolName: string;
+    type: 'dynamic-tool';
+}
+/**
+ * A proposal and the user's answer to it.
+ *
+ * This interface was referenced by `HalogenContractV1Assistant`'s JSON-Schema
+ * via the `definition` "ToolApproval".
+ */
+export interface ToolApproval {
+    /**
+     * What the user answered. Absent while the call waits.
+     */
+    approved?: boolean;
+    /**
+     * What the user is asked to approve.
+     */
+    descriptor?: Proposal;
+    /**
+     * The ID that an approval names, a ULID.
+     */
+    id: string;
+    /**
+     * What the user said as they declined.
+     */
+    reason?: string;
+}
+/**
+ * A write that the assistant asks to make, in the panel's own words. Its records and values are frozen on the server.
+ *
+ * This interface was referenced by `HalogenContractV1Assistant`'s JSON-Schema
+ * via the `definition` "Proposal".
+ */
+export interface Proposal {
+    /**
+     * The fields that a save changes, with the value that each has and the one that it takes.
+     */
+    changes?: ActivityChange[];
+    /**
+     * How many records it writes, when there are more than `records` names.
+     */
+    count?: number;
+    /**
+     * Whether it can't be undone.
+     */
+    destructive?: boolean;
+    /**
+     * When it lapses, in RFC 3339.
+     */
+    expiresAt: string;
+    /**
+     * The values that an action runs with, in its modal's order, under its fields' labels. Absent for another write, and for an action without a modal.
+     */
+    input?: ProposalInput[];
+    /**
+     * What it does, such as `Publish`.
+     */
+    label: string;
+    /**
+     * The records that it writes, up to ten of them by title.
+     */
+    records: ProposalRecord[];
+}
+/**
+ * A value that an action runs with, as the model wrote it.
+ *
+ * This interface was referenced by `HalogenContractV1Assistant`'s JSON-Schema
+ * via the `definition` "ProposalInput".
+ */
+export interface ProposalInput {
+    /**
+     * The modal's field, which formats the value as the modal would.
+     */
+    component?: Component;
+    /**
+     * The field's name.
+     */
+    field: string;
+    /**
+     * The field's label.
+     */
+    label: string;
+    /**
+     * The value.
+     */
+    value: unknown;
+}
+/**
+ * A record that a proposal writes.
+ *
+ * This interface was referenced by `HalogenContractV1Assistant`'s JSON-Schema
+ * via the `definition` "ProposalRecord".
+ */
+export interface ProposalRecord {
+    /**
+     * Its title.
+     */
+    title: string;
+    /**
+     * Its page, when it has one that the user may open.
+     */
+    url?: string;
+}
+/**
+ * A line on what a call did or read, with links to its records.
+ *
+ * This interface was referenced by `HalogenContractV1Assistant`'s JSON-Schema
+ * via the `definition` "ToolSummary".
+ */
+export interface ToolSummary {
+    /**
+     * The toast of the action that ran, which offers its Undo.
+     */
+    notification?: Notification;
+    /**
+     * The records that it read or wrote, up to ten.
+     */
+    records?: ProposalRecord[];
+    /**
+     * The line, such as `Read 12 posts`.
+     */
+    summary: string;
+}
+/**
+ * The screen that the assistant composed.
+ *
+ * This interface was referenced by `HalogenContractV1Assistant`'s JSON-Schema
+ * via the `definition` "ScreenOutput".
+ */
+export interface ScreenOutput {
+    /**
+     * The screen. Each part's data loads from its own URL.
+     */
+    screen: ScreenView;
+}
+/**
+ * The values that the assistant suggests for the form that the user shared, which a form of the same record takes while it shows.
+ *
+ * This interface was referenced by `HalogenContractV1Assistant`'s JSON-Schema
+ * via the `definition` "EditSuggestions".
+ */
+export interface EditSuggestions {
+    /**
+     * The record's route key. Absent for a form that creates one.
+     */
+    key?: RecordKey;
+    /**
+     * The form's resource's slug.
+     */
+    resource: string;
+    /**
+     * A value for each field.
+     */
+    suggestions: EditSuggestion[];
+}
+/**
+ * A value suggested for a field, checked as the form's input.
+ *
+ * This interface was referenced by `HalogenContractV1Assistant`'s JSON-Schema
+ * via the `definition` "EditSuggestion".
+ */
+export interface EditSuggestion {
+    /**
+     * The field's name, or the path of an item's field, as `chapters.2.title`.
+     */
+    field: string;
+    /**
+     * The field's label.
+     */
+    label: string;
+    /**
+     * The value.
+     */
+    value: unknown;
+}
+/**
+ * The JSON body of a message, `POST {panel}/assistant/conversations`, which opens a conversation, or `POST {conversation}/messages`. It answers with the stream.
+ *
+ * This interface was referenced by `HalogenContractV1Assistant`'s JSON-Schema
+ * via the `definition` "ConversationMessageWrite".
+ */
+export interface ConversationMessageWrite {
+    /**
+     * What the user shares with it.
+     *
+     * @maxItems 10
+     */
+    context?:
+        | []
+        | [SharedContext]
+        | [SharedContext, SharedContext]
+        | [SharedContext, SharedContext, SharedContext]
+        | [SharedContext, SharedContext, SharedContext, SharedContext]
+        | [SharedContext, SharedContext, SharedContext, SharedContext, SharedContext]
+        | [SharedContext, SharedContext, SharedContext, SharedContext, SharedContext, SharedContext]
+        | [SharedContext, SharedContext, SharedContext, SharedContext, SharedContext, SharedContext, SharedContext]
+        | [
+              SharedContext,
+              SharedContext,
+              SharedContext,
+              SharedContext,
+              SharedContext,
+              SharedContext,
+              SharedContext,
+              SharedContext
+          ]
+        | [
+              SharedContext,
+              SharedContext,
+              SharedContext,
+              SharedContext,
+              SharedContext,
+              SharedContext,
+              SharedContext,
+              SharedContext,
+              SharedContext
+          ]
+        | [
+              SharedContext,
+              SharedContext,
+              SharedContext,
+              SharedContext,
+              SharedContext,
+              SharedContext,
+              SharedContext,
+              SharedContext,
+              SharedContext,
+              SharedContext
+          ];
+    /**
+     * The message.
+     */
+    text: string;
+}
+/**
+ * A record's page.
+ *
+ * This interface was referenced by `HalogenContractV1Assistant`'s JSON-Schema
+ * via the `definition` "SharedRecord".
+ */
+export interface SharedRecord {
+    /**
+     * The record's route key.
+     */
+    key: RecordKey;
+    /**
+     * The key of the parent's record, for a nested resource.
+     */
+    parent?: RecordKey;
+    /**
+     * The resource's slug.
+     */
+    resource: string;
+    type: 'record';
+}
+/**
+ * A list as it is filtered, searched and sorted.
+ *
+ * This interface was referenced by `HalogenContractV1Assistant`'s JSON-Schema
+ * via the `definition` "SharedList".
+ */
+export interface SharedList {
+    /**
+     * The key of the parent's record, for a nested resource.
+     */
+    parent?: RecordKey;
+    /**
+     * The list's query string, without its `?`.
+     */
+    query: string;
+    /**
+     * The resource's slug.
+     */
+    resource: string;
+    type: 'list';
+}
+/**
+ * The records selected in a list.
+ *
+ * This interface was referenced by `HalogenContractV1Assistant`'s JSON-Schema
+ * via the `definition` "SharedSelection".
+ */
+export interface SharedSelection {
+    /**
+     * The key of the parent's record, for a nested resource.
+     */
+    parent?: RecordKey;
+    /**
+     * The list's query string, without its `?`, which a selection of every record matches.
+     */
+    query?: string;
+    /**
+     * The resource's slug.
+     */
+    resource: string;
+    /**
+     * The selection, as a bulk action sends it.
+     */
+    selection: BulkSelection;
+    type: 'selection';
+}
+/**
+ * The form that the user is editing. Its values travel, since only the browser has them.
+ *
+ * This interface was referenced by `HalogenContractV1Assistant`'s JSON-Schema
+ * via the `definition` "SharedForm".
+ */
+export interface SharedForm {
+    /**
+     * The record's route key. Absent for a form that creates one.
+     */
+    key?: RecordKey;
+    /**
+     * The key of the parent's record, for a nested resource.
+     */
+    parent?: RecordKey;
+    /**
+     * The resource's slug.
+     */
+    resource: string;
+    type: 'form';
+    /**
+     * The fields' values by name, but secrets and files.
+     */
+    values: {};
+}
+/**
+ * A saved screen.
+ *
+ * This interface was referenced by `HalogenContractV1Assistant`'s JSON-Schema
+ * via the `definition` "SharedScreen".
+ */
+export interface SharedScreen {
+    /**
+     * The screen's ID.
+     */
+    id: string;
+    type: 'screen';
+}
+/**
+ * A conversation with its messages, `GET {panel}/assistant/conversations/{id}`.
+ *
+ * This interface was referenced by `HalogenContractV1Assistant`'s JSON-Schema
+ * via the `definition` "ConversationMessages".
+ */
+export interface ConversationMessages {
+    /**
+     * The conversation.
+     */
+    conversation: Conversation;
+    /**
+     * Its messages, oldest first.
+     */
+    messages: ConversationMessage[];
+}
+/**
+ * A page of the user's conversations, the last one used first, `GET {panel}/assistant/conversations`.
+ *
+ * This interface was referenced by `HalogenContractV1Assistant`'s JSON-Schema
+ * via the `definition` "ConversationPage".
+ */
+export interface ConversationPage {
+    /**
+     * The page's conversations.
+     */
+    data: Conversation[];
+    /**
+     * What the query's `cursor` takes for the page after this one. Absent on the last.
+     */
+    nextCursor?: string;
+}
+/**
+ * The JSON body that renames a conversation, `PATCH {conversation}`.
+ *
+ * This interface was referenced by `HalogenContractV1Assistant`'s JSON-Schema
+ * via the `definition` "ConversationWrite".
+ */
+export interface ConversationWrite {
+    /**
+     * Its title.
+     */
+    title: string;
+}
+/**
+ * A failure of the run. `finish` follows.
+ *
+ * This interface was referenced by `HalogenContractV1Assistant`'s JSON-Schema
+ * via the `definition` "ErrorChunk".
+ */
+export interface ErrorChunk {
+    /**
+     * What the user reads.
+     */
+    errorText: string;
+    type: 'error';
+}
+/**
+ * The end of the message. `data: [DONE]` follows.
+ *
+ * This interface was referenced by `HalogenContractV1Assistant`'s JSON-Schema
+ * via the `definition` "FinishChunk".
+ */
+export interface FinishChunk {
+    /**
+     * What the panel says of the answer.
+     */
+    messageMetadata: ConversationMessageMetadata;
+    type: 'finish';
+}
+/**
+ * The end of a step.
+ *
+ * This interface was referenced by `HalogenContractV1Assistant`'s JSON-Schema
+ * via the `definition` "FinishStepChunk".
+ */
+export interface FinishStepChunk {
+    type: 'finish-step';
+}
+/**
+ * The start of a message, which a reader that follows a run gets first too.
+ *
+ * This interface was referenced by `HalogenContractV1Assistant`'s JSON-Schema
+ * via the `definition` "StartChunk".
+ */
+export interface StartChunk {
+    /**
+     * The answer's ID.
+     */
+    messageId: string;
+    /**
+     * What the panel says of the answer.
+     */
+    messageMetadata: ConversationMessageMetadata;
+    type: 'start';
+}
+/**
+ * The start of a step, one call of the model.
+ *
+ * This interface was referenced by `HalogenContractV1Assistant`'s JSON-Schema
+ * via the `definition` "StartStepChunk".
+ */
+export interface StartStepChunk {
+    type: 'start-step';
+}
+/**
+ * The start of a text.
+ *
+ * This interface was referenced by `HalogenContractV1Assistant`'s JSON-Schema
+ * via the `definition` "TextStartChunk".
+ */
+export interface TextStartChunk {
+    /**
+     * The text's ID in the message.
+     */
+    id: string;
+    type: 'text-start';
+}
+/**
+ * What comes next in a text.
+ *
+ * This interface was referenced by `HalogenContractV1Assistant`'s JSON-Schema
+ * via the `definition` "TextDeltaChunk".
+ */
+export interface TextDeltaChunk {
+    /**
+     * What comes next.
+     */
+    delta: string;
+    /**
+     * The text's ID.
+     */
+    id: string;
+    type: 'text-delta';
+}
+/**
+ * The end of a text.
+ *
+ * This interface was referenced by `HalogenContractV1Assistant`'s JSON-Schema
+ * via the `definition` "TextEndChunk".
+ */
+export interface TextEndChunk {
+    /**
+     * The text's ID.
+     */
+    id: string;
+    type: 'text-end';
+}
+/**
+ * A call of a tool, as the model makes it.
+ *
+ * This interface was referenced by `HalogenContractV1Assistant`'s JSON-Schema
+ * via the `definition` "ToolInputAvailableChunk".
+ */
+export interface ToolInputAvailableChunk {
+    /**
+     * The browser has no type for the tool.
+     */
+    dynamic: true;
+    /**
+     * The arguments that the model sent.
+     */
+    input: {};
+    /**
+     * What the call does, in the user's words.
+     */
+    title?: string;
+    /**
+     * The call's ID.
+     */
+    toolCallId: string;
+    /**
+     * The tool's wire name.
+     */
+    toolName: string;
+    type: 'tool-input-available';
+}
+/**
+ * A call that waits for the user.
+ *
+ * This interface was referenced by `HalogenContractV1Assistant`'s JSON-Schema
+ * via the `definition` "ToolApprovalRequestChunk".
+ */
+export interface ToolApprovalRequestChunk {
+    /**
+     * What the user is asked to approve.
+     */
+    approvalDescriptor: Proposal;
+    /**
+     * The proposal's ID.
+     */
+    approvalId: string;
+    /**
+     * The call's ID.
+     */
+    toolCallId: string;
+    type: 'tool-approval-request';
+}
+/**
+ * The user's answer to a call that waited, which a replay of the message holds too.
+ *
+ * This interface was referenced by `HalogenContractV1Assistant`'s JSON-Schema
+ * via the `definition` "ToolApprovalResponseChunk".
+ */
+export interface ToolApprovalResponseChunk {
+    /**
+     * The proposal's ID.
+     */
+    approvalId: string;
+    /**
+     * Whether it may run.
+     */
+    approved: boolean;
+    /**
+     * What the user said as they declined.
+     */
+    reason?: string;
+    type: 'tool-approval-response';
+}
+/**
+ * The end of a call.
+ *
+ * This interface was referenced by `HalogenContractV1Assistant`'s JSON-Schema
+ * via the `definition` "ToolOutputAvailableChunk".
+ */
+export interface ToolOutputAvailableChunk {
+    /**
+     * What the user reads of its result.
+     */
+    output: ToolOutput;
+    /**
+     * The call's ID.
+     */
+    toolCallId: string;
+    type: 'tool-output-available';
+}
+/**
+ * A call that failed or was refused.
+ *
+ * This interface was referenced by `HalogenContractV1Assistant`'s JSON-Schema
+ * via the `definition` "ToolOutputErrorChunk".
+ */
+export interface ToolOutputErrorChunk {
+    /**
+     * Why it did nothing.
+     */
+    errorText: string;
+    /**
+     * The call's ID.
+     */
+    toolCallId: string;
+    type: 'tool-output-error';
+}
+/**
+ * A call that the user declined.
+ *
+ * This interface was referenced by `HalogenContractV1Assistant`'s JSON-Schema
+ * via the `definition` "ToolOutputDeniedChunk".
+ */
+export interface ToolOutputDeniedChunk {
+    /**
+     * The call's ID.
+     */
+    toolCallId: string;
+    type: 'tool-output-denied';
+}
+/**
+ * A change of what the panel says of the answer, such as its status.
+ *
+ * This interface was referenced by `HalogenContractV1Assistant`'s JSON-Schema
+ * via the `definition` "MessageMetadataChunk".
+ */
+export interface MessageMetadataChunk {
+    /**
+     * All of it.
+     */
+    messageMetadata: ConversationMessageMetadata;
+    type: 'message-metadata';
+}
+/**
+ * What the provider received of a call, `GET {conversation}/calls/{call}`, which answers while the panel keeps it.
+ *
+ * This interface was referenced by `HalogenContractV1Assistant`'s JSON-Schema
+ * via the `definition` "ToolCallRecord".
+ */
+export interface ToolCallRecord {
+    /**
+     * The arguments that the model sent.
+     */
+    input: {};
+    /**
+     * What the model read.
+     */
+    result: unknown;
+    /**
+     * The tool's wire name.
+     */
+    toolName: string;
+}
+/**
  * The channels that the panel broadcasts on, by pattern. `{panel}` is the panel's path without its slashes, `root` for `/`, after its domain and `;` when it has one, and under a tenant followed by `.{tenant}`; `{resource}` is the resource's slug, a cluster's `/` written `;`; `{key}` is a record's primary key, and a record whose key holds a dot has no channel of its own. The private channels take the `private-` prefix, which the names here leave out.
  *
  * This interface was referenced by `HalogenContractV1Broadcast`'s JSON-Schema
@@ -3237,6 +4200,14 @@ export type InertiaPage =
           props: OauthAuthorizeProps;
       }
     | {
+          component: 'Halogen/Screens/Index';
+          props: ScreensIndexProps;
+      }
+    | {
+          component: 'Halogen/Screens/Show';
+          props: ScreensShowProps;
+      }
+    | {
           component: string;
           props: HostPageProps;
       };
@@ -3918,6 +4889,38 @@ export type OauthAuthorizeProps = SharedProps & {
     url: string;
 };
 /**
+ * The props of the page that lists the saved screens, `Halogen/Screens/Index`.
+ *
+ * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
+ * via the `definition` "ScreensIndexProps".
+ */
+export type ScreensIndexProps = SharedProps & {
+    /**
+     * The user's screens, then those that others share, each in title order.
+     */
+    screens: SavedScreen[];
+};
+/**
+ * The props of a screen's page, `Halogen/Screens/Show`: a saved one, or one of a conversation that nobody saved.
+ *
+ * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
+ * via the `definition` "ScreensShowProps".
+ */
+export type ScreensShowProps = SharedProps & {
+    /**
+     * What the panel keeps of it. Absent for a screen of a conversation.
+     */
+    saved?: SavedScreen;
+    /**
+     * The call that composed it, which a save names. Absent for a saved one.
+     */
+    source?: ScreenSource;
+    /**
+     * The screen, as the viewer sees it.
+     */
+    view: ScreenView;
+};
+/**
  * What the user answers a provider's challenge with.
  *
  * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
@@ -4036,7 +5039,7 @@ export interface ActivityChange {
      */
     label: string;
     /**
-     * Whether the model keeps the value secret, so that the change shows that it changed alone.
+     * Whether the value is secret: the activity log shows that it changed alone, and a proposal the value that it writes, with `old` null.
      */
     masked?: boolean;
     /**
@@ -9546,7 +10549,9 @@ export type PageComponent =
     | 'Halogen/Resources/View'
     | 'Halogen/Resources/Related'
     | 'Halogen/Activity/Index'
-    | 'Halogen/OAuth/Authorize';
+    | 'Halogen/OAuth/Authorize'
+    | 'Halogen/Screens/Index'
+    | 'Halogen/Screens/Show';
 /**
  * How a file upload lays out its files.
  *
@@ -13227,6 +14232,615 @@ export interface TableWidgetData {
     resource: Resource;
 }
 /**
+ * What a figure computes over the records that its query matches.
+ *
+ * This interface was referenced by `HalogenContractV1Screens`'s JSON-Schema
+ * via the `definition` "ScreenAggregate".
+ */
+export type ScreenAggregate = 'count' | 'sum' | 'avg' | 'min' | 'max';
+/**
+ * The drawing of a chart.
+ *
+ * This interface was referenced by `HalogenContractV1Screens`'s JSON-Schema
+ * via the `definition` "ScreenChartType".
+ */
+export type ScreenChartType = 'line' | 'bar' | 'area' | 'pie';
+/**
+ * The span of a bucket of time.
+ *
+ * This interface was referenced by `HalogenContractV1Screens`'s JSON-Schema
+ * via the `definition` "ScreenInterval".
+ */
+export type ScreenInterval = 'day' | 'week' | 'month' | 'year';
+/**
+ * A part of a screen, told apart by its `type`.
+ *
+ * This interface was referenced by `HalogenContractV1Screens`'s JSON-Schema
+ * via the `definition` "ScreenPart".
+ */
+export type ScreenPart = ScreenTable | ScreenStats | ScreenChart | ScreenRecord | ScreenWidget | ScreenText;
+/**
+ * The data of a part, under the part's own query string, told apart by its `type`.
+ *
+ * This interface was referenced by `HalogenContractV1Screens`'s JSON-Schema
+ * via the `definition` "ScreenPartData".
+ */
+export type ScreenPartData = ScreenTableData | ScreenStatsData | ScreenChartData | ScreenRecordData | ScreenWidgetData;
+/**
+ * The kind of a part as its viewer sees it.
+ *
+ * This interface was referenced by `HalogenContractV1Screens`'s JSON-Schema
+ * via the `definition` "ScreenPartKind".
+ */
+export type ScreenPartKind = 'table' | 'stats' | 'chart' | 'record' | 'widget' | 'text' | 'notice';
+/**
+ * How much of a screen's width a part takes, where the screen is wide enough.
+ *
+ * This interface was referenced by `HalogenContractV1Screens`'s JSON-Schema
+ * via the `definition` "ScreenPartWidth".
+ */
+export type ScreenPartWidth = 'full' | 'half' | 'third';
+
+/**
+ * The screens that the assistant composes and a user may save: the queries that a screen keeps, what a viewer sees of it, and each part's data.
+ */
+export interface HalogenContractV1Screens {
+    [k: string]: unknown;
+}
+/**
+ * A screen that a user keeps.
+ *
+ * This interface was referenced by `HalogenContractV1Screens`'s JSON-Schema
+ * via the `definition` "SavedScreen".
+ */
+export interface SavedScreen {
+    /**
+     * The line under the title.
+     */
+    description?: string;
+    /**
+     * Its ID, a ULID.
+     */
+    id: string;
+    /**
+     * Whether the viewer saved it, and so may change it.
+     */
+    isOwn?: boolean;
+    /**
+     * Who saved it. Absent on the viewer's own, and once their account is gone.
+     */
+    owner?: DiscussionUser;
+    /**
+     * Whether the sidebar lists it.
+     */
+    pinned?: boolean;
+    /**
+     * Whether the team sees it.
+     */
+    shared?: boolean;
+    /**
+     * Its title.
+     */
+    title: string;
+    /**
+     * When it last changed, in RFC 3339.
+     */
+    updatedAt: string;
+    /**
+     * Its page.
+     */
+    url: string;
+}
+/**
+ * The JSON body that saves a screen, `POST {panel}/screens`, or changes one of the user's, `PATCH {panel}/screens/{id}`, which keeps what it leaves out. A new one names a call's screen in `source` or a saved screen in `copy`, never both.
+ *
+ * This interface was referenced by `HalogenContractV1Screens`'s JSON-Schema
+ * via the `definition` "SavedScreenWrite".
+ */
+export interface SavedScreenWrite {
+    /**
+     * A saved screen that the viewer may open, whose queries a new one keeps, private to the viewer. Only `POST` takes it.
+     */
+    copy?: string;
+    /**
+     * Whether the sidebar lists it.
+     */
+    pinned?: boolean;
+    /**
+     * Whether the team sees it.
+     */
+    shared?: boolean;
+    /**
+     * The call whose screen to keep. A change replaces its own with it.
+     */
+    source?: ScreenSource;
+    /**
+     * Its title, the screen's own unless set.
+     */
+    title?: string;
+}
+/**
+ * The call whose screen a save keeps. The browser never sends a screen of its own.
+ *
+ * This interface was referenced by `HalogenContractV1Screens`'s JSON-Schema
+ * via the `definition` "ScreenSource".
+ */
+export interface ScreenSource {
+    /**
+     * The conversation's ID.
+     */
+    conversationId: string;
+    /**
+     * The call's ID.
+     */
+    toolCallId: string;
+}
+/**
+ * A screen as the assistant composes it, which is also what a saved one keeps: queries and no data (D50).
+ *
+ * This interface was referenced by `HalogenContractV1Screens`'s JSON-Schema
+ * via the `definition` "Screen".
+ */
+export interface Screen {
+    /**
+     * A line under the title.
+     */
+    description?: string;
+    /**
+     * What it shows, in order.
+     *
+     * @minItems 1
+     * @maxItems 12
+     */
+    parts:
+        | [ScreenPart]
+        | [ScreenPart, ScreenPart]
+        | [ScreenPart, ScreenPart, ScreenPart]
+        | [ScreenPart, ScreenPart, ScreenPart, ScreenPart]
+        | [ScreenPart, ScreenPart, ScreenPart, ScreenPart, ScreenPart]
+        | [ScreenPart, ScreenPart, ScreenPart, ScreenPart, ScreenPart, ScreenPart]
+        | [ScreenPart, ScreenPart, ScreenPart, ScreenPart, ScreenPart, ScreenPart, ScreenPart]
+        | [ScreenPart, ScreenPart, ScreenPart, ScreenPart, ScreenPart, ScreenPart, ScreenPart, ScreenPart]
+        | [ScreenPart, ScreenPart, ScreenPart, ScreenPart, ScreenPart, ScreenPart, ScreenPart, ScreenPart, ScreenPart]
+        | [
+              ScreenPart,
+              ScreenPart,
+              ScreenPart,
+              ScreenPart,
+              ScreenPart,
+              ScreenPart,
+              ScreenPart,
+              ScreenPart,
+              ScreenPart,
+              ScreenPart
+          ]
+        | [
+              ScreenPart,
+              ScreenPart,
+              ScreenPart,
+              ScreenPart,
+              ScreenPart,
+              ScreenPart,
+              ScreenPart,
+              ScreenPart,
+              ScreenPart,
+              ScreenPart,
+              ScreenPart
+          ]
+        | [
+              ScreenPart,
+              ScreenPart,
+              ScreenPart,
+              ScreenPart,
+              ScreenPart,
+              ScreenPart,
+              ScreenPart,
+              ScreenPart,
+              ScreenPart,
+              ScreenPart,
+              ScreenPart,
+              ScreenPart
+          ];
+    /**
+     * Its title.
+     */
+    title: string;
+}
+/**
+ * A table of a resource's records.
+ *
+ * This interface was referenced by `HalogenContractV1Screens`'s JSON-Schema
+ * via the `definition` "ScreenTable".
+ */
+export interface ScreenTable {
+    /**
+     * The columns that it shows, the list's own unless set.
+     *
+     * @minItems 1
+     */
+    columns?: [string, ...string[]];
+    /**
+     * Values by filter name.
+     */
+    filters?: {};
+    /**
+     * A group of the list, after a `-` for a descending order.
+     */
+    group?: string;
+    /**
+     * The heading over it.
+     */
+    heading?: string;
+    /**
+     * The key of the parent's record, for a nested resource.
+     */
+    parent?: RecordKey;
+    /**
+     * How many records a page has.
+     */
+    per_page?: number;
+    /**
+     * One of the list's tabs or lenses, by name.
+     */
+    read?: string;
+    /**
+     * The resource's slug.
+     */
+    resource: string;
+    /**
+     * Words that each record matches.
+     */
+    search?: string;
+    /**
+     * Columns apart by commas, each after a `-` for a descending order.
+     */
+    sort?: string;
+    type: 'table';
+    /**
+     * How much of the screen's width it takes, all of it unless set.
+     */
+    width?: ScreenPartWidth;
+}
+/**
+ * A row of figures, side by side.
+ *
+ * This interface was referenced by `HalogenContractV1Screens`'s JSON-Schema
+ * via the `definition` "ScreenStats".
+ */
+export interface ScreenStats {
+    /**
+     * The heading over it.
+     */
+    heading?: string;
+    /**
+     * The figures.
+     *
+     * @minItems 1
+     * @maxItems 6
+     */
+    stats:
+        | [ScreenStat]
+        | [ScreenStat, ScreenStat]
+        | [ScreenStat, ScreenStat, ScreenStat]
+        | [ScreenStat, ScreenStat, ScreenStat, ScreenStat]
+        | [ScreenStat, ScreenStat, ScreenStat, ScreenStat, ScreenStat]
+        | [ScreenStat, ScreenStat, ScreenStat, ScreenStat, ScreenStat, ScreenStat];
+    type: 'stats';
+    /**
+     * How much of the screen's width it takes, all of it unless set.
+     */
+    width?: ScreenPartWidth;
+}
+/**
+ * A figure over a resource's records.
+ *
+ * This interface was referenced by `HalogenContractV1Screens`'s JSON-Schema
+ * via the `definition` "ScreenStat".
+ */
+export interface ScreenStat {
+    /**
+     * What it computes.
+     */
+    aggregate: ScreenAggregate;
+    /**
+     * The column that it computes over, for any aggregate but `count`.
+     */
+    column?: string;
+    /**
+     * A date column.
+     */
+    date?: string;
+    /**
+     * How many days of `date` it covers, beside the same number before them.
+     */
+    days?: number;
+    /**
+     * Values by filter name.
+     */
+    filters?: {};
+    /**
+     * What it counts.
+     */
+    label: string;
+    /**
+     * The key of the parent's record, for a nested resource.
+     */
+    parent?: RecordKey;
+    /**
+     * One of the list's tabs or lenses, by name.
+     */
+    read?: string;
+    /**
+     * The resource's slug.
+     */
+    resource: string;
+    /**
+     * Words that each record matches.
+     */
+    search?: string;
+}
+/**
+ * A chart of a resource's records, over time or by a column.
+ *
+ * This interface was referenced by `HalogenContractV1Screens`'s JSON-Schema
+ * via the `definition` "ScreenChart".
+ */
+export interface ScreenChart {
+    /**
+     * What it computes.
+     */
+    aggregate: ScreenAggregate;
+    /**
+     * The column that it groups by, in place of `date`.
+     */
+    by?: string;
+    /**
+     * How it draws.
+     */
+    chart: ScreenChartType;
+    /**
+     * The column that it computes over, for any aggregate but `count`.
+     */
+    column?: string;
+    /**
+     * A date column.
+     */
+    date?: string;
+    /**
+     * Values by filter name.
+     */
+    filters?: {};
+    /**
+     * The heading over it.
+     */
+    heading?: string;
+    /**
+     * The span of each bucket of `date`.
+     */
+    interval?: ScreenInterval;
+    /**
+     * How many buckets it covers, up to today's.
+     */
+    last?: number;
+    /**
+     * The key of the parent's record, for a nested resource.
+     */
+    parent?: RecordKey;
+    /**
+     * One of the list's tabs or lenses, by name.
+     */
+    read?: string;
+    /**
+     * The resource's slug.
+     */
+    resource: string;
+    /**
+     * Words that each record matches.
+     */
+    search?: string;
+    type: 'chart';
+    /**
+     * How much of the screen's width it takes, all of it unless set.
+     */
+    width?: ScreenPartWidth;
+}
+/**
+ * A record's view.
+ *
+ * This interface was referenced by `HalogenContractV1Screens`'s JSON-Schema
+ * via the `definition` "ScreenRecord".
+ */
+export interface ScreenRecord {
+    /**
+     * The heading over it.
+     */
+    heading?: string;
+    /**
+     * The record's route key.
+     */
+    key: RecordKey;
+    /**
+     * The key of the parent's record, for a nested resource.
+     */
+    parent?: RecordKey;
+    /**
+     * The resource's slug.
+     */
+    resource: string;
+    type: 'record';
+    /**
+     * How much of the screen's width it takes, all of it unless set.
+     */
+    width?: ScreenPartWidth;
+}
+/**
+ * A widget that the host offers to the assistant.
+ *
+ * This interface was referenced by `HalogenContractV1Screens`'s JSON-Schema
+ * via the `definition` "ScreenWidget".
+ */
+export interface ScreenWidget {
+    /**
+     * The values of its filters, by name.
+     */
+    filters?: {};
+    /**
+     * The heading over it.
+     */
+    heading?: string;
+    type: 'widget';
+    /**
+     * The widget's name.
+     */
+    widget: string;
+    /**
+     * How much of the screen's width it takes, all of it unless set.
+     */
+    width?: ScreenPartWidth;
+}
+/**
+ * A text between the other parts, as Markdown.
+ *
+ * This interface was referenced by `HalogenContractV1Screens`'s JSON-Schema
+ * via the `definition` "ScreenText".
+ */
+export interface ScreenText {
+    /**
+     * The text.
+     */
+    text: string;
+    type: 'text';
+    /**
+     * How much of the screen's width it takes, all of it unless set.
+     */
+    width?: ScreenPartWidth;
+}
+/**
+ * The chart's values.
+ *
+ * This interface was referenced by `HalogenContractV1Screens`'s JSON-Schema
+ * via the `definition` "ScreenChartData".
+ */
+export interface ScreenChartData {
+    /**
+     * The chart, as a chart widget's.
+     */
+    chart: Chart;
+    type: 'chart';
+}
+/**
+ * A table's page of records.
+ *
+ * This interface was referenced by `HalogenContractV1Screens`'s JSON-Schema
+ * via the `definition` "ScreenTableData".
+ */
+export interface ScreenTableData {
+    /**
+     * The table, as a table widget's.
+     */
+    table: TableWidgetData;
+    type: 'table';
+}
+/**
+ * The figures.
+ *
+ * This interface was referenced by `HalogenContractV1Screens`'s JSON-Schema
+ * via the `definition` "ScreenStatsData".
+ */
+export interface ScreenStatsData {
+    /**
+     * The figures, as a stats widget's.
+     */
+    stats: StatsOverview;
+    type: 'stats';
+}
+/**
+ * The record.
+ *
+ * This interface was referenced by `HalogenContractV1Screens`'s JSON-Schema
+ * via the `definition` "ScreenRecordData".
+ */
+export interface ScreenRecordData {
+    /**
+     * The record, as its View page shows it in a modal.
+     */
+    record: RecordView;
+    type: 'record';
+}
+/**
+ * A host's widget's data.
+ *
+ * This interface was referenced by `HalogenContractV1Screens`'s JSON-Schema
+ * via the `definition` "ScreenWidgetData".
+ */
+export interface ScreenWidgetData {
+    /**
+     * The data, which its component reads.
+     */
+    data: unknown;
+    type: 'widget';
+}
+/**
+ * A part of a screen as a viewer sees it.
+ *
+ * This interface was referenced by `HalogenContractV1Screens`'s JSON-Schema
+ * via the `definition` "ScreenPartView".
+ */
+export interface ScreenPartView {
+    /**
+     * The component that draws a host's widget.
+     */
+    component?: string;
+    /**
+     * Where its data answers, a `ScreenPartData`. Text and a notice have none.
+     */
+    dataUrl?: string;
+    /**
+     * The heading over it.
+     */
+    heading?: string;
+    /**
+     * The resource's list with the table's query, which **Open the list** leads to.
+     */
+    listUrl?: string;
+    /**
+     * The Markdown of a text, or a notice's words.
+     */
+    text?: string;
+    /**
+     * What it shows.
+     */
+    type: ScreenPartKind;
+    /**
+     * How much of the screen's width it takes, all of it unless set.
+     */
+    width?: ScreenPartWidth;
+}
+/**
+ * A screen as a viewer sees it, resolved for them. The data of each part loads apart from it.
+ *
+ * This interface was referenced by `HalogenContractV1Screens`'s JSON-Schema
+ * via the `definition` "ScreenView".
+ */
+export interface ScreenView {
+    /**
+     * The line under the title.
+     */
+    description?: string;
+    /**
+     * Its parts, in order.
+     */
+    parts: ScreenPartView[];
+    /**
+     * Its title.
+     */
+    title: string;
+    /**
+     * The screen as a page.
+     */
+    url?: string;
+}
+/**
  * Where the bell that opens the users' notifications sits: in the header, or in the sidebar.
  *
  * This interface was referenced by `HalogenContractV1Shared`'s JSON-Schema
@@ -13668,6 +15282,10 @@ export interface Panel {
      * renderer loads before the first page of the panel's layout.
      */
     assetModules?: string[];
+    /**
+     * The panel's assistant, for a user who may open it while a provider serves it.
+     */
+    assistant?: AssistantPanel;
     /**
      * The logo shown instead of the brand name, whose text alternative is the brand name.
      */

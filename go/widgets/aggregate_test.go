@@ -2,8 +2,7 @@ package widgets
 
 import (
 	"context"
-	"encoding/json/v2"
-	"os"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -11,40 +10,9 @@ import (
 	"go.laravel.com/numeric"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/schema"
 )
-
-// TestADecimalAverageRoundsATieAwayFromZero runs every case of
-// conformance/vectors/averages.json, which every language passes.
-func TestADecimalAverageRoundsATieAwayFromZero(t *testing.T) {
-	file, err := os.ReadFile("../../conformance/vectors/averages.json")
-	if err != nil {
-		t.Fatal(err)
-	}
-	var vectors struct {
-		Cases []struct {
-			Sum     string `json:"sum"`
-			Count   int64  `json:"count"`
-			Average string `json:"average"`
-		} `json:"cases"`
-	}
-	if err := json.Unmarshal(file, &vectors); err != nil {
-		t.Fatal(err)
-	}
-	if len(vectors.Cases) == 0 {
-		t.Fatal("averages.json has no cases")
-	}
-	for _, c := range vectors.Cases {
-		sum := numeric.MustParse(c.Sum)
-		got := decimalAverage(&sum, c.Count)
-		if got == nil || got.String() != c.Average {
-			t.Errorf("%s over %d averages %v, not %s", c.Sum, c.Count, got, c.Average)
-		}
-	}
-	if got := decimalAverage(nil, 0); got != nil {
-		t.Errorf("no value averages %v, not nothing", got)
-	}
-}
 
 type market struct {
 	ID   int64  `json:"id"`
@@ -58,13 +26,19 @@ type stall struct {
 	Visitors int64           `json:"visitors"`
 	MarketID int64           `json:"market_id"`
 	Market   *market         `json:"market,omitzero" model:"belongs_to"`
+	Covered  bool            `json:"covered"`
+	Trade    trade           `json:"trade"`
 }
+
+type trade string
+
+func (t trade) Label() string { return strings.ToUpper(string(t[:1])) + string(t[1:]) }
 
 func TestAStatIsLabelledByItsModelOrItsColumnUnlessLabelSaysOtherwise(t *testing.T) {
 	if got := countOf[stall]().label; got != "Stalls" {
 		t.Errorf("a count is labelled %q, not Stalls", got)
 	}
-	if got := over(functionSum, func(s *stall) *int64 { return &s.Visitors }).label; got != "Visitors" {
+	if got := over(rows.FunctionSum, func(s *stall) *int64 { return &s.Visitors }).label; got != "Visitors" {
 		t.Errorf("a sum is labelled %q, not Visitors", got)
 	}
 	opened := func(s *stall) *time.Time { return &s.OpenedAt }
@@ -88,8 +62,8 @@ func TestAComparisonCoversOneDayAtLeast(t *testing.T) {
 
 func TestATrendStartsFromItsQueryAndDateWithTheLast30Days(t *testing.T) {
 	trend := NewTrend[stall](nil, func(s *stall) *time.Time { return &s.OpenedAt })
-	if trend.date != "opened_at" || trend.interval != schema.IntervalDay || trend.last != 30 {
-		t.Errorf("a trend starts by %q per %s over the last %d", trend.date, trend.interval, trend.last)
+	if trend.date != "opened_at" || trend.calendar.Interval != schema.IntervalDay || trend.last != 30 {
+		t.Errorf("a trend starts by %q per %s over the last %d", trend.date, trend.calendar.Interval, trend.last)
 	}
 }
 
@@ -102,6 +76,21 @@ func TestAPartitionGroupsByABelongsToRelationshipLabelledByItsColumn(t *testing.
 	_, err := NewPartition[stall](nil, func(s *stall) **market { return &s.Market }).Count(context.Background())
 	if err == nil || !strings.Contains(err.Error(), "give it Labels") {
 		t.Errorf("a partition without labels fails with %v", err)
+	}
+}
+
+func TestAValuesPartitionNamesABooleansGroupsAndAnyOtherColumnsByItsOptions(t *testing.T) {
+	covered := NewValuesPartition[stall](nil, func(s *stall) *bool { return &s.Covered })
+	if covered.problem != nil || covered.column != "covered" || !covered.boolean {
+		t.Errorf("the partition groups by %q, a boolean %v, with %v", covered.column, covered.boolean, covered.problem)
+	}
+	trades := NewValuesPartition[stall](nil, func(s *stall) *trade { return &s.Trade }).EnumOptions(trade("food"), trade("crafts"))
+	if want := []schema.SelectOption{{Value: "food", Label: "Food"}, {Value: "crafts", Label: "Crafts"}}; !slices.Equal(trades.options, want) {
+		t.Errorf("the trades are %v, not %v", trades.options, want)
+	}
+	_, err := NewValuesPartition[stall](nil, func(s *stall) *trade { return &s.Trade }).Count(context.Background())
+	if err == nil || !strings.Contains(err.Error(), "give it Options or EnumOptions") {
+		t.Errorf("a partition by a column without options fails with %v", err)
 	}
 }
 

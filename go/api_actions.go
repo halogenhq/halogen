@@ -116,7 +116,7 @@ func (c *apiCall) runAction(r *web.Request, name string, bulk bool) (*web.Respon
 		if run.target == runsOnRecord {
 			return c.stale(r, run.key), nil
 		}
-		return nil, web.Errorf(http.StatusPreconditionFailed, "The record `%s` changed since its version was read.", changed.key)
+		return nil, web.Errorf(http.StatusPreconditionFailed, "%s", changed.Error())
 	}
 	if err != nil {
 		return nil, err

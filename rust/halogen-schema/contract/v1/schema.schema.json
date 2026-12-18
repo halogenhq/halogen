@@ -6984,6 +6984,14 @@
                 {
                     "const": "Halogen/OAuth/Authorize",
                     "description": "The consent page, where a logged-in user lets an MCP client act as them."
+                },
+                {
+                    "const": "Halogen/Screens/Index",
+                    "description": "The screens that the assistant composed and the users saved."
+                },
+                {
+                    "const": "Halogen/Screens/Show",
+                    "description": "A screen, a saved one or one of a conversation."
                 }
             ]
         },
