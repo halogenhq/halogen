@@ -13,7 +13,7 @@ pub(super) fn notify() -> TokenStream {
             async fn send(&self, notification: ::halogen::Notification) -> ::laravel::Result<()>;
         }
 
-        impl<T: ::laravel::notification::Receives<::halogen::Database> + Sync> Sends for Notifies<'_, T> {
+        impl<T: ::laravel::notification::Receives<::halogen::Database> + ::halogen::PanelUser + Sync> Sends for Notifies<'_, T> {
             fn can_send(&self) -> ::laravel::Result<()> {
                 ::core::result::Result::Ok(())
             }

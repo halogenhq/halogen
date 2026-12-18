@@ -62,6 +62,7 @@ error[E0277]: `ImageColumn<Product, Option<Json<Vec<String>>>>` isn't a column o
 | [Stack ring](#ring) | `ring` | `u8` | Separates stacked photos with a ring. |
 | [Visible value limit](#limit) | `limit` | `u32` | Caps the visible images and counts the rest. |
 | [Wrapping](#wrap) | `wrap` | None | Allows multiple lines of images. |
+| [Card image](#card_image) | `card_image` | None | Leads a phone's card with the first image. |
 | [Sorting](#sortable) | `sortable` | None | Orders rows by stored value. |
 
 See [Column basics](column-basics.md) for the width of the whole cell and its label.
@@ -181,6 +182,14 @@ Use `square()` for a consistent crop across portrait and landscape photos, as in
 Use `wrap()` to continue a list of photos on another line when the column runs out of room.
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.ImageColumn.html#method.wrap)
+
+## On a phone
+
+### Card image [#card_image]
+
+`card_image()` shows the column's first image at the start of the record's card, which a phone shows in place of the row. The image sits in a box of the column's size, which keeps its place where a record has no image or its image fails to load, so the lines of every card start together. Without a role on any column, the first image column that isn't hidden at first takes this place. [Lay out a table on every screen](layout.md#choose-what-a-card-shows) covers the card's other places.
+
+[API reference](https://docs.rs/halogen/latest/halogen/table/struct.ImageColumn.html#method.card_image)
 
 ## Sorting
 

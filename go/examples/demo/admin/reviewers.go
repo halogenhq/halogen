@@ -11,6 +11,7 @@ import (
 
 	"halogenhq.dev/halogen"
 
+	"demo/admin/newsroom"
 	"demo/models"
 )
 
@@ -54,10 +55,11 @@ func notifyReviewer(ctx context.Context, posts *Resource[models.Post], reviewer 
 	if err != nil {
 		return err
 	}
-	notification, err := openThePost(ctx, posts, halogen.NewNotification("You review a post"), &post)
+	notification, err := openThePost(ctx, posts, halogen.NewNotification(newsroom.Words.Label("posts.notifications.review")), &post)
 	if err != nil {
 		return err
 	}
 
-	return notification.Actions(halogen.NewNotificationAction("Review now").URL(review).MarkAsRead()).SendToDatabase(ctx, &user)
+	// Queued, so that the reviewer hears of the review once the save commits.
+	return notification.Actions(halogen.NewNotificationAction("Review now").URL(review).MarkAsRead()).QueueToDatabase(ctx, &user)
 }

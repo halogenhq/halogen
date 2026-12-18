@@ -72,6 +72,7 @@ export function ListCards({
                             layout={resource.table.columnsLayout}
                             grid={resource.table.contentGrid}
                             linkColumn={linkColumn}
+                            selectable={selectable}
                             loading={loading}
                         />
                     )}
