@@ -60,20 +60,21 @@ impl Provider {
     }
 
     // Each key that an error might quote: the provider's own, and those of the environment, which a target that the
-    // host built from them doesn't show.
+    // host built from them doesn't show. An application without the section, as a unit test, has none of the latter.
     fn keys(&self) -> Vec<String> {
         let config = laravel::config();
-        let settings = config.section::<Settings>();
-        [
-            self.key.clone(),
-            settings.anthropic_api_key.clone(),
-            settings.openai_api_key.clone(),
-            settings.ollama_api_key.clone(),
-        ]
-        .into_iter()
-        .flatten()
-        .filter(|key| !key.trim().is_empty())
-        .collect()
+        let environment = config.get::<Settings>().into_iter().flat_map(|settings| {
+            [
+                settings.anthropic_api_key.clone(),
+                settings.openai_api_key.clone(),
+                settings.ollama_api_key.clone(),
+            ]
+        });
+        std::iter::once(self.key.clone())
+            .chain(environment)
+            .flatten()
+            .filter(|key| !key.trim().is_empty())
+            .collect()
     }
 }
 
