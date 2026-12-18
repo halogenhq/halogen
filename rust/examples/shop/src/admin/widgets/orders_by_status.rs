@@ -31,7 +31,11 @@ impl Widget for OrdersByStatus {
             counts.push(count as f64);
         }
         Ok(ChartWidget::doughnut()
-            .labels(OrderStatus::VALUES.iter().map(HasLabel::label))
+            .labels(
+                OrderStatus::VALUES
+                    .iter()
+                    .map(|status| status.label().text()),
+            )
             .dataset(Dataset::new("Orders", counts)))
     }
 }

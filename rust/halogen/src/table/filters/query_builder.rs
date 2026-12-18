@@ -8,7 +8,7 @@ use serde_json::{Number, Value};
 use super::date_filter::{End, Moments};
 use super::select_filter::{decode, option_text};
 use crate::form::{FormValue, relation_name};
-use crate::i18n::Label;
+use crate::i18n::{CatalogLabels, Label};
 use crate::model_column::{Boolean, DateTime as DateTimeValue, HasRelation, ModelColumn, Numeric, Searchable, Text};
 use crate::schema::{self, QueryConstraintKind, QueryOperator, SelectOption};
 use crate::table::{Constraint, Filter, FilterSpec, FilterValue, MAX_SEARCH_LENGTH, TableFilter, filter};
@@ -791,6 +791,7 @@ struct SelectConstraintSpec {
     base: Base,
     decode: fn(&str) -> Option<Value>,
     options: Vec<SelectOption>,
+    option_labels: CatalogLabels<String>,
 }
 
 impl<M> std::fmt::Debug for SelectConstraint<M> {
@@ -812,38 +813,34 @@ impl<M> SelectConstraint<M> {
                 base: Base::new(column.name(), QueryConstraintKind::Select, &[QueryOperator::Is]),
                 decode: decode::<C::Value>,
                 options: Vec::new(),
+                option_labels: CatalogLabels::default(),
             },
             model: PhantomData,
         }
     }
 
-    /// Sets the choices, as `(value, label)` pairs in the order they are shown. Only these values
-    /// constrain the list.
+    /// Sets the choices, as `(value, label)` pairs in the order they are shown, a label words or a
+    /// catalog's key, which reads in the request's locale. Only these values constrain the list.
     ///
     /// # Panics
     ///
     /// When a value isn't text, a number or a boolean.
     #[track_caller]
-    pub fn options<V: Serialize, L: Into<String>>(mut self, options: impl IntoIterator<Item = (V, L)>) -> Self {
+    pub fn options<V: Serialize, L: Into<Label>>(mut self, options: impl IntoIterator<Item = (V, L)>) -> Self {
+        let column = self.spec.base.column;
+        let mut labels = CatalogLabels::default();
         self.spec.options = options
             .into_iter()
             .map(|(value, label)| {
                 let value = serde_json::to_value(value)
                     .ok()
                     .and_then(|value| option_text(&value))
-                    .unwrap_or_else(|| {
-                        panic!(
-                            "SelectConstraint `{}`'s options are text or numbers",
-                            self.spec.base.column
-                        )
-                    });
-                SelectOption {
-                    value,
-                    label: label.into(),
-                    ..SelectOption::default()
-                }
+                    .unwrap_or_else(|| panic!("SelectConstraint `{column}`'s options are text or numbers"));
+                let label = labels.add(value.clone(), label.into());
+                SelectOption::new(value, label)
             })
             .collect();
+        self.spec.option_labels = labels;
         self
     }
 
@@ -871,7 +868,9 @@ impl ConstraintSpec for SelectConstraintSpec {
     }
 
     fn to_schema(&self) -> schema::QueryConstraint {
-        self.base.to_schema(self.options.clone())
+        let mut options = self.options.clone();
+        self.option_labels.relabel_options(&mut options);
+        self.base.to_schema(options)
     }
 
     /// A rule of `Is` keeps the records equal to one of its values, each of which must be one of the

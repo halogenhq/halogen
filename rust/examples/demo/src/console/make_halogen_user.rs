@@ -73,7 +73,7 @@ pub async fn make_halogen_user(
         None => {
             let roles = Role::options()
                 .into_iter()
-                .map(|(role, label)| Choice::new(role, label));
+                .map(|(role, label)| Choice::new(role, label.text()));
             console.choice("Role", roles).await?
         }
     };
