@@ -56,20 +56,6 @@
                         }
                     ]
                 }
-            },
-            "go": {
-                "replace": {
-                    "/answer/panels/$contains/0/resources/$contains/0/policy": {
-                        "$contains": [
-                            { "ability": "view_any", "method": "policies.PostPolicy.ViewAny" },
-                            { "ability": "create", "method": "policies.PostPolicy.Create" },
-                            { "ability": "view", "method": "policies.PostPolicy.View" },
-                            { "ability": "update", "method": "policies.PostPolicy.Update" },
-                            { "ability": "delete", "method": "policies.PostPolicy.Delete" }
-                        ]
-                    }
-                },
-                "note": "Go names the function that decides as Go writes it, such as `policies.PostPolicy.ViewAny`, where Rust writes the policy method."
             }
         },
         {
@@ -230,71 +216,8 @@
                 }
             },
             "go": {
-                "replace": {
-                    "/answer/resource/policy": {
-                        "$contains": [
-                            { "ability": "view_any", "method": "policies.PostPolicy.ViewAny" },
-                            { "ability": "create", "method": "policies.PostPolicy.Create" },
-                            { "ability": "view", "method": "policies.PostPolicy.View" },
-                            { "ability": "update", "method": "policies.PostPolicy.Update" },
-                            { "ability": "delete", "method": "policies.PostPolicy.Delete" }
-                        ]
-                    },
-                    "/answer/abilities": {
-                        "$contains": [
-                            {
-                                "component": "field",
-                                "name": "fee",
-                                "decides": "visible",
-                                "method": "policies.PostPolicy.ViewFee"
-                            },
-                            {
-                                "component": "field",
-                                "name": "featured",
-                                "decides": "visible",
-                                "method": "policies.PostPolicy.Feature"
-                            },
-                            {
-                                "component": "field",
-                                "name": "published",
-                                "decides": "editable",
-                                "method": "policies.PostPolicy.PublishPosts"
-                            },
-                            {
-                                "component": "field",
-                                "name": "category_id",
-                                "decides": "editable",
-                                "method": "policies.CategoryPolicy.ViewAny"
-                            },
-                            {
-                                "component": "field",
-                                "name": "reviewer_id",
-                                "decides": "editable",
-                                "method": "policies.PostPolicy.AssignReviewer"
-                            },
-                            {
-                                "component": "column",
-                                "name": "fee",
-                                "decides": "visible",
-                                "method": "policies.PostPolicy.ViewFee"
-                            },
-                            {
-                                "component": "column",
-                                "name": "category_id",
-                                "decides": "visible",
-                                "method": "policies.CategoryPolicy.ViewAny"
-                            },
-                            {
-                                "component": "entry",
-                                "name": "fee",
-                                "decides": "visible",
-                                "method": "policies.PostPolicy.ViewFee"
-                            }
-                        ]
-                    },
-                    "/answer/jsonSchemas": "$absent"
-                },
-                "note": "Go names the function that decides as Go writes it, such as `policies.PostPolicy.ViewAny`, where Rust writes the policy method. Go has no JSON Schema of a resource's inputs until T70.64."
+                "replace": { "/answer/jsonSchemas": "$absent" },
+                "note": "Go has no JSON Schema of a resource's inputs until T70.64."
             }
         },
         {
@@ -496,20 +419,6 @@
                     ]
                 },
                 "problems": 0
-            },
-            "go": {
-                "replace": {
-                    "/answer/panels/$contains/0/resources/$contains/0/policy": {
-                        "$contains": [
-                            { "ability": "view_any", "method": "policies.PostPolicy.ViewAny" },
-                            { "ability": "create", "method": "policies.PostPolicy.Create" },
-                            { "ability": "view", "method": "policies.PostPolicy.View" },
-                            { "ability": "update", "method": "policies.PostPolicy.Update" },
-                            { "ability": "delete", "method": "policies.PostPolicy.Delete" }
-                        ]
-                    }
-                },
-                "note": "Go names the function that decides as Go writes it, such as `policies.PostPolicy.ViewAny`, where Rust writes the policy method."
             }
         },
         {
