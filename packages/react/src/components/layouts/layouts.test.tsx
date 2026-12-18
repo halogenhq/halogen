@@ -385,22 +385,8 @@ describe('CalloutView', () => {
 });
 
 describe('TableOfContents', () => {
-    afterEach(() => {
-        vi.unstubAllGlobals();
-    });
-
+    // Each section's top on screen, which the page's scroll moves; the sticky bars end at its top here.
     async function contentsOf(headings: string[]) {
-        let report: (entries: Partial<IntersectionObserverEntry>[]) => void = () => {};
-        vi.stubGlobal(
-            'IntersectionObserver',
-            class {
-                constructor(callback: typeof report) {
-                    report = callback;
-                }
-                observe() {}
-                disconnect() {}
-            },
-        );
         const sections = headings.map((heading, index) => ({
             component: 'Section',
             heading,
@@ -412,15 +398,24 @@ describe('TableOfContents', () => {
         }
         render(<Page />);
         const contents = within(await screen.findByRole('navigation', { name: 'Contents' }));
+        const tops = new Map<string, number>();
+        const place = async (top: (id: string, index: number) => number) => {
+            for (const [index, link] of contents.getAllByRole('link').entries()) {
+                const id = decodeURIComponent(link.getAttribute('href')!.slice(1));
+                tops.set(id, top(id, index));
+                document.getElementById(id)!.getBoundingClientRect = () => ({ top: tops.get(id)! }) as DOMRect;
+            }
+            await act(async () => {
+                fireEvent.scroll(window);
+                await new Promise((resolve) => requestAnimationFrame(resolve));
+            });
+        };
+        await place((_, index) => 150 + index * 800);
         return {
             current: (name: string | RegExp) => contents.getByRole('link', { name }).getAttribute('aria-current'),
+            // The section `to` reaches the bars, and `from` has scrolled past them.
             scroll: (from: string, to: string) =>
-                act(() =>
-                    report([
-                        { target: document.getElementById(from)!, isIntersecting: false },
-                        { target: document.getElementById(to)!, isIntersecting: true },
-                    ]),
-                ),
+                place((id) => (id === to ? 0 : id === from ? -800 : (tops.get(id) ?? 0) - 800)),
         };
     }
 
@@ -429,14 +424,14 @@ describe('TableOfContents', () => {
         expect(current('Story')).toBe('location');
         expect(current('Publishing')).toBeNull();
 
-        scroll('section-story', 'section-publishing');
+        await scroll('section-story', 'section-publishing');
         expect(current('Publishing')).toBe('location');
         expect(current('Story')).toBeNull();
     });
 
     it('marks a section whose heading breaks over two lines', async () => {
         const { current, scroll } = await contentsOf(['Story', 'Billing\naddress']);
-        scroll('section-story', 'section-billing-address');
+        await scroll('section-story', 'section-billing-address');
         expect(current(/Billing\s+address/)).toBe('location');
         expect(current('Story')).toBeNull();
     });
