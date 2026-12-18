@@ -15,9 +15,12 @@ use crate::models::{Meetup, Post, Publication, Records, User};
 )]
 #[serde(rename_all = "snake_case")]
 pub enum IssueStatus {
+    #[label(Records::IssueDraft)]
     Draft,
     /// Goes out at its `send_at`.
+    #[label(Records::IssueScheduled)]
     Scheduled,
+    #[label(Records::IssueSent)]
     Sent,
 }
 
