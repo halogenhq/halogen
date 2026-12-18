@@ -221,6 +221,36 @@ describe('a proposal', () => {
         expect(screen.queryByText("This can't be undone.")).toBeNull();
     });
 
+    it('names its one record in its summary alone, under which it keeps the line that tells it apart', () => {
+        render(<ProposalCard calls={[proposal('a6', 'Rust in production')]} onAnswer={vi.fn()} />);
+        expect(screen.queryByRole('list')).toBeNull();
+        expect(screen.getAllByText(/Rust in production/)).toHaveLength(1);
+        cleanup();
+
+        const call = proposal('a7', 'Comment by Thu Ha Nguyen');
+        call.approval!.descriptor!.records = [{ title: 'Comment by Thu Ha Nguyen', description: 'Great read.' }];
+        render(<ProposalCard calls={[call]} onAnswer={vi.fn()} />);
+        expect(screen.queryByRole('list')).toBeNull();
+        expect(screen.getByText('Great read.')).toBeTruthy();
+    });
+
+    it("opens a record by a visit, which keeps the panel's state", () => {
+        const visit = vi.spyOn(router, 'visit').mockImplementation(() => {});
+        const call = proposal('a8', 'Rust in production');
+        call.approval!.descriptor = {
+            ...call.approval!.descriptor!,
+            summary: 'Publish 2 posts',
+            records: [
+                { title: 'Rust in production', url: '/admin/posts/1' },
+                { title: 'Go 1.27', url: '/admin/posts/2' },
+            ],
+        };
+        render(<ProposalCard calls={[call]} onAnswer={vi.fn()} />);
+        fireEvent.click(screen.getByRole('link', { name: 'Go 1.27' }));
+        expect(visit.mock.calls[0][0]).toBe('/admin/posts/2');
+        visit.mockRestore();
+    });
+
     it('names five records with the line that tells each apart, counts the rest, and says whether it can be undone', () => {
         const call = proposal('a5', 'First pending comment');
         call.approval!.descriptor = {

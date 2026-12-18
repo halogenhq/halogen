@@ -19,7 +19,7 @@ import {
     XIcon,
 } from 'lucide-react';
 import { useId, useMemo, useState } from 'react';
-import { ProposalCard, ProposalRecords } from '@/components/assistant/proposal-card';
+import { namesItsRecord, ProposalCard, ProposalRecords } from '@/components/assistant/proposal-card';
 import { NotificationActions } from '@/components/notification-actions';
 import { Suspense } from '@/components/suspense';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
@@ -142,7 +142,8 @@ function Answered({ approval }: { approval: ToolApproval }) {
             </span>
         </>
     );
-    if (proposal.records.length === 0) return <p className="flex items-center gap-2 text-muted-foreground">{line}</p>;
+    const opens = proposal.records.length > 0 && (!namesItsRecord(proposal) || !!proposal.records[0].description);
+    if (!opens) return <p className="flex items-center gap-2 text-muted-foreground">{line}</p>;
     return (
         <Collapsible>
             <CollapsibleTrigger className="group/step flex w-full items-center gap-2 text-start text-muted-foreground">
