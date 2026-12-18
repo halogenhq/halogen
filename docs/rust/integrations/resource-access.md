@@ -11,48 +11,66 @@ prerequisites:
   - integrations
 ---
 
-One declaration rules both of the panel's AI interfaces: the [in-panel assistant](assistant.md) and the [MCP server](mcp-server.md). It never widens what a user may do. The user's policies still decide each record, and a client's scopes or the assistant's approvals come on top.
+One declaration rules both of the panel's AI interfaces: the [assistant](assistant.md) and the [MCP server](mcp-server.md). It never widens what a user may do. The user's policies still decide each record, and a client's scopes or the assistant's approvals come on top.
 
 ## Declare what a resource opens
 
-A resource opens its reads to AI unless its `fn ai` says otherwise, so review each one before you turn on either interface. `AiAccess::none()` keeps a resource out of discovery and refuses every tool on it.
+A resource opens its reads to AI unless its `fn ai` says otherwise, so review each resource before you turn on either interface. `AiAccess::none()` keeps a resource out of discovery and refuses every tool on it.
 
-Declare `fn ai() -> AiAccess<Self>` beside `form` and `table` in the `#[halogen::resource]` implementation. A resource over a [record store](../resources/record-stores.md) declares it in its `StoreHooks`.
+`fn ai() -> AiAccess<Self>` is a method of the resource's `ResourceHooks` implementation, the one that `#[halogen::resource]` marks, beside `form` and `table`. A resource over a [record store](../resources/record-stores.md) declares it in its `StoreHooks`. These are Shop's orders:
 
 ::include[../../../rust/examples/shop/src/admin/resources/orders.rs#integrations/resource-access/orders]{meta='title="src/admin/resources/orders.rs"'}
 
-The assistant and MCP clients read the orders, delete them and run both shipping actions of `crate::admin::actions`. `without_fields` keeps the order's notes from all of them, an admin's included.
+The assistant and MCP clients read the orders, delete them, and run `MarkAsShipped` on one order and `MarkSelectedAsShipped` on a selection. `without_fields` keeps the orders' notes from all of them, an admin's included.
 
 | Method | Effect |
 |---|---|
-| `read()` | Opens discovery, lists, reads and search where the resource has it |
-| `none()` | Starts with every operation closed |
+| `read()` | Opens discovery, lists and reads, and search where the resource has it. A resource without `fn ai` opens this |
+| `none()` | Opens nothing |
 | `create()`, `update()`, `delete()` | Opens each write on its own |
-| `action::<A>()` | Opens a record action, or an action on the resource as a whole |
-| `bulk_action::<A>()` | Opens an action on a selection |
-| `description(..)` | Tells the model when to use the resource |
+| `action::<A>()` | Opens an action that the resource runs on a record or on none |
+| `bulk_action::<A>()` | Opens a bulk action of the resource's toolbar |
+| `description(..)` | Tells the model what the records are and when to use them |
 | `without_fields([..])` | Keeps columns from every AI, an admin's included |
 
-The boot check refuses an access that opens an action, a bulk action or a delete that the resource doesn't run. A delete needs `DeleteAction` among the resource's record actions or a record page's header actions.
+The panel fails to boot when `fn ai` opens what the resource doesn't run. An action must be in `record_actions`, a page's header actions or `toolbar_actions`, and a bulk action in `toolbar_actions`. A delete needs `DeleteAction` among the record actions or a record page's header actions, or the boot names the resource:
+
+```text
+OrderResource's `ai` opens deleting a record, which the resource doesn't run: show `DeleteAction` in `record_actions` or a record page's header actions
+```
 
 ## Keep fields from every AI
 
-A record leaves out what the panel hides from the user: a field that the form, the table or the View page hides, an entry whose `visible_for` or `visible_with` refuses this record, and the related record of a hidden relationship field. `without_fields` goes further. It takes a column out of the results, the search, the filters, the sorts, the groups and the summaries, and closes the ways around it:
+A record leaves out what the panel hides from the user:
 
-- A foreign key takes its relationship along. Without `user_id`, no AI reads that user's name, or searches, filters, sorts or groups by it.
+- A field that the form, the table or the View page hides.
+- An entry that `visible_for` hides from this user, or that `visible_with` hides for this record.
+- The related record of a relationship field that the user may not see.
+
+`without_fields` goes further. It takes a column out of the results, the search, the filters, the sorts, the groups and the summaries, keeps the write tools from setting it, and closes the ways around it:
+
+- A foreign key takes its relationship along. Without `customer_id`, no AI reads the customer's name, or searches, filters, sorts or groups by it.
 - A closure may read any column, so computed columns and entries leave the results. A record's values come as its model serializes them, beside the entries of the relationships that stay.
 - The value of `record_title_attribute` stands in for the title that `record_title` computes, or the route key where that attribute is kept out too. The global search titles its matches the same way, without details.
-- A run's outcomes carry no title, queued or not.
+- A run's outcomes carry no record title, queued or not.
 - The assistant never sends a kept field to its provider, in a tool's result, a shared record or a shared form.
 
 ## Open an action outside a resource
 
-An action that belongs to no resource opens through the interface that runs it: one page's header action, or a [`PanelAction`](../actions/placing-actions.md) that `Panel::action::<A>()` adds.
+An action that belongs to no resource is one page's header action, or a [`PanelAction`](../actions/placing-actions.md#in-the-user-menu) that `Panel::action::<A>()` adds. Each interface opens it on its own:
 
-- `Mcp::action::<A>()` lets MCP clients run it without `resource`, under an `actions` scope over every resource.
+- `Mcp::action::<A>()` lets MCP clients run it through `run-action` without `resource`, under an `actions` scope over every resource.
 - `Assistant::action::<A>()` lets the assistant propose it, for its user to approve.
 
-The action's own `authorize` decides, after the page's for a header action. The panel fails to boot when the assistant names an action that no page or panel adds, or that several do.
+A header action passes the page's access check first. The action's own `authorize` then decides.
+
+The boot looks for the action in exactly one place, one page's header or the panel. It fails when no page runs it and the panel doesn't add it, when several pages run it, and when a page runs it and the panel adds it too:
+
+```text
+its MCP server opens the action `rebuild-index`, which no page of the panel runs and the panel doesn't add: add it to a page's header actions, or to the panel with `Panel::action`
+```
+
+The assistant's problem starts with "its assistant proposes". An action that `Panel::action` adds and that none of the HTTP API, the MCP server and the assistant opens fails the boot too.
 
 ## See also
 

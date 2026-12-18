@@ -16,6 +16,7 @@ import (
 	"golang.org/x/text/language"
 
 	settings "github.com/halogenhq/halogen-settings/go"
+	translatable "github.com/halogenhq/halogen-translatable/go"
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/accounts"
@@ -27,6 +28,7 @@ import (
 	"halogenhq.dev/halogen/schema"
 	halogenwidgets "halogenhq.dev/halogen/widgets"
 
+	"demo/admin/newsroom"
 	"demo/admin/widgets"
 	"demo/models"
 	"demo/policies"
@@ -134,8 +136,12 @@ func Panel() *halogen.Panel[models.User] {
 		// deploy that sets INERTIA_SSR sends the rows with the page.
 		SSR().
 		Translations("vi", resources.Vietnamese).
-		Catalog(newsroomCatalog).
+		Catalog(newsroom.Words).
 		Catalog(models.Records).
+		// The newsletter goes out in English and in Vietnamese, each
+		// reader's in the language they took.
+		ContentLocale("en", models.Records.Label("meetups.languages.en")).
+		ContentLocale("vi", models.Records.Label("meetups.languages.vi")).
 		LocaleFunc(locale).
 		UnsavedChangesAlerts().
 		NavigationGroups(desks()...).
@@ -189,7 +195,7 @@ func Panel() *halogen.Panel[models.User] {
 			Widgets(halogenwidgets.New(widgets.PostsPerWeek{}))).
 		ActivityLog(Activity).ActivityLogPage(viewActivity).ActivityLogRetention(365*24*time.Hour).
 		Broadcasting().
-		Resources(newsroom(posts, comments, meetups, agenda)...).
+		Resources(newsroomResources(posts, comments, meetups, agenda)...).
 		Dashboards(dashboards(comments, meetups)...).
 		Pages(SettingsPage()).
 		Profile(ProfilePage()).
@@ -212,7 +218,10 @@ func Panel() *halogen.Panel[models.User] {
 		// The admins' backups have an item of their own at the desk, so that
 		// the sidebar counts a destination that missed its night's archive,
 		// and the queued work is the Operations cluster's.
-		Plugins(redirects.New[models.User](posts, postLinks{}).Cluster(Website), websiteHealth(), nightlyBackups(), queuedWork(), settings.New[models.User]())
+		Plugins(redirects.New[models.User](posts, postLinks{}).Cluster(Website), websiteHealth(), nightlyBackups(), queuedWork(), settings.New[models.User](),
+			// The issues' preheaders go through Spatie's laravel-translatable-go, as the rest of the newsroom's code
+			// reads them.
+			translatable.New[models.User]())
 
 	// The visitors of a public deployment share its account, where one
 	// visitor's second factor would lock the others out.
@@ -234,7 +243,7 @@ func avatar(u *models.User) *string {
 }
 
 // In the sidebar's order.
-func newsroom(posts *Resource[models.Post], comments *Resource[models.Comment], meetups *Resource[models.Meetup], agenda *Resource[models.AgendaItem]) []halogen.PanelResource[models.User] {
+func newsroomResources(posts *Resource[models.Post], comments *Resource[models.Comment], meetups *Resource[models.Meetup], agenda *Resource[models.AgendaItem]) []halogen.PanelResource[models.User] {
 	return []halogen.PanelResource[models.User]{
 		posts,
 		comments,

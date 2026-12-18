@@ -31,7 +31,7 @@
                         {
                             "status": "warning",
                             "title": "Đã xóa 1, bỏ qua 2.",
-                            "body": "Đã bỏ qua Components in practice: A confirmed slot can't be removed, only rescheduled. Đã bỏ qua 1."
+                            "body": "Đã bỏ qua Components in practice: Không thể xóa tiết mục đã xác nhận, chỉ có thể dời lịch. Đã bỏ qua 1."
                         }
                     ]
                 },

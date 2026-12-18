@@ -1,6 +1,6 @@
 ---
 title: Select
-description: Show labelled choices for one or several values.
+description: Offer fixed, enum, grouped, dependent or searched choices, and write one value or a list of them to a model column.
 type: reference
 related:
   - forms/relationship-select
@@ -16,13 +16,13 @@ filament: Select
 
 ## Usage
 
-`CustomerResource::form` has two selects. **Country** searches the five names in `COUNTRIES` and requires one. **Newsletters** takes several values, with a description under each. `HasOptions` and `HasDescription` give the `Newsletter` enum's labels and descriptions.
+`CustomerResource::form` has two selects. **Country** offers the five names in `COUNTRIES`, filters them as the user types and requires one. **Newsletters** takes several values, with a line of text under each. `HasOptions` gives the `Newsletter` enum's options and `HasDescription` their descriptions.
 
 ::include[../../../rust/examples/shop/docs/forms-fields/src/select.rs#forms/select/1]{meta='title="src/admin/resources/customers.rs" preview="A customer’s form with a searchable country select on United States and a multiple select of newsletters with two chosen."'}
 
-**Binds to:** a scalar column, such as a string, a number or an enum, or a list column, such as `Json<Vec<String>>`. Either may be an `Option`.
+**Binds to:** a scalar column, such as text, a number or an enum, or a list column, such as `Json<Vec<String>>`. Either may be an `Option`.
 
-**Compiles only on:** a list column for `multiple`, `min_items`, `max_items`, `reorderable` and the processing limit, a `HasOptions` type for `enum_options`, and a `bool` column for `boolean`. A single country takes no list setter:
+**Compiles only on:** a list column for `multiple`, `min_items`, `max_items`, `reorderable` and the processing limit, a column whose type implements `HasOptions`, or a list of one, for `enum_options`, and a `bool` column for `boolean`. A single country takes no list setter:
 
 <details>
 <summary>Compiler rejection</summary>
@@ -80,11 +80,11 @@ Each option's value must decode as the column's type, or as its items' type on a
 | [Leading icon](#prefix_icon) | `prefix_icon` | `Icon` | Puts an icon before the control. |
 | [Trailing icon](#suffix_icon) | `suffix_icon` | `Icon` | Puts an icon after the control. |
 
-A `Label` is words or a [catalog's key](../panels/languages.md#label-your-own-fields-from-a-catalog), in the request's locale. [Field basics](field-basics.md) covers the options that every field shares, and [Relationship selects](relationship-select.md) the choices of related records.
+A `Label` is words or a [catalog's key](../panels/languages.md#label-your-own-fields-from-a-catalog), which reads in the request's locale. [Field basics](field-basics.md) covers the options that every field shares, and [Relationship selects](relationship-select.md) the choices of related records.
 
 ## Options and values
 
-A select takes its options from one kind of source: fixed options from `options`, `enum_options` and `option_groups`, or else `boolean`, `options_with` or `search_results_with`. Each call that gives fixed options adds them after those of the calls before it, and the groups of `option_groups` follow the options without a group. A value that two options share panics as the panel boots, and so does a source of another kind beside the first. A save accepts only the values of the options.
+A select takes its options from one kind of source: fixed options from `options`, `enum_options` and `option_groups`, or else `boolean`, `options_with` or `search_results_with` alone. Each call that gives fixed options adds them after those of the calls before it, and the groups of `option_groups` follow the options without a group. A second kind of source beside the first panics as the panel boots, and so does a value that two options share. A save accepts only the values of the options, and any other value is a field error.
 
 A select that names no source of options fails the boot, since no save could choose a value:
 
@@ -92,11 +92,11 @@ A select that names no source of options fails the boot, since no save could cho
 CustomerResource: `country` names no source of options: give it one with `options`, `enum_options`, `option_groups`, `boolean`, `options_with` or `search_results_with`
 ```
 
-A source that gives no option boots, such as a query of the meetups to come that finds none on that day, and a save then chooses no value.
+A source that gives no option boots, such as `options` over an empty list or a function whose query finds nothing that day, and a save then chooses no value.
 
 ### Declared choices [#options-1]
 
-`Select::options` takes `(value, label)` pairs and adds them in that order, after the options of an earlier call. A value serializes to a string or a number. This order form offers three statuses, each labelled with what happens next.
+`Select::options` takes `(value, label)` pairs and adds them in that order. A value serializes to a string or a number of the column's type, and a label is words or a catalog's key. This order form offers three statuses, each labelled with what happens next.
 
 ::include[../../../rust/examples/shop/docs/forms-fields/src/select.rs#forms/select/3]{meta='preview="A Status select showing With the carrier for the shipped order."'}
 
@@ -104,7 +104,7 @@ A source that gives no option boots, such as a query of the meetups to come that
 
 ### Enum choices [#enum_options]
 
-`enum_options` adds each value of a type that implements `HasOptions`, in the enum's order, labelled by its `HasLabel`. The form writes each value's serde name. Here it offers every order status.
+`enum_options` adds each value of a type that implements `HasOptions`, in the enum's order, labelled by its `HasLabel`, which gives words or a catalog's key. The form writes each value's serde name, such as `shipped`, which stays the same when its label changes. Here it offers every order status.
 
 ::include[../../../rust/examples/shop/docs/forms-fields/src/select.rs#forms/select/4]{meta='preview="A Status select showing Shipped, the label the order status enum gives order 10263."'}
 
@@ -112,7 +112,7 @@ A source that gives no option boots, such as a query of the meetups to come that
 
 ### Grouped choices [#option_groups]
 
-`option_groups` takes `(heading, options)` pairs, each group's options as `options` takes them, and adds the groups after those of an earlier call. A heading, like an option's label, is words or a [catalog's key](../panels/languages.md#label-your-own-fields-from-a-catalog), which reads in the request's locale. The customer's countries sit under **North America** and **Europe**. A value is one option across the groups, and options without a group come first.
+`option_groups` takes `(heading, options)` pairs, each group's options as `options` takes them. A heading, like an option's label, is words or a catalog's key, which reads in the request's locale. The customer's countries sit under **North America** and **Europe**. A value is one option across all the groups, and the options without a group come first.
 
 ::include[../../../rust/examples/shop/docs/forms-fields/src/select.rs#forms/select/5]{meta='title="src/admin/resources/customers.rs"'}
 
@@ -120,7 +120,7 @@ A source that gives no option boots, such as a query of the meetups to come that
 
 ### Boolean choices [#boolean]
 
-`boolean` offers **Yes** and **No** for `Product::featured`, the catalog's `values.true` and `values.false` in the request's locale, writes a boolean, and takes no other options. For other labels, write `options([(true, "Open"), (false, "Closed")])`.
+`boolean` offers **Yes** and **No** for `Product::featured`, the catalog's `values.true` and `values.false` in the request's locale. It writes a boolean and takes no other options. For labels of your own, write `options([(true, "Open"), (false, "Closed")])`.
 
 ::include[../../../rust/examples/shop/docs/forms-fields/src/select.rs#forms/select/6]{meta='preview="A Featured select showing Yes for the Aria Wireless Headphones."'}
 
@@ -128,15 +128,17 @@ A source that gives no option boots, such as a query of the meetups to come that
 
 ### Dependent choices [#options_with]
 
-`options_with` takes another field of the form, or a tuple of up to four, and an async function of their values that returns the options. The page loads the options again a moment after a parent's value changes, and drops a choice that the reloaded options don't hold. While a parent has no value, there are no options and the function doesn't run.
+`options_with` takes another field's column, or a tuple of two to four columns, and an async function of their values that returns `(value, label)` pairs. A parent column holds text, a number, a boolean, a date or a timestamp, or an `Option` of one. The function runs on the server, so it may query the database, and its labels are words that it writes in the request's locale.
 
-A save accepts only the options of the parents' values that it writes, or of the record's when an edit leaves a parent out. [Dependent options](dependent-options.md) covers the pattern.
+The page loads the options from the panel's field-options endpoint, and again a moment after a parent's value changes. It drops a choice that the reloaded options don't hold. While a parent has no value, such as `null` or empty text, there are no options and the function doesn't run. A parent that is the select's own column panics as the panel boots.
+
+A save accepts only the options of the parents' values that it writes, or of the record's when an edit leaves a parent out. [Make options follow other fields](dependent-options.md) walks through a country and its regions.
 
 [`options_with` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.options_with)
 
 ### Remote search [#search_results_with]
 
-`search_results_with` sends the typed text to an async function on the server, which returns the matching options. Here `countries_matching` searches eight names whatever their case and returns at most 50 pairs. `shipping_country` labels a chosen value.
+`search_results_with` sends the typed text to an async function on the server, which returns the matching `(value, label)` pairs and makes the select searchable. Here `countries_matching` searches eight names whatever their case and returns at most 50 pairs. `shipping_country` labels a chosen value.
 
 ::include[../../../rust/examples/shop/docs/forms-fields/src/select.rs#forms/select/7]{meta='title="src/admin/resources/orders.rs"'}
 
@@ -152,7 +154,7 @@ It panics when another source of options or `disabled_options_with` comes before
 
 ### Selected labels [#option_label_with]
 
-`option_label_with` takes an async function of a chosen value, as the column or a list's item holds it, which returns its label or `None`. The Edit page labels the stored value with it before the user searches. A save runs it too, and a value that it answers with `None` is a field error. This order form keeps the country's value and shows its label in capitals.
+`option_label_with` exists only after `search_results_with`. It takes an async function of a chosen value, as the column or a list's item holds it, which returns its label or `None`. The Edit page labels the stored value with it before the user searches. A save that changes the value runs it too, and a value that it answers with `None` is a field error. This order form keeps the country's value and shows its label in capitals.
 
 ::include[../../../rust/examples/shop/docs/forms-fields/src/select.rs#forms/select/8]{meta='title="src/admin/resources/orders.rs"'}
 
@@ -170,7 +172,7 @@ A relationship's [label callback](relationship-select.md#option_label_with) take
 
 ### Default for the user [#default_with]
 
-`default_with` takes a function of the user who opens the Create page. Here an admin starts at **Processing** and the staff at **Pending**. A value that the column can't take is a server error when the page opens.
+`default_with` takes a function of the user who opens the Create page, and a create that leaves the field out writes its value too. Here an admin starts at **Processing** and the staff at **Pending**. A value that the column can't take is a server error when the page opens.
 
 ::include[../../../rust/examples/shop/docs/forms-fields/src/select.rs#forms/select/10]{meta='title="src/admin/resources/orders.rs"'}
 
@@ -178,7 +180,7 @@ A relationship's [label callback](relationship-select.md#option_label_with) take
 
 ## Several values
 
-A select on a list column takes several choices. A submission of more than 500 values answers `422` before any value is checked.
+A select on a list column takes several choices and writes an empty list when none is chosen. A submission of more than 500 values is a `422` on the field before any value is checked.
 
 ### Multiple selection [#multiple]
 
@@ -190,13 +192,13 @@ The type of `Customer::newsletters` already makes the select take several values
 
 ### Minimum count [#min_items]
 
-`min_items` refuses a list of fewer choices, an empty list included, with the `min_items` rule.
+`min_items` refuses a submitted list of fewer choices, an empty list included, with the `min_items` rule. A submission that leaves the field out skips it, so add `required` when a choice must exist.
 
 [`min_items` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.min_items)
 
 ### Maximum count [#max_items]
 
-`max_items` refuses a longer list, with the `max_items` rule, and the control stops offering choices once the list is full. This newsletter field takes one or two choices.
+`max_items` refuses a longer list with the `max_items` rule, and the control stops offering choices once the list is full. This newsletter field takes one or two choices.
 
 ::include[../../../rust/examples/shop/docs/forms-fields/src/select.rs#forms/select/12]{meta='title="src/admin/resources/customers.rs"'}
 
@@ -204,7 +206,7 @@ The type of `Customer::newsletters` already makes the select take several values
 
 ### Stored order [#reorderable]
 
-`reorderable` lists the chosen newsletters below the control, with buttons that move each one. A save writes the list in that order.
+`reorderable` lists the chosen newsletters below the control, with buttons that move each one. A save writes the list in that order, and the customer's welcome email leads with the first.
 
 ::include[../../../rust/examples/shop/docs/forms-fields/src/select.rs#forms/select/13]{meta='preview="A Newsletters select holding New arrivals and Offers, listed again below in order with move up and move down buttons."'}
 
@@ -212,25 +214,25 @@ The type of `Customer::newsletters` already makes the select take several values
 
 ### Processing limit [#max_items_for_processing]
 
-`max_items_for_processing` sets how many values a submission may send before the field answers `422`, in place of 500. It bounds the work before any value is checked, while `max_items` validates the user's choice.
+`max_items_for_processing` sets how many values a submission may send before the field answers `422`, in place of 500. It bounds the server's work before any value is checked, while `max_items` validates the user's choice.
 
 [`max_items_for_processing` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.max_items_for_processing)
 
 ### Unbounded processing [#without_max_items_for_processing]
 
-`without_max_items_for_processing` checks every value, however many a submission sends. Keep a limit where a request must bound its work.
+`without_max_items_for_processing` checks every value, however many a submission sends. Keep a limit where each value costs the server work.
 
 [`without_max_items_for_processing` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.without_max_items_for_processing)
 
 ### Choices used by siblings [#distinct_sibling_options]
 
-`distinct_sibling_options`, inside a [repeater](repeater.md), shows the choices that the other items hold and keeps them from being chosen. It adds the `distinct` rule, so a save that holds one value in two items is a `422` on the later item. Outside a repeater or a builder, it fails the boot.
+`distinct_sibling_options`, inside a [repeater](repeater.md)'s items, shows the choices that the other items hold and keeps them from being chosen. It adds the `distinct` rule, so a save that holds one value in two items is a `422` on the later item. Outside a repeater or a builder, it fails the boot.
 
 [`distinct_sibling_options` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.distinct_sibling_options)
 
 ## Searching
 
-The browser filters a select's own options. A relationship select and a remote search find theirs on the server.
+The browser filters a select's fixed options. A relationship select and a remote search find theirs on the server.
 
 ### Search input [#searchable]
 
@@ -242,7 +244,7 @@ The browser filters a select's own options. A relationship select and a remote s
 
 ### Search delay [#search_debounce]
 
-`search_debounce` waits for a pause in the typing before a search goes to the server, in place of the renderer's own pause. It takes a length of time, such as a `std::time::Duration`, or `500.milliseconds()` with `laravel::time::ToSpan` imported. The order form waits half a second before it looks up customers.
+`search_debounce` waits for a pause in the typing before a relationship select or a remote search asks the server, in place of the renderer's own pause. It takes a length of time, such as a `std::time::Duration`, or `500.milliseconds()` with `laravel::time::ToSpan` imported. The order form waits half a second before it looks up customers.
 
 ::include[../../../rust/examples/shop/docs/forms-fields/src/select.rs#forms/select/15]{meta='title="src/admin/resources/orders.rs"'}
 
@@ -274,7 +276,7 @@ CustomerResource: `newsletters` gives a description to `weekly`, which none of i
 
 ### Unavailable choices [#disabled_options_with]
 
-The carrier marks an order delivered, never the team. `disabled_options_with` takes each option's value as the browser sends it, a `&str`. A match shows the option and refuses it, in the browser and on save. A `boolean` select's values are `"true"` and `"false"`. Beside `options_with`, it panics as the panel boots.
+The carrier marks an order delivered, never the team. `disabled_options_with` takes each option's value as the browser sends it, a `&str`, and a `boolean` select's values are `"true"` and `"false"`. An option that it holds for shows and can't be chosen, in the browser or on save. Beside `options_with`, it panics as the panel boots.
 
 ::include[../../../rust/examples/shop/docs/forms-fields/src/select.rs#forms/select/18]{meta='title="src/admin/resources/orders.rs"'}
 
@@ -318,17 +320,17 @@ A select's own messages replace the catalog's wording, to tell the user what to 
 
 ## Look
 
-These options change what the user sees, and leave the stored value as it is.
+These options change what the user sees and leave the stored value as it is.
 
 ### Clearing a choice [#without_selectable_placeholder]
 
-`without_selectable_placeholder` removes the empty option and the clear button, so the user can't go back to no choice once they made one, even on an `Option` column. Add `required` for the server to insist on a choice.
+A select on an `Option` column that isn't required offers an empty option and a clear button. `without_selectable_placeholder` removes both, so the user can't go back to no choice once they made one. Add `required` for the server to insist on a choice.
 
 [`without_selectable_placeholder` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.without_selectable_placeholder)
 
 ### Opening side [#position]
 
-The list opens below the control, or above where there is no room below. `SelectPosition::Top`, from `halogen::schema`, opens the country list above, and `Bottom` below.
+The list opens below the control, or above where there is no room below. `SelectPosition::Top`, from `halogen::schema`, always opens the country list above, and `Bottom` below.
 
 ::include[../../../rust/examples/shop/docs/forms-fields/src/select.rs#forms/select/20]{meta='title="src/admin/resources/customers.rs"'}
 
@@ -374,13 +376,13 @@ A label wider than the list wraps. `without_option_label_wrapping` cuts it short
 
 ## Testing
 
-This [test](../testing/forms.md) serves a panel with the page's `CustomerResource`, whose country is one of five. It submits **Atlantis** as the staff, checks the `country` error, and checks that no customer with that email exists.
+This [test](../testing/forms.md) serves a panel with the page's `CustomerResource`, whose country is one of five. It submits **Atlantis** as one of the staff, checks the `country` error, and checks that no customer with that email exists.
 
 ::include[../../../rust/examples/shop/docs/forms-fields/tests/samples/select.rs#forms/select/25]{meta='title="tests/customers.rs"'}
 
 ## See also
 
 - Reference: [Relationship selects](relationship-select.md)
+- How-to: [Make options follow other fields](dependent-options.md)
 - How-to: [Validate input](validation.md)
-- Reference: [Field basics](field-basics.md)
 - Testing: [Test forms](../testing/forms.md)

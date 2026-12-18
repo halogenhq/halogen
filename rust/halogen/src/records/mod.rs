@@ -1323,7 +1323,7 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
                         records: 1,
                     });
                 }
-                Ok(RunResult::Ran(refuse_download(result)?))
+                Ok(RunResult::Ran(result))
             }
             RunTarget::Resource => {
                 let mut result = actions.run_record_less_action(self.user, &action.name, input).await?;
@@ -1338,7 +1338,7 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
                         records: 0,
                     });
                 }
-                Ok(RunResult::Ran(refuse_download(result)?))
+                Ok(RunResult::Ran(result))
             }
             RunTarget::Records { versions, .. } => {
                 // A client's run checks every version before any record runs, where the panel's
@@ -1381,6 +1381,12 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
             return Err(laravel::abort_with(
                 423,
                 "This action asks for the user's password, which only the panel's pages take: run it there.",
+            ));
+        }
+        if action.is_download {
+            return Err(laravel::abort_with(
+                406,
+                "This action answers with a file, which only the panel's pages download: run it there.",
             ));
         }
         let on = match run {
@@ -1457,18 +1463,6 @@ fn version_texts(versions: &BTreeMap<String, Value>) -> BTreeMap<String, String>
         .iter()
         .map(|(key, version)| (key.clone(), version_text(version)))
         .collect()
-}
-
-// Only a page's link takes a download's file.
-fn refuse_download(result: ActionResult) -> laravel::Result<ActionResult> {
-    if result.is_pending_download() {
-        Err(laravel::abort_with(
-            406,
-            "This action answers with a file, which only the panel's pages download: run it there.",
-        ))
-    } else {
-        Ok(result)
-    }
 }
 
 fn now() -> i64 {

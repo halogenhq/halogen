@@ -12,6 +12,7 @@ import (
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/widgets"
 
+	"demo/admin/newsroom"
 	"demo/models"
 )
 
@@ -28,6 +29,28 @@ type NextMeetupData struct {
 	Location *models.Location `json:"location"`
 	// CalendarURL is the calendar of the meetup's month.
 	CalendarURL *string `json:"calendarUrl"`
+	// Words are the card's words in the reader's language.
+	Words NextMeetupWords `json:"words"`
+}
+
+// NextMeetupWords are the NextMeetup card's words in the reader's language.
+type NextMeetupWords struct {
+	None     string `json:"none"`
+	InPerson string `json:"inPerson"`
+	Online   string `json:"online"`
+	When     string `json:"when"`
+	Where    string `json:"where"`
+	Calendar string `json:"calendar"`
+	OpenMap  string `json:"openMap"`
+}
+
+func wordsOf(ctx context.Context) NextMeetupWords {
+	word := func(key newsroom.Key) string { return newsroom.Words.Message(ctx, key) }
+
+	return NextMeetupWords{
+		None: word("meetups.none_planned"), InPerson: word("meetups.in_person"), Online: word("meetups.online"),
+		When: word("meetups.when"), Where: word("meetups.where"), Calendar: word("meetups.calendar_month"), OpenMap: word("places.open_map"),
+	}
 }
 
 // Component is the name that halogen-extensions.ts registers the card by.
@@ -41,8 +64,8 @@ type NextMeetup struct {
 }
 
 // Heading titles the card, also while no meetup is planned.
-func (NextMeetup) Heading(*widgets.Context[models.User, DashboardFilters]) string {
-	return "Next meetup"
+func (NextMeetup) Heading(ctx context.Context, _ *widgets.Context[models.User, DashboardFilters]) string {
+	return newsroom.Words.Message(ctx, "widgets.next_meetup")
 }
 
 // Content finds the first meetup that hasn't started, and links its month in
@@ -54,7 +77,7 @@ func (w NextMeetup) Content(ctx context.Context, _ *widgets.Context[models.User,
 		With("venue").
 		First(ctx)
 	if _, none := errors.AsType[*db.NotFoundError](err); none {
-		return widgets.NewCustom(NextMeetupData{}), nil
+		return widgets.NewCustom(NextMeetupData{Words: wordsOf(ctx)}), nil
 	}
 	if err != nil {
 		return nil, err
@@ -65,7 +88,7 @@ func (w NextMeetup) Content(ctx context.Context, _ *widgets.Context[models.User,
 	}
 	month := calendar + "?month=" + meetup.StartsAt.In(i18n.Timezone(ctx)).Format("2006-01")
 	starts := meetup.StartsAt.Format(time.RFC3339)
-	data := NextMeetupData{Title: &meetup.Title, StartsAt: &starts, CalendarURL: &month}
+	data := NextMeetupData{Title: &meetup.Title, StartsAt: &starts, CalendarURL: &month, Words: wordsOf(ctx)}
 	if meetup.Venue != nil {
 		data.Venue = &meetup.Venue.Name
 		if meetup.Venue.Location != nil {

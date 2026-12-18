@@ -177,6 +177,12 @@ func (t *tenants[T]) boot(user auth.Authenticatable, attribute string) error {
 	if _, ok := any((*T)(nil)).(tenancy.Tenant); !ok {
 		return fmt.Errorf("its tenants, %s, have no name for the tenant menu: implement tenancy.Tenant on %s, with TenantName", tenants.Name(), tenants.Name())
 	}
+	// A method of another shape, such as 0.4's without the request's context, compiles and would show no line.
+	if _, ok := reflect.TypeFor[*T]().MethodByName("CurrentTenantLabel"); ok {
+		if _, labeled := any((*T)(nil)).(tenancy.HasCurrentTenantLabel); !labeled {
+			return fmt.Errorf("its tenants, %s, have a CurrentTenantLabel that the tenant menu can't call: declare it as CurrentTenantLabel(ctx context.Context) string, which reads the request's locale", tenants.Name())
+		}
+	}
 	key, err := bind.KeyColumn(tenants)
 	if err != nil {
 		return fmt.Errorf("its tenants, %s: %w", tenants.Name(), err)
@@ -298,9 +304,6 @@ func (t *tenants[T]) current(record *T) (tenant.Current, error) {
 	}
 	if avatar, ok := any(record).(tenancy.HasTenantAvatar); ok {
 		current.AvatarURL = avatar.TenantAvatarURL()
-	}
-	if labeled, ok := any(record).(tenancy.HasCurrentTenantLabel); ok {
-		current.Label = new(labeled.CurrentTenantLabel())
 	}
 
 	return current, nil

@@ -11,9 +11,9 @@ import (
 // ViewAnyTags lets the staff but contributors list the tags: an editor tags
 // a contributor's posts.
 func ViewAnyTags() auth.Ability[models.User] {
-	return func(_ context.Context, user *models.User) error {
+	return func(ctx context.Context, user *models.User) error {
 		if user.Role == models.RoleContributor {
-			return auth.Deny("An editor tags your posts.")
+			return auth.Deny(models.Records.Message(ctx, "refusals.editor_tags_posts"))
 		}
 
 		return nil
@@ -22,26 +22,26 @@ func ViewAnyTags() auth.Ability[models.User] {
 
 // CreateTag lets the editors, who curate the tags, add one.
 func CreateTag() auth.Ability[models.User] {
-	return editors("The editors curate the tags.")
+	return editors("refusals.editors_curate_tags")
 }
 
 // UpdateTag lets the editors rename a tag, and attach it to a post or detach
 // it from one.
 func UpdateTag(*models.Tag) auth.Ability[models.User] {
-	return editors("The editors curate the tags.")
+	return editors("refusals.editors_curate_tags")
 }
 
 // DeleteTag lets the editors delete a tag.
 func DeleteTag(*models.Tag) auth.Ability[models.User] {
-	return editors("The editors curate the tags.")
+	return editors("refusals.editors_curate_tags")
 }
 
 // ViewAnyCategories lets the staff but contributors list the sections: an
 // editor files a contributor's posts.
 func ViewAnyCategories() auth.Ability[models.User] {
-	return func(_ context.Context, user *models.User) error {
+	return func(ctx context.Context, user *models.User) error {
 		if user.Role == models.RoleContributor {
-			return auth.Deny("An editor files your posts.")
+			return auth.Deny(models.Records.Message(ctx, "refusals.editor_files_posts"))
 		}
 
 		return nil
@@ -57,21 +57,21 @@ func ViewCategory(*models.Category) auth.Ability[models.User] {
 
 // CreateCategory lets the editors, who keep the sections, add one.
 func CreateCategory() auth.Ability[models.User] {
-	return editors("The editors keep the sections.")
+	return editors("refusals.editors_keep_sections")
 }
 
 // UpdateCategory lets the editors change a section.
 func UpdateCategory(*models.Category) auth.Ability[models.User] {
-	return editors("The editors keep the sections.")
+	return editors("refusals.editors_keep_sections")
 }
 
 // DeleteCategory lets the editors delete a section.
 func DeleteCategory(*models.Category) auth.Ability[models.User] {
-	return editors("The editors keep the sections.")
+	return editors("refusals.editors_keep_sections")
 }
 
 // ReorderCategories lets the editors put the sections in the order of the
 // website's menu.
 func ReorderCategories() auth.Ability[models.User] {
-	return editors("The editors keep the sections.")
+	return editors("refusals.editors_keep_sections")
 }

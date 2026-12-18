@@ -21,7 +21,7 @@ Give `stores` a unique `slug`. The `store_user` join table pairs `store_id` and 
 
 ::include[../../../go/examples/shop/models/store.go#tenancy/set-up/1]{meta='title="models/store.go"'}
 
-`TenantName` supplies the menu text. The optional `TenantAvatarURL` supplies a logo and `CurrentTenantLabel() string` adds a line above the name. The user's `Tenants` method sets the order of the choices. Halogen calls `CanAccessTenant` on each tenant request, including a bookmarked address.
+`TenantName` supplies the menu text. The optional `TenantAvatarURL` supplies a logo and `CurrentTenantLabel(ctx) string` adds a line above the name, which reads in the request's locale from `ctx`, as a catalog's message does. The user's `Tenants` method sets the order of the choices. Halogen calls `CanAccessTenant` on each tenant request, including a bookmarked address.
 
 ## Register the tenant model
 

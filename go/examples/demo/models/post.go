@@ -221,7 +221,7 @@ func assignsReviewer(ctx context.Context) error {
 		return nil
 	}
 	if !auth.User[User](ctx).Role.CanEdit() {
-		return auth.Deny("An editor chooses the reviewer.")
+		return auth.Deny(Records.Message(ctx, "refusals.editor_chooses_reviewer"))
 	}
 
 	return nil

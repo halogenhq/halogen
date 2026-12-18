@@ -12,71 +12,76 @@ prerequisites:
 roadmap: [P59]
 ---
 
-Exercise the [HTTP API](../integrations/http-api.md) with the same grants and version checks as a script. [Set up your test application](set-up.md) and expose each operation you intend to call.
+Call the [HTTP API](../integrations/http-api.md) in a test with the grants and the version checks that a script has. [Set up your tests](set-up.md), and [open each operation](../integrations/http-api.md#open-a-resources-operations) that the test calls in its resource's `api`.
 
 ## Call the HTTP API
 
-`app.halogen().api(&user)` creates a personal access token on the first request and sends it as a bearer token. It starts with read access. Here the staff member also needs `Scope::Write` to change the notes.
+`app.halogen().api(&staff)` returns a client of the API that acts as the staff member. Its first request creates a personal access token for them, with `Scope::Read` over every resource, and each request sends it as a bearer credential. `scopes` sets the token's scopes before that first request. Here the staff member also needs `Scope::Write` to change the notes.
 
-Choose an unused order number for the fixture. Read the order by that number and copy its `ETag` into `If-Match`. After the patch, fetch the order by primary key to check the stored notes.
+The test makes an order with a number of its own, reads it and sends its `ETag` back in `If-Match`. After the patch, it reads the stored order by its ID:
 
 ::include[../../../rust/examples/shop/samples/roadmap/testing/http-api.rs#testing/http-api/1]{meta='title="tests/api.rs"'}
 
-Use `tenant(&team)` before `api(&user)` to select `{panel}/{tenant}/api`. Restrict resources with `only::<R>()` and tenants with `only_tenants([&team])`, or supply a token with `token`. Add headers or JSON before awaiting a request.
+In a panel with tenants, `tenant(&team)` before `api(&user)` calls `{panel}/{tenant}/api`. `only::<R>()` narrows the token to some resources, `only_tenants([&team])` limits it to some tenants, and `token(text)` sends a token that the test made itself. A request takes `header` and `json` before you await it.
 
 | Method | Request |
 |---|---|
-| `index::<R>()`, `get::<R>(key)` | Read a list or one record |
+| `index::<R>()`, `get::<R>(key)` | Read a list or a record |
 | `post::<R>(body)` | Create a record |
 | `patch::<R>(key, body)`, `delete::<R>(key)` | Change or delete a record |
-| `action::<A>(body)` | Run the action on the resource that exposes it or at the panel level |
-| `search(text)`, `openapi()` | Search or fetch the OpenAPI document |
+| `action::<A>(body)` | Run `A` on the resource that opens it, or as the panel's own |
+| `search(text)`, `openapi()` | Search, or read the OpenAPI document |
 | `run(location)` | Read a queued run |
-| `request(method, path)` | Supply a path under the API, including query parameters or a nested record |
+| `request(method, path)` | Send a path under the API, with its query string or a nested record |
+
+Each awaits to the framework's `TestResponse`, so `assert_ok`, `header` and `json` read it. With the `contract-checks` feature, a page of records, a search, an action's answer and a run are validated against the contract.
 
 ## Assert preconditions and problems
 
-Start with a fresh read. Use this sequence in place of the successful patch above. Omit the tag, try an invalid country, make a valid change and reuse the original tag.
+Start from a fresh read, and use this sequence in place of the patch above. It leaves out the tag, sends an empty country, makes a valid change and sends the first tag again:
 
 ::include[../../../rust/examples/shop/samples/roadmap/testing/http-api.rs#testing/http-api/2]{meta='title="tests/api.rs"'}
 
-Only the valid change advances the version. Check that the final request leaves **Leave at the door** in storage. With `contract-checks`, the `AssertsApi` assertions validate the response against `Problem` for errors.
+Only the valid change moves the version, so the last write finds **Leave at the door** in storage. The assertions come from `AssertsApi`. Each checks the status and the `application/problem+json` type, and with `contract-checks` the body against the contract's `Problem`.
 
 | Assertion | Expected response |
 |---|---|
-| `assert_problem(status, pointer)` | The given status and an error at the JSON Pointer |
-| `assert_problem_status(status)` | The given problem status regardless of field |
-| `assert_precondition_required()` | `428` for a missing precondition |
+| `assert_problem(status, pointer)` | The status, and an error at the JSON Pointer |
+| `assert_problem_status(status)` | The status as a problem, whatever its errors |
+| `assert_precondition_required()` | `428` for a write without `If-Match` |
 | `assert_precondition_failed()` | `412` with the stored `record` and its `ETag` |
 | `assert_accepted()` | `202` with a `Location` under `/api/runs/` |
 
 ## Assert an action's outcomes
 
-Expose `MarkSelectedAsShipped`, import it from `app::admin::actions` and give the client the actions scope. Select all processing orders except `10270`. The test checks the first outcome in `records`.
+Open `MarkSelectedAsShipped` on the orders, import it from `app::admin::actions` and give the token `Scope::Actions`. The script selects the processing orders, all but `10270`, and the test reads the outcome of the first record that ran:
 
 ::include[../../../rust/examples/shop/samples/roadmap/testing/http-api.rs#testing/http-api/3]{meta='title="tests/api.rs"'}
 
-Check the remaining keys too when exclusions matter. An unsupported filter gives `422` at `/selection/filters/{name}`. A missing actions scope gives `403` with `insufficient_scope` in `WWW-Authenticate`.
+`action::<A>` finds the action's path from its type: the resource whose API access opens `A`, or the panel's own actions. It panics when neither opens `A`, or when more than one resource does.
+
+Check the order that the selection left out too. A filter that the list doesn't offer answers `422` at `/selection/filters/{name}`, and a token without the actions scope gets a `403` with `insufficient_scope` in `WWW-Authenticate`.
 
 ## Follow a queued run
 
-Install `queue::fake()` before dispatch. Use `assert_accepted()` and pass the response's `Location` to `run`. Expect `queued`. Retrieve the batch with `queue.queued_run::<R, DatabaseNotification, _>()`, over the panel's notification model, and [run its jobs](actions.md#test-a-queued-action) with `app.job`. Finish with `app.callback(finished).finally()`.
+Install `queue::fake()` before the request that dispatches. `assert_accepted()` checks the `202`, and `run` reads its `Location`: the run's status is `queued`, and it has no `records` yet.
 
-Read the run again. Check `finished` and the outcomes in `records`. A different user gets `404` at that URL.
+`queue.queued_run::<R, DatabaseNotification, _>()`, over the panel's notification model, gives the run's jobs and its finish. [Run each job](actions.md#test-a-queued-action) with `app.job`, then the finish with `app.callback(finished).finally()`. Read the run again for `finished` and each record's outcome in `records`. Another user gets a `404` at the same URL.
 
 ## Denied and unreachable records
 
-Expect `404` for an unexposed resource or operation, a record outside the query scope or one in another tenant. A policy denial gives `403`.
+Expect a `404` for a resource or an operation that the access doesn't open, for a record outside the user's scope and for another tenant's. A policy's denial answers `403`.
 
-Check that `without_fields` omits a field even for an admin. Sorting, filtering or grouping by that field should return `422`.
+Check that `without_fields` leaves its field out even for an admin, and that a sort, a filter or a group on it answers `422`.
 
 ## Helpers
 
-The [test kit](reference.md) supplies the [API client](#call-the-http-api) and [response assertions](#assert-preconditions-and-problems). To control token expiry or revocation, [create the token separately](mcp.md#create-an-access-token).
+`api` is the [client](#call-the-http-api), and the [`AssertsApi` assertions](#assert-preconditions-and-problems) read its answers. To test a token's expiry or its revocation, [create the token](mcp.md#create-an-access-token) in the test and send it with `token`. The [test kit's reference](reference.md) lists every helper.
 
 ## See also
 
-- **How-to** [Serve an HTTP API](../integrations/http-api.md)
-- **Reference** [HTTP API requests and responses](../../shared/http-api.md)
-- **Testing** [Test the MCP server](mcp.md)
-- **Testing** [Test actions](actions.md)
+- How-to: [Serve an HTTP API](../integrations/http-api.md)
+- Reference: [HTTP API requests and responses](../../shared/http-api.md)
+- Testing: [Test the MCP server](mcp.md)
+- Testing: [Test actions](actions.md)
+- Explanation: [The life of a write](../concepts/writes.md)

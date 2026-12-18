@@ -48,14 +48,14 @@
                             "selection": { "all": true, "read": "pending" }
                         },
                         "dynamic": true,
-                        "title": "Chạy Approve"
+                        "title": "Chạy Duyệt"
                     },
                     {
                         "type": "tool-approval-request",
                         "toolCallId": "call-1-1",
                         "approvalId": { "$capture": "approval" },
                         "approvalDescriptor": {
-                            "label": "Approve",
+                            "label": "Duyệt",
                             "records": "$any",
                             "expiresAt": "$any",
                             "count": 40
@@ -114,14 +114,14 @@
                             "selection": { "all": true, "read": "pending" }
                         },
                         "dynamic": true,
-                        "title": "Chạy Approve"
+                        "title": "Chạy Duyệt"
                     },
                     {
                         "type": "tool-approval-request",
                         "toolCallId": "call-1-1",
                         "approvalId": "$any",
                         "approvalDescriptor": {
-                            "label": "Approve",
+                            "label": "Duyệt",
                             "records": "$any",
                             "expiresAt": "$any",
                             "count": 40
@@ -133,10 +133,10 @@
                         "type": "tool-output-available",
                         "toolCallId": "call-1-1",
                         "output": {
-                            "summary": "Đã chạy Approve",
+                            "summary": "Đã chạy Duyệt",
                             "records": "$any",
                             "notification": {
-                                "title": "Approve: đã xong 40.",
+                                "title": "Duyệt: đã xong 40.",
                                 "status": "success",
                                 "actions": [
                                     {
@@ -152,8 +152,8 @@
                     },
                     { "type": "start-step" },
                     { "type": "text-start", "id": "text-1" },
-                    { "type": "text-delta", "id": "text-1", "delta": "The pending comments" },
-                    { "type": "text-delta", "id": "text-1", "delta": " are approved." },
+                    { "type": "text-delta", "id": "text-1", "delta": "Đã duyệt các bình" },
+                    { "type": "text-delta", "id": "text-1", "delta": " luận đang chờ." },
                     { "type": "text-end", "id": "text-1" },
                     { "type": "finish-step" },
                     {

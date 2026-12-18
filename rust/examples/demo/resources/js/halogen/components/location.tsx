@@ -14,15 +14,30 @@ export function LocationColumn({ column, value }: CustomColumnProps<LocationProp
 
 /** A venue's place on its View page, as its coordinates and a link to the map. */
 export function LocationEntry({ component, value }: CustomEntryProps<LocationProps, Location>) {
-    return <PlaceLink location={value} zoom={component.props.zoom} />;
+    const { zoom, openMap, noLocation } = component.props;
+    return <PlaceLink location={value} zoom={zoom} openMap={openMap} noLocation={noLocation} />;
 }
 
-/** The link to the map at `location`, at `zoom`, or a note that there is none. */
-export function PlaceLink({ location, zoom }: { location: Location | null; zoom: number }) {
-    if (!location) return <span className="text-muted-foreground">No location</span>;
+/**
+ * The link to the map at `location`, at `zoom`, or `noLocation` when there is none, in the reader's words: `openMap`
+ * names the link, with its `:place`.
+ */
+export function PlaceLink({
+    location,
+    zoom,
+    openMap,
+    noLocation,
+}: {
+    location: Location | null;
+    zoom: number;
+    openMap: string;
+    noLocation?: string;
+}) {
+    if (!location) return <span className="text-muted-foreground">{noLocation}</span>;
+    const place = `${location.lat.toFixed(4)}, ${location.lng.toFixed(4)}`;
     return (
         <MapLink location={location} zoom={zoom}>
-            Open the map at {location.lat.toFixed(4)}, {location.lng.toFixed(4)}
+            {openMap.replace(':place', place)}
         </MapLink>
     );
 }

@@ -87,13 +87,7 @@ impl Widget for CategoriesMeetup {
     type Content = NextMeetupData;
 
     async fn content(_context: &Context<'_, Self>) -> laravel::Result<NextMeetupData> {
-        Ok(NextMeetupData {
-            title: None,
-            starts_at: None,
-            venue: None,
-            location: None,
-            calendar_url: None,
-        })
+        Ok(NextMeetupData::none())
     }
 }
 

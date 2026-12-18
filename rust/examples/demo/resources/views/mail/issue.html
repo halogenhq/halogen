@@ -2,6 +2,7 @@
 {% import "laravel::mail.components" as mail %}
 
 {% block content %}
+    {% if preheader %}<span style="display:none;max-height:0;overflow:hidden">{{ preheader }}</span>{% endif %}
     {{ intro }}
     {% if lead %}
         <h2>{% if lead.url %}<a href="{{ lead.url }}">{{ lead.title }}</a>{% else %}{{ lead.title }}{% endif %}</h2>

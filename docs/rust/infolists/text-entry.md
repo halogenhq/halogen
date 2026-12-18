@@ -23,7 +23,15 @@ This `Infolist<Order>` builder sits in the order resource. The order number head
 
 **Binds to:** a scalar or list column of the model, a column of a related record, an aggregate of related records, the serializable result of `TextEntry::computed`, the values that `TextEntry::loaded` reads, and a [related value](../extending/custom-components.md#give-a-field-a-column-and-an-entry-the-value) that a form field keeps in rows of its own, through `TextEntry::related::<R>`.
 
-**Compiles only on:** the value types that each formatter takes. The date setters take a `Timestamp`, `civil::Date` or `civil::DateTime` column, or an `Option` of one. `time` and `time_style` take a `Timestamp`, `civil::DateTime` or `civil::Time` column, or an `Option` of one, since a `civil::Date` has no time of day. `numeric`, `money` and `locale` take a number. `separator`, `markdown`, `html` and the attachment setters take text. The list setters take a list column, a computed list or a relationship. The order number is a `String` even when it holds only digits.
+**Compiles only on:** the value types that each formatter takes.
+
+- `time` and `time_style` take a `Timestamp`, `civil::DateTime` or `civil::Time` column, or an `Option` of one.
+- The other date setters take a `Timestamp`, `civil::Date` or `civil::DateTime` column, or an `Option` of one.
+- `numeric`, `money` and `locale` take a number.
+- `separator`, `markdown`, `html` and the attachment setters take text.
+- The list setters take a list column, a computed list or a relationship.
+
+The order number is a `String` even when it holds only digits.
 
 <details>
 <summary>Why the order number can't display a date and time</summary>
@@ -217,7 +225,7 @@ The icon comes before the value. `IconPosition::After`, from `halogen::schema`, 
 
 ## Dates and times
 
-The request's locale writes a date and a time. For a timestamp, the viewer's [time zone](../panels/time-zones.md) also decides which day and time the entry shows. A timestamp without a date setter shows its date and time.
+The request's locale writes dates and times. A timestamp shows in the viewer's [time zone](../panels/time-zones.md), which decides its day and its time. A calendar date, a wall time and a time of day name no instant, so they show what the column holds in every zone. A timestamp or a wall time without a date setter shows its date and time.
 
 ### Calendar date [#date]
 
@@ -237,13 +245,13 @@ The request's locale writes a date and a time. For a timestamp, the viewer's [ti
 
 ### Clock time [#time]
 
-`time()` keeps only the time of `Order::placed_at`. The locale decides how to write the hour.
+`time()` shows a time without a date, and leaves out the seconds. On a timestamp, it keeps the time of `Order::placed_at` in the viewer's zone. The locale decides how to write the hour.
 
 ::include[../../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/18]{meta='title="src/admin/resources/orders.rs" preview="Placed at shows 9:30 AM without a calendar date."'}
 
-`time()` also shows a time of day: a `civil::Time` column, such as `Order::deliver_after`, which a [TimePicker](../forms/time-picker.md) fills. A time of day has no date and no time zone, so every viewer reads the time that the column holds, in their locale: `18:30:00` reads 6:30 PM in `en` and 18:30 in `vi`. Without `time()`, the entry shows the stored `18:30:00`.
+On a `civil::Time` column, such as the `Order::deliver_after` that a [TimePicker](../forms/time-picker.md) fills, `time()` shows the time of day. It has no date and no time zone, so every viewer reads the time that the column holds, in their own locale: `18:30:00` reads 6:30 PM in `en` and 18:30 in `vi`. Without `time()`, the entry shows the stored `18:30:00`.
 
-A `civil::Date` has no time of day, so `time()` doesn't compile on one. Show it with [`date()`](#date).
+A `civil::Date` has no time of day, so `time()` doesn't compile on one, and the compiler's note points to [`date()`](#date).
 
 [API reference](https://docs.rs/halogen/latest/halogen/entries/struct.TextEntry.html#method.time)
 
@@ -303,7 +311,7 @@ On a time of day, `Medium` writes `18:30:15` as 6:30:15 PM. `Long` and `Full` wr
 
 ::include[../../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/22]{meta='title="src/admin/resources/orders.rs" preview="A Shipped, warehouse time entry showing Nov 15, 2026, 10:05 AM, the shipment in Chicago time."'}
 
-A zone outside the IANA database panics. A calendar date or a wall time describes no instant to shift, so a zone on a `civil::Date` or `civil::DateTime` column panics too:
+A zone outside the IANA database panics. A calendar date and a wall time describe no instant to shift, so a zone on a `civil::Date` or `civil::DateTime` column panics too:
 
 ```text
 the `<entry>` entry holds a date or a wall time, which no time zone shifts, so it takes no `timezone`
