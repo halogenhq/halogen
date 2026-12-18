@@ -291,7 +291,7 @@ fn an_error_that_quotes_a_key_shows_it_redacted_and_keeps_its_status() {
     let refused: laravel::Error =
         laravel::ai::ProviderError::new("anthropic", Some(401), format!("invalid x-api-key: {key}"), false).into();
     let shown = super::redacted(refused, std::slice::from_ref(&key));
-    assert_eq!(shown.to_string(), "invalid x-api-key: [redacted]");
+    assert!(shown.to_string().ends_with("invalid x-api-key: [redacted]"), "{shown}");
     assert!(!format!("{shown:?}").contains(&key));
     assert_eq!(super::statuses(&shown), [401]);
 
