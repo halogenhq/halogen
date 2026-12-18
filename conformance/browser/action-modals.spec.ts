@@ -225,8 +225,12 @@ test.describe('on a phone', () => {
         const list = page.getByRole('listbox');
         await expect(list.getByRole('option').first()).toBeVisible();
         const trigger = (await author.boundingBox())!;
-        const box = (await list.boundingBox())!;
-        expect(box.y + box.height, 'the list flips above its trigger').toBeLessThanOrEqual(trigger.y);
-        expect(box.height, 'and shows four options or more').toBeGreaterThanOrEqual(4 * 44);
+        // UI SDK draws the list below its trigger first, and flips it once it has measured the room there.
+        const bottom = async () => {
+            const box = (await list.boundingBox())!;
+            return box.y + box.height;
+        };
+        await expect.poll(bottom, { message: 'the list flips above its trigger' }).toBeLessThanOrEqual(trigger.y);
+        expect((await list.boundingBox())!.height, 'and shows four options or more').toBeGreaterThanOrEqual(4 * 44);
     });
 });
