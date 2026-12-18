@@ -325,7 +325,7 @@ func validateTranslations(ctx context.Context, fields []translated, operation sc
 		column, attribute := field.input.Field.Column, field.input.AttributeIn(ctx)
 		values, ok := field.value.(map[string]any)
 		if !ok && field.value != nil {
-			invalid.Add(column, fmt.Sprintf("The %s field is invalid.", attribute))
+			invalid.Add(column, messages.Attribute(messages.Message(ctx, "validation.invalid"), attribute))
 			continue
 		}
 		var required []string

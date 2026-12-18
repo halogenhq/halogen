@@ -343,7 +343,7 @@ func newsroom(ctx context.Context) error {
 // assistant showed her, shared with the newsroom and pinned to its sidebar.
 func quarterScreen(ctx context.Context, place string, owner *models.User) error {
 	const name = "Publishing this quarter"
-	screen, ok := admin.Screen(name)
+	screen, ok := admin.Screen(ctx, name)
 	if !ok {
 		return fmt.Errorf("the script shows no screen %q", name)
 	}

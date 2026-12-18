@@ -29,7 +29,8 @@ macro_rules! both {
 /// The calendar picks the range's first day, then its last, and with a time, each end has a time
 /// input of its own. The range is whole or empty: it writes both ends or, on two nullable columns,
 /// neither, and a start that the model requires makes the range required. Its modifiers apply to both
-/// ends, which take their labels from their columns.
+/// ends, which take their labels from their columns unless [`start_label`](Self::start_label) and
+/// [`end_label`](Self::end_label) set others.
 ///
 /// ```ignore
 /// DateRangePicker::new(Meetup::starts_at, Meetup::ends_at)
@@ -124,6 +125,19 @@ impl<M, S, E> DateRangePicker<M, S, E> {
     /// application's [`Catalog`](crate::i18n::Catalog).
     pub fn label(mut self, label: impl Into<Label>) -> Self {
         self.spec.label = Some(label.into());
+        self
+    }
+
+    /// Labels the range's first end, in place of its column's name, as words or a key of the
+    /// application's [`Catalog`](crate::i18n::Catalog).
+    pub fn start_label(mut self, label: impl Into<Label>) -> Self {
+        self.spec.start.field.set_label(label.into());
+        self
+    }
+
+    /// Labels the range's last end, as [`start_label`](Self::start_label) labels its first.
+    pub fn end_label(mut self, label: impl Into<Label>) -> Self {
+        self.spec.end.field.set_label(label.into());
         self
     }
 
@@ -437,6 +451,26 @@ mod tests {
         assert_eq!(range.spec.fields().len(), 2);
         let labelled = DateRangePicker::new(Post::PUBLISHED_AT, Post::CREATED_AT).label("Run");
         assert_eq!(schema(&labelled)["label"], json!("Run"));
+    }
+
+    #[test]
+    fn each_end_takes_a_label_of_its_own() {
+        let range = DateRangePicker::new(Post::PUBLISHED_AT, Post::CREATED_AT)
+            .label("Days")
+            .start_label("From")
+            .end_label("To");
+        let picked = schema(&range);
+        assert_eq!(picked["label"], json!("Days"));
+        assert_eq!(
+            (&picked["children"][0]["label"], &picked["children"][1]["label"]),
+            (&json!("From"), &json!("To"))
+        );
+        let unlabelled = schema(&DateRangePicker::new(Post::PUBLISHED_AT, Post::CREATED_AT));
+        assert_eq!(
+            unlabelled["children"][1]["label"],
+            json!("Created at"),
+            "an end is named after its column"
+        );
     }
 
     #[test]

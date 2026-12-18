@@ -16,7 +16,7 @@ A coding agent works on a panel the way you do. It reads the documentation of th
 ## Install the skill
 
 ```shell
-laravel halogen:install --renderer halogenhq.dev/halogen/react --agents
+laravel halogen:install --agents
 ```
 
 The installer writes `.agents/skills/halogen/SKILL.md` and prints the command that starts the server. The skill sits beside the skills of Laravel for Go's application skeleton, such as `writing-laravel-go-apps`, which cover the framework. If your agent reads another directory, link the skill from there. It holds how Halogen names things, where each task is documented and how to check a change. Your application's own conventions belong in a file beside it.

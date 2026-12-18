@@ -9,10 +9,20 @@
             "minimum": 0,
             "description": "How close the map that the location links to is.",
             "maximum": 255
+        },
+        "openMap": {
+            "type": "string",
+            "description": "The link to the map, whose `:place` the component fills with the coordinates."
+        },
+        "noLocation": {
+            "type": "string",
+            "description": "In place of the link when there is no location."
         }
     },
     "required": [
-        "zoom"
+        "zoom",
+        "openMap",
+        "noLocation"
     ],
     "additionalProperties": false,
     "$defs": {

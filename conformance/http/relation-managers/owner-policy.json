@@ -18,7 +18,7 @@
             "response": {
                 "status": 403,
                 "component": "Halogen/Error",
-                "props": { "error": { "status": 403, "message": "Only admins edit another admin." }, "$etc": true }
+                "props": { "error": { "status": 403, "message": "Chỉ quản trị viên mới sửa được quản trị viên khác." }, "$etc": true }
             }
         },
         {

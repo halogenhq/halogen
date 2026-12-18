@@ -2,6 +2,7 @@ use std::time::Duration;
 
 use halogen::action::{PageAction, PageActions};
 use halogen::form::{DateRangePicker, Form, Select};
+use halogen::i18n::Catalog;
 use halogen::i18n::Label;
 use halogen::widgets::{ContainerSize, Widgets};
 use halogen::{Action, ActionDefinition, ActionResult, Dashboard, Icon, PanelPage};
@@ -45,7 +46,10 @@ impl DashboardFilters {
 
 /// The days on one calendar, from and to, which ends no earlier than it starts.
 fn days() -> DateRangePicker<DashboardFilters, Option<civil::Date>, Option<civil::Date>> {
-    DateRangePicker::new(DashboardFilters::from, DashboardFilters::to).label(Newsroom::Days)
+    DateRangePicker::new(DashboardFilters::from, DashboardFilters::to)
+        .label(Newsroom::Days)
+        .start_label(Newsroom::From)
+        .end_label(Newsroom::To)
 }
 
 /// The panel's home page: the editor-in-chief's morning.
@@ -156,9 +160,9 @@ impl PageAction<AudienceDashboard> for RemoveBouncedReaders {
 
     fn definition(definition: ActionDefinition<(), ()>) -> ActionDefinition<(), ()> {
         definition
-            .label("Remove bounced readers")
+            .label(Newsroom::RemoveBounced)
             .requires_confirmation()
-            .modal_description("The readers whose address bounced leave the mailing list for good.")
+            .modal_description(Newsroom::RemoveBouncedDescription)
     }
 
     async fn authorize(user: &User) -> laravel::Result<Access> {
@@ -171,9 +175,8 @@ impl PageAction<AudienceDashboard> for RemoveBouncedReaders {
             .filter(Subscriber::status.eq(SubscriberStatus::Bounced))
             .delete()
             .await?;
-        Ok(ActionResult::success(match removed {
-            1 => "One bounced reader was removed.".to_owned(),
-            removed => format!("{removed} bounced readers were removed."),
-        }))
+        Ok(ActionResult::success(
+            Newsroom::BouncedRemoved.message_count(removed, &[]),
+        ))
     }
 }

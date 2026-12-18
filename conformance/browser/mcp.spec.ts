@@ -115,11 +115,11 @@ test('an editor’s clients publish posts in review once he confirms each', asyn
     const asked = questions[1];
     if (asked.mode !== 'url') throw new Error('A client that opens links alone was asked in a form.');
     await panel.goto(asked.url);
-    const question = panel.getByRole('dialog', { name: 'Publish' });
-    await expect(question.getByText(`Readers see “${inPanel}” on the website.`)).toBeVisible();
+    const question = panel.getByRole('dialog', { name: 'Xuất bản' });
+    await expect(question.getByText(`Độc giả sẽ thấy “${inPanel}” trên trang web.`)).toBeVisible();
     expect([...(await inReview()).keys()]).toEqual([inPanel]);
-    await question.getByRole('button', { name: 'Publish', exact: true }).click();
-    await toast(panel, 'Published.', 'Thông báo').waitFor();
+    await question.getByRole('button', { name: 'Xuất bản', exact: true }).click();
+    await toast(panel, 'Đã xuất bản.', 'Thông báo').waitFor();
     expect((await inReview()).size).toBe(0);
 
     await panel.goto('/admin/forge/profile');
