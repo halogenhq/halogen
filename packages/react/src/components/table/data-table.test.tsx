@@ -1,13 +1,6 @@
 // @vitest-environment jsdom
-import {
-    contextOffers,
-    type Action,
-    type Records,
-    type RecordActionsPosition,
-    type Resource,
-    type ResourceRecord,
-    type TableQuery,
-} from '@halogenhq/core';
+import type { Action, Records, RecordActionsPosition, Resource, ResourceRecord, TableQuery } from '@halogenhq/core';
+import { contextOffers } from '@halogenhq/core/assistant-context';
 import { ROW_PROPS } from '@halogenhq/core/table';
 import { http, router, usePage } from '@inertiajs/react';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
