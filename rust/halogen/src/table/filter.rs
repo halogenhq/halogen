@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use super::callback::{Argument, QueryCallback, QueryClosure};
+use super::callback::{Argument, KeysCallback, QueryCallback, QueryClosure};
 use crate::i18n::Label;
 use crate::model_column::label_for;
 use crate::schema::{self, Responsive};
@@ -337,6 +337,10 @@ pub enum Constraint {
     /// A filter's, a tab's or the search's `query_with` closure narrows the query, with what it is
     /// given bound: the filter's value, the ternary filter's choice, or the search.
     Query(QueryCallback),
+    /// The record's key is one of those that the query of a filter that
+    /// [`Panel::resources_with`](crate::Panel::resources_with) adds selects from the tables of the plugin's own,
+    /// with the filter's values bound.
+    Keys(KeysCallback),
     /// The list shows the records in the trash beside the others, or alone, as a
     /// [`TrashedFilter`](super::TrashedFilter) asks. Without it, a resource that soft-deletes its
     /// records lists those outside the trash.
@@ -427,7 +431,7 @@ impl FiltersGrid {
 /// ```
 #[derive(Debug, Clone)]
 pub struct FiltersSection {
-    heading: String,
+    heading: Label,
     description: Option<Label>,
     columns: Option<Responsive<u8>>,
     collapsible: bool,
@@ -436,7 +440,7 @@ pub struct FiltersSection {
 
 impl FiltersSection {
     /// A section under `heading`, whose filters take one column.
-    pub fn new(heading: impl Into<String>) -> Self {
+    pub fn new(heading: impl Into<Label>) -> Self {
         Self {
             heading: heading.into(),
             description: None,
@@ -489,7 +493,7 @@ impl FiltersFormPart for FiltersGrid {
 impl FiltersFormPart for FiltersSection {
     fn to_schema(&self) -> schema::FiltersFormComponent {
         schema::FiltersFormComponent::Section(schema::FiltersFormSection {
-            heading: self.heading.clone(),
+            heading: self.heading.text(),
             description: self.description.as_ref().map(Label::text),
             columns: self.columns,
             collapsible: self.collapsible,

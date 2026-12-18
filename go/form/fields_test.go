@@ -119,7 +119,7 @@ func TestARelationshipSelectNarrowsSearchesAndLabelsItsOptions(t *testing.T) {
 			form.NewSelect(&s.AuthorID).Relationship(&s.Author, "name").
 				QueryFunc(func(_ context.Context, query *model.Builder[author], _ *member) *model.Builder[author] { return query }).
 				SearchableColumns("name", "id").
-				OptionLabelFunc(func(a *author) string { return strings.ToUpper(a.Name) }).
+				OptionLabelFunc(func(_ context.Context, a *author) string { return strings.ToUpper(a.Name) }).
 				OptionsLimit(5),
 			form.NewBelongsToManySelect(&s.Editors, "name").
 				QueryFunc(func(_ context.Context, query *model.Builder[author], _ *member) *model.Builder[author] { return query }),
@@ -162,7 +162,7 @@ func TestARelationshipSelectRefusesSettingsItCantApply(t *testing.T) {
 		"labels of another model": {
 			func(s *story) *form.Form {
 				return form.New(form.NewSelect(&s.AuthorID).Relationship(&s.Author, "name").
-					OptionLabelFunc(func(s *story) string { return s.Title }))
+					OptionLabelFunc(func(_ context.Context, s *story) string { return s.Title }))
 			},
 			"form_test.story",
 		},

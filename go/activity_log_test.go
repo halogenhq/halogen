@@ -315,3 +315,102 @@ func changedFields(entries []schema.ActivityEntry) []string {
 
 	return fields
 }
+
+// It licenses a clipping in tables of its own, which the clipping's form doesn't show.
+type licenseClipping struct{}
+
+func (licenseClipping) Definition(d *action.Definition[clipping, struct{}]) *action.Definition[clipping, struct{}] {
+	return d.Label("License")
+}
+
+func (licenseClipping) Authorize(context.Context, *staffer, *clipping) error { return nil }
+
+func (licenseClipping) Handle(ctx context.Context, _ *clipping, _ *staffer, _ struct{}) (*action.Result, error) {
+	if err := action.Changed(ctx, action.NewChange("rights_holder", "Rights holder", nil, "Thanh Ha")); err != nil {
+		return nil, err
+	}
+	if err := action.Changed(ctx, action.NewChange("licence_key", "Licence key", "k-1", "k-2").Secret()); err != nil {
+		return nil, err
+	}
+
+	return action.Success("Licensed."), nil
+}
+
+type licenseClippings struct{}
+
+func (licenseClippings) Definition(d *action.Definition[clipping, struct{}]) *action.Definition[clipping, struct{}] {
+	return d.Label("License")
+}
+
+func (licenseClippings) Authorize(context.Context, *staffer, *clipping) error { return nil }
+
+func (licenseClippings) Handle(ctx context.Context, c *clipping, _ *staffer, _ struct{}) error {
+	return action.Changed(ctx, action.NewChange("rights_holder", "Rights holder", nil, c.Name))
+}
+
+// It runs on no record, so it has no record's change to report.
+type licenseEveryClipping struct{ reported *error }
+
+func (licenseEveryClipping) Definition(d *action.Definition[struct{}, struct{}]) *action.Definition[struct{}, struct{}] {
+	return d.Label("License all")
+}
+
+func (licenseEveryClipping) Authorize(context.Context, *staffer) error { return nil }
+
+func (l licenseEveryClipping) Handle(ctx context.Context, _ *staffer, _ struct{}) (*action.Result, error) {
+	*l.reported = action.Changed(ctx, action.NewChange("rights_holder", "Rights holder", nil, "Thanh Ha"))
+
+	return action.Success("Licensed."), nil
+}
+
+func TestAnActionsOwnChangesFollowItsFormsInTheLogUnderTheirLabels(t *testing.T) {
+	log := &memoryLog{}
+	var outside error
+	store := editableClippings{clippings: clippings{rows: []clipping{{Name: "hanoi.png"}, {Name: "hue.png"}}}, versions: map[string]string{}}
+	panel := halogen.NewPanel("admin", staffersOnly).Renderer(halogentest.NewFixtureRenderer()).ActivityLog(log).
+		Resources(clippingResource(store).WithoutCreatePage().EditHeaderActions().ViewHeaderActions().
+			RecordActions(action.NewEditAction(), action.NewRecordAction(licenseClipping{})).
+			ToolbarActions(action.NewBulkAction(licenseClippings{})).
+			IndexHeaderActions(action.NewResourceAction(licenseEveryClipping{&outside})))
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}})
+	editor := client.ActingAs(&staffer{ID: 1})
+	logged := func(entry halogen.StoredActivity[staffer]) []string {
+		var changes []string
+		for _, change := range entry.Changes {
+			changes = append(changes, fmt.Sprintf("%s %s %s %s", change.Field, change.Label, change.Old, change.New))
+		}
+		return changes
+	}
+
+	halogentest.CallAction(editor.From("/admin/clippings").WithoutRedirects().Client, "/admin/clippings/hanoi.png", "license-clipping", nil).AssertFound()
+	halogentest.CallBulkAction(editor.From("/admin/clippings").WithoutRedirects().Client, "/admin/clippings", "license-clippings", []any{"hanoi.png", "hue.png"}, nil).AssertFound()
+	halogentest.CallAction(editor.From("/admin/clippings").WithoutRedirects().Client, "/admin/clippings", "license-every-clipping", nil).AssertFound()
+	if len(log.entries) != 4 {
+		t.Fatalf("the runs left %+v", log.entries)
+	}
+	want := []string{`rights_holder Rights holder null "Thanh Ha"`, `licence_key Licence key "[redacted]" "[redacted]"`}
+	if got := logged(log.entries[0]); log.entries[0].Event != "license-clipping" || !slices.Equal(got, want) {
+		t.Errorf("the run on Hanoi's clipping left %s with %q", log.entries[0].Event, got)
+	}
+	for i, name := range []string{"hanoi.png", "hue.png"} {
+		entry := log.entries[1+i]
+		if got := logged(entry); entry.RecordKey != name || entry.Batch == "" || !slices.Equal(got, []string{`rights_holder Rights holder null "` + name + `"`}) {
+			t.Errorf("the bulk run on %s left %+v", name, entry.Activity)
+		}
+	}
+	if want := "nothing runs on one record here"; outside == nil || !strings.Contains(outside.Error(), want) {
+		t.Errorf("a run on no record reports its change with %v", outside)
+	}
+
+	entries := editor.Get("/admin/clippings/hanoi.png").AssertOK().ReloadOnly("activity").AssertOK().Prop[[]schema.ActivityEntry]("activity.data")
+	if len(entries) != 2 || len(entries[1].Changes) != 2 {
+		t.Fatalf("the timeline shows %+v", entries)
+	}
+	holder, key := entries[1].Changes[0], entries[1].Changes[1]
+	if holder.Field != "rights_holder" || holder.Label != "Rights holder" || string(holder.New) != `"Thanh Ha"` || holder.Masked != nil {
+		t.Errorf("the timeline shows the rights holder's change as %+v", holder)
+	}
+	if key.Label != "Licence key" || key.Masked == nil || !*key.Masked || string(key.Old) != "null" || string(key.New) != "null" {
+		t.Errorf("the timeline shows the licence key's change as %+v", key)
+	}
+}

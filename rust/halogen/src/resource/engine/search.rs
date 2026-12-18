@@ -38,6 +38,9 @@ pub(crate) async fn filtered(
                 Some(user) => callback.apply(records, user)?,
                 None => nothing(model, records),
             },
+            Constraint::Keys(callback) => {
+                records.filter(model.key_column().is_in(callback.query(engine.slug(), user)?))
+            }
             Constraint::Trashed(which) => {
                 trashed = Some(which);
                 records

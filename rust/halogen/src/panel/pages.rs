@@ -99,7 +99,7 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
     /// Adds to each of the panel's resources, its plugins' among them, what `add` builds on the
     /// [`ResourceAdditions`](crate::resource::ResourceAdditions) it is handed for the resource's
     /// [`ResourceIdentity`](crate::ResourceIdentity): header, record and bulk actions typed by the
-    /// panel's user, and columns, as a plugin adds its "Pin" to every list, and as Filament's
+    /// panel's user, columns and filters, as a plugin adds its "Pin" to every list, and as Filament's
     /// `Table::configureUsing` pushes them:
     ///
     /// ```ignore
@@ -112,8 +112,8 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
     /// It runs once, as the panel boots, after the plugins registered, so it reaches their
     /// resources too. Each resource's policy still decides: an action shows to a user, on a record,
     /// only when the ability that it names allows them, and its run checks it again. The added
-    /// actions and columns follow the resource's own, and the boot fails on a name that the
-    /// resource's own actions or columns use.
+    /// actions, columns and filters follow the resource's own, and the boot fails on a name that the
+    /// resource's own actions, columns or filters use.
     pub fn resources_with(
         mut self,
         add: impl Fn(

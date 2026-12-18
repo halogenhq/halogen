@@ -126,7 +126,7 @@ The check reads the providers that plugins add. Keep the plugin's own in `provid
 
 ## Registration [#register]
 
-`register` runs after the panel's builder, in the order of the panel's plugins, with the final configuration. A plugin that another adds follows the one that added it. Return the panel with the plugin's resources, pages, navigation, render hooks, widgets, routes, catalogs and asset modules.
+`register` runs after the panel's builder, in the order of the panel's plugins, with the final configuration. A plugin that another adds follows the one that added it. Return the panel with the plugin's resources, pages, navigation, render hooks, widgets, routes, catalogs and asset modules, and with what it adds to every resource through `resources_with`.
 
 Keep `register` free of side effects, since the panel also runs it to collect the [service providers](#installation). What a plugin adds goes through the same checks as the application's own, and each problem names the plugin.
 
@@ -143,7 +143,7 @@ Some setters add to what the panel holds. Others hold one value, which the panel
 | `multi_factor_authentication_provider` | A second factor after the panel's providers, or the panel's only one |
 | `content_security_policy` | Sources to allow in a directive, beside those allowed before |
 | `widget`, `widget_with` | [Home dashboard widgets](#widgets) after the dashboard's own |
-| `resources_with` | [Actions and columns](../resources/list-page.md#add-actions-and-columns-to-every-resource) on every resource, the plugins' resources among them |
+| `resources_with` | [Actions, columns and filters](../resources/list-page.md#add-actions-and-columns-to-every-resource) on every resource, the plugins' resources among them, after those added before |
 | `authorize_with` | An [authorization hook](../resources/authorization.md#answer-before-the-policies) that answers before the policies, after the hooks added before |
 | `catalog` | A [catalog](#labels-and-translations), which the panel registers once, however many plugins add it |
 
@@ -217,6 +217,8 @@ A plugin's field can keep its value in rows of its own, such as a media collecti
 The field's rules, visibility and conditions gate the value as they gate a column's, and its save runs in the record's transaction. `check` receives the record that an edit changes, so it refuses an item of another record, and `version` says what of the value the edit page's version covers. [Keep a related value in your own tables](../extending/custom-components.md#keep-a-related-value-in-your-own-tables) lists what the value implements, and [Keep a product's reorder point](build.md#keep-a-products-reorder-point) builds one.
 
 A page of the plugin's over its own table filters by the values that its rows hold. A select filter reads those choices for the user on each visit with [`options_with`](../tables/select-filter.md#options_with), outside the resource's schema.
+
+The application's own lists filter by the plugin's rows through a [`PanelFilter`](../resources/list-page.md#add-a-filter), which `resources_with` adds to each resource with `add_filter`, such as the products by a plugin's tags. Its `keys` callback queries the plugin's tables alone and selects the keys of the records to keep.
 
 ## Dashboard widgets [#widgets]
 
@@ -310,6 +312,8 @@ A plugin's route identifies no tenant by itself. A plugin that can't serve a pan
 
 A plugin listens to the resources' [write events](../reference/events.md#write-events) with listeners that its service provider registers. A listener marked `at_dispatch` runs inside the write's transaction, so its own writes commit or roll back with the record. An event names its resource by slug, so a plugin that follows one of the application's resources compares the event's `resource` with that slug. `halogen::tenancy::id()` and `key` read the request's tenant.
 
+An event's `changes` hold the form's columns that the write changed. An action that writes the plugin's own rows, such as a product's reorder point, reports each change with `halogen::action::changed(ActionChange::new(..))`. The record's `ActionRan`, or each record's `BulkActionRan` in a bulk run, carries it in `action_changes`, and the [activity log](../resources/activity-log.md#record-an-actions-own-changes) shows it after the form's fields.
+
 ## Actions that call a service
 
 A panel may run every action in a transaction, and a plugin can't tell which application does. An action that calls a service, such as a backup's storage or a health check's probe, takes [`without_database_transactions`](../actions/write-an-action.md#call-a-service) in its definition. The transaction would hold a connection and its locks for the length of the call, and a query from a thread or a task of the plugin's own can't join it, and fails. Test the action on a panel with `database_transactions()` and on one without.
@@ -333,6 +337,7 @@ A panel may run every action in a transaction, and a plugin can't tell which app
 | Two loaded modules that list one name | The modules and the name |
 | An invalid namespace or a missing embedded file | The module and the path |
 | A resource without tenant ownership | The resource and the tenant model |
+| An action, column or filter that `resources_with` adds under a name that the resource uses, or a filter on a resource over a store | The resource and the name |
 | Any other problem of what the plugin adds | The plugin, then the problem |
 
 A missing section's report also says how to discover it:
