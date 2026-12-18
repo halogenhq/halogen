@@ -3,7 +3,10 @@ use std::marker::PhantomData;
 use halogen::ModelColumn;
 use halogen::json::Value;
 use halogen::macro_support::{BoxFuture, HasQuery};
-use halogen::widgets::{Aggregate, AggregateQuery, Aggregates, Interval, PartitionLabels, Stat, TrendRow, Within};
+use halogen::widgets::{
+    Aggregate, AggregateQuery, Aggregates, GroupRow, Interval, PartitionLabels, Stat, TrendRow, Within,
+};
+use laravel::db::Decode;
 use laravel::time::Timestamp;
 
 /// A stand-in model, whose columns' constants have the shape of `laravel::model::Column<M, T>`.
@@ -69,6 +72,13 @@ impl Aggregates for Post {
         _: &'static str,
         _: PartitionLabels,
     ) -> BoxFuture<'static, Vec<(String, f64)>> {
+        unimplemented!()
+    }
+    fn group<K: Decode + Send + 'static>(
+        _: Posts,
+        _: Aggregate,
+        _: &'static str,
+    ) -> BoxFuture<'static, Vec<GroupRow<K>>> {
         unimplemented!()
     }
 }

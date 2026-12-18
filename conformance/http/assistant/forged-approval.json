@@ -1,0 +1,139 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "An approval names a proposal by its ID alone: an ID that the waiting answer doesn't hold is a 404, and arguments beside the answer, an empty list of answers or a member the body doesn't take are a 422, while the proposal goes on waiting.",
+    "persona": "moderator",
+    "steps": [
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/assistant/conversations",
+                "json": { "text": "Approve the pending comments that aren't spam" }
+            },
+            "response": {
+                "status": 200,
+                "headers": { "content-type": "text/event-stream", "x-vercel-ai-ui-message-stream": "v1" },
+                "stream": [
+                    {
+                        "type": "start",
+                        "messageId": "$any",
+                        "messageMetadata": {
+                            "conversationId": { "$capture": "conversation" },
+                            "createdAt": "$any",
+                            "status": "running"
+                        }
+                    },
+                    { "type": "start-step" },
+                    {
+                        "type": "tool-input-available",
+                        "toolCallId": "call-1-0",
+                        "toolName": "list-records",
+                        "input": { "resource": "comments", "read": "pending" },
+                        "dynamic": true,
+                        "title": "Liệt kê bình luận"
+                    },
+                    {
+                        "type": "tool-output-available",
+                        "toolCallId": "call-1-0",
+                        "output": { "summary": "Đã đọc 10 bản ghi của bình luận", "records": "$any" }
+                    },
+                    { "type": "finish-step" },
+                    { "type": "start-step" },
+                    {
+                        "type": "tool-input-available",
+                        "toolCallId": "call-1-1",
+                        "toolName": "run-action",
+                        "input": {
+                            "resource": "comments",
+                            "action": "approve-selected",
+                            "selection": { "all": true, "read": "pending" }
+                        },
+                        "dynamic": true,
+                        "title": "Chạy Approve"
+                    },
+                    {
+                        "type": "tool-approval-request",
+                        "toolCallId": "call-1-1",
+                        "approvalId": { "$capture": "approval" },
+                        "approvalDescriptor": {
+                            "label": "Approve",
+                            "records": "$any",
+                            "expiresAt": "$any",
+                            "count": 40
+                        }
+                    },
+                    { "type": "finish-step" },
+                    {
+                        "type": "finish",
+                        "messageMetadata": {
+                            "conversationId": "$any",
+                            "createdAt": "$any",
+                            "status": "awaitingApproval"
+                        }
+                    }
+                ]
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/assistant/conversations/{conversation}/approvals",
+                "json": { "answers": [{ "id": "01KCV8Y4A2B3C4D5E6F7G8H9JK", "approved": true }] }
+            },
+            "response": { "status": 404 }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/assistant/conversations/{conversation}/approvals",
+                "json": {
+                    "answers": [{ "id": "{approval}", "approved": true, "arguments": { "keys": [1] } }]
+                }
+            },
+            "response": { "status": 422, "json": { "errors": { "body": "$any" }, "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/assistant/conversations/{conversation}/approvals",
+                "json": { "answers": [] }
+            },
+            "response": { "status": 422, "json": { "errors": { "answers": "$any" }, "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/assistant/conversations/{conversation}/approvals",
+                "json": { "answers": [{ "id": "{approval}", "approved": true }], "keys": [1] }
+            },
+            "response": { "status": 422, "json": { "errors": { "body": "$any" }, "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/assistant/conversations/{conversation}",
+                "headers": { "Accept": "application/json" }
+            },
+            "response": {
+                "status": 200,
+                "json": { "conversation": { "status": "awaitingApproval", "$etc": true }, "messages": "$any" }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/comments", "query": { "tab": "pending" } },
+            "response": { "status": 200, "component": "Halogen/Resources/Index", "props": { "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/comments",
+                "query": { "tab": "pending" },
+                "partial": { "component": "Halogen/Resources/Index", "only": ["tabCounts"] }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": { "tabCounts": { "pending": 40, "$etc": true } }
+            }
+        }
+    ]
+}

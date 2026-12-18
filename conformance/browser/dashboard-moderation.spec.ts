@@ -63,10 +63,11 @@ test("the pending comments are moderated from the dashboard without reloading it
       "aria-selected",
       "true",
     );
+    // The widget's status is no select: its moderation is the row's actions.
     await expect(
-      rows.first().getByRole("combobox", { name: "Status" }),
+      rows.first().getByRole("cell", { name: status, exact: true }),
       `and lists its comments`,
-    ).toHaveText(status);
+    ).toBeVisible();
   }
 
   await widget.getByRole("textbox", { name: "Search" }).fill(run);

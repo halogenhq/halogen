@@ -1,0 +1,55 @@
+import { recordUrl, type ResourceRecord, type TableWidgetData } from '@halogenhq/core';
+import type { ListParams } from '@halogenhq/core/table';
+import { Link } from '@inertiajs/react';
+import { useMemo } from 'react';
+import { controlSurface } from '@/components/fields/control-state';
+import { DataTable, type EmbeddedTable } from '@/components/table/data-table';
+import { Button } from '@/components/ui/button';
+import { cn } from '@/lib/cn';
+import { useTranslator } from '@/lib/i18n';
+import { usePanel } from '@/lib/panel-context';
+
+type Props = {
+    data: TableWidgetData;
+    heading?: string;
+    // The resource's list with the table's query.
+    listUrl?: string;
+    namespace: string;
+    source: { visit: (params: ListParams) => void; loading: boolean };
+};
+
+// A screen's table pages, sorts, searches and filters in place, on no page's props, and its rows open their records.
+// Its actions stay on the list, which **Open the list** leads to with the same query.
+export function ScreenTable({ data, heading, listUrl, namespace, source }: Props) {
+    const t = useTranslator();
+    const panel = usePanel();
+    // The part's query names its tab, so the list's tabs, which would show All over a filtered part, stay on the list.
+    const resource = useMemo(
+        () => ({
+            ...data.resource,
+            table: { ...data.resource.table, tabs: undefined, ...(heading ? { heading, description: undefined } : {}) },
+        }),
+        [data.resource, heading],
+    );
+    const base = `${panel.path}/${resource.slug}`;
+    const embedded: EmbeddedTable = {
+        namespace,
+        prop: '',
+        withoutPagination: !data.paginated,
+        recordUrl: (record: ResourceRecord) => recordUrl(base, resource, record),
+        runnerFor: () => NO_RUNNER,
+        url: base,
+        runner: NO_RUNNER,
+        source,
+        actions: listUrl && (
+            <Button variant="outline" className={cn('h-control', controlSurface)} render={<Link href={listUrl} />}>
+                {t('screens.open_list')}
+            </Button>
+        ),
+    };
+    return (
+        <DataTable resource={resource} records={data.records} can={data.can} query={data.query} embedded={embedded} />
+    );
+}
+
+const NO_RUNNER = { run: () => {}, running: null, modal: null };

@@ -51,6 +51,8 @@ type listedRecord struct {
 	Key        string                `json:"key"`
 	Title      *string               `json:"title"`
 	Attributes schema.ResourceRecord `json:"attributes"`
+	// Version is what a run of an action that requires versions sends back, on a list that has one.
+	Version *schema.RecordVersion `json:"version,omitzero"`
 }
 
 // query is the list that the arguments ask for, as the query string of the list's page has it.
@@ -124,14 +126,24 @@ func (b *toolbox) listRecords(r *web.Request, asked listArguments) (toolReply, e
 	if err != nil {
 		return toolReply{}, err
 	}
-	for _, row := range listed.rows {
+	versioned := !e.resource.withoutVersionCheck &&
+		(hasEditableCells(declared.Table) || slices.ContainsFunc(bind.Actions(e.pages().placed(placeToolbar)), requiresVersion))
+	for i, row := range listed.rows {
 		key, _ := textIn(row[e.resource.routeKey])
 		title := e.rowTitle(row)
 		attributes, err := labels.attributes(e.shaped(row))
 		if err != nil {
 			return toolReply{}, err
 		}
-		answer.Records = append(answer.Records, listedRecord{Key: key, Title: title, Attributes: attributes})
+		record := listedRecord{Key: key, Title: title, Attributes: attributes}
+		if versioned && i < len(listed.records) && listed.records[i] != nil {
+			version, err := e.resource.formVersion(request, listed.records[i])
+			if err != nil {
+				return toolReply{}, err
+			}
+			record.Version = &version
+		}
+		answer.Records = append(answer.Records, record)
 	}
 
 	return answered(fmt.Sprintf("a page of the records of `%s`", asked.Resource), answer)
@@ -701,6 +713,8 @@ type deleteArguments struct {
 	Resource string     `json:"resource" jsonschema:"The resource slug from describe-resources."`
 	Parent   *recordKey `json:"parent,omitzero" jsonschema:"For a nested resource, the key of the parent record."`
 	Key      recordKey  `json:"key" jsonschema:"The record key from list-records, get-record or search-records."`
+	// Version is the record's as get-record gave it, whose change since refuses the delete.
+	Version jsontext.Value `json:"version,omitzero" jsonschema:"The version from get-record. The delete fails as stale once the record changed since."`
 }
 
 type deletedOutput struct {
@@ -723,7 +737,8 @@ func (b *toolbox) deleteRecord(r *web.Request, asked deleteArguments, approved a
 	if err != nil {
 		return toolReply{}, err
 	}
-	run, err := e.readyDelete(r, record, "")
+	sent, _ := keyIn(asked.Version)
+	run, err := e.readyDelete(r, record, sent)
 	if err != nil {
 		return toolReply{}, err
 	}
@@ -732,16 +747,26 @@ func (b *toolbox) deleteRecord(r *web.Request, asked deleteArguments, approved a
 		if err != nil {
 			return toolReply{}, err
 		}
-		message := b.panel.trans(r, "ai.proposals.record", map[string]string{
-			"action": b.panel.trans(r, "actions.delete", nil), "record": "“" + title + "”",
-		})
+		label := b.panel.trans(r, "actions.delete", nil)
+		message := b.panel.trans(r, "ai.proposals.record", map[string]string{"action": label, "record": "“" + title + "”"})
 		page, err := e.recordActionPage(r, string(bind.BuiltinDelete), key, "")
 		if err != nil {
 			return toolReply{}, err
 		}
-		return toolReply{proposal: &proposal{message, page}}, nil
+		asks := &proposal{message: message, page: page, label: label, keys: []string{key}, destructive: true, version: sent}
+		// An approval deletes the record as the user saw it when asked, which a change since refuses.
+		if sent == "" && !e.resource.withoutVersionCheck {
+			held, err := e.resource.formVersion(r, record)
+			if err != nil {
+				return toolReply{}, err
+			}
+			asks.version = held.String()
+		}
+		return toolReply{proposal: asks}, nil
 	}
-	if err := run(); err != nil {
+	if err := run(); errors.Is(err, errStale) {
+		return toolReply{}, newToolError("stale", "Someone saved the record after the version that you sent, so nothing was deleted. Read it again, then delete it with its current version if it should still go.")
+	} else if err != nil {
 		return toolReply{}, err
 	}
 

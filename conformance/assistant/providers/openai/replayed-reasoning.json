@@ -1,0 +1,270 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "Within a run, the reasoning items of an earlier step go back unchanged, before its function calls, and a step's own come back in its finish.",
+    "provider": {
+        "api_key": "sk-proj-conformance-3a4b5c"
+    },
+    "request": {
+        "model": "gpt-6.2-sol",
+        "instructions": "You act for a member of The Forge's staff, through the panel's own reads, writes and actions.",
+        "messages": [
+            {
+                "role": "user",
+                "content": [
+                    {
+                        "type": "text",
+                        "text": "How many posts wait for review?"
+                    }
+                ]
+            },
+            {
+                "role": "assistant",
+                "content": [
+                    {
+                        "type": "tool_call",
+                        "id": "call_01",
+                        "name": "list-records",
+                        "arguments": {
+                            "resource": "posts"
+                        }
+                    }
+                ],
+                "replay_blocks": [
+                    {
+                        "type": "reasoning",
+                        "id": "rs_01",
+                        "summary": [],
+                        "encrypted_content": "gAAAAABo-conformance-01"
+                    }
+                ]
+            },
+            {
+                "role": "tool",
+                "content": [
+                    {
+                        "type": "tool_result",
+                        "id": "call_01",
+                        "name": "list-records",
+                        "output": "[{\"key\":12},{\"key\":14},{\"key\":15},{\"key\":19}]"
+                    }
+                ]
+            }
+        ],
+        "tools": [
+            {
+                "name": "list-records",
+                "description": "Lists the records of a resource that the user may see.",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "resource": {
+                            "type": "string"
+                        }
+                    },
+                    "required": [
+                        "resource"
+                    ]
+                }
+            }
+        ],
+        "max_tokens": 1024
+    },
+    "sends": {
+        "method": "POST",
+        "url": "https://api.openai.com/v1/responses",
+        "headers": {
+            "authorization": "Bearer sk-proj-conformance-3a4b5c"
+        },
+        "body": {
+            "model": "gpt-6.2-sol",
+            "store": false,
+            "stream": true,
+            "max_output_tokens": 1024,
+            "input": [
+                {
+                    "role": "developer",
+                    "content": [
+                        {
+                            "type": "input_text",
+                            "text": "You act for a member of The Forge's staff, through the panel's own reads, writes and actions."
+                        }
+                    ]
+                },
+                {
+                    "role": "user",
+                    "content": [
+                        {
+                            "type": "input_text",
+                            "text": "How many posts wait for review?"
+                        }
+                    ]
+                },
+                {
+                    "type": "reasoning",
+                    "id": "rs_01",
+                    "summary": [],
+                    "encrypted_content": "gAAAAABo-conformance-01"
+                },
+                {
+                    "type": "function_call",
+                    "call_id": "call_01",
+                    "name": "list-records",
+                    "arguments": "{\"resource\":\"posts\"}"
+                },
+                {
+                    "type": "function_call_output",
+                    "call_id": "call_01",
+                    "output": "[{\"key\":12},{\"key\":14},{\"key\":15},{\"key\":19}]"
+                }
+            ],
+            "tools": [
+                {
+                    "type": "function",
+                    "name": "list-records",
+                    "description": "Lists the records of a resource that the user may see.",
+                    "parameters": {
+                        "type": "object",
+                        "properties": {
+                            "resource": {
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "resource"
+                        ]
+                    },
+                    "strict": false
+                }
+            ]
+        }
+    },
+    "answers": [
+        {
+            "status": 200,
+            "events": [
+                {
+                    "event": "response.created",
+                    "data": {
+                        "type": "response.created",
+                        "sequence_number": 0,
+                        "response": {
+                            "id": "resp_01",
+                            "object": "response",
+                            "model": "gpt-6.2-sol",
+                            "status": "in_progress",
+                            "output": []
+                        }
+                    }
+                },
+                {
+                    "event": "response.output_item.added",
+                    "data": {
+                        "type": "response.output_item.added",
+                        "output_index": 0,
+                        "item": {
+                            "type": "reasoning",
+                            "id": "rs_02",
+                            "summary": [],
+                            "encrypted_content": null
+                        }
+                    }
+                },
+                {
+                    "event": "response.output_item.done",
+                    "data": {
+                        "type": "response.output_item.done",
+                        "output_index": 0,
+                        "item": {
+                            "type": "reasoning",
+                            "id": "rs_02",
+                            "summary": [],
+                            "encrypted_content": "gAAAAABo-conformance-02"
+                        }
+                    }
+                },
+                {
+                    "event": "response.output_item.added",
+                    "data": {
+                        "type": "response.output_item.added",
+                        "output_index": 1,
+                        "item": {
+                            "type": "message",
+                            "id": "msg_01",
+                            "status": "in_progress",
+                            "role": "assistant",
+                            "content": []
+                        }
+                    }
+                },
+                {
+                    "event": "response.output_text.delta",
+                    "data": {
+                        "type": "response.output_text.delta",
+                        "item_id": "msg_01",
+                        "output_index": 1,
+                        "content_index": 0,
+                        "delta": "Four posts wait for review."
+                    }
+                },
+                {
+                    "event": "response.completed",
+                    "data": {
+                        "type": "response.completed",
+                        "sequence_number": 99,
+                        "response": {
+                            "id": "resp_01",
+                            "object": "response",
+                            "model": "gpt-6.2-sol",
+                            "status": "completed",
+                            "output": [],
+                            "usage": {
+                                "input_tokens": 1200,
+                                "input_tokens_details": {
+                                    "cached_tokens": 1000
+                                },
+                                "output_tokens": 12,
+                                "output_tokens_details": {
+                                    "reasoning_tokens": 8
+                                },
+                                "total_tokens": 1212
+                            }
+                        }
+                    }
+                }
+            ]
+        }
+    ],
+    "events": [
+        {
+            "type": "text_delta",
+            "delta": "Four posts wait for review."
+        },
+        {
+            "type": "usage",
+            "input_tokens": 1200,
+            "output_tokens": 12,
+            "cache_read_input_tokens": 1000,
+            "reasoning_tokens": 8
+        },
+        {
+            "type": "finish",
+            "text": "Four posts wait for review.",
+            "tool_calls": [],
+            "finish_reason": "stop",
+            "usage": {
+                "input_tokens": 1200,
+                "output_tokens": 12,
+                "cache_read_input_tokens": 1000,
+                "reasoning_tokens": 8
+            },
+            "replay_blocks": [
+                {
+                    "type": "reasoning",
+                    "id": "rs_02",
+                    "summary": [],
+                    "encrypted_content": "gAAAAABo-conformance-02"
+                }
+            ]
+        }
+    ]
+}

@@ -143,7 +143,9 @@ impl<U: PanelUser> McpServer<U> {
             Reply::Queued { batch, label, .. } if round.has_tasks() => {
                 tasks::started(&self.panel, &self.caller, batch, &label)?.into()
             }
-            Reply::Answer(answer) | Reply::Queued { answer, .. } => answered(&answer).into(),
+            Reply::Answer(answer) | Reply::Queued { answer, .. } | Reply::Ran { answer, .. } => {
+                answered(&answer).into()
+            }
             Reply::Proposal(proposal) => confirmation.ask(proposal)?.into(),
         })
     }

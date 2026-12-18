@@ -1,9 +1,8 @@
-import DOMPurify from 'dompurify';
-import { marked } from 'marked';
+import { renderAnswer, renderMarkdown } from '@halogenhq/core/markdown';
 import { useMemo, type ReactNode } from 'react';
+import { usePanel } from '@/lib/panel-context';
 
-// A field's value comes from the database as it was written, so DOMPurify sanitizes a rich editor's HTML as well as the
-// HTML that marked renders. A chunk of its own.
+// A chunk of its own, with core's Markdown.
 export function RichText({
     source,
     markdown,
@@ -13,9 +12,13 @@ export function RichText({
     markdown: boolean;
     children: (html: string) => ReactNode;
 }) {
-    const html = useMemo(
-        () => DOMPurify.sanitize(markdown ? marked.parse(source, { async: false, gfm: true }) : source),
-        [source, markdown],
-    );
+    const html = useMemo(() => renderMarkdown(source, { markdown }), [source, markdown]);
     return children(html);
+}
+
+// What the assistant wrote, drawn as its answers are: no image, no HTML and no link out of the panel.
+export function AnswerText({ source }: { source: string }) {
+    const { path } = usePanel();
+    const html = useMemo(() => renderAnswer(source, path), [source, path]);
+    return <div className="rich-content" dangerouslySetInnerHTML={{ __html: html }} />;
 }

@@ -1,5 +1,5 @@
 use std::any::{Any, TypeId};
-use std::sync::{Arc, PoisonError, RwLock};
+use std::sync::{Arc, LazyLock, PoisonError, RwLock};
 
 use super::AnyPanel;
 use crate::PanelUser;
@@ -8,6 +8,7 @@ use crate::console::{PanelDoctor, PanelFiles, PanelSsr};
 #[cfg(feature = "dev-mcp")]
 use crate::dev_mcp::DevelopmentPanel;
 use crate::discussions::notifications::PanelDiscussions;
+use crate::i18n::{self, Translator};
 use crate::panel_id::PanelKey;
 use crate::plugin::InstalledPlugin;
 
@@ -33,6 +34,7 @@ struct Mounted {
     domain: Option<String>,
     path: String,
     panel: Arc<dyn Any + Send + Sync>,
+    translator: Arc<Translator>,
     plugins: Vec<InstalledPlugin>,
     notifications: Option<(TypeId, &'static str)>,
     files: PanelFiles,
@@ -99,6 +101,7 @@ impl Panels {
                 let panel = Arc::clone(&panel);
                 Arc::new(move || panel.server_rendering())
             },
+            translator: Arc::clone(&panel.localization.translator),
             plugins: panel.installed_plugins.clone(),
             notifications,
             #[cfg(feature = "dev-mcp")]
@@ -175,6 +178,19 @@ impl Panels {
             .find(|panel| name.is_none_or(|name| panel.key.name == name))
             .and_then(|panel| Arc::clone(&panel.panel).downcast().ok())
     }
+}
+
+// The message of `key` in the catalogs of the request's panel, whatever its users' type, or in Halogen's own outside one.
+pub(crate) async fn message(key: &'static str) -> laravel::Result<String> {
+    static HALOGEN: LazyLock<Translator> = LazyLock::new(Translator::default);
+    let panels = laravel::resolve::<Panels>().await?;
+    let name = current_id();
+    let mounted = panels.0.read().unwrap_or_else(PoisonError::into_inner);
+    let translator = mounted
+        .iter()
+        .find(|panel| name.as_deref() == Some(panel.key.name))
+        .map_or(&*HALOGEN, |panel| &*panel.translator);
+    Ok(translator.message(&i18n::locale(), key).to_owned())
 }
 
 /// The panel of the users `U` that the request reached, or that the request which dispatched the job
