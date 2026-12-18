@@ -166,9 +166,9 @@ pub enum Records {
     #[key("subscribers.statuses.bounced")]
     SubscriberBounced,
     #[key("issues.statuses.draft")]
-    IssueDraft,
+    IssueStatusDraft,
     #[key("issues.statuses.scheduled")]
-    IssueScheduled,
+    IssueStatusScheduled,
     #[key("issues.statuses.sent")]
-    IssueSent,
+    IssueStatusSent,
 }
