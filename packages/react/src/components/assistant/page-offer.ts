@@ -1,5 +1,4 @@
 import {
-    offerContext,
     recordKey,
     recordTitle,
     type RecordKey,
@@ -7,6 +6,7 @@ import {
     type ResourceRecord,
     type SavedScreen,
 } from '@halogenhq/core';
+import { offerContext } from '@halogenhq/core/assistant-context';
 import { usePage } from '@inertiajs/react';
 import { useEffect } from 'react';
 

@@ -80,7 +80,8 @@ Never edit `contract.gen.ts`. A definition's `title` names its type, and `testin
 | `./action-run` | The actions of a page: their modal and their runs |
 | `./action-link` | An action's modal that a page's address asks for, as `?action=publish&record=12`, which the page opens once as it shows and then drops from the address. A tool's answer links there for a run that only the page's form can finish |
 | `./assistant` | The assistant's conversation: its requests, its stream and its session |
-| `./screens` | Saving, changing and deleting a screen, and the data of each of its parts |
+| `./assistant-context` | What a page offers to share with a message, which the shell's button, a form and a list's selection offer and the composer reads, out of the shell's entry |
+| `./screens` | The data of each part of a screen. Its writes are the panel's visits |
 | `./markdown` | Markdown made safe: a field's or an entry's (`renderMarkdown`), and what the model wrote (`renderAnswer`) |
 | `./side-panel` | The handle that sizes the side panel |
 | `./chart`, `./formatted-value`, `./heading`, `./record-modal`, `./tenant-menu`, `./discussions`, `./database-notifications`, `./multi-factor-authentication` | Other parts that load on their own |

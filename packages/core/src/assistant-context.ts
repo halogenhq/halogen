@@ -1,3 +1,5 @@
+// `@halogenhq/core/assistant-context`: what a page offers to share with a message, which the pages make as they show,
+// apart from the shell's entry, and the assistant's composer reads.
 import type { FormField } from './components';
 import type { EditSuggestions, RecordKey, SharedContext } from './contract.gen';
 import type { FormValues } from './form-values';

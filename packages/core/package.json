@@ -68,6 +68,11 @@
             "types": "./dist/assistant.d.ts",
             "import": "./dist/assistant.js"
         },
+        "./assistant-context": {
+            "@halogenhq/source": "./src/assistant-context.ts",
+            "types": "./dist/assistant-context.d.ts",
+            "import": "./dist/assistant-context.js"
+        },
         "./chart": {
             "@halogenhq/source": "./src/chart.ts",
             "types": "./dist/chart.d.ts",

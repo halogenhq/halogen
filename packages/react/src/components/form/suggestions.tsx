@@ -2,14 +2,13 @@ import {
     colorClass,
     isBuiltin,
     isPresented,
-    offerContext,
     recordKey,
-    sharedFormValues,
     type FormField,
     type FormStore,
     type Resource,
     type ResourceRecord,
 } from '@halogenhq/core';
+import { offerContext, sharedFormValues } from '@halogenhq/core/assistant-context';
 import { useEffect } from 'react';
 import { controlSurface } from '@/components/fields/control-state';
 import { valueChunk } from '@/components/form/form-chunks';

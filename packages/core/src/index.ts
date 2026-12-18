@@ -30,16 +30,6 @@ export {
 export type { FieldProps, BreadcrumbItem, LayoutProps, WithOnceProps } from './types';
 export { VERSION, LUCIDE_VERSION } from './version';
 export { RECORDS_CHANGED, COLLABORATION_UPDATED } from './broadcast-events';
-export {
-    type ContextOffer,
-    contextOfferId,
-    contextOffers,
-    isShared,
-    offerContext,
-    shareContext,
-    sharedFormValues,
-    subscribeToContextOffers,
-} from './assistant-context';
 export { formatNumber, formatDate, formatKilobytes, limitWords, splitList } from './format';
 export { loadCatalog, registerCatalog } from './catalog';
 export { type MessageKey, type Translator, translator, directionOf, localeName } from './i18n';
