@@ -12,17 +12,19 @@ prerequisites:
 filament: IconEntry
 ---
 
-`IconEntry` displays a value as an icon with an accessible label.
+`entries.NewIconEntry` shows a record's value as an icon, with a label that assistive technology reads.
 
 ## Usage
 
-Show a status or a yes-or-no fact as an icon, and keep its meaning for readers who can't see the icon:
+Show a product's status and whether the home page features it as icons. The statuses supply each icon, color and label, and the featured flag shows a check or a cross, with words of the storefront's own.
 
 ::include[../../../go/examples/shop/docs/infolists/icon-entry/admin/products.go#infolists/icon-entry/1]{meta='title="admin/products.go"'}
 
 `table.ValueIcon`, `table.ValueColor` and `table.ValueLabel` pair a value with its icon, color and words. Shop builds the pairs from each status's `Icon`, `Color` and `Label` methods. `Resource.Infolist` takes the function, as [Add a View page](../resources/view-page.md) shows.
 
-**Binds to:** a value that maps to icons, and a list of values such as a `db.JSON[[]T]`. The boolean setters need a `bool` field.
+A `schema.Icon` is a Lucide icon, such as `schema.IconStar`, or a custom one that an [icon set](../panels/icons.md#icon-sets) draws, named with `schema.CustomIcon`. The page's response carries the drawing of each icon that the entry names.
+
+**Binds to:** a field of one value, or a list of values such as a `db.JSON[[]T]`. The boolean setters need a `bool` or `*bool` field.
 
 **Checked at boot:** `Boolean`, and the setters that make the entry boolean, on a field that isn't a `bool`.
 
@@ -41,25 +43,27 @@ laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel'
 
 | Option | Method | Takes | Does |
 |---|---|---|---|
-| [Boolean display](#boolean) | `Boolean` | None | Uses check and cross icons. |
+| [Boolean display](#boolean) | `Boolean` | Nothing | Shows a check or a cross. |
 | [True icon](#true_icon) | `TrueIcon` | `schema.Icon` | Replaces the check. |
 | [False icon](#false_icon) | `FalseIcon` | `schema.Icon` | Replaces the cross. |
-| [True color](#true_color) | `TrueColor` | `schema.Color` | Chooses a tone for true. |
-| [False color](#false_color) | `FalseColor` | `schema.Color` | Chooses a tone for false. |
-| [Value icons](#icons) | `Icons` | `schema.ValueIcon` pairs | Maps values to icons. |
-| [Value colors](#colors) | `Colors` | `schema.ValueColor` pairs | Maps values to colors. |
-| [Value labels](#labels) | `Labels` | `i18n.ValueLabel` pairs | Names the icons. |
-| [Icon without visible text](#icon_only) | `IconOnly` | None | Moves labels into tooltips. |
+| [True color](#true_color) | `TrueColor` | `schema.Color` | Replaces the color of true. |
+| [False color](#false_color) | `FalseColor` | `schema.Color` | Replaces the color of false. |
+| [Value icons](#icons) | `Icons` | `...schema.ValueIcon` | Maps values to icons. |
+| [Value colors](#colors) | `Colors` | `...schema.ValueColor` | Maps values to colors. |
+| [Value labels](#labels) | `Labels` | `...i18n.ValueLabel` | Names the icons. |
+| [Icon without visible text](#icon_only) | `IconOnly` | Nothing | Shows the labels on hover and focus. |
 | [Size](#size) | `Size` | `schema.IconSize` | Sets the icon's size. |
-| [Wrapping](#wrap) | `Wrap` | None | Wraps a list of icons. |
+| [Wrapping](#wrap) | `Wrap` | Nothing | Lets a list of icons run onto more lines. |
 
 [Entry basics](entry-basics.md) covers the label, the placeholder and the placement that every entry shares.
 
 ## Booleans
 
+`Boolean` and each true or false setter make the entry boolean. A value that isn't `true` or `false`, such as a `nil` `*bool`, shows the entry's placeholder.
+
 ### Boolean display [#boolean]
 
-`Boolean` shows true as a check in the success color and false as a gray cross. Their accessible names, **Yes** and **No**, keep the meaning without relying on color:
+`Boolean` shows `true` as a check in the success color and `false` as a gray cross. Their labels, **Yes** and **No**, show beside the icons and keep the meaning without relying on color.
 
 ::include[../../../go/examples/shop/docs/infolists/icon-entry/admin/products.go#infolists/icon-entry/4]{meta='title="admin/products.go"'}
 
@@ -67,7 +71,7 @@ laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel'
 
 ### True icon [#true_icon]
 
-`TrueIcon` replaces the check of true, and makes the entry boolean:
+`TrueIcon` replaces the check. A featured product shows a star, and the same entry shows a minus for other products.
 
 ::include[../../../go/examples/shop/docs/infolists/icon-entry/admin/products.go#infolists/icon-entry/5]{meta='title="admin/products.go"'}
 
@@ -75,13 +79,13 @@ laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel'
 
 ### False icon [#false_icon]
 
-`FalseIcon` replaces the cross of false, and makes the entry boolean.
+`FalseIcon` replaces the cross, and leaves the check in place unless `TrueIcon` replaces it too.
 
 [`IconEntry.FalseIcon` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/entries#IconEntry.FalseIcon)
 
 ### True color [#true_color]
 
-`TrueColor` replaces the success color of true, and makes the entry boolean:
+`TrueColor` replaces the success color of true. `schema.ColorInfo` shows the check in blue, and false keeps its gray.
 
 ::include[../../../go/examples/shop/docs/infolists/icon-entry/admin/products.go#infolists/icon-entry/6]{meta='title="admin/products.go"'}
 
@@ -89,7 +93,7 @@ laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel'
 
 ### False color [#false_color]
 
-`FalseColor` sets the color of false, gray by default, and makes the entry boolean. In a customer's addresses, every address but the primary one shows a gray cross:
+`FalseColor` sets the color of false, gray by default. In a customer's infolist, a repeatable entry lists the stored addresses with a text entry and an icon entry each, and every address but the primary one shows a gray cross.
 
 ::include[../../../go/examples/shop/docs/infolists/icon-entry/admin/customers.go#infolists/icon-entry/7]{meta='title="admin/customers.go"'}
 
@@ -97,9 +101,11 @@ laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel'
 
 ## Icons for values
 
+`table.ValueIcon`, `table.ValueColor` and `table.ValueLabel` take the field's own value, such as a `models.OrderStatus`, and a later pair for a value replaces the earlier one.
+
 ### Value icons [#icons]
 
-`Icons` maps values to icons. Set `Labels` beside it, so readers can tell what each icon stands for. A value without an icon shows none.
+`Icons` maps values to icons. Set `Labels` beside it, so readers can tell what each icon stands for. A value without an icon shows the entry's placeholder. On an order's infolist, each status supplies its icon, color and label, as the product's do.
 
 ::include[../../../go/examples/shop/docs/infolists/icon-entry/admin/orders.go#infolists/icon-entry/8]{meta='title="admin/orders.go"'}
 
@@ -107,13 +113,13 @@ laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel'
 
 ### Value colors [#colors]
 
-`Colors` maps values to colors, each pair from `table.ValueColor`. The value is the field's own, such as a `models.OrderStatus`.
+`Colors` maps values to colors, each pair from `table.ValueColor`. A status's `Color` method gives the same tone in the list and on the View page. An icon without a color takes the text's.
 
 [`IconEntry.Colors` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/entries#IconEntry.Colors)
 
 ### Value labels [#labels]
 
-`Labels` maps values to the words that name them, each pair from `table.ValueLabel` with words or an `i18n.Label`, which each request reads in its own language. A value without words shows its own.
+`Labels` maps values to the words that name them, each pair from `table.ValueLabel`, with words or an `i18n.Label`, which each request reads in its own language. A value without words shows none, and its own value names the icon to assistive technology.
 
 [`IconEntry.Labels` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/entries#IconEntry.Labels)
 
@@ -121,7 +127,7 @@ laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel'
 
 ### Icon without visible text [#icon_only]
 
-`IconOnly` hides the words beside an icon. They show on hover and focus, and still name the icon to assistive technology:
+`IconOnly` hides the words beside each icon. They show on hover and keyboard focus, and still name the icon to assistive technology. This compact product summary shows the featured check alone.
 
 ::include[../../../go/examples/shop/docs/infolists/icon-entry/admin/products.go#infolists/icon-entry/9]{meta='title="admin/products.go"'}
 
@@ -129,7 +135,7 @@ laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel'
 
 ### Size
 
-`Size` takes a `schema.IconSize`, from `schema.IconSizeXS` to `schema.IconSize2XL`. The renderer draws icons at 20 pixels by default, and the value's words stay available:
+`Size` takes a `schema.IconSize`, from `schema.IconSizeXS` to `schema.IconSize2XL`. The default is `schema.IconSizeLG`, and the featured flag here is `schema.IconSizeMD`.
 
 ::include[../../../go/examples/shop/docs/infolists/icon-entry/admin/products.go#infolists/icon-entry/10]{meta='title="admin/products.go"'}
 
@@ -137,7 +143,7 @@ laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel'
 
 ### Wrapping [#wrap]
 
-`Wrap` lets a list of icons continue on more lines where the entry is narrow:
+A list shows an icon for each of its items, in one line. `Wrap` lets them run onto more lines where the entry is narrow, as a customer's contact channels may. Each item takes the icon, color and words that its own value maps to.
 
 ::include[../../../go/examples/shop/docs/infolists/icon-entry/admin/customers.go#infolists/icon-entry/11]{meta='title="admin/customers.go"'}
 
