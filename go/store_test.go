@@ -554,7 +554,7 @@ func TestARecordPageOpensToItsAbilityAndKeepsToItsRecordsVersion(t *testing.T) {
 		VisibleFor(func(*clipping) auth.Ability[staffer] {
 			return func(_ context.Context, s *staffer) error { return auth.Allow(s.ID == 1) }
 		}).
-		HeadingFunc(func(_ *staffer, c *clipping, data *clippingNote) string {
+		HeadingFunc(func(_ context.Context, _ *staffer, c *clipping, data *clippingNote) string {
 			return "Note on " + c.Name + ": " + data.Note
 		})
 	renderer := halogentest.NewFixtureRenderer()

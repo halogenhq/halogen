@@ -120,9 +120,11 @@ func greetingsClient(t *testing.T, waves *int) func(who staffer) *webtest.Client
 				return nil
 			}
 		}).
-		HeadingFunc(func(u *staffer, _ *greeting) string { return fmt.Sprintf("Greetings of user %d", u.ID) }).
-		SubheadingFunc(func(*staffer, *greeting) string { return "Since the start of the month" }).
-		SubmitLabelFunc(func(*staffer, *greeting) string { return "Greet" }).
+		HeadingFunc(func(_ context.Context, u *staffer, _ *greeting) string {
+			return fmt.Sprintf("Greetings of user %d", u.ID)
+		}).
+		SubheadingFunc(func(context.Context, *staffer, *greeting) string { return "Since the start of the month" }).
+		SubmitLabelFunc(func(context.Context, *staffer, *greeting) string { return "Greet" }).
 		HeaderActions(action.NewPageAction(wave{waves})).
 		HeaderWidgets(widgets.New(sent{})).
 		FooterWidgets(widgets.New(received{}))

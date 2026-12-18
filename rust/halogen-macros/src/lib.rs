@@ -89,7 +89,8 @@ pub fn has_icon(item: TokenStream) -> TokenStream {
 }
 
 /// Describes the variants of a unit-only enum: `#[derive(halogen::HasDescription)]` implements
-/// `halogen::HasDescription` with the variant's `#[description("..")]`, if it has one. With
+/// `halogen::HasDescription` with the variant's `#[description(..)]`, words or a catalog's key, if
+/// it has one. With
 /// `HasOptions`, `Visibility::descriptions()` lists them for a radio's `descriptions(..)`.
 #[proc_macro_derive(HasDescription, attributes(description))]
 pub fn has_description(item: TokenStream) -> TokenStream {

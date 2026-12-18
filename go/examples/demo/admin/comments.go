@@ -185,7 +185,7 @@ type Approve struct{ moderate }
 // offers to undo an approval.
 func (Approve) Definition(d *action.Definition[models.Comment, struct{}]) *action.Definition[models.Comment, struct{}] {
 	return decision(d, models.CommentStatusApproved).Icon(schema.IconCheck).Color(schema.ColorSuccess).IconButton().Tooltip(newsroom.Words.Label("comments.approve_tooltip")).
-		ModalHeadingFunc(func(c *models.Comment) i18n.Label {
+		ModalHeadingFunc(func(_ context.Context, c *models.Comment) i18n.Label {
 			return newsroom.Words.LabelWith("comments.approve_heading", map[string]string{"author": c.AuthorName})
 		}).
 		Content(func(c *models.Comment) *entries.Infolist {

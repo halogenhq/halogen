@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json/jsontext"
 	"fmt"
+	"maps"
 	"reflect"
 	"strings"
 	"time"
@@ -428,6 +429,9 @@ type FormAction struct {
 	// Section is the built-in that the action is in a section's footer, the
 	// one that saves the section alone.
 	Section schema.SectionAction
+	// Words, when set, words the texts of the action's schema that a catalog
+	// gives, in the locale of ctx.
+	Words func(ctx context.Context, action *schema.Action)
 }
 
 // IsServer reports whether the action runs on the server, rather than in
@@ -529,6 +533,32 @@ func (a *Action) Text(ctx context.Context, key, words string) string {
 	}
 
 	return words
+}
+
+// Wording returns what words the texts of the action's schema that a
+// catalog gives, in the locale of ctx: its label, tooltip and modal's. It is
+// nil when no catalog gives any.
+func (a *Action) Wording() func(ctx context.Context, action *schema.Action) {
+	label, texts := a.LabelFunc, maps.Clone(a.Texts)
+	if label == nil && len(texts) == 0 {
+		return nil
+	}
+
+	return func(ctx context.Context, action *schema.Action) {
+		if label != nil {
+			action.Label = label(ctx)
+		}
+		for key, field := range map[string]**string{
+			"tooltip":                &action.Tooltip,
+			"modalHeading":           &action.ModalHeading,
+			"modalDescription":       &action.ModalDescription,
+			"modalSubmitActionLabel": &action.ModalSubmitActionLabel,
+		} {
+			if text, ok := texts[key]; ok {
+				*field = new(text(ctx))
+			}
+		}
+	}
 }
 
 // SetText makes the action read its words of key from label in each

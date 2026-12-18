@@ -904,7 +904,6 @@ impl halogen::ResourceHooks for PostResource {
             .add_import()
             .add_resource_url(
                 ResourceUrlAction::new("Tags")
-                    .icon(Icon::Tags)
                     .url_with(|_user: &User| ListUrl::<TagResource>::new().url())
                     .visible_for(ability!(PostTagPolicy::view_any)),
             )

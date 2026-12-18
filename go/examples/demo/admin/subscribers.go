@@ -202,7 +202,7 @@ func Subscribers() *Resource[models.Subscriber] {
 		// not how to write to them.
 		Export(func(s *models.Subscriber) *export.Exporter {
 			return export.New(
-				export.NewColumn(&s.Email).StateOptionsFunc(func(s *models.Subscriber, options SubscriberExportOptions) any {
+				export.NewColumn(&s.Email).StateOptionsFunc(func(_ context.Context, s *models.Subscriber, options SubscriberExportOptions) any {
 					if options.MaskAddresses {
 						return masked(s.Email)
 					}

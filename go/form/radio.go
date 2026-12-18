@@ -1,6 +1,7 @@
 package form
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"maps"
@@ -20,7 +21,7 @@ type Radio struct {
 	field[*Radio]
 	choices
 
-	descriptions map[string]string
+	descriptions descriptions
 	inline       bool
 }
 
@@ -64,11 +65,15 @@ func (r *Radio) Boolean() *Radio {
 }
 
 // Descriptions shows a line under the labels of the options of their
-// values.
-func (r *Radio) Descriptions(descriptions map[string]string) *Radio {
-	r.descriptions = descriptions
+// values: words, or a catalog's label, which reads in the request's locale.
+func (r *Radio) Descriptions[T i18n.Words](given map[string]T) *Radio {
+	r.descriptions = descriptionsOf(given)
 
 	return r
+}
+
+func (r *Radio) requestOwnProps() func(ctx context.Context) (map[string]any, error) {
+	return r.descriptions.requestOwnProps()
 }
 
 // Inline lays the options out in a row rather than stacked.
@@ -133,7 +138,7 @@ func (r *Radio) bind(probe *bind.Probe) (schema.Component, []bind.Input, error) 
 	if !r.boolean && !r.fixed {
 		problems = append(problems, fmt.Errorf("the %s radio names no source of options: call Options, EnumOptions or Boolean", column.Column))
 	}
-	problems = append(problems, r.check(column.Column, column.Type, map[string]map[string]bool{"description": keysOf(r.descriptions)})...)
+	problems = append(problems, r.check(column.Column, column.Type, map[string]map[string]bool{"description": keysOf(r.descriptions.words)})...)
 	own := []validation.Rule{r.rule()}
 	if r.boolean {
 		own = []validation.Rule{sentBoolean}
@@ -148,7 +153,7 @@ func (r *Radio) bind(probe *bind.Probe) (schema.Component, []bind.Input, error) 
 	radio := &schema.Radio{
 		FieldBase:       resolved.base,
 		Columns:         r.columns,
-		Descriptions:    r.descriptions,
+		Descriptions:    r.descriptions.words,
 		DisabledOptions: r.disabledValues(),
 		GridDirection:   r.gridDirection,
 		Options:         r.options,

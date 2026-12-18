@@ -225,6 +225,7 @@ func (a *FormAction[M, U]) BindFormAction(probe *bind.Probe) (bind.FormAction, e
 		User:      reflect.TypeFor[U](),
 		RateLimit: bound.RateLimit,
 		Denied:    bound.Denied,
+		Words:     bound.Wording(),
 		Authorize: bound.Authorize,
 		Check:     bound.Check,
 		Handle: func(ctx context.Context, operation schema.Operation, values map[string]jsontext.Value) (schema.FormStatePatch, *bind.Result, error) {

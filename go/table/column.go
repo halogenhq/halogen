@@ -182,10 +182,10 @@ func (c *column[C]) Alignment(alignment schema.Alignment) C {
 
 type cells struct {
 	model       reflect.Type
-	tooltip     func(record any) string
+	tooltip     func(ctx context.Context, record any) string
 	color       func(record any) schema.Color
 	icon        func(record any) schema.Icon
-	description func(record any) string
+	description func(ctx context.Context, record any) string
 	url         func(record any) string
 	problems    []error
 }
@@ -197,7 +197,7 @@ func (c *cells) over(m reflect.Type, setter string) {
 	c.model = m
 }
 
-func (c *cells) state(probe *bind.Probe, column string) (func(record any) *schema.CellState, error) {
+func (c *cells) state(probe *bind.Probe, column string) (func(ctx context.Context, record any) *schema.CellState, error) {
 	if c.model == nil {
 		return nil, nil
 	}
@@ -208,10 +208,10 @@ func (c *cells) state(probe *bind.Probe, column string) (func(record any) *schem
 		return nil, fmt.Errorf("the %s column: %w", column, err)
 	}
 
-	return func(record any) *schema.CellState {
+	return func(ctx context.Context, record any) *schema.CellState {
 		state := schema.CellState{}
 		if c.tooltip != nil {
-			if tooltip := c.tooltip(record); tooltip != "" {
+			if tooltip := c.tooltip(ctx, record); tooltip != "" {
 				state.Tooltip = &tooltip
 			}
 		}
@@ -222,7 +222,7 @@ func (c *cells) state(probe *bind.Probe, column string) (func(record any) *schem
 			state.Icon = c.icon(record)
 		}
 		if c.description != nil {
-			if description := c.description(record); description != "" {
+			if description := c.description(ctx, record); description != "" {
 				state.Description = &description
 			}
 		}
@@ -569,7 +569,7 @@ type bound struct {
 	// What the column makes of a record's text before the page receives it.
 	render func(text string) string
 	// Gives each record's cell its state.
-	cell func(record any) *schema.CellState
+	cell func(ctx context.Context, record any) *schema.CellState
 	// Whether a function gives the cells an icon.
 	cellIcon bool
 	// What links each record's cell to its related record.

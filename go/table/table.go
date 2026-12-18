@@ -827,6 +827,9 @@ func (t *Table) BindTable(probe *bind.Probe, title string) (bind.Table, error) {
 	adjust(&table, bind.TableAdjustment{Part: bind.TableSelf, Texts: t.texts.messages()})
 	problems = append(problems, t.clientSideProblems(&table, maxSelectable, names)...)
 	t.present(&table.Schema, names)
+	for i, group := range t.columnGroups {
+		adjust(&table, bind.TableAdjustment{Part: bind.TableColumnGroup, Index: i, Label: bind.MessageOf(group.labelKey)})
+	}
 	for _, column := range columns {
 		label, own, props := column.label, column.texts.messages(), column.hostProps
 		options, labels := column.options.Messages(), column.labels.Messages()

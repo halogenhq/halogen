@@ -225,6 +225,8 @@ jobs:
           path: skeleton
           persist-credentials: false
       - run: cp ../rust/rust-toolchain.toml .
+      # Laravel's 0.x through the file that the skeleton's .cargo/config.toml includes, until 0.5 is tagged (D75).
+      - run: cp ../.github/laravel-rust-0.x.toml .cargo/config.local.toml
       # The command provider, in the builder that `configure()` returns.
       - run: |
           sed -i 's/^    Application::configure()$/&\n        .with_providers(|providers| {\n            providers.add(halogen::HalogenServiceProvider::<halogen_react::React>::new());\n        })/' src/app.rs
@@ -393,8 +395,11 @@ jobs:
       - run: >-
           cargo hack check --rust-version --workspace-behavior=cargo --all-targets --locked
           -p halogen-schema -p halogen-macros -p halogen -p halogen-react
+      # A package drops the workspace's patch, so Laravel's 0.x comes through the configuration until 0.5 is tagged (D75).
       - if: ${{ !cancelled() }}
-        run: cargo package -p halogen-schema -p halogen-macros -p halogen -p halogen-react --locked --features laravel-rust/database-postgres
+        run: >-
+          cargo package -p halogen-schema -p halogen-macros -p halogen -p halogen-react --locked
+          --features laravel-rust/database-postgres --config ../.github/laravel-rust-0.x.toml
 
   # The repositories that each edition's `make:halogen-plugin` writes from its Shop's console, outside both, on this
   # commit's Halogen: what `halogenhq/plugin-template` holds together for the name Example. Beside its own directory,
@@ -491,6 +496,8 @@ jobs:
           npm install --save-dev "$RUNNER_TEMP"/halogenhq-*.tgz @inertiajs/core vitest @testing-library/dom axe-core jsdom
           npm test
       - run: cp rust/rust-toolchain.toml plugin-rust/rust/
+      # Laravel's 0.x, until 0.5 is tagged (D75).
+      - run: mkdir plugin-rust/rust/.cargo && cp .github/laravel-rust-0.x.toml plugin-rust/rust/.cargo/config.toml
       - run: cargo add --dev halogen-react --path "$GITHUB_WORKSPACE/rust/halogen-react" --config "$PATCH"
         working-directory: plugin-rust/rust
       - run: cargo fmt --all --check

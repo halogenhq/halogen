@@ -57,7 +57,7 @@ laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel'
 | [Choices used by siblings](#distinct_sibling_options) | `DistinctSiblingOptions` | Nothing | Refuses a choice that another item holds. |
 | [Search input](#searchable) | `Searchable` | Nothing | Filters the choices by label. |
 | [Search delay](#search_debounce) | `SearchDebounce` | `time.Duration` | Waits for a pause before the server searches. |
-| [Option descriptions](#descriptions) | `Descriptions` | `map[string]string`, by value | Puts text under some options. |
+| [Option descriptions](#descriptions) | `Descriptions` | A map of words or catalog labels, by value | Puts text under some options. |
 | [Option icons](#icons) | `Icons` | `map[string]schema.Icon`, by value | Puts an icon before some options. |
 | [Unavailable choices](#disabled_options_with) | `DisabledOptionsFunc`, `DisabledOptions` | `func(value string) bool`, or values | Shows some options and refuses them. |
 | [Initial loading text](#loading_message) | `LoadingMessage` | Words or an `i18n.Label` | Shows while the first options load. |

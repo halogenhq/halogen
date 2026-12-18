@@ -2,6 +2,7 @@ package table
 
 import (
 	"cmp"
+	"context"
 	"errors"
 	"fmt"
 	"net/netip"
@@ -49,7 +50,7 @@ func (e *editable[C]) WithoutOptimistic() C {
 	return e.self
 }
 
-func (e *editable[C]) bindEditable(probe *bind.Probe, column string, editable bind.Editable) (bind.Editable, func(record any) *schema.CellState, *bool, error) {
+func (e *editable[C]) bindEditable(probe *bind.Probe, column string, editable bind.Editable) (bind.Editable, func(ctx context.Context, record any) *schema.CellState, *bool, error) {
 	var optimistic *bool
 	if e.withoutOptimistic {
 		optimistic = new(true)
@@ -62,7 +63,7 @@ func (e *editable[C]) bindEditable(probe *bind.Probe, column string, editable bi
 	}
 	disabled := e.disabled
 	editable.Disabled = disabled
-	cell := func(record any) *schema.CellState {
+	cell := func(_ context.Context, record any) *schema.CellState {
 		if !disabled(record) {
 			return nil
 		}

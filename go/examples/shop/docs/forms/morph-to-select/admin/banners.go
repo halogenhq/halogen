@@ -37,7 +37,7 @@ func ActiveProductsForm(b *models.Banner) *form.Form {
 				return query.WhereEq("status", models.ProductStatusActive)
 			}).
 			SearchableColumns("name", "sku").
-			OptionDescriptionFunc(func(product *models.Product) string { return product.SKU }),
+			OptionDescriptionFunc(func(_ context.Context, product *models.Product) string { return product.SKU }),
 		//#endregion forms/morph-to-select/active-products
 	))
 }

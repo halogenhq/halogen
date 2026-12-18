@@ -123,7 +123,7 @@ type Select struct {
 	optionsFunc        func(ctx context.Context, parents []string) ([]schema.SelectOption, error)
 	searchResults      func(ctx context.Context, search string) ([]schema.SelectOption, error)
 	resultLabels       func(ctx context.Context, values []string) ([]schema.SelectOption, error)
-	descriptions       map[string]string
+	descriptions       descriptions
 	icons              map[string]schema.Icon
 	decorators         []decorator
 	narrow             *narrowing
@@ -159,7 +159,7 @@ type ownForm struct {
 
 type decorator struct {
 	related  reflect.Type
-	decorate func(record any, option *schema.SelectOption)
+	decorate func(ctx context.Context, record any, option *schema.SelectOption)
 }
 
 type narrowing struct {
@@ -446,9 +446,9 @@ func NewBelongsToManySelect[R any](relation *[]R, titleColumn string) *Select {
 }
 
 // Descriptions shows a line under the labels of the fixed options of their
-// values.
-func (s *Select) Descriptions(descriptions map[string]string) *Select {
-	s.descriptions = descriptions
+// values: words, or a catalog's label, which reads in the request's locale.
+func (s *Select) Descriptions[T i18n.Words](given map[string]T) *Select {
+	s.descriptions = descriptionsOf(given)
 
 	return s
 }
@@ -463,9 +463,9 @@ func (s *Select) Icons(icons map[string]schema.Icon) *Select {
 
 // OptionDescriptionFunc shows a line under each relationship option's label,
 // which describe gives from its record, an R of the relationship.
-func (s *Select) OptionDescriptionFunc[R any](describe func(record *R) string) *Select {
-	s.decorators = append(s.decorators, decorator{related: reflect.TypeFor[R](), decorate: func(record any, option *schema.SelectOption) {
-		if text := describe(rows.As[R](record)); text != "" {
+func (s *Select) OptionDescriptionFunc[R any](describe func(ctx context.Context, record *R) string) *Select {
+	s.decorators = append(s.decorators, decorator{related: reflect.TypeFor[R](), decorate: func(ctx context.Context, record any, option *schema.SelectOption) {
+		if text := describe(ctx, rows.As[R](record)); text != "" {
 			option.Description = new(text)
 		}
 	}})
@@ -477,7 +477,7 @@ func (s *Select) OptionDescriptionFunc[R any](describe func(record *R) string) *
 // such as a person's avatar, whose URL image gives from its record, an R of
 // the relationship.
 func (s *Select) OptionImageFunc[R any](image func(record *R) string) *Select {
-	s.decorators = append(s.decorators, decorator{related: reflect.TypeFor[R](), decorate: func(record any, option *schema.SelectOption) {
+	s.decorators = append(s.decorators, decorator{related: reflect.TypeFor[R](), decorate: func(_ context.Context, record any, option *schema.SelectOption) {
 		if url := image(rows.As[R](record)); url != "" {
 			option.Image = new(url)
 		}
@@ -516,9 +516,9 @@ func (s *Select) SearchableColumns(columns ...string) *Select {
 // OptionLabelFunc labels each relationship option with what label gives from
 // its record, an R of the relationship, in place of its title, such as a
 // person's name and email.
-func (s *Select) OptionLabelFunc[R any](label func(record *R) string) *Select {
-	s.optionLabel = &decorator{related: reflect.TypeFor[R](), decorate: func(record any, option *schema.SelectOption) {
-		option.Label = label(rows.As[R](record))
+func (s *Select) OptionLabelFunc[R any](label func(ctx context.Context, record *R) string) *Select {
+	s.optionLabel = &decorator{related: reflect.TypeFor[R](), decorate: func(ctx context.Context, record any, option *schema.SelectOption) {
+		option.Label = label(ctx, rows.As[R](record))
 	}}
 
 	return s
@@ -799,7 +799,7 @@ func (s *Select) bind(probe *bind.Probe) (schema.Component, []bind.Input, error)
 
 	options := slices.Clone(s.options)
 	for i, option := range options {
-		if text, ok := s.descriptions[option.Value]; ok {
+		if text, ok := s.descriptions.words[option.Value]; ok {
 			options[i].Description = new(text)
 		}
 		if icon, ok := s.icons[option.Value]; ok {
@@ -811,7 +811,7 @@ func (s *Select) bind(probe *bind.Probe) (schema.Component, []bind.Input, error)
 		fixed = append(fixed, group.Options...)
 	}
 	described := choices{options: fixed}
-	problems = append(problems, described.check(column.Column, column.Type, map[string]map[string]bool{"description": keysOf(s.descriptions), "icon": keysOf(s.icons)})...)
+	problems = append(problems, described.check(column.Column, column.Type, map[string]map[string]bool{"description": keysOf(s.descriptions.words), "icon": keysOf(s.icons)})...)
 	disabled := slices.Clone(s.disabledOptions)
 	if s.disabledFunc != nil {
 		for _, option := range fixed {
@@ -1002,9 +1002,9 @@ func (s *Select) choices(probe *bind.Probe, related rows.Model, titleColumn stri
 		if err := label.check(related); err != nil {
 			return bind.Choices{}, err
 		}
-		choices.Label = func(record any) string {
+		choices.Label = func(ctx context.Context, record any) string {
 			option := schema.SelectOption{}
-			label.decorate(record, &option)
+			label.decorate(ctx, record, &option)
 			return option.Label
 		}
 	}
@@ -1036,6 +1036,10 @@ func (s *Select) DistinctSiblingOptions() *Select {
 
 func (s *Select) optionLabels() messages.Labels {
 	return s.optionKeys
+}
+
+func (s *Select) optionDescriptions() messages.Labels {
+	return s.descriptions.keys
 }
 
 // The groups' headings and options in a request's locale, where a catalog

@@ -1,5 +1,6 @@
 use super::{Frame, LayoutChild, LayoutSpec, layout};
 use crate::form::IntoComponents;
+use crate::i18n::Label;
 use crate::schema::{self, ColumnSpan, Responsive, Visibility};
 
 /// Fields fused into one control under one label, such as a postal code and a city: they sit side
@@ -17,7 +18,7 @@ pub struct FusedGroup<C: LayoutChild + ?Sized> {
 }
 
 struct FusedGroupFrame {
-    label: String,
+    label: Label,
     columns: Responsive<u8>,
     column_span: Responsive<ColumnSpan>,
     column_start: Responsive<u8>,
@@ -36,7 +37,7 @@ impl<C: LayoutChild + ?Sized> std::fmt::Debug for FusedGroup<C> {
 impl<C: LayoutChild + ?Sized> FusedGroup<C> {
     /// Fields fused under `label`, which share one row in a column each unless
     /// [`columns`](Self::columns) sets more columns for them.
-    pub fn new(label: impl Into<String>) -> Self {
+    pub fn new(label: impl Into<Label>) -> Self {
         Self {
             spec: LayoutSpec::new(FusedGroupFrame {
                 label: label.into(),
@@ -100,7 +101,7 @@ layout!(FusedGroup, "group");
 impl Frame for FusedGroupFrame {
     fn draw(&self, visibility: Visibility, children: Vec<schema::Component>) -> schema::Component {
         schema::FusedGroup {
-            label: self.label.clone(),
+            label: self.label.text(),
             columns: self.columns,
             column_span: self.column_span,
             column_start: self.column_start,
