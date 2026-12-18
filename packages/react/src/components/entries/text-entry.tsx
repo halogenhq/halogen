@@ -1,4 +1,5 @@
-import { colorClass, formatDate, splitList, type TextEntry } from '@halogenhq/core';
+import { colorClass, splitList, type TextEntry } from '@halogenhq/core';
+import { formatDate } from '@halogenhq/core/formatted-value';
 import { CopyIcon } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { isBlank } from '@/components/columns/placeholder';

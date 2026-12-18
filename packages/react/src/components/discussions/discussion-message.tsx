@@ -1,4 +1,5 @@
-import { formatDate, type DiscussionMessage as Message, type DiscussionUser, initials } from '@halogenhq/core';
+import { type DiscussionMessage as Message, type DiscussionUser, initials } from '@halogenhq/core';
+import { formatDate } from '@halogenhq/core/formatted-value';
 import DOMPurify from 'dompurify';
 import { useMemo, useState, type ReactNode } from 'react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';

@@ -174,7 +174,7 @@ Components, pages and elements share one namespace, and a registration throws an
 |---|---|
 | `translator`, `Translator`, `MessageKey`, `localeName` | Translate with the [page's messages](#the-pages-messages), replace values, select plurals and show a locale's own name |
 | `iconNode(name)` | Read the [drawing](icons.md#drawings) that a response brought for an icon, a Lucide name or an icon set's `custom:` one, or `undefined` |
-| [`formatNumber`, `formatDate`](#numbers-and-dates) | Write a number, an amount of money or a date as the panel's columns do |
+| [`formatNumber`](#numbers-and-dates) | Write a number or an amount of money as the panel's columns do |
 | `limitWords`, `splitList` | Limit text at a word boundary, or split it into trimmed items |
 | `initials` | Read the first letters of a name's first two words, for an avatar without a picture |
 | [`colorClass`](#color-classes), `isColor`, `chartColor` | Select classes by a color's role, check a schema's color, or color a chart's mark |
@@ -209,11 +209,11 @@ The renderer loads the module before your component renders, so `t` answers at o
 
 ### Numbers, dates, sizes and lengths of time [#numbers-and-dates]
 
-Each function takes the value and one object of options, and returns `null` for a value that it can't read. `formatNumber` and `formatDate` come from the root, and `formatValue` and `replaceValues`, which only a stat uses, from `@halogenhq/core/formatted-value`. To write as the panel's columns and stats do, pass the shared props' `panel.formattingLocale` as `locale` and `panel.timezone` as `timeZone`.
+Each function takes the value and one object of options, and returns `null` for a value that it can't read. `formatNumber` comes from the root. `formatDate`, `formatValue` and `replaceValues` come from `@halogenhq/core/formatted-value`, which loads with the parts that show a date or a stat rather than with every page. To write as the panel's columns and stats do, pass the shared props' `panel.formattingLocale` as `locale` and `panel.timezone` as `timeZone`.
 
 ```ts {title="resources/js/halogen/order-summary.ts"}
-import { formatDate, formatNumber, type Panel } from '@halogenhq/core';
-import { formatValue } from '@halogenhq/core/formatted-value';
+import { formatNumber, type Panel } from '@halogenhq/core';
+import { formatDate, formatValue } from '@halogenhq/core/formatted-value';
 
 export function orderSummary(total: string, placedAt: string, bytes: number, panel: Panel) {
     const locale = panel.formattingLocale;
@@ -232,7 +232,7 @@ export function orderSummary(total: string, placedAt: string, bytes: number, pan
 | `formatValue(value, format, options)` | The contract's `ValueFormat`, a `moment` with its `format`, `bytes` or `duration`, then `locale` and optional `timeZone` and `now` | The text: a moment as `formatDate` writes it, a count of bytes in the largest unit of 1,000 that keeps it at one or more, and a count of seconds in its largest unit and the one below it |
 | `replaceValues(text, values, options)` | A stat's `descriptionValues`, by name, and the options of `formatValue` | The text with each `:name` that `values` has written in place, and any other `:name` as it is |
 
-Without `locale` and `timeZone`, `formatDate` follows the browser. A calendar date such as `2026-03-04` and a wall time such as `2026-03-04T09:30:00` show the day and the time they name in every time zone.
+Without `locale` and `timeZone`, `formatDate` follows the browser. A calendar date such as `2026-03-04`, a wall time such as `2026-03-04T09:30:00` and a time of day such as `18:30:00` show the day and the time they name in every time zone. A time of day shows its time in every format, with its seconds from a `timeStyle` of `medium` on.
 
 ### Color classes
 

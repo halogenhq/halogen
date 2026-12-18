@@ -91,8 +91,8 @@ export type DateOptions = {
     timeStyle?: DateStyle;
 };
 
-// `value` is a timestamp, a calendar date such as `2026-03-04` or a wall time such as `2026-03-04T09:30:00`. Null when it
-// is none of them.
+// `value` is a timestamp, a calendar date such as `2026-03-04`, a wall time such as `2026-03-04T09:30:00` or a time of day
+// such as `18:30:00`. Null when it is none of them.
 export function formatDate(
     value: string,
     { format, locale, timeZone, now = Date.now(), dateStyle = 'medium', timeStyle = 'short' }: DateOptions,

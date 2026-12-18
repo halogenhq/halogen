@@ -2,6 +2,7 @@ import { formatDate } from './format';
 import { replacePlaceholders } from './i18n';
 import type { FormattedValue, ValueFormat } from './contract.gen';
 
+export { formatDate, type DateOptions, type FormattedDate } from './format';
 export type ValueOptions = { locale: string; timeZone?: string; now?: number };
 
 const byteUnits = ['byte', 'kilobyte', 'megabyte', 'gigabyte', 'terabyte', 'petabyte'] as const;
