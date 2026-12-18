@@ -77,6 +77,8 @@ export type EmbeddedTable = {
     namespace: string;
     prop: string;
     withoutPagination?: boolean;
+    // No search, filters, View or chips: the table, its sort and its pages alone, as an answer in a narrow panel shows.
+    withoutToolbar?: boolean;
     recordUrl: (record: ResourceRecord) => string;
     runnerFor: (record: ResourceRecord) => ActionRunner;
     url: string;
@@ -338,11 +340,14 @@ export function ListTable({
         return row && rowsContext.menuItems(stateOf(row), group, trigger);
     };
 
-    const narrowed = !!query.search || Object.keys(query.searchColumns).length > 0 || Object.keys(filters).length > 0;
+    // A table without its toolbar keeps the query that it came with, so its empty state offers no Reset.
+    const toolbar = !embedded?.withoutToolbar;
+    const narrowed =
+        toolbar && (!!query.search || Object.keys(query.searchColumns).length > 0 || Object.keys(filters).length > 0);
     // The filters open behind a button, unless the table lays them out beside the list, which they then are once the
     // list's region is wide enough for both, from `besideFrom`'s container size.
     const filtersLayout = resource.table.filtersLayout;
-    const hasFilters = resource.table.filters.length > 0;
+    const hasFilters = toolbar && resource.table.filters.length > 0;
     const beside = hasFilters ? besideFrom(filtersLayout) : null;
     const filtersSide = beside ? sidebarSide(filtersLayout) : null;
     const filterProps = {
@@ -425,40 +430,42 @@ export function ListTable({
                     />
                 </Suspense>
             )}
-            <ListToolbar
-                resource={resource}
-                base={listBase}
-                embedded={embedded}
-                infinite={infinite}
-                scrolledOn={infinite && records.data.length > records.per_page}
-                narrow={narrow}
-                selection={selection}
-                records={records}
-                query={query}
-                runner={listRunner}
-                toolbarStates={toolbarStates}
-                bulkActions={bulkActions}
-                onDeselected={() => elements.tableElement.current?.caption?.focus()}
-                reorder={reorderable ? { reordering, onToggle: setReordering, inTableOrder } : undefined}
-                filters={hasFilters ? filterProps : undefined}
-                beside={beside}
-                shownColumns={shownColumns}
-                layout={layout}
-                onLayout={setLayout}
-                measure={elements.widthOf}
-                title={title}
-                onSort={session.sort}
-                onGroup={session.group}
-                savedViews={views}
-                url={url}
-                onApplyView={session.open}
-                searched={searched}
-                onSearch={session.search}
-            />
+            {toolbar && (
+                <ListToolbar
+                    resource={resource}
+                    base={listBase}
+                    embedded={embedded}
+                    infinite={infinite}
+                    scrolledOn={infinite && records.data.length > records.per_page}
+                    narrow={narrow}
+                    selection={selection}
+                    records={records}
+                    query={query}
+                    runner={listRunner}
+                    toolbarStates={toolbarStates}
+                    bulkActions={bulkActions}
+                    onDeselected={() => elements.tableElement.current?.caption?.focus()}
+                    reorder={reorderable ? { reordering, onToggle: setReordering, inTableOrder } : undefined}
+                    filters={hasFilters ? filterProps : undefined}
+                    beside={beside}
+                    shownColumns={shownColumns}
+                    layout={layout}
+                    onLayout={setLayout}
+                    measure={elements.widthOf}
+                    title={title}
+                    onSort={session.sort}
+                    onGroup={session.group}
+                    savedViews={views}
+                    url={url}
+                    onApplyView={session.open}
+                    searched={searched}
+                    onSearch={session.search}
+                />
+            )}
 
             {beside === '3xl' && filtersLayout !== 'belowContent' && filtersPanel}
 
-            {resource.table.filters.some((filter) => filters[filter.name] !== undefined) && (
+            {toolbar && resource.table.filters.some((filter) => filters[filter.name] !== undefined) && (
                 <Suspense>
                     <FilterIndicators
                         filters={resource.table.filters}
@@ -492,6 +499,13 @@ export function ListTable({
                     records={paged}
                     table={resource.table}
                     searchCapped={searchCapped}
+                    label={
+                        embedded
+                            ? t('table.pagination.label_of', {
+                                  table: resource.table.heading ?? resource.navigationLabel,
+                              })
+                            : t('table.pagination.label')
+                    }
                     onChange={session.visit}
                 />
             )}

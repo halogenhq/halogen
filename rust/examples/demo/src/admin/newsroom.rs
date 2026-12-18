@@ -308,6 +308,10 @@ pub enum Newsroom {
     AskDeleteSpam,
     #[key("assistant.delete_spam_done")]
     DeleteSpamDone,
+    #[key("assistant.clear_queue")]
+    AskClearQueue,
+    #[key("assistant.clear_queue_done")]
+    ClearQueueDone,
     #[key("assistant.otherwise")]
     AssistantOtherwise,
     #[key("assistant.otherwise_none")]

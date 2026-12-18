@@ -11,9 +11,9 @@ import {
     HistoryIcon,
     KeyboardIcon,
     LayoutGridIcon,
+    MessageSquareTextIcon,
     PlusIcon,
     SearchIcon,
-    SparklesIcon,
     ZapIcon,
 } from 'lucide-react';
 import { useMemo, useRef } from 'react';
@@ -239,7 +239,7 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: Props) {
                                 label={t('assistant.ask')}
                                 onSelect={() => select(toggleAssistant)}
                             >
-                                <SparklesIcon />
+                                <MessageSquareTextIcon />
                                 <Title>{t('assistant.ask')}</Title>
                             </CommandItem>
                         </CommandGroup>

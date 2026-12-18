@@ -89,3 +89,41 @@ test("a post's rich content", async ({ page, run }) => {
         })
         .toBe(true);
 });
+
+// ProseMirror scrolls the caret into view itself, so the editor keeps the line that it types on clear of the sticky
+// toolbar above and the sticky action bar below, typing down past the fold and moving back up.
+test('the caret stays clear of the sticky toolbar and the action bar', async ({ page }) => {
+    const editor = page.getByRole('textbox', { name: 'Content' });
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.goto('/admin/forge/posts/create');
+    await page.getByLabel('Title', { exact: true }).fill('A long draft');
+    await editor.click();
+
+    // The caret's line, the toolbar's bottom edge and the action bar's top edge, in the viewport.
+    const bounds = () =>
+        page.evaluate(() => {
+            const node = window.getSelection()?.focusNode;
+            const line = (node instanceof Element ? node : node?.parentElement)?.closest('p, h2, h3, li');
+            const toolbar = document.querySelector('[role="toolbar"][aria-label="Formatting of Content"]');
+            const bar = document.querySelector('[data-sticky-action-bar]');
+            return {
+                top: line!.getBoundingClientRect().top,
+                bottom: line!.getBoundingClientRect().bottom,
+                below: toolbar!.getBoundingClientRect().bottom,
+                above: bar ? bar.getBoundingClientRect().top : window.innerHeight,
+            };
+        });
+
+    for (let line = 1; line <= 40; line++) {
+        await page.keyboard.type(`Line ${line} of a draft that runs past the fold.`);
+        await page.keyboard.press('Enter');
+    }
+    const typed = await bounds();
+    expect(typed.bottom, 'the line being typed stays above the action bar').toBeLessThanOrEqual(typed.above);
+    expect(typed.top, 'and below the toolbar').toBeGreaterThanOrEqual(typed.below);
+
+    for (let line = 0; line < 40; line++) await page.keyboard.press('ArrowUp');
+    const moved = await bounds();
+    expect(moved.top, 'the line moved up to stays below the toolbar').toBeGreaterThanOrEqual(moved.below);
+    expect(moved.bottom, 'and above the action bar').toBeLessThanOrEqual(moved.above);
+});

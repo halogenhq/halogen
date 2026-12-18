@@ -606,6 +606,11 @@ impl<U: Send + Sync + 'static> RecordAction<U> {
         self.destructive
     }
 
+    /// Whether a run offers to put back the fields that it changed (see [`ActionDefinition::undoable`]).
+    pub fn is_undoable(&self) -> bool {
+        self.undoable
+    }
+
     /// Whether the action answers with a file, which only a page's link downloads (see
     /// [`ActionDefinition::downloads`]).
     pub fn is_download(&self) -> bool {

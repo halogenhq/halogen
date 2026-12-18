@@ -95,18 +95,48 @@ func (tidy) Handle(context.Context, *user, struct{}) (*action.Result, error) {
 	return action.None(), nil
 }
 
+// They take the assistant's key and the sidebar's.
+type (
+	ask  struct{ binding action.KeyBinding }
+	fold struct{ binding action.KeyBinding }
+)
+
+func (a ask) Definition(d *action.Definition[struct{}, struct{}]) *action.Definition[struct{}, struct{}] {
+	return d.KeyBindings(a.binding)
+}
+
+func (ask) Authorize(context.Context, *user) error { return nil }
+
+func (ask) Handle(context.Context, *user, struct{}) (*action.Result, error) {
+	return action.None(), nil
+}
+
+func (f fold) Definition(d *action.Definition[struct{}, struct{}]) *action.Definition[struct{}, struct{}] {
+	return d.KeyBindings(f.binding)
+}
+
+func (fold) Authorize(context.Context, *user) error { return nil }
+
+func (fold) Handle(context.Context, *user, struct{}) (*action.Result, error) {
+	return action.None(), nil
+}
+
 func TestADashboardRefusesHeaderActionsThatClashOrRepeat(t *testing.T) {
 	p := action.NewKeyBinding(action.KeyP)
 	desk := panels.NewDashboard[struct{}]("desk").Title("Desk").HeaderActions(
 		action.NewPageAction(sweep{p}),
 		action.NewPageAction(tidy{p}),
 		action.NewPageAction(sweep{action.NewKeyBinding(action.KeyK).Primary()}),
+		action.NewPageAction(ask{action.NewKeyBinding(action.KeyJ).Primary()}),
+		action.NewPageAction(fold{action.NewKeyBinding(action.KeyB).Primary()}),
 	)
 
 	message := boot(t, halogen.NewPanel("admin", everyone).Dashboards(desk))
 	for _, problem := range []string{
 		"its header's actions sweep and tidy both bind p: give each its own",
 		"its header's sweep action binds mod+k, which opens the command palette: give it another key",
+		"its header's ask action binds mod+j, which opens the assistant: give it another key",
+		"its header's fold action binds mod+b, which shows or hides the sidebar: give it another key",
 		"its header actions hold the sweep action twice: show it once",
 	} {
 		if !strings.Contains(message, problem) {

@@ -937,6 +937,14 @@ pub trait ResourceWrites<U>: Send + Sync + Sealed {
         Box::pin(async { Ok(Vec::new()) })
     }
 
+    /// Whether the policy's `restore` lets `user` take each record of `keys`, within the user's query
+    /// scope, out of the trash that a delete would put it in. False for a resource that doesn't
+    /// soft-delete its records.
+    fn may_restore<'a>(&'a self, user: &'a U, keys: &'a [String]) -> BoxFuture<'a, bool> {
+        let _ = (user, keys);
+        Box::pin(async { Ok(false) })
+    }
+
     /// Restores the record in the trash whose route key is `key`, as
     /// [`RestoreAction`](crate::action::RestoreAction) does, with the record locked until the
     /// transaction that the caller runs it in ends (see

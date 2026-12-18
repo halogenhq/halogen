@@ -77,7 +77,7 @@ func (a *Assistant) Description[W i18n.Words](words W) *Assistant {
 }
 
 // Suggestions sets the questions that an empty conversation offers to start
-// with, six at most.
+// with, four at most.
 func (a *Assistant) Suggestions[W i18n.Words](suggestions ...W) *Assistant {
 	a.settings.Suggestions, a.settings.SuggestionsFunc, a.settings.SuggestionsUser = nil, nil, nil
 	for _, suggestion := range suggestions {
@@ -90,7 +90,7 @@ func (a *Assistant) Suggestions[W i18n.Words](suggestions ...W) *Assistant {
 // SuggestionsFunc sets the questions that an empty conversation offers to
 // start with, which suggestions gives for each user, such as those that
 // their role may run, in place of Suggestions. A conversation shows the
-// first six.
+// first four.
 func (a *Assistant) SuggestionsFunc[U any, W i18n.Words](suggestions func(user *U) []W) *Assistant {
 	a.settings.Suggestions, a.settings.SuggestionsFunc, a.settings.SuggestionsUser = nil, nil, nil
 	if suggestions != nil {
