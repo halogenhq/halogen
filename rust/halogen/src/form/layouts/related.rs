@@ -11,6 +11,7 @@ use laravel::validation::{self, InputValue, Message, Rule, RuleError, Validation
 use crate::form::fields::repeater::{Items, ItemsAre, check_item_form};
 use crate::form::fields::repeater_relationship::Relation;
 use crate::form::{Field, FieldAccess, FormSpec};
+use crate::i18n::Label;
 use crate::schema;
 
 /// A [`Group`](crate::form::Group) or a [`Fieldset`](crate::form::Fieldset) that edits one related
@@ -26,7 +27,7 @@ pub struct RelatedRecord<L, N> {
     pub(super) layout: L,
     pub(super) name: &'static str,
     pub(super) key: &'static str,
-    pub(super) label: Option<String>,
+    pub(super) label: Option<Label>,
     pub(super) model: PhantomData<fn() -> N>,
 }
 
@@ -48,12 +49,7 @@ pub(super) struct Related {
 
 impl Related {
     #[track_caller]
-    pub(super) fn new<N: 'static>(
-        name: &'static str,
-        key: &'static str,
-        label: Option<String>,
-        form: FormSpec,
-    ) -> Self {
+    pub(super) fn new<N: 'static>(name: &'static str, key: &'static str, label: Option<Label>, form: FormSpec) -> Self {
         let record = format!("`{name}` relation's record");
         check_item_form(&form, &record, ItemsAre::Record);
         assert!(
@@ -64,7 +60,7 @@ impl Related {
         let form = Arc::new(form);
         let mut field = Field::new(name, false);
         if let Some(label) = label {
-            field.set_label(label.into());
+            field.set_label(label);
         }
         field.rules_mut().add_custom(Rule::custom(IsRecord));
         field.set_items(Items::one(Arc::clone(&form), Relation::new(TypeId::of::<N>(), key)));
@@ -164,7 +160,7 @@ macro_rules! related {
         impl<M: 'static, N: 'static> $crate::form::RelatedRecord<$ty<dyn $crate::form::FormComponent<M>>, N> {
             /// Names the related record where the panel speaks of it, as in a conflict of two saves and in
             /// a fieldset's legend. Its relation's name does unless set.
-            pub fn label(mut self, label: impl Into<String>) -> Self {
+            pub fn label(mut self, label: impl Into<$crate::i18n::Label>) -> Self {
                 self.label = Some(label.into());
                 self
             }

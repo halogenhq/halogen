@@ -224,6 +224,10 @@ impl Field {
         self.label.as_ref().map_or_else(|| label_for(self.name), Label::text)
     }
 
+    pub(crate) fn label_spec(&self) -> Label {
+        self.label.clone().unwrap_or_else(|| Label::from(label_for(self.name)))
+    }
+
     /// Whether both the create and the edit page require a value.
     pub fn is_required(&self) -> bool {
         self.is_required_on(Operation::Create) && self.is_required_on(Operation::Edit)

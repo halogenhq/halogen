@@ -4,6 +4,7 @@ use serde::de::DeserializeOwned;
 use super::aggregate::{PartitionValue, TrendValue};
 use super::stats::EmptyState;
 use super::widget::{Data, WidgetContent, sealed};
+use crate::i18n::Label;
 use crate::icon_nodes;
 use crate::options::HasOptions;
 use crate::schema::{self, ChartType, Color, Curve, NumberFormat};
@@ -116,7 +117,7 @@ impl ChartWidget {
     /// Adds `trend`'s values as a dataset labelled `label`, and labels the values with its buckets,
     /// which the renderer writes in the page's locale. The bucket still in progress, such as today's,
     /// is marked as such.
-    pub fn trend(mut self, label: impl Into<String>, trend: &[TrendValue]) -> Self {
+    pub fn trend(mut self, label: impl Into<Label>, trend: &[TrendValue]) -> Self {
         self.0.interval = trend.first().map(|value| value.interval);
         self.0.partial = trend.last().is_some_and(|value| value.partial);
         self.labels(trend.iter().map(TrendValue::label))
@@ -125,7 +126,7 @@ impl ChartWidget {
 
     /// Adds `partition`'s values as a dataset labelled `label`, and labels the values with its
     /// groups' labels.
-    pub fn partition(self, label: impl Into<String>, partition: &[PartitionValue]) -> Self {
+    pub fn partition(self, label: impl Into<Label>, partition: &[PartitionValue]) -> Self {
         self.labels(partition.iter().map(|value| value.label.clone()))
             .dataset(Dataset::new(label, partition.iter().map(|value| value.aggregate)))
     }
@@ -228,18 +229,18 @@ pub struct Dataset(schema::ChartDataset);
 
 impl Dataset {
     /// A series named `label`, of the values `data`, one for each of the chart's labels.
-    pub fn new(label: impl Into<String>, data: impl IntoIterator<Item = f64>) -> Self {
+    pub fn new(label: impl Into<Label>, data: impl IntoIterator<Item = f64>) -> Self {
         Self(schema::ChartDataset {
-            label: label.into(),
+            label: label.into().text(),
             data: data.into_iter().collect(),
             ..schema::ChartDataset::default()
         })
     }
 
     /// A scatter chart's series named `label`, of its points, each `(x, y)`.
-    pub fn points(label: impl Into<String>, points: impl IntoIterator<Item = (f64, f64)>) -> Self {
+    pub fn points(label: impl Into<Label>, points: impl IntoIterator<Item = (f64, f64)>) -> Self {
         Self(schema::ChartDataset {
-            label: label.into(),
+            label: label.into().text(),
             points: points
                 .into_iter()
                 .map(|(x, y)| schema::ChartPoint { x, y, r: None })
@@ -249,9 +250,9 @@ impl Dataset {
     }
 
     /// A bubble chart's series named `label`, of its bubbles, each `(x, y, size)`.
-    pub fn bubbles(label: impl Into<String>, bubbles: impl IntoIterator<Item = (f64, f64, f64)>) -> Self {
+    pub fn bubbles(label: impl Into<Label>, bubbles: impl IntoIterator<Item = (f64, f64, f64)>) -> Self {
         Self(schema::ChartDataset {
-            label: label.into(),
+            label: label.into().text(),
             points: bubbles
                 .into_iter()
                 .map(|(x, y, r)| schema::ChartPoint { x, y, r: Some(r) })
