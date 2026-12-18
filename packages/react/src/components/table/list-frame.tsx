@@ -14,10 +14,13 @@ const DataTableTabs = lazyExport(() => import('@/components/table/data-table-tab
 // The saved views' code, which lays the columns out as the user's default view does, loads with a list that keeps them.
 const SavedViewLayout = lazyExport(() => import('@/components/table/saved-views-menu'), 'SavedViewLayout');
 
+export type HeadingLevel = 'h2' | 'h3' | 'h4' | 'h5' | 'h6';
+
 type Props = {
     ref: Ref<HTMLDivElement>;
     resource: Resource;
     embedded: boolean;
+    headingLevel?: HeadingLevel;
     savedViews: SavedViews | null | undefined;
     url: string;
     onLayout: (layout: TableLayout) => void;
@@ -36,6 +39,7 @@ export function ListFrame({
     ref,
     resource,
     embedded,
+    headingLevel: Heading = 'h2',
     savedViews,
     url,
     onLayout,
@@ -72,7 +76,7 @@ export function ListFrame({
             )}
             {(heading || resource.table.description) && (
                 <div className="flex flex-col gap-1">
-                    {heading && <h2 className="font-medium">{heading}</h2>}
+                    {heading && <Heading className="font-medium">{heading}</Heading>}
                     {resource.table.description && (
                         <p className="text-sm text-muted-foreground">{resource.table.description}</p>
                     )}

@@ -141,6 +141,9 @@ export {
     toastTranslator,
     toastPanelPath,
     toastPlacement,
+    coverWindowBottom,
+    subscribeToWindowBottom,
+    isWindowBottomCovered,
     subscribeToDatabaseNotificationsOpen,
 } from './toast';
 export { CSS_HOOKS, HOOK_STATE, CHART_LABELS_HOOK, type CssHook } from './css-hooks';
