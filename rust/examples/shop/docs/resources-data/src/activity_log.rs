@@ -135,3 +135,68 @@ pub mod link_one_members_entries {
     }
     //#endregion resources/activity-log/6
 }
+
+pub mod record_an_actions_own_changes {
+    //#region resources/activity-log/reorder-point
+    use halogen::events::ActionChange;
+    use halogen::form::TextInput;
+    use halogen::{Action, ActionDefinition, ActionResult, Input, action};
+    use laravel::auth::Access;
+    use laravel::db::{self, col, values};
+    use serde::{Deserialize, Serialize};
+
+    use crate::admin::resources::ProductResource;
+    use crate::models::{Product, ProductPolicy, User};
+
+    /// The units below which the Stock alerts plugin lists a product to reorder.
+    #[derive(Input, Serialize, Deserialize)]
+    pub struct ReorderPoint {
+        pub reorder_below: i32,
+    }
+
+    /// Sets a product's reorder point from its row, in the Stock alerts plugin's table.
+    #[derive(Action)]
+    pub struct SetReorderPoint;
+
+    impl Action<ProductResource> for SetReorderPoint {
+        type Input = ReorderPoint;
+
+        fn definition(
+            definition: ActionDefinition<Product, ReorderPoint>,
+        ) -> ActionDefinition<Product, ReorderPoint> {
+            definition.schema((TextInput::new(ReorderPoint::reorder_below)
+                .integer()
+                .required(),))
+        }
+
+        async fn authorize(user: &User, product: &Product) -> laravel::Result<Access> {
+            Ok(ProductPolicy::update(user, product))
+        }
+
+        async fn handle(
+            product: &mut Product,
+            _user: &User,
+            input: ReorderPoint,
+        ) -> laravel::Result<ActionResult> {
+            let old: Option<i32> = db::table("stock_alert_reorder_points")
+                .filter(col("product_id").eq(product.id))
+                .value("reorder_below")
+                .await?;
+            db::table("stock_alert_reorder_points")
+                .upsert(
+                    [values! { product_id: product.id, reorder_below: input.reorder_below }],
+                    ["product_id"],
+                    ["reorder_below"],
+                )
+                .await?;
+            action::changed(ActionChange::new(
+                "reorder_below",
+                "Reorder point",
+                old,
+                input.reorder_below,
+            ))?;
+            Ok(ActionResult::success("Reorder point set."))
+        }
+    }
+    //#endregion resources/activity-log/reorder-point
+}

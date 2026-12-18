@@ -24,7 +24,7 @@ mod tab;
 mod tests;
 mod to_schema;
 
-pub use callback::{QueryCallback, SortCallback};
+pub use callback::{KeysCallback, QueryCallback, SortCallback};
 pub(crate) use column::column;
 pub use column::{Collation, Column, Nulls};
 pub use columns::checkbox_column::CheckboxColumn;

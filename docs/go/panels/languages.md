@@ -118,7 +118,7 @@ Each panel that shows the catalog's labels registers it with `Catalog`, beside t
 
 ::include[../../../go/examples/shop/docs/panels/languages/catalog/panel.go#panels/languages/11]{meta='title="admin/panel.go"'}
 
-The boot checks every declared key in English and in each locale that `Translations` adds, a counted message by its `other` form. It refuses a message whose key the catalog doesn't declare, though the plural forms of a declared key are its own. A missing message names the catalog, the locale and the key:
+The boot checks every declared key in English, in each locale that `Translations` adds and in each locale that the catalog holds, a counted message by its `other` form. It refuses a message whose key the catalog doesn't declare, though the plural forms of a declared key are its own. A missing message names the catalog, the locale and the key:
 
 ```text
 halogen: the admin panel: the shop catalog's es messages lack "low_stock"

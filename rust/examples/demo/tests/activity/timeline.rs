@@ -181,6 +181,7 @@ async fn an_edit_through_claude_reads_via_claude_and_never_shows_its_token(app: 
         tenant: Some(forge.id.to_string()),
         changes: vec![FieldChange {
             field: "title".to_owned(),
+            label: None,
             old: json!(post.title),
             new: json!("Async traits, one year on"),
         }],

@@ -31,7 +31,7 @@ func TestACustomFilterNarrowsTheListByTheInputItsComponentWrites(t *testing.T) {
 				narrowed = append(narrowed, *input)
 				return query
 			}).
-			IndicatorsFunc(func(input *near) []*table.Indicator {
+			IndicatorsFunc(func(_ context.Context, input *near) []*table.Indicator {
 				return []*table.Indicator{table.NewIndicator("Within the venue's reach").Removing(&input.Km)}
 			}))
 	})

@@ -47,8 +47,8 @@ A user whom the related resource doesn't let list its records sees no choices, a
 | [Initial option load](#preload) | `Preload` | Nothing | Loads the first choices early. |
 | [Restricted record query](#query_with) | `QueryFunc` | `func(ctx context.Context, query *model.Builder[R], user *U) *model.Builder[R]` | Narrows the records. |
 | [Search columns](#searchable_columns) | `SearchableColumns` | Columns of the related model | Searches those columns. |
-| [Selected labels](#option_label_with) | `OptionLabelFunc` | `func(record *R) string` | Formats the title. |
-| [Related-record descriptions](#option_description_with) | `OptionDescriptionFunc` | `func(record *R) string` | Shows a second line. |
+| [Selected labels](#option_label_with) | `OptionLabelFunc` | `func(ctx context.Context, record *R) string` | Formats the title. |
+| [Related-record descriptions](#option_description_with) | `OptionDescriptionFunc` | `func(ctx context.Context, record *R) string` | Shows a second line. |
 | [Related-record images](#option_image_with) | `OptionImageFunc` | `func(record *R) string` | Shows an image. |
 | [Records per load](#options_limit) | `OptionsLimit` | `int` | Sets how many load at a time. |
 | [Excluded current record](#ignore_record) | `IgnoreRecord` | Nothing | Leaves out the edited record. |

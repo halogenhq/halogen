@@ -14,10 +14,8 @@ use tracing::Instrument;
 
 use super::calls::{Called, Calls};
 use super::conversation::{MessageState, metadata};
-use super::provider::{
-    BoxTextProvider, ContentPart, Message, ProviderError, Role, StepEvent, StepRequest, StepResponse, TextProvider,
-    ToolCall, ToolResult, Usage,
-};
+use super::provider::{ContentPart, Message, Role, StepEvent, StepRequest, StepResponse, ToolCall, ToolResult, Usage};
+use super::providers;
 use super::steps::{Frozen, Steps};
 use super::store::{Conversations, MessageRow};
 use super::transcript::{self, Transcript};
@@ -52,7 +50,7 @@ pub(crate) struct Run<U> {
     pub(crate) panel: Arc<AnyPanel<U>>,
     pub(crate) user: U,
     pub(crate) store: Conversations<U>,
-    pub(crate) provider: BoxTextProvider,
+    pub(crate) provider: super::Provider,
     pub(crate) grant: Grant,
     pub(crate) actions: Vec<&'static str>,
     pub(crate) instructions: Option<String>,
@@ -118,8 +116,8 @@ struct Working<U> {
     steps: Steps,
     saved_at: Instant,
     started: Instant,
-    // The tokens of the step that streams, as its provider last counted them.
-    going: Usage,
+    // The bytes of text that the step that streams wrote, from the provider's answer on.
+    written: Option<u64>,
 }
 
 impl<U: PanelUser> Run<U> {
@@ -139,7 +137,7 @@ impl<U: PanelUser> Run<U> {
                 steps,
                 saved_at: Instant::now(),
                 started: Instant::now(),
-                going: Usage::default(),
+                written: None,
             };
             working.replay(&parts);
             let end = match working.work(answers).await {
@@ -304,11 +302,13 @@ impl<U: PanelUser> Working<U> {
             calls = tracing::field::Empty,
         );
         let streamed = self.stream(&request).instrument(span.clone()).await?;
-        // A step that ends before its response spent what the provider counted of it so far, so that stopping each
-        // answer doesn't spare the budget.
-        if !matches!(streamed, Streamed::Answered(_)) {
-            let going = std::mem::take(&mut self.going);
-            self.spend(going).await?;
+        // The SDK reports a step's tokens at its end alone. A step that the provider answered and that ended before, as
+        // one that the user stopped, counts as many tokens as the bytes that it sent and wrote, which no tokenizer's
+        // count exceeds, so that stopping each answer doesn't spare the budget.
+        if let Some(written) = self.written.take()
+            && !matches!(streamed, Streamed::Answered(_))
+        {
+            self.spend(unreported(&request, written)).await?;
         }
         let response = match streamed {
             Streamed::Answered(response) => response,
@@ -367,14 +367,15 @@ impl<U: PanelUser> Working<U> {
     // One call of the model, its text going out as it arrives. The step starts once the provider answers. The run's
     // time holds within the step, which a provider that keeps writing would otherwise outlast.
     async fn stream(&mut self, request: &StepRequest) -> laravel::Result<Streamed> {
-        self.going = Usage::default();
+        self.written = None;
         let beat = self.beat();
-        let answering = task::timeout(self.time_left(), self.run.provider.stream_step(request));
+        let answering = task::timeout(self.time_left(), providers::stream_step(&self.run.provider, request));
         let mut events = match beating(HEARTBEAT, || beat.touch(), answering).await? {
             Ok(Ok(events)) => events,
             Ok(Err(error)) => return Ok(Streamed::Failed(error)),
             Err(_) => return Ok(Streamed::TimedOut),
         };
+        self.written = Some(0);
         let started = self.transcript.step_start();
         self.emit(started);
         if !self.save(true).await? {
@@ -402,10 +403,10 @@ impl<U: PanelUser> Working<U> {
                 }
                 Some(Err(error)) => return Ok(Streamed::Failed(error)),
                 Some(Ok(StepEvent::TextDelta { delta })) => {
+                    self.written = self.written.map(|written| written.saturating_add(delta.len() as u64));
                     let chunks = self.transcript.text(&delta);
                     self.emit(chunks);
                 }
-                Some(Ok(StepEvent::Usage(usage))) => self.going = usage,
                 // A call shows once the step ends, with the calls that run.
                 Some(Ok(StepEvent::ToolCall(_))) => {}
                 Some(Ok(StepEvent::Finish(response))) => return Ok(Streamed::Answered(response)),
@@ -738,14 +739,22 @@ fn over_limit(call: &ToolCall, of_step: bool) -> ToolResult {
     }
 }
 
+// What a step that ended before its response spent at most: a token of each byte that it sent and wrote.
+fn unreported(request: &StepRequest, written: u64) -> Usage {
+    Usage {
+        input_tokens: serde_json::to_vec(request).map_or(0, |sent| sent.len() as u64),
+        output_tokens: written,
+        ..Usage::default()
+    }
+}
+
 fn add_tokens(counted: i32, tokens: u64) -> i32 {
     counted.saturating_add(i32::try_from(tokens).unwrap_or(i32::MAX))
 }
 
-// The provider's failure, reported with its status and without its key, which its own words never hold.
 fn report_provider(error: laravel::Error) {
-    let status = error.downcast_ref::<ProviderError>().and_then(|error| error.status);
-    tracing::warn!(status = ?status, "The assistant's provider failed");
+    let statuses = providers::statuses(&error);
+    tracing::warn!(status = ?statuses, "The assistant's provider failed");
     laravel::report(error);
 }
 
@@ -754,6 +763,18 @@ mod tests {
     use std::sync::atomic::{AtomicU32, Ordering};
 
     use super::*;
+
+    #[test]
+    fn a_step_that_ended_early_counts_a_token_of_each_byte_that_it_sent_and_wrote() {
+        let request = StepRequest {
+            instructions: Some("Answer from the panel.".to_owned()),
+            messages: vec![Message::user("How did publishing go?")],
+            ..StepRequest::default()
+        };
+        let usage = unreported(&request, 23);
+        assert_eq!(usage.input_tokens, serde_json::to_vec(&request).unwrap().len() as u64);
+        assert_eq!(usage.output_tokens, 23);
+    }
 
     #[tokio::test(start_paused = true)]
     async fn a_long_wait_writes_the_row_again_each_beat() {

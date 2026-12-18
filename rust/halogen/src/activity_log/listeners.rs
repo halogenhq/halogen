@@ -12,7 +12,7 @@ use serde_json::{Value, json};
 use super::store::{NewActivity, UserActivity, key_text};
 use super::{BATCH, PAGE_SAVED};
 use crate::events::{
-    ActionRan, AuthorizationDenied, BulkActionRan, ExportDownloaded, FieldChange, ImportEnd, ImportEnded,
+    ActionChange, ActionRan, AuthorizationDenied, BulkActionRan, ExportDownloaded, FieldChange, ImportEnd, ImportEnded,
     ImportStarted, LoggedIn, LoggedOut, Origin, PageActionRan, PageSaved, PanelActionRan, PasswordReset, RecordCreated,
     RecordDeleted, RecordUpdated, ResourceActionRan,
 };
@@ -49,7 +49,7 @@ pub(crate) fn listen<U: 'static>(
     let events = app.events();
 
     macro_rules! writes {
-        ($($event:ty => |$e:ident| $name:expr, $batch:expr;)*) => {
+        ($($event:ty => |$e:ident| $name:expr, $batch:expr, $changes:expr;)*) => {
             $({
                 let log = Arc::clone(&log);
                 events.listen_at_dispatch(move |$e: Event<$event>| {
@@ -67,7 +67,7 @@ pub(crate) fn listen<U: 'static>(
                             event: $name,
                             batch: $batch,
                             tenant: crate::tenancy::current_key(),
-                            changes: $e.changes.clone(),
+                            changes: $changes,
                         };
                         log.store.record(activity).await
                     }
@@ -76,11 +76,11 @@ pub(crate) fn listen<U: 'static>(
         };
     }
     writes! {
-        RecordCreated => |event| "created".to_owned(), None;
-        RecordUpdated => |event| "updated".to_owned(), None;
-        RecordDeleted => |event| "deleted".to_owned(), None;
-        ActionRan => |event| event.action.clone(), None;
-        BulkActionRan => |event| event.action.clone(), batch();
+        RecordCreated => |event| "created".to_owned(), None, event.changes.clone();
+        RecordUpdated => |event| "updated".to_owned(), None, event.changes.clone();
+        RecordDeleted => |event| "deleted".to_owned(), None, event.changes.clone();
+        ActionRan => |event| event.action.clone(), None, ran(&event.changes, &event.action_changes);
+        BulkActionRan => |event| event.action.clone(), batch(), ran(&event.changes, &event.action_changes);
     }
 
     macro_rules! recordless {
@@ -169,8 +169,20 @@ fn ended(end: ImportEnd) -> &'static str {
     }
 }
 
+// The form's fields, then what the action reported, each under its label.
+fn ran(changes: &[FieldChange], reported: &[ActionChange]) -> Vec<FieldChange> {
+    let reported = reported.iter().map(|change| FieldChange {
+        field: change.name.clone(),
+        label: Some(change.label.clone()),
+        old: change.old.clone(),
+        new: change.new.clone(),
+    });
+    changes.iter().cloned().chain(reported).collect()
+}
+
 fn detail(field: &str, value: Value) -> FieldChange {
     FieldChange {
+        label: None,
         field: field.to_owned(),
         old: Value::Null,
         new: value,

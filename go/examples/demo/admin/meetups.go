@@ -100,7 +100,7 @@ func Meetups() *Resource[models.Meetup] {
 					Relationship(&m.Venue, "name").
 					Label(newsroom.Words.Label("search.venue")).
 					Preload().
-					OptionLabelFunc(func(v *models.Venue) string { return v.Name + " (" + v.City + ")" }).
+					OptionLabelFunc(func(_ context.Context, v *models.Venue) string { return v.Name + " (" + v.City + ")" }).
 					// A moderator books a new venue from the meetup with what
 					// the night needs, or fixes one's details.
 					CreateOptionFormWith(bookingForm).
@@ -332,7 +332,7 @@ func meetupTable(m *models.Meetup) *table.Table {
 				}
 				return schema.IconCalendarX
 			}).
-			TooltipFunc(func(m *models.Meetup) string {
+			TooltipFunc(func(_ context.Context, m *models.Meetup) string {
 				if m.CancellationReason == nil {
 					return ""
 				}
@@ -344,7 +344,7 @@ func meetupTable(m *models.Meetup) *table.Table {
 			Numeric(0).
 			Placeholder(newsroom.Words.Label("meetups.unlimited")).
 			ColorFunc(seatsColor).
-			DescriptionFunc(func(m *models.Meetup) string {
+			DescriptionFunc(func(_ context.Context, m *models.Meetup) string {
 				if m.Capacity == nil || m.ReservedSeats == 0 {
 					return ""
 				}
@@ -381,7 +381,7 @@ func meetupTable(m *models.Meetup) *table.Table {
 		table.NewFormQueryFilter("near", nearForm).
 			Label(newsroom.Words.Label("meetups.near")).
 			QueryFunc(near).
-			IndicatorsFunc(func(n *Near) []*table.Indicator {
+			IndicatorsFunc(func(_ context.Context, n *Near) []*table.Indicator {
 				return []*table.Indicator{table.NewIndicator(fmt.Sprintf("Within %d km of %v, %v", n.Km, n.Place.Lat, n.Place.Lng)).Removable()}
 			}),
 		topics().Filter[models.User]("topics").Label(newsroom.Words.Label("meetups.topics")),

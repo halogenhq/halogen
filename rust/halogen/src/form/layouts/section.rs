@@ -36,7 +36,9 @@ pub struct Section<C: LayoutChild + ?Sized> {
 }
 
 pub(super) struct SectionSpec<C: LayoutChildSpec + ?Sized> {
-    heading: String,
+    heading: Label,
+    // The heading in `en`, which names the section in its keys and the boot check's reports.
+    name: String,
     description: Option<Label>,
     icon: Option<Icon>,
     columns: Responsive<u8>,
@@ -83,11 +85,13 @@ enum Footer {
 }
 
 impl<C: LayoutChild + ?Sized> Section<C> {
-    /// A section headed `heading`.
-    pub fn new(heading: impl Into<String>) -> Self {
+    /// A section headed `heading`: words, or a catalog's key, which reads in the request's locale.
+    pub fn new(heading: impl Into<Label>) -> Self {
+        let heading = heading.into();
         Self {
             spec: SectionSpec {
-                heading: heading.into(),
+                name: heading.text_in(crate::i18n::FALLBACK),
+                heading,
                 description: None,
                 icon: None,
                 columns: Responsive::default(),
@@ -269,7 +273,7 @@ impl<C: LayoutChildSpec + ?Sized> SectionSpec<C> {
         children: Vec<schema::Component>,
     ) -> schema::Component {
         schema::Section {
-            heading: self.heading.clone(),
+            heading: self.heading.text(),
             description: self.description.as_ref().map(Label::text),
             icon: self.icon,
             columns: self.columns,
@@ -386,7 +390,7 @@ impl<M: 'static> Section<dyn InfolistComponent<M>> {
     /// kebab case by the contract's naming rule, and asks for it when the section scrolls into view. A
     /// lazy section inside it loads its own entries.
     pub fn lazy(mut self) -> Self {
-        self.spec.lazy = Some(names::kebab(&self.spec.heading));
+        self.spec.lazy = Some(names::kebab(&self.spec.name));
         self
     }
 }
@@ -468,11 +472,7 @@ impl InfolistComponentSpec for SectionSpec<dyn InfolistComponentSpec> {
     }
 
     fn layouts(&self) -> Vec<InfolistLayout<'_>> {
-        infolist_layouts(
-            &self.shown,
-            &self.components,
-            Some((&self.heading, &self.header_actions)),
-        )
+        infolist_layouts(&self.shown, &self.components, Some((&self.name, &self.header_actions)))
     }
 
     fn hide_with(&mut self, layout: &Visibility) {
