@@ -399,10 +399,63 @@ mod tests {
             )
         );
         assert!(!moderator.contains("Publish the ready ones"));
+        let viewer = text_of(&answer(&poem, Staff::Viewer).unwrap());
+        assert!(viewer.ends_with(":\n\n- Delete the spam comments"), "{viewer}");
+    }
+
+    // A step's results, with the outputs and the user's declines that `results` gives each call.
+    fn results(results: &[(Value, bool)]) -> Message {
+        Message {
+            role: Role::Tool,
+            content: results
+                .iter()
+                .enumerate()
+                .map(|(index, (output, denied))| {
+                    ContentPart::ToolResult(ToolResult {
+                        id: format!("call_{index}"),
+                        name: "run-action".to_owned(),
+                        output: output.to_string(),
+                        failed: false,
+                        denied: *denied,
+                    })
+                })
+                .collect(),
+            replay_blocks: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn a_declined_proposal_ends_the_script_with_what_ran_and_what_the_user_declined() {
+        let cleared = |declined: [bool; 2]| {
+            let step = results(&[(json!({}), declined[0]), (json!({}), declined[1])]);
+            text_of(&answer(&[Message::user("Clear the comment queue"), step], Staff::Moderator).unwrap())
+        };
+        assert_eq!(cleared([true, true]), "Nothing ran, since you declined it.");
         assert_eq!(
-            text_of(&answer(&poem, Staff::Viewer).unwrap()),
-            SCRIPT.otherwise_none.0.message()
+            cleared([false, true]),
+            "I ran what you approved, and nothing that you declined."
         );
+    }
+
+    #[test]
+    fn the_closing_words_take_the_plural_form_of_their_count() {
+        let answered = Message {
+            role: Role::Assistant,
+            content: Vec::new(),
+            replay_blocks: Vec::new(),
+        };
+        let published = |count: u64| {
+            let messages = [
+                Message::user("Publish the ready ones"),
+                answered.clone(),
+                results(&[(json!({ "count": count, "records": [] }), false)]),
+                answered.clone(),
+                results(&[(json!({}), false)]),
+            ];
+            text_of(&answer(&messages, Staff::Editor).unwrap())
+        };
+        assert_eq!(published(1), "Published the post that was ready.");
+        assert_eq!(published(3), "Published the 3 posts that were ready.");
     }
 
     #[test]
