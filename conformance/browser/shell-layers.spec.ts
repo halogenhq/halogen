@@ -126,7 +126,7 @@ test("a table's header stays above its rows, and its pinned cells above the cell
     ] as const) {
         await page.goto(path);
         const table = page.getByRole('table', { name, exact: true });
-        await table.locator('tbody tr').first().waitFor();
+        await expect(table.getByRole('row').nth(1)).toBeVisible();
         await stickHeader(table);
         expect(await coveredHeaderCells(table), `${name}'s header, scrolled down`).toEqual([]);
         // Sideways too, where the rows scroll under the pinned cells.
