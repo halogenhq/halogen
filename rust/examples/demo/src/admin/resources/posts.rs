@@ -504,6 +504,7 @@ impl halogen::ResourceHooks for PostResource {
     fn infolist(infolist: Infolist<Post>) -> Infolist<Post> {
         infolist.components((
             TextEntry::new(Post::title)
+                .label(Newsroom::PostTitle)
                 .hidden_label()
                 .size(TextSize::Large)
                 .weight(FontWeight::SemiBold)

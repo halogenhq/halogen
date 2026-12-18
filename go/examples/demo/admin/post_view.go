@@ -18,6 +18,7 @@ import (
 func postInfolist(p *models.Post) *entries.Infolist {
 	return entries.New(
 		entries.NewTextEntry(&p.Title).
+			Label(newsroom.Words.Label("posts.title")).
 			HiddenLabel().
 			Size(schema.TextSizeLG).
 			Weight(schema.FontWeightSemibold).
