@@ -54,6 +54,7 @@ describe('the confirm page', () => {
                 })}
             />,
         );
+        expect(document.activeElement).toBe(document.getElementById('mfa-code'));
         fireEvent.click(screen.getByRole('button', { name: 'Use a recovery code' }));
         expect(screen.getByLabelText<HTMLInputElement>('Recovery code').name).toBe('recovery_code');
         expect(describe).toHaveBeenLastCalledWith({ description: 'Enter one of your recovery codes.' });
