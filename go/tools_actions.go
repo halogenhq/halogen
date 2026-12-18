@@ -247,8 +247,16 @@ func (b *toolbox) runAction(r *web.Request, asked runArguments, approved approva
 		if err != nil {
 			return toolReply{}, err
 		}
+		// A delete that the trash keeps offers to restore what it deleted, to a user who may.
+		trashes := false
+		if action.Builtin == bind.BuiltinDelete {
+			if trashes, err = e.restores(r, keys); err != nil {
+				return toolReply{}, err
+			}
+		}
 		return toolReply{proposal: &proposal{
-			message: message, page: page, label: b.panel.actionLabel(r, action), keys: keys, destructive: action.Destructive, input: input,
+			message: message, page: page, label: b.panel.actionLabel(r, action), keys: keys,
+			destructive: action.Destructive, undoable: action.Undoable || trashes, input: input,
 		}}, nil
 	}
 	ran, err := ready.run()

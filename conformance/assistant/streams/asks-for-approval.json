@@ -39,17 +39,20 @@
             "approvalId": "01KCV8Y4A2B3C4D5E6F7G8H9JK",
             "proposal": {
                 "label": "Publish",
+                "summary": "Publish 2 posts",
                 "records": [
                     {
                         "title": "Rust in production",
-                        "url": "/admin/forge/posts/12"
+                        "url": "/admin/forge/posts/12",
+                        "description": "What changed when we moved the queue to Rust."
                     },
                     {
                         "title": "Go for the panel",
                         "url": "/admin/forge/posts/14"
                     }
                 ],
-                "expiresAt": "2026-12-17T10:30:00Z"
+                "expiresAt": "2026-12-17T10:30:00Z",
+                "undoable": false
             }
         },
         {
@@ -111,17 +114,20 @@
             "approvalId": "01KCV8Y4A2B3C4D5E6F7G8H9JK",
             "approvalDescriptor": {
                 "label": "Publish",
+                "summary": "Publish 2 posts",
                 "records": [
                     {
                         "title": "Rust in production",
-                        "url": "/admin/forge/posts/12"
+                        "url": "/admin/forge/posts/12",
+                        "description": "What changed when we moved the queue to Rust."
                     },
                     {
                         "title": "Go for the panel",
                         "url": "/admin/forge/posts/14"
                     }
                 ],
-                "expiresAt": "2026-12-17T10:30:00Z"
+                "expiresAt": "2026-12-17T10:30:00Z",
+                "undoable": false
             }
         },
         {
@@ -171,17 +177,20 @@
                     "id": "01KCV8Y4A2B3C4D5E6F7G8H9JK",
                     "descriptor": {
                         "label": "Publish",
+                        "summary": "Publish 2 posts",
                         "records": [
                             {
                                 "title": "Rust in production",
-                                "url": "/admin/forge/posts/12"
+                                "url": "/admin/forge/posts/12",
+                                "description": "What changed when we moved the queue to Rust."
                             },
                             {
                                 "title": "Go for the panel",
                                 "url": "/admin/forge/posts/14"
                             }
                         ],
-                        "expiresAt": "2026-12-17T10:30:00Z"
+                        "expiresAt": "2026-12-17T10:30:00Z",
+                        "undoable": false
                     }
                 }
             }

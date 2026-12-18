@@ -21,9 +21,9 @@ Below the window's `sm` breakpoint of `40rem`, the list turns its rows into card
 
 ### Choose what a card shows
 
-Without a role on any column, the card takes the record title's column for its title, or else the first text column without a badge. It takes the first badge, and up to two visible values after the title for its metadata, images left out.
+Without a role on any column, the card takes the record title's column for its title, or else the first text column without a badge. It takes the first badge, the first visible image column for the image at its start, and up to two visible values after the title for its metadata, images left out.
 
-A role on any column switches to explicit placement. In the orders' resource, `CardTitle` makes the order's number the title, `CardDescription` the customer's name the description and `CardBadge` the status the badge. `CardMeta` puts the total and the placement time in the metadata, and the shipping country stays in the row layout.
+A role on any column switches to explicit placement, where [`CardImage`](image-column.md#card_image) places an image column. In the orders' resource, `CardTitle` makes the order's number the title, `CardDescription` the customer's name the description and `CardBadge` the status the badge. `CardMeta` puts the total and the placement time in the metadata, and the shipping country stays in the row layout.
 
 ::include[../../../go/examples/shop/docs/tables/layout/admin/orders.go#tables/layout/1]{meta='title="admin/orders.go"'}
 

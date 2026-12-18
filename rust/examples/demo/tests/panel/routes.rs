@@ -201,8 +201,8 @@ async fn inertia_visits_use_the_panel_version(app: Application) -> laravel::Resu
     visit.assert_ok();
     let page = visit.assert_halogen().resource::<StaffResource>();
     page.component("Halogen/Resources/Index")
-        // After the leading saved screens, the Newsroom's posts.
-        .equals("panel.navigation.1.items.0.url", "/admin/forge/posts")
+        // The Newsroom's posts, at the head of the first desk.
+        .equals("panel.navigation.0.items.0.url", "/admin/forge/posts")
         .equals("panel.loginField", "email")
         .equals("resource.v", 1)
         .equals("auth.user.id", admin.id)

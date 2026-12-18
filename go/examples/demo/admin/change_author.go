@@ -71,7 +71,7 @@ func (c ChangeAuthor) Handle(ctx context.Context, post *models.Post, user *model
 		return nil, err
 	}
 	if author.ID != user.ID {
-		yours, err := openThePost(ctx, c.posts, halogen.NewNotification("A post is yours"), post)
+		yours, err := openThePost(ctx, c.posts, halogen.NewNotification(newsroom.Words.Label("posts.notifications.yours")), post)
 		if err != nil {
 			return nil, err
 		}
