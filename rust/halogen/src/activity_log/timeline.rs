@@ -270,6 +270,7 @@ impl Narrowing {
                 None => self.field_changes(shown, &self.access, changes),
             })
             .chain(pages)
+            .chain(reported(changes))
             .collect()
     }
 
@@ -314,7 +315,7 @@ impl Narrowing {
         fields: &[Shown],
         changes: &[FieldChange],
     ) -> Vec<schema::ActivityChange> {
-        let Some(change) = changes.iter().find(|change| change.field == layout.name) else {
+        let Some(change) = form_change(changes, &layout.name) else {
             return Vec::new();
         };
         let shown = |value: &Value| self.shown_value(&self.access, &layout.name, value);
@@ -340,7 +341,7 @@ impl Narrowing {
     }
 
     fn change(&self, shown: &Shown, access: &FieldAccess, changes: &[FieldChange]) -> Option<schema::ActivityChange> {
-        let change = changes.iter().find(|change| change.field == shown.name)?;
+        let change = form_change(changes, &shown.name)?;
         let masked = [&change.old, &change.new]
             .into_iter()
             .any(|value| value.as_str() == Some(MASKED));
@@ -360,6 +361,32 @@ impl Narrowing {
             component: (!masked).then(|| shown.component.clone()),
         })
     }
+}
+
+fn form_change<'a>(changes: &'a [FieldChange], field: &str) -> Option<&'a FieldChange> {
+    changes
+        .iter()
+        .find(|change| change.label.is_none() && change.field == field)
+}
+
+// What an action reported that it changed beyond the record's columns, under the label that it gave each, which no
+// field of the form shows.
+fn reported(changes: &[FieldChange]) -> impl Iterator<Item = schema::ActivityChange> + '_ {
+    changes.iter().filter_map(|change| {
+        let label = change.label.clone()?;
+        let masked = [&change.old, &change.new]
+            .into_iter()
+            .any(|value| value.as_str() == Some(MASKED));
+        let value = |value: &Value| if masked { Value::Null } else { value.clone() };
+        Some(schema::ActivityChange {
+            field: change.field.clone(),
+            label,
+            old: value(&change.old),
+            new: value(&change.new),
+            masked,
+            component: None,
+        })
+    })
 }
 
 fn content_locales() -> Vec<schema::ContentLocale> {
@@ -553,6 +580,7 @@ mod tests {
 
     fn change(field: &str, old: Value, new: Value) -> FieldChange {
         FieldChange {
+            label: None,
             field: field.into(),
             old,
             new,
@@ -574,6 +602,36 @@ mod tests {
         assert_eq!(changes[0].label, "Title");
         assert_eq!((&changes[0].old, &changes[0].new), (&json!("Draft"), &json!("Final")));
         assert_eq!(changes[0].component.as_ref().unwrap().component, "TextInput");
+    }
+
+    #[test]
+    fn an_actions_own_changes_follow_the_forms_under_their_labels() {
+        let reported = |field: &str, label: &str, old, new| FieldChange {
+            label: Some(label.into()),
+            ..change(field, old, new)
+        };
+        let changes = narrowing().changes(
+            &[
+                reported("title", "Headline", json!("a"), json!("b")),
+                change("title", json!("Draft"), json!("Final")),
+                reported("token", "Token", json!(MASKED), json!(MASKED)),
+            ],
+            &[],
+        );
+        let shown: Vec<_> = changes
+            .iter()
+            .map(|change| (change.label.as_str(), change.component.is_some(), change.masked))
+            .collect();
+        assert_eq!(
+            shown,
+            [
+                ("Title", true, false),
+                ("Headline", false, false),
+                ("Token", false, true)
+            ]
+        );
+        assert_eq!((&changes[1].old, &changes[1].new), (&json!("a"), &json!("b")));
+        assert_eq!((&changes[2].old, &changes[2].new), (&Value::Null, &Value::Null));
     }
 
     #[test]

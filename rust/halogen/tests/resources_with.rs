@@ -1,21 +1,26 @@
 //! `Panel::resources_with`, which no resource of the reference app uses until P66's Translatable
-//! does: a plugin adds header, record, record page header and bulk actions and a column to every
-//! resource of the panel, and each resource's policy decides who sees and runs each action, through
-//! the ability that the action names alone.
+//! and Roles and permissions do: a plugin adds header, record, record page header and bulk actions,
+//! a column and a filter to every resource of the panel, and each resource's policy decides who sees
+//! and runs each action, through the ability that the action names alone. An added action reports
+//! what it changed beyond the record's columns, which the record's event carries.
 
 use std::collections::BTreeMap;
 use std::sync::Mutex;
 
-use halogen::action::{Fail, PanelBulkAction, PanelRecordAction, PanelResourceAction};
+use halogen::action::{self, Fail, PanelBulkAction, PanelRecordAction, PanelResourceAction};
+use halogen::events::{ActionChange, ActionRan, BulkActionRan};
 use halogen::form::{Form, FormData, TextInput};
 use halogen::store::{Capability, RecordStore, Stored};
-use halogen::table::{SourcePage, SourceQuery, Table, TableSource, TextColumn};
-use halogen::testing::assert_panel_boots;
+use halogen::table::{SelectFilter, SourcePage, SourceQuery, Table, TableSource, TextColumn};
 use halogen::testing::prelude::*;
+use halogen::testing::{assert_panel_boots, assert_write_event};
 use halogen::{
-    Action, ActionDefinition, ActionResult, Admin, Notification, Panel, PanelColumn, Plugin, RecordAbility,
-    ResourceAbility, ResourceIdentity, Row, Status, any_user, schema,
+    Action, ActionDefinition, ActionResult, Admin, Notification, Panel, PanelColumn, PanelFilter, Plugin,
+    RecordAbility, ResourceAbility, ResourceIdentity, Row, Status, any_user, schema,
 };
+use laravel::db::{self, Builder};
+use laravel::event;
+use laravel::model::model;
 use laravel::testing::prelude::*;
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -698,4 +703,224 @@ async fn a_plugins_action_needs_only_the_ability_that_it_names(app: Application)
 #[laravel::test(app = create_with_transactions)]
 async fn a_plugins_action_needs_only_the_ability_that_it_names_in_a_transaction(app: Application) {
     discards_with_the_delete_ability_alone(&app, &DESK_EDITOR).await;
+}
+
+/// The record's tags, which the plugin keeps in a table of its own and no column of the record holds.
+fn tagged_urgent() -> ActionChange {
+    ActionChange::new("tags", "Tags", json!([]), json!(["urgent"]))
+}
+
+/// Tags a record of any resource as urgent.
+#[derive(Action)]
+pub struct TagUrgent;
+
+impl PanelRecordAction<User> for TagUrgent {
+    type Input = ();
+
+    fn definition(definition: ActionDefinition<(), ()>) -> ActionDefinition<(), ()> {
+        definition.icon(schema::Icon::Tag)
+    }
+
+    async fn handle(
+        _user: &User,
+        _resource: &dyn ResourceIdentity<User>,
+        _key: &str,
+        _input: (),
+    ) -> laravel::Result<ActionResult> {
+        action::changed(tagged_urgent())?;
+        Ok(ActionResult::success("Tagged."))
+    }
+}
+
+/// Tags the selected records of any resource as urgent, each in a run of its own.
+#[derive(Action)]
+pub struct TagSelectedUrgent;
+
+impl PanelBulkAction<User> for TagSelectedUrgent {
+    type Input = ();
+
+    fn definition(definition: ActionDefinition<(), ()>) -> ActionDefinition<(), ()> {
+        definition.icon(schema::Icon::Tag)
+    }
+
+    async fn handle(
+        _user: &User,
+        _resource: &dyn ResourceIdentity<User>,
+        _key: &str,
+        _input: &(),
+    ) -> laravel::Result<bool> {
+        action::changed(tagged_urgent())?;
+        Ok(true)
+    }
+}
+
+/// A plugin that adds the tags' actions to every resource of the panel.
+#[derive(Default)]
+struct TagsPlugin;
+
+impl Plugin<User> for TagsPlugin {
+    const ID: &'static str = "tags";
+    const SCHEMA: u32 = schema::VERSION;
+    type Config = ();
+
+    fn register(&self, panel: Panel<User, Admin>, _config: &()) -> Panel<User, Admin> {
+        panel.resources_with(|_resource, additions| {
+            additions
+                .add_record_action::<TagUrgent>()
+                .add_bulk_action::<TagSelectedUrgent>()
+        })
+    }
+}
+
+fn create_with_tags() -> Application {
+    application(
+        Panel::new(any_user::<User>)
+            .renderer::<Fixture>()
+            .resource::<DraftResource>()
+            .plugin::<TagsPlugin>(),
+    )
+}
+
+#[laravel::test(app = create_with_tags)]
+async fn a_plugins_action_reports_what_it_changed_beyond_the_record(app: Application) {
+    let events = event::fake();
+    app.post("/admin/drafts/first/actions/tag-urgent")
+        .json(json!({}))
+        .acting_as(&EDITOR)
+        .await
+        .assert_redirect();
+    assert_write_event::<ActionRan>(&events, |event| {
+        event.key == json!("first") && event.changes.is_empty() && event.action_changes == [tagged_urgent()]
+    });
+
+    app.post("/admin/drafts/bulk-actions/tag-selected-urgent")
+        .json(json!({ "keys": ["first", "second"] }))
+        .acting_as(&EDITOR)
+        .await
+        .assert_redirect();
+    let ran = events.dispatched::<BulkActionRan>();
+    let reported: Vec<(&Value, &[ActionChange])> = ran
+        .iter()
+        .map(|event| (&event.key, event.action_changes.as_slice()))
+        .collect();
+    assert_eq!(
+        reported,
+        [
+            (&json!("first"), [tagged_urgent()].as_slice()),
+            (&json!("second"), [tagged_urgent()].as_slice()),
+        ],
+        "each record's event carries what its own run reported"
+    );
+}
+
+/// An article, the records of a model resource.
+#[model]
+pub struct Article {
+    pub id: i64,
+    pub title: String,
+    pub status: String,
+}
+
+pub struct ArticlePolicy;
+
+impl ArticlePolicy {
+    pub fn view_any(_user: &User) -> bool {
+        true
+    }
+
+    pub fn view(_user: &User, _article: &Article) -> bool {
+        true
+    }
+
+    pub fn create(_user: &User) -> bool {
+        true
+    }
+
+    pub fn update(_user: &User, _article: &Article) -> bool {
+        true
+    }
+
+    pub fn delete(_user: &User, _article: &Article) -> bool {
+        false
+    }
+}
+
+#[halogen::resource(model = Article, policy = ArticlePolicy, user = User)]
+impl halogen::ResourceHooks for ArticleResource {
+    fn form(form: Form<Article>) -> Form<Article> {
+        form.components((TextInput::new(Article::title).required(),))
+    }
+
+    fn table(table: Table<Article>) -> Table<Article> {
+        table
+            .columns((TextColumn::new(Article::title),))
+            .filters((SelectFilter::new(Article::status).options([("draft", "Draft")]),))
+    }
+}
+
+/// The articles of the chosen tags, from the plugin's own table.
+fn tagged(_slug: &str, tags: &[String], _user: Option<&User>) -> Builder {
+    db::table("article_tags")
+        .select(["article_id"])
+        .filter(db::col("tag").is_in(tags))
+}
+
+/// A plugin that adds to every resource a filter of the name that `filter` gives, offering
+/// `options`.
+struct FilterPlugin {
+    filter: &'static str,
+    options: &'static [(&'static str, &'static str)],
+}
+
+impl Plugin<User> for FilterPlugin {
+    const ID: &'static str = "filter";
+    const SCHEMA: u32 = schema::VERSION;
+    type Config = ();
+
+    fn register(&self, panel: Panel<User, Admin>, _config: &()) -> Panel<User, Admin> {
+        let (name, options) = (self.filter, self.options);
+        panel.resources_with(move |_resource, additions| {
+            let filter = PanelFilter::new(name, tagged).label("Tagged").multiple();
+            additions.add_filter(match options {
+                [] => filter,
+                options => filter.options(options.iter().copied()),
+            })
+        })
+    }
+}
+
+fn filtered(panel: Panel<User>, filter: &'static str, options: &'static [(&'static str, &'static str)]) -> Panel<User> {
+    panel.plugin_with(FilterPlugin { filter, options })
+}
+
+fn articles() -> Panel<User> {
+    Panel::new(any_user::<User>)
+        .renderer::<Fixture>()
+        .resource::<ArticleResource>()
+}
+
+#[test]
+fn a_model_resource_takes_a_plugins_filter() {
+    assert_panel_boots(&filtered(articles(), "tagged", &[("urgent", "Urgent")]));
+}
+
+#[test]
+#[should_panic(expected = "adds the filter `status` to the resource `articles`, which has a filter of that name")]
+fn the_boot_refuses_a_filter_whose_name_a_resource_uses() {
+    assert_panel_boots(&filtered(articles(), "status", &[("urgent", "Urgent")]));
+}
+
+#[test]
+#[should_panic(expected = "`Panel::resources_with` on `articles`'s `tagged` filter offers no option")]
+fn the_boot_refuses_a_filter_without_options() {
+    assert_panel_boots(&filtered(articles(), "tagged", &[]));
+}
+
+#[test]
+#[should_panic(expected = "adds the filter `tagged` to the resource `drafts`, whose store lists its records itself")]
+fn the_boot_refuses_a_filter_on_a_record_store() {
+    let drafts = Panel::new(any_user::<User>)
+        .renderer::<Fixture>()
+        .resource::<DraftResource>();
+    assert_panel_boots(&filtered(drafts, "tagged", &[("urgent", "Urgent")]));
 }

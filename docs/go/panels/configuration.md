@@ -31,7 +31,7 @@ List the panel in `laravel.Options.Packages` in `bootstrap/app.go`. The tables g
 | `Renderer` | None | Renderer required for browser pages |
 | `AuthorizeFunc` | No hooks | [Answers to policy checks](../users-and-access/policies.md) ahead of the policies |
 | `Resources` | Empty | [Resources](../resources/index.md), in the navigation's order |
-| `ResourcesFunc` | No functions | Actions and columns added to every resource at boot |
+| `ResourcesFunc` | No functions | [Actions, columns and filters](../resources/list-page.md#add-actions-and-columns-to-every-resource) on every resource, at boot |
 | `Pages` | Empty | [Schema pages](../pages/schema-pages.md), each a value configured for this panel |
 | `CustomPages` | Empty | [Custom pages](../pages/custom-pages.md) |
 | `Dashboards` | None | The [home dashboard](../widgets/dashboards.md), at the empty slug, and the others |
@@ -133,6 +133,7 @@ Each feature checks what it needs of the user type at boot, such as `auth.MustVe
 | `Manifest` | Off | Web manifest |
 | `Colors` | Theme palette | [Semantic colors](colors.md) |
 | `Icons` | Built-in aliases | [Interface icons](icons.md) |
+| `IconSet` | No sets | A module's [icon set](icons.md#icon-sets), under the panel's own `Icons` |
 | `Font`, `MonoFont`, `SerifFont` | Inter, JetBrains Mono, system serif | Font families |
 | `Density` | `schema.DensityComfortable` | Control spacing |
 | `DefaultThemeMode` | `schema.ThemeModeSystem` | Initial appearance |
@@ -146,8 +147,12 @@ Each feature checks what it needs of the user type at boot, such as `auth.MustVe
 | `Locale` | `en` | [Interface language](languages.md) |
 | `LocaleFunc` | Fixed locale | Language from the request and the user |
 | `Locales`, `OnLocaleChanged` | No choice | Languages in the user menu, and where a member's choice is saved |
+| `PreferredLocaleFunc` | The request's or the job's locale | A user's locale for the [notifications](../notifications/database.md#send-a-notification-to-a-user) sent to them |
 | `Translations` | English catalog | Interface overrides |
 | `Catalog` | No application catalogs | Application labels, checked at boot |
+| `CatalogTranslations` | The catalog's own messages | A catalog's messages in another locale, such as a [plugin's](languages.md#register-every-used-catalog) |
+| `ContentLocale` | None | A [content locale](../forms/translatable-fields.md#name-the-panels-content-locales) of translatable fields, with its label |
+| `TranslationDriver` | None | The [driver](../forms/translatable-fields.md#write-a-driver) that reads and writes translatable values |
 | `Timezone` | UTC | [IANA zone](time-zones.md) |
 | `TimezoneFunc` | Fixed zone | The user's preference |
 | `FormattingLocale` | Request language | Number and date conventions |
@@ -191,8 +196,11 @@ Every model-backed resource in a tenant panel declares [ownership](../tenancy/ow
 | `GlobalSearchKeyBindings` | `mod+k` | Palette bindings |
 | `WithoutGlobalSearch`, `GlobalSearchProviders` | Record search on; no providers | Remove record search, or add [searches of your own](../resources/global-search.md#search-your-own-sources) |
 | `WithoutSplitGlobalSearchTerms` | Each word matches | Match the whole phrase in every resource |
+| `WorkbookImports` | CSV only | [Excel workbooks](../resources/imports.md#bound-file-parsing) in every import of the panel |
 | `AccessTokens`, `OAuth` | Off | [Client grants](../integrations/access.md) and the [authorization server](../integrations/oauth.md) |
 | `MCP`, `API`, `WithoutUI` | Browser pages only | Serve an [MCP server](../integrations/mcp-server.md) or an [HTTP API](../integrations/http-api.md), with or without pages |
+| `Assistant`, `Conversations` | Off | The [in-panel assistant](../integrations/assistant.md) and the store of its conversations, which it requires |
+| `Screens` | Off | The assistant's [saved screens](../integrations/screens.md) |
 | `AssetModules`, `Stylesheet`, `Theme`, `ThemePreset` | No application assets | [Assets](../extending/asset-modules.md) and [themes](../extending/themes.md) |
 | `RenderHooks` | No application hooks | [Render hooks](../extending/render-hooks.md) |
 | `Plugins` | No plugins | [Packaged extensions](../plugins/build.md) |

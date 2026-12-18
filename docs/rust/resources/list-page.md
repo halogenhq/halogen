@@ -1,6 +1,6 @@
 ---
 title: Customize the List page
-description: Customize a resource's list with header actions, widgets, tabs, an empty state and a width, and add actions and columns to every list.
+description: Customize a resource's list with header actions, widgets, tabs, an empty state and a width, and add actions, columns and filters to every list.
 type: how-to
 related:
   - tables
@@ -59,9 +59,9 @@ The page heading defaults to the navigation label. A top-level list omits the br
 
 The page places tabs after header widgets and the toolbar above the rows. Selecting rows brings up a count and bulk actions in the toolbar. Pagination follows the records. The [table layout](../tables/layout.md) switches to cards based on container width.
 
-## Add actions and columns to every resource
+## Add actions, columns and filters to every resource [#add-actions-and-columns-to-every-resource]
 
-Use `Panel::resources_with` to add **Flag for an admin** and a toggleable **Changes** column after each resource's own actions and columns. The closure runs once per resource at boot after plugin registration. It reads `ResourceIdentity` to skip nested resources and returns the updated `ResourceAdditions`.
+Use `Panel::resources_with` to add **Flag for an admin** and a toggleable **Changes** column after each resource's own actions and columns. The closure runs once per resource at boot after plugin registration. It reads `ResourceIdentity` to skip nested resources and returns the updated `ResourceAdditions`. A plugin calls it from its `register` in the same way.
 
 ::include[../../../rust/examples/shop/docs/resources/src/list_page.rs#resources/list-page/6]{meta='title="src/admin/mod.rs"'}
 
@@ -77,16 +77,31 @@ A record without a value shows an empty cell, or the column's `placeholder`. Add
 | `add_record_action::<A>()` | `PanelRecordAction<User>` | `view`, `update` (default) or `delete` |
 | `add_bulk_action::<A>()` | `PanelBulkAction<User>` | `ABILITY` on each selected row |
 | `add_column` | `PanelColumn` | The list's `view_any` |
+| `add_filter` | `PanelFilter` | The list's `view_any` |
 
-The policy checks access again when an action runs. An out-of-scope record returns `404`. A policy denial returns `403`. Sensitive actions can [ask for a password](../actions/confirmation.md#ask-for-the-password-first).
+The policy checks access again when an action runs. An out-of-scope record returns `404`. A policy denial returns `403`. Sensitive actions can [ask for a password](../actions/confirmation.md#ask-for-the-password-first). An action that writes beyond the record's columns, such as a plugin's own table, [reports what it changed](activity-log.md#record-an-actions-own-changes) for the activity log.
 
 With `database_transactions`, the action locks each record from the check through completion. Bulk runs normally use a transaction per record. An [atomic run](../actions/bulk-actions.md#run-on-all-or-none) uses one for the selection, even when the panel disables transactions. A failure rolls back the selection and marks the other rows unattempted. A skip rolls back its own row. Stores refuse atomic runs before writing.
 
 Boot rejects duplicate names, rate limits and file inputs on these additions. Record and bulk actions can't require restore or force-delete access. Only bulk actions accept `atomic`, `success_notification_title` or `failure_notification_title`.
 
+### Filter by the plugin's own rows [#add-a-filter]
+
+A plugin keeps rows of its own about the resource's records, such as the roles of each user. `add_filter` lets the list keep the records that those rows name. Here the panel gives the products list a **Tagged** filter over the `product_tag` join table, whose options load as the user types.
+
+::include[../../../rust/examples/shop/docs/resources/src/list_page.rs#resources/list-page/tagged-filter]{meta='title="src/admin/mod.rs"'}
+
+`PanelFilter::new` takes the filter's name and its `keys` callback. The callback receives the slug, the chosen values and an optional user, and returns a `db::table` query that selects one column. The list keeps the records whose primary key that query selects, so the callback reads the plugin's tables alone and never names the resource's.
+
+The filter is a select, after the resource's own filters, as `SelectFilter::query` declares one. It takes `label`, `placeholder`, `multiple`, `always_visible`, fixed `options`, or `search_results_with` with `option_labels_with` for options that the server finds. A value reaches `keys` only when it is one of the options or has a label, and a filter that keeps no value leaves the list as it is.
+
+It works as one of the resource's own filters: in the filters form and its chips, in the URL's `filter[tagged][]`, in [saved views](../tables/saved-views.md), in the `filter` of the [HTTP API](../integrations/http-api.md) and the [MCP server](../integrations/mcp-server.md), and in the export of a filtered list. A resource's [lenses](lenses.md) take it too. A guest's list, under [guest access](../users-and-access/guest-access.md), passes `None` as the user.
+
+The boot rejects a filter whose name one of the resource's own filters, one of its lenses' or another addition uses, and one without options. A [record store](record-stores.md) lists its records itself, so the boot refuses a filter on its resource with ``whose store lists its records itself: a filter that the panel adds narrows a model's query``.
+
 ## Verify the list
 
-Check the tabs and both empty states as a user with list access. Test a denied visit and each added action separately. For the count column, include a resource whose URL uses a different key from its activity entries.
+Check the tabs and both empty states as a user with list access. Test a denied visit and each added action separately. For the count column, include a resource whose URL uses a different key from its activity entries. For an added filter, list the records with `filter[tagged][]` set and check that a value without a label changes nothing.
 
 ## See also
 
