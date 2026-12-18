@@ -74,8 +74,8 @@ github.com/halogenhq/halogen-operations/go v0.0.0-20261218123459-c9874ecdb749 h1
 github.com/halogenhq/halogen-operations/go v0.0.0-20261218123459-c9874ecdb749/go.mod h1:+rfz2KgJhs+oJGZM825TxXT/Ws0XQX3AmHsjCQ16nvY=
 github.com/halogenhq/halogen-settings/go v0.0.0-20261217112739-eb0042538df8 h1:ntAhJ+Ore74fgbuYFwhsQMlH2uSRdNdajBy1e5IEQdo=
 github.com/halogenhq/halogen-settings/go v0.0.0-20261217112739-eb0042538df8/go.mod h1:IKlYcc4DIgbSU5JX5Or6eHqFah61kYaHs+3ZVfmcqZ0=
-github.com/halogenhq/halogen-tags/go v0.0.0-20261218133854-5e3b66cc87bb h1:Fw8+o2qRh1s2fjrErXMAOg55ogDku4rNwcscrobj8+A=
-github.com/halogenhq/halogen-tags/go v0.0.0-20261218133854-5e3b66cc87bb/go.mod h1:1X++X0wg20F4IuXBYgwYt82ekSlniGhBaxVCALJQarY=
+github.com/halogenhq/halogen-tags/go v0.0.0-20261218164538-dde4b9824acc h1:KK3olOTGbsS7/Yvi3cl3zHBemIkPsl4FKlJsFQMy91Y=
+github.com/halogenhq/halogen-tags/go v0.0.0-20261218164538-dde4b9824acc/go.mod h1:1X++X0wg20F4IuXBYgwYt82ekSlniGhBaxVCALJQarY=
 github.com/halogenhq/halogen-translatable/go v0.0.0-20261218030916-75a110872a16 h1:i2nQuVTmrG5scmUl6y8JXBxDX5U8fmFhHybtjuZtfag=
 github.com/halogenhq/halogen-translatable/go v0.0.0-20261218030916-75a110872a16/go.mod h1:sfGydd/fWaM1GWShRM8KweLsiIphA3Nl387iG4lXkCc=
 github.com/hashicorp/golang-lru/v2 v2.0.7 h1:a+bsQ5rvGLjzHuww6tVxozPZFVghXaHOwFs4luLUK2k=
@@ -187,8 +187,8 @@ github.com/yusufpapurcu/wmi v1.2.4 h1:zFUKzehAFReQwLys1b/iSMl+JQGSCSjtVqQn9bBrPo
 github.com/yusufpapurcu/wmi v1.2.4/go.mod h1:SBZ9tNy3G9/m5Oi98Zks0QjeHVDvuK0qfxQmPyzfmi0=
 github.com/zeebo/xxh3 v1.1.0 h1:s7DLGDK45Dyfg7++yxI0khrfwq9661w9EN78eP/UZVs=
 github.com/zeebo/xxh3 v1.1.0/go.mod h1:IisAie1LELR4xhVinxWS5+zf1lA4p0MW4T+w+W07F5s=
-go.laravel.com v0.4.0 h1:Uf6A3qihqo+1QzoMSsQH3GrIZD8hhtgDN+ql05Fbs8k=
-go.laravel.com v0.4.0/go.mod h1:PQAHNs39pSga2RCkQ/PS/6VRZZao52Ahgo089Vv6UeE=
+go.laravel.com v0.4.1-0.20261217164652-b0e5362cfb23 h1:ijKXqLf926A0zth3JCHNuUPTuIcixUUaaDx8iCVUK84=
+go.laravel.com v0.4.1-0.20261217164652-b0e5362cfb23/go.mod h1:PQAHNs39pSga2RCkQ/PS/6VRZZao52Ahgo089Vv6UeE=
 go.opentelemetry.io/auto/sdk v1.2.2 h1:ErNn7NW2t1F9CFBLb9iyPMyLRbcEd07l5m/StCe9AEE=
 go.opentelemetry.io/auto/sdk v1.2.2/go.mod h1:Ca3X8ec6gdTYjAirla//dnp05ECtQPfN4Ut74OJLVsQ=
 go.opentelemetry.io/otel v1.48.0 h1:+B+p9J2Mt8jNFzbQddQzBt5dcwIzjYZVeRE1pPaTI6Y=
