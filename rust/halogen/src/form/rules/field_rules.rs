@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use laravel::validation::{self, InputValue, Message, Rule, RuleError, ValidationRule};
 use schemars::Schema;
 use serde_json::{Map, Value};
@@ -17,7 +19,7 @@ pub(crate) struct FieldRules {
     unique: bool,
     distinct: bool,
     // With the key of core's catalog that words the rule, for a rule of the framework.
-    rules: Vec<(Option<RuleKind>, Option<&'static str>, Rule)>,
+    rules: Vec<(Option<RuleKind>, Option<&'static str>, StoredRule)>,
     messages: Vec<(RuleKind, Label)>,
     attribute: Option<Label>,
     max_length: Option<usize>,
@@ -107,17 +109,29 @@ impl FieldRules {
         if kind == RuleKind::Ulid {
             self.json_patterns.push(ULID.to_owned());
         }
-        self.rules.push((Some(kind), key_of(kind), rule));
+        self.rules.push((Some(kind), key_of(kind), StoredRule::Built(rule)));
     }
 
     /// Adds a rule of Halogen's own, which words its failure itself.
     pub(crate) fn add_own(&mut self, kind: RuleKind, rule: Rule) {
-        self.rules.push((Some(kind), None, rule));
+        self.rules.push((Some(kind), None, StoredRule::Built(rule)));
+    }
+
+    /// Adds a rule that `build` makes for each request, from the message of `key` in its locale, or none for the
+    /// field's public rules.
+    pub(crate) fn add_scoped(
+        &mut self,
+        kind: RuleKind,
+        key: &'static str,
+        build: impl Fn(Option<String>) -> Rule + Send + Sync + 'static,
+    ) {
+        self.rules
+            .push((Some(kind), Some(key), StoredRule::Scoped(Arc::new(build))));
     }
 
     /// Adds a framework's rule whose message `key` words, rather than its kind's.
     pub(crate) fn add_keyed(&mut self, kind: RuleKind, key: &'static str, rule: Rule) {
-        self.rules.push((Some(kind), Some(key), rule));
+        self.rules.push((Some(kind), Some(key), StoredRule::Built(rule)));
     }
 
     pub(crate) fn add_with_keyword(&mut self, kind: RuleKind, rule: Rule, keyword: &str, value: Value) {
@@ -135,7 +149,7 @@ impl FieldRules {
     }
 
     pub(crate) fn add_custom(&mut self, rule: Rule) {
-        self.rules.push((None, None, rule));
+        self.rules.push((None, None, StoredRule::Built(rule)));
     }
 
     /// Adds rules that each of the list's items passes, with the key of core's catalog that words
@@ -280,7 +294,7 @@ impl FieldRules {
         let rule = (
             Some(RuleKind::OneOf),
             key_of(RuleKind::OneOf),
-            Rule::custom(OneOfOptions { values, list }),
+            StoredRule::Built(Rule::custom(OneOfOptions { values, list })),
         );
         match self.options {
             Some(index) => self.rules[index] = rule,
@@ -347,11 +361,41 @@ impl FieldRules {
         required
             .then(|| self.required(wording))
             .into_iter()
-            .chain(self.rules.iter().map(|(kind, key, rule)| match kind {
-                Some(kind) => self.with_message(*kind, *key, rule.clone(), wording),
-                None => rule.clone(),
+            .chain(self.rules.iter().map(|(kind, key, rule)| match (kind, rule) {
+                (Some(kind), StoredRule::Built(rule)) => self.with_message(*kind, *key, rule.clone(), wording),
+                // The catalog's message comes before the scope, so that the scope's own wins.
+                (Some(kind), StoredRule::Scoped(build)) => {
+                    let rule = build(key.zip(wording).map(|(key, wording)| wording.message(key)));
+                    self.with_message(*kind, None, rule, wording)
+                }
+                (None, rule) => rule.build(None),
             }))
             .collect()
+    }
+}
+
+// A rule as the field built it, or one that a scope builds for each request, after the message in its locale.
+#[derive(Clone)]
+pub(crate) enum StoredRule {
+    Built(Rule),
+    Scoped(Arc<dyn Fn(Option<String>) -> Rule + Send + Sync>),
+}
+
+impl StoredRule {
+    fn build(&self, message: Option<String>) -> Rule {
+        match self {
+            Self::Built(rule) => rule.clone(),
+            Self::Scoped(build) => build(message),
+        }
+    }
+}
+
+impl std::fmt::Debug for StoredRule {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Built(rule) => rule.fmt(f),
+            Self::Scoped(_) => f.write_str("Scoped"),
+        }
     }
 }
 

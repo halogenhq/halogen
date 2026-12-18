@@ -218,21 +218,37 @@ macro_rules! field {
             /// Requires a value that some record of another model holds in `column`, as in
             /// `exists_in(Category::id)`, which laravel-rust's `exists` rule checks in the
             /// database.
-            pub fn exists_in<N, C: $crate::macro_support::HasExistsRule<N>>(self, column: C) -> Self {
+            pub fn exists_in<N, C>(self, column: C) -> Self
+            where
+                C: $crate::macro_support::HasExistsRule<N> + Copy + Send + Sync + 'static,
+            {
                 self.exists_in_where(column, |rule| rule)
             }
 
             /// Requires a value that one of the records that `scope` leaves holds in `column`, as in
             /// `exists_in_where(Category::id, |rule| rule.filter(Category::archived.eq(false)))`.
-            /// `scope` takes laravel-rust's `Exists` builder for the column.
-            pub fn exists_in_where<N, C: $crate::macro_support::HasExistsRule<N>>(
+            /// `scope` takes laravel-rust's `Exists` builder for the column, which reports the catalog's
+            /// message in the request's locale unless the scope gives it one of its own.
+            pub fn exists_in_where<N, C>(
                 mut self,
                 column: C,
-                scope: impl FnOnce(C::Exists) -> C::Exists,
-            ) -> Self {
-                let rule = scope(column.exists_rule()).into();
-                // The scope may give the rule a message, which the catalog's mustn't replace.
-                self.spec.field.rules_mut().add_own($crate::form::RuleKind::Exists, rule);
+                scope: impl Fn(C::Exists) -> C::Exists + Send + Sync + 'static,
+            ) -> Self
+            where
+                C: $crate::macro_support::HasExistsRule<N> + Copy + Send + Sync + 'static,
+            {
+                self.spec.field.rules_mut().add_scoped(
+                    $crate::form::RuleKind::Exists,
+                    "validation.exists",
+                    move |message| {
+                        let rule = column.exists_rule();
+                        let rule = match message {
+                            Some(message) => C::exists_message(rule, message),
+                            None => rule,
+                        };
+                        scope(rule).into()
+                    },
+                );
                 self
             }
 
