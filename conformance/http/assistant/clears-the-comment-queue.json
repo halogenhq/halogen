@@ -45,7 +45,7 @@
                             }
                         },
                         "dynamic": true,
-                        "title": "Chạy Approve"
+                        "title": "Chạy Duyệt"
                     },
                     {
                         "type": "tool-input-available",
@@ -69,8 +69,8 @@
                             "$capture": "approve"
                         },
                         "approvalDescriptor": {
-                            "label": "Approve",
-                            "summary": "Approve 40 bình luận",
+                            "label": "Duyệt",
+                            "summary": "Duyệt 40 bình luận",
                             "records": "$any",
                             "expiresAt": "$any",
                             "count": 40,
@@ -175,7 +175,7 @@
                             }
                         },
                         "dynamic": true,
-                        "title": "Chạy Approve"
+                        "title": "Chạy Duyệt"
                     },
                     {
                         "type": "tool-input-available",
@@ -197,8 +197,8 @@
                         "toolCallId": "call-1-0",
                         "approvalId": "$any",
                         "approvalDescriptor": {
-                            "label": "Approve",
-                            "summary": "Approve 40 bình luận",
+                            "label": "Duyệt",
+                            "summary": "Duyệt 40 bình luận",
                             "records": "$any",
                             "expiresAt": "$any",
                             "count": 40,
@@ -230,10 +230,10 @@
                         "type": "tool-output-available",
                         "toolCallId": "call-1-0",
                         "output": {
-                            "summary": "Đã chạy Approve",
+                            "summary": "Đã chạy Duyệt",
                             "records": "$any",
                             "notification": {
-                                "title": "Approve: đã xong 40.",
+                                "title": "Duyệt: đã xong 40.",
                                 "status": "success",
                                 "actions": [
                                     {
@@ -270,12 +270,12 @@
                     {
                         "type": "text-delta",
                         "id": "text-1",
-                        "delta": "The queue is clear: the pending comments are"
+                        "delta": "Hàng đợi đã sạch: các bình luận đang chờ đã"
                     },
                     {
                         "type": "text-delta",
                         "id": "text-1",
-                        "delta": " approved, and the spam is in the trash."
+                        "delta": " được duyệt, còn thư rác đã vào thùng rác."
                     },
                     {
                         "type": "text-end",

@@ -16,7 +16,7 @@
     ]
   },
   "resources/js/halogen/components/location.tsx": {
-    "file": "location-aY2HUQ0U.js",
+    "file": "location-BTGZUaWT.js",
     "name": "location",
     "src": "resources/js/halogen/components/location.tsx",
     "isDynamicEntry": true
@@ -28,7 +28,7 @@
     "isDynamicEntry": true
   },
   "resources/js/halogen/components/next-meetup.tsx": {
-    "file": "next-meetup-34tnh_TU.js",
+    "file": "next-meetup-CeGdbHk8.js",
     "name": "next-meetup",
     "src": "resources/js/halogen/components/next-meetup.tsx",
     "isDynamicEntry": true,

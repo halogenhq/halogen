@@ -1,5 +1,7 @@
+use halogen::i18n::Catalog;
 use halogen::widgets::{ChartWidget, Context, Interval, Trend, Widget};
 
+use crate::admin::newsroom::Newsroom;
 use crate::models::{Category, Post, User};
 
 /// The posts published in each of the last eight weeks, stacked by section, above the posts: those
@@ -12,7 +14,9 @@ impl Widget for PostsPerWeek {
     type Filters = ();
     type Content = ChartWidget;
 
-    const HEADING: Option<&'static str> = Some("Published per week");
+    fn heading(_context: &Context<'_, Self>) -> Option<String> {
+        Some(Newsroom::PublishedPerWeek.message())
+    }
 
     async fn content(context: &Context<'_, Self>) -> laravel::Result<ChartWidget> {
         // An unpublished post keeps its publication time, but no longer counts as published.
@@ -37,7 +41,7 @@ impl Widget for PostsPerWeek {
         // A post filed in no section yet shows apart, once there is one.
         let unfiled = weekly(posts.filter(Post::category_id.is_null())).await?;
         if unfiled.iter().any(|week| week.aggregate > 0.0) {
-            chart = chart.trend("No section", &unfiled);
+            chart = chart.trend(Newsroom::NoSection.message(), &unfiled);
         }
         Ok(chart)
     }

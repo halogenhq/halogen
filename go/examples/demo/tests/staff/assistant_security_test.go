@@ -302,8 +302,9 @@ func TestAnApprovalsCardQuotesEachCommentsFirstLineAndSaysThatItCanBeUndone(t *t
 			continue
 		}
 		proposal := part.Tool.Approval.Descriptor
-		// Its one record by its title, as the card's heading and the line that stays once the moderator answers.
-		if !strings.HasPrefix(proposal.Summary, "Approve “") {
+		// Its one record by its title, as the card's heading and the line that stays once the moderator, who reads
+		// Vietnamese, answers.
+		if !strings.HasPrefix(proposal.Summary, "Duyệt “") {
 			t.Errorf("the card is headed %q", proposal.Summary)
 		}
 		if len(proposal.Records) != 1 || proposal.Records[0].Description == nil || *proposal.Records[0].Description != "Great read." {
@@ -477,7 +478,7 @@ func TestAnActionsCardShowsTheInputThatItRunsWith(t *testing.T) {
 			continue
 		}
 		input := part.Tool.Approval.Descriptor.Input
-		if len(input) != 1 || input[0].Field != "published_at" || input[0].Label != "Publish at" ||
+		if len(input) != 1 || input[0].Field != "published_at" || input[0].Label != "Xuất bản lúc" ||
 			string(input[0].Value) != `"2027-01-04T09:00:00Z"` || input[0].Component == nil {
 			t.Errorf("the card shows the input %+v", input)
 		}

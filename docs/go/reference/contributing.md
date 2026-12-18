@@ -85,7 +85,7 @@ npm test
 
 ## Leave the build output to CI
 
-Build locally to test a frontend change. `npm run copies` builds the workspaces and copies `packages/react/dist/panel` into `go/react/dist` as real files, since a Go module's zip drops symbolic links, `packages/core/lang/en.json` into `go/lang`, the generators' stubs into `go/react/stubs`, the docs that `halogen:mcp` searches into `go/internal/devmcp/resources` and The Forge's catalogs into the Go Forge, beside the Rust edition's copies. The build workflow commits them after the merge, so put the committed ones back before you commit.
+Build locally to test a frontend change. `npm run copies` builds the workspaces and copies `packages/react/dist/panel` into `go/react/dist` as real files, since a Go module's zip drops symbolic links, `packages/core/lang/en.json` into `go/internal/lang`, the generators' stubs into `go/react/stubs`, the docs that `halogen:mcp` searches into `go/internal/devmcp/resources` and The Forge's catalogs into the Go Forge, beside the Rust edition's copies. The build workflow commits them after the merge, so put the committed ones back before you commit.
 
 ```shell
 npm run copies:restore

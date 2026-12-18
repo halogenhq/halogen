@@ -48,15 +48,15 @@
                             "selection": { "all": true, "read": "pending" }
                         },
                         "dynamic": true,
-                        "title": "Chạy Approve"
+                        "title": "Chạy Duyệt"
                     },
                     {
                         "type": "tool-approval-request",
                         "toolCallId": "call-1-1",
                         "approvalId": { "$capture": "approval" },
                         "approvalDescriptor": {
-                            "label": "Approve",
-                            "summary": "Approve 40 bình luận",
+                            "label": "Duyệt",
+                            "summary": "Duyệt 40 bình luận",
                             "records": "$any",
                             "expiresAt": "$any",
                             "count": 40,
@@ -120,15 +120,15 @@
                             "selection": { "all": true, "read": "pending" }
                         },
                         "dynamic": true,
-                        "title": "Chạy Approve"
+                        "title": "Chạy Duyệt"
                     },
                     {
                         "type": "tool-approval-request",
                         "toolCallId": "call-1-1",
                         "approvalId": "$any",
                         "approvalDescriptor": {
-                            "label": "Approve",
-                            "summary": "Approve 40 bình luận",
+                            "label": "Duyệt",
+                            "summary": "Duyệt 40 bình luận",
                             "records": "$any",
                             "expiresAt": "$any",
                             "count": 40,
@@ -145,8 +145,8 @@
                     { "type": "tool-output-denied", "toolCallId": "call-1-1" },
                     { "type": "start-step" },
                     { "type": "text-start", "id": "text-1" },
-                    { "type": "text-delta", "id": "text-1", "delta": "I couldn't do that: The user" },
-                    { "type": "text-delta", "id": "text-1", "delta": " declined this call, so nothing ran." },
+                    { "type": "text-delta", "id": "text-1", "delta": "Tôi không làm được việc đó: The" },
+                    { "type": "text-delta", "id": "text-1", "delta": " user declined this call, so nothing ran." },
                     { "type": "text-end", "id": "text-1" },
                     { "type": "finish-step" },
                     {

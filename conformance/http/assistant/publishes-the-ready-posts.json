@@ -65,13 +65,13 @@
                             "versions": "$any"
                         },
                         "dynamic": true,
-                        "title": "Chạy Publish selected"
+                        "title": "Chạy Xuất bản bài đã chọn"
                     },
                     {
                         "type": "tool-approval-request",
                         "toolCallId": "call-1-1",
                         "approvalId": { "$capture": "approval" },
-                        "approvalDescriptor": { "label": "Publish selected", "summary": "Publish selected 8 bài viết", "records": "$any", "expiresAt": "$any", "undoable": false }
+                        "approvalDescriptor": { "label": "Xuất bản bài đã chọn", "summary": "Xuất bản bài đã chọn 8 bài viết", "records": "$any", "expiresAt": "$any", "undoable": false }
                     },
                     { "type": "finish-step" },
                     {
@@ -143,25 +143,25 @@
                             "versions": "$any"
                         },
                         "dynamic": true,
-                        "title": "Chạy Publish selected"
+                        "title": "Chạy Xuất bản bài đã chọn"
                     },
                     {
                         "type": "tool-approval-request",
                         "toolCallId": "call-1-1",
                         "approvalId": "$any",
-                        "approvalDescriptor": { "label": "Publish selected", "summary": "Publish selected 8 bài viết", "records": "$any", "expiresAt": "$any", "undoable": false }
+                        "approvalDescriptor": { "label": "Xuất bản bài đã chọn", "summary": "Xuất bản bài đã chọn 8 bài viết", "records": "$any", "expiresAt": "$any", "undoable": false }
                     },
                     { "type": "finish-step" },
                     { "type": "tool-approval-response", "approvalId": "$any", "approved": true },
                     {
                         "type": "tool-output-available",
                         "toolCallId": "call-1-1",
-                        "output": { "summary": "Đã chạy Publish selected", "records": "$any" }
+                        "output": { "summary": "Đã chạy Xuất bản bài đã chọn", "records": "$any" }
                     },
                     { "type": "start-step" },
                     { "type": "text-start", "id": "text-1" },
-                    { "type": "text-delta", "id": "text-1", "delta": "Published the 8 posts" },
-                    { "type": "text-delta", "id": "text-1", "delta": " that were ready." },
+                    { "type": "text-delta", "id": "text-1", "delta": "Đã xuất bản 8 bài" },
+                    { "type": "text-delta", "id": "text-1", "delta": " viết đã sẵn sàng." },
                     { "type": "text-end", "id": "text-1" },
                     { "type": "finish-step" },
                     {

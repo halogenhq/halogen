@@ -2,6 +2,7 @@
     "$schema": "./script.schema.json",
     "questions": [
         {
+            "key": "assistant.review",
             "ask": "What waits for a review?",
             "persona": "editor",
             "roles": ["admin", "editor"],
@@ -11,7 +12,7 @@
                         {
                             "tool": "show-screen",
                             "input": {
-                                "title": "Review desk",
+                                "title": { "$words": "assistant.review_screen" },
                                 "parts": [
                                     {
                                         "type": "table",
@@ -28,11 +29,12 @@
                     ]
                 },
                 {
-                    "text": "Here are the posts in review."
+                    "key": "assistant.review_done"
                 }
             ]
         },
         {
+            "key": "assistant.publish_ready",
             "ask": "Publish the ready ones",
             "persona": "editor",
             "roles": ["admin", "editor"],
@@ -70,11 +72,12 @@
                     ]
                 },
                 {
-                    "text": "Published the {0/count} posts that were ready."
+                    "key": "assistant.publish_ready_done"
                 }
             ]
         },
         {
+            "key": "assistant.approve_comments",
             "ask": "Approve the pending comments that aren't spam",
             "persona": "moderator",
             "roles": ["admin", "editor", "moderator"],
@@ -106,11 +109,12 @@
                     ]
                 },
                 {
-                    "text": "The pending comments are approved."
+                    "key": "assistant.approve_comments_done"
                 }
             ]
         },
         {
+            "key": "assistant.quarter",
             "ask": "How did publishing go this quarter?",
             "persona": "admin",
             "roles": ["admin", "editor"],
@@ -120,13 +124,13 @@
                         {
                             "tool": "show-screen",
                             "input": {
-                                "title": "Publishing this quarter",
+                                "title": { "$words": "assistant.quarter_screen" },
                                 "parts": [
                                     {
                                         "type": "stats",
                                         "stats": [
                                             {
-                                                "label": "Published",
+                                                "label": { "$words": "assistant.quarter_published" },
                                                 "resource": "posts",
                                                 "filters": {
                                                     "published": true
@@ -139,7 +143,7 @@
                                     },
                                     {
                                         "type": "chart",
-                                        "heading": "Published by section",
+                                        "heading": { "$words": "assistant.quarter_by_section" },
                                         "chart": "bar",
                                         "width": "half",
                                         "resource": "posts",
@@ -151,7 +155,7 @@
                                     },
                                     {
                                         "type": "table",
-                                        "heading": "The latest",
+                                        "heading": { "$words": "assistant.quarter_latest" },
                                         "resource": "posts",
                                         "filters": {
                                             "published": true
@@ -166,11 +170,12 @@
                     ]
                 },
                 {
-                    "text": "Here is this quarter's publishing, by section."
+                    "key": "assistant.quarter_done"
                 }
             ]
         },
         {
+            "key": "assistant.excerpt",
             "ask": "Tighten the excerpt",
             "persona": "editor",
             "roles": ["admin", "editor", "author", "contributor"],
@@ -190,10 +195,11 @@
                         }
                     ]
                 },
-                { "text": "A tighter excerpt waits beside the field, for you to accept or dismiss." }
+                { "key": "assistant.excerpt_done" }
             ]
         },
         {
+            "key": "assistant.delete_spam",
             "ask": "Delete the spam comments",
             "persona": "viewer",
             "roles": ["admin", "editor", "moderator"],
@@ -214,11 +220,12 @@
                     ]
                 },
                 {
-                    "text": "The spam comments are deleted."
+                    "key": "assistant.delete_spam_done"
                 }
             ]
         },
         {
+            "key": "assistant.clear_queue",
             "ask": "Clear the comment queue",
             "persona": "moderator",
             "roles": ["moderator"],
@@ -230,10 +237,7 @@
                             "input": {
                                 "resource": "comments",
                                 "action": "approve-selected",
-                                "selection": {
-                                    "all": true,
-                                    "read": "pending"
-                                }
+                                "selection": { "all": true, "read": "pending" }
                             }
                         },
                         {
@@ -241,21 +245,18 @@
                             "input": {
                                 "resource": "comments",
                                 "action": "delete",
-                                "selection": {
-                                    "all": true,
-                                    "read": "spam"
-                                }
+                                "selection": { "all": true, "read": "spam" }
                             }
                         }
                     ]
                 },
                 {
-                    "text": "The queue is clear: the pending comments are approved, and the spam is in the trash."
+                    "key": "assistant.clear_queue_done"
                 }
             ]
         }
     ],
-    "otherwise": "This assistant runs a script, not a model, so it knows a few questions alone:\n\n{questions}",
-    "otherwiseNone": "This assistant runs a script, not a model, and none of its questions is one that you may ask.",
-    "failed": "I couldn't do that: {error}"
+    "otherwise": "assistant.otherwise",
+    "otherwiseNone": "assistant.otherwise_none",
+    "failed": "assistant.failed"
 }

@@ -47,7 +47,7 @@ func TestChangingTheAuthorWritesItAndDispatchesActionRan(t *testing.T) {
 	record := "/admin/forge/posts/" + strconv.FormatInt(post.ID, 10)
 
 	page := halogentest.CallAction(editor.From("/admin/forge/posts"), record, "change-author", map[string]any{"user_id": author.ID})
-	halogentest.AssertNotified(t, page, schema.StatusSuccess, "Author changed.")
+	halogentest.AssertNotified(t, page, schema.StatusSuccess, "Đã đổi tác giả.")
 	if changed := client.Find[models.Post](post.ID); changed.UserID != author.ID {
 		t.Fatalf("the post's author is %d, not %d", changed.UserID, author.ID)
 	}
@@ -95,7 +95,7 @@ func TestTheNewAuthorIsOneThePostFormsAuthorSelectOffers(t *testing.T) {
 
 	halogentest.CallAction(editor.WithoutRedirects(), record, "change-author", map[string]any{"user_id": int64(math.MaxInt64)}).
 		AssertUnprocessable().
-		AssertInvalidMessage("user_id", "The selected new author is invalid.")
+		AssertInvalidMessage("user_id", "The selected tác giả mới is invalid.")
 	halogentest.CallAction(editor.WithoutRedirects(), record, "change-author", map[string]any{}).
 		AssertUnprocessable().
 		AssertInvalid("user_id")

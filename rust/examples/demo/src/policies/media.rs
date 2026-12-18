@@ -1,6 +1,7 @@
+use halogen::i18n::Catalog;
 use laravel::auth::{Access, policy};
 
-use crate::models::{Role, User};
+use crate::models::{Records, Role, User};
 use crate::stores::MediaFile;
 
 /// The Media library, where the editors keep the images of the articles: they rename an image for what
@@ -14,13 +15,13 @@ impl MediaPolicy {
         if user.role.can_edit() || user.role == Role::Viewer {
             Access::allow()
         } else {
-            Access::deny("The editors keep the articles' images.")
+            Access::deny(Records::EditorsKeepImages.message())
         }
     }
 
     /// Images arrive through the rich editor of the article that shows them.
     pub fn create(_user: &User) -> Access {
-        Access::deny("Attach an image to an article from its editor.")
+        Access::deny(Records::AttachFromEditor.message())
     }
 
     pub fn update(user: &User, _image: &MediaFile) -> Access {
@@ -33,7 +34,7 @@ impl MediaPolicy {
             return Ok(keeps(user));
         }
         Ok(if image.is_shown().await? {
-            Access::deny("An article shows this image: take it out of the article first.")
+            Access::deny(Records::ImageInUse.message())
         } else {
             Access::allow()
         })
@@ -44,6 +45,6 @@ fn keeps(user: &User) -> Access {
     if user.role.can_edit() {
         Access::allow()
     } else {
-        Access::deny("The editors keep the articles' images.")
+        Access::deny(Records::EditorsKeepImages.message())
     }
 }

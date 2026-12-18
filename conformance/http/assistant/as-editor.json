@@ -68,15 +68,15 @@
                             }
                         },
                         "dynamic": true,
-                        "title": "Chạy Approve"
+                        "title": "Chạy Duyệt"
                     },
                     {
                         "type": "tool-approval-request",
                         "toolCallId": "call-1-1",
                         "approvalId": "$any",
                         "approvalDescriptor": {
-                            "label": "Approve",
-                            "summary": "Approve 40 bình luận",
+                            "label": "Duyệt",
+                            "summary": "Duyệt 40 bình luận",
                             "records": "$any",
                             "expiresAt": "$any",
                             "count": 40,
@@ -235,15 +235,15 @@
                             "versions": "$any"
                         },
                         "dynamic": true,
-                        "title": "Chạy Publish selected"
+                        "title": "Chạy Xuất bản bài đã chọn"
                     },
                     {
                         "type": "tool-approval-request",
                         "toolCallId": "call-1-1",
                         "approvalId": "$any",
                         "approvalDescriptor": {
-                            "label": "Publish selected",
-                            "summary": "Publish selected 8 bài viết",
+                            "label": "Xuất bản bài đã chọn",
+                            "summary": "Xuất bản bài đã chọn 8 bài viết",
                             "records": "$any",
                             "expiresAt": "$any",
                             "undoable": false

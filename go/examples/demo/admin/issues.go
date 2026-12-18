@@ -25,6 +25,7 @@ import (
 	"halogenhq.dev/halogen/table"
 	"halogenhq.dev/halogen/tenancy"
 
+	"demo/admin/newsroom"
 	"demo/models"
 	"demo/policies"
 )
@@ -39,9 +40,9 @@ const sendZone = "Asia/Ho_Chi_Minh"
 // plan each issue in its own thread.
 func Issues() *Resource[models.Issue] {
 	return panels.NewResource[models.Issue]().
-		ModelLabel(newsroomCatalog.Label("issues.model")).
-		PluralModelLabel(newsroomCatalog.Label("issues.plural")).
-		NavigationLabel(newsroomCatalog.Label("issues.navigation")).
+		ModelLabel(newsroom.Words.Label("issues.model")).
+		PluralModelLabel(newsroom.Words.Label("issues.plural")).
+		NavigationLabel(newsroom.Words.Label("issues.navigation")).
 		TenantOwnershipRelationship(func(i *models.Issue) *int64 { return &i.PublicationID }).
 		Discussions().
 		RecordTitleAttribute(func(i *models.Issue) *string { return &i.Subject }).
@@ -251,7 +252,7 @@ func (SendIssue) Handle(ctx context.Context, issue *models.Issue, _ *models.User
 		return nil, err
 	}
 	if claimed == 0 {
-		return nil, auth.Deny("The issue is already sent.")
+		return nil, auth.Deny(models.Records.Message(ctx, "refusals.issue_sent"))
 	}
 	if err := model.Refresh(ctx, issue); err != nil {
 		return nil, err
