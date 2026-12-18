@@ -21,16 +21,16 @@ The plugin type is `Send + Sync + 'static`. `U` is the panel's user type and `P`
 
 | Item | Type or purpose |
 |---|---|
-| [`ID`](#id) | `&'static str`, unique on the panel |
+| [`ID`](#id) | `&'static str`, unique among the panel's plugins |
 | [`SCHEMA`](#schema) | `u32`, the schema version that the plugin's assets implement |
 | [`VERSION`](#version) | `Option<&'static str>`, the crate's release, `None` by default |
 | [`MANIFEST_DIR`](#manifest-dir) | `Option<&'static str>`, the crate's directory, `None` by default |
 | [`Config`](#config) | The config section, `Default + Send + Sync + 'static` |
-| [`providers`](#installation) | `fn(&self, &mut Providers)`, which adds the crate's service providers |
+| [`providers`](#installation) | `fn(&self, &mut Providers)`, which adds the crate's service providers. Nothing by default |
 | [`register`](#register) | `fn(&self, Panel<U, P>, &Self::Config) -> Panel<U, P>`, which adds to the panel |
-| [`boot`](#boot) | `async fn(&self, &AnyPanel<U>, &Self::Config) -> laravel::Result<()>`, which checks the finished panel |
+| [`boot`](#boot) | `async fn(&self, &AnyPanel<U>, &Self::Config) -> laravel::Result<()>`, which checks the finished panel. Nothing by default |
 
-Only `register` has no default. `CatalogLinks` uses it to add a **Storefront** link, whose URL `CatalogLinksConfig` holds. Its `navigation_group` setter takes any label, as the panel's own setters do, and the `panel` function passes it `Department::Catalog`.
+`ID`, `SCHEMA`, `Config` and `register` have no default. `CatalogLinks` adds a **Storefront** link, whose URL `CatalogLinksConfig` reads from `STOREFRONT_URL`. Its `navigation_group` setter takes any label, as the panel's own setters do, and the `panel` function passes it `Department::Catalog`.
 
 ::include[../../../rust/examples/shop/docs/plugins/src/reference.rs#plugins/reference/1]{meta='title="src/admin/plugins/catalog_links.rs"'}
 
@@ -74,7 +74,7 @@ A plugin knows neither the application's models nor its configuration. In a hand
 | `halogen::user_name(&user).await?` | The name that the panel's user menu shows: what [`user_name_with`](../panels/configuration.md#navigation-and-appearance) gives, or else the user's `name` attribute, their login or their key |
 | `halogen::i18n::locale()` | The request's locale, such as `vi`, in which the plugin's own values show, such as a tag's name. `en` outside a request |
 | `halogen::tenancy::id()` | The request's tenant whatever its model, as `Publication:3`, the model's name and the key. `None` outside a tenant |
-| `halogen::tenancy::key::<T>()` | The tenant's key, for a plugin that knows the tenant model `T` |
+| `halogen::tenancy::key::<T>()` | The tenant's key, for a plugin that knows the tenant model `T`. An error outside a tenant |
 | `halogen::panel::<U>().await?` | The panel, whose [`records`](../reference/server-api.md#modules-of-halogen) opens a resource's records for a user, through its policy, form and hooks |
 
 Store the user's name with what they did, such as who started a backup. Keep the plugin's own rows apart by the tenant's identity, such as a type of tags for each tenant.
@@ -99,7 +99,7 @@ Derive `laravel::config::Section` for what the deployment sets. `StockAlertsConf
 
 ::include[../../../rust/examples/shop/docs/plugins/src/reference.rs#plugins/reference/4]{meta='title="src/admin/plugins/stock_alerts.rs"'}
 
-`register` and `boot` receive a reference to the section, and a handler extracts `Section<StockAlertsConfig>`. A plugin without deployment settings uses `()`.
+`register` and `boot` receive a reference to the section, and a handler extracts `Section<StockAlertsConfig>`. A plugin without deployment settings uses `()`, which needs no section.
 
 The application discovers its own sections. A plugin crate discovers its sections in its [service provider](#installation). The boot refuses a plugin whose section isn't set, while the standalone conformance check reads its default.
 
@@ -126,7 +126,7 @@ The check reads the providers that plugins add. Keep the plugin's own in `provid
 
 ## Registration [#register]
 
-`register` runs after the panel's builder, in the order of the panel's plugins, with the final configuration. A plugin that another adds follows the one that added it. Return the panel with the plugin's resources, pages, navigation, render hooks, widgets, routes and asset modules.
+`register` runs after the panel's builder, in the order of the panel's plugins, with the final configuration. A plugin that another adds follows the one that added it. Return the panel with the plugin's resources, pages, navigation, render hooks, widgets, routes, catalogs and asset modules.
 
 Keep `register` free of side effects, since the panel also runs it to collect the [service providers](#installation). What a plugin adds goes through the same checks as the application's own, and each problem names the plugin.
 
@@ -199,21 +199,24 @@ If your plugin needs one, name it in the README with what it gives up. The appli
 
 ## Labels and translations
 
-A plugin labels what it adds with a [catalog](../panels/languages.md#label-your-own-fields-from-a-catalog) of its own, an enum that derives `halogen::Catalog` with each locale's messages, and registers it in `register` with `panel.catalog::<C>()`. `Label::count` and `Label::with` word a counted message, or one with values, in the locale of each request that shows it.
+A plugin labels what it adds with a [catalog](../panels/languages.md#label-your-own-fields-from-a-catalog) of its own, an enum that derives `halogen::Catalog` with each locale's messages, and registers it in `register` with `panel.catalog::<C>()`. `Label::count` and `Label::with` word a counted message, or one with values, in the locale of each request that shows it. An element's words go in its props as `Label`s, as [Give the elements words in each locale](build.md#give-the-elements-words-in-each-locale) shows.
 
-The boot checks the catalog in each locale of the panel, so the plugin's catalog carries the messages of every locale that a panel adds. A panel in Vietnamese refuses a plugin without them:
+A plugin can't know the locales of the panels that install it, so the catalog that its `register` adds needs `en` alone. In a locale of the panel that the catalog lacks, and for a key that a locale leaves out, its words read in `en`. List the plugin's locales in its README. The boot refuses a plugin's catalog that lacks `en` or one of its keys there, and a message whose key the catalog doesn't declare:
 
 ```text
-the `StockAlertsText` catalog has no `vi` messages, a locale of the panel: add them to its `#[catalog(..)]`
+the panel at `/admin` can't boot:
+- the `stock-alerts` plugin: the `StockAlertsText` catalog's `en` messages lack `download`
 ```
 
-[Register every used catalog](../panels/languages.md#register-every-used-catalog) lists the catalog's other checks.
+A catalog that the application registers itself needs every locale of the panel, a plugin's catalog too when the host's builder adds it. [Register every used catalog](../panels/languages.md#register-every-used-catalog) lists those checks.
 
 ## Fields over the plugin's own rows [#related-values]
 
-A plugin's field can keep its value in rows of its own, such as a media collection, a type of tags or a reorder point, with no column on the application's model. Implement [`RelatedValue<M>`](https://docs.rs/halogen/latest/halogen/form/trait.RelatedValue.html) and give it to `CustomField::related`, `TextColumn::related`, `CustomColumn::related` or `TextEntry::related`.
+A plugin's field can keep its value in rows of its own, such as a media collection, a type of tags or a reorder point, with no column on the application's model. Implement [`RelatedValue<M>`](https://docs.rs/halogen/latest/halogen/form/trait.RelatedValue.html) and give it to `CustomField::related`, `TextColumn::related` or `CustomColumn::related`. `TextEntry::related` and `CustomEntry::related` show what the View page loads through the field.
 
-The field's rules, visibility and conditions gate the value as they gate a column's, and its save runs in the record's transaction. [Keep a related value in your own tables](../extending/custom-components.md#keep-a-related-value-in-your-own-tables) lists what the value implements, and [Keep a product's reorder point](build.md#keep-a-products-reorder-point) builds one.
+The field's rules, visibility and conditions gate the value as they gate a column's, and its save runs in the record's transaction. `check` receives the record that an edit changes, so it refuses an item of another record, and `version` says what of the value the edit page's version covers. [Keep a related value in your own tables](../extending/custom-components.md#keep-a-related-value-in-your-own-tables) lists what the value implements, and [Keep a product's reorder point](build.md#keep-a-products-reorder-point) builds one.
+
+A page of the plugin's over its own table filters by the values that its rows hold. A select filter reads those choices for the user on each visit with [`options_with`](../tables/select-filter.md#options_with), outside the resource's schema.
 
 ## Dashboard widgets [#widgets]
 
@@ -323,7 +326,7 @@ A panel may run every action in a transaction, and a plugin can't tell which app
 | Two second factors of one ID | The provider's ID |
 | A widget twice, placed `on` a resource's page, or two of one name | The widget's name |
 | A `without` of a widget that the panel doesn't add | The dashboard and the widget |
-| A catalog without the messages of a panel's locale | The catalog, the locale and the keys |
+| A plugin's catalog without `en`, or an `en` message that it lacks | The plugin, the catalog and the keys |
 | A component that none of the plugin's loaded modules lists | The plugin, the component and the renderer |
 | Two loaded modules that list one name | The modules and the name |
 | An invalid namespace or a missing embedded file | The module and the path |
@@ -340,7 +343,7 @@ Fix the reported problems together. The plugins' startup hooks run only once the
 
 ## Testing
 
-`assert_plugin_conforms::<User, R>(plugin)` takes the plugin's value, as `plugin_with` does, and checks it on an admin panel without tenants, whose database notifications are the test kit's `FixtureNotification`, so that a plugin with a queued action boots. It round-trips the schemas of its resources and render hooks, and with `contract-checks` it validates the props that the plugin sets once against the component schemas under `MANIFEST_DIR`. `assert_plugin_conforms_in::<P, R, _, _>(panel)` checks the plugin as your panel adds it, with the panel's ID, tenants and resources.
+`assert_plugin_conforms::<User, R>(plugin)` takes the plugin's value, as `plugin_with` does, and checks it on an admin panel without tenants. That panel's database notifications are the test kit's `FixtureNotification`, so a plugin with a queued action boots. The check round-trips the schemas of the plugin's resources and render hooks, and with `contract-checks` it validates the props that the plugin sets once against the component schemas under `MANIFEST_DIR`. `assert_plugin_conforms_in::<P, R, _, _>(panel)` checks the plugin as your panel adds it, with the panel's ID, tenants and resources.
 
 Neither runs the service providers or the async `boot`, nor reads public files, and both read the config section's default. Test the plugin with its deployment settings on your panel with `assert_panel_boots`, and its widget on the home dashboard with `assert_widget_visible::<W>()`. A standalone crate's feature tests run on `plugin_app`. [Test server extensions](../testing/extensions.md) covers each.
 

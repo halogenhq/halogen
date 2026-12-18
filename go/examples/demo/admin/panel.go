@@ -16,6 +16,7 @@ import (
 	"golang.org/x/text/language"
 
 	settings "github.com/halogenhq/halogen-settings/go"
+	translatable "github.com/halogenhq/halogen-translatable/go"
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/accounts"
@@ -137,6 +138,10 @@ func Panel() *halogen.Panel[models.User] {
 		Translations("vi", resources.Vietnamese).
 		Catalog(newsroom.Words).
 		Catalog(models.Records).
+		// The newsletter goes out in English and in Vietnamese, each
+		// reader's in the language they took.
+		ContentLocale("en", models.Records.Label("meetups.languages.en")).
+		ContentLocale("vi", models.Records.Label("meetups.languages.vi")).
 		LocaleFunc(locale).
 		UnsavedChangesAlerts().
 		NavigationGroups(desks()...).
@@ -213,7 +218,10 @@ func Panel() *halogen.Panel[models.User] {
 		// The admins' backups have an item of their own at the desk, so that
 		// the sidebar counts a destination that missed its night's archive,
 		// and the queued work is the Operations cluster's.
-		Plugins(redirects.New[models.User](posts, postLinks{}).Cluster(Website), websiteHealth(), nightlyBackups(), queuedWork(), settings.New[models.User]())
+		Plugins(redirects.New[models.User](posts, postLinks{}).Cluster(Website), websiteHealth(), nightlyBackups(), queuedWork(), settings.New[models.User](),
+			// The issues' preheaders go through Spatie's laravel-translatable-go, as the rest of the newsroom's code
+			// reads them.
+			translatable.New[models.User]())
 
 	// The visitors of a public deployment share its account, where one
 	// visitor's second factor would lock the others out.

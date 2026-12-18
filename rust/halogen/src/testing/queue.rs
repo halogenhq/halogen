@@ -44,8 +44,8 @@ pub trait AssertsQueuedActions {
     fn assert_action_queued<A: ActionName>(&self) -> &Self;
 
     /// Assert that a queued action's run was queued in `jobs` jobs: one for each chunk of at most
-    /// 100 selected records of a bulk action, and one for a record action's, a bulk collection
-    /// action's or an action on no record's run.
+    /// 100 selected records of a bulk action, and one for a record action's, an atomic bulk
+    /// action's, a bulk collection action's or an action on no record's run.
     ///
     /// # Panics
     ///
