@@ -110,6 +110,7 @@ func Posts(comments *Resource[models.Comment]) *Resource[models.Post] {
 				Description("The magazine's articles, from a writer's draft through review to publication.").
 				Update().
 				Action[Publish]().
+				BulkAction[PublishSelected]().
 				WithoutFields(&p.Fee)
 		}).
 		// The newsroom's weekly digest script lists the week's published

@@ -64,3 +64,11 @@ func editors(message string) auth.Ability[models.User] {
 		return auth.Deny(message)
 	}
 }
+
+// ShareScreens lets the editors and the admins share a screen that they
+// saved with the newsroom, and pin it to everyone's sidebar.
+func ShareScreens() auth.Ability[models.User] {
+	return func(_ context.Context, user *models.User) error {
+		return auth.Allow(user.Role.CanEdit())
+	}
+}

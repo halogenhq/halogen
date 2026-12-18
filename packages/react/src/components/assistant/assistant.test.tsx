@@ -1,0 +1,405 @@
+// @vitest-environment jsdom
+import type { ConversationMessage, ToolMessagePart } from '@halogenhq/core';
+import { offerContext } from '@halogenhq/core/assistant-context';
+import { router, usePage } from '@inertiajs/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import axe from 'axe-core';
+import type { ReactNode } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Composer } from '@/components/assistant/composer';
+import { Message } from '@/components/assistant/message';
+import { ProposalCard } from '@/components/assistant/proposal-card';
+import { english } from '@/test/catalog';
+
+vi.mock('@inertiajs/react', async (original) => ({
+    ...(await original<typeof import('@inertiajs/react')>()),
+    usePage: vi.fn(),
+}));
+
+beforeEach(() => {
+    vi.mocked(usePage).mockReturnValue({
+        url: '/admin/posts',
+        component: 'Halogen/Resources/Index',
+        props: { panel: { path: '/admin', locale: 'en', catalogUrl: english }, auth: { user: { id: 1 } } },
+    } as unknown as ReturnType<typeof usePage>);
+});
+
+afterEach(cleanup);
+
+function composer(props: Partial<Parameters<typeof Composer>[0]> = {}) {
+    const handlers = { onSend: vi.fn(), onStop: vi.fn(), onRetry: vi.fn() };
+    render(<Composer status={undefined} reading={false} {...handlers} {...props} />);
+    return { ...handlers, box: screen.getByRole('textbox', { name: 'Message' }) };
+}
+
+describe('the composer', () => {
+    it('sends with Enter, but breaks the line with Shift and waits while an input method composes', () => {
+        const { onSend, box } = composer();
+        fireEvent.change(box, { target: { value: 'What waits for review?' } });
+        fireEvent.keyDown(box, { key: 'Enter', shiftKey: true });
+        fireEvent.keyDown(box, { key: 'Enter', isComposing: true });
+        expect(onSend).not.toHaveBeenCalled();
+        fireEvent.keyDown(box, { key: 'Enter' });
+        expect(onSend).toHaveBeenCalledExactlyOnceWith('What waits for review?', []);
+        expect((box as HTMLTextAreaElement).value).toBe('');
+    });
+
+    it("shares the page's own reference until the user takes it off, and a selection once the user turns it on", () => {
+        const withdraw = [
+            offerContext({
+                type: 'list',
+                label: 'Posts',
+                read: () => ({ type: 'list', resource: 'posts', query: '' }),
+            }),
+            offerContext({
+                type: 'selection',
+                label: '2 posts',
+                read: () => ({ type: 'selection', resource: 'posts', selection: { keys: ['1', '2'] } }),
+            }),
+        ];
+        const { onSend, box } = composer();
+        const chips = screen.getByRole('group', { name: 'Shared with the message' });
+        expect(chips.querySelectorAll('[aria-pressed="true"]')).toHaveLength(1);
+        fireEvent.click(screen.getByRole('button', { name: '2 posts' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Posts' }));
+        fireEvent.change(box, { target: { value: 'Publish them' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+        expect(onSend.mock.lastCall![1]).toEqual([
+            { type: 'selection', resource: 'posts', selection: { keys: ['1', '2'] } },
+        ]);
+        withdraw.forEach((stop) => stop());
+    });
+
+    it('keeps a form off for the next form that a visit shows, though the first was on', () => {
+        const form = (key: string) => ({
+            type: 'form' as const,
+            resource: 'posts',
+            key,
+            label: 'This form',
+            read: () => ({ type: 'form' as const, resource: 'posts', key, values: { title: key } }),
+        });
+        const withdraw = offerContext(form('12'));
+        const { onSend, box } = composer();
+        fireEvent.click(screen.getByRole('button', { name: 'This form' }));
+        expect(screen.getByRole('button', { name: 'This form' }).getAttribute('aria-pressed')).toBe('true');
+        let next = () => {};
+        act(() => {
+            withdraw();
+            next = offerContext(form('14'));
+        });
+        expect(screen.getByRole('button', { name: 'This form' }).getAttribute('aria-pressed')).toBe('false');
+        fireEvent.change(box, { target: { value: 'Tighten the excerpt' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+        expect(onSend.mock.lastCall![1]).toEqual([]);
+        act(next);
+    });
+
+    it('offers Stop while the answer comes, and says when a refused message may go again', () => {
+        const working = composer({ reading: true, status: 'running' });
+        fireEvent.click(screen.getByRole('button', { name: 'Stop' }));
+        expect(working.onStop).toHaveBeenCalledOnce();
+        expect(screen.getByRole('status').textContent).toBe('Working…');
+        cleanup();
+
+        composer({ failure: { message: 'You have sent 10 messages in a minute.', retryAfter: 42 } });
+        expect(screen.getByRole('status').textContent).toBe(
+            'You have sent 10 messages in a minute. Try again in 42 seconds.',
+        );
+    });
+
+    it('sends nothing past the length that the server takes, and says by how much', () => {
+        const { onSend, box } = composer();
+        fireEvent.change(box, { target: { value: 'x'.repeat(10_002) } });
+        expect(screen.getByRole('button', { name: 'Send' }).hasAttribute('disabled')).toBe(true);
+        expect(screen.getByText('2 characters too many')).toBeTruthy();
+        fireEvent.keyDown(box, { key: 'Enter' });
+        expect(onSend).not.toHaveBeenCalled();
+    });
+
+    it('gives the focus back to the page with Escape', () => {
+        const heading = document.createElement('h1');
+        heading.id = 'halogen-content';
+        heading.tabIndex = -1;
+        document.body.append(heading);
+        const { box } = composer();
+        box.focus();
+        fireEvent.keyDown(box, { key: 'Escape' });
+        expect(document.activeElement).toBe(heading);
+        heading.remove();
+    });
+});
+
+const proposal = (id: string, title: string): ToolMessagePart => ({
+    type: 'dynamic-tool',
+    toolCallId: `t-${id}`,
+    toolName: 'run-action',
+    input: {},
+    state: 'approval-requested',
+    approval: {
+        id,
+        descriptor: {
+            label: 'Publish',
+            expiresAt: '2026-12-17T09:00:00Z',
+            records: [{ title }],
+            changes: [{ field: 'stage', label: 'Stage', old: 'ready', new: 'published' }],
+        },
+    },
+});
+
+describe('a proposal', () => {
+    it("shows the server's words, a field from its old value to the new one, and answers all at once or each", () => {
+        const onAnswer = vi.fn();
+        render(
+            <ProposalCard
+                calls={[proposal('a1', 'Rust in production'), proposal('a2', 'Go 1.27')]}
+                onAnswer={onAnswer}
+            />,
+        );
+        const card = screen.getByRole('region', { name: 'Waiting for your answer' });
+        expect(card.textContent).toContain('Rust in production');
+        expect(card.textContent).toContain('ready → published');
+        fireEvent.click(screen.getByRole('button', { name: 'Approve all' }));
+        expect(onAnswer).toHaveBeenLastCalledWith([
+            { id: 'a1', approved: true },
+            { id: 'a2', approved: true },
+        ]);
+        fireEvent.click(screen.getAllByRole('button', { name: 'Decline' })[1]);
+        expect(onAnswer).toHaveBeenLastCalledWith([{ id: 'a2', approved: false }]);
+    });
+
+    it("shows what an action runs with under its fields' labels, and the value that a secret field takes", () => {
+        const call = proposal('a3', 'Rust in production');
+        call.approval!.descriptor = {
+            ...call.approval!.descriptor!,
+            changes: [{ field: 'api_token', label: 'API token', old: null, new: 'tok_51', masked: true }],
+            input: [{ field: 'published_at', label: 'Publish at', value: '2027-01-05T02:00:00Z' }],
+        };
+        render(<ProposalCard calls={[call]} onAnswer={vi.fn()} />);
+        const card = screen.getByRole('region', { name: 'Waiting for your answer' });
+        expect(card.textContent).toContain('Publish at2027-01-05T02:00:00Z');
+        expect(card.textContent).toContain('tok_51, over a value that stays hidden');
+    });
+
+    it('counts the records that its approval writes beyond those it names', () => {
+        const call = proposal('a4', 'First pending comment');
+        call.approval!.descriptor = { ...call.approval!.descriptor!, count: 40 };
+        render(<ProposalCard calls={[call]} onAnswer={vi.fn()} />);
+        const items = screen.getAllByRole('listitem').map((item) => item.textContent);
+        expect(items).toEqual(['First pending comment', 'and 39 more records']);
+    });
+});
+
+describe('a message', () => {
+    it("draws the assistant's Markdown with links within the panel alone, and a line for each call", () => {
+        const message: ConversationMessage = {
+            id: 'm1',
+            role: 'assistant',
+            metadata: { conversationId: 'c1', createdAt: '2026-12-17T08:00:00Z', status: 'completed' },
+            parts: [
+                {
+                    type: 'dynamic-tool',
+                    toolCallId: 't1',
+                    toolName: 'list-records',
+                    input: { resource: 'posts' },
+                    state: 'output-available',
+                    output: { summary: 'Listed 2 posts' },
+                },
+                {
+                    type: 'text',
+                    text: '**Two** wait: [one](/admin/posts/1) and [another](https://evil.example)',
+                    state: 'done',
+                },
+            ],
+        };
+        render(
+            <Message
+                message={message}
+                conversation="c1"
+                conversationsUrl="/admin/assistant/conversations"
+                onAnswer={() => {}}
+            />,
+        );
+        expect(screen.getByRole('heading', { name: 'Assistant' })).toBeTruthy();
+        expect(screen.getByRole('button', { name: /Listed 2 posts/ })).toBeTruthy();
+        expect(screen.getByRole('link', { name: 'one' }).getAttribute('href')).toBe('/admin/posts/1');
+        expect(screen.queryByRole('link', { name: 'another' })).toBeNull();
+        expect(screen.getByText('Two').tagName).toBe('STRONG');
+    });
+
+    it("says that a call showed a screen, whose own title heads the screen's card", () => {
+        const message: ConversationMessage = {
+            id: 'm1',
+            role: 'assistant',
+            metadata: { conversationId: 'c1', createdAt: '2026-12-17T08:00:00Z', status: 'completed' },
+            parts: [
+                {
+                    type: 'dynamic-tool',
+                    toolCallId: 't1',
+                    toolName: 'show-screen',
+                    input: {},
+                    state: 'output-available',
+                    title: 'Show a screen',
+                    output: { screen: { title: 'Review desk', url: '/admin/screens/s1', parts: [] } },
+                },
+            ],
+        };
+        render(
+            <Message
+                message={message}
+                conversation={undefined}
+                conversationsUrl="/admin/assistant/conversations"
+                onAnswer={() => {}}
+            />,
+        );
+        expect(screen.getByRole('button', { name: /Showed a screen/ })).toBeTruthy();
+        expect(screen.queryByText('Review desk')).toBeNull();
+    });
+
+    it('shows the text as it comes, and as Markdown once it ends or its reading stops', () => {
+        const message = (state: 'streaming' | 'done'): ConversationMessage => ({
+            id: 'm1',
+            role: 'assistant',
+            metadata: { conversationId: 'c1', createdAt: '2026-12-17T08:00:00Z', status: 'running' },
+            parts: [{ type: 'text', text: '**Two** wait', state }],
+        });
+        const drawn = (shown: ConversationMessage, reading: boolean) =>
+            render(
+                <Message
+                    message={shown}
+                    reading={reading}
+                    conversation="c1"
+                    conversationsUrl="/c"
+                    onAnswer={() => {}}
+                />,
+            ).container;
+        const streaming = drawn(message('streaming'), true);
+        expect(streaming.querySelector('strong')).toBeNull();
+        expect(streaming.querySelector('p')?.textContent).toBe('**Two** wait');
+        cleanup();
+        expect(drawn(message('done'), true).querySelector('strong')?.textContent).toBe('Two');
+        cleanup();
+        expect(drawn(message('streaming'), false).querySelector('strong')?.textContent).toBe('Two');
+    });
+
+    it("offers the Undo of an action that ran in its step, once, and links the step's records", () => {
+        const post = vi.spyOn(router, 'post').mockImplementation(() => {});
+        const message: ConversationMessage = {
+            id: 'm2',
+            role: 'assistant',
+            metadata: { conversationId: 'c1', createdAt: '2026-12-17T08:00:00Z', status: 'completed' },
+            parts: [
+                {
+                    type: 'dynamic-tool',
+                    toolCallId: 't2',
+                    toolName: 'run-action',
+                    input: { resource: 'comments', action: 'approve-selected' },
+                    state: 'output-available',
+                    output: {
+                        summary: 'Approved 2 comments',
+                        records: [{ title: 'Great read', url: '/admin/comments/4/edit' }, { title: 'Thanks' }],
+                        notification: {
+                            status: 'success',
+                            title: 'Approve: 2 done.',
+                            actions: [
+                                {
+                                    type: 'action',
+                                    name: 'undo',
+                                    label: 'Undo',
+                                    runUrl: '/admin/undo/u1',
+                                } as never,
+                            ],
+                        },
+                    },
+                },
+            ],
+        };
+        render(
+            <Message
+                message={message}
+                conversation="c1"
+                conversationsUrl="/admin/assistant/conversations"
+                onAnswer={() => {}}
+            />,
+        );
+        fireEvent.click(screen.getByRole('button', { name: /Approved 2 comments/ }));
+        expect(screen.getByRole('link', { name: 'Great read' }).getAttribute('href')).toBe('/admin/comments/4/edit');
+        expect(screen.getByText('Thanks').tagName).toBe('LI');
+        fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+        expect(post).toHaveBeenCalledWith('/admin/undo/u1', {}, expect.anything());
+        expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
+        post.mockRestore();
+    });
+});
+
+const answer = (status: 'completed' | 'failed'): ConversationMessage => ({
+    id: 'm1',
+    role: 'assistant',
+    metadata: { conversationId: 'c1', createdAt: '2026-12-17T08:00:00Z', status },
+    parts: [
+        {
+            type: 'dynamic-tool',
+            toolCallId: 't1',
+            toolName: 'list-records',
+            input: {},
+            state: status === 'failed' ? 'output-error' : 'output-available',
+            ...(status === 'failed'
+                ? { errorText: 'Posts are closed to you.' }
+                : { output: { summary: 'Listed 2 posts' } }),
+        },
+        { type: 'text', text: 'Two posts **wait**.', state: 'done' },
+    ],
+});
+
+const noop = () => {};
+
+describe('each state of the assistant', () => {
+    it.each<[string, () => ReactNode]>([
+        ['empty', () => <Composer status={undefined} reading={false} onSend={noop} onStop={noop} onRetry={noop} />],
+        ['working', () => <Composer status="running" reading onSend={noop} onStop={noop} onRetry={noop} />],
+        [
+            'waiting for an answer',
+            () => (
+                <>
+                    <ProposalCard
+                        calls={[proposal('a1', 'Rust in production'), proposal('a2', 'Go 1.27')]}
+                        onAnswer={noop}
+                    />
+                    <Composer status="awaitingApproval" reading={false} onSend={noop} onStop={noop} onRetry={noop} />
+                </>
+            ),
+        ],
+        [
+            'answered',
+            () => <Message message={answer('completed')} conversation="c1" conversationsUrl="/c" onAnswer={noop} />,
+        ],
+        [
+            'failed',
+            () => (
+                <>
+                    <Message message={answer('failed')} conversation="c1" conversationsUrl="/c" onAnswer={noop} />
+                    <Composer status="failed" reading={false} onSend={noop} onStop={noop} onRetry={noop} />
+                </>
+            ),
+        ],
+        [
+            'over the limit',
+            () => (
+                <Composer
+                    status={undefined}
+                    reading={false}
+                    failure={{ message: 'You have sent 10 messages in a minute.', retryAfter: 42 }}
+                    onSend={noop}
+                    onStop={noop}
+                    onRetry={noop}
+                />
+            ),
+        ],
+    ])('passes axe %s', async (_, ui) => {
+        render(<section aria-label="Assistant">{ui()}</section>);
+        const { violations } = await axe.run(document.body, {
+            runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa'] },
+            rules: { 'color-contrast': { enabled: false } },
+        });
+        expect(violations.map(({ id, nodes }) => `${id}: ${nodes.map((node) => node.html).join(', ')}`)).toEqual([]);
+    });
+});

@@ -1,0 +1,325 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "The assistant does what Linh Tran, the admin, may and no more: the pending comments, the spam and the ready posts each wait as a proposal over the records that the policies let the user write, and nothing is written before an answer.",
+    "persona": "admin",
+    "steps": [
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/assistant/conversations",
+                "json": {
+                    "text": "Approve the pending comments that aren't spam"
+                }
+            },
+            "response": {
+                "status": 200,
+                "headers": {
+                    "content-type": "text/event-stream",
+                    "x-vercel-ai-ui-message-stream": "v1"
+                },
+                "stream": [
+                    {
+                        "type": "start",
+                        "messageId": "$any",
+                        "messageMetadata": {
+                            "conversationId": "$any",
+                            "createdAt": "$any",
+                            "status": "running"
+                        }
+                    },
+                    {
+                        "type": "start-step"
+                    },
+                    {
+                        "type": "tool-input-available",
+                        "toolCallId": "call-1-0",
+                        "toolName": "list-records",
+                        "input": {
+                            "resource": "comments",
+                            "read": "pending"
+                        },
+                        "dynamic": true,
+                        "title": "List comments"
+                    },
+                    {
+                        "type": "tool-output-available",
+                        "toolCallId": "call-1-0",
+                        "output": {
+                            "summary": "Read 10 records of comments",
+                            "records": "$any"
+                        }
+                    },
+                    {
+                        "type": "finish-step"
+                    },
+                    {
+                        "type": "start-step"
+                    },
+                    {
+                        "type": "tool-input-available",
+                        "toolCallId": "call-1-1",
+                        "toolName": "run-action",
+                        "input": {
+                            "resource": "comments",
+                            "action": "approve-selected",
+                            "selection": {
+                                "all": true,
+                                "read": "pending"
+                            }
+                        },
+                        "dynamic": true,
+                        "title": "Run Approve"
+                    },
+                    {
+                        "type": "tool-approval-request",
+                        "toolCallId": "call-1-1",
+                        "approvalId": "$any",
+                        "approvalDescriptor": {
+                            "label": "Approve",
+                            "records": "$any",
+                            "expiresAt": "$any",
+                            "count": 40
+                        }
+                    },
+                    {
+                        "type": "finish-step"
+                    },
+                    {
+                        "type": "finish",
+                        "messageMetadata": {
+                            "conversationId": "$any",
+                            "createdAt": "$any",
+                            "status": "awaitingApproval"
+                        }
+                    }
+                ]
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/assistant/conversations",
+                "json": {
+                    "text": "Delete the spam comments"
+                }
+            },
+            "response": {
+                "status": 200,
+                "headers": {
+                    "content-type": "text/event-stream",
+                    "x-vercel-ai-ui-message-stream": "v1"
+                },
+                "stream": [
+                    {
+                        "type": "start",
+                        "messageId": "$any",
+                        "messageMetadata": {
+                            "conversationId": "$any",
+                            "createdAt": "$any",
+                            "status": "running"
+                        }
+                    },
+                    {
+                        "type": "start-step"
+                    },
+                    {
+                        "type": "tool-input-available",
+                        "toolCallId": "call-1-0",
+                        "toolName": "run-action",
+                        "input": {
+                            "resource": "comments",
+                            "action": "delete",
+                            "selection": {
+                                "all": true,
+                                "read": "spam"
+                            }
+                        },
+                        "dynamic": true,
+                        "title": "Run Delete"
+                    },
+                    {
+                        "type": "tool-approval-request",
+                        "toolCallId": "call-1-0",
+                        "approvalId": "$any",
+                        "approvalDescriptor": {
+                            "label": "Delete",
+                            "records": "$any",
+                            "expiresAt": "$any",
+                            "destructive": true
+                        }
+                    },
+                    {
+                        "type": "finish-step"
+                    },
+                    {
+                        "type": "finish",
+                        "messageMetadata": {
+                            "conversationId": "$any",
+                            "createdAt": "$any",
+                            "status": "awaitingApproval"
+                        }
+                    }
+                ]
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/assistant/conversations",
+                "json": {
+                    "text": "Publish the ready ones"
+                }
+            },
+            "response": {
+                "status": 200,
+                "headers": {
+                    "content-type": "text/event-stream",
+                    "x-vercel-ai-ui-message-stream": "v1"
+                },
+                "stream": [
+                    {
+                        "type": "start",
+                        "messageId": "$any",
+                        "messageMetadata": {
+                            "conversationId": "$any",
+                            "createdAt": "$any",
+                            "status": "running"
+                        }
+                    },
+                    {
+                        "type": "start-step"
+                    },
+                    {
+                        "type": "tool-input-available",
+                        "toolCallId": "call-1-0",
+                        "toolName": "list-records",
+                        "input": {
+                            "resource": "posts",
+                            "filters": {
+                                "stage": [
+                                    "ready"
+                                ],
+                                "published": false
+                            },
+                            "per_page": 50
+                        },
+                        "dynamic": true,
+                        "title": "List posts"
+                    },
+                    {
+                        "type": "tool-output-available",
+                        "toolCallId": "call-1-0",
+                        "output": {
+                            "summary": "Read 8 records of posts",
+                            "records": "$any"
+                        }
+                    },
+                    {
+                        "type": "finish-step"
+                    },
+                    {
+                        "type": "start-step"
+                    },
+                    {
+                        "type": "tool-input-available",
+                        "toolCallId": "call-1-1",
+                        "toolName": "run-action",
+                        "input": {
+                            "resource": "posts",
+                            "action": "publish-selected",
+                            "keys": "$any",
+                            "versions": "$any"
+                        },
+                        "dynamic": true,
+                        "title": "Run Publish selected"
+                    },
+                    {
+                        "type": "tool-approval-request",
+                        "toolCallId": "call-1-1",
+                        "approvalId": "$any",
+                        "approvalDescriptor": {
+                            "label": "Publish selected",
+                            "records": "$any",
+                            "expiresAt": "$any"
+                        }
+                    },
+                    {
+                        "type": "finish-step"
+                    },
+                    {
+                        "type": "finish",
+                        "messageMetadata": {
+                            "conversationId": "$any",
+                            "createdAt": "$any",
+                            "status": "awaitingApproval"
+                        }
+                    }
+                ]
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/comments",
+                "query": {
+                    "tab": "pending"
+                }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/comments",
+                "query": {
+                    "tab": "pending"
+                },
+                "partial": {
+                    "component": "Halogen/Resources/Index",
+                    "only": [
+                        "tabCounts"
+                    ]
+                }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "tabCounts": {
+                        "pending": 40,
+                        "spam": 10,
+                        "$etc": true
+                    }
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts",
+                "query": {
+                    "filter[stage]": "ready",
+                    "filter[published]": "false"
+                }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "records": {
+                        "data": "$any",
+                        "total": 8,
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        }
+    ]
+}

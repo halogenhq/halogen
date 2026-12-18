@@ -5,6 +5,7 @@ import { Fragment, memo } from 'react';
 import { Suspense } from '@/components/suspense';
 import { SidebarToggle, TenantMenu, TenantMenuPlaceholder } from '@/components/shell/app-sidebar';
 import { BrandLogo, BrandMonogram } from '@/components/brand-logo';
+import { AssistantButton } from '@/components/assistant/assistant-button';
 import { DatabaseNotificationsTrigger } from '@/components/database-notifications-trigger';
 import { controlSurface } from '@/components/fields/control-state';
 import { PanelLink } from '@/components/panel-link';
@@ -98,6 +99,7 @@ export const AppSidebarHeader = memo(function AppSidebarHeader({ title, breadcru
                 <RenderHook hook="globalSearchBefore" />
                 <SearchField onOpen={onSearch} />
                 <RenderHook hook="globalSearchAfter" />
+                <AssistantButton />
                 <DatabaseNotificationsTrigger placement="topbar" />
                 <NavUser placement="topbar" />
                 <RenderHook hook="topbarEnd" />
@@ -200,7 +202,13 @@ export function PageBreadcrumbs({
                 </BreadcrumbList>
             </Breadcrumb>
             {back?.href && (
-                <Button variant="ghost" size="sm" className="min-w-0 sm:hidden" render={<PanelLink href={back.href} />}>
+                // It gives way to the bar's buttons, which the button's own `shrink-0` wouldn't.
+                <Button
+                    variant="ghost"
+                    size="sm"
+                    className="min-w-0 shrink sm:hidden"
+                    render={<PanelLink href={back.href} />}
+                >
                     <ArrowLeftIcon className="rtl:rotate-180" />
                     <span className="truncate">{t('layout.back', { title: back.title })}</span>
                 </Button>

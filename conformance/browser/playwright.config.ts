@@ -57,6 +57,9 @@ const image = inImage
           connectOptions: { wsEndpoint: `ws://127.0.0.1:${browserPort}/`, exposeNetwork: '<loopback>' },
       };
 
+// The scenarios that change the seed for good, which run after every other.
+const LAST = ['login-throttle.spec.ts', 'assistant-publish.spec.ts'];
+
 // The scenarios that hold the layout, the targets, the focus and the joined controls to the rules in WebKit too.
 const webkitLayout = ['reflow.spec.ts', 'focus-and-announcements.spec.ts', 'joined-controls.spec.ts'];
 
@@ -150,20 +153,21 @@ export default defineConfig<RendererOptions>({
     // Each renderer's setup, which logs the seeded staff in once and saves their sessions, under `.auth/`; then its
     // screenshots in Chromium and then in WebKit, both in the image; then every scenario in Chromium, apart from the
     // trace, which `trace.config.ts` runs on a seed of its own; then the scenarios of the pages that the server
-    // renders, on their own Forge; then the layout scenarios in the image's WebKit; and last the login throttle's
-    // scenario, the setup's teardown, which leaves the address over its limit. A selected project, as a shard's, runs
-    // the setup and its teardown with it.
+    // renders, on their own Forge; then the layout scenarios in the image's WebKit; and last the setup's teardown,
+    // the scenarios that change the seed for good: the login throttle's, which leaves the address over its limit, and
+    // the assistant's publish, which publishes the seed's ready posts. A selected project, as a shard's, runs the
+    // setup and its teardown with it.
     projects: [
         ...renderers.flatMap((renderer, index) => [
             {
                 name: `${renderer}-setup`,
                 testMatch: 'staff.setup.ts',
-                teardown: `${renderer}-login-throttle`,
+                teardown: `${renderer}-teardown`,
                 use: { renderer, baseURL: baseURL(index) },
             },
             {
-                name: `${renderer}-login-throttle`,
-                testMatch: 'login-throttle.spec.ts',
+                name: `${renderer}-teardown`,
+                testMatch: LAST,
                 grepInvert: excluded(renderer),
                 use: { renderer, baseURL: baseURL(index) },
             },
@@ -189,7 +193,7 @@ export default defineConfig<RendererOptions>({
         ...renderers.map((renderer, index) => ({
             name: `${renderer}-chromium`,
             testMatch: '*.spec.ts',
-            testIgnore: ['visual.spec.ts', 'login-throttle.spec.ts', 'server-rendering.spec.ts', 'trace.spec.ts'],
+            testIgnore: ['visual.spec.ts', ...LAST, 'server-rendering.spec.ts', 'trace.spec.ts'],
             dependencies: [`${renderer}-setup`],
             grepInvert: excluded(renderer),
             use: { renderer, baseURL: baseURL(index) },

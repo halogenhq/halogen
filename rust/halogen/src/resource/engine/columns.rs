@@ -2,7 +2,7 @@ use std::any::type_name;
 use std::fmt;
 use std::marker::PhantomData;
 
-use laravel::db::{self, Expr};
+use laravel::db::{self, Decode, Expr, Row};
 use laravel::model::Column;
 use schemars::Schema;
 use serde::de::DeserializeOwned;
@@ -10,21 +10,41 @@ use serde_json::Value;
 
 use super::conditions::untyped;
 use crate::form::FormValue;
+use crate::model_column::DateTime;
 use crate::model_database::is_null;
+use crate::widgets::{Grouped, Groups, Number, Summable};
 
 pub(super) type Literal = fn(Value) -> Option<Expr>;
 
 /// The name of a column, with the JSON Schema of what its type holds.
 pub type DescribedAs = (&'static str, fn() -> Schema);
 
-/// A column of a model, with what its type decides: how a filter's value and a search's term bind.
+/// A column of a model, with what its type decides: how a filter's value and a search's term bind,
+/// and what an aggregate reads of it.
 pub struct ColumnFact {
     name: &'static str,
     pub(super) is_nullable: bool,
     pub(super) literal: Literal,
     pub(super) search: Searched,
     pub(super) json_schema: Option<fn() -> Schema>,
+    pub(crate) kind: ColumnKind,
 }
+
+/// What an aggregate reads of a column, by its type.
+#[derive(Debug, Clone, Copy)]
+pub enum ColumnKind {
+    /// A number of this kind, which `sum`, `avg`, `min` and `max` take.
+    Number(Number),
+    /// A date or a moment, by which a trend buckets the records and a comparison picks the days.
+    Date,
+    /// Values that name groups, with how a group by the column reads them.
+    Grouped(Groups, Decoded),
+    /// Anything else, which only `count` reads, without a column.
+    Other,
+}
+
+/// How a row's value of a [`ColumnKind::Grouped`] column reads as JSON.
+pub type Decoded = fn(&Row, usize) -> laravel::Result<Value>;
 
 impl ColumnFact {
     /// The column `name`, whose type gave the rest through [`ColumnType`].
@@ -35,7 +55,15 @@ impl ColumnFact {
             literal,
             search,
             json_schema: None,
+            kind: ColumnKind::Other,
         }
+    }
+
+    /// With what an aggregate reads of it, which [`ColumnType`] gives.
+    #[must_use]
+    pub fn kind(mut self, kind: ColumnKind) -> Self {
+        self.kind = kind;
+        self
     }
 
     /// With the JSON Schema of its type, which [`Named`] reads.
@@ -173,6 +201,56 @@ pub trait UnsearchedColumnType {
 }
 
 impl<T> UnsearchedColumnType for ColumnType<T> {}
+
+/// Of a column whose values name groups.
+pub trait GroupedColumn {
+    /// [`ColumnKind::Grouped`].
+    fn kind(&self) -> ColumnKind;
+}
+
+impl<T: Grouped> GroupedColumn for &&&&&ColumnType<T> {
+    fn kind(&self) -> ColumnKind {
+        ColumnKind::Grouped(T::GROUPS, decoded::<T>)
+    }
+}
+
+/// Of a number column.
+pub trait NumberColumn {
+    /// [`ColumnKind::Number`].
+    fn kind(&self) -> ColumnKind;
+}
+
+impl<T: Summable> NumberColumn for &&&&ColumnType<T> {
+    fn kind(&self) -> ColumnKind {
+        ColumnKind::Number(T::NUMBER)
+    }
+}
+
+/// Of a date or a moment column.
+pub trait DateColumn {
+    /// [`ColumnKind::Date`].
+    fn kind(&self) -> ColumnKind;
+}
+
+impl<T: DateTime> DateColumn for &&&ColumnType<T> {
+    fn kind(&self) -> ColumnKind {
+        ColumnKind::Date
+    }
+}
+
+/// Of a column of any other type.
+pub trait OtherColumn {
+    /// [`ColumnKind::Other`].
+    fn kind(&self) -> ColumnKind {
+        ColumnKind::Other
+    }
+}
+
+impl<T> OtherColumn for ColumnType<T> {}
+
+fn decoded<T: Grouped>(row: &Row, index: usize) -> laravel::Result<Value> {
+    Ok(serde_json::to_value(Option::<T>::decode(row, index)?)?)
+}
 
 /// What a declaration names, as `Post::title` in `TextColumn::new(Post::title)`. The macro reads the
 /// JSON Schema of a column's type off it, as it reads a [`ColumnFact`] off a [`ColumnType`].

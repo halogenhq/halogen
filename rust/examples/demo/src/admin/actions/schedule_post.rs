@@ -41,7 +41,12 @@ impl Action<PostResource> for SchedulePost {
     }
 
     async fn handle(post: &mut Post, _user: &User, input: SchedulePostInput) -> laravel::Result<ActionResult> {
-        post.update().stage(Stage::Ready).published_at(input.publish_on).await?;
+        let lock_version = post.lock_version + 1;
+        post.update()
+            .stage(Stage::Ready)
+            .published_at(input.publish_on)
+            .lock_version(lock_version)
+            .await?;
         Ok(ActionResult::success("Scheduled."))
     }
 }

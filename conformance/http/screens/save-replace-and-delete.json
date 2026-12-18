@@ -1,0 +1,108 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "The admin saves the screen that the assistant showed him, gives it the parts of a call again, and deletes it. Each write is a visit to the page that it leads to, which shows its toast: the saved screen's, the screen's again, then the list's.",
+    "persona": "admin",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge" },
+            "response": { "status": 200, "component": "Halogen/Dashboard" }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/assistant/conversations",
+                "json": { "text": "How did publishing go this quarter?" }
+            },
+            "response": {
+                "status": 200,
+                "stream": [
+                    {
+                        "type": "start",
+                        "messageId": "$any",
+                        "messageMetadata": {
+                            "conversationId": { "$capture": "conversation" },
+                            "createdAt": "$any",
+                            "status": "running"
+                        }
+                    },
+                    { "type": "start-step" },
+                    {
+                        "type": "tool-input-available",
+                        "toolCallId": "call-1-0",
+                        "toolName": "show-screen",
+                        "input": "$any",
+                        "dynamic": true,
+                        "title": "Show a screen"
+                    },
+                    { "type": "tool-output-available", "toolCallId": "call-1-0", "output": "$any" },
+                    { "type": "finish-step" },
+                    { "type": "start-step" },
+                    { "type": "text-start", "id": "text-1" },
+                    { "type": "text-delta", "id": "text-1", "delta": "Here is this quarter's" },
+                    { "type": "text-delta", "id": "text-1", "delta": " publishing, by section." },
+                    { "type": "text-end", "id": "text-1" },
+                    { "type": "finish-step" },
+                    {
+                        "type": "finish",
+                        "messageMetadata": { "conversationId": "$any", "createdAt": "$any", "status": "completed" }
+                    }
+                ]
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/screens",
+                "inertia": true,
+                "from": "/admin/forge",
+                "json": { "source": { "conversationId": "{conversation}", "toolCallId": "call-1-0" } }
+            },
+            "response": { "status": 302, "headers": { "location": { "$capture": "saved" } } }
+        },
+        {
+            "request": { "method": "GET", "path": "{saved}", "inertia": true },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Screens/Show",
+                "props": {
+                    "saved": { "title": "Publishing this quarter", "isOwn": true, "$etc": true },
+                    "$etc": true
+                },
+                "flash": { "toasts": [{ "title": "Screen saved", "status": "success", "$etc": true }], "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "{saved}",
+                "inertia": true,
+                "json": { "source": { "conversationId": "{conversation}", "toolCallId": "call-1-0" } }
+            },
+            "response": { "status": 303, "headers": { "location": { "$capture": "replaced" } } }
+        },
+        {
+            "request": { "method": "GET", "path": "{replaced}", "inertia": true },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Screens/Show",
+                "props": {
+                    "saved": { "title": "Publishing this quarter", "isOwn": true, "$etc": true },
+                    "$etc": true
+                },
+                "flash": { "toasts": [{ "title": "Screen replaced", "status": "success", "$etc": true }], "$etc": true }
+            }
+        },
+        {
+            "request": { "method": "DELETE", "path": "{saved}", "inertia": true },
+            "response": { "status": 303, "headers": { "location": { "$capture": "list" } } }
+        },
+        {
+            "request": { "method": "GET", "path": "{list}", "inertia": true },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Screens/Index",
+                "flash": { "toasts": [{ "title": "Screen deleted", "status": "success", "$etc": true }], "$etc": true }
+            }
+        }
+    ]
+}

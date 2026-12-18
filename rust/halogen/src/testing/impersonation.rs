@@ -1,6 +1,6 @@
 use laravel::auth::Authenticatable;
 use laravel::testing::{TestRequest, TestResponse};
-use serde_json::{Map, Value};
+use serde_json::Map;
 
 use crate::auth::impersonation::IMPERSONATOR;
 
@@ -19,7 +19,8 @@ impl ImpersonatesUsers for TestRequest {
     #[track_caller]
     fn impersonated_by<U: Authenticatable>(self, impersonator: &U) -> Self {
         let id = serde_json::to_value(impersonator.auth_id()).expect("the user's key should serialize");
-        self.with_session(nested(IMPERSONATOR, id))
+        // The session puts a dotted key in its place, beside what another seed put under `halogen`.
+        self.with_session(Map::from_iter([(IMPERSONATOR.to_owned(), id)]))
     }
 }
 
@@ -71,10 +72,4 @@ impl AssertsImpersonation for TestResponse {
     fn assert_not_impersonating(&self) -> &Self {
         self.assert_session_missing(IMPERSONATOR)
     }
-}
-
-fn nested(key: &str, value: Value) -> Value {
-    key.rsplit('.').fold(value, |value, segment| {
-        Value::Object(Map::from_iter([(segment.to_owned(), value)]))
-    })
 }

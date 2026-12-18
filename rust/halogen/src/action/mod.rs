@@ -112,12 +112,12 @@ pub use self::actions::Actions;
 pub(crate) use self::actions::ActionsSpec;
 pub(crate) use self::actions::{assert_same_panel, overlaps, shows_in};
 pub use self::badges::ActionBadges;
-pub(crate) use self::builtin::Replica;
 use self::builtin::assert_not_builtin;
 pub use self::builtin::{DeleteAction, DeleteBulkAction, EditAction, ReplicateAction, SaveSectionAction, ViewAction};
+pub(crate) use self::builtin::{Replica, builtin_label_key};
 pub(crate) use self::bulk::BulkActionsSpec;
 pub use self::bulk::{
-    BulkAction, BulkActionGroup, BulkActions, BulkCollectionAction, BulkOutcome, BulkReason, BulkRecord,
+    BulkAction, BulkActionGroup, BulkActions, BulkCheck, BulkCollectionAction, BulkOutcome, BulkReason, BulkRecord,
     BulkRecordAction, Fail, RecordOutcome, Selection, Skip,
 };
 pub(crate) use self::definition::RateLimit;

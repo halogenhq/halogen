@@ -14,6 +14,7 @@ mod ai_access;
 mod auth;
 mod pages;
 mod resources;
+mod screens;
 
 use std::collections::BTreeMap;
 use std::fmt;
@@ -42,6 +43,7 @@ pub use resources::{
     ResourcesViewProps, SavedView, SavedViewWrite, SavedViews, SortLevel, TableLayout, TableQuery, TableState,
     TableSummaries,
 };
+pub use screens::{ScreensIndexProps, ScreensShowProps};
 
 use crate::{DatabaseNotification, IconNodes, NavigationBadge, Panel, PanelUser};
 

@@ -48,6 +48,11 @@ impl AdminPolicy {
         user.role.can_edit()
     }
 
+    /// Shares a saved screen with the newsroom, which the editors and the admins do.
+    pub fn share_screens(user: &User) -> bool {
+        matches!(user.role, Role::Editor | Role::Admin)
+    }
+
     /// Sends new staff a link to set their password.
     pub fn invite_staff(user: &User) -> Access {
         if user.is_admin() {

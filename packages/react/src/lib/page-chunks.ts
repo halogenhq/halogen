@@ -9,10 +9,13 @@ export const chunks = {
     // Recharts brings its weight to it.
     chart: () => import('@/components/widgets/chart'),
     tableWidget: () => import('@/components/widgets/table'),
+    screenTable: () => import('@/components/screens/screen-table'),
     dashboardFilters: () => import('@/components/widgets/dashboard-filters'),
     headerActions: () => import('@/components/actions/page-header-actions'),
     // The profile's second factors, with their code inputs.
     multiFactorAuthentication: () => import('@/components/multi-factor-authentication'),
+    // A record page's managers, whose tabs import the form's group, which an Edit or View page without one leaves out.
+    relationManagers: () => import('@/components/relation-managers/relation-managers'),
     relationManager: () => import('@/components/relation-managers/relation-manager-table'),
     recordModal: () => import('@/components/relation-managers/relation-manager-form'),
     // A record's discussion, which only a page that has one starts as it loads.
@@ -58,18 +61,23 @@ const starts: { [Name in PageComponent]?: (props: Props<Name>) => void } = {
         startLocales(resource?.table);
         if (recordModal) startRecordModal(resource?.form, recordModal.record ? 'edit' : 'create');
     },
+    'Halogen/Screens/Show': ({ view }) => {
+        const types = new Set(view.parts.map((part) => part.type));
+        if (types.has('chart')) void chunks.chart();
+        if (types.has('table')) void chunks.screenTable();
+    },
     'Halogen/Resources/Create': ({ resource }) => startForm(resource?.form),
     'Halogen/Resources/Edit': ({ resource, relationManagers, headerWidgets, footerWidgets, discussion }) => {
         startWidgets([...headerWidgets, ...footerWidgets]);
         if (discussion) void chunks.discussionButton();
         startForm(resource?.form, 'edit');
-        if (relationManagers.length > 0) void chunks.relationManager();
+        if (relationManagers.length > 0) startRelationManagers();
     },
     'Halogen/Resources/View': ({ resource, relationManagers, headerWidgets, footerWidgets, aiAccess, discussion }) => {
         startWidgets([...headerWidgets, ...footerWidgets]);
         if (discussion) void chunks.discussionButton();
         startForm(resource?.infolist ?? resource?.form, 'view');
-        if (relationManagers.length > 0) void chunks.relationManager();
+        if (relationManagers.length > 0) startRelationManagers();
         if (aiAccess) void controls.AiAccess();
     },
 };
@@ -84,6 +92,11 @@ export function startChunks({ component, props }: { component: string; props: ob
 export function startRecordModal(form: Drawn | undefined, operation: Operation) {
     void chunks.recordModal();
     startForm(form, operation);
+}
+
+function startRelationManagers() {
+    void chunks.relationManagers();
+    void chunks.relationManager();
 }
 
 function startForm(form: (Drawn & Localized) | undefined, operation: Operation = 'create') {

@@ -10,8 +10,12 @@
 pub const BASE: &str = "https://halogenhq.dev/contract/v1/";
 
 /// Each file of the contract, by its name, with its JSON.
-pub const FILES: [(&str, &str); 13] = [
+pub const FILES: [(&str, &str); 15] = [
     ("api.schema.json", include_str!("../contract/v1/api.schema.json")),
+    (
+        "assistant.schema.json",
+        include_str!("../contract/v1/assistant.schema.json"),
+    ),
     (
         "broadcast.schema.json",
         include_str!("../contract/v1/broadcast.schema.json"),
@@ -34,6 +38,10 @@ pub const FILES: [(&str, &str); 13] = [
         include_str!("../contract/v1/records.schema.json"),
     ),
     ("schema.schema.json", include_str!("../contract/v1/schema.schema.json")),
+    (
+        "screens.schema.json",
+        include_str!("../contract/v1/screens.schema.json"),
+    ),
     ("shared.schema.json", include_str!("../contract/v1/shared.schema.json")),
     (
         "uploads.schema.json",

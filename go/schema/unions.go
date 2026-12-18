@@ -440,6 +440,10 @@ func (b *BuiltinColumn) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 }
 
 func encodeTagged(enc *jsontext.Encoder, name string, props any) error {
+	return encodeWithTag(enc, "component", name, props)
+}
+
+func encodeWithTag(enc *jsontext.Encoder, tagged, name string, props any) error {
 	data, err := json.Marshal(props)
 	if err != nil {
 		return err
@@ -448,7 +452,7 @@ func encodeTagged(enc *jsontext.Encoder, name string, props any) error {
 	if err != nil {
 		return err
 	}
-	object := append([]byte(`{"component":`), tag...)
+	object := append([]byte(`{"`+tagged+`":`), tag...)
 	if len(data) > 2 {
 		object = append(append(object, ','), data[1:]...)
 	} else {
@@ -456,6 +460,11 @@ func encodeTagged(enc *jsontext.Encoder, name string, props any) error {
 	}
 
 	return enc.WriteValue(object)
+}
+
+// encodeTyped is encodeTagged for a union that its "type" tells apart.
+func encodeTyped(enc *jsontext.Encoder, name string, props any) error {
+	return encodeWithTag(enc, "type", name, props)
 }
 
 func decodeTagged(value jsontext.Value, props any) error {

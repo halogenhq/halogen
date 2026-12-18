@@ -4,12 +4,17 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
-use super::{Answer, Approval, Key, Proposal, Refusal, Reply, ToolError, Toolbox, links};
+use super::{Answer, Approval, Key, Proposal, Refusal, Reply, ToolError, Toolbox, Writes, links};
+use crate::action::undo;
 use crate::ai::{Operation, ResourceScope, Scope};
+use crate::http::handlers::bulk_action_runs;
 use crate::http::precognition;
 use crate::panel::AnyPanel;
 use crate::panel::ai::OpenRun;
-use crate::records::{ActionTarget, ExposedAction, Interface, RecordSelection, ResourceError, RunResult, RunTarget};
+use crate::records::{
+    ActionTarget, ExposedAction, Interface, RecordSelection, ResourceError, RunResult, RunTarget, UserRecords,
+};
+use crate::schema::{self, ProposalInput};
 use crate::{PanelUser, Resource};
 
 const NAMED_RECORDS: usize = 3;
@@ -140,12 +145,25 @@ async fn resource_action<U: PanelUser>(
     }
     let keys = records.keys(&action, &run).await?;
     require_versions(&action, &run, &keys)?;
-    if action.needs_confirmation() && !approval.is_given().await? {
+    if (action.needs_confirmation() || approval.asks_every_write()) && !approval.is_given().await? {
+        let shown = proposed_input(&action.fields, &input);
         records.check_action(&action, &run, &keys, input).await?;
+        let keys = match run {
+            RunTarget::Records { .. } if approval.asks_every_write() => proposed(&records, &action, keys).await?,
+            _ => keys,
+        };
         let titles = records.titles(&keys, NAMED_RECORDS).await?;
+        let message = message(toolbox.panel, &*resource, &action, &keys, &titles);
+        let deep_link = links::of_run(toolbox.panel, &*resource, &action, &run, &keys);
+        let writes = Writes {
+            is_destructive: action.is_destructive,
+            input: shown,
+            ..toolbox.writes(&*resource, action.label.clone(), keys, &[]).await?
+        };
         return Ok(Reply::Proposal(Proposal {
-            message: message(toolbox.panel, &*resource, &action, &keys, &titles),
-            deep_link: links::of_run(toolbox.panel, &*resource, &action, &run, &keys),
+            message,
+            deep_link,
+            writes,
         }));
     }
     let title = match &run {
@@ -153,7 +171,97 @@ async fn resource_action<U: PanelUser>(
         _ => None,
     };
     let ran = records.run_action(&action, run, keys.clone(), input).await?;
-    reply(Some(&slug), &action, &keys, title, ran)
+    if !approval.offers_undo() {
+        return reply(Some(&slug), &action, &keys, title, ran);
+    }
+    let (ran, toast) = undoable(toolbox, &*resource, &action, &keys, ran).await?;
+    match (reply(Some(&slug), &action, &keys, title, ran)?, toast) {
+        (Reply::Answer(answer), Some(toast)) => Ok(Reply::Ran { answer, toast }),
+        (reply, _) => Ok(reply),
+    }
+}
+
+// The values that the action runs with, under its modal's fields, in their order.
+fn proposed_input(fields: &[schema::Component], input: &Map<String, Value>) -> Vec<ProposalInput> {
+    fields
+        .iter()
+        .filter_map(|component| {
+            let name = component.props.get("name")?.as_str()?;
+            let label = component.props.get("label").and_then(Value::as_str).unwrap_or(name);
+            Some(ProposalInput {
+                field: name.to_owned(),
+                label: label.to_owned(),
+                value: input.get(name)?.clone(),
+                component: Some(component.clone()),
+            })
+        })
+        .collect()
+}
+
+// The records of a bulk run that the user may run it on, which its proposal names, since a person isn't asked to
+// approve what the checks refuse. One that the action's policy refuses, that the action hides or disables, or that is
+// gone is left out, and a run that leaves none is refused with the first refusal, the policy's words.
+async fn proposed<U: PanelUser>(
+    records: &UserRecords<'_, U>,
+    action: &ExposedAction,
+    keys: Vec<String>,
+) -> Result<Vec<String>, Refusal> {
+    let check = records.check_bulk(action, &keys).await?;
+    if !check.keys.is_empty() {
+        return Ok(check.keys);
+    }
+    Err(match check.refusal {
+        Some(refusal) => refusal.into(),
+        None => ToolError::new(
+            "not_found",
+            format!("None of the records that the call names can run `{}`.", action.name),
+        )
+        .into(),
+    })
+}
+
+// The run's toast with its Undo, as the panel's pages offer it: the writes of an undoable action put back, or the
+// action that the run names to undo it, or the restore of what a delete trashed.
+async fn undoable<U: PanelUser>(
+    toolbox: &Toolbox<'_, U>,
+    resource: &dyn Resource<U>,
+    action: &ExposedAction,
+    keys: &[String],
+    ran: RunResult,
+) -> Result<(RunResult, Option<crate::schema::Notification>), Refusal> {
+    let Toolbox { panel, user, .. } = *toolbox;
+    let slug = resource.identity().slug();
+    Ok(match ran {
+        RunResult::Ran(mut result) => {
+            let collected = undo::offer(panel, user, resource, slug, |key| keys.iter().any(|ran| ran == key)).await?;
+            let named = match (result.take_undo(), keys) {
+                (Some(name), [key]) => resource.actions().undo_offer(user, key, name).await?,
+                _ => None,
+            };
+            let result = match (collected, named) {
+                (Some(undo), _) => result.with_toast_action(undo, panel),
+                (None, Some(undo)) => result.with_undo_action(undo, panel),
+                (None, None) => return Ok((RunResult::Ran(result), None)),
+            };
+            let toast = result.notification.clone().map(crate::schema::Notification::from);
+            (RunResult::Ran(result), toast)
+        }
+        RunResult::Outcome(outcome) => {
+            let succeeded = bulk_action_runs::succeeded(&outcome);
+            let Some((undo, persistent)) =
+                bulk_action_runs::bulk_undo(panel, user, resource, &action.name, &succeeded).await?
+            else {
+                return Ok((RunResult::Outcome(outcome), None));
+            };
+            let summary = bulk_action_runs::summary(panel, &action.name, &action.label, &outcome);
+            let mut toast = summary.action(undo);
+            if persistent {
+                toast = toast.persistent();
+            }
+            (RunResult::Outcome(outcome), Some(toast.into()))
+        }
+        queued @ RunResult::Queued { .. } => (queued, None),
+    })
 }
 
 async fn panel_action<U: PanelUser>(
@@ -199,11 +307,17 @@ async fn panel_action<U: PanelUser>(
         )
         .into());
     }
-    if action.needs_confirmation() && !approval.is_given().await? {
+    if (action.needs_confirmation() || approval.asks_every_write()) && !approval.is_given().await? {
         precognition::check(open.run(panel, user, &name, arguments.input.clone())).await?;
         return Ok(Reply::Proposal(Proposal {
             message: panel.trans("ai.proposals.run", &[("action", &action.label)]),
             deep_link: links::of_page(panel, &open, &name),
+            writes: Writes {
+                label: action.label.clone(),
+                is_destructive: action.is_destructive,
+                input: proposed_input(&action.fields, &arguments.input),
+                ..Writes::default()
+            },
         }));
     }
     let result = match open.run_or_queue(panel, user, &name, arguments.input).await? {
@@ -473,6 +587,7 @@ mod tests {
             requires_version,
             is_queued: false,
             input: Some(json!({})),
+            fields: Vec::new(),
         }
     }
 

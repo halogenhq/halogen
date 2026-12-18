@@ -322,6 +322,17 @@ Install the framework's fake before the operation, with its package's `New(clien
 | [`AssertDiscussionBroadcast(t, broadcasts, slug, key)`](https://pkg.go.dev/halogenhq.dev/halogen/halogentest#AssertDiscussionBroadcast) | the broadcast fake | A message of the record's discussion changed, on the record's channel |
 | [`AssertDraftSynced(t, broadcasts, slug, key, field)`](https://pkg.go.dev/halogenhq.dev/halogen/halogentest#AssertDraftSynced), [`AssertDraftNotSynced(t, broadcasts, slug, key, field)`](https://pkg.go.dev/halogenhq.dev/halogen/halogentest#AssertDraftNotSynced), [`AssertAttachmentsSettled(t, broadcasts, slug, key, field)`](https://pkg.go.dev/halogenhq.dev/halogen/halogentest#AssertAttachmentsSettled) | the broadcast fake | An update reached the draft and wrote no record, or didn't reach it, or a save put the images' stored paths in place of their tokens |
 
+## A screen's rules
+
+`halogentest.ResolveScreen` resolves a screen of the assistant's `show-screen` as the tool does for a user, in the panel and under the tenant that it names, with no conversation and no provider. A test of what a [screen](../integrations/screens.md) refuses or shows reads its answer.
+
+| Function | On | Gives and asserts |
+|---|---|---|
+| `ResolveScreen(t, ctx, panel, tenant, user, screen)` | `halogentest` | A `*ScreenResolution`: the `View` as the user sees it, and each fault with its `Path` and `Message` |
+| `AssertResolved()` | `*ScreenResolution` | No fault refuses the screen |
+| `AssertFault(path, message)` | `*ScreenResolution` | The screen is refused with `message` at `path`, such as `parts[0].stats[0].column` |
+| `AssertScreen(see)` | `*ScreenResolution` | `see` holds for the parts as the user sees them |
+
 ## Stand-ins for providers
 
 A plugin that fills one of the panel's provider contracts tests it beside a stand-in, and an application tests a panel that a plugin's provider joins. Each constructor returns a pointer, so the panel and the test share what the stand-in records. See [extension tests](extensions.md).
