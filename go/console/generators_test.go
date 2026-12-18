@@ -299,6 +299,52 @@ func TestInstallOpensThePanelToAIClientsWithAI(t *testing.T) {
 		AssertErrorOutputContains("The halogen_oauth tables have their migration at `database/migrations/")
 }
 
+func TestInstallTurnsTheAssistantOnWithAssistant(t *testing.T) {
+	client, base := application(t)
+	if err := os.MkdirAll(filepath.Join(base, "models"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(base, "models/user.go"), []byte("package models\n\ntype User struct {\n\tID int64\n}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	client.Command("halogen:install --renderer example.com/renderer --assistant").AssertSuccessful().
+		AssertErrorOutputContains("Created `admin/conversations.go`.").
+		AssertErrorOutputContains("Run: createConversationsTables}").
+		AssertErrorOutputContains("Created `admin/screens.go`.").
+		AssertErrorOutputContains("Run: createScreensTable}")
+	assertHolds(t, read(t, base, "admin/panel.go"),
+		`"halogenhq.dev/halogen/assistant"`,
+		"Renderer(renderer.New()).\n\t\tConversations(Conversations).\n\t\tScreens(Screens).\n\t\tAssistant(assistant.New())\n}",
+	)
+	assertHolds(t, read(t, base, "admin/conversations.go"), `var Conversations = assistant.NewConversations("halogen_conversations")`)
+	assertHolds(t, read(t, base, "admin/screens.go"), `var Screens = assistant.NewScreens("halogen_screens")`)
+	screens, err := filepath.Glob(filepath.Join(base, "database/migrations", "*_create_halogen_screens_table.go"))
+	if err != nil || len(screens) != 1 {
+		t.Fatalf("the screens' migrations are %v", screens)
+	}
+	table, err := os.ReadFile(screens[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertHolds(t, string(table), "func createScreensTable(ctx context.Context) error",
+		`table.ForeignID("user_id").Constrained().CascadeOnDelete()`, `table.Index("panel", "shared")`)
+	found, err := filepath.Glob(filepath.Join(base, "database/migrations", "*_create_halogen_conversations_tables.go"))
+	if err != nil || len(found) != 1 {
+		t.Fatalf("the conversations' migrations are %v", found)
+	}
+	source, err := os.ReadFile(found[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertHolds(t, string(source), "func createConversationsTables(ctx context.Context) error",
+		`table.ForeignID("user_id").Constrained().CascadeOnDelete()`, `table.Unique("conversation_id", "position")`,
+		`schema.Create(ctx, "halogen_conversation_tokens"`, `table.Index("user_id", "created_at")`)
+
+	client.Command("halogen:install --renderer example.com/renderer --assistant").AssertSuccessful().
+		AssertErrorOutputContains("The halogen_conversations tables have their migration at `database/migrations/")
+}
+
 func TestMakeResourceWritesItsSmokeAndSnapshotTests(t *testing.T) {
 	client, base := application(t)
 	if err := os.MkdirAll(filepath.Join(base, "database/factories"), 0o755); err != nil {

@@ -1,0 +1,289 @@
+// `@halogenhq/core/assistant`: the panel's assistant, a conversation with it and what a page shares with a message,
+// which a renderer draws. Only the assistant's own chunk loads it, but the page's offers, which the pages make as they
+// show.
+import { HttpResponseError, router } from '@inertiajs/core';
+import { suggestEdits } from './assistant-context';
+import { createMessageReader, readChunks, requestStream } from './assistant-stream';
+import { resourceCacheTag } from './cache-tags';
+import type {
+    ApprovalsWrite,
+    Conversation,
+    ConversationMessage,
+    ConversationMessages,
+    ConversationMessageWrite,
+    ConversationPage,
+    ConversationWrite,
+    MessageStatus,
+    ToolCallRecord,
+} from './contract.gen';
+import { describeError } from './errors';
+import type { Translator } from './i18n';
+import { RECORD_PROPS } from './record-props';
+import { endSession } from './session-ended';
+import { afterWrites, errorMessage, isUnauthenticated, requestJson } from './writes';
+
+export { createMessageReader, readChunks, requestStream } from './assistant-stream';
+
+// The longest message that the server takes, in characters.
+export const MESSAGE_LIMIT = 10_000;
+
+// The tools that write, each after the user's approval.
+const WRITES = new Set(['create-record', 'update-record', 'delete-record', 'run-action']);
+
+// The page shows what an approved write changed, as an action's own run does: its props again, and no prefetched page
+// of the resources that it wrote. An edit page's record stays, since the user may be typing in its form. A list that
+// scrolls infinitely merges its rows on a partial reload, so they start again from its first page in place of the old.
+function showWrites(resources: Set<string | null>) {
+    const invalidateCacheTags = [...resources].flatMap((slug) => (slug === null ? [] : [resourceCacheTag(slug)]));
+    void afterWrites().then(() =>
+        router.reload({ except: ['record'], reset: RECORD_PROPS, invalidateCacheTags, preserveErrors: true }),
+    );
+}
+
+export function conversationUrl(conversationsUrl: string, id: string): string {
+    return `${conversationsUrl}/${encodeURIComponent(id)}`;
+}
+
+// The user's conversations, the last one used first, a page at a time.
+export function listConversations(conversationsUrl: string, cursor?: string): Promise<ConversationPage> {
+    return requestJson({ method: 'get', url: conversationsUrl, params: cursor ? { cursor } : undefined });
+}
+
+export function renameConversation(conversationsUrl: string, id: string, title: string): Promise<Conversation> {
+    const data: ConversationWrite = { title };
+    return requestJson({ method: 'patch', url: conversationUrl(conversationsUrl, id), data });
+}
+
+export function deleteConversation(conversationsUrl: string, id: string): Promise<void> {
+    return requestJson({ method: 'delete', url: conversationUrl(conversationsUrl, id) });
+}
+
+// What the provider received of a call, while the panel keeps it.
+export function toolCall(conversationsUrl: string, id: string, call: string): Promise<ToolCallRecord> {
+    const url = `${conversationUrl(conversationsUrl, id)}/calls/${encodeURIComponent(call)}`;
+    return requestJson({ method: 'get', url });
+}
+
+type ConversationOptions = {
+    // The panel's `assistant.conversationsUrl`.
+    conversationsUrl: string;
+    t: Translator;
+    // As a first message opens the conversation, which a renderer keeps, so that a reload opens it again.
+    onOpened?: (conversation: Conversation) => void;
+};
+
+// What a request failed with, for the user.
+type ConversationFailure = {
+    status: number;
+    message: string;
+    // In seconds, when the rate limit or the day's budget is spent.
+    retryAfter?: number;
+};
+
+type ConversationSnapshot = {
+    // None until a first message opens it.
+    conversation: Conversation | undefined;
+    messages: ConversationMessage[];
+    // While the answer comes.
+    reading: boolean;
+    // What the last run failed with, from its stream.
+    error?: string;
+    failure?: ConversationFailure;
+};
+
+type ConversationSession = {
+    subscribe: (listener: () => void) => () => void;
+    // The same object until something changes.
+    getSnapshot: () => ConversationSnapshot;
+    setOptions: (options: ConversationOptions) => void;
+    // Follows the run again as the network comes back and as a hidden page shows, until the function that it returns
+    // runs, which stops reading. The run goes on.
+    start: () => () => void;
+    open: (id: string) => Promise<void>;
+    // Back to a new conversation.
+    clear: () => void;
+    // Ten references at most.
+    send: (text: string, context?: ConversationMessageWrite['context']) => Promise<void>;
+    // The user's answers to the proposals that wait.
+    answer: (answers: ApprovalsWrite['answers']) => Promise<void>;
+    stop: () => Promise<void>;
+    // Reads the run in progress from where the server holds it, or nothing when none runs.
+    follow: () => Promise<void>;
+};
+
+// A conversation with the assistant. The server holds it, so the browser sends the new message alone, and every answer
+// comes as a stream that replays its message from the start: a lost connection follows the run again, and loses
+// nothing.
+export function createConversation(initial: ConversationOptions): ConversationSession {
+    const listeners = new Set<() => void>();
+    let options = initial;
+    let snapshot: ConversationSnapshot = { conversation: undefined, messages: [], reading: false };
+    let reading: AbortController | undefined;
+    let sent = 0;
+
+    const show = (changes: Partial<ConversationSnapshot>) => {
+        snapshot = { ...snapshot, ...changes };
+        listeners.forEach((listener) => listener());
+    };
+    const base = () => snapshot.conversation && conversationUrl(options.conversationsUrl, snapshot.conversation.id);
+    const status = (): MessageStatus | undefined => snapshot.messages.at(-1)?.metadata.status;
+
+    const place = (message: ConversationMessage) => {
+        const at = snapshot.messages.findIndex((each) => each.id === message.id);
+        return at < 0
+            ? [...snapshot.messages, message]
+            : snapshot.messages.map((each, index) => (index === at ? message : each));
+    };
+    const failed = (failure: unknown): ConversationFailure => {
+        const status = failure instanceof HttpResponseError ? failure.response.status : 0;
+        const retryAfter = failure instanceof HttpResponseError ? Number(failure.response.headers['retry-after']) : NaN;
+        return {
+            status,
+            message: errorMessage(failure) ?? describeError(options.t, status).title,
+            ...(Number.isFinite(retryAfter) && { retryAfter }),
+        };
+    };
+
+    // Reads the stream that `request` answers with, in place of one that is read already.
+    const read = async (request: (signal: AbortSignal) => Promise<Response>, title?: string) => {
+        reading?.abort();
+        const controller = new AbortController();
+        reading = controller;
+        show({ reading: true, error: undefined, failure: undefined });
+        const reader = createMessageReader();
+        // A stream replays the outputs that the browser shows already. A write's new one changed the page's records.
+        const ended = new Set(
+            snapshot.messages.flatMap(({ parts }) =>
+                parts.flatMap((part) =>
+                    part.type === 'dynamic-tool' && part.state === 'output-available' ? [part.toolCallId] : [],
+                ),
+            ),
+        );
+        // The resources that the writes changed, `null` for an action of the panel's.
+        const wrote = new Set<string | null>();
+        try {
+            const response = await request(controller.signal);
+            await readChunks(response, (chunk) => {
+                reader.read(chunk);
+                if (chunk.type === 'tool-output-available' && 'suggestions' in chunk.output)
+                    suggestEdits(chunk.toolCallId, chunk.output);
+                const message = reader.message()!;
+                if (chunk.type === 'tool-output-available' && !ended.has(chunk.toolCallId)) {
+                    const call = message.parts.find(
+                        (part) => part.type === 'dynamic-tool' && part.toolCallId === chunk.toolCallId,
+                    );
+                    if (call?.type === 'dynamic-tool' && WRITES.has(call.toolName)) {
+                        const { resource } = call.input as { resource?: unknown };
+                        wrote.add(typeof resource === 'string' ? resource : null);
+                    }
+                }
+                const opened = !snapshot.conversation && title !== undefined;
+                const conversation = opened
+                    ? { id: message.metadata.conversationId, title, lastMessageAt: message.metadata.createdAt }
+                    : snapshot.conversation;
+                show({ conversation, messages: place(message), error: reader.error() });
+                if (opened) options.onOpened?.(conversation!);
+            });
+        } catch (failure) {
+            if (controller.signal.aborted) return;
+            if (isUnauthenticated(failure)) endSession();
+            show({ failure: failed(failure) });
+        } finally {
+            if (reading === controller) {
+                reading = undefined;
+                show({ reading: false });
+            }
+            if (wrote.size > 0) showWrites(wrote);
+        }
+    };
+
+    const follow = () => {
+        const url = base();
+        return url ? read((signal) => requestStream('get', `${url}/run`, { signal })) : Promise.resolve();
+    };
+
+    return {
+        subscribe: (listener) => {
+            listeners.add(listener);
+            return () => listeners.delete(listener);
+        },
+        getSnapshot: () => snapshot,
+        setOptions: (next) => {
+            options = next;
+        },
+        start: () => {
+            const resume = () => {
+                if (!reading && document.visibilityState === 'visible' && status() === 'running') void follow();
+            };
+            window.addEventListener('online', resume);
+            document.addEventListener('visibilitychange', resume);
+            return () => {
+                window.removeEventListener('online', resume);
+                document.removeEventListener('visibilitychange', resume);
+                reading?.abort();
+            };
+        },
+        open: async (id) => {
+            reading?.abort();
+            try {
+                const { conversation, messages } = await requestJson<ConversationMessages>({
+                    method: 'get',
+                    url: conversationUrl(options.conversationsUrl, id),
+                });
+                show({ conversation, messages, error: undefined, failure: undefined });
+            } catch (failure) {
+                if (isUnauthenticated(failure)) endSession();
+                show({ failure: failed(failure) });
+                return;
+            }
+            if (status() === 'running') await follow();
+        },
+        clear: () => {
+            reading?.abort();
+            show({ conversation: undefined, messages: [], reading: false, error: undefined, failure: undefined });
+        },
+        send: (text, context = []) => {
+            const url = base();
+            const data: ConversationMessageWrite = { text, ...(context.length > 0 && { context }) };
+            const mine: ConversationMessage = {
+                id: `sent-${(sent += 1)}`,
+                role: 'user',
+                metadata: { conversationId: snapshot.conversation?.id ?? '', createdAt: new Date().toISOString() },
+                parts: [{ type: 'text', text }],
+            };
+            show({ messages: [...snapshot.messages, mine] });
+            const target = url ? `${url}/messages` : options.conversationsUrl;
+            return read((signal) => requestStream('post', target, { data, signal }), url ? undefined : text);
+        },
+        answer: (answers) => {
+            const url = base();
+            if (!url) return Promise.resolve();
+            // The call shows the user's answer at once, as the stream's replay then does.
+            const messages = snapshot.messages.map((message) => ({
+                ...message,
+                parts: message.parts.map((part) => {
+                    if (part.type !== 'dynamic-tool' || !part.approval) return part;
+                    const answer = answers.find(({ id }) => id === part.approval!.id);
+                    if (!answer) return part;
+                    const { approved, reason } = answer;
+                    const approval = { ...part.approval, approved, ...(reason !== undefined && { reason }) };
+                    return { ...part, state: 'approval-responded' as const, approval };
+                }),
+            }));
+            show({ messages });
+            const data: ApprovalsWrite = { answers };
+            return read((signal) => requestStream('post', `${url}/approvals`, { data, signal }));
+        },
+        stop: async () => {
+            const url = base();
+            if (!url) return;
+            try {
+                await requestJson({ method: 'delete', url: `${url}/run` });
+            } catch (failure) {
+                if (isUnauthenticated(failure)) endSession();
+                show({ failure: failed(failure) });
+            }
+        },
+        follow,
+    };
+}

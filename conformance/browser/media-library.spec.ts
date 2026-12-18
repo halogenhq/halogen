@@ -9,14 +9,15 @@ import { expect, navigation, records, signIn, test, toast } from './support';
 
 const vi = catalog('vi');
 
-const images = (page: Page) => page.getByRole('table', { name: 'Media', exact: true });
+// The editor reads the library under The Forge's Vietnamese name for it.
+const images = (page: Page) => page.getByRole('table', { name: 'Thư viện ảnh', exact: true });
 
 test('an editor browses, renames and deletes the images of the articles', async ({ page, run }) => {
     await signIn(page, 'editor');
     await page.goto('/admin/forge');
-    await navigation(page, vi['layout.navigation']).getByRole('link', { name: 'Media', exact: true }).click();
+    await navigation(page, vi['layout.navigation']).getByRole('link', { name: 'Thư viện ảnh', exact: true }).click();
     await page.waitForURL('/admin/forge/media');
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Media');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Thư viện ảnh');
 
     // The largest first, then a search by name.
     await page.getByRole('button', { name: 'Size' }).click();
@@ -29,7 +30,7 @@ test('an editor browses, renames and deletes the images of the articles', async 
         await page.goto(`/admin/forge/media/${from}/edit`);
         await page.getByLabel('File name', { exact: true }).fill(to);
         await page.getByRole('button', { name: vi['resources.form.save'], exact: true }).click();
-        const saved = vi['resources.notifications.saved'].replace(':label', 'image');
+        const saved = vi['resources.notifications.saved'].replace(':label', 'ảnh');
         await toast(page, saved, vi['notifications.heading']).first().waitFor();
     };
     await rename('hanoi-meetup-crowd.jpg', `hanoi-meetup-crowd-${run}.jpg`);

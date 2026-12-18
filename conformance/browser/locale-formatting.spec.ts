@@ -1,9 +1,10 @@
 // The request's formatting locale: the panel writes numbers and amounts of money in the staff member's language,
 // whatever the browser's (`src/admin/mod.rs`). From an English browser, the admin, Linh Tran, switches her profile to
-// Vietnamese and reads the writers' fees as "2.500.000 ₫" in the posts' fee column, and the month's total beside the
-// đồng sign in the Writer fees widget, which is "0 ₫" until a paid post runs in the month; types "2.500.000" into a
-// post's fee, which saves the number 2500000 and reads back grouped beside the đồng sign; and switches back to
-// English, where the same fee reads "₫2,500,000". It saves a seeded post's fee as the value it had.
+// Vietnamese and reads the writers' fees as "2.500.000 ₫" in the posts' fee column, which she shows from the list's View
+// menu, and the month's total beside the đồng sign in the Writer fees widget, which is "0 ₫" until a paid post runs in
+// the month; types "2.500.000" into a post's fee, which saves the number 2500000 and reads back grouped beside the đồng
+// sign; and switches back to English, where the same fee reads "₫2,500,000". It saves a seeded post's fee as the value
+// it had.
 import type { Page } from '@playwright/test';
 
 import { expect, records, staff, test } from './support';
@@ -35,30 +36,41 @@ async function chooseLanguage(page: Page, language: string, save: string, saved:
 
 test("an admin reads and types the writers' fees in her language", async ({ page }) => {
     await chooseLanguage(page, 'Tiếng Việt', 'Save changes', 'Lưu thay đổi');
+    // The admin reads English again whatever fails, since the suite's other scenarios sign her in.
+    try {
+        await page.goto('/admin/forge');
+        const fees = page.getByRole('region', { name: 'Writer fees this month' });
+        await expect(fees.getByText(VIETNAMESE_DONG).first(), 'the Writer fees widget writes đồng in Vietnamese').toBeVisible();
 
-    await page.goto('/admin/forge');
-    const fees = page.getByRole('region', { name: 'Writer fees this month' });
-    await expect(fees.getByText(VIETNAMESE_DONG).first(), 'the Writer fees widget writes đồng in Vietnamese').toBeVisible();
+        await page.goto(PAID_POSTS);
+        // The posts' list takes its name from The Forge's catalog, in her language, and opens without its fee column,
+        // which she shows from the list's View menu.
+        const table = page.getByRole('table', { name: 'Bài viết', exact: true });
+        await records(table).first().waitFor();
+        await page.getByRole('button', { name: 'Hiển thị', exact: true }).click();
+        await page.getByRole('button', { name: 'Cột', exact: true }).click();
+        const columns = page.getByRole('dialog', { name: 'Cột' });
+        await columns.getByRole('checkbox', { name: 'Fee', exact: true }).click();
+        await columns.getByRole('button', { name: 'Áp dụng', exact: true }).click();
+        await expect(columns).toHaveCount(0);
+        const paid = records(table).filter({ has: page.getByRole('cell', { name: '2.500.000 ₫', exact: true }) });
+        await expect(paid.first(), "the posts' fee column writes the fee in Vietnamese").toBeVisible();
+        await paid.first().getByRole('link').first().click();
+        await page.waitForURL(/\/admin\/forge\/posts\/\d+\/edit$/);
 
-    await page.goto(PAID_POSTS);
-    const table = page.getByRole('table', { name: 'Posts', exact: true });
-    const paid = records(table).filter({ has: page.getByRole('cell', { name: '2.500.000 ₫', exact: true }) });
-    await expect(paid.first(), "the posts' fee column writes the fee in Vietnamese").toBeVisible();
-    await paid.first().getByRole('link').first().click();
-    await page.waitForURL(/\/admin\/forge\/posts\/\d+\/edit$/);
-
-    const fee = page.getByRole('spinbutton', { name: 'Fee', exact: true });
-    await expect(fee, 'the fee input groups the amount as Vietnamese does').toHaveValue('2.500.000');
-    await expect(page.getByText('₫', { exact: true }), 'with the đồng sign beside it').toBeVisible();
-    await fee.fill('2.500.000');
-    await page.getByRole('button', { name: 'Lưu thay đổi', exact: true }).click();
-    await page.waitForLoadState('networkidle');
-    await expect(page.getByRole('spinbutton', { name: 'Fee', exact: true }), 'the save kept 2500000').toHaveValue(
-        '2.500.000',
-    );
-    await expect(fee, 'with no error under it').toHaveAttribute('aria-invalid', 'false');
-
-    await chooseLanguage(page, 'English', 'Lưu thay đổi', 'Save changes');
+        const fee = page.getByRole('spinbutton', { name: 'Fee', exact: true });
+        await expect(fee, 'the fee input groups the amount as Vietnamese does').toHaveValue('2.500.000');
+        await expect(page.getByText('₫', { exact: true }), 'with the đồng sign beside it').toBeVisible();
+        await fee.fill('2.500.000');
+        await page.getByRole('button', { name: 'Lưu thay đổi', exact: true }).click();
+        await page.waitForLoadState('networkidle');
+        await expect(page.getByRole('spinbutton', { name: 'Fee', exact: true }), 'the save kept 2500000').toHaveValue(
+            '2.500.000',
+        );
+        await expect(fee, 'with no error under it').toHaveAttribute('aria-invalid', 'false');
+    } finally {
+        await chooseLanguage(page, 'English', 'Lưu thay đổi', 'Save changes');
+    }
     await page.goto(PAID_POSTS);
     await expect(
         records(page.getByRole('table', { name: 'Posts', exact: true })).getByRole('cell', {

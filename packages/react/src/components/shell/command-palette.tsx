@@ -13,9 +13,11 @@ import {
     LayoutGridIcon,
     PlusIcon,
     SearchIcon,
+    SparklesIcon,
     ZapIcon,
 } from 'lucide-react';
 import { useMemo, useRef } from 'react';
+import { toggleAssistant } from '@/components/assistant/assistant-button';
 import { GlobalSearchResults, RECORD_VALUE } from '@/components/global-search-results';
 import { AliasedIcon, Icon } from '@/components/icon';
 import {
@@ -228,6 +230,18 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: Props) {
                                     </CommandItem>
                                 );
                             })}
+                        </CommandGroup>
+                    )}
+                    {panel.assistant && (
+                        <CommandGroup heading={t('assistant.title')}>
+                            <CommandItem
+                                value="assistant"
+                                label={t('assistant.ask')}
+                                onSelect={() => select(toggleAssistant)}
+                            >
+                                <SparklesIcon />
+                                <Title>{t('assistant.ask')}</Title>
+                            </CommandItem>
                         </CommandGroup>
                     )}
                     <CommandGroup heading={t('command_palette.help')}>

@@ -22,5 +22,7 @@ func PageComponents() []PageComponent {
 		PageComponentResourcesRelated,
 		PageComponentActivityIndex,
 		PageComponentOAuthAuthorize,
+		PageComponentScreensIndex,
+		PageComponentScreensShow,
 	}
 }

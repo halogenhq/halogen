@@ -11,29 +11,18 @@ import {
     writeLastSeen,
 } from '@halogenhq/core/discussions';
 import { useRemember } from '@inertiajs/react';
-import { DialogContent } from '@ui-sdk/react/dialog';
 import { announce } from '@ui-sdk/core';
-import { XIcon } from 'lucide-react';
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
 import { DiscussionComposer } from '@/components/discussions/discussion-composer';
 import { DiscussionMessage } from '@/components/discussions/discussion-message';
 import { controlSurface } from '@/components/fields/control-state';
 import { Button } from '@/components/ui/button';
-import { Sheet, SheetClose, SheetDescription, SheetTitle } from '@/components/ui/sheet';
 import { usePolling } from '@/hooks/use-polling';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
-// Leaves the page usable beside it, so that the user keeps editing while it is open.
-export function DiscussionSheet({
-    discussion,
-    seenKey,
-    onClose,
-}: {
-    discussion: Discussion;
-    seenKey: string;
-    onClose: () => void;
-}) {
+// In the side panel, beside the page, so that the user keeps editing while it is open.
+export function DiscussionSheet({ discussion, seenKey }: { discussion: Discussion; seenKey: string }) {
     const t = useTranslator();
     const { url } = discussion;
     const [messages, setMessages] = useState<Message[]>([]);
@@ -174,99 +163,81 @@ export function DiscussionSheet({
     }
 
     return (
-        <Sheet open modal={false} onOpenChange={(open) => !open && onClose()}>
-            {/*
-              The registry's SheetContent always draws a backdrop, which would cover the page that a non-modal sheet
-              leaves usable, so the sheet's content is UI SDK's, without one, as its non-modal dialog is documented.
-            */}
-            <DialogContent
-                data-halogen-sheet=""
-                className="fixed inset-0 flex flex-col bg-popover text-sm text-popover-foreground shadow-lg sm:inset-y-0 sm:end-0 sm:start-auto sm:w-full sm:max-w-md sm:border-s"
-            >
-                <div className="flex items-start gap-2 border-b p-4">
-                    <div className="min-w-0 flex-1">
-                        <SheetTitle>{t('discussions.title')}</SheetTitle>
-                        <SheetDescription>{t('discussions.description')}</SheetDescription>
+        <>
+            <div className="flex-1 overflow-y-auto p-4">
+                {before && (
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        className={cn('h-control-sm mb-4 w-full', controlSurface)}
+                        onClick={() => void older()}
+                    >
+                        {t('discussions.load_older')}
+                    </Button>
+                )}
+                {loaded && messages.length === 0 ? (
+                    <div className="py-8 text-center">
+                        <p className="font-medium">{t('discussions.empty')}</p>
+                        <p className="text-muted-foreground">{t('discussions.empty_description')}</p>
                     </div>
-                    <SheetClose render={<Button variant="ghost" size="icon-sm" aria-label={t('layout.close')} />}>
-                        <XIcon aria-hidden="true" />
-                    </SheetClose>
-                </div>
-                <div className="flex-1 overflow-y-auto p-4">
-                    {before && (
-                        <Button
-                            variant="outline"
-                            size="sm"
-                            className={cn('h-control-sm mb-4 w-full', controlSurface)}
-                            onClick={() => void older()}
-                        >
-                            {t('discussions.load_older')}
-                        </Button>
-                    )}
-                    {loaded && messages.length === 0 ? (
-                        <div className="py-8 text-center">
-                            <p className="font-medium">{t('discussions.empty')}</p>
-                            <p className="text-muted-foreground">{t('discussions.empty_description')}</p>
-                        </div>
-                    ) : (
-                        <ol className="flex flex-col gap-5">
-                            {threads(messages).map(({ message, replies }) => (
-                                <li key={message.id}>
-                                    {item(message, Boolean(message.parentId))}
-                                    {(replies.length > 0 || replyTo === message.id) && (
-                                        <ol
-                                            className="mt-3 ms-11 flex flex-col gap-3 border-s ps-3"
-                                            aria-label={t('discussions.replies', { count: replies.length })}
-                                        >
-                                            {replies.map((each) => (
-                                                <li key={each.id}>{item(each, true)}</li>
-                                            ))}
-                                            {replyTo === message.id && (
-                                                <li>
-                                                    <DiscussionComposer
-                                                        url={url}
-                                                        value={reply}
-                                                        onChange={setReply}
-                                                        onSubmit={(body, mentions, picked) =>
-                                                            send(body, mentions, picked, message.id)
-                                                        }
-                                                        onCancel={() => setReplyTo(null)}
-                                                        label={t('discussions.composer.replying_to', {
-                                                            name: message.author?.name ?? t('discussions.former_user'),
-                                                        })}
-                                                        placeholder={t('discussions.composer.reply_placeholder')}
-                                                        submitLabel={t('discussions.reply')}
-                                                        autoFocus
-                                                    />
-                                                </li>
-                                            )}
-                                        </ol>
-                                    )}
-                                </li>
-                            ))}
-                        </ol>
-                    )}
-                </div>
-                <div className="border-t p-4">
-                    <p role="status" className="mb-2 text-xs text-muted-foreground empty:hidden">
-                        {status}
-                    </p>
-                    {discussion.canPost ? (
-                        <DiscussionComposer
-                            url={url}
-                            value={draft}
-                            onChange={setDraft}
-                            onSubmit={(body, mentions, picked) => send(body, mentions, picked, null)}
-                            label={t('discussions.composer.label')}
-                            placeholder={t('discussions.composer.placeholder')}
-                            submitLabel={t('discussions.composer.send')}
-                            autoFocus
-                        />
-                    ) : (
-                        <p className="text-muted-foreground">{t('discussions.composer.read_only')}</p>
-                    )}
-                </div>
-            </DialogContent>
-        </Sheet>
+                ) : (
+                    <ol className="flex flex-col gap-5">
+                        {threads(messages).map(({ message, replies }) => (
+                            <li key={message.id}>
+                                {item(message, Boolean(message.parentId))}
+                                {(replies.length > 0 || replyTo === message.id) && (
+                                    <ol
+                                        className="mt-3 ms-11 flex flex-col gap-3 border-s ps-3"
+                                        aria-label={t('discussions.replies', { count: replies.length })}
+                                    >
+                                        {replies.map((each) => (
+                                            <li key={each.id}>{item(each, true)}</li>
+                                        ))}
+                                        {replyTo === message.id && (
+                                            <li>
+                                                <DiscussionComposer
+                                                    url={url}
+                                                    value={reply}
+                                                    onChange={setReply}
+                                                    onSubmit={(body, mentions, picked) =>
+                                                        send(body, mentions, picked, message.id)
+                                                    }
+                                                    onCancel={() => setReplyTo(null)}
+                                                    label={t('discussions.composer.replying_to', {
+                                                        name: message.author?.name ?? t('discussions.former_user'),
+                                                    })}
+                                                    placeholder={t('discussions.composer.reply_placeholder')}
+                                                    submitLabel={t('discussions.reply')}
+                                                    autoFocus
+                                                />
+                                            </li>
+                                        )}
+                                    </ol>
+                                )}
+                            </li>
+                        ))}
+                    </ol>
+                )}
+            </div>
+            <div className="border-t p-4">
+                <p role="status" className="mb-2 text-xs text-muted-foreground empty:hidden">
+                    {status}
+                </p>
+                {discussion.canPost ? (
+                    <DiscussionComposer
+                        url={url}
+                        value={draft}
+                        onChange={setDraft}
+                        onSubmit={(body, mentions, picked) => send(body, mentions, picked, null)}
+                        label={t('discussions.composer.label')}
+                        placeholder={t('discussions.composer.placeholder')}
+                        submitLabel={t('discussions.composer.send')}
+                        autoFocus
+                    />
+                ) : (
+                    <p className="text-muted-foreground">{t('discussions.composer.read_only')}</p>
+                )}
+            </div>
+        </>
     );
 }

@@ -1,0 +1,235 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A refusal's text is the step's text, and ends it with content_filter. A tool call and its result go back as Chat Completions writes them.",
+    "provider": {
+        "base_url": "https://api.groq.com/openai/v1",
+        "api_key": "gsk-conformance-6d7e8f",
+        "default_model": "openai/gpt-oss-120b"
+    },
+    "request": {
+        "instructions": "You act for a member of The Forge's staff, through the panel's own reads, writes and actions.",
+        "messages": [
+            {
+                "role": "user",
+                "content": [
+                    {
+                        "type": "text",
+                        "text": "How many posts wait for review?"
+                    }
+                ]
+            },
+            {
+                "role": "assistant",
+                "content": [
+                    {
+                        "type": "text",
+                        "text": "Let me check."
+                    },
+                    {
+                        "type": "tool_call",
+                        "id": "call_01",
+                        "name": "list-records",
+                        "arguments": {
+                            "resource": "posts"
+                        }
+                    }
+                ]
+            },
+            {
+                "role": "tool",
+                "content": [
+                    {
+                        "type": "tool_result",
+                        "id": "call_01",
+                        "name": "list-records",
+                        "output": "[{\"key\":12}]"
+                    }
+                ]
+            }
+        ],
+        "tools": [
+            {
+                "name": "list-records",
+                "description": "Lists the records of a resource that the user may see.",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "resource": {
+                            "type": "string"
+                        }
+                    },
+                    "required": [
+                        "resource"
+                    ]
+                }
+            }
+        ],
+        "max_tokens": 1024
+    },
+    "sends": {
+        "method": "POST",
+        "url": "https://api.groq.com/openai/v1/chat/completions",
+        "headers": {
+            "authorization": "Bearer gsk-conformance-6d7e8f"
+        },
+        "body": {
+            "model": "openai/gpt-oss-120b",
+            "stream": true,
+            "stream_options": {
+                "include_usage": true
+            },
+            "max_tokens": 1024,
+            "messages": [
+                {
+                    "role": "system",
+                    "content": "You act for a member of The Forge's staff, through the panel's own reads, writes and actions."
+                },
+                {
+                    "role": "user",
+                    "content": "How many posts wait for review?"
+                },
+                {
+                    "role": "assistant",
+                    "content": "Let me check.",
+                    "tool_calls": [
+                        {
+                            "id": "call_01",
+                            "type": "function",
+                            "function": {
+                                "name": "list-records",
+                                "arguments": "{\"resource\":\"posts\"}"
+                            }
+                        }
+                    ]
+                },
+                {
+                    "role": "tool",
+                    "tool_call_id": "call_01",
+                    "content": "[{\"key\":12}]"
+                }
+            ],
+            "tools": [
+                {
+                    "type": "function",
+                    "function": {
+                        "name": "list-records",
+                        "description": "Lists the records of a resource that the user may see.",
+                        "parameters": {
+                            "type": "object",
+                            "properties": {
+                                "resource": {
+                                    "type": "string"
+                                }
+                            },
+                            "required": [
+                                "resource"
+                            ]
+                        }
+                    }
+                }
+            ]
+        }
+    },
+    "answers": [
+        {
+            "status": 200,
+            "events": [
+                {
+                    "data": {
+                        "id": "chatcmpl-01",
+                        "object": "chat.completion.chunk",
+                        "created": 1797480000,
+                        "model": "openai/gpt-oss-120b",
+                        "choices": [
+                            {
+                                "index": 0,
+                                "delta": {
+                                    "role": "assistant",
+                                    "content": null,
+                                    "refusal": ""
+                                },
+                                "finish_reason": null
+                            }
+                        ]
+                    }
+                },
+                {
+                    "data": {
+                        "id": "chatcmpl-01",
+                        "object": "chat.completion.chunk",
+                        "created": 1797480000,
+                        "model": "openai/gpt-oss-120b",
+                        "choices": [
+                            {
+                                "index": 0,
+                                "delta": {
+                                    "refusal": "I won't"
+                                },
+                                "finish_reason": null
+                            }
+                        ]
+                    }
+                },
+                {
+                    "data": {
+                        "id": "chatcmpl-01",
+                        "object": "chat.completion.chunk",
+                        "created": 1797480000,
+                        "model": "openai/gpt-oss-120b",
+                        "choices": [
+                            {
+                                "index": 0,
+                                "delta": {},
+                                "finish_reason": "stop"
+                            }
+                        ]
+                    }
+                },
+                {
+                    "data": {
+                        "id": "chatcmpl-01",
+                        "object": "chat.completion.chunk",
+                        "created": 1797480000,
+                        "model": "openai/gpt-oss-120b",
+                        "choices": [],
+                        "usage": {
+                            "prompt_tokens": 1200,
+                            "completion_tokens": 3,
+                            "total_tokens": 1203,
+                            "prompt_tokens_details": {
+                                "cached_tokens": 1000
+                            }
+                        }
+                    }
+                },
+                {
+                    "data": "[DONE]"
+                }
+            ]
+        }
+    ],
+    "events": [
+        {
+            "type": "text_delta",
+            "delta": "I won't"
+        },
+        {
+            "type": "usage",
+            "input_tokens": 1200,
+            "output_tokens": 3,
+            "cache_read_input_tokens": 1000
+        },
+        {
+            "type": "finish",
+            "text": "I won't",
+            "tool_calls": [],
+            "finish_reason": "content_filter",
+            "usage": {
+                "input_tokens": 1200,
+                "output_tokens": 3,
+                "cache_read_input_tokens": 1000
+            },
+            "replay_blocks": []
+        }
+    ]
+}

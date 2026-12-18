@@ -119,6 +119,16 @@ func capture(want, actual any, captured map[string]any) {
 			}
 			return
 		}
+		// From the item that each of $contains matches.
+		if items, ok := want["$contains"].([]any); ok {
+			list, _ := actual.([]any)
+			for _, item := range items {
+				if found := slices.IndexFunc(list, func(held any) bool { return matches(item, held) }); found >= 0 {
+					capture(item, list[found], captured)
+				}
+			}
+			return
+		}
 		object, _ := actual.(map[string]any)
 		for key, value := range want {
 			capture(value, object[key], captured)

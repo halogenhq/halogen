@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "The sidebar's groups, the cluster's item, a dashboard's, the links that the panel adds and the line above the current publication read a catalog's keys, so an editor who reads Vietnamese finds the magazine's desks in it and an administrator in English. The groups stay the same ones, in the same order.",
+    "description": "The sidebar's groups, the cluster's item, a dashboard's, the links that the panel adds and the line above the current publication read a catalog's keys, so an editor who reads Vietnamese finds the magazine's desks in it and an administrator in English. The groups stay the same ones, in the same order, after Screens, which holds the screen that the admin shared and pinned.",
     "persona": "editor",
     "steps": [
         {
@@ -12,6 +12,17 @@
                     "panel": {
                         "locale": "vi",
                         "navigation": [
+                            {
+                                "label": "$absent",
+                                "items": [
+                                    {
+                                        "label": "Màn hình",
+                                        "children": [{ "label": "Publishing this quarter", "$etc": true }],
+                                        "$etc": true
+                                    }
+                                ],
+                                "$etc": true
+                            },
                             {
                                 "label": "Tòa soạn",
                                 "items": { "$contains": [{ "label": "Bài viết mới", "$etc": true }] },
@@ -58,6 +69,7 @@
                     "panel": {
                         "locale": "en",
                         "navigation": [
+                            { "label": "$absent", "items": [{ "label": "Screens", "$etc": true }], "$etc": true },
                             { "label": "Newsroom", "$etc": true },
                             { "label": "Events", "$etc": true },
                             { "label": "Audience", "$etc": true },

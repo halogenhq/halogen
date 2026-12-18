@@ -2350,6 +2350,7 @@ dependencies = [
  "halogen-react",
  "halogen-shop",
  "laravel-rust",
+ "tracing",
 ]
 
 [[package]]

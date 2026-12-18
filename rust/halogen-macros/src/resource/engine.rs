@@ -96,7 +96,8 @@ pub(super) fn model_facts(
         fn model_facts() -> &'static ::halogen::macro_support::ModelFacts {
             #[allow(unused_imports)]
             use ::halogen::macro_support::{
-                ColumnFact, ColumnType, DescribedColumn as _, Named, NullableColumn as _, ReadsRelatedTitle as _,
+                ColumnFact, ColumnType, DateColumn as _, DescribedColumn as _, GroupedColumn as _, Named,
+                NullableColumn as _, NumberColumn as _, OtherColumn as _, ReadsRelatedTitle as _,
                 ReadsTitleAlone as _, RelatedTitle, RelatesOne as _, RelatesSeveral as _, RelationColumn,
                 RelationFact, RequiredColumn as _, TextColumnType as _, TypedColumn as _,
                 UndescribedColumn as _, UnsearchedColumnType as _, UntypedColumn as _, ValueColumnType as _,
@@ -121,7 +122,9 @@ pub(super) fn column_fact(model: &TokenStream, column: &Ident, name: &TokenStrea
     let described = described_column(&column);
     quote!({
         let of = ColumnType::of(&#column);
-        ColumnFact::new(#name, (&&&of).is_nullable(), (&&&of).literal(), (&&&of).search()).described(#described)
+        ColumnFact::new(#name, (&&&of).is_nullable(), (&&&of).literal(), (&&&of).search())
+            .described(#described)
+            .kind((&&&&&&of).kind())
     })
 }
 

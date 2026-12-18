@@ -15,12 +15,20 @@ import { expect, openDashboard, redirectsNotice, signIn, test } from './support'
  * How much of the focused element's box the elements over it hide, as the share of its middle and the middles of its
  * top and bottom edges they cover, or `null` while nothing in sight has the focus. A sticky layer spans the page, so
  * it covers an edge's middle as soon as it covers the edge, which a rounded corner would leave outside the element.
+ * A rich editor's focus is its caret's line, since its box may run past the window while the caret shows.
  */
 function hiddenFocus(page: Page) {
     return page.evaluate(() => {
+        const caretLine = () => {
+            const selection = getSelection();
+            if (!selection?.rangeCount) return null;
+            const node = selection.getRangeAt(0).startContainer;
+            return (node instanceof Element ? node : node.parentElement)?.getBoundingClientRect() ?? null;
+        };
         const element = document.activeElement;
         if (!element || element === document.body) return null;
-        const box = element.getBoundingClientRect();
+        const caret = element instanceof HTMLElement && element.isContentEditable ? caretLine() : null;
+        const box = caret ?? element.getBoundingClientRect();
         if (box.width === 0 || box.height === 0) return null;
         const middle = box.left + box.width / 2;
         const points = [
@@ -56,7 +64,10 @@ test('the focus stays clear of the sticky layers', async ({ page }) => {
     await page.getByRole('button', { name: 'Save changes' }).focus();
     await walk(page, 40, 'Shift+Tab');
 
+    // The section links show while the post form's sections stack, in a form narrower than its row's 48rem.
+    await page.setViewportSize({ width: 760, height: 900 });
     const links = page.getByRole('navigation', { name: 'Contents' });
+    await links.waitFor();
     // The Tags input, a toolbar of its chips, comes first in the form.
     const toolbar = page.getByRole('toolbar', { name: 'Formatting of Content' });
     await toolbar.scrollIntoViewIfNeeded();

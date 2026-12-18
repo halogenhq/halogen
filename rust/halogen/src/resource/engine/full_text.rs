@@ -1,4 +1,6 @@
-use laravel::db::{self, AssertSqlSafe, Builder, Condition, Direction, Driver, Raw, Search, col, expr, raw, sub};
+use laravel::db::{
+    self, AssertSqlSafe, Builder, Condition, Connection, Direction, Driver, Raw, Search, col, expr, raw, sub,
+};
 
 use super::model::ModelFacts;
 use super::query::ModelQuery;
@@ -184,38 +186,93 @@ const RANKED_SCORE: &str = "halogen_ranked_score";
 // The condition that a full-text search finds a record: its index does, by `full_text`, or the record meets a condition
 // of each of `terms`, those of a term on the columns and the relations that the index doesn't cover. A term without one
 // matches nothing there, which leaves the index alone.
-pub(crate) fn found(model: &ModelFacts, full_text: Option<Condition>, terms: Vec<Vec<Condition>>) -> Condition {
-    found_in(model.table, model.key, full_text, terms)
+pub(crate) async fn found(
+    model: &ModelFacts,
+    full_text: Option<Condition>,
+    terms: Vec<Vec<Condition>>,
+) -> laravel::Result<Condition> {
+    let connection = model.connection()?;
+    let keys = Keys {
+        table: model.table,
+        key: model.key,
+        read: (connection.driver() == Driver::Postgres).then_some(connection),
+    };
+    found_in(&keys, full_text, terms).await
 }
 
-fn found_in(table: &str, key: &str, full_text: Option<Condition>, terms: Vec<Vec<Condition>>) -> Condition {
+async fn found_in(
+    keys: &Keys<'_>,
+    full_text: Option<Condition>,
+    terms: Vec<Vec<Condition>>,
+) -> laravel::Result<Condition> {
     let mut branches: Vec<Condition> = full_text.into_iter().collect();
     if terms.iter().all(|term| !term.is_empty()) {
         if terms.len() == 1 {
             branches.extend(terms.into_iter().flatten());
         } else if !terms.is_empty() {
-            branches.push(db::all(terms.into_iter().map(|term| any_by_key(table, key, term))));
+            let mut every = Vec::with_capacity(terms.len());
+            for term in terms {
+                every.push(keys.any(term).await?);
+            }
+            branches.push(db::all(every));
         }
     }
-    any_by_key(table, key, branches)
+    keys.any(branches).await
 }
 
 const FOUND: &str = "halogen_found";
 const FOUND_KEY: &str = "halogen_found_key";
 
-// No engine reads a full-text index and another one for the two sides of an `or`, where each
-// condition alone reads its own. The union is a table of the subquery rather than the subquery
-// itself, since MySQL joins the keys of a single `select` alone.
-fn any_by_key(table: &str, key: &str, mut conditions: Vec<Condition>) -> Condition {
-    if conditions.len() < 2 {
-        return conditions.pop().unwrap_or_else(|| db::any(conditions));
+// The keys of a table's records that meet any of a search's conditions.
+struct Keys<'a> {
+    table: &'a str,
+    key: &'a str,
+    // On PostgreSQL, the connection that reads them before the list does.
+    read: Option<Connection>,
+}
+
+impl Keys<'_> {
+    // No engine reads a full-text index and another one for the two sides of an `or`, where each condition alone reads
+    // its own. The union is a table of the subquery rather than the subquery itself, since MySQL joins the keys of a
+    // single `select` alone. PostgreSQL may run that table again for each row that it joins it to, as statistics that
+    // count no row lead it to, so there one query reads the keys, which the list matches as one array.
+    async fn any(&self, mut conditions: Vec<Condition>) -> laravel::Result<Condition> {
+        if conditions.len() < 2 {
+            return Ok(conditions.pop().unwrap_or_else(|| db::any(conditions)));
+        }
+        let key = format!("{}.{}", self.table, self.key);
+        let union = db::union(conditions.into_iter().map(|condition| {
+            db::table(self.table)
+                .select([col(&key).alias(FOUND_KEY)])
+                .filter(condition)
+        }));
+        let in_union =
+            || col(&key).is_in(db::table(sub(union.clone(), FOUND)).select([format!("{FOUND}.{FOUND_KEY}")]));
+        let Some(connection) = &self.read else {
+            return Ok(in_union());
+        };
+        let found: Option<(Option<String>, Option<String>)> = connection
+            .table(sub(union.clone(), FOUND))
+            .select((
+                raw!("cast(array_agg(halogen_found.halogen_found_key) as text)").alias("keys"),
+                raw!("min(cast(pg_typeof(halogen_found.halogen_found_key) as text))").alias("kind"),
+            ))
+            .first()
+            .await?;
+        let Some((Some(keys), Some(kind))) = found else {
+            return Ok(db::any(Vec::<Condition>::new()));
+        };
+        let keys = match kind.as_str() {
+            "bigint" => raw!("any(cast({keys} as bigint[]))"),
+            "integer" => raw!("any(cast({keys} as integer[]))"),
+            "smallint" => raw!("any(cast({keys} as smallint[]))"),
+            "uuid" => raw!("any(cast({keys} as uuid[]))"),
+            "text" | "character varying" => raw!("any(cast({keys} as text[]))"),
+            "character" => raw!("any(cast({keys} as bpchar[]))"),
+            _ => return Ok(in_union()),
+        };
+        Ok(col(&key).eq(keys))
     }
-    let key = format!("{table}.{key}");
-    let branches = conditions
-        .into_iter()
-        .map(|condition| db::table(table).select([col(&key).alias(FOUND_KEY)]).filter(condition));
-    let keys = db::table(sub(db::union(branches), FOUND)).select([format!("{FOUND}.{FOUND_KEY}")]);
-    col(&key).is_in(keys)
 }
 
 #[cfg(test)]
@@ -248,34 +305,44 @@ mod tests {
         assert_eq!(format!("{condition:?}"), format!("{expected:?}"));
     }
 
-    #[test]
-    fn a_search_that_the_index_alone_answers_reads_it_directly() {
-        same(&found_in("posts", "id", Some(by_text()), Vec::new()), &by_text());
+    const POSTS: Keys<'static> = Keys {
+        table: "posts",
+        key: "id",
+        read: None,
+    };
+
+    #[laravel::test]
+    async fn a_search_that_the_index_alone_answers_reads_it_directly() -> laravel::Result<()> {
+        same(&found_in(&POSTS, Some(by_text()), Vec::new()).await?, &by_text());
         let unmatched = vec![vec![by_author()], Vec::new()];
-        same(&found_in("posts", "id", Some(by_text()), unmatched), &by_text());
+        same(&found_in(&POSTS, Some(by_text()), unmatched).await?, &by_text());
+        Ok(())
     }
 
-    #[test]
-    fn a_term_found_elsewhere_adds_the_keys_of_each_of_its_conditions() {
-        let found = found_in("posts", "id", Some(by_text()), vec![vec![by_author(), by_key()]]);
+    #[laravel::test]
+    async fn a_term_found_elsewhere_adds_the_keys_of_each_of_its_conditions() -> laravel::Result<()> {
+        let found = found_in(&POSTS, Some(by_text()), vec![vec![by_author(), by_key()]]).await?;
         same(&found, &keys_of([by_text(), by_author(), by_key()]));
+        Ok(())
     }
 
-    #[test]
-    fn several_terms_found_elsewhere_are_all_met_by_one_record() {
+    #[laravel::test]
+    async fn several_terms_found_elsewhere_are_all_met_by_one_record() -> laravel::Result<()> {
         let terms = vec![vec![by_author(), by_key()], vec![by_author()]];
         let both = keys_of([by_author(), by_key()]) & by_author();
         same(
-            &found_in("posts", "id", Some(by_text()), terms),
+            &found_in(&POSTS, Some(by_text()), terms).await?,
             &keys_of([by_text(), both]),
         );
+        Ok(())
     }
 
-    #[test]
-    fn a_search_that_nothing_matches_finds_nothing() {
+    #[laravel::test]
+    async fn a_search_that_nothing_matches_finds_nothing() -> laravel::Result<()> {
         same(
-            &found_in("posts", "id", None, vec![Vec::new()]),
+            &found_in(&POSTS, None, vec![Vec::new()]).await?,
             &db::any(Vec::<Condition>::new()),
         );
+        Ok(())
     }
 }
