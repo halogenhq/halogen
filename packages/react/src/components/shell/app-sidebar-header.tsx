@@ -1,4 +1,11 @@
-import { sameJson, type BreadcrumbItem as Crumb, type NavigationPlace, type Panel } from '@halogenhq/core';
+import {
+    backCrumb,
+    sameJson,
+    type BreadcrumbItem as Crumb,
+    type NavigationPlace,
+    type Panel,
+    type SubNavigationItem,
+} from '@halogenhq/core';
 import { useShortcutHint } from '@ui-sdk/react/shortcuts';
 import { ArrowLeftIcon, SearchIcon } from 'lucide-react';
 import { Fragment, memo } from 'react';
@@ -34,6 +41,7 @@ const TopNavigation = lazyExport(() => import('@/components/shell/top-navigation
 type HeaderProps = {
     title: string;
     breadcrumbs: Crumb[];
+    tabs: SubNavigationItem[] | undefined;
     place: NavigationPlace;
     onSearch: () => void;
 };
@@ -44,13 +52,20 @@ function sameHeader(before: HeaderProps, after: HeaderProps) {
         before.title === after.title &&
         before.place === after.place &&
         before.onSearch === after.onSearch &&
-        sameJson(before.breadcrumbs, after.breadcrumbs)
+        sameJson(before.breadcrumbs, after.breadcrumbs) &&
+        sameJson(before.tabs, after.tabs)
     );
 }
 
 // The sticky bar above a page (U9). Below the sidebar's breakpoint, a panel with its navigation in the topbar keeps the
 // toggle of the sidebar that opens over the page, which then holds the tenant menu.
-export const AppSidebarHeader = memo(function AppSidebarHeader({ title, breadcrumbs, place, onSearch }: HeaderProps) {
+export const AppSidebarHeader = memo(function AppSidebarHeader({
+    title,
+    breadcrumbs,
+    tabs,
+    place,
+    onSearch,
+}: HeaderProps) {
     const panel = usePanel();
     const { overPage } = useShellSidebar();
     // A sidebar that never collapses has its toggle only where it opens over the page.
@@ -93,7 +108,7 @@ export const AppSidebarHeader = memo(function AppSidebarHeader({ title, breadcru
                     </Suspense>
                 )
             ) : (
-                <PageBreadcrumbs title={title} breadcrumbs={breadcrumbs} afterToggle={toggle} />
+                <PageBreadcrumbs title={title} breadcrumbs={breadcrumbs} tabs={tabs} afterToggle={toggle} />
             )}
             <div className="ms-auto flex shrink-0 items-center gap-2">
                 <RenderHook hook="globalSearchBefore" />
@@ -156,22 +171,24 @@ function ToggleDivider({ className }: { className?: string }) {
     );
 }
 
-// A lone crumb that only repeats the page's heading is left out. Below `sm`, a link back to the first crumb that links
-// somewhere stands for them, and the toggle's divider goes with them when nothing stands for them there.
+// A lone crumb that only repeats the page's heading is left out. Below `sm`, a link back to the page above stands for
+// them, and the toggle's divider goes with them when nothing stands for them there.
 export function PageBreadcrumbs({
     title,
     breadcrumbs,
+    tabs,
     afterToggle = false,
 }: {
     title: string;
     breadcrumbs: Crumb[];
+    tabs?: SubNavigationItem[];
     afterToggle?: boolean;
 }) {
     const panel = usePanel();
     const t = useTranslator();
     const crumbs =
         panel.withoutBreadcrumbs || (breadcrumbs.length === 1 && breadcrumbs[0].title === title) ? [] : breadcrumbs;
-    const back = crumbs.find((crumb) => crumb.href);
+    const back = backCrumb(crumbs, tabs);
     if (crumbs.length === 0) return null;
 
     return (

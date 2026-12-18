@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hasActiveChild, matches, mostUrgentBadge, navigationItems, navigationPlace } from './navigation';
+import { backCrumb, hasActiveChild, matches, mostUrgentBadge, navigationItems, navigationPlace } from './navigation';
 import type { NavigationItem } from './contract.gen';
 
 const item = (label: string, url: string, children?: NavigationItem[]): NavigationItem => ({
@@ -60,5 +60,41 @@ describe('mostUrgentBadge', () => {
         expect(mostUrgentBadge([teal, success])).toBe(success);
         expect(mostUrgentBadge([quiet, gray])).toBe(quiet);
         expect(mostUrgentBadge([])).toBeUndefined();
+    });
+});
+
+describe('backCrumb', () => {
+    const website = { title: 'Website', href: '/admin/website' };
+    const redirects = { title: 'Redirects', href: '/admin/website/redirects' };
+    const cluster = ['/admin/website/settings', '/admin/website/redirects', '/admin/website/check-link'].map((url) => ({
+        url,
+    }));
+    const meetups = { title: 'Meetups', href: '/admin/meetups' };
+    const meetup = { title: 'Talk', href: '/admin/meetups/6' };
+    const record = ['/admin/meetups/6', '/admin/meetups/6/edit', '/admin/meetups/6/agenda-items'].map((url) => ({
+        url,
+    }));
+
+    it('leaves a cluster out from its members, since it opens the first of them', () => {
+        expect(backCrumb([website, { title: 'Settings' }], cluster)).toBeUndefined();
+        expect(backCrumb([website, { title: 'Redirects' }], cluster)).toBeUndefined();
+    });
+
+    it('leads from a record of a cluster to its list', () => {
+        const title = { title: '/posts/old', href: '/admin/website/redirects/1' };
+        expect(backCrumb([website, redirects, title, { title: 'Edit' }], cluster)).toBe(redirects);
+        expect(backCrumb([website, redirects, { title: 'Create' }], cluster)).toBe(redirects);
+    });
+
+    it('leads from a record page to its list, whatever its tabs', () => {
+        expect(backCrumb([meetups, meetup, { title: 'Agenda' }], record)).toBe(meetups);
+        expect(backCrumb([meetups, { title: 'Talk' }, { title: 'View' }], record)).toBe(meetups);
+        expect(backCrumb([meetups, { title: 'Talk' }, { title: 'View' }], record.slice(0, 1))).toBe(meetups);
+        expect(backCrumb([meetups, meetup, { title: 'Edit' }])).toBe(meetups);
+    });
+
+    it('needs a crumb above the page that links somewhere', () => {
+        expect(backCrumb([{ title: 'Posts' }])).toBeUndefined();
+        expect(backCrumb([{ title: 'Staff' }, { title: 'Top writers' }])).toBeUndefined();
     });
 });
