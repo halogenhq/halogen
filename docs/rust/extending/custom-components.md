@@ -13,7 +13,7 @@ prerequisites:
 filament: Custom fields
 ---
 
-Give Shop a stock stepper on the product form and a stock bar on the list and View pages. The same [schema and renderer](../concepts/schema-and-renderers.md) carry a range filter, a shelf tag around the price inputs, and a field whose value lives in tables of your own. A host's components and a plugin's are declared the same way. [Draw custom components](../../shared/custom-components.md) covers the browser code.
+Give Shop a stock stepper on the product form and a stock bar on the list and View pages. The same [schema and renderer](../concepts/schema-and-renderers.md) carry a range filter, a shelf tag around the price inputs, and a field whose value lives in tables of your own. A host declares its components as a plugin does. [Draw custom components](../../shared/custom-components.md) covers the browser code.
 
 ## Generate the component
 
@@ -23,17 +23,17 @@ Start with the field that edits `Product::stock`.
 laravel make:halogen-component StockStepper
 ```
 
-The generator writes the Rust declaration, the frontend component, the JSON Schema and the asset module's registration. The panel's renderer supplies the frontend stubs. The first component also sets up the build and its scripts.
+The generator writes the Rust declaration, the frontend component, the JSON Schema and the asset module's registration, from the frontend stubs that the panel's renderer supplies. The first component also sets up the build and its scripts.
 
-Use `--column` or `--entry` for a read-only display. Those stubs and the field's start with a `String` value, so change the Rust type and the schema to match your column. Write the filter and layout declarations by hand, as the sections below show.
+`--column` or `--entry` writes a read-only display instead. Those stubs, like the field's, start with a `String` value, so change the Rust type and the schema to match your column. Write the filter's and the layout's declarations by hand, as the sections below show.
 
 ## Type the props and the value [#type-the-props]
 
-Implement `CustomField` for `StockStepper`. `COMPONENT` names the browser registration. `StockStepperProps` tells the control how many units one press adds or takes away. `Value` describes the stock count that it writes.
+Implement `CustomField` for `StockStepper`. `COMPONENT` names the browser registration, `StockStepperProps` tells the control how many units one press adds or takes away, and `Value` describes the stock count that it writes.
 
 ::include[../../../rust/examples/shop/src/admin/components/stock_stepper.rs#extending/custom-components/2]{meta='title="src/admin/components/stock_stepper.rs"'}
 
-Serialize your own props in camel case. Halogen supplies the standard field props apart from them. Use the column's inner type for `Value`, even on a nullable column. A field needs [`FormValue`](https://docs.rs/halogen/latest/halogen/form/trait.FormValue.html) to decode submissions, while a display column or entry only reads the value.
+Serialize your own props in camel case: Halogen supplies the standard field props beside them. `Value` is the column's inner type, even on a nullable column. A field needs [`FormValue`](https://docs.rs/halogen/latest/halogen/form/trait.FormValue.html) to decode what the control submits, while a display column or entry only reads the value.
 
 Describe `StockStepperProps` at the root of the schema and `StockStepperValue` under `$defs`. Both `step` and the stock value are integers.
 
@@ -60,7 +60,7 @@ Describe `StockStepperProps` at the root of the schema and `StockStepperValue` u
 }
 ```
 
-Generate the TypeScript declarations after each schema change. `--unreachableDefinitions` includes the value type, which the props don't reference.
+Generate the TypeScript declarations after each change of the schema. `--unreachableDefinitions` includes the value's type, which the props don't reference.
 
 ```shell
 npx json2ts -i 'resources/js/halogen/*.schema.json' -o resources/js/halogen --unreachableDefinitions
@@ -70,25 +70,25 @@ npx json2ts -i 'resources/js/halogen/*.schema.json' -o resources/js/halogen --un
 
 The panel draws a field's label, helper text and error. Words that the component shows itself, such as a button's caption, belong in its props as a [`Label`](https://docs.rs/halogen/latest/halogen/i18n/struct.Label.html): a variant of your [`#[derive(halogen::Catalog)]`](../panels/languages.md#label-your-own-fields-from-a-catalog) enum, or words, which read the same in every locale. The panel serializes the props each time it builds a request's schema, and a label serializes as its text in that request's locale. The component's schema describes it as a `string`.
 
-A message keeps its `:name` placeholders, such as `:count of :max units`, for the component to fill from what it shows. Register the catalog on each panel that shows the component with `Panel::catalog`, whose boot check refuses a locale of the panel that lacks one of its keys. A plugin registers its own from `register`, and needs `en` alone, as [Build a plugin](../plugins/build.md#give-the-elements-words-in-each-locale) shows.
+A message keeps its `:name` placeholders, such as `:count of :max units`, for the component to fill from what it shows. Register the catalog with `Panel::catalog` on each panel that shows the component: its boot check refuses a locale of the panel that lacks one of the catalog's keys. A plugin registers its own from `register`, and needs `en` alone, as [Build a plugin](../plugins/build.md#give-the-elements-words-in-each-locale) shows.
 
 `Props` is `Serialize + Send + Sync + 'static`, since the panel keeps the value for every request. The constructor serializes it once too, so props that don't serialize keep the panel from booting.
 
 ## Bind the field to a column
 
-Import `StockStepper` and `StockStepperProps` from `crate::admin::components`, and bring `CustomField` into scope for the constructor. This `ProductResource` makes the name searchable and adds a required stepper that moves in tens.
+Import `StockStepper` and `StockStepperProps` from `crate::admin::components`, and bring `CustomField` into scope for its constructor. This `ProductResource` makes the name searchable and adds a required stepper that moves in tens.
 
 ::include[../../../rust/examples/shop/docs/extending/src/custom_components.rs#extending/custom-components/5]{meta='title="src/admin/resources/products.rs"'}
 
-The control sends changes through `onChange`. The resource authorizes and saves the stock with the other fields. Input that doesn't decode as an `i32` fails validation with “The stock field is invalid.”
+The control sends its changes through `onChange`, and the resource authorizes and saves the stock with the other fields. Input that doesn't decode as an `i32` fails validation with “The stock field is invalid.”
 
-`live_on_blur` sends the value when focus leaves the stepper. The other [field options](../forms/field-basics.md) include `live`, `live_debounced` and `after_state_updated`.
+`live_on_blur` sends the value when focus leaves the stepper. `live`, `live_debounced` and `after_state_updated` are among the other [field options](../forms/field-basics.md).
 
-An `i32` stepper binds to an `i32` or `Option<i32>` column, and the latter allows an empty value. This `Form<Product>` tries to bind the stepper to the SKU.
+An `i32` stepper binds to an `i32` column, or to an `Option<i32>` one, which allows an empty value. This `Form<Product>` tries to bind the stepper to the SKU.
 
 ::include[../../../rust/examples/shop/tests/compile_fail/extending/custom_components/bind_field_column_2.rs#extending/custom-components/6]{lang="rust,compile_fail" meta='title="src/admin/resources/products.rs"'}
 
-`Product::sku` holds a `String`, so Rust rejects the binding. Use `Product::stock`, or define a component with a string value. Columns and entries follow the same type rule.
+`Product::sku` holds a `String`, so Rust rejects the binding. Bind `Product::stock`, or define a component with a string value. Columns and entries follow the same rule of types.
 
 ## Register the asset module
 
@@ -96,33 +96,33 @@ List each component that your entry registers, on every panel that uses it. This
 
 ::include[../../../rust/examples/shop/docs/extending/src/custom_components.rs#extending/custom-components/7]{meta='title="src/admin/mod.rs"'}
 
-Match the list to each `COMPONENT` constant. The boot check verifies the renderer and the names, and a browser test checks that each loader resolves.
+The list matches each `COMPONENT` constant. The boot check verifies the renderer and the names, and a browser test checks that each loader resolves.
 
 Run `npm run build:halogen` and deploy the entry with every chunk that it emits. Keep the [import map's dependencies](../../shared/asset-module-contract.md) external.
 
 ## Add a column
 
-Define both displays in `stock_level.rs`. `StockLevel` implements `CustomColumn` and `StockLevelEntry` implements `CustomEntry`. They share an `i32` value and the `LEVELS` thresholds: below 10 units the bar warns, and at 100 it looks full.
+Define both displays in `stock_level.rs`: `StockLevel` implements `CustomColumn` and `StockLevelEntry` implements `CustomEntry`. They share an `i32` value and the `LEVELS` thresholds, so the bar warns below 10 units and looks full at 100.
 
 ::include[../../../rust/examples/shop/src/admin/components/stock_level.rs#extending/custom-components/8]{meta='title="src/admin/components/stock_level.rs"'}
 
-In this version of `ProductResource::table`, import `LEVELS` and `StockLevel` from `crate::admin::components`. The sortable bar aligns at the end of its cell, shows the SKU below it and computes its tooltip from `&Product`.
+This version of `ProductResource::table` imports `LEVELS` and `StockLevel` from `crate::admin::components`. The sortable bar aligns at the end of its cell, shows the SKU below it and computes its tooltip from `&Product`.
 
 ::include[../../../rust/examples/shop/docs/extending/src/custom_components.rs#extending/custom-components/9]{meta='title="src/admin/resources/products.rs"'}
 
-`tooltip_with` computes text per record on the server, and `tooltip` takes fixed text. `description` reads a column and `description_with` computes text, both shown in smaller, muted type.
+`tooltip_with` computes text for each record on the server, and `tooltip` takes fixed text. `description` reads a column and `description_with` computes text, both shown in smaller, muted type.
 
-Keep search on the product name. `searchable`, `searchable_individually`, `without_global_search` and `without_search_folding` require a text column.
+Keep search on the product name: `searchable`, `searchable_individually`, `without_global_search` and `without_search_folding` require a text column.
 
-The component gets the projected record values and your props. An empty nullable value arrives as `null`. Send only data that the user may read, props that the component leaves off screen included.
+The component gets the projected record values and your props, and an empty nullable value as `null`. Send only data that the user may read, the props that the component leaves off screen included.
 
 ## Add an entry
 
-For the View page, bring `CustomEntry` into scope and import `StockLevelEntry` with `LEVELS`. The resource's `infolist` places the stock bar after the product name.
+For the View page, bring `CustomEntry` into scope and import `StockLevelEntry` with `LEVELS`. The resource's `infolist` places the stock bar after the product's name.
 
 ::include[../../../rust/examples/shop/docs/extending/src/custom_components.rs#extending/custom-components/10]{meta='title="src/admin/resources/products.rs"'}
 
-List both display names in the module, so the renderer resolves the cell and the entry apart.
+List both display names in the module, so that the renderer resolves the cell and the entry apart.
 
 ## Add a filter
 
@@ -130,7 +130,7 @@ A [custom filter](../tables/filter-basics.md) keeps the products between two sto
 
 ::include[../../../rust/examples/shop/docs/extending/src/custom_components.rs#extending/custom-components/11]{meta='title="src/admin/resources/products.rs"'}
 
-The browser sends a range such as `filter[stock][min]=10&filter[stock][max]=40`. The closure takes a `Builder<Product>`, the user and the decoded `&StockBounds`, and both ends count. `indicators_with` gives the user a removable indicator of the range. Without it, the indicator shows the filter's label.
+The browser sends a range such as `filter[stock][min]=10&filter[stock][max]=40`. The closure takes a `Builder<Product>`, the user and the decoded `&StockBounds`, and counts both ends. `indicators_with` gives the user a removable indicator of the range, and without it the indicator shows the filter's label.
 
 Input that doesn't decode, such as `filter[stock][min]=ten`, drops the stock condition and its indicator from the list. As with a [QueryFilter](../tables/query-filter.md#schema), a custom filter without `query_with` would keep every record, so the panel refuses to boot:
 
@@ -140,11 +140,11 @@ ProductResource's `stock` filter keeps every record: give it its query with `que
 
 ## Add a layout
 
-Implement `CustomLayout` to frame the price and the sale price as a shelf tag. `ShelfTagProps` supplies the currency. The renderer places each child in a slot, and the form keeps both values.
+Implement `CustomLayout` to frame the price and the sale price as a shelf tag, with the currency from `ShelfTagProps`. The renderer places each child in a slot, and the form keeps both values.
 
 ::include[../../../rust/examples/shop/docs/extending/src/custom_components.rs#extending/custom-components/13]{meta='title="src/admin/resources/products.rs"'}
 
-The tag takes one grid column and hides on View. `column_start` and `column_order` position it. The fields inherit `hidden_on`, `visible_when`, `hidden_when` and `visible_for`, and the resource skips denied fields in validation and writes. A layout holds entries in an infolist too.
+The tag takes one grid column and hides on View, and `column_start` and `column_order` place it. Its fields inherit `hidden_on`, `visible_when`, `hidden_when` and `visible_for`, and the resource skips a denied field in validation and writes. A layout holds entries in an infolist too.
 
 ## Keep a related value in your own tables
 
@@ -186,7 +186,7 @@ The edit page's version covers the value, so that a save from a page that anothe
 | `TextEntry::related::<R>` | The form field's name | An entry of the value that the View page loads through the field, for a user who sees the field |
 | `CustomEntry::related::<R, _>` | The form field's name and the component's props | An entry of the component, as a media collection's thumbnails, that shows the value that the View page loads through the field, for a user who sees the field. `RelatedValue::Value` is the component's `Value` or an `Option` of it. |
 
-The field's rules, visibility and conditions decide what reaches `check` and `save`, and the form and the View page never `load` the value for a user who doesn't see the field. A column loads the values itself, so give it the field's `visible_for`. Its cells show a placeholder until the page holds their values. The list can't sort or search it, since a column of type `TextColumn<M, V, Loaded>` or `HostColumn<M, V, Loaded>` has no `sortable` or `searchable`. A custom column's component gets each value as [Draw a column or entry](../../shared/custom-components.md#draw-a-column-or-entry) describes.
+The field's rules, visibility and conditions decide what reaches `check` and `save`, and the form and the View page never `load` the value for a user who doesn't see the field. A column loads the values itself, so give it the field's `visible_for`. Its cells show a placeholder until the page holds their values, and the list can't sort or search it, since a column of type `TextColumn<M, V, Loaded>` or `HostColumn<M, V, Loaded>` has no `sortable` or `searchable`. A custom column's component gets each value as [Draw a column or entry](../../shared/custom-components.md#draw-a-column-or-entry) describes.
 
 ### Offer options to search
 
@@ -195,9 +195,9 @@ Set `SEARCHES` to `true` for a value that the user picks, such as a type of tags
 - `options.search(text)` sends the text as `search`, and `search` answers with a page of the options whose labels match. `search` takes `%` and `_` as letters.
 - `options.labels(values)` sends each value as `values[]`, and `labels` answers with the options of the values that the field holds outside the page that it searched. The route reads at most 50 values and ignores the rest.
 
-The route keeps the gates of a select's options. A user whom the field isn't shown to, or who sees it but may not change it, gets a `403`. So does a user whom the resource's policy allows neither `view_any` nor `create`.
+The route keeps the gates of a select's options. A user whom the field isn't shown to, or who sees it but may not change it, gets a `403`, and so does a user whom the resource's policy allows neither `view_any` nor `create`.
 
-The value may hold an item that the save creates, such as a tag, so the search's results can't bound it. Refuse a key that the field doesn't keep in `check`, with an [`InvalidInput`](https://laravel.com/rust/docs/0.x/validation#adding-errors-after-validation) that names the item by its place, such as `tags.2`, as a repeater's errors do.
+The value may hold an item that the save creates, such as a tag, so the search's results can't bound it. `check` refuses a key that the field doesn't keep, with an [`InvalidInput`](https://laravel.com/rust/docs/0.x/validation#adding-errors-after-validation) that names the item by its place, such as `tags.2`, as a repeater's errors do.
 
 ### Take files
 
@@ -208,7 +208,7 @@ The value's code takes the file at the save:
 - `Check::upload(token)` finds the file that the token names, when the user uploaded it for this field of this form, in this session, and it still waits within the field's rules, which the save checks again in case they changed since the upload. A token that names none is the field's error, which `check` adds at the item's place, such as `photos.1`.
 - `Save::upload(token)` takes it. `Upload::name()` is the file's name on the user's device, and `Upload::read()` opens it as a stream, with its size and MIME type, never read into memory whole.
 
-The panel deletes a taken upload once the save commits, and keeps it when the save rolls back, for the user to save again. What the value wrote from it outside the database goes with `Save::on_rollback`. An import, a replicate and a write of the HTTP API or the MCP server have no session, so they take no upload.
+The panel deletes a taken upload once the save commits, and keeps it when the save rolls back, for the user to save again. `Save::on_rollback` removes what the value wrote from it outside the database. An import, a replicate and a write of the HTTP API or the MCP server have no session, so they take no upload.
 
 ### Copy and import the value
 
@@ -224,7 +224,7 @@ The boot refuses a field named like a column or a relation of the model:
 ProductResource's field `stock` keeps a related value in rows of its own under the name of a column or a relation of Product: name the field apart from them
 ```
 
-It also reports each string that `problems` returns, as ``ProductResource's field `reorder_below`: <problem>``. `CheckboxList::related` panics over a value whose `OPTIONS` is `false`, which gives the list no options. An [import](../resources/imports.md) can't write a value whose `IMPORTS` is `false`:
+It also reports each string that `problems` returns, as ``ProductResource's field `reorder_below`: <problem>``, and `CheckboxList::related` panics over a value whose `OPTIONS` is `false`, which gives the list no options. An [import](../resources/imports.md) can't write a value whose `IMPORTS` is `false`:
 
 ```text
 the import writes `reorder_below`, a related value that a plugin keeps in rows of its own and reads from no file's text: leave the column out of the import
@@ -244,7 +244,7 @@ ProductResource's store writes the record alone, not the related value of its `r
 
 ## Check props and registration
 
-`assert_custom_props(&panel, "StockStepper", schema)` checks the props that each field, column or entry of the panel gives the component against its schema. Boot the panel with `assert_panel_boots` to check the module's lists. [Test server extensions](../testing/extensions.md) covers both checks. [Frontend conformance](../../shared/frontend-conformance.md) checks the control, the filter and the layout in the browser.
+`assert_custom_props(&panel, "StockStepper", schema)` checks the props that each field, column or entry of the panel gives the component against its schema, and `assert_panel_boots` boots the panel to check the module's lists. [Test server extensions](../testing/extensions.md) covers both checks, and [Frontend conformance](../../shared/frontend-conformance.md) checks the control, the filter and the layout in the browser.
 
 ## See also
 
