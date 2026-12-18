@@ -1,7 +1,8 @@
 // Minh Nguyen leaves two posts in review without a reviewer and creates a token with Read and Actions on his profile.
-// The official SDK's client finds them in Needs review with it. A client that shows forms publishes the first once Minh
-// confirms there. One that opens links alone sends him to the panel for the second, which waits for his confirmation in
-// Publish's modal. The posts and the token are named for the run, and revoking the token at the end shuts both out.
+// The official SDK's client finds them in No reviewer with it. A client that shows forms publishes the first once
+// Minh confirms there. One that opens links alone sends him to the panel for the second, which waits for his
+// confirmation in Publish's modal. The posts and the token are named for the run, and revoking the token at the end
+// shuts both out.
 import {
     Client,
     StreamableHTTPClientTransport,

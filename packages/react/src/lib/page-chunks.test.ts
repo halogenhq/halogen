@@ -72,7 +72,7 @@ describe("a page's chunks", () => {
     it("start with a record page's managers, only when it has some", () => {
         const resource = { form: form(field('Select')) };
         const props = { ...frame, resource, relationManagers: [{ name: 'posts' }] };
-        expect(start('Halogen/Resources/Edit', props)).toEqual(['Select', 'relationManager']);
+        expect(start('Halogen/Resources/Edit', props)).toEqual(['Select', 'relationManager', 'relationManagers']);
         expect(start('Halogen/Resources/Edit', { ...props, relationManagers: [] })).toEqual(['Select']);
     });
 

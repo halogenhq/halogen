@@ -48,6 +48,8 @@ func Comments() *Resource[models.Comment] {
 		NavigationLabel(newsroomCatalog.Label("comments.navigation")).
 		TenantOwnershipRelationship(func(c *models.Comment) **models.Post { return &c.Post }).
 		SoftDeletes(func(c *models.Comment) **time.Time { return &c.DeletedAt }).
+		// Two moderators work the queue at once, and an edit never undoes a colleague's decision.
+		Version(func(c *models.Comment) *int64 { return &c.LockVersion }).
 		NavigationGroup(deskNewsroom).NavigationIcon(schema.IconMessageSquare).NavigationSort(2).
 		NavigationBadgeFunc(waiting).
 		Policy(Policy[models.Comment]{
@@ -57,7 +59,8 @@ func Comments() *Resource[models.Comment] {
 		// and flagging comments a page at a time, and deleting the spam once
 		// they confirm. A reader's email stays with the moderators.
 		AI(func(c *models.Comment) *ai.Access {
-			return ai.NewReadAccess().Update().Delete().BulkAction[ApproveSelected]().BulkAction[MarkSelectedAsSpam]().WithoutFields(&c.AuthorEmail)
+			return ai.NewReadAccess().Update().Delete().BulkAction[ApproveSelected]().BulkAction[MarkSelectedAsSpam]().BulkAction[action.DeleteBulkAction]().
+				WithoutFields(&c.AuthorEmail)
 		}).
 		// A moderator's hourly script, on her personal access token, approves
 		// the pending comments of trusted readers in one call and flags the
@@ -194,7 +197,7 @@ func (Approve) Definition(d *action.Definition[models.Comment, struct{}]) *actio
 
 // Handle publishes the reader's comment.
 func (Approve) Handle(ctx context.Context, c *models.Comment, _ *models.User, _ struct{}) (*action.Result, error) {
-	return action.Success("Comment approved."), model.Update(ctx, c, db.Values{"status": models.CommentStatusApproved})
+	return action.Success("Comment approved."), model.Update(ctx, c, db.Values{"status": models.CommentStatusApproved, "lock_version": nextVersion})
 }
 
 // ApproveSelected publishes a selection.
@@ -207,7 +210,7 @@ func (ApproveSelected) Definition(d *action.Definition[models.Comment, struct{}]
 
 // Handle publishes one selected comment.
 func (ApproveSelected) Handle(ctx context.Context, c *models.Comment, _ *models.User, _ struct{}) error {
-	return model.Update(ctx, c, db.Values{"status": models.CommentStatusApproved})
+	return model.Update(ctx, c, db.Values{"status": models.CommentStatusApproved, "lock_version": nextVersion})
 }
 
 // MarkAsSpam removes a comment from public view.
@@ -221,7 +224,7 @@ func (MarkAsSpam) Definition(d *action.Definition[models.Comment, struct{}]) *ac
 
 // Handle marks one comment as spam.
 func (MarkAsSpam) Handle(ctx context.Context, c *models.Comment, _ *models.User, _ struct{}) (*action.Result, error) {
-	return action.Success("Comment marked as spam."), model.Update(ctx, c, db.Values{"status": models.CommentStatusSpam})
+	return action.Success("Comment marked as spam."), model.Update(ctx, c, db.Values{"status": models.CommentStatusSpam, "lock_version": nextVersion})
 }
 
 // MarkSelectedAsSpam clears spam from the queue.
@@ -234,5 +237,5 @@ func (MarkSelectedAsSpam) Definition(d *action.Definition[models.Comment, struct
 
 // Handle marks one selected comment as spam.
 func (MarkSelectedAsSpam) Handle(ctx context.Context, c *models.Comment, _ *models.User, _ struct{}) error {
-	return model.Update(ctx, c, db.Values{"status": models.CommentStatusSpam})
+	return model.Update(ctx, c, db.Values{"status": models.CommentStatusSpam, "lock_version": nextVersion})
 }

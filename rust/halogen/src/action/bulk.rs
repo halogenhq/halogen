@@ -1,5 +1,5 @@
 use std::any::{TypeId, type_name};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::future::Future;
 use std::marker::PhantomData;
 
@@ -281,6 +281,32 @@ pub struct BulkRecord {
     pub title: Option<String>,
     /// What the run did with it.
     pub outcome: RecordOutcome,
+}
+
+/// What a bulk action would take of a selection, found without running it: the records in the
+/// user's reach that it shows, doesn't disable and authorizes. An assistant asks its user to approve
+/// a run on those alone.
+#[derive(Debug, Default)]
+pub struct BulkCheck {
+    pub(crate) keys: Vec<String>,
+    pub(crate) refusal: Option<laravel::Error>,
+}
+
+impl BulkCheck {
+    /// The check of the selected route keys `keys`, from what the action's authorization answers of
+    /// each record that the run would find, by route key, or none for one that the action hides or
+    /// disables.
+    pub fn new(keys: &[String], mut accesses: HashMap<String, Option<Access>>) -> Self {
+        let mut check = Self::default();
+        for key in keys {
+            match accesses.remove(key).flatten() {
+                Some(access) if access.allowed() => check.keys.push(key.clone()),
+                Some(access) if check.refusal.is_none() => check.refusal = access.authorize().err(),
+                _ => {}
+            }
+        }
+        check
+    }
 }
 
 /// How a run of a bulk action went: one [`RecordOutcome`] for each selected route key, in the
@@ -1050,6 +1076,11 @@ impl<U: Send + Sync + 'static> BulkRecordAction<U> {
         })
     }
 
+    /// Its schema as `user` sees it, with the modal's fields that they may change.
+    pub(crate) async fn schema_for(&self, user: &U) -> laravel::Result<schema::Action> {
+        Ok(self.schema_with(&self.access(user).await?))
+    }
+
     fn schema_with(&self, access: &ModalAccess) -> schema::Action {
         let mut schema = self.localized_schema();
         schema.schema = modal_with(self.form.as_ref(), &access.form);
@@ -1128,6 +1159,15 @@ impl<U: Send + Sync + 'static> BulkRecordAction<U> {
             .filter(|denial| denial.status().as_u16() == 403)
             .map(|denial| denial.to_string());
         Ok(Some(RecordOutcome::Rejected(reason)))
+    }
+
+    /// What `authorize` answers for `user` on `record`, or none when its `visible` closure hides it or
+    /// its `disabled` closure disables it.
+    pub(crate) async fn record_access(&self, user: &U, record: &ErasedRecord<'_>) -> laravel::Result<Option<Access>> {
+        if !self.is_offered(record) {
+            return Ok(None);
+        }
+        Ok(Some(self.runner.authorize(user, record).await?))
     }
 
     fn is_offered(&self, record: &ErasedRecord<'_>) -> bool {
@@ -1394,6 +1434,34 @@ impl<A: BulkCollectionAction<R>, R: ModelResource> RunsTogether<R::User> for Tog
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn application() -> laravel::Application {
+        laravel::Application::configure()
+            .for_testing(env!("CARGO_MANIFEST_DIR"))
+            .with_env("APP_DEBUG", "false")
+            .create()
+    }
+
+    #[laravel::test(app = application)]
+    async fn a_check_takes_the_allowed_records_in_the_selection_s_order_and_the_first_refusal(
+        _app: laravel::Application,
+    ) {
+        let accesses = HashMap::from([
+            ("4".to_owned(), Some(Access::allow())),
+            ("3".to_owned(), Some(Access::deny("Only moderators moderate comments."))),
+            ("2".to_owned(), None),
+            ("1".to_owned(), Some(Access::allow())),
+            ("5".to_owned(), Some(Access::deny("Not this one."))),
+        ]);
+        let check = BulkCheck::new(&keys(6), accesses);
+        assert_eq!(check.keys, ["1", "4"]);
+        let refusal = check.refusal.expect("a refusal");
+        assert_eq!(refusal.status().as_u16(), 403);
+        assert_eq!(
+            laravel::errors::public_message(&refusal),
+            "Only moderators moderate comments."
+        );
+    }
 
     #[test]
     fn a_selection_keeps_its_order_without_repeats() {

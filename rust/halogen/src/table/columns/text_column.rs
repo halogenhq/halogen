@@ -15,6 +15,7 @@ use crate::form::{self, List, RelatedValue};
 use crate::i18n::{CatalogLabels, Label};
 use crate::model_column::{
     DateTime, HasRelation, LocaleMap, Marker, ModelColumn, Numeric, RelationSource, RelationValue, Searchable, Text,
+    TimeOfDay,
 };
 use crate::resource::{BoxFuture, ErasedRecord, RecordFn};
 use crate::schema::{
@@ -625,10 +626,12 @@ impl<M, V, S> TextColumn<M, V, S> {
         self.format(DateFormat::DateAndTime)
     }
 
-    /// Shows the time without the date, as in "2:30 PM", in the viewer's locale and time zone.
+    /// Shows the time without the date, as in "2:30 PM", in the viewer's locale: a moment's in their
+    /// time zone, and a time of day, a `civil::Time`, as it is. It leaves out the seconds, which
+    /// [`time_style`](Self::time_style) with `DateStyle::Medium` shows.
     pub fn time(self) -> Self
     where
-        V: DateTime,
+        V: TimeOfDay,
     {
         self.format(DateFormat::TimeOnly)
     }
@@ -925,7 +928,7 @@ impl<M, V, S> TextColumn<M, V, S> {
     /// as in `DateStyle::Medium` for "2:30:00 PM". It is `DateStyle::Short` by default.
     pub fn time_style(mut self, style: DateStyle) -> Self
     where
-        V: DateTime,
+        V: TimeOfDay,
     {
         self.spec.builtin.time_style = Some(style);
         self
@@ -1279,6 +1282,13 @@ mod tests {
         assert_eq!(format(TextColumn::new(Post::CREATED_AT).since()), Some(json!("since")));
         assert_eq!(format(TextColumn::new(Post::PUBLISHED_AT).time()), Some(json!("time")));
         assert_eq!(format(TextColumn::new(Post::EXPIRES_ON).date()), Some(json!("date")));
+        // A time of day shows its time, and its seconds only at a longer style.
+        let starts = schema(TextColumn::new(Post::STARTS_AT).time().time_style(DateStyle::Medium));
+        assert_eq!(
+            (starts["format"].clone(), starts["timeStyle"].clone()),
+            (json!("time"), json!("medium"))
+        );
+        assert_eq!(format(TextColumn::new(Post::ENDS_AT).time()), Some(json!("time")));
     }
 
     #[test]

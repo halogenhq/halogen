@@ -1,0 +1,173 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "The moderator declines the proposal with her reason: the call ends denied, the script answers with the refusal that the model read, and every comment stays pending.",
+    "persona": "moderator",
+    "steps": [
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/assistant/conversations",
+                "json": { "text": "Approve the pending comments that aren't spam" }
+            },
+            "response": {
+                "status": 200,
+                "headers": { "content-type": "text/event-stream", "x-vercel-ai-ui-message-stream": "v1" },
+                "stream": [
+                    {
+                        "type": "start",
+                        "messageId": "$any",
+                        "messageMetadata": {
+                            "conversationId": { "$capture": "conversation" },
+                            "createdAt": "$any",
+                            "status": "running"
+                        }
+                    },
+                    { "type": "start-step" },
+                    {
+                        "type": "tool-input-available",
+                        "toolCallId": "call-1-0",
+                        "toolName": "list-records",
+                        "input": { "resource": "comments", "read": "pending" },
+                        "dynamic": true,
+                        "title": "Liệt kê bình luận"
+                    },
+                    {
+                        "type": "tool-output-available",
+                        "toolCallId": "call-1-0",
+                        "output": { "summary": "Đã đọc 10 bản ghi của bình luận", "records": "$any" }
+                    },
+                    { "type": "finish-step" },
+                    { "type": "start-step" },
+                    {
+                        "type": "tool-input-available",
+                        "toolCallId": "call-1-1",
+                        "toolName": "run-action",
+                        "input": {
+                            "resource": "comments",
+                            "action": "approve-selected",
+                            "selection": { "all": true, "read": "pending" }
+                        },
+                        "dynamic": true,
+                        "title": "Chạy Approve"
+                    },
+                    {
+                        "type": "tool-approval-request",
+                        "toolCallId": "call-1-1",
+                        "approvalId": { "$capture": "approval" },
+                        "approvalDescriptor": {
+                            "label": "Approve",
+                            "records": "$any",
+                            "expiresAt": "$any",
+                            "count": 40
+                        }
+                    },
+                    { "type": "finish-step" },
+                    {
+                        "type": "finish",
+                        "messageMetadata": {
+                            "conversationId": "$any",
+                            "createdAt": "$any",
+                            "status": "awaitingApproval"
+                        }
+                    }
+                ]
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/assistant/conversations/{conversation}/approvals",
+                "json": {
+                    "answers": [
+                        { "id": "{approval}", "approved": false, "reason": "Not before the editor reads them." }
+                    ]
+                }
+            },
+            "response": {
+                "status": 200,
+                "headers": { "content-type": "text/event-stream", "x-vercel-ai-ui-message-stream": "v1" },
+                "stream": [
+                    {
+                        "type": "start",
+                        "messageId": "$any",
+                        "messageMetadata": { "conversationId": "$any", "createdAt": "$any", "status": "running" }
+                    },
+                    { "type": "start-step" },
+                    {
+                        "type": "tool-input-available",
+                        "toolCallId": "call-1-0",
+                        "toolName": "list-records",
+                        "input": { "resource": "comments", "read": "pending" },
+                        "dynamic": true,
+                        "title": "Liệt kê bình luận"
+                    },
+                    {
+                        "type": "tool-output-available",
+                        "toolCallId": "call-1-0",
+                        "output": { "summary": "Đã đọc 10 bản ghi của bình luận", "records": "$any" }
+                    },
+                    { "type": "finish-step" },
+                    { "type": "start-step" },
+                    {
+                        "type": "tool-input-available",
+                        "toolCallId": "call-1-1",
+                        "toolName": "run-action",
+                        "input": {
+                            "resource": "comments",
+                            "action": "approve-selected",
+                            "selection": { "all": true, "read": "pending" }
+                        },
+                        "dynamic": true,
+                        "title": "Chạy Approve"
+                    },
+                    {
+                        "type": "tool-approval-request",
+                        "toolCallId": "call-1-1",
+                        "approvalId": "$any",
+                        "approvalDescriptor": {
+                            "label": "Approve",
+                            "records": "$any",
+                            "expiresAt": "$any",
+                            "count": 40
+                        }
+                    },
+                    { "type": "finish-step" },
+                    {
+                        "type": "tool-approval-response",
+                        "approvalId": "$any",
+                        "approved": false,
+                        "reason": "Not before the editor reads them."
+                    },
+                    { "type": "tool-output-denied", "toolCallId": "call-1-1" },
+                    { "type": "start-step" },
+                    { "type": "text-start", "id": "text-1" },
+                    { "type": "text-delta", "id": "text-1", "delta": "I couldn't do that: The user" },
+                    { "type": "text-delta", "id": "text-1", "delta": " declined this call, so nothing ran." },
+                    { "type": "text-end", "id": "text-1" },
+                    { "type": "finish-step" },
+                    {
+                        "type": "finish",
+                        "messageMetadata": { "conversationId": "$any", "createdAt": "$any", "status": "completed" }
+                    }
+                ]
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/comments", "query": { "tab": "pending" } },
+            "response": { "status": 200, "component": "Halogen/Resources/Index", "props": { "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/comments",
+                "query": { "tab": "pending" },
+                "partial": { "component": "Halogen/Resources/Index", "only": ["tabCounts"] }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": { "tabCounts": { "pending": 40, "$etc": true } }
+            }
+        }
+    ]
+}

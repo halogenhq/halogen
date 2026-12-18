@@ -490,7 +490,8 @@ type Dashboard struct {
 	Widgets []Widget `json:"widgets"`
 }
 
-// DateFormat is how a [TextColumn] shows a timestamp or a date.
+// DateFormat is how a [TextColumn] or a text entry shows a timestamp, a date
+// or a time of day.
 type DateFormat string
 
 // The values of DateFormat.
@@ -499,7 +500,8 @@ const (
 	DateFormatDate DateFormat = "date"
 	// The date and the time, as in "Mar 4, 2026, 2:30 PM".
 	DateFormatDateTime DateFormat = "dateTime"
-	// The time without the date, as in "2:30 PM".
+	// The time without the date, as in "2:30 PM": a timestamp's in the viewer's
+	// time zone, and a time of day, as "18:30:00", as it is.
 	DateFormatTime DateFormat = "time"
 	// How long ago the moment was, or how far ahead it is, as in "3 days ago".
 	DateFormatSince DateFormat = "since"
@@ -1276,6 +1278,10 @@ const (
 	PageComponentActivityIndex PageComponent = "Halogen/Activity/Index"
 	// The consent page, where a logged-in user lets an MCP client act as them.
 	PageComponentOAuthAuthorize PageComponent = "Halogen/OAuth/Authorize"
+	// The screens that the assistant composed and the users saved.
+	PageComponentScreensIndex PageComponent = "Halogen/Screens/Index"
+	// A screen, a saved one or one of a conversation.
+	PageComponentScreensShow PageComponent = "Halogen/Screens/Show"
 )
 
 // PageHeading is what a page shows above its content in place of its defaults, each part that is

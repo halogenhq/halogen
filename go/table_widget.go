@@ -23,6 +23,13 @@ func (p *panel) tableData(r *web.Request, model reflect.Type, defaults bind.Tabl
 	if !ok {
 		return schema.TableWidgetData{}, &web.Error{Status: http.StatusNotFound}
 	}
+
+	return p.tableOf(r, resource, defaults)
+}
+
+// tableOf is a page of resource's records, as a table widget shows them, which the query string of r asks for, from
+// defaults where it asks for nothing.
+func (p *panel) tableOf(r *web.Request, resource *resource, defaults bind.TableDefaults) (schema.TableWidgetData, error) {
 	if err := resource.authorizeViewAny(r); err != nil {
 		return schema.TableWidgetData{}, err
 	}

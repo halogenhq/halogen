@@ -1,0 +1,105 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A 401 isn't sent again, and its error doesn't show the key that the provider echoed.",
+    "provider": {
+        "base_url": "https://api.groq.com/openai/v1",
+        "api_key": "gsk-conformance-6d7e8f",
+        "default_model": "openai/gpt-oss-120b"
+    },
+    "request": {
+        "instructions": "You act for a member of The Forge's staff, through the panel's own reads, writes and actions.",
+        "messages": [
+            {
+                "role": "user",
+                "content": [
+                    {
+                        "type": "text",
+                        "text": "How many posts wait for review?"
+                    }
+                ]
+            }
+        ],
+        "tools": [
+            {
+                "name": "list-records",
+                "description": "Lists the records of a resource that the user may see.",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "resource": {
+                            "type": "string"
+                        }
+                    },
+                    "required": [
+                        "resource"
+                    ]
+                }
+            }
+        ],
+        "max_tokens": 1024
+    },
+    "sends": {
+        "method": "POST",
+        "url": "https://api.groq.com/openai/v1/chat/completions",
+        "headers": {
+            "authorization": "Bearer gsk-conformance-6d7e8f"
+        },
+        "body": {
+            "model": "openai/gpt-oss-120b",
+            "stream": true,
+            "stream_options": {
+                "include_usage": true
+            },
+            "max_tokens": 1024,
+            "messages": [
+                {
+                    "role": "system",
+                    "content": "You act for a member of The Forge's staff, through the panel's own reads, writes and actions."
+                },
+                {
+                    "role": "user",
+                    "content": "How many posts wait for review?"
+                }
+            ],
+            "tools": [
+                {
+                    "type": "function",
+                    "function": {
+                        "name": "list-records",
+                        "description": "Lists the records of a resource that the user may see.",
+                        "parameters": {
+                            "type": "object",
+                            "properties": {
+                                "resource": {
+                                    "type": "string"
+                                }
+                            },
+                            "required": [
+                                "resource"
+                            ]
+                        }
+                    }
+                }
+            ]
+        }
+    },
+    "answers": [
+        {
+            "status": 401,
+            "body": {
+                "error": {
+                    "message": "Invalid API Key: gsk-conformance-6d7e8f",
+                    "type": "invalid_request_error",
+                    "code": "invalid_api_key"
+                }
+            }
+        }
+    ],
+    "events": [],
+    "error": {
+        "status": 401,
+        "hides": [
+            "gsk-conformance-6d7e8f"
+        ]
+    }
+}

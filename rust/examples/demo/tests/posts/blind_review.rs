@@ -1,13 +1,15 @@
 //! A hostile configuration: a resource that keeps the key of each post's author from its clients, and
 //! shows the author all the same in its table, its View page and its search. What shows the author
-//! leaves with the key, through the MCP server and the HTTP API alike.
+//! leaves with the key, through the MCP server, the HTTP API and the assistant alike.
 
 use app::models::{Category, Post, PostPolicy, Role, User};
 use halogen::ai::{AiAccess, Scope, Tool};
 use halogen::api::ApiAccess;
 use halogen::entries::{Infolist, TextEntry};
 use halogen::form::{Form, Select, TextInput};
+use halogen::schema::MessageStatus;
 use halogen::table::{Group, SelectFilter, Table, TextColumn};
+use halogen::testing::Reply;
 use halogen::testing::prelude::*;
 use laravel::db::Builder;
 use laravel::foundation::Providers;
@@ -187,5 +189,35 @@ async fn a_script_reads_no_author_whose_key_is_kept_out(app: Application) -> lar
             .await
             .assert_problem_status(422);
     }
+    Ok(())
+}
+
+#[laravel::test(app = with_blind_posts)]
+async fn the_assistant_sends_its_provider_no_author_whose_key_is_kept_out(app: Application) -> laravel::Result<()> {
+    let post = signed_post().await?;
+    let (forge, editor) = (forge().await?, staff(Role::Editor).await?);
+    let provider = app.fake_assistant().script([
+        Reply::call("describe-resources", json!({ "resource": "blind-posts" })),
+        Reply::calls([
+            (
+                "list-records",
+                json!({ "resource": "blind-posts", "search": "Rust 1.92" }),
+            ),
+            ("get-record", json!({ "resource": "blind-posts", "key": post.id })),
+            // The panel's search finds Ann Quill on the Staff list, which the editor reads.
+            ("list-records", json!({ "resource": "blind-posts", "search": "Quill" })),
+        ]),
+        Reply::text("The post doesn't say who wrote it."),
+    ]);
+
+    app.halogen()
+        .tenant(&forge)
+        .assistant(&editor)
+        .send("Who wrote the Rust 1.92 post?")
+        .await
+        .assert_status(MessageStatus::Completed)
+        .assert_tool_called(Tool::GetRecord);
+    provider.assert_sent(|step| step.contains("Rust 1.92 lands"));
+    provider.assert_not_prompted("Ann Quill");
     Ok(())
 }

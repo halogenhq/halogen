@@ -1,7 +1,6 @@
-use halogen::HasOptions;
-use halogen::widgets::{ChartWidget, Context, Dataset, Widget};
+use halogen::widgets::{ChartWidget, Context, Partition, Widget};
 
-use crate::models::{Subscriber, SubscriberStatus, User};
+use crate::models::{Subscriber, User};
 
 /// The readers in each state of the double opt-in, above the subscribers.
 #[derive(Widget)]
@@ -15,17 +14,8 @@ impl Widget for SubscribersByStatus {
     const HEADING: Option<&'static str> = Some("Subscribers by status");
 
     async fn content(context: &Context<'_, Self>) -> laravel::Result<ChartWidget> {
-        let mut counts = Vec::with_capacity(SubscriberStatus::VALUES.len());
-        for status in SubscriberStatus::VALUES {
-            let count = context
-                .scope::<Subscriber>(Subscriber::query())
-                .filter(Subscriber::status.eq(*status))
-                .count()
-                .await?;
-            counts.push(count as f64);
-        }
-        Ok(ChartWidget::pie()
-            .labels(SubscriberStatus::options().into_iter().map(|(_, label)| label.text()))
-            .dataset(Dataset::new("Subscribers", counts)))
+        let subscribers = context.scope::<Subscriber>(Subscriber::query());
+        let statuses = Partition::of(subscribers, Subscriber::status).count().await?;
+        Ok(ChartWidget::pie().partition("Subscribers", &statuses))
     }
 }

@@ -533,11 +533,16 @@ func fullTextMatches(ctx context.Context, listed reflect.Type, searched Searched
 		}
 	}
 
-	return searched.found(branches, elsewhere), nil
+	var read keysOf
+	if d == db.Postgres {
+		read = keysOnce(ctx)
+	}
+
+	return searched.found(branches, elsewhere, read)
 }
 
 // A word that matches nothing outside the index leaves the index alone.
-func (s Searched) found(branches [][]match, elsewhere [][]match) []match {
+func (s Searched) found(branches [][]match, elsewhere [][]match, read keysOf) ([]match, error) {
 	switch {
 	case slices.ContainsFunc(elsewhere, func(word []match) bool { return len(word) == 0 }):
 	case len(elsewhere) == 1:
@@ -551,23 +556,27 @@ func (s Searched) found(branches [][]match, elsewhere [][]match) []match {
 			for j, m := range word {
 				ways[j] = []match{m}
 			}
-			every[i] = s.anyByKey(ways)[0]
+			found, err := s.anyByKey(ways, read)
+			if err != nil {
+				return nil, err
+			}
+			every[i] = found[0]
 		}
 		branches = append(branches, every)
 	}
 	if len(branches) == 0 {
-		return []match{{clause: "1 = 0"}}
+		return []match{{clause: "1 = 0"}}, nil
 	}
 
-	return s.anyByKey(branches)
+	return s.anyByKey(branches, read)
 }
 
 // No engine reads a full-text index and another one for the two sides of an or, where each branch alone reads its own.
 // The union is a table of the subquery rather than the subquery itself, since MySQL joins the keys of a single select
-// alone.
-func (s Searched) anyByKey(branches [][]match) []match {
+// alone. read, when there is one, reads the union's keys before the list does.
+func (s Searched) anyByKey(branches [][]match, read keysOf) ([]match, error) {
 	if len(branches) == 1 {
-		return branches[0]
+		return branches[0], nil
 	}
 	key := s.Table + "." + s.Key
 	var union *db.Query
@@ -582,8 +591,57 @@ func (s Searched) anyByKey(branches [][]match) []match {
 			union = union.Union(keys)
 		}
 	}
+	if read != nil {
+		return read(key, union)
+	}
 
-	return []match{{column: key, values: db.TableSub(union, "halogen_found").Select("halogen_found.halogen_found_key")}}
+	return []match{inUnion(key, union)}, nil
+}
+
+func inUnion(key string, union *db.Query) match {
+	return match{column: key, values: db.TableSub(union, "halogen_found").Select("halogen_found.halogen_found_key")}
+}
+
+// keysOf reads the keys that a search's union finds, as the condition that the list keeps them by.
+type keysOf func(key string, union *db.Query) ([]match, error)
+
+// PostgreSQL may run a union again for each row that it joins it to, as statistics that count no row lead it to, so
+// one query reads the keys, which the list matches as one array.
+func keysOnce(ctx context.Context) keysOf {
+	return func(key string, union *db.Query) ([]match, error) {
+		found, err := db.TableSub(union, "halogen_found").
+			SelectRaw("cast(array_agg(halogen_found.halogen_found_key) as text) as keys, " +
+				"min(cast(pg_typeof(halogen_found.halogen_found_key) as text)) as kind").
+			First[foundKeys](ctx)
+		if err != nil {
+			return nil, err
+		}
+		if found.Keys == nil || found.Kind == nil {
+			return []match{{clause: "1 = 0"}}, nil
+		}
+		array, ok := keyArrays[*found.Kind]
+		if !ok {
+			return []match{inUnion(key, union)}, nil
+		}
+
+		return []match{{clause: key + " = any(cast(? as " + array + "))", args: []any{*found.Keys}}}, nil
+	}
+}
+
+type foundKeys struct {
+	Keys *string `db:"keys"`
+	Kind *string `db:"kind"`
+}
+
+// The arrays that a key of each type matches in, by the type's name as pg_typeof gives it.
+var keyArrays = map[string]string{
+	"bigint":            "bigint[]",
+	"integer":           "integer[]",
+	"smallint":          "smallint[]",
+	"uuid":              "uuid[]",
+	"text":              "text[]",
+	"character varying": "text[]",
+	"character":         "bpchar[]",
 }
 
 func (m match) where(q *db.Query) *db.Query {

@@ -1,0 +1,334 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "Halogen's assistant stream cases",
+    "description": "A case of conformance/assistant/streams: the events of a run, which each backend writes as `chunks`, the server-sent events of the AI SDK's UI message stream, a text's `text-start` before its first delta and its `text-end` when another part or the step's end follows; and `message`, the ConversationMessage that core's reader builds from the chunks, whole, and again when it loses the stream after any chunk and follows it from its `start`.",
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+        "description",
+        "events",
+        "chunks",
+        "message"
+    ],
+    "properties": {
+        "$schema": {
+            "type": "string"
+        },
+        "description": {
+            "type": "string",
+            "minLength": 1,
+            "description": "What the case shows."
+        },
+        "events": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+                "$ref": "#/$defs/RunEvent"
+            }
+        },
+        "chunks": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+                "$ref": "../../../contract/v1/assistant.schema.json#/$defs/MessageChunk"
+            }
+        },
+        "message": {
+            "$ref": "../../../contract/v1/assistant.schema.json#/$defs/ConversationMessage"
+        }
+    },
+    "$defs": {
+        "RunEvent": {
+            "description": "What happens in a run, in the order that it happens.",
+            "oneOf": [
+                {
+                    "type": "object",
+                    "description": "The run starts, or a stream starts to replay its message.",
+                    "additionalProperties": false,
+                    "properties": {
+                        "event": {
+                            "const": "start"
+                        },
+                        "messageId": {
+                            "type": "string",
+                            "description": "The answer's ID."
+                        },
+                        "metadata": {
+                            "$ref": "../../../contract/v1/assistant.schema.json#/$defs/ConversationMessageMetadata"
+                        }
+                    },
+                    "required": [
+                        "event",
+                        "messageId",
+                        "metadata"
+                    ]
+                },
+                {
+                    "type": "object",
+                    "description": "A step starts: a call of the model.",
+                    "additionalProperties": false,
+                    "properties": {
+                        "event": {
+                            "const": "step-start"
+                        }
+                    },
+                    "required": [
+                        "event"
+                    ]
+                },
+                {
+                    "type": "object",
+                    "description": "Text that the model wrote. A text goes on while the events that follow it have its ID.",
+                    "additionalProperties": false,
+                    "properties": {
+                        "event": {
+                            "const": "text"
+                        },
+                        "id": {
+                            "type": "string",
+                            "description": "The text's ID in the message."
+                        },
+                        "delta": {
+                            "type": "string",
+                            "description": "What it wrote."
+                        }
+                    },
+                    "required": [
+                        "event",
+                        "id",
+                        "delta"
+                    ]
+                },
+                {
+                    "type": "object",
+                    "description": "The model calls a tool.",
+                    "additionalProperties": false,
+                    "properties": {
+                        "event": {
+                            "const": "call"
+                        },
+                        "toolCallId": {
+                            "type": "string",
+                            "description": "The call's ID."
+                        },
+                        "toolName": {
+                            "type": "string",
+                            "description": "The tool's wire name."
+                        },
+                        "title": {
+                            "type": "string",
+                            "description": "What the call does, in the user's words."
+                        },
+                        "input": {
+                            "type": "object"
+                        }
+                    },
+                    "required": [
+                        "event",
+                        "toolCallId",
+                        "toolName",
+                        "input"
+                    ]
+                },
+                {
+                    "type": "object",
+                    "description": "A call waits for the user.",
+                    "additionalProperties": false,
+                    "properties": {
+                        "event": {
+                            "const": "proposal"
+                        },
+                        "toolCallId": {
+                            "type": "string",
+                            "description": "The call's ID."
+                        },
+                        "approvalId": {
+                            "type": "string",
+                            "description": "The proposal's ID."
+                        },
+                        "proposal": {
+                            "$ref": "../../../contract/v1/assistant.schema.json#/$defs/Proposal"
+                        }
+                    },
+                    "required": [
+                        "event",
+                        "toolCallId",
+                        "approvalId",
+                        "proposal"
+                    ]
+                },
+                {
+                    "type": "object",
+                    "description": "The user answers a proposal.",
+                    "additionalProperties": false,
+                    "properties": {
+                        "event": {
+                            "const": "answer"
+                        },
+                        "approvalId": {
+                            "type": "string",
+                            "description": "The proposal's ID."
+                        },
+                        "approved": {
+                            "type": "boolean"
+                        },
+                        "reason": {
+                            "type": "string",
+                            "description": "What the user said as they declined."
+                        }
+                    },
+                    "required": [
+                        "event",
+                        "approvalId",
+                        "approved"
+                    ]
+                },
+                {
+                    "type": "object",
+                    "description": "A call ends.",
+                    "additionalProperties": false,
+                    "properties": {
+                        "event": {
+                            "const": "output"
+                        },
+                        "toolCallId": {
+                            "type": "string",
+                            "description": "The call's ID."
+                        },
+                        "output": {
+                            "$ref": "../../../contract/v1/assistant.schema.json#/$defs/ToolOutput"
+                        }
+                    },
+                    "required": [
+                        "event",
+                        "toolCallId",
+                        "output"
+                    ]
+                },
+                {
+                    "type": "object",
+                    "description": "A call fails or is refused.",
+                    "additionalProperties": false,
+                    "properties": {
+                        "event": {
+                            "const": "failure"
+                        },
+                        "toolCallId": {
+                            "type": "string",
+                            "description": "The call's ID."
+                        },
+                        "errorText": {
+                            "type": "string",
+                            "description": "Why it did nothing."
+                        }
+                    },
+                    "required": [
+                        "event",
+                        "toolCallId",
+                        "errorText"
+                    ]
+                },
+                {
+                    "type": "object",
+                    "description": "The user declined a call.",
+                    "additionalProperties": false,
+                    "properties": {
+                        "event": {
+                            "const": "denied"
+                        },
+                        "toolCallId": {
+                            "type": "string",
+                            "description": "The call's ID."
+                        }
+                    },
+                    "required": [
+                        "event",
+                        "toolCallId"
+                    ]
+                },
+                {
+                    "type": "object",
+                    "description": "What the panel says of the answer changes.",
+                    "additionalProperties": false,
+                    "properties": {
+                        "event": {
+                            "const": "status"
+                        },
+                        "metadata": {
+                            "$ref": "../../../contract/v1/assistant.schema.json#/$defs/ConversationMessageMetadata"
+                        }
+                    },
+                    "required": [
+                        "event",
+                        "metadata"
+                    ]
+                },
+                {
+                    "type": "object",
+                    "description": "A step ends.",
+                    "additionalProperties": false,
+                    "properties": {
+                        "event": {
+                            "const": "step-end"
+                        }
+                    },
+                    "required": [
+                        "event"
+                    ]
+                },
+                {
+                    "type": "object",
+                    "description": "The run fails.",
+                    "additionalProperties": false,
+                    "properties": {
+                        "event": {
+                            "const": "error"
+                        },
+                        "errorText": {
+                            "type": "string",
+                            "description": "What the user reads."
+                        }
+                    },
+                    "required": [
+                        "event",
+                        "errorText"
+                    ]
+                },
+                {
+                    "type": "object",
+                    "description": "The user stops the run.",
+                    "additionalProperties": false,
+                    "properties": {
+                        "event": {
+                            "const": "stop"
+                        },
+                        "reason": {
+                            "type": "string",
+                            "description": "Why it stopped."
+                        }
+                    },
+                    "required": [
+                        "event"
+                    ]
+                },
+                {
+                    "type": "object",
+                    "description": "The run ends.",
+                    "additionalProperties": false,
+                    "properties": {
+                        "event": {
+                            "const": "end"
+                        },
+                        "metadata": {
+                            "$ref": "../../../contract/v1/assistant.schema.json#/$defs/ConversationMessageMetadata"
+                        }
+                    },
+                    "required": [
+                        "event",
+                        "metadata"
+                    ]
+                }
+            ]
+        }
+    }
+}

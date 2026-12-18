@@ -14,7 +14,9 @@ use super::{EntryBase, EntryRelationSpec, EntrySpec, entry, entry_component, for
 use crate::form::fields::rich_editor::{rewrite_images, sanitize_html};
 use crate::form::{self, FileStorage, FileVisibility, List, RelatedValue};
 use crate::i18n::{CatalogLabels, Label};
-use crate::model_column::{DateTime, HasRelation, LocaleMap, Marker, ModelColumn, Numeric, RelationValue, Text};
+use crate::model_column::{
+    DateTime, HasRelation, LocaleMap, Marker, ModelColumn, Numeric, RelationValue, Text, TimeOfDay,
+};
 use crate::resource::{BoxFuture, ErasedRecord, RecordFn};
 use crate::schema::{
     self, Color, DateFormat, DateStyle, FontFamily, FontWeight, Icon, IconPosition, TextSize, ValueColor, ValueLabel,
@@ -357,10 +359,12 @@ impl<M, V, S> TextEntry<M, V, S> {
         self.format(DateFormat::DateAndTime)
     }
 
-    /// Shows the time without the date, as in "2:30 PM", in the viewer's locale and time zone.
+    /// Shows the time without the date, as in "2:30 PM", in the viewer's locale: a moment's in their
+    /// time zone, and a time of day, a `civil::Time`, as it is. It leaves out the seconds, which
+    /// [`time_style`](Self::time_style) with `DateStyle::Medium` shows.
     pub fn time(self) -> Self
     where
-        V: DateTime,
+        V: TimeOfDay,
     {
         self.format(DateFormat::TimeOnly)
     }
@@ -602,7 +606,7 @@ impl<M, V, S> TextEntry<M, V, S> {
     /// as in `DateStyle::Medium` for "2:30:00 PM". It is `DateStyle::Short` by default.
     pub fn time_style(mut self, style: DateStyle) -> Self
     where
-        V: DateTime,
+        V: TimeOfDay,
     {
         self.spec.builtin.time_style = Some(style);
         self
@@ -958,6 +962,7 @@ mod tests {
             schema(&TextEntry::new(Post::EXPIRES_ON).date())["format"],
             json!("date")
         );
+        assert_eq!(schema(&TextEntry::new(Post::STARTS_AT).time())["format"], json!("time"));
         let views = schema(&TextEntry::new(Post::VIEWS).numeric(0));
         assert_eq!(views["numeric"], json!({ "decimalPlaces": 0 }));
         let rating = schema(&TextEntry::new(Post::RATING).money("eur").numeric(1));
