@@ -177,10 +177,12 @@ func TestAPluginNamesAUserAsThePanelsUserMenuDoes(t *testing.T) {
 	}
 }
 
+// The editors' sidebar shows the broken links notice, so their pages load
+// the plugin's module and its stylesheet.
 func TestThePluginsStylesheetFollowsThePanels(t *testing.T) {
 	client := tests.New(t)
-	author := tests.As(t, client, models.RoleAuthor)
-	html := author.Get("/admin/forge").AssertOK().Body
+	editor := tests.As(t, client, models.RoleEditor)
+	html := editor.Get("/admin/forge").AssertOK().Body
 	theme, plugin := strings.Index(html, "theme.css?id="), strings.Index(html, `/vendor/redirects/redirects.css?id=`)
 	if theme < 0 || plugin < theme {
 		t.Errorf("the plugin's stylesheet, at %d, doesn't follow the panel's, at %d", plugin, theme)
