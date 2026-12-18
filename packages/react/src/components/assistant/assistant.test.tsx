@@ -281,6 +281,18 @@ describe('a message', () => {
         expect(screen.getByText('Two').tagName).toBe('STRONG');
     });
 
+    it('sets the text after the steps apart from their lines, though it opens with a heading', () => {
+        const step = answer('completed').parts[0];
+        const text = { type: 'text' as const, text: '## What waits\n\nTwo posts.', state: 'done' as const };
+        const message = (parts: ConversationMessage['parts']) => ({ ...answer('completed'), parts });
+        const { rerender } = render(
+            <Message message={message([step, text])} conversation="c1" conversationsUrl="/c" onAnswer={() => {}} />,
+        );
+        expect(screen.getByRole('heading', { name: 'What waits' }).parentElement!.classList).toContain('mt-2');
+        rerender(<Message message={message([text])} conversation="c1" conversationsUrl="/c" onAnswer={() => {}} />);
+        expect(screen.getByRole('heading', { name: 'What waits' }).parentElement!.classList).not.toContain('mt-2');
+    });
+
     it('opens a step to its arguments as rows, and to their JSON after them', async () => {
         const input = { resource: 'posts', filters: { stage: 'review' }, columns: ['title', 'stage'], search: '' };
         const message: ConversationMessage = {

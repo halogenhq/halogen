@@ -15,6 +15,7 @@ import { ProposalCard, ProposalRecords } from '@/components/assistant/proposal-c
 import { NotificationActions } from '@/components/notification-actions';
 import { Suspense } from '@/components/suspense';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
+import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 import { lazyExport } from '@/lib/lazy';
 import { usePanel } from '@/lib/panel-context';
@@ -46,6 +47,12 @@ export function Message({ message, reading = false, conversation, conversationsU
                 <Part
                     key={index}
                     part={part}
+                    afterStep={
+                        message.parts
+                            .slice(0, index)
+                            .filter((each) => each.type !== 'step-start')
+                            .at(-1)?.type === 'dynamic-tool'
+                    }
                     mine={mine}
                     reading={reading}
                     conversation={conversation}
@@ -59,12 +66,14 @@ export function Message({ message, reading = false, conversation, conversationsU
 
 function Part({
     part,
+    afterStep,
     mine,
     reading,
     conversation,
     conversationsUrl,
 }: {
     part: ConversationPart;
+    afterStep: boolean;
     mine: boolean;
     reading: boolean;
     conversation: string | undefined;
@@ -75,8 +84,10 @@ function Part({
             if (mine) return <p className="self-end rounded-lg bg-muted px-3 py-2 whitespace-pre-wrap">{part.text}</p>;
             // Drawing Markdown reads the whole text, so drawing it as each word comes costs more the longer the answer
             // grows, and a long one holds the page. The text shows as it comes, and as Markdown once it ends.
-            if (reading && part.state === 'streaming') return <p className="whitespace-pre-wrap">{part.text}</p>;
-            return <Answer text={part.text} />;
+            // The text after the steps starts a block of its own, apart from their lines, whatever its first element.
+            if (reading && part.state === 'streaming')
+                return <p className={cn('whitespace-pre-wrap', afterStep && 'mt-2')}>{part.text}</p>;
+            return <Answer text={part.text} className={cn(afterStep && 'mt-2')} />;
         case 'dynamic-tool':
             if (part.state === 'approval-requested') return null;
             return (
@@ -100,10 +111,10 @@ function Part({
 }
 
 // The model writes Markdown, which core draws without images, HTML or links out of the panel.
-function Answer({ text }: { text: string }) {
+function Answer({ text, className }: { text: string; className?: string }) {
     const { path } = usePanel();
     const html = useMemo(() => renderAnswer(text, path), [text, path]);
-    return <div className="rich-content" dangerouslySetInnerHTML={{ __html: html }} />;
+    return <div className={cn('rich-content', className)} dangerouslySetInnerHTML={{ __html: html }} />;
 }
 
 // The user's answer to a proposal, which stays as one line once its card goes, and opens to the records that it named.
