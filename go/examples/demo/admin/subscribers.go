@@ -93,12 +93,12 @@ func Subscribers() *Resource[models.Subscriber] {
 				form.NewTextInput(&s.FirstName).Required().MaxLength(100),
 				form.NewTextInput(&s.LastName).MaxLength(100),
 				form.NewSelect(&s.Status).Options(subscriberStatuses...).Required().Default(models.SubscriberStatusPending),
-				form.NewRadio(&s.Locale).Label("Language").Options(locales...).Default("en").Inline(),
-				form.NewCheckboxList(&s.Interests).Label("Editions").Options(editions()...).Columns(2).ColumnSpanFull(),
+				form.NewRadio(&s.Locale).Label(newsroom.Words.Label("subscribers.language")).Options(locales...).Default("en").Inline(),
+				form.NewCheckboxList(&s.Interests).Label(newsroom.Words.Label("subscribers.editions")).Options(editions()...).Columns(2).ColumnSpanFull(),
 				form.NewHidden(&s.Source).Default("panel"),
 				form.NewToggle(&in.SendConfirmation).
-					Label("Send confirmation email").
-					HelperText("Mails the link that confirms the address, as the website does.").
+					Label(newsroom.Words.Label("subscribers.send_confirmation")).
+					HelperText(newsroom.Words.Label("subscribers.send_confirmation_help")).
 					Default(true).
 					VisibleOn(schema.OperationCreate).
 					VisibleWhen(form.Field(&s.Status).Eq(models.SubscriberStatusPending)).
@@ -117,9 +117,9 @@ func Subscribers() *Resource[models.Subscriber] {
 						names[i] = edition(key)
 					}
 					return names
-				}).List().Bulleted().Placeholder("No edition"),
-				entries.NewTextEntry(&s.Source).Label("Subscribed from").Labels(labelsOf(models.SubscriberSources, models.SubscriberSource.Label)...),
-				entries.NewTextEntry(&s.ConfirmedAt).Label("Confirmed").Since().DateTimeTooltip().Placeholder("Not yet"),
+				}).List().Bulleted().Placeholder(newsroom.Words.Label("subscribers.no_edition")),
+				entries.NewTextEntry(&s.Source).Label(newsroom.Words.Label("subscribers.subscribed_from")).Labels(labelsOf(models.SubscriberSources, models.SubscriberSource.Label)...),
+				entries.NewTextEntry(&s.ConfirmedAt).Label(newsroom.Words.Label("subscribers.confirmed")).Since().DateTimeTooltip().Placeholder(newsroom.Words.Label("subscribers.not_yet")),
 			)
 		}).
 		Table(func(s *models.Subscriber) *table.Table {
@@ -138,7 +138,7 @@ func Subscribers() *Resource[models.Subscriber] {
 					SearchableBy(&s.FirstName, &s.LastName).
 					SearchableIndividually(),
 				table.NewTextColumn(&s.Status).Badge().Labels(statusLabels()...).Colors(statusColors()...),
-				table.NewTextColumn(&s.CreatedAt).Label("Subscribed").Date().Sortable(),
+				table.NewTextColumn(&s.CreatedAt).Label(newsroom.Words.Label("subscribers.subscribed")).Date().Sortable(),
 			).
 				// A sponsor's report or a cleanup starts from a segment that
 				// the query builder puts together, such as the readers who
@@ -149,27 +149,27 @@ func Subscribers() *Resource[models.Subscriber] {
 				Filters(
 					table.NewSelectFilter(&s.Status).Options(subscriberStatuses...).
 						Default(models.SubscriberStatusSubscribed).AlwaysVisible(),
-					table.NewTernaryFilter(&s.ConfirmedAt).Label("Confirmed").Default(true),
-					table.NewDateFilter(&s.CreatedAt).Label("Subscribed"),
+					table.NewTernaryFilter(&s.ConfirmedAt).Label(newsroom.Words.Label("subscribers.confirmed")).Default(true),
+					table.NewDateFilter(&s.CreatedAt).Label(newsroom.Words.Label("subscribers.subscribed")),
 					// The section heads the segment; the builder under it
 					// names what it holds.
-					table.NewQueryBuilder().Label("Rules").AlwaysVisible().Constraints(
+					table.NewQueryBuilder().Label(newsroom.Words.Label("subscribers.rules")).AlwaysVisible().Constraints(
 						table.NewTextConstraint(&s.Email),
 						table.NewTextConstraint(&s.FirstName),
 						table.NewTextConstraint(&s.LastName),
 						table.NewSelectConstraint(&s.Status).Options(subscriberStatuses...),
-						table.NewSelectConstraint(&s.Locale).Label("Language").Options(locales...),
-						table.NewSelectConstraint(&s.Source).Label("Subscribed from").EnumOptions(models.SubscriberSources...),
-						table.NewDateConstraint(&s.CreatedAt).Label("Subscribed"),
-						table.NewDateConstraint(&s.ConfirmedAt).Label("Confirmed"),
+						table.NewSelectConstraint(&s.Locale).Label(newsroom.Words.Label("subscribers.language")).Options(locales...),
+						table.NewSelectConstraint(&s.Source).Label(newsroom.Words.Label("subscribers.subscribed_from")).EnumOptions(models.SubscriberSources...),
+						table.NewDateConstraint(&s.CreatedAt).Label(newsroom.Words.Label("subscribers.subscribed")),
+						table.NewDateConstraint(&s.ConfirmedAt).Label(newsroom.Words.Label("subscribers.confirmed")),
 					),
 				).
 				FiltersLayout(schema.FiltersLayoutBeforeContentCollapsible).
 				DeferFilters().
 				FiltersFormSchema(
-					table.NewFiltersSection("Subscription").Filters("status", "confirmed_at", "created_at"),
-					table.NewFiltersSection("Segment").
-						Description("Readers who match every rule, or any rule of an Or group.").
+					table.NewFiltersSection(newsroom.Words.Label("subscribers.subscription")).Filters("status", "confirmed_at", "created_at"),
+					table.NewFiltersSection(newsroom.Words.Label("subscribers.segment")).
+						Description(newsroom.Words.Label("subscribers.segment_help")).
 						Collapsible().
 						Filters("builder"),
 				).
@@ -210,8 +210,8 @@ func Subscribers() *Resource[models.Subscriber] {
 			).Formats(xlsx.Workbook{}, export.CSV{}).Options(func(in *SubscriberExportOptions) []form.Component {
 				return []form.Component{
 					form.NewToggle(&in.MaskAddresses).
-						Label("Mask the addresses").
-						HelperText("For a sponsor's report. The mailing service needs the whole addresses."),
+						Label(newsroom.Words.Label("subscribers.mask")).
+						HelperText(newsroom.Words.Label("subscribers.mask_help")),
 				}
 			})
 		}).
@@ -236,7 +236,7 @@ func Subscribers() *Resource[models.Subscriber] {
 				Options(func(in *SubscriberImportOptions) []form.Component {
 					return []form.Component{
 						form.NewToggle(&in.SendConfirmation).
-							Label("Send the confirmation email").
+							Label(newsroom.Words.Label("subscribers.send_the_confirmation")).
 							HelperText("Each new address in the file gets an email, and its reader gets the newsletter once they follow the link in it."),
 					}
 				})
@@ -322,7 +322,7 @@ func sendConfirmation(ctx context.Context, subscriber *models.Subscriber) error 
 		return err
 	}
 
-	return halogen.NewNotification("Confirmation email sent").
+	return halogen.NewNotification(newsroom.Words.Label("subscribers.confirmation_sent")).
 		MarkdownBody(fmt.Sprintf("The link in it confirms **%s**.", subscriber.Email)).
 		Status(schema.StatusInfo).
 		Color(schema.ColorInfo).
@@ -358,7 +358,7 @@ func (UnsubscribeSelected) Handle(ctx context.Context, subscriber *models.Subscr
 // In the order of the double opt-in.
 var subscriberStatuses = []form.SelectOption{
 	form.Option(string(models.SubscriberStatusPending), "Pending"),
-	form.Option(string(models.SubscriberStatusSubscribed), "Subscribed"),
+	form.Option(string(models.SubscriberStatusSubscribed), newsroom.Words.Label("subscribers.subscribed")),
 	form.Option(string(models.SubscriberStatusUnsubscribed), "Unsubscribed"),
 	form.Option(string(models.SubscriberStatusBounced), "Bounced"),
 }

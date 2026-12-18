@@ -138,7 +138,7 @@ impl halogen::ResourceHooks for StaffResource {
         form.components((Tabs::new()
             .vertical()
             .tab(
-                Tab::new("Profile").icon(Icon::User).schema((
+                Tab::new(Newsroom::StaffProfile).icon(Icon::User).schema((
                     TextInput::new(User::name).required().max_length(255),
                     TextInput::new(User::email)
                         .email()
@@ -159,11 +159,11 @@ impl halogen::ResourceHooks for StaffResource {
                         .hidden_on(Operation::Create),
                     // Staff away from the newsroom read every time in their own zone.
                     Select::new(User::timezone)
-                        .label("Time zone")
+                        .label(Newsroom::StaffTimeZone)
                         .search_results_with(time_zones_matching)
                         .option_label_with(time_zone_label)
-                        .placeholder("Hanoi, the newsroom's")
-                        .helper_text("The panel shows them times in this zone.")
+                        .placeholder(Newsroom::StaffHanoi)
+                        .helper_text(Newsroom::StaffTimeZoneHelp)
                         .hidden_on(Operation::Create),
                     // The website shows the portrait too, so it has a public URL.
                     // A round portrait, which the staff page and the website crop alike.
@@ -177,21 +177,21 @@ impl halogen::ResourceHooks for StaffResource {
                         .hidden_on(Operation::Create),
                     // Only the profile tells when the email was verified.
                     TextEntry::new(User::email_verified_at)
-                        .label("Email verified")
-                        .placeholder("Not verified")
+                        .label(Newsroom::StaffEmailVerified)
+                        .placeholder(Newsroom::StaffNotVerified)
                         .date_time()
                         .visible_on(Operation::View),
                 )),
             )
             .tab(
                 // An invitee sets their own password, so a new colleague has nothing here yet.
-                Tab::new("Security")
+                Tab::new(Newsroom::StaffSecurity)
                     .icon(Icon::KeyRound)
                     .hidden_on(Operation::Create)
                     .schema((
                         // A new password is saved on its own, without the profile changes still being made.
-                        Section::new("Password")
-                            .description("Leave it blank to keep the current one.")
+                        Section::new(Newsroom::StaffPassword)
+                            .description(Newsroom::StaffPasswordHelp)
                             .footer_actions([SaveSectionAction])
                             .schema((
                                 TextInput::new(User::password)
@@ -200,35 +200,35 @@ impl halogen::ResourceHooks for StaffResource {
                                     .min_length(8)
                                     .confirmed(),
                                 TextInput::new(StaffInput::password_confirmation)
-                                    .label("Confirm password")
+                                    .label(Newsroom::StaffConfirmPassword)
                                     .password(),
                             )),
                         // Admins rotate a departing writer's token and hand a new colleague theirs. Anyone
                         // else gets neither the section nor its field, and the server ignores a token they
                         // send.
-                        Section::new("API access")
-                            .description("The magazine's API reads the token.")
+                        Section::new(Newsroom::StaffApiAccess)
+                            .description(Newsroom::StaffApiAccessHelp)
                             .icon(Icon::Lock)
                             .visible_for(UserPolicy::manage_api_tokens)
                             .schema((TextInput::new(User::api_token)
-                                .label("API token")
+                                .label(Newsroom::StaffApiToken)
                                 .min_length(32)
                                 .max_length(255)
-                                .helper_text("A regenerated token takes effect once saved.")
+                                .helper_text(Newsroom::StaffApiTokenHelp)
                                 .suffix_action::<RegenerateApiToken>()
                                 .suffix_client_action(ClientAction::copy("Copy", User::api_token).icon(Icon::Copy)),)),
                         // Each staff member sets their second factors up on their profile, and a colleague reads
                         // here whether they have. An admin resets them for someone who lost their phone, from the
                         // record's actions.
-                        Section::new("Multi-factor authentication")
-                            .description("Set up on their own profile.")
+                        Section::new(Newsroom::StaffMfa)
+                            .description(Newsroom::StaffMfaHelp)
                             .icon(Icon::ShieldCheck)
                             .hidden_on(Operation::Create)
                             .schema((TextEntry::computed(
                                 "multi_factor_authentication",
                                 User::has_multi_factor_authentication,
                             )
-                            .label("Second factor")
+                            .label(Newsroom::StaffSecondFactor)
                             .badge()
                             .labels([(true, "Set up"), (false, "Not set up")])
                             .colors([(true, Color::Success), (false, Color::Warning)]),)),
@@ -236,12 +236,12 @@ impl halogen::ResourceHooks for StaffResource {
             )
             .tab(
                 // The count follows the boxes as they are ticked.
-                Tab::new("Beats")
+                Tab::new(Newsroom::StaffBeats)
                     .icon(Icon::Folder)
                     .badge_count(User::categories)
                     .schema((CheckboxList::belongs_to_many(User::categories, Category::name)
-                        .label("Beats")
-                        .helper_text("The sections they cover.")
+                        .label(Newsroom::StaffBeats)
+                        .helper_text(Newsroom::StaffBeatsHelp)
                         .searchable()
                         .columns(2),)),
             ),))
@@ -262,27 +262,30 @@ impl halogen::ResourceHooks for StaffResource {
                 TextColumn::new(User::name).sortable().searchable(),
                 TextColumn::new(User::email).sortable().searchable().toggleable(),
                 TextColumn::new(User::role).badge().labels(Role::options()),
-                TextColumn::count(User::posts).label("Posts").numeric(0).sortable(),
+                TextColumn::count(User::posts)
+                    .label(Newsroom::StaffPosts)
+                    .numeric(0)
+                    .sortable(),
                 TextColumn::sum(User::posts, Post::fee)
-                    .label("Fees")
+                    .label(Newsroom::StaffFees)
                     .money("VND")
-                    .header_tooltip("What the magazine paid for their posts")
+                    .header_tooltip(Newsroom::StaffFeesHelp)
                     .visible_for(PostPolicy::view_fee),
                 TextColumn::avg(User::posts, Post::reading_time)
-                    .label("Average reading time")
+                    .label(Newsroom::StaffAverageReadingTime)
                     .wrap_header()
                     .numeric(1)
                     .suffix(" min")
-                    .tooltip("Counted from the content of their posts")
+                    .tooltip(Newsroom::StaffReadingTimeHelp)
                     .toggleable(),
             ))
             .filters((
                 TernaryFilter::new(User::email_verified_at)
                     .name("verified")
-                    .label("Email verified"),
+                    .label(Newsroom::StaffEmailVerified),
                 // An editor plans a call across the newsroom by the zones that colleagues read the panel in.
                 SelectFilter::query("time_zone")
-                    .label("Time zone")
+                    .label(Newsroom::StaffTimeZone)
                     .multiple()
                     .search_results_with(time_zones_matching)
                     .option_labels_with(time_zone_labels)
@@ -309,10 +312,10 @@ impl halogen::ResourceHooks for StaffResource {
                             TextColumn::new(User::name).searchable(),
                             TextColumn::new(User::role).badge().labels(Role::options()),
                             TextColumn::count(User::posts_this_quarter)
-                                .label("Posts this quarter")
+                                .label(Newsroom::StaffPostsThisQuarter)
                                 .numeric(0),
                             TextColumn::sum(User::posts_this_quarter, Post::fee)
-                                .label("Fees this quarter")
+                                .label(Newsroom::StaffFeesThisQuarter)
                                 .money("VND")
                                 .visible_for(PostPolicy::view_fee),
                         ))
@@ -321,7 +324,7 @@ impl halogen::ResourceHooks for StaffResource {
                                 query.order_by(expr(User::posts_this_quarter.count()).order(direction))
                             },
                         )])
-                        .empty_state_heading("No posts this quarter yet")
+                        .empty_state_heading(Newsroom::StaffNoPostsThisQuarter)
                 })
                 .query_with(|query: Builder<User>, _: &User| query.has(User::posts_this_quarter)),
         ]

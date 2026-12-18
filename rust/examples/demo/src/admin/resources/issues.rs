@@ -95,8 +95,8 @@ impl halogen::ResourceHooks for IssueResource {
         form.components((Wizard::new()
             .skippable_on(Operation::Edit)
             .step(
-                Step::new("Compose")
-                    .description("The subject line and the editor's note.")
+                Step::new(Newsroom::IssuesCompose)
+                    .description(Newsroom::IssuesComposeHelp)
                     .icon(Icon::PenLine)
                     .schema((
                         TextInput::new(Issue::number)
@@ -125,7 +125,7 @@ impl halogen::ResourceHooks for IssueResource {
                         // The note greets each reader by name, which the send fills in. Email clients
                         // mangle tables, so its toolbar has none.
                         RichEditor::new(Issue::intro)
-                            .label("Editor's note")
+                            .label(Newsroom::IssuesEditorsNote)
                             .toolbar_buttons::<RichEditorTool>(&[
                                 &[RichEditorTool::Bold, RichEditorTool::Italic, RichEditorTool::Link],
                                 &[RichEditorTool::BulletList, RichEditorTool::OrderedList],
@@ -136,8 +136,8 @@ impl halogen::ResourceHooks for IssueResource {
                     )),
             )
             .step(
-                Step::new("Sections")
-                    .description("The headings, stories and sponsors, in order.")
+                Step::new(Newsroom::IssuesSections)
+                    .description(Newsroom::IssuesSectionsHelp)
                     .icon(Icon::LayoutList)
                     // An issue pays for itself with one sponsor at most. A late story goes in where it belongs,
                     // between the sections around it, and a written story is only deleted once confirmed.
@@ -151,12 +151,15 @@ impl halogen::ResourceHooks for IssueResource {
                         .block(IssueSection::story.icon(Icon::Newspaper), |story| {
                             story.components((
                                 Select::relationship(StoryBlock::post_id, Post::title)
-                                    .label("Post")
-                                    .helper_text("The magazine's post that the story is, if it is one.")
+                                    .label(Newsroom::IssuesPost)
+                                    .helper_text(Newsroom::IssuesPostHelp)
                                     .after_state_updated(fill_story),
                                 TextInput::new(StoryBlock::title).required().max_length(150),
                                 Textarea::new(StoryBlock::summary).required().rows(3).max_length(500),
-                                TextInput::new(StoryBlock::url).label("URL").required().url(),
+                                TextInput::new(StoryBlock::url)
+                                    .label(Newsroom::IssuesUrl)
+                                    .required()
+                                    .url(),
                             ))
                         })
                         .block(
@@ -164,7 +167,10 @@ impl halogen::ResourceHooks for IssueResource {
                             |sponsor| {
                                 sponsor.columns(2).components((
                                     TextInput::new(SponsorBlock::name).required().max_length(100),
-                                    TextInput::new(SponsorBlock::url).label("URL").required().url(),
+                                    TextInput::new(SponsorBlock::url)
+                                        .label(Newsroom::IssuesUrl)
+                                        .required()
+                                        .url(),
                                     Textarea::new(SponsorBlock::blurb)
                                         .required()
                                         .max_length(300)
@@ -179,7 +185,7 @@ impl halogen::ResourceHooks for IssueResource {
                             },
                         )
                         .block_icons()
-                        .add_action_label("Add a section")
+                        .add_action_label(Newsroom::IssuesAddSection)
                         .add_between()
                         .requires_delete_confirmation()
                         .max_items(20)
@@ -187,12 +193,12 @@ impl halogen::ResourceHooks for IssueResource {
                         .collapsed(),)),
             )
             .step(
-                Step::new("Schedule")
-                    .description("When the issue goes out.")
+                Step::new(Newsroom::IssuesSchedule)
+                    .description(Newsroom::IssuesScheduleHelp)
                     .icon(Icon::CalendarClock)
                     .schema((
-                        Callout::new("Issues go out on Hanoi time")
-                            .description("The send time is Asia/Ho_Chi_Minh, whatever your own time zone.")
+                        Callout::new(Newsroom::IssuesHanoiTime)
+                            .description(Newsroom::IssuesHanoiTimeHelp)
                             .status(Status::Warning),
                         // What the editor checks before scheduling, since a sent issue can't be taken back.
                         UnorderedList::new([
@@ -202,7 +208,7 @@ impl halogen::ResourceHooks for IssueResource {
                         ]),
                         ToggleButtons::new(Issue::track_opens)
                             .boolean()
-                            .label("Track opens")
+                            .label(Newsroom::IssuesTrackOpens)
                             .required()
                             .default(false),
                         // An issue is sent by the mailing, never by hand: the editor sees where the
@@ -215,7 +221,7 @@ impl halogen::ResourceHooks for IssueResource {
                             .default(IssueStatus::Draft),
                         // The newsletter goes out on Monday mornings.
                         DateTimePicker::new(Issue::send_at)
-                            .label("Send at")
+                            .label(Newsroom::IssuesSendAt)
                             .timezone(SEND_ZONE)
                             .default_with(|_: &User| next_monday_morning())
                             .after_date(Date::Now)
@@ -238,7 +244,7 @@ impl halogen::ResourceHooks for IssueResource {
                 TextColumn::new(Issue::preheader)
                     .translatable()
                     .limit(60)
-                    .placeholder("No preheader")
+                    .placeholder(Newsroom::IssuesNoPreheader)
                     .toggleable_hidden_by_default(),
                 TextColumn::new(Issue::status)
                     .badge()
@@ -250,15 +256,18 @@ impl halogen::ResourceHooks for IssueResource {
                 // The issues that no one has scheduled yet come first, either way. The send time
                 // reads in the newsletter's zone, as the form sets it, wherever the editor is.
                 TextColumn::new(Issue::send_at)
-                    .label("Sends")
+                    .label(Newsroom::IssuesSends)
                     .date_time()
                     .timezone(SEND_ZONE)
                     .sortable()
                     .sort_nulls(Nulls::First),
-                TextColumn::new(Issue::sent_at).label("Sent").date_time().sortable(),
+                TextColumn::new(Issue::sent_at)
+                    .label(Newsroom::IssuesSent)
+                    .date_time()
+                    .sortable(),
             ))
             // What the desk translates before an issue is scheduled.
-            .filters((UntranslatedFilter::new(Issue::preheader).label("Preheader not translated into"),))
+            .filters((UntranslatedFilter::new(Issue::preheader).label(Newsroom::IssuesPreheaderUntranslated),))
             .default_sort(Issue::number, SortDirection::Desc)
             .without_create_another()
     }

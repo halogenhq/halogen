@@ -118,7 +118,7 @@ func Staff(posts *Resource[models.Post]) *Resource[models.User] {
 					MaxSize(1024).
 					HiddenOn(schema.OperationCreate),
 				// Only the profile tells when the email was verified.
-				entries.NewTextEntry(&u.EmailVerifiedAt).Label("Email verified").Placeholder("Not verified").DateTime().VisibleOn(schema.OperationView),
+				entries.NewTextEntry(&u.EmailVerifiedAt).Label(newsroom.Words.Label("staff.email_verified")).Placeholder(newsroom.Words.Label("staff.not_verified")).DateTime().VisibleOn(schema.OperationView),
 			)
 		}).
 		Table(func(u *models.User) *table.Table {
@@ -133,19 +133,19 @@ func Staff(posts *Resource[models.Post]) *Resource[models.User] {
 				table.NewTextColumn(&u.Name).Sortable().Searchable(),
 				table.NewTextColumn(&u.Email).Sortable().Searchable().Toggleable(),
 				table.NewTextColumn(&u.Role).Badge().Labels(roleLabels()...),
-				table.NewCountTextColumn(&u.Posts).Label("Posts").Numeric(0).Sortable(),
-				table.NewSumTextColumn(&u.Posts, "fee").Label("Fees").Money("VND").
-					HeaderTooltip("What the magazine paid for their posts").
+				table.NewCountTextColumn(&u.Posts).Label(newsroom.Words.Label("staff.posts")).Numeric(0).Sortable(),
+				table.NewSumTextColumn(&u.Posts, "fee").Label(newsroom.Words.Label("staff.fees")).Money("VND").
+					HeaderTooltip(newsroom.Words.Label("staff.fees_help")).
 					VisibleFor(policies.ViewFee),
-				table.NewAvgTextColumn(&u.Posts, "reading_time").Label("Average reading time").
-					WrapHeader().Numeric(1).Suffix(" min").Tooltip("Counted from the content of their posts").Toggleable(),
+				table.NewAvgTextColumn(&u.Posts, "reading_time").Label(newsroom.Words.Label("staff.average_reading_time")).
+					WrapHeader().Numeric(1).Suffix(" min").Tooltip(newsroom.Words.Label("staff.reading_time_help")).Toggleable(),
 			).
 				Filters(
-					table.NewTernaryFilter(&u.EmailVerifiedAt).Name("verified").Label("Email verified"),
+					table.NewTernaryFilter(&u.EmailVerifiedAt).Name("verified").Label(newsroom.Words.Label("staff.email_verified")),
 					// An editor plans a call across the newsroom by the zones that
 					// colleagues read the panel in.
 					table.NewQuerySelectFilter("time_zone").
-						Label("Time zone").
+						Label(newsroom.Words.Label("staff.time_zone")).
 						Multiple().
 						SearchResultsFunc(timeZonesMatching).
 						OptionLabelsFunc(timeZoneLabels).
@@ -186,8 +186,8 @@ func topWriters() *halogen.Lens[models.User, models.User] {
 					DefaultURL("/avatars/default.svg"),
 				table.NewTextColumn(&u.Name).Searchable(),
 				table.NewTextColumn(&u.Role).Badge().Labels(roleLabels()...),
-				table.NewCountTextColumn(&u.PostsThisQuarter).Label("Posts this quarter").Numeric(0),
-				table.NewSumTextColumn(&u.PostsThisQuarter, "fee").Label("Fees this quarter").Money("VND").
+				table.NewCountTextColumn(&u.PostsThisQuarter).Label(newsroom.Words.Label("staff.posts_this_quarter")).Numeric(0),
+				table.NewSumTextColumn(&u.PostsThisQuarter, "fee").Label(newsroom.Words.Label("staff.fees_this_quarter")).Money("VND").
 					VisibleFor(policies.ViewFee),
 			).
 				DefaultSortBy(table.NewNamedSort("output", table.SortDirectionDesc).
@@ -197,7 +197,7 @@ func topWriters() *halogen.Lens[models.User, models.User] {
 						}
 						return query.OrderByCount("posts_this_quarter")
 					})).
-				EmptyStateHeading("No posts this quarter yet")
+				EmptyStateHeading(newsroom.Words.Label("staff.no_posts_this_quarter"))
 		}).
 		QueryFunc(func(_ context.Context, query *model.Builder[models.User], _ *models.User) *model.Builder[models.User] {
 			return query.Has("posts_this_quarter")
@@ -369,7 +369,7 @@ func Reviews() *halogen.RelationManager[models.User, models.Post, models.User] {
 // itself.
 func Beats() *halogen.RelationManager[models.User, models.Category, models.User] {
 	return panels.NewRelationManager(func(u *models.User) *[]models.Category { return &u.Categories }).
-		Title("Beats").
+		Title(newsroom.Words.Label("staff.beats")).
 		Icon(schema.IconFolder).
 		RecordTitleAttribute(func(c *models.Category) *string { return &c.Name }).
 		Form(func(c *models.Category) *form.Form {
