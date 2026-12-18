@@ -36,15 +36,20 @@ import (
 // the queue instead.
 type Notification struct {
 	toast schema.Notification
-	// The catalog's labels of the body and of each action's label and tooltip, which a request reads in its locale.
+	// The catalog's labels of the title, the body and each action's label and tooltip, which read in the locale that
+	// the notification is sent in.
+	titleKey   *i18n.Label
 	bodyKey    *i18n.Label
 	actionKeys [][2]*i18n.Label
 }
 
 // NewNotification returns a notification titled title, an information unless
-// Status sets otherwise.
-func NewNotification(title string) *Notification {
-	return &Notification{toast: schema.Notification{Title: title, Status: schema.StatusInfo}}
+// Status sets otherwise: words, or a catalog's label, which reads in the
+// locale that the notification is sent in.
+func NewNotification[T i18n.Words](title T) *Notification {
+	words, key := messages.WordsOf(title)
+
+	return &Notification{toast: schema.Notification{Title: words, Status: schema.StatusInfo}, titleKey: key}
 }
 
 // Body sets the text under the title, as it is written: words, or a
@@ -156,6 +161,9 @@ func (n *Notification) send(ctx context.Context) {
 
 func (n *Notification) localized(ctx context.Context) schema.Notification {
 	toast := n.toast
+	if n.titleKey != nil {
+		toast.Title = n.titleKey.Message(ctx)
+	}
 	if n.bodyKey != nil {
 		toast.Body = new(n.bodyKey.Message(ctx))
 	}
@@ -174,16 +182,46 @@ func (n *Notification) localized(ctx context.Context) schema.Notification {
 
 // SendToDatabase stores the notification in user's notifications at once,
 // through the channel of the store that a panel's DatabaseNotifications
-// takes and shows:
-//
-//	notification.Queue[any](ctx, halogen.NewNotification("Export ready"), user)
-//
-// stores it from the queue instead. It fails, and stores nothing, when an
-// action opens a URL whose scheme isn't http, https, mailto or tel, or when
-// the store fails. Laravel's notifications panic when no panel of the
-// application takes a store.
+// takes and shows, in the locale that the panel's PreferredLocaleFunc picks
+// for user, or else the locale of ctx. QueueToDatabase stores it from the
+// queue instead. It fails, and stores nothing, when an action opens a URL
+// whose scheme isn't http, https, mailto or tel, or when the store fails.
+// Laravel's notifications panic when no panel of the application takes a
+// store.
 func (n *Notification) SendToDatabase(ctx context.Context, user auth.Authenticatable) error {
-	return notification.Send[any](ctx, &Notification{toast: n.localized(ctx)}, user)
+	return notification.Send[any](ctx, &Notification{toast: n.localized(recipientContext(ctx, user))}, user)
+}
+
+// QueueToDatabase queues the notification for each of users, as
+// notification.Queue does, worded in each one's locale as SendToDatabase
+// picks it, and stores it from the queue once the current database
+// transaction commits. It fails, and queues nothing, when an action opens a
+// URL whose scheme isn't http, https, mailto or tel.
+func (n *Notification) QueueToDatabase(ctx context.Context, users ...auth.Authenticatable) error {
+	if err := checkNotification(n.toast); err != nil {
+		return err
+	}
+	for _, user := range users {
+		if err := notification.Queue[any](ctx, &Notification{toast: n.localized(recipientContext(ctx, user))}, user); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+// recipientContext returns ctx in the locale that the panel of ctx picks for
+// user with its PreferredLocaleFunc, if any.
+func recipientContext(ctx context.Context, user auth.Authenticatable) context.Context {
+	p, ok := ctx.Value(panelKey{}).(*panel)
+	if !ok || p.languages.preferredLocaleFunc == nil {
+		return ctx
+	}
+	if tag, ok := p.languages.translator.Negotiate(p.languages.preferredLocaleFunc(ctx, user)); ok {
+		return i18n.WithLocale(ctx, tag)
+	}
+
+	return ctx
 }
 
 // Broadcast shows the notification as a toast in each page that user has
@@ -191,14 +229,15 @@ func (n *Notification) SendToDatabase(ctx context.Context, user auth.Authenticat
 // notifications there. It goes on the user's private channel,
 // halogen-user.{key}, through the application's broadcast connection and its
 // queue, so a page that is closed misses it, and SendToDatabase keeps it for
-// them too. It fails, and broadcasts nothing, when an action opens a URL
-// whose scheme isn't http, https, mailto or tel, or when the queue fails.
+// them too. It reads in user's locale, as SendToDatabase picks it. It fails,
+// and broadcasts nothing, when an action opens a URL whose scheme isn't http,
+// https, mailto or tel, or when the queue fails.
 func (n *Notification) Broadcast(ctx context.Context, user auth.Authenticatable) error {
 	if err := checkNotification(n.toast); err != nil {
 		return err
 	}
 
-	toast := n.localized(ctx)
+	toast := n.localized(recipientContext(ctx, user))
 	toast.IconNodes = icons.Of(toast)
 
 	return broadcast.Send(ctx, userChannel(user.AuthIdentifier()), notificationEvent, toast)

@@ -1,6 +1,7 @@
 use laravel::url::RouteParam;
 
 use crate::action::trigger::{Trigger, trigger_methods};
+use crate::i18n::Label;
 use crate::resource::key_segment;
 use crate::schema::names;
 use crate::{Action, ModelResource, schema};
@@ -152,19 +153,13 @@ impl NotificationAction {
         self
     }
 
-    pub(super) fn into_schema(self) -> schema::Action {
-        schema::Action {
+    // The action with its label and tooltip apart, which the notification words in the locale that it is sent in.
+    pub(super) fn into_parts(self) -> (schema::Action, Option<Label>, Option<Label>) {
+        let action = schema::Action {
             name: self.name,
-            label: self
-                .trigger
-                .label
-                .as_ref()
-                .map(crate::i18n::Label::text)
-                .unwrap_or_default(),
             icon: self.trigger.icon,
             color: self.trigger.color,
             view: self.trigger.view,
-            tooltip: self.trigger.tooltip.as_ref().map(crate::i18n::Label::text),
             url: self.url,
             run_url: self.run_url,
             open_url_in_new_tab: self.open_url_in_new_tab,
@@ -172,7 +167,8 @@ impl NotificationAction {
             mark_as_unread: self.mark_as_unread,
             close: self.close,
             ..schema::Action::default()
-        }
+        };
+        (action, self.trigger.label, self.trigger.tooltip)
     }
 }
 
@@ -198,7 +194,7 @@ mod tests {
             .color(Color::Primary)
             .link();
         assert_eq!(
-            serde_json::to_value(action.into_schema()).unwrap(),
+            serde_json::to_value(super::super::worded(&action.into_parts(), "en")).unwrap(),
             json!({
                 "name": "view-post",
                 "label": "View post",
@@ -211,14 +207,17 @@ mod tests {
                 "markAsRead": true,
             })
         );
-        let unread = NotificationAction::new("Later").mark_as_unread().button().into_schema();
+        let unread = super::super::worded(
+            &NotificationAction::new("Later").mark_as_unread().button().into_parts(),
+            "en",
+        );
         assert!(unread.mark_as_unread && !unread.mark_as_read);
         assert_eq!(unread.view, Some(schema::ActionView::Button));
     }
 
     #[test]
     fn an_action_may_close_its_toast() {
-        let action = NotificationAction::new("Dismiss").close().into_schema();
+        let action = super::super::worded(&NotificationAction::new("Dismiss").close().into_parts(), "en");
         assert!(action.close && action.url.is_none() && action.run_url.is_none());
         assert_eq!(serde_json::to_value(action).unwrap()["close"], json!(true));
     }
