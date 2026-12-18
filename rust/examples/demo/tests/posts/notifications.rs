@@ -52,6 +52,31 @@ async fn publishing_a_contributors_post_notifies_its_author(app: Application) ->
 }
 
 #[laravel::test]
+async fn the_author_reads_the_notification_in_their_language(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let editor = staff(Role::Editor).await?;
+    let mut contributor = staff(Role::Contributor).await?;
+    contributor.update().locale("vi").await?;
+    let post = create!(Post::factory() { user: &contributor, title: "Xin chào" })
+        .recycle(&forge)
+        .await?;
+    let notifications = notification::fake();
+
+    app.halogen()
+        .tenant(&forge)
+        .call_action::<PostResource, Publish>(post.id, PublishInput { published_at: None })
+        .acting_as_past_challenge(&editor)
+        .await
+        .assert_redirect();
+
+    // The editor reads English, and the author the words that their locale gives them.
+    notifications.assert_database_notification_sent::<Notification>(&contributor, |notification| {
+        notification.title == "Đã xuất bản" && notification.actions[0].label == "Mở bài viết"
+    });
+    Ok(())
+}
+
+#[laravel::test]
 async fn publishing_your_own_post_notifies_nobody(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
     let author = staff(Role::Author).await?;

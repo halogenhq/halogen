@@ -16,6 +16,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Added
 
 - A record's card on a phone leads with an image: `ImageColumn::card_image` in Rust and `CardImage` in Go give an image column the contract's `image` place, and without a place on any column the first image column that isn't hidden at first takes it. The image keeps its box where a record has none or it fails to load.
+- A notification reads in its recipient's language: `send_to_database` and `broadcast` (`SendToDatabase` and `Broadcast` in Go) word a title, body or action label from a catalog in the locale that the panel's `preferred_locale_with` (`PreferredLocaleFunc`) gives the user, as Laravel's `HasLocalePreference`, or else in the current one. `queue_to_database` (`QueueToDatabase`) queues it for several users, each in their own. `Notification::new` (`NewNotification`) takes a catalog's label, and a Rust job keeps the locale of the request that dispatched it.
 - Go: an action's `LabelFunc`, `ModalHeadingFunc` and `ModalDescriptionFunc` may return a catalog's label, which reads in the request's locale, as Rust's `label_with` does.
 - A label for each end of a date range, in place of its column's: `start_label` and `end_label` in Rust, `StartLabel` and `EndLabel` in Go, each taking words or a catalog's key.
 - `delete-record` takes an optional `version`, as `update-record` does, and deletes nothing with `stale` when the record changed since, in both editions.
@@ -212,6 +213,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- The panel's `POST {panel}/csp-reports` takes the single report of the Reporting API's shape that Safari sends, which it answered with 400, in both editions.
 - Go: `halogen:prune` reports each part that fails, with its panel, prunes the rest of every panel and exits with `1`, as Rust's does, and a panel's hourly prune goes on past a failing part too. It stopped at the first error, which left the other panels and stores unpruned.
 - Go: `halogen:install` runs a flag on a panel that exists without `--renderer`, as `halogen:install --imports` and `--agents`, which `halogen:doctor` and the agent skill's warning tell the user to run and which failed with a usage error. `--renderer` names a new panel's renderer, as Rust's installer takes it from `HalogenServiceProvider`.
 - An icon column and an icon entry draw their icons at the contract's sizes, 20 px by default for `lg`, where `md`, `lg` and `xl` were each a step larger.
@@ -278,6 +280,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Go: a queued run's job that outlasts its timeout fails each of its records as out of time, as in Rust. A run that took the cancelled context for one record's failure reported the rest as it went on, and its job as done.
 - Rust: the API and the MCP server refuse an action that answers with a file with a `406` before it runs, as in Go. They checked the run first, so an invalid input answered a `422`.
 - A tab row that scrolls opens with its selected tab in view: on a phone, a record's or a cluster's sub-navigation, a list's tabs, a form's tabs and the relation managers' tabs opened at their start after the visit that a tab near their end started.
+- The sidebar marks one item active where one item's path begins another's, as a Media page at `media-library` beside a resource at `media`: a pattern's closing `*` after a segment's name keeps to that segment, as the contract says. It marked both.
 
 ## [0.4.1] - 2026-12-17
 

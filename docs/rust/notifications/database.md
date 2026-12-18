@@ -45,6 +45,8 @@ The drawer shows the same title, body and action as this toast.
 
 **Restock** marks the message read before it opens the Edit page, where the resource still checks the user's scope and policy.
 
+A title, body or action label from a [catalog](../panels/languages.md#label-your-own-fields-from-a-catalog) reads in the recipient's language, whoever sends it. `send_to_database` and `broadcast` word it in the locale that the panel's `preferred_locale_with` gives the user, as Laravel's `HasLocalePreference` does, or else in the locale of the current request or job. `queue_to_database` queues it for each user in theirs, and stores it once the transaction commits. A notification that `laravel::notification::to` queues reads in the locale of the request that queues it.
+
 ## Queue delivery to several users
 
 For a sold-out product, select the admins and pass them to `laravel::notification::to`, which queues one message for them.
