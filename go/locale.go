@@ -40,6 +40,7 @@ type languages struct {
 	catalogTranslations  []catalogTranslation
 	timezone             string
 	timezoneFunc         func(user auth.Authenticatable) string
+	preferredLocaleFunc  func(ctx context.Context, user auth.Authenticatable) string
 	formattingLocale     string
 	formattingLocaleFunc func(r *web.Request, user auth.Authenticatable) (string, error)
 	locales              []string
@@ -227,6 +228,29 @@ func (p *Panel[U]) TimezoneFunc(zone func(user *U) string) *Panel[U] {
 	p.engine.languages.timezoneFunc = nil
 	if zone != nil {
 		p.engine.languages.timezoneFunc = func(user auth.Authenticatable) string { return zone(users.As[U](user)) }
+	}
+
+	return p
+}
+
+// PreferredLocaleFunc picks the locale of a user whom a notification goes
+// to, outside their own requests, as Laravel's HasLocalePreference:
+// [Notification.SendToDatabase] and [Notification.Broadcast] word a
+// notification in it. A user whose locale is "", or isn't one that the panel
+// has messages for, gets the locale of the request or the job that sends it:
+//
+//	panel.Translations("vi", vi).PreferredLocaleFunc(func(ctx context.Context, user *models.User) string { return user.Locale })
+func (p *Panel[U]) PreferredLocaleFunc(locale func(ctx context.Context, user *U) string) *Panel[U] {
+	p.engine.checks.sets("PreferredLocaleFunc")
+	p.engine.languages.preferredLocaleFunc = nil
+	if locale != nil {
+		p.engine.languages.preferredLocaleFunc = func(ctx context.Context, user auth.Authenticatable) string {
+			if held, ok := any(user).(*U); ok {
+				return locale(ctx, held)
+			}
+
+			return ""
+		}
 	}
 
 	return p
