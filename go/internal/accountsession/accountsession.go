@@ -177,3 +177,38 @@ type SocialProvider struct {
 	Icon   schema.Icon
 	Scopes []string
 }
+
+// PageBinding is the page that an accounts.Page holds.
+type PageBinding struct{ page any }
+
+// PageOf returns the binding of page.
+func PageOf[F any](page *Page[F]) PageBinding { return PageBinding{page} }
+
+// BindPage returns the page's settings, over the panel's fields F.
+func (b PageBinding) BindPage[F any]() *Page[F] { return b.page.(*Page[F]) }
+
+// RegistrationBinding is the sign-up page that an accounts.Registration
+// holds.
+type RegistrationBinding struct{ registration *Registration }
+
+// RegistrationOf returns the binding of registration.
+func RegistrationOf(registration *Registration) RegistrationBinding {
+	return RegistrationBinding{registration}
+}
+
+// BindRegistration returns the bound form and the function that creates
+// the user.
+func (b RegistrationBinding) BindRegistration() *Registration { return b.registration }
+
+// SocialProviderBinding is an accounts.Provider's settings.
+type SocialProviderBinding func() SocialProvider
+
+// BindProvider returns the button's settings.
+func (b SocialProviderBinding) BindProvider() SocialProvider { return b() }
+
+// FactorsBinding is an accounts.MultiFactorAuthentication's settings.
+type FactorsBinding func() Factors
+
+// BindMultiFactorAuthentication returns the settings, which the panel
+// checks against the user's model when it boots.
+func (b FactorsBinding) BindMultiFactorAuthentication() Factors { return b() }

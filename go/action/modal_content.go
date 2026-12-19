@@ -17,15 +17,19 @@ import (
 // Only a record action shows a record's content. The modal shows it at
 // once, so it has no lazy section, and it reads the record alone, so it has
 // no relationship entry.
-func (d *Definition[M, I]) Content[C infolist](build func(p *M) C) *Definition[M, I] {
+func (d *Definition[M, I]) Content[C InfolistSchema](build func(p *M) C) *Definition[M, I] {
 	d.content = func(probe *bind.Probe, p *M) (bind.Infolist, error) { return build(p).BindInfolist(probe) }
 
 	return d
 }
 
-type infolist interface {
-	BindInfolist(probe *bind.Probe) (bind.Infolist, error)
+// InfolistSchema is what a modal's Content shows, an *entries.Infolist.
+type InfolistSchema interface {
+	infolistBinder
 }
+
+// Its own name keeps the binder's type out of the documentation.
+type infolistBinder = bind.InfolistBinder
 
 func (d *Definition[M, I]) bindContent(action *bind.Action) error {
 	if d.content == nil {

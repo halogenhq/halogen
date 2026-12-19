@@ -152,10 +152,10 @@ func (r *resource) storeExport(p *panel, req *web.Request) *web.Response {
 	if err := r.authorizeExport(req); err != nil {
 		return web.Fail(err)
 	}
-	if r.export == nil {
+	if r.resolved.export == nil {
 		return web.Abort(http.StatusNotFound)
 	}
-	if asked := p.optionsAsked(req, r.export.Options); asked != nil {
+	if asked := p.optionsAsked(req, r.resolved.export.Options); asked != nil {
 		return asked
 	}
 	sent, err := req.Bind[exportBody]()
@@ -163,7 +163,7 @@ func (r *resource) storeExport(p *panel, req *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	body := exportRequest{Query: sent.Query, Columns: sent.Columns, Format: sent.Format, Keys: sent.Keys, Except: sent.Except}
-	if most := r.list.Schema.MaxSelectableRecords; int64(len(body.Keys)) > most || int64(len(body.Except)) > most {
+	if most := r.resolved.list.Schema.MaxSelectableRecords; int64(len(body.Keys)) > most || int64(len(body.Except)) > most {
 		return web.Abort(http.StatusUnprocessableEntity)
 	}
 	at, listQuery := r.listOrigin(req, p), body.Query
@@ -177,18 +177,18 @@ func (r *resource) storeExport(p *panel, req *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if body.Options, err = chosenOptions(req, r.export.Options, values[dialogoptions.Member]); err != nil {
+	if body.Options, err = chosenOptions(req, r.resolved.export.Options, values[dialogoptions.Member]); err != nil {
 		return web.Fail(err)
 	}
 	sheet, format, err := r.chooseExport(req, p, body)
 	if err != nil {
 		return web.Fail(err)
 	}
-	keys, err := r.exportKeys(req, body, r.export.MaxRows+1)
+	keys, err := r.exportKeys(req, body, r.resolved.export.MaxRows+1)
 	if err != nil {
 		return web.Fail(err)
 	}
-	if !r.export.Queued && format.IsStreamed() && len(keys) <= r.export.MaxRows {
+	if !r.resolved.export.Queued && format.IsStreamed() && len(keys) <= r.resolved.export.MaxRows {
 		token := str.Random(40)
 		pending := pendingStream{Origin: at, Request: body}
 		if err := cache.Put(req, exportStreamKey(token), pending, exportStreamLifetime); err != nil {
@@ -235,7 +235,7 @@ func (r *resource) refuseLongExport(p *panel, req *web.Request, at origin, body 
 		return web.Fail(err)
 	}
 	NewNotification(p.trans(req, "exports.too_many_rows.title", nil)).
-		Body(p.trans(req, "exports.too_many_rows.body", map[string]string{"rows": strconv.Itoa(rows), "max": strconv.Itoa(r.export.MaxRows)})).
+		Body(p.trans(req, "exports.too_many_rows.body", map[string]string{"rows": strconv.Itoa(rows), "max": strconv.Itoa(r.resolved.export.MaxRows)})).
 		Status(schema.StatusDanger).
 		send(req)
 
@@ -271,7 +271,7 @@ func exportStartKey(at origin, body exportRequest) string {
 }
 
 func (r *resource) chooseExport(ctx context.Context, p *panel, body exportRequest) (bind.Sheet, bind.ExportFormat, error) {
-	format, ok := r.export.Format(body.Format)
+	format, ok := r.resolved.export.Format(body.Format)
 	if !ok {
 		return nil, nil, exportInvalid("format", p.trans(ctx, "exports.format.unknown", nil))
 	}
@@ -302,12 +302,12 @@ func (r *resource) userSheet(ctx context.Context, options jsontext.Value) (bind.
 	if err != nil {
 		return nil, err
 	}
-	table, err := bind.AdjustTable(ctx, r.list.Adjustments, r.declared.Table)
+	table, err := bind.AdjustTable(ctx, r.resolved.list.Adjustments, r.resolved.declared.Table)
 	if err != nil {
 		return nil, err
 	}
 
-	export, err := exportWith(r.export, options)
+	export, err := exportWith(r.resolved.export, options)
 	if err != nil {
 		return nil, err
 	}
@@ -335,13 +335,13 @@ func (r *resource) exportListing(ctx context.Context, body exportRequest) (bind.
 	query := table.sorted(bind.ParseQuery(body.Query, list))
 	scoped := r.listScope(ctx, query)
 	if body.Keys != nil {
-		scoped = scoped.WhereIn(r.routeKey, body.Keys)
+		scoped = scoped.WhereIn(r.resolved.routeKey, body.Keys)
 	}
 	if len(body.Except) > 0 {
-		scoped = scoped.WhereNotIn(r.routeKey, body.Except)
+		scoped = scoped.WhereNotIn(r.resolved.routeKey, body.Except)
 	}
 
-	return bind.List(ctx, scoped, list, query, r.keyColumn, r.aggregateQueries(ctx, list.Aggregates))
+	return bind.List(ctx, scoped, list, query, r.resolved.keyColumn, r.aggregateQueries(ctx, list.Aggregates))
 }
 
 // A record that left the list since its key was read, as one deleted or out of the export's filters, is left out.
@@ -358,11 +358,11 @@ func (r *resource) exportRows(ctx context.Context, sheet bind.Sheet, body export
 			return
 		}
 		list := table.list
-		aggregates := slices.Concat(list.Aggregates, r.export.Aggregates)
+		aggregates := slices.Concat(list.Aggregates, r.resolved.export.Aggregates)
 		filtered := r.aggregateQueries(ctx, aggregates)
-		matching := bind.WithAggregates(listing.Matching(), r.export.Aggregates, filtered)
+		matching := bind.WithAggregates(listing.Matching(), r.resolved.export.Aggregates, filtered)
 		loaded := list.Relations()
-		for _, relation := range r.export.Relations {
+		for _, relation := range r.resolved.export.Relations {
 			if !slices.Contains(loaded, relation) {
 				loaded = append(loaded, relation)
 				matching = matching.With(relation)
@@ -370,7 +370,7 @@ func (r *resource) exportRows(ctx context.Context, sheet bind.Sheet, body export
 		}
 		reader := sheet.Reader(ctx, list, aggregates, i18n.Timezone(ctx))
 		for chunk := range slices.Chunk(keys, exportChunk) {
-			records, err := matching.WhereIn(r.keyColumn, chunk).Get(ctx)
+			records, err := matching.WhereIn(r.resolved.keyColumn, chunk).Get(ctx)
 			if err != nil {
 				yield(nil, err)
 				return
@@ -381,7 +381,7 @@ func (r *resource) exportRows(ctx context.Context, sheet bind.Sheet, body export
 			}
 			rows := make(map[string][]bind.ExportCell, len(records))
 			for _, record := range records {
-				key, err := reader.Key(record, r.keyColumn)
+				key, err := reader.Key(record, r.resolved.keyColumn)
 				if err == nil {
 					rows[key], err = reader.Cells(ctx, record)
 				}
@@ -413,7 +413,7 @@ func (r *resource) streamExport(p *panel, req *web.Request) *web.Response {
 	if !req.HasValidSignature() {
 		return web.Abort(http.StatusForbidden)
 	}
-	if r.export == nil {
+	if r.resolved.export == nil {
 		return web.Abort(http.StatusNotFound)
 	}
 	key := exportStreamKey(req.PathValue("token"))
@@ -434,7 +434,7 @@ func (r *resource) streamExport(p *panel, req *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	keys, err := r.exportKeys(req, pending.Request, r.export.MaxRows)
+	keys, err := r.exportKeys(req, pending.Request, r.resolved.export.MaxRows)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -442,19 +442,19 @@ func (r *resource) streamExport(p *panel, req *web.Request) *web.Response {
 	dispatch(req, ExportDownloaded{Panel: p.path, Resource: r.listPath(), Actor: auth.ID(req)})
 
 	return web.StreamDownload(pending.Origin.fileName()+"."+format.Extension(), func(w io.Writer) error {
-		ctx, cancel := context.WithTimeout(req, r.export.Timeout)
+		ctx, cancel := context.WithTimeout(req, r.resolved.export.Timeout)
 		defer cancel()
 		return format.Write(w, headers, protected, r.exportRows(ctx, sheet, pending.Request, keys))
 	}).WithHeader("Content-Type", format.ContentType())
 }
 
 func (r *resource) downloadExport(p *panel, req *web.Request) *web.Response {
-	if r.export == nil {
+	if r.resolved.export == nil {
 		return web.Abort(http.StatusNotFound)
 	}
 	name := req.PathValue("file")
 	id, extension, ok := strings.Cut(name, ".")
-	format := slices.IndexFunc(r.export.Formats, func(format bind.ExportFormat) bool { return format.Extension() == extension })
+	format := slices.IndexFunc(r.resolved.export.Formats, func(format bind.ExportFormat) bool { return format.Extension() == extension })
 	if !ok || len(id) != 26 || !isAlphanumeric(id) || format < 0 {
 		return web.Abort(http.StatusNotFound)
 	}
@@ -475,7 +475,7 @@ func (r *resource) downloadExport(p *panel, req *web.Request) *web.Response {
 	}
 	dispatch(req, ExportDownloaded{Panel: p.path, Resource: r.listPath(), Actor: auth.ID(req), File: name})
 
-	return web.DiskDownload(disk, path, at.fileName()+"."+extension).WithHeader("Content-Type", r.export.Formats[format].ContentType())
+	return web.DiskDownload(disk, path, at.fileName()+"."+extension).WithHeader("Content-Type", r.resolved.export.Formats[format].ContentType())
 }
 
 // ExportsRetention keeps the files of queued exports and imports, the
@@ -636,8 +636,8 @@ func isAlphanumeric(text string) bool {
 }
 
 func (r *resource) exportFiles(p *panel) files.Storage {
-	if r.export != nil && r.export.Disk != "" {
-		return files.Storage{Disk: r.export.Disk}
+	if r.resolved.export != nil && r.resolved.export.Disk != "" {
+		return files.Storage{Disk: r.resolved.export.Disk}
 	}
 
 	return p.files()
@@ -762,11 +762,11 @@ func (r *resource) finishExport(ctx context.Context, p *panel, export *queuedExp
 	if err != nil {
 		return err
 	}
-	at := slices.IndexFunc(r.export.Formats, func(format bind.ExportFormat) bool { return format.Extension() == export.Extension })
+	at := slices.IndexFunc(r.resolved.export.Formats, func(format bind.ExportFormat) bool { return format.Extension() == export.Extension })
 	if at < 0 {
 		return web.Errorf(http.StatusNotFound, "the export no longer offers its format, %s", export.Extension)
 	}
-	format := r.export.Formats[at]
+	format := r.resolved.export.Formats[at]
 	disk := r.exportFiles(p).Use(ctx)
 	notified := export.work() + "/notified"
 	done, err := disk.Exists(ctx, notified)

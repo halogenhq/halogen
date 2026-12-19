@@ -135,7 +135,7 @@ func (pg *resourcePages) index(r *web.Request) *web.Response {
 		}, "summaries")
 	}
 	page.CanCreate = inertia.Lazy(func(context.Context) (bool, error) { return pg.canCreate(r) })
-	if resource.list.RecordURL != nil || !resource.hasEditPage() {
+	if resource.resolved.list.RecordURL != nil || !resource.hasEditPage() {
 		// The renderer leads a row that the user may update to its edit page
 		// unless the row has a URL of its own.
 		page.RecordURLs = loadedAfterPage(lazyLoaded, func(context.Context) (schema.RecordURLs, error) {
@@ -229,7 +229,7 @@ func (pg *resourcePages) rows(r *web.Request, trace trace, query schema.TableQue
 		if read.can[key], err = pg.abilities(r, row); err != nil {
 			return indexRows{}, err
 		}
-		if link := pg.resource.list.RecordURL; link != nil {
+		if link := pg.resource.resolved.list.RecordURL; link != nil {
 			read.recordURLs[key] = nil
 			if location := link(row); location != "" && safeurl.IsSafe(location) {
 				read.recordURLs[key] = &location

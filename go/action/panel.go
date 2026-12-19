@@ -30,6 +30,7 @@ type Panel[U, I any] interface {
 // PanelAction is an action of the panel, as a menu's item, a provider of a
 // second factor or the panel's Actions takes it.
 type PanelAction[U, I any] struct {
+	panelActionBinding
 	trigger[*PanelAction[U, I]]
 	modal[*PanelAction[U, I]]
 
@@ -39,15 +40,13 @@ type PanelAction[U, I any] struct {
 // NewPanelAction returns the panel's action that action declares.
 func NewPanelAction[U, I any](action Panel[U, I]) *PanelAction[U, I] {
 	a := &PanelAction[U, I]{action: action}
-	a.trigger.self, a.modal.self = a, a
+	a.trigger.self, a.modal.self, a.panelActionBinding = a, a, a.bindPanelAction
 
 	return a
 }
 
-// BindPanelAction binds the action for target, which names its user alone.
-// The panel has no endpoint for its uploads, so its modal may show no file
-// field.
-func (a *PanelAction[U, I]) BindPanelAction(target bind.ActionTarget) (*bind.Action, error) {
+// The panel has no endpoint for its uploads, so its modal may show no file field.
+func (a *PanelAction[U, I]) bindPanelAction(target bind.ActionTarget) (*bind.Action, error) {
 	bound, inputs, err := bindRecordLess[U, I](target, a.action, a.action.Definition)
 	if err != nil {
 		return nil, err

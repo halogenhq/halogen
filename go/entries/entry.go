@@ -32,6 +32,8 @@ import (
 // Its own name keeps the embedded form.Component's type unexported.
 type carrier = form.Entry
 
+type binds = func(probe *bind.Probe, place bind.EntryPlace) (schema.Component, func(ctx context.Context) (map[string]any, error), error)
+
 var operations = []schema.Operation{schema.OperationCreate, schema.OperationEdit, schema.OperationView}
 
 type source int
@@ -88,30 +90,33 @@ type entry[C any] struct {
 	columnStart     *schema.Responsive[int]
 	columnOrder     *schema.Responsive[int]
 	suffixAction    reflect.Type
-	suffixURLAction interface {
-		BindAction(target bind.ActionTarget) (bind.ActionItem, error)
-	}
-	problems []error
+	suffixURLAction bind.ActionBinder
+	problems        []error
 }
 
-func (e *entry[C]) of(self C, binder bind.EntryBinder, field any) {
-	e.self, e.carrier, e.source, e.ptr = self, form.BindEntry(binder), sourceField, field
+func (e *entry[C]) of(self C, binding binds, field any) {
+	e.self, e.source, e.ptr = self, sourceField, field
+	e.Binds(binding)
 }
 
-func (e *entry[C]) ofRelated(self C, binder bind.EntryBinder, field any) {
-	e.self, e.carrier, e.source, e.ptr = self, form.BindEntry(binder), sourceRelated, field
+func (e *entry[C]) ofRelated(self C, binding binds, field any) {
+	e.self, e.source, e.ptr = self, sourceRelated, field
+	e.Binds(binding)
 }
 
-func (e *entry[C]) ofRelationship(self C, binder bind.EntryBinder, relation any, column string) {
-	e.self, e.carrier, e.source, e.ptr, e.column = self, form.BindEntry(binder), sourceRelationship, relation, column
+func (e *entry[C]) ofRelationship(self C, binding binds, relation any, column string) {
+	e.self, e.source, e.ptr, e.column = self, sourceRelationship, relation, column
+	e.Binds(binding)
 }
 
-func (e *entry[C]) ofAggregate(self C, binder bind.EntryBinder, relation any, fn, column string) {
-	e.self, e.carrier, e.source, e.ptr, e.aggregate, e.column = self, form.BindEntry(binder), sourceAggregate, relation, fn, column
+func (e *entry[C]) ofAggregate(self C, binding binds, relation any, fn, column string) {
+	e.self, e.source, e.ptr, e.aggregate, e.column = self, sourceAggregate, relation, fn, column
+	e.Binds(binding)
 }
 
-func ofLoaded[M any, K comparable, V, C any](e *entry[C], self C, binder bind.EntryBinder, name string, key func(record *M) K, load func(ctx context.Context, keys []K) (map[K]V, error)) {
-	e.self, e.carrier, e.source, e.name = self, form.BindEntry(binder), sourceComputed, name
+func ofLoaded[M any, K comparable, V, C any](e *entry[C], self C, binding binds, name string, key func(record *M) K, load func(ctx context.Context, keys []K) (map[K]V, error)) {
+	e.self, e.source, e.name = self, sourceComputed, name
+	e.Binds(binding)
 	e.model, e.computed = reflect.TypeFor[M](), reflect.TypeFor[V]()
 	e.load = func(ctx context.Context, record any) (any, error) {
 		at := key(rows.As[M](record))
@@ -127,8 +132,9 @@ func ofLoaded[M any, K comparable, V, C any](e *entry[C], self C, binder bind.En
 	}
 }
 
-func ofComputed[M, V, C any](e *entry[C], self C, binder bind.EntryBinder, name string, state func(ctx context.Context, record *M) V) {
-	e.self, e.carrier, e.source, e.name = self, form.BindEntry(binder), sourceComputed, name
+func ofComputed[M, V, C any](e *entry[C], self C, binding binds, name string, state func(ctx context.Context, record *M) V) {
+	e.self, e.source, e.name = self, sourceComputed, name
+	e.Binds(binding)
 	e.model, e.computed = reflect.TypeFor[M](), reflect.TypeFor[V]()
 	e.compute = func(ctx context.Context, record any) any { return state(ctx, rows.As[M](record)) }
 }

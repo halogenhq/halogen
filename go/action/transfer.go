@@ -13,13 +13,12 @@ type ExportAction struct {
 // page's header actions.
 func NewExportAction() *ExportAction {
 	a := &ExportAction{builtin[*ExportAction]{kind: bind.BuiltinExport}}
-	a.trigger.self, a.modal.self = a, a
+	a.trigger.self, a.modal.self, a.actionBinding = a, a, a.bindAction
 
 	return a
 }
 
-// BindAction binds the action over its resource.
-func (a *ExportAction) BindAction(bind.ActionTarget) (bind.ActionItem, error) {
+func (a *ExportAction) bindAction(bind.ActionTarget) (bind.ActionItem, error) {
 	return bind.ActionItem{Action: a.bind(bind.ActionPage)}, nil
 }
 
@@ -33,13 +32,12 @@ type ImportAction struct {
 // page's header actions.
 func NewImportAction() *ImportAction {
 	a := &ImportAction{builtin[*ImportAction]{kind: bind.BuiltinImport}}
-	a.trigger.self, a.modal.self = a, a
+	a.trigger.self, a.modal.self, a.actionBinding = a, a, a.bindAction
 
 	return a
 }
 
-// BindAction binds the action over its resource.
-func (a *ImportAction) BindAction(bind.ActionTarget) (bind.ActionItem, error) {
+func (a *ImportAction) bindAction(bind.ActionTarget) (bind.ActionItem, error) {
 	return bind.ActionItem{Action: a.bind(bind.ActionPage)}, nil
 }
 
@@ -52,12 +50,11 @@ type ExportBulkAction struct {
 // NewExportBulkAction returns the built-in bulk Export.
 func NewExportBulkAction() *ExportBulkAction {
 	a := &ExportBulkAction{builtin[*ExportBulkAction]{kind: bind.BuiltinExport}}
-	a.trigger.self, a.modal.self = a, a
+	a.trigger.self, a.modal.self, a.actionBinding = a, a, a.bindAction
 
 	return a
 }
 
-// BindAction binds the action over its resource.
-func (a *ExportBulkAction) BindAction(bind.ActionTarget) (bind.ActionItem, error) {
+func (a *ExportBulkAction) bindAction(bind.ActionTarget) (bind.ActionItem, error) {
 	return bind.ActionItem{Action: a.bind(bind.ActionBulk)}, nil
 }

@@ -181,7 +181,7 @@ func (p *panel) serveAPI(r *web.Request) *web.Response {
 	if !ok {
 		return web.Abort(http.StatusNotFound)
 	}
-	exposure := place.resource.exposures[bind.InterfaceAPI]
+	exposure := place.resource.resolved.exposures[bind.InterfaceAPI]
 	switch rest := place.rest; {
 	case len(rest) == 0:
 		return p.apiCollection(r, place)
@@ -201,7 +201,7 @@ func (p *panel) apiResources() []*resource {
 	var served []*resource
 	seen := make(map[*resource]bool)
 	for _, resource := range p.resources {
-		if resource.exposures[bind.InterfaceAPI].IsOpen() && !seen[resource.registered()] {
+		if resource.resolved.exposures[bind.InterfaceAPI].IsOpen() && !seen[resource.registered()] {
 			seen[resource.registered()] = true
 			served = append(served, resource)
 		}
@@ -233,7 +233,7 @@ func (p *panel) apiPlaceOf(segments []string) (apiPlace, bool) {
 		return apiPlace{}, false
 	}
 	top, served := p.apiServed(segments[0], "")
-	ownAction := served && len(segments) == 3 && segments[1] == "actions" && top.exposures[bind.InterfaceAPI].HasActions()
+	ownAction := served && len(segments) == 3 && segments[1] == "actions" && top.resolved.exposures[bind.InterfaceAPI].HasActions()
 	if len(segments) >= 3 && !ownAction {
 		if child, ok := p.apiServed(segments[2], segments[0]); ok {
 			return apiPlace{resource: child, parentKey: segments[1], rest: segments[3:]}, true
@@ -248,7 +248,7 @@ func (p *panel) apiPlaceOf(segments []string) (apiPlace, bool) {
 
 func (p *panel) apiHasActions() bool {
 	return slices.ContainsFunc(p.resources, func(resource *resource) bool {
-		return resource.exposures[bind.InterfaceAPI].HasActions()
+		return resource.resolved.exposures[bind.InterfaceAPI].HasActions()
 	})
 }
 

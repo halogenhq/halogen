@@ -25,8 +25,8 @@ func (pg *resourcePages) fieldTable(r *web.Request) *web.Response {
 	if !modals.grant.TableSelect {
 		return web.Abort(http.StatusForbidden)
 	}
-	at := slices.IndexFunc(pg.resource.inputs, func(input bind.Input) bool { return input.Field.Column == field })
-	records := pg.resource.inputs[at].Records
+	at := slices.IndexFunc(pg.resource.resolved.inputs, func(input bind.Input) bool { return input.Field.Column == field })
+	records := pg.resource.resolved.inputs[at].Records
 	base := records.Offered(r, bind.OptionsQuery{
 		Base:   modals.related.scoped(r),
 		Record: strings.TrimSpace(r.URL.Query().Get("record")),

@@ -111,7 +111,7 @@ func TestOnlyARecordActionsModalShowsContent(t *testing.T) {
 	_, bulk := action.NewBulkAction(approveAll{approve{content}}).BindAction(target)
 	_, recordLess := action.NewResourceAction(tidy{}).BindAction(target)
 	probe, _ := bind.NewProbe[comment]()
-	_, formAction := action.NewFormAction(quote{}).BindFormAction(probe)
+	_, formAction := action.NewFormAction(quote{}).BindFormAction(probe, nil)
 
 	for want, err := range map[string]error{
 		"the bulk action approve-all runs on the selected records, so its modal shows no one record's content":                                           bulk,

@@ -38,7 +38,7 @@ func (r *resource) replicate(ctx context.Context, action *bind.Action, record an
 	}
 	copied := r.model.Copy(record)
 	var inputs []bind.Input
-	for _, input := range r.inputs {
+	for _, input := range r.resolved.inputs {
 		// The related records stay the record's own. A plugin's value copies itself through its Replicate, if it has one.
 		if input.Writes(schema.OperationCreate) && input.Children == nil && input.Link == nil && input.RelatedValue == nil && !input.Field.Extra && !input.Password && !slices.Contains(action.Excluded, input.Field.Column) {
 			inputs = append(inputs, input)

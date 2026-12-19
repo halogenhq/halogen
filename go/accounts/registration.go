@@ -9,6 +9,7 @@ import (
 	"go.laravel.com/urls"
 	"go.laravel.com/web"
 
+	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/internal/accountsession"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/users"
@@ -19,25 +20,28 @@ import (
 // offers on the login page: the host's form and the function that creates
 // the user once the form and the password validate.
 type Registration[U auth.Authenticatable] struct {
+	registrationBinding
+
 	bound accountsession.Registration
 }
+
+// Its own name keeps the binding's type out of the documentation.
+type registrationBinding = accountsession.RegistrationBinding
 
 // NewRegistration collects the login and the host's other fields in D,
 // which build lays out over a probe of D, in one column unless it sets its
 // own, and creates the user with register. The panel adds and checks both
 // password fields.
-func NewRegistration[D any, U auth.Authenticatable, F interface {
-	BindForm(*bind.Probe) (bind.Form, error)
-}](build func(*D) F, register func(context.Context, D, string) (*U, error)) *Registration[U] {
+func NewRegistration[D any, U auth.Authenticatable](build func(*D) *form.Form, register func(context.Context, D, string) (*U, error)) *Registration[U] {
 	probe, d := bind.NewProbe[D]()
-	form, err := build(d).BindForm(probe)
-	form.OneColumn()
+	bound, err := build(d).BindForm(probe)
+	bound.OneColumn()
 	create := func(r *web.Request, password string, passwordErr error) (auth.Authenticatable, error) {
 		values, err := validate.Values(r)
 		if err != nil {
 			return nil, err
 		}
-		input, fieldsErr := validate.Input[D](r, values, form.Inputs)
+		input, fieldsErr := validate.Input[D](r, values, bound.Inputs)
 		if fieldsErr != nil || passwordErr != nil {
 			var invalid web.InputError
 			for _, err := range []error{fieldsErr, passwordErr} {
@@ -57,17 +61,10 @@ func NewRegistration[D any, U auth.Authenticatable, F interface {
 		return users.Held(user), err
 	}
 
-	return &Registration[U]{bound: accountsession.Registration{Form: form, Err: err, Register: create}}
-}
+	page := &Registration[U]{bound: accountsession.Registration{Form: bound, Err: err, Register: create}}
+	page.registrationBinding = accountsession.RegistrationOf(&page.bound)
 
-// BindRegistration hands the panel the bound form and the function that
-// creates the user, or nil without a page.
-func (page *Registration[U]) BindRegistration() *accountsession.Registration {
-	if page == nil {
-		return nil
-	}
-
-	return &page.bound
+	return page
 }
 
 // Registered records a successful sign-up.

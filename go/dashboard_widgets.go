@@ -28,8 +28,11 @@ var pageNames = map[widgets.Page]string{widgets.PageIndex: "list", widgets.PageE
 
 // WidgetItem is a widget as a page places it, such as a *widgets.Item.
 type WidgetItem interface {
-	BindWidget(target bind.WidgetTarget) (bind.Widget, error)
+	widgetBinder
 }
+
+// Its own name keeps the binder's type out of the documentation.
+type widgetBinder = bind.WidgetItem
 
 type resourceWidgets struct {
 	header, footer           []WidgetItem
@@ -141,7 +144,7 @@ func (pg *resourcePages) widgets(r *web.Request, page widgets.Page, query *schem
 // A nested resource's page counts the records under its parent record alone.
 func (pg *resourcePages) scopeWidgetQuery(ctx context.Context, query rows.Rows) rows.Rows {
 	if r := pg.resource; r.relation != nil && r.modelType() == query.Model() {
-		return r.narrowQuery(ctx, query).WhereIn(r.keyColumn, r.relation.related().Select(r.keyColumn))
+		return r.narrowQuery(ctx, query).WhereIn(r.resolved.keyColumn, r.relation.related().Select(r.resolved.keyColumn))
 	}
 
 	return pg.panel.scopeWidgetQuery(ctx, query)

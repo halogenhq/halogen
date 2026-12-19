@@ -196,7 +196,7 @@ func (r *resource) bootSearch(probe *bind.Probe) []error {
 				problems = append(problems, fmt.Errorf("GloballySearchableAttributes: %w", err))
 				continue
 			}
-			if shown, ok := r.list.Related[col.Relation+"__"+col.Column]; ok {
+			if shown, ok := r.resolved.list.Related[col.Relation+"__"+col.Column]; ok {
 				col.Exact = shown.Exact
 			}
 			s.related = append(s.related, col)
@@ -207,7 +207,7 @@ func (r *resource) bootSearch(probe *bind.Probe) []error {
 			problems = append(problems, fmt.Errorf("GloballySearchableAttributes: %w", err))
 			continue
 		}
-		if r.ownerField != nil && f.Column == r.ownerField.Column {
+		if r.resolved.ownerField != nil && f.Column == r.resolved.ownerField.Column {
 			problems = append(problems, fmt.Errorf("leave the tenant column %s out of GloballySearchableAttributes", f.Column))
 		}
 		s.columns = append(s.columns, f.Column)
@@ -269,7 +269,7 @@ func (r *resource) searchRecords(ctx context.Context, text string) ([]foundRecor
 	if s.limit != nil {
 		limit = *s.limit
 	}
-	records, err := bind.Found(ctx, r.scoped(ctx), searched.Searched(), terms, r.keyColumn, narrow, limit)
+	records, err := bind.Found(ctx, r.scoped(ctx), searched.Searched(), terms, r.resolved.keyColumn, narrow, limit)
 	if err != nil {
 		return nil, err
 	}

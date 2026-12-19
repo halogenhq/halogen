@@ -41,8 +41,8 @@ func readOnlyTable(table schema.Table) schema.Table {
 func (r *resource) emptyStateActions() ([]string, []error) {
 	var names []string
 	var problems []error
-	for _, named := range r.list.EmptyStateActions {
-		action, ok := findActionOf(r.actions.bound[placeIndexHeader], named)
+	for _, named := range r.resolved.list.EmptyStateActions {
+		action, ok := findActionOf(r.resolved.actions.bound[placeIndexHeader], named)
 		if !ok {
 			problems = append(problems, fmt.Errorf("its table's empty state offers the %s action, which isn't one of its IndexHeaderActions: add it there", named))
 			continue

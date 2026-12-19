@@ -162,8 +162,8 @@ func TestAQueuedRunKeepsWhatProductionTellsOfItsError(t *testing.T) {
 				t.Fatal(problems)
 			}
 			resource := stories(t, func(map[string]*bind.Input) {})
-			resource.keyColumn, resource.records = "id", storeOf(archive{}, nil)
-			resource.actions.bound[placeRecord] = []bind.ActionItem{{Action: &bind.Action{
+			resource.resolved.keyColumn, resource.records = "id", storeOf(archive{}, nil)
+			resource.resolved.actions.bound[placeRecord] = []bind.ActionItem{{Action: &bind.Action{
 				Schema:    schema.Action{Name: "reserve"},
 				Kind:      bind.ActionRecord,
 				Authorize: func(context.Context, any) error { return nil },
