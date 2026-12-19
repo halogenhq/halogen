@@ -1,9 +1,15 @@
 // @vitest-environment jsdom
-import type { Action, Records, Resource, ResourceRecord, TableQuery } from '@halogenhq/core';
+import {
+    managerProp,
+    type Action,
+    type Records,
+    type Resource,
+    type ResourceRecord,
+    type TableQuery,
+} from '@halogenhq/core';
 import { usePage } from '@inertiajs/react';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { managerProp } from '@/components/relation-managers/manager-prop';
 import { RelationManagerTable } from '@/components/relation-managers/relation-manager-table';
 import { english } from '@/test/catalog';
 

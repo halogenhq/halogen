@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // @vitest-environment-options { "url": "http://localhost/" }
 import { isScene, type CorpusCase, type ResourcePageScene, type Scene } from '@halogenhq/conformance';
-import { keepPageIconNodes, type Resource } from '@halogenhq/core';
+import { keepPageIconNodes, managerProp, type Resource } from '@halogenhq/core';
 import messages from '@halogenhq/core/lang/en.json';
 import { http, type InertiaAppSSRResponse, type Page } from '@inertiajs/core';
 import { createInertiaApp } from '@inertiajs/react';
@@ -13,7 +13,6 @@ import { join } from 'node:path';
 import { StrictMode } from 'react';
 import { hydrateRoot, type Root } from 'react-dom/client';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { managerProp } from '@/components/relation-managers/manager-prop';
 import { whenLoaded } from '@/components/suspense';
 import { appOptions, loadPage } from '@/lib/panel-app';
 import { scenePage } from '../preview/scene';

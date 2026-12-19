@@ -1,4 +1,5 @@
 import {
+    managerProp,
     recordKey,
     recordUrl,
     type Action,
@@ -19,7 +20,6 @@ import { builtinName } from '@/components/actions/builtin-actions';
 import { HeaderActionBar, useResourceActions } from '@/components/actions/header-actions';
 import { preload } from '@/components/form/form-chunks';
 import { DataTable } from '@/components/table/data-table';
-import { managerProp } from '@/components/relation-managers/manager-prop';
 import { RelationManagerForm } from '@/components/relation-managers/relation-manager-form';
 import { getJson } from '@/lib/http';
 import { useTranslator } from '@/lib/i18n';
