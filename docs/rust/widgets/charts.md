@@ -11,7 +11,7 @@ prerequisites:
 filament: ChartWidget
 ---
 
-`ChartWidget` plots datasets over labels, or points, and offers the same values as a table through **Show the data**.
+`ChartWidget` plots datasets over labels, or points, on a canvas, and offers the same values as a table through **Show the data**.
 
 ## Usage
 
@@ -19,7 +19,9 @@ filament: ChartWidget
 
 ::include[../../../rust/examples/shop/src/admin/widgets/revenue_per_week.rs#widgets/charts/1]{meta='title="src/admin/widgets/revenue_per_week.rs"'}
 
-A chart loads its data and its drawing code as it scrolls into view, unless you [load it eagerly](write-a-widget.md#place-and-load-a-widget). The drawing is hidden from assistive technology, which reads the data table instead.
+A chart loads its data and its drawing code as it scrolls into view, unless you [load it eagerly](write-a-widget.md#place-and-load-a-widget). The renderer draws it with [Chart.js](https://www.chartjs.org/docs/latest/) in the panel's colors and fonts, and draws it again when the theme or the color scheme changes. A page that the [server renders](../deployment/server-rendering.md) holds the canvas, the legend and the table, and the browser draws on the canvas once it has taken the page over.
+
+The canvas is an image named by the chart's heading. It takes no keyboard focus, and its tooltip follows the pointer, so **Show the data** is the keyboard's way to the values: it opens a table of every value, which assistive technology reads as well.
 
 **Binds to:** labelled datasets of numbers, coordinate points, or aggregates over model columns.
 
@@ -47,7 +49,7 @@ A widget's place, span, loading, refreshes and audience belong to its registrati
 
 ::include[../../../rust/examples/shop/docs/widgets/src/charts.rs#widgets/charts/2]{meta='preview="A bar chart of orders on Mon, Tue and Wed, at 12, 9 and 15."'}
 
-A pie, doughnut or polar area chart draws its first dataset, a slice per label. A polar area chart's slices have equal angles, and their length is their value. `OrdersByStatus` draws a doughnut from a [partition](#partitions) of the orders placed in the last 30 days by status.
+A pie, doughnut or polar area chart draws its first dataset, a slice per label, clockwise from the top. A polar area chart's slices have equal angles, and their length is their value. `OrdersByStatus` draws a doughnut from a [partition](#partitions) of the orders placed in the last 30 days by status.
 
 ::include[../../../rust/examples/shop/src/admin/widgets/orders_by_status.rs#widgets/charts/3]{meta='title="src/admin/widgets/orders_by_status.rs"'}
 
