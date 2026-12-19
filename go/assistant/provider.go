@@ -352,6 +352,8 @@ type decoder interface {
 // stream sends w's request and yields what d reads of its answer.
 func (w wire) stream(ctx context.Context, d decoder) iter.Seq2[StepEvent, error] {
 	return func(yield func(StepEvent, error) bool) {
+		// A consumer that stops at a wait, such as one that hands the step to another provider, gets nothing more.
+		stopped := false
 		client := httpclient.Headers(w.headers).
 			JSON(w.body).
 			Timeout(idleTimeout).
@@ -368,11 +370,15 @@ func (w wire) stream(ctx context.Context, d decoder) iter.Seq2[StepEvent, error]
 					}
 				}
 
-				return yield(Wait{Duration: wait}, nil)
+				stopped = !yield(Wait{Duration: wait}, nil)
+
+				return !stopped
 			})
 		res, err := client.Stream(ctx, http.MethodPost, w.url)
 		if err != nil {
-			yield(nil, w.failure(err))
+			if !stopped {
+				yield(nil, w.failure(err))
+			}
 
 			return
 		}
