@@ -136,10 +136,10 @@ type ExportColumn struct {
 	// that the user chose, which With gives them.
 	StateOptions  func(ctx context.Context, record, options any) any
 	FormatOptions func(ctx context.Context, value, options any) string
-	Prefix        string
-	Suffix        string
-	Limit         int
-	Separator     *string
+	// Prefix and Suffix read in the export's locale.
+	Prefix, Suffix i18n.Label
+	Limit          int
+	Separator      *string
 	// Relation and Column are, of a column that writes a relationship's
 	// records, the relationship and the column of its records.
 	Relation, Column string
@@ -476,7 +476,7 @@ func (c *cellReader) cellText(ctx context.Context, value jsontext.Value, zone *t
 		text = string([]rune(text)[:c.own.Limit]) + "..."
 	}
 
-	return c.own.Prefix + text + c.own.Suffix
+	return c.own.Prefix.Message(ctx) + text + c.own.Suffix.Message(ctx)
 }
 
 // A date is in ISO 8601 and an instant in zone, with its offset, without what only a screen shows.
