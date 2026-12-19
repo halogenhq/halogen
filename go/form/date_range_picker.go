@@ -314,11 +314,11 @@ func (d *DateRangePicker) bind(probe *bind.Probe) (schema.Component, []bind.Inpu
 		return schema.Component{}, nil, err
 	}
 	end := &inputs[1]
-	end.Rules = append(slices.Clone(end.Rules), endsFromStart{start: columns[0].Column, label: inputs[0].Attribute})
+	end.Rules = append(slices.Clone(end.Rules), endsFromStart{start: columns[0].Column, label: inputs[0].AttributeIn})
 	for i, input := range inputs {
 		other := inputs[1-i]
 		if isNullable(columns[0].Type) && isNullable(input.Field.Type) {
-			inputs[i].Rules = append(slices.Clone(input.Rules), requiredWith{other: other.Field.Column, label: other.Attribute})
+			inputs[i].Rules = append(slices.Clone(input.Rules), requiredWith{other: other.Field.Column, label: other.AttributeIn})
 		}
 	}
 	first := inputs[0]
@@ -408,9 +408,10 @@ func (d *DateRangePicker) finishEnds(component *schema.Component, inputs []bind.
 }
 
 // As Laravel's required_with, on the server alone.
+// The paired field's name, which reads in the request's locale.
 type requiredWith struct {
 	other string
-	label string
+	label func(ctx context.Context) string
 }
 
 // Validate fails on an empty end beside a filled one.
@@ -419,7 +420,7 @@ func (r requiredWith) Validate(ctx context.Context, field validation.Field) erro
 		return nil
 	}
 
-	return &validation.Failure{Rule: string(RuleKindRequired), Message: messages.Message(ctx, "validation.required_with"), Replace: map[string]string{"values": r.label}}
+	return &validation.Failure{Rule: string(RuleKindRequired), Message: messages.Message(ctx, "validation.required_with"), Replace: map[string]string{"values": r.label(ctx)}}
 }
 
 // Implicit runs the rule on an empty end.
@@ -429,7 +430,7 @@ func (requiredWith) Implicit() bool {
 
 type endsFromStart struct {
 	start string
-	label string
+	label func(ctx context.Context) string
 }
 
 // Validate fails on an end before the start.
@@ -444,7 +445,7 @@ func (r endsFromStart) Validate(ctx context.Context, field validation.Field) err
 		before = end.clock.Before(start.clock)
 	}
 	if before {
-		return &validation.Failure{Rule: "after_or_equal", Message: messages.Message(ctx, "validation.after_or_equal"), Replace: map[string]string{"date": r.label}}
+		return &validation.Failure{Rule: "after_or_equal", Message: messages.Message(ctx, "validation.after_or_equal"), Replace: map[string]string{"date": r.label(ctx)}}
 	}
 
 	return nil
