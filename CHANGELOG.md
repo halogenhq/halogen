@@ -13,6 +13,6 @@ All notable changes to `halogen-permissions` are documented in this file. The fo
 - `RolePolicy`, whose abilities the panel lists and roles grant like any other.
 - Roles of each tenant through Spatie's teams in a panel with tenants, beside the application's own roles, which only a super admin changes.
 - The boot refuses Spatie's wildcards, and Spatie's teams that the panel's tenants don't match.
-- Spatie's tables, which `migrate` creates with the application's.
+- Spatie's tables, which `migrate` creates with the application's, with an index of the roles' names, which the roles page sorts by, under Spatie's teams in Rust.
 - The plugin's texts in an English catalog, the same in both editions.
 - `CheckUser`, whom the plugin directory's check signs in.

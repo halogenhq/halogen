@@ -795,6 +795,15 @@ async fn a_check_outside_a_tenant_is_the_policys_and_a_tenants_are_the_roles(app
 }
 
 #[laravel::test(app = create_with_tenants)]
+async fn the_roles_page_sorts_by_an_index_under_teams(app: Application) -> laravel::Result<()> {
+    let command = app.command("halogen:doctor --json").await;
+    let report: serde_json::Value = serde_json::from_str(command.output())?;
+    let findings = report["panels"].to_string();
+    assert!(!findings.contains("roles.name"), "{findings}");
+    Ok(())
+}
+
+#[laravel::test(app = create_with_tenants)]
 async fn a_role_belongs_to_its_tenant(app: Application) -> laravel::Result<()> {
     let (first, second, ada) = publications().await?;
     app.post("/admin/first/roles")
