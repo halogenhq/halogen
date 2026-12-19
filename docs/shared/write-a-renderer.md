@@ -126,19 +126,20 @@ The Vite template builds the application's asset module in library mode into a d
 `@halogenhq/conformance`, published on npm at the version of `@halogenhq/core`, takes a mount function:
 
 ```ts {title="src/conformance.test.ts"}
-import { runCorpus, runElements } from '@halogenhq/conformance';
+import { runCorpus, runElements, runList } from '@halogenhq/conformance';
 import pkg from '../package.json' with { type: 'json' };
 import { mount } from './conformance-mount';
 
 runCorpus({ mount, lucide: pkg.dependencies['lucide-react'] });
 runElements({ mount });
+runList({ mount });
 ```
 
-Use your renderer's own Lucide dependency key: `runCorpus` fails when it isn't the contract's Lucide release. `mount(scene, container)` draws the scene and returns, or resolves to, the function that unmounts it. The adapter draws through the real renderer rather than replacing its controls with test markup. The [frontend testing guide](frontend-conformance.md) covers the suites' setup and what each failure means.
+Use your renderer's own Lucide dependency key: `runCorpus` fails when it isn't the contract's Lucide release. `mount(scene, container)` draws the scene and returns, or resolves to, the function that unmounts it. The adapter draws through the real renderer rather than replacing its controls with test markup. `runList` reads the visits that your list asks Inertia's router for, which the list's and the selection's sessions send. The [frontend testing guide](frontend-conformance.md) covers the suites' setup and what each failure means.
 
 ## Verify the complete panel
 
-Pass the corpus and element suites, the template checks, each backend's packaging check and The Forge's browser scenarios for your renderer, with its screenshots under a project of its own. Check loading, an authorization denial, validation, a stale save, keyboard operation and both themes, beyond the static schema.
+Pass the corpus, element and list suites, the template checks, each backend's packaging check and The Forge's browser scenarios for your renderer, with its screenshots under a project of its own. Check loading, an authorization denial, validation, a stale save, keyboard operation and both themes, beyond the static schema.
 
 ## See also
 
