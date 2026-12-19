@@ -40,10 +40,10 @@ The contract's layout options are tokens too. A preset sets the sidebar's width 
 
 ### The contract's version
 
-The contract has a version, an integer apart from Halogen's release. Version 1 is the one that Halogen draws. A preset declares the version it targets, and the panel refuses to start with a preset for another version. The message names the theme, both versions and the fix:
+The contract has a version, an integer apart from Halogen's release. Version 2 is the one that Halogen draws. It differs from version 1 in its [chart labels' hook](css-hooks.md#widgets-and-notifications), whose labels a chart draws on a canvas in their element's color, font and visibility. A preset declares the version it targets, and the panel refuses to start with a preset for another version. The message names the theme, both versions and the fix:
 
 ```text
-targets version 2 of the theme contract, but this Halogen draws version 1: update Halogen to a release that draws version 2, or take the theme's release for version 1
+targets version 3 of the theme contract, but this Halogen draws version 2: update Halogen to a release that draws version 3, or take the theme's release for version 2
 ```
 
 A minor release can add tokens and hooks to a version. A rename, a removal or a change of meaning starts the next version, so a preset never loads over a panel that ignores half of its rules. The [support policy](support-policy.md#the-theme-contracts-version) says when that can happen.

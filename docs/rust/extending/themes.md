@@ -53,7 +53,7 @@ The panel refuses to start with a theme that it can't draw. Each problem names t
 A theme for another version of the contract stops the boot with the fix:
 
 ```text
-the theme `Soft`: it targets version 2 of the theme contract, but this Halogen draws version 1: update Halogen to a release that draws version 2, or take the theme's release for version 1
+the theme `Soft`: it targets version 3 of the theme contract, but this Halogen draws version 2: update Halogen to a release that draws version 3, or take the theme's release for version 2
 ```
 
 [`halogen:doctor`](../deployment/doctor.md#list-the-panels-plugins) lists each panel's themes with the version they target.
