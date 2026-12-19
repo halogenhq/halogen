@@ -219,6 +219,8 @@ pub struct NavigationFacts {
     pub active_icon: Option<Icon>,
     /// Whether it has an item.
     pub should_register: bool,
+    /// Whether its item has a badge.
+    pub badge: bool,
 }
 
 impl<U> fmt::Debug for ResourceParts<U> {

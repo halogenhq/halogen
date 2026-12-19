@@ -66,6 +66,10 @@ async fn a_save_tells_the_other_browsers_by_the_ids_of_the_post_and_its_editor(
         .assert_redirect();
 
     broadcasts.assert_record_broadcast::<PostResource, User>(post.id);
+    assert!(
+        broadcasts.broadcast_named("halogen.navigation-badges").is_empty(),
+        "the posts have no badge"
+    );
     let sent = broadcasts.broadcast_named("RecordsChanged");
     assert_eq!(
         sent[0].payload,
