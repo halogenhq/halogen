@@ -72,8 +72,8 @@ func Panel() *halogen.Panel[models.User] {
 		Locale("vi").
 		Locales("vi", "en").
 		// A tenant is a publication, in English as in Vietnamese.
-		Translations("en", resources.English).
-		Translations("vi", resources.Vietnamese).
+		Translations("en", resources.OverridesEn).
+		Translations("vi", resources.OverridesVi).
 		LocaleFunc(locale).
 		OnLocaleChanged(saveLocale).
 		Catalog(Words).

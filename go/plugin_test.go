@@ -156,7 +156,10 @@ func (bylinesPlugin) Register(panel *halogen.Panel[user]) { panel.Catalog(byline
 
 func TestAPluginsCatalogNeedsEnAloneAndReadsInEnWhereItLacksTheLocale(t *testing.T) {
 	panel := func() *halogen.Panel[user] {
-		return halogen.NewPanel("admin", everyone).Renderer(halogentest.NewFixtureRenderer()).Locale("vi").Translations("vi", []byte(vietnamese))
+		return halogen.NewPanel("admin", everyone).Renderer(halogentest.NewFixtureRenderer()).Locale("vi")
+	}
+	if err := halogen.NewPanel("admin", everyone).Renderer(halogentest.NewFixtureRenderer()).Catalog(bylines).Check(); err != nil {
+		t.Errorf("an English panel requires another locale: %v", err)
 	}
 	if err := panel().Plugins(bylinesPlugin{}).Check(); err != nil {
 		t.Errorf("a panel in vi refuses a plugin's catalog of en alone: %v", err)

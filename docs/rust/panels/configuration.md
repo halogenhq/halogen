@@ -145,7 +145,7 @@ Each flow compiles only when the user model implements its trait, such as `HasSo
 | `locale`, `locale_with` | `en`, or the user menu's choice | [The interface's language](languages.md), fixed or per request |
 | `locales`, `on_locale_changed` | No choice | Languages in the user menu, and where a user's choice is saved |
 | `preferred_locale_with` | The request's or the job's locale | A user's language for the [notifications](../notifications/database.md#send-a-notification-to-a-user) sent to them |
-| `translations`, `catalog` | Halogen's English, no catalog of yours | Halogen's messages in another language, and your typed labels |
+| `translations`, `catalog` | Halogen's English and Vietnamese, no catalog of yours | Halogen's messages reworded or in another language, and your typed labels |
 | `content_locale` | None | A [content locale](../forms/translatable-fields.md#name-the-panels-content-locales) of translatable fields, with its label |
 | `translation_driver` | None | The [driver](../forms/translatable-fields.md#write-a-driver) that reads and writes translatable values |
 | `timezone`, `timezone_with` | UTC | [An IANA zone](time-zones.md), fixed or per user |

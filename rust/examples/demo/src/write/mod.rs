@@ -54,8 +54,8 @@ pub fn panel() -> Panel<User, Write> {
         .locale("vi")
         .locales(["vi", "en"])
         // A tenant is a publication, in English as in Vietnamese.
-        .translations("en", include_str!("../../resources/lang/halogen/en.json"))
-        .translations("vi", include_str!("../../resources/lang/halogen/vi.json"))
+        .translations("en", include_str!("../../resources/lang/overrides/en.json"))
+        .translations("vi", include_str!("../../resources/lang/overrides/vi.json"))
         // The writer's own choice, apart from the staff panel's language, or else the one this browser keeps.
         .locale_with(|request, user: Option<&User>| {
             user.and_then(|user| user.portal_locale.clone())

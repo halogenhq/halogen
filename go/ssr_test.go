@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -166,7 +167,7 @@ func TestTheCommandWritesTheServerOfEveryPanelWithSSR(t *testing.T) {
 	renderer := halogentest.NewFixtureRenderer()
 	server := answering(t, http.StatusOK, drawn)
 	base := t.TempDir()
-	write := staffPanel("write", renderer).Path("/write").Translations("vi", []byte(vietnamese)).SSR()
+	write := staffPanel("write", renderer).Path("/write").SSR()
 	client := ssrClient(t, base, server.url, true, staffPanel("admin", renderer).SSR(), write, staffPanel("desk", renderer).Path("/desk"))
 	client.Command("halogen:doctor").AssertErrorOutputContains(staleFiles)
 
@@ -196,8 +197,14 @@ func TestTheCommandWritesTheServerOfEveryPanelWithSSR(t *testing.T) {
 	if err := json.Unmarshal([]byte(read("halogen.json")), &written); err != nil {
 		t.Fatal(err)
 	}
-	if len(written.Messages) != 3 {
-		t.Errorf("the server has the messages of %d locales, not of the two panels' three", len(written.Messages))
+	var urls []string
+	for url := range written.Messages {
+		path, _, _ := strings.Cut(url, "?")
+		urls = append(urls, path)
+	}
+	slices.Sort(urls)
+	if !slices.Equal(urls, []string{"/admin/lang/en.js", "/admin/lang/vi.js", "/write/lang/en.js", "/write/lang/vi.js"}) {
+		t.Errorf("the server has catalogs at %q", urls)
 	}
 
 	// A page names its messages and its version as the server knows them.
