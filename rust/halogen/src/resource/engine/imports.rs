@@ -25,7 +25,8 @@ pub fn import_row<'a>(
 ) -> BoxFuture<'a, bool> {
     Box::pin(async move {
         let (engine, writer) = (&*engine, &*writer);
-        let model = engine.model();
+        let query = engine.query()?;
+        let model = query.model();
         let form = engine.edit_form().form;
         let mut input = input;
         // The value of the column that resolves the row's record, as the form's field writes it, such as an address
@@ -50,7 +51,7 @@ pub fn import_row<'a>(
         let write = Box::pin(async move {
             let resolved = match resolve {
                 Some((name, _, literal)) => {
-                    engine
+                    query
                         .scoped()
                         .filter(model.column(name).eq(literal))
                         .first(engine.slug())
@@ -61,7 +62,7 @@ pub fn import_row<'a>(
             match resolved {
                 Some(record) => {
                     // The update writes the file's columns alone, and the record keeps the rest.
-                    let key = model.route_key_of(&record)?;
+                    let key = model.record().route_key_of(&record)?;
                     update_record(engine, writer, &key, Write::new(WriteKind::Import, input, None)).await?;
                 }
                 None if update_only => return Ok(false),
@@ -76,7 +77,7 @@ pub fn import_row<'a>(
         let recorded = async move || match imported {
             None => write.await,
             Some(imported) => {
-                transaction(model, true, async move || {
+                transaction(engine.source(), true, async move || {
                     let written = write.await?;
                     if written {
                         model

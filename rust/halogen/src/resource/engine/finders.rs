@@ -7,7 +7,6 @@ use serde::Serialize;
 use serde_json::{Map, Value};
 
 use super::ResourceEngine;
-use super::query::ModelQuery;
 use crate::form::input::to_wire;
 use crate::macro_support::boxed;
 use crate::resource::attributes::attribute_of;
@@ -16,41 +15,37 @@ use crate::schema::CheckboxListOptions;
 use crate::table::option_text;
 use crate::{PanelUser, ResourcePage};
 
-// The record that a URL names by its route key, which the schema advertises as `recordRouteKeyName`. A key that doesn't
-// parse, or that no record of the viewer's scope has, is a `404`.
+// The record that a URL names by its route key, which the schema advertises as `recordRouteKeyName`. A key that no record
+// of the viewer's scope has is a `404`.
 pub(crate) async fn find(engine: &dyn ResourceEngine, key: &str) -> laravel::Result<ErasedRecord<'static>> {
-    let key = engine.model().parse_route_key(key).ok_or_else(|| laravel::abort(404))?;
-    by_route_key(engine, key)
-        .first(engine.slug())
+    engine
+        .source()
+        .find(key, false)
         .await?
         .ok_or_else(|| laravel::abort(404))
 }
 
-// The record of `find`, locked until the transaction ends, or `None` when the key doesn't parse or no record of the
-// viewer's scope has it.
+// The record of `find`, locked until the transaction ends, or `None` when no record of the viewer's scope has the key.
 pub(crate) async fn find_locked(
     engine: &dyn ResourceEngine,
     key: &str,
 ) -> laravel::Result<Option<ErasedRecord<'static>>> {
-    let Some(key) = engine.model().parse_route_key(key) else {
-        return Ok(None);
-    };
-    by_route_key(engine, key).lock_for_update().first(engine.slug()).await
-}
-
-fn by_route_key(engine: &dyn ResourceEngine, key: Expr) -> ModelQuery {
-    engine.scoped().filter(engine.model().route_key_column().eq(key))
+    engine.source().find(key, true).await
 }
 
 /// The route key of the record of the viewer's scope whose model key is `key`.
 pub fn route_key_by_key<'a>(engine: Box<dyn ResourceEngine + 'a>, key: &'a str) -> BoxFuture<'a, Option<String>> {
     Box::pin(async move {
-        let model = engine.model();
+        let query = engine.query()?;
+        let model = query.model();
         let Some(key) = model.parse_key(key) else {
             return Ok(None);
         };
-        let record = engine.scoped().filter(model.key_column().eq(key)).first(engine.slug());
-        record.await?.map(|record| model.route_key_of(&record)).transpose()
+        let record = query.scoped().filter(model.key_column().eq(key)).first(engine.slug());
+        record
+            .await?
+            .map(|record| model.record().route_key_of(&record))
+            .transpose()
     })
 }
 
@@ -64,19 +59,20 @@ pub fn record_links<'a, U: PanelUser>(
     keys: &'a [Value],
 ) -> BoxFuture<'a, Vec<Option<String>>> {
     Box::pin(async move {
-        let (model, slug) = (engine.model(), engine.slug());
+        let (query, slug) = (engine.query()?, engine.slug());
+        let (model, facts) = (query.model(), query.model().record());
         let mut wanted = HashSet::new();
         let wanted: Vec<Expr> = keys
             .iter()
-            .filter(|key| model.key_text(key).is_some_and(|key| wanted.insert(key)))
+            .filter(|key| facts.key_text(key).is_some_and(|key| wanted.insert(key)))
             .filter_map(|key| model.decode_key(key))
             .collect();
         let mut links = HashMap::new();
         if !wanted.is_empty() {
-            let records = engine.scoped().filter(model.key_column().is_in(wanted)).get().await?;
+            let records = query.scoped().filter(model.key_column().is_in(wanted)).get().await?;
             for record in records.iter(slug) {
                 let opens_view = declares_view && engine.allows(&record, RecordAbility::View).await?.allowed();
-                let route_key = model.route_key_of(&record)?;
+                let route_key = facts.route_key_of(&record)?;
                 let page = if opens_view {
                     ResourcePage::View(route_key.as_str())
                 } else if engine.allows(&record, RecordAbility::Update).await?.allowed() {
@@ -84,14 +80,14 @@ pub fn record_links<'a, U: PanelUser>(
                 } else {
                     continue;
                 };
-                if let Some(key) = model.key_text(&model.key_of(&record)?) {
+                if let Some(key) = facts.key_text(&facts.key_of(&record)?) {
                     links.insert(key, crate::resource_url::current_url::<U, str>(page, slug, simple)?);
                 }
             }
         }
         Ok(keys
             .iter()
-            .map(|key| links.get(&model.key_text(key)?).cloned())
+            .map(|key| links.get(&facts.key_text(key)?).cloned())
             .collect())
     })
 }
@@ -104,11 +100,12 @@ pub fn viewable_records<'a>(
     keys: &'a [Value],
 ) -> BoxFuture<'a, Vec<Option<ErasedRecord<'static>>>> {
     Box::pin(async move {
-        let (model, slug) = (engine.model(), engine.slug());
+        let (query, slug) = (engine.query()?, engine.slug());
+        let (model, facts) = (query.model(), query.model().record());
         let mut wanted = HashSet::new();
         let wanted: Vec<Expr> = keys
             .iter()
-            .filter(|key| model.key_text(key).is_some_and(|key| wanted.insert(key)))
+            .filter(|key| facts.key_text(key).is_some_and(|key| wanted.insert(key)))
             .filter_map(|key| model.decode_key(key))
             .collect();
         let mut viewable = HashMap::new();
@@ -118,17 +115,17 @@ pub fn viewable_records<'a>(
             } else {
                 RecordAbility::Update
             };
-            let records = engine.scoped().filter(model.key_column().is_in(wanted)).get().await?;
+            let records = query.scoped().filter(model.key_column().is_in(wanted)).get().await?;
             for record in records.iter(slug) {
                 if !engine.allows(&record, ability).await?.allowed() {
                     continue;
                 }
-                if let Some(key) = model.key_text(&model.key_of(&record)?) {
-                    viewable.insert(key, model.copy(&record)?);
+                if let Some(key) = facts.key_text(&facts.key_of(&record)?) {
+                    viewable.insert(key, facts.copy(&record)?);
                 }
             }
         }
-        Ok(keys.iter().map(|key| viewable.remove(&model.key_text(key)?)).collect())
+        Ok(keys.iter().map(|key| viewable.remove(&facts.key_text(key)?)).collect())
     })
 }
 
@@ -166,15 +163,13 @@ pub(crate) fn related_options<'a>(
 /// for a name that isn't a column of the model's or a value that its column can't hold.
 pub fn find_key<'a>(engine: Box<dyn ResourceEngine + 'a>, name: &'a str, value: Value) -> BoxFuture<'a, Option<Value>> {
     Box::pin(async move {
-        let model = engine.model();
+        let query = engine.query()?;
+        let model = query.model();
         let Some(value) = model.has_column(name).then(|| model.literal(name, value)).flatten() else {
             return Ok(None);
         };
-        let record = engine
-            .scoped()
-            .filter(model.column(name).eq(value))
-            .first(engine.slug());
-        record.await?.map(|record| model.key_of(&record)).transpose()
+        let record = query.scoped().filter(model.column(name).eq(value)).first(engine.slug());
+        record.await?.map(|record| model.record().key_of(&record)).transpose()
     })
 }
 
@@ -186,7 +181,7 @@ pub fn tree_node<'a>(
     key: &'a Value,
 ) -> BoxFuture<'a, Option<(String, Value)>> {
     Box::pin(async move {
-        let model = engine.model();
+        let model = engine.query()?.model();
         let Some(key) = model.decode_key(key) else {
             return Ok(None);
         };
@@ -198,8 +193,8 @@ pub fn tree_node<'a>(
         let Some(record) = record.await? else {
             return Ok(None);
         };
-        let json = model.json(&record)?;
-        Ok(Some((model.route_key_in(&json)?, json[parent].clone())))
+        let json = model.record().json(&record)?;
+        Ok(Some((model.record().route_key_in(&json)?, json[parent].clone())))
     })
 }
 

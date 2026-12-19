@@ -137,11 +137,14 @@ pub(super) fn typed_impl(parts: &ResourceImpl) -> TokenStream {
                 resource: ::halogen::macro_support::Declared<'a, #user>,
                 user: ::core::option::Option<&'a #user>,
             ) -> Box<dyn ::halogen::macro_support::ResourceEngine + 'a> {
+                let (slug, scope) = (resource.slug(), self.current_scope());
+                let scoped = move || ::halogen::ModelQuery::new(scoped(user, scope));
                 ::std::boxed::Box::new(Engine {
                     resource,
-                    slug: resource.slug(),
+                    slug,
                     user,
-                    scope: self.current_scope(),
+                    scope,
+                    source: ::halogen::macro_support::ModelSource::new(model_facts(), slug, scoped),
                 })
             }
 
