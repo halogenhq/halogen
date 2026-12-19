@@ -11,11 +11,12 @@ import (
 
 	"github.com/xuri/excelize/v2"
 
+	"halogenhq.dev/halogen/imports"
 	"halogenhq.dev/halogen/internal/bind"
 )
 
-func uncapped(unpacked int64) bind.ImportLimits {
-	return bind.ImportLimits{Rows: math.MaxInt, Columns: math.MaxInt, CellBytes: math.MaxInt, Unpacked: unpacked}
+func uncapped(unpacked int64) imports.Limits {
+	return imports.Limits{Rows: math.MaxInt, Columns: math.MaxInt, CellBytes: math.MaxInt, Unpacked: unpacked}
 }
 
 // write fills the first of two sheets.
@@ -85,7 +86,7 @@ func TestTheFirstSheetReadsAsRowsOfText(t *testing.T) {
 }
 
 func TestASheetIsRefusedAtTheFirstCapThatItReaches(t *testing.T) {
-	limits := bind.ImportLimits{Rows: 1, Columns: 2, CellBytes: 4, Unpacked: math.MaxInt64}
+	limits := imports.Limits{Rows: 1, Columns: 2, CellBytes: 4, Unpacked: math.MaxInt64}
 	wide := workbook(t, func(file *excelize.File, sheet string) { set(t, file, sheet, "C1", "C") })
 	_, err := Reader{}.ReadWorkbook(wide, limits)
 	if got := refusalOf(t, err); got.Reason != "too_many_columns" {

@@ -162,10 +162,6 @@ pub(super) fn typed_impl(parts: &ResourceImpl) -> TokenStream {
                 related: ::halogen::macro_support::Related<'a, #user>,
             ) -> ::halogen::macro_support::BoxFuture<'a, ::halogen::macro_support::FormRecord> {
                 ::std::boxed::Box::pin(async move {
-                    // A guest's View page shows the infolist, whose entries say what a guest may see.
-                    if user.is_none() && resource.infolist.is_none() {
-                        return ::core::result::Result::Err(::laravel::abort(403));
-                    }
                     let scope = self.current_scope();
                     let trace = ::halogen::macro_support::Trace::new(resource.slug(), "view");
                     let infolist = resource.infolist.as_ref();

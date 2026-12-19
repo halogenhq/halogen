@@ -568,7 +568,7 @@ impl<U: PanelUser> AnyPanel<U> {
 
     pub(crate) async fn related(
         &self,
-        user: &U,
+        user: Option<&U>,
         resource: &dyn Resource<U>,
         field: &str,
     ) -> laravel::Result<Option<&dyn Resource<U>>> {
@@ -577,7 +577,7 @@ impl<U: PanelUser> AnyPanel<U> {
             .into_iter()
             .find(|(name, _)| *name == field);
         match related {
-            Some((_, related)) if related.authorization().can_view_any(Some(user)).await? => Ok(Some(related)),
+            Some((_, related)) if related.authorization().can_view_any(user).await? => Ok(Some(related)),
             _ => Ok(None),
         }
     }

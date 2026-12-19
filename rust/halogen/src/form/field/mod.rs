@@ -637,11 +637,11 @@ impl Field {
         self.dehydrated_when_hidden
     }
 
-    pub(crate) async fn is_visible_for(&self, user: &(dyn Any + Send + Sync)) -> laravel::Result<bool> {
+    pub(crate) async fn is_visible_for(&self, user: Option<&(dyn Any + Send + Sync)>) -> laravel::Result<bool> {
         allows(self.visible_for.as_ref(), user).await
     }
 
-    pub(crate) async fn is_editable_by(&self, user: &(dyn Any + Send + Sync)) -> laravel::Result<bool> {
+    pub(crate) async fn is_editable_by(&self, user: Option<&(dyn Any + Send + Sync)>) -> laravel::Result<bool> {
         allows(self.editable_for.as_ref(), user).await
     }
 
@@ -1422,9 +1422,9 @@ impl fmt::Debug for FieldAbility {
     }
 }
 
-async fn allows(ability: Option<&FieldAbility>, user: &(dyn Any + Send + Sync)) -> laravel::Result<bool> {
+async fn allows(ability: Option<&FieldAbility>, user: Option<&(dyn Any + Send + Sync)>) -> laravel::Result<bool> {
     match ability {
-        Some(ability) => ability.allows(Some(user)).await,
+        Some(ability) => ability.allows(user).await,
         None => Ok(true),
     }
 }

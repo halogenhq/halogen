@@ -1,6 +1,6 @@
 ---
 title: "Test frontend contracts and accessibility"
-description: Run the schema corpus and the element cases against a renderer, the plugin cases against a plugin's custom elements, and the browser suite against a running panel.
+description: Run the corpus, element and list suites against a renderer, the plugin cases against a plugin's elements, and the browser suite against a panel.
 type: how-to
 related:
   - shared/renderer-contract
@@ -11,7 +11,7 @@ prerequisites:
   - shared/schema
 ---
 
-Frontend conformance checks three things: that a renderer draws the contract, that it hosts extensions as the [element contract](element-contract.md) says, and that a plugin's custom elements keep that contract without any renderer. Your own tests cover the behavior inside your components.
+Frontend conformance checks four things: that a renderer draws the contract, that it hosts extensions as the [element contract](element-contract.md) says, that its lists ask the server for what the [query grammar](query.md) reads, and that a plugin's custom elements keep the element contract without any renderer. Your own tests cover the behavior inside your components.
 
 `@halogenhq/conformance` holds the suites. npm publishes it with `@halogenhq/core` and `@halogenhq/react`, at the same version. Its suites run under Vitest with Testing Library and axe, which it takes as peer dependencies with `@inertiajs/core`, on Node 26 or later.
 
@@ -27,19 +27,20 @@ A scene holds a schema and its data, and the binding draws it with the renderer'
 | `PreviewScene` | What the element suite and the docs' previews add: render hooks, a custom page, an action's modal, the user and tenant menus, a resource's whole page and a notification's toasts |
 | `Scene` | Either |
 
-A frozen corpus case holds no `kind` field, so `sceneKind(scene)` tells the binding what a scene shows from the keys it holds, such as `form`, `resource` or `widgets`. `isScene(scene, 'list')` narrows a scene to that kind's type, so each branch of the binding reads its own scene's fields.
+A frozen corpus case holds no `kind` field, so `sceneKind(scene)` tells the binding what a scene shows from the keys it holds, such as `form`, `resource` or `widgets`. `isScene(scene, 'list')` narrows a scene to that kind's type, so each branch of the binding reads its own scene's fields. A list's scene carries its query in `props.query` and its page of records in `props.paginator`, which the binding gives the list as its page's props would.
 
 Don't reimplement a control's behavior in the binding. The suites click and read the same DOM that a user receives.
 
 ## Register the renderer's suites
 
 ```ts {title="src/conformance.test.ts"}
-import { runCorpus, runElements } from '@halogenhq/conformance';
+import { runCorpus, runElements, runList } from '@halogenhq/conformance';
 import pkg from '../package.json' with { type: 'json' };
 import { mount } from './conformance-mount';
 
 runCorpus({ mount, lucide: pkg.dependencies['lucide-react'] });
 runElements({ mount });
+runList({ mount });
 ```
 
 The dependency key above is React's. Another renderer passes the version of its own Lucide package, which must be core's `LUCIDE_VERSION`, the release of the contract's icons.
@@ -48,8 +49,11 @@ The dependency key above is React's. Another renderer passes the version of its 
 |---|---|
 | `runCorpus` | That the package holds a corpus of the current schema version and the renderer pins Lucide at the contract's release. Then every case of every bundled schema version: built-ins and their states, the dashboards' pages, the roles and labels that each case expects, layouts that step at container sizes alone, clicks, the [CSS hooks](css-hooks.md) of each case's kind, console errors and axe violations |
 | `runElements` | An element of each kind, with its properties set before it connects: a field's label, value, changes, blur, options and upload; a column's value, and a lazy column's placeholder; a filter's label and value; a layout's slots; an entry's and a widget's data; render hooks in lists, empty states, forms, action modals, table widgets and the user and tenant menus; and a custom page's `halogen-layout` and header actions |
+| `runList` | What a list asks the server for: a sortable column's header and the other way for the column that sorts, the search once its input is still, the next page and a page size, a tab and a filter beside the list. Each visit reloads the list's props alone, keeps the page's state, and goes back to the first page. Then the selection: the bar's count of the rows, the page and every matching record but those deselected since, a bulk action's run on the selected keys in the order the user chose them, or on every matching record under the list's search, filters and tab, and a cleared selection that asks for nothing |
 
 `CSS_HOOKS` in `@halogenhq/core` freezes the hooks, with `HOOK_STATE` for a part's state and `CHART_LABELS_HOOK` for a chart's labels, so a renderer sets the names that the corpus checks.
+
+The scenes have no server. `runList` reads what the panel asks Inertia's router of `@inertiajs/core` for, which every framework's adapter shares, and compares the query string that a visit sends with the [query grammar](query.md), and a write's body with the contract's `BulkActionRun`. A binding that stubs the router's methods itself does so in a hook registered before the suites, which then record the calls. Core's `createListSession` and `createSelection` run this behavior, so a renderer that binds them passes without logic of its own.
 
 In this repository, run the React renderer's suites from the root:
 
@@ -57,7 +61,7 @@ In this repository, run the React renderer's suites from the root:
 npm test --workspace @halogenhq/react
 ```
 
-A corpus case that fails on an unknown component names a built-in that the renderer doesn't draw. A failed Lucide check names a dependency mismatch. A missing or unknown `data-halogen-*` hook fails the case, as a console error or an axe violation does, even when the visible text looks right.
+A corpus case that fails on an unknown component names a built-in that the renderer doesn't draw. A failed Lucide check names a dependency mismatch. A missing or unknown `data-halogen-*` hook fails the case, as a console error or an axe violation does, even when the visible text looks right. A list case that fails names the parameter of the query string, or the part of the bulk run's body, that the renderer sent otherwise.
 
 ## Test a plugin's custom elements
 
@@ -147,6 +151,7 @@ For regression screenshots, hide only incidental data, such as marked chart labe
 
 - How-to: [Implement a renderer](write-a-renderer.md)
 - Reference: [Renderer requirements](renderer-contract.md)
-- Reference: [Custom element properties, events and lifecycle](element-contract.md)
+- Reference: [Query strings and saved-view state](query.md)
 - Reference: [CSS hooks](css-hooks.md)
+- Reference: [Custom element properties, events and lifecycle](element-contract.md)
 - Explanation: [Accessibility behavior and responsibilities](accessibility.md)

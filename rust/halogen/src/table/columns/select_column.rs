@@ -288,7 +288,7 @@ pub async fn label_related_cells<U: PanelUser>(
         }
         let labels: HashMap<String, String> = related
             .reads()
-            .record_options_for(user, options, &values)
+            .record_options_for(Some(user), options, &values)
             .await?
             .into_iter()
             .flatten()

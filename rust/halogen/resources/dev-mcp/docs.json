@@ -14402,7 +14402,7 @@
     {
      "depth": 2,
      "heading": "Keep public reads limited",
-     "markdown": "Guests get no actions, selection, saved views, widgets or relationship filters. They can visit the lists and View pages their policies allow. Other protected pages, including the dashboard, redirect to login. JSON requests receive a refusal. [Record stores](../resources/record-stores.md) require a user.\n\nA guest View page requires an infolist. Without one, Halogen refuses the record request. Here the infolist shows the product name, category, USD price and HTML description. Use guest-aware `visible_for` abilities to restrict columns and entries.\n\nRead the response props as a guest. Every value the browser receives is public, including related values."
+     "markdown": "Guests get no actions, selection, saved views, widgets or relationship filters. They can visit the lists and View pages their policies allow. Other protected pages, including the dashboard, redirect to login. JSON requests receive a refusal. [Record stores](../resources/record-stores.md) require a user.\n\nThe View page shows a guest the resource's infolist, or else its form, read-only. Each column, entry and field shows when its `visible_for` admits a guest, and a relationship's label shows when the related resource's policy lets a guest list its records. Here the infolist shows the product name, category, USD price and HTML description.\n\nRead the response props as a guest. Every value the browser receives is public, including related values."
     },
     {
      "depth": 2,

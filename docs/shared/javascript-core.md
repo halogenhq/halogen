@@ -312,7 +312,7 @@ Import these subpaths of `@halogenhq/core` with the feature that needs them.
 | `./chart` | Write a bucket's label with `formatBucket(label, { interval, locale, timeZone })` and a comparison with `comparisonChange(comparison, { locale })`, and find empty charts and partial buckets |
 | `./formatted-date` | Write a timestamp, a date or a time of day with `formatDate`, as [the formats](#numbers-and-dates) describe |
 | `./formatted-value` | Write a stat's moment, size or length of time with `formatValue`, and its description's values with `replaceValues` |
-| `./filters`, `./date-filter`, `./query-builder` | Render filter forms, resolve date ranges with `dateRange` and build rules |
+| `./filters`, `./date-filter`, `./query-builder` | Render filter forms, read their values' labels with `createFilterLabels`, resolve date ranges with `dateRange` and build rules |
 | `./import` | Read a file's header for the columns' mapping |
 | `./table` | Run a list's query with `createListSession`, its selection with `createSelection` and its summaries with `createAllSummaries`, and read its sorts, groups, pages, saved views, summaries and lazy columns |
 | `./action-run`, `./action-link` | Run actions with `createActionRun` and `postRun`, tell what opens a modal, read what it shows of its record with `createActionModal`, and read the action that an address names |

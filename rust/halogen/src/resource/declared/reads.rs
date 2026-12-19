@@ -68,9 +68,6 @@ impl<U: PanelUser> ResourceReads<U> for DeclaredResource<'_, U> {
         key: &'a str,
         related: &'a [(&'a str, &'a dyn Resource<U>)],
     ) -> BoxFuture<'a, FormRecord> {
-        if user.is_none() && self.parts.infolist.is_none() {
-            return Box::pin(async { Err(laravel::abort(403)) });
-        }
         self.typed.view_record(self, user, key, related)
     }
 
@@ -173,7 +170,7 @@ impl<U: PanelUser> ResourceReads<U> for DeclaredResource<'_, U> {
 
     fn relationship_options_for<'a>(
         &'a self,
-        user: &'a U,
+        user: Option<&'a U>,
         field: &'a str,
         related: &'a dyn Resource<U>,
         values: &'a [Value],
@@ -230,11 +227,11 @@ impl<U: PanelUser> ResourceReads<U> for DeclaredResource<'_, U> {
 
     fn record_options_for<'a>(
         &'a self,
-        user: &'a U,
+        user: Option<&'a U>,
         options: &'a RecordOptions,
         keys: &'a [Value],
     ) -> BoxFuture<'a, Vec<Option<schema::SelectOption>>> {
-        record_options_for(self.engine(Some(user)), options, keys)
+        record_options_for(self.engine(user), options, keys)
     }
 
     fn can_choose<'a>(&'a self, user: &'a U, options: &'a RecordOptions, keys: &'a [String]) -> BoxFuture<'a, bool> {
