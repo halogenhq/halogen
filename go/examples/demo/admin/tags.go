@@ -27,6 +27,7 @@ func Tags() *Resource[models.Tag] {
 		Simple().
 		RecordTitleAttribute(func(t *models.Tag) *string { return &t.Name }).
 		Policy(Policy[models.Tag]{
+			Owner:   "PostTagPolicy",
 			ViewAny: policies.ViewAnyTags,
 			Create:  policies.CreateTag,
 			Update:  policies.UpdateTag,

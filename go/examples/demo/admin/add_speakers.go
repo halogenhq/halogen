@@ -11,6 +11,7 @@ import (
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/schema"
 
+	"demo/admin/newsroom"
 	"demo/models"
 	"demo/policies"
 )
@@ -30,14 +31,14 @@ func lineup(in *AddSpeakersInput) []form.Component {
 		form.NewRepeater(&in.Speakers).
 			Schema(func(s *models.Speaker) []form.Component {
 				return []form.Component{
-					form.NewTextInput(&s.Name).Required().MaxLength(100).LiveOnBlur().AfterStateUpdated(fillTalk(s)),
-					form.NewTextInput(&s.Topic).Required(),
-					form.NewTextInput(&s.Minutes).Required().MinValue(5).MaxValue(120),
+					form.NewTextInput(&s.Name).Label(newsroom.Words.Label("meetups.speaker_name")).Required().MaxLength(100).LiveOnBlur().AfterStateUpdated(fillTalk(s)),
+					form.NewTextInput(&s.Topic).Label(newsroom.Words.Label("meetups.speaker_topic")).Required(),
+					form.NewTextInput(&s.Minutes).Label(newsroom.Words.Label("meetups.minutes")).Required().MinValue(5).MaxValue(120),
 				}
 			}).
 			Columns(2).
 			ItemLabel(func(s *models.Speaker) *string { return &s.Name }).
-			AddActionLabel("Add speaker").
+			AddActionLabel(newsroom.Words.Label("meetups.add_speaker")).
 			MinItems(1).
 			MaxItems(lineupSize).
 			// The speakers are appended, so their order in the modal
@@ -58,7 +59,7 @@ type AddSpeakers struct{}
 // Definition asks for the speakers in a slide-over, which a click beside it
 // leaves open: a long list of speakers is costly to type again.
 func (AddSpeakers) Definition(d *action.Definition[models.Meetup, AddSpeakersInput]) *action.Definition[models.Meetup, AddSpeakersInput] {
-	return d.SlideOver().WithoutClosingByClickingAway().Schema(lineup)
+	return d.Label(newsroom.Words.Label("meetups.add_speakers")).SlideOver().WithoutClosingByClickingAway().Schema(lineup)
 }
 
 // Authorize admits the staff who may edit the meetup.
@@ -85,7 +86,7 @@ type AddSpeakersToSelected struct{}
 // Definition asks for up to eight speakers in a slide-over, and runs the
 // whole selection or none of it.
 func (AddSpeakersToSelected) Definition(d *action.Definition[models.Meetup, AddSpeakersInput]) *action.Definition[models.Meetup, AddSpeakersInput] {
-	return d.Label("Add speakers").
+	return d.Label(newsroom.Words.Label("meetups.add_speakers")).
 		Icon(schema.IconUserPlus).
 		SlideOver().
 		Schema(lineup).

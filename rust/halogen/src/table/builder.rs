@@ -148,7 +148,7 @@ impl<M: 'static> Table<M> {
     pub fn read_only_for<U, F, K>(mut self, ability: F) -> Self
     where
         U: Send + Sync + 'static,
-        F: laravel::auth::Ability<U, (), K> + 'static,
+        F: crate::IntoAbility<U, (), K>,
         K: 'static,
     {
         self.spec.read_only = ReadOnly::When(Arc::new(BoxAbility::new(ability)));

@@ -1,3 +1,4 @@
+use halogen::ability;
 use halogen::action::UrlAction;
 
 use crate::admin::newsroom::Newsroom;
@@ -10,5 +11,5 @@ pub fn add_comment() -> UrlAction<Post> {
     UrlAction::new("Add comment")
         .label(Newsroom::AddComment)
         .url_with(|post: &Post| CommentResource::create_url_with(|data| data.insert(Comment::post_id, post.id)).ok())
-        .visible_for(CommentPolicy::create)
+        .visible_for(ability!(CommentPolicy::create))
 }

@@ -923,6 +923,7 @@ describe('the table’s query', () => {
             });
             expect(visited()).toMatchObject({ search: 'rust', 'search_columns[status]': 'draft' });
         } finally {
+            if (vi.isFakeTimers()) vi.runOnlyPendingTimers();
             vi.useRealTimers();
         }
     });

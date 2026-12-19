@@ -1,6 +1,7 @@
 // Package wire writes a record's values as JSON for the browser, whose
 // numbers are exact to 2^53 - 1: an integer past that range travels as its
-// text.
+// text. A map's keys come in sorted order, as a field that lists them, such
+// as a key-value field, shows its rows.
 package wire
 
 import (
@@ -41,11 +42,12 @@ func Record(record any) (schema.ResourceRecord, error) {
 	return attributes, nil
 }
 
-// Value returns value, as the json package wrote it, with each integer past
-// JavaScript's exact ones as its text.
+// Value returns value, as the json package wrote it, with each object's
+// members in order and each integer past JavaScript's exact ones as its text.
 func Value(value jsontext.Value) (jsontext.Value, error) {
-	if !hasLongNumber(value) {
-		return value, nil
+	value, err := ordered(value)
+	if err != nil || !hasLongNumber(value) {
+		return value, err
 	}
 	decoder := jsontext.NewDecoder(bytes.NewReader(value))
 	var out bytes.Buffer
@@ -67,6 +69,18 @@ func Value(value jsontext.Value) (jsontext.Value, error) {
 	}
 
 	return jsontext.Value(bytes.TrimSpace(out.Bytes())), nil
+}
+
+// A map comes in no set order, whether the encoder writes it or a type's own
+// MarshalJSON does, as db.JSON's does.
+func ordered(value jsontext.Value) (jsontext.Value, error) {
+	if kind := value.Kind(); kind != '{' && kind != '[' {
+		return value, nil
+	}
+	value = value.Clone()
+	err := value.Format(jsontext.ReorderRawObjects(true))
+
+	return value, err
 }
 
 // Every integer of fewer digits is exact, so most values need no second reading.

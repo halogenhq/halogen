@@ -110,8 +110,10 @@ type Factors struct {
 	Providers []Provider
 	// Order is the providers' IDs in the order the challenge offers them,
 	// app, email and passkey among them.
-	Order    []string
-	Required func(user auth.Authenticatable) bool
+	Order []string
+	// Required is the ability that requires a second factor of a user who
+	// has it, nil for nobody.
+	Required *users.Named
 	// Users is what the providers and Required take.
 	Users users.Taken
 }

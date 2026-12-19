@@ -8,17 +8,20 @@ use serde_json::{Map, Value};
 use super::callback::{Argument, QueryCallback};
 use super::column::{Collation, Column, Nulls};
 use super::filter::{Constraint, FilterValue};
+use super::filters::custom::FilterInput;
 use super::group::{GroupOrder, GroupSpec};
 use super::sort::{DefaultLevel, SortTarget};
+use super::spec::ReadOnly;
 use super::tab::TabSpec;
 use super::{ColumnSpec, FilterSpec, MAX_SEARCH_LENGTH, MAX_SEARCH_TERMS, TableSpec};
 #[cfg(feature = "dev-mcp")]
 use crate::dev_mcp::ComponentAbility;
 use crate::form::{OPTIONS_LIMIT, json_schema};
 use crate::icon_nodes;
+use crate::panel::AbilityList;
 use crate::resource::engine::query::ModelQuery;
 use crate::resource::engine::viewer::ErasedUser;
-use crate::resource::{ErasedRecord, RecordOptions, TableQuery};
+use crate::resource::{BoxAbility, ErasedRecord, RecordOptions, TableQuery};
 use crate::schema;
 use crate::schema::props::SortLevel;
 
@@ -37,13 +40,32 @@ impl TableSpec {
         }
     }
 
+    /// Lists in `list` the `visible_for` of the table's columns, its `read_only_for`, the abilities of the infolist that
+    /// expands a row and of its filters' forms.
+    pub(crate) fn list_abilities<'p, U: Send + Sync + 'static>(&'p self, list: &mut AbilityList<'p, U>) {
+        for column in self.columns.iter().chain(&self.unshown) {
+            list.ability(column.column().visible_ability::<U>());
+        }
+        if let ReadOnly::When(ability) = &self.read_only {
+            list.ability(ability.downcast_ref::<BoxAbility<U>>());
+        }
+        if let Some(infolist) = &self.expansion {
+            infolist.list_abilities(list);
+        }
+        for filter in &self.filters {
+            if let Some(form) = filter.input().and_then(FilterInput::form) {
+                form.list_abilities(list);
+            }
+        }
+    }
+
     #[cfg(feature = "dev-mcp")]
     pub(crate) fn abilities<U: Send + Sync + 'static>(&self) -> Vec<ComponentAbility> {
         let columns = self.columns.iter().filter_map(|column| {
             let column = column.column();
             Some(ComponentAbility::column(
                 column.name(),
-                column.visible_for_method::<U>()?,
+                column.visible_ability::<U>()?.ability()?,
             ))
         });
         let entries = self.expansion.iter().flat_map(|infolist| infolist.abilities());

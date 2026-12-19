@@ -392,7 +392,7 @@ macro_rules! visibility {
             /// [`visible_for`](crate::form::TextInput::visible_for) does. For any other user, the
             /// pages leave it out with its components: a form neither validates nor writes its
             /// fields, and an infolist sends none of its entries' values.
-            pub fn visible_for<U, Mk>(mut self, ability: impl ::laravel::auth::Ability<U, (), Mk> + 'static) -> Self
+            pub fn visible_for<U, Mk>(mut self, ability: impl $crate::IntoAbility<U, (), Mk>) -> Self
             where
                 U: Send + Sync + 'static,
             {

@@ -1,3 +1,4 @@
+use std::any::TypeId;
 use std::marker::PhantomData;
 use std::sync::Arc;
 
@@ -7,11 +8,10 @@ use schemars::Schema;
 use serde::Serialize;
 use serde_json::{Map, Value};
 
-use super::Action;
 use super::definition::RateLimit;
 use super::input::Input;
 use super::result::ActionResult;
-use crate::PanelUser;
+use super::{Action, own_ability};
 use crate::entries::InfolistAccess;
 use crate::events::{ActionRan, BulkActionRan, PageActionRan, PanelActionRan, ResourceActionRan};
 use crate::form::input::{check_relationships, stop_precognition_after_step};
@@ -20,13 +20,19 @@ use crate::form::{
     Field, FieldAccess, FormSpec, ItemKeys, Operation, StoredFiles, UploadTarget, has_uploads, store_files,
 };
 use crate::http::precognition::Precognition;
-use crate::macro_support::{dispatch_write, written_by};
+use crate::macro_support::{dispatch_write, hooked, written_by};
 use crate::panel::{self, AnyPanel};
 use crate::resource::{BoxFuture, ErasedRecord, ModelResource, RecordOptions};
 use crate::schema::{self, props::OptionLabels};
+use crate::{PanelUser, PolicyAbility};
 
 // What a record action's type does, which the engine runs on the record and the valid input it found.
 pub(super) trait Runner<U>: Send + Sync {
+    // The action's own `authorize`, which `authorize` asks the panel's hooks about first.
+    fn ability(&self) -> Option<PolicyAbility>;
+
+    fn action_type(&self) -> TypeId;
+
     fn authorize<'a>(&'a self, user: &'a U, record: &'a ErasedRecord<'_>) -> BoxFuture<'a, Access>;
 
     // Fails for values that the action's input can't hold, as `run` does before it runs.
@@ -45,9 +51,17 @@ pub(super) trait Runner<U>: Send + Sync {
 pub(super) struct Typed<A, R>(pub(super) PhantomData<fn() -> (A, R)>);
 
 impl<A: Action<R>, R: ModelResource> Runner<R::User> for Typed<A, R> {
+    fn ability(&self) -> Option<PolicyAbility> {
+        own_ability::<A>(true)
+    }
+
+    fn action_type(&self) -> TypeId {
+        TypeId::of::<A>()
+    }
+
     fn authorize<'a>(&'a self, user: &'a R::User, record: &'a ErasedRecord<'_>) -> BoxFuture<'a, Access> {
         match record.downcast_ref() {
-            Ok(record) => Box::pin(A::authorize(user, record)),
+            Ok(record) => hooked(self.ability(), Some(user), Box::pin(A::authorize(user, record))),
             Err(error) => failed(error),
         }
     }

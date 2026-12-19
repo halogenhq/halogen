@@ -38,7 +38,7 @@ func TestAnItemOfAnotherUserTypeStopsTheBoot(t *testing.T) {
 		).
 		MultiFactorAuthentication(accounts.NewMultiFactorAuthentication().
 			App(accounts.NewAppAuthentication()).
-			RequiredFor(func(*staffer) bool { return false })))
+			RequiredFor(staffersOnly)))
 	const types = " takes the user type halogen_test.staffer, not the panel's, halogen_test.user: write its functions over *halogen_test.user"
 	for _, item := range []string{
 		"the admin panel's Docs navigation item",

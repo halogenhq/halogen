@@ -23,9 +23,9 @@
                 "json": {
                     "message": "$any",
                     "errors": {
-                        "speakers.1.name": ["Trường name là bắt buộc."],
+                        "speakers.1.name": ["Trường tên là bắt buộc."],
                         "speakers.1.email": "$any",
-                        "speakers.2.minutes": ["Trường minutes không được lớn hơn 120."],
+                        "speakers.2.minutes": ["Trường số phút không được lớn hơn 120."],
                         "speakers.2.github": "$any"
                     }
                 }

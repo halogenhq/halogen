@@ -124,6 +124,10 @@ impl<U: PanelUser> ResourceNavigation<U> for DeclaredResource<'_, U> {
         self.typed.navigation_badge(user)
     }
 
+    fn has_navigation_badge(&self) -> bool {
+        self.parts.facts.navigation.badge
+    }
+
     fn navigation_parent_item(&self) -> Option<NavigationParent> {
         self.parts.facts.navigation.parent_item
     }

@@ -15,6 +15,7 @@ use crate::i18n::Label;
 use crate::import::Importer;
 use crate::navigation::NavigationParent;
 use crate::page::SubNavigationPage;
+use crate::panel::AbilityList;
 use crate::relation_manager::RelationManager;
 use crate::resource::engine::model::ModelFacts;
 use crate::resource::engine::writes::WriteFacts;
@@ -85,6 +86,42 @@ pub struct ResourceParts<U> {
 }
 
 impl<U: Send + Sync + 'static> ResourceParts<U> {
+    /// Lists in `list` what its parts check beside its policy: its record pages' `policy`, its actions' own
+    /// `authorize`, and the abilities of its form, table, infolist, lenses, modals, widgets and relation managers.
+    pub fn list_abilities<'p>(&'p self, list: &mut AbilityList<'p, U>) {
+        self.form.list_abilities(list);
+        self.table.list_abilities(list);
+        if let Some(infolist) = &self.infolist {
+            infolist.list_abilities(list);
+        }
+        for lens in &self.lenses {
+            lens.table.list_abilities(list);
+        }
+        for actions in [
+            &self.record_actions,
+            &self.index_actions,
+            &self.create_actions,
+            &self.edit_actions,
+            &self.view_actions,
+            &self.hidden_actions,
+        ] {
+            actions.list_abilities(list);
+        }
+        self.toolbar_actions.list_abilities(list);
+        for (_, form) in self.modal_forms() {
+            form.list_abilities(list);
+        }
+        for widget in self.header_widgets.iter().chain(&self.footer_widgets) {
+            widget.list_abilities(list);
+        }
+        for page in &self.sub_navigation {
+            page.list_abilities(list);
+        }
+        for manager in &self.relation_managers {
+            manager.manager().list_abilities(list);
+        }
+    }
+
     /// The forms of the modals of the actions that it places, their footer actions' included, by the
     /// action's name.
     pub fn modal_forms(&self) -> Vec<(&str, &FormSpec)> {
@@ -182,6 +219,8 @@ pub struct NavigationFacts {
     pub active_icon: Option<Icon>,
     /// Whether it has an item.
     pub should_register: bool,
+    /// Whether its item has a badge.
+    pub badge: bool,
 }
 
 impl<U> fmt::Debug for ResourceParts<U> {

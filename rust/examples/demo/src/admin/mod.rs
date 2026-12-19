@@ -29,7 +29,7 @@ use halogen::form::FormDefaults;
 use halogen::widgets::CustomWidget;
 use halogen::{
     AssetModule, DiscussionReason, HasLabel, Icon, IconAlias, MenuItem, NavigationGroup, NavigationItem, Panel,
-    ResourcePage, SubNavigationPosition, ThemeColor,
+    ResourcePage, SubNavigationPosition, ThemeColor, ability,
 };
 use halogen_forge_theme::Forge;
 use halogen_react::React;
@@ -56,7 +56,7 @@ use crate::write;
 /// The Forge's panel, where the magazine's staff run its newsroom, events and audience.
 pub fn panel() -> Panel<User> {
     // The panel takes the magazine's name, "The Forge", from `APP_NAME`.
-    let panel = Panel::new(AdminPolicy::view_panel)
+    let panel = Panel::new(ability!(AdminPolicy::view_panel))
         .renderer::<React>()
         .brand_logo("/logo.svg")
         .dark_mode_brand_logo("/logo-dark.svg")
@@ -98,7 +98,7 @@ pub fn panel() -> Panel<User> {
                 .app(AppAuthentication::new().recoverable())
                 .email(EmailAuthentication::new())
                 .passkeys(PasskeyAuthentication::new())
-                .required_for(AdminPolicy::requires_multi_factor_authentication),
+                .required_for(ability!(AdminPolicy::requires_multi_factor_authentication)),
         ),
     };
     // The visitors of a public deployment start its data over themselves.
@@ -127,7 +127,7 @@ pub fn panel() -> Panel<User> {
                 .icon(Icon::FilePlus)
                 .group(Desk::Newsroom)
                 .sort(1)
-                .visible_for(PostPolicy::create),
+                .visible_for(ability!(PostPolicy::create)),
         )
         .navigation_item(
             NavigationItem::new(newsroom::Newsroom::Analytics)
@@ -135,7 +135,7 @@ pub fn panel() -> Panel<User> {
                 .open_url_in_new_tab()
                 .icon(Icon::ChartLine)
                 .group(Desk::Administration)
-                .visible_for(AdminPolicy::view_analytics),
+                .visible_for(ability!(AdminPolicy::view_analytics)),
         )
         // Admins and the board review the day's changes from the Administration desk, beside the newsroom's settings.
         .navigation_item(NavigationItem::activity().group(Desk::Administration))
@@ -143,16 +143,16 @@ pub fn panel() -> Panel<User> {
         // the window's width beside the sidebar.
         .sub_navigation_position(SubNavigationPosition::Top)
         .user_menu_items([
-            MenuItem::new("Style guide")
+            MenuItem::new(newsroom::Newsroom::StyleGuide)
                 .url("/style-guide")
                 .open_url_in_new_tab()
                 .icon(Icon::BookOpen)
-                .visible_for(AdminPolicy::view_style_guide),
+                .visible_for(ability!(AdminPolicy::view_style_guide)),
             // Writers pitch and draft in the contributors' portal, which their session opens as it is.
-            MenuItem::new("Contributor portal")
+            MenuItem::new(newsroom::Newsroom::ContributorPortal)
                 .url(write::PATH)
                 .icon(Icon::PenLine)
-                .visible_for(PortalPolicy::view_portal),
+                .visible_for(ability!(PortalPolicy::view_portal)),
         ])
         // Writers start their pitches over, apart from the links above.
         .user_menu_items([MenuItem::action::<ClearMyDrafts>()])
@@ -187,7 +187,7 @@ pub fn panel() -> Panel<User> {
         // View page shows its own history, and admins and the board review the day's changes on the Activity page.
         // The magazine keeps a year of it, which the schedule's `halogen:prune` holds to.
         .activity_log::<ActivityEntry>()
-        .activity_log_page(AdminPolicy::view_activity)
+        .activity_log_page(ability!(AdminPolicy::view_activity))
         .activity_log_retention(1.year())
         // Staff let AI clients such as Claude Code work in the newsroom as them, with personal access tokens that
         // they create on their profile, read-only or narrowed to a few resources, for at most 90 days; an admin
@@ -211,7 +211,7 @@ pub fn panel() -> Panel<User> {
         .screens::<Screen>()
         .assistant(
             Assistant::new()
-                .share_screens_for(AdminPolicy::share_screens)
+                .share_screens_for(ability!(AdminPolicy::share_screens))
                 .instructions(
                     "A post goes from a writer's draft to review, where an editor takes it on, then to ready, and only \
                      an editor publishes it.",
@@ -229,6 +229,8 @@ pub fn panel() -> Panel<User> {
         .timezone_with(|user: &User| user.timezone.clone())
         // A notification to a staff member reads in their language, whoever sends it.
         .preferred_locale_with(|user: &User| Some(user.locale.clone()))
+        // A tenant is a publication, in English as in Vietnamese.
+        .translations("en", include_str!("../../resources/lang/halogen/en.json"))
         .translations("vi", include_str!("../../resources/lang/halogen/vi.json"))
         .catalog::<newsroom::Newsroom>()
         .catalog::<Records>()

@@ -122,6 +122,7 @@ func Posts(comments *Resource[models.Comment], tags *Resource[models.Tag]) *Reso
 		// SEO title, both without the writers' fees.
 		API(func(p *models.Post) *api.Access { return api.NewReadAccess().Update().WithoutFields(&p.Fee) }).
 		Policy(Policy[models.Post]{
+			Owner:   "PostPolicy",
 			ViewAny: policies.ViewAnyPosts,
 			Create:  policies.CreatePost,
 			View:    policies.ViewPost,

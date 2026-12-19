@@ -14,7 +14,7 @@ import (
 // what it allows member.
 func AccessReport(ctx context.Context, panel *halogen.Panel[models.User], member *models.User) ([]string, error) {
 	var lines []string
-	for _, ability := range panel.Abilities() {
+	for _, ability := range panel.Abilities(ctx) {
 		allowed, err := panel.Allows(ctx, member, ability)
 		if err != nil {
 			return nil, err
@@ -27,7 +27,7 @@ func AccessReport(ctx context.Context, panel *halogen.Panel[models.User], member
 		default:
 			answer = "denied"
 		}
-		lines = append(lines, fmt.Sprintf("%s: %s %s", ability.Subject, ability.Name, answer))
+		lines = append(lines, fmt.Sprintf("%s: %s %s", ability.Label, ability.Name, answer))
 	}
 
 	return lines, nil

@@ -21,8 +21,8 @@ use crate::admin::widgets::{AudienceGrowth, SubscribersByStatus};
 use crate::http::handlers::subscriptions;
 use crate::models::{EDITIONS, Publication, Records, Subscriber, SubscriberPolicy, SubscriberStatus, User};
 
-/// The languages the newsletter is written in.
-const LOCALES: [(&str, &str); 2] = [("en", "English"), ("vi", "Vietnamese")];
+/// The languages the newsletter is written in, named from the staff's catalog.
+const LOCALES: [(&str, Records); 2] = [("en", Records::English), ("vi", Records::Vietnamese)];
 
 /// Where readers subscribe from: the website's form, the panel, and the imported sign-up sheets, named from the staff's
 /// catalog.

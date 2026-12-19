@@ -71,6 +71,8 @@ func Panel() *halogen.Panel[models.User] {
 		HomeURLFunc(func(ctx context.Context, _ *models.User) (string, error) { return drafts.IndexURL(ctx) }).
 		Locale("vi").
 		Locales("vi", "en").
+		// A tenant is a publication, in English as in Vietnamese.
+		Translations("en", resources.English).
 		Translations("vi", resources.Vietnamese).
 		LocaleFunc(locale).
 		OnLocaleChanged(saveLocale).

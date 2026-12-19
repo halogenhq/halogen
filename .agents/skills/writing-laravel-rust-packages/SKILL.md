@@ -301,7 +301,7 @@ A program acts as a user of the panel, never as a service account (D48). The MCP
 | File | Holds |
 |---|---|
 | `mod.rs` | `Assistant`, its setters and limits: who may open it, the rate, the day's tokens, the steps, the retention, the instructions, the actions on no record |
-| `settings.rs`, `provider.rs`, `providers/` | The config section that `AI_PROVIDER` names, the `TextProvider` trait that a host's own provider implements, and Anthropic's, OpenAI's and a compatible endpoint's |
+| `settings.rs`, `provider.rs`, `providers/` | The config section that `AI_PROVIDER` names, as a `ProviderTarget` of Laravel's AI SDK; a step as the run and its stored steps hold it; and the adapter that asks `laravel::ai` for one step, with the tools as client tools, two retries before the first event and the idle timeout. A host's own provider is the SDK's `TextProvider`, under `custom_provider` |
 | `conversation.rs` | `Assisted`, one user's conversations: their reads, a message's checks and its run's start, following and stopping one |
 | `store.rs` | `ConversationStore`, what the derive implements, and the rows |
 | `run.rs`, `steps.rs`, `calls.rs` | A run's steps, what each step sends the model, and its calls through the toolbox and the assistant's own tools |

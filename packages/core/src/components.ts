@@ -235,6 +235,9 @@ export function isPresented(component: FieldComponent): component is PresentedFi
         // A rich editor's JSON document has no HTML to show, so it keeps its editor.
         case 'RichEditor':
             return !component.json;
+        // A related value's options are the record's, which its list loads to show them.
+        case 'CheckboxList':
+            return !component.recordOptions;
         default:
             return true;
     }

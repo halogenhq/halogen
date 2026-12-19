@@ -54,6 +54,7 @@ func Comments() *Resource[models.Comment] {
 		NavigationGroup(deskNewsroom).NavigationIcon(schema.IconMessageSquare).NavigationSort(2).
 		NavigationBadgeFunc(waiting).
 		Policy(Policy[models.Comment]{
+			Owner:   "CommentPolicy",
 			ViewAny: policies.ViewAnyComments, Create: policies.CreateComment, Update: policies.ModerateComment, Delete: policies.ModerateComment, Restore: policies.RestoreComment, ForceDelete: policies.ForceDeleteComment,
 		}).
 		// A moderator clears the pending queue with an AI client, approving

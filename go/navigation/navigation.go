@@ -197,9 +197,9 @@ func (i *Item) OpenURLInNewTab() *Item {
 }
 
 // VisibleFor shows the item to the users whom the ability allows.
-func (i *Item) VisibleFor[U any](ability func() auth.Ability[U]) *Item {
+func (i *Item) VisibleFor[U any, A ~func() auth.Ability[U]](ability A) *Item {
 	i.bound.Users.Add[U]()
-	i.bound.Visible = users.CheckOf(ability)
+	i.bound.Visible = users.NamedOf(ability)
 
 	return i
 }
@@ -355,9 +355,9 @@ func (m *MenuItem) OpenURLInNewTab() *MenuItem {
 }
 
 // VisibleFor shows the item to the users whom the ability allows.
-func (m *MenuItem) VisibleFor[U any](ability func() auth.Ability[U]) *MenuItem {
+func (m *MenuItem) VisibleFor[U any, A ~func() auth.Ability[U]](ability A) *MenuItem {
 	m.bound.Users.Add[U]()
-	m.bound.Visible = users.CheckOf(ability)
+	m.bound.Visible = users.NamedOf(ability)
 
 	return m
 }

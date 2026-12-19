@@ -19,7 +19,9 @@ Call `Panel::broadcasting` on each panel that should publish changes. Shop's `pa
 
 ::include[../../../rust/examples/shop/docs/realtime/src/set_up.rs#realtime/set-up/1]{meta='title="src/admin/mod.rs"'}
 
-After a write commits, `RecordsChanged` identifies the panel, tenant, resource, primary keys and actor. It also indicates deletion. A bulk action, an import or a reorder sends one event for up to 100 records. Browsers reload under their own access rules. For writes outside the panel, [publish an event or poll](live-data.md).
+After a write commits, `RecordsChanged` identifies the panel, tenant, resource, primary keys and actor. It also indicates deletion. A bulk action, an import or a reorder sends one event for up to 100 records. Browsers reload under their own access rules.
+
+A write of a resource that has a `navigation_badge` also sends `halogen.navigation-badges` to the panel's navigation channel, once for a whole run. The event carries nothing. Every badge in the sidebar follows that one channel, so a page asks for one authorization however many badges it shows, and each browser counts its badges again under its own user's access. For writes outside the panel, [publish an event or poll](live-data.md).
 
 ## Connect to Reverb
 
@@ -67,15 +69,18 @@ The browser requests authorization at `POST {panel}/broadcasting/auth` through t
 | `presence-halogen.{panel}.{resource}.{key}` | The record's channel access |
 | `halogen-collaboration.{panel}.{resource}.{key}.{field}` | Record update and writable field |
 | `halogen.{panel}.{page}` | Page admission |
+| `halogen-navigation.{panel}` | Panel admission |
 | `halogen-user.{key}` | The matching user |
 
 Record channels use primary keys even when the URL uses an order number. A dot or unsupported character in the key prevents a record channel.
 
 Strip the panel path's outer slashes and replace inner slashes with semicolons. Domain-bound panels include their domain too. [Channels, events and broadcast payloads](../../shared/broadcasts.md) gives the exact names and payloads.
 
+Anyone whom the panel admits may follow the navigation channel. A staff member who can't list orders therefore learns that some resource with a badge changed at that moment, though never which resource, which record or who wrote it. Each such write makes every open page of the panel reload its badges, at most once every two seconds, and only the counts that the user may see come back.
+
 ## Broadcast under tenants
 
-Insert the tenant's URL segment after the panel segment. `POST {panel}/{tenant}/broadcasting/auth` checks membership before granting a subscription. Outside the tenant group the endpoint authorizes only the user's notification channel.
+Insert the tenant's URL segment after the panel segment, as `halogen-navigation.admin.acme`. `POST {panel}/{tenant}/broadcasting/auth` checks membership before granting a subscription and refuses another tenant's channels. Outside the tenant group the endpoint authorizes only the user's notification channel.
 
 ## Send a notification to open tabs
 

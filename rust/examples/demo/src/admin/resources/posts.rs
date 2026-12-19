@@ -25,7 +25,7 @@ use halogen::table::{
 use halogen::widgets::{ListUrl, WidgetPage, Widgets};
 use halogen::{
     Color, HasColor, HasDescription, HasIcon, HasOptions, Icon, Notification, NotificationAction, RecordLessPage,
-    ResourceConfiguration, ResourcePage, Status, SubNavigation, Width,
+    ResourceConfiguration, ResourcePage, Status, SubNavigation, Width, ability,
 };
 use laravel::db::Builder;
 use laravel::event::{Event, listener};
@@ -47,7 +47,7 @@ use crate::admin::resources::TagResource;
 use crate::admin::widgets::PostsPerWeek;
 use crate::jobs::ReindexPost;
 use crate::models::{
-    Category, CategoryPolicy, Comment, Issue, Post, PostPolicy, Publication, Role, Stage, Tag, TagPolicy, User,
+    Category, CategoryPolicy, Comment, Issue, Post, PostPolicy, PostTagPolicy, Publication, Role, Stage, Tag, User,
     Visibility,
 };
 
@@ -301,17 +301,17 @@ impl halogen::ResourceHooks for PostResource {
                     Grid::new().schema((
                         Select::relationship(Post::category_id, Category::name)
                             .label(Newsroom::PostCategory)
-                            .editable_for(CategoryPolicy::view_any),
+                            .editable_for(ability!(CategoryPolicy::view_any)),
                         Select::new(Post::subcategory_id)
                             .label(Newsroom::PostSubcategory)
                             .options_with(Post::category_id, subcategories)
-                            .editable_for(CategoryPolicy::view_any),
+                            .editable_for(ability!(CategoryPolicy::view_any)),
                     )),
                     // Writers see the reviewer an editor chose but can't change it. Only verified staff
                     // review, found by name or email, and the editor tells them apart by their portraits.
                     Select::relationship(Post::reviewer_id, User::name)
                         .label(Newsroom::PostReviewer)
-                        .editable_for(PostPolicy::assign_reviewer)
+                        .editable_for(ability!(PostPolicy::assign_reviewer))
                         .query_with(|query, _user: &User| query.filter(User::email_verified_at.is_not_null()))
                         .searchable_columns([User::name, User::email])
                         .option_label_with(|reviewer: &User| format!("{} ({})", reviewer.name, reviewer.email))
@@ -430,7 +430,7 @@ impl halogen::ResourceHooks for PostResource {
                         .money("VND")
                         .min_value(0)
                         .helper_text(Newsroom::PostFeeHelp)
-                        .visible_for(PostPolicy::view_fee),
+                        .visible_for(ability!(PostPolicy::view_fee)),
                     TextEntry::new(Post::created_at)
                         .label(Newsroom::PostCreated)
                         .date_time()
@@ -454,12 +454,12 @@ impl halogen::ResourceHooks for PostResource {
                                 .on_icon(Icon::Eye)
                                 .off_icon(Icon::EyeOff)
                                 .on_color(Color::Success)
-                                .editable_for(PostPolicy::publish_posts),
+                                .editable_for(ability!(PostPolicy::publish_posts)),
                             DateTimePicker::new(Post::published_at)
                                 .label(Newsroom::PostPublishedAt)
                                 .min_date(Self::FOUNDED_ON)
                                 .visible_when(field(Post::published).is_true())
-                                .editable_for(PostPolicy::publish_posts),
+                                .editable_for(ability!(PostPolicy::publish_posts)),
                             DatePicker::new(Post::expires_on)
                                 .label(Newsroom::PostExpiresOn)
                                 .helper_text(Newsroom::PostExpiresOnHelp),
@@ -476,7 +476,7 @@ impl halogen::ResourceHooks for PostResource {
                             Checkbox::new(Post::featured)
                                 .label(Newsroom::PostFeatured)
                                 .helper_text(Newsroom::PostFeaturedHelp)
-                                .visible_for(PostPolicy::feature),
+                                .visible_for(ability!(PostPolicy::feature)),
                         )),
                     Section::new(Newsroom::PostSearchEngines)
                         .icon(Icon::Search)
@@ -580,7 +580,7 @@ impl halogen::ResourceHooks for PostResource {
             // Only the admins who pay the writers see what a post earns, and the others never receive it.
             Section::new(Newsroom::PostFee)
                 .description(Newsroom::FeeDescription)
-                .visible_for(PostPolicy::view_fee)
+                .visible_for(ability!(PostPolicy::view_fee))
                 .schema((TextEntry::new(Post::fee)
                     .label(Newsroom::PostFee)
                     .money("VND")
@@ -673,7 +673,7 @@ impl halogen::ResourceHooks for PostResource {
                     .label(Newsroom::PostCategory)
                     .placeholder(Newsroom::Uncategorized)
                     .searchable_options()
-                    .visible_for(CategoryPolicy::view_any),
+                    .visible_for(ability!(CategoryPolicy::view_any)),
             ))
             .column_group(ColumnGroup::new(
                 Newsroom::PostPublishing,
@@ -697,7 +697,7 @@ impl halogen::ResourceHooks for PostResource {
                         .label(Newsroom::PostFeatured)
                         .on_icon(Icon::Pin)
                         .off_icon(Icon::PinOff)
-                        .visible_for(PostPolicy::feature)
+                        .visible_for(ability!(PostPolicy::feature))
                         .toggleable_hidden_by_default(),
                 ),
             ))
@@ -721,7 +721,7 @@ impl halogen::ResourceHooks for PostResource {
                     .money("VND")
                     .default(0)
                     .summarize(Sum::new().label(Newsroom::Fees))
-                    .visible_for(PostPolicy::view_fee)
+                    .visible_for(ability!(PostPolicy::view_fee))
                     .toggleable_hidden_by_default(),
                 TextColumn::count(Post::comments)
                     .label(Newsroom::PostComments)
@@ -890,7 +890,7 @@ impl halogen::ResourceHooks for PostResource {
             .selectable()
             .column_manager_layout(ColumnManagerLayout::Modal)
             .column_manager_columns(2)
-            .read_only_for(PostPolicy::read_only)
+            .read_only_for(ability!(PostPolicy::read_only))
             .empty_state_action::<SyncPartnerFeed>()
     }
 
@@ -961,7 +961,7 @@ impl halogen::ResourceHooks for PostResource {
                 ResourceUrlAction::new("Tags")
                     .label(Newsroom::PostTags)
                     .url_with(|_user: &User| ListUrl::<TagResource>::new().url())
-                    .visible_for(TagPolicy::view_any),
+                    .visible_for(ability!(PostTagPolicy::view_any)),
             )
     }
 

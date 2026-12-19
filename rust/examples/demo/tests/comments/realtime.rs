@@ -1,20 +1,24 @@
-//! The moderation queue in realtime: with Reverb, the queue, the Comments badge and the dashboard's count of
-//! pending comments and queue table reload as comments change, on the comments' channel, which the panel's
-//! moderation feeds, and on the title's channel of the website's comments, which the website feeds. Without
-//! Reverb, the dashboard's queue table and the queue poll.
+//! The moderation queue in realtime: with Reverb, the queue and the dashboard's count of pending comments and
+//! queue table reload as comments change, on the comments' channel, which the panel's moderation feeds, and on
+//! the title's channel of the website's comments, which the website feeds. The Comments badge reloads with the
+//! sidebar's others on the title's navigation channel, and on the website's. Without Reverb, the dashboard's
+//! queue table and the queue poll.
 
 use std::collections::BTreeMap;
 
+use app::admin::actions::Approve;
+use app::admin::resources::CommentResource;
 use app::models::{Role, User};
 use halogen::PanelColumn;
 use halogen::testing::AssertableHalogenPage;
 use halogen::testing::prelude::*;
 use laravel::Application;
+use laravel::broadcast;
 use laravel::foundation::Providers;
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
 
-use crate::support::staff;
+use crate::support::{draft, forge, pending_comment, staff};
 
 const REVERB: [(&str, &str); 7] = [
     ("BROADCAST_CONNECTION", "reverb"),
@@ -77,11 +81,53 @@ async fn the_badge_and_the_dashboards_pending_comments_follow_the_queue(app: App
         .acting_as_past_challenge(&admin)
         .await
         .assert_halogen();
-    assert_follows_comments(&page, "navigationBadges");
+    assert_follows(
+        &page,
+        "navigationBadges",
+        "halogen-navigation.admin.forge",
+        "halogen.navigation-badges",
+    );
+    assert_follows(&page, "navigationBadges", "comments.forge", "CommentPosted");
+    let badges = &page.page().metadata.live_props["navigationBadges"];
+    assert!(
+        badges
+            .listeners
+            .iter()
+            .all(|listener| !listener.channel.name.starts_with("halogen.")),
+        "no badge opens its resource's channel: {badges:?}"
+    );
     assert_follows_comments(&page, "widget:audience-overview");
     assert_follows_comments(&page, "widget:pending-comments");
     // A live widget reloads on its channel rather than on a timer.
     page.missing("dashboard.widgets.4.pollingInterval");
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_moderation_tells_the_titles_navigation_and_names_nothing(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let moderator = staff(Role::Moderator).await?;
+    let comment = pending_comment(&draft(&staff(Role::Author).await?, "Hello").await?).await?;
+    let broadcasts = broadcast::fake();
+
+    app.halogen()
+        .tenant(&forge)
+        .call_action::<CommentResource, Approve>(comment.id, ())
+        .acting_as_past_challenge(&moderator)
+        .from("/admin/forge/comments")
+        .await
+        .assert_redirect();
+
+    let told = broadcasts.broadcast_named("halogen.navigation-badges");
+    assert!(!told.is_empty(), "the Comments badge counts the queue");
+    for sent in &told {
+        assert_eq!(
+            sent.payload,
+            json!({}),
+            "every badge counts again under its viewer's checks"
+        );
+        assert_eq!(sent.channels, ["private-halogen-navigation.admin.forge"]);
+    }
     Ok(())
 }
 

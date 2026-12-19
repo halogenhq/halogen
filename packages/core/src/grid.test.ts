@@ -31,6 +31,12 @@ describe('a responsive grid', () => {
         });
     });
 
+    it("holds a fitting grid's columns open to their content's longest word", () => {
+        expect(tracks(gridColumns({}), true).style).toEqual({
+            '--grid-columns': 'repeat(1, minmax(min-content, 1fr))',
+        });
+    });
+
     it('flows a choice down its columns in the column direction', () => {
         expect(choiceLayout(gridColumns({ sm: 2 }), 'column')).toEqual({
             className:

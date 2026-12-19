@@ -6,11 +6,11 @@ use std::collections::BTreeMap;
 
 use app::models::{Category, Post, Role, Stage, User};
 use halogen::HasOptions;
-use halogen::assistant::ContentPart;
 use halogen::schema::{ConversationPart, ScreenPartData};
 use halogen::testing::prelude::*;
 use halogen::testing::{FakesAssistant, Reply, SentStep};
 use halogen::widgets::{Partition, Stat};
+use laravel::ai::ContentPart;
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
 
@@ -80,11 +80,13 @@ fn refused_at(step: &SentStep, path: &str) -> bool {
         .iter()
         .flat_map(|message| &message.content)
         .any(|part| match part {
-            ContentPart::ToolResult(result) => serde_json::from_str::<Value>(&result.output).is_ok_and(|output| {
-                output["faults"]
-                    .as_array()
-                    .is_some_and(|faults| faults.iter().any(|fault| fault["path"] == path))
-            }),
+            ContentPart::ToolResult(result) => {
+                serde_json::from_str::<Value>(&result.output.as_text()).is_ok_and(|output| {
+                    output["faults"]
+                        .as_array()
+                        .is_some_and(|faults| faults.iter().any(|fault| fault["path"] == path))
+                })
+            }
             _ => false,
         })
 }

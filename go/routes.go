@@ -73,7 +73,7 @@ func (p *panel) routes(route *routing.Router) {
 		challenged, member := p.factorRoutes(open, p.emailVerificationRoutes(signedIn))
 		p.accounts.Mount(open, guest, signedIn, challenged, member, accountflows.Services{
 			Path: p.path, Login: p.loginPath(), RegistrationSlug: p.registrationSlug(), LoginField: p.loginField, Intended: p.intendedKey(),
-			Access: p.access, Factors: p.factors, LoginLimit: *cmp.Or(p.loginRateLimit, &loginLimit),
+			Access: p.access.Check, Factors: p.factors, LoginLimit: *cmp.Or(p.loginRateLimit, &loginLimit),
 			Trans: p.trans, Throttled: p.throttled, PasswordField: p.newPasswordSchema,
 			AfterPassword: p.afterPassword, Verification: p.account.emailVerification, Verify: p.askVerificationLink,
 			LoginFailed: p.loginFailed, LockedOut: p.lockedOut,

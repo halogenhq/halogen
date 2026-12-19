@@ -77,7 +77,9 @@ Build the badge from the user's scoped query:
 
 ::include[../../../go/examples/shop/docs/realtime/live-data/badge/orders.go#realtime/live-data/7]{meta='title="admin/orders.go"'}
 
-The badge reloads on the resource's channel and on the events its list follows. Count within the same boundary as the list it leads to: `ScopedQuery` starts from the records that the list shows the user, and an unscoped count reveals how many records the user can't see.
+Every write of a resource that has a badge tells the panel's navigation channel, and the sidebar's badges reload together on it and on the events that their resources' lists follow. A page authorizes that channel once, however many badges it shows, and each reload counts every badge again under the user's access, at most once every two seconds. [Know the channels](set-up.md#know-the-channels) says what that channel tells someone who can't list orders.
+
+Count within the same boundary as the list the badge leads to: `ScopedQuery` starts from the records that the list shows the user, and an unscoped count reveals how many records the user can't see.
 
 The badges of a cluster's sub-navigation reload the same way: on the pages of a cluster, each member resource's badge reloads as its records change, for a user whom the resource lets `ViewAny`. Each badge loads after its page shows, so counting never holds up a visit.
 

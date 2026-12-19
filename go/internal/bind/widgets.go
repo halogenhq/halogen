@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"halogenhq.dev/halogen/internal/rows"
+	"halogenhq.dev/halogen/internal/users"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -49,8 +50,9 @@ type Widget struct {
 	VisibleFrom       schema.ContainerSize
 	PlaceholderHeight *int64
 	Description       string
-	// Visible, when set, reports whether the user on ctx may see the widget.
-	Visible func(ctx context.Context) (bool, error)
+	// Visible, when set, is the ability that lets the user on ctx see the
+	// widget.
+	Visible *users.Named
 	// Model is the model whose records a table widget lists, whose resource
 	// in the panel must let the user list them, nil for any other widget.
 	Model reflect.Type

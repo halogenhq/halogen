@@ -53,6 +53,7 @@ func Meetups() *Resource[models.Meetup] {
 		GloballySearchableAttributes(func(p *models.Meetup) []any { return []any{&p.Title} }).ModifyGlobalSearchQueryFunc(searchMeetups).GlobalSearchResultDetailsFunc(searchMeetupDetails).
 		RecordTitleAttribute(func(m *models.Meetup) *string { return &m.Title }).
 		Policy(Policy[models.Meetup]{
+			Owner:   "MeetupPolicy",
 			ViewAny: policies.ViewAnyMeetups,
 			Create:  policies.CreateMeetup,
 			Update:  policies.UpdateMeetup,
@@ -60,8 +61,9 @@ func Meetups() *Resource[models.Meetup] {
 		}).
 		Form(func(m *models.Meetup) *form.Form {
 			return form.New(
-				form.NewTextInput(&m.Title).Required().MaxLength(255).ColumnSpanFull(),
+				form.NewTextInput(&m.Title).Label(newsroom.Words.Label("meetups.title")).Required().MaxLength(255).ColumnSpanFull(),
 				form.NewToggleButtons(&m.Kind).
+					Label(newsroom.Words.Label("meetups.kind")).
 					EnumOptions(models.MeetupKinds...).
 					Colors(byValue(models.MeetupKinds, models.MeetupKind.Color)).
 					Icons(byValue(models.MeetupKinds, models.MeetupKind.Icon)).
@@ -70,6 +72,7 @@ func Meetups() *Resource[models.Meetup] {
 				// Masterclasses are by invitation: the form shows the level but
 				// can't choose it.
 				form.NewSelect(&m.Level).
+					Label(newsroom.Words.Label("meetups.level")).
 					EnumOptions(models.LevelOpen).
 					OptionGroups(
 						form.NewOptionGroup(models.Records.Label("meetups.level_groups.hands_on")).EnumOptions(models.LevelBeginner, models.LevelIntermediate),
@@ -80,20 +83,23 @@ func Meetups() *Resource[models.Meetup] {
 					// Venues book their rooms by the quarter hour, and the
 					// registration closes on one too.
 					form.NewDateRangePicker(&m.StartsAt, &m.EndsAt).
-						Label("When").
+						Label(newsroom.Words.Label("meetups.when")).
+						StartLabel(newsroom.Words.Label("meetups.starts_at")).
+						EndLabel(newsroom.Words.Label("meetups.ends_at")).
 						Timezone(meetupZone).
 						MinutesStep(15).
 						ColumnSpanFull(),
 					form.NewDateTimePicker(&m.RegistrationClosesAt).
+						Label(newsroom.Words.Label("meetups.registration_closes_at")).
 						Timezone(meetupZone).
 						MinutesStep(15).
 						BeforeOrEqual(&m.StartsAt).
-						HelperText("Registration closes by the start."),
+						HelperText(newsroom.Words.Label("meetups.registration_closes_help")),
 				),
-				form.NewToggle(&m.Online).Default(false),
+				form.NewToggle(&m.Online).Label(newsroom.Words.Label("meetups.online")).Default(false),
 				form.NewSelect(&m.VenueID).
 					Relationship(&m.Venue, "name").
-					Label("Venue").
+					Label(newsroom.Words.Label("search.venue")).
 					Preload().
 					OptionLabelFunc(func(_ context.Context, v *models.Venue) string { return v.Name + " (" + v.City + ")" }).
 					// A moderator books a new venue from the meetup with what
@@ -108,41 +114,44 @@ func Meetups() *Resource[models.Meetup] {
 				form.NewGroup().VisibleWhen(form.Field(&m.Online).IsTrue()).ColumnSpanFull().Schema(
 					// The organiser checks the stream answers before sharing
 					// its address.
-					form.NewCallout("Online meetups are recorded").
-						Description("Attendees agree to the recording when they join the stream.").
+					form.NewCallout(newsroom.Words.Label("meetups.recorded")).
+						Description(newsroom.Words.Label("meetups.recorded_description")).
 						Status(schema.StatusInfo).
 						FooterActions(action.NewFormAction(TestStream{})),
 					form.NewTextInput(&m.StreamURL).
-						Label("Stream URL").
+						Label(newsroom.Words.Label("meetups.stream_url")).
 						URL().
 						StartsWith("https://").
-						ValidationAttribute("stream address").
+						ValidationAttribute(newsroom.Words.Label("meetups.stream_address")).
 						Required(),
 				),
 				// The RTMP key is written, never sent back to the browser, and
 				// masked in write events.
 				form.NewTextInput(&m.StreamKey).
+					Label(newsroom.Words.Label("meetups.stream_key")).
 					Password().
 					Revealable().
 					MaxLength(255).
 					VisibleWhen(form.Field(&m.Online).IsTrue().And(form.Field(&m.StreamURL).Filled())).
 					ColumnSpanFull(),
-				form.NewTextInput(&m.Capacity).MinValue(1).Placeholder("Unlimited"),
+				form.NewTextInput(&m.Capacity).Label(newsroom.Words.Label("meetups.capacity")).MinValue(1).Placeholder(newsroom.Words.Label("meetups.unlimited")),
 				// Sponsors' seats come out of the room's capacity, which an
 				// unlimited meetup lacks.
 				form.NewTextInput(&m.ReservedSeats).
+					Label(newsroom.Words.Label("meetups.reserved_seats")).
 					MinValue(0).
 					LTE(&m.Capacity).
 					VisibleWhen(form.Field(&m.Capacity).Filled()),
 				// The organiser sees at once when the sponsors' seats leave none
 				// for public registration.
-				form.NewCallout("Sponsors hold every seat").
-					Description("Public registration has no seats left until the capacity grows.").
+				form.NewCallout(newsroom.Words.Label("meetups.sponsors_hold_all")).
+					Description(newsroom.Words.Label("meetups.sponsors_hold_all_description")).
 					Status(schema.StatusWarning).
 					VisibleWhen(form.Field(&m.ReservedSeats).GTEField(form.Field(&m.Capacity))).
 					ColumnSpanFull(),
-				form.NewSelect(&m.Paid).Boolean().Label("Paid entry").Default(false),
+				form.NewSelect(&m.Paid).Boolean().Label(newsroom.Words.Label("meetups.paid")).Default(false),
 				form.NewTextInput(&m.Price).
+					Label(newsroom.Words.Label("meetups.price")).
 					Money("VND").
 					MinValue(10_000).
 					MultipleOf(1_000).
@@ -152,19 +161,21 @@ func Meetups() *Resource[models.Meetup] {
 				form.NewFieldset("Discovery").WithoutBorder().ColumnSpanFull().Schema(
 					// The editors' topics in the reader's language, which
 					// the list filters by.
-					topics().Input(&m.Topics).Label("Topics"),
+					topics().Input(&m.Topics).Label(newsroom.Words.Label("meetups.topics")),
 					// The announcements' hashtags: one word each, split as
 					// they're typed.
 					form.NewTagsInput(&m.Hashtags).
+						Label(newsroom.Words.Label("meetups.hashtags")).
 						Suggestions("rust", "laravel", "react", "postgres", "ai").
 						TagPrefix("#").
 						SplitKeys(schema.SplitKeySpace, schema.SplitKeyComma).
 						Color(schema.ColorInfo).
 						MaxItems(6).
 						TagRules(rule.AlphaDash, rule.Max(30)),
-					form.NewSeparatedTagsInput(&m.Keywords, ",").HelperText("The event page's meta keywords."),
+					form.NewSeparatedTagsInput(&m.Keywords, ",").Label(newsroom.Words.Label("meetups.keywords")).HelperText(newsroom.Words.Label("meetups.keywords_help")),
 				),
 				form.NewSelect(&m.Languages).
+					Label(newsroom.Words.Label("meetups.languages")).
 					Options(meetupLanguages...).
 					Multiple().
 					Searchable().
@@ -174,6 +185,7 @@ func Meetups() *Resource[models.Meetup] {
 					Reorderable().
 					Default([]string{"vi"}),
 				form.NewCheckboxList(&m.Audiences).
+					Label(newsroom.Words.Label("meetups.audiences")).
 					EnumOptions(models.Audiences...).
 					Descriptions(byValue(models.Audiences, models.Audience.Description)).
 					Columns(2).
@@ -182,6 +194,7 @@ func Meetups() *Resource[models.Meetup] {
 				// URLs, and it links the chapter's calendar feed for
 				// subscribers' calendar apps.
 				form.NewRichEditor(&m.Description).
+					Label(newsroom.Words.Label("meetups.description")).
 					ToolbarButtons(
 						[]schema.RichEditorTool{schema.RichEditorToolBold, schema.RichEditorToolItalic, schema.RichEditorToolLink},
 						[]schema.RichEditorTool{schema.RichEditorToolBulletList},
@@ -195,18 +208,19 @@ func Meetups() *Resource[models.Meetup] {
 				// The event page offers each deck under the name its speaker
 				// gave it.
 				form.NewFileUpload(&m.Slides).
+					Label(newsroom.Words.Label("meetups.slides")).
 					Disk("public").
 					Directory("slides").
 					AcceptedFileTypes("application/pdf").
 					MaxSize(20_480).
 					StoreFileNamesIn(&m.SlideNames).
 					Downloadable().
-					HelperText("The speakers' decks, after the meetup.").
+					HelperText(newsroom.Words.Label("meetups.slides_help")).
 					ColumnSpanFull(),
 				form.NewHidden(&m.SlideNames),
 				// The night's photos, which the event page shows after the
 				// meetup, in the organiser's order.
-				medialibrary.NewMediaUpload(&m.Photos, meetupPhotos()).Label("Photos").ColumnSpanFull(),
+				medialibrary.NewMediaUpload(&m.Photos, meetupPhotos()).Label(newsroom.Words.Label("meetups.photos")).ColumnSpanFull(),
 				speakers(m),
 				agenda(m),
 			).Columns(2)
@@ -227,34 +241,39 @@ func meetupInfolist(m *models.Meetup) *entries.Infolist {
 	return entries.New(
 		entries.NewTextEntry(&m.Title).HiddenLabel().Size(schema.TextSizeLG).Weight(schema.FontWeightSemibold).ColumnSpanFull(),
 		entries.NewTextEntry(&m.Kind).
+			Label(newsroom.Words.Label("meetups.kind")).
 			Badge().
 			Labels(labelsOf(models.MeetupKinds, models.MeetupKind.Label)...).
 			Colors(colorsOf(models.MeetupKinds, models.MeetupKind.Color)...),
-		entries.NewTextEntry(&m.Level).Labels(labelsOf(models.Levels, models.Level.Label)...),
-		entries.NewTextEntry(&m.StartsAt).Label("Starts").DateTime().DateStyle(schema.DateStyleLong).Timezone(meetupZone),
-		entries.NewTextEntry(&m.EndsAt).Label("Ends").Time().Timezone(meetupZone).Placeholder("Open end"),
-		entries.NewRelationshipTextEntry(&m.Venue, "name").Label("Venue").Icon(schema.IconMapPin).Placeholder("Online only"),
-		entries.NewIconEntry(&m.Online).Boolean().Labels(table.ValueLabel(true, "Streamed"), table.ValueLabel(false, "In the room only")),
-		topics().Entry("topic_names").Label("Topics").Placeholder("No topics"),
-		entries.NewTextEntry(&m.Hashtags).Badge().Placeholder("No hashtags"),
-		entries.NewTextEntry(&m.Keywords).Separator(",").Badge().Color(schema.ColorGray).Placeholder("No keywords"),
-		medialibrary.NewMediaThumbnailsEntry(&m.Photos).Label("Photos").ColumnSpanFull(),
+		entries.NewTextEntry(&m.Level).Label(newsroom.Words.Label("meetups.level")).Labels(labelsOf(models.Levels, models.Level.Label)...),
+		entries.NewTextEntry(&m.StartsAt).Label(newsroom.Words.Label("meetups.starts")).DateTime().DateStyle(schema.DateStyleLong).Timezone(meetupZone),
+		entries.NewTextEntry(&m.EndsAt).Label(newsroom.Words.Label("meetups.ends")).Time().Timezone(meetupZone).Placeholder(newsroom.Words.Label("meetups.open_end")),
+		entries.NewRelationshipTextEntry(&m.Venue, "name").Label(newsroom.Words.Label("search.venue")).Icon(schema.IconMapPin).Placeholder(newsroom.Words.Label("meetups.online_only")),
+		entries.NewIconEntry(&m.Online).Label(newsroom.Words.Label("meetups.online")).Boolean().
+			Labels(table.ValueLabel(true, newsroom.Words.Label("meetups.streamed")), table.ValueLabel(false, newsroom.Words.Label("meetups.in_the_room_only"))),
+		topics().Entry("topic_names").Label(newsroom.Words.Label("meetups.topics")).Placeholder(newsroom.Words.Label("meetups.no_topics")),
+		entries.NewTextEntry(&m.Hashtags).Label(newsroom.Words.Label("meetups.hashtags")).Badge().Placeholder(newsroom.Words.Label("meetups.no_hashtags")),
+		entries.NewTextEntry(&m.Keywords).Label(newsroom.Words.Label("meetups.keywords")).Separator(",").Badge().Color(schema.ColorGray).
+			Placeholder(newsroom.Words.Label("meetups.no_keywords")),
+		medialibrary.NewMediaThumbnailsEntry(&m.Photos).Label(newsroom.Words.Label("meetups.photos")).ColumnSpanFull(),
 		entries.NewRepeatableEntry(&m.Speakers).
-			Label("Speakers").
-			Placeholder("No guest speakers").
+			Label(newsroom.Words.Label("meetups.speakers")).
+			Placeholder(newsroom.Words.Label("meetups.no_speakers")).
 			Schema(func(s *models.Speaker) []form.Component {
 				return []form.Component{
-					entries.NewTextEntry(&s.Name).Weight(schema.FontWeightMedium),
-					entries.NewTextEntry(&s.Topic),
-					entries.NewTextEntry(&s.Minutes).Suffix(" min"),
-					entries.NewIconEntry(&s.Keynote).Boolean().Labels(table.ValueLabel(true, "Keynote"), table.ValueLabel(false, "Talk")).IconOnly(),
+					entries.NewTextEntry(&s.Name).Label(newsroom.Words.Label("meetups.speaker_name")).Weight(schema.FontWeightMedium),
+					entries.NewTextEntry(&s.Topic).Label(newsroom.Words.Label("meetups.speaker_topic")),
+					entries.NewTextEntry(&s.Minutes).Label(newsroom.Words.Label("meetups.minutes")).Suffix(newsroom.Words.Label("meetups.minutes_suffix")),
+					entries.NewIconEntry(&s.Keynote).Label(newsroom.Words.Label("meetups.keynote")).Boolean().
+						Labels(table.ValueLabel(true, newsroom.Words.Label("meetups.keynote")), table.ValueLabel(false, newsroom.Words.Label("meetups.talk"))).
+						IconOnly(),
 				}
 			}).
 			Table(
-				entries.NewTableColumn("Speaker"),
-				entries.NewTableColumn("Topic"),
-				entries.NewTableColumn("Slot").Alignment(schema.AlignmentEnd).Width("6rem"),
-				entries.NewTableColumn("Keynote").HiddenHeaderLabel().Alignment(schema.AlignmentCenter).Width("4rem"),
+				entries.NewTableColumn(newsroom.Words.Label("meetups.speaker")),
+				entries.NewTableColumn(newsroom.Words.Label("meetups.speaker_topic")),
+				entries.NewTableColumn(newsroom.Words.Label("meetups.slot")).Alignment(schema.AlignmentEnd).Width("6rem"),
+				entries.NewTableColumn(newsroom.Words.Label("meetups.keynote")).HiddenHeaderLabel().Alignment(schema.AlignmentCenter).Width("4rem"),
 			).
 			ColumnSpanFull(),
 	).Columns(2)
@@ -271,23 +290,24 @@ func meetupTable(m *models.Meetup) *table.Table {
 	return table.New(
 		// The night's first photos beside its title, as the event page leads
 		// with them.
-		medialibrary.NewMediaThumbnailsColumn("thumbnails", thumbnails()).Label("Photos").Toggleable(),
-		table.NewTextColumn(&m.Title).Sortable().Searchable(),
+		medialibrary.NewMediaThumbnailsColumn("thumbnails", thumbnails()).Label(newsroom.Words.Label("meetups.photos")).Toggleable(),
+		table.NewTextColumn(&m.Title).Label(newsroom.Words.Label("meetups.title")).Sortable().Searchable(),
 		table.NewTextColumn(&m.Kind).
+			Label(newsroom.Words.Label("meetups.kind")).
 			Badge().
 			Labels(labelsOf(models.MeetupKinds, models.MeetupKind.Label)...).
 			Colors(table.ValueColor(models.MeetupKindWorkshop, schema.ColorWarning), table.ValueColor(models.MeetupKindSocial, schema.ColorSuccess)).
 			Color(schema.ColorInfo),
-		table.NewRelationshipTextColumn(&m.Venue, "name").Label("Venue").Icon(schema.IconMapPin).Sortable().Searchable(),
+		table.NewRelationshipTextColumn(&m.Venue, "name").Label(newsroom.Words.Label("search.venue")).Icon(schema.IconMapPin).Sortable().Searchable(),
 		// An organiser checks a streamed meetup's stream from the list,
 		// beside the open page.
 		table.NewIconColumn(&m.Online).
-			Label("Where").
+			Label(newsroom.Words.Label("meetups.where")).
 			TrueIcon(schema.IconVideo).
 			FalseIcon(schema.IconMapPin).
 			TrueColor(schema.ColorInfo).
 			FalseColor(schema.ColorGray).
-			Labels(table.ValueLabel(true, "Streamed"), table.ValueLabel(false, "In the room only")).
+			Labels(table.ValueLabel(true, newsroom.Words.Label("meetups.streamed")), table.ValueLabel(false, newsroom.Words.Label("meetups.in_the_room_only"))).
 			IconOnly().
 			URLFunc(func(m *models.Meetup) string {
 				if !m.Online || m.StreamURL == nil {
@@ -298,6 +318,7 @@ func meetupTable(m *models.Meetup) *table.Table {
 			OpenURLInNewTab().
 			ToggleableHiddenByDefault(),
 		table.NewTextColumn(&m.StartsAt).
+			Label(newsroom.Words.Label("meetups.starts_at")).
 			DateTime().
 			Sortable().
 			ColorFunc(func(m *models.Meetup) schema.Color {
@@ -318,10 +339,11 @@ func meetupTable(m *models.Meetup) *table.Table {
 				}
 				return *m.CancellationReason
 			}),
-		table.NewTextColumn(&m.EndsAt).Label("Ends").Time().ToggleableHiddenByDefault(),
+		table.NewTextColumn(&m.EndsAt).Label(newsroom.Words.Label("meetups.ends")).Time().ToggleableHiddenByDefault(),
 		table.NewTextColumn(&m.Capacity).
+			Label(newsroom.Words.Label("meetups.capacity")).
 			Numeric(0).
-			Placeholder("Unlimited").
+			Placeholder(newsroom.Words.Label("meetups.unlimited")).
 			ColorFunc(seatsColor).
 			DescriptionFunc(func(_ context.Context, m *models.Meetup) string {
 				if m.Capacity == nil || m.ReservedSeats == 0 {
@@ -329,11 +351,12 @@ func meetupTable(m *models.Meetup) *table.Table {
 				}
 				return fmt.Sprintf("%d for sponsors", m.ReservedSeats)
 			}),
-		table.NewTextColumn(&m.Price).Money("VND").Placeholder("Free").ToggleableHiddenByDefault(),
-		table.NewTextColumn(&m.Languages).List().LimitList(2).ToggleableHiddenByDefault(),
+		table.NewTextColumn(&m.Price).Label(newsroom.Words.Label("meetups.price")).Money("VND").Placeholder(newsroom.Words.Label("meetups.free")).ToggleableHiddenByDefault(),
+		table.NewTextColumn(&m.Languages).Label(newsroom.Words.Label("meetups.languages")).List().LimitList(2).ToggleableHiddenByDefault(),
 		// Organizers spot the meetups that still lack a programme.
-		table.NewExistsIconColumn(&m.AgendaItems).Label("Agenda"),
+		table.NewExistsIconColumn(&m.AgendaItems).Label(newsroom.Words.Label("meetups.agenda")),
 		table.NewIconColumn(&m.Audiences).
+			Label(newsroom.Words.Label("meetups.audiences")).
 			Icons(
 				table.ValueIcon(models.AudienceBeginners, schema.IconSprout),
 				table.ValueIcon(models.AudienceExperts, schema.IconAward),
@@ -342,13 +365,13 @@ func meetupTable(m *models.Meetup) *table.Table {
 			).
 			Size(schema.IconSizeSM).
 			ToggleableHiddenByDefault(),
-		topics().Column("topic_names").Label("Topics").Toggleable(),
-		table.NewTextColumn(&m.Hashtags).Bulleted().LimitList(2).ExpandableLimitedList().ToggleableHiddenByDefault(),
-		table.NewTextColumn(&m.Keywords).Separator(",").Badge().ToggleableHiddenByDefault(),
+		topics().Column("topic_names").Label(newsroom.Words.Label("meetups.topics")).Toggleable(),
+		table.NewTextColumn(&m.Hashtags).Label(newsroom.Words.Label("meetups.hashtags")).Bulleted().LimitList(2).ExpandableLimitedList().ToggleableHiddenByDefault(),
+		table.NewTextColumn(&m.Keywords).Label(newsroom.Words.Label("meetups.keywords")).Separator(",").Badge().ToggleableHiddenByDefault(),
 	).Filters(
 		// On by default: organisers plan ahead.
 		table.NewQueryFilter("upcoming").
-			Label("Upcoming").
+			Label(newsroom.Words.Label("meetups.upcoming")).
 			Toggle().
 			Default().
 			QueryFunc(func(_ context.Context, query *model.Builder[models.Meetup], _ *models.User) *model.Builder[models.Meetup] {
@@ -357,12 +380,12 @@ func meetupTable(m *models.Meetup) *table.Table {
 		// Two nights in one city share its readers, so an organizer looks
 		// around a place before booking it.
 		table.NewFormQueryFilter("near", nearForm).
-			Label("Near a place").
+			Label(newsroom.Words.Label("meetups.near")).
 			QueryFunc(near).
 			IndicatorsFunc(func(_ context.Context, n *Near) []*table.Indicator {
 				return []*table.Indicator{table.NewIndicator(fmt.Sprintf("Within %d km of %v, %v", n.Km, n.Place.Lat, n.Place.Lng)).Removable()}
 			}),
-		topics().Filter[models.User]("topics").Label("Topics"),
+		topics().Filter[models.User]("topics").Label(newsroom.Words.Label("meetups.topics")),
 	).
 		// Organisers look up what is on in a city, which the list shows only
 		// as the venue's name, and the meetup of a talk on its agenda.
@@ -411,13 +434,13 @@ func nearForm(n *Near) *form.Form {
 			Props(MapPickerProps{Center: [2]float64{21.0285, 105.8542}, Zoom: 10}).
 			Required(),
 		form.NewTextInput(&n.Km).
-			Label("Within").
+			Label(newsroom.Words.Label("meetups.within")).
 			Required().
 			Integer().
 			MinValue(1).
 			MaxValue(1000).
 			Suffix("km").
-			HelperText("To each side of the pin, so a corner reaches a little farther."),
+			HelperText(newsroom.Words.Label("meetups.within_help")),
 	)
 }
 
@@ -443,19 +466,20 @@ func speakers(m *models.Meetup) *form.Repeater {
 	return form.NewRepeater(&m.Speakers).
 		Schema(func(s *models.Speaker) []form.Component {
 			return []form.Component{
-				form.NewTextInput(&s.Name).Required().MaxLength(100),
-				form.NewTextInput(&s.Topic).Required().MaxLength(255),
-				form.NewTextInput(&s.Minutes).Required().MinValue(5).MaxValue(120),
+				form.NewTextInput(&s.Name).Label(newsroom.Words.Label("meetups.speaker_name")).Required().MaxLength(100),
+				form.NewTextInput(&s.Topic).Label(newsroom.Words.Label("meetups.speaker_topic")).Required().MaxLength(255),
+				form.NewTextInput(&s.Minutes).Label(newsroom.Words.Label("meetups.minutes")).Required().MinValue(5).MaxValue(120),
 				form.NewTextInput(&s.GitHub).
 					Label("GitHub").
-					ValidationAttribute("GitHub account").
+					ValidationAttribute(newsroom.Words.Label("meetups.github_account")).
 					Rules(rule.AlphaDash).
 					MaxLength(39).
 					Prefix("github.com/").
 					Distinct(),
-				form.NewToggle(&s.Keynote),
+				form.NewToggle(&s.Keynote).Label(newsroom.Words.Label("meetups.keynote")),
 				form.NewTextInput(&s.Email).Email().RequiredIfAccepted(&s.Keynote),
 				form.NewFileUpload(&s.Headshot).
+					Label(newsroom.Words.Label("meetups.headshot")).
 					Avatar().
 					Disk("public").
 					Directory("speakers").
@@ -467,9 +491,9 @@ func speakers(m *models.Meetup) *form.Repeater {
 		ItemLabel(func(s *models.Speaker) *string { return &s.Name }).
 		ItemNumbers().
 		ExtraItemActions(func(s *models.Speaker) []form.Action {
-			return []form.Action{action.NewCopyClientAction("Copy email", &s.Email)}
+			return []form.Action{action.NewCopyClientAction("Copy email", &s.Email).Label(newsroom.Words.Label("meetups.copy_email")).Icon(schema.IconMail)}
 		}).
-		AddActionLabel("Add speaker").
+		AddActionLabel(newsroom.Words.Label("meetups.add_speaker")).
 		MaxItems(8).
 		Cloneable().
 		Collapsible().
@@ -482,20 +506,20 @@ func agenda(m *models.Meetup) *form.Repeater {
 	return form.NewHasManyRepeater(&m.AgendaItems).
 		Schema(func(a *models.AgendaItem) []form.Component {
 			return []form.Component{
-				form.NewTextInput(&a.Title).Required().MaxLength(255),
-				form.NewTimePicker(&a.StartsAt).Required().MinutesStep(5),
-				form.NewTextInput(&a.Minutes).MinValue(5).MaxValue(240),
+				form.NewTextInput(&a.Title).Label(newsroom.Words.Label("meetups.title")).Required().MaxLength(255),
+				form.NewTimePicker(&a.StartsAt).Label(newsroom.Words.Label("meetups.starts_at")).Required().MinutesStep(5),
+				form.NewTextInput(&a.Minutes).Label(newsroom.Words.Label("meetups.minutes")).MinValue(5).MaxValue(240),
 			}
 		}).
 		Table(
-			form.NewTableColumn("Title").MarkAsRequired(),
-			form.NewTableColumn("Starts at").MarkAsRequired().Width("10rem"),
-			form.NewTableColumn("Minutes").Width("8rem"),
+			form.NewTableColumn(newsroom.Words.Label("meetups.title")).MarkAsRequired(),
+			form.NewTableColumn(newsroom.Words.Label("meetups.starts_at")).MarkAsRequired().Width("10rem"),
+			form.NewTableColumn(newsroom.Words.Label("meetups.minutes")).Width("8rem"),
 		).
 		Compact().
-		Label("Agenda").
+		Label(newsroom.Words.Label("meetups.agenda")).
 		ItemLabel(func(a *models.AgendaItem) *string { return &a.Title }).
-		AddActionLabel("Add slot").
+		AddActionLabel(newsroom.Words.Label("meetups.add_slot")).
 		OrderColumn(func(a *models.AgendaItem) *int32 { return &a.Position }).
 		MaxItems(12).
 		Cloneable().
@@ -562,8 +586,8 @@ func nextMonth() *action.ReplicateAction {
 	}
 
 	return action.NewReplicateAction().
-		Label("Duplicate as next month's meetup").
-		ModalDescription("The copy starts a month later, without this meetup's slides, photos and agenda.").
+		Label(newsroom.Words.Label("meetups.duplicate_next_month")).
+		ModalDescription(newsroom.Words.Label("meetups.duplicate_next_month_description")).
 		ExcludedAttributes(func(m *models.Meetup) []any { return []any{&m.Slides, &m.SlideNames, &m.Photos} }).
 		MutateRecordDataFunc(func(data *form.FormData[models.Meetup], meetup *models.Meetup) {
 			copied := data.Record()

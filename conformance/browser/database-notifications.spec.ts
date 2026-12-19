@@ -3,17 +3,20 @@
 // its realtime connection, where the bell's poll finds what reaches the contributor (the broadcast's toast is
 // `realtime.spec.ts`'s). The bell's unread count, which a poll raises with no visit and never while a write is in
 // flight; the drawer, which marks as read and unread, marks all as read, removes and clears at once and keeps each
-// change across a reload, and restores the list when a change fails; Open the post, which marks its notification as
-// read as it opens; the `Publish` action's persistent toast, which stays until it is closed; and axe on the page with
-// the drawer open, in light and dark mode. The contributor's drafts carry titles unique to the run, and the contributor
-// ends with no notifications, as the seed has them.
+// change across a reload, and restores the list when a change fails; the link to the post, which marks its notification
+// as read as it opens; the `Publish` action's persistent toast, which stays until it is closed; and axe on the page
+// with the drawer open, in light and dark mode. The contributor's drafts carry titles unique to the run, and the
+// contributor ends with no notifications, as the seed has them.
 import type { Browser, Page, Request } from '@playwright/test';
 
-import { catalog } from './backend';
+import { catalog, newsroom } from './backend';
 import { audit, expect, openDashboard, signIn, test, toast } from './support';
 
 const COUNT = 'unreadDatabaseNotificationsCount';
 const vi = catalog('vi');
+// The publish's notification, which reads in the contributor's language, whoever publishes.
+const PUBLISHED = newsroom('vi')['posts.notifications.published'];
+const OPEN_THE_POST = newsroom('vi')['posts.notifications.open'];
 
 /** The contributor's Vietnamese for `key`, with `count` in it. Vietnamese has one plural form. */
 const t = (key: string, count?: number) => (vi[key] ?? vi[`${key}.other`]).replace(':count', String(count));
@@ -132,12 +135,12 @@ test('the bell and its drawer, for a contributor whose drafts an editor publishe
     let item = drawer.getByRole('listitem').first();
     // The title reads with its unread label, which only screen readers see.
     await expect(
-        item.getByText(`${t('notifications.unread_label')} Published`, { exact: true }),
+        item.getByText(`${t('notifications.unread_label')} ${PUBLISHED}`, { exact: true }),
         'the drawer shows the notification',
     ).toHaveCount(1);
     await expect(item.getByRole('time'), 'with its date').toHaveCount(1);
     await expect(item.getByText(titles[0]), 'its body').toHaveCount(1);
-    await expect(item.getByRole('link', { name: 'Open the post' }), 'and its action').toHaveCount(1);
+    await expect(item.getByRole('link', { name: OPEN_THE_POST }), 'and its action').toHaveCount(1);
     await audit(page, 'the page with the drawer open');
 
     // Mark as read shows at once and survives a reload.
@@ -228,9 +231,9 @@ test('the bell and its drawer, for a contributor whose drafts an editor publishe
     item = drawer.getByRole('listitem').first();
     await item.getByRole('button', { name: MARK_AS_UNREAD }).click();
     await expect(label, 'the notification is unread again').toHaveAttribute('aria-label', unread(1));
-    await item.getByRole('link', { name: 'Open the post' }).click();
+    await item.getByRole('link', { name: OPEN_THE_POST }).click();
     await page.waitForURL(/\/admin\/forge\/posts\/\d+\/edit$/);
-    await expect(label, 'Open the post marks the notification as read as it opens').toHaveAttribute(
+    await expect(label, 'the link to the post marks the notification as read as it opens').toHaveAttribute(
         'aria-label',
         unread(0),
     );

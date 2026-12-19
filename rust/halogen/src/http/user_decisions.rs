@@ -1,6 +1,7 @@
 // The sidebar, the page and its actions ask the same of a policy about the user alone.
 
 use std::any::TypeId;
+use std::hash::Hash;
 
 use laravel::auth::{Access, Authenticatable};
 use laravel::context::Context;
@@ -21,9 +22,8 @@ pub(crate) async fn enter(method: &Method) {
 // Everything that the answer depends on beside the database, so that another user, as an impersonated one, and another
 // tenant of the same request are asked about on their own.
 #[derive(Hash)]
-struct Asked {
-    of: TypeId,
-    ability: &'static str,
+struct Asked<K> {
+    of: K,
     panel: Option<String>,
     tenant: Option<(String, String, String)>,
     user: Option<String>,
@@ -37,18 +37,28 @@ pub(crate) async fn decided_once<U: Authenticatable>(
     user: Option<&U>,
     ask: impl Future<Output = laravel::Result<Access>> + Send,
 ) -> laravel::Result<Access> {
+    let user = user.map(|user| serde_json::to_string(&user.auth_id())).transpose()?;
+    decided_by((of, ability), user, ask).await
+}
+
+// What `ask` says of the user whom `user` names, or a guest, about `of`, once while a request only reads, such as about
+// a policy's method, which a resource and a field's `visible_for` both ask.
+pub(crate) async fn decided_by<K: Hash + Send + 'static>(
+    of: K,
+    user: Option<String>,
+    ask: impl Future<Output = laravel::Result<Access>> + Send,
+) -> laravel::Result<Access> {
     if Context::current().is_none() || !memo::is_marked(OnlyReads).await {
         return ask.await;
     }
     let asked = Asked {
         of,
-        ability,
         panel: crate::panel::current_name(),
         tenant: Identified::current().map(|tenant| {
             let key = tenant.key.to_string();
             (tenant.current.model, tenant.current.segment, key)
         }),
-        user: user.map(|user| serde_json::to_string(&user.auth_id())).transpose()?,
+        user,
     };
     memo::once_borrowed(asked, ask).await
 }

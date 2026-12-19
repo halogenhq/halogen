@@ -26,6 +26,7 @@ pub struct ImpersonateAction;
 
 impl ActionName for ImpersonateAction {
     const NAME: &'static str = "impersonate";
+    const OWNER: &'static str = "ImpersonateAction";
 }
 
 impl<R, U> Action<R> for ImpersonateAction

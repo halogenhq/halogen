@@ -118,7 +118,7 @@ pub use self::builtin::{
     Attribute, DeleteAction, DeleteBulkAction, EditAction, IntoAttribute, IntoAttributes, ReplicateAction,
     SaveSectionAction, ViewAction,
 };
-pub(crate) use self::builtin::{Replica, builtin_label_key};
+pub(crate) use self::builtin::{Replica, builtin_label_key, own_ability};
 pub(crate) use self::bulk::BulkActionsSpec;
 pub use self::bulk::{
     BulkAction, BulkActionGroup, BulkActions, BulkCheck, BulkCollectionAction, BulkOutcome, BulkReason, BulkRecord,
@@ -232,6 +232,12 @@ impl<U: Send + Sync + 'static> Footer<U> {
 pub trait ActionName {
     /// The action's name, such as `publish-selected`.
     const NAME: &'static str;
+
+    /// The type's name, such as `PublishSelected`, which names the action's own `authorize` for the
+    /// panel's [`abilities`](crate::AnyPanel::abilities) and its
+    /// [`authorize_with`](crate::Panel::authorize_with) hooks: `PublishSelected::authorize`. The
+    /// derive writes it. Empty, by default, leaves the check unnamed, so that it runs as written.
+    const OWNER: &'static str = "";
 }
 
 /// An action on the records of the resource `R`, such as publishing a post.

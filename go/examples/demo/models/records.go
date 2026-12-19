@@ -42,5 +42,7 @@ var Records = i18n.NewCatalog("records",
 	"refusals.community_books_venues", "refusals.editors_keep_settings", "refusals.editors_keep_images",
 	"refusals.attach_from_editor", "refusals.image_in_use", "refusals.portal_for_writers",
 	"refusals.publisher_admins", "refusals.editors_read_analytics", "refusals.style_guide_writers",
-	"refusals.admins_choose_role",
+	"refusals.admins_choose_role", "refusals.admins_see_access",
+	"subscribers.statuses.pending", "subscribers.statuses.subscribed", "subscribers.statuses.unsubscribed", "subscribers.statuses.bounced",
+	"issues.statuses.draft", "issues.statuses.scheduled", "issues.statuses.sent",
 ).Messages("en", resources.RecordsEn).Messages("vi", resources.RecordsVi)

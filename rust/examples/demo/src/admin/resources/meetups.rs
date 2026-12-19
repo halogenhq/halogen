@@ -117,10 +117,12 @@ impl halogen::ResourceHooks for MeetupResource {
         form.columns(2)
             .components((
                 TextInput::new(Meetup::title)
+                    .label(Newsroom::MeetupsTitle)
                     .required()
                     .max_length(255)
                     .column_span_full(),
                 ToggleButtons::new(Meetup::kind)
+                    .label(Newsroom::MeetupsKind)
                     .options(MeetupKind::options())
                     .colors(MeetupKind::colors())
                     .icons(MeetupKind::icons())
@@ -128,6 +130,7 @@ impl halogen::ResourceHooks for MeetupResource {
                     .grouped(),
                 // Masterclasses are by invitation: the form shows the level but can't choose it.
                 Select::new(Meetup::level)
+                    .label(Newsroom::MeetupsLevel)
                     .options(levels([Level::Open]))
                     .option_groups([
                         (Records::HandsOn, levels([Level::Beginner, Level::Intermediate])),
@@ -137,19 +140,22 @@ impl halogen::ResourceHooks for MeetupResource {
                 Group::new().columns(2).column_span_full().schema((
                     // Venues book their rooms by the quarter hour, and the registration closes on one too.
                     DateRangePicker::new(Meetup::starts_at, Meetup::ends_at)
-                        .label("When")
+                        .label(Newsroom::MeetupWhen)
+                        .start_label(Newsroom::MeetupsStartsAt)
+                        .end_label(Newsroom::MeetupsEndsAt)
                         .timezone(TIMEZONE)
                         .minutes_step(15)
                         .column_span_full(),
                     DateTimePicker::new(Meetup::registration_closes_at)
+                        .label(Newsroom::MeetupsRegistrationClosesAt)
                         .timezone(TIMEZONE)
                         .minutes_step(15)
                         .before_or_equal(Meetup::starts_at)
-                        .helper_text("Registration closes by the start."),
+                        .helper_text(Newsroom::MeetupsRegistrationClosesHelp),
                 )),
-                Toggle::new(Meetup::online).default(false),
+                Toggle::new(Meetup::online).label(Newsroom::MeetupOnline).default(false),
                 Select::relationship(Meetup::venue_id, Venue::name)
-                    .label("Venue")
+                    .label(Newsroom::Venue)
                     .preload()
                     .option_label_with(|venue: &Venue| format!("{} ({})", venue.name, venue.city))
                     // A moderator books a new venue from the meetup with what the night needs, or fixes
@@ -164,38 +170,47 @@ impl halogen::ResourceHooks for MeetupResource {
                     .column_span_full()
                     .schema((
                         // The organiser checks the stream answers before sharing its address.
-                        Callout::new("Online meetups are recorded")
-                            .description("Attendees agree to the recording when they join the stream.")
+                        Callout::new(Newsroom::MeetupsRecorded)
+                            .description(Newsroom::MeetupsRecordedDescription)
                             .status(Status::Info)
                             .footer_actions(FormActions::new().add::<TestStream>()),
                         TextInput::new(Meetup::stream_url)
-                            .label("Stream URL")
+                            .label(Newsroom::MeetupsStreamUrl)
                             .url()
                             .starts_with(["https://"])
-                            .validation_attribute("stream address")
+                            .validation_attribute(Newsroom::MeetupsStreamAddress)
                             .required(),
                     )),
                 // The RTMP key is written, never sent back to the browser, and masked in write events.
                 TextInput::new(Meetup::stream_key)
+                    .label(Newsroom::MeetupsStreamKey)
                     .password()
                     .revealable()
                     .max_length(255)
                     .visible_when(field(Meetup::online).is_true().and(field(Meetup::stream_url).filled()))
                     .column_span_full(),
-                TextInput::new(Meetup::capacity).min_value(1).placeholder("Unlimited"),
+                TextInput::new(Meetup::capacity)
+                    .label(Newsroom::MeetupsCapacity)
+                    .min_value(1)
+                    .placeholder(Newsroom::MeetupsUnlimited),
                 // Sponsors' seats come out of the room's capacity, which an unlimited meetup lacks.
                 TextInput::new(Meetup::reserved_seats)
+                    .label(Newsroom::MeetupsReservedSeats)
                     .min_value(0)
                     .lte(Meetup::capacity)
                     .visible_when(field(Meetup::capacity).filled()),
                 // The organiser sees at once when the sponsors' seats leave none for public registration.
-                Callout::new("Sponsors hold every seat")
-                    .description("Public registration has no seats left until the capacity grows.")
+                Callout::new(Newsroom::MeetupsSponsorsHoldAll)
+                    .description(Newsroom::MeetupsSponsorsHoldAllDescription)
                     .status(Status::Warning)
                     .visible_when(field(Meetup::reserved_seats).gte(field(Meetup::capacity)))
                     .column_span_full(),
-                Select::new(Meetup::paid).boolean().label("Paid entry").default(false),
+                Select::new(Meetup::paid)
+                    .boolean()
+                    .label(Newsroom::MeetupsPaid)
+                    .default(false),
                 TextInput::new(Meetup::price)
+                    .label(Newsroom::MeetupsPrice)
                     .money("VND")
                     .min_value(10_000)
                     .multiple_of(1_000)
@@ -206,18 +221,22 @@ impl halogen::ResourceHooks for MeetupResource {
             .components((
                 Fieldset::new("Discovery").without_border().column_span_full().schema((
                     // The editors' topics in the reader's language, which the list filters by.
-                    topics().input("topics").label("Topics"),
+                    topics().input("topics").label(Newsroom::MeetupsTopics),
                     // The announcements' hashtags: one word each, split as they're typed.
                     TagsInput::new(Meetup::hashtags)
+                        .label(Newsroom::MeetupsHashtags)
                         .suggestions(["rust", "laravel", "react", "postgres", "ai"])
                         .tag_prefix("#")
                         .split_keys([SplitKey::Space, SplitKey::Comma])
                         .color(Color::Info)
                         .max_items(6)
                         .tag_rules([Rule::alpha_dash(), Rule::max_length(30)]),
-                    TagsInput::separated(Meetup::keywords, ",").helper_text("The event page's meta keywords."),
+                    TagsInput::separated(Meetup::keywords, ",")
+                        .label(Newsroom::MeetupsKeywords)
+                        .helper_text(Newsroom::MeetupsKeywordsHelp),
                 )),
                 Select::new(Meetup::languages)
+                    .label(Newsroom::MeetupsLanguages)
                     .options(LANGUAGES)
                     .multiple()
                     .searchable()
@@ -227,6 +246,7 @@ impl halogen::ResourceHooks for MeetupResource {
                     .reorderable()
                     .default(["vi"]),
                 CheckboxList::new(Meetup::audiences)
+                    .label(Newsroom::MeetupsAudiences)
                     .enum_options()
                     .descriptions(Audience::descriptions())
                     .columns(2)
@@ -234,6 +254,7 @@ impl halogen::ResourceHooks for MeetupResource {
                 // The website shows the blurb, so its images keep their public URLs, and it links the chapter's
                 // calendar feed for subscribers' calendar apps.
                 RichEditor::new(Meetup::description)
+                    .label(Newsroom::MeetupsDescription)
                     .toolbar_buttons(&[
                         &[RichEditorTool::Bold, RichEditorTool::Italic, RichEditorTool::Link],
                         &[RichEditorTool::BulletList],
@@ -246,18 +267,19 @@ impl halogen::ResourceHooks for MeetupResource {
                     .column_span_full(),
                 // The event page offers each deck under the name its speaker gave it.
                 FileUpload::new(Meetup::slides)
+                    .label(Newsroom::MeetupsSlides)
                     .disk("public")
                     .directory("slides")
                     .accepted_file_types(["application/pdf"])
                     .max_size(20_480)
                     .store_file_names_in(Meetup::slide_names)
                     .downloadable()
-                    .helper_text("The speakers' decks, after the meetup.")
+                    .helper_text(Newsroom::MeetupsSlidesHelp)
                     .column_span_full(),
                 Hidden::new(Meetup::slide_names),
                 // The night's photos, which the event page shows after the meetup, in the organiser's order.
                 MediaUpload::related("photos", meetup_photos())
-                    .label("Photos")
+                    .label(Newsroom::MeetupsPhotos)
                     .column_span_full(),
                 // Guest speakers have no account; a keynote speaker leaves an email. No two speakers
                 // share a GitHub account, and the event page shows each one's headshot. The organisers
@@ -266,21 +288,32 @@ impl halogen::ResourceHooks for MeetupResource {
                 Repeater::new(Meetup::speakers)
                     .schema(|speaker: Form<Speaker>| {
                         speaker.columns(2).components((
-                            TextInput::new(Speaker::name).required().max_length(100),
-                            TextInput::new(Speaker::topic).required().max_length(255),
-                            TextInput::new(Speaker::minutes).required().min_value(5).max_value(120),
+                            TextInput::new(Speaker::name)
+                                .label(Newsroom::MeetupsSpeakerName)
+                                .required()
+                                .max_length(100),
+                            TextInput::new(Speaker::topic)
+                                .label(Newsroom::MeetupsSpeakerTopic)
+                                .required()
+                                .max_length(255),
+                            TextInput::new(Speaker::minutes)
+                                .label(Newsroom::MeetupsMinutes)
+                                .required()
+                                .min_value(5)
+                                .max_value(120),
                             TextInput::new(Speaker::github)
                                 .label("GitHub")
-                                .validation_attribute("GitHub account")
+                                .validation_attribute(Newsroom::MeetupsGithubAccount)
                                 .alpha_dash()
                                 .max_length(39)
                                 .prefix("github.com/")
                                 .distinct(),
-                            Toggle::new(Speaker::keynote),
+                            Toggle::new(Speaker::keynote).label(Newsroom::MeetupsKeynote),
                             TextInput::new(Speaker::email)
                                 .email()
                                 .required_if_accepted(Speaker::keynote),
                             FileUpload::new(Speaker::headshot)
+                                .label(Newsroom::MeetupsHeadshot)
                                 .avatar()
                                 .disk("public")
                                 .directory("speakers")
@@ -290,8 +323,10 @@ impl halogen::ResourceHooks for MeetupResource {
                     })
                     .item_label(Speaker::name)
                     .item_numbers()
-                    .extra_item_actions([ClientAction::copy("Copy email", Speaker::email)])
-                    .add_action_label("Add speaker")
+                    .extra_item_actions([ClientAction::copy("Copy email", Speaker::email)
+                        .label(Newsroom::MeetupsCopyEmail)
+                        .icon(Icon::Mail)])
+                    .add_action_label(Newsroom::MeetupsAddSpeaker)
                     .max_items(8)
                     .cloneable()
                     .collapsible()
@@ -301,20 +336,31 @@ impl halogen::ResourceHooks for MeetupResource {
                 Repeater::has_many(Meetup::agenda_items)
                     .schema(|slot: Form<AgendaItem>| {
                         slot.components((
-                            TextInput::new(AgendaItem::title).required().max_length(255),
-                            TimePicker::new(AgendaItem::starts_at).required().minutes_step(5),
-                            TextInput::new(AgendaItem::minutes).min_value(5).max_value(240),
+                            TextInput::new(AgendaItem::title)
+                                .label(Newsroom::MeetupsTitle)
+                                .required()
+                                .max_length(255),
+                            TimePicker::new(AgendaItem::starts_at)
+                                .label(Newsroom::MeetupsStartsAt)
+                                .required()
+                                .minutes_step(5),
+                            TextInput::new(AgendaItem::minutes)
+                                .label(Newsroom::MeetupsMinutes)
+                                .min_value(5)
+                                .max_value(240),
                         ))
                     })
                     .table([
-                        form::TableColumn::new("Title").mark_as_required(),
-                        form::TableColumn::new("Starts at").mark_as_required().width("10rem"),
-                        form::TableColumn::new("Minutes").width("8rem"),
+                        form::TableColumn::new(Newsroom::MeetupsTitle).mark_as_required(),
+                        form::TableColumn::new(Newsroom::MeetupsStartsAt)
+                            .mark_as_required()
+                            .width("10rem"),
+                        form::TableColumn::new(Newsroom::MeetupsMinutes).width("8rem"),
                     ])
                     .compact()
-                    .label("Agenda")
+                    .label(Newsroom::MeetupsAgenda)
                     .item_label(AgendaItem::title)
-                    .add_action_label("Add slot")
+                    .add_action_label(Newsroom::MeetupsAddSlot)
                     .order_column(AgendaItem::position)
                     .max_items(12)
                     .cloneable()
@@ -332,52 +378,75 @@ impl halogen::ResourceHooks for MeetupResource {
                 .weight(FontWeight::SemiBold)
                 .column_span_full(),
             TextEntry::new(Meetup::kind)
+                .label(Newsroom::MeetupsKind)
                 .badge()
                 .labels(MeetupKind::options())
                 .colors(MeetupKind::colors()),
-            TextEntry::new(Meetup::level).labels(Level::options()),
+            TextEntry::new(Meetup::level)
+                .label(Newsroom::MeetupsLevel)
+                .labels(Level::options()),
             TextEntry::new(Meetup::starts_at)
-                .label("Starts")
+                .label(Newsroom::MeetupsStarts)
                 .date_time()
                 .date_style(DateStyle::Long)
                 .timezone(TIMEZONE),
             TextEntry::new(Meetup::ends_at)
-                .label("Ends")
+                .label(Newsroom::MeetupsEnds)
                 .time()
                 .timezone(TIMEZONE)
-                .placeholder("Open end"),
+                .placeholder(Newsroom::MeetupsOpenEnd),
             TextEntry::relationship(Meetup::venue, Venue::name)
-                .label("Venue")
+                .label(Newsroom::Venue)
                 .icon(Icon::MapPin)
-                .placeholder("Online only"),
+                .placeholder(Newsroom::MeetupsOnlineOnly),
             IconEntry::new(Meetup::online)
+                .label(Newsroom::MeetupOnline)
                 .boolean()
-                .labels([(true, "Streamed"), (false, "In the room only")]),
-            topics().entry("topic_names").label("Topics").placeholder("No topics"),
-            TextEntry::new(Meetup::hashtags).badge().placeholder("No hashtags"),
+                .labels([
+                    (true, Newsroom::MeetupsStreamed),
+                    (false, Newsroom::MeetupsInTheRoomOnly),
+                ]),
+            topics()
+                .entry("topic_names")
+                .label(Newsroom::MeetupsTopics)
+                .placeholder(Newsroom::MeetupsNoTopics),
+            TextEntry::new(Meetup::hashtags)
+                .label(Newsroom::MeetupsHashtags)
+                .badge()
+                .placeholder(Newsroom::MeetupsNoHashtags),
             TextEntry::new(Meetup::keywords)
+                .label(Newsroom::MeetupsKeywords)
                 .separator(",")
                 .badge()
                 .color(Color::Gray)
-                .placeholder("No keywords"),
-            MediaThumbnails::entry("photos").label("Photos").column_span_full(),
+                .placeholder(Newsroom::MeetupsNoKeywords),
+            MediaThumbnails::entry("photos")
+                .label(Newsroom::MeetupsPhotos)
+                .column_span_full(),
             RepeatableEntry::new(Meetup::speakers)
-                .label("Speakers")
-                .placeholder("No guest speakers")
+                .label(Newsroom::MeetupsSpeakers)
+                .placeholder(Newsroom::MeetupsNoSpeakers)
                 .schema((
-                    TextEntry::new(Speaker::name).weight(FontWeight::Medium),
-                    TextEntry::new(Speaker::topic),
-                    TextEntry::new(Speaker::minutes).suffix(" min"),
+                    TextEntry::new(Speaker::name)
+                        .label(Newsroom::MeetupsSpeakerName)
+                        .weight(FontWeight::Medium),
+                    TextEntry::new(Speaker::topic).label(Newsroom::MeetupsSpeakerTopic),
+                    TextEntry::new(Speaker::minutes)
+                        .label(Newsroom::MeetupsMinutes)
+                        .suffix(Newsroom::MeetupsMinutesSuffix),
                     IconEntry::new(Speaker::keynote)
+                        .label(Newsroom::MeetupsKeynote)
                         .boolean()
-                        .labels([(true, "Keynote"), (false, "Talk")])
+                        .labels([(true, Newsroom::MeetupsKeynote), (false, Newsroom::MeetupsTalk)])
                         .icon_only(),
                 ))
                 .table([
-                    TableColumn::new("Speaker"),
-                    TableColumn::new("Topic"),
-                    TableColumn::new("Slot").alignment(Alignment::End).width("6rem"),
-                    TableColumn::new("Keynote")
+                    TableColumn::new(Newsroom::MeetupsSpeaker),
+                    TableColumn::new(Newsroom::MeetupsSpeakerTopic),
+                    TableColumn::new(Newsroom::MeetupsSlot)
+                        .alignment(Alignment::End)
+                        .width("6rem"),
+                    TableColumn::new(Newsroom::MeetupsKeynote)
                         .hidden_header_label()
                         .alignment(Alignment::Center)
                         .width("4rem"),
@@ -396,10 +465,14 @@ impl halogen::ResourceHooks for MeetupResource {
             .columns((
                 // The night's first photos beside its title, as the event page leads with them.
                 MediaThumbnails::column("thumbnails", thumbnails())
-                    .label("Photos")
+                    .label(Newsroom::MeetupsPhotos)
                     .toggleable(),
-                TextColumn::new(Meetup::title).sortable().searchable(),
+                TextColumn::new(Meetup::title)
+                    .label(Newsroom::MeetupsTitle)
+                    .sortable()
+                    .searchable(),
                 TextColumn::new(Meetup::kind)
+                    .label(Newsroom::MeetupsKind)
                     .badge()
                     .labels(MeetupKind::options())
                     .colors([
@@ -408,35 +481,40 @@ impl halogen::ResourceHooks for MeetupResource {
                     ])
                     .color(Color::Info),
                 TextColumn::relationship(Meetup::venue, Venue::name)
-                    .label("Venue")
+                    .label(Newsroom::Venue)
                     .icon(Icon::MapPin)
                     .sortable()
                     .searchable(),
                 // An organiser checks a streamed meetup's stream from the list, beside the open page.
                 IconColumn::new(Meetup::online)
-                    .label("Where")
+                    .label(Newsroom::MeetupWhere)
                     .true_icon(Icon::Video)
                     .false_icon(Icon::MapPin)
                     .true_color(Color::Info)
                     .false_color(Color::Gray)
-                    .labels([(true, "Streamed"), (false, "In the room only")])
+                    .labels([
+                        (true, Newsroom::MeetupsStreamed),
+                        (false, Newsroom::MeetupsInTheRoomOnly),
+                    ])
                     .icon_only()
                     .url_with(|meetup: &Meetup| meetup.stream_url.clone().filter(|_| meetup.online))
                     .open_url_in_new_tab()
                     .toggleable_hidden_by_default(),
                 TextColumn::new(Meetup::starts_at)
+                    .label(Newsroom::MeetupsStartsAt)
                     .date_time()
                     .sortable()
                     .color_with(|meetup: &Meetup| meetup.cancelled_at.map(|_| Color::Danger))
                     .icon_with(|meetup: &Meetup| meetup.cancelled_at.map(|_| Icon::CalendarX))
                     .tooltip_with(|meetup: &Meetup| meetup.cancellation_reason.clone()),
                 TextColumn::new(Meetup::ends_at)
-                    .label("Ends")
+                    .label(Newsroom::MeetupsEnds)
                     .time()
                     .toggleable_hidden_by_default(),
                 TextColumn::new(Meetup::capacity)
+                    .label(Newsroom::MeetupsCapacity)
                     .numeric(0)
-                    .placeholder("Unlimited")
+                    .placeholder(Newsroom::MeetupsUnlimited)
                     .color_with(|meetup: &Meetup| {
                         let capacity = meetup.capacity?;
                         match meetup.reserved_seats {
@@ -450,17 +528,20 @@ impl halogen::ResourceHooks for MeetupResource {
                             .then(|| format!("{} for sponsors", meetup.reserved_seats))
                     }),
                 TextColumn::new(Meetup::price)
+                    .label(Newsroom::MeetupsPrice)
                     .money("VND")
-                    .placeholder("Free")
+                    .placeholder(Newsroom::MeetupsFree)
                     .toggleable_hidden_by_default(),
                 TextColumn::new(Meetup::languages)
+                    .label(Newsroom::MeetupsLanguages)
                     .list()
                     .limit_list(2)
                     .toggleable_hidden_by_default(),
-                IconColumn::exists(Meetup::agenda_items).label("Agenda"),
+                IconColumn::exists(Meetup::agenda_items).label(Newsroom::MeetupsAgenda),
             ))
             .columns((
                 IconColumn::list(Meetup::audiences)
+                    .label(Newsroom::MeetupsAudiences)
                     .icons([
                         (Audience::Beginners, Icon::Sprout),
                         (Audience::Experts, Icon::Award),
@@ -469,13 +550,18 @@ impl halogen::ResourceHooks for MeetupResource {
                     ])
                     .size(IconSize::Small)
                     .toggleable_hidden_by_default(),
-                topics().column("topic_names").label("Topics").toggleable(),
+                topics()
+                    .column("topic_names")
+                    .label(Newsroom::MeetupsTopics)
+                    .toggleable(),
                 TextColumn::new(Meetup::hashtags)
+                    .label(Newsroom::MeetupsHashtags)
                     .bulleted()
                     .limit_list(2)
                     .expandable_limited_list()
                     .toggleable_hidden_by_default(),
                 TextColumn::new(Meetup::keywords)
+                    .label(Newsroom::MeetupsKeywords)
                     .separator(",")
                     .badge()
                     .toggleable_hidden_by_default(),
@@ -483,7 +569,7 @@ impl halogen::ResourceHooks for MeetupResource {
             .filters((
                 // On by default: organisers plan ahead.
                 QueryFilter::new("upcoming")
-                    .label("Upcoming")
+                    .label(Newsroom::MeetupsUpcoming)
                     .toggle()
                     .default()
                     .query_with(|query: Builder<Meetup>, _user: &User| {
@@ -491,7 +577,7 @@ impl halogen::ResourceHooks for MeetupResource {
                     }),
                 // Two nights in one city share its readers, so an organizer looks around a place before booking it.
                 QueryFilter::new("near")
-                    .label("Near a place")
+                    .label(Newsroom::MeetupsNear)
                     .schema(|form: Form<Near>| {
                         form.components((
                             MapPicker::new(
@@ -503,13 +589,13 @@ impl halogen::ResourceHooks for MeetupResource {
                             )
                             .required(),
                             TextInput::new(Near::km)
-                                .label("Within")
+                                .label(Newsroom::MeetupsWithin)
                                 .required()
                                 .integer()
                                 .min_value(1)
                                 .max_value(1000)
                                 .suffix("km")
-                                .helper_text("To each side of the pin, so a corner reaches a little farther."),
+                                .helper_text(Newsroom::MeetupsWithinHelp),
                         ))
                     })
                     .query_with(near)
@@ -517,7 +603,7 @@ impl halogen::ResourceHooks for MeetupResource {
                         let Location { lat, lng } = near.place;
                         vec![Indicator::new(format!("Within {} km of {lat}, {lng}", near.km)).removable()]
                     }),
-                topics().filter::<User>("topics").label("Topics"),
+                topics().filter::<User>("topics").label(Newsroom::MeetupsTopics),
             ))
             // Organisers look up what is on in a city, which the list shows only as the venue's name, and the
             // meetup of a talk on its agenda.
@@ -541,10 +627,8 @@ impl halogen::ResourceHooks for MeetupResource {
                 .add::<EditAction>()
                 .add_with::<ReplicateAction>(|definition| {
                     definition
-                        .label("Duplicate as next month's meetup")
-                        .modal_description(
-                            "The copy starts a month later, without this meetup's slides, photos and agenda.",
-                        )
+                        .label(Newsroom::MeetupsDuplicateNextMonth)
+                        .modal_description(Newsroom::MeetupsDuplicateNextMonthDescription)
                         .excluded_attributes((Meetup::slides, Meetup::slide_names, Attribute::related_value("photos")))
                         .mutate_record_data_with(|data, meetup: &Meetup| {
                             let next_month = |at: Timestamp| at.plus(1.month());

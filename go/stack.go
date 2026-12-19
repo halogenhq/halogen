@@ -27,6 +27,7 @@ import (
 	"halogenhq.dev/halogen/internal/compression"
 	"halogenhq.dev/halogen/internal/panelsession"
 	"halogenhq.dev/halogen/internal/tenant"
+	"halogenhq.dev/halogen/internal/users"
 	"halogenhq.dev/halogen/internal/validate"
 	"halogenhq.dev/halogen/schema"
 )
@@ -79,7 +80,8 @@ func (p *panel) sessionStack() (session web.Stack, csrf web.Middleware) {
 	return session, csrf
 }
 
-type panelKey struct{}
+// The builders' abilities find the panel's grants under it.
+type panelKey = users.PanelKey
 
 // The hidden value of the ID of the panel whose request dispatched a job.
 const dispatchedPanel = "halogen.panel"

@@ -39,7 +39,7 @@ func TestTheSubscribersListShowsTheAudiencesGrowthAndItsStatuses(t *testing.T) {
 		t.Errorf("the growth is a %s of %d months", growth.Type, len(growth.Labels))
 	}
 	statuses := halogentest.ChartData[widgets.SubscribersByStatus](t, list)
-	if statuses.Type != schema.ChartTypePie || !slices.Equal(statuses.Labels, []string{"Pending", "Subscribed", "Unsubscribed", "Bounced"}) {
+	if statuses.Type != schema.ChartTypePie || !slices.Equal(statuses.Labels, []string{"Chờ xác nhận", "Đã đăng ký", "Đã hủy đăng ký", "Bị trả về"}) {
 		t.Errorf("the statuses are a %s of %v", statuses.Type, statuses.Labels)
 	}
 	for i, status := range []models.SubscriberStatus{models.SubscriberStatusPending, models.SubscriberStatusSubscribed, models.SubscriberStatusUnsubscribed, models.SubscriberStatusBounced} {

@@ -31,6 +31,7 @@ func Categories() *Resource[models.Category] {
 		Simple().
 		RecordTitleAttribute(func(c *models.Category) *string { return &c.Name }).
 		Policy(Policy[models.Category]{
+			Owner:   "CategoryPolicy",
 			ViewAny: policies.ViewAnyCategories,
 			Create:  policies.CreateCategory,
 			View:    policies.ViewCategory,

@@ -102,7 +102,8 @@ test("the host's page, field, column, entry and theme", { tag: '@react' }, async
 
     // The demo's theme compiles Halogen's stylesheet with the utilities of its components, which Halogen's own doesn't
     // have, and replaces it, so that every utility comes from one compile, in Tailwind's order. The magazine's house
-    // style follows it, then the Redirects plugin's stylesheet.
+    // style follows it, then the stylesheet of the one plugin that these pages show, Redirects, whose notice is in the
+    // admin's sidebar. Tags and Media library show on neither page, so their stylesheets stay out.
     const stylesheets = await page.evaluate(() =>
         [...document.styleSheets].flatMap((sheet) => (sheet.href ? [new URL(sheet.href).pathname] : [])),
     );

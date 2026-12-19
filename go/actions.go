@@ -125,6 +125,12 @@ func (r *resource) bootActions(probe *bind.Probe, form bind.Form) []error {
 				problems = append(problems, fmt.Errorf("its %s action %d: %w", what[place], i+1, err))
 				continue
 			}
+			// An action that a package other than action binds, as accounts.ImpersonateAction, asks the grants too.
+			for _, action := range bind.Actions([]bind.ActionItem{bound}) {
+				if action.Check == nil && action.Type != nil && action.Authorize != nil {
+					action.AsksGrants(action.Kind != bind.ActionPage, r.users.Current)
+				}
+			}
 			r.actions.bound[place] = append(r.actions.bound[place], bound)
 		}
 		seen := map[string]bool{}

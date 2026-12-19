@@ -11,17 +11,17 @@ prerequisites:
   - concepts/schema-and-renderers
 ---
 
-Run `halogen:doctor` after the migrations to decide whether a release can take traffic. It reads each resource's table on the release's database, the panel settings that are unsafe outside development, and the tables and the disk that the panel's features need. It also lists each panel's plugins, themes and icon sets. The application starts first, so the [declaration checks](../concepts/type-safety.md) pass before the doctor reads anything.
+Run `halogen:doctor` after the migrations, to decide whether a release can take traffic. It reads each resource's table on the release's database, the panel's settings that are unsafe outside development, and the tables and the disk that the panel's features need, and it lists each panel's plugins, themes and icon sets. The application starts before it runs, so the [declaration checks](../concepts/type-safety.md) have passed by the time it reads anything.
 
 ## Run the doctor
 
-Run the command with the release's configuration. It inspects each resource of the application's panels on the application's database.
+Run the command with the release's configuration. It inspects each resource of the application's panels on the application's database:
 
 ```shell
 laravel halogen:doctor
 ```
 
-The report has a section for each panel, headed **Panel**, or ``Panel `admin` `` when the application has several. A section lists the panel's findings, its plugins, themes and icon sets, then each resource's abilities with the policy function that decides each one, and the resource's findings. A count of the problems closes the report. Shop's report on a production environment, its seed migrated on SQLite, opens with:
+The report has a section for each panel, headed **Panel**, or ``Panel `admin` `` when the application has several. A section gives the panel's findings and its plugins, themes and icon sets. Then, for each resource, it gives a table of the abilities with the policy method that decides each one, named as [the panel lists it](../resources/authorization.md#list-the-abilities-that-the-panel-checks), followed by the resource's findings. A count of the problems closes the report. Shop's report on a production environment, with its seed migrated on SQLite, opens with:
 
 ```text
 Panel
@@ -35,51 +35,51 @@ Plugins
 └─────────────────────────────────────┴─────────┴────────┴────────────────────────────────────────────────┴──────────┘
 
 Resource `orders`
-┌──────────┬────────────────────────┐
-│ Ability  ┆ Policy function        │
-╞══════════╪════════════════════════╡
-│ view_any ┆ policies.ViewAnyOrders │
-│ create   ┆ policies.CreateOrder   │
-│ view     ┆ policies.UpdateOrder   │
-│ update   ┆ policies.UpdateOrder   │
-│ delete   ┆ policies.DeleteOrder   │
-└──────────┴────────────────────────┘
+┌──────────┬───────────────────────┐
+│ Ability  ┆ Policy method         │
+╞══════════╪═══════════════════════╡
+│ view_any ┆ OrderPolicy::view_any │
+│ create   ┆ OrderPolicy::create   │
+│ view     ┆ OrderPolicy::update   │
+│ update   ┆ OrderPolicy::update   │
+│ delete   ┆ OrderPolicy::delete   │
+└──────────┴───────────────────────┘
 No problems found.
 ```
 
-Read the abilities even when a resource has no finding. A policy without a `View` lets `Update` decide who views a record, as the orders' `view` row shows. A resource with soft deletes, an export, an import or a reorderable list adds the `restore`, `force_delete`, `export`, `import` or `reorder` row.
+Read the abilities of a resource that has no finding too. The orders' policy sets no `View`, so `Update` decides who views an order, and the `view` row names `OrderPolicy::update`. A resource with soft deletes, an export, an import or a reorderable list adds the `restore`, `force_delete`, `export`, `import` or `reorder` row.
 
 ## List the panel's plugins, themes and icon sets [#list-the-panels-plugins]
 
-The **Plugins** table has a row for each plugin of the panel, in the order the panel added them. A plugin's issue template asks for this row first.
+The **Plugins** table has a row for each of the panel's plugins, in the order that the panel added them. A plugin's issue template asks for this row first.
 
 | Column | Holds |
 |---|---|
 | Plugin | The plugin's ID and its type, such as `stock-alerts (*plugins.StockAlerts)` |
-| Version | The version of the plugin's module that the binary was built with, from Go's build information, `(devel)` for the application's own module or one that a replace directive points at a directory, or `-` when the binary records none |
+| Version | The version of the plugin's module that the binary was built with, from Go's build information: `(devel)` for the application's own module or one that a replace directive points at a directory, and `-` when the binary records none |
 | Schema | The schema version that the plugin's bundle was built for |
-| Asset modules | Each module that the plugin adds, as its namespace and file or its URL, with the renderer it's written for, or `custom elements` for a module that every renderer hosts |
+| Asset modules | Each module that the plugin adds, as its namespace and file or its URL, with the renderer it's written for, or `custom elements` for one that every renderer hosts |
 | Settings | `checked` for a plugin whose `CheckSettings` checks its value at boot, and `none` for one without |
 
 A plugin sets nothing for its version. [Module version](../plugins/reference.md#version) describes how the doctor finds it, and the schema version beside it.
 
-A panel with theme presets has a **Themes** table too, in the order it layers them. **Theme** is the theme's ID, such as `soft-theme`, and **Theme contract** is the version of the [theme contract](../../shared/themes.md#the-theme-contract) that it targets. A panel with [icon sets](../panels/icons.md#icon-sets) has an **Icon sets** table, with each set's ID, such as `phosphor-icons`.
+A panel with theme presets also has a **Themes** table, in the order that it layers them. **Theme** is the theme's ID, such as `soft-theme`, and **Theme contract** the version of the [theme contract](../../shared/themes.md#the-theme-contract) that it targets. A panel with [icon sets](../panels/icons.md#icon-sets) has an **Icon sets** table, with each set's ID, such as `phosphor-icons`.
 
 ## Check the plugins for advisories
 
-The [plugin directory](https://github.com/halogenhq/plugins) publishes the security advisories of Halogen's plugins. `--advisories` compares them with the version of each plugin's module that the binary was built with.
+The [plugin directory](https://github.com/halogenhq/plugins) publishes the security advisories of Halogen's plugins. `--advisories` compares them with the version of each plugin's module that the binary was built with:
 
 ```shell
 laravel halogen:doctor --advisories
 ```
 
-The doctor fetches the directory's `advisories.toml` from GitHub, and only with this flag. Each advisory that names an installed version prints a warning under the **Plugins** table, with its severity, the first version that fixes it and a link to its details:
+The doctor fetches the directory's `advisories.toml` from GitHub, and only with this flag. Under the **Plugins** table, each advisory that names an installed version prints a warning with its severity, the first version that fixes it and a link to its details:
 
 ```text
 The `redirects` plugin v0.2.0 has a high severity advisory, HALOGEN-2026-0001: An old link redirects to another origin. Update it to v0.3.4: https://github.com/halogenhq/plugins/issues/1
 ```
 
-An advisory with no fixed version says `No version fixes it yet`. When none names a plugin's version, the report says `No advisories name the plugins' versions.` An advisory limited to the Rust edition's crates never matches a module.
+An advisory without a fixed version says `No version fixes it yet`. When no advisory names a plugin's version, the report says `No advisories name the plugins' versions.` An advisory limited to the Rust edition's crates never matches a module.
 
 Each advisory counts as a finding, so `--strict` stops a deploy on it. When the doctor can't fetch or read the file, the command fails with or without `--strict`, so an unchecked release never reads as a clean one.
 
@@ -87,7 +87,7 @@ A plugin whose version is `(devel)` or `-` matches no advisory. The directory co
 
 ## Read the report as JSON
 
-`--json` prints the same report as one JSON document on the standard output, for a deploy script or an issue.
+`--json` prints the same report as one JSON document on the standard output, for a deploy script or an issue:
 
 ```shell
 laravel halogen:doctor --json
@@ -100,9 +100,9 @@ The document holds `panels`, an array with an object for each panel, and `proble
 | `id` | The panel's ID |
 | `findings` | The panel's own findings, as the sentences below |
 | `plugins` | An object for each plugin: `id`, `name`, `version` (`null` when the binary records none), `schema`, `assetModules` (each with `module`, and `renderer`, `null` for custom elements) and `settings` (`checked` or `none`) |
-| `themes` | An object for each theme preset: `id` and `contract`, the version of the theme contract it targets |
+| `themes` | An object for each theme preset: `id`, and `contract`, the version of the theme contract that it targets |
 | `iconSets` | An object for each icon set, with its `id` |
-| `resources` | An object for each resource: `slug`, `policy` (each with `ability` and `method`, the policy function) and `findings` |
+| `resources` | An object for each resource: `slug`, `policy` (each with `ability`, and `method`, the name of the policy method that decides it) and `findings` |
 
 With `--advisories`, each plugin also holds `advisories`, an array that is empty when none names its version. An advisory holds its `id`, `severity` (`low`, `medium`, `high` or `critical`), `summary`, `url` and `fixed`, which is `null` while no version has the fix.
 
@@ -110,11 +110,11 @@ With `--advisories`, each plugin also holds `advisories`, an array that is empty
 
 ## Fix what the doctor reports
 
-Each finding names the table and the column, so you know which migration to write.
+Each finding names its table and its column, which tells you what migration to write.
 
 ### A relation's key with no index
 
-Index the column of each `belongs_to` relationship and each foreign key, at the start of an index. Relation managers, filters, counts and cascades look them up.
+Index the column of each `belongs_to` relationship and each foreign key, at the start of an index. Relation managers, filters, counts and cascades look them up:
 
 ```text
 `orders.user_id` is a relation's key with no index, which its relation managers, filters, counts and cascades look up.
@@ -126,17 +126,17 @@ A `morph_to` relationship is looked up by its type and its key together, so its 
 
 ### A sort with no index
 
-Index each sortable column of the list and the column of its default sort.
+Index each sortable column of the list, and the column of its default sort:
 
 ```text
 `categories.position` sorts the list with no index, so each sort reads the whole table.
 ```
 
-A tenant-owned resource's list always filters by its tenant's column, and a nested resource's by its parent's key. Its index starts with that column, then the sort's column, in that order, and the finding names it: ``sorts the list with no index on it after `team_id` ``.
+A tenant-owned resource's list always filters by its tenant's column, and a nested resource's by its parent's key. Its index starts with that column and then the sort's, in that order, and the finding names it: ``sorts the list with no index on it after `team_id` ``.
 
 ### A large list with no index in its default order
 
-An index on the first column of the [default order](../tables/sort.md#index-the-default-order) still leaves the rows that tie on it to sort. From 100,000 rows, the doctor compares the whole order with each index, behind the tenant's or the parent's column, the columns that the default tab and filters compare with a value, and the trash's column.
+An index on the first column of the [default order](../tables/sort.md#index-the-default-order) still leaves the rows that tie on it to sort. From 100,000 rows, the doctor compares the whole order with each index, behind the tenant's or the parent's column, the columns that the default tab and the filters compare with a value, and the trash's column:
 
 ```text
 `customers` holds 250000 rows with no index in the list's default order, so each page sorts the rows it matches: index `(country, name, id)`.
@@ -146,39 +146,39 @@ Create the index that it names, in those directions. The doctor skips an order t
 
 ### A uniqueness rule without a unique index [#a-unique-field-without-a-unique-index]
 
-Back each `Unique` field with a unique index on its column alone. Validation can't serialize two saves at once, so both can pass the check.
+Back each `Unique` field with a unique index on its column alone. Validation can't serialize two saves at once, so both can pass its check:
 
 ```text
 `products.name` is unique with no unique index on it alone, so two saves at once can both pass the check.
 ```
 
-On a tenant-owned resource, a unique index on the tenant's column and the field's, in either order, also counts, since the tenant's check adds its column, and the finding names that pair too. The doctor skips `UniqueWhere` and `UniqueIn`, whose conditions you review yourself.
+On a tenant-owned resource, a unique index on the tenant's column and the field's, in either order, counts too, since the tenant's check adds its column, and the finding names that pair as well. The doctor skips `UniqueWhere` and `UniqueIn`, whose conditions you review yourself.
 
 ### A nullability mismatch
 
-A column that the form writes must agree with the model's field in both directions. A `NOT NULL` column without a default under a pointer field fails a save that leaves the value out:
+A column that the form writes and the model's field must agree both ways. A `NOT NULL` column without a default under a pointer field fails a save that leaves the value out:
 
 ```text
 `products.name` is `NOT NULL` with no default, but the model's field is a pointer, so a save without a value fails.
 ```
 
-A column that allows `NULL` under a field that is neither a pointer nor an `sql.Scanner` fails to load a record that has none:
+A column that allows `NULL` under a field that is neither a pointer nor an `sql.Scanner` fails to load a record that holds none:
 
 ```text
 `products.description` allows `NULL`, but the model's field isn't a pointer, so a record with none fails to load.
 ```
 
-Change the migration or the field, whichever is wrong.
+Change the migration or the field, whichever one is wrong.
 
 ### A missing table or column
 
-Run the migrations, and check the model's table name.
+Run the migrations, and check the model's table name:
 
 ```text
 The table `coupons` doesn't exist: run its migration.
 ```
 
-When the table exists, compare the model's `db` names with the migration's columns.
+When the table exists, compare the model's `db` names with the migration's columns:
 
 ```text
 `products.weight` is missing, which the model reads.
@@ -186,7 +186,7 @@ When the table exists, compare the model's `db` names with the migration's colum
 
 ### A large table searched or counted on every page
 
-From 100,000 rows, the doctor flags each searchable column and a list that counts its rows. Check the query's plan, the search's index and the list's [pagination mode](performance.md#count-large-lists-with-a-limit). These findings are prompts: the doctor doesn't read search indexes, and doesn't account for every search mode or count limit.
+From 100,000 rows, the doctor reports each searchable column, and a list that counts its rows. Check the query's plan, the search's index and the list's [pagination mode](performance.md#count-large-lists-with-a-limit). These findings are prompts: the doctor doesn't read search indexes, and doesn't account for every search mode or count limit.
 
 ```text
 `tags.name` is searched in 100000 rows, each of which a search reads: give it a trigram or full-text index.
@@ -198,7 +198,7 @@ From 100,000 rows, the doctor flags each searchable column and a list that count
 
 ### Whole records sent to the pages
 
-Keep the projection. A field that the schema hides still travels in a whole record.
+Keep the projection. A field that the schema hides still travels inside a whole record:
 
 ```text
 WithoutProjection sends the pages whole records, every column a user may not see included.
@@ -206,13 +206,13 @@ WithoutProjection sends the pages whole records, every column a user may not see
 
 ### The imports' tables
 
-An import records each row that it writes in the `imported_rows` table, on the default connection. When the panel has an import, the doctor looks for the table there, and names the panel's first import, a resource's or a relation manager's.
+An import records each row that it writes in the `imported_rows` table, on the default connection. When the panel has an import, the doctor looks for that table there, and names the panel's first import, a resource's or a relation manager's:
 
 ```text
 The database has no imported_rows table, which the `customers` import records its written rows in: run `halogen:install --imports` and migrate.
 ```
 
-When the workflow store is the database, as `WORKFLOW_STORE=database` chooses, or no store outside the tests, the doctor also looks for the workflow tables, on the connection that `DB_WORKFLOW_CONNECTION` names or the default one. A name that isn't one of the application's connections is a finding of its own.
+When the workflow store is the database, as `WORKFLOW_STORE=database` chooses, or no store is set outside the tests, the doctor also looks for the workflow tables, on the connection that `DB_WORKFLOW_CONNECTION` names or on the default one. A name that isn't one of the application's connections is a finding of its own.
 
 ```text
 The database has no `workflow_runs` table, which the imports' workflow runs in: run `halogen:install --imports` and migrate.
@@ -222,7 +222,7 @@ Run `laravel halogen:install --imports`, add the lines that it prints to `All`, 
 
 ### The panel's own findings
 
-Fix the setting or create the missing table, then run the doctor again with the production configuration. A disk that can't be written to counts as a finding too. The finding says that the application's log has the error, since the error may hold a credential or a host.
+Fix the setting or create the missing table, then run the doctor again with the production configuration. A disk that can't be written to is a finding too, which points to the application's log for the error, since the error may hold a credential or a host.
 
 | Finding | Fix |
 |---|---|
@@ -247,13 +247,13 @@ The default queue `sync` is `sync`, so queued actions, exports, imports and noti
 
 ## Stop a deploy on a problem
 
-Without `--strict`, the command exits `0` whatever it finds. With it, the command exits `1` when the report holds a problem. An error while inspecting a resource fails the command either way. Run the strict inspection with the production configuration before the release takes traffic.
+Without `--strict`, the command exits `0` whatever it finds. With it, the command exits `1` when the report holds a problem. An error while inspecting a resource fails the command either way. Run the strict inspection with the production configuration before the release takes traffic:
 
 ```shell
 ./shop halogen:doctor --strict
 ```
 
-Add `--advisories` to stop on the plugins' advisories too. The command then needs to reach `raw.githubusercontent.com` and fails without it, so a deploy that can't depend on the network checks the advisories in CI.
+Add `--advisories` to stop on the plugins' advisories as well. The command then needs to reach `raw.githubusercontent.com` and fails without it, so a deploy that can't depend on the network checks the advisories in CI.
 
 ## Probe a release before it takes traffic
 
@@ -261,13 +261,13 @@ Add `--advisories` to stop on the plugins' advisories too. The command then need
 
 ::include[../../../go/examples/shop/docs/deployment/doctor/admin/panel.go#deployment/doctor/18]{meta='title="admin/panel.go"'}
 
-`GET /admin/ready` runs the doctor's checks and answers `204` when they find no problem, or `503` when they find one, without saying which. It never fetches the advisories. An error while inspecting propagates. Laravel for Go has no maintenance mode, so the load balancer [holds traffic](deployment.md#hold-the-panels-in-maintenance) while the migrations run, and the probe admits the release once its checks pass.
+`GET /admin/ready` runs the doctor's checks, and answers `204` when they find no problem or `503` when they find one, without saying which. It never fetches the advisories, and an error while inspecting propagates. Laravel for Go has no maintenance mode, so the load balancer [holds traffic](deployment.md#hold-the-panels-in-maintenance) while the migrations run, and the probe admits the release once its checks pass.
 
-Each request inspects the tables, counts their rows, and writes and deletes a file on the files disk. The route takes six requests a minute from an address and answers `429` past that. Use it to admit a release, and keep frequent liveness checks on the application's health route, `/up` in Shop.
+Each request inspects the tables, counts their rows, and writes and deletes a file on the files disk. The route takes six requests a minute from one address and answers `429` beyond that. Use it to admit a release, and point frequent liveness checks at the application's health route, `/up` in Shop.
 
 ## What the doctor doesn't check
 
-The doctor doesn't compare column types, read full-text or trigram indexes, or inspect the tables of models that no resource registers. It lists plugins, themes and icon sets without judging them: a plugin built for another schema version, one whose `CheckSettings` or `Install` refuses its settings, or a theme for another version of the theme contract stops the start before the doctor runs. It can't tell whether the proxy is trusted, HTTPS is on, debug is off, or the workers and the scheduler run. The [production checklist](checklist.md) covers those.
+The doctor doesn't compare column types, read full-text or trigram indexes, or inspect the tables of models that no resource registers. It lists plugins, themes and icon sets without judging them: a plugin built for another schema version, one whose `CheckSettings` or `Install` refuses its settings, and a theme for another version of the theme contract each stop the start before the doctor runs. It can't tell whether the proxy is trusted, HTTPS is on, debug is off, or the workers and the scheduler run. The [production checklist](checklist.md) covers those.
 
 ## See also
 

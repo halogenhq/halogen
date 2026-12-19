@@ -32,6 +32,7 @@ use crate::events::FieldChange;
 use crate::form::{Field, FieldAccess, FormSpec};
 use crate::i18n::Label;
 use crate::macro_support::FormActionEntry;
+use crate::panel::AbilityList;
 use crate::records::ExposedSchema;
 use crate::relation_manager::RelationManager;
 use crate::schema::{self, props::ColumnSummaries};
@@ -795,6 +796,13 @@ impl<U: Send + Sync + 'static> ResourceSchema<U> for Added<U> {
         self.inner.schema().problems()
     }
 
+    fn list_abilities<'p>(&'p self, list: &mut AbilityList<'p, U>) {
+        self.inner.schema().list_abilities(list);
+        for action in &self.actions {
+            action.list_abilities(self.inner.identity(), list);
+        }
+    }
+
     fn doctor<'a>(&'a self) -> Option<BoxFuture<'a, Inspection>> {
         self.inner.schema().doctor()
     }
@@ -1251,6 +1259,15 @@ impl<U: Send + Sync + 'static> ResourceReads<U> for Added<U> {
 
     fn relationship_column_options(&self, column: &str) -> Option<RecordOptions> {
         self.inner.reads().relationship_column_options(column)
+    }
+
+    fn related_options<'a>(
+        &'a self,
+        user: &'a U,
+        field: &'a str,
+        record: Option<&'a str>,
+    ) -> BoxFuture<'a, Option<schema::CheckboxListOptions>> {
+        self.inner.reads().related_options(user, field, record)
     }
 
     fn dependent_options<'a>(

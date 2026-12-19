@@ -1,11 +1,11 @@
 use std::time::Duration;
 
-use app::models::{Post, Role};
+use app::models::{ConversationMessage, Post, Role};
 use halogen::ai::Tool;
-use halogen::assistant::ContentPart;
 use halogen::schema::{ConversationPart, MessageStatus};
 use halogen::testing::prelude::*;
 use halogen::testing::{AssistantAnswer, Reply};
+use laravel::ai::ContentPart;
 use laravel::http::Method;
 use laravel::testing::prelude::*;
 use serde_json::json;
@@ -154,13 +154,13 @@ async fn another_request_follows_the_run_from_its_row_and_stops_it(app: Applicat
     Ok(())
 }
 
-// The tokens that a provider counted before the user stopped its step count against their day, so that stopping each
-// answer spares nothing.
+// Laravel's AI SDK reports a step's tokens at its end alone, so a step that the user stops counts a token of each byte
+// that it sent and wrote, and stopping each answer spares nothing.
 #[laravel::test]
-async fn a_stopped_answer_still_counts_against_the_budget(app: Application) -> laravel::Result<()> {
+async fn a_stopped_answer_counts_what_its_step_sent_and_wrote(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
     let editor = staff(Role::Editor).await?;
-    let _provider = app.fake_assistant().script([
+    let provider = app.fake_assistant().script([
         Reply::text("Ask away."),
         Reply::text("Let me write it all out").usage(900_000, 100_000).held(),
     ]);
@@ -177,11 +177,18 @@ async fn a_stopped_answer_still_counts_against_the_budget(app: Application) -> l
     stopped.assert_no_content();
     stopped_answer.assert_status(MessageStatus::Stopped);
 
-    assistant
-        .request_to(Method::POST, "")
-        .json(json!({ "text": "And more" }))
-        .await
-        .assert_status(429);
+    let answer = ConversationMessage::query()
+        .filter(ConversationMessage::status.eq("stopped"))
+        .first()
+        .await?
+        .expect("the stopped answer");
+    let sent = provider.sent().pop().expect("the stopped step");
+    let instructions = sent.instructions.unwrap_or_default().len();
+    assert!(
+        answer.input_tokens as usize > instructions,
+        "its input counts at least the instructions' {instructions} bytes, not the tokens that the provider never reported"
+    );
+    assert_eq!(answer.output_tokens as usize, "Let me write it all out".len());
     Ok(())
 }
 
@@ -381,7 +388,7 @@ async fn a_provider_s_repeated_ids_name_no_call_of_the_panel(app: Application) -
         .iter()
         .flat_map(|message| &message.content)
         .find_map(|part| match part {
-            ContentPart::ToolResult(result) if result.name == "drop-tables" => Some(result.output.clone()),
+            ContentPart::ToolResult(result) if result.name == "drop-tables" => Some(result.output.as_text()),
             _ => None,
         })
         .expect("the unknown tool's result");

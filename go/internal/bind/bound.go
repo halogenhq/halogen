@@ -201,6 +201,11 @@ type Input struct {
 	// RelatedValue, when set, makes the field load and write a plugin's
 	// related value, in rows of the plugin's own, in place of a column.
 	RelatedValue RelatedValue
+	// RecordOptions, when set, gives the options of a related value's
+	// checkbox list for record, a pointer to the model that the page shows or
+	// nil on create, to the user and in the locale of ctx, which the
+	// field-options endpoint answers and a save's value keeps to.
+	RecordOptions func(ctx context.Context, record any) (schema.CheckboxListOptions, error)
 	// RelatedUploads, when set, lets a related value's field take files
 	// through the panel's upload route, each checked by these rules. Its
 	// value holds their tokens, which the related value takes as it saves.
@@ -501,10 +506,10 @@ type Table struct {
 	// RecordURL, when set, gives each record the URL that its row links to
 	// in place of the record's page, or "" for a row that isn't a link.
 	RecordURL func(record any) string
-	// ReadOnlyFor, when set, reports whether the table is read-only for the
-	// user on ctx: it offers them no action and no selection, and the panel
-	// refuses their runs of its actions.
-	ReadOnlyFor func(ctx context.Context) (bool, error)
+	// ReadOnlyFor, when set, is the ability that makes the table read-only
+	// for the user on ctx: it offers them no action and no selection, and
+	// the panel refuses their runs of its actions.
+	ReadOnlyFor *Ability
 	// EmptyStateActions are the types of the list page's header actions
 	// that an empty list offers, which the resource names at boot.
 	EmptyStateActions []reflect.Type
