@@ -336,6 +336,8 @@
     "staff.fees_help": "Số tiền tạp chí đã trả cho bài viết của họ",
     "staff.average_reading_time": "Thời gian đọc trung bình",
     "staff.reading_time_help": "Tính từ nội dung các bài viết của họ",
+    "staff.invitation_subject": "Bạn được mời vào bảng quản trị của The Forge",
+    "staff.invitation_text": "Chào :name,\n\nBạn tham gia đội ngũ The Forge với vai trò :role. Hãy đặt mật khẩu tại :link bằng địa chỉ email này, rồi đăng nhập.",
     "staff.posts_this_quarter": "Bài viết quý này",
     "staff.fees_this_quarter": "Nhuận bút quý này",
     "staff.no_posts_this_quarter": "Quý này chưa có bài viết nào",

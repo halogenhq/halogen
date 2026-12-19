@@ -339,6 +339,8 @@
     "staff.fees_help": "What the magazine paid for their posts",
     "staff.average_reading_time": "Average reading time",
     "staff.reading_time_help": "Counted from the content of their posts",
+    "staff.invitation_subject": "You're invited to The Forge's panel",
+    "staff.invitation_text": "Hi :name,\n\nYou join The Forge's staff as :role. Set your password at :link with this address, then log in.",
     "staff.posts_this_quarter": "Posts this quarter",
     "staff.fees_this_quarter": "Fees this quarter",
     "staff.no_posts_this_quarter": "No posts this quarter yet",

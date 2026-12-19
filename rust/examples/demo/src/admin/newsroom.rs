@@ -684,6 +684,10 @@ pub enum Newsroom {
     StaffAverageReadingTime,
     #[key("staff.reading_time_help")]
     StaffReadingTimeHelp,
+    #[key("staff.invitation_subject")]
+    InvitationSubject,
+    #[key("staff.invitation_text")]
+    InvitationText,
     #[key("staff.posts_this_quarter")]
     StaffPostsThisQuarter,
     #[key("staff.fees_this_quarter")]

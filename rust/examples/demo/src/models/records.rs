@@ -71,6 +71,18 @@ pub enum Records {
     Import,
     #[key("publications.current")]
     CurrentPublication,
+    #[key("staff.roles.admin")]
+    RoleAdmin,
+    #[key("staff.roles.editor")]
+    RoleEditor,
+    #[key("staff.roles.author")]
+    RoleAuthor,
+    #[key("staff.roles.contributor")]
+    RoleContributor,
+    #[key("staff.roles.moderator")]
+    RoleModerator,
+    #[key("staff.roles.viewer")]
+    RoleViewer,
     #[key("comments.statuses.pending")]
     CommentPending,
     #[key("comments.statuses.approved")]
