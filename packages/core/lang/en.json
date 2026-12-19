@@ -1032,6 +1032,7 @@
     "widgets.retry": "Try again",
     "widgets.empty": "No data to show.",
     "widgets.chart.unnamed": "Chart",
+    "widgets.chart.legend": ":heading legend",
     "widgets.chart.data": "Show the data",
     "widgets.chart.label": "Label",
     "widgets.chart.dataset": "Dataset",

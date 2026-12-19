@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { CHART_LABELS_HOOK, type Chart } from '@halogenhq/core';
 import { router, usePage } from '@inertiajs/react';
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { chartMarks, ChartWidget } from '@/components/widgets/chart';
 import { english } from '@/test/catalog';
@@ -61,15 +61,17 @@ describe('ChartWidget', () => {
         expect(screen.getByText('Show the data').classList).toContain('hit-area');
     });
 
-    it('names each slice of a pie in its legend, in full', () => {
-        const { container } = draw({
-            type: 'pie',
-            labels: ['News', 'Guides'],
-            datasets: [{ label: 'Posts', data: [3, 5] }],
-        });
-        const legend = container.querySelector('canvas')!.parentElement!.nextElementSibling!;
-        expect(legend.getAttribute('aria-hidden')).toBe('true');
-        expect([...legend.children].map((item) => item.textContent)).toEqual(['News', 'Guides']);
+    it("lists a pie's slices in full in a legend named after the chart, and a single series without one", () => {
+        draw({ type: 'pie', labels: ['News', 'Guides'], datasets: [{ label: 'Posts', data: [3, 5] }] }, 'Sections');
+        const legend = screen.getByRole('list', { name: 'Sections legend' });
+        expect(
+            within(legend)
+                .getAllByRole('listitem')
+                .map((item) => item.textContent),
+        ).toEqual(['News', 'Guides']);
+        cleanup();
+        draw(weekly);
+        expect(screen.queryByRole('list')).toBeNull();
     });
 
     it('shows its empty state, with the link to where its data comes from', () => {

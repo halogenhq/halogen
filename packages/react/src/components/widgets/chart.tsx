@@ -177,6 +177,7 @@ function Figure({ data, heading, colorsGroups }: { data: Chart; heading?: string
     const canvas = useRef<HTMLCanvasElement>(null);
     const { groups, marks } = useMemo(() => chartMarks(data, colorsGroups), [data, colorsGroups]);
     const axis = !isSliced(data) && data.type !== 'scatter' && data.type !== 'bubble';
+    const name = heading || t('widgets.chart.unnamed');
     const legend = isSliced(data)
         ? data.labels.map((label, index) => ({ label: format.longLabel(label), color: marks[index] }))
         : data.datasets.length > 1
@@ -185,12 +186,7 @@ function Figure({ data, heading, colorsGroups }: { data: Chart; heading?: string
     return (
         <div className="relative flex flex-col text-xs" style={box(data)}>
             <div className="relative min-h-0 flex-1">
-                <canvas
-                    ref={canvas}
-                    role="img"
-                    aria-label={heading || t('widgets.chart.unnamed')}
-                    className="text-muted-foreground"
-                >
+                <canvas ref={canvas} role="img" aria-label={name} className="text-muted-foreground">
                     {axis &&
                         data.labels.map((label, index) => (
                             <span key={index} {...{ [CHART_LABELS_HOOK]: '' }}>
@@ -201,14 +197,17 @@ function Figure({ data, heading, colorsGroups }: { data: Chart; heading?: string
             </div>
             {legend.length > 0 && (
                 // A legend wraps in a card narrower than its one row, rather than run past the card's edge.
-                <div aria-hidden className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 pt-3">
+                <ul
+                    aria-label={t('widgets.chart.legend', { heading: name })}
+                    className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 pt-3"
+                >
                     {legend.map((item, index) => (
-                        <div key={index} className="flex items-center gap-1.5">
-                            <div className="size-2 shrink-0 rounded-xs" style={{ backgroundColor: item.color }} />
+                        <li key={index} className="flex items-center gap-1.5">
+                            <span className="size-2 shrink-0 rounded-xs" style={{ backgroundColor: item.color }} />
                             {item.label}
-                        </div>
+                        </li>
                     ))}
-                </div>
+                </ul>
             )}
             <BrowserSuspense fallback={null}>
                 <ChartDrawing canvas={canvas} data={data} groups={groups} marks={marks} format={format} />
