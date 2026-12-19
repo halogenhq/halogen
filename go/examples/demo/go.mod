@@ -7,7 +7,7 @@ require (
 	github.com/halogenhq/halogen-health/go v0.0.0-20261219081617-5ac54952a359
 	github.com/halogenhq/halogen-media-library/go v0.0.0-20261219081605-61f331e2b45d
 	github.com/halogenhq/halogen-operations/go v0.0.0-20261219081612-bd072386b5cc
-	github.com/halogenhq/halogen-permissions/go v0.0.0-20261219012720-3747c7ba7166
+	github.com/halogenhq/halogen-permissions/go v0.0.0-20261219103045-ba6e60912b7f
 	github.com/halogenhq/halogen-settings/go v0.0.0-20261217112739-eb0042538df8
 	github.com/halogenhq/halogen-tags/go v0.0.0-20261218164538-dde4b9824acc
 	github.com/halogenhq/halogen-translatable/go v0.0.0-20261218030916-75a110872a16
