@@ -45,6 +45,12 @@ describe('isPanelUrl', () => {
             expect(isPanelUrl(url, '/admin'), url).toBe(false);
         }
     });
+
+    it("refuses an address that doesn't parse, rather than throw", () => {
+        for (const url of ['http://exa%00mple.com/admin', 'http://[::1/admin', 'https://']) {
+            expect(isPanelUrl(url, '/admin'), url).toBe(false);
+        }
+    });
 });
 
 describe('pathOf', () => {
