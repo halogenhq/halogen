@@ -145,10 +145,10 @@ test("an editor shares a draft's form and accepts the suggested excerpt, keeping
     const suggested = asked.calls[0].input.suggestions.find(({ field }) => field === 'excerpt')!.value;
     await signIn(page, 'editor');
     await page.goto('/admin/forge/posts/create');
-    await page.getByLabel(columnName('vi', 'title'), { exact: true }).fill(`Suggested excerpt ${run}`);
+    await page.getByRole('textbox', { name: columnName('vi', 'title'), exact: true }).fill(`Suggested excerpt ${run}`);
     await page.getByRole('button', { name: vi['resources.form.create'], exact: true }).click();
     await page.waitForURL(/\/admin\/forge\/posts\/\d+\/edit(\?|$)/);
-    const title = page.getByLabel(columnName('vi', 'title'), { exact: true });
+    const title = page.getByRole('textbox', { name: columnName('vi', 'title'), exact: true });
     await title.fill(`Suggested excerpt, retitled ${run}`);
 
     // The form's action bar, which his change shows, stops at the page's side and leaves the composer uncovered. The

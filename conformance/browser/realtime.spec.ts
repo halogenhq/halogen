@@ -68,7 +68,7 @@ test("a publish shows the post's author a toast", async ({ browser, run }) => {
     const title = `Realtime draft ${run}`;
     const contributor = await staffPage(browser, 'contributor');
     await contributor.goto('/admin/forge/posts/create');
-    await contributor.getByLabel(columnName('vi', 'title'), { exact: true }).fill(title);
+    await contributor.getByRole('textbox', { name: columnName('vi', 'title'), exact: true }).fill(title);
     // The contributor reads the panel in Vietnamese.
     await contributor.getByRole('button', { name: 'Tạo', exact: true }).click();
     await contributor.waitForURL(/\/admin\/forge\/posts\/\d+\/edit(\?|$)/);

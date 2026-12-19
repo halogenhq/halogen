@@ -16,7 +16,8 @@ async function staffPage(browser: Browser, role: Role) {
 }
 
 // Minh reads the panel in Vietnamese, and Linh in English.
-const title = (page: Page, locale = 'en') => page.getByLabel(columnName(locale, 'title'), { exact: true });
+const title = (page: Page, locale = 'en') =>
+    page.getByRole('textbox', { name: columnName(locale, 'title'), exact: true });
 const excerpt = (page: Page, locale = 'en') => page.getByLabel(columnName(locale, 'excerpt'), { exact: true });
 
 /**

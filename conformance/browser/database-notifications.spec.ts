@@ -38,7 +38,7 @@ async function newPage(browser: Browser, colorScheme: 'light' | 'dark' = 'light'
 /** Writes a draft as the contributor. */
 async function writeDraft(page: Page, title: string) {
     await page.goto('/admin/forge/posts/create');
-    await page.getByLabel(columnName('vi', 'title'), { exact: true }).fill(title);
+    await page.getByRole('textbox', { name: columnName('vi', 'title'), exact: true }).fill(title);
     await page.getByRole('button', { name: t('resources.form.create'), exact: true }).click();
     await page.waitForURL(/\/admin\/forge\/posts\/\d+\/edit(\?|$)/);
 }
