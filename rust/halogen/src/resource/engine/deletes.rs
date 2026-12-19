@@ -114,7 +114,10 @@ pub async fn delete(
         let record = hooks
             .record()
             .ok_or_else(|| laravel::Error::msg(format!("no record of `{slug}` to delete")))?;
-        (changes(model, writes, Some(&record), None)?, model.key_of(&record)?)
+        (
+            changes(model, writes, Some(&record), None)?,
+            model.record().key_of(&record)?,
+        )
     };
     Trace::new(slug, "delete").write(hooks.delete()).await?;
     if let Some(hook) = hooks.after_delete() {
@@ -140,13 +143,13 @@ pub async fn restore(
 ) -> laravel::Result<()> {
     let Deleting { slug, model, writes } = deleting;
     let trash = writes.trash.as_ref().ok_or_else(|| no_trash(slug))?;
-    let before = model.copy(&record)?;
+    let before = model.record().copy(&record)?;
     let restored = Trace::new(slug, "restore").write((trash.restore)(record)).await?;
     let (panel, actor, origin) = written_by?;
     dispatch_write(RecordUpdated {
         panel,
         resource: slug.into(),
-        key: model.key_of(&restored)?,
+        key: model.record().key_of(&restored)?,
         actor,
         origin,
         changes: changes(model, writes, Some(&before), Some(&restored))?,
@@ -163,7 +166,7 @@ pub async fn force_delete(
     let Deleting { slug, model, writes } = deleting;
     let trash = writes.trash.as_ref().ok_or_else(|| no_trash(slug))?;
     let changes = changes(model, writes, Some(&record), None)?;
-    let key = model.key_of(&record)?;
+    let key = model.record().key_of(&record)?;
     Trace::new(slug, "force-delete")
         .write((trash.force_delete)(record))
         .await?;
@@ -187,11 +190,12 @@ fn no_trash(slug: &str) -> laravel::Error {
 /// which the policy lets the viewer restore.
 pub fn restorable<'a>(engine: Box<dyn ResourceEngine + 'a>, keys: &'a [String]) -> BoxFuture<'a, Vec<String>> {
     Box::pin(async move {
-        let model = engine.model();
+        let query = engine.query()?;
+        let model = query.model();
         let Some(deleted_at) = model.deletion_time() else {
             return Ok(Vec::new());
         };
-        let records = engine
+        let records = query
             .scoped()
             .filter(model.route_key_column().is_in(model.parse_route_keys(keys)))
             .filter(deleted_at.is_not_null())
@@ -200,7 +204,7 @@ pub fn restorable<'a>(engine: Box<dyn ResourceEngine + 'a>, keys: &'a [String]) 
         let mut restorable = Vec::new();
         for record in records.iter(engine.slug()) {
             if engine.allows(&record, RecordAbility::Restore).await?.allowed() {
-                restorable.push(model.route_key_of(&record)?);
+                restorable.push(model.record().route_key_of(&record)?);
             }
         }
         Ok(restorable)
@@ -211,8 +215,9 @@ pub fn restorable<'a>(engine: Box<dyn ResourceEngine + 'a>, keys: &'a [String]) 
 /// puts it in the trash.
 pub fn may_restore<'a>(engine: Box<dyn ResourceEngine + 'a>, keys: &'a [String]) -> BoxFuture<'a, bool> {
     Box::pin(async move {
-        let model = engine.model();
-        let records = engine
+        let query = engine.query()?;
+        let model = query.model();
+        let records = query
             .scoped()
             .filter(model.route_key_column().is_in(model.parse_route_keys(keys)))
             .get()
@@ -236,7 +241,7 @@ pub fn restore_key<'a>(
     Box::pin(async move {
         let engine = &*engine;
         let record = find_locked(engine, key).await?.ok_or_else(|| laravel::abort(404))?;
-        if !engine.model().is_trashed(&record)? {
+        if !engine.query()?.model().is_trashed(&record)? {
             return Err(laravel::abort(404));
         }
         engine.allows(&record, RecordAbility::Restore).await?.authorize()?;

@@ -18,10 +18,11 @@ pub(crate) async fn filtered(
     table: &TableSpec,
     query: &TableQuery,
 ) -> laravel::Result<(ModelQuery, bool)> {
-    let (model, user) = (engine.model(), engine.viewer().user());
+    let (source, user) = (engine.query()?, engine.viewer().user());
+    let model = source.model();
     let (mut records, capped) = match &query.search {
-        Some(search) => found_by_search(model, engine.scoped(), table, search, user).await?,
-        None => (engine.scoped(), false),
+        Some(search) => found_by_search(model, source.scoped(), table, search, user).await?,
+        None => (source.scoped(), false),
     };
     // A column's own search matches the text that it contains, through a trigram index in `Trigram` mode.
     let mode = match table.matching_search_mode() {

@@ -168,6 +168,7 @@ pub(super) fn engine(declaration: &Declaration, parts: EngineParts) -> TokenStre
             slug: &'e str,
             user: ::core::option::Option<&'e #user>,
             scope: Scope<'e>,
+            source: ::halogen::macro_support::ModelSource<'e>,
         }
 
         impl ::halogen::macro_support::ResourceEngine for Engine<'_> {
@@ -179,8 +180,8 @@ pub(super) fn engine(declaration: &Declaration, parts: EngineParts) -> TokenStre
                 self.resource.table()
             }
 
-            fn model(&self) -> &'static ::halogen::macro_support::ModelFacts {
-                model_facts()
+            fn source(&self) -> &dyn ::halogen::macro_support::RecordSource {
+                &self.source
             }
 
             fn index_attributes(&self) -> ::core::option::Option<&'static [&'static str]> {
@@ -200,10 +201,6 @@ pub(super) fn engine(declaration: &Declaration, parts: EngineParts) -> TokenStre
 
             fn viewer(&self) -> &dyn ::halogen::macro_support::Viewer {
                 &self.user
-            }
-
-            fn scoped(&self) -> ::halogen::ModelQuery {
-                ::halogen::ModelQuery::new(scoped(self.user, self.scope))
             }
 
             fn versions(&self) -> ::halogen::macro_support::VersionedActions {
