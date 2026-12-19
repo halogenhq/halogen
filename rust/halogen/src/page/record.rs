@@ -348,7 +348,8 @@ where
                 sent,
                 resource
                     .reads()
-                    .record_version(&ErasedRecord::new(resource.identity().slug(), &record))?,
+                    .record_version(&ErasedRecord::new(resource.identity().slug(), &record))
+                    .await?,
                 Precognition::current(),
             ) && sent != current
             {

@@ -46,7 +46,6 @@ mod soft_deleting;
 mod tenancy;
 mod validation;
 mod version;
-pub(crate) mod view_policy;
 mod writes;
 
 pub(crate) use self::actions::simple_header;
@@ -367,7 +366,8 @@ pub(crate) fn generate(args: Args, block: ItemImpl, manager: Option<Manager>) ->
         import: import.map(::core::convert::From::from),
         problems,
         revisions: ::core::default::Default::default(),
-        model: model_facts(),
+        record: ::core::clone::Clone::clone(model_facts().record()),
+        model: ::core::option::Option::Some(model_facts()),
         writes: write_facts(),
         policy: #policy,
         facts: #facts,

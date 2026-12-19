@@ -82,10 +82,10 @@ fn is_collecting() -> bool {
 /// it, which the generated code reads inside the run's transaction, once the record is written: what
 /// the undo then compares, so that a write that committed after the run keeps its values. Nothing
 /// happens outside an undoable run, where `version` isn't called.
-pub fn keep_version(
+pub async fn keep_version<F: Future<Output = laravel::Result<Option<Value>>>>(
     resource: &str,
     key: &Value,
-    version: impl FnOnce() -> laravel::Result<Option<Value>>,
+    version: impl FnOnce() -> F,
 ) -> laravel::Result<()> {
     if !is_collecting() {
         return Ok(());
@@ -94,7 +94,7 @@ pub fn keep_version(
     versions.push(Left {
         resource: resource.to_owned(),
         key: key.clone(),
-        version: version()?.unwrap_or(Value::Null),
+        version: version().await?.unwrap_or(Value::Null),
     });
     context::add_hidden(VERSIONS, versions);
     Ok(())
@@ -330,10 +330,14 @@ mod tests {
         assert_eq!(undone(0, 1, 1).status(), Status::Danger);
     }
 
-    #[test]
-    fn collecting_outside_the_application_does_nothing() {
+    #[tokio::test]
+    async fn collecting_outside_the_application_does_nothing() {
         keep("comments", &Value::from(1), &[]);
-        keep_version("comments", &Value::from(1), || unreachable!("no run collects")).unwrap();
+        keep_version("comments", &Value::from(1), || async {
+            unreachable!("no run collects")
+        })
+        .await
+        .unwrap();
         collect();
     }
 

@@ -20,6 +20,7 @@ use crate::resource::{Abilities, BoxFuture, ErasedRecord, IndexRecords, Narrowin
 use crate::schema::props::{ColumnSummaries, RecordGroup};
 use crate::schema::{self, CELL_STATES, SelectOption};
 use crate::table::columns::image_column::resolve_image_urls;
+use crate::table::source::source_page;
 use crate::table::{Column, Constraint, LazyStates, PaginationMode, RecordUrl, TableSpec};
 use crate::trace::Trace;
 
@@ -269,6 +270,12 @@ pub(crate) enum Page {
     Numbered(Paginator<()>),
     Simple(SimplePaginator<()>),
     Cursor(CursorPaginator<()>),
+    // A page of a record store's rows, which the store counted, or not.
+    Source {
+        total: Option<u64>,
+        page: u64,
+        per_page: u64,
+    },
 }
 
 impl Page {
@@ -278,6 +285,7 @@ impl Page {
             Self::Numbered(page) => Self::Numbered(page.with_query_string()),
             Self::Simple(page) => Self::Simple(page.with_query_string()),
             Self::Cursor(page) => Self::Cursor(page.with_query_string()),
+            source @ Self::Source { .. } => source,
         }
     }
 
@@ -286,7 +294,7 @@ impl Page {
         match self {
             Self::Numbered(page) => page.previous_page_url().is_some() || page.next_page_url().is_some(),
             Self::Simple(page) => page.previous_page_url().is_some() || page.next_page_url().is_some(),
-            Self::Limited(_) | Self::Cursor(_) => false,
+            Self::Limited(_) | Self::Cursor(_) | Self::Source { .. } => false,
         }
     }
 
@@ -298,12 +306,13 @@ impl Page {
     }
 
     fn fill(self, rows: Vec<Value>) -> laravel::Result<Value> {
-        let mut rows = rows.into_iter();
-        let row = |()| rows.next();
+        let mut filled = rows.into_iter();
+        let row = |()| filled.next();
         Ok(match self {
             Self::Numbered(page) => serde_json::to_value(page.map(row))?,
             Self::Limited(page) | Self::Simple(page) => serde_json::to_value(page.map(row))?,
             Self::Cursor(page) => serde_json::to_value(page.map(row))?,
+            Self::Source { total, page, per_page } => source_page(filled.collect(), total, page, per_page, "page")?,
         })
     }
 }
@@ -314,7 +323,7 @@ fn row_attributes(
     route_key: &str,
     title: Option<&str>,
     table: &TableSpec,
-    names: &'static [&'static str],
+    names: &[&'static str],
 ) -> Vec<&'static str> {
     let is_shown = |name: &str| {
         name == route_key

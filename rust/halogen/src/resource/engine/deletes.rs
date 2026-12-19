@@ -5,7 +5,7 @@ use super::finders::find_locked;
 use super::model::ModelFacts;
 use super::writes::{WriteFacts, changes};
 use crate::RecordAbility;
-use crate::events::{Origin, RecordDeleted, RecordUpdated};
+use crate::events::{FieldChange, Origin, RecordDeleted, RecordUpdated};
 use crate::macro_support::dispatch_write;
 use crate::resource::{BoxFuture, ErasedRecord};
 use crate::trace::Trace;
@@ -89,13 +89,13 @@ pub struct Deleting<'a> {
 }
 
 impl<'a> Deleting<'a> {
-    pub(super) fn of(engine: &'a dyn ResourceEngine) -> Self {
+    pub(super) fn of(engine: &'a dyn ResourceEngine) -> laravel::Result<Self> {
         let edit = engine.edit_form();
-        Self {
+        Ok(Self {
             slug: engine.slug(),
-            model: edit.model,
+            model: engine.query()?.model(),
             writes: edit.writes,
-        }
+        })
     }
 }
 
@@ -107,6 +107,32 @@ pub async fn delete(
     hooks: &mut dyn RecordDelete,
 ) -> laravel::Result<()> {
     let Deleting { slug, model, writes } = deleting;
+    let reported = |record: &ErasedRecord<'_>| {
+        Ok((
+            changes(model, writes, Some(record), None)?,
+            model.record().key_of(record)?,
+        ))
+    };
+    deleted(slug, reported, written_by, hooks).await
+}
+
+/// Deletes the record that `hooks` holds, as [`delete`] does, through `engine`, whose form tells what the event carries.
+pub(super) async fn delete_in(
+    engine: &dyn ResourceEngine,
+    written_by: laravel::Result<(String, Value, Origin)>,
+    hooks: &mut dyn RecordDelete,
+) -> laravel::Result<()> {
+    let edit = engine.edit_form();
+    let reported = |record: &ErasedRecord<'_>| Ok((edit.changes(Some(record), None)?, edit.record.key_of(record)?));
+    deleted(engine.slug(), reported, written_by, hooks).await
+}
+
+async fn deleted(
+    slug: &str,
+    reported: impl FnOnce(&ErasedRecord<'_>) -> laravel::Result<(Vec<FieldChange>, Value)>,
+    written_by: laravel::Result<(String, Value, Origin)>,
+    hooks: &mut dyn RecordDelete,
+) -> laravel::Result<()> {
     if let Some(hook) = hooks.before_delete() {
         hook.await?;
     }
@@ -114,10 +140,7 @@ pub async fn delete(
         let record = hooks
             .record()
             .ok_or_else(|| laravel::Error::msg(format!("no record of `{slug}` to delete")))?;
-        (
-            changes(model, writes, Some(&record), None)?,
-            model.record().key_of(&record)?,
-        )
+        reported(&record)?
     };
     Trace::new(slug, "delete").write(hooks.delete()).await?;
     if let Some(hook) = hooks.after_delete() {
@@ -245,6 +268,6 @@ pub fn restore_key<'a>(
             return Err(laravel::abort(404));
         }
         engine.allows(&record, RecordAbility::Restore).await?.authorize()?;
-        restore(Deleting::of(engine), written_by, record).await
+        restore(Deleting::of(engine)?, written_by, record).await
     })
 }

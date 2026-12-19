@@ -92,7 +92,7 @@ impl<U: PanelUser> ResourceReads<U> for DeclaredResource<'_, U> {
             };
             let records = records
                 .into_iter()
-                .map(|record| Ok((self.model.record().route_key_of(&record)?, record)));
+                .map(|record| Ok((self.record.route_key_of(&record)?, record)));
             Ok(Some(ViewedRecords {
                 records: records.collect::<laravel::Result<_>>()?,
                 is_complete,
@@ -118,11 +118,11 @@ impl<U: PanelUser> ResourceReads<U> for DeclaredResource<'_, U> {
         expansion(self.engine(user), key)
     }
 
-    fn record_version(&self, record: &ErasedRecord<'_>) -> laravel::Result<Option<Value>> {
+    fn record_version<'a>(&'a self, record: &'a ErasedRecord<'a>) -> BoxFuture<'a, Option<Value>> {
         if self.related_resource().is_some() {
-            return Ok(None);
+            return Box::pin(async { Ok(None) });
         }
-        self.edit_form().current_version(record)
+        Box::pin(async move { self.edit_form().current_version(record).await })
     }
 
     fn page_version<'a>(&'a self, record: &'a ErasedRecord<'a>) -> BoxFuture<'a, Option<Value>> {
@@ -136,7 +136,7 @@ impl<U: PanelUser> ResourceReads<U> for DeclaredResource<'_, U> {
         if self.related_resource().is_some() {
             return Ok(Map::new());
         }
-        let mut attributes = match self.parts.model.record().json(record)? {
+        let mut attributes = match self.parts.record.json(record)? {
             Value::Object(attributes) => attributes,
             _ => Map::new(),
         };
