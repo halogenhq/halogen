@@ -1,8 +1,10 @@
 /// What the plugin says, from `lang/en.json`, which the Go module's catalog matches key for key where both
 /// editions say the same.
+/// An application rewords the catalog, or gives it another locale, with the panel's
+/// `catalog_translations::<OperationsText>(locale, json)`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, halogen::i18n::Catalog)]
 #[catalog(en = include_str!("../lang/en.json"), vi = include_str!("../lang/vi.json"))]
-pub(crate) enum OperationsText {
+pub enum OperationsText {
     Operations,
     #[key("denied.view")]
     DeniedView,
