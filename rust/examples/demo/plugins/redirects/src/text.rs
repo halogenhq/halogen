@@ -20,6 +20,16 @@ pub enum RedirectsText {
     Status,
     #[key("redirects.status_help")]
     StatusHelp,
+    #[key("redirects.old_link_placeholder")]
+    OldLinkPlaceholder,
+    #[key("redirects.leads_to_placeholder")]
+    LeadsToPlaceholder,
+    #[key("redirects.status_301")]
+    MovedPermanently,
+    #[key("redirects.status_308")]
+    PermanentRedirect,
+    #[key("redirects.status_302")]
+    Found,
     #[key("redirects.kept")]
     Kept,
     #[key("redirects.post")]

@@ -13,13 +13,13 @@ use crate::{RedirectsText, RedirectsUser};
 #[serde(rename_all = "snake_case")]
 pub enum RedirectStatus {
     /// 301: search engines move the old link's ranking to the new one.
-    #[label("301 Moved Permanently")]
+    #[label(RedirectsText::MovedPermanently)]
     MovedPermanently,
     /// 308: as 301, and a form posted to the old link is posted again.
-    #[label("308 Permanent Redirect")]
+    #[label(RedirectsText::PermanentRedirect)]
     PermanentRedirect,
     /// 302: the old link comes back, such as a campaign's.
-    #[label("302 Found")]
+    #[label(RedirectsText::Found)]
     Found,
 }
 

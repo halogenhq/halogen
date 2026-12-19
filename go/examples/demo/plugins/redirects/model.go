@@ -8,6 +8,7 @@ import (
 	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen/ability"
+	"halogenhq.dev/halogen/i18n"
 )
 
 // Status is the HTTP status that the website answers an old link with.
@@ -41,15 +42,15 @@ func (s Status) Code() int {
 }
 
 // Label returns the status as the panel shows it, such as
-// "301 Moved Permanently".
-func (s Status) Label() string {
+// "301 Moved Permanently", in the request's locale.
+func (s Status) Label() i18n.Label {
 	switch s {
 	case StatusPermanentRedirect:
-		return "308 Permanent Redirect"
+		return Text.Label("redirects.status_308")
 	case StatusFound:
-		return "302 Found"
+		return Text.Label("redirects.status_302")
 	default:
-		return "301 Moved Permanently"
+		return Text.Label("redirects.status_301")
 	}
 }
 
