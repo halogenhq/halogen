@@ -38,7 +38,7 @@ use spatie_health::integration::{HealthFactory, service_provider};
 
 pub use self::page::{HealthPage, RunHealthChecks};
 pub use self::policy::{CheckUser, HealthPolicy, HealthUser};
-use self::text::HealthText;
+pub use self::text::HealthText;
 pub use self::widgets::{HealthChecks, HealthSummary};
 
 type Configure = Arc<dyn Fn(&mut spatie_health::Health) -> spatie_health::Result<()> + Send + Sync>;
