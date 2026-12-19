@@ -39,7 +39,7 @@
 | S-IX-08 | Controls, their state and validation errors reach assistive technology (README § UI accessibility) | covered | R4's `aria-describedby`; P35 T35.3's builder-enforced names; T35.5's tab error counts | none |
 | S-IX-09 | Focus stays usable as dialogs open and close and content changes (README § UI accessibility) | covered | P35 T35.3 (focus return), T35.5 (contained focus, announcements) | none |
 | S-IX-10 | Meaning is not conveyed by color alone (README § UI accessibility) | covered | D37; badges carry text, enums an icon (`HasIcon`); charts have a data-table alternative (P11 T11.1) | none |
-| S-IX-11 | Built-in UI text is translatable, and applications add their own translations (README § Localization) | covered | P35 T35.1 (key contract, `Panel::translations`), T35.4 (host catalogs); Halogen ships English (D17) | none |
+| S-IX-11 | Built-in UI text is translatable, and applications add their own translations (README § Localization) | covered | P35 T35.1 (key contract, `Panel::translations`), T35.4 (host catalogs); Halogen ships English and Vietnamese (D17, D82) | none |
 | S-IX-12 | Numbers, money, dates and times have configurable, locale-aware presentation (README § Localization) | gap | Dates follow the panel's time zone (T35.4), but "dates and numbers keep the browser's locale" (P35 T35.1 notes); money's locale is planned for table columns only (P48 T48.3, the v1 audit's TBL-13) | P35 T35.6 |
 | S-IX-13 | UI layouts support right-to-left languages (README § Localization) | gap | `<html dir>` follows the catalog's `layout.direction` (T35.1), but D17 excluded RTL support and the components use physical sides | P35 T35.7; D55 amends D17 |
 
