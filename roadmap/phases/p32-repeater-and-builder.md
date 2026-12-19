@@ -1,6 +1,6 @@
 # P32: Repeater and Builder
 
-- **Status:** in progress
+- **Status:** review
 - **Reopened:** on 2026-12-04 by the v1 audit (`roadmap/research/v1-audit-2026-12-04.md`); its additions are T32.4–T32.6, and the earlier tasks stay done.
 - **Effort:** 6 d (+9 d for the v1 audit additions)
 - **Source:** `roadmap/research/filament-parity-2026-12-02.md`
