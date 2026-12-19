@@ -32,7 +32,7 @@
 
 - The bench seeds each post with about 400 bytes of content, so a magazine's real articles widen the gap in bytes.
 - The whole `posts: list` visit takes 5.7 ms at 10,000 posts and 24.1 ms at 1,000,000. Reading whole rows costs about 0.1 ms of it, which the bench's 0.1 ms resolution can't measure more finely.
-- The maintainer's rule keeps T47.2 open when a projection saves 25% of a page's time or 50% of its bytes at either size. The bytes saved, 81% and 82%, keep it open, blocked on U43 or built by Halogen.
+- The maintainer's rule keeps T47.2 open when a projection saves 25% of a page's time or 50% of its bytes at either size. The bytes saved, 81% and 82%, keep it open, blocked on U43: Halogen builds no projection of its own beside the framework's model queries.
 
 **Acceptance**
 - A partial reload of `unreadDatabaseNotificationsCount` on the posts list runs only the count query (query listener).
