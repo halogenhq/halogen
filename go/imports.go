@@ -26,6 +26,7 @@ import (
 	"go.laravel.com/web"
 	"go.laravel.com/workflow"
 
+	"halogenhq.dev/halogen/imports"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/csvfile"
 	"halogenhq.dev/halogen/internal/files"
@@ -43,11 +44,21 @@ var importLimit = rate.PerMinute(5)
 //
 // Without it, an import refuses a workbook as unreadable, and the
 // application builds without the workbook's library.
-func (p *Panel[U]) WorkbookImports(reader bind.WorkbookReader) *Panel[U] {
+func (p *Panel[U]) WorkbookImports(reader imports.WorkbookReader) *Panel[U] {
 	p.engine.checks.sets("WorkbookImports")
-	p.engine.workbooks = reader
+	if reader != nil {
+		p.engine.workbooks = workbookReader{reader: reader}
+	}
 
 	return p
+}
+
+type workbookReader struct {
+	reader imports.WorkbookReader
+}
+
+func (w workbookReader) ReadWorkbook(data []byte, limits bind.ImportLimits) ([][]string, error) {
+	return w.reader.ReadWorkbook(data, imports.Limits(limits))
 }
 
 type importBody struct {

@@ -45,7 +45,7 @@ Each path below is relative to the module. Application code imports these packag
 | `halogentest` | [Feature test helpers](../testing/index.md): the assertions of a list that `ReadList` returns, contract checks, event assertions, `AssertResourceBoots`, `ResourceSchema`, `AssertStoreConforms`, `AssertIconSetConforms` and the clients of the [MCP server](../testing/mcp.md) and the [HTTP API](../testing/http-api.md) |
 | `halogentest/conformance` | The runners of the [HTTP cases](../testing/reference.md#http-conformance-cases) and the other suites that test Halogen itself |
 | `i18n` | [Catalogs and labels](../panels/languages.md), `Words`, which a setter of shown words takes, and the request's locale and [time zone](../panels/time-zones.md) |
-| `imports`, `imports/xlsx` | [Import](../resources/imports.md) columns, mapping and validation, `IsRun`, which tells an import's workflow run, and the workbook reader that `Panel.WorkbookImports` takes |
+| `imports`, `imports/xlsx` | [Import](../resources/imports.md) columns, mapping and validation, `IsRun`, which tells an import's workflow run, and `WorkbookReader`, which `Panel.WorkbookImports` takes and `imports/xlsx` implements |
 | `mcp` | [The panel's MCP server](../integrations/mcp-server.md), which `mcp.New` configures |
 | `navigation` | Groups, items, the navigation builder and [menu items](../panels/user-menu.md) |
 | `richcontent` | [Rich-text](../forms/rich-editor.md) blocks, mentions, merge tags, extensions and rendering |
