@@ -389,7 +389,7 @@ Amends:
 - **D13:** the icon names follow a lucide release, not lucide-react's map, and each renderer draws them.
 - **D14, D15:** the form session and the custom components' props are core's; each renderer binds them.
 - **D16:** the must-v1 set adds P63, about 21.5 lane-days.
-- **D18:** charts are the React renderer's choice; the schema's chart stays library-neutral.
+- **D18:** every renderer draws its charts with Chart.js, whose model the schema's chart is (amended 2026-12-19).
 - **D31:** every renderer renders the corpus.
 - **D32:** asset modules are typed by renderer or as custom elements, and the boot check covers both.
 
@@ -868,7 +868,11 @@ How work lands: a change commits Halogen's code and the demo's code, tests, cove
 
 ### D18: Charts
 
-The React renderer's charts use shadcn `chart.tsx` vendored on top of Recharts. The schema's chart is labels and datasets, which any chart library draws, so another renderer chooses its own (D57).
+Every renderer draws its charts with Chart.js, directly, with no wrapper package. The maintainer decided this on 2026-12-19 for P71, in place of each renderer's own choice, under which React drew with Recharts through shadcn's `chart.tsx`:
+- **One drawing.** Recharts is React's alone, so the Vue and Svelte renderers would draw the same schema with another library, and a chart would look different under each renderer, against D57's one design.
+- **No adapter.** The schema's chart is Chart.js's model: `labels` with `datasets`, and a point's `r` for a bubble. Chart.js has a controller for each of its types: line, bar, pie, doughnut, radar, polar area, scatter and bubble, with the area a filled line.
+- **Smaller.** Measured with esbuild, minified and Brotli 11, with React external: Recharts, over what `chart.tsx` imports, is 560 kB minified and 130 kB Brotli; Chart.js, with the eight controllers, their elements and scales, Filler, Legend and Tooltip, is 212 kB and 63 kB.
+- **Accessible and in the design.** The canvas carries `role="img"` with the chart's name, and each chart's "Show the data" table holds its values (D37). The tooltip is the design's own HTML through Chart.js's `external` hook, and the colors are core's tokens.
 
 ### D20: Version floors
 
