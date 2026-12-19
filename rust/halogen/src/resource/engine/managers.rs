@@ -6,13 +6,13 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use laravel::validation::{Rule, Rules};
-use serde_json::{Map, Value};
+use serde_json::Value;
 
 use crate::action::form_action::form_actions_problem;
+use crate::action::run::RunInput;
 use crate::action::{ActionsSpec, BulkActionsSpec, RecordLessAction};
 use crate::form::state::{after_validation_problem, live_fields_problem};
 use crate::form::{FormInput, FormSpec, Operation, has_uploads, item_form_fields};
-use crate::http::precognition::Precognition;
 use crate::panel::AbilityList;
 use crate::relation_manager::HeaderActions;
 use crate::resource::{BoxFuture, ErasedRecord, ModelResource, Narrowing, RecordOptions, Resource, Write, WriteKind};
@@ -155,13 +155,7 @@ pub trait BoundRelation<U>: Resource<U> {
     /// doesn't have is a `404`, one the user may not run a `403`, and a record it can't link a `422`.
     /// An attach writes each join row with the values of the manager's `join_row_form` in `input`,
     /// the modal's, once they pass its fields' rules.
-    fn link<'a>(
-        &'a self,
-        user: &'a U,
-        action: &'a str,
-        keys: &'a [String],
-        input: &'a Map<String, Value>,
-    ) -> BoxFuture<'a, ()>;
+    fn link<'a>(&'a self, user: &'a U, action: &'a str, keys: &'a [String], input: &'a RunInput) -> BoxFuture<'a, ()>;
 
     /// The records that the header action named `action` may link, at most
     /// [`OPTIONS_LIMIT`](crate::form::OPTIONS_LIMIT) of them: those of the related resource's query
@@ -257,18 +251,19 @@ pub fn exchange_actions(exports: bool, imports: bool) -> Vec<ActionItem> {
 }
 
 /// The input that `user` gave the fields of `form`, a manager's `join_row_form`, in `input`, the
-/// attach modal's, once it passes the fields' rules, for the attach to take column by column.
+/// attach modal's, once it passes the fields' rules, for the attach to take column by column. A check
+/// keeps the errors of the fields that it asks about.
 pub async fn validate_join_row<U: Send + Sync + 'static>(
     form: &FormSpec,
     user: &U,
-    input: &Map<String, Value>,
+    input: &RunInput,
 ) -> laravel::Result<FormInput> {
     let unique = |_| -> Rule { unreachable!("the boot check refuses a join-row form's unique field") };
     FormInput::validate(
         form,
         Operation::Create,
         user,
-        Write::sent(WriteKind::Form, input.clone(), Precognition::current()),
+        Write::sent(WriteKind::Form, input.values.clone(), input.check.clone()),
         None,
         Rules::new(),
         &[],

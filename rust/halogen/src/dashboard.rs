@@ -455,7 +455,13 @@ impl<D: Dashboard> AnyPage<D::User> for RegisteredDashboard<D> {
         input: serde_json::Map<String, serde_json::Value>,
         transactions: bool,
     ) -> BoxFuture<'a, crate::ActionResult> {
-        Box::pin(self.actions.run(user, self.slug(), action, input, transactions))
+        Box::pin(self.actions.run(
+            user,
+            self.slug(),
+            action,
+            crate::action::run::RunInput::new(input),
+            transactions,
+        ))
     }
 
     fn upload_rules<'a>(

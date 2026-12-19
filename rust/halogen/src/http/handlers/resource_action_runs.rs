@@ -5,6 +5,7 @@ use super::bulk_action_runs::queued_response;
 use super::page_action_runs::respond;
 use crate::PanelId;
 use crate::action::QueuedRun;
+use crate::action::run::RunInput;
 use crate::http::precognition::Precognition;
 use crate::resource::RunsOn;
 use crate::resource::pages::refuse_read_only;
@@ -19,8 +20,10 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
 ) -> laravel::Result<Response> {
     let resource = &panel.resource_at(&user, &slug).await?;
     refuse_read_only(&**resource, &user, &action, RunsOn::NoRecord).await?;
+    let input = RunInput::sent(input, Precognition::current());
+    let checks = input.is_check();
     let mut ran = resource.actions().run_record_less_action(&user, &action, input).await;
-    if Precognition::current().is_none()
+    if !checks
         && let Ok(result) = &mut ran
         && let Some(pending) = result.take_pending_queue()
     {

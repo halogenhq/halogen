@@ -2,12 +2,11 @@ use std::any::TypeId;
 use std::borrow::Cow;
 use std::sync::Arc;
 
-use serde_json::{Map, Value};
-
 use super::any_panel::morph_models;
 use super::auth::Profile;
 use super::{AnyPanel, HomeUrl, Panel};
 use crate::action::AnyPanelAction;
+use crate::action::run::RunInput;
 use crate::boot::short_name;
 use crate::cluster::{self, ClusterInfo, RegisteredCluster};
 use crate::custom::{CustomPage, RegisteredPage};
@@ -376,8 +375,7 @@ pub(crate) struct PageActionRunner<U> {
     pub(crate) exposed: ExposePageAction<U>,
 }
 
-pub(crate) type RunPageAction<U> =
-    for<'a> fn(&'a AnyPanel<U>, &'a U, &'a str, Map<String, Value>) -> BoxFuture<'a, ActionResult>;
+pub(crate) type RunPageAction<U> = for<'a> fn(&'a AnyPanel<U>, &'a U, &'a str, RunInput) -> BoxFuture<'a, ActionResult>;
 
 pub(crate) type ExposePageAction<U> = for<'a> fn(&'a AnyPanel<U>, &'a U, &'a str) -> BoxFuture<'a, ExposedAction>;
 
@@ -428,7 +426,7 @@ fn run<'a, P: PanelPage>(
     panel: &'a AnyPanel<P::User>,
     user: &'a P::User,
     name: &'a str,
-    input: Map<String, Value>,
+    input: RunInput,
 ) -> BoxFuture<'a, ActionResult> {
     Box::pin(async move {
         let (page, actions) = panel.find_page_actions::<P>()?;

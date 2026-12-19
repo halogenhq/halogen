@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, HashMap};
 
-use serde_json::{Map, Value};
+use serde_json::Value;
 
 use super::ResourceEngine;
 use super::deletes::{DeleteWrite, delete_in};
@@ -10,6 +10,7 @@ use super::writes::{record_object, store_copy, transaction};
 use crate::action::bulk::{BULK_CHUNK, BulkRecordAction, BulkRun};
 use crate::action::changes;
 use crate::action::queued::TimeBudget;
+use crate::action::run::RunInput;
 use crate::action::undo::keep_version;
 use crate::action::{ActionResult, BulkCheck, BulkOutcome, DeleteAction, RecordAction, RecordOutcome, Replica, Skip};
 use crate::events::{ActionRan, BulkActionRan, Origin};
@@ -77,7 +78,7 @@ trait RecordRun: Send + Sync {
 
     fn authorize<'a>(&'a self, record: &'a ErasedRecord<'a>) -> BoxFuture<'a, ()>;
 
-    fn throttle<'a>(&'a self, slug: &'a str, key: &'a str) -> BoxFuture<'a, ()>;
+    fn throttle<'a>(&'a self, slug: &'a str, key: &'a str, check: Option<&'a Precognition>) -> BoxFuture<'a, ()>;
 
     fn replica(&self) -> Option<&Replica>;
 
@@ -102,7 +103,7 @@ trait RecordRun: Send + Sync {
     fn run<'a>(
         &'a self,
         record: &'a mut ErasedRecord<'static>,
-        input: Map<String, Value>,
+        input: RunInput,
     ) -> BoxFuture<'a, (ActionResult, StoredFiles)>;
 }
 
@@ -119,8 +120,8 @@ impl<U: PanelUser> RecordRun for ActionRun<'_, U> {
         Box::pin(self.action.authorize(self.user, record))
     }
 
-    fn throttle<'a>(&'a self, slug: &'a str, key: &'a str) -> BoxFuture<'a, ()> {
-        Box::pin(self.action.throttle(self.user, slug, key))
+    fn throttle<'a>(&'a self, slug: &'a str, key: &'a str, check: Option<&'a Precognition>) -> BoxFuture<'a, ()> {
+        Box::pin(self.action.throttle(self.user, slug, key, check))
     }
 
     fn replica(&self) -> Option<&Replica> {
@@ -170,7 +171,7 @@ impl<U: PanelUser> RecordRun for ActionRun<'_, U> {
     fn run<'a>(
         &'a self,
         record: &'a mut ErasedRecord<'static>,
-        input: Map<String, Value>,
+        input: RunInput,
     ) -> BoxFuture<'a, (ActionResult, StoredFiles)> {
         Box::pin(self.action.run(self.user, record, input, self.uploads.as_ref()))
     }
@@ -183,7 +184,7 @@ pub fn run_action<'a, U: PanelUser>(
     engine: Box<dyn ResourceEngine + 'a>,
     run: ActionRun<'a, U>,
     key: &'a str,
-    input: Map<String, Value>,
+    input: RunInput,
     version: Option<&'a str>,
     database_transactions: bool,
 ) -> BoxFuture<'a, ActionResult> {
@@ -197,7 +198,7 @@ pub fn run_related_action<'a, U: PanelUser>(
     engine: Box<dyn ResourceEngine + 'a>,
     run: ActionRun<'a, U>,
     key: &'a str,
-    input: Map<String, Value>,
+    input: RunInput,
     version: Option<&'a str>,
     database_transactions: bool,
 ) -> BoxFuture<'a, ActionResult> {
@@ -208,14 +209,14 @@ async fn run_on_key(
     engine: &dyn ResourceEngine,
     run: &dyn RecordRun,
     key: &str,
-    input: Map<String, Value>,
+    input: RunInput,
     version: Option<&str>,
     database_transactions: bool,
 ) -> laravel::Result<ActionResult> {
     let trace = Trace::new(engine.slug(), run.name());
     let record = trace.query(find(engine, key)).await?;
     authorize(engine, run, trace, &record).await?;
-    run.throttle(run.declared_slug(), key).await?;
+    run.throttle(run.declared_slug(), key, input.check.as_ref()).await?;
     let Some(replica) = run.replica() else {
         return run_locked(engine, run, key, input, version, database_transactions).await;
     };
@@ -223,9 +224,13 @@ async fn run_on_key(
     // create's own transaction and `RecordCreated`.
     let edit = engine.edit_form();
     let values = record_object(edit.record, edit.edit_record(&record)?)?;
+    let check = input.check;
     let input = replica.input(values, &record);
     let writer = run.writer();
-    let write = Write::new(WriteKind::Replica, input, None);
+    let write = Write {
+        check,
+        ..Write::new(WriteKind::Replica, input, None)
+    };
     let copy = boxed(|| store_copy(engine, &*writer, edit.form, write, Some((&record, replica)))).await?;
     run.replicated(copy).await
 }
@@ -234,7 +239,7 @@ async fn run_on_related(
     engine: &dyn ResourceEngine,
     run: &dyn RecordRun,
     key: &str,
-    input: Map<String, Value>,
+    input: RunInput,
     version: Option<&str>,
     database_transactions: bool,
 ) -> laravel::Result<ActionResult> {
@@ -248,15 +253,15 @@ async fn run_on_related(
     if !deletes && !is_one_of(&[BuiltinActionName::Detach, BuiltinActionName::Dissociate]) {
         let record = trace.query(find(engine, key)).await?;
         authorize(engine, run, trace, &record).await?;
-        run.throttle(engine.slug(), key).await?;
+        run.throttle(engine.slug(), key, input.check.as_ref()).await?;
         return run_locked(engine, run, key, input, version, database_transactions).await;
     }
-    // A Precognition request is authorized as the run is, and stops before it writes.
-    if Precognition::current().is_some() {
+    // A check is authorized as the run is, and stops before it writes.
+    if input.is_check() {
         let record = trace.query(find(engine, key)).await?;
         trace.authorize(run.authorize(&record)).await?;
         engine.authorize_unlink(name).await?;
-        Precognition::stop(Precognition::current().as_ref())?;
+        input.stop_check()?;
     }
     transaction(engine.source(), database_transactions, async || {
         let mut record = find_locked(engine, key).await?.ok_or_else(|| laravel::abort(404))?;
@@ -295,15 +300,15 @@ async fn run_locked(
     engine: &dyn ResourceEngine,
     run: &dyn RecordRun,
     key: &str,
-    mut input: Map<String, Value>,
+    mut input: RunInput,
     version: Option<&str>,
     database_transactions: bool,
 ) -> laravel::Result<ActionResult> {
     let trace = Trace::new(engine.slug(), run.name());
     // The selected records' keys reach the action only for the records in the scope.
     if let Some(field) = run.selected_records_field() {
-        let keys = selected_keys(engine, input.remove(field)).await?;
-        input.insert(field.to_owned(), Value::Array(keys));
+        let keys = selected_keys(engine, input.values.remove(field)).await?;
+        input.values.insert(field.to_owned(), Value::Array(keys));
     }
     let database_transactions = database_transactions && !run.leaves_transactions();
     transaction(engine.source(), database_transactions, async || {
@@ -345,14 +350,14 @@ fn run_record<'a>(
     engine: &'a dyn ResourceEngine,
     run: &'a dyn RecordRun,
     record: &'a mut ErasedRecord<'static>,
-    input: Map<String, Value>,
+    input: RunInput,
 ) -> BoxFuture<'a, ActionResult> {
     Box::pin(changes::collecting(async move {
         let facts = engine.source().record();
         let before = facts.copy(record)?;
         let (result, files) = match run.delete_write() {
             Some(write) => {
-                Precognition::stop(Precognition::current().as_ref())?;
+                input.stop_check()?;
                 let mut hooks = engine.delete(facts.copy(record)?, Some(write))?;
                 delete_in(engine, run.writer().written_by(), &mut *hooks).await?;
                 (run.deleted().await?, StoredFiles::default())
@@ -639,7 +644,7 @@ pub struct Selected<'a> {
     /// The rows' versions as the list showed them, by route key.
     pub versions: BTreeMap<String, String>,
     /// The input of the action's modal.
-    pub input: Map<String, Value>,
+    pub input: RunInput,
 }
 
 /// Runs `action` for `user` on the records that `selected` names, loading them a hundred at a time,
@@ -656,7 +661,7 @@ pub fn run_bulk<'a, U: PanelUser>(
 ) -> BoxFuture<'a, BulkOutcome> {
     Box::pin(async move {
         let Selected { keys, versions, input } = selected;
-        action.throttle(user, engine.slug()).await?;
+        action.throttle(user, engine.slug(), input.check.as_ref()).await?;
         let run = action.prepare(user, input).await?.versions(versions);
         run_on_keys(&*engine, &run, keys, database_transactions).await
     })

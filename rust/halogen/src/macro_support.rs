@@ -12,6 +12,7 @@ pub use crate::action::bulk::{BulkActionsSpec, BulkOutcome};
 pub use crate::action::form_action::{FormActionEntry, form_actions_problem};
 pub use crate::action::input::{InputOf, Normalize, input_json_schema, normalize_input};
 pub use crate::action::queued::{RUN_TIMEOUT as QUEUED_RUN_TIMEOUT, finish_run, queued_actions, run_chunk};
+pub use crate::action::run::RunInput;
 pub use crate::action::undo::keep_version as keep_undo_version;
 pub use crate::activity_log::page::ActivityReach;
 pub use crate::activity_log::store::key_text;
@@ -123,7 +124,6 @@ use serde_json::{Map, Value};
 use crate::events::{Origin, PANEL};
 use crate::form::{Field, FieldAccess, FormData, FormValue, Operation, SelectModals};
 use crate::http::memo;
-use crate::http::precognition::Precognition;
 use crate::model_column::ModelColumn;
 use crate::resource::{Asker, ErasedRecord, UserTable};
 use crate::schema;
@@ -274,17 +274,6 @@ pub(crate) async fn untrashed_condition<U: PanelUser>(
         .resource_of(model)
         .and_then(|resource| resource.writes())
         .and_then(|writes| writes.untrashed()))
-}
-
-/// Whether the current request is a Precognition request (D29), which validates and writes nothing.
-pub fn is_precognitive() -> bool {
-    Precognition::current().is_some()
-}
-
-/// Stops a Precognition request before its write, with the `204` that its endpoint answers. Any
-/// other request goes on.
-pub fn stop_precognition() -> laravel::Result<()> {
-    Precognition::stop(Precognition::current().as_ref())
 }
 
 /// The edit page's form as `user` may see it when the record's form is locked: by the resource's
