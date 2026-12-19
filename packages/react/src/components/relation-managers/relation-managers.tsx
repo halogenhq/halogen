@@ -9,8 +9,8 @@ import { usePage } from '@inertiajs/react';
 import { useId, useState, type ReactNode } from 'react';
 import { Icon } from '@/components/icon';
 import { managerProp } from '@/components/relation-managers/manager-prop';
+import { TableSkeleton } from '@/components/relation-managers/manager-skeleton';
 import { Suspense } from '@/components/suspense';
-import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useQueryKey } from '@/hooks/use-query-key';
 import { useSelectedTabInView } from '@/hooks/use-selected-tab-in-view';
@@ -27,9 +27,6 @@ const RELATION = 'relation';
 
 // The tab of the record's own form or infolist, when the managers' tabs follow it.
 const CONTENT = '';
-
-// They stand in for a table while it loads.
-const SKELETON_ROWS = 3;
 
 type Props = {
     tabs: RelationManagerTab[];
@@ -191,17 +188,5 @@ function TabBadge({ badge }: { badge: NavigationBadge }) {
             {badge.label}
             {badge.tooltip && <span className="sr-only"> {badge.tooltip}</span>}
         </span>
-    );
-}
-
-function TableSkeleton({ label }: { label: string }) {
-    const t = useTranslator();
-    return (
-        <div className="flex flex-col gap-3 rounded-lg border p-4" aria-busy>
-            <span className="sr-only">{t('table.loading', { label })}</span>
-            {Array.from({ length: SKELETON_ROWS }, (_, row) => (
-                <Skeleton key={row} aria-hidden className="h-6 w-full" />
-            ))}
-        </div>
     );
 }

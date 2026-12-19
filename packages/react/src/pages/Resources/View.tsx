@@ -7,6 +7,7 @@ import {
     type WithOnceProps,
 } from '@halogenhq/core';
 import { withHeading } from '@halogenhq/core/heading';
+import { TableSkeleton } from '@/components/relation-managers/manager-skeleton';
 import { Suspense } from '@/components/suspense';
 import { chunks } from '@/components/form/form-chunks';
 import { HeaderActions } from '@/components/actions/header-actions';
@@ -76,8 +77,9 @@ export default function View({
                 {relationManagers.length > 0 && (
                     <>
                         <RenderHook hook="relationManagerBefore" />
-                        {/* Until the tabs' code arrives, a combined page shows its own tab alone. */}
-                        <Suspense fallback={combined ? view : null}>
+                        {/* Until the tabs' code arrives, a combined page shows its own tab alone, and another the first
+                            relation's table loading in its place. */}
+                        <Suspense fallback={combined ? view : <TableSkeleton label={relationManagers[0].label} />}>
                             <RelationManagers
                                 tabs={relationManagers}
                                 resource={resource}

@@ -12,6 +12,7 @@ import { HeaderActions } from '@/components/actions/header-actions';
 import { RenderHook } from '@/components/render-hook';
 import { ResourceForm } from '@/components/form/resource-form';
 import { SubNavigation } from '@/components/sub-navigation';
+import { TableSkeleton } from '@/components/relation-managers/manager-skeleton';
 import { Suspense } from '@/components/suspense';
 import { Widgets } from '@/components/widgets/widget';
 import AppLayout from '@/layouts/app-layout';
@@ -66,8 +67,9 @@ export default function Edit({
                 {relationManagers.length > 0 && (
                     <>
                         <RenderHook hook="relationManagerBefore" />
-                        {/* Until the tabs' code arrives, a combined page shows its own tab alone. */}
-                        <Suspense fallback={combined ? form : null}>
+                        {/* Until the tabs' code arrives, a combined page shows its own tab alone, and another the first
+                            relation's table loading in its place. */}
+                        <Suspense fallback={combined ? form : <TableSkeleton label={relationManagers[0].label} />}>
                             <RelationManagers
                                 tabs={relationManagers}
                                 resource={resource}

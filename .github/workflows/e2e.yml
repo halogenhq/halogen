@@ -3,7 +3,8 @@ name: e2e
 # The browser suite, conformance/browser, against each Forge on PostgreSQL: ci.yml calls it for a pull request labelled
 # `e2e`, full.yml with WebKit, and snapshots.yml to retake the screenshot baselines. It runs in Playwright's Linux image
 # on arm64, whose build rendered the baselines, as an Apple silicon Mac does. The feature tests hold the other engines
-# (full.yml): nothing that a browser adds depends on one.
+# (full.yml): nothing that a browser adds depends on one. WebKit's screenshots are compared on a pull request too, since
+# a retake commits them: a baseline that the retake took wrong fails the run on its commit, before it merges.
 
 on:
   workflow_call:
@@ -112,11 +113,14 @@ jobs:
         env:
           SHARD: ${{ matrix.shard }}/${{ inputs.update-snapshots && 1 || 4 }}
           PROJECTS: ${{ inputs.update-snapshots && '--project=*-visual-*' || !inputs.webkit && '--project=*-chromium' || '' }}
+          WEBKIT_SHOTS: ${{ !inputs.update-snapshots && !inputs.webkit && '--project=*-visual-webkit' || '' }}
           # Both Forges share the baselines. Chromium's show a page that the Go edition describes otherwise, and WebKit's
           # would show it again.
           SKIP: ${{ matrix.backend == 'go' && 'visual-webkit' || '' }}
           UPDATE: ${{ inputs.update-snapshots && '--update-snapshots=changed' || '' }}
-        run: npx playwright test --shard="$SHARD" ${PROJECTS:+"$PROJECTS"} ${SKIP:+--grep-invert="$SKIP"} ${UPDATE:+"$UPDATE"}
+        run: >-
+          npx playwright test --shard="$SHARD" ${PROJECTS:+"$PROJECTS"} ${WEBKIT_SHOTS:+"$WEBKIT_SHOTS"}
+          ${SKIP:+--grep-invert="$SKIP"} ${UPDATE:+"$UPDATE"}
       - if: ${{ !cancelled() && !inputs.update-snapshots }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

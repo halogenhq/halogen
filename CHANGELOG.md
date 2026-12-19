@@ -17,6 +17,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- Go: `assistant.IsFailoverable(err)` reports whether a provider's failure leaves the step to another provider: a rate limit, credits or a quota run out, an overloaded or failing server, or a lost connection, the failures after which Laravel's AI SDK fails over in Rust.
 - Markdown text takes a catalog's label, which renders in the request's locale and is sanitized as the host's own Markdown is, for a field's helper text, hint and text slot: `Text::markdown` takes an `impl Into<Label>` in Rust, and `form.Markdown` words or an `i18n.Label` in Go.
 - A field, a column, an entry, a filter, a query builder's rule or a group that sets no label reads what the panel's translations call its column under `validation.attributes.<column>`, as Laravel's attribute map names it, with its first letter in upper case, in the request's locale, in both editions. Its validation messages name the field as the map writes it, and a label of its own wins. Go's `i18n.AttributeLabel` gives the same label.
 - An unordered list's items take a catalog's label in both editions, and so do Go's toggle buttons' tooltips.
@@ -331,6 +332,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - A stream's invalid message or approval answers a JSON `422`, whatever its `Accept`, in both editions.
 - A screen's parts load as each of its calls returns, while the answer streams, in both editions.
 - After the assistant's approved write, the page reloads its other props as well, such as a list's tab counts and the sidebar's badges. It reloaded a list's rows alone, since Inertia reloads only the props that a reload resets.
+- A record's edit and View pages hold their relation managers' place with the first one's table loading while the managers' code arrives, rather than nothing, so the page doesn't grow under the reader.
 
 ## [0.4.1] - 2026-12-17
 
