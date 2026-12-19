@@ -1,11 +1,11 @@
 ---
 title: Summarize columns
-description: Show sums, averages, counts and ranges for the current page, all matching records, each group and a table widget.
+description: Show sums, averages, counts and ranges, and each icon's count, for the current page, all matching records, each group and a table widget.
 type: how-to
 related:
   - tables/grouping
+  - tables/icon-column
   - tables/filter-basics
-  - tables/tabs
   - testing/tables
 prerequisites:
   - tables
@@ -40,6 +40,20 @@ Choose an integer quantity for a sum. Shop's order total is a `numeric.Decimal`,
 ```text
 laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's orders resource: its table: the table's column 1: the number column, whose type is string, holds no number, which its sum summary needs
 ```
+
+## Count each icon
+
+An [`IconColumn`](icon-column.md) takes one `table.NewCount()` through its own `Summarize`. The count's `Icons` counts the records of each value that the column draws an icon for, and shows each icon beside its count in place of the total. The packers see how many orders to gift wrap and how many ship plain:
+
+::include[../../../go/examples/shop/docs/tables/summaries/admin/orders.go#tables/summaries/count-icons]{meta='title="admin/orders.go"'}
+
+A `Boolean` column counts `true` and then `false`, and any other column the values that its `Icons` name, in their order. Each icon takes its value's label as its name, which shows on hover and focus. A column whose `IconFunc` gives each record its own icon can't tell its records apart by value, and the panel fails to boot:
+
+```text
+the gift_wrap column counts its icons, which IconFunc gives each record: name each value's icon with Icons
+```
+
+`Icons` on a `TextColumn`'s count fails boot too, as does a count of a column that holds a list.
 
 ## Label a summary and pin its locale
 

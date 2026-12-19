@@ -1,11 +1,11 @@
 ---
 title: Summarize columns
-description: Add sums, averages, counts and ranges of a column for the page, all matching records, each group and a table widget.
+description: Add sums, averages, counts and ranges of a column, and each icon's count, for the page, all matching records, each group and a table widget.
 type: how-to
 related:
   - tables/grouping
   - tables/text-column
-  - tables/column-basics
+  - tables/icon-column
   - testing/tables
 prerequisites:
   - tables
@@ -38,6 +38,14 @@ Use `Range` on `placed_at` to show the first and last placement dates. Use `Coun
 Rust checks the summary against the column's value type. `Order::number` is a `String`. A range can compare its values, but summing them fails to compile.
 
 ::include[../../../rust/examples/shop/tests/compile_fail/tables/summaries/pick_summaries_2.rs#tables/summaries/3]{lang="rust,compile_fail"}
+
+## Count each icon
+
+An [`IconColumn`](icon-column.md) takes one `Count` through its own `summarize`. `Count::icons` counts the records of each value that the column draws an icon for, and shows each icon beside its count in place of the total. The packers see how many orders to gift wrap and how many ship plain:
+
+::include[../../../rust/examples/shop/docs/tables/src/summaries.rs#tables/summaries/count-icons]{meta='title="src/admin/resources/orders.rs"'}
+
+A boolean column counts `true` and then `false`, and any other column the values that its `icons` name, in their order. Each icon takes its value's label as its name, which shows on hover and focus. A column whose `icon_with` gives each record its own icon can't tell its records apart by value, so `Count::icons` beside `icon_with` fails boot with ``the `gift_wrap` column counts its icons, which `icon_with` gives each record``. `Count::icons` on a `TextColumn` fails boot too.
 
 ## Label a summary and pin its locale
 
