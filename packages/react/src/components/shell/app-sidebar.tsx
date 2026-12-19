@@ -1,5 +1,5 @@
 import { PanelLeftIcon, XIcon } from 'lucide-react';
-import { memo, type CSSProperties, type ReactNode } from 'react';
+import { memo, useCallback, type CSSProperties, type ReactNode } from 'react';
 import { Suspense } from '@/components/suspense';
 import { BrandLogo, BrandMonogram } from '@/components/brand-logo';
 import { DatabaseNotificationsTrigger } from '@/components/database-notifications-trigger';
@@ -21,6 +21,7 @@ import {
     SidebarMenuItem,
     SidebarRail,
 } from '@/components/ui/sidebar';
+import { useCloseOnVisit } from '@/hooks/use-close-on-visit';
 import { useCoversWindowBottom } from '@/hooks/use-covers-window-bottom';
 import { useShellSidebar } from '@/hooks/use-shell-sidebar';
 import { cn } from '@/lib/cn';
@@ -72,6 +73,10 @@ export const AppSidebar = memo(function AppSidebar() {
     const t = useTranslator();
     const { overPage, collapsed, openOverPage, setOpenOverPage } = useShellSidebar();
     useCoversWindowBottom(overPage && openOverPage);
+    useCloseOnVisit(
+        overPage && openOverPage,
+        useCallback(() => setOpenOverPage(false), [setOpenOverPage]),
+    );
     // The sidebar sits at the inline start: the left edge, or the right in a right-to-left page.
     const side = useDirection() === 'rtl' ? 'right' : 'left';
     const collapsible = panel.sidebar?.collapsible ?? 'icon';

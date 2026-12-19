@@ -3,10 +3,11 @@ use std::collections::BTreeMap;
 use laravel::queue::BatchId;
 use serde_json::{Map, Value};
 
+use super::added::{is_bulk, is_header, is_record};
 use super::{DeclaredResource, ResourceActions};
 use crate::action::actions::ActionsSpec;
 use crate::action::run::{ran_on_record, ran_on_resource};
-use crate::action::{ActionResult, BulkCheck, QueuedRun, RecordLessAction};
+use crate::action::{ActionResult, BulkCheck, Placement, QueuedRun, RecordLessAction};
 use crate::events::{FieldChange, RecordUpdated};
 use crate::form::{FormSpec, Operation, UploadTarget};
 use crate::macro_support::{
@@ -157,6 +158,9 @@ impl<U: PanelUser> ResourceActions<U> for DeclaredResource<'_, U> {
         version: Option<&'a str>,
         related: &'a [(&'a str, &'a dyn Resource<U>)],
     ) -> BoxFuture<'a, ActionResult> {
+        if let Some(added) = self.added_action(action, is_record) {
+            return Box::pin(self.run_added_action(user, key, added, input));
+        }
         Box::pin(async move {
             let parts = &self.parts;
             let engine = self.engine(Some(user));
@@ -233,6 +237,9 @@ impl<U: PanelUser> ResourceActions<U> for DeclaredResource<'_, U> {
         action: &'a str,
         input: Map<String, Value>,
     ) -> BoxFuture<'a, ActionResult> {
+        if let Some(added) = self.added_action(action, is_header) {
+            return Box::pin(self.run_added_header_action(user, added, input));
+        }
         Box::pin(async move {
             let action = self.record_less_action(action)?;
             let trace = Trace::new(self.slug(), action.name());
@@ -262,6 +269,14 @@ impl<U: PanelUser> ResourceActions<U> for DeclaredResource<'_, U> {
     }
 
     fn action_form<'a>(&'a self, user: &'a U, on: RunsOn<'a>, action: &'a str) -> BoxFuture<'a, &'a FormSpec> {
+        let kind: fn(Placement) -> bool = match on {
+            RunsOn::Record(_) => is_record,
+            RunsOn::NoRecord => is_header,
+            RunsOn::Selection => is_bulk,
+        };
+        if let Some(added) = self.added_action(action, kind) {
+            return Box::pin(self.added_action_form(user, on, added));
+        }
         Box::pin(async move {
             match on {
                 RunsOn::Record(key) => {
@@ -281,7 +296,9 @@ impl<U: PanelUser> ResourceActions<U> for DeclaredResource<'_, U> {
     }
 
     fn modal_forms(&self) -> Vec<(&str, &FormSpec)> {
-        self.parts.modal_forms()
+        let mut forms = self.parts.modal_forms();
+        forms.extend(self.added_modal_forms());
+        forms
     }
 
     fn run_bulk_action<'a>(
@@ -292,6 +309,9 @@ impl<U: PanelUser> ResourceActions<U> for DeclaredResource<'_, U> {
         versions: BTreeMap<String, String>,
         input: Map<String, Value>,
     ) -> BoxFuture<'a, BulkOutcome> {
+        if let Some(added) = self.added_action(action, is_bulk) {
+            return Box::pin(self.run_added_bulk_action(user, added, keys, input));
+        }
         Box::pin(async move {
             let bulk_action = self.parts.toolbar_actions.find(action)?;
             let selected = Selected { keys, versions, input };
@@ -302,6 +322,9 @@ impl<U: PanelUser> ResourceActions<U> for DeclaredResource<'_, U> {
     }
 
     fn check_bulk_action<'a>(&'a self, user: &'a U, action: &'a str, keys: &'a [String]) -> BoxFuture<'a, BulkCheck> {
+        if let Some(added) = self.added_action(action, is_bulk) {
+            return Box::pin(self.check_added_bulk_action(user, added, keys));
+        }
         Box::pin(async move {
             let bulk_action = self.parts.toolbar_actions.find(action)?;
             check_bulk(self.engine(Some(user)), user, bulk_action, keys).await

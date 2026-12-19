@@ -7,8 +7,8 @@ import {
     subscribeToContextOffers,
 } from '@halogenhq/core/assistant-context';
 import { MESSAGE_LIMIT } from '@halogenhq/core/assistant';
-import { ArrowUpIcon, SquareIcon } from 'lucide-react';
-import { useState, useSyncExternalStore, type KeyboardEvent } from 'react';
+import { ArrowUpIcon, CheckIcon, SquareIcon } from 'lucide-react';
+import { useId, useState, useSyncExternalStore, type KeyboardEvent, type Ref } from 'react';
 import { controlSurface, fieldSurface } from '@/components/fields/control-state';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
@@ -17,6 +17,7 @@ import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
 type Props = {
+    ref?: Ref<HTMLTextAreaElement>;
     status: MessageStatus | undefined;
     reading: boolean;
     // What the run failed with, from its stream.
@@ -31,11 +32,13 @@ type Props = {
 };
 
 // Enter sends, but never while an input method composes a letter, and Shift+Enter breaks the line. Escape gives the
-// focus back to the page. The chips say what goes with the message: the page's own reference, on until the user takes
-// it off, and a selection or a form, off until the user turns it on.
-export function Composer({ status, reading, error, waiting, failure, onSend, onStop, onRetry }: Props) {
+// focus back to the page beside the panel, and over the page closes it. The chips say what goes with the message: the
+// page's own reference, on until the user takes it off, and a selection or a form, off until the user turns it on. The
+// state line is a live region that stays in the accessibility tree while it is empty, so that what comes into it is read.
+export function Composer({ ref, status, reading, error, waiting, failure, onSend, onStop, onRetry }: Props) {
     const t = useTranslator();
     const [text, setText] = useState('');
+    const tooLong = useId();
     const offers = useSyncExternalStore(subscribeToContextOffers, contextOffers, contextOffers);
     const working = reading || status === 'running';
     const over = text.length - MESSAGE_LIMIT;
@@ -51,7 +54,7 @@ export function Composer({ status, reading, error, waiting, failure, onSend, onS
         if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
             event.preventDefault();
             send();
-        } else if (event.key === 'Escape') {
+        } else if (event.key === 'Escape' && !event.currentTarget.closest('[role="dialog"]')) {
             event.preventDefault();
             document.getElementById('halogen-content')?.focus();
         }
@@ -59,7 +62,7 @@ export function Composer({ status, reading, error, waiting, failure, onSend, onS
 
     return (
         <div className="flex flex-col gap-2 border-t p-4">
-            <p role="status" className="text-xs text-muted-foreground empty:hidden">
+            <p role="status" className="text-xs text-muted-foreground empty:sr-only">
                 {state(t, status, working, error, failure, waiting)}
                 {(status === 'failed' || status === 'interrupted') && !working && (
                     <Button variant="link" size="sm" className="h-auto px-1" onClick={onRetry}>
@@ -77,6 +80,7 @@ export function Composer({ status, reading, error, waiting, failure, onSend, onS
                             pressed={isShared(offer)}
                             onPressedChange={(pressed) => shareContext(offer, pressed)}
                         >
+                            {isShared(offer) && <CheckIcon aria-hidden="true" data-icon="inline-start" />}
                             {offer.label}
                         </Toggle>
                     ))}
@@ -84,6 +88,7 @@ export function Composer({ status, reading, error, waiting, failure, onSend, onS
             )}
             <div className="flex items-end gap-2">
                 <Textarea
+                    ref={ref}
                     aria-label={t('assistant.composer.label')}
                     placeholder={t('assistant.composer.placeholder')}
                     enterKeyHint="send"
@@ -93,6 +98,7 @@ export function Composer({ status, reading, error, waiting, failure, onSend, onS
                     rows={2}
                     className={cn('max-h-40 min-h-control flex-1 resize-none', fieldSurface)}
                     aria-invalid={over > 0 || undefined}
+                    aria-describedby={over > 0 ? tooLong : undefined}
                 />
                 {working ? (
                     <Button
@@ -107,16 +113,25 @@ export function Composer({ status, reading, error, waiting, failure, onSend, onS
                 ) : (
                     <Button
                         size="icon"
-                        className={cn('size-control', colorClass('primary', 'solid'))}
+                        className={cn(
+                            'size-control data-disabled:cursor-not-allowed data-disabled:opacity-50',
+                            colorClass('primary', 'solid'),
+                        )}
                         aria-label={t('assistant.send')}
                         disabled={!canSend}
+                        // Stop turns into Send as the answer ends, and keeps the focus.
+                        focusableWhenDisabled
                         onClick={send}
                     >
                         <ArrowUpIcon aria-hidden="true" />
                     </Button>
                 )}
             </div>
-            {over > 0 && <p className="text-xs text-destructive">{t('assistant.too_long', { count: over })}</p>}
+            {over > 0 && (
+                <p id={tooLong} className="text-xs text-destructive">
+                    {t('assistant.too_long', { count: over })}
+                </p>
+            )}
         </div>
     );
 }
