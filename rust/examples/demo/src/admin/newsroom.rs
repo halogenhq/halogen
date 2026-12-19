@@ -327,6 +327,16 @@ pub enum Newsroom {
     AssistantOtherwiseNone,
     #[key("assistant.failed")]
     AssistantFailed,
+    #[key("assistant.failed_forbidden")]
+    AssistantFailedForbidden,
+    #[key("assistant.failed_not_found")]
+    AssistantFailedNotFound,
+    #[key("assistant.failed_stale")]
+    AssistantFailedStale,
+    #[key("assistant.failed_invalid")]
+    AssistantFailedInvalid,
+    #[key("assistant.failed_rate_limited")]
+    AssistantFailedRateLimited,
     #[key("assistant.declined")]
     AssistantDeclined,
     #[key("assistant.declined_some")]

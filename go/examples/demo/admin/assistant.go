@@ -55,9 +55,11 @@ type script struct {
 	} `json:"questions"`
 	Otherwise     newsroom.Key `json:"otherwise"`
 	OtherwiseNone newsroom.Key `json:"otherwiseNone"`
-	Failed        newsroom.Key `json:"failed"`
-	Declined      newsroom.Key `json:"declined"`
-	DeclinedSome  newsroom.Key `json:"declinedSome"`
+	// Failed is the answer to a failed call, by the code of its error, or
+	// else under default.
+	Failed       map[string]newsroom.Key `json:"failed"`
+	Declined     newsroom.Key            `json:"declined"`
+	DeclinedSome newsroom.Key            `json:"declinedSome"`
 }
 
 // Scripted is the demo's provider: it answers the questions of its script
@@ -90,8 +92,8 @@ func (s *Scripted) StreamStep(ctx context.Context, request assistant.StepRequest
 		case read.asked < 0 && read.users > 0:
 			text = s.otherwise(ctx)
 		case read.asked < 0:
-		case read.failure != "":
-			text = newsroom.Words.MessageWith(ctx, s.script.Failed, map[string]string{"error": read.failure})
+		case read.failed:
+			text = newsroom.Words.Message(ctx, s.failure(read.failure))
 		case read.declined > 0 && read.declined == read.answered:
 			text = newsroom.Words.Message(ctx, s.script.Declined)
 		case read.declined > 0:
@@ -132,11 +134,12 @@ func (s *Scripted) StreamStep(ctx context.Context, request assistant.StepRequest
 }
 
 // asked is what the conversation's messages tell the script: the question of the last user message, the steps that
-// its answer took, the outputs of its calls in order, the error of the first one that failed, how many calls the last
+// its answer took, the outputs of its calls in order, whether one failed and its error's code, how many calls the last
 // step made and how many of them the user declined, and how many user messages there are.
 type asked struct {
 	asked, taken, users int
 	outputs             []jsontext.Value
+	failed              bool
 	failure             string
 	answered, declined  int
 }
@@ -154,6 +157,9 @@ func (s *Scripted) read(ctx context.Context, messages []assistant.Message) asked
 		return read
 	}
 	for i, question := range s.script.Questions {
+		if !slices.Contains(question.Roles, s.role) {
+			continue
+		}
 		words := strings.TrimSpace(newsroom.Words.Message(ctx, question.Key))
 		for _, part := range messages[last].Content {
 			text, ok := part.(assistant.TextPart)
@@ -175,8 +181,8 @@ func (s *Scripted) read(ctx context.Context, messages []assistant.Message) asked
 					read.answered++
 					if result.Denied {
 						read.declined++
-					} else if result.Failed && read.failure == "" {
-						read.failure = errorOf(result.Output)
+					} else if result.Failed && !read.failed {
+						read.failed, read.failure = true, codeOf(result.Output)
 					}
 				}
 			}
@@ -270,16 +276,27 @@ func stepWords(ctx context.Context, key newsroom.Key, count string, outputs []js
 	return newsroom.Words.MessageCount(ctx, key, int(n), nil)
 }
 
-// errorOf is a failed call's message, which its JSON holds, or its text.
-func errorOf(output string) string {
+// codeOf is the code of a failed call's error, which its JSON holds, or
+// nothing. Its message is the panel's words for the model, which the answer
+// never quotes.
+func codeOf(output string) string {
 	var failed struct {
-		Message string `json:"message"`
+		Error string `json:"error"`
 	}
-	if json.Unmarshal([]byte(output), &failed) == nil && failed.Message != "" {
-		return failed.Message
+	if json.Unmarshal([]byte(output), &failed) != nil {
+		return ""
 	}
 
-	return output
+	return failed.Error
+}
+
+// failure is the answer to a call that failed with code.
+func (s *Scripted) failure(code string) newsroom.Key {
+	if key, ok := s.script.Failed[code]; ok {
+		return key
+	}
+
+	return s.script.Failed["default"]
 }
 
 var placeholder = regexp.MustCompile(`\{(\d+)(/[^}]*)\}`)
