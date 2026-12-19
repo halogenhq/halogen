@@ -26,9 +26,10 @@ func postPages() *halogen.SubNavigation[models.Post, models.User] {
 	preview := panels.NewRecordPage[SearchListing, models.Post](newsroom.Words.Label("posts.seo_preview")).NavigationIcon(schema.IconSearch).
 		Form(func(s *SearchListing) *form.Form {
 			return form.New(
-				form.NewTextInput(&s.Title).Label(newsroom.Words.Label("posts.title")).MaxLength(60),
-				form.NewTextInput(&s.Slug).Label(newsroom.Words.Label("posts.slug")).Prefix("/"),
-				form.NewTextarea(&s.Description).Label(newsroom.Words.Label("posts.seo_description")).MaxLength(160).Autosize(),
+				form.NewText(newsroom.Words.Label("posts.seo_preview_note")),
+				form.NewTextInput(&s.Title).MaxLength(60),
+				form.NewTextInput(&s.Slug).Prefix("/"),
+				form.NewTextarea(&s.Description).MaxLength(160).Autosize(),
 				form.NewTextInput(&s.CanonicalURL).Label(newsroom.Words.Label("posts.canonical_url")).URL(),
 			)
 		}).

@@ -112,19 +112,19 @@ impl halogen::ResourceHooks for SubscriberResource {
                 .required()
                 .default(SubscriberStatus::Pending),
             Radio::new(Subscriber::locale)
-                .label("Language")
+                .label(Newsroom::SubscribersLanguage)
                 .options(LOCALES)
                 .default("en")
                 .inline(),
             CheckboxList::new(Subscriber::interests)
-                .label("Editions")
+                .label(Newsroom::SubscribersEditions)
                 .options(EDITIONS)
                 .columns(2)
                 .column_span_full(),
             Hidden::new(Subscriber::source).default("panel"),
             Toggle::new(SubscriberInput::send_confirmation)
-                .label("Send confirmation email")
-                .helper_text("Mails the link that confirms the address, as the website does.")
+                .label(Newsroom::SubscribersSendConfirmation)
+                .helper_text(Newsroom::SubscribersSendConfirmationHelp)
                 .default(true)
                 .visible_on(Operation::Create)
                 .visible_when(field(Subscriber::status).eq("pending"))
@@ -142,7 +142,7 @@ impl halogen::ResourceHooks for SubscriberResource {
         mail::to(&subscriber.email)
             .queue(confirmation_email(subscriber)?)
             .await?;
-        Notification::new("Confirmation email sent")
+        Notification::new(Newsroom::SubscribersConfirmationSent)
             .markdown_body(&format!("The link in it confirms **{}**.", subscriber.email))
             .status(Status::Info)
             .color(Color::Info)
@@ -174,15 +174,15 @@ impl halogen::ResourceHooks for SubscriberResource {
             })
             .list()
             .bulleted()
-            .placeholder("No edition"),
+            .placeholder(Newsroom::SubscribersNoEdition),
             TextEntry::new(Subscriber::source)
-                .label("Subscribed from")
+                .label(Newsroom::SubscribersSubscribedFrom)
                 .labels(SOURCES),
             TextEntry::new(Subscriber::confirmed_at)
-                .label("Confirmed")
+                .label(Newsroom::SubscribersConfirmed)
                 .since()
                 .date_time_tooltip()
-                .placeholder("Not yet"),
+                .placeholder(Newsroom::SubscribersNotYet),
         ))
     }
 
@@ -207,6 +207,7 @@ impl halogen::ResourceHooks for SubscriberResource {
                     Some(last_name) => format!("{} {last_name}", subscriber.first_name),
                     None => subscriber.first_name.clone(),
                 })
+                .label(Newsroom::SubscribersName)
                 .sortable_by([Subscriber::first_name, Subscriber::email])
                 .searchable_by([Subscriber::first_name])
                 .searchable_by([Subscriber::last_name])
@@ -216,7 +217,7 @@ impl halogen::ResourceHooks for SubscriberResource {
                     .labels(SubscriberStatus::options())
                     .colors(status_colors()),
                 TextColumn::new(Subscriber::created_at)
-                    .label("Subscribed")
+                    .label(Newsroom::SubscribersSubscribed)
                     .date()
                     .sortable(),
             ))
@@ -226,31 +227,38 @@ impl halogen::ResourceHooks for SubscriberResource {
                     .default(SubscriberStatus::Subscribed)
                     .always_visible(),
                 TernaryFilter::new(Subscriber::confirmed_at)
-                    .label("Confirmed")
+                    .label(Newsroom::SubscribersConfirmed)
                     .default(true),
-                DateFilter::new(Subscriber::created_at).label("Subscribed"),
+                DateFilter::new(Subscriber::created_at).label(Newsroom::SubscribersSubscribed),
                 // The section heads the segment; the builder under it names what it holds.
-                QueryBuilder::new().label("Rules").always_visible().constraints((
-                    TextConstraint::new(Subscriber::email),
-                    TextConstraint::new(Subscriber::first_name),
-                    TextConstraint::new(Subscriber::last_name),
-                    SelectConstraint::new(Subscriber::status).options(SubscriberStatus::options()),
-                    SelectConstraint::new(Subscriber::locale)
-                        .label("Language")
-                        .options(LOCALES),
-                    SelectConstraint::new(Subscriber::source)
-                        .label("Subscribed from")
-                        .options(SOURCES),
-                    DateConstraint::new(Subscriber::created_at).label("Subscribed"),
-                    DateConstraint::new(Subscriber::confirmed_at).label("Confirmed"),
-                )),
+                QueryBuilder::new()
+                    .label(Newsroom::SubscribersRules)
+                    .always_visible()
+                    .constraints((
+                        TextConstraint::new(Subscriber::email),
+                        TextConstraint::new(Subscriber::first_name),
+                        TextConstraint::new(Subscriber::last_name),
+                        SelectConstraint::new(Subscriber::status).options(SubscriberStatus::options()),
+                        SelectConstraint::new(Subscriber::locale)
+                            .label(Newsroom::SubscribersLanguage)
+                            .options(LOCALES),
+                        SelectConstraint::new(Subscriber::source)
+                            .label(Newsroom::SubscribersSubscribedFrom)
+                            .options(SOURCES),
+                        DateConstraint::new(Subscriber::created_at).label(Newsroom::SubscribersSubscribed),
+                        DateConstraint::new(Subscriber::confirmed_at).label(Newsroom::SubscribersConfirmed),
+                    )),
             ))
             .filters_layout(FiltersLayout::BeforeContentCollapsible)
             .defer_filters()
             .filters_form_schema((
-                FiltersSection::new("Subscription").filters(["status", "confirmed_at", "created_at"]),
-                FiltersSection::new("Segment")
-                    .description("Readers who match every rule, or any rule of an Or group.")
+                FiltersSection::new(Newsroom::SubscribersSubscription).filters([
+                    "status",
+                    "confirmed_at",
+                    "created_at",
+                ]),
+                FiltersSection::new(Newsroom::SubscribersSegment)
+                    .description(Newsroom::SubscribersSegmentHelp)
                     .collapsible()
                     .filters(["builder"]),
             ))
@@ -287,15 +295,15 @@ impl halogen::ResourceHooks for SubscriberResource {
                 },
             ),))
             .options::<SubscriberExportOptions>((Toggle::new(SubscriberExportOptions::mask_addresses)
-                .label("Mask the addresses")
-                .helper_text("For a sponsor's report. The mailing service needs the whole addresses."),))
+                .label(Newsroom::SubscribersMask)
+                .helper_text(Newsroom::SubscribersMaskHelp),))
     }
 
     /// The sign-up sheets of the meetups, which the organizers keep in Excel, and the lists of partner
     /// newsletters. A reader already on the list keeps their address and gets their name and editions
     /// updated, and a sheet without their last name keeps the one on the list; a new one starts the
     /// double opt-in, and gets its email when the team asks for it, as a partner's list may have
-    /// confirmed its readers already.
+    /// confirmed its readers already. A sheet's English headers map in every language of the panel.
     fn import(action: ImportAction<Subscriber>) -> ImportAction<Subscriber> {
         action
             .columns([
@@ -305,12 +313,20 @@ impl halogen::ResourceHooks for SubscriberResource {
                     .example("ann@example.com"),
                 ImportColumn::new(Subscriber::first_name)
                     .required_mapping()
+                    .guess(["First name"])
                     .example("Ann"),
                 ImportColumn::new(Subscriber::last_name)
                     .ignore_blank_state()
+                    .guess(["Last name"])
                     .example("Lee"),
-                ImportColumn::new(Subscriber::interests).example("weekly, events"),
-                ImportColumn::new(Subscriber::locale).example("en"),
+                ImportColumn::new(Subscriber::interests)
+                    .label(Newsroom::SubscribersEditions)
+                    .guess(["Editions"])
+                    .example("weekly, events"),
+                ImportColumn::new(Subscriber::locale)
+                    .label(Newsroom::SubscribersLanguage)
+                    .guess(["Language"])
+                    .example("en"),
             ])
             .resolve_record(Subscriber::email)
             .fill_on_create(Subscriber::source, "import")
@@ -320,11 +336,8 @@ impl halogen::ResourceHooks for SubscriberResource {
                 |options: &SubscriberImportOptions| options.send_confirmation,
             )
             .options::<SubscriberImportOptions>((Toggle::new(SubscriberImportOptions::send_confirmation)
-                .label("Send the confirmation email")
-                .helper_text(
-                    "Each new address in the file gets an email, and its reader gets the newsletter once they \
-                     follow the link in it.",
-                ),))
+                .label(Newsroom::SubscribersSendTheConfirmation)
+                .helper_text(Newsroom::SubscribersSendTheConfirmationHelp),))
     }
 
     fn record_actions(actions: Actions<Self>) -> Actions<Self> {

@@ -183,7 +183,11 @@ fn the_vietnamese_catalog_words_every_message_of_halogens() {
         })
         .collect();
     assert!(missing.is_empty(), "resources/lang/halogen/vi.json lacks {missing:?}");
-    let unknown: Vec<&String> = vietnamese.keys().filter(|key| !english.contains_key(*key)).collect();
+    // The attribute map names the Forge's own columns, which Halogen's catalog doesn't hold.
+    let unknown: Vec<&String> = vietnamese
+        .keys()
+        .filter(|key| !english.contains_key(*key) && !key.starts_with("validation.attributes."))
+        .collect();
     assert!(
         unknown.is_empty(),
         "resources/lang/halogen/vi.json words messages Halogen doesn't have: {unknown:?}"

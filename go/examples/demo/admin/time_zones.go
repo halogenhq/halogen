@@ -13,6 +13,7 @@ import (
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/schema"
 
+	"demo/admin/newsroom"
 	"demo/models"
 )
 
@@ -43,11 +44,11 @@ var timeZones = sync.OnceValue(func() []string {
 // types, none for the newsroom's own.
 func timeZoneSelect(zone **string) *form.Select {
 	return form.NewSelect(zone).
-		Label("Time zone").
+		Label(newsroom.Words.Label("staff.time_zone")).
 		SearchResultsFunc(timeZonesMatching).
 		OptionLabelsFunc(timeZoneLabels).
-		Placeholder("Hanoi, the newsroom's").
-		HelperText("The panel shows them times in this zone.")
+		Placeholder(newsroom.Words.Label("staff.hanoi")).
+		HelperText(newsroom.Words.Label("staff.time_zone_help"))
 }
 
 // timeZonesMatching returns the first 50 zones whose name holds search, as

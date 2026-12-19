@@ -19,6 +19,7 @@ import (
 	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen/accounts"
+	"halogenhq.dev/halogen/i18n"
 )
 
 // Role is what a staff member does at the magazine, which decides what the
@@ -46,25 +47,10 @@ const (
 	RoleViewer Role = "viewer"
 )
 
-// Label returns the role's name, as the panel shows it beside the staff
-// member's.
-func (r Role) Label() string {
-	switch r {
-	case RoleAdmin:
-		return "Admin"
-	case RoleEditor:
-		return "Editor"
-	case RoleAuthor:
-		return "Author"
-	case RoleContributor:
-		return "Contributor"
-	case RoleModerator:
-		return "Moderator"
-	case RoleViewer:
-		return "Viewer"
-	}
-
-	return string(r)
+// Label returns the role's name from the records catalog, as the panel
+// shows it beside the staff member's, in the reader's language.
+func (r Role) Label() i18n.Label {
+	return Records.Label("staff.roles." + string(r))
 }
 
 // CanEdit reports whether the role runs the magazine's content: posts, the

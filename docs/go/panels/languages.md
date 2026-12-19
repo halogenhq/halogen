@@ -98,7 +98,7 @@ Every setter whose argument the panel shows takes `i18n.Words`: a `string` or an
 - the labels of a column's, an entry's and a group's values, with `table.ValueLabel`, and the options that `EnumOptions` gives a choice field, a filter or a constraint, from an enum's `Label` method that returns an `i18n.Label`
 - the headings of a select's option groups, from `form.NewOptionGroup`
 
-Helper text, hints and text slots also take Markdown, as `form.Markdown`. A layout's heading or label, such as `form.NewSection(Text.Label(ShopTextShipping))` or `form.NewTab(Text.Label(ShopTextDetails))`, takes an `i18n.Label` too, and a tab's or a step's key in the URL comes from its words in `en`.
+Helper text, hints and text slots also take Markdown, as `form.Markdown`, whose source may be an `i18n.Label`, as `form.Markdown(Text.Label(ShopTextImportedHint))`, which renders in the request's locale. A layout's heading or label, such as `form.NewSection(Text.Label(ShopTextShipping))` or `form.NewTab(Text.Label(ShopTextDetails))`, takes an `i18n.Label` too, and a tab's or a step's key in the URL comes from its words in `en`.
 
 Halogen pluralizes and title-cases English words alone. A model label from a catalog needs its `PluralModelLabel`, and a plural from a catalog its `NavigationLabel`, or the boot fails:
 

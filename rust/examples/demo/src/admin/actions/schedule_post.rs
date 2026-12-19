@@ -29,7 +29,6 @@ impl Action<PostResource> for SchedulePost {
         definition
             .label(Newsroom::ScheduleInstead)
             .schema((DateTimePicker::new(SchedulePostInput::publish_on)
-                .label(Newsroom::PublishOn)
                 .required()
                 .after_date(Date::Now)
                 .helper_text(Newsroom::PublishOnHelp),))

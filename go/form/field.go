@@ -51,9 +51,11 @@ type field[F any] struct {
 	helperText          string
 	helperTextHTML      string
 	helperTextKey       *i18n.Label
+	helperTextHTMLKey   *i18n.Label
 	hint                string
 	hintHTML            string
 	hintKey             *i18n.Label
+	hintHTMLKey         *i18n.Label
 	hintIcon            schema.Icon
 	hintColor           schema.Color
 	hintIconTooltip     string
@@ -292,7 +294,7 @@ func (f *field[F]) Placeholder[T i18n.Words](placeholder T) F {
 //
 //	form.NewTextInput(&p.Title).HelperText(form.Markdown("Read [the style guide](https://theforge.test/style)."))
 func (f *field[F]) HelperText[T interface{ TextOrMarkdown | i18n.Label }](text T) F {
-	f.helperText, f.helperTextHTML, f.helperTextKey = labelledTextOf(text)
+	f.helperText, f.helperTextHTML, f.helperTextKey, f.helperTextHTMLKey = labelledTextOf(text)
 
 	return f.self
 }
@@ -300,7 +302,7 @@ func (f *field[F]) HelperText[T interface{ TextOrMarkdown | i18n.Label }](text T
 // Hint sets a short note beside the label, as words, as form.Markdown, or as
 // a catalog's label, which reads in the request's locale.
 func (f *field[F]) Hint[T interface{ TextOrMarkdown | i18n.Label }](hint T) F {
-	f.hint, f.hintHTML, f.hintKey = labelledTextOf(hint)
+	f.hint, f.hintHTML, f.hintKey, f.hintHTMLKey = labelledTextOf(hint)
 
 	return f.self
 }

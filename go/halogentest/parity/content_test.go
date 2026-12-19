@@ -115,7 +115,7 @@ func richEditorContent(t testing.TB) []conformance.Parts {
 			).
 			CustomBlock(card).
 			Mentions[staff]("name").
-			MergeTags(schema.MergeTag{Name: "first_name", Label: "First name"}))
+			MergeTags(form.Option("first_name", "First name")))
 	})
 
 	return []conformance.Parts{

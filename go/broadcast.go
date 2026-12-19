@@ -636,7 +636,7 @@ func (p *panel) channels() *routing.Channels {
 		if allowed, err := p.mayOpen(r); !allowed || err != nil {
 			return nil, err
 		}
-		shown, err := p.panelUser(user)
+		shown, err := p.panelUser(r, user)
 		if err != nil {
 			return nil, err
 		}

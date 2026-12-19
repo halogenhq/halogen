@@ -8,9 +8,9 @@ import (
 
 // CustomerTags are what the shop fills in for each customer an email goes
 // to.
-var CustomerTags = []schema.MergeTag{
-	{Name: "first_name", Label: "First name"},
-	{Name: "order_number", Label: "Order number"},
+var CustomerTags = []form.SelectOption{
+	form.Option("first_name", "First name"),
+	form.Option("order_number", "Order number"),
 }
 
 // OrderEmail is an email to the customer of an order, written in the panel.

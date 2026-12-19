@@ -8,6 +8,7 @@ import (
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -25,20 +26,9 @@ const (
 // Amenities are the amenities in the order the venue form offers them.
 var Amenities = []Amenity{AmenityWifi, AmenityStepFreeAccess, AmenityProjector, AmenityParking}
 
-// Label is how the venue form names the amenity.
-func (a Amenity) Label() string {
-	switch a {
-	case AmenityWifi:
-		return "Wi-Fi"
-	case AmenityStepFreeAccess:
-		return "Step-free access"
-	case AmenityProjector:
-		return "Projector"
-	case AmenityParking:
-		return "Parking"
-	}
-
-	return string(a)
+// Label names the amenity in the staff member's language.
+func (a Amenity) Label() i18n.Label {
+	return Records.Label("venues.amenities." + string(a))
 }
 
 // Icon is the icon that the organisers know the amenity by.

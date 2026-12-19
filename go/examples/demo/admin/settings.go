@@ -71,10 +71,9 @@ func SettingsPage() *halogen.Page[Settings, models.User] {
 					Aside().
 					InlineLabel().
 					Schema(
-						form.NewTextInput(&s.SiteName).Label(newsroom.Words.Label("settings.site_name")).Required().MaxLength(100),
-						form.NewTextInput(&s.Tagline).Label(newsroom.Words.Label("settings.tagline")).MaxLength(255),
+						form.NewTextInput(&s.SiteName).Required().MaxLength(100),
+						form.NewTextInput(&s.Tagline).MaxLength(255),
 						form.NewTextInput(&s.ContactEmail).
-							Label(newsroom.Words.Label("settings.contact_email")).
 							Email().
 							Required().
 							HelperText(newsroom.Words.Label("settings.contact_email_help")).
@@ -84,7 +83,7 @@ func SettingsPage() *halogen.Page[Settings, models.User] {
 				form.NewSection("Search engines").
 					Description(newsroom.Words.Label("settings.search_engines_description")).
 					Aside().
-					Schema(form.NewCodeEditor(&s.StructuredData).Label(newsroom.Words.Label("settings.structured_data")).Language(schema.LanguageJSON)),
+					Schema(form.NewCodeEditor(&s.StructuredData).Language(schema.LanguageJSON)),
 			)
 		}).
 		// The upkeep of the website, which the settings' editors reach for

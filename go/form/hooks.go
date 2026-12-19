@@ -11,6 +11,7 @@ import (
 
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/markdown"
 	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/schema"
 )
@@ -258,6 +259,12 @@ func (f *field[F]) requestProps(component *schema.Component) (func(ctx context.C
 			texts[prop] = *label
 		}
 	}
+	markdowns := map[string]i18n.Label{}
+	for prop, label := range map[string]*i18n.Label{"helperTextHtml": f.helperTextHTMLKey, "hintHtml": f.hintHTMLKey} {
+		if label != nil {
+			markdowns[prop] = *label
+		}
+	}
 	var ownProps func(ctx context.Context) (map[string]any, error)
 	if own, ok := any(f.self).(interface {
 		requestOwnProps() func(ctx context.Context) (map[string]any, error)
@@ -272,7 +279,7 @@ func (f *field[F]) requestProps(component *schema.Component) (func(ctx context.C
 	liveByDefault := f.presentation.liveValidation == nil
 	seconds, followsSeconds := any(f.self).(interface{ followsSeconds() bool })
 	secondsByDefault := followsSeconds && seconds.followsSeconds()
-	if len(texts) == 0 && ownProps == nil && options == nil && slots == nil && actions == nil && !liveByDefault && !secondsByDefault {
+	if len(texts) == 0 && len(markdowns) == 0 && ownProps == nil && options == nil && slots == nil && actions == nil && !liveByDefault && !secondsByDefault {
 		return nil, nil
 	}
 
@@ -296,6 +303,9 @@ func (f *field[F]) requestProps(component *schema.Component) (func(ctx context.C
 		}
 		for prop, label := range texts {
 			props[prop] = label.Message(ctx)
+		}
+		for prop, label := range markdowns {
+			props[prop] = markdown.HTML(label.Message(ctx))
 		}
 		defaults := bind.FormDefaultsOf(ctx)
 		if liveByDefault && defaults.LiveValidation {
