@@ -237,6 +237,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- The panel's abilities list a second factor provider's actions, under the panel, and a relation manager's export and import, under its resource by the names of its records' policy, such as `MeetupPolicy::import`, in both editions. The grant hooks were asked those names, which a roles plugin that grants only what the list holds denied to everyone.
+- In Go, `tenancy.Key` and `tenancy.ID` report no tenant under the tenant that a request's path names before the panel finds it, as the shared props have it while the panel's access rule runs. They reported a tenant with no key, which a roles plugin read as a team.
 - In Rust, a panel's request builds each middleware's future in a call of its own, which keeps it off a debug build's stack. An action that writes, such as giving a role from a plugin's action, overflowed the 2 MiB of a test thread or a server's worker.
 - A table's sticky header stays above the rows that scroll under it in Safari, opaque, with its pinned cells above the cells beside them. A row's pinned cells and positioned content drew over it, and its unpinned cells let the rows show through.
 - The rich editor keeps the line it types on clear of its sticky toolbar and of the form's action bar, as it scrolls the caret into view, where ProseMirror's 5 px margin left the line under either bar.
