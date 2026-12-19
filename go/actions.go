@@ -322,7 +322,7 @@ func (r *resource) managedProblems() error {
 		problems = append(problems, problem)
 	}
 	for _, input := range r.resolved.inputs {
-		if input.Modals.CreateOptionForm || input.Modals.EditOptionForm {
+		if slices.ContainsFunc(input.Selects(), func(of bind.Input) bool { return of.Modals.CreateOptionForm || of.Modals.EditOptionForm }) {
 			problems = append(problems, fmt.Errorf("its form can't open an option form from the %s select, which only a resource's form does: drop CreateOptionForm, CreateOptionFormWith and EditOptionForm", input.Field.Column))
 		}
 	}

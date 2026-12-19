@@ -154,8 +154,9 @@ pub(crate) async fn create<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     Params(Segments((slug, field))): Params<Segments<(String, String)>>,
+    Query(of): Query<OfType>,
 ) -> laravel::Result<Json<OptionForm>> {
-    let related = option_form(&panel, &user, &slug, &field, |modals| modals.create_option_form).await?;
+    let related = option_form(&panel, &user, &slug, &field, &of, |modals| modals.create_option_form).await?;
     let form = match create_form(&panel, &user, &slug, &field).await? {
         Some(form) => related.schema().create_option_form_for(&user, &form).await?.0,
         None => {
@@ -181,9 +182,10 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     Params(Segments((slug, field))): Params<Segments<(String, String)>>,
+    Query(of): Query<OfType>,
     Json(input): Json<Map<String, Value>>,
 ) -> laravel::Result<Response> {
-    let related = option_form(&panel, &user, &slug, &field, |modals| modals.create_option_form).await?;
+    let related = option_form(&panel, &user, &slug, &field, &of, |modals| modals.create_option_form).await?;
     let writes = related.writes().ok_or_else(|| laravel::abort(404))?;
     let resources = panel.related_resources(related);
     let write = Write::sent(WriteKind::Form, input, Precognition::current());
@@ -192,7 +194,7 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
         None => writes.store(&user, write, &resources).await,
     };
     let option = match saved {
-        Ok(saved) => Ok(saved_option(&panel, &user, &slug, &field, related, saved).await?),
+        Ok(saved) => Ok(saved_option(&panel, &user, (&slug, &field, &of), related, saved).await?),
         Err(error) => Err(error),
     };
     respond_with(
@@ -211,8 +213,9 @@ pub(crate) async fn edit<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     Params(Segments((slug, field, key))): Params<Segments<(String, String, String)>>,
+    Query(of): Query<OfType>,
 ) -> laravel::Result<Json<OptionForm>> {
-    let related = option_form(&panel, &user, &slug, &field, |modals| modals.edit_option_form).await?;
+    let related = option_form(&panel, &user, &slug, &field, &of, |modals| modals.edit_option_form).await?;
     let key = route_key(related, &user, &key).await?;
     let mut seen = related.reads().edit_record(&user, &key).await?;
     let record = seen.take_values();
@@ -247,9 +250,10 @@ pub(crate) async fn update<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     Params(Segments((slug, field, key))): Params<Segments<(String, String, String)>>,
+    Query(of): Query<OfType>,
     Json(input): Json<Map<String, Value>>,
 ) -> laravel::Result<Response> {
-    let related = option_form(&panel, &user, &slug, &field, |modals| modals.edit_option_form).await?;
+    let related = option_form(&panel, &user, &slug, &field, &of, |modals| modals.edit_option_form).await?;
     let key = route_key(related, &user, &key).await?;
     let updated = related
         .writes()
@@ -262,7 +266,7 @@ pub(crate) async fn update<U: PanelUser, I: PanelId>(
         )
         .await;
     let option = match updated {
-        Ok(Update::Saved(saved)) => Ok(saved_option(&panel, &user, &slug, &field, related, saved).await?),
+        Ok(Update::Saved(saved)) => Ok(saved_option(&panel, &user, (&slug, &field, &of), related, saved).await?),
         // The modal holds no version, so no save overtakes it.
         Ok(Update::Conflict(_)) => Err(laravel::abort(409)),
         Err(error) => Err(error),
@@ -278,15 +282,44 @@ pub(crate) async fn update<U: PanelUser, I: PanelId>(
     )
 }
 
+/// The type of a polymorphic relation's record select, as its modals' URLs send it.
+#[laravel::query]
+pub(crate) struct OfType {
+    parent: Option<String>,
+}
+
+impl OfType {
+    pub(crate) fn of(kind: Option<&str>) -> Self {
+        Self {
+            parent: kind.map(str::to_owned),
+        }
+    }
+
+    pub(crate) fn kind(&self) -> &str {
+        self.parent.as_deref().unwrap_or_default()
+    }
+}
+
 async fn option_form<'p, U: PanelUser>(
     panel: &'p AnyPanel<U>,
     user: &U,
     slug: &str,
     field: &str,
+    of: &OfType,
     granted: impl Fn(SelectModals) -> bool,
 ) -> laravel::Result<&'p dyn Resource<U>> {
     let resource = panel.resource_at(user, slug).await?;
     let access = resource.schema().form_access(user).await?;
+    if let Some(options) = morph_type(&*resource, field, of) {
+        if !granted(access.type_modals(field, of.kind())) {
+            return Err(laravel::abort(403));
+        }
+        return options
+            .model()
+            .and_then(|model| panel.resource_of(model))
+            .map(|related| &**related)
+            .ok_or_else(|| laravel::abort(403));
+    }
     if !granted(access.select_modals(field)) {
         return Err(laravel::abort(403));
     }
@@ -294,6 +327,20 @@ async fn option_form<'p, U: PanelUser>(
         .related(Some(user), &*resource, field)
         .await?
         .ok_or_else(|| laravel::abort(403))
+}
+
+/// The options of the type that `of` names, for the record select `field` of a polymorphic relation: `None` for
+/// any other field and for a type that the relation doesn't offer, which no modal of the field's opens.
+pub(crate) fn morph_type<U>(resource: &dyn Resource<U>, field: &str, of: &OfType) -> Option<RecordOptions> {
+    let kind = Value::String(of.kind().to_owned());
+    resource
+        .schema()
+        .form_fields()
+        .into_iter()
+        .filter(|candidate| candidate.name() == field)
+        .find_map(Field::morph)?
+        .of(Some(&kind))
+        .cloned()
 }
 
 async fn create_form<U: PanelUser>(
@@ -320,22 +367,26 @@ async fn route_key<U: PanelUser>(related: &dyn Resource<U>, user: &U, key: &str)
         .ok_or_else(|| laravel::abort(404))
 }
 
+// A type of a polymorphic relation labels its records as its own search does.
 async fn saved_option<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: &U,
-    slug: &str,
-    field: &str,
+    (slug, field, of): (&str, &str, &OfType),
     related: &dyn Resource<U>,
     saved: SavedRecord,
 ) -> laravel::Result<SelectOption> {
     let resource = panel.resource_at(user, slug).await?;
     let keys = [saved.model_key];
-    let option = resource
-        .reads()
-        .relationship_options_for(Some(user), field, related, &keys)
-        .await?
-        .pop()
-        .flatten();
+    let options = match morph_type(&*resource, field, of) {
+        Some(options) => related.reads().record_options_for(Some(user), &options, &keys).await?,
+        None => {
+            resource
+                .reads()
+                .relationship_options_for(Some(user), field, related, &keys)
+                .await?
+        }
+    };
+    let option = options.into_iter().next().flatten();
     let [key] = keys;
     Ok(option.unwrap_or_else(|| {
         let value = crate::table::option_text(&key).unwrap_or_default();

@@ -154,7 +154,7 @@ pub(crate) fn check_modal(name: &str, form: Option<&FormSpec>) {
             field.name(),
         );
     }
-    let opens_modals = |field: &&Field| field.relationship().is_some_and(RecordOptions::opens_modals);
+    let opens_modals = |field: &&Field| field.record_options().any(RecordOptions::opens_modals);
     if let Some(field) = form.fields().find(opens_modals) {
         panic!(
             "the action `{name}`'s modal opens no other: drop `create_option_form`, `edit_option_form` and \

@@ -493,10 +493,34 @@ async fn grant_select_modals<U: PanelUser>(
         .filter_map(|field| Some((field.name(), field.relationship()?)))
         .filter(|(_, options)| options.opens_modals())
         .collect();
-    if fields.is_empty() {
+    let morphs: Vec<_> = form
+        .fields()
+        .filter(|field| !access.is_locked(field.name()))
+        .filter_map(|field| Some((field.name(), field.morph()?)))
+        .filter(|(_, morph)| morph.types.iter().any(|(_, options)| options.opens_modals()))
+        .collect();
+    if fields.is_empty() && morphs.is_empty() {
         return Ok(());
     }
     let panel = crate::panel::current::<U>().await?;
+    // Each type's records are its own resource's, which decides its modals as a select's related resource does.
+    for (field, morph) in morphs {
+        for (kind, options) in morph.types.iter().filter(|(_, options)| options.opens_modals()) {
+            let Some(related) = options.model().and_then(|model| panel.resource_of(model)) else {
+                continue;
+            };
+            if !related.authorization().can_view_any(Some(user)).await? {
+                continue;
+            }
+            let modals = SelectModals {
+                create_option_form: options.has_create_option_form()
+                    && related.authorization().can_create(user).await?,
+                edit_option_form: options.has_edit_option_form(),
+                table_select: options.has_table_select(),
+            };
+            access.grant_type_modals(field, kind, modals);
+        }
+    }
     for (field, options) in fields {
         let Some(related) = panel.related(Some(user), resource, field).await? else {
             continue;

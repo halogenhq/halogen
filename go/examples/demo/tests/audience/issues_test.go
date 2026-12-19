@@ -198,6 +198,66 @@ func TestATestSendMailsTheIssueToTheEditor(t *testing.T) {
 	sent.AssertSentTimes[admin.IssueEmail](1)
 }
 
+func TestTheEditorPicksTheLeadArticleFromThePostsTable(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	forge := tests.Forge(t, ctx)
+	editor := tests.Staff(t, ctx, models.RoleEditor)
+	published := time.Now().Add(-time.Hour).UTC()
+	post := models.Post{
+		PublicationID: forge.ID, UserID: editor.ID, Title: "Ownership, by the numbers", Slug: "ownership-by-the-numbers",
+		Visibility: models.VisibilityPublic, Published: true, PublishedAt: &published,
+	}
+	issue := models.Issue{PublicationID: forge.ID, Number: 104, Subject: "This week", Sections: db.NewJSON([]models.IssueSection{
+		{Type: models.IssueSectionHeading, Data: map[string]any{"content": "More"}},
+	})}
+	if err := errors.Join(model.Create(ctx, &post), model.Create(ctx, &issue)); err != nil {
+		t.Fatal(err)
+	}
+	minh := tests.As(t, client, models.RoleEditor)
+
+	// The lead's record select opens the posts' table while its type is a
+	// post, and no table for a meetup.
+	form := minh.Get("/admin/forge/issues/" + strconv.FormatInt(issue.ID, 10) + "/edit").AssertOK().Prop[any]("resource.form")
+	lead, ok := componentNamed(form, "lead_id")
+	if !ok || !reflect.DeepEqual(lead["typeModals"], map[string]any{"post": map[string]any{"tableSelect": true}}) {
+		t.Errorf("the lead's record select is %v", lead)
+	}
+	table := minh.GetJSON("/admin/forge/issues/fields/lead_id/table?parent=post&search=Ownership").AssertOK().JSON[struct {
+		Resource struct {
+			Slug string `json:"slug"`
+		} `json:"resource"`
+		Options []map[string]string `json:"options"`
+	}]()
+	if table.Resource.Slug != "posts" || len(table.Options) != 1 || table.Options[0]["value"] != strconv.FormatInt(post.ID, 10) {
+		t.Errorf("the posts' table is %+v", table)
+	}
+	minh.GetJSON("/admin/forge/issues/fields/lead_id/table?parent=meetup").AssertForbidden()
+}
+
+// componentNamed is the component of form named name, wherever its layouts hold it.
+func componentNamed(form any, name string) (map[string]any, bool) {
+	switch value := form.(type) {
+	case map[string]any:
+		if value["name"] == name {
+			return value, true
+		}
+		for _, child := range value {
+			if found, ok := componentNamed(child, name); ok {
+				return found, true
+			}
+		}
+	case []any:
+		for _, child := range value {
+			if found, ok := componentNamed(child, name); ok {
+				return found, true
+			}
+		}
+	}
+
+	return nil, false
+}
+
 func TestAnIssueOpensItsEmailWithWhatItLeadsWith(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()

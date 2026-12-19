@@ -337,7 +337,7 @@ pub fn join_row_problems(manager: &str, row: &str, form: &FormSpec, columns: &[&
 /// serves. A manager's form serves their options and their `table_select`.
 pub fn option_form_problems(manager: &str, form: &FormSpec) -> Vec<String> {
     form.fields()
-        .filter(|field| field.relationship().is_some_and(RecordOptions::opens_option_form))
+        .filter(|field| field.record_options().any(RecordOptions::opens_option_form))
         .map(|field| {
             format!(
                 "{manager}'s form opens no option form: drop `create_option_form` and `edit_option_form` from its \

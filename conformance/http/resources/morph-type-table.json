@@ -1,0 +1,47 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "An issue's lead picks a post from the posts' table while its type is a post: the field's table endpoint answers the posts that the type offers for `parent=post`, and refuses a type that offers no table, a meetup, and a type that the field doesn't offer.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/issues/6/edit" },
+            "response": { "status": 200, "component": "Halogen/Resources/Edit", "props": { "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/issues/fields/lead_id/table",
+                "query": { "parent": "post", "search": "property practice" },
+                "headers": { "Accept": "application/json" }
+            },
+            "response": {
+                "status": 200,
+                "headers": { "set-cookie": null },
+                "json": {
+                    "resource": { "slug": "posts", "$etc": true },
+                    "records": { "data": [{ "id": 9, "title": "Property-based testing in practice", "$etc": true }], "total": 1, "$etc": true },
+                    "options": [{ "value": "9", "label": "Property-based testing in practice" }],
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/issues/fields/lead_id/table",
+                "query": { "parent": "meetup" },
+                "headers": { "Accept": "application/json" }
+            },
+            "response": { "status": 403 }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/issues/fields/lead_id/table",
+                "query": { "parent": "venue" },
+                "headers": { "Accept": "application/json" }
+            },
+            "response": { "status": 403 }
+        }
+    ]
+}

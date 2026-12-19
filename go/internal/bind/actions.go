@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"maps"
 	"reflect"
+	"slices"
 	"strings"
 	"time"
 
@@ -497,7 +498,7 @@ func UniqueProblems(inputs []Input) []error {
 func ModalProblems(inputs []Input, owner string) []error {
 	var problems []error
 	for _, input := range inputs {
-		if input.Modals.Any() {
+		if slices.ContainsFunc(input.Selects(), func(of Input) bool { return of.Modals.Any() }) {
 			problems = append(problems, fmt.Errorf("%s can't open a modal from the %s select, which only a resource's form does: drop CreateOptionForm, CreateOptionFormWith, EditOptionForm and TableSelect", owner, input.Field.Column))
 		}
 	}
