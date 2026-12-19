@@ -8,6 +8,7 @@ use serde_json::{Map, Value};
 use super::resources::{option_labels, respond_with};
 use crate::form::options::{FieldOptions, OptionsQuery};
 use crate::form::{Field, FormSpec, SelectModals, download_urls, file_urls, located, search_results, value_labels};
+use crate::http::precognition::Precognition;
 use crate::icon_nodes;
 use crate::panel::AnyPanel;
 use crate::resource::{PageForm, RecordOptions, SavedRecord, Update, Write, WriteKind};
@@ -187,7 +188,7 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
     let related = option_form(&panel, &user, &slug, &field, &of, |modals| modals.create_option_form).await?;
     let writes = related.writes().ok_or_else(|| laravel::abort(404))?;
     let resources = panel.related_resources(related);
-    let write = Write::sent(WriteKind::Form, input);
+    let write = Write::sent(WriteKind::Form, input, Precognition::current());
     let saved = match create_form(&panel, &user, &slug, &field).await? {
         Some(form) => writes.store_with_form(&user, &form, write, &resources).await,
         None => writes.store(&user, write, &resources).await,
@@ -260,7 +261,7 @@ pub(crate) async fn update<U: PanelUser, I: PanelId>(
         .update(
             &user,
             &key,
-            Write::sent(WriteKind::Form, input),
+            Write::sent(WriteKind::Form, input, Precognition::current()),
             &panel.related_resources(related),
         )
         .await;

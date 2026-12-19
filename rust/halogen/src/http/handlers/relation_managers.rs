@@ -56,7 +56,7 @@ pub(super) async fn manager_props<U: PanelUser>(
         .schema()
         .relation_managers()
         .iter()
-        .filter(|registered| !registered.is_page())
+        .filter(|registered| !registered.is_page() && registered.is_shown_on(page))
     {
         let manager = registered.manager();
         let Some(related) = panel.resource_of(manager.related_model()) else {
@@ -249,12 +249,13 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
         return Err(laravel::abort(403));
     }
     let related = panel.related_resources(&*manager);
+    let check = Precognition::current();
     let stored = manager
         .writes()
         .ok_or_else(|| laravel::abort(404))?
-        .store(&user, Write::sent(WriteKind::Form, input), &related)
+        .store(&user, Write::sent(WriteKind::Form, input, check.clone()), &related)
         .await;
-    if Precognition::current().is_some() {
+    if check.is_some() {
         return precognition::respond(stored);
     }
     let toast = |saved: &SavedRecord| modal_toast(&panel, saved, "resources.created");
@@ -324,12 +325,18 @@ pub(crate) async fn update<U: PanelUser, I: PanelId>(
         return Err(laravel::abort(403));
     }
     let related = panel.related_resources(&*manager);
+    let check = Precognition::current();
     let updated = manager
         .writes()
         .ok_or_else(|| laravel::abort(404))?
-        .update(&user, &related_key, Write::sent(WriteKind::Form, input), &related)
+        .update(
+            &user,
+            &related_key,
+            Write::sent(WriteKind::Form, input, check.clone()),
+            &related,
+        )
         .await;
-    if Precognition::current().is_some() {
+    if check.is_some() {
         return precognition::respond(updated);
     }
     let saved = match updated {

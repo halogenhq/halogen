@@ -119,7 +119,7 @@ Both links take the related resource's slug. A nested resource needs a parent in
 
 ## Arrange and count managers
 
-One manager shows as a section, and several as tabs that the `relation` query parameter selects, as in `?relation=orders`. `halogen.NewRelationGroup` gathers managers in one tab, and the resource's `CombineRelationManagersWithFormTabs` puts the record's form first, in the same row of tabs. A manager loads its table when its tab first shows. `Eager` sends it with the page.
+One manager shows as a section, and several as tabs that the `relation` query parameter selects, as in `?relation=orders`. `halogen.NewRelationGroup` gathers managers in one tab, and the resource's `CombineRelationManagersWithFormTabs` puts the record's form first, in the same row of tabs. A manager loads its table when its tab first shows. `Eager` sends it with the page. `HiddenOn(schema.OperationEdit)` leaves the manager off the Edit page, for related records that the edit form writes already, and its endpoints answer that page with a `404`. `HiddenOn(schema.OperationView)` does the same for View, and `schema.OperationCreate` stops the boot, since no manager shows there.
 
 `BadgeFunc` counts a customer's orders on the tab and leaves out zero.
 
@@ -137,7 +137,7 @@ The manager holds its own rules, mutations, write hooks, form lock, toasts and r
 
 A relationship select in the manager's form searches its options and opens the table of `TableSelect`. `Register` refuses the [option forms](../forms/relationship-select.md#create_option_form) there, which the related resource's own form can have.
 
-Keep infolists, scopes, navigation and global search on the related resource: `RelationManager` has none of them, nor redirects. Choose a [relation page](record-pages.md) for a list of its own, or a [nested resource](nested-resources.md) for full pages of the children.
+Keep infolists, scopes, navigation and global search on the related resource: `RelationManager` has none of them, nor redirects. Choose a [relation page](record-pages.md) for a list of its own, or a [nested resource](nested-resources.md) for full pages of the children. `halogen.NewResourceRelationManager` lists a nested resource as a manager too, with the nested list's table, actions and policy: [List the records in a relation manager](nested-resources.md#list-the-records-in-a-relation-manager).
 
 ## See also
 

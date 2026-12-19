@@ -873,6 +873,31 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
     /// [`Invalid`](ResourceError::Invalid) for a value that the form's rules refuse, for a field that the
     /// user can't write, and for a form that requires a file, which only the panel's pages take.
     pub async fn create(&self, values: Map<String, Value>) -> Result<WrittenRecord, ResourceError> {
+        let values = self.create_values(values).await?;
+        let related = self.panel.related_resources(self.resource());
+        let write = Write::new(WriteKind::Program, values, None);
+        let saved = self.writes()?.store(self.user, write, &related).await?;
+        Ok(WrittenRecord {
+            key: saved.key,
+            title: saved.title,
+        })
+    }
+
+    /// What [`create`](Self::create) answers of `values`, without creating the record: the policy, the
+    /// form's rules and the records that its relationships choose.
+    ///
+    /// # Errors
+    ///
+    /// As [`create`](Self::create).
+    pub async fn check_create(&self, values: Map<String, Value>) -> Result<(), ResourceError> {
+        let values = self.create_values(values).await?;
+        let related = self.panel.related_resources(self.resource());
+        let write = Write::checking(WriteKind::Program, values, None);
+        stopped(self.writes()?.store(self.user, write, &related).await.map(drop))
+    }
+
+    // The values of a create, by the name of each field of the form, which a form that requires a file refuses.
+    async fn create_values(&self, values: Map<String, Value>) -> Result<Map<String, Value>, ResourceError> {
         let schema = self.described().await?;
         if !schema.create_requires.is_empty() {
             return Err(InvalidInput::new()
@@ -885,14 +910,7 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
                 )
                 .into());
         }
-        let values = self.input(values, &schema.create)?;
-        let related = self.panel.related_resources(self.resource());
-        let write = Write::new(WriteKind::Program, values, None);
-        let saved = self.writes()?.store(self.user, write, &related).await?;
-        Ok(WrittenRecord {
-            key: saved.key,
-            title: saved.title,
-        })
+        Ok(self.input(values, &schema.create)?)
     }
 
     /// Saves the fields of `values` on the record of `key`, and leaves the others as they are. Without a
@@ -923,6 +941,29 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
                 })
             }
             Update::Conflict(conflict) => Err(self.stale(conflict).await?),
+        }
+    }
+
+    /// What [`update`](Self::update) answers of `values` on the record of `key`, without saving them: the
+    /// policy, the form's lock, its rules and the records that its relationships choose. A save since
+    /// `version` is no conflict until the update runs.
+    ///
+    /// # Errors
+    ///
+    /// As [`update`](Self::update).
+    pub async fn check_update(
+        &self,
+        key: &str,
+        version: Option<Value>,
+        values: Map<String, Value>,
+    ) -> Result<(), ResourceError> {
+        let schema = self.described().await?;
+        let values = self.input(values, &schema.update)?;
+        let write = Write::checking(WriteKind::Program, values, version);
+        let related = self.panel.related_resources(self.resource());
+        match self.writes()?.update(self.user, key, write, &related).await {
+            Ok(Update::Conflict(conflict)) => Err(self.stale(conflict).await?),
+            checked => stopped(checked.map(drop)),
         }
     }
 
@@ -1063,18 +1104,12 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
             Some(key) => self.writes()?.update(self.user, key, write, &related).await.map(drop),
             None => self.writes()?.store(self.user, write, &related).await.map(drop),
         };
-        match checked {
-            Err(error) if error.status() == StatusCode::NO_CONTENT => Ok(EditSuggestions {
-                resource: self.resource().identity().slug().to_owned(),
-                key: key.map(|key| Value::String(key.to_owned())),
-                suggestions,
-            }),
-            Err(error) => Err(error.into()),
-            Ok(()) => Err(laravel::Error::msg(
-                "a check of suggestions saved: the write path must stop a Precognition write",
-            )
-            .into()),
-        }
+        stopped(checked)?;
+        Ok(EditSuggestions {
+            resource: self.resource().identity().slug().to_owned(),
+            key: key.map(|key| Value::String(key.to_owned())),
+            suggestions,
+        })
     }
 
     /// Deletes the record of `key`, as the resource's `DeleteAction` does. Without a `version`, it deletes
@@ -1497,6 +1532,15 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
         } else {
             Err(invalid.into())
         }
+    }
+}
+
+// A check stops its write with a `204` once the input is valid, so anything else is what the write would answer.
+fn stopped(checked: laravel::Result<()>) -> Result<(), ResourceError> {
+    match checked {
+        Err(error) if error.status() == StatusCode::NO_CONTENT => Ok(()),
+        Err(error) => Err(error.into()),
+        Ok(()) => Err(laravel::Error::msg("a check wrote: the write path must stop a write that checks").into()),
     }
 }
 

@@ -946,11 +946,10 @@ fn validate<'a>(
         let input = writer
             .validate(form, operation, write, stored.as_ref(), rules, &required, &mut unique)
             .await?;
-        // A Precognition request gets the errors of the fields that it asks about alone, as of the fields' rules.
-        let precognition = Precognition::current();
+        // A check gets the errors of the fields that it asks about alone, as of the fields' rules.
         for value in edit.related_values() {
             let checked = value.check(form, writer, &input, record, stored.as_ref(), files).await;
-            Precognition::asked(precognition.as_ref(), checked)?;
+            Precognition::asked(input.check(), checked)?;
         }
         writer
             .check_relationships(&input, form, stored.as_ref(), except.as_deref())

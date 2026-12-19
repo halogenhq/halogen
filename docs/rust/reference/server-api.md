@@ -76,7 +76,7 @@ The Rust edition is four crates, in the Cargo workspace under `rust/`. An applic
 | `create(values)`, `update(key, version, values)` | Saves values by field name. An update leaves the other fields as they are. |
 | `delete(key, version)` | Deletes a record as `DeleteAction` does |
 | `run(name, RunTarget, input)` | Runs an action on a record, on a selection or on the resource as a whole |
-| `check_delete`, `check_run` | Answer what the call would, and write nothing |
+| `check_create`, `check_update`, `check_delete`, `check_run` | Answer what the call would, and write nothing. `check_update` leaves the version to the update. |
 
 A `version` that the record has moved past stops the write, and `None` skips the comparison. A nested resource's records are those of one parent, as `records(&user, "orders/1042/items")`. On a panel with tenants, the records are those of the request's tenant.
 

@@ -34,6 +34,12 @@
 //! A manager's table loads when its tab first shows (D33): the page sends it as an optional prop,
 //! which the tab's `<WhenVisible>` asks for. [`RelationManager::eager`] sends it with the page, and
 //! so does a link to the page that opens the manager's tab.
+//!
+//! A relationship whose records a nested resource lists takes that resource as its manager, with
+//! [`RelationManagers::resource`]: its table, actions and policy are the nested list's, under the
+//! owner record.
+
+mod nested;
 
 use std::any::Any;
 use std::fmt;
@@ -46,6 +52,7 @@ use serde::{Deserialize, Serialize};
 use crate::form::{OPTIONS_LIMIT, Operation};
 use crate::i18n::Label;
 use crate::model_column::{HasQuery, ModelColumn, Searchable};
+use crate::page::NestedResource;
 use crate::panel::AnyPanel;
 use crate::resource::engine::managers::{BoundRelation, LINKED, ManagesRelation};
 use crate::resource::{ModelResource, RecordOptions, Resource};
@@ -152,6 +159,9 @@ pub(crate) async fn bind_on<'a, U: PanelUser>(
         .ok_or_else(|| laravel::abort(404))?;
     let manager = registered.manager();
     let page = if registered.is_page() { Operation::View } else { page };
+    if !registered.is_shown_on(page) {
+        return Err(laravel::abort(404));
+    }
     let owner = resource
         .authorization()
         .owner(user, ResourcePage::of_record(page, key))
@@ -201,6 +211,7 @@ pub struct RelationManager<U> {
     group: Option<Arc<Group>>,
     combined: bool,
     page: bool,
+    hidden_on: Option<Operation>,
 }
 
 impl<U> std::fmt::Debug for RelationManager<U> {
@@ -210,6 +221,7 @@ impl<U> std::fmt::Debug for RelationManager<U> {
             .field("eager", &self.eager)
             .field("combined", &self.combined)
             .field("page", &self.page)
+            .field("hidden_on", &self.hidden_on)
             .finish_non_exhaustive()
     }
 }
@@ -223,12 +235,17 @@ pub(crate) struct Group {
 
 impl<U> RelationManager<U> {
     fn new<M: ManagesRelation<U> + Default>() -> Self {
+        Self::of(Arc::new(M::default()))
+    }
+
+    fn of(manager: Arc<dyn ManagesRelation<U>>) -> Self {
         Self {
-            manager: Arc::new(M::default()),
+            manager,
             eager: false,
             group: None,
             combined: false,
             page: false,
+            hidden_on: None,
         }
     }
 
@@ -254,6 +271,28 @@ impl<U> RelationManager<U> {
     /// Whether the manager's table comes with the page.
     pub fn is_eager(&self) -> bool {
         self.eager
+    }
+
+    /// Leaves the manager off the record's `operation` page, [`Operation::Edit`] or [`Operation::View`], as for a
+    /// relationship whose records the edit form already holds: its endpoints answer that page with a `404`.
+    ///
+    /// # Panics
+    ///
+    /// On [`Operation::Create`], which no manager shows on.
+    #[track_caller]
+    pub fn hidden_on(mut self, operation: Operation) -> Self {
+        assert!(
+            operation != Operation::Create,
+            "a relation manager shows on a record's edit and View pages alone, so `hidden_on(Operation::Create)` hides \
+             nothing: hide it on `Operation::Edit` or `Operation::View`",
+        );
+        self.hidden_on = Some(operation);
+        self
+    }
+
+    /// Whether the manager shows on the record's `page`, [`Operation::Edit`] or [`Operation::View`].
+    pub fn is_shown_on(&self, page: Operation) -> bool {
+        self.hidden_on != Some(page)
     }
 
     /// The manager.
@@ -304,6 +343,7 @@ impl<U> Clone for RelationManager<U> {
             group: self.group.clone(),
             combined: self.combined,
             page: self.page,
+            hidden_on: self.hidden_on,
         }
     }
 }
@@ -358,6 +398,39 @@ impl<R: ModelResource> RelationManagers<R> {
         M: ManagesRelation<R::User> + OwnedBy<R::Model> + Default,
     {
         self.push(configure(RelationManager::new::<M>()))
+    }
+
+    /// Adds the manager over the records of `N`, a resource nested under `R`, whose table, actions and policy are
+    /// its nested list's under the owner record, as `managers.resource::<AgendaItemResource>()`. It is named for the
+    /// nested resource's slug in snake case, as `agenda_items`.
+    ///
+    /// # Panics
+    ///
+    /// As [`add`](Self::add) does.
+    pub fn resource<N>(self) -> Self
+    where
+        N: NestedResource<Parent = R, User = R::User> + Resource<R::User>,
+        R::Model: laravel::model::Model + Serialize + Clone,
+        R::User: PanelUser,
+    {
+        self.resource_with::<N>(|manager| manager)
+    }
+
+    /// Adds the manager over the records of `N` as `configure` changes it, as in
+    /// `managers.resource_with::<AgendaItemResource>(|agenda| agenda.hidden_on(Operation::Edit))`.
+    ///
+    /// # Panics
+    ///
+    /// As [`add`](Self::add) does.
+    pub fn resource_with<N>(self, configure: impl FnOnce(RelationManager<R::User>) -> RelationManager<R::User>) -> Self
+    where
+        N: NestedResource<Parent = R, User = R::User> + Resource<R::User>,
+        R::Model: laravel::model::Model + Serialize + Clone,
+        R::User: PanelUser,
+    {
+        self.push(configure(RelationManager::of(Arc::new(
+            nested::NestedManager::<N>::new(),
+        ))))
     }
 
     /// Adds the managers of `group`, in one tab.
@@ -1056,6 +1129,22 @@ mod tests {
                 { "name": "tags", "label": "Tags" },
             ])
         );
+    }
+
+    #[test]
+    fn a_manager_hidden_on_one_page_shows_on_the_other() {
+        let managers = RelationManagers::<Tags>::new()
+            .add_with::<Manager<0>>(|manager| manager.hidden_on(Operation::Edit))
+            .add::<Manager<1>>()
+            .into_vec();
+        assert!(!managers[0].is_shown_on(Operation::Edit) && managers[0].is_shown_on(Operation::View));
+        assert!(managers[1].is_shown_on(Operation::Edit) && managers[1].is_shown_on(Operation::View));
+    }
+
+    #[test]
+    #[should_panic(expected = "a relation manager shows on a record's edit and View pages alone")]
+    fn a_manager_hidden_on_the_create_page_hides_nothing() {
+        let _ = RelationManagers::<Tags>::new().add_with::<Manager<0>>(|manager| manager.hidden_on(Operation::Create));
     }
 
     #[test]
