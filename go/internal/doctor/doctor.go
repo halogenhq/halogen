@@ -1,0 +1,129 @@
+// Package doctor holds the report of a panel's checkup, as halogen:doctor
+// prints it, the development server's doctor tool answers it and the
+// readiness route reads it: the panel's defaults that are unsafe outside
+// local development, its plugins, themes and icon sets, and each resource's
+// problems with the name of the policy method that decides each of its
+// abilities.
+package doctor
+
+// Report is what halogen:doctor found of a panel: its own problems, its
+// plugins, themes and icon sets, and each resource's problems.
+type Report struct {
+	Findings  []string   `json:"findings"`
+	Plugins   []Plugin   `json:"plugins"`
+	Themes    []Theme    `json:"themes"`
+	IconSets  []IconSet  `json:"iconSets"`
+	Resources []Resource `json:"resources"`
+}
+
+// PanelReport is the report of the panel whose ID is ID.
+type PanelReport struct {
+	ID string `json:"id"`
+	Report
+}
+
+// Reports are the reports of an application's panels, as halogen:doctor
+// --json prints them.
+type Reports struct {
+	Panels []PanelReport `json:"panels"`
+	// Problems is how many problems the panels' reports hold together.
+	Problems int `json:"problems"`
+}
+
+// Add adds the report of the panel whose ID is id.
+func (r *Reports) Add(id string, report Report) {
+	r.Panels = append(r.Panels, PanelReport{ID: id, Report: report})
+	r.Problems += report.Count()
+}
+
+// Plugin is one of the panel's plugins, which a plugin's issue template asks
+// for first.
+type Plugin struct {
+	// ID is the plugin's ID, such as redirects.
+	ID string `json:"id"`
+	// Name is its type, such as redirects.Plugin[models.User].
+	Name string `json:"name"`
+	// Version is the version of its module that the application was built
+	// with, (devel) for the application's own module or one that a replace
+	// directive points at a directory, or nil when the binary records none.
+	Version *string `json:"version"`
+	// Schema is the schema version that its bundle was built for.
+	Schema int `json:"schema"`
+	// AssetModules are its asset modules.
+	AssetModules []AssetModule `json:"assetModules"`
+	// Settings is checked for a plugin whose CheckSettings checks the
+	// deployment's settings at boot, and none for one without settings.
+	Settings string `json:"settings"`
+	// Advisories are the plugin directory's advisories that name its
+	// version, with halogen:doctor --advisories, and nil without it.
+	Advisories []Advisory `json:"advisories,omitzero"`
+}
+
+// Advisory is one of the plugin directory's advisories that names the
+// version of an installed plugin.
+type Advisory struct {
+	// ID is its ID in the directory, such as HALOGEN-2026-0001.
+	ID string `json:"id"`
+	// Severity is low, medium, high or critical.
+	Severity string `json:"severity"`
+	// Summary says what it lets someone do, in one sentence.
+	Summary string `json:"summary"`
+	// URL is the page that describes it.
+	URL string `json:"url"`
+	// Fixed is the first version that fixes it, or nil when none does.
+	Fixed *string `json:"fixed"`
+}
+
+// AssetModule is one of a plugin's asset modules, and the renderer whose
+// panels load it.
+type AssetModule struct {
+	// Module is its URL, or its namespace and path, such as
+	// redirects/redirects.js.
+	Module string `json:"module"`
+	// Renderer is the ID of the renderer that it is written for, or nil for
+	// custom elements, which every renderer hosts.
+	Renderer *string `json:"renderer"`
+}
+
+// Theme is one of the panel's theme presets.
+type Theme struct {
+	// ID is the theme's ID, such as soft-theme.
+	ID string `json:"id"`
+	// Contract is the version of the theme contract that it targets.
+	Contract int `json:"contract"`
+}
+
+// IconSet is one of the panel's icon sets.
+type IconSet struct {
+	// ID is the set's ID, such as phosphor-icons.
+	ID string `json:"id"`
+}
+
+// Count returns how many problems the report holds, the panel's, its
+// plugins' advisories and its resources' together.
+func (r Report) Count() int {
+	count := len(r.Findings)
+	for _, plugin := range r.Plugins {
+		count += len(plugin.Advisories)
+	}
+	for _, resource := range r.Resources {
+		count += len(resource.Findings)
+	}
+
+	return count
+}
+
+// Resource is what halogen:doctor found of a resource.
+type Resource struct {
+	Slug     string   `json:"slug"`
+	Policy   []Policy `json:"policy"`
+	Findings []string `json:"findings"`
+}
+
+// Policy is one of a resource's abilities and the name of the policy's
+// ability that decides it, such as view and PostPolicy::update for a
+// policy without View.
+type Policy struct {
+	Ability string `json:"ability"`
+	Method  string `json:"method"`
+}

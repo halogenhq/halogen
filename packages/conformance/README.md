@@ -4,7 +4,7 @@
 
 Open-source admin panels for Laravel Rust and Laravel Go, declared in typed code and guarded by your policies.
 
-This package tests renderers and custom elements against Halogen's shared contract. It supplies the schema corpus, the element fixtures and the suites for behaviour and accessibility. The suites have no UI framework dependency.
+This package tests renderers and custom elements against Halogen's shared contract. It supplies the schema corpus, the element fixtures, the list's cases and the suites for behaviour and accessibility. The suites have no UI framework dependency.
 
 ## Install
 
@@ -16,17 +16,18 @@ Keep it on the same release as `@halogenhq/core`.
 
 ## Example
 
-Implement a `Mount` binding for your renderer, then register its element suite in a Vitest file:
+Implement a `Mount` binding for your renderer, then register its suites in a Vitest file:
 
 ```ts
 // @vitest-environment jsdom
-import { runElements } from '@halogenhq/conformance';
+import { runElements, runList } from '@halogenhq/conformance';
 import { mount } from './conformance-mount';
 
 runElements({ mount });
+runList({ mount });
 ```
 
-Use `runCorpus` for the built-in schemas and `runPluginElements` from `@halogenhq/conformance/plugin` for a plugin's elements. The [frontend conformance guide](https://halogenhq.dev/docs/0.x/shared/frontend-conformance) explains the binding and the suites, and the [element contract](https://halogenhq.dev/docs/0.x/shared/element-contract) defines what they expect.
+Use `runCorpus` for the built-in schemas, `runList` for what a list asks the server for and what its selection runs on, and `runPluginElements` from `@halogenhq/conformance/plugin` for a plugin's elements. The [frontend conformance guide](https://halogenhq.dev/docs/0.x/shared/frontend-conformance) explains the binding and the suites, and the [element contract](https://halogenhq.dev/docs/0.x/shared/element-contract) defines what they expect.
 
 ## License
 

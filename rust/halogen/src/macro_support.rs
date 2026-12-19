@@ -506,7 +506,7 @@ async fn grant_select_modals<U: PanelUser>(
     }
     let panel = crate::panel::current::<U>().await?;
     for (field, options) in fields {
-        let Some(related) = panel.related(user, resource, field).await? else {
+        let Some(related) = panel.related(Some(user), resource, field).await? else {
             continue;
         };
         let modals = SelectModals {

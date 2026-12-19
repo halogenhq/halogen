@@ -20,6 +20,7 @@ import (
 	"github.com/xuri/excelize/v2"
 	"github.com/xuri/nfp"
 
+	"halogenhq.dev/halogen/imports"
 	"halogenhq.dev/halogen/internal/bind"
 )
 
@@ -33,7 +34,7 @@ type sheetRow struct {
 
 // ReadWorkbook reads the first sheet of data into its rows of text, without
 // its blank rows, or refuses it at the first of limits that it breaks.
-func (Reader) ReadWorkbook(data []byte, limits bind.ImportLimits) (rows [][]string, err error) {
+func (Reader) ReadWorkbook(data []byte, limits imports.Limits) (rows [][]string, err error) {
 	// excelize reads the shared strings whole, so a workbook that unpacks to too much is refused before it opens it.
 	if err := checkUnpacked(data, limits.Unpacked); err != nil {
 		return nil, err
@@ -82,7 +83,7 @@ func (Reader) ReadWorkbook(data []byte, limits bind.ImportLimits) (rows [][]stri
 	return rows, nil
 }
 
-func readSheet(file *excelize.File, sheet string, limits bind.ImportLimits) (read []sheetRow, err error) {
+func readSheet(file *excelize.File, sheet string, limits imports.Limits) (read []sheetRow, err error) {
 	rows, err := file.Rows(sheet)
 	if err != nil {
 		return nil, &bind.ImportRefusal{Reason: "unreadable"}

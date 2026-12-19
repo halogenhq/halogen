@@ -5,7 +5,7 @@ description: Writes and changes Halogen's Go module, halogenhq.dev/halogen in go
 
 # Writing Halogen's Go packages
 
-`halogenhq.dev/halogen` sends the same schema and props as the Rust crates, described by `contract/v1`, and answers the same HTTP cases. Its exported names are documented in their own comments, so this skill gives what a comment can't: where a change belongs, the rules that hold across files, and why.
+The Go module `halogenhq.dev/halogen` and the Rust crates implement `contract/v1` and answer the same HTTP cases. Use the exported declarations for signatures. This guide locates the code behind them and the checks shared across packages.
 
 Before you write against Laravel for Go, read its guide for the version that the module requires, then the source beside it, and cite the `file:line` that you rely on. `.agents/skills/writing-laravel-go-apps/scripts/docs-path.sh`, run in `go/`, prints the directory of the guides. `packages.md`, `routing.md`, `middleware.md`, `inertia.md`, `validation.md` and `database.md` matter most here. `roadmap/spike/s6-go-edition.md` records why the module has the shape that it has, and the LG rows of `roadmap/README.md` list what the framework lacks and how Halogen does without.
 
@@ -171,7 +171,13 @@ A prop that names icons carries their drawings, as `contract/README.md` says: `i
 
 Props that read the same rows share one `sync.OnceValues`, so a partial reload of a badge reads no record. A once prop's key is a hash, never a value of the process, so that every instance of a deploy agrees on it: of the contents for the navigation and the user menu, and of what decides them for a schema. The shared `panel` prop's fixed part is encoded as the panel registers. `share` leaves the user out until the panel admits them, since an error page shares the same props.
 
-`halogen.NewNotification(title).Send(ctx)` adds a toast to the request's list, which the collector flashes as `toasts`. Never flash one yourself. Its words are a key of core's catalog, read in the request's locale. `go/internal/lang/en.json` is CI's copy of it, and another locale's file belongs to the application, as The Forge's `resources/lang/halogen/vi.json` does.
+### Messages and toasts
+
+Send a toast with `halogen.NewNotification(title).Send(ctx)`. The collector flashes the request's list as `toasts`. Resolve the title in the request's locale.
+
+Core and every official plugin ship complete English (`en`) and Vietnamese (`vi`) messages (D82). Keep the translations together when changing a message. Core's `packages/core/lang/en.json` defines the keys and the fallback. CI writes `go/internal/lang/en.json` and copies the Rust Forge's catalogs to the Go Forge. The test in `go/examples/demo/tests/panel/languages_test.go` checks Vietnamese against core's keys.
+
+A host adds another locale through its own catalog with `Translations`. Register its application labels with `Catalog`. The boot check (#821) covers every locale each catalog supplies, including a plugin locale that the panel doesn't offer.
 
 ### What a request answers once
 
