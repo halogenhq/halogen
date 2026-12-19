@@ -369,7 +369,7 @@ func (pg *resourcePages) chooseOption(r *web.Request, related *resourcePages, re
 		return web.Fail(err)
 	}
 	option := schema.SelectOption{Value: key, Label: cmp.Or(title, key)}
-	found, err := pg.resource.fieldOptionLabels(r, r.PathValue("field"), []string{key})
+	found, err := pg.resource.fieldOptionLabels(r, r.PathValue("field"), r.URL.Query().Get("parent"), []string{key})
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -381,10 +381,12 @@ func (pg *resourcePages) chooseOption(r *web.Request, related *resourcePages, re
 	return web.Back()
 }
 
-func (r *resource) fieldOptionLabels(ctx context.Context, field string, keys []string) ([]schema.SelectOption, error) {
+// fieldOptionLabels labels keys as the select field does, or as its type
+// kind does for a polymorphic relationship's.
+func (r *resource) fieldOptionLabels(ctx context.Context, field, kind string, keys []string) ([]schema.SelectOption, error) {
 	for _, input := range r.resolved.inputs {
 		if input.Field.Column == field {
-			return optionsOf(ctx, input, keys)
+			return optionsOf(ctx, input.OfMorph(kind), keys)
 		}
 	}
 

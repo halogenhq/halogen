@@ -195,7 +195,7 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
         None => writes.store(&user, write, &resources).await,
     };
     let option = match saved {
-        Ok(saved) => Ok(saved_option(&panel, &user, &slug, &field, related, saved).await?),
+        Ok(saved) => Ok(saved_option(&panel, &user, (&slug, &field, &of), related, saved).await?),
         Err(error) => Err(error),
     };
     respond_with(
@@ -273,7 +273,7 @@ pub(crate) async fn update<U: PanelUser, I: PanelId>(
         )
         .await;
     let option = match updated {
-        Ok(Update::Saved(saved)) => Ok(saved_option(&panel, &user, &slug, &field, related, saved).await?),
+        Ok(Update::Saved(saved)) => Ok(saved_option(&panel, &user, (&slug, &field, &of), related, saved).await?),
         // The modal holds no version, so no save overtakes it.
         Ok(Update::Conflict(_)) => Err(laravel::abort(409)),
         Err(error) => Err(error),
@@ -374,22 +374,26 @@ async fn route_key<U: PanelUser>(related: &dyn Resource<U>, user: &U, key: &str)
         .ok_or_else(|| laravel::abort(404))
 }
 
+// A type of a polymorphic relation labels its records as its own search does.
 async fn saved_option<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: &U,
-    slug: &str,
-    field: &str,
+    (slug, field, of): (&str, &str, &OfType),
     related: &dyn Resource<U>,
     saved: SavedRecord,
 ) -> laravel::Result<SelectOption> {
     let resource = panel.resource_at(user, slug).await?;
     let keys = [saved.model_key];
-    let option = resource
-        .reads()
-        .relationship_options_for(Some(user), field, related, &keys)
-        .await?
-        .pop()
-        .flatten();
+    let options = match morph_type(&*resource, field, of) {
+        Some(options) => related.reads().record_options_for(Some(user), &options, &keys).await?,
+        None => {
+            resource
+                .reads()
+                .relationship_options_for(Some(user), field, related, &keys)
+                .await?
+        }
+    };
+    let option = options.into_iter().next().flatten();
     let [key] = keys;
     Ok(option.unwrap_or_else(|| {
         let value = crate::table::option_text(&key).unwrap_or_default();

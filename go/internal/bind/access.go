@@ -319,13 +319,11 @@ func GrantSelectModals(form schema.Form, grants map[string]SelectModals) schema.
 			if !ok || !grant.Any() {
 				continue
 			}
-			modals := schema.OptionModals{}
-			for granted, flag := range map[*bool]**bool{&grant.CreateOptionForm: &modals.CreateOptionForm, &grant.EditOptionForm: &modals.EditOptionForm, &grant.TableSelect: &modals.TableSelect} {
-				if *granted {
-					*flag = new(true)
-				}
+			typed[kind] = schema.OptionModals{
+				CreateOptionForm: shown(grant.CreateOptionForm),
+				EditOptionForm:   shown(grant.EditOptionForm),
+				TableSelect:      shown(grant.TableSelect),
 			}
-			typed[kind] = modals
 		}
 		if len(typed) > 0 {
 			if encoded, err := json.Marshal(typed, json.Deterministic(true)); err == nil {
@@ -339,6 +337,15 @@ func GrantSelectModals(form schema.Form, grants map[string]SelectModals) schema.
 }
 
 const typeModalsSeparator = "@"
+
+// shown is a flag of the wire that is true or absent.
+func shown(on bool) *bool {
+	if !on {
+		return nil
+	}
+
+	return new(true)
+}
 
 // TypeModalsKey is the key of the modals of the type kind of the
 // polymorphic relationship whose record select is column, beside the

@@ -10,6 +10,7 @@ mod api;
 mod export;
 mod import;
 mod issues;
+mod lead_option_forms;
 mod mcp;
 mod subscribers;
 

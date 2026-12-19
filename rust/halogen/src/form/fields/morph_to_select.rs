@@ -635,6 +635,35 @@ mod tests {
     }
 
     #[test]
+    fn a_relation_managers_form_opens_no_option_form_of_any_type() {
+        let form = |select| Form::<Newsletter>::new().components((select,));
+        let creates = form(MorphToSelect::new(
+            Newsletter::lead_type,
+            Newsletter::lead_id,
+            (
+                MorphToSelectType::new(Article::title),
+                MorphToSelectType::new(LiveStream::name).edit_option_form(),
+            ),
+        ));
+        assert_eq!(
+            crate::macro_support::option_form_problems("the `issues` manager", &creates.spec),
+            [
+                "the `issues` manager's form opens no option form: drop `create_option_form` and `edit_option_form` \
+              from its `lead_id` select, which the resource's form can have"
+            ]
+        );
+        let picks = form(MorphToSelect::new(
+            Newsletter::lead_type,
+            Newsletter::lead_id,
+            (
+                MorphToSelectType::new(Article::title).table_select(),
+                MorphToSelectType::new(LiveStream::name),
+            ),
+        ));
+        assert!(crate::macro_support::option_form_problems("the `issues` manager", &picks.spec).is_empty());
+    }
+
+    #[test]
     fn it_fuses_the_type_with_a_search_of_its_records() {
         let schema = serde_json::to_value(lead().spec.to_schema()).unwrap();
         assert_eq!(
