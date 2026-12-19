@@ -125,7 +125,7 @@ func (a *PanelResourceAction[U, I]) BindAction(target bind.ActionTarget) (bind.A
 	}
 	bound.Handle = func(ctx context.Context, _ any, input any) (*bind.Result, error) {
 		result, err := a.action.Handle(ctx, auth.User[U](ctx), resource.Slug, input.(I))
-		return result.bound(), err
+		return result.bound(ctx), err
 	}
 
 	return bind.ActionItem{Action: bound}, nil
@@ -180,7 +180,7 @@ func (a *PanelRecordAction[U, I]) BindAction(target bind.ActionTarget) (bind.Act
 			return nil, err
 		}
 		result, err := a.action.Handle(ctx, auth.User[U](ctx), resource.Slug, key, input.(I))
-		return result.bound(), err
+		return result.bound(ctx), err
 	}
 
 	return bind.ActionItem{Action: bound}, nil

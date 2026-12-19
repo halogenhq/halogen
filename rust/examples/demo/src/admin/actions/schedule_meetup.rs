@@ -1,9 +1,11 @@
 use halogen::form::{DateTimePicker, Step, TextInput, ToggleButtons};
+use halogen::i18n::Catalog;
 use halogen::{Action, ActionDefinition, ActionResult, HasColor, HasIcon, HasOptions, Input, ResourcePage};
 use laravel::auth::Access;
 use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
 
+use crate::admin::newsroom::Newsroom;
 use crate::admin::resources::{MeetupResource, VenueResource};
 use crate::models::{Meetup, MeetupKind, MeetupPolicy, User, Venue};
 
@@ -31,9 +33,9 @@ impl Action<VenueResource> for ScheduleMeetup {
         definition: ActionDefinition<Venue, ScheduleMeetupInput>,
     ) -> ActionDefinition<Venue, ScheduleMeetupInput> {
         definition
-            .label("Schedule a meetup")
+            .label(Newsroom::MeetupsSchedule)
             .steps([
-                Step::new("Event").schema((
+                Step::new(Newsroom::MeetupsScheduleEvent).schema((
                     TextInput::new(ScheduleMeetupInput::title).required().max_length(255),
                     ToggleButtons::new(ScheduleMeetupInput::kind)
                         .options(MeetupKind::options())
@@ -43,7 +45,7 @@ impl Action<VenueResource> for ScheduleMeetup {
                         .required()
                         .grouped(),
                 )),
-                Step::new("Time").schema((
+                Step::new(Newsroom::MeetupsScheduleTime).schema((
                     DateTimePicker::new(ScheduleMeetupInput::starts_at)
                         .required()
                         .timezone(TIMEZONE),
@@ -52,7 +54,7 @@ impl Action<VenueResource> for ScheduleMeetup {
                         .after(ScheduleMeetupInput::starts_at),
                 )),
             ])
-            .modal_submit_action_label("Schedule")
+            .modal_submit_action_label(Newsroom::MeetupsScheduleSubmit)
     }
 
     async fn authorize(user: &User, _venue: &Venue) -> laravel::Result<Access> {
@@ -68,6 +70,7 @@ impl Action<VenueResource> for ScheduleMeetup {
             .ends_at(input.ends_at)
             .capacity(Some(venue.capacity))
             .await?;
-        Ok(ActionResult::success("Meetup scheduled.").redirect(MeetupResource::url(ResourcePage::Edit(&meetup.id))?))
+        Ok(ActionResult::success(Newsroom::MeetupsScheduled.message())
+            .redirect(MeetupResource::url(ResourcePage::Edit(&meetup.id))?))
     }
 }

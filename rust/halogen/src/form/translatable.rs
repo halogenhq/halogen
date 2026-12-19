@@ -374,16 +374,16 @@ impl Translating {
         model: &ModelFacts,
         record: &ErasedRecord<'_>,
     ) -> laravel::Result<Map<String, Value>> {
-        let mut copy = model.copy(record)?;
+        let mut copy = model.record().copy(record)?;
         let mut values = Map::new();
         for (column, sent) in &self.sent {
-            for (locale, change) in changes(&model.attribute(record, column)?, sent, &self.locales) {
+            for (locale, change) in changes(&model.record().attribute(record, column)?, sent, &self.locales) {
                 match change {
                     Some(value) => self.driver.set_translation(&mut copy, column, locale, value).await?,
                     None => self.driver.forget_translation(&mut copy, column, locale).await?,
                 }
             }
-            values.insert((*column).to_owned(), model.attribute(&copy, column)?);
+            values.insert((*column).to_owned(), model.record().attribute(&copy, column)?);
         }
         Ok(values)
     }

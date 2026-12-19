@@ -92,7 +92,7 @@ impl<U: PanelUser> ResourceReads<U> for DeclaredResource<'_, U> {
             };
             let records = records
                 .into_iter()
-                .map(|record| Ok((self.model.route_key_of(&record)?, record)));
+                .map(|record| Ok((self.model.record().route_key_of(&record)?, record)));
             Ok(Some(ViewedRecords {
                 records: records.collect::<laravel::Result<_>>()?,
                 is_complete,
@@ -136,7 +136,7 @@ impl<U: PanelUser> ResourceReads<U> for DeclaredResource<'_, U> {
         if self.related_resource().is_some() {
             return Ok(Map::new());
         }
-        let mut attributes = match self.parts.model.json(record)? {
+        let mut attributes = match self.parts.model.record().json(record)? {
             Value::Object(attributes) => attributes,
             _ => Map::new(),
         };

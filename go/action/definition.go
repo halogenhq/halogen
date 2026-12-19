@@ -372,7 +372,9 @@ func (d *Definition[M, I]) bind(name string) (*bind.Action, error) {
 	if d.rateLimit != nil {
 		action.RateLimit = &bind.RateLimit{Limit: *d.rateLimit}
 		if notification := d.rateLimited; notification != nil {
-			action.RateLimit.Notification = func(wait time.Duration) schema.Notification { return notification(wait).Toast() }
+			action.RateLimit.Notification = func(ctx context.Context, wait time.Duration) schema.Notification {
+				return notification(wait).Toast(ctx)
+			}
 		}
 	} else if d.rateLimited != nil {
 		problems = append(problems, fmt.Errorf("the %s action has a RateLimitedNotificationFunc but no rate limit to go over: set its RateLimit", name))

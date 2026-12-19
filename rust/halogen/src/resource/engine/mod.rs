@@ -10,6 +10,7 @@ pub(crate) mod columns;
 pub(crate) mod conditions;
 pub(crate) mod deletes;
 pub(crate) mod export;
+pub(crate) mod facts;
 pub(crate) mod finders;
 #[cfg(test)]
 pub(super) mod fixtures;
@@ -31,6 +32,7 @@ pub(crate) mod related;
 pub(crate) mod related_values;
 pub(crate) mod relations;
 mod search;
+pub(crate) mod source;
 pub(crate) mod viewer;
 pub(crate) mod writer;
 pub(crate) mod writes;
@@ -42,9 +44,8 @@ use laravel::validation::{Rules, Unique};
 use serde_json::Value;
 
 use self::deletes::{DeleteWrite, RecordDelete};
-use self::model::ModelFacts;
-use self::query::ModelQuery;
 use self::records::Records;
+use self::source::{ModelSource, RecordSource};
 use self::viewer::Viewer;
 use self::writes::{EditForm, RecordSave, SavedPage, changes};
 use super::{Abilities, BoxFuture, ErasedRecord};
@@ -63,8 +64,22 @@ pub trait ResourceEngine: Send + Sync {
     /// The table as declared, which [`Viewer::table`] gives as the viewer sees it.
     fn table(&self) -> &TableSpec;
 
-    /// What the engine knows of the resource's model.
-    fn model(&self) -> &'static ModelFacts;
+    /// Where the records come from.
+    fn source(&self) -> &dyn RecordSource;
+
+    /// The model's query that the records come from, for what only a query does.
+    ///
+    /// # Errors
+    ///
+    /// A `500` for records that come from no model's query, whose resource's boot refuses what only a query does.
+    fn query(&self) -> laravel::Result<&ModelSource<'_>> {
+        self.source().query().ok_or_else(|| {
+            laravel::Error::msg(format!(
+                "the records of the resource `{}` come from no model's query",
+                self.slug()
+            ))
+        })
+    }
 
     /// The attributes that a row may carry, or `None` for a resource whose rows carry them all.
     fn index_attributes(&self) -> Option<&'static [&'static str]>;
@@ -77,9 +92,6 @@ pub trait ResourceEngine: Send + Sync {
 
     /// Who reads the records.
     fn viewer(&self) -> &dyn Viewer;
-
-    /// The records that the viewer may reach, those in the trash included.
-    fn scoped(&self) -> ModelQuery;
 
     /// Which of the table's actions take the version of the record that they run on.
     fn versions(&self) -> VersionedActions;
