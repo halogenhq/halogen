@@ -83,9 +83,10 @@ var english []byte
 //go:embed lang/vi.json
 var vietnamese []byte
 
-// catalog is the plugin's catalog, in English, which Register adds to the
-// panel.
-var catalog = i18n.NewCatalog("media-library",
+// Catalog is the plugin's catalog, in English and Vietnamese, which Register
+// adds to the panel. An application rewords it, or gives it another locale,
+// with the panel's CatalogTranslations(Catalog, locale, json).
+var Catalog = i18n.NewCatalog("media-library",
 	textDrop, textDropOne, textMaxSize, textRename, textUploading, textRemove, textMoveUp, textMoveDown,
 	textCrop, textCropped, textCropHelp, textCropLeft, textCropTop, textCropWidth, textCropHeight,
 	textCropApply, textCropRemove, textCropCancel, textCropLoading, textCropFailed, textTooLarge, textWrongType,

@@ -52,7 +52,7 @@ features = ["database-sqlite"]
 # its repository until it requires a release, on Laravel's 0.x as that commit builds until Laravel 0.5 is tagged, the
 # macros of its models included, which Spatie's ports name.
 [patch.crates-io]
-halogen = { git = "https://github.com/halogenhq/halogen", rev = "b46086622474df03bcb1eed235102d469aed4a08" }
-halogen-react = { git = "https://github.com/halogenhq/halogen", rev = "b46086622474df03bcb1eed235102d469aed4a08" }
+halogen = { git = "https://github.com/halogenhq/halogen", rev = "93639c4284cdce03d5430ff60b9c2781a2c19232" }
+halogen-react = { git = "https://github.com/halogenhq/halogen", rev = "93639c4284cdce03d5430ff60b9c2781a2c19232" }
 laravel-rust = { git = "https://github.com/laravel/rust-framework", branch = "0.x" }
 laravel-rust-database-macros = { git = "https://github.com/laravel/rust-framework", branch = "0.x" }

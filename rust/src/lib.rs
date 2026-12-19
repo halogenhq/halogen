@@ -51,6 +51,7 @@ pub use self::page::{
 };
 pub use self::placement::Placement;
 pub use self::policy::{CheckUser, MediaPolicy, MediaUser};
+pub use self::text::MediaLibraryText;
 pub use self::thumbnails::{MediaThumbnails, MediaThumbnailsProps, Thumbnail, Thumbnails};
 
 /// The plugin's asset module and the files that it imports, which the crate embeds.
