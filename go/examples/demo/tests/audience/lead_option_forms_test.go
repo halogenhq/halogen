@@ -96,7 +96,7 @@ func TestALeadCreatesAndEditsAMeetupThroughTheMeetupsResource(t *testing.T) {
 	// The record select opens the meetups' forms while its type is a meetup,
 	// and none for a post.
 	lead := editor.Get(edit).AssertOK().Prop[map[string]any]("resource.form.components.0.children.1")
-	modals, err := json.Marshal(lead["typeModals"])
+	modals, err := json.Marshal(lead["typeModals"], json.Deterministic(true))
 	if err != nil || lead["name"] != "lead_id" || string(modals) != `{"meetup":{"createOptionForm":true,"editOptionForm":true}}` {
 		t.Errorf("the lead's record select is %v", lead)
 	}
