@@ -5,12 +5,24 @@ name: bench
 # previous passing one of its edition, and the run fails where a case's queries, policy calls or sizes grew past the
 # tolerances of report.rs and report_test.go. Times are reported alone, since they follow the runner. A dispatch without
 # the comparison makes the next baseline after an intended cost.
+#
+# The build suite, by hand, measures the Rust Forge's build cost with rust/examples/demo/benches/build-cost.sh: the run's
+# commit, and the base's before it on the same runner, such as main's before a change to the macros or the engine.
 
 on:
   schedule:
     - cron: '0 4 * * 1'
   workflow_dispatch:
     inputs:
+      suite:
+        description: The panel's requests, or the Rust Forge's build
+        type: choice
+        options: [panel, build]
+        default: panel
+      base:
+        description: For the build, a commit or branch measured on the same runner beside the run's own, such as main
+        type: string
+        default: ''
       rows:
         description: The scales, in rows of each table, such as 10000,1000000
         type: string
@@ -27,6 +39,7 @@ concurrency:
 
 jobs:
   copies:
+    if: inputs.suite != 'build'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -121,4 +134,45 @@ jobs:
         with:
           name: bench-go-postgres
           path: bench/postgres.json
+          if-no-files-found: error
+
+  build:
+    if: inputs.suite == 'build'
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - if: inputs.base != ''
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.base }}
+          path: base
+          persist-credentials: false
+      - uses: ./.github/actions/setup-rust
+      - run: |
+          cargo install cargo-llvm-lines@0.4.48 --locked
+          [ -x /usr/bin/time ] || sudo apt-get install -y time
+      # The base first, so that its rows come first in the summary. Both build into one directory, which shares the
+      # dependencies.
+      - if: inputs.base != ''
+        env:
+          CARGO_TARGET_DIR: ${{ runner.temp }}/target
+        run: |
+          (cd base/rust && rustup toolchain install)
+          rust/examples/demo/benches/build-cost.sh base "$RUNNER_TEMP/build-cost/base"
+          cat "$RUNNER_TEMP/build-cost/base/report.md" >>"$GITHUB_STEP_SUMMARY"
+      - env:
+          CARGO_TARGET_DIR: ${{ runner.temp }}/target
+        run: |
+          rust/examples/demo/benches/build-cost.sh . "$RUNNER_TEMP/build-cost/head"
+          cat "$RUNNER_TEMP/build-cost/head/report.md" >>"$GITHUB_STEP_SUMMARY"
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: build-cost
+          path: ${{ runner.temp }}/build-cost
           if-no-files-found: error
