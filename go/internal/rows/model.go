@@ -38,10 +38,11 @@ type Model interface {
 	AttachWith(ctx context.Context, record any, relation string, key any, values db.Values) error
 	// UpdateJoinRow writes values into the join row that links key.
 	UpdateJoinRow(ctx context.Context, record any, relation string, key any, values db.Values) error
-	// Sync links exactly keys, with values in the columns of each of their
-	// join rows unless values is nil, and reports whether it changed the
-	// links.
-	Sync(ctx context.Context, record any, relation string, keys []any, values db.Values) (bool, error)
+	// Sync reports whether it changed the links.
+	Sync(ctx context.Context, record any, relation string, keys []any) (bool, error)
+	// SyncWith links record to the keys of links alone, each with the values
+	// of its join row's columns, and reports whether it changed the links.
+	SyncWith(ctx context.Context, record any, relation string, links map[any]db.Values) (bool, error)
 	DetachFrom(ctx context.Context, record any, relation string, key any) error
 
 	// Scoped narrows q by the model's method named scope, if any.
@@ -145,18 +146,14 @@ func (modelOf[M]) UpdateJoinRow(ctx context.Context, record any, relation string
 	return model.UpdateJoinRow(ctx, As[M](record), key, values, relation)
 }
 
-func (modelOf[M]) Sync(ctx context.Context, record any, relation string, keys []any, values db.Values) (bool, error) {
-	var synced model.Changes[any]
-	var err error
-	if values == nil {
-		synced, err = model.Sync(ctx, As[M](record), relation, keys)
-	} else {
-		links := make(map[any]db.Values, len(keys))
-		for _, key := range keys {
-			links[key] = values
-		}
-		synced, err = model.SyncWith(ctx, As[M](record), relation, links)
-	}
+func (modelOf[M]) Sync(ctx context.Context, record any, relation string, keys []any) (bool, error) {
+	synced, err := model.Sync(ctx, As[M](record), relation, keys)
+
+	return len(synced.Attached) > 0 || len(synced.Detached) > 0, err
+}
+
+func (modelOf[M]) SyncWith(ctx context.Context, record any, relation string, links map[any]db.Values) (bool, error) {
+	synced, err := model.SyncWith(ctx, As[M](record), relation, links)
 
 	return len(synced.Attached) > 0 || len(synced.Detached) > 0, err
 }

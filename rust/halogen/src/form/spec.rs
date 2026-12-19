@@ -229,9 +229,7 @@ impl FormSpec {
             }
             access.denied.push((position, restriction.ability.clone()));
             for field in restriction.fields {
-                if !access.hidden.contains(&field.name()) {
-                    access.hidden.push(field.name());
-                }
+                access.hide(field.name());
             }
         }
         for field in self.fields() {
@@ -239,7 +237,7 @@ impl FormSpec {
                 continue;
             }
             if !field.is_visible_for(user).await? {
-                access.hidden.push(field.name());
+                access.hide(field.name());
                 continue;
             }
             if !field.is_editable_by(user).await? {

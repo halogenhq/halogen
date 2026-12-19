@@ -54,6 +54,8 @@ func relatedValueOf(input bind.Input) relatedValue {
 		return linkValue{input}
 	case input.JoinRow:
 		return joinRowValue{input}
+	case input.JoinRows != nil:
+		return joinRowsValue{input}
 	case input.Children != nil && input.Children.Precedes():
 		return precedingValue{input}
 	case input.Children != nil:
@@ -80,7 +82,16 @@ func (v linkValue) write(ctx context.Context, r *resource, w relatedWrite) (*Fie
 	if err != nil {
 		return nil, err
 	}
-	synced, err := r.model.Sync(ctx, w.record, link.Relation, keys, link.Pivot)
+	var synced bool
+	if link.Pivot == nil {
+		synced, err = r.model.Sync(ctx, w.record, link.Relation, keys)
+	} else {
+		links := make(map[any]db.Values, len(keys))
+		for _, key := range keys {
+			links[key] = link.Pivot
+		}
+		synced, err = r.model.SyncWith(ctx, w.record, link.Relation, links)
+	}
 	if err != nil || !synced && w.before != nil {
 		return nil, err
 	}
@@ -203,6 +214,113 @@ func (v precedingValue) write(ctx context.Context, _ *resource, w relatedWrite) 
 	}
 
 	return &FieldChange{Field: v.input.Field.Column, Old: list.old, New: current}, nil
+}
+
+// The links of a belongs-to-many relationship that a repeater's items edit, each a related record's key and its join
+// row's values.
+type joinRowsValue struct{ input bind.Input }
+
+// The record's attributes read the join rows, since no field of the record holds them.
+func (joinRowsValue) load(context.Context, *resource, []any) error {
+	return nil
+}
+
+func (v joinRowsValue) write(ctx context.Context, r *resource, w relatedWrite) (*FieldChange, error) {
+	rows, column := v.input.JoinRows, v.input.Field.Column
+	items, ok := w.sent.([]any)
+	if !ok {
+		return nil, fmt.Errorf("halogen: the %s field sent %T, not its items", column, w.sent)
+	}
+	old := jsontext.Value("null")
+	if w.before != nil {
+		var err error
+		if old, err = joinRowItems(ctx, rows, w.record); err != nil {
+			return nil, err
+		}
+	}
+	links := make(map[any]db.Values, len(items))
+	for _, sent := range items {
+		item, ok := sent.(bind.Item)
+		if !ok {
+			return nil, fmt.Errorf("halogen: an item of the %s field is %T, not its values", column, sent)
+		}
+		row := reflect.New(rows.Item).Elem()
+		var key any
+		values := db.Values{}
+		for _, i := range item.Written {
+			input := item.Kind.Inputs[i]
+			value, field := item.Wire.Elem().Field(i), row.FieldByIndex(input.Field.Index)
+			if input.Dehydrate != nil {
+				if err := input.Dehydrate(value, field); err != nil {
+					return nil, fmt.Errorf("halogen: the %s field's %s: %w", column, input.Field.Column, err)
+				}
+			} else {
+				field.Set(value)
+			}
+			if input.Field.Column == rows.Key {
+				key = field.Interface()
+				continue
+			}
+			values[input.Field.Column] = field.Interface()
+		}
+		if key == nil {
+			return nil, fmt.Errorf("halogen: an item of the %s field names no record", column)
+		}
+		links[key] = values
+	}
+	if _, err := r.model.SyncWith(ctx, w.record, rows.Relation.Name, links); err != nil {
+		return nil, err
+	}
+	current, err := joinRowItems(ctx, rows, w.record)
+	if err != nil || sameJSON(old, current) {
+		return nil, err
+	}
+
+	return &FieldChange{Field: column, Old: old, New: current}, nil
+}
+
+// joinRowItems is the items of record's links through rows, in the order of their keys.
+func joinRowItems(ctx context.Context, rows *bind.JoinRows, record any) (jsontext.Value, error) {
+	relation := rows.Relation
+	owner, err := model.KeyField(reflect.TypeOf(record).Elem())
+	if err != nil {
+		return nil, err
+	}
+	columns := []string{relation.JoinTable + "." + relation.RelatedColumn + " as " + rows.Key}
+	for _, field := range db.Fields(rows.Item.Field(1).Type) {
+		columns = append(columns, relation.JoinTable+"."+field.Column)
+	}
+	found := reflect.New(reflect.SliceOf(rows.Item))
+	err = db.Table(relation.JoinTable).
+		Select(columns...).
+		Where(relation.ParentColumn, "=", reflect.ValueOf(record).Elem().FieldByIndex(owner.Index).Interface()).
+		OrderBy(relation.RelatedColumn).
+		GetInto(ctx, found.Interface())
+	if err != nil {
+		return nil, err
+	}
+	if found.Elem().Len() == 0 {
+		return jsontext.Value("[]"), nil
+	}
+
+	return json.Marshal(found.Elem().Interface())
+}
+
+// addJoinRowItems adds the items of the record's links to attributes, for each repeater of join rows that the form
+// has.
+func (r *resource) addJoinRowItems(ctx context.Context, attributes schema.ResourceRecord, record any) error {
+	for _, input := range r.resolved.inputs {
+		if input.JoinRows == nil {
+			continue
+		}
+		items, err := joinRowItems(ctx, input.JoinRows, record)
+		if err != nil {
+			return err
+		}
+		attributes[input.Field.Column] = items
+	}
+
+	return nil
 }
 
 // The join row of a relation manager's record, which the manager's form edits beside the record.

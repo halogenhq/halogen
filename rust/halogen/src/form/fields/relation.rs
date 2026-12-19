@@ -10,7 +10,7 @@ use serde_json::{Value, json};
 use super::checkbox_list::CheckboxList;
 use super::select::{Select, SelectSpec, as_text};
 use crate::form::Wording;
-use crate::form::field::JoinRowValues;
+use crate::form::field::PivotData;
 use crate::form::json_schema::{array_of, schema};
 use crate::form::with_attribute;
 use crate::form::{Field, Form, FormSpec, FormValue, List};
@@ -97,7 +97,7 @@ impl<M, R> Select<M, RelatedKeys, R> {
     ///
     /// The panel fails to boot when the relation's join row isn't `J`.
     pub fn pivot_data<J: JoinRow>(mut self, values: impl Into<JoinValues<J>>) -> Self {
-        self.spec.field.set_pivot_data(JoinRowValues {
+        self.spec.field.set_pivot_data(PivotData {
             row: type_name::<J>(),
             values: Arc::new(values.into()),
         });

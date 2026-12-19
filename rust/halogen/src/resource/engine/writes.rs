@@ -13,7 +13,7 @@ use super::finders::{find, find_locked};
 use super::join_rows::JoinRowValue;
 use super::links::LinkFact;
 use super::model::ModelFacts;
-use super::related::{Withheld, check_unique, names_another};
+use super::related::{check_unique, names_another};
 use super::related_values::{PrecedingWrite, RelatedFiles, RelatedValue, RelatedWrite, TakenValues, replicate};
 use super::source::RecordSource;
 use super::writer::Writer;
@@ -523,9 +523,8 @@ async fn store_or_preview(
     let replaceable = write.kind.is_replaceable() && previewed.is_none();
     engine.authorize_create(trace).await?;
     let edit = engine.edit_form();
-    for (field, _) in edit.withheld(writer, None).await? {
-        write.values.remove(field);
-    }
+    let related = edit.related_access(writer, None).await?;
+    write.values.retain(|field, _| !related.is_locked(field));
     let item_keys = item_keys(&edit, &write.values);
     let enabled = writer.database_transactions(edit.writes.database_transactions).await?;
     let transactions = edit.transactions(declared, &write.kind).create(enabled) || previewed.is_some();
@@ -665,9 +664,8 @@ async fn update_or_preview(
     let replaceable = write.kind.is_replaceable() && previewed.is_none();
     let mut record = trace.query(find(engine, key)).await?;
     authorize_update(engine, &record, trace).await?;
-    for (field, _) in edit.withheld(writer, Some(&record)).await? {
-        write.values.remove(field);
-    }
+    let related = edit.related_access(writer, Some(&record)).await?;
+    write.values.retain(|field, _| !related.is_locked(field));
     let item_keys = item_keys(&edit, &write.values);
     let enabled = writer.database_transactions(edit.writes.database_transactions).await?;
     let transactions = edit
@@ -855,11 +853,8 @@ async fn conflict(
         None => edit.version_of(record, &theirs)?,
     };
     let mut theirs = record_object(edit.record, theirs)?;
-    for (field, how) in edit.withheld(writer, Some(record)).await? {
-        if how == Withheld::Hidden {
-            theirs.remove(field);
-        }
-    }
+    let related = edit.related_access(writer, Some(record)).await?;
+    related.unseen().leave_out_of(&mut theirs);
     Ok(Update::Conflict(schema::Conflict { theirs, version }))
 }
 

@@ -661,3 +661,45 @@ pub mod hooks_related_records {
     }
     //#endregion forms/repeater/31
 }
+
+pub mod records_of_a_join_table {
+    use halogen::form::*;
+    use laravel::model::{BelongsToMany, join_row, model};
+    use laravel::time::Timestamp;
+
+    use crate::models::Product;
+
+    #[model]
+    pub struct Supplier {
+        pub id: i64,
+        pub name: String,
+        pub created_at: Timestamp,
+        pub updated_at: Timestamp,
+        #[belongs_to_many]
+        pub products: BelongsToMany<Product, Supply>,
+    }
+
+    #[join_row(table = "product_supplier")]
+    pub struct Supply {
+        #[default]
+        pub preferred: bool,
+        pub lead_time_days: Option<i32>,
+    }
+
+    pub fn form(form: Form<Supplier>) -> Form<Supplier> {
+        form.components((
+            //#region forms/repeater/join-rows
+            Repeater::belongs_to_many(Supplier::products, Product::name)
+                .related_label("Product")
+                .schema(|supply: Form<Supply>| {
+                    supply.columns(2).components((
+                        Toggle::new(Supply::preferred),
+                        TextInput::new(Supply::lead_time_days)
+                            .suffix("days")
+                            .min_value(1),
+                    ))
+                }),
+            //#endregion forms/repeater/join-rows
+        ))
+    }
+}

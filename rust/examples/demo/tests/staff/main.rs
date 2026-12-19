@@ -21,6 +21,7 @@ mod contact_details;
 mod form;
 mod impersonation;
 mod invitations;
+mod join_row_repeater;
 mod list;
 mod mcp;
 mod oauth;

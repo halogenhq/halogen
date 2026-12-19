@@ -84,7 +84,7 @@ pub struct Repeater<M, I> {
 }
 
 pub(super) struct RepeaterSpec {
-    field: Field,
+    pub(super) field: Field,
     form: Arc<FormSpec>,
     max_items_for_processing: Option<usize>,
     min_items: Option<u32>,
@@ -110,6 +110,16 @@ pub(super) struct RepeaterSpec {
     simple: bool,
     extra_item_actions: Vec<FormActionEntry>,
     pub(super) relation: Option<Relation>,
+    pub(super) links: Option<LinkedKey>,
+}
+
+// The select that heads each item of a repeater over join rows, which `schema` puts before the join row's fields.
+pub(super) struct LinkedKey {
+    pub(super) select: fn(&'static str, Option<Label>) -> Box<dyn crate::form::FormComponentSpec>,
+    pub(super) title: &'static str,
+    pub(super) label: Option<Label>,
+    // Whether the host's `schema` laid the items out, after which their select keeps its label.
+    pub(super) laid_out: bool,
 }
 
 impl<M, I> std::fmt::Debug for Repeater<M, I> {
@@ -190,6 +200,7 @@ impl<M, I: 'static> Repeater<M, I> {
                 simple: false,
                 extra_item_actions: Vec::new(),
                 relation: None,
+                links: None,
             },
             model: PhantomData,
         };
@@ -213,7 +224,12 @@ impl<M, I: 'static> Repeater<M, I> {
     /// that the form doesn't hold.
     #[track_caller]
     pub fn schema(mut self, build: impl FnOnce(Form<I>) -> Form<I>) -> Self {
-        let form = FormSpec::from(build(Form::new().columns(1)));
+        let mut form = FormSpec::from(build(Form::new().columns(1)));
+        if let Some(links) = &mut self.spec.links {
+            form.components
+                .insert(0, (links.select)(links.title, links.label.clone()));
+            links.laid_out = true;
+        }
         let items = format!("`{}` repeater's items", self.spec.field.name());
         let are = match self.spec.relation {
             Some(_) => ItemsAre::Records,
@@ -1604,7 +1620,7 @@ mod tests {
         assert_eq!(schema["components"][0]["readOnly"], json!(true));
 
         let mut record = input(json!({ "members": [{ "name": "Ann", "email": "ann@example.com" }] }));
-        editor.hide_in(&mut record);
+        editor.unseen().leave_out_of(&mut record);
         assert_eq!(Value::Object(record), json!({ "members": [{ "name": "Ann" }] }));
     }
 

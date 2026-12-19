@@ -16,15 +16,6 @@ use crate::http::precognition::Precognition;
 use crate::resource::ErasedRecord;
 use crate::table::option_text;
 
-/// What keeps a user from writing the record that a layout edits.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Withheld {
-    /// They may view the record and not update it.
-    ReadOnly,
-    /// They may not view the record, or there is none and they may not create one.
-    Hidden,
-}
-
 fn layouts<'a>(edit: &EditForm<'a>) -> impl Iterator<Item = (&'static ChildFact, &'a HasMany)> {
     let form = edit.form;
     edit.writes
@@ -35,15 +26,16 @@ fn layouts<'a>(edit: &EditForm<'a>) -> impl Iterator<Item = (&'static ChildFact,
 }
 
 impl EditForm<'_> {
-    /// The layouts whose related record of `record`, or of a create without one, the policy of its
-    /// model's resource keeps the writer from writing. A create is refused where the record can't do
-    /// without a related record that the user may not create.
-    pub(crate) async fn withheld(
+    /// What the policy of its model's resource lets the writer do with each layout's related record of `record`, or
+    /// of a create without one: the layout is read-only where they may view the record and not update it, and hidden
+    /// where they may not view it, or where there is none and they may not create one. A create is refused where the
+    /// record can't do without a related record that the user may not create.
+    pub(crate) async fn related_access(
         &self,
         writer: &dyn Writer,
         record: Option<&ErasedRecord<'_>>,
-    ) -> laravel::Result<Vec<(&'static str, Withheld)>> {
-        let mut withheld = Vec::new();
+    ) -> laravel::Result<FieldAccess> {
+        let mut access = FieldAccess::default();
         for (fact, field) in layouts(self) {
             let held = match record {
                 Some(record) => fact.load_one(record, field, false).await?,
@@ -60,27 +52,19 @@ impl EditForm<'_> {
                 {
                     return Err(laravel::abort(403));
                 }
-                withheld.push((fact.name(), Withheld::Hidden));
+                access.hide(fact.name());
                 continue;
             };
             if policy.allows(&held, RecordAbility::Update).await? {
                 continue;
             }
-            let seen = policy.allows(&held, RecordAbility::View).await?;
-            withheld.push((fact.name(), if seen { Withheld::ReadOnly } else { Withheld::Hidden }));
-        }
-        Ok(withheld)
-    }
-}
-
-impl FieldAccess {
-    pub(crate) fn withhold(&mut self, withheld: &[(&'static str, Withheld)]) {
-        for (field, how) in withheld {
-            match how {
-                Withheld::ReadOnly => self.lock(field),
-                Withheld::Hidden => self.hide(field),
+            if policy.allows(&held, RecordAbility::View).await? {
+                access.lock(fact.name());
+            } else {
+                access.hide(fact.name());
             }
         }
+        Ok(access)
     }
 }
 
