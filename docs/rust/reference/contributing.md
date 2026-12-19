@@ -10,11 +10,11 @@ prerequisites:
   - concepts/schema-and-renderers
 ---
 
-A Rust change lands with its tests, its place in The Forge and its documentation, whose samples compile in Shop. Read the repository's `AGENTS.md`, the skill for the area and the [shared contribution guide](../../shared/contributing.md) before you edit.
+Read `AGENTS.md`, the `writing-laravel-rust-packages` skill and the [shared contribution guide](../../shared/contributing.md). A Rust change includes its tests, a use in The Forge where the magazine needs it and documentation with samples in Shop.
 
 ## Find the code you need
 
-Cargo runs in `rust/` and npm at the repository root. A change that crosses the server and the browser starts at the contract.
+Run Cargo in `rust/` and npm at the repository root. Start a change to the wire in `contract/v1`. Shared browser logic belongs in core and framework-specific code in the renderer.
 
 | Path | What to look for |
 |---|---|
@@ -32,7 +32,7 @@ Cargo runs in `rust/` and npm at the repository root. A change that crosses the 
 | `rust/halogen-react` | The renderer's type, with CI's copies of the bundle in `dist/` and of the generator stubs in `stubs/` |
 | `rust/examples/demo` | The Forge, its feature tests, HTTP case runner and benchmarks, and the coverage map of both editions |
 | `rust/examples/shop` | Tutorial app, documentation checks, smoke case runner and the docs crates in `docs/` |
-| `packages/core` | Shared types, logic, registry, styles, custom elements and English catalog |
+| `packages/core` | Shared types, logic, registry, styles, custom elements and interface keys for English and Vietnamese |
 | `packages/react` | Renderer pages, layouts, hooks, components and generator stubs |
 | `packages/conformance` | Renderer checks for the corpus and element fixtures |
 | `docs`, `roadmap` | User guides, phase specifications and design decisions |
@@ -74,24 +74,28 @@ The checks cover framework independence, unused code, generated types, formattin
 
 ## Leave the build output to CI
 
-A published crate carries only its own directory, so the backends hold copies of what they embed. `npm run copies` builds the workspaces and writes these copies, which lets you test a change to their sources. CI builds and commits them after the merge.
+Core and every official plugin maintain complete [English and Vietnamese catalogs](../panels/languages.md). Change both translations together. Core's `packages/core/lang/en.json` defines the message keys. The Forge loads the Vietnamese interface messages from `resources/lang/halogen/vi.json` alongside its own column names. Edit the source under `rust/examples/demo` and let CI copy it to Go.
 
-| Source | Local copy |
+The coverage test in `rust/examples/demo/tests/panel/i18n.rs` checks Vietnamese against the English keys. Vietnamese uses `.other` for every count. The panel's boot check covers every locale in each registered plugin catalog, including those the panel doesn't offer.
+
+A backend package can embed files only within its directory. Use `npm run copies` to build local copies when you need them.
+
+| Source | CI copies |
 |---|---|
-| `packages/react/dist/panel` | The bundle in `rust/halogen-react/dist` and `go/react/dist` |
-| `packages/react/stubs` | The generator stubs in `rust/halogen-react/stubs` and `go/react/stubs` |
-| `packages/core/lang/en.json` | The catalog in `rust/halogen/resources/lang/en.json` and `go/internal/lang/en.json` |
-| The Forge's `resources/lang` | The Go Forge's catalogs, its Vietnamese messages of Halogen's and its own words |
-| `docs` | The documentation that `halogen:mcp` searches, `docs.json` in `rust/halogen/resources/dev-mcp` and `go/internal/devmcp/resources` |
+| `packages/react/dist/panel` | `rust/halogen-react/dist` and `go/react/dist` |
+| `packages/react/stubs` | `rust/halogen-react/stubs` and `go/react/stubs` |
+| `packages/core/lang/en.json` | The fallback in `rust/halogen/resources/lang/en.json` and `go/internal/lang/en.json` |
+| `rust/examples/demo/resources/lang` | The Go Forge's interface and application catalogs under `go/examples/demo/resources/lang` |
+| `docs` | The `docs.json` files for `halogen:mcp` in `rust/halogen/resources/dev-mcp` and `go/internal/devmcp/resources` |
 | The Forge's theme and components | Its stylesheet and asset module in `rust/examples/demo/public/build` |
 
-Edit a stub in `packages/react/stubs`, never in a crate. Check the copies' paths for unrelated edits, then put the committed ones back before you commit.
+Edit the source of each copy. Check for unrelated edits before restoring the committed build output.
 
 ```shell
 npm run copies:restore
 ```
 
-A contract change is the exception: it includes matching copies in `rust/halogen-schema/contract/v1` and `go/schema/contract/v1`. A change to `conformance/dev-mcp/server.json` includes its two copies in the same way. `npm run copies:check` compares them all with their sources, as CI does.
+Include both backend copies of `contract/v1` and `conformance/dev-mcp/server.json` when changing their sources. The contract copies live in `rust/halogen-schema/contract/v1` and `go/schema/contract/v1`. CI runs `npm run copies:check` to compare each copy with its source.
 
 ## Review generated files
 
