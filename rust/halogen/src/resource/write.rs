@@ -3,7 +3,7 @@ use serde_json::{Map, Value};
 use crate::http::precognition::Precognition;
 
 /// What a page, a program or a job has a resource save. Its kind decides what sets one apart from
-/// another, so nothing about it travels in the request's context.
+/// another, and its check whether it saves, so nothing about it travels in the request's context.
 #[derive(Debug, Clone)]
 pub struct Write {
     pub(crate) kind: WriteKind,
@@ -43,12 +43,20 @@ impl Write {
         }
     }
 
-    /// The write that the current request sends from a page's form, whose `version` is beside its
-    /// fields.
-    pub(crate) fn sent(kind: WriteKind, values: Map<String, Value>) -> Self {
+    /// The write that a page's form sends, whose `version` is beside its fields, with `check`, what
+    /// its request's Precognition headers ask, which the handler reads.
+    pub(crate) fn sent(kind: WriteKind, values: Map<String, Value>, check: Option<Precognition>) -> Self {
         let version = values.get("version").cloned();
         Self {
-            check: Precognition::current(),
+            check,
+            ..Self::new(kind, values, version)
+        }
+    }
+
+    /// The write of `values` that checks them as the write would, and writes nothing.
+    pub(crate) fn checking(kind: WriteKind, values: Map<String, Value>, version: Option<Value>) -> Self {
+        Self {
+            check: Some(Precognition::whole()),
             ..Self::new(kind, values, version)
         }
     }

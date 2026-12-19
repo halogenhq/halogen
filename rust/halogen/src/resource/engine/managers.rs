@@ -12,6 +12,7 @@ use crate::action::form_action::form_actions_problem;
 use crate::action::{ActionsSpec, BulkActionsSpec, RecordLessAction};
 use crate::form::state::{after_validation_problem, live_fields_problem};
 use crate::form::{FormInput, FormSpec, Operation, has_uploads, item_form_fields};
+use crate::http::precognition::Precognition;
 use crate::panel::AbilityList;
 use crate::relation_manager::HeaderActions;
 use crate::resource::{BoxFuture, ErasedRecord, ModelResource, Narrowing, RecordOptions, Resource, Write, WriteKind};
@@ -267,7 +268,7 @@ pub async fn validate_join_row<U: Send + Sync + 'static>(
         form,
         Operation::Create,
         user,
-        Write::sent(WriteKind::Form, input.clone()),
+        Write::sent(WriteKind::Form, input.clone(), Precognition::current()),
         None,
         Rules::new(),
         &[],
