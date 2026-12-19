@@ -305,6 +305,17 @@ func TestAnArchiveThatBecameTheNewestSinceTheListWasReadStays(t *testing.T) {
 	}
 }
 
+// An archive that is gone since the list was read answers the framework's
+// 404.
+func TestAnArchiveGoneSinceTheListWasReadIsNotFound(t *testing.T) {
+	client := newApp(t)
+	client.ActingAs(&ada).Get("/admin/backups").AssertOK()
+	if err := storage.Use("backups").Delete(client.Context(), "shop/"+older); err != nil {
+		t.Fatal(err)
+	}
+	halogentest.CallAction(client.ActingAs(&ada).Client, record(older), "delete", nil).AssertNotFound()
+}
+
 // "Back up now" runs on the backups queue, one run at a time, and its
 // notification tells the user how it went.
 func TestBackUpNowMakesABackupOnItsQueueOneAtATime(t *testing.T) {
