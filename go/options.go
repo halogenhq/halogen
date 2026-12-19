@@ -263,7 +263,13 @@ func itemOptionLabels(ctx context.Context, inputs []bind.Input, record schema.Re
 		if !strings.Contains(path, ".") {
 			continue
 		}
-		found, err := optionsOf(ctx, input, itemOptionValues(inputs, record, path))
+		var found []schema.SelectOption
+		var err error
+		if input.Morph != nil {
+			found, err = itemMorphOptions(ctx, input, itemsHolding(inputs, record, path))
+		} else {
+			found, err = optionsOf(ctx, input, itemOptionValues(inputs, record, path))
+		}
 		if err != nil {
 			return nil, err
 		}
@@ -275,15 +281,60 @@ func itemOptionLabels(ctx context.Context, inputs []bind.Input, record schema.Re
 	return labels, nil
 }
 
-func itemOptionValues(inputs []bind.Input, record schema.ResourceRecord, path string) []string {
-	column, rest, nested := strings.Cut(path, ".")
-	raw := record[column]
-	if !nested {
-		if key := keyOf(raw); len(raw) > 0 && key != "" {
-			return []string{key}
+// Records of two types may share a key, so each option names its type as its parent.
+func itemMorphOptions(ctx context.Context, input bind.Input, items []schema.ResourceRecord) ([]schema.SelectOption, error) {
+	var kinds []string
+	keys := map[string][]string{}
+	for _, item := range items {
+		kind, key := keyOf(item[input.Morph.Kind.Column]), keyOf(item[input.Field.Column])
+		if kind == "" || key == "" || slices.Contains(keys[kind], key) {
+			continue
 		}
-		return nil
+		if _, ok := keys[kind]; !ok {
+			kinds = append(kinds, kind)
+		}
+		keys[kind] = append(keys[kind], key)
 	}
+	var found []schema.SelectOption
+	for _, kind := range kinds {
+		of := input.OfMorph(kind)
+		if of.Morph != nil {
+			continue
+		}
+		options, err := optionsOf(ctx, of, keys[kind])
+		if err != nil {
+			return nil, err
+		}
+		for _, option := range options {
+			option.Parent = new(kind)
+			found = append(found, option)
+		}
+	}
+
+	return found, nil
+}
+
+func itemOptionValues(inputs []bind.Input, record schema.ResourceRecord, path string) []string {
+	column := path[strings.LastIndex(path, ".")+1:]
+	var keys []string
+	for _, item := range itemsHolding(inputs, record, path) {
+		if raw := item[column]; len(raw) > 0 {
+			if key := keyOf(raw); key != "" {
+				keys = append(keys, key)
+			}
+		}
+	}
+
+	return keys
+}
+
+// The items of record's lists that hold the field at path, such as sections.story.post_id.
+func itemsHolding(inputs []bind.Input, record schema.ResourceRecord, path string) []schema.ResourceRecord {
+	column, rest, nested := strings.Cut(path, ".")
+	if !nested {
+		return []schema.ResourceRecord{record}
+	}
+	raw := record[column]
 	list, ok := upload.InputAt(inputs, column, schema.OperationEdit)
 	if !ok || list.Items == nil {
 		return nil
@@ -301,7 +352,7 @@ func itemOptionValues(inputs []bind.Input, record schema.ResourceRecord, path st
 	if !ok || json.Unmarshal(raw, into) != nil {
 		return nil
 	}
-	var keys []string
+	var held []schema.ResourceRecord
 	for _, item := range items {
 		if block != "" {
 			var data schema.ResourceRecord
@@ -310,10 +361,10 @@ func itemOptionValues(inputs []bind.Input, record schema.ResourceRecord, path st
 			}
 			item = data
 		}
-		keys = append(keys, itemOptionValues(kind.Inputs, item, rest)...)
+		held = append(held, itemsHolding(kind.Inputs, item, rest)...)
 	}
 
-	return keys
+	return held
 }
 
 func boundQuery(ctx context.Context, query optionsQuery) bind.OptionsQuery {

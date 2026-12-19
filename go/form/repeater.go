@@ -86,8 +86,8 @@ func (f itemForm) bind(what string) (boundItems, error) {
 			problems = append(problems, fmt.Errorf("the %s field of %s can't fill on create, which only a form's own fields do", input.Field.Column, what))
 		case input.Link != nil:
 			problems = append(problems, fmt.Errorf("the %s field of %s can't write a belongs-to-many relationship, which only a form's own fields do", input.Field.Column, what))
-		case input.Morph != nil:
-			problems = append(problems, fmt.Errorf("the %s field of %s can't be a MorphToSelect's, which only a form's own fields are", input.Field.Column, what))
+		case input.Morph != nil && f.one:
+			problems = append(problems, fmt.Errorf("the %s field of %s can't be a MorphToSelect's, which only a form's own fields and a list's items are", input.Field.Column, what))
 		}
 	}
 

@@ -281,4 +281,77 @@ describe('BuilderField', () => {
             ),
         );
     });
+
+    it("shows the record that each block's polymorphic relation chose of its type, and searches its type's", async () => {
+        const request = vi.fn(async () => ({ data: JSON.stringify([]) }));
+        vi.spyOn(http, 'getClient').mockReturnValue({ request } as unknown as ReturnType<typeof http.getClient>);
+        const feature = {
+            name: 'feature',
+            label: 'Feature',
+            columns: {},
+            children: [
+                {
+                    component: 'FusedGroup',
+                    label: 'Lead',
+                    columns: { default: 1, md: 2, '2xl': 3 },
+                    children: [
+                        {
+                            component: 'Select',
+                            name: 'lead_type',
+                            label: 'Lead type',
+                            required: false,
+                            nullable: true,
+                            options: [
+                                { value: 'post', label: 'Post' },
+                                { value: 'meetup', label: 'Meetup' },
+                            ],
+                        },
+                        {
+                            component: 'Select',
+                            name: 'lead_id',
+                            label: 'Lead',
+                            required: false,
+                            nullable: true,
+                            searchable: true,
+                            searchResults: true,
+                            optionsFrom: 'lead_type',
+                            columnSpan: { default: 2 },
+                        },
+                    ],
+                },
+            ],
+        };
+        // A post and a meetup share the key 3.
+        const leads = [
+            { value: '3', label: 'Rust 2027', parent: 'post' },
+            { value: '3', label: 'Rust Hanoi #12', parent: 'meetup' },
+        ];
+        await renderForm(
+            {
+                id: 1,
+                content: [
+                    { type: 'feature', data: { lead_type: 'post', lead_id: 3 } },
+                    { type: 'feature', data: { lead_type: 'meetup', lead_id: 3 } },
+                ],
+            },
+            {},
+            { ...builder, blocks: [feature] },
+            { 'content.feature.lead_id': leads },
+        );
+        const lead = (block: string) =>
+            within(screen.getByRole('group', { name: block })).getByRole('combobox', {
+                name: 'Lead',
+            }) as HTMLInputElement;
+        expect(lead('Feature 1').value).toBe('Rust 2027');
+        expect(lead('Feature 2').value).toBe('Rust Hanoi #12');
+        fireEvent.click(lead('Feature 2'));
+        await waitFor(() =>
+            expect(request).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    url: '/admin/pages/fields/content.feature.lead_id/options',
+                    params: expect.objectContaining({ parent: 'meetup' }),
+                }),
+            ),
+        );
+    });
 });
