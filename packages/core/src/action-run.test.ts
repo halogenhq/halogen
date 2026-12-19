@@ -41,7 +41,7 @@ describe('createActionRun', () => {
         const listener = vi.fn();
         session.subscribe(listener);
         const onSuccess = vi.fn();
-        session.run(action('publish'), '/admin/posts/7/actions/publish', { version: 3, onSuccess });
+        session.run(action('publish'), '/admin/posts/7/actions/publish', null, { version: 3, onSuccess });
         const [url, body, visit] = sent();
         expect(url).toBe('/admin/posts/7/actions/publish?version=3');
         expect(body).toEqual({});
@@ -59,7 +59,7 @@ describe('createActionRun', () => {
         const onOpen = vi.fn();
         const session = page({ onOpen });
         const remove = action('delete', { requiresConfirmation: true });
-        session.run(remove, '/admin/posts/7/actions/delete', { key: '7' });
+        session.run(remove, '/admin/posts/7/actions/delete', null, { key: '7' });
         expect(post).not.toHaveBeenCalled();
         expect(onOpen).toHaveBeenCalledExactlyOnceWith(remove);
         const opened = { action: remove, url: '/admin/posts/7/actions/delete', options: { key: '7' } };
