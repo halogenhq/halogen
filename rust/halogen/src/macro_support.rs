@@ -89,13 +89,14 @@ pub use crate::resource::engine::{ResourceEngine, RowAnswers, VersionedActions};
 pub use crate::resource::writes::database_transactions;
 pub use crate::resource::{
     Abilities, BoxFuture, Declared, DeclaredResource, Exposure, FormRecord, IndexRecords, Labels, LensSpec, Missing,
-    Narrowing, NavigationFacts, OptionalMethod, OptionalMethods, PageHeader, PageHeaders, PanelFilters, ParentRecord,
-    Policy, Preview, RecordLessPage, RecordMethod, RecordOptions, RecordPages, Related, Reordering, ResourceActions,
-    ResourceActivityLog, ResourceAuthorization, ResourceCapabilities, ResourceDiscussions, ResourceExports,
-    ResourceFacts, ResourceGlobalSearch, ResourceImports, ResourceNavigation, ResourceParts, ResourcePolicy,
-    ResourceReads, ResourceSchema, ResourceTenancy, ResourceWrites, Revisions, SavedRecord, SchemaAnswer, TableActions,
-    TableActionsAccess, TableAnswer, TableQuery, TypedResource, Update, UserMethod, bound_slug, build_lenses,
-    configured_labels, decode_key, edit_attributes, nested_parent, parse_key, registration_slug,
+    Narrowing, NavigationFacts, OptionalMethod, OptionalMethods, PageHeader, PageHeaders, PageReader, PanelFilters,
+    ParentRecord, Policy, Preview, ProgramReader, Reader, RecordLessPage, RecordMethod, RecordOptions, RecordPages,
+    Related, Reordering, ResourceActions, ResourceActivityLog, ResourceAuthorization, ResourceCapabilities,
+    ResourceDiscussions, ResourceExports, ResourceFacts, ResourceGlobalSearch, ResourceImports, ResourceNavigation,
+    ResourceParts, ResourcePolicy, ResourceReads, ResourceSchema, ResourceTenancy, ResourceWrites, Revisions,
+    SavedRecord, SchemaAnswer, Seen, TableActions, TableActionsAccess, TableAnswer, TableQuery, TypedResource, Update,
+    UserMethod, bound_slug, build_lenses, configured_labels, decode_key, edit_attributes, nested_parent, parse_key,
+    registration_slug,
 };
 pub use crate::resource_url::current_url;
 pub use crate::store::declaration::{

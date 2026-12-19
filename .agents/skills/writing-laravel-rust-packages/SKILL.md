@@ -262,7 +262,9 @@ A `GET` or `HEAD` asks what a policy or a page says of the user alone once: `dec
 A record is read once too:
 
 - **`reading(user, &record, future)`** (`resource/decisions.rs`) keeps what the policy says of that record to that user while `future` runs. `decided` is the check that looks there first, and the generated `allows` goes through it.
-- **`ReadRecord`** is the record that a page read, with those answers. `FormRecord::model` hands it to the page's other props, the relation managers, the sub-navigation, the heading, the timeline and the discussion. None finds the record again, and one that asks the policy does so inside `ReadRecord::reading`.
+- **`ReadRecord`** is the record that a page read, with those answers. The page's `Seen<PageReader>` hands it to the page's other props, the relation managers, the sub-navigation, the heading, the timeline and the discussion. None finds the record again, and one that asks the policy does so inside `ReadRecord::reading`.
+- **`Seen<R>`** (`resource/seen.rs`) is a record as its reader sees it, which only the engine makes. `view_record` and `edit_record` return a `Seen<PageReader>`, whose values the record's own form access or its infolist has narrowed already, and `UserRecords` reads a `Seen<ProgramReader>`, without what the exposure keeps out. A handler hides no field itself, and a page's record never reaches a program's answer: `tests/ui/record_of_another_reader.rs` proves it.
+- **`Unseen`** (`resource/unseen.rs`) is what a reader doesn't see of a record, whatever leaves it out: a form's access, an infolist's, an exposure's excluded fields, the related records' policies, or what any part of the panel hides, which a program's own values and the timeline start from.
 - **A write asks again.** It finds its record under the lock, outside any reading, since the record may have changed.
 
 ### Toasts

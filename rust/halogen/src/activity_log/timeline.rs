@@ -18,8 +18,8 @@ use crate::http::middleware::panel_user;
 use crate::page::SubPage;
 use crate::panel::AnyPanel;
 use crate::resource::ErasedRecord;
-use crate::resource::decisions::ReadRecord;
 use crate::resource::unseen::Unseen;
+use crate::resource::{PageReader, Seen};
 use crate::schema::{self, ActivityKind, ActivityOrigin, ActivityOriginKind};
 use crate::{PanelUser, Resource};
 
@@ -73,12 +73,13 @@ pub(crate) async fn record_props<U: PanelUser>(
     panel: &Arc<AnyPanel<U>>,
     user: &U,
     resource: &Arc<dyn Resource<U>>,
-    owner: &ReadRecord,
+    owner: &Seen<PageReader>,
     props: Props,
 ) -> laravel::Result<Props> {
     let (Some(log), Some(timeline)) = (panel.features.activity_log.as_ref(), resource.activity_log()) else {
         return Ok(props);
     };
+    let owner = owner.read();
     let subject = timeline.activity_subject(user, owner.record());
     let Some(key) = owner.reading(Some(user), subject).await? else {
         return Ok(props);
