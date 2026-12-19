@@ -4,8 +4,7 @@
 //! holds and keeps the rest, the Roles actions give only the roles whose abilities their editor holds, and each panel
 //! and each publication keeps its own roles. The tests run on SQLite, or on the database that `DATABASE_URL` names.
 
-use std::sync::Arc;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
 
 use halogen::events::{ActionChange, ActionRan, BulkActionRan, RecordUpdated};
 use halogen::form::{Form, TextInput};
@@ -519,30 +518,31 @@ async fn a_granted_ability_still_meets_the_policy(app: Application) -> laravel::
 
 #[laravel::test(app = create)]
 async fn the_grants_are_read_once_per_request(app: Application) -> laravel::Result<()> {
+    let ada = ada().await?;
     let bao = bao().await?;
-    let reads = Arc::new(AtomicUsize::new(0));
-    let counted = Arc::clone(&reads);
+    let reads = Arc::new(Mutex::new(Vec::new()));
+    let kept = Arc::clone(&reads);
     db::listen(move |query| {
-        if query.sql.contains("model_has_roles") {
-            counted.fetch_add(1, Ordering::SeqCst);
+        if query.sql.contains("model_has_roles") || query.sql.contains("role_has_permissions") {
+            kept.lock().unwrap().push(query.sql.clone());
         }
     });
-    post("One", &bao).await?;
-    reads.store(0, Ordering::SeqCst);
-    app.get("/admin/posts").acting_as(&bao).await.assert_ok();
-    let with_one = reads.swap(0, Ordering::SeqCst);
-
-    for title in ["Two", "Three", "Four"] {
+    let taken = || std::mem::take(&mut *reads.lock().unwrap());
+    for title in ["One", "Two", "Three", "Four"] {
         post(title, &bao).await?;
     }
-    reads.store(0, Ordering::SeqCst);
+    taken();
+
     app.get("/admin/posts").acting_as(&bao).await.assert_ok();
-    assert!(with_one > 0, "the hook reads the member's roles");
+    let read = taken();
     assert_eq!(
-        reads.load(Ordering::SeqCst),
-        with_one,
-        "each post's checks answer from the one read"
+        read.len(),
+        2,
+        "every post's checks answer from one read of the roles and one of what they hold: {read:#?}"
     );
+    app.get("/admin/posts").acting_as(&ada).await.assert_ok();
+    let read = taken();
+    assert_eq!(read.len(), 1, "a super admin's checks read the roles alone: {read:#?}");
     Ok(())
 }
 

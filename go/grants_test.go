@@ -67,10 +67,16 @@ func TestTheGrantsAreReadOncePerRequest(t *testing.T) {
 	client := newAppWith(t, laravel.Options{QueryListener: read.listen}, panel())
 	seed(t, client.Context(), "admin")
 
-	read.reset()
+	// A writer's roles, then what they hold.
+	read.take()
 	client.ActingAs(&cam).Get("/admin/posts").AssertOK()
-	if count := read.counted(); count != 1 {
-		t.Errorf("a list's checks read the grants %d times", count)
+	if reads := read.take(); len(reads) != 2 {
+		t.Errorf("a list's checks read the grants in %d queries: %q", len(reads), reads)
+	}
+	// A super admin's roles alone, since they hold every ability.
+	client.ActingAs(&ada).Get("/admin/posts").AssertOK()
+	if reads := read.take(); len(reads) != 1 {
+		t.Errorf("a super admin's checks read the grants in %d queries: %q", len(reads), reads)
 	}
 }
 

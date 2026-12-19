@@ -342,28 +342,25 @@ func TestSpatiesTablesNameTheirIndexesWithinMySQLsLimit(t *testing.T) {
 }
 
 // queries counts the queries that read the roles' grants.
+// queries keeps the reads of Spatie's tables.
 type queries struct {
-	mu    sync.Mutex
-	count int
+	mu  sync.Mutex
+	sql []string
 }
 
 func (q *queries) listen(_ context.Context, query db.ExecutedQuery) {
-	if strings.Contains(query.SQL, "role_has_permissions") {
+	if strings.Contains(query.SQL, "roles") || strings.Contains(query.SQL, "permissions") {
 		q.mu.Lock()
-		q.count++
+		q.sql = append(q.sql, query.SQL)
 		q.mu.Unlock()
 	}
 }
 
-func (q *queries) reset() {
-	q.mu.Lock()
-	q.count = 0
-	q.mu.Unlock()
-}
-
-func (q *queries) counted() int {
+func (q *queries) take() []string {
 	q.mu.Lock()
 	defer q.mu.Unlock()
+	taken := q.sql
+	q.sql = nil
 
-	return q.count
+	return taken
 }

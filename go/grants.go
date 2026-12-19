@@ -7,6 +7,7 @@ import (
 
 	spatie "github.com/spatie/laravel-permission-go"
 	laravel "go.laravel.com"
+	"go.laravel.com/db"
 	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen"
@@ -88,16 +89,28 @@ var held = laravel.OnceFor(func(ctx context.Context, key holder) (*grants, error
 	if len(roles) == 0 {
 		return found, nil
 	}
-	permissions, err := user.PermissionsViaRoles(ctx)
+	names, err := heldBy(ctx, key.subject.Guard, roles)
 	if err != nil {
 		return nil, err
 	}
-	for _, permission := range permissions {
-		found.names[permission.Name] = true
+	for _, name := range names {
+		found.names[name] = true
 	}
 
 	return found, nil
 })
+
+// heldBy returns the names of the abilities that roles hold in guard. Spatie's
+// PermissionsViaRoles would read the user's roles again.
+func heldBy(ctx context.Context, guard string, roles []spatie.Role) ([]string, error) {
+	ids := make([]any, len(roles))
+	for i, role := range roles {
+		ids[i] = role.GrantID()
+	}
+	held := db.Table("role_has_permissions").WhereIn("role_id", ids).Select("permission_id")
+
+	return db.Table("permissions").WhereEq("guard_name", guard).WhereIn("id", held).Pluck[string](ctx, "name")
+}
 
 // The super-admin role is the application's, so a tenant's role of its name
 // grants nothing more.
