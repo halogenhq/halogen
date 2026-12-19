@@ -144,7 +144,7 @@ pub(crate) async fn form_option_labels<U: Send + Sync + 'static>(
         };
         let mut chosen = related
             .reads()
-            .record_options_for(user, options, keys)
+            .record_options_for(Some(user), options, keys)
             .await?
             .into_iter()
             .flatten();
@@ -186,7 +186,7 @@ pub(crate) async fn form_option_labels<U: Send + Sync + 'static>(
         };
         let options = related
             .reads()
-            .record_options_for(user, options, &values)
+            .record_options_for(Some(user), options, &values)
             .await?
             .into_iter()
             .flatten()

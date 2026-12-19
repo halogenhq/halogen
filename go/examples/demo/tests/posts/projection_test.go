@@ -1,6 +1,7 @@
 package posts
 
 import (
+	"encoding/json/v2"
 	"slices"
 	"strconv"
 	"testing"
@@ -68,11 +69,24 @@ func TestWithoutProjectionAnEditorReceivesTheFeeThatItsPagesHide(t *testing.T) {
 		t.Errorf("the edit page sends the fee %v, not the list's %v", fee, paid["fee"])
 	}
 
-	report, err := panel.Checkup(client.Context())
-	if err != nil {
+	var reports struct {
+		Panels []panelReport `json:"panels"`
+	}
+	if err := json.Unmarshal([]byte(client.Command("halogen:doctor --json").AssertSuccessful().Stdout), &reports); err != nil {
 		t.Fatal(err)
 	}
-	if findings := report.Resources[0].Findings; !slices.Contains(findings, "WithoutProjection sends the pages whole records, every column a user may not see included.") {
+	at := slices.IndexFunc(reports.Panels, func(report panelReport) bool { return report.ID == "whole" })
+	if at < 0 {
+		t.Fatal("halogen:doctor reports no whole panel")
+	}
+	if findings := reports.Panels[at].Resources[0].Findings; !slices.Contains(findings, "WithoutProjection sends the pages whole records, every column a user may not see included.") {
 		t.Errorf("halogen:doctor finds %q of the posts", findings)
 	}
+}
+
+type panelReport struct {
+	ID        string `json:"id"`
+	Resources []struct {
+		Findings []string `json:"findings"`
+	} `json:"resources"`
 }

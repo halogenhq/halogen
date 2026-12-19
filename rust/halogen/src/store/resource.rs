@@ -1265,6 +1265,11 @@ impl<R: StoreResource> ResourceSchema<R::User> for R {
         Box::pin(async move { Ok(FieldAccess::clone(&*ResourceSchema::form_access(self, user).await?)) })
     }
 
+    /// A store reads for a user, so a guest sees none of its records.
+    fn guest_form_access(&self) -> BoxFuture<'_, FieldAccess> {
+        Box::pin(async { Err(laravel::abort(403)) })
+    }
+
     fn form_schema_for(&self, access: &FieldAccess) -> schema::Form {
         self.parts().form().to_schema_for(access)
     }
@@ -1405,7 +1410,7 @@ impl<R: StoreResource> ResourceReads<R::User> for R {
 
     fn relationship_options_for<'a>(
         &'a self,
-        user: &'a R::User,
+        user: Option<&'a R::User>,
         field: &'a str,
         related: &'a dyn Resource<R::User>,
         values: &'a [Value],
@@ -1448,7 +1453,7 @@ impl<R: StoreResource> ResourceReads<R::User> for R {
 
     fn record_options_for<'a>(
         &'a self,
-        user: &'a R::User,
+        user: Option<&'a R::User>,
         options: &'a RecordOptions,
         keys: &'a [Value],
     ) -> BoxFuture<'a, Vec<Option<schema::SelectOption>>> {
