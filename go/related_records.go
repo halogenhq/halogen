@@ -89,7 +89,7 @@ func (r *resource) recordForm(ctx context.Context, record any) (*formAnswer, err
 		return nil, err
 	}
 	form := answer.Form
-	if form.Access, err = r.onRecord(ctx, form.Access, record); err != nil {
+	if form.Access, err = r.accessOn(ctx, pageReader, record); err != nil {
 		return nil, err
 	}
 	if reflect.DeepEqual(form.Access, answer.Form.Access) {
@@ -250,11 +250,8 @@ func (r *resource) conflict(ctx context.Context, record any, version schema.Reco
 	if err := r.addJoinRow(ctx, theirs, record); err != nil {
 		return err
 	}
-	access, err := bind.ResolveAccess(ctx, r.resolved.inputs)
+	access, err := r.accessOn(ctx, pageReader, record)
 	if err != nil {
-		return err
-	}
-	if access, err = r.onRecord(ctx, access, record); err != nil {
 		return err
 	}
 	access.Hide(theirs)

@@ -207,27 +207,40 @@ pub(crate) async fn records_of<R: Row>(
         }
         rows.push(values);
     }
-    let mut records = match page.total {
-        Some(total) => serde_json::to_value(Paginator::new(rows, total, asked.per_page, asked.page))?,
-        // laravel-rust's `SimplePaginator` has no public constructor, so its JSON is written here.
-        None => {
-            let full = rows.len() as u64 >= asked.per_page;
-            let from = (!rows.is_empty()).then(|| asked.offset() + 1);
-            let to = from.map(|from| from + rows.len() as u64 - 1);
-            json!({
-                "current_page": asked.page,
-                "data": rows,
-                "from": from,
-                "to": to,
-                "per_page": asked.per_page,
-                "next_page_url": full.then(|| format!("?{page_name}={}", asked.page + 1)),
-                "prev_page_url": (asked.page > 1).then(|| format!("?{page_name}={}", asked.page - 1)),
-            })
-        }
-    };
+    let mut records = source_page(rows, page.total, asked.page, asked.per_page, page_name)?;
     resolve_image_urls(table, &mut records, R::KEY, can).await?;
     table.render_values(&mut records);
     Ok(records)
+}
+
+/// The paginated JSON of `rows`, the page `page` of `per_page` rows that a source read, with the number of rows of every
+/// page when the source knows it, under the query parameter `page_name`.
+pub(crate) fn source_page<T: Serialize>(
+    rows: Vec<T>,
+    total: Option<u64>,
+    page: u64,
+    per_page: u64,
+    page_name: &str,
+) -> laravel::Result<Value> {
+    Ok(match total {
+        Some(total) => serde_json::to_value(Paginator::new(rows, total, per_page, page))?,
+        // laravel-rust's `SimplePaginator` has no public constructor, so its JSON is written here.
+        None => {
+            let full = rows.len() as u64 >= per_page;
+            let offset = (page - 1).saturating_mul(per_page);
+            let from = (!rows.is_empty()).then(|| offset + 1);
+            let to = from.map(|from| from + rows.len() as u64 - 1);
+            json!({
+                "current_page": page,
+                "data": rows,
+                "from": from,
+                "to": to,
+                "per_page": per_page,
+                "next_page_url": full.then(|| format!("?{page_name}={}", page + 1)),
+                "prev_page_url": (page > 1).then(|| format!("?{page_name}={}", page - 1)),
+            })
+        }
+    })
 }
 
 /// What `table`, a table of `owner` filled by the source `S`, claims that `S` can't do, each as a

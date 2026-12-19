@@ -461,7 +461,8 @@ impl RelatedValue for ChildFact {
                 None
             };
             if creates {
-                let foreign = write.edit.model.foreign_key(self.name).map(|foreign| foreign.name);
+                let foreign = write.edit.model.and_then(|model| model.foreign_key(self.name));
+                let foreign = foreign.map(|foreign| foreign.name);
                 form.relate(self.name, foreign.zip(Some(self.key_of(&related, field)?)), related);
             }
             Ok(change)

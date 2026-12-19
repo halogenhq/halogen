@@ -3,7 +3,7 @@ use std::collections::{BTreeMap, HashMap};
 use serde_json::{Map, Value};
 
 use super::ResourceEngine;
-use super::deletes::{DeleteWrite, Deleting, delete};
+use super::deletes::{DeleteWrite, delete_in};
 use super::finders::{find, find_locked};
 use super::writer::{Writer, Writing};
 use super::writes::{record_object, store_copy, transaction};
@@ -19,6 +19,7 @@ use crate::macro_support::{boxed, dispatch_write, written_by};
 use crate::resource::pages::replicated;
 use crate::resource::{BoxFuture, ErasedRecord, SavedRecord, Write, WriteKind};
 use crate::schema::BuiltinActionName;
+use crate::table::option_text;
 use crate::trace::Trace;
 use crate::{PanelUser, Resource, ResourcePage};
 
@@ -221,7 +222,7 @@ async fn run_on_key(
     // The copy is created as the create page creates a record, from the values of the record's edit page, with the
     // create's own transaction and `RecordCreated`.
     let edit = engine.edit_form();
-    let values = record_object(edit.model.record(), edit.edit_record(&record)?)?;
+    let values = record_object(edit.record, edit.edit_record(&record)?)?;
     let input = replica.input(values, &record);
     let writer = run.writer();
     let write = Write::new(WriteKind::Replica, input, None);
@@ -263,7 +264,7 @@ async fn run_on_related(
         if deletes {
             let written_by = run.writer().written_by();
             let mut hooks = engine.delete(record, run.delete_write())?;
-            boxed(|| delete(Deleting::of(engine), written_by, &mut *hooks)).await?;
+            boxed(|| delete_in(engine, written_by, &mut *hooks)).await?;
             return Ok(ActionResult::none());
         }
         let before = engine.source().record().copy(&record)?;
@@ -326,16 +327,13 @@ pub(crate) fn sent_keys(value: Option<Value>, limit: u64) -> laravel::Result<Vec
     }
 }
 
+// The selected records' keys reach the action only for the records that the source finds.
 async fn selected_keys(engine: &dyn ResourceEngine, value: Option<Value>) -> laravel::Result<Vec<Value>> {
     let keys = sent_keys(value, engine.table().selection_limit())?;
-    let query = engine.query()?;
-    let (model, facts) = (query.model(), query.model().record());
-    let wanted: Vec<_> = keys.iter().filter_map(|key| model.decode_route_key(key)).collect();
-    let records = query
-        .scoped()
-        .filter(model.route_key_column().is_in(wanted))
-        .get()
-        .await?;
+    let source = engine.source();
+    let facts = source.record();
+    let wanted: Vec<String> = keys.iter().filter_map(option_text).collect();
+    let records = source.find_all(&wanted).await?;
     records
         .iter(engine.slug())
         .map(|record| facts.attribute(&record, facts.route_key))
@@ -355,9 +353,8 @@ fn run_record<'a>(
         let (result, files) = match run.delete_write() {
             Some(write) => {
                 Precognition::stop(Precognition::current().as_ref())?;
-                let deleting = Deleting::of(engine);
                 let mut hooks = engine.delete(facts.copy(record)?, Some(write))?;
-                delete(deleting, run.writer().written_by(), &mut *hooks).await?;
+                delete_in(engine, run.writer().written_by(), &mut *hooks).await?;
                 (run.deleted().await?, StoredFiles::default())
             }
             None => run.run(record, input).await?,
@@ -382,7 +379,7 @@ async fn ran(
 ) -> laravel::Result<()> {
     let (panel, actor, origin) = run.writer().written_by()?;
     let key = engine.source().record().key_of(record)?;
-    keep_version(engine.slug(), &key, || engine.reported_version(record))?;
+    keep_version(engine.slug(), &key, || engine.reported_version(record)).await?;
     dispatch_write(ActionRan {
         panel,
         resource: engine.slug().to_owned(),
@@ -463,7 +460,7 @@ impl Running<'_> {
         let Self { engine, written_by, .. } = self;
         let (slug, key) = (engine.slug(), engine.source().record().key_of(record)?);
         let (panel, actor, origin) = written_by.clone();
-        keep_version(slug, &key, || engine.reported_version(record))?;
+        keep_version(slug, &key, || engine.reported_version(record)).await?;
         dispatch_write(BulkActionRan {
             panel,
             resource: slug.to_owned(),
@@ -702,6 +699,13 @@ fn run_on_keys<'a>(
     Box::pin(async move {
         let (slug, source) = (engine.slug(), engine.source());
         let trace = Trace::new(slug, run.name());
+        if run.is_atomic() && source.connection()?.is_none() {
+            return Err(laravel::Error::msg(format!(
+                "the resource `{slug}` can't run the atomic bulk action `{}`: its records have no transaction to \
+                 write every record or none in",
+                run.name()
+            )));
+        }
         let mut outcome = run.outcome(keys);
         // An atomic run and a collection's run take the records that the action allows together, in one transaction,
         // once the selection is read.

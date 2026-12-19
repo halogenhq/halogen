@@ -208,7 +208,9 @@ the panel at `/admin` can't boot:
 - the `stock-alerts` plugin: the `StockAlertsText` catalog's `en` messages lack `download`
 ```
 
-A catalog that the application registers itself needs every locale of the panel, a plugin's catalog too when the host's builder adds it. [Register every used catalog](../panels/languages.md#register-every-used-catalog) lists those checks.
+Export the catalog's enum. The application gives the catalog a locale that it lacks, or rewords some of its messages, with the panel's `catalog_translations::<C>(locale, json)`, as Laravel keeps a package's in `lang/vendor/<package>/<locale>.json`. Those messages come before the catalog's own, in that panel's requests and the jobs that those queue.
+
+A catalog that the application registers itself needs every locale of the panel, a plugin's catalog too when the host's builder adds it. [Register every used catalog](../panels/languages.md#register-every-used-catalog) lists those checks, and how to translate a plugin's catalog.
 
 ## Fields over the plugin's own rows [#related-values]
 

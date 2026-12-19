@@ -332,7 +332,7 @@ pub(super) fn resource_kind(args: &Args, context: &Context, narrow: &TokenStream
             record: &::halogen::ErasedRecord<'_>,
             infolist: &::halogen::macro_support::InfolistSpec,
         ) -> ::laravel::Result<::halogen::entries::InfolistAccess> {
-            let version = current_version(resource, record.downcast_ref()?)?;
+            let version = current_version(resource, record.downcast_ref()?).await?;
             infolist
                 .access_on(user, record, &[&resource.record_actions, &resource.view_actions], version.as_ref())
                 .await
