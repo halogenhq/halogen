@@ -1,0 +1,5 @@
+error: a resource over the model `L` that the host names saves its records in `fn save_record`, through the plugin's own trait: a type parameter has no setter for each column
+  --> tests/ui/generic_model_resource_without_its_writes.rs:34:62
+   |
+34 | impl<U: LabelUser, L: LabelModel> halogen::ResourceHooks for LabelResource<U, L> {
+   |                                                              ^^^^^^^^^^^^^

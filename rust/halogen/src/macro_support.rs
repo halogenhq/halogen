@@ -53,7 +53,7 @@ pub use crate::resource::engine::deletes::{
     DeleteWrite, Deleting, RecordDelete, Trash, delete, deleted_twice, force_delete, restorable, restore, restore_key,
 };
 pub use crate::resource::engine::export::{export, export_chunk, plan_export};
-pub use crate::resource::engine::facts::RecordFacts;
+pub use crate::resource::engine::facts::{RecordFacts, facts_of};
 pub use crate::resource::engine::finders::{
     find_key, first_record, key_value, record_json, required_columns, route_key, route_key_by_key, route_key_of,
     tree_node,
