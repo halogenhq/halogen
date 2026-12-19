@@ -9100,7 +9100,7 @@
     {
      "depth": 2,
      "heading": "Sum up each group",
-     "markdown": "A column's [summaries](summaries.md) add a row of totals under each group of values or related records, over every matching record and not the page's alone. The days of a date group have no totals."
+     "markdown": "A column's [summaries](summaries.md#summaries-of-each-group) add a row of totals under each group, over every matching record and not the page's alone. Under **Day placed**, a count on the order's number tells how many orders came in that day, in the request's time zone."
     },
     {
      "depth": 2,
@@ -9121,7 +9121,7 @@
     {
      "depth": 1,
      "heading": "Summarize columns",
-     "markdown": "Add sums, averages, counts and ranges of a column for the page, for all matching records and for each group.\n\nShow the revenue and average order value for a page and for the whole filtered [orders list](index.md). The footer uses the same dollar formatting as the cells."
+     "markdown": "Add sums, averages, counts and ranges of a column, and each icon's count, for the page, all matching records, each group and a table widget.\n\nShow the revenue and average order value for a page and for the whole filtered [orders list](index.md). The footer uses the same dollar formatting as the cells."
     },
     {
      "depth": 2,
@@ -9135,23 +9135,28 @@
     },
     {
      "depth": 2,
+     "heading": "Count each icon",
+     "markdown": "An [`IconColumn`](icon-column.md) takes one `Count` through its own `summarize`. `Count::icons` counts the records of each value that the column draws an icon for, and shows each icon beside its count in place of the total. The packers see how many orders to gift wrap and how many ship plain:\n\n```rs title=\"src/admin/resources/orders.rs\"\nuse halogen::Icon;\nuse halogen::table::{Count, IconColumn, Table, TextColumn};\n\nuse crate::models::Order;\n\nfn table(table: Table<Order>) -> Table<Order> {\n    table.columns((\n        TextColumn::new(Order::number),\n        IconColumn::new(Order::gift_wrap)\n            .true_icon(Icon::Gift)\n            .labels([(true, \"Gift wrapped\"), (false, \"Plain\")])\n            .summarize(Count::new().icons()),\n    ))\n}\n```\n\nA boolean column counts `true` and then `false`, and any other column the values that its `icons` name, in their order. Each icon takes its value's label as its name, which shows on hover and focus. A column whose `icon_with` gives each record its own icon can't tell its records apart by value, so `Count::icons` beside `icon_with` fails boot with ``the `gift_wrap` column counts its icons, which `icon_with` gives each record``. `Count::icons` on a `TextColumn` fails boot too."
+    },
+    {
+     "depth": 2,
      "heading": "Label a summary and pin its locale",
      "markdown": "Set `Sum::label` to head the result **Revenue**. `locale(\"en-US\")` fixes that summary's formatting even when the page or column uses another locale. Use a BCP 47 tag. An invalid tag such as `vi_VN` fails boot.\n\n```rs\nuse halogen::table::{Sum, TextColumn};\n\nuse crate::models::Order;\n\nfn main() {\n    let _ = TextColumn::new(Order::total)\n        .money(\"USD\")\n        .summarize(Sum::new().label(\"Revenue\").locale(\"en-US\"));\n}\n```"
     },
     {
      "depth": 2,
      "heading": "How the values are counted",
-     "markdown": "The server reads all the aggregates of the visible page in one query and those of all its groups in another, and sends both with the rows. It sums every match in a request of its own, so a slow total never holds the rows or the tabs' counts back. A sum keeps the column's numeric type. Integer sums above the safe numeric range travel as text. Decimal sums travel as text to preserve every digit.\n\nInteger and floating-point averages return a float. For a `Decimal` average, Halogen divides the exact sum by the count and rounds to the sum's scale, with a tie away from zero as Laravel and the databases round it. For example, `10.00` and `10.25` average to `10.13`, and `10.00`, `10.00` and `10.01` to `10.00`. On SQLite the stored values determine the scale.\n\n`Count` skips nulls. With no values, sums and counts show zero. Averages and ranges show **None**."
+     "markdown": "The server reads all the aggregates of the visible page in one query and those of all its groups, by value, by related record or by day, in another, and sends both with the rows. It sums every match in a request of its own, so a slow total never holds the rows or the tabs' counts back. A sum keeps the column's numeric type. Integer sums above the safe numeric range travel as text. Decimal sums travel as text to preserve every digit.\n\nInteger and floating-point averages return a float. For a `Decimal` average, Halogen divides the exact sum by the count and rounds to the sum's scale, with a tie away from zero as Laravel and the databases round it. For example, `10.00` and `10.25` average to `10.13`, and `10.00`, `10.00` and `10.01` to `10.00`. On SQLite the stored values determine the scale.\n\n`Count` skips nulls. With no values, sums and counts show zero. Averages and ranges show **None**."
     },
     {
      "depth": 2,
      "heading": "Summaries of the page and of all records",
-     "markdown": "**All orders** includes every order in scope that matches the search, filters and tab. Its values load after the rows, and placeholders hold their room until they arrive. Another page, sort or group keeps them. A search, a filter or a tab loads them again.\n\nWhen numbered or simple pagination has other pages, **This page** appears above it for the visible page. Cursor and infinite lists show only the overall result.\n\nA [relation manager](../resources/relation-managers.md) summarizes the owner's related records and sends the summaries with its rows. A table widget omits summaries even if it uses the resource's table."
+     "markdown": "**All orders** includes every order in scope that matches the search, filters and tab. Its values load after the rows, and placeholders hold their room until they arrive. Another page, sort or group keeps them. A search, a filter or a tab loads them again.\n\nWhen numbered or simple pagination has other pages, **This page** appears above it for the visible page. Cursor and infinite lists show only the overall result.\n\nOn a narrow screen, where the list shows each order as a card, the same summaries follow the cards. A card has no column header above it, so a summary that keeps its kind's word takes its column's label too, as **Total (Average)**, while **Revenue** reads as it is.\n\nA [relation manager](../resources/relation-managers.md) summarizes the owner's related records and sends the summaries with its rows. A [table widget](../widgets/table-widgets.md) does the same over the records that it keeps: its query, search, filters and tab, those past its `limit` too, with **This page** when it has other numbered or simple pages."
     },
     {
      "depth": 2,
      "heading": "Summaries of each group",
-     "markdown": "[Group by value](grouping.md) to see a summary below each group's rows. It covers all matches in that group across pages. Collapsing the group hides its summary too. Day groups omit summaries."
+     "markdown": "[Group the orders](grouping.md) to see a summary below each group's rows. It covers all matches in that group across pages, so a day of **Day placed** that runs onto the next page counts that page's orders too. A day holds the orders from its first moment to its last in the [request's time zone](../panels/time-zones.md), and a `civil::Date` column's day is its date. Collapsing the group hides its summary too."
     },
     {
      "depth": 2,
@@ -13538,7 +13543,7 @@
     {
      "depth": 3,
      "heading": "Resource table",
-     "markdown": "Start with `TableWidget::<R>::new()` for the resource's columns and controls. Row actions start disabled. When broadcasting is enabled, resource writes refresh the widget and preserve table state."
+     "markdown": "Start with `TableWidget::<R>::new()` for the resource's columns and controls. Row actions start disabled. When broadcasting is enabled, resource writes refresh the widget and preserve table state. A column's [summaries](../tables/summaries.md#summaries-of-the-page-and-of-all-records) show in the widget's footer, over every record that it keeps."
     },
     {
      "depth": 3,
