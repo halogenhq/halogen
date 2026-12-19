@@ -116,7 +116,7 @@ async fn an_author_that_the_query_loads_stays_hidden_from_a_moderator(_app: Appl
         (&editor, json!("Ann Author"), json!("ann@example.com")),
     ] {
         let view = posts.reads().view_record(Some(user), &key, &related).await?;
-        assert_eq!(view.record["user__name"], name, "{:?}", user.role);
+        assert_eq!(view.values()["user__name"], name, "{:?}", user.role);
         let contact = posts
             .reads()
             .lazy_entries(Some(user), &key, "contact", &related)

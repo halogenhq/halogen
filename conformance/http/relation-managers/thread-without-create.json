@@ -1,0 +1,37 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A post's Comments page moderates its thread and files no comment, under the posts and under the archive alike: an admin finds no Create in its manager's header, and a create sent to either registration's manager is refused. A comment is filed from the post's View page, on the comments' create page, which asks for the reader's email that the thread's form leaves out.",
+    "persona": "admin",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/archived-posts/1/comments" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Related",
+                "props": {
+                    "relationManager:comments": { "resource": { "table": { "headerActions": [], "$etc": true }, "$etc": true }, "$etc": true },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts/1/comments" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Related",
+                "props": {
+                    "relationManager:comments": { "resource": { "table": { "headerActions": [], "$etc": true }, "$etc": true }, "$etc": true },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": { "method": "POST", "path": "/admin/forge/archived-posts/1/relations/comments", "json": { "author_name": "Reader", "body": "Thanks for the guide." } },
+            "response": { "status": 403 }
+        },
+        {
+            "request": { "method": "POST", "path": "/admin/forge/posts/1/relations/comments", "json": { "author_name": "Reader", "body": "Thanks for the guide." } },
+            "response": { "status": 403 }
+        }
+    ]
+}
