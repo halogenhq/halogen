@@ -464,12 +464,12 @@ func (pg *resourcePages) runQueued(r *web.Request, queued *queuedRun) (queuedOut
 	if run, err = pg.prepare(r, run); err != nil {
 		return queuedOutcomes{}, err
 	}
-	outcomes, result, err := pg.runOnKeys(r, run, queued.Keys)
+	ran, err := pg.run(r, run.onKeys(queued.Keys))
 	if err != nil {
 		return queuedOutcomes{}, err
 	}
 
-	return queuedOutcomes{Records: outcomes, Toast: pg.queuedToast(r, result)}, nil
+	return queuedOutcomes{Records: ran.outcomes, Toast: pg.queuedToast(r, ran.result)}, nil
 }
 
 func (pg *resourcePages) runQueuedRecord(r *web.Request, run actionRun, key string) (queuedOutcomes, error) {
@@ -484,7 +484,8 @@ func (pg *resourcePages) runQueuedRecord(r *web.Request, run actionRun, key stri
 		if run, err = pg.prepare(r, run); err != nil {
 			return nil, err
 		}
-		return pg.runAction(r, run, key, record)
+		ran, err := pg.run(r, run.onRecord(key, record))
+		return ran.result, err
 	}()
 	outcome := schema.RecordOutcome{Key: key, Outcome: schema.OutcomeSucceeded}
 	toast, reason, err := pg.ranOnce(r, result, err)
@@ -508,7 +509,8 @@ func (pg *resourcePages) runQueuedAlone(r *web.Request, run actionRun, place run
 		if err != nil {
 			return nil, err
 		}
-		return pg.runAlone(r, run, place)
+		ran, err := pg.run(r, run.at(place))
+		return ran.result, err
 	}()
 	toast, _, err := pg.ranOnce(r, result, err)
 
