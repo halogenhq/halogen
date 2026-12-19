@@ -202,7 +202,7 @@ async fn the_date_filters_days_are_those_of_the_moderators_zone(app: Application
 }
 
 #[laravel::test]
-async fn the_queue_groups_its_comments_by_the_day_they_arrived_in_the_moderators_zone(
+async fn the_queue_groups_and_counts_its_comments_by_the_day_they_arrived_in_the_moderators_zone(
     app: Application,
 ) -> laravel::Result<()> {
     let forge = forge().await?;
@@ -234,8 +234,14 @@ async fn the_queue_groups_its_comments_by_the_day_they_arrived_in_the_moderators
         .equals(
             "groups",
             json!([
-                { "key": "2026-03-05", "title": "2026-03-05", "start": 0, "count": 2 },
-                { "key": "2026-03-04", "title": "2026-03-04", "start": 2, "count": 1 },
+                {
+                    "key": "2026-03-05", "title": "2026-03-05", "start": 0, "count": 2,
+                    "summaries": { "created_at": { "count": 2 } },
+                },
+                {
+                    "key": "2026-03-04", "title": "2026-03-04", "start": 2, "count": 1,
+                    "summaries": { "created_at": { "count": 1 } },
+                },
             ]),
         );
     app.halogen()
@@ -246,11 +252,17 @@ async fn the_queue_groups_its_comments_by_the_day_they_arrived_in_the_moderators
         .assert_halogen()
         .equals(
             "groups.0",
-            json!({ "key": "2026-03-05", "title": "2026-03-05", "start": 0, "count": 1 }),
+            json!({
+                "key": "2026-03-05", "title": "2026-03-05", "start": 0, "count": 1,
+                "summaries": { "created_at": { "count": 1 } },
+            }),
         )
         .equals(
             "groups.1",
-            json!({ "key": "2026-03-04", "title": "2026-03-04", "start": 1, "count": 2 }),
+            json!({
+                "key": "2026-03-04", "title": "2026-03-04", "start": 1, "count": 2,
+                "summaries": { "created_at": { "count": 2 } },
+            }),
         );
     // An empty `group` lists the queue ungrouped, and a group the table lacks is ignored.
     for group in ["", "body"] {
@@ -268,7 +280,8 @@ async fn the_queue_groups_its_comments_by_the_day_they_arrived_in_the_moderators
 }
 
 /// The queue loads the older comments as a moderator scrolls past the last one: each page carries the
-/// cursor of the next, and its rows, with what each allows, join those above them.
+/// cursor of the next, and its rows, with what each allows, join those above them, under a day that
+/// counts them all.
 #[laravel::test]
 async fn the_queue_loads_the_older_comments_as_it_scrolls(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
@@ -288,10 +301,13 @@ async fn the_queue_loads_the_older_comments_as_it_scrolls(app: Application) -> l
     };
 
     let first = list(None).await.assert_halogen();
+    // The day's count covers the comment that the next page holds.
     first
         .has_count("records.data", 10)
         .missing("records.total")
-        .equals("resource.table.infiniteScroll", true);
+        .equals("resource.table.infiniteScroll", true)
+        .equals("groups.0.count", 10)
+        .equals("groups.0.summaries", json!({ "created_at": { "count": 11 } }));
     let metadata = &first.page().metadata;
     for merged in ["records.data", "can", "recordActions", "bulkActions", "groups"] {
         assert!(

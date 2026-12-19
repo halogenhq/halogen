@@ -14,7 +14,6 @@ import (
 
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/icons"
-	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -69,7 +68,11 @@ func (p *panel) tableOf(r *web.Request, resource *resource, defaults bind.TableD
 			limit = int(*query.PerPage)
 		}
 	}
-	listing, err := resource.indexNarrowed(r, query, defaults.Narrow, limit)
+	scoped := resource.scoped(r)
+	if defaults.Narrow != nil {
+		scoped = defaults.Narrow(scoped)
+	}
+	listing, err := resource.index(r, scoped, query, limit)
 	if err != nil {
 		return schema.TableWidgetData{}, err
 	}
@@ -82,6 +85,11 @@ func (p *panel) tableOf(r *web.Request, resource *resource, defaults bind.TableD
 		RecordActions: schema.RecordActionStates{},
 		Query:         query,
 		Paginated:     !defaults.WithoutPagination,
+	}
+	if summarizes(declared.Table) {
+		if data.Summaries, err = resource.widgetSummaries(r, scoped, query, listing); err != nil {
+			return schema.TableWidgetData{}, err
+		}
 	}
 	for _, row := range listing.Rows {
 		key, err := resource.routeKeyOf(row)
@@ -147,13 +155,4 @@ func unaskedFilters(filters map[string]schema.FilterValue, rawQuery string) map[
 	}
 
 	return filters
-}
-
-func (r *resource) indexNarrowed(req *web.Request, query schema.TableQuery, narrow func(query rows.Rows) rows.Rows, limit int) (recordList, error) {
-	scoped := r.scoped(req)
-	if narrow != nil {
-		scoped = narrow(scoped)
-	}
-
-	return r.index(req, scoped, query, limit)
 }

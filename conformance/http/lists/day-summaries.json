@@ -1,0 +1,38 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "The moderation queue groups its pending comments by the day they arrived, the newest day first, in the moderator's time zone, and each day's summary counts that day's pending comments: the seed's readers wrote three and then two on the days of the first page. The footer's summary counts all 40 pending comments, which the queue loads as it scrolls.",
+    "persona": "moderator",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/comments", "query": { "tab": "pending" } },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "query": { "tab": "pending", "group": { "name": "created_at", "descending": true }, "$etc": true },
+                    "groups": [
+                        { "key": "$any", "title": "$any", "start": 0, "count": 3, "summaries": { "created_at": { "count": 3 } } },
+                        { "key": "$any", "title": "$any", "start": 3, "count": 2, "summaries": { "created_at": { "count": 2 } } },
+                        { "key": "$any", "title": "$any", "start": 5, "count": 3, "summaries": { "created_at": { "count": 3 } } },
+                        { "key": "$any", "title": "$any", "start": 8, "count": 2, "summaries": { "created_at": { "count": 2 } } }
+                    ],
+                    "pageSummaries": null,
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/comments",
+                "query": { "tab": "pending" },
+                "partial": { "component": "Halogen/Resources/Index", "only": ["allSummaries"] }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": { "allSummaries": { "created_at": { "count": 40 } } }
+            }
+        }
+    ]
+}

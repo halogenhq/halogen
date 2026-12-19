@@ -371,7 +371,7 @@ impl TableSpec {
         self.shown_groups().map(GroupSpec::to_schema).collect()
     }
 
-    fn query_group(&self, query: &TableQuery) -> Option<(&GroupSpec, bool)> {
+    pub(super) fn query_group(&self, query: &TableQuery) -> Option<(&GroupSpec, bool)> {
         let level = query.group.as_ref()?;
         let group = self.shown_groups().find(|group| group.name() == level.name)?;
         Some((group, level.descending))

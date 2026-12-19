@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use super::{ColumnSpan, ContainerSize, DateFormat, NumberFormat, Responsive, is_false};
-use crate::props::{RecordAbilities, RecordActionStates, TableQuery};
+use crate::props::{RecordAbilities, RecordActionStates, TableQuery, TableSummaries};
 use crate::{ActionItem, Color, Form, Icon, IconNodes, Resource, Version};
 
 /// A dashboard of the panel: its widgets, and the form of the filters that they read, which the
@@ -98,8 +98,8 @@ pub struct WidgetLink {
 }
 
 /// The data of a `TableWidget`: its resource's schema and a page of its records, as a relation
-/// manager's tab receives them, with the record actions that the widget offers, and whether the
-/// table has a pager.
+/// manager's tab receives them, with the record actions that the widget offers, whether the table
+/// has a pager, and its columns' summaries.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct TableWidgetData {
@@ -119,6 +119,11 @@ pub struct TableWidgetData {
     pub query: TableQuery,
     /// Whether the table pages its records, rather than showing the first of them alone.
     pub paginated: bool,
+    /// The summaries of the columns that summarize their values, when any of those that the widget
+    /// shows does: over the records that the widget's query, search, filters and tab keep, and over
+    /// the page's when they take several pages.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub summaries: Option<TableSummaries>,
 }
 
 /// The data of a `StatsOverviewWidget`.

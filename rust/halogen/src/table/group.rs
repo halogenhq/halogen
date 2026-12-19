@@ -7,11 +7,12 @@ use laravel::time::civil;
 use serde::Serialize;
 use serde_json::Value;
 
+use super::filters::date_filter::{End, Moments};
 use crate::form::relation_name;
 use crate::i18n::{Label, timezone};
 use crate::model_column::{DateTime, HasRelation, RelationKey, RelationSource, RelationValue};
 use crate::schema::props::RecordGroup;
-use crate::table::option_text;
+use crate::table::{Constraint, option_text};
 use crate::{ModelColumn, schema};
 
 /// A group that a [`Table`](super::Table)'s records may be grouped by, through its
@@ -43,7 +44,7 @@ pub struct GroupSpec {
     label: Option<Label>,
     collapsible: bool,
     descending: bool,
-    date: bool,
+    days: Option<Moments>,
     labels: Vec<(Value, Label)>,
     relation: Option<GroupRelation>,
 }
@@ -58,7 +59,7 @@ impl<M, V> Group<M, V> {
     /// Groups the records by the values of `column`, in the column's order, each group titled by
     /// its value, or by its label once [`labels`](Self::labels) gives the values theirs.
     pub fn new<C: ModelColumn<M, Value = V>>(column: C) -> Self {
-        Self::of(column.name(), false)
+        Self::of(column.name(), None)
     }
 
     /// Groups the records by the day of `column`, a timestamp, date or date-time column, in the
@@ -67,7 +68,7 @@ impl<M, V> Group<M, V> {
     where
         V: DateTime,
     {
-        Self::of(column.name(), true)
+        Self::of(column.name(), Some(Moments::of::<V>()))
     }
 
     /// Groups the records by the record that `relation`, a `#[belongs_to]` relation such as
@@ -83,7 +84,7 @@ impl<M, V> Group<M, V> {
         M: HasRelation<R>,
         C: ModelColumn<<M as HasRelation<R>>::Related, Value = V>,
     {
-        let mut group = Self::of(column.name(), false);
+        let mut group = Self::of(column.name(), None);
         group.spec.relation = Some(GroupRelation {
             source: RelationSource::of::<R>(RelationValue::Column(column.name())),
             name: relation_name::<R>(),
@@ -91,14 +92,14 @@ impl<M, V> Group<M, V> {
         group
     }
 
-    fn of(name: &'static str, date: bool) -> Self {
+    fn of(name: &'static str, days: Option<Moments>) -> Self {
         Self {
             spec: GroupSpec {
                 name,
                 label: None,
                 collapsible: false,
                 descending: false,
-                date,
+                days,
                 labels: Vec::new(),
                 relation: None,
             },
@@ -175,8 +176,20 @@ impl GroupSpec {
         self.name
     }
 
-    pub(super) fn relation(&self) -> Option<&'static str> {
+    pub(crate) fn relation(&self) -> Option<&'static str> {
         self.relation.map(|relation| relation.name)
+    }
+
+    // The records of the group of the day `key`, as `record_groups` keys a group by the day of a moment: those from the
+    // day's first moment to its last in the panel's time zone, or on that date for a column of dates. `None` for a group
+    // by a column's values, and for a key that names no day.
+    pub(crate) fn day(&self, key: &str) -> Option<Constraint> {
+        let (days, day) = (self.days?, End::Day(key.parse::<civil::Date>().ok()?));
+        Some(Constraint::Between(self.name, days.first(day)?, days.last(day)?))
+    }
+
+    pub(crate) fn is_by_day(&self) -> bool {
+        self.days.is_some()
     }
 
     pub(crate) fn is_labelled(&self) -> bool {
@@ -214,7 +227,7 @@ impl GroupSpec {
                 Label::text,
             ),
             collapsible: self.collapsible,
-            date: self.date,
+            date: self.is_by_day(),
             descending: self.descending,
         }
     }
@@ -243,7 +256,7 @@ impl GroupSpec {
             Value::String(text) => text.clone(),
             value => value.to_string(),
         };
-        if !self.date {
+        if !self.is_by_day() {
             return Some(text);
         }
         if let Ok(timestamp) = text.parse::<Timestamp>() {
@@ -364,6 +377,42 @@ mod tests {
                 (Some("2026-03-04"), Some("2026-03-04"), 0, 2),
                 (Some("2026-03-05"), Some("2026-03-05"), 2, 1),
             ]
+        );
+    }
+
+    #[test]
+    fn a_day_holds_the_records_from_its_first_moment_to_its_last() {
+        let group = Group::<Post, Timestamp>::date(Post::CREATED_AT).into_spec();
+        assert_eq!(
+            group.day("2026-03-04"),
+            Some(Constraint::Between(
+                "created_at",
+                json!("2026-03-04T00:00:00Z"),
+                json!("2026-03-04T23:59:59.999999Z")
+            ))
+        );
+        assert_eq!(group.day("someday"), None);
+        let dates = Group::<Post, Option<civil::Date>>::date(Post::EXPIRES_ON).into_spec();
+        assert_eq!(
+            dates.day("2026-03-04"),
+            Some(Constraint::Between(
+                "expires_on",
+                json!("2026-03-04"),
+                json!("2026-03-04")
+            ))
+        );
+        let wall = Group::<Post, Option<civil::DateTime>>::date(Post::REMIND_AT).into_spec();
+        assert_eq!(
+            wall.day("2026-03-04"),
+            Some(Constraint::Between(
+                "remind_at",
+                json!("2026-03-04T00:00:00"),
+                json!("2026-03-04T23:59:59.999999")
+            ))
+        );
+        assert_eq!(
+            Group::<Post, String>::new(Post::TITLE).into_spec().day("2026-03-04"),
+            None
         );
     }
 

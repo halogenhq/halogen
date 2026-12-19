@@ -9,7 +9,7 @@ use crate::i18n::{CatalogLabels, Label};
 use crate::model_column::{Boolean, HasRelation, Marker, ModelColumn, RelationSource, RelationValue};
 use crate::resource::{ErasedRecord, RecordFn};
 use crate::schema::{self, CellState, Color, Icon, IconSize, ValueColor, ValueIcon, ValueLabel};
-use crate::table::{Aggregated, Column, ColumnSpec, Joined, Stored, TableColumn, column};
+use crate::table::{Aggregated, Column, ColumnSpec, Count, Joined, Stored, Summary, TableColumn, column};
 
 /// Shows a column's value as an icon. `V` is the column's value type: a `bool` column shows a check
 /// or a cross with [`boolean`](Self::boolean), and any other column the icon that
@@ -39,6 +39,7 @@ struct IconColumnSpec {
     builtin: schema::IconColumn,
     labels: CatalogLabels<Value>,
     cells: CellStates,
+    summaries: Vec<Summary>,
 }
 
 impl<M, V, S> std::fmt::Debug for IconColumn<M, V, S> {
@@ -85,6 +86,32 @@ impl<M, V> IconColumn<M, V> {
     /// Lets users sort the table by this column.
     pub fn sortable(mut self) -> Self {
         self.spec.column.set_sortable();
+        self
+    }
+
+    /// Counts the records that have a value in the table's footer, over the page's records and over
+    /// all the records that the list's search, filters and tab match, and in each group's row, as
+    /// [`TextColumn::summarize`](crate::table::TextColumn::summarize) does. With
+    /// [`Count::icons`], it counts the records of each value apart and shows each icon with its
+    /// count, as `Count::new().icons()` shows how many meetups stream and how many don't.
+    ///
+    /// # Panics
+    ///
+    /// When the column counts its values twice, or counts its icons while
+    /// [`icon_with`](Self::icon_with) gives each record its own, so that the panel fails to boot.
+    #[track_caller]
+    pub fn summarize(mut self, count: Count) -> Self {
+        let summary = count.into_summary();
+        let name = self.spec.column.name();
+        assert!(
+            self.spec.summaries.is_empty(),
+            "the `{name}` column summarizes its values with two count summaries"
+        );
+        assert!(
+            !(summary.counts_icons() && self.spec.cells.icon.is_some()),
+            "the `{name}` column counts its icons, which `icon_with` gives each record: name each value's icon with `icons`"
+        );
+        self.spec.summaries.push(summary);
         self
     }
 }
@@ -139,6 +166,7 @@ impl<M, V, S> IconColumn<M, V, S> {
                 builtin: schema::IconColumn::default(),
                 labels: CatalogLabels::default(),
                 cells: CellStates::default(),
+                summaries: Vec::new(),
             },
             model: PhantomData,
         }
@@ -190,10 +218,21 @@ impl<M, V, S> IconColumn<M, V, S> {
 
     /// Shows the icon that `icon` gives each record, in place of the icons by value. The list runs it
     /// on the server, for each row.
+    ///
+    /// # Panics
+    ///
+    /// When the column counts its icons, which then can't tell the records by their values, so that
+    /// the panel fails to boot.
+    #[track_caller]
     pub fn icon_with(mut self, icon: impl Fn(&M) -> Option<Icon> + Send + Sync + 'static) -> Self
     where
         M: 'static,
     {
+        assert!(
+            !self.spec.summaries.iter().any(Summary::counts_icons),
+            "the `{}` column counts its icons, which `icon_with` gives each record: name each value's icon with `icons`",
+            self.spec.column.name()
+        );
         self.spec.cells.icon = Some(RecordFn::new(icon));
         self
     }
@@ -315,6 +354,7 @@ impl IconColumnSpec {
     fn to_builtin(&self) -> schema::IconColumn {
         let mut builtin = schema::IconColumn {
             column: self.column.base(),
+            summarizers: self.summaries.iter().map(Summary::to_schema).collect(),
             ..self.builtin.clone()
         };
         self.labels.relabel(&mut builtin.labels);
@@ -343,6 +383,18 @@ impl ColumnSpec for IconColumnSpec {
 
     fn has_cell_icons(&self) -> bool {
         self.cells.has_icons()
+    }
+
+    fn summaries(&self) -> &[Summary] {
+        &self.summaries
+    }
+
+    fn icon_values(&self) -> Vec<Value> {
+        if self.builtin.boolean {
+            vec![Value::Bool(true), Value::Bool(false)]
+        } else {
+            self.builtin.icons.iter().map(|icon| icon.value.clone()).collect()
+        }
     }
 }
 
@@ -449,6 +501,39 @@ mod tests {
             json!({ "icon": "eye", "tooltip": "Live" })
         );
         assert_eq!(IconColumn::new(Post::PUBLISHED).spec.cell_state(&record(&Post)), None);
+    }
+
+    #[test]
+    fn a_count_of_icons_counts_each_value_that_the_column_draws() {
+        let published = IconColumn::new(Post::PUBLISHED)
+            .boolean()
+            .summarize(Count::new().icons().label("Posts"));
+        assert_eq!(
+            schema(published)["summarizers"],
+            json!([{ "kind": "count", "icons": true, "label": "Posts" }])
+        );
+        let published = IconColumn::new(Post::PUBLISHED).boolean().summarize(Count::new());
+        assert_eq!(published.spec.icon_values(), [json!(true), json!(false)]);
+        let title = IconColumn::new(Post::TITLE)
+            .summarize(Count::new().icons())
+            .icons([("Draft", Icon::Pencil), ("Live", Icon::Eye)]);
+        assert_eq!(title.spec.icon_values(), [json!("Draft"), json!("Live")]);
+    }
+
+    #[test]
+    #[should_panic(expected = "the `title` column counts its icons, which `icon_with` gives each record")]
+    fn a_count_of_icons_refuses_the_icons_of_a_closure() {
+        let _ = IconColumn::new(Post::TITLE)
+            .summarize(Count::new().icons())
+            .icon_with(|_: &Post| Some(Icon::Eye));
+    }
+
+    #[test]
+    #[should_panic(expected = "the `title` column counts its icons, which `icon_with` gives each record")]
+    fn a_closures_icons_refuse_a_count_of_icons() {
+        let _ = IconColumn::new(Post::TITLE)
+            .icon_with(|_: &Post| Some(Icon::Eye))
+            .summarize(Count::new().icons());
     }
 
     #[test]
