@@ -16,7 +16,7 @@ use super::drafts::{Document, PanelDrafts};
 use crate::broadcast::{ChannelTenant, is_connected, key_text, panel_segment, segment};
 use crate::form::{Field, FieldAccess, FieldStates};
 use crate::panel::AnyPanel;
-use crate::resource::{FormRecord, SavedRecord};
+use crate::resource::SavedRecord;
 use crate::schema::{CollaborationAccepted, CollaborationSync, CollaborationUpdate, CollaborationUpdated, Operation};
 use crate::tenancy::Segments;
 use crate::{Panel, Resource};
@@ -186,20 +186,21 @@ pub(crate) async fn join<'a, U: PanelUser>(
     if !editor.is_writable_on(Operation::Edit) {
         return Err(laravel::abort(403));
     }
-    let FormRecord {
-        key,
-        record: values,
-        locked_form,
-        ..
-    } = resource.reads().edit_record(user, record).await?;
-    if locked_form.is_some_and(|(form, _)| form.locked) {
+    let seen = resource.reads().edit_record(user, record).await?;
+    if seen.own_form().is_some_and(|form| form.locked) {
         return Err(laravel::abort(403));
     }
+    // The conditions read the record as the page does.
     let access = resource.schema().form_access(user).await?;
-    if !is_open(&fields, values.as_object().unwrap_or(&Map::new()), &access, field) {
+    if !is_open(
+        &fields,
+        seen.values().as_object().unwrap_or(&Map::new()),
+        &access,
+        field,
+    ) {
         return Err(laravel::abort(403));
     }
-    Ok((&*drafts.store, resource, key_text(&key)))
+    Ok((&*drafts.store, resource, key_text(seen.key())))
 }
 
 pub(crate) fn is_collaborative(field: &Field) -> bool {

@@ -617,7 +617,7 @@ func (r *resource) take(form validate.Form, checked validate.Checked) (written, 
 		switch {
 		case field.CurrentPassword:
 			continue
-		case field.Link != nil || field.JoinRow || field.RelatedValue != nil:
+		case field.Link != nil || field.JoinRow || field.JoinRows != nil || field.RelatedValue != nil:
 			result.related = append(result.related, taken{input: field, value: value.Interface()})
 			continue
 		case field.Dehydrate != nil:
@@ -1004,6 +1004,9 @@ func (r *resource) formVersion(ctx context.Context, record any) (schema.RecordVe
 		return schema.RecordVersion{}, err
 	}
 	if err := r.addJoinRow(ctx, attributes, record); err != nil {
+		return schema.RecordVersion{}, err
+	}
+	if err := r.addJoinRowItems(ctx, attributes, record); err != nil {
 		return schema.RecordVersion{}, err
 	}
 

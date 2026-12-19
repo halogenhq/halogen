@@ -37,7 +37,7 @@ use self::query::table_query;
 pub use self::schema::{ActionTarget, ExposedAction, ExposedField, ExposedSchema};
 pub(crate) use self::schema::{DescribedRecords, ExposedActions, exposed_schema};
 use self::shape::{
-    KeptOut, column_labels, entry_labels, field_labels, shaped, shows_relation, text, with_every_column, withheld_title,
+    column_labels, entry_labels, field_labels, labelled, shaped, text, with_every_column, withheld_title,
 };
 use crate::action::{
     ActionName, ActionResult, BulkCheck, BulkOutcome, DeleteAction, MAX_QUEUED_RECORDS, QueuedRun, Selection,
@@ -48,11 +48,13 @@ use crate::entries::infolist::InfolistSpec;
 use crate::events::FieldChange;
 use crate::http::precognition::{self, Precognition};
 use crate::panel::AnyPanel;
+use crate::resource::decisions::ReadRecord;
 use crate::resource::engine::aggregates::{Aggregated, Aggregation};
 use crate::resource::pages::refuse_read_only;
-use crate::resource::withheld::Withheld;
+use crate::resource::unseen::{Unseen, shows_relation};
 use crate::resource::{
-    Exposure, Narrowing, Preview, RecordAbility, RunsOn, SchemaAnswer, TableQuery, Update, Write, WriteKind,
+    Exposure, Narrowing, Preview, ProgramReader, RecordAbility, RunsOn, SchemaAnswer, Seen, TableQuery, Update, Write,
+    WriteKind,
 };
 use crate::schema::props::{ColumnSummaries, RecordGroup, TableSummaries};
 use crate::schema::{CardRole, EditSuggestion, EditSuggestions, RECORD_TITLE};
@@ -390,7 +392,7 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
         summaries: bool,
     ) -> laravel::Result<RecordList> {
         let kept_out = self.kept_out();
-        let narrowing = Narrowing::of_client(self.interface, kept_out.fields.to_vec(), MAX_PER_PAGE);
+        let narrowing = Narrowing::of_client(self.interface, self.exposure().excluded_fields().to_vec(), MAX_PER_PAGE);
         let narrowing = if summaries { narrowing.summarizing() } else { narrowing };
         let index = self
             .resource()
@@ -479,7 +481,7 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
         let list = self.over(lens.as_ref());
         let schema = list.described().await?;
         let query = table_query(&schema, &list.resource().schema().declared().table, request)?;
-        let withheld = self.kept_out().fields.to_vec();
+        let withheld = self.exposure().excluded_fields().to_vec();
         Ok(list
             .resource()
             .reads()
@@ -500,7 +502,7 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
         let mut query = table_query(&schema, &declared.table, request)?;
         (query.page, query.cursor) = (page, cursor);
         let kept_out = self.kept_out();
-        let narrowing = Narrowing::of_client(self.interface, kept_out.fields.to_vec(), MAX_PER_PAGE);
+        let narrowing = Narrowing::of_client(self.interface, self.exposure().excluded_fields().to_vec(), MAX_PER_PAGE);
         let narrowing = if summaries { narrowing.summarizing() } else { narrowing };
         let index = list
             .resource()
@@ -566,7 +568,7 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
     async fn represented(
         &self,
         keys: &[String],
-        withheld: &Withheld,
+        withheld: &Unseen,
     ) -> laravel::Result<BTreeMap<String, Map<String, Value>>> {
         let records = self.resource().authorization().viewable(self.user, keys).await?;
         // A `visible_with` may read what the View page loads with its record, which the host's type never sees here.
@@ -596,7 +598,7 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
         &self,
         record: &crate::ErasedRecord<'_>,
         viewed: Option<&crate::ErasedRecord<'_>>,
-        withheld: &Withheld,
+        withheld: &Unseen,
     ) -> laravel::Result<Option<Map<String, Value>>> {
         let Some(represented) = self.exposure().represent(record).transpose()? else {
             return Ok(None);
@@ -622,8 +624,8 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
         Ok(Some(withheld.left_out_of(Value::Object(represented))))
     }
 
-    async fn withheld(&self) -> laravel::Result<Withheld> {
-        Withheld::of(self.panel, self.resource(), self.user).await
+    async fn withheld(&self) -> laravel::Result<Unseen> {
+        Unseen::of(self.panel, self.resource(), self.user).await
     }
 
     fn next_query(&self, records: &Value, mut query: TableQuery) -> Option<TableQuery> {
@@ -685,13 +687,12 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
             return self.read_represented(key).await;
         }
         let entries = self.panel.entry_resources(self.resource());
-        let record = self
+        let mut seen = self
             .resource()
             .reads()
             .view_record(Some(self.user), key, &entries)
             .await?;
-        let owner = record.model.record();
-        let labels = match (self.interface.labels_values(), &record.infolist) {
+        let labels = match (self.interface.labels_values(), seen.infolist()) {
             (false, _) => Map::new(),
             (true, Some(infolist)) => {
                 let schema = self.resource().schema();
@@ -706,25 +707,14 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
             }
             (true, None) => field_labels(&self.described().await?.fields),
         };
-        let mut drawn = match record.record {
+        // The View page left out what its infolist, or else its form on the record, hides from the user.
+        let drawn = match seen.take_values() {
             Value::Object(attributes) => attributes,
             _ => Map::new(),
         };
-        // The View page shows the form then, whose hidden fields its handler takes out too, with those that the
-        // policies of the related records hide of this record.
-        if record.infolist.is_none() {
-            match &record.locked_form {
-                Some((_, access)) => access.hide_in(&mut drawn),
-                None => self
-                    .resource()
-                    .schema()
-                    .form_access(self.user)
-                    .await?
-                    .hide_in(&mut drawn),
-            }
-        }
-        let attributes = self.uncomputed(owner, drawn).await?;
-        self.answer(key, owner, attributes, &labels).await
+        let attributes = self.uncomputed(seen.record(), drawn).await?;
+        let read = Seen::program(seen.into_read(), Value::Object(attributes), &self.kept_out());
+        self.answer(key, read, &labels).await
     }
 
     // The host's type reads the record with what the View page loads for it. The page itself isn't drawn, since it fails
@@ -746,31 +736,33 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
         let represented = self.representation_of(&record, is_complete.then_some(&record), &withheld)?;
         let mut attributes = represented.unwrap_or_default();
         let access = self.resource().schema().record_form_access(self.user, &record).await?;
-        access.hide_in(&mut attributes);
-        self.answer(key, &record, attributes, &Map::new()).await
+        access.unseen().leave_out_of(&mut attributes);
+        let read = Seen::program(ReadRecord::new(record), Value::Object(attributes), &self.kept_out());
+        self.answer(key, read, &Map::new()).await
     }
 
     async fn answer(
         &self,
         key: &str,
-        record: &crate::ErasedRecord<'_>,
-        mut attributes: Map<String, Value>,
+        read: Seen<ProgramReader>,
         labels: &Map<String, Value>,
     ) -> laravel::Result<RecordValues> {
+        let record = read.record();
         let version = self.resource().reads().page_version(record).await?;
+        let title = self.title_of(record).ok();
+        let related = self.related(record).await?;
+        let mut attributes = read.into_values();
         attributes.remove(RECORD_TITLE);
         // The edit page's record, which the View page shows without an infolist, carries the version,
         // which the client reads beside the attributes.
         if version.is_some() {
             attributes.remove("version");
         }
-        let title = self.title_of(record).ok();
         let key = attributes
             .get(self.resource().identity().record_route_key_name())
             .and_then(text)
             .unwrap_or_else(|| key.to_owned());
-        let attributes = shaped(attributes, &self.kept_out(), labels);
-        let related = self.related(record).await?;
+        let attributes = labelled(attributes, labels);
         Ok(RecordValues {
             key,
             title,
@@ -812,8 +804,8 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
         Ok(own)
     }
 
-    fn kept_out(&self) -> KeptOut<'_> {
-        KeptOut::of(self.resource(), self.exposure().excluded_fields())
+    fn kept_out(&self) -> Unseen {
+        Unseen::excluding(self.resource(), self.exposure().excluded_fields())
     }
 
     fn title_of(&self, record: &crate::ErasedRecord<'_>) -> laravel::Result<String> {
@@ -937,7 +929,7 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
     // A save that overtook the version of an update, with what the record holds now of what the user may read.
     async fn stale(&self, mut conflict: crate::schema::Conflict) -> Result<ResourceError, ResourceError> {
         let access = self.resource().schema().form_access(self.user).await?;
-        access.hide_in(&mut conflict.theirs);
+        access.unseen().leave_out_of(&mut conflict.theirs);
         let kept_out = self.kept_out();
         conflict.theirs.retain(|name, _| !kept_out.holds(name));
         let label = self.resource().identity().model_label();

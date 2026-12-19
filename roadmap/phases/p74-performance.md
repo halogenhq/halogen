@@ -46,7 +46,7 @@
 | T74.19 | **A row encodes the columns it shows,** its version read from its column, its abilities resolved once, related sorts in Go as a join, global search ordered | L | E4 | done |
 | T74.24 | **A trigger's count badge loads after the page.** Rust's comments list takes 117 ms at a million rows where Go's takes 3.5 ms: its "Pending" header action counts inside the page's own response. Go counts in the same place, and its Forge only lacked the action. The navigation's badges and `tabCounts` load after the page already. The counts move to a deferred prop, `actionBadges` | S | E4 | done |
 | T74.20 | **Go's engine compiled once.** See the notes | L | E5 | done |
-| T74.21 | **Rust's engine compiled once,** with the rest of P73 T73.1. See the notes | L | E5 | todo |
+| T74.21 | **Rust's engine compiled once,** with the rest of P73 T73.1. See the notes | L | E5 | done |
 
 ## Notes
 
@@ -86,8 +86,24 @@
 - The builder packages (`form`, `table`, `entries`, `action`) stay generic: they're the typed surface, and the steps above took the cost that a panel pays.
 - Samples return `*halogen.Panel`, not `laravel.Package`: once the engine compiled once, the narrower type saved nothing.
 
-**T74.21, Rust's engine compiled once.** T73.1's target stands, with one rule added: a function generic over `R: ModelResource` is a shim whose body calls a function that isn't. Otherwise each body still compiles once per resource in the host.
-- It needs a lane that may compile, on a hosted runner.
+**T74.21, Rust's engine compiled once.** T73.1's target stands, with one rule added: a function generic over `R: ModelResource` is a shim whose body calls a function that isn't. Otherwise each body still compiles once per resource in the host. E5 built it in #343, #349, #361, #396 and #399, and T73.1's notes say what each moved.
+
+`bench.yml`'s build suite (`rust/examples/demo/benches/build-cost/measure.sh`) measured The Forge's library before E5's last three steps, at #349's `e418161dc`, and after them, at `main`'s `2b0c3f035`, on one hosted runner (run 50517489626). A check is the macros' expansion and the type and borrow checks of what they emit, the cost of the macro's checks; a build adds LLVM. Each time is the median of three, in CI's profile. The minimal resource is a copy of the tags', the full one `benches/build-cost/full.rs`: the posts with a form, an infolist, a table with filters, an export, an import and the built-in actions.
+
+| The Forge's library | Before | After |
+|---|--:|--:|
+| LLVM lines | 7,401,772 | 7,974,033 |
+| Check | 19.2 s, 1,614 MB | 14.6 s, 1,469 MB |
+| Build | 54.6 s, 3,950 MB | 54.1 s, 4,045 MB |
+| One more minimal resource, check and build | 0.19 s, 1.83 s | 0.27 s, 1.15 s |
+| One more full resource, check and build | 0.53 s, 2.57 s | 0.65 s, 3.22 s |
+| One more full resource, LLVM lines | 157,890 | 81,362 |
+| Of those, Halogen's functions | 29,907 | 6,025 |
+
+- No engine body compiles per resource. Halogen's 6,025 lines of a full resource are its typed builders over the model (`Select::choices`, `Section::new`, `Table::columns`, `Infolist::components`), the built-in actions over the resource, and wrappers generic over a closure (`Trace::query`, `Decisions::reading_at`, `macro_support::enqueue`), none over 275 lines. Before, they held the writes, the deletes, the actions and the imports.
+- The other 75,000 lines are the macro's own: the typed shims, the boot checks in the resource's `new` (2,685 lines), and laravel-rust's discovery of the resource's six job and workflow types (about 12,800).
+- The library grew between the two commits with the features that landed meanwhile, so its own totals don't compare. One more resource does.
+- The times of one more resource are differences of builds a minute long, and the runner's noise is as large: #349 read 1.09 s and 1.61 s at the same commit. The LLVM lines are the count that compares.
 - **Done when:** T73.1's own criteria hold, `cargo llvm-lines` on The Forge shows no engine body per resource, and the cost of one more resource in a crate is recorded before and after.
 
 ## Order

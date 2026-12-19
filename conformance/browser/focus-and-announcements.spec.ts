@@ -3,12 +3,16 @@
 // trigger and on the next row after a delete; the Publish modal, a post's Delete confirmation and the Settings page's
 // Invite staff slide-over, which hold the focus and leave the page behind them inert; a search of the posts, which
 // announces its result summary once; a tab of the Staff form that a failed save marks, named with its error count
-// apart from its label; and on a phone, the focus on the next card after an approval takes a comment out of the queue.
+// apart from its label; the assistant, whose shortcut opens it, brings the focus back to its composer and closes it,
+// whose Escape gives the focus back to the page, which reads its answer once, and whose declined proposal leaves the
+// focus on the line in its place; and on a phone, the focus on the next card after an approval takes a comment out of
+// the queue.
 // It creates three categories named for the run and deletes them, and files two pending comments named for the run and
 // approves one; every other modal closes without running, and the Staff form's save fails.
 import type { Locator, Page } from '@playwright/test';
 
-import { audit, expect, navigation, records, staff, test } from './support';
+import { words } from './backend';
+import { answers, audit, closing, expect, navigation, records, staff, test } from './support';
 
 test.use({ storageState: staff('admin') });
 
@@ -242,6 +246,72 @@ test("a search announces the list's result summary once", async ({ page }) => {
     await expect
         .poll(announced, 'a page change announces its range')
         .toContainEqual(expect.stringMatching(/^11 to 12 of 12$/));
+});
+
+test('the assistant takes the focus from its shortcut, closes from it, and reads its answer once', async ({ page }) => {
+    const en = words('en');
+    await page.goto('/admin/forge');
+    // What the page's polite live regions read out: each region's text, once for each change to it.
+    await page.evaluate(() => {
+        const announced: string[] = [];
+        (window as unknown as { announced: string[] }).announced = announced;
+        new MutationObserver((mutations) => {
+            const regions = new Set(
+                mutations.flatMap((mutation) => {
+                    const node = mutation.target instanceof Element ? mutation.target : mutation.target.parentElement;
+                    const region = node?.closest('[aria-live="polite"]');
+                    return region ? [region] : [];
+                }),
+            );
+            for (const region of regions) {
+                const text = region.textContent?.trim();
+                if (text) announced.push(text);
+            }
+        }).observe(document.body, { childList: true, characterData: true, subtree: true });
+    });
+    const announced = () => page.evaluate(() => (window as unknown as { announced: string[] }).announced);
+    const content = page.getByRole('heading', { level: 1, name: 'Dashboard', exact: true });
+    await content.focus();
+
+    await page.keyboard.press('ControlOrMeta+j');
+    const panel = page.getByRole('region', { name: en['assistant.title'], exact: true });
+    await expect(panel.getByRole('heading', { name: en['assistant.title'], exact: true })).toBeFocused();
+    const composer = panel.getByRole('textbox', { name: en['assistant.composer.label'], exact: true });
+    await content.focus();
+    await page.keyboard.press('ControlOrMeta+j');
+    await expect(composer, 'the shortcut brings the focus back to the composer').toBeFocused();
+
+    await page.keyboard.type('What waits for a review?');
+    await page.keyboard.press('Enter');
+    await expect(answers(panel, en)).toHaveCount(1);
+    const answer = en['assistant.answer'].replace(':answer', closing('What waits for a review?', 'en'));
+    await expect.poll(announced, 'the answer is read as it ends').toContain(answer);
+    await expect(composer, 'the focus stays where the user put it').toBeFocused();
+    const said = await announced();
+    expect(said.filter((text) => text === answer), 'the answer is read once, never a word at a time').toEqual([answer]);
+    // UI SDK reads a message after 100 ms, in which a quick answer takes the place of the run's.
+    expect(said.filter((text) => text === en['assistant.state.working']).length).toBeLessThanOrEqual(1);
+
+    await page.keyboard.press('Escape');
+    await expect(content, 'Escape gives the focus back to the page').toBeFocused();
+    await expect(panel).toBeVisible();
+
+    // A declined proposal leaves the focus on the line that takes its card's place.
+    await composer.fill('Publish the ready ones');
+    await composer.press('Enter');
+    const card = panel.getByRole('region', { name: en['assistant.proposal.heading'], exact: true });
+    await card.getByRole('button', { name: en['assistant.proposal.decline'], exact: true }).focus();
+    await page.keyboard.press('Enter');
+    await expect(card).toHaveCount(0);
+    const declined = new RegExp(`^${en['assistant.proposal.declined'].replace(':proposal', '')}`);
+    const line = () => page.evaluate(() => document.activeElement?.textContent ?? '');
+    await expect.poll(line).toMatch(declined);
+    await expect(panel.getByRole('button', { name: en['assistant.stop'], exact: true })).toHaveCount(0);
+    expect(await line(), 'the line keeps the focus as the run goes on').toMatch(declined);
+
+    await page.keyboard.press('ControlOrMeta+j');
+    await expect(panel, 'the shortcut closes it from inside').toHaveCount(0);
+    await expect(content, 'the focus goes back to where it was as it opened').toBeFocused();
 });
 
 test("a tab's name tells its errors apart from its label", async ({ page, errors, run }) => {
