@@ -102,12 +102,31 @@ for (const { width, height, touch, density, colorScheme, webkit } of VARIANTS) {
             // The page's height, measured once its fonts are in and its layout has held for a frame, up to its next whole
             // pixel. The text's line heights leave a fraction, which `scrollHeight` snaps to either side from one run to
             // the next: the issue wizard measured 951 px in some runs and 952 px in others.
-            const full = await page.evaluate(async () => {
-                await document.fonts.ready;
-                for (let frame = 0; frame < 2; frame++) await new Promise(requestAnimationFrame);
-                const root = document.documentElement;
-                return Math.max(root.scrollHeight, Math.ceil(root.getBoundingClientRect().height));
-            });
+            const measure = () =>
+                page.evaluate(async () => {
+                    await document.fonts.ready;
+                    for (let frame = 0; frame < 2; frame++) await new Promise(requestAnimationFrame);
+                    const root = document.documentElement;
+                    return Math.max(root.scrollHeight, Math.ceil(root.getBoundingClientRect().height));
+                });
+            // A part can lay out a while after the page has settled, as a phone list's cards do, which once measured the
+            // posts at 1,005 px: the height counts once two readings agree.
+            const held = async () => {
+                let last = await measure();
+                await expect
+                    .poll(
+                        async () => {
+                            const now = await measure();
+                            const same = now === last;
+                            last = now;
+                            return same;
+                        },
+                        { message: `${name}'s height holds` },
+                    )
+                    .toBe(true);
+                return last;
+            };
+            const full = await held();
             await page.setViewportSize({ width, height: Math.max(height, full) });
             // The taller viewport exposes the comments queue's next page and its rows resize the columns.
             if (name === 'comments-selected') {
