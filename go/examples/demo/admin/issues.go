@@ -60,9 +60,9 @@ func Issues() *Resource[models.Issue] {
 		// The newsletter's scheduler sends the week's issue at its time, and
 		// follows the send at its run.
 		API(func(*models.Issue) *api.Access { return api.NewReadAccess().Action[SendIssue]() }).
-		FormLockedFunc(func(_ context.Context, issue *models.Issue) (string, error) {
+		FormLockedFunc(func(ctx context.Context, issue *models.Issue) (string, error) {
 			if issue.Status == models.IssueStatusSent {
-				return "This issue has been sent, so it can't change.", nil
+				return newsroom.Words.Message(ctx, "issues.locked"), nil
 			}
 			return "", nil
 		}).
@@ -73,22 +73,24 @@ func Issues() *Resource[models.Issue] {
 					Description(newsroom.Words.Label("issues.compose_help")).
 					Icon(schema.IconPenLine).
 					Schema(
-						form.NewTextInput(&i.Number).Required().MinValue(1).Unique().DisabledOn(schema.OperationEdit),
-						form.NewTextInput(&i.Subject).Required().MaxLength(150),
+						form.NewTextInput(&i.Number).Label(newsroom.Words.Label("issues.number")).Required().MinValue(1).Unique().DisabledOn(schema.OperationEdit),
+						form.NewTextInput(&i.Subject).Label(newsroom.Words.Label("issues.subject")).Required().MaxLength(150),
 						form.NewTextInput(&i.Preheader).
+							Label(newsroom.Words.Label("issues.preheader")).
 							Translatable().
 							MaxLength(150).
-							HelperText("The line that email clients show after the subject, in each reader's language."),
+							HelperText(newsroom.Words.Label("issues.preheader_help")),
 						// The week opens with an article, or with the meetup
 						// that comes up.
 						form.NewMorphToSelect(&i.Lead,
-							form.NewMorphToSelectType[models.Post]("title"),
+							form.NewMorphToSelectType[models.Post]("title").Label(newsroom.Words.Label("issues.post")),
 							form.NewMorphToSelectType[models.Meetup]("title").
+								Label(newsroom.Words.Label("issues.meetup")).
 								QueryFunc(func(_ context.Context, query *model.Builder[models.Meetup], _ *models.User) *model.Builder[models.Meetup] {
 									return query.WhereNull("cancelled_at")
 								}).
 								OptionDescriptionFunc(meetupTime),
-						),
+						).Label(newsroom.Words.Label("issues.lead")),
 						// The note greets each reader by name, which the send
 						// fills in. Email clients mangle tables, so its
 						// toolbar has none.
@@ -119,15 +121,16 @@ func Issues() *Resource[models.Issue] {
 						// What the editor checks before scheduling, since a
 						// sent issue can't be taken back.
 						form.NewUnorderedList(
-							"Send a test issue to yourself and read it on a phone.",
-							"Check that every story's link opens.",
-							"Confirm the sponsor's blurb with them.",
+							newsroom.Words.Label("issues.check_test"),
+							newsroom.Words.Label("issues.check_links"),
+							newsroom.Words.Label("issues.check_sponsor"),
 						),
 						form.NewToggleButtons(&i.TrackOpens).Boolean().Label(newsroom.Words.Label("issues.track_opens")).Required().Default(false),
 						// An issue is sent by the mailing, never by hand: the
 						// editor sees where the issue ends up, but can't
 						// choose it.
 						form.NewRadio(&i.Status).
+							Label(newsroom.Words.Label("issues.status")).
 							Options(issueStatuses...).
 							DisabledOptionsFunc(func(status string) bool { return status == string(models.IssueStatusSent) }).
 							Inline().
@@ -146,10 +149,10 @@ func Issues() *Resource[models.Issue] {
 		}).
 		Table(func(i *models.Issue) *table.Table {
 			return table.New(
-				table.NewTextColumn(&i.Number).Prefix("#").Sortable(),
-				table.NewTextColumn(&i.Subject).Searchable().Limit(60),
-				table.NewTextColumn(&i.Preheader).Translatable().Limit(60).Placeholder(newsroom.Words.Label("issues.no_preheader")).ToggleableHiddenByDefault(),
-				table.NewTextColumn(&i.Status).Badge().
+				table.NewTextColumn(&i.Number).Label(newsroom.Words.Label("issues.number")).Prefix("#").Sortable(),
+				table.NewTextColumn(&i.Subject).Label(newsroom.Words.Label("issues.subject")).Searchable().Limit(60),
+				table.NewTextColumn(&i.Preheader).Label(newsroom.Words.Label("issues.preheader")).Translatable().Limit(60).Placeholder(newsroom.Words.Label("issues.no_preheader")).ToggleableHiddenByDefault(),
+				table.NewTextColumn(&i.Status).Label(newsroom.Words.Label("issues.status")).Badge().
 					Labels(issueStatusLabels()...).
 					Colors(table.ValueColor(models.IssueStatusScheduled, schema.ColorWarning), table.ValueColor(models.IssueStatusSent, schema.ColorSuccess)),
 				// The issues that no one has scheduled yet come first, either
@@ -458,31 +461,32 @@ func fillStory(s *models.StoryBlock) func(ctx context.Context, state *form.State
 func sections(i *models.Issue) *form.Builder {
 	return form.NewBuilder(&i.Sections).
 		Block(form.NewBuilderBlock(models.IssueSectionHeading, func(h *models.HeadingBlock) []form.Component {
-			return []form.Component{form.NewTextInput(&h.Content).HiddenLabel().Required().MaxLength(100)}
-		}).Icon(schema.IconHeading2)).
+			return []form.Component{form.NewTextInput(&h.Content).Label(newsroom.Words.Label("issues.heading")).HiddenLabel().Required().MaxLength(100)}
+		}).Label(newsroom.Words.Label("issues.heading")).Icon(schema.IconHeading2)).
 		Block(form.NewBuilderBlock(models.IssueSectionStory, func(s *models.StoryBlock) []form.Component {
 			return []form.Component{
 				form.NewSelect(&s.PostID).Relationship(&s.Post, "title").Label(newsroom.Words.Label("issues.post")).Searchable().
 					HelperText(newsroom.Words.Label("issues.post_help")).
 					AfterStateUpdated(fillStory(s)),
-				form.NewTextInput(&s.Title).Required().MaxLength(150),
-				form.NewTextarea(&s.Summary).Required().Rows(3).MaxLength(500),
+				form.NewTextInput(&s.Title).Label(newsroom.Words.Label("issues.story_title")).Required().MaxLength(150),
+				form.NewTextarea(&s.Summary).Label(newsroom.Words.Label("issues.summary")).Required().Rows(3).MaxLength(500),
 				form.NewTextInput(&s.URL).Label(newsroom.Words.Label("issues.url")).Required().URL(),
 			}
-		}).Icon(schema.IconNewspaper)).
+		}).Label(newsroom.Words.Label("issues.story")).Icon(schema.IconNewspaper)).
 		Block(form.NewBuilderBlock(models.IssueSectionSponsor, func(s *models.SponsorBlock) []form.Component {
 			return []form.Component{
-				form.NewTextInput(&s.Name).Required().MaxLength(100),
+				form.NewTextInput(&s.Name).Label(newsroom.Words.Label("issues.sponsor_name")).Required().MaxLength(100),
 				form.NewTextInput(&s.URL).Label(newsroom.Words.Label("issues.url")).Required().URL(),
-				form.NewTextarea(&s.Blurb).Required().MaxLength(300).ColumnSpanFull(),
+				form.NewTextarea(&s.Blurb).Label(newsroom.Words.Label("issues.blurb")).Required().MaxLength(300).ColumnSpanFull(),
 				form.NewFileUpload(&s.Logo).
+					Label(newsroom.Words.Label("issues.logo")).
 					Image().
 					Disk("public").
 					Directory("sponsors").
 					Visibility(schema.FileVisibilityPublic).
 					MaxSize(1024),
 			}
-		}).Icon(schema.IconBadgeDollarSign).MaxItems(1).Columns(2)).
+		}).Label(newsroom.Words.Label("issues.sponsor")).Icon(schema.IconBadgeDollarSign).MaxItems(1).Columns(2)).
 		BlockIcons().
 		AddActionLabel(newsroom.Words.Label("issues.add_section")).
 		AddBetween().

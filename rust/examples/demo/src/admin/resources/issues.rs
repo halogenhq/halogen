@@ -7,6 +7,7 @@ use halogen::form::{
     MorphToSelectType, Operation, Radio, RichEditor, RichEditorTool, Select, Step, TextInput, Textarea, ToggleButtons,
     Wizard, field,
 };
+use halogen::i18n::Catalog;
 use halogen::table::{Nulls, SortDirection, Table, TextColumn, UntranslatedFilter};
 use halogen::{Color, HasOptions, Icon, Status};
 use laravel::time::tz::TimeZone;
@@ -100,28 +101,33 @@ impl halogen::ResourceHooks for IssueResource {
                     .icon(Icon::PenLine)
                     .schema((
                         TextInput::new(Issue::number)
+                            .label(Newsroom::IssuesNumber)
                             .required()
                             .min_value(1)
                             .unique()
                             .disabled_on(Operation::Edit),
-                        TextInput::new(Issue::subject).required().max_length(150),
+                        TextInput::new(Issue::subject)
+                            .label(Newsroom::IssuesSubject)
+                            .required()
+                            .max_length(150),
                         TextInput::new(Issue::preheader)
+                            .label(Newsroom::IssuesPreheader)
                             .translatable()
                             .max_length(150)
-                            .helper_text(
-                                "The line that email clients show after the subject, in each reader's language.",
-                            ),
+                            .helper_text(Newsroom::IssuesPreheaderHelp),
                         // The week opens with an article, or with the meetup that comes up.
                         MorphToSelect::new(
                             Issue::lead_type,
                             Issue::lead_id,
                             (
-                                MorphToSelectType::new(Post::title),
+                                MorphToSelectType::new(Post::title).label(Newsroom::IssuesPost),
                                 MorphToSelectType::new(Meetup::title)
+                                    .label(Newsroom::IssuesMeetup)
                                     .query_with(|meetups, _: &User| meetups.filter(Meetup::cancelled_at.is_null()))
                                     .option_description_with(meetup_time),
                             ),
-                        ),
+                        )
+                        .label(Newsroom::IssuesLead),
                         // The note greets each reader by name, which the send fills in. Email clients
                         // mangle tables, so its toolbar has none.
                         RichEditor::new(Issue::intro)
@@ -132,7 +138,10 @@ impl halogen::ResourceHooks for IssueResource {
                                 &[RichEditorTool::MergeTags],
                                 &[RichEditorTool::Undo, RichEditorTool::Redo],
                             ])
-                            .merge_tags(SubscriberTag::options()),
+                            .merge_tags([
+                                (SubscriberTag::FirstName, Newsroom::SubscribersFirstName),
+                                (SubscriberTag::Email, Newsroom::SubscribersEmail),
+                            ]),
                     )),
             )
             .step(
@@ -142,40 +151,64 @@ impl halogen::ResourceHooks for IssueResource {
                     // An issue pays for itself with one sponsor at most. A late story goes in where it belongs,
                     // between the sections around it, and a written story is only deleted once confirmed.
                     .schema((Builder::new(Issue::sections)
-                        .block(IssueSection::heading.icon(Icon::Heading2), |heading| {
-                            heading.components((TextInput::new(HeadingBlock::content)
-                                .hidden_label()
-                                .required()
-                                .max_length(100),))
-                        })
-                        .block(IssueSection::story.icon(Icon::Newspaper), |story| {
-                            story.components((
-                                Select::relationship(StoryBlock::post_id, Post::title)
-                                    .label(Newsroom::IssuesPost)
-                                    .helper_text(Newsroom::IssuesPostHelp)
-                                    .after_state_updated(fill_story),
-                                TextInput::new(StoryBlock::title).required().max_length(150),
-                                Textarea::new(StoryBlock::summary).required().rows(3).max_length(500),
-                                TextInput::new(StoryBlock::url)
-                                    .label(Newsroom::IssuesUrl)
-                                    .required()
-                                    .url(),
-                            ))
-                        })
                         .block(
-                            IssueSection::sponsor.icon(Icon::BadgeDollarSign).max_items(1),
+                            IssueSection::heading
+                                .label(Newsroom::IssuesHeading)
+                                .icon(Icon::Heading2),
+                            |heading| {
+                                heading.components((TextInput::new(HeadingBlock::content)
+                                    .label(Newsroom::IssuesHeading)
+                                    .hidden_label()
+                                    .required()
+                                    .max_length(100),))
+                            },
+                        )
+                        .block(
+                            IssueSection::story.label(Newsroom::IssuesStory).icon(Icon::Newspaper),
+                            |story| {
+                                story.components((
+                                    Select::relationship(StoryBlock::post_id, Post::title)
+                                        .label(Newsroom::IssuesPost)
+                                        .helper_text(Newsroom::IssuesPostHelp)
+                                        .after_state_updated(fill_story),
+                                    TextInput::new(StoryBlock::title)
+                                        .label(Newsroom::IssuesStoryTitle)
+                                        .required()
+                                        .max_length(150),
+                                    Textarea::new(StoryBlock::summary)
+                                        .label(Newsroom::IssuesSummary)
+                                        .required()
+                                        .rows(3)
+                                        .max_length(500),
+                                    TextInput::new(StoryBlock::url)
+                                        .label(Newsroom::IssuesUrl)
+                                        .required()
+                                        .url(),
+                                ))
+                            },
+                        )
+                        .block(
+                            IssueSection::sponsor
+                                .label(Newsroom::IssuesSponsor)
+                                .icon(Icon::BadgeDollarSign)
+                                .max_items(1),
                             |sponsor| {
                                 sponsor.columns(2).components((
-                                    TextInput::new(SponsorBlock::name).required().max_length(100),
+                                    TextInput::new(SponsorBlock::name)
+                                        .label(Newsroom::IssuesSponsorName)
+                                        .required()
+                                        .max_length(100),
                                     TextInput::new(SponsorBlock::url)
                                         .label(Newsroom::IssuesUrl)
                                         .required()
                                         .url(),
                                     Textarea::new(SponsorBlock::blurb)
+                                        .label(Newsroom::IssuesBlurb)
                                         .required()
                                         .max_length(300)
                                         .column_span_full(),
                                     FileUpload::new(SponsorBlock::logo)
+                                        .label(Newsroom::IssuesLogo)
                                         .image()
                                         .disk("public")
                                         .directory("sponsors")
@@ -202,9 +235,9 @@ impl halogen::ResourceHooks for IssueResource {
                             .status(Status::Warning),
                         // What the editor checks before scheduling, since a sent issue can't be taken back.
                         UnorderedList::new([
-                            "Send a test issue to yourself and read it on a phone.",
-                            "Check that every story's link opens.",
-                            "Confirm the sponsor's blurb with them.",
+                            Newsroom::IssuesCheckTest,
+                            Newsroom::IssuesCheckLinks,
+                            Newsroom::IssuesCheckSponsor,
                         ]),
                         ToggleButtons::new(Issue::track_opens)
                             .boolean()
@@ -214,6 +247,7 @@ impl halogen::ResourceHooks for IssueResource {
                         // An issue is sent by the mailing, never by hand: the editor sees where the
                         // issue ends up, but can't choose it.
                         Radio::new(Issue::status)
+                            .label(Newsroom::IssuesStatus)
                             .enum_options()
                             .disabled_options_with(|status| status == "sent")
                             .inline()
@@ -233,20 +267,28 @@ impl halogen::ResourceHooks for IssueResource {
 
     /// The readers already have a sent issue, so its form no longer changes it.
     async fn form_locked(issue: &Issue, _user: &User) -> Option<String> {
-        (issue.status == IssueStatus::Sent).then(|| "This issue has been sent, so it can't change.".to_owned())
+        (issue.status == IssueStatus::Sent).then(|| Newsroom::IssuesLocked.message())
     }
 
     fn table(table: Table<Issue>) -> Table<Issue> {
         table
             .columns((
-                TextColumn::new(Issue::number).prefix("#").sortable(),
-                TextColumn::new(Issue::subject).searchable().limit(60),
+                TextColumn::new(Issue::number)
+                    .label(Newsroom::IssuesNumber)
+                    .prefix("#")
+                    .sortable(),
+                TextColumn::new(Issue::subject)
+                    .label(Newsroom::IssuesSubject)
+                    .searchable()
+                    .limit(60),
                 TextColumn::new(Issue::preheader)
+                    .label(Newsroom::IssuesPreheader)
                     .translatable()
                     .limit(60)
                     .placeholder(Newsroom::IssuesNoPreheader)
                     .toggleable_hidden_by_default(),
                 TextColumn::new(Issue::status)
+                    .label(Newsroom::IssuesStatus)
                     .badge()
                     .labels(IssueStatus::options())
                     .colors([

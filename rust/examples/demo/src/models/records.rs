@@ -55,6 +55,14 @@ pub enum Records {
     AudienceStudentsDescription,
     #[key("meetups.audience_descriptions.teams")]
     AudienceTeamsDescription,
+    #[key("venues.amenities.wifi")]
+    AmenityWifi,
+    #[key("venues.amenities.step_free_access")]
+    AmenityStepFreeAccess,
+    #[key("venues.amenities.projector")]
+    AmenityProjector,
+    #[key("venues.amenities.parking")]
+    AmenityParking,
     #[key("subscribers.sources.website")]
     Website,
     #[key("subscribers.sources.panel")]

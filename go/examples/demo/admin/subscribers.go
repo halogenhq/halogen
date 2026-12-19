@@ -84,6 +84,7 @@ func Subscribers() *Resource[models.Subscriber] {
 				// Addresses are stored lowercased, so that a reader can't
 				// subscribe twice in two cases.
 				form.NewTextInput(&s.Email).
+					Label(newsroom.Words.Label("subscribers.email")).
 					Email().
 					Required().
 					MaxLength(255).
@@ -91,9 +92,9 @@ func Subscribers() *Resource[models.Subscriber] {
 					Placeholder("reader@example.com").
 					MutateDehydratedStateFunc(strings.ToLower).
 					ColumnSpanFull(),
-				form.NewTextInput(&s.FirstName).Required().MaxLength(100),
-				form.NewTextInput(&s.LastName).MaxLength(100),
-				form.NewSelect(&s.Status).Options(subscriberStatuses...).Required().Default(models.SubscriberStatusPending),
+				form.NewTextInput(&s.FirstName).Label(newsroom.Words.Label("subscribers.first_name")).Required().MaxLength(100),
+				form.NewTextInput(&s.LastName).Label(newsroom.Words.Label("subscribers.last_name")).MaxLength(100),
+				form.NewSelect(&s.Status).Label(newsroom.Words.Label("subscribers.status")).Options(subscriberStatuses...).Required().Default(models.SubscriberStatusPending),
 				form.NewRadio(&s.Locale).Label(newsroom.Words.Label("subscribers.language")).Options(locales...).Default("en").Inline(),
 				form.NewCheckboxList(&s.Interests).Label(newsroom.Words.Label("subscribers.editions")).Options(editions()...).Columns(2).ColumnSpanFull(),
 				form.NewHidden(&s.Source).Default("panel"),
@@ -110,8 +111,8 @@ func Subscribers() *Resource[models.Subscriber] {
 		// double opt-in, the editions they read and where they subscribed.
 		Infolist(func(s *models.Subscriber) *entries.Infolist {
 			return entries.New(
-				entries.NewTextEntry(&s.Email).Icon(schema.IconMail).InlineLabel().Copyable(),
-				entries.NewTextEntry(&s.Status).Badge().Labels(statusLabels()...).Colors(statusColors()...),
+				entries.NewTextEntry(&s.Email).Label(newsroom.Words.Label("subscribers.email")).Icon(schema.IconMail).InlineLabel().Copyable(),
+				entries.NewTextEntry(&s.Status).Label(newsroom.Words.Label("subscribers.status")).Badge().Labels(statusLabels()...).Colors(statusColors()...),
 				entries.NewComputedTextEntry("editions", func(_ context.Context, s *models.Subscriber) []string {
 					names := make([]string, len(s.Interests.V))
 					for i, key := range s.Interests.V {
@@ -127,7 +128,7 @@ func Subscribers() *Resource[models.Subscriber] {
 			return table.New(
 				// A bounced address or a reader who wrote in is looked up by
 				// the address alone, and by name apart from it.
-				table.NewTextColumn(&s.Email).Sortable().SearchableIndividually(),
+				table.NewTextColumn(&s.Email).Label(newsroom.Words.Label("subscribers.email")).Sortable().SearchableIndividually(),
 				// It sorts by the first name, which every reader has.
 				table.NewComputedTextColumn("name", func(_ context.Context, s *models.Subscriber) string {
 					if s.LastName == nil {
@@ -135,10 +136,11 @@ func Subscribers() *Resource[models.Subscriber] {
 					}
 					return s.FirstName + " " + *s.LastName
 				}).
+					Label(newsroom.Words.Label("subscribers.name")).
 					SortableBy(&s.FirstName, &s.Email).
 					SearchableBy(&s.FirstName, &s.LastName).
 					SearchableIndividually(),
-				table.NewTextColumn(&s.Status).Badge().Labels(statusLabels()...).Colors(statusColors()...),
+				table.NewTextColumn(&s.Status).Label(newsroom.Words.Label("subscribers.status")).Badge().Labels(statusLabels()...).Colors(statusColors()...),
 				table.NewTextColumn(&s.CreatedAt).Label(newsroom.Words.Label("subscribers.subscribed")).Date().Sortable(),
 			).
 				// A sponsor's report or a cleanup starts from a segment that
@@ -148,17 +150,17 @@ func Subscribers() *Resource[models.Subscriber] {
 				// so the list waits for Apply, in a sidebar that it collapses
 				// to read wide rows.
 				Filters(
-					table.NewSelectFilter(&s.Status).Options(subscriberStatuses...).
+					table.NewSelectFilter(&s.Status).Label(newsroom.Words.Label("subscribers.status")).Options(subscriberStatuses...).
 						Default(models.SubscriberStatusSubscribed).AlwaysVisible(),
 					table.NewTernaryFilter(&s.ConfirmedAt).Label(newsroom.Words.Label("subscribers.confirmed")).Default(true),
 					table.NewDateFilter(&s.CreatedAt).Label(newsroom.Words.Label("subscribers.subscribed")),
 					// The section heads the segment; the builder under it
 					// names what it holds.
 					table.NewQueryBuilder().Label(newsroom.Words.Label("subscribers.rules")).AlwaysVisible().Constraints(
-						table.NewTextConstraint(&s.Email),
-						table.NewTextConstraint(&s.FirstName),
-						table.NewTextConstraint(&s.LastName),
-						table.NewSelectConstraint(&s.Status).Options(subscriberStatuses...),
+						table.NewTextConstraint(&s.Email).Label(newsroom.Words.Label("subscribers.email")),
+						table.NewTextConstraint(&s.FirstName).Label(newsroom.Words.Label("subscribers.first_name")),
+						table.NewTextConstraint(&s.LastName).Label(newsroom.Words.Label("subscribers.last_name")),
+						table.NewSelectConstraint(&s.Status).Label(newsroom.Words.Label("subscribers.status")).Options(subscriberStatuses...),
 						table.NewSelectConstraint(&s.Locale).Label(newsroom.Words.Label("subscribers.language")).Options(locales...),
 						table.NewSelectConstraint(&s.Source).Label(newsroom.Words.Label("subscribers.subscribed_from")).EnumOptions(models.SubscriberSources...),
 						table.NewDateConstraint(&s.CreatedAt).Label(newsroom.Words.Label("subscribers.subscribed")),
@@ -202,7 +204,7 @@ func Subscribers() *Resource[models.Subscriber] {
 		// not how to write to them.
 		Export(func(s *models.Subscriber) *export.Exporter {
 			return export.New(
-				export.NewColumn(&s.Email).StateOptionsFunc(func(_ context.Context, s *models.Subscriber, options SubscriberExportOptions) any {
+				export.NewColumn(&s.Email).Label(newsroom.Words.Label("subscribers.email")).StateOptionsFunc(func(_ context.Context, s *models.Subscriber, options SubscriberExportOptions) any {
 					if options.MaskAddresses {
 						return masked(s.Email)
 					}
@@ -221,14 +223,15 @@ func Subscribers() *Resource[models.Subscriber] {
 		// gets their name and editions updated, and a sheet without their
 		// last name keeps the one on the list; a new one starts the double
 		// opt-in, and gets its email when the team asks for it, as a
-		// partner's list may have confirmed its readers already.
+		// partner's list may have confirmed its readers already. A sheet's
+		// English headers map in every language of the panel.
 		ImportWithExtra(func(s *models.Subscriber, in *SubscriberInput) *imports.Importer {
 			return imports.New(
-				imports.NewColumn(&s.Email).RequiredMapping().Guess("E-mail", "Email address").Example("ann@example.com"),
-				imports.NewColumn(&s.FirstName).RequiredMapping().Example("Ann"),
-				imports.NewColumn(&s.LastName).IgnoreBlankState().Example("Lee"),
-				imports.NewColumn(&s.Interests).Example("weekly, events"),
-				imports.NewColumn(&s.Locale).Example("en"),
+				imports.NewColumn(&s.Email).Label(newsroom.Words.Label("subscribers.email")).RequiredMapping().Guess("E-mail", "Email address").Example("ann@example.com"),
+				imports.NewColumn(&s.FirstName).Label(newsroom.Words.Label("subscribers.first_name")).RequiredMapping().Guess("First name").Example("Ann"),
+				imports.NewColumn(&s.LastName).Label(newsroom.Words.Label("subscribers.last_name")).IgnoreBlankState().Guess("Last name").Example("Lee"),
+				imports.NewColumn(&s.Interests).Label(newsroom.Words.Label("subscribers.editions")).Guess("Editions").Example("weekly, events"),
+				imports.NewColumn(&s.Locale).Label(newsroom.Words.Label("subscribers.language")).Guess("Language").Example("en"),
 			).
 				ResolveRecord(&s.Email).
 				FillOnCreate(&s.Source, "import").
@@ -238,7 +241,7 @@ func Subscribers() *Resource[models.Subscriber] {
 					return []form.Component{
 						form.NewToggle(&in.SendConfirmation).
 							Label(newsroom.Words.Label("subscribers.send_the_confirmation")).
-							HelperText("Each new address in the file gets an email, and its reader gets the newsletter once they follow the link in it."),
+							HelperText(newsroom.Words.Label("subscribers.send_the_confirmation_help")),
 					}
 				})
 		}).
