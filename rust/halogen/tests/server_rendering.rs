@@ -255,7 +255,6 @@ async fn the_command_serves_every_panel_with_ssr() {
         .id::<WritePanel>()
         .path("/write")
         .renderer::<Fixture>()
-        .translations("vi", r#"{ "layout.direction": "ltr" }"#)
         .ssr();
     base.app(panel().ssr())
         .with_providers(|providers| {
@@ -273,7 +272,15 @@ async fn the_command_serves_every_panel_with_ssr() {
         .keys()
         .map(|url| url.split_once('?').unwrap().0)
         .collect();
-    assert_eq!(urls, ["/admin/lang/en.js", "/write/lang/en.js", "/write/lang/vi.js"]);
+    assert_eq!(
+        urls,
+        [
+            "/admin/lang/en.js",
+            "/admin/lang/vi.js",
+            "/write/lang/en.js",
+            "/write/lang/vi.js"
+        ]
+    );
 }
 
 #[laravel::test]

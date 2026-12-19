@@ -1,7 +1,7 @@
 // The Media library, a resource over the record store of the rich editor's folder: an editor opens it from the
 // Newsroom desk, finds the seeded photos of the Hanoi write-up by size and by name, renames one from its edit page and
 // back, and sees Delete ask first, while a writer gets the panel's 403. It leaves the seeded images as it found them.
-// The editor reads the panel in Vietnamese, so the panel's own words are the demo's `vi` catalog's.
+// The editor reads the panel in Vietnamese.
 import type { Page } from '@playwright/test';
 
 import { catalog } from './backend';

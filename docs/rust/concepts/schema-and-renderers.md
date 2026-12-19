@@ -9,7 +9,7 @@ related:
   - getting-started/compatibility
 ---
 
-A product form needs a label, a value and a way to choose a category. Your Rust declaration describes those controls. Halogen sends the description and the values as Inertia props. The renderer draws the form and sends changes back to the server for validation and authorization.
+A product form starts with a Rust declaration. The server describes the controls, resolves their labels in the reader's language and sends the schema and values as Inertia props. The renderer draws the form. The server checks permissions and validates each submission.
 
 ## Declarations produce descriptions
 
@@ -53,7 +53,7 @@ Select `halogen_react::React` with `.renderer::<halogen_react::React>()`. The cr
 
 Build browser assets when you provide a custom component, custom page, custom element, theme or asset module. Keep the prop declaration and access checks on the server. The [renderer integration guide](../extending/renderer-integration.md) covers registration.
 
-In the repository, the renderer builds into `packages/react/dist/panel`. CI copies the bundle into `rust/halogen-react/dist`. It copies the shared English catalog from `packages/core/lang/en.json`, and Lucide's drawings from its npm package, into both backend packages.
+CI copies the renderer bundle from `packages/react/dist/panel` to `rust/halogen-react/dist`. It also copies Lucide's drawings and both [interface catalogs](../panels/languages.md) into the backend package. English and Vietnamese come from `packages/core/lang`. The server merges any application overrides before the browser loads the messages.
 
 ## Reuse and the reason for the boundary
 

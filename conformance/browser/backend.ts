@@ -12,14 +12,14 @@ const backends = {
             process.env.CARGO_TARGET_DIR ?? fileURLToPath(new URL('../../rust/target', import.meta.url)),
             'debug/halogen-demo',
         ),
-        catalogs: fileURLToPath(new URL('../../rust/examples/demo/resources/lang/halogen', import.meta.url)),
+        catalogs: fileURLToPath(new URL('../../rust/examples/demo/resources/lang', import.meta.url)),
         missing: [] as RegExp[],
     },
     go: {
         app: fileURLToPath(new URL('../../go/examples/demo', import.meta.url)),
         // `go build` names the binary after the module.
         console: fileURLToPath(new URL('../../go/examples/demo/demo', import.meta.url)),
-        catalogs: fileURLToPath(new URL('../../go/examples/demo/resources/lang/halogen', import.meta.url)),
+        catalogs: fileURLToPath(new URL('../../go/examples/demo/resources/lang', import.meta.url)),
         // The scenarios that wait for Go. A pattern reads the project, the file, the run's E2E_TAG and then the title.
         missing: [] as RegExp[],
     },
@@ -32,28 +32,29 @@ if (!(name in backends)) {
 
 export const backend = { name, ...backends[name] };
 
-// The Forge's translation of Halogen's messages into `locale`, as its panel shows them.
+const core = fileURLToPath(new URL('../../packages/core/lang', import.meta.url));
+
+// The panel's interface messages in the requested language, with The Forge's own wording.
 export function catalog(locale: string): Record<string, string> {
-    return JSON.parse(readFileSync(join(backend.catalogs, `${locale}.json`), 'utf8'));
+    const messages = JSON.parse(readFileSync(join(core, `${locale}.json`), 'utf8'));
+    const overrides = JSON.parse(readFileSync(join(backend.catalogs, 'overrides', `${locale}.json`), 'utf8'));
+    return { ...messages, ...overrides };
 }
 
 // The Forge's own words in `locale`, its newsroom catalog, as its staff panel shows them.
 export function newsroom(locale: string): Record<string, string> {
-    return JSON.parse(readFileSync(join(backend.catalogs, '..', 'newsroom', `${locale}.json`), 'utf8'));
+    return JSON.parse(readFileSync(join(backend.catalogs, 'newsroom', `${locale}.json`), 'utf8'));
 }
 
 // The Forge's records catalog in `locale`: the names that its records' values show, such as a staff member's role.
 export function recordWords(locale: string): Record<string, string> {
-    return JSON.parse(readFileSync(join(backend.catalogs, '..', 'records', `${locale}.json`), 'utf8'));
+    return JSON.parse(readFileSync(join(backend.catalogs, 'records', `${locale}.json`), 'utf8'));
 }
 
-const english = fileURLToPath(new URL('../../packages/core/lang/en.json', import.meta.url));
-
-// Every message of Halogen's in `locale`: the Forge's translation over Halogen's English, which a message that the
-// translation leaves out falls back to, as the panel's catalog does.
+// The panel falls back to English for any missing keys, including plural forms.
 export function words(locale: string): Record<string, string> {
-    const halogen = JSON.parse(readFileSync(english, 'utf8')) as Record<string, string>;
-    return locale === 'en' ? halogen : { ...halogen, ...catalog(locale) };
+    const english = catalog('en');
+    return locale === 'en' ? english : { ...english, ...catalog(locale) };
 }
 
 // A message with its `:name` places filled.

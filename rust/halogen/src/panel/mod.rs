@@ -506,7 +506,7 @@ mod tests {
         assert_eq!(any.domain(), Some("staff.example.com"));
         assert_eq!(any.renderer(), None);
         assert_eq!(any.locale(), "en");
-        assert!(any.locales().contains(&"en"));
+        assert_eq!(any.locales(), ["en", "vi"]);
         assert!(!any.has_tenancy());
         assert_eq!(any.tenant_model(), None);
         assert_eq!(any.resources().count(), 0);
