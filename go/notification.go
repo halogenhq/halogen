@@ -127,10 +127,11 @@ func (n *Notification) Actions(actions ...*NotificationAction) *Notification {
 	return n
 }
 
-// Toast returns the notification as the page receives it, which a scene of
-// the docs or a test reads.
-func (n *Notification) Toast() schema.Notification {
-	return n.toast
+// Toast returns the notification as the page of the request on ctx receives
+// it, its catalog's labels in that request's locale, which an action's
+// result, a scene of the docs or a test reads.
+func (n *Notification) Toast(ctx context.Context) schema.Notification {
+	return n.localized(ctx)
 }
 
 // Send shows the notification as a toast on the page that the request on

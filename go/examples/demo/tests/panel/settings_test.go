@@ -286,8 +286,8 @@ func TestAnEditorSendsFiveTestEmailsAnHour(t *testing.T) {
 	emails.AssertSentTimes[admin.TestEmail](5)
 	// The toast waits in the session for the page that the editor stays on.
 	editor.Get("/admin/forge/website/settings").
-		AssertFlash("toasts.0.title", "Five test emails an hour").
-		AssertFlash("toasts.0.body", "Send the next one in 12 minutes.").
+		AssertFlash("toasts.0.title", "Năm email thử mỗi giờ").
+		AssertFlash("toasts.0.body", "Hãy gửi email tiếp theo sau 12 phút.").
 		AssertFlash("toasts.0.status", "warning")
 
 	// The hour gives the attempts back one by one, every twelve minutes.

@@ -474,7 +474,7 @@ func (p *panel) notifyDiscussion(r *web.Request, author auth.Authenticatable, di
 		Body(discussion.Excerpt(body)).
 		Icon(schema.IconMessageCircle).
 		Actions(NewNotificationAction(p.trans(r, "discussions.notifications.open", nil)).URL(discussed.link)).
-		Toast()
+		Toast(r)
 	delivery := discussion.Delivery{Panel: p.id, ContextType: discussed.contextType, ContextKey: discussed.key, Reason: string(reason), Notification: toast}
 	if discussed.tenant != "" {
 		delivery.Tenant = &discussed.tenant
