@@ -14,6 +14,7 @@ import (
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/ability"
+	"halogenhq.dev/halogen/accounts"
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/halogentest"
@@ -231,5 +232,41 @@ func TestOneOwnerSharesAPolicysNameOnPurpose(t *testing.T) {
 	}
 	if want := []string{"the panel", "posts", "drafts"}; !slices.Equal(listed, want) {
 		t.Errorf("PostPolicy::create is listed for %v, want %v", listed, want)
+	}
+}
+
+// A plugin's second factor, codes by text message, which a user turns off.
+type textedCodes struct {
+	*halogentest.FakeMultiFactorAuthenticationProvider[staffer]
+}
+
+func (textedCodes) Actions() []accounts.PanelAction {
+	return []accounts.PanelAction{action.NewPanelAction(turnOffTexts{})}
+}
+
+type turnOffTexts struct{}
+
+func (turnOffTexts) Definition(d *action.Definition[struct{}, struct{}]) *action.Definition[struct{}, struct{}] {
+	return d.Label("Turn off")
+}
+
+func (turnOffTexts) Authorize(context.Context, *staffer) error { return nil }
+
+func (turnOffTexts) Handle(context.Context, *staffer, struct{}) (*action.Result, error) {
+	return nil, nil
+}
+
+func TestThePanelListsItsSecondFactorsActions(t *testing.T) {
+	profile := halogen.NewPage[address]("Profile", viewStaff).
+		Form(func(p *address) *form.Form { return form.New(form.NewTextInput(&p.Email)) }).
+		MountFunc(func(context.Context, *staffer) (*address, error) { return &address{}, nil }).
+		SubmitFunc(func(context.Context, *staffer, address) (*halogen.Notification, error) { return nil, nil })
+	panel := halogen.NewPanel("admin", viewStaff).Renderer(halogentest.NewFixtureRenderer()).Profile(profile).
+		MultiFactorAuthenticationProvider(textedCodes{halogentest.NewFakeMultiFactorAuthenticationProvider[staffer]("sms")})
+	halogentest.AssertPanelBoots(t, panel)
+
+	abilities := panel.Abilities(t.Context())
+	if len(abilities) < 2 || abilities[1].Name != "TurnOffTexts::authorize" || abilities[1].Subject != halogen.AbilitySubjectPanel {
+		t.Errorf("the inventory lists %+v, want the second factor's action after the panel's access", abilities)
 	}
 }

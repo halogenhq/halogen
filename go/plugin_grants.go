@@ -39,7 +39,8 @@ type PolicyAbility struct {
 //
 // The checks are those that Abilities lists: the panel's access and the
 // abilities of its own setters, such as ActivityLogPage, the second factor's
-// RequiredFor and a navigation item's VisibleFor; each resource's policy,
+// RequiredFor and a navigation item's VisibleFor, and its second factors'
+// actions' Authorize; each resource's policy,
 // its optional abilities among them, each record page's VisibleFor and
 // SubmitFor, each action's own Authorize and each ability that an XFor
 // setter takes, such as a field's VisibleFor; each schema page's access and
