@@ -37,6 +37,25 @@ pub mod pick_summaries {
     //#endregion tables/summaries/2
 }
 
+pub mod count_icons {
+    //#region tables/summaries/count-icons
+    use halogen::Icon;
+    use halogen::table::{Count, IconColumn, Table, TextColumn};
+
+    use crate::models::Order;
+
+    fn table(table: Table<Order>) -> Table<Order> {
+        table.columns((
+            TextColumn::new(Order::number),
+            IconColumn::new(Order::gift_wrap)
+                .true_icon(Icon::Gift)
+                .labels([(true, "Gift wrapped"), (false, "Plain")])
+                .summarize(Count::new().icons()),
+        ))
+    }
+    //#endregion tables/summaries/count-icons
+}
+
 pub mod label_summary_pin_locale {
     //#region tables/summaries/4
     use halogen::table::{Sum, TextColumn};
