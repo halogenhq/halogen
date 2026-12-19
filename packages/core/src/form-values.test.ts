@@ -193,6 +193,19 @@ describe('list items', () => {
         expect(chosenOptionLabel(undefined, 1, true)).toBeUndefined();
     });
 
+    it("picks an item's record of a polymorphic relation by its type, which another type's record may share a key with", () => {
+        const leads = [
+            { value: '3', label: 'Rust 2027', parent: 'post' },
+            { value: '3', label: 'Rust Hanoi #12', parent: 'meetup' },
+        ];
+        expect(chosenOptionLabel(leads, 3, true, 'meetup')).toBe('Rust Hanoi #12');
+        expect(chosenOptionLabel(leads, '3', true, 'post')).toBe('Rust 2027');
+        expect(chosenOptionLabel(leads, 3, true, 'video')).toBeUndefined();
+        expect(chosenOptionLabel(leads, 3, true, null)).toBeUndefined();
+        // A dependent select's options name no parent, so its own value picks one.
+        expect(chosenOptionLabel(chosen, 9, true, 'en')).toBe('Async in practice');
+    });
+
     it('takes what the other items chose, but blanks and the own choice', () => {
         expect(siblingChoices(['edit', null, '', '\u0085', 'photo', 'edit'], 'photo')).toEqual(['edit']);
         expect(siblingChoices([['a', 'b'], ['c'], 4], ['b'])).toEqual(['a', 'c', '4']);

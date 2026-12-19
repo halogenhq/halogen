@@ -6879,7 +6879,7 @@
                     "type": "array"
                 }
             ],
-            "description": "What a relationship field has chosen: a record's label, or as options, a `belongs_to_many`\nfield's records, or the records that a select in a list's items chose across the items."
+            "description": "What a relationship field has chosen: a record's label, or as options, a `belongs_to_many`\nfield's records, or the records that a select in a list's items chose across the items, those of a\npolymorphic relation with their type as `parent`."
         },
         "OptionLabels": {
             "additionalProperties": {
@@ -8891,7 +8891,7 @@
                     "type": "string"
                 },
                 "parent": {
-                    "description": "The value of the option that this one sits under in a tree, or none at the tree's root.",
+                    "description": "The value of the option that this one sits under: in a tree, its parent's, or none at the tree's root,\nand among the option labels of a list's items, the type of a polymorphic relation's record, since\nrecords of two types may share a key.",
                     "type": "string"
                 },
                 "value": {

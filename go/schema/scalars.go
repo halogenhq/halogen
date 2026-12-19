@@ -331,7 +331,8 @@ func (d *Derive) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 
 // OptionLabel is what a relationship field has chosen: a record's label, or as options, a
 // belongs-to-many field's records, or the records that a select in a list's items chose across the
-// items. Options wins when it isn't nil.
+// items, those of a polymorphic relationship with their type as Parent. Options wins when it isn't
+// nil.
 type OptionLabel struct {
 	// Label is the chosen record's label.
 	Label string

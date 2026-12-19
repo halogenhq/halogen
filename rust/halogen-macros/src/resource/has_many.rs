@@ -5,7 +5,7 @@ use syn::spanned::Spanned;
 use syn::visit::{self, Visit};
 use syn::{Expr, ExprCall, ExprMethodCall, Ident, ItemFn, LitStr};
 
-use crate::columns::{RelatedKind, chain_root, is_has_many, related_layout, writes_related};
+use crate::columns::{RelatedKind, chain_root, constructs, is_has_many, related_layout, writes_related};
 
 // A has-many repeater, or a layout over the one record of a relation, whose fields are written the same way.
 pub(super) struct HasManyRepeater {
@@ -140,6 +140,12 @@ impl<'ast> Visit<'ast> for ItemColumns {
         if let Some((model, column)) = split_path(call.args.first()) {
             let is_constructor = matches!(&*call.func, Expr::Path(function) if function.path.segments.len() > 1);
             self.found.push((model, column, is_constructor));
+        }
+        // A polymorphic relation's select writes its key to the column of its second argument.
+        if constructs(call, &["MorphToSelect"])
+            && let Some((model, column)) = split_path(call.args.iter().nth(1))
+        {
+            self.found.push((model, column, false));
         }
         visit::visit_expr_call(self, call);
     }
@@ -511,6 +517,23 @@ mod tests {
         assert_eq!(preceding(&found), ["customer"]);
         let own = crate::columns::bound_columns(&syn::parse_quote!(Order), &form);
         assert!(own.columns.is_empty(), "the order's columns are {:?}", own.columns);
+    }
+
+    #[test]
+    fn an_items_polymorphic_relation_binds_its_type_and_its_key() {
+        let form: syn::ImplItemFn = syn::parse_quote! {
+            fn form(form: Form<Publication>) -> Form<Publication> {
+                form.components((Repeater::has_many(Publication::issues).schema(|issue: Form<Issue>| {
+                    issue.components((MorphToSelect::new(
+                        Issue::lead_type,
+                        Issue::lead_id,
+                        (MorphToSelectType::new(Post::title),),
+                    ),))
+                }),))
+            }
+        };
+        let found = has_many_repeaters(&syn::parse_quote!(Publication), &form);
+        assert_eq!(found[0].columns, ["lead_type", "lead_id"]);
     }
 
     #[test]
