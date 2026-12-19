@@ -1,6 +1,6 @@
 //! The Permissions plugin conforms to the panel's plugin contract, and in an application of its own a newsroom's
-//! members hold roles that grant the panel's abilities by their names: a super admin passes every check, a member
-//! passes only what their roles grant and what the policies allow beside it, the roles form grants only what its editor
+//! members hold roles that grant the panel's abilities by their names: a super admin holds every ability and still
+//! meets the policies, a member passes only what their roles grant and what the policies allow beside it, the roles form grants only what its editor
 //! holds and keeps the rest, the Roles actions give only the roles whose abilities their editor holds, and each panel
 //! and each publication keeps its own roles. The tests run on SQLite, or on the database that `DATABASE_URL` names.
 
@@ -12,7 +12,7 @@ use halogen::form::{Form, TextInput};
 use halogen::table::{Table, TextColumn};
 use halogen::testing::prelude::*;
 use halogen::testing::{assert_plugin_conforms, assert_plugin_conforms_in, plugin_app};
-use halogen::{HasTenants, Panel, PanelId, Tenant, any_user};
+use halogen::{HasTenants, Panel, PanelId, Tenant, ability, any_user};
 use halogen_permissions::spatie_permission::{
     GrantModel, Identifier, PermissionRegistrar, Registrar, Role, RoleModel, Subject, TeamRole,
 };
@@ -98,6 +98,16 @@ impl halogen::ResourceHooks for PostResource {
 }
 
 /// The newsroom's members, whose policy lets through whom the roles let through.
+/// Who enters a publication's newsroom: every member, by a named rule, which the panel checks before it knows the
+/// publication.
+pub struct NewsroomPolicy;
+
+impl NewsroomPolicy {
+    pub fn enter(_member: &Member) -> bool {
+        true
+    }
+}
+
 pub struct MemberPolicy;
 
 impl MemberPolicy {
@@ -224,7 +234,7 @@ fn create_with_portal() -> Application {
 
 /// Each publication's newsroom under `/admin/{publication}`, whose roles are Spatie's teams.
 fn create_with_tenants() -> Application {
-    let panel = Panel::new(any_user::<Member>)
+    let panel = Panel::new(ability!(NewsroomPolicy::enter))
         .renderer::<React>()
         .tenant::<Publication>()
         .plugin::<Permissions<TeamRole>>()
@@ -765,6 +775,23 @@ async fn publications() -> laravel::Result<(Publication, Publication, Member)> {
             .await?;
     }
     Ok((first, second, ada))
+}
+
+#[laravel::test(app = create_with_tenants)]
+async fn a_check_outside_a_tenant_is_the_policys_and_a_tenants_are_the_roles(app: Application) -> laravel::Result<()> {
+    let (first, _, ada) = publications().await?;
+    let cam = member("Cam").await?;
+
+    app.get(format!("/admin/{}/posts", first.slug))
+        .acting_as(&ada)
+        .await
+        .assert_ok();
+    // Cam holds no role, so the newsroom lets him in by its policy, and the publication's posts refuse him.
+    app.get(format!("/admin/{}/posts", first.slug))
+        .acting_as(&cam)
+        .await
+        .assert_forbidden();
+    Ok(())
 }
 
 #[laravel::test(app = create_with_tenants)]

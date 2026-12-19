@@ -38,6 +38,7 @@ type Plugin[U auth.Authenticatable] struct {
 	superAdmin string
 	placement  halogen.Placement
 	panel      *halogen.Panel[U]
+	tenants    bool
 }
 
 // New returns the plugin, which a panel lists with Plugins.
@@ -109,8 +110,9 @@ func (*Plugin[U]) Install(app *laravel.Registrar) error {
 
 // Boot refuses a panel with tenants whose roles Spatie's teams don't keep
 // apart, which would show one tenant's roles to another.
-func (*Plugin[U]) Boot(app *laravel.Registrar, panel halogen.PanelInfo) error {
-	if panel.HasTenancy() && !app.Env().Bool("PERMISSION_TEAMS", false) {
+func (p *Plugin[U]) Boot(app *laravel.Registrar, panel halogen.PanelInfo) error {
+	p.tenants = panel.HasTenancy()
+	if p.tenants && !app.Env().Bool("PERMISSION_TEAMS", false) {
 		return fmt.Errorf("the %s panel has tenants, and Spatie's teams are off, which would share each tenant's roles with the others: set PERMISSION_TEAMS=true", panel.ID)
 	}
 

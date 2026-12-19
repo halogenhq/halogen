@@ -34,11 +34,15 @@ pub(crate) async fn of<U: PermissionsUser, R: PanelRole>(user: &U) -> laravel::R
 
 /// Answers each of the panel's checks for `user` before its policy: a user whose roles don't hold the ability is denied
 /// it, and the policy decides the rest, for a super admin too, who holds every ability. A grant only narrows, so a
-/// policy's state and owner rules hold for everyone.
+/// policy's state and owner rules hold for everyone. In a panel with tenants, every role is given under a tenant, so a
+/// check outside one, such as the panel's access rule, which runs before the tenant is known, is the policy's alone.
 pub(crate) async fn granted<U: PermissionsUser, R: PanelRole>(
     user: &U,
     ability: PolicyAbility,
 ) -> laravel::Result<Option<bool>> {
+    if halogen::panel::<U>().await?.has_tenancy() && halogen::tenancy::id().is_none() {
+        return Ok(None);
+    }
     let grants = of::<U, R>(user).await?;
     Ok((!grants.holds(&ability.name())).then_some(false))
 }

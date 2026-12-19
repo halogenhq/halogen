@@ -13,10 +13,18 @@ import (
 	"halogenhq.dev/halogen/tenancy"
 )
 
+// tenantKey returns the key of the request's tenant, false outside one and
+// before the panel identifies it, when the panel's access rule runs.
+func tenantKey(ctx context.Context) (any, bool) {
+	key, ok := tenancy.Key[any](ctx)
+
+	return key, ok && key != nil
+}
+
 // team is Spatie's team of ctx: the key of the request's tenant, or else the
 // team that spatie.WithTeam set, as in a seeder.
 func team(ctx context.Context) string {
-	key, ok := tenancy.Key[any](ctx)
+	key, ok := tenantKey(ctx)
 	if !ok {
 		return spatie.TeamID(ctx)
 	}
@@ -105,8 +113,13 @@ func (p *Plugin[U]) grantsOf(ctx context.Context, user *U) (*grants, error) {
 // that a release adds, until an admin grants it, and leaves the rest to the
 // ability. A super admin holds every ability, and the policy still decides,
 // so a granted update still meets its owner and state rules, for a super
-// admin too.
+// admin too. In a panel with tenants, every role is given under a tenant, so a
+// check outside one, such as the panel's access rule, which runs before the
+// tenant is known, is the policy's alone.
 func (p *Plugin[U]) answer(ctx context.Context, user *U, ability halogen.PolicyAbility) (*bool, error) {
+	if _, inTenant := tenantKey(ctx); p.tenants && !inTenant {
+		return nil, nil
+	}
 	found, err := p.grantsOf(ctx, user)
 	if err != nil || found.holds(ability.Name) {
 		return nil, err

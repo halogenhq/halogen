@@ -6,7 +6,7 @@ All notable changes to `halogen-permissions` are documented in this file. The fo
 
 ### Added
 
-- A hook before each of the panel's checks: a user whose roles don't hold an ability is denied it, and the policy decides the rest. A super admin holds every ability, and the policy still decides. A user's grants are read once for each request.
+- A hook before each of the panel's checks: a user whose roles don't hold an ability is denied it, and the policy decides the rest. A super admin holds every ability, and the policy still decides. In a panel with tenants, a check outside a tenant, such as the panel's access rule, is its policy's alone. A user's grants are read once for each request.
 - A roles page under a guard named for the panel, whose form grants the panel's abilities in groups under their labels, with the names that the panel no longer checks apart. The form says that a role's abilities are what the policies may allow, not what they will. An editor grants only what they hold, and a save keeps what they can't change.
 - **Roles**, a record action and a bulk action on the users resource, which give and take roles, with a **Roles** column and a filter by role. The activity log records each change.
 - The super-admin role that the plugin names: only a super admin gives it or edits it, nobody renames or deletes it, and its last holder keeps it.

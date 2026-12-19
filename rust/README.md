@@ -55,11 +55,12 @@ registrar
 
 The roles page, at `/admin/roles`, lists the panel's roles with how many abilities each grants and how many users hold it. A role's form has its name and its abilities, which `Panel::abilities` lists: the panel's own, then each resource's, then each page's, under their labels. The usual methods read in words, such as **Edit** for `PostPolicy::update`, an action's `authorize` reads as the action, such as **Publish post**, and every option shows its full name below it.
 
+- A note under the abilities says that they are what the policies may allow the role's holders, not what they will.
 - An ability that the editor's roles don't hold shows, and can't be checked.
 - A save writes what changed, and keeps the grants that the editor doesn't hold.
 - A name that the role stores and the panel no longer checks, such as one of a renamed resource, shows under **No longer checked**, where any editor of the role unchecks it.
 
-The hook answers each named check before its policy: a super admin holds every ability, and the policy still decides, so a policy's state and owner rules hold for everyone. A user whose roles don't hold an ability is denied it, and the policy decides the rest. A check that you pass without `halogen::ability!`, or a closure, has no name, so no role grants it and the hook leaves it alone. The [authorization guide](https://github.com/halogenhq/halogen/blob/main/docs/rust/resources/authorization.md#list-the-abilities-that-the-panel-checks) says how to name one.
+The hook answers each named check before its policy: a super admin holds every ability, and the policy still decides, so a policy's state and owner rules hold for everyone. A user whose roles don't hold an ability is denied it, and the policy decides the rest. A check that you pass without `halogen::ability!`, or a closure, has no name, so no role grants it and the hook leaves it alone. The [authorization guide](https://github.com/halogenhq/halogen/blob/main/docs/rust/resources/authorization.md#list-the-abilities-that-the-panel-checks) says how to name one. The panel's own access is one of them when `Panel::new` takes a named ability, and in a panel without tenants a user then enters the panel only through a role that holds it.
 
 ## Give users roles
 
@@ -92,6 +93,8 @@ Panel::new(PortalPolicy::view_portal)
 ```
 
 A role that the roles page creates belongs to the request's tenant. A role without a team, such as the super-admin role, is the application's: it shows on every tenant's page, marked **Whole application**, and only a super admin changes it. **Roles** gives a role under the request's tenant, so a user holds it in each tenant where it was given. `permission:assign-role` takes the tenant's key as `--team-id`, and `permission:create-role` creates the super-admin role without one.
+
+Every role is given under a tenant, so a check outside one is its policy's alone: the panel's access rule, which runs before the tenant is known, and the pages outside a tenant, such as the one that registers a tenant.
 
 The boot fails when the panel's tenants and Spatie's teams don't match: a panel with tenants and teams off, or teams on in a panel without tenants, under which Spatie gives no role. It fails too when Spatie's wildcards are on.
 

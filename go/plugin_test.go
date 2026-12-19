@@ -21,6 +21,7 @@ import (
 	"go.laravel.com/schema"
 
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/ability"
 	"halogenhq.dev/halogen/activitylog"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/halogentest"
@@ -130,9 +131,17 @@ func panel() *halogen.Panel[user] {
 	return panelOf("admin", permissions.New[user]())
 }
 
+// enterNewsroom lets every member into a publication's newsroom by a named
+// rule, which the panel checks before it knows the publication.
+var enterNewsroom = ability.New("NewsroomPolicy", "enter", func(context.Context, *user) error { return nil })
+
 // Each publication's staff under /admin/{publication}.
 func panelWithTenants() *halogen.Panel[user] {
-	return panel().Tenant[publication]()
+	return halogen.NewPanel("admin", enterNewsroom).Renderer(react.New()).
+		ActivityLog(activityLog).
+		Plugins(permissions.New[user]()).
+		Resources(usersResource(), postsResource()).
+		Tenant[publication]()
 }
 
 var activityLog = activitylog.New[user]("activity_log")

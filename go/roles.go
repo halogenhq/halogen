@@ -16,7 +16,6 @@ import (
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
-	"halogenhq.dev/halogen/tenancy"
 )
 
 // Role is one of Spatie's roles, in the guard named for its panel, with the
@@ -99,7 +98,7 @@ func teams(ctx context.Context) []string {
 // isTheApplications reports whether role is the whole application's, under
 // a tenant, which a tenant's admin doesn't change.
 func isTheApplications(ctx context.Context, role *Role) bool {
-	_, inTenant := tenancy.Key[any](ctx)
+	_, inTenant := tenantKey(ctx)
 
 	return inTenant && role.TeamID == ""
 }

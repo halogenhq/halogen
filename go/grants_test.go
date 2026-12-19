@@ -3,6 +3,7 @@ package permissions_test
 import (
 	"testing"
 
+	spatie "github.com/spatie/laravel-permission-go"
 	laravel "go.laravel.com"
 	"go.laravel.com/model"
 
@@ -71,4 +72,22 @@ func TestTheGrantsAreReadOncePerRequest(t *testing.T) {
 	if count := read.counted(); count != 1 {
 		t.Errorf("a list's checks read the grants %d times", count)
 	}
+}
+
+func TestACheckOutsideATenantIsThePolicysAndATenantsAreTheRoles(t *testing.T) {
+	client := newApp(t, panelWithTenants())
+	ctx := client.Context()
+	forge := publication{Slug: "forge", Name: "The Forge"}
+	if err := model.Create(ctx, &forge); err != nil {
+		t.Fatal(err)
+	}
+	superAdmin, err := spatie.From(ctx).CreateGlobalRole(ctx, "super-admin", "admin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	give(t, spatie.WithTeam(ctx, key(forge.ID)), "admin", ada, superAdmin)
+
+	client.ActingAs(&ada).Get("/admin/forge/posts").AssertOK()
+	// Cam holds no role, so the newsroom lets him in by its policy, and The Forge's posts refuse him.
+	client.ActingAs(&cam).Get("/admin/forge/posts").AssertForbidden()
 }
