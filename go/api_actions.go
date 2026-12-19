@@ -62,7 +62,7 @@ func (p *panel) apiActions(r *web.Request, place apiPlace, name string) *web.Res
 		return methodNotAllowed("POST")
 	}
 	kind := bind.OperationAction
-	bulk := slices.ContainsFunc(place.resource.exposures[bind.InterfaceAPI].BulkActions, func(ref bind.ActionRef) bool { return ref.Name == name })
+	bulk := slices.ContainsFunc(place.resource.resolved.exposures[bind.InterfaceAPI].BulkActions, func(ref bind.ActionRef) bool { return ref.Name == name })
 	if bulk {
 		kind = bind.OperationBulkAction
 	}
@@ -158,7 +158,7 @@ func (c *apiCall) queued(r *web.Request, batch string) *web.Response {
 func (p *panel) apiActionPath(action reflect.Type) (string, error) {
 	var paths []string
 	for _, res := range p.resources {
-		exposure := res.exposures[bind.InterfaceAPI]
+		exposure := res.resolved.exposures[bind.InterfaceAPI]
 		for _, ref := range slices.Concat(exposure.Actions, exposure.BulkActions) {
 			if ref.Type == action {
 				paths = append(paths, "/"+res.labels.Slug+"/actions/"+ref.Name)
@@ -260,7 +260,7 @@ func (p *panel) apiSearch(r *web.Request) *web.Response {
 	}
 	var searched []*resource
 	for _, resource := range p.searched() {
-		if resource.exposures[bind.InterfaceAPI].KeptOut != nil {
+		if resource.resolved.exposures[bind.InterfaceAPI].KeptOut != nil {
 			continue
 		}
 		decided, err := can(r, caller, resource, through(bind.InterfaceAPI, bind.OperationSearch, ""), nil)
@@ -311,7 +311,7 @@ func (p *panel) relationships(r *web.Request, place apiPlace, key, relation stri
 		}
 		resource = bound
 	}
-	if !slices.Contains(resource.exposures[bind.InterfaceAPI].RelationManagers, relation) {
+	if !slices.Contains(resource.resolved.exposures[bind.InterfaceAPI].RelationManagers, relation) {
 		return nil, web.Errorf(http.StatusNotFound, "Not Found")
 	}
 	slug := resource.ownSlug()

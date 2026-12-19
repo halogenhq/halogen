@@ -37,7 +37,7 @@ type exposed struct {
 }
 
 func (e exposed) exposure() bind.Exposure {
-	return e.resource.exposures[e.at]
+	return e.resource.resolved.exposures[e.at]
 }
 
 func (e exposed) pages() *resourcePages {
@@ -113,8 +113,8 @@ func (e exposed) uncomputed(ctx context.Context, record any, values schema.Resou
 	if err != nil {
 		return nil, err
 	}
-	shown := e.resource.entries.form
-	if infolist := e.resource.entries.infolist; infolist != nil {
+	shown := e.resource.resolved.entries.form
+	if infolist := e.resource.resolved.entries.infolist; infolist != nil {
 		shown = infolist.Entries
 	}
 	// What an entry shows of a relationship is the page's own value.
@@ -428,11 +428,11 @@ func (e exposed) represented(r *web.Request, records []any, listed bool) ([]sche
 		return nil, err
 	}
 	var asked []bind.Entry
-	if infolist := e.resource.entries.infolist; infolist != nil {
+	if infolist := e.resource.resolved.entries.infolist; infolist != nil {
 		asked = infolist.Entries
 	}
 	for _, list := range e.resource.everyList() {
-		expansion := list.list.Expansion
+		expansion := list.resolved.list.Expansion
 		switch {
 		case expansion == nil:
 		case list.lens == nil:

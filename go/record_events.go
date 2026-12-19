@@ -27,7 +27,7 @@ func (r *resource) activityFields() []string {
 		return r.activitySource.activityFields()
 	}
 	var fields []string
-	for _, input := range r.inputs {
+	for _, input := range r.resolved.inputs {
 		if input.Link == nil && input.Children == nil && !input.Field.Extra && !input.Password && !input.CurrentPassword && input.Upload == nil {
 			fields = append(fields, input.Field.Column)
 		}

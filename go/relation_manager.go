@@ -652,11 +652,11 @@ func (m *relationManager) addJoinRow(inner *resource) error {
 	if m.joinRow == nil || m.joinFields.Inputs == nil {
 		return nil
 	}
-	if slices.ContainsFunc(inner.inputs, func(input bind.Input) bool { return input.Field.Column == joinRowField }) {
+	if slices.ContainsFunc(inner.resolved.inputs, func(input bind.Input) bool { return input.Field.Column == joinRowField }) {
 		return fmt.Errorf("its form has the field %s, under which it edits the join row: rename the field", joinRowField)
 	}
 	label := m.joinRow.Name()
-	inner.inputs = append(inner.inputs, bind.Input{
+	inner.resolved.inputs = append(inner.resolved.inputs, bind.Input{
 		Field:     bind.Field{Column: joinRowField, Type: reflect.TypeFor[any]()},
 		Label:     label,
 		Attribute: str.LowerFirst(label),
@@ -674,7 +674,7 @@ func (m *relationManager) addJoinRow(inner *resource) error {
 	if err != nil {
 		return err
 	}
-	inner.declared.Form.Components = append(inner.declared.Form.Components, group)
+	inner.resolved.declared.Form.Components = append(inner.resolved.declared.Form.Components, group)
 
 	return nil
 }
@@ -772,11 +772,11 @@ func (m *relationManager) hasTransfers() bool {
 func (m *relationManager) transferDisks() [][2]string {
 	var disks [][2]string
 	for _, inner := range m.bound {
-		if inner.export != nil && inner.export.Disk != "" {
-			disks = append(disks, [2]string{"the " + m.resolved.Name + " relation manager's export file disk", inner.export.Disk})
+		if inner.resolved.export != nil && inner.resolved.export.Disk != "" {
+			disks = append(disks, [2]string{"the " + m.resolved.Name + " relation manager's export file disk", inner.resolved.export.Disk})
 		}
-		if inner.imports != nil && inner.imports.Disk != "" {
-			disks = append(disks, [2]string{"the " + m.resolved.Name + " relation manager's import file disk", inner.imports.Disk})
+		if inner.resolved.imports != nil && inner.resolved.imports.Disk != "" {
+			disks = append(disks, [2]string{"the " + m.resolved.Name + " relation manager's import file disk", inner.resolved.imports.Disk})
 		}
 		break
 	}
@@ -859,18 +859,20 @@ func (m *relationManager) boot(related *resource) error {
 	inner.labels, inner.activitySource = related.labels, related
 	inner.pluralSet, inner.navigationSet = related.pluralSet, related.navigationSet
 	inner.policy, inner.trash = related.policy, related.trash
-	inner.query, inner.parentKeys = related.query, related.parentKeys
+	inner.query = related.query
 	inner.owner, inner.shared = related.owner, related.shared
 	inner.version, inner.withoutVersionCheck = related.version, related.withoutVersionCheck
 	if inner.lifecycle.replacedDelete == nil {
 		inner.lifecycle.replacedDelete = related.lifecycle.replacedDelete
 	}
-	inner.booted, inner.bootErr, inner.managed = false, nil, true
+	inner.managed = true
+	// It resolves its own declaration, under the related resource's tenant through its parent.
+	inner.resolved = resolution{parentKeys: related.resolved.parentKeys}
 	if err := inner.boot(); err != nil {
 		return err
 	}
-	problems := append([]error{inner.managedProblems(), inner.managedLazyProblem(), m.addJoinRow(&inner)}, m.joinColumnProblems(inner.list.JoinRows)...)
-	for _, action := range bind.Actions(inner.actions.bound[placeRecord]) {
+	problems := append([]error{inner.managedProblems(), inner.managedLazyProblem(), m.addJoinRow(&inner)}, m.joinColumnProblems(inner.resolved.list.JoinRows)...)
+	for _, action := range bind.Actions(inner.resolved.actions.bound[placeRecord]) {
 		// A download's one-time link is a route of the resource's own rows.
 		if action.Downloads {
 			problems = append(problems, fmt.Errorf("its %s action downloads a file, which a relation manager's rows can't: run it from the related resource's own pages", action.Schema.Name))
@@ -1083,7 +1085,7 @@ func (r *resource) managerProblems() []error {
 func (r *resource) linkBase(ctx context.Context, action *bind.Action) rows.Rows {
 	base := r.untrashed(r.scope(ctx))
 	if !action.Picker.AllowDuplicates {
-		base = base.WhereNotIn(r.keyColumn, r.relation.related().Select(r.keyColumn))
+		base = base.WhereNotIn(r.resolved.keyColumn, r.relation.related().Select(r.resolved.keyColumn))
 	}
 
 	return base
@@ -1108,7 +1110,7 @@ func (r *resource) lockLinkable(ctx context.Context, action *bind.Action, key st
 			return nil, err
 		}
 	}
-	record, err := r.linkBase(ctx, action).Where(r.keyColumn, "=", keys[0]).LockForUpdate().First(ctx)
+	record, err := r.linkBase(ctx, action).Where(r.resolved.keyColumn, "=", keys[0]).LockForUpdate().First(ctx)
 	if _, missing := errors.AsType[*db.NotFoundError](err); missing {
 		return nil, nil
 	}
@@ -1123,7 +1125,7 @@ func (r *resource) lockLinkable(ctx context.Context, action *bind.Action, key st
 func (r *resource) linkRecord(ctx context.Context, builtin bind.Builtin, record any, joined db.Values) error {
 	switch builtin {
 	case bind.BuiltinAttach:
-		key, err := model.RouteKey(record, r.keyColumn)
+		key, err := model.RouteKey(record, r.resolved.keyColumn)
 		if err != nil {
 			return err
 		}
@@ -1142,7 +1144,7 @@ func (r *resource) linkRecord(ctx context.Context, builtin bind.Builtin, record 
 func (r *resource) unlink(ctx context.Context, builtin bind.Builtin, record any) error {
 	switch builtin {
 	case bind.BuiltinDetach:
-		key, err := model.RouteKey(record, r.keyColumn)
+		key, err := model.RouteKey(record, r.resolved.keyColumn)
 		if err != nil {
 			return err
 		}
@@ -1162,7 +1164,7 @@ func (r *resource) joinRowsOf(ctx context.Context, columns []bind.JoinRowColumn,
 	}
 	keys := make([]any, len(items))
 	for i, item := range items {
-		key, err := model.RouteKey(item, r.keyColumn)
+		key, err := model.RouteKey(item, r.resolved.keyColumn)
 		if err != nil {
 			return nil, err
 		}

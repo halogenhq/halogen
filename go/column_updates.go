@@ -37,9 +37,9 @@ func (r *resource) editableColumn(ctx context.Context, name string) (bind.Editab
 
 func (r *resource) editableProblems() []error {
 	var problems []error
-	for _, name := range slices.Sorted(maps.Keys(r.list.Editable)) {
-		if !slices.ContainsFunc(r.inputs, func(input bind.Input) bool {
-			return input.Field.Column == name && input.Writes(schema.OperationEdit) && writesChoice(r.list.Editable[name], input)
+	for _, name := range slices.Sorted(maps.Keys(r.resolved.list.Editable)) {
+		if !slices.ContainsFunc(r.resolved.inputs, func(input bind.Input) bool {
+			return input.Field.Column == name && input.Writes(schema.OperationEdit) && writesChoice(r.resolved.list.Editable[name], input)
 		}) {
 			problems = append(problems, fmt.Errorf("its table's %s column writes through the form's field of the same column, which the form must have and its edit page write: add the field, or show the column with a column that doesn't edit", name))
 		}

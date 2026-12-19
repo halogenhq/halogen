@@ -558,8 +558,8 @@ func (p *panel) renderedComponents(booted map[*resource]bool) []renderedComponen
 		for _, component := range resource.hostComponents() {
 			rendered = append(rendered, renderedComponent{owner, component, false, plugin})
 		}
-		for _, list := range resource.lensLists {
-			for _, component := range hostComponentsOf(list.declared.Table) {
+		for _, list := range resource.resolved.lensLists {
+			for _, component := range hostComponentsOf(list.resolved.declared.Table) {
 				rendered = append(rendered, renderedComponent{list.lensOwner(owner), component, false, plugin})
 			}
 		}
@@ -699,7 +699,7 @@ func (p *panel) moduleOwner(module *AssetModule) string {
 }
 
 func (r *resource) hostComponents() []string {
-	return hostComponentsOf(r.declared)
+	return hostComponentsOf(r.resolved.declared)
 }
 
 func hostComponentsOf(declared any) []string {

@@ -45,7 +45,7 @@ func (r *resource) bootTrash(probe *bind.Probe) []error {
 			problems = append(problems, errors.New("a nested resource cannot use SoftDeletes"))
 		}
 	}
-	for _, filter := range r.list.Schema.Filters {
+	for _, filter := range r.resolved.list.Schema.Filters {
 		if filter.Component == "TrashedFilter" {
 			if !r.hasSoftDeletes() {
 				problems = append(problems, errors.New("TrashedFilter needs SoftDeletes on its resource"))
@@ -54,7 +54,7 @@ func (r *resource) bootTrash(probe *bind.Probe) []error {
 		}
 	}
 	for place := range places {
-		for _, a := range bind.Actions(r.actions.bound[place]) {
+		for _, a := range bind.Actions(r.resolved.actions.bound[place]) {
 			switch a.Builtin {
 			case bind.BuiltinDelete:
 				if r.hasSoftDeletes() {

@@ -55,7 +55,7 @@ func (r *resource) openURLs(ctx context.Context, records []any) (map[string]stri
 	if len(keys) == 0 {
 		return nil, nil
 	}
-	reached, err := r.includingTrash(ctx).WhereIn(r.keyColumn, slices.Collect(maps.Values(keys))).Get(ctx)
+	reached, err := r.includingTrash(ctx).WhereIn(r.resolved.keyColumn, slices.Collect(maps.Values(keys))).Get(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -89,7 +89,7 @@ func (p *panel) linkedResourceOf(model reflect.Type) (*resource, bool) {
 }
 
 func (pg *resourcePages) linkCells(r *web.Request, listing recordList) error {
-	if len(pg.resource.list.RelatedLinks) == 0 || pg.panel.accounts.IsGuestRead(r) {
+	if len(pg.resource.resolved.list.RelatedLinks) == 0 || pg.panel.accounts.IsGuestRead(r) {
 		return nil
 	}
 	table, err := pg.resource.tableFor(r)

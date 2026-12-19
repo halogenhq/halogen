@@ -128,17 +128,17 @@ func (r *resource) listPath() string {
 
 // Each list of the resource's records: its own, then its lenses'.
 func (r *resource) everyList() []*resource {
-	own := cmp.Or(r.lensOf, r)
+	own := cmp.Or(r.resolved.lensOf, r)
 
-	return append([]*resource{own}, own.lensLists...)
+	return append([]*resource{own}, own.resolved.lensLists...)
 }
 
 // What shows a record's entries: the View page, and a row's expansion in each of the lists. One that the resource lacks
 // is nil.
 func (r *resource) infolists() []*bind.Infolist {
-	shown := []*bind.Infolist{r.entries.infolist}
+	shown := []*bind.Infolist{r.resolved.entries.infolist}
 	for _, list := range r.everyList() {
-		shown = append(shown, list.list.Expansion)
+		shown = append(shown, list.resolved.list.Expansion)
 	}
 
 	return shown
@@ -146,7 +146,7 @@ func (r *resource) infolists() []*bind.Infolist {
 
 // The resource with its lens name in place of its list, or nil for a name that no lens of it has.
 func (r *resource) lensNamed(name string) *resource {
-	for _, list := range r.lensLists {
+	for _, list := range r.resolved.lensLists {
 		if list.lens.name == name {
 			return list
 		}
@@ -190,22 +190,22 @@ func (r *resource) bootLenses(declared resource) []error {
 			refuse(errors.New("it has an empty label: give it one with Label, or drop Label to keep its name's"))
 		}
 		list := declared
-		list.lens, list.lensOf, list.table = lens, r, lens.table
+		list.lens, list.resolved.lensOf, list.table = lens, r, lens.table
 		list.managers, list.subNavigation, list.widgets = nil, nil, resourceWidgets{}
 		list.search, list.lifecycle.reorderHooks = globalSearch{}, reorderHooks{}
 		if err := list.boot(); err != nil {
 			refuse(err)
 			continue
 		}
-		if len(list.list.Schema.Columns) == 0 {
+		if len(list.resolved.list.Schema.Columns) == 0 {
 			refuse(errors.New("it has no columns: give it some in its Table"))
 		}
-		if list.list.Reorder != nil {
+		if list.resolved.list.Reorder != nil {
 			refuse(errors.New("it can't reorder its records, which are some of those that the order holds: reorder them in the resource's own Table, and drop the lens's Reorderable"))
 		}
-		list.list.WithholdAs(&r.list)
+		list.resolved.list.WithholdAs(&r.resolved.list)
 		if named == nil {
-			r.lensLists = append(r.lensLists, &list)
+			r.resolved.lensLists = append(r.resolved.lensLists, &list)
 		}
 	}
 
@@ -221,7 +221,7 @@ func (r *resource) lensNameProblem(index int) error {
 		return errors.New("it has the name of one of a record's own routes, which would shadow it: give NewLens another")
 	case slices.ContainsFunc(r.lenses[:index], func(other *lens) bool { return other.name == name }):
 		return errors.New("it is declared twice: give each its own name")
-	case slices.ContainsFunc(r.list.Tabs, func(tab bind.Tab) bool { return tab.Name == name }):
+	case slices.ContainsFunc(r.resolved.list.Tabs, func(tab bind.Tab) bool { return tab.Name == name }):
 		return errors.New("it has the name of one of the list's tabs, and a program reads both by name: give NewLens another")
 	}
 
@@ -235,7 +235,7 @@ func (r *resource) lensOwner(owner string) string {
 func (p *panel) lensProblems(resource *resource, owner string) []error {
 	var problems []error
 	children := p.nestedUnder(resource)
-	for _, list := range resource.lensLists {
+	for _, list := range resource.resolved.lensLists {
 		owner := list.lensOwner(owner)
 		problems = append(problems, p.liveChannelProblems(list, owner)...)
 		if p.tenancy != nil {
@@ -288,7 +288,7 @@ func (l *lens) heading(ctx context.Context) *schema.PageHeading {
 
 // Each lens has its own routes: its name as a parameter would be as specific as a record's fixed segments.
 func (p *panel) lensRoutes(route *routing.Router, listed *resource) {
-	for _, list := range listed.lensLists {
+	for _, list := range listed.resolved.lensLists {
 		name := list.lens.name
 		pages := &resourcePages{panel: p, resource: list}
 		route.Prefix("/" + lensesSegment + "/" + name).Name(lensesSegment + "." + name + ".").Group(func(route *routing.Router) {

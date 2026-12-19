@@ -55,7 +55,7 @@ func (pg *resourcePages) columnOptions(r *web.Request) *web.Response {
 }
 
 func (r *resource) cellRelationships(ctx context.Context) (map[string]bind.Editable, error) {
-	if len(r.list.Editable) == 0 {
+	if len(r.resolved.list.Editable) == 0 {
 		return nil, nil
 	}
 	table, err := r.tableFor(ctx)

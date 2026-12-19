@@ -46,9 +46,9 @@ func rowQuery(r *web.Request, list *bind.Table, query schema.TableQuery) schema.
 }
 
 func (r *resource) cursorPage(req *web.Request, listing bind.Listing, page pagination.Page, query schema.TableQuery) (*pagination.CursorPaginator[any], error) {
-	if key := reloadKey(req, &r.list); key != "" {
+	if key := reloadKey(req, &r.resolved.list); key != "" {
 		page.Cursor = pagination.Cursor{}
-		record, err := listing.Matching().FromRouteBy(req, key, r.routeKey)
+		record, err := listing.Matching().FromRouteBy(req, key, r.resolved.routeKey)
 		var items []any
 		if err == nil {
 			items = []any{record}
