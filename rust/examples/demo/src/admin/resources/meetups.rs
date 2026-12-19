@@ -6,10 +6,11 @@ use halogen::custom::CustomField;
 use halogen::entries::{IconEntry, Infolist, RepeatableEntry, TableColumn, TextEntry};
 use halogen::form::{
     self, Callout, CheckboxList, DateRangePicker, DateTimePicker, Fieldset, FileUpload, FileVisibility, Form,
-    FormActions, FormState, Group, Hidden, Repeater, RichEditor, RichEditorTool, Select, SplitKey, TagsInput,
-    TextInput, TimePicker, Toggle, ToggleButtons, field,
+    FormActions, FormState, Group, Hidden, Operation, Repeater, RichEditor, RichEditorTool, Select, SplitKey,
+    TagsInput, TextInput, TimePicker, Toggle, ToggleButtons, field,
 };
 use halogen::i18n::{Catalog, Label, timezone};
+use halogen::relation_manager::RelationManagers;
 use halogen::table::{
     Alignment, Count, DateStyle, FontWeight, IconColumn, IconSize, Indicator, QueryFilter, Sort, SortDirection, Table,
     TextColumn, TextSize,
@@ -598,6 +599,13 @@ impl halogen::ResourceHooks for MeetupResource {
     /// their own under the meetup.
     fn record_sub_navigation(pages: SubNavigation<Self>) -> SubNavigation<Self> {
         pages.view().edit().resource::<AgendaItemResource>()
+    }
+
+    /// The programme under the meetup's details on its View page, as the Agenda page lists it, with
+    /// that page's columns, actions and policy. The edit form writes the slots itself, so the edit
+    /// page leaves it out.
+    fn relation_managers(managers: RelationManagers<Self>) -> RelationManagers<Self> {
+        managers.resource_with::<AgendaItemResource>(|agenda| agenda.hidden_on(Operation::Edit))
     }
 }
 

@@ -38,7 +38,7 @@ pub(crate) fn delegated(target: &TokenStream, user: &syn::Path, declared: &Token
             }
 
             fn nest(
-                self: ::std::sync::Arc<Self>,
+                &self,
                 parent: ::halogen::macro_support::ParentRecord,
             ) -> ::laravel::Result<::std::sync::Arc<dyn ::halogen::Resource<#user>>> {
                 self.0.nested(parent)

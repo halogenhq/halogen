@@ -319,7 +319,7 @@ impl<U: PanelUser> ResourceCapabilities<U> for DeclaredResource<'_, U> {
         self.parts.facts.has_development.then_some(self)
     }
 
-    fn nest(self: Arc<Self>, parent: ParentRecord) -> laravel::Result<Arc<dyn Resource<U>>> {
+    fn nest(&self, parent: ParentRecord) -> laravel::Result<Arc<dyn Resource<U>>> {
         self.nested(parent)
     }
 }

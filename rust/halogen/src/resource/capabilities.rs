@@ -154,7 +154,7 @@ pub trait ResourceCapabilities<U>: Send + Sync {
 
     /// The nested resource bound to `parent`, whose records it reads and writes alone: its slug is
     /// its path under the panel, below the parent record's. A resource that isn't nested is a `404`.
-    fn nest(self: Arc<Self>, parent: ParentRecord) -> laravel::Result<Arc<dyn Resource<U>>> {
+    fn nest(&self, parent: ParentRecord) -> laravel::Result<Arc<dyn Resource<U>>> {
         let _ = parent;
         Err(laravel::abort(404))
     }

@@ -781,8 +781,8 @@ impl<U: Send + Sync + 'static> ResourceCapabilities<U> for Added<U> {
         Some(self.around(self.inner.lens(name)?))
     }
 
-    fn nest(self: Arc<Self>, parent: ParentRecord) -> laravel::Result<Arc<dyn Resource<U>>> {
-        Ok(self.around(Arc::clone(&self.inner).nest(parent)?))
+    fn nest(&self, parent: ParentRecord) -> laravel::Result<Arc<dyn Resource<U>>> {
+        Ok(self.around(self.inner.nest(parent)?))
     }
 
     fn add_filters(&self, filters: PanelFilters) -> Option<Arc<dyn Resource<U>>> {

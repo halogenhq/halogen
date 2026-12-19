@@ -221,6 +221,11 @@ impl<U: PanelUser> SubNavigationPage<U> {
 pub trait NestedResource: ModelResource {
     /// The resource of the records that the resource's records belong to.
     type Parent: ModelResource;
+
+    /// The name of the relation manager over the resource's records
+    /// ([`RelationManagers::resource`](crate::relation_manager::RelationManagers::resource)): its slug in snake
+    /// case, as `agenda_items`.
+    const RELATION: &'static str;
 }
 
 /// What keeps the nested resource `resource` at `slug` from booting: a slug that one of its parent

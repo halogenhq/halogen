@@ -63,6 +63,12 @@ type relationManager struct {
 	// The join row's struct that JoinRowForm lays out, and the form, which the attach modal shows below its picker.
 	joinRow  reflect.Type
 	joinForm func() (bind.Form, error)
+	// The nested resource that NewResourceRelationManager lists, nil for a manager of a relation.
+	nested *resource
+	// The record's page that HiddenOn leaves it off, once hides is set.
+	hidden   ownerPage
+	hides    bool
+	problems []error
 
 	// What the panel resolves, once for each resource of R it binds to.
 	booted    bool
@@ -134,6 +140,15 @@ func (m *RelationManager[O, R, U]) Icon(icon schema.Icon) *RelationManager[O, R,
 // shows it.
 func (m *RelationManager[O, R, U]) Eager() *RelationManager[O, R, U] {
 	m.engine.eager = true
+
+	return m
+}
+
+// HiddenOn leaves the manager off the record's page of operation,
+// schema.OperationEdit or schema.OperationView, as for records that the
+// edit form writes already: its endpoints answer that page with a 404.
+func (m *RelationManager[O, R, U]) HiddenOn(operation schema.Operation) *RelationManager[O, R, U] {
+	m.engine.hide(operation)
 
 	return m
 }
@@ -418,10 +433,18 @@ func (m *relationManager) registered() []registeredManager {
 }
 
 func (m *relationManager) name() string {
+	if m.nested != nil {
+		return m.nestedName()
+	}
+
 	return m.resolved.Name
 }
 
 func (m *relationManager) ownerModel() reflect.Type {
+	if m.nested != nil {
+		return m.nestedOwner()
+	}
+
 	return m.owner.Type()
 }
 
@@ -434,6 +457,9 @@ func (m *relationManager) user() reflect.Type {
 }
 
 func (m *relationManager) tab(ctx context.Context) schema.RelationManagerTab {
+	if m.nested != nil {
+		return schema.RelationManagerTab{Name: m.name(), Label: m.nested.Labels().In(ctx).NavigationLabel, Icon: m.nested.navigation.icon}
+	}
 	label := m.title
 	if m.titleKey != nil {
 		label = m.titleKey.Message(ctx)
@@ -470,7 +496,11 @@ func (m *relationManager) resolve() error {
 		return m.bootErr
 	}
 	m.booted = true
-	m.bootErr = errors.Join(m.resolveOnce()...)
+	if m.nested != nil {
+		m.bootErr = errors.Join(append(m.problems, m.resolveNested()...)...)
+		return m.bootErr
+	}
+	m.bootErr = errors.Join(append(m.problems, m.resolveOnce()...)...)
 
 	return m.bootErr
 }
@@ -849,6 +879,9 @@ func (m *relationManager) boot(related *resource) error {
 	if err := m.resolve(); err != nil {
 		return err
 	}
+	if m.nested != nil {
+		return m.bootNested(related)
+	}
 	if related.model != m.of || related.users != m.declared.users {
 		return fmt.Errorf("its related records' resource, %s, isn't a halogen.Resource[%s, %s], whose policy and scope the manager keeps to", related.Labels().Slug, m.of.Type().Name(), m.declared.users.Type().Name())
 	}
@@ -881,25 +914,30 @@ func (m *relationManager) boot(related *resource) error {
 	if err := errors.Join(problems...); err != nil {
 		return err
 	}
-	labels := inner.labels
+	m.labelCreate(inner.labels)
+	m.bound[related] = &inner
+
+	return nil
+}
+
+// A Create whose definition sets no label says "New <model label>", in the request's locale.
+func (m *relationManager) labelCreate(labels Labels) {
 	for _, item := range m.headerSet {
-		// A Create whose definition sets no label says "New <model label>",
-		// in the request's locale.
 		if item.Action.Builtin == bind.BuiltinCreate && item.Action.LabelKey != "" {
 			item.Action.LabelKey, item.Action.LabelFunc = "", func(ctx context.Context) string {
 				return translate(ctx, "resources.actions.new", map[string]string{"label": labels.In(ctx).ModelLabel})
 			}
 		}
 	}
-	m.bound[related] = &inner
-
-	return nil
 }
 
 func (m *relationManager) bind(related *resource, owner any) (*resource, error) {
 	inner, ok := m.bound[related]
 	if !ok {
-		return nil, fmt.Errorf("halogen: the %s relation manager isn't booted with the %s resource", m.resolved.Name, related.Labels().Slug)
+		return nil, fmt.Errorf("halogen: the %s relation manager isn't booted with the %s resource", m.name(), related.Labels().Slug)
+	}
+	if m.nested != nil {
+		return inner.boundUnder(owner)
 	}
 	bound := *inner
 	bound.relation = m.binding(owner)
@@ -1060,6 +1098,10 @@ func (r *resource) managerProblems() []error {
 	names := map[string]bool{}
 	for _, entry := range r.relationManagers() {
 		manager := entry.manager
+		if manager.nested != nil && manager.nested.parent() != r {
+			problems = append(problems, fmt.Errorf("its relation manager over the %s resource lists records that don't nest under it: nest that resource with ParentResource(%s, ..)", manager.nested.labels.Slug, r.labels.Slug))
+			continue
+		}
 		if manager.ownerModel() != r.model.Type() {
 			problems = append(problems, fmt.Errorf("a relation manager of %s's relation is among its managers, which are %s's", manager.ownerModel().Name(), r.model.Type().Name()))
 			continue

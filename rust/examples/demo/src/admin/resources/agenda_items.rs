@@ -1,4 +1,4 @@
-use halogen::action::{BulkActions, DeleteBulkAction};
+use halogen::action::{Actions, BulkActions, DeleteAction, DeleteBulkAction, EditAction, ViewAction};
 use halogen::api::ApiAccess;
 use halogen::export::ExportAction;
 use halogen::form::{Form, TextInput, TimePicker, Toggle};
@@ -67,6 +67,11 @@ impl halogen::ResourceHooks for AgendaItemResource {
                 ToggleColumn::new(AgendaItem::confirmed),
             ))
             .default_sort(AgendaItem::position, SortDirection::Asc)
+    }
+
+    /// A slot opens to read from the meetup's View page too, where its programme lists the same rows.
+    fn record_actions(actions: Actions<Self>) -> Actions<Self> {
+        actions.add::<ViewAction>().add::<EditAction>().add::<DeleteAction>()
     }
 
     /// The programme as the venue prints it for the evening, in the order the list shows.

@@ -119,7 +119,7 @@ Both links take the related resource's slug. A nested resource needs a parent in
 
 ## Arrange and count managers
 
-One manager shows as a section, and several as tabs that the `relation` query parameter selects, as in `?relation=orders`. `RelationGroup::new` gathers managers in one tab, and `combine_with_form_tabs()` puts the record's form first, in the same row of tabs. A manager loads its table when its tab first shows. `add_with::<M>(|manager| manager.eager())` sends it with the page.
+One manager shows as a section, and several as tabs that the `relation` query parameter selects, as in `?relation=orders`. `RelationGroup::new` gathers managers in one tab, and `combine_with_form_tabs()` puts the record's form first, in the same row of tabs. A manager loads its table when its tab first shows. `add_with::<M>(|manager| manager.eager())` sends it with the page. `manager.hidden_on(Operation::Edit)` leaves the manager off the Edit page, for related records that the edit form writes already, and its endpoints answer that page with a `404`. `hidden_on(Operation::View)` does the same for View, and `Operation::Create` panics, since no manager shows there.
 
 The `async` hook `badge` counts a customer's orders on the tab and leaves out zero.
 
@@ -137,7 +137,7 @@ The attribute also takes `foreign_key`, `user`, `input`, `version`, `without_ver
 
 A relationship select in the manager's form searches its options and opens the table of `table_select`. The boot check refuses the [option forms](../forms/relationship-select.md#create_option_form) there, which the related resource's own form can have.
 
-Keep infolists, scopes, navigation and global search on the related resource: `RelationManagerHooks` has none of them, nor redirects. Choose a [relation page](record-pages.md) for a list of its own, or a [nested resource](nested-resources.md) for full pages of the children.
+Keep infolists, scopes, navigation and global search on the related resource: `RelationManagerHooks` has none of them, nor redirects. Choose a [relation page](record-pages.md) for a list of its own, or a [nested resource](nested-resources.md) for full pages of the children. `RelationManagers::resource` lists a nested resource as a manager too, with the nested list's table, actions and policy: [List the records in a relation manager](nested-resources.md#list-the-records-in-a-relation-manager).
 
 ## See also
 

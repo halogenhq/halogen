@@ -75,6 +75,10 @@ func Panel() *halogen.Panel[models.User] {
 	// A meetup's pages: its details, its logistics, and its programme, whose
 	// slots are records of their own under the meetup.
 	meetups.RecordSubNavigation(panels.NewSubNavigation[models.Meetup]().View().Edit().Resource(agenda))
+	// The programme under the meetup's details on its View page, as the
+	// Agenda page lists it, with that page's columns, actions and policy.
+	// The edit form writes the slots itself, so the edit page leaves it out.
+	meetups.RelationManagers(halogen.NewResourceRelationManager(agenda).HiddenOn(schema.OperationEdit))
 
 	renderer := react.New()
 
