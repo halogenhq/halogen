@@ -49,6 +49,10 @@
     },
     "overrides": [
         {
+            "files": ["eslint.config.js"],
+            "rules": { "i18next/no-literal-string": "off" }
+        },
+        {
             // The primitives copy the class strings of the React renderer's, which are shadcn's registry files.
             "files": ["src/components/ui/**"],
             "rules": { "better-tailwindcss/no-restricted-classes": "off" }
