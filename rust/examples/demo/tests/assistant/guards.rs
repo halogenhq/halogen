@@ -11,7 +11,7 @@ use halogen::testing::prelude::*;
 use halogen::testing::{Reply, assert_security_event};
 use laravel::event;
 use laravel::foundation::Providers;
-use laravel::http::Method;
+use laravel::http::{Method, client};
 use laravel::model::create;
 use laravel::testing::prelude::*;
 use serde_json::json;
@@ -471,5 +471,48 @@ async fn the_assistant_is_off_until_a_provider_is_named(app: Application) -> lar
         .json(json!({ "text": "Is anyone there?" }))
         .await
         .assert_status(404);
+    Ok(())
+}
+
+fn with_a_busy_model() -> Application {
+    app::testing::configure()
+        .with_envs([
+            ("AI_PROVIDER", "ollama"),
+            ("OLLAMA_URL", "https://model.example/v1"),
+            ("OLLAMA_MODEL", "the-live-model"),
+        ])
+        .create()
+}
+
+// A model past its rate limit or its quota hands the turn to the script, which says so first, and the next turn asks the
+// model again.
+#[laravel::test(app = with_a_busy_model)]
+async fn a_busy_model_hands_its_turn_to_the_script(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let editor = staff(Role::Editor).await?;
+    let http = client::fake().with(
+        "model.example/*",
+        client::response()
+            .status(429)
+            .json(json!({ "error": { "message": "Rate limit reached for tokens per minute" } })),
+    );
+    let assistant = app.halogen().tenant(&forge).assistant(&editor);
+
+    let answer = assistant.send("What waits for a review?").await;
+    answer
+        .assert_status(MessageStatus::Completed)
+        .assert_text("Here are the posts in review.");
+    assert!(
+        answer
+            .text()
+            .starts_with("The live model is busy, so the demo's script answers this one."),
+        "{}",
+        answer.text()
+    );
+    let asked = http.sent().len();
+    assert!(asked > 0, "the turn asked the model first");
+
+    assistant.send("And the ready ones?").await;
+    assert!(http.sent().len() > asked, "the next turn asks the model again");
     Ok(())
 }
