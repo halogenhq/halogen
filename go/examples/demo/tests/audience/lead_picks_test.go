@@ -26,10 +26,6 @@ import (
 	"demo/tests"
 )
 
-// A MorphToSelect in a list's items, which The Forge places nowhere: an
-// issue leads with one post or meetup, and its stories are posts. A picks
-// panel of this test's own lists leads in a builder's blocks over an issue's
-// sections, and in the issues of a title as has-many items.
 type pickBlock struct {
 	LeadType *string `json:"lead_type"`
 	LeadID   *int64  `json:"lead_id"`
@@ -81,6 +77,10 @@ func leadTypes() []*form.MorphToSelectType {
 	}
 }
 
+// A MorphToSelect in a list's items, which The Forge places nowhere: an
+// issue leads with one post or meetup, and its stories are posts. A picks
+// panel of this test's own lists leads in a builder's blocks over an issue's
+// sections, and in the issues of a title as has-many items.
 func picks(t *testing.T) *laraveltest.Client {
 	allow := func() auth.Ability[models.User] { return func(context.Context, *models.User) error { return nil } }
 	deny := func() auth.Ability[models.User] {
