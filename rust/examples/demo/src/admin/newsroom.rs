@@ -1033,6 +1033,20 @@ pub enum Newsroom {
     CalendarThisWeek,
     #[key("calendar.moved")]
     CalendarMoved,
+    #[key("calendar.months")]
+    CalendarMonths,
+    #[key("calendar.events_in")]
+    CalendarEventsIn,
+    #[key("calendar.empty")]
+    CalendarEmpty,
+    #[key("calendar.empty_description")]
+    CalendarEmptyDescription,
+    #[key("calendar.stays")]
+    CalendarStays,
+    #[key("calendar.post")]
+    CalendarPost,
+    #[key("calendar.meetup")]
+    CalendarMeetup,
     #[key("topics.model")]
     TopicsModel,
     #[key("topics.plural")]
