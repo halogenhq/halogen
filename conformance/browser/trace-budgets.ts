@@ -6,14 +6,15 @@ export type Counts = { shown: number; usable: number; complete: number; requests
 
 type Budgets = Record<'cold' | 'repeat', Partial<Counts>>;
 
-// Post edit loads the record's entries and the textarea apart from its form.
+// Post edit loads the record's entries and the textarea apart from its form. The dashboard and the posts list load
+// Chart.js apart from their charts, whose legend and table don't wait for it.
 export const budgets = {
     Dashboard: {
-        cold: { shown: 3, usable: 3, complete: 8, requests: 82, kB: 890 },
+        cold: { shown: 3, usable: 3, complete: 8, requests: 83, kB: 835 },
         repeat: { shown: 1, usable: 1, complete: 2, requests: 15, kB: 20 },
     },
     'Posts list': {
-        cold: { shown: 3, usable: 3, complete: 7, requests: 66, kB: 900 },
+        cold: { shown: 3, usable: 3, complete: 7, requests: 67, kB: 845 },
         repeat: { shown: 1, usable: 1, complete: 2, requests: 12, kB: 24 },
     },
     'Post edit': {
