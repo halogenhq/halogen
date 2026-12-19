@@ -261,7 +261,7 @@ func (r *Resource[M, U]) AI[A AIAccess](access func(p *M) A) *Resource[M, U] {
 
 // The API opens nothing unless it is told to.
 func (r *resource) bootExposures(probe *bind.Probe) []error {
-	r.exposures = [bind.Interfaces]bind.Exposure{bind.InterfaceAI: {Reads: true}}
+	r.resolved.exposures = [bind.Interfaces]bind.Exposure{bind.InterfaceAI: {Reads: true}}
 	var problems []error
 	for i, access := range r.accesses {
 		if access == nil {
@@ -274,7 +274,7 @@ func (r *resource) bootExposures(probe *bind.Probe) []error {
 			continue
 		}
 		problems = append(problems, r.exposureProblems(at, &exposure)...)
-		r.exposures[at] = exposure
+		r.resolved.exposures[at] = exposure
 	}
 
 	return problems
@@ -286,7 +286,7 @@ func (r *resource) exposureProblems(at bind.Interface, exposure *bind.Exposure) 
 	placed := func(runs func(action *bind.Action) bool, places ...actionPlace) []*bind.Action {
 		var actions []*bind.Action
 		for _, place := range places {
-			actions = append(actions, bind.Actions(r.actions.bound[place])...)
+			actions = append(actions, bind.Actions(r.resolved.actions.bound[place])...)
 		}
 
 		return slices.DeleteFunc(actions, func(action *bind.Action) bool { return !runs(action) })
@@ -433,7 +433,7 @@ func (p *panel) aiProblems() []error {
 		problem(`its API accepts no credential: keep personal access tokens with AccessTokens(ai.NewAccessTokens("halogen_access_tokens")), or let clients ask for access with OAuth(ai.NewOAuthServer("halogen_oauth"))`)
 	}
 	for _, resource := range p.resources {
-		if resource.exposures[bind.InterfaceAPI].IsOpen() && slices.Contains(apiSegments, resource.labels.Slug) {
+		if resource.resolved.exposures[bind.InterfaceAPI].IsOpen() && slices.Contains(apiSegments, resource.labels.Slug) {
 			problem("the %s resource opens to the API, whose own /%s path would shadow it: give it another Slug", resource.labels.Slug, resource.labels.Slug)
 		}
 	}

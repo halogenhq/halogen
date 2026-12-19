@@ -53,7 +53,7 @@ func (r *resource) pageSummaries(ctx context.Context, query schema.TableQuery, l
 	}
 	names := slices.Sorted(maps.Keys(list.Summaries))
 
-	return summarize(ctx, matching.WhereIn(r.keyColumn, keys).Reorder().Select(names...), list.Summaries)
+	return summarize(ctx, matching.WhereIn(r.resolved.keyColumn, keys).Reorder().Select(names...), list.Summaries)
 }
 
 func (r *resource) allSummaries(ctx context.Context, query schema.TableQuery) (schema.ColumnSummaries, error) {
@@ -92,8 +92,8 @@ func (r *resource) summarizeGroups(ctx context.Context, list *bind.Table, query 
 		rows:      matching.Reorder().Select(names...),
 		blank:     matching.WhereNull(column).Reorder().Select(names...),
 		column:    column,
-		samples:   db.Table(bind.TableOf(r.model.Type())).Select(r.keyColumn+" as "+groupKey, column+" as "+groupValue),
-		keyColumn: r.keyColumn,
+		samples:   db.Table(bind.TableOf(r.model.Type())).Select(r.resolved.keyColumn+" as "+groupKey, column+" as "+groupValue),
+		keyColumn: r.resolved.keyColumn,
 		keys:      make([]any, len(groups)),
 	}
 	for i, group := range groups {

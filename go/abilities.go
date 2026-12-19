@@ -388,27 +388,27 @@ func (l *abilityList) relationManager(m *relationManager) {
 	if inner == nil {
 		return
 	}
-	if inner.export != nil {
+	if inner.resolved.export != nil {
 		l.add(users.NamedCheck(inner.abilityName("export"), inner.authorizeExport))
 	}
-	if inner.imports != nil {
+	if inner.resolved.imports != nil {
 		l.add(users.NamedCheck(inner.abilityName("import"), inner.authorizeImport))
 	}
 }
 
 func (r *resource) listComponents(list *abilityList) {
-	for _, items := range r.actions.bound {
+	for _, items := range r.resolved.actions.bound {
 		list.actions(items)
 	}
-	list.formActions(r.actions.form)
-	list.inputs(r.inputs)
-	list.adjustments(r.adjustments)
-	list.entries(r.entries.form)
-	if infolist := r.entries.infolist; infolist != nil {
+	list.formActions(r.resolved.actions.form)
+	list.inputs(r.resolved.inputs)
+	list.adjustments(r.resolved.adjustments)
+	list.entries(r.resolved.entries.form)
+	if infolist := r.resolved.entries.infolist; infolist != nil {
 		list.entries(infolist.Entries)
 		list.adjustments(infolist.Adjustments)
 	}
-	list.table(r.list)
+	list.table(r.resolved.list)
 	list.widgets(r.widgets.boundHeader)
 	list.widgets(r.widgets.boundFooter)
 }

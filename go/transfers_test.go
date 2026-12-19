@@ -133,10 +133,10 @@ func TestAnImportColumnReadsItsFieldsCatalogLabelInEachRequest(t *testing.T) {
 	}
 	for locale, want := range map[string]string{"en": "Full name", "vi": "Họ và tên"} {
 		ctx := i18n.WithLocale(context.Background(), locale)
-		if got := readers.engine.imports.Columns[0].Label.Message(ctx); got != want {
+		if got := readers.engine.resolved.imports.Columns[0].Label.Message(ctx); got != want {
 			t.Errorf("the name's column in %s is %q", locale, got)
 		}
-		if got := readers.engine.imports.Columns[1].Label.Message(ctx); got != "Email" {
+		if got := readers.engine.resolved.imports.Columns[1].Label.Message(ctx); got != "Email" {
 			t.Errorf("the email's column in %s is %q", locale, got)
 		}
 	}
@@ -192,7 +192,7 @@ func TestAnImportColumnOfARelatedValueNeedsAValueThatReadsItsCell(t *testing.T) 
 	if len(problems) > 0 {
 		t.Fatal(problems)
 	}
-	if got := talks.imports.Columns[1].Label.Message(context.Background()); got != "Subjects" {
+	if got := talks.resolved.imports.Columns[1].Label.Message(context.Background()); got != "Subjects" {
 		t.Errorf("the topics' column is %q, not its field's label", got)
 	}
 }

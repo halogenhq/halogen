@@ -164,7 +164,7 @@ func (r *resource) storeProblems() []error {
 	undoing := false
 	var atomic []string
 	for _, place := range []actionPlace{placeRecord, placeEditHeader, placeViewHeader, placeToolbar} {
-		for _, action := range bind.Actions(r.actions.bound[place]) {
+		for _, action := range bind.Actions(r.resolved.actions.bound[place]) {
 			switch action.Builtin {
 			case bind.BuiltinDelete:
 				deleting = true
@@ -207,7 +207,7 @@ func (r *resource) storeProblems() []error {
 			problems = append(problems, errors.New(problem))
 		}
 	}
-	if len(r.inputs) == 0 {
+	if len(r.resolved.inputs) == 0 {
 		for _, page := range []struct {
 			has          bool
 			name, optOut string
@@ -223,7 +223,7 @@ func (r *resource) storeProblems() []error {
 	if store.secret != nil {
 		problems = append(problems, store.secret)
 	}
-	for _, input := range r.inputs {
+	for _, input := range r.resolved.inputs {
 		if editsRelated(input) {
 			problems = append(problems, fmt.Errorf("its store writes the record alone, not the record of its form's %s relationship: edit that record in its own resource", input.Field.Column))
 		} else if input.Children != nil {
@@ -247,7 +247,7 @@ func (r *resource) storeProblems() []error {
 // The key column ends every sort.
 func (r *resource) bootStore(table bind.Table) []error {
 	store := r.stored()
-	store.table = store.newTable(r.keyColumn, table)
+	store.table = store.newTable(r.resolved.keyColumn, table)
 	store.table.title = r.titleFunc
 	problems := r.storeProblems()
 	if err := store.table.check(store.capabilities()); err != nil {
@@ -287,13 +287,13 @@ func (s *recordStore) lockRecord(ctx context.Context, r *resource, record any) (
 }
 
 func (*recordStore) routeKeyOf(r *resource, record any) (string, error) {
-	key, err := columnValue(record, r.keyColumn)
+	key, err := columnValue(record, r.resolved.keyColumn)
 
 	return fmt.Sprint(key), err
 }
 
 func (*recordStore) keyOf(r *resource, record any) (any, error) {
-	return columnValue(record, r.keyColumn)
+	return columnValue(record, r.resolved.keyColumn)
 }
 
 // A store's tabs count nothing.
@@ -470,7 +470,7 @@ func (r *resource) storedConflict(ctx context.Context, current any) error {
 	if err != nil {
 		return err
 	}
-	access, err := bind.ResolveAccess(ctx, r.inputs)
+	access, err := bind.ResolveAccess(ctx, r.resolved.inputs)
 	if err != nil {
 		return err
 	}

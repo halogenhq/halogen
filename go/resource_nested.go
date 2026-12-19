@@ -161,13 +161,13 @@ func (r *resource) nestUnder(ctx context.Context, base, key string) (*resource, 
 	labels := parent.Labels().In(ctx)
 	path := labels.Slug + "/" + url.PathEscape(key)
 	bound.labels.Slug = path + "/" + r.labels.Slug
-	bound.declared.Slug = bound.labels.Slug
-	bound.declared.Breadcrumbs = []schema.Breadcrumb{{Title: labels.NavigationLabel, URL: new(base + "/" + labels.Slug)}}
+	bound.resolved.declared.Slug = bound.labels.Slug
+	bound.resolved.declared.Breadcrumbs = []schema.Breadcrumb{{Title: labels.NavigationLabel, URL: new(base + "/" + labels.Slug)}}
 	if title != "" {
-		bound.declared.Breadcrumbs = append(bound.declared.Breadcrumbs, parent.recordCrumb(title, base+"/"+path))
+		bound.resolved.declared.Breadcrumbs = append(bound.resolved.declared.Breadcrumbs, parent.recordCrumb(title, base+"/"+path))
 	}
 	if c := clusterOf(parent); c != nil {
-		bound.declared.Breadcrumbs = append([]schema.Breadcrumb{c.crumb(ctx, base)}, bound.declared.Breadcrumbs...)
+		bound.resolved.declared.Breadcrumbs = append([]schema.Breadcrumb{c.crumb(ctx, base)}, bound.resolved.declared.Breadcrumbs...)
 	}
 
 	return &bound, nil

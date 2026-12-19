@@ -18,7 +18,7 @@ func (p *panel) isolationTargets(resource *resource) testhook.IsolationTargets {
 		for _, field := range fields {
 			targets.Options = append(targets.Options, "/"+slug+"/fields/"+field+"/options")
 		}
-		for _, input := range other.inputs {
+		for _, input := range other.resolved.inputs {
 			if input.Morph == nil {
 				continue
 			}
@@ -31,14 +31,14 @@ func (p *panel) isolationTargets(resource *resource) testhook.IsolationTargets {
 		for _, filter := range filters {
 			targets.Options = append(targets.Options, "/"+slug+"/filters/"+filter+"/options")
 		}
-		for _, list := range other.lensLists {
+		for _, list := range other.resolved.lensLists {
 			_, filters := list.relationshipsTo(model)
 			for _, filter := range filters {
 				targets.Options = append(targets.Options, "/"+list.listPath()+"/filters/"+filter+"/options")
 			}
 		}
 	}
-	for _, list := range resource.lensLists {
+	for _, list := range resource.resolved.lensLists {
 		targets.Lenses = append(targets.Lenses, list.lens.name)
 	}
 	targets.Upload = resource.firstUpload()
@@ -50,12 +50,12 @@ func (p *panel) isolationTargets(resource *resource) testhook.IsolationTargets {
 }
 
 func (r *resource) relationshipsTo(model reflect.Type) (fields, filters []string) {
-	for path, input := range optionFields(r.inputs) {
+	for path, input := range optionFields(r.resolved.inputs) {
 		if input.Related == model {
 			fields = append(fields, path)
 		}
 	}
-	for _, filter := range r.list.Filters {
+	for _, filter := range r.resolved.list.Filters {
 		if filter.Related == model {
 			filters = append(filters, filter.Name)
 		}
@@ -65,7 +65,7 @@ func (r *resource) relationshipsTo(model reflect.Type) (fields, filters []string
 }
 
 func (r *resource) firstUpload() string {
-	for _, input := range r.inputs {
+	for _, input := range r.resolved.inputs {
 		if input.Upload != nil {
 			return input.Field.Column
 		}

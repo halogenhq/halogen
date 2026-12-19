@@ -150,6 +150,7 @@ type resource struct {
 	newExtra        func() any
 	formLocked      func(ctx context.Context, record any) (string, error)
 	lifecycle       resourceLifecycle
+	actions         placedActions
 	managers        []registeredManager
 	combineManagers bool
 	lenses          []*lens
@@ -171,7 +172,12 @@ type resource struct {
 	// The resource that Clone copied, nil on one that is no copy.
 	source *resource
 
-	// What boot resolves, once.
+	resolved resolution
+}
+
+// What a resource's boot resolves of what its host declared, which only the
+// boot and the panel's checks after it write.
+type resolution struct {
 	booted       bool
 	bootErr      error
 	keyColumn    string
@@ -181,6 +187,7 @@ type resource struct {
 	inputs       []bind.Input
 	adjustments  []bind.Adjustment
 	disabledWhen *schema.Expr
+	stepHooks    []bind.StepHook
 	list         bind.Table
 	indexColumns []string
 	titleColumn  string
@@ -190,7 +197,7 @@ type resource struct {
 	parentKeys   func(key any) *db.Query
 	versionField *bind.Field
 	updatedAt    *bind.Field
-	actions      resourceActions
+	actions      boundActions
 	entries      resourceEntries
 	exposures    [bind.Interfaces]bind.Exposure
 	export       *bind.Exporter
@@ -219,7 +226,6 @@ type resourceLifecycle struct {
 	beforeDelete       func(ctx context.Context, record any) error
 	afterDelete        func(ctx context.Context, record any) error
 	reorderHooks       reorderHooks
-	stepHooks          []bind.StepHook
 }
 
 // Which of a resource's pages it has, how they are worded and laid out, and
@@ -275,7 +281,7 @@ func (r *Resource[M, U]) Slug(slug string) *Resource[M, U] {
 func (r *Resource[M, U]) Clone() *Resource[M, U] {
 	clone := *r.engine
 	clone.source = r.engine.registered()
-	clone.booted, clone.bootErr, clone.lensLists = false, nil, nil
+	clone.resolved = resolution{}
 	clone.managers = slices.Clip(clone.managers)
 	clone.rules = slices.Clip(clone.rules)
 
@@ -751,10 +757,10 @@ func (r *resource) recordTitle(ctx context.Context, record any) (string, error) 
 }
 
 func (r *resource) columnTitle(record any) (string, error) {
-	if r.titleColumn == "" {
+	if r.resolved.titleColumn == "" {
 		return "", nil
 	}
-	value, err := wire.NewWriter().Attribute(record, r.titleColumn)
+	value, err := wire.NewWriter().Attribute(record, r.resolved.titleColumn)
 	if err != nil {
 		return "", err
 	}
@@ -779,7 +785,7 @@ func (r *resource) filledWith(ctx context.Context, fill map[string]any) (map[str
 		return nil, err
 	}
 	values := map[string]jsontext.Value{}
-	for _, input := range r.inputs {
+	for _, input := range r.resolved.inputs {
 		column := input.Field.Column
 		value, ok := fill[column]
 		if !ok || input.Field.Extra || !input.Writes(schema.OperationCreate) || input.FillOnCreate != nil || access.IsLocked(column) || editsRelated(input) {
@@ -984,19 +990,19 @@ func tableOver[M any, T TableSchema](build func(p *M) T) func(probe *bind.Probe,
 }
 
 func (r *resource) boot() error {
-	if r.booted {
-		return r.bootErr
+	if r.resolved.booted {
+		return r.resolved.bootErr
 	}
 	declared := *r
-	r.booted = true
+	r.resolved.booted = true
 	problems := r.bootProblems()
 	// The problems may hold nil, of the checks that found none.
 	if errors.Join(problems...) == nil {
 		problems = r.bootLenses(declared)
 	}
-	r.bootErr = errors.Join(problems...)
+	r.resolved.bootErr = errors.Join(problems...)
 
-	return r.bootErr
+	return r.resolved.bootErr
 }
 
 func (r *resource) bootProblems() []error {
@@ -1006,9 +1012,9 @@ func (r *resource) bootProblems() []error {
 		if err != nil {
 			return []error{err}
 		}
-		r.keyColumn, r.routeKey = key, key
+		r.resolved.keyColumn, r.resolved.routeKey = key, key
 		if named, ok := r.model.New().(routeKeyNamer); ok {
-			r.routeKey = named.RouteKeyName()
+			r.resolved.routeKey = named.RouteKeyName()
 		}
 	}
 	var err error
@@ -1020,14 +1026,14 @@ func (r *resource) bootProblems() []error {
 		if err != nil {
 			return append(problems, fmt.Errorf("its store's key: %w", err))
 		}
-		r.keyColumn, r.routeKey = key.Column, key.Column
+		r.resolved.keyColumn, r.resolved.routeKey = key.Column, key.Column
 	}
 	if r.title != nil {
 		field, err := r.title(probe)
 		if err != nil {
 			problems = append(problems, fmt.Errorf("its record title attribute: %w", err))
 		} else {
-			r.titleColumn = field.Column
+			r.resolved.titleColumn = field.Column
 		}
 	}
 	var form bind.Form
@@ -1041,7 +1047,7 @@ func (r *resource) bootProblems() []error {
 	tableBound := false
 	if r.table == nil {
 		problems = append(problems, fmt.Errorf("it has no table: give it one with Table"))
-	} else if table, err = r.table(probe, r.titleColumn); err != nil {
+	} else if table, err = r.table(probe, r.resolved.titleColumn); err != nil {
 		problems = append(problems, fmt.Errorf("its table: %w", err))
 	} else {
 		tableBound = true
@@ -1054,7 +1060,7 @@ func (r *resource) bootProblems() []error {
 			problems = append(problems, errors.New("its table's ModelLabel and PluralModelLabel name a relation manager's records: name the resource's with its own ModelLabel and PluralModelLabel"))
 		}
 	}
-	r.columnRules = map[string][]rulesFunc{}
+	r.resolved.columnRules = map[string][]rulesFunc{}
 	for _, extra := range r.rules {
 		field, err := extra.field(probe)
 		if err != nil {
@@ -1065,7 +1071,7 @@ func (r *resource) bootProblems() []error {
 			problems = append(problems, fmt.Errorf("its RulesFunc checks the %s column, which no field of its form writes: add a field of the column to the form, or remove the rules", field.Column))
 			continue
 		}
-		r.columnRules[field.Column] = append(r.columnRules[field.Column], extra.rules)
+		r.resolved.columnRules[field.Column] = append(r.resolved.columnRules[field.Column], extra.rules)
 	}
 	if !names.IsKebab(r.labels.Slug) {
 		problems = append(problems, fmt.Errorf("its slug %q isn't in kebab case: set one with Slug, such as %q", r.labels.Slug, names.Kebab(r.labels.Slug)))
@@ -1089,12 +1095,12 @@ func (r *resource) bootProblems() []error {
 		if err != nil {
 			problems = append(problems, fmt.Errorf("its version's column: %w", err))
 		} else {
-			r.versionField = &field
+			r.resolved.versionField = &field
 		}
 	}
 	for _, field := range db.Fields(modelType) {
 		if field.Column == "updated_at" {
-			r.updatedAt = &bind.Field{Column: field.Column, Index: field.Index}
+			r.resolved.updatedAt = &bind.Field{Column: field.Column, Index: field.Index}
 		}
 	}
 	problems = append(problems, narrowingProblems(form.Inputs, r.users.Type())...)
@@ -1113,7 +1119,7 @@ func (r *resource) bootProblems() []error {
 			problems = append(problems, fmt.Errorf("its table shows the %s column of the join row %s, which only a relation manager's table reads, for the join row that links each record to its owner: show it there", column.Field.Column, column.Row.Name()))
 		}
 	}
-	r.inputs, r.list = form.Inputs, table
+	r.resolved.inputs, r.resolved.list = form.Inputs, table
 	problems = append(problems, r.relatedProblems()...)
 	problems = append(problems, r.bootOwnership(probe)...)
 	problems = append(problems, r.editableProblems()...)
@@ -1123,7 +1129,7 @@ func (r *resource) bootProblems() []error {
 	if tableBound && table.Reorder == nil && (r.lifecycle.reorderHooks.before != nil || r.lifecycle.reorderHooks.after != nil) {
 		problems = append(problems, fmt.Errorf("it has a reorder hook, but its table isn't reorderable: make it Reorderable, or drop BeforeReorder and AfterReorder"))
 	}
-	r.adjustments, r.disabledWhen, r.lifecycle.stepHooks = form.Adjustments, form.DisabledWhen, form.StepHooks
+	r.resolved.adjustments, r.resolved.disabledWhen, r.resolved.stepHooks = form.Adjustments, form.DisabledWhen, form.StepHooks
 	// The default sort's columns are the table's to sort by, as its sortable
 	// columns are.
 	defaultSort := table.Schema.DefaultSortThen
@@ -1131,36 +1137,36 @@ func (r *resource) bootProblems() []error {
 		defaultSort = append([]schema.DefaultSort{*table.Schema.DefaultSort}, defaultSort...)
 	}
 	for _, level := range defaultSort {
-		if !slices.Contains(r.list.Sortable, level.Column) {
-			r.list.Sortable = append(r.list.Sortable, level.Column)
+		if !slices.Contains(r.resolved.list.Sortable, level.Column) {
+			r.resolved.list.Sortable = append(r.resolved.list.Sortable, level.Column)
 		}
 	}
-	r.declared = schema.Resource{
+	r.resolved.declared = schema.Resource{
 		Slug:               r.labels.Slug,
 		ModelLabel:         r.labels.ModelLabel,
 		PluralModelLabel:   r.labels.PluralModelLabel,
 		NavigationLabel:    r.labels.NavigationLabel,
-		RecordRouteKeyName: r.routeKey,
+		RecordRouteKeyName: r.resolved.routeKey,
 		Form:               form.Schema,
 		Table:              table.Schema,
 		MaxContentWidth:    r.pages.maxContentWidth,
 	}
 	if r.lens != nil {
-		r.declared.Lens = r.lens.name
+		r.resolved.declared.Lens = r.lens.name
 	}
 	if !r.pages.withoutStickyFormActions {
-		r.declared.FormActionsAreSticky = new(true)
+		r.resolved.declared.FormActionsAreSticky = new(true)
 	}
 	if r.pages.autosave != nil {
 		if *r.pages.autosave < 0 {
 			problems = append(problems, fmt.Errorf("its autosave delay %s is negative: give the edit page a pause to wait for, such as 5 * time.Second", *r.pages.autosave))
 		}
-		r.declared.Autosave = new(r.pages.autosave.Milliseconds())
+		r.resolved.declared.Autosave = new(r.pages.autosave.Milliseconds())
 	}
-	if r.titleColumn != "" {
-		r.declared.RecordTitleAttribute = new(r.titleColumn)
+	if r.resolved.titleColumn != "" {
+		r.resolved.declared.RecordTitleAttribute = new(r.resolved.titleColumn)
 	}
-	r.indexColumns = indexColumns(r.routeKey, r.titleColumn, table.Schema)
+	r.resolved.indexColumns = indexColumns(r.resolved.routeKey, r.resolved.titleColumn, table.Schema)
 	problems = append(problems, r.bootSearch(probe)...)
 	problems = append(problems, r.bootTransfers(probe, form)...)
 	problems = append(problems, r.bootActions(probe, form)...)
@@ -1175,7 +1181,7 @@ func (r *resource) bootProblems() []error {
 	if len(problems) > 0 {
 		return problems
 	}
-	if r.revision, err = r.declaration().revision(); err != nil {
+	if r.resolved.revision, err = r.declaration().revision(); err != nil {
 		return []error{fmt.Errorf("its schema doesn't encode as JSON: %w", err)}
 	}
 
@@ -1290,7 +1296,7 @@ func (r *resource) Labels() Labels {
 }
 
 func (r *resource) routeKeyName() string {
-	return r.routeKey
+	return r.resolved.routeKey
 }
 
 // A resource that a function builds afresh boots here, so that its URLs are those of the one that the panel lists.
@@ -1303,11 +1309,11 @@ func (r *resource) bootedKey(record any) (string, error) {
 }
 
 func (r *resource) namingColumns() []string {
-	if r.titleColumn == "" {
-		return []string{r.routeKey}
+	if r.resolved.titleColumn == "" {
+		return []string{r.resolved.routeKey}
 	}
 
-	return []string{r.routeKey, r.titleColumn}
+	return []string{r.resolved.routeKey, r.resolved.titleColumn}
 }
 
 func (r *resource) routeKeyOf(record any) (string, error) {
@@ -1315,7 +1321,7 @@ func (r *resource) routeKeyOf(record any) (string, error) {
 }
 
 func (tableRecords) routeKeyOf(r *resource, record any) (string, error) {
-	key, err := model.RouteKey(record, r.routeKey)
+	key, err := model.RouteKey(record, r.resolved.routeKey)
 	if err != nil {
 		return "", err
 	}
@@ -1328,7 +1334,7 @@ func (r *resource) recordKeyOf(record any) (any, error) {
 }
 
 func (tableRecords) keyOf(r *resource, record any) (any, error) {
-	return model.RouteKey(record, r.keyColumn)
+	return model.RouteKey(record, r.resolved.keyColumn)
 }
 
 func (r *resource) isSimple() bool {
@@ -1340,7 +1346,7 @@ func (r *resource) lockedForm(ctx context.Context, record any) (*schema.Form, er
 	if err != nil || lock == nil {
 		return nil, err
 	}
-	form, err := lock.form(r.declared.Form)
+	form, err := lock.form(r.resolved.declared.Form)
 	if err != nil {
 		return nil, err
 	}
@@ -1370,11 +1376,11 @@ func (r *resource) formLock(ctx context.Context, record any) (*formLock, error) 
 		return nil, err
 	}
 
-	return &formLock{Reason: reason, Form: cmp.Or(form, &answer.Form).locked(r.inputs)}, nil
+	return &formLock{Reason: reason, Form: cmp.Or(form, &answer.Form).locked(r.resolved.inputs)}, nil
 }
 
 func (r *resource) isDisabledFor(ctx context.Context, stored schema.ResourceRecord) (bool, error) {
-	if r.disabledWhen == nil {
+	if r.resolved.disabledWhen == nil {
 		return false, nil
 	}
 	values := make(map[string]any, len(stored))
@@ -1386,7 +1392,7 @@ func (r *resource) isDisabledFor(ctx context.Context, stored schema.ResourceReco
 		values[column] = decoded
 	}
 
-	return r.disabledWhen.Evaluate(bind.InLocale(r.inputs, values, bind.FirstContentLocale(ctx))), nil
+	return r.resolved.disabledWhen.Evaluate(bind.InLocale(r.resolved.inputs, values, bind.FirstContentLocale(ctx))), nil
 }
 
 // The tenant's records first, then the resource's scope.
@@ -1397,7 +1403,7 @@ func (r *resource) scoped(ctx context.Context) rows.Rows {
 func (r *resource) includingTrash(ctx context.Context) rows.Rows {
 	builder := r.scope(ctx)
 	if r.relation != nil {
-		builder = builder.WhereIn(r.keyColumn, r.relation.related().Select(r.keyColumn))
+		builder = builder.WhereIn(r.resolved.keyColumn, r.relation.related().Select(r.resolved.keyColumn))
 	}
 
 	return builder
@@ -1410,7 +1416,7 @@ func (r *resource) includingTrash(ctx context.Context) rows.Rows {
 // alone, so it fails outside a tenant, as in a command that no request
 // started: enter one with the panel's InTenant.
 func (r *Resource[M, U]) ScopedQuery(ctx context.Context) (*model.Builder[M], error) {
-	if _, ok := tenantOf(ctx); !ok && r.engine.ownedBy != nil {
+	if _, ok := tenantOf(ctx); !ok && r.engine.resolved.ownedBy != nil {
 		return nil, fmt.Errorf("halogen: the %s resource's records belong to tenants, and the context is under none: query them under a tenant's request, or enter one with the panel's InTenant", r.engine.labels.Slug)
 	}
 
@@ -1427,7 +1433,7 @@ func (r *resource) narrow(ctx context.Context, builder rows.Rows) rows.Rows {
 	switch {
 	case ok:
 		builder = r.tenantScope(builder, tenant.Key)
-	case r.ownedBy != nil:
+	case r.resolved.ownedBy != nil:
 		// Tenants own the records, and ctx is under none of them.
 		builder = builder.WhereRaw("1 = 0")
 	}
@@ -1459,17 +1465,17 @@ func (r *resource) index(req *web.Request, scoped rows.Rows, query schema.TableQ
 	list := seen.list
 	query = seen.sorted(query)
 	filtered := r.aggregateQueries(req, list.Aggregates)
-	listing, err := bind.List(req, scoped, list, rowQuery(req, list, query), r.keyColumn, filtered)
+	listing, err := bind.List(req, scoped, list, rowQuery(req, list, query), r.resolved.keyColumn, filtered)
 	if err != nil {
 		return recordList{}, err
 	}
-	columns := slices.DeleteFunc(slices.Clone(r.indexColumns), func(column string) bool { return slices.Contains(seen.hidden, column) })
+	columns := slices.DeleteFunc(slices.Clone(r.resolved.indexColumns), func(column string) bool { return slices.Contains(seen.hidden, column) })
 	indicators, err := r.filterIndicators(req, list, query)
 	if err != nil {
 		return recordList{}, err
 	}
 	param := "page"
-	if r.list.Cursor {
+	if r.resolved.list.Cursor {
 		param = "cursor"
 	}
 	page := listPage(req, int(*query.PerPage), param)
@@ -1485,13 +1491,13 @@ func (r *resource) index(req *web.Request, scoped rows.Rows, query schema.TableQ
 		}
 		simple := pagination.NewSimple(found, page)
 		paginator, items = simple.Map(bind.BlankRow), simple.Items()
-	case r.list.Cursor:
+	case r.resolved.list.Cursor:
 		cursor, err := r.cursorPage(req, listing, page, query)
 		if err != nil {
 			return recordList{}, err
 		}
 		paginator, items, scroll = cursor.WithQueryString().Map(bind.BlankRow), cursor.Items(), cursor.ScrollMetadata()
-	case r.list.Simple:
+	case r.resolved.list.Simple:
 		found, err := listing.Get(req, page.Offset(), page.Size+1)
 		if err != nil {
 			return recordList{}, err
@@ -1529,7 +1535,7 @@ func (r *resource) paginate(ctx context.Context, listing bind.Listing, page pagi
 	var items []any
 	number, total, err := bind.NumberedPage{
 		Number: page.Number, Size: page.Size, Total: counted,
-		CountLimit: r.list.CountLimit, Reverses: listing.Reverses(), Count: listing.Count,
+		CountLimit: r.resolved.list.CountLimit, Reverses: listing.Reverses(), Count: listing.Count,
 		Read: func(ctx context.Context, window bind.Window) (int, error) {
 			var err error
 			items, err = listing.Window(ctx, window)
@@ -1570,15 +1576,15 @@ func (r *resource) tabCounts(ctx context.Context) (map[string]int64, error) {
 func (tableRecords) countTabs(ctx context.Context, r *resource) (map[string]int64, error) {
 	var names []string
 	var kept []*db.Query
-	key := bind.TableOf(r.model.Type()) + "." + r.keyColumn
-	for _, tab := range r.list.Tabs {
+	key := bind.TableOf(r.model.Type()) + "." + r.resolved.keyColumn
+	for _, tab := range r.resolved.list.Tabs {
 		if !tab.BadgeCount {
 			continue
 		}
 		names = append(names, tab.Name)
 		kept = append(kept, bind.Constrain(ctx, r.listScope(ctx, schema.TableQuery{}), tab.Constraints).Reorder().Select(key))
 	}
-	counts, err := bind.Counts(ctx, kept, r.list.CountLimit)
+	counts, err := bind.Counts(ctx, kept, r.resolved.list.CountLimit)
 	if err != nil {
 		return nil, err
 	}
@@ -1619,7 +1625,7 @@ func (r *resource) find(ctx context.Context, key string) (any, error) {
 }
 
 func (tableRecords) findRecord(ctx context.Context, r *resource, key string) (any, error) {
-	record, err := r.includingTrash(ctx).FromRouteBy(ctx, key, r.routeKey)
+	record, err := r.includingTrash(ctx).FromRouteBy(ctx, key, r.resolved.routeKey)
 	if err != nil {
 		return nil, err
 	}
@@ -1633,11 +1639,11 @@ func (r *resource) loadRelated(ctx context.Context, record any) error {
 		return err
 	}
 
-	return loadChildren(ctx, r.inputs, record, false)
+	return loadChildren(ctx, r.resolved.inputs, record, false)
 }
 
 func (r *resource) loadRelatedValues(ctx context.Context, records []any) error {
-	for _, input := range r.inputs {
+	for _, input := range r.resolved.inputs {
 		if input.Link != nil || input.RelatedValue != nil {
 			if err := relatedValueOf(input).load(ctx, r, records); err != nil {
 				return err
@@ -1674,7 +1680,7 @@ func (r *resource) attributes(ctx context.Context, record any) (schema.ResourceR
 	}
 	if r.lifecycle.mutateBeforeFill != nil {
 		filled := r.model.Copy(record)
-		values := &bind.FormValues{Written: recordInputs(r.inputs)}
+		values := &bind.FormValues{Written: recordInputs(r.resolved.inputs)}
 		hooked := ctx
 		if r.newExtra != nil {
 			values.Extra = r.newExtra()
@@ -1713,7 +1719,7 @@ func (r *resource) attributes(ctx context.Context, record any) (schema.ResourceR
 // A page can't send back more items than a save processes.
 func (r *resource) itemsForProcessing(attributes schema.ResourceRecord) error {
 	lists := map[string]any{}
-	for _, input := range r.inputs {
+	for _, input := range r.resolved.inputs {
 		value := attributes[input.Field.Column]
 		if input.Items == nil || len(value) == 0 {
 			continue
@@ -1725,7 +1731,7 @@ func (r *resource) itemsForProcessing(attributes schema.ResourceRecord) error {
 		lists[input.Field.Column] = list
 	}
 
-	return validate.ItemsForProcessing(r.inputs, lists)
+	return validate.ItemsForProcessing(r.resolved.inputs, lists)
 }
 
 func (r *resource) addTitle(ctx context.Context, attributes schema.ResourceRecord, record any) error {
@@ -1743,7 +1749,7 @@ func (r *resource) editAttributes(record any) (schema.ResourceRecord, error) {
 	if err != nil {
 		return nil, err
 	}
-	columns, inputs := r.namingColumns(), recordInputs(r.inputs)
+	columns, inputs := r.namingColumns(), recordInputs(r.resolved.inputs)
 	for _, input := range inputs {
 		columns = append(columns, input.Field.Column)
 	}

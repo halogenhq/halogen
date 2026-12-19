@@ -162,7 +162,7 @@ func (r *resource) bootTransfers(probe *bind.Probe, form bind.Form) []error {
 		if err != nil {
 			problems = append(problems, fmt.Errorf("its export: %w", err))
 		}
-		r.export = &exporter
+		r.resolved.export = &exporter
 	}
 	if r.importer == nil {
 		return problems
@@ -198,7 +198,7 @@ func (r *resource) bootTransfers(probe *bind.Probe, form bind.Form) []error {
 	for _, column := range slices.Sorted(maps.Keys(importer.FillOptions)) {
 		problems = append(problems, fillProblem(form, column))
 	}
-	r.imports = &importer
+	r.resolved.imports = &importer
 
 	return problems
 }
@@ -234,7 +234,7 @@ func (r *resource) defaultTransfers(place actionPlace) []bind.ActionItem {
 		return nil
 	}
 	var items []bind.ActionItem
-	toolbar := bind.Actions(r.actions.bound[placeToolbar])
+	toolbar := bind.Actions(r.resolved.actions.bound[placeToolbar])
 	for _, builtin := range []bind.Builtin{bind.BuiltinImport, bind.BuiltinExport} {
 		if builtin == bind.BuiltinImport && r.importer == nil || builtin == bind.BuiltinExport && r.exporter == nil ||
 			slices.ContainsFunc(toolbar, func(action *bind.Action) bool { return action.Builtin == builtin }) {
@@ -268,7 +268,7 @@ func (r *resource) authorizeImport(ctx context.Context) error {
 		switch {
 		case r.policy.imports != nil:
 			return r.policy.imports(ctx, user, nil)
-		case r.imports != nil && r.imports.UpdateOnly:
+		case r.resolved.imports != nil && r.resolved.imports.UpdateOnly:
 			return r.authorizeViewAny(ctx)
 		}
 		return r.authorizeCreate(ctx)
@@ -308,10 +308,10 @@ func (p *panel) importRoute(route *routing.Route, resource *resource) {
 
 func (r *resource) notifiedTransfers() []string {
 	var transfers []string
-	if r.export != nil && r.export.CanQueue() {
+	if r.resolved.export != nil && r.resolved.export.CanQueue() {
 		transfers = append(transfers, "its export is queued, or writes a file that doesn't stream, whose link a database notification sends")
 	}
-	if r.imports != nil {
+	if r.resolved.imports != nil {
 		transfers = append(transfers, "its import tells its user how it went in a database notification")
 	}
 	for _, name := range r.queuedActions() {
@@ -327,11 +327,11 @@ func (r *resource) hasTransfers() bool {
 }
 
 func (r *resource) importBytes() int64 {
-	if r.imports == nil {
+	if r.resolved.imports == nil {
 		return 0
 	}
 
-	return r.imports.MaxBytes
+	return r.resolved.imports.MaxBytes
 }
 
 func (p *panel) registerTransfers(app *laravel.Registrar) {

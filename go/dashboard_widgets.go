@@ -144,7 +144,7 @@ func (pg *resourcePages) widgets(r *web.Request, page widgets.Page, query *schem
 // A nested resource's page counts the records under its parent record alone.
 func (pg *resourcePages) scopeWidgetQuery(ctx context.Context, query rows.Rows) rows.Rows {
 	if r := pg.resource; r.relation != nil && r.modelType() == query.Model() {
-		return r.narrowQuery(ctx, query).WhereIn(r.keyColumn, r.relation.related().Select(r.keyColumn))
+		return r.narrowQuery(ctx, query).WhereIn(r.resolved.keyColumn, r.relation.related().Select(r.resolved.keyColumn))
 	}
 
 	return pg.panel.scopeWidgetQuery(ctx, query)

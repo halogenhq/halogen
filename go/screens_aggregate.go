@@ -283,7 +283,7 @@ func (e exposed) viewableTitles(r *web.Request, keys []string) ([]*string, error
 	res := e.resource
 	var keyType reflect.Type
 	for _, field := range db.Fields(res.modelType()) {
-		if field.Column == res.keyColumn {
+		if field.Column == res.resolved.keyColumn {
 			keyType = res.modelType().FieldByIndex(field.Index).Type
 		}
 	}
@@ -296,7 +296,7 @@ func (e exposed) viewableTitles(r *web.Request, keys []string) ([]*string, error
 	if len(typed) == 0 {
 		return titles, nil
 	}
-	records, err := res.scoped(r).WhereIn(res.keyColumn, typed).Get(r)
+	records, err := res.scoped(r).WhereIn(res.resolved.keyColumn, typed).Get(r)
 	if err != nil {
 		return nil, err
 	}
@@ -309,7 +309,7 @@ func (e exposed) viewableTitles(r *web.Request, keys []string) ([]*string, error
 		if !allowed {
 			continue
 		}
-		key, err := columnValue(record, res.keyColumn)
+		key, err := columnValue(record, res.resolved.keyColumn)
 		if err != nil {
 			return nil, err
 		}
