@@ -67,11 +67,7 @@ func (x *run) callOwn(call assistant.ToolCall) (assistant.ContentPart, bool) {
 	case suggestEdits:
 		suggestions, err := x.suggest(call.Arguments)
 		if err != nil {
-			refusal, ok := toolErrorOf(x.r, err)
-			if !ok {
-				refusal = newToolError("invalid_arguments", "%s", err.Error())
-			}
-			return x.refused(call, refusal), true
+			return x.refused(call, x.refusal(err)), true
 		}
 		value, err := json.Marshal(suggestions)
 		if err != nil {

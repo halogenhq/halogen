@@ -998,11 +998,7 @@ func frozenArguments(arguments jsontext.Value, asked proposal) jsontext.Value {
 // replied tells the stream and the model a tool's answer or its error.
 func (x *run) replied(call assistant.ToolCall, reply toolReply, err error) assistant.ContentPart {
 	if err != nil {
-		refusal, ok := toolErrorOf(x.r, err)
-		if !ok {
-			refusal = newToolError("failed", "The tool failed.")
-		}
-		return x.refused(call, refusal)
+		return x.refused(call, x.refusal(err))
 	}
 	summary := schema.ToolSummary{Summary: x.panel.callSummary(x.r, call.Name, call.Arguments, reply.value), Notification: reply.notification}
 	records, err := x.panel.calledRecords(x.r, reply.value)
@@ -1014,6 +1010,17 @@ func (x *run) replied(call assistant.ToolCall, reply toolReply, err error) assis
 	x.emit(runEvent{Event: "output", ToolCallID: call.ID, Output: output})
 
 	return assistant.ToolResult{ID: call.ID, Name: call.Name, Output: string(reply.value)}
+}
+
+// refusal is what the user and the model read of a call's error: a refusal's own words, or else that the tool failed,
+// which the log reports, since a host's function or the database may word an error with what nobody should read.
+func (x *run) refusal(err error) *toolError {
+	if refusal, ok := toolErrorOf(x.r, err); ok {
+		return refusal
+	}
+	x.r.Report(err)
+
+	return newToolError("failed", "The tool failed.")
 }
 
 // refused tells the stream and the model a call's error. A policy's refusal is a security event, with the assistant's
