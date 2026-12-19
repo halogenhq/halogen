@@ -24,6 +24,7 @@ pub(super) fn nesting(args: &Args, context: &Context) -> Nesting {
         model,
         user,
         labels,
+        navigation_icon,
         ..
     } = *context;
     let (Some(parent), Some(relation)) = (&args.parent, &args.parent_relationship) else {
@@ -174,6 +175,14 @@ pub(super) fn nesting(args: &Args, context: &Context) -> Nesting {
             impl ::halogen::NestedResource for #resource {
                 type Parent = #parent;
                 const RELATION: &'static str = #manager;
+
+                fn tab_label() -> ::halogen::i18n::Label {
+                    (#labels).navigation_label
+                }
+
+                fn tab_icon() -> ::core::option::Option<::halogen::Icon> {
+                    #navigation_icon
+                }
             }
 
             /// A nested resource reaches the records of its `query` that belong to the parent record

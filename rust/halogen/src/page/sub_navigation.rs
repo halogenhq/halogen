@@ -226,6 +226,13 @@ pub trait NestedResource: ModelResource {
     /// ([`RelationManagers::resource`](crate::relation_manager::RelationManagers::resource)): its slug in snake
     /// case, as `agenda_items`.
     const RELATION: &'static str;
+
+    /// The text of that manager's tab: the resource's navigation label, which its item in the parent record's
+    /// sub-navigation shows.
+    fn tab_label() -> crate::i18n::Label;
+
+    /// The icon of that manager's tab: the resource's navigation icon.
+    fn tab_icon() -> Option<crate::schema::Icon>;
 }
 
 /// What keeps the nested resource `resource` at `slug` from booting: a slug that one of its parent

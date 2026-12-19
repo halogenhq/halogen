@@ -4,7 +4,8 @@
 //! show and do the same.
 
 use std::any::TypeId;
-use std::sync::{Arc, OnceLock};
+use std::marker::PhantomData;
+use std::sync::Arc;
 
 use laravel::model::Model;
 use serde::Serialize;
@@ -23,27 +24,20 @@ use crate::resource::{
 use crate::schema::{ActionItem, Icon, SelectOption};
 use crate::{Badge, PanelUser};
 
-/// The manager over the nested resource `N`, which the panel registers under its parent.
-pub(super) struct NestedManager<N> {
-    // Built on first use, since building `N` builds its parent's resource, whose managers build this one.
-    resource: OnceLock<N>,
-}
+/// The manager over the nested resource `N`, which the panel registers under its parent. It holds no `N`: building
+/// one builds its parent's resource, whose managers hold this one, and a request that built one would hold all of it
+/// on its stack.
+pub(super) struct NestedManager<N>(PhantomData<fn() -> N>);
 
-impl<N: NestedResource + Default> NestedManager<N> {
+impl<N> NestedManager<N> {
     pub(super) fn new() -> Self {
-        Self {
-            resource: OnceLock::new(),
-        }
-    }
-
-    fn resource(&self) -> &N {
-        self.resource.get_or_init(N::default)
+        Self(PhantomData)
     }
 }
 
 impl<N, U> ManagesRelation<U> for NestedManager<N>
 where
-    N: NestedResource<User = U> + Resource<U> + Default,
+    N: NestedResource<User = U> + Resource<U>,
     <N::Parent as ModelResource>::Model: Model + Serialize + Clone,
     U: PanelUser,
 {
@@ -64,11 +58,11 @@ where
     }
 
     fn title(&self) -> String {
-        self.resource().navigation().navigation_label()
+        N::tab_label().text()
     }
 
     fn icon(&self) -> Option<Icon> {
-        self.resource().navigation().navigation_icon()
+        N::tab_icon()
     }
 
     fn has_badge(&self) -> bool {

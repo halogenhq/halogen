@@ -409,7 +409,7 @@ impl<R: ModelResource> RelationManagers<R> {
     /// As [`add`](Self::add) does.
     pub fn resource<N>(self) -> Self
     where
-        N: NestedResource<Parent = R, User = R::User> + Resource<R::User> + Default,
+        N: NestedResource<Parent = R, User = R::User> + Resource<R::User>,
         R::Model: laravel::model::Model + Serialize + Clone,
         R::User: PanelUser,
     {
@@ -424,7 +424,7 @@ impl<R: ModelResource> RelationManagers<R> {
     /// As [`add`](Self::add) does.
     pub fn resource_with<N>(self, configure: impl FnOnce(RelationManager<R::User>) -> RelationManager<R::User>) -> Self
     where
-        N: NestedResource<Parent = R, User = R::User> + Resource<R::User> + Default,
+        N: NestedResource<Parent = R, User = R::User> + Resource<R::User>,
         R::Model: laravel::model::Model + Serialize + Clone,
         R::User: PanelUser,
     {
