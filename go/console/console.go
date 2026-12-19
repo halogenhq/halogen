@@ -48,7 +48,7 @@ import (
 	"go.laravel.com/auth"
 
 	"halogenhq.dev/halogen"
-	"halogenhq.dev/halogen/doctor"
+	"halogenhq.dev/halogen/internal/doctor"
 	"halogenhq.dev/halogen/internal/registry"
 	"halogenhq.dev/halogen/internal/ssr"
 )

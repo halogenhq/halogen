@@ -29,11 +29,17 @@ The assistant and MCP clients read the orders, delete them, and run `MarkAsShipp
 | `none()` | Opens nothing |
 | `create()`, `update()`, `delete()` | Opens each write on its own |
 | `action::<A>()` | Opens an action that the resource runs on a record or on none |
+| `action_with::<A>(..)` | Opens an action with a tool of its own: its description and its input |
 | `bulk_action::<A>()` | Opens a bulk action of the resource's toolbar |
+| `relation_manager::<M>()` | Opens what the relation manager `M` links to a record and unlinks from it |
 | `description(..)` | Tells the model what the records are and when to use them |
 | `without_fields([..])` | Keeps columns from every AI, an admin's included |
 
-The panel fails to boot when `fn ai` opens what the resource doesn't run. An action must be in `record_actions`, a page's header actions or `toolbar_actions`, and a bulk action in `toolbar_actions`. A delete needs `DeleteAction` among the record actions or a record page's header actions, or the boot names the resource:
+`action_with::<A>(|tool| ..)` gives an action of the resource's records a tool of its own. `description(..)` tells the model what the action does and when to run it. `input::<T>()` takes `T`, an `Input` that converts into the action's, in place of the modal's input, so the model fills a simpler shape than the panel's modal. The modal's rules check the input that `T` converts into, and the action's `authorize` and `handle` stay its own. `describe-resources` gives the action's description, and `T`'s JSON Schema as its input. The Forge's `Publish` tells the model that it publishes now, or at the time that the editor gives.
+
+`relation_manager::<M>()` opens a manager that the resource lists in `relation_managers` or `record_sub_navigation`. `run-action` then takes the relation's name in `relationship`, the key of the record whose relation changes in `record`, and the related records in `keys`, with `attach`, `associate`, `detach` or `dissociate` as its `action`. An attach writes its join rows with `input`, as the manager's `join_row_form` takes them. `describe-resources` lists each relation that the user reaches, with the actions that its manager offers and the join row's input. A detach and a dissociate wait for the user's confirmation, as the panel's modal asks for it. The manager runs as on the record's edit page: the record's `update` and the related resource's policy decide, and a credential needs the `write` scope. The Forge opens the posts' tags, so an editor's agent tags a post.
+
+The panel fails to boot when `fn ai` opens what the resource doesn't run. An action must be in `record_actions`, a page's header actions or `toolbar_actions`, a bulk action in `toolbar_actions`, and a relation manager in `relation_managers` or `record_sub_navigation`. A delete needs `DeleteAction` among the record actions or a record page's header actions, or the boot names the resource:
 
 ```text
 OrderResource's `ai` opens deleting a record, which the resource doesn't run: show `DeleteAction` in `record_actions` or a record page's header actions

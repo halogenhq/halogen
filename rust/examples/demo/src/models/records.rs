@@ -216,6 +216,8 @@ pub enum Records {
     AdminsChooseRole,
     #[key("refusals.admins_see_access")]
     AdminsSeeAccess,
+    #[key("refusals.editor_changes_published")]
+    EditorChangesPublished,
     #[key("subscribers.statuses.pending")]
     SubscriberPending,
     #[key("subscribers.statuses.subscribed")]

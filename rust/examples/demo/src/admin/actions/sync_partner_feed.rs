@@ -1,4 +1,5 @@
 use halogen::action::ResourceAction;
+use halogen::i18n::Catalog;
 use halogen::{Action, ActionDefinition, ActionResult};
 use laravel::auth::Access;
 use laravel::config::Section;
@@ -40,7 +41,7 @@ impl ResourceAction<PostResource> for SyncPartnerFeed {
         definition
             .label(Newsroom::PostsSyncFeed)
             .requires_confirmation()
-            .modal_description("New articles become drafts, and those already filed take the feed's title and teaser.")
+            .modal_description(Newsroom::SyncFeedDescription)
     }
 
     async fn authorize(user: &User) -> laravel::Result<Access> {
@@ -57,9 +58,7 @@ impl ResourceAction<PostResource> for SyncPartnerFeed {
             Ok(articles) => articles,
             Err(error) => {
                 laravel::report(error);
-                return Ok(ActionResult::danger(
-                    "The partners' feed doesn't answer. Try again later.",
-                ));
+                return Ok(ActionResult::danger(Newsroom::FeedUnreachable.message()));
             }
         };
         // The partner syndicates to the title whose posts the editor syncs.
@@ -99,8 +98,8 @@ impl ResourceAction<PostResource> for SyncPartnerFeed {
             Ok((filed, updated))
         })
         .await?;
-        Ok(ActionResult::success(format!(
-            "Synced the partner feed: {filed} new, {updated} updated."
-        )))
+        Ok(ActionResult::success(
+            Newsroom::FeedSynced.message_with(&[("filed", &filed), ("updated", &updated)]),
+        ))
     }
 }

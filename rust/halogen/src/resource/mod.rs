@@ -53,7 +53,7 @@ use self::engine::query::AnyQuery;
 pub use self::engine::query::ModelQuery;
 use self::engine::viewer::ErasedUser;
 pub use self::exposure::Exposure;
-pub(crate) use self::exposure::{InputMapping, Representation};
+pub(crate) use self::exposure::{ActionInput, ActionToolSpec, InputMapping, Representation};
 pub(crate) use self::lens::{LENSES, lens_items, lens_path};
 pub use self::lens::{Lens, LensSpec, build_lenses};
 pub use self::record::{ErasedRecord, RecordFn};

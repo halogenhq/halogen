@@ -1,6 +1,7 @@
 use std::collections::BTreeMap;
 
 use halogen::form::{FileUpload, Hidden};
+use halogen::i18n::Catalog;
 use halogen::{Action, ActionDefinition, ActionResult, Input};
 use laravel::auth::Access;
 use laravel::db::Json;
@@ -52,6 +53,6 @@ impl Action<MeetupResource> for UploadSlides {
         let mut names = meetup.slide_names.0.clone();
         names.extend(input.slide_names.0);
         meetup.update().slides(slides).slide_names(names).await?;
-        Ok(ActionResult::success("Slides uploaded."))
+        Ok(ActionResult::success(Newsroom::MeetupsSlidesUploaded.message()))
     }
 }

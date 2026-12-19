@@ -102,7 +102,7 @@ impl<U: PanelUser> ResourceParts<U> {
             model_label: self.labels.model_label.text(),
             plural_model_label: self.labels.plural_model_label.text(),
             navigation_label: self.labels.navigation_label.text(),
-            record_route_key_name: self.model.route_key.into(),
+            record_route_key_name: self.model.record().route_key.into(),
             record_title_attribute: self.facts.title_attribute.map(String::from),
             max_content_width: self.facts.max_content_width,
             form_actions_are_sticky: self.facts.form_actions_are_sticky,
@@ -308,6 +308,19 @@ impl<U: PanelUser> ResourceSchema<U> for DeclaredResource<'_, U> {
 
     fn record_form_access<'a>(&'a self, user: &'a U, record: &'a ErasedRecord<'a>) -> BoxFuture<'a, FieldAccess> {
         Box::pin(async move { record_form_access(self, &self.edit_form(), user, record).await })
+    }
+
+    fn guest_form_access(&self) -> BoxFuture<'_, FieldAccess> {
+        Box::pin(async move {
+            let mut access = self.parts.form.guest_access().await?;
+            let panel = crate::panel::current::<U>().await?;
+            for layout in self.parts.form.fields().filter(|field| field.edits_related_record()) {
+                if panel.related(None, self, layout.name()).await?.is_none() {
+                    access.hide(layout.name());
+                }
+            }
+            Ok(access)
+        })
     }
 
     fn create_form_access<'a>(&'a self, user: &'a U, fill: Map<String, Value>) -> BoxFuture<'a, FieldAccess> {

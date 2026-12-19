@@ -731,7 +731,7 @@ func (pg *resourcePages) throttle(r *web.Request, limit *bind.RateLimit, scope s
 	_, err := rate.Attempt(r, "halogen.action:"+panelOf(r)+"|"+scope+"|"+auth.ID(r), limit.Limit)
 	if tooMany, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
 		if limit.Notification != nil {
-			if sent := (&Notification{toast: limit.Notification(tooMany.RetryAfter)}).Send(r); sent != nil {
+			if sent := (&Notification{toast: limit.Notification(r, tooMany.RetryAfter)}).Send(r); sent != nil {
 				return sent
 			}
 			return err

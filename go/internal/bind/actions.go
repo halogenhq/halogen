@@ -62,6 +62,10 @@ type ActionItem struct {
 type ActionGroup struct {
 	Schema schema.ActionGroup
 	Items  []ActionItem
+	// LabelFunc and TooltipFunc, when set, word the trigger's label and
+	// tooltip from a catalog in the locale of the request on ctx.
+	LabelFunc   func(ctx context.Context) string
+	TooltipFunc func(ctx context.Context) string
 }
 
 // Actions returns every action of items, through their groups.
@@ -521,8 +525,9 @@ func (p *Probe) TakeFormActions() []FormAction {
 type RateLimit struct {
 	Limit rate.Limit
 	// Notification, when set, returns the toast of a run over the limit,
-	// from how long the user waits, in place of the panel's.
-	Notification func(wait time.Duration) schema.Notification
+	// from the request on ctx and how long the user waits, in place of the
+	// panel's.
+	Notification func(ctx context.Context, wait time.Duration) schema.Notification
 }
 
 // Text returns the action's words of key in the locale of ctx, or words when

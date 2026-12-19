@@ -103,6 +103,7 @@
     "refusals.style_guide_writers": "The style guide is the writers'.",
     "refusals.admins_choose_role": "Only admins choose a role.",
     "refusals.admins_see_access": "Only admins see what a role may do.",
+    "refusals.editor_changes_published": "An editor changes a post once it's published.",
     "subscribers.statuses.pending": "Pending",
     "subscribers.statuses.subscribed": "Subscribed",
     "subscribers.statuses.unsubscribed": "Unsubscribed",

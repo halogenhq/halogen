@@ -137,11 +137,14 @@ pub(super) fn typed_impl(parts: &ResourceImpl) -> TokenStream {
                 resource: ::halogen::macro_support::Declared<'a, #user>,
                 user: ::core::option::Option<&'a #user>,
             ) -> Box<dyn ::halogen::macro_support::ResourceEngine + 'a> {
+                let (slug, scope) = (resource.slug(), self.current_scope());
+                let scoped = move || ::halogen::ModelQuery::new(scoped(user, scope));
                 ::std::boxed::Box::new(Engine {
                     resource,
-                    slug: resource.slug(),
+                    slug,
                     user,
-                    scope: self.current_scope(),
+                    scope,
+                    source: ::halogen::macro_support::ModelSource::new(model_facts(), slug, scoped),
                 })
             }
 
@@ -162,10 +165,6 @@ pub(super) fn typed_impl(parts: &ResourceImpl) -> TokenStream {
                 related: ::halogen::macro_support::Related<'a, #user>,
             ) -> ::halogen::macro_support::BoxFuture<'a, ::halogen::macro_support::FormRecord> {
                 ::std::boxed::Box::pin(async move {
-                    // A guest's View page shows the infolist, whose entries say what a guest may see.
-                    if user.is_none() && resource.infolist.is_none() {
-                        return ::core::result::Result::Err(::laravel::abort(403));
-                    }
                     let scope = self.current_scope();
                     let trace = ::halogen::macro_support::Trace::new(resource.slug(), "view");
                     let infolist = resource.infolist.as_ref();

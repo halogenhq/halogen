@@ -89,7 +89,7 @@ func (jobsOf[U]) importChunk(run queuedImport, chunk int, id workflow.RunID, use
 }
 
 func (jobsOf[U]) discussionEmail(user string, delivery discussion.Delivery) any {
-	return SendDiscussionEmail[U]{User: user, Delivery: delivery}
+	return SendDiscussionEmail[U]{User: user, delivery: delivery}
 }
 
 // Panels of different user types need jobs of their own.

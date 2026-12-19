@@ -21,8 +21,8 @@ import (
 	laravel "go.laravel.com"
 	"go.laravel.com/config"
 
-	"halogenhq.dev/halogen/doctor"
 	"halogenhq.dev/halogen/internal/development"
+	"halogenhq.dev/halogen/internal/doctor"
 	"halogenhq.dev/halogen/internal/redaction"
 )
 

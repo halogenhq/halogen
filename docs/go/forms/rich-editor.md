@@ -195,7 +195,7 @@ A block stores typed settings. A mention stores a record's key and its label at 
 
 ### Custom content blocks [#custom_block]
 
-A product card suggests another item of the catalog. `ProductCard` is the block's config, which the content stores as JSON. `form.NewCustomBlock` gives it a stable ID, a label and the function that builds its form for each request, and `Icon` shows a package beside it in the menu:
+A product card suggests another item of the catalog. `ProductCard` is the block's config, which the content stores as JSON. `form.NewCustomBlock` gives it a stable ID, a label, words or a catalog's `i18n.Label`, which reads in the request's locale, and the function that builds its form for each request, and `Icon` shows a package beside it in the menu:
 
 ::include[../../../go/examples/shop/docs/forms/rich-editor/admin/product_card.go#forms/rich-editor/10]{meta='title="admin/product_card.go"'}
 
