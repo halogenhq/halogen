@@ -13,6 +13,7 @@ use crate::import::QueuedImport;
 use crate::navigation::Badge;
 use crate::records::search::FoundRecord;
 use crate::resource::engine::ResourceEngine;
+use crate::resource::engine::writes::RecordVersions;
 use crate::resource::{BoxFuture, ErasedRecord, FormRecord, ModelQuery, Reordering};
 use crate::schema;
 
@@ -81,6 +82,12 @@ pub trait TypedResource<U>: Send + Sync {
 
     /// The join row of a relation manager's record, which the manager's form edits beside it. None by default.
     fn join_row(&self) -> Option<&JoinRowValue> {
+        None
+    }
+
+    /// The versions that the records keep themselves, as a store's may. None by default, and the engine hashes a
+    /// record's edit values, or reads its version column.
+    fn versions(&self) -> Option<&dyn RecordVersions> {
         None
     }
 

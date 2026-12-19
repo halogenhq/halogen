@@ -135,7 +135,7 @@ Register the application catalog on each panel that uses its labels. Shop calls 
 
 ::include[../../../rust/examples/shop/docs/panels/src/languages.rs#panels/languages/11]{meta='title="src/admin/mod.rs"'}
 
-Supply English and each language you configure with `Panel::locale`, `Panel::locales` or `Panel::translations`. Shop can leave Vietnamese out of its application catalog until it configures that language.
+Supply English and each language you configure with `Panel::locale`, `Panel::locales` or `Panel::translations`, in the catalog or with `catalog_translations`. Shop can leave Vietnamese out of its application catalog until it configures that language.
 
 At boot Halogen checks every language the catalog supplies, including those the panel never offers. Each declared key needs a message or a counted message's `.other` form. An undeclared key also fails the check. A missing message identifies the catalog, language and key.
 
@@ -144,6 +144,16 @@ the `ShopText` catalog's `es` messages lack `low_stock`
 ```
 
 The same check covers each language a [plugin](../plugins/build.md#give-the-elements-words-in-each-locale) supplies. Third-party plugins must include English and may omit other languages. A missing language falls back to English.
+
+#### Translate a plugin's catalog
+
+To supply Spanish for a plugin, embed its translations from a file such as `lang/vendor/stock-alerts/es.json` with `include_str!`. Call `catalog_translations::<StockAlertsText>("es", json)` on the panel, which names the plugin's exported catalog enum. You can also reword individual messages in a language the plugin supplies.
+
+The panel uses your wording first for labels, counts and `message` calls. Its requests, its HTTP API and MCP calls, and the jobs they queue share these overrides. Another panel keeps the plugin's own words. A misspelt key in an override, or an override of a catalog that no plugin or call of yours registers, stops boot.
+
+```text
+the `stock-alerts` plugin: the panel's `es` translations of the `StockAlertsText` catalog name keys that it doesn't declare: `downlod`
+```
 
 ## See also
 

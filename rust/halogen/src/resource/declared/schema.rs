@@ -10,13 +10,14 @@ use crate::action::run::{modal_access, modal_with};
 use crate::broadcast::LiveEvent;
 use crate::console::doctor::Inspection;
 use crate::entries::infolist::InfolistSpec;
-use crate::form::{Field, FieldAccess, FormSpec};
+use crate::form::{Field, FieldAccess, FormSpec, json_schema};
 use crate::macro_support::{
     FormActionEntry, create_access, fill_access, form_access, form_for, record_form_access, resource_table, table_for,
 };
 use crate::panel::AbilityList;
 use crate::records::{ExposedActions, ExposedSchema, exposed_schema};
 use crate::relation_manager::RelationManager;
+use crate::resource::engine::model::ModelFacts;
 use crate::resource::engine::options::offer_related;
 use crate::resource::{
     BoxFuture, ErasedRecord, Exposure, LensSpec, PageHeader, PageHeaders, RecordLessPage, ResourceAbility,
@@ -102,7 +103,7 @@ impl<U: PanelUser> ResourceParts<U> {
             model_label: self.labels.model_label.text(),
             plural_model_label: self.labels.plural_model_label.text(),
             navigation_label: self.labels.navigation_label.text(),
-            record_route_key_name: self.model.record().route_key.into(),
+            record_route_key_name: self.record.route_key.into(),
             record_title_attribute: self.facts.title_attribute.map(String::from),
             max_content_width: self.facts.max_content_width,
             form_actions_are_sticky: self.facts.form_actions_are_sticky,
@@ -134,11 +135,14 @@ impl<U: PanelUser> ResourceSchema<U> for DeclaredResource<'_, U> {
     }
 
     fn foreign_keys(&self) -> Vec<(&'static str, &'static str)> {
-        self.parts.model.foreign_keys()
+        self.parts.model.map_or_else(Vec::new, ModelFacts::foreign_keys)
     }
 
     fn related_links(&self) -> Vec<(&'static str, TypeId)> {
-        crate::resource::engine::relations::related_links(self.table(), self.parts.model)
+        match self.parts.model {
+            Some(model) => crate::resource::engine::relations::related_links(self.table(), model),
+            None => Vec::new(),
+        }
     }
 
     fn declared(&self) -> schema::Resource {
@@ -158,7 +162,11 @@ impl<U: PanelUser> ResourceSchema<U> for DeclaredResource<'_, U> {
         if is_computed {
             return None;
         }
-        self.parts.model.attribute_schema(name)
+        match self.parts.model {
+            Some(model) => model.attribute_schema(name),
+            // A store's columns hold what its rows serialize, whose types it doesn't name.
+            None => Some(json_schema::any()),
+        }
     }
 
     fn formats_state(&self, name: &str) -> bool {

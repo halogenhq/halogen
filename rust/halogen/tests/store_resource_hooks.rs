@@ -1,11 +1,12 @@
 //! The hooks of a resource over a record store, which The Forge's Media library has no use for: the actions of its
-//! page headers, its widgets, badge, headings and titles, the pages under a record, what runs around the store's writes and
-//! where they lead, a registration in the application's own structure, which a plugin's placement in a cluster files
-//! there without its group, and a resource in its list's modals. The store is a help desk's, in memory.
+//! page headers, its widgets, badge, headings and titles, the pages under a record, what runs around the store's writes,
+//! what their events carry and where they lead, a registration in the application's own structure, which a plugin's
+//! placement in a cluster files there without its group, and a resource in its list's modals, whose edit action may
+//! write in place of the store. The store is a help desk's, in memory.
 
 use std::sync::Mutex;
 
-use halogen::action::{Actions, DeleteAction, ResourceAction};
+use halogen::action::{Actions, DeleteAction, EditAction, ResourceAction};
 use halogen::ai::{AiAccess, Mcp, Scope, Tool};
 use halogen::api::{Api, ApiAccess};
 use halogen::cluster::ClusterInfo;
@@ -16,8 +17,8 @@ use halogen::i18n::Label;
 use halogen::macro_support::ResourceCapabilities;
 use halogen::store::{Capability, RecordStore, Stored};
 use halogen::table::{SourcePage, SourceQuery, Table, TableSource, TextColumn};
-use halogen::testing::assert_panel_boots;
 use halogen::testing::prelude::*;
+use halogen::testing::{assert_panel_boots, assert_write_event};
 use halogen::widgets::{Context, Stat, StatsOverviewWidget, Widget, Widgets};
 use halogen::{
     Action, ActionDefinition, ActionResult, Badge, Cluster, Icon, Notification, Panel, Placement, RecordLessPage,
@@ -451,6 +452,35 @@ impl halogen::StoreHooks for QuickTicketResource {
     }
 }
 
+/// The tickets in the modals of their list, whose edit action files a ticket under its new subject itself.
+#[halogen::resource(store = Desk, policy = TicketPolicy, user = User, slug = "retitled-tickets", simple, without_view_page)]
+impl halogen::StoreHooks for RetitledTicketResource {
+    fn form(form: Form<Ticket>) -> Form<Ticket> {
+        form.components((TextInput::new(Ticket::subject).required(),))
+    }
+
+    fn table(table: Table<Ticket>) -> Table<Ticket> {
+        table.columns((TextColumn::new(Ticket::reference),))
+    }
+
+    fn record_actions(actions: Actions<Self>) -> Actions<Self> {
+        actions.add_with::<EditAction>(EditAction::save_with(retitle))
+    }
+}
+
+/// Files `ticket` under the subject of `data`, as retitled, in place of the store's update.
+async fn retitle(ticket: Ticket, data: FormData<Ticket>, _user: &User) -> laravel::Result<Ticket> {
+    let desk = laravel::resolve::<Desk>().await?;
+    let subject = format!("{TAG}retitled: {}", data.get(Ticket::subject).unwrap_or_default());
+    let mut tickets = desk.tickets.lock().unwrap();
+    let filed = tickets
+        .iter_mut()
+        .find(|filed| filed.reference == ticket.reference)
+        .ok_or_else(|| laravel::abort(404))?;
+    filed.subject = subject;
+    Ok(filed.clone())
+}
+
 /// Closes a ticket, which only its row or its pages can.
 #[derive(Action)]
 pub struct Close;
@@ -575,7 +605,8 @@ fn create() -> Application {
             .renderer::<Fixture>()
             .resource::<TicketResource>()
             .configured_resource(FiledTicketResource::with_configuration(Place::InSupport))
-            .resource::<QuickTicketResource>(),
+            .resource::<QuickTicketResource>()
+            .resource::<RetitledTicketResource>(),
     )
 }
 
@@ -909,6 +940,43 @@ async fn a_simple_resource_writes_in_its_lists_modals(app: Application) {
         desk.ticket("T-1").map(|ticket| ticket.subject).as_deref(),
         Some("Found it")
     );
+}
+
+#[laravel::test(app = create)]
+async fn a_simple_resources_edit_action_writes_in_place_of_the_store(app: Application) {
+    app.halogen()
+        .update::<RetitledTicketResource>("T-1", subject("Found it"))
+        .acting_as(&EDITOR)
+        .from("/admin/retitled-tickets")
+        .await
+        .assert_redirect_to("/admin/retitled-tickets");
+    let desk = app.resolve::<Desk>().await;
+    assert_eq!(
+        desk.ticket("T-1").map(|ticket| ticket.subject).as_deref(),
+        Some("[magazine] retitled: Found it")
+    );
+    assert!(
+        !log(&app).await.contains(&"saved".to_owned()),
+        "the store's update didn't run"
+    );
+}
+
+#[laravel::test(app = create)]
+async fn a_stores_write_event_carries_the_fields_of_its_form(app: Application) {
+    let events = laravel::event::fake();
+    app.halogen()
+        .store::<QuickTicketResource>(subject("A new issue"))
+        .acting_as(&EDITOR)
+        .from("/admin/quick-tickets")
+        .await
+        .assert_redirect_to("/admin/quick-tickets");
+    // The store also gave the ticket its reference and left it open, which no field of the form writes.
+    assert_write_event::<RecordCreated>(&events, |event| {
+        let subject = event.change("subject");
+        event.resource == "quick-tickets"
+            && event.changes.len() == 1
+            && subject.is_some_and(|change| change.old.is_null() && change.new == "A new issue")
+    });
 }
 
 #[test]

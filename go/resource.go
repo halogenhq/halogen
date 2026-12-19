@@ -1654,13 +1654,11 @@ func (r *resource) loadRelatedValues(ctx context.Context, records []any) error {
 	return nil
 }
 
-// A key past JavaScript's exact integers travels as its text.
-func (r *resource) attributes(ctx context.Context, record any) (schema.ResourceRecord, error) {
-	access, err := r.fieldAccess(ctx)
+// attributes is record as by reads it, with its title and version. A key past JavaScript's exact integers travels as its
+// text.
+func (r *resource) attributes(ctx context.Context, by reader, record any) (schema.ResourceRecord, error) {
+	access, err := r.accessOn(ctx, by, record)
 	if err != nil {
-		return nil, err
-	}
-	if access, err = r.onRecord(ctx, access, record); err != nil {
 		return nil, err
 	}
 	attributes, err := r.editAttributes(record)

@@ -249,7 +249,7 @@ func (pg *resourcePages) optionFormEdit(r *web.Request) *web.Response {
 	if _, err := related.writes(r, record, schema.RecordAbilityUpdate); err != nil {
 		return web.Fail(err)
 	}
-	attributes, err := related.resource.attributes(r, record)
+	attributes, err := related.resource.attributes(r, pageReader, record)
 	if err != nil {
 		return web.Fail(err)
 	}

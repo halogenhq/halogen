@@ -468,7 +468,7 @@ pub async fn run_chunk<U: PanelUser>(user: &U, run: &QueuedRun, chunk: u64) -> l
     laravel::context::add_hidden(crate::activity_log::BATCH, run.id.clone());
     // laravel-rust sets a job's timeout by its type alone (laravel/rust-framework#1292), so each run keeps its action's.
     let timeout = run.options.timeout.unwrap_or(DEFAULT_TIMEOUT);
-    let ran = tokio::time::timeout(timeout, outcomes_of(&panel, user, run)).await;
+    let ran = tokio::time::timeout(timeout, panel.translating(outcomes_of(&panel, user, run))).await;
     let timed_out = ran.is_err();
     let outcomes = match ran {
         Ok(outcomes) => outcomes?,

@@ -458,7 +458,7 @@ func (pg *resourcePages) recordModal(r *web.Request) *inertia.Prop {
 		if err := pg.resource.authorize(r, schema.RecordAbilityUpdate, record); err != nil {
 			return blank, err
 		}
-		attributes, err := pg.resource.attributes(r, record)
+		attributes, err := pg.resource.attributes(r, pageReader, record)
 		if err != nil {
 			return blank, err
 		}
@@ -618,7 +618,7 @@ func (pg *resourcePages) show(r *web.Request) *web.Response {
 	if err := pg.panel.enterRecord(r, pg.resource, record); err != nil {
 		return web.Fail(err)
 	}
-	attributes, err := pg.resource.attributes(r, record)
+	attributes, err := pg.resource.attributes(r, pageReader, record)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -705,7 +705,7 @@ func (pg *resourcePages) edit(r *web.Request) *web.Response {
 	if err := pg.panel.enterRecord(r, pg.resource, record); err != nil {
 		return web.Fail(err)
 	}
-	attributes, err := pg.resource.attributes(r, record)
+	attributes, err := pg.resource.attributes(r, pageReader, record)
 	if err != nil {
 		return web.Fail(err)
 	}
