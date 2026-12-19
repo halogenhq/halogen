@@ -59,7 +59,7 @@ type aggregated struct {
 func (e exposed) aggregating(r *web.Request, query url.Values, asked aggregation, relate func(r *web.Request, model reflect.Type) (exposed, error)) (func(r *web.Request) (aggregated, error), validation.Errors, error) {
 	list, query := e.listFor(query)
 	res := list.resource
-	if res.records != nil {
+	if res.isStored() {
 		return nil, nil, web.Errorf(http.StatusNotAcceptable, "These records come from a store, which can't add them up.")
 	}
 	seen, err := res.tableFor(e.within(r))

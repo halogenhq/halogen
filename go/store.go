@@ -159,7 +159,7 @@ func storeOf[R any, U auth.Authenticatable](source TableSource[R, U], key func(p
 }
 
 func (r *resource) storeProblems() []error {
-	store := r.records
+	store := r.stored()
 	deleting, acting := false, false
 	undoing := false
 	var atomic []string
@@ -183,10 +183,10 @@ func (r *resource) storeProblems() []error {
 		by, method    string
 		optOut, using string
 	}{
-		{!r.withoutView, store.find != nil, "a View page", "Find", "WithoutViewPage", "StoreFinder"},
-		{!r.withoutCreate, store.create != nil, "a Create page", "Create", "WithoutCreatePage", "StoreCreator"},
-		{!r.withoutEdit, store.find != nil, "an Edit page", "Find", "WithoutEditPage", "StoreFinder"},
-		{!r.withoutEdit, store.update != nil, "an Edit page", "Update", "WithoutEditPage", "StoreUpdater"},
+		{!r.pages.withoutView, store.find != nil, "a View page", "Find", "WithoutViewPage", "StoreFinder"},
+		{!r.pages.withoutCreate, store.create != nil, "a Create page", "Create", "WithoutCreatePage", "StoreCreator"},
+		{!r.pages.withoutEdit, store.find != nil, "an Edit page", "Find", "WithoutEditPage", "StoreFinder"},
+		{!r.pages.withoutEdit, store.update != nil, "an Edit page", "Update", "WithoutEditPage", "StoreUpdater"},
 		{deleting, store.find != nil, "a delete action", "Find", "", "StoreFinder"},
 		{deleting, store.delete != nil, "a delete action", "Delete", "", "StoreDeleter"},
 		{acting, store.find != nil, "a record action", "Find", "", "StoreFinder"},
@@ -212,8 +212,8 @@ func (r *resource) storeProblems() []error {
 			has          bool
 			name, optOut string
 		}{
-			{!r.withoutCreate, "a Create page", "WithoutCreatePage"},
-			{!r.withoutEdit, "an Edit page", "WithoutEditPage"},
+			{!r.pages.withoutCreate, "a Create page", "WithoutCreatePage"},
+			{!r.pages.withoutEdit, "an Edit page", "WithoutEditPage"},
 		} {
 			if page.has {
 				problems = append(problems, fmt.Errorf("it has %s, whose form has no field: give the resource a Form, or leave the page out with %s", page.name, page.optOut))
@@ -237,30 +237,31 @@ func (r *resource) storeProblems() []error {
 	}
 
 	return append(problems, r.missingAbilities(
-		policyNeed{"Create", !r.withoutCreate && r.policy.create == nil},
+		policyNeed{"Create", !r.pages.withoutCreate && r.policy.create == nil},
 		// The View page falls back to Update without View.
-		policyNeed{"Update", (!r.withoutEdit || !r.withoutView && r.policy.view == nil) && r.policy.update == nil},
+		policyNeed{"Update", (!r.pages.withoutEdit || !r.pages.withoutView && r.policy.view == nil) && r.policy.update == nil},
 		policyNeed{"Delete", deleting && r.policy.delete == nil},
 	)...)
 }
 
 // The key column ends every sort.
 func (r *resource) bootStore(table bind.Table) []error {
-	r.records.table = r.records.newTable(r.keyColumn, table)
-	r.records.table.title = r.titleFunc
+	store := r.stored()
+	store.table = store.newTable(r.keyColumn, table)
+	store.table.title = r.titleFunc
 	problems := r.storeProblems()
-	if err := r.records.table.check(r.records.capabilities()); err != nil {
-		problems = append(problems, fmt.Errorf("its store %s: %w", r.records.name, err))
+	if err := store.table.check(store.capabilities()); err != nil {
+		problems = append(problems, fmt.Errorf("its store %s: %w", store.name, err))
 	}
 
 	return problems
 }
 
-func (r *resource) findStored(ctx context.Context, key string) (any, error) {
-	if r.records.find == nil {
+func (s *recordStore) findRecord(ctx context.Context, _ *resource, key string) (any, error) {
+	if s.find == nil {
 		return nil, web.Errorf(http.StatusNotFound, "Not Found")
 	}
-	record, err := r.records.find(ctx, key)
+	record, err := s.find(ctx, key)
 	if err != nil {
 		return nil, err
 	}
@@ -271,15 +272,40 @@ func (r *resource) findStored(ctx context.Context, key string) (any, error) {
 	return record, nil
 }
 
-func (r *resource) storedKey(record any) (string, error) {
+// A store's record has no row to lock: the store reads it again.
+func (s *recordStore) findLocked(ctx context.Context, r *resource, key string) (any, error) {
+	return s.findRecord(ctx, r, key)
+}
+
+func (s *recordStore) lockRecord(ctx context.Context, r *resource, record any) (any, error) {
+	key, err := s.routeKeyOf(r, record)
+	if err != nil {
+		return nil, err
+	}
+
+	return s.findRecord(ctx, r, key)
+}
+
+func (*recordStore) routeKeyOf(r *resource, record any) (string, error) {
 	key, err := columnValue(record, r.keyColumn)
 
 	return fmt.Sprint(key), err
 }
 
+func (*recordStore) keyOf(r *resource, record any) (any, error) {
+	return columnValue(record, r.keyColumn)
+}
+
+// A store's tabs count nothing.
+func (*recordStore) countTabs(context.Context, *resource) (map[string]int64, error) {
+	return map[string]int64{}, nil
+}
+
+func (*recordStore) inDatabase() bool { return false }
+
 // The store gets the files' paths, never their tokens, and a store that fails leaves the uploads for another try.
-func (r *resource) createStored(ctx context.Context, w write) (_ any, err error) {
-	if r.records.create == nil {
+func (s *recordStore) createRecord(ctx context.Context, r *resource, w write) (_ any, err error) {
+	if s.create == nil {
 		return nil, web.Errorf(http.StatusNotFound, "Not Found")
 	}
 	written, err := r.validate(ctx, schema.OperationCreate, nil, w)
@@ -295,16 +321,16 @@ func (r *resource) createStored(ctx context.Context, w write) (_ any, err error)
 		return nil, err
 	}
 	data, values := written.scratch.Interface(), r.formValues(&written, schema.OperationCreate)
-	if r.mutateBeforeCreate != nil {
-		if err := r.mutateBeforeCreate(ctx, data, values, nil); err != nil {
+	if r.lifecycle.mutateBeforeCreate != nil {
+		if err := r.lifecycle.mutateBeforeCreate(ctx, data, values, nil); err != nil {
 			return nil, err
 		}
 		if values.Err != nil {
 			return nil, fmt.Errorf("halogen: the %s resource's MutateBeforeCreate: %w", r.labels.Slug, values.Err)
 		}
 	}
-	if r.beforeCreate != nil {
-		if err := r.beforeCreate(ctx); err != nil {
+	if r.lifecycle.beforeCreate != nil {
+		if err := r.lifecycle.beforeCreate(ctx); err != nil {
 			return nil, err
 		}
 	}
@@ -315,7 +341,7 @@ func (r *resource) createStored(ctx context.Context, w write) (_ any, err error)
 			return nil, err
 		}
 	}
-	record, err := r.records.create(ctx, data, values)
+	record, err := s.create(ctx, data, values)
 	if err != nil {
 		return nil, err
 	}
@@ -325,8 +351,8 @@ func (r *resource) createStored(ctx context.Context, w write) (_ any, err error)
 	// The store holds the files, whatever a hook says from here on.
 	uploads.Hold(ctx)
 	uploads.Settle(ctx, nil)
-	if r.afterCreate != nil {
-		if err := r.afterCreate(ctx, record); err != nil {
+	if r.lifecycle.afterCreate != nil {
+		if err := r.lifecycle.afterCreate(ctx, record); err != nil {
 			return nil, err
 		}
 	}
@@ -334,7 +360,7 @@ func (r *resource) createStored(ctx context.Context, w write) (_ any, err error)
 	if err != nil {
 		return nil, err
 	}
-	key, err := r.storedKey(record)
+	key, err := s.routeKeyOf(r, record)
 	if err != nil {
 		return nil, err
 	}
@@ -343,8 +369,8 @@ func (r *resource) createStored(ctx context.Context, w write) (_ any, err error)
 }
 
 // A store without versions is compared by a hash of the record as the edit page shows it.
-func (r *resource) updateStored(ctx context.Context, stored any, w write) (err error) {
-	if r.records.update == nil {
+func (s *recordStore) updateRecord(ctx context.Context, r *resource, stored any, w write) (err error) {
+	if s.update == nil {
 		return web.Errorf(http.StatusNotFound, "Not Found")
 	}
 	if err := r.checkFormLock(ctx, stored); err != nil {
@@ -354,7 +380,7 @@ func (r *resource) updateStored(ctx context.Context, stored any, w write) (err e
 	if r.withoutVersionCheck {
 		version = ""
 	}
-	if version != "" && r.records.version == nil && w.check == nil {
+	if version != "" && s.version == nil && w.check == nil {
 		if err := r.checkStoredVersion(ctx, stored, version); err != nil {
 			return err
 		}
@@ -369,16 +395,16 @@ func (r *resource) updateStored(ctx context.Context, stored any, w write) (err e
 	}
 	defer func() { uploads.Settle(ctx, err) }()
 	data, values := written.scratch.Interface(), r.formValues(&written, schema.OperationEdit)
-	if r.mutateBeforeSave != nil {
-		if err := r.mutateBeforeSave(ctx, data, values, stored); err != nil {
+	if r.lifecycle.mutateBeforeSave != nil {
+		if err := r.lifecycle.mutateBeforeSave(ctx, data, values, stored); err != nil {
 			return err
 		}
 		if values.Err != nil {
 			return fmt.Errorf("halogen: the %s resource's MutateBeforeSave: %w", r.labels.Slug, values.Err)
 		}
 	}
-	if r.beforeSave != nil {
-		if err := r.beforeSave(ctx, stored); err != nil {
+	if r.lifecycle.beforeSave != nil {
+		if err := r.lifecycle.beforeSave(ctx, stored); err != nil {
 			return err
 		}
 	}
@@ -387,12 +413,12 @@ func (r *resource) updateStored(ctx context.Context, stored any, w write) (err e
 			return err
 		}
 	}
-	key, err := r.storedKey(stored)
+	key, err := s.routeKeyOf(r, stored)
 	if err != nil {
 		return err
 	}
 	before := r.model.Copy(stored)
-	saved, stale, err := r.records.update(ctx, key, version, data, values)
+	saved, stale, err := s.update(ctx, key, version, data, values)
 	if err != nil {
 		return err
 	}
@@ -406,8 +432,8 @@ func (r *resource) updateStored(ctx context.Context, stored any, w write) (err e
 	uploads.Hold(ctx)
 	uploads.Settle(ctx, nil)
 	r.model.Set(stored, saved)
-	if r.afterSave != nil {
-		if err := r.afterSave(ctx, stored); err != nil {
+	if r.lifecycle.afterSave != nil {
+		if err := r.lifecycle.afterSave(ctx, stored); err != nil {
 			return err
 		}
 	}
@@ -416,7 +442,7 @@ func (r *resource) updateStored(ctx context.Context, stored any, w write) (err e
 		return err
 	}
 	// A file's key is its name, which the save may have changed.
-	if key, err = r.storedKey(stored); err != nil {
+	if key, err = s.routeKeyOf(r, stored); err != nil {
 		return err
 	}
 
@@ -453,28 +479,28 @@ func (r *resource) storedConflict(ctx context.Context, current any) error {
 	return &conflictError{Conflict: schema.Conflict{Theirs: theirs, Version: version}}
 }
 
-func (r *resource) deleteStored(ctx context.Context, record any) error {
-	if r.records.delete == nil {
+func (s *recordStore) deleteRecord(ctx context.Context, r *resource, record any) error {
+	if s.delete == nil {
 		return web.Errorf(http.StatusNotFound, "Not Found")
 	}
-	key, err := r.storedKey(record)
+	key, err := s.routeKeyOf(r, record)
 	if err != nil {
 		return err
 	}
 
-	return r.records.delete(ctx, key)
+	return s.delete(ctx, key)
 }
 
-func (r *resource) storedVersion(record any) (schema.RecordVersion, bool) {
-	if r.records.version == nil {
+func (s *recordStore) versionOf(record any) (schema.RecordVersion, bool) {
+	if s.version == nil {
 		return schema.RecordVersion{}, false
 	}
 
-	return schema.StringVersion(r.records.version(record)), true
+	return schema.StringVersion(s.version(record)), true
 }
 
-func (r *resource) storedListing(req *web.Request, query schema.TableQuery) (recordList, error) {
-	table := r.records.table
+func (s *recordStore) listRecords(req *web.Request, r *resource, query schema.TableQuery) (recordList, error) {
+	table := s.table
 	seen, err := userTables(req, tableView{viewerOf(req, table.users), &table.list, r.keptOut(req)})
 	if err != nil {
 		return recordList{}, err

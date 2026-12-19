@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "An admin, who manages the staff, walks them through their list, the create page and a staff member's edit page; an editor is refused the create page and a staff member's delete, and a moderator has no staff list.",
+    "description": "An admin, who manages the staff, walks them through their list, the create page and a staff member's edit page, and rewrites the member's bio there, which their edit page then shows; an editor is refused the create page and a staff member's delete, and a moderator has no staff list.",
     "persona": "admin",
     "steps": [
         {
@@ -38,6 +38,48 @@
                 "status": 200,
                 "component": "Halogen/Resources/Edit",
                 "props": {
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/staff/3",
+                "inertia": true,
+                "from": "/admin/forge/staff/3/edit",
+                "json": {
+                    "name": "An Pham",
+                    "email": "author@example.com",
+                    "role": "author",
+                    "bio": "Staff writer on databases, the web and Rust.",
+                    "timezone": null,
+                    "avatar": "avatars/an-pham.png",
+                    "password": null,
+                    "password_confirmation": null,
+                    "api_token": null,
+                    "categories": []
+                }
+            },
+            "response": {
+                "status": 303,
+                "redirect": "/admin/forge/staff/3/edit"
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/staff/3/edit"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": {
+                    "record": {
+                        "id": 3,
+                        "bio": "Staff writer on databases, the web and Rust.",
+                        "$etc": true
+                    },
                     "$etc": true
                 }
             }

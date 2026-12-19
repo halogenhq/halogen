@@ -72,19 +72,19 @@ func TestAWidgetTakesTheNameThatItsNameMethodGives(t *testing.T) {
 }
 
 func TestAWidgetsWordsReadInTheLocaleOfItsRequest(t *testing.T) {
-	catalog := i18n.NewCatalog("newsroom", "month", "none", "nobody", "invite").
-		Messages("en", []byte(`{"month": "In the last 30 days", "none": "No readers", "nobody": "Readers show here.", "invite": "Invite a reader"}`)).
-		Messages("vi", []byte(`{"month": "Trong 30 ngày qua", "none": "Chưa có độc giả", "nobody": "Độc giả hiện ở đây.", "invite": "Mời độc giả"}`))
+	catalog := i18n.NewCatalog("newsroom", "month", "none", "nobody", "invite", "published", "readers").
+		Messages("en", []byte(`{"month": "In the last 30 days", "none": "No readers", "nobody": "Readers show here.", "invite": "Invite a reader", "published": "Published", "readers": "Readers"}`)).
+		Messages("vi", []byte(`{"month": "Trong 30 ngày qua", "none": "Chưa có độc giả", "nobody": "Độc giả hiện ở đây.", "invite": "Mời độc giả", "published": "Đã đăng", "readers": "Độc giả"}`))
 	empty := NewEmptyState(catalog.Label("none")).Description(catalog.Label("nobody")).Action(catalog.Label("invite"), "/admin/readers/create")
-	stats := NewStatsOverview(NewStat("Published", 112).Description(catalog.Label("month")), NewStat("Pending", 4)).EmptyState(empty)
-	chart := NewLineChart().EmptyState(empty)
+	stats := NewStatsOverview(NewStat(catalog.Label("published"), 112).Description(catalog.Label("month")), NewStat("Pending", 4)).EmptyState(empty)
+	chart := NewLineChart().EmptyState(empty).Dataset(NewDataset(catalog.Label("readers"), 3, 5))
 	for locale, want := range map[string][]string{
-		"vi": {"Trong 30 ngày qua", "Chưa có độc giả", "Độc giả hiện ở đây.", "Mời độc giả"},
-		"en": {"In the last 30 days", "No readers", "Readers show here.", "Invite a reader"},
+		"vi": {"Đã đăng", "Trong 30 ngày qua", "Chưa có độc giả", "Độc giả hiện ở đây.", "Mời độc giả", "Độc giả"},
+		"en": {"Published", "In the last 30 days", "No readers", "Readers show here.", "Invite a reader", "Readers"},
 	} {
 		ctx := i18n.WithLocale(context.Background(), locale)
 		overview, growth := stats.Schema(ctx), chart.Schema(ctx)
-		if got := []string{*overview.Stats[0].Description, overview.EmptyState.Heading, *overview.EmptyState.Description, growth.EmptyState.Action.Label}; !reflect.DeepEqual(got, want) {
+		if got := []string{overview.Stats[0].Label, *overview.Stats[0].Description, overview.EmptyState.Heading, *overview.EmptyState.Description, growth.EmptyState.Action.Label, growth.Datasets[0].Label}; !reflect.DeepEqual(got, want) {
 			t.Errorf("the words in %s are %q", locale, got)
 		}
 		if overview.Stats[1].Description != nil || overview.EmptyState.Action.URL != "/admin/readers/create" {

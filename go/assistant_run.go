@@ -74,6 +74,8 @@ type runSteps struct {
 	// hold across its approvals.
 	Stepped int `json:"stepped,omitzero"`
 	Called  int `json:"called,omitzero"`
+	// Emptied says that a later run emptied the results of the answer's calls.
+	Emptied bool `json:"emptied,omitzero"`
 	// ProviderIDs are the provider's own IDs of the calls that the panel
 	// names otherwise, by the panel's name.
 	ProviderIDs map[string]string `json:"providerIds,omitzero"`
@@ -341,6 +343,9 @@ func (p *panel) storeMessage(r *web.Request) *web.Response {
 	if refused != nil {
 		return refused
 	}
+	if err := p.emptyEarlier(r, conversation.ID); err != nil {
+		return web.Fail(err)
+	}
 	opened, admitted, err := p.ai.conversations.Continue(r, conversation.ID, userParts(message), declineWaiting)
 	switch {
 	case err != nil:
@@ -380,7 +385,6 @@ func (p *panel) startRun(r *web.Request, opened assistant.Opened, shared []schem
 // history is the conversation before the answer that runs, as a step sends
 // it: the turns of its last messages, from a user's, with a result for each
 // call that a stopped or failed run left without one, as a provider requires.
-// The results of every run but the last are emptied.
 func (p *panel) history(r *web.Request, conversation, running string) ([]assistant.Message, error) {
 	stored, err := p.ai.conversations.Messages(r, conversation, sentMessages+1)
 	if err != nil {
@@ -393,12 +397,6 @@ func (p *panel) history(r *web.Request, conversation, running string) ([]assista
 func sentHistory(stored []assistant.StoredMessage, running string) ([]assistant.Message, error) {
 	stored = slices.DeleteFunc(stored, func(message assistant.StoredMessage) bool { return message.ID == running })
 	stored = stored[max(0, len(stored)-sentMessages):]
-	lastRun := ""
-	for _, message := range stored {
-		if message.Role == "assistant" {
-			lastRun = message.ID
-		}
-	}
 	var history []assistant.Message
 	add := func(message assistant.Message) {
 		if len(history) == 0 && message.Role != assistant.RoleUser {
@@ -426,7 +424,9 @@ func sentHistory(stored []assistant.StoredMessage, running string) ([]assistant.
 				continue
 			}
 			for _, sent := range steps.sent() {
-				add(withoutResults(sent, message.ID == lastRun))
+				// A replay block lasts a run.
+				sent.ReplayBlocks = nil
+				add(sent)
 			}
 		}
 	}
@@ -456,24 +456,43 @@ func answerOpenCalls(history []assistant.Message, nextIsResults bool) []assistan
 	return append(history, assistant.Message{Role: assistant.RoleTool, Content: results})
 }
 
-// withoutResults empties a message's tool results, unless kept, and leaves
-// no replay block, which lasts a run.
-func withoutResults(message assistant.Message, kept bool) assistant.Message {
-	message.ReplayBlocks = nil
-	if kept || message.Role != assistant.RoleTool {
-		return message
-	}
-	parts := make([]assistant.ContentPart, len(message.Content))
-	for i, part := range message.Content {
-		if result, ok := part.(assistant.ToolResult); ok {
-			result.Output = "This result is no longer kept: call the tool again to read it."
-			part = result
-		}
-		parts[i] = part
-	}
-	message.Content = parts
+// emptiedResult is what an earlier answer's call returned once a later run started, which the model reads as a reason
+// to call it again.
+const emptiedResult = `{"error":"emptied","message":"This result belongs to an earlier answer and was emptied. Call the tool again to read it."}`
 
-	return message
+// emptyEarlier empties, in their rows, the results of every answer of the conversation but its last, as a message
+// starts another run: the model calls a tool again for what it needs, and the conversation keeps few copies of
+// records. An answer keeps its calls, and whether each failed, which its screen asks.
+func (p *panel) emptyEarlier(ctx context.Context, conversation string) error {
+	stored, err := p.ai.conversations.Messages(ctx, conversation, sentMessages)
+	if err != nil {
+		return err
+	}
+	stored = slices.DeleteFunc(stored, func(message assistant.StoredMessage) bool { return message.Role != "assistant" })
+	for _, answer := range stored[:max(0, len(stored)-1)] {
+		var steps runSteps
+		if len(answer.Steps) == 0 || json.Unmarshal(answer.Steps, &steps) != nil || steps.Emptied {
+			continue
+		}
+		steps.Emptied = true
+		for _, message := range steps.Messages {
+			for i, part := range message.Content {
+				if result, ok := part.(assistant.ToolResult); ok {
+					result.Output = emptiedResult
+					message.Content[i] = result
+				}
+			}
+		}
+		encoded, err := json.Marshal(steps)
+		if err != nil {
+			return err
+		}
+		if err := p.ai.conversations.ReplaceSteps(ctx, answer.ID, answer.Status, encoded); err != nil {
+			return err
+		}
+	}
+
+	return nil
 }
 
 func (x *run) begin() {
@@ -493,13 +512,18 @@ func (x *run) finish() {
 // emit tells the stream and the row an event, and writes the row once a
 // second, which stops the run once the user stopped it.
 func (x *run) emit(event runEvent) {
+	x.keep(event)
+	x.live.publish(event, false)
+}
+
+// keep adds an event to the answer, which the row's next write holds, before the stream tells it.
+func (x *run) keep(event runEvent) {
 	if n := len(x.steps.Events); event.Event == "text" && n > 0 && x.steps.Events[n-1].Event == "text" && x.steps.Events[n-1].ID == event.ID {
 		x.steps.Events[n-1].Delta += event.Delta
 	} else {
 		x.steps.Events = append(x.steps.Events, event)
 	}
 	_ = x.built.apply(event)
-	x.live.publish(event, false)
 }
 
 func (x *run) heartbeat(ctx context.Context) {
@@ -671,8 +695,18 @@ func (x *run) fail(ctx context.Context, err error) error {
 // whether the model called nothing, and whether a write waits for the user.
 func (x *run) step(ctx context.Context, tools []assistant.ToolDefinition) (done, proposed bool, err error) {
 	x.steps.Stepped++
+	request := assistant.StepRequest{Instructions: x.instructions(), Messages: append(slices.Clone(x.history), x.steps.sent()...), Tools: tools}
+	reached, finished, written := false, false, int64(0)
 	defer func() {
-		// A step that failed, or that the user stopped, spent what its provider reported so far.
+		// A step that failed, or that the user stopped, spent what its provider counted so far, and once the provider
+		// answered, no less than a token of each byte that it sent and wrote, which no tokenizer's count exceeds: a
+		// provider may count a step's tokens at its end alone, so that stopping each answer would spare the budget.
+		if reached && !finished {
+			sent, _ := json.Marshal(request)
+			if estimate := int64(len(sent)) + written; estimate > x.going.InputTokens+x.going.OutputTokens {
+				x.going = assistant.Usage{InputTokens: int64(len(sent)), OutputTokens: written}
+			}
+		}
 		if tokens := x.going.InputTokens + x.going.OutputTokens; tokens > 0 {
 			err = cmp.Or(err, x.panel.ai.conversations.Spend(context.WithoutCancel(ctx), auth.ID(x.r), tokens))
 		}
@@ -682,7 +716,7 @@ func (x *run) step(ctx context.Context, tools []assistant.ToolDefinition) (done,
 	defer func() {
 		names := make([]string, len(response.ToolCalls))
 		for i, call := range response.ToolCalls {
-			names[i] = call.Name
+			names[i] = spannedTool(call.Name)
 		}
 		span.SetAttributes(attribute.String("halogen.finish_reason", string(response.FinishReason)), attribute.StringSlice("halogen.tools", names),
 			attribute.Int64("halogen.input_tokens", response.Usage.InputTokens), attribute.Int64("halogen.output_tokens", response.Usage.OutputTokens))
@@ -697,14 +731,15 @@ func (x *run) step(ctx context.Context, tools []assistant.ToolDefinition) (done,
 		}
 	}
 	text := "text-" + strconv.Itoa(texts)
-	for event, err := range x.provider.StreamStep(ctx, assistant.StepRequest{
-		Instructions: x.instructions(), Messages: append(slices.Clone(x.history), x.steps.sent()...), Tools: tools,
-	}) {
+	for event, err := range x.provider.StreamStep(ctx, request) {
 		if err != nil {
 			return false, false, &providerFailure{err}
 		}
+		_, waits := event.(assistant.Wait)
+		reached = reached || !waits
 		switch event := event.(type) {
 		case assistant.TextDelta:
+			written += int64(len(event.Delta))
 			x.emit(runEvent{Event: "text", ID: text, Delta: event.Delta})
 		case assistant.Wait:
 			// The browser hears of the wait, which no message keeps.
@@ -712,7 +747,7 @@ func (x *run) step(ctx context.Context, tools []assistant.ToolDefinition) (done,
 		case assistant.Usage:
 			x.going = event
 		case assistant.StepResponse:
-			response = event
+			response, finished = event, true
 			x.spent.InputTokens += event.Usage.InputTokens
 			x.spent.OutputTokens += event.Usage.OutputTokens
 			x.going = assistant.Usage{}
@@ -965,7 +1000,8 @@ func (x *run) writeProposal(r *web.Request, call assistant.ToolCall, asked propo
 }
 
 // frozenArguments are a call's arguments with the records that its card named, whether the model sent a selection
-// or keys, and the version of a record that it sent none of, which an approval runs on.
+// or keys, and the version of the record that the card found, which an approval runs on. A bulk run stays one when a
+// single record is left, which a record action of the same name would take instead.
 func frozenArguments(arguments jsontext.Value, asked proposal) jsontext.Value {
 	var members map[string]jsontext.Value
 	if json.Unmarshal(arguments, &members) != nil {
@@ -975,13 +1011,18 @@ func frozenArguments(arguments jsontext.Value, asked proposal) jsontext.Value {
 	if err != nil {
 		return arguments
 	}
+	selected := jsontext.Value(`{"keys":` + string(keys) + `}`)
+	var sent []jsontext.Value
 	switch {
 	case members["selection"] != nil:
-		members["selection"] = jsontext.Value(`{"keys":` + string(keys) + `}`)
+		members["selection"] = selected
+	case members["keys"] != nil && json.Unmarshal(members["keys"], &sent) == nil && len(sent) > 1:
+		delete(members, "keys")
+		members["selection"] = selected
 	case members["keys"] != nil:
 		members["keys"] = keys
 	}
-	if asked.version != "" && members["version"] == nil {
+	if asked.version != "" {
 		members["version"], err = json.Marshal(asked.version)
 		if err != nil {
 			return arguments
@@ -998,11 +1039,7 @@ func frozenArguments(arguments jsontext.Value, asked proposal) jsontext.Value {
 // replied tells the stream and the model a tool's answer or its error.
 func (x *run) replied(call assistant.ToolCall, reply toolReply, err error) assistant.ContentPart {
 	if err != nil {
-		refusal, ok := toolErrorOf(x.r, err)
-		if !ok {
-			refusal = newToolError("failed", "The tool failed.")
-		}
-		return x.refused(call, refusal)
+		return x.refused(call, x.refusal(err))
 	}
 	summary := schema.ToolSummary{Summary: x.panel.callSummary(x.r, call.Name, call.Arguments, reply.value), Notification: reply.notification}
 	records, err := x.panel.calledRecords(x.r, reply.value)
@@ -1016,19 +1053,37 @@ func (x *run) replied(call assistant.ToolCall, reply toolReply, err error) assis
 	return assistant.ToolResult{ID: call.ID, Name: call.Name, Output: string(reply.value)}
 }
 
+// refusal is what the user and the model read of a call's error: a refusal's own words, or else that the tool failed,
+// which the log reports, since a host's function or the database may word an error with what nobody should read.
+func (x *run) refusal(err error) *toolError {
+	if refusal, ok := toolErrorOf(x.r, err); ok {
+		return refusal
+	}
+	x.r.Report(err)
+
+	return newToolError("failed", "The tool failed.")
+}
+
 // refused tells the stream and the model a call's error. A policy's refusal is a security event, with the assistant's
 // origin.
 func (x *run) refused(call assistant.ToolCall, refusal *toolError) assistant.ContentPart {
-	if refusal.code == "forbidden" {
-		dispatch(x.r, AuthorizationDenied{
-			Panel: x.panel.path, Actor: x.panel.users.Current(x.r).AuthIdentifier(), Origin: OriginOf(x.r),
-			Method: http.MethodPost, Path: x.panel.basePath() + "/assistant/conversations/" + x.conversation,
-		})
-	}
+	x.logRefusal(refusal)
 	x.emit(runEvent{Event: "failure", ToolCallID: call.ID, ErrorText: refusal.message})
 	encoded, _ := refusal.json()
 
 	return assistant.ToolResult{ID: call.ID, Name: call.Name, Output: string(encoded), Failed: true}
+}
+
+// logRefusal dispatches a policy's refusal of the run's call, or of a read within one, as a security event with the
+// assistant's origin, as the panel's pages log one.
+func (x *run) logRefusal(refusal *toolError) {
+	if refusal.code != "forbidden" {
+		return
+	}
+	dispatch(x.r, AuthorizationDenied{
+		Panel: x.panel.path, Actor: x.panel.users.Current(x.r).AuthIdentifier(), Origin: OriginOf(x.r),
+		Method: http.MethodPost, Path: x.panel.basePath() + "/assistant/conversations/" + x.conversation,
+	})
 }
 
 // withinBudget refuses a step past the user's day's budget.
@@ -1068,7 +1123,7 @@ func refusedInput(field, message string) error {
 // callSpan is a tool call's span, with the tool and the resource that it
 // names, and the request that the call runs under it.
 func (x *run) callSpan(call assistant.ToolCall) (*web.Request, tracing.Span) {
-	about := []any{"halogen.tool", call.Name}
+	about := []any{"halogen.tool", spannedTool(call.Name)}
 	var asked struct {
 		Resource string `json:"resource"`
 	}
@@ -1078,6 +1133,16 @@ func (x *run) callSpan(call assistant.ToolCall) (*web.Request, tracing.Span) {
 	ctx, span := tracing.Start(x.r.Context(), "halogen.assistant.call", about...)
 
 	return x.r.WithContext(ctx), span
+}
+
+// spannedTool is a call's tool as a span names it: one of the panel's, or "unknown" for a name that the model made up,
+// which may hold any text.
+func spannedTool(name string) string {
+	if _, found := assistantTool(name); found || name == showScreen || name == getSharedContext || name == suggestEdits {
+		return name
+	}
+
+	return "unknown"
 }
 
 // providerName names a provider in a span: Halogen's own by their wire, URL

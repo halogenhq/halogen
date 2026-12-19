@@ -1,5 +1,6 @@
 use std::fmt;
 
+use ammonia::url::Url;
 use laravel::ai::ProviderTarget;
 use laravel::config::Section;
 use laravel::config::ai::{Anthropic, OpenAi, OpenAiCompatible};
@@ -109,11 +110,27 @@ impl fmt::Debug for Settings {
         f.debug_struct("Settings")
             .field("provider", &self.provider)
             .field("anthropic_model", &self.anthropic_model)
-            .field("anthropic_base_url", &self.anthropic_base_url)
+            .field("anthropic_base_url", &shown_url(&self.anthropic_base_url))
             .field("openai_model", &self.openai_model)
-            .field("openai_base_url", &self.openai_base_url)
-            .field("ollama_url", &self.ollama_url)
+            .field("openai_base_url", &shown_url(&self.openai_base_url))
+            .field("ollama_url", &shown_url(&self.ollama_url))
             .field("ollama_model", &self.ollama_model)
             .finish_non_exhaustive()
     }
+}
+
+// A URL as `Debug` shows it, without the credentials that a gateway's user, query or fragment may hold.
+fn shown_url(url: &Option<String>) -> Option<String> {
+    let url = url.as_deref()?;
+    Some(match Url::parse(url) {
+        Ok(mut url) => {
+            // Only a URL that can't have them refuses a user and a password, and it has neither.
+            let _ = url.set_username("");
+            let _ = url.set_password(None);
+            url.set_query(None);
+            url.set_fragment(None);
+            url.to_string()
+        }
+        Err(_) => "[an address that doesn't parse]".to_owned(),
+    })
 }

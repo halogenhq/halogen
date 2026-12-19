@@ -142,7 +142,7 @@ func TestAResourcesLabelsReadACatalogInTheRequestsLocale(t *testing.T) {
 		Messages("vi", []byte(`{"article": "bài báo", "articles": "Bài báo", "docs": "Tài liệu"}`))
 	articles := lister("articles", anyone).ModelLabel(words.Label("article")).PluralModelLabel(words.Label("articles")).NavigationLabel(words.Label("articles"))
 	as := sidebar(t, func(panel *halogen.Panel[staffer], preferences halogen.PanelPage[staffer]) *halogen.Panel[staffer] {
-		return panel.Locale("vi").Translations("vi", []byte(vietnamese)).Catalog(words).Resources(articles).Pages(preferences).
+		return panel.Locale("vi").Catalog(words).Resources(articles).Pages(preferences).
 			NavigationItems(navigation.NewItem(words.Label("docs")).URL("https://docs.example"))
 	})
 
@@ -171,7 +171,7 @@ func TestAPanelsCatalogTranslationsGiveAPluginsCatalogTheRequestsLocale(t *testi
 		Messages("en", []byte(`{"article": "article", "articles": "Articles", "docs": "Docs"}`))
 	articles := lister("articles", anyone).ModelLabel(words.Label("article")).PluralModelLabel(words.Label("articles")).NavigationLabel(words.Label("articles"))
 	as := sidebar(t, func(panel *halogen.Panel[staffer], preferences halogen.PanelPage[staffer]) *halogen.Panel[staffer] {
-		return panel.Locale("vi").Translations("vi", []byte(vietnamese)).Catalog(words).
+		return panel.Locale("vi").Catalog(words).
 			CatalogTranslations(words, "vi", []byte(`{"articles": "Bài báo", "docs": "Tài liệu"}`)).
 			CatalogTranslations(words, "vi", []byte(`{"article": "bài báo"}`)).
 			Resources(articles).Pages(preferences).
@@ -193,7 +193,7 @@ func TestAPanelRefusesCatalogTranslationsThatCheckNothing(t *testing.T) {
 	words := i18n.NewCatalog("newsroom", "docs").Messages("en", []byte(`{"docs": "Docs"}`))
 	unregistered := i18n.NewCatalog("redirects", "links").Messages("en", []byte(`{"links": "Links"}`))
 	err := boot(t, halogen.NewPanel("admin", everyone).
-		Translations("vi", []byte(vietnamese)).
+		Locales("en", "vi").
 		Catalog(words).
 		CatalogTranslations(words, "vi", []byte(`{"doc": "Tài liệu"}`)).
 		CatalogTranslations(unregistered, "vi", []byte(`{"links": "Liên kết"}`)))
@@ -411,7 +411,7 @@ func TestPageTitlesClustersGroupsAndMenuItemsReadACatalogInTheRequestsLocale(t *
 		Form(func(p *preferences) *form.Form { return form.New(form.NewTextInput(&p.Theme)) }).
 		Cluster(website)
 	as := sidebar(t, func(panel *halogen.Panel[staffer], preferences halogen.PanelPage[staffer]) *halogen.Panel[staffer] {
-		return panel.Locale("vi").Translations("vi", []byte(vietnamese)).Catalog(words).
+		return panel.Locale("vi").Catalog(words).
 			NavigationGroups(navigation.NewGroup(words.Label("desk"))).
 			Resources(lister("articles", anyone).NavigationGroup(words.Label("desk"))).
 			Pages(preferences, settings).

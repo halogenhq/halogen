@@ -28,6 +28,18 @@ func TestASocialLoginWithoutALookupDoesNotCompile(t *testing.T) {
 	}
 }
 
+func TestANavigationItemTakesAPanelsMember(t *testing.T) {
+	built, err := exec.Command("go", "build", "-o", os.DevNull, "./testdata/navigationtargets").CombinedOutput()
+	if err == nil {
+		t.Fatal("the navigation items take a name")
+	}
+	for _, method := range []string{"BindResourceItem", "BindPageItem", "BindClusterItem", "BindParentItem"} {
+		if !strings.Contains(string(built), "missing method "+method) {
+			t.Errorf("the build doesn't refuse a name for want of %s:\n%s", method, built)
+		}
+	}
+}
+
 func TestASetterOfOneFieldTakesItsPointer(t *testing.T) {
 	built, err := exec.Command("go", "build", "-o", os.DevNull, "./testdata/fieldvalues").CombinedOutput()
 	if err == nil {

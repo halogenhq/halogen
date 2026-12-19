@@ -190,6 +190,16 @@ func (c *CustomPage[U]) Cluster(cl *Cluster) *CustomPage[U] {
 
 func (c *CustomPage[U]) declared() any { return c.engine }
 
+// BindPageItem returns the page as a navigation item names it.
+func (c *CustomPage[U]) BindPageItem() bind.NavigationTarget {
+	return bind.NavigationTarget{Member: c.engine}
+}
+
+// BindParentItem returns the page as a navigation item's parent names it.
+func (c *CustomPage[U]) BindParentItem() bind.NavigationTarget {
+	return bind.NavigationTarget{Member: c.engine}
+}
+
 func (c *customPage) cluster() *Cluster { return c.in }
 
 // NavigationIcon sets the icon of the page's item in the sidebar.

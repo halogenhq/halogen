@@ -10,7 +10,8 @@ use crate::schema::Screen;
 /// The table of the screens that the assistant composed and the users saved, which the host's model
 /// implements with `#[derive(halogen::ScreenStore)]` and `halogen:install --assistant` writes: typed
 /// queries of the screens of one place, filtered by the user's key or by the screen's sharing. A
-/// place is the panel's path, and in a panel with tenants the tenant's key too, as `/admin/1`.
+/// place is the panel's path, after its domain when it has one, and in a panel with tenants the
+/// tenant's key too, as `/admin/1`.
 ///
 /// A screen is its owner's, or shared with those who may open the assistant there. Each query that
 /// changes one screen, by its `id`, fails with a `404` when the user owns no screen of the place with

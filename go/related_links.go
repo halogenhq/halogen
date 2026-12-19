@@ -27,7 +27,7 @@ func (r *resource) openURL(ctx context.Context, record any) (string, error) {
 		}
 	}
 	if verb == "edit" {
-		if r.withoutEdit {
+		if r.pages.withoutEdit {
 			return "", nil
 		}
 		if ok, err := isAllowed(r.authorize(ctx, schema.RecordAbilityUpdate, record)); !ok {

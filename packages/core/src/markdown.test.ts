@@ -32,6 +32,7 @@ describe('renderAnswer', () => {
         ['a data URL', '[see](data:text/html,<script>alert(1)</script>)', 'see'],
         ['a script URL', '[see](javascript:alert(1))', 'see'],
         ['a link to another panel', '[see](/other/posts/7)', 'see'],
+        ["a link whose address doesn't parse", '[see](http://exa%00mple.com/)', 'see'],
     ])('shows %s as its text, which makes no request', (_, markdown, text) => {
         const html = answer(markdown);
         expect(html).toContain(text);

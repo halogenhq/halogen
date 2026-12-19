@@ -5,7 +5,6 @@ import (
 	"encoding/json/v2"
 	"net/http"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -155,11 +154,11 @@ func (p *panel) showScreenPart(r *web.Request) *web.Response {
 	if err := json.Unmarshal(saved.Screen, &screen); err != nil {
 		return web.Fail(err)
 	}
-	index, err := strconv.Atoi(r.PathValue("part"))
-	if err != nil || index < 0 || index >= len(screen.Parts) {
+	asked, ok := askedPart(r, screen)
+	if !ok {
 		return web.Abort(http.StatusNotFound)
 	}
-	part := p.screenToolbox(r, "screen:"+saved.ID).resolvePart(r, screen.Parts[index])
+	part := p.screenToolbox(r, "screen:"+saved.ID).resolvePart(r, asked)
 	if len(part.faults) > 0 || part.data == nil {
 		return web.Abort(http.StatusNotFound)
 	}
@@ -203,9 +202,14 @@ func (w savedWrite) check(creating bool) error {
 	return nil
 }
 
-// sharing refuses to share or pin for the team a screen of a user whom ShareScreensFor doesn't allow.
-func (p *panel) sharing(r *web.Request, w savedWrite) error {
-	if w.Shared != nil && *w.Shared && !p.canShareScreens(r) {
+// sharing refuses a write that leaves a screen shared, from a user whom ShareScreensFor doesn't allow: a share, and a
+// new title, screen or pin of a screen that the team sees, which they shared before they lost the ability. A
+// withdrawal, and a change of a private screen, take no ability.
+func (p *panel) sharing(r *web.Request, w savedWrite, shared bool) error {
+	if w.Shared != nil {
+		shared = *w.Shared
+	}
+	if shared && !p.canShareScreens(r) {
 		return web.Errorf(http.StatusForbidden, "You may not share screens with the team.")
 	}
 
@@ -221,7 +225,7 @@ func (p *panel) storeScreen(r *web.Request) *web.Response {
 		err = asked.check(true)
 	}
 	if err == nil {
-		err = p.sharing(r, asked)
+		err = p.sharing(r, asked, false)
 	}
 	if err != nil {
 		return web.Fail(err)
@@ -292,7 +296,7 @@ func (p *panel) updateScreen(r *web.Request) *web.Response {
 		err = asked.check(false)
 	}
 	if err == nil {
-		err = p.sharing(r, asked)
+		err = p.sharing(r, asked, saved.Shared)
 	}
 	if err != nil {
 		return web.Fail(err)

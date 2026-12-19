@@ -13,8 +13,9 @@ use crate::resource::BoxFuture;
 /// reads the messages' model from `#[conversation(messages = ..)]`, `crate::models::ConversationMessage`
 /// unless set.
 ///
-/// `panel` is the panel's path, with the tenant's key after it under a tenant. A user reaches only
-/// their own conversations in one place: another's is `None`, which the routes answer with a `404`.
+/// `panel` is the panel's path, after its domain when it has one, as `admin.example.com/admin`,
+/// with the tenant's key after it under a tenant. A user reaches only their own conversations in
+/// one place: another's is `None`, which the routes answer with a `404`.
 /// A message is read and written by its conversation's ID once its conversation was found that way.
 /// Times are RFC 3339.
 pub trait ConversationStore<U>: Send + Sync + 'static {
@@ -77,8 +78,8 @@ pub trait ConversationStore<U>: Send + Sync + 'static {
     fn spent_tokens(user: &U, since: &str) -> impl Future<Output = laravel::Result<u64>> + Send;
 
     /// Deletes the conversations of `panel` whose last message is older than `before`, with their
-    /// messages, and says how many went. With `tenants`, `panel` is a panel's path, and the
-    /// conversations of each of its tenants go too.
+    /// messages, and says how many went. With `tenants`, `panel` is a panel's place without a
+    /// tenant, and the conversations of each of its tenants go too.
     fn prune(panel: &str, tenants: bool, before: &str) -> impl Future<Output = laravel::Result<u64>> + Send;
 
     /// Whether the database has the three tables, which `halogen:doctor` checks.
@@ -181,12 +182,21 @@ pub(crate) trait UserConversations<U>: Send + Sync {
     ) -> BoxFuture<'a, ()>;
 
     /// Starts the run of the last of `messages`, which it stores, in one transaction: nothing when
-    /// the conversation's run changed since it held `running`.
-    fn admit<'a>(&'a self, id: &'a str, running: Option<&'a str>, messages: Vec<NewMessage>) -> BoxFuture<'a, bool>;
+    /// the conversation's run changed since it held `running`, or its answer since the request read it
+    /// as `read`. That answer becomes `settled`, as a message that declines its proposals makes it.
+    fn admit<'a>(
+        &'a self,
+        id: &'a str,
+        running: Option<&'a str>,
+        read: Option<&'a MessageRow>,
+        settled: Option<MessageRow>,
+        messages: Vec<NewMessage>,
+    ) -> BoxFuture<'a, bool>;
 
     /// Starts the run of `message` again, from `awaiting_approval`, in one transaction: nothing when
-    /// another run took the conversation or the message was answered since. A waiting answer keeps the
-    /// conversation, so the claim is from the message to itself.
+    /// another run took the conversation, or the message was answered or changed since the request read
+    /// it, as when its run went on to other proposals. A waiting answer keeps the conversation, so the
+    /// claim is from the message to itself.
     fn resume<'a>(&'a self, id: &'a str, message: &'a MessageRow) -> BoxFuture<'a, bool>;
 
     fn rename<'a>(&'a self, user: &'a U, panel: &'a str, id: &'a str, title: &'a str) -> BoxFuture<'a, bool>;
@@ -256,44 +266,60 @@ where
         })
     }
 
-    fn admit<'a>(&'a self, id: &'a str, running: Option<&'a str>, messages: Vec<NewMessage>) -> BoxFuture<'a, bool> {
+    fn admit<'a>(
+        &'a self,
+        id: &'a str,
+        running: Option<&'a str>,
+        read: Option<&'a MessageRow>,
+        settled: Option<MessageRow>,
+        messages: Vec<NewMessage>,
+    ) -> BoxFuture<'a, bool> {
         Box::pin(async move {
             let Some(last) = messages.last().map(|message| message.id.clone()) else {
                 return Ok(false);
             };
-            transaction_on(&connection::<S>()?, async {
-                if !S::claim(id, running, &last).await? {
-                    return Ok(false);
-                }
-                for message in messages {
-                    S::add_message(id, message).await?;
-                }
-                Ok(true)
-            })
-            .await
+            claimed(
+                transaction_on(&connection::<S>()?, async {
+                    if !S::claim(id, running, &last).await? {
+                        return Err(laravel::abort(409));
+                    }
+                    if let Some(read) = read {
+                        unchanged::<S, U>(id, read).await?;
+                        if let Some(settled) = &settled
+                            && !S::save_message(id, &read.status, settled).await?
+                        {
+                            return Err(laravel::abort(409));
+                        }
+                    }
+                    for message in messages {
+                        S::add_message(id, message).await?;
+                    }
+                    Ok(())
+                })
+                .await,
+            )
         })
     }
 
     fn resume<'a>(&'a self, id: &'a str, message: &'a MessageRow) -> BoxFuture<'a, bool> {
         Box::pin(async move {
-            let resumed = transaction_on(&connection::<S>()?, async {
-                let running = MessageRow {
-                    status: "running".to_owned(),
-                    ..message.clone()
-                };
-                if S::claim(id, Some(&message.id), &message.id).await?
-                    && S::save_message(id, "awaiting_approval", &running).await?
-                {
-                    return Ok(());
-                }
-                Err(laravel::abort(409))
-            })
-            .await;
-            match resumed {
-                Ok(()) => Ok(true),
-                Err(error) if error.status().as_u16() == 409 => Ok(false),
-                Err(error) => Err(error),
-            }
+            claimed(
+                transaction_on(&connection::<S>()?, async {
+                    let running = MessageRow {
+                        status: "running".to_owned(),
+                        ..message.clone()
+                    };
+                    if !S::claim(id, Some(&message.id), &message.id).await? {
+                        return Err(laravel::abort(409));
+                    }
+                    unchanged::<S, U>(id, message).await?;
+                    if !S::save_message(id, "awaiting_approval", &running).await? {
+                        return Err(laravel::abort(409));
+                    }
+                    Ok(())
+                })
+                .await,
+            )
         })
     }
 
@@ -340,6 +366,24 @@ where
 
     fn has_table(&self) -> BoxFuture<'static, bool> {
         Box::pin(S::has_table())
+    }
+}
+
+// Whether a claim's transaction committed: a `409` within it rolled it back.
+fn claimed(ended: laravel::Result<()>) -> laravel::Result<bool> {
+    match ended {
+        Ok(()) => Ok(true),
+        Err(error) if error.status().as_u16() == 409 => Ok(false),
+        Err(error) => Err(error),
+    }
+}
+
+// A `409` unless the answer is still as the request read it. The claim before it holds the conversation's row until the
+// transaction ends, so no other request's claim changes the answer meanwhile.
+async fn unchanged<S: ConversationStore<U>, U>(conversation: &str, read: &MessageRow) -> laravel::Result<()> {
+    match S::message(conversation, &read.id).await? {
+        Some(now) if super::conversation::is_unchanged(read, &now) => Ok(()),
+        _ => Err(laravel::abort(409)),
     }
 }
 

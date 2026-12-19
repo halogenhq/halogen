@@ -192,7 +192,7 @@ func (r *resource) bootLenses(declared resource) []error {
 		list := declared
 		list.lens, list.lensOf, list.table = lens, r, lens.table
 		list.managers, list.subNavigation, list.widgets = nil, nil, resourceWidgets{}
-		list.search, list.reorderHooks = globalSearch{}, reorderHooks{}
+		list.search, list.lifecycle.reorderHooks = globalSearch{}, reorderHooks{}
 		if err := list.boot(); err != nil {
 			refuse(err)
 			continue
