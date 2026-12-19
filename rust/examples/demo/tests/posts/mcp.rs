@@ -2,7 +2,7 @@
 //! publishes a post once she confirms it. A change since she read it blocks the publish even after
 //! confirmation. Without the version she read, the agent never asks her to confirm.
 
-use app::models::{Post, PostPolicy, Role, Stage, User};
+use app::models::{Post, PostPolicy, Role, Stage, Tag, User};
 use halogen::ai::{AiAccess, Scope, Tool};
 use halogen::form::{Form, Select, TextInput};
 use halogen::table::{Table, TextColumn};
@@ -127,6 +127,128 @@ async fn an_editor_s_agent_publishes_a_post_once_she_confirms_it(app: Applicatio
         "outcomes": [{ "key": post.id.to_string(), "title": "Async traits, a year on", "outcome": "succeeded" }],
     }));
     assert!(Post::find_or_fail(post.id).await?.published);
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_agent_reads_what_publish_does_in_the_newsroom_s_words(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let editor = staff(Role::Editor).await?;
+    let mcp = app
+        .halogen()
+        .tenant(&forge)
+        .mcp(&editor)
+        .scopes([Scope::Read, Scope::Actions]);
+    mcp.tool(Tool::DescribeResources, json!({ "resource": "posts" }))
+        .await
+        .assert_ok()
+        .assert_structured(json!({
+            "resources": [{
+                "actions": [{
+                    "name": "publish",
+                    "description": "Publishes the post for readers: now, or at `published_at` when the editor gives a time.",
+                    "input": { "properties": { "published_at": { "format": "date-time" } } },
+                }],
+            }],
+        }));
+    Ok(())
+}
+
+/// The keys of `post`'s tags.
+async fn tagged(post: &Post) -> laravel::Result<Vec<i64>> {
+    Ok(post.tags().query().get().await?.iter().map(|tag| tag.id).collect())
+}
+
+#[laravel::test]
+async fn an_editor_s_agent_tags_a_post_and_takes_a_tag_off_once_she_confirms_it(
+    app: Application,
+) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let editor = staff(Role::Editor).await?;
+    let writer = staff(Role::Author).await?;
+    let post = draft(&writer, "Async traits, a year on").await?;
+    let rust = create!(Tag {
+        publication: &forge,
+        name: "Rust",
+        handle: "rust"
+    })
+    .await?;
+    let mcp = app
+        .halogen()
+        .tenant(&forge)
+        .mcp(&editor)
+        .scopes([Scope::Read, Scope::Write]);
+
+    let described = mcp.tool(Tool::DescribeResources, json!({ "resource": "posts" })).await;
+    described.assert_ok().assert_structured(json!({
+        "resources": [{
+            "relationships": [{ "name": "tags", "relatedResource": "tags", "actions": ["attach", "detach"], "input": null }],
+        }],
+    }));
+    let tag = json!({
+        "resource": "posts",
+        "relationship": "tags",
+        "record": post.id,
+        "action": "attach",
+        "keys": [rust.id],
+    });
+    mcp.tool(Tool::RunAction, tag)
+        .await
+        .assert_ok()
+        .assert_structured(json!({
+            "resource": "posts",
+            "action": "attach",
+            "outcomes": [{ "key": rust.id.to_string(), "outcome": "succeeded" }],
+        }));
+    assert_eq!(tagged(&post).await?, [rust.id]);
+
+    let untag = json!({
+        "resource": "posts",
+        "relationship": "tags",
+        "record": post.id,
+        "action": "detach",
+        "keys": [rust.id],
+    });
+    let asked = mcp.tool(Tool::RunAction, untag).await;
+    assert_eq!(asked.assert_input_required(), "Detach “Rust”?");
+    assert_eq!(tagged(&post).await?, [rust.id], "nothing runs before she answers");
+    mcp.accept(&asked).await.assert_ok();
+    assert!(tagged(&post).await?.is_empty());
+    assert_eq!(
+        Tag::query().filter(Tag::id.eq(rust.id)).count().await?,
+        1,
+        "the tag itself stays"
+    );
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_read_token_tags_nothing(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let editor = staff(Role::Editor).await?;
+    let post = draft(&editor, "Async traits, a year on").await?;
+    let rust = create!(Tag {
+        publication: &forge,
+        name: "Rust",
+        handle: "rust"
+    })
+    .await?;
+    let mcp = app.halogen().tenant(&forge).mcp(&editor).scopes([Scope::Read]);
+    let tag = json!({
+        "resource": "posts",
+        "relationship": "tags",
+        "record": post.id,
+        "action": "attach",
+        "keys": [rust.id],
+    });
+    let refused = mcp.tool(Tool::RunAction, tag).await;
+    refused.assert_status(403);
+    let challenge = refused.header("www-authenticate").unwrap_or_default();
+    assert!(
+        challenge.contains("error=\"insufficient_scope\"") && challenge.contains("write"),
+        "{challenge}"
+    );
+    assert!(tagged(&post).await?.is_empty());
     Ok(())
 }
 

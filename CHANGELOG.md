@@ -144,6 +144,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - The assistant says that the model returned no answer where a finished answer holds no text and no call, and words a provider's `413` as a request too large for the model. A test scripts the refusal with `Reply::refusal` in Rust and `RefusalReply` in Go, and asserts it with `assert_failed` and `AssertFailed`.
 - Rust: `Assistant::widget_with::<W>(configure)` offers a widget to the assistant's screens with a dashboard's options, such as `visible_for`, as an item of Go's `Widgets` takes `VisibleFor`.
 - Go: `assistant.EnvironmentProvider(ctx)` gives a `ProviderFunc` the provider that `AI_PROVIDER` names, or nil, to prefer it to one of its own.
+- Rust: `AiAccess::relation_manager::<M>()` opens a relation manager to the assistant and MCP clients. `run-action` takes `relationship` and `record`, and attaches, associates, detaches or dissociates the records in `keys`, a detach once the user confirms it. `describe-resources` lists each relation with its actions and its join row's input.
+- Rust: `AiAccess::action_with::<A>(|tool| tool.description(..).input::<T>())` gives an action a tool of its own for AI: its description, and an input that converts into the modal's and passes its rules.
 
 ### Changed
 
