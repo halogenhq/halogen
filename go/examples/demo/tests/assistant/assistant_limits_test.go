@@ -1,7 +1,9 @@
 package assistant_test
 
 import (
+	"encoding/json/v2"
 	"net/http"
+	"os"
 	"slices"
 	"strings"
 	"testing"
@@ -41,8 +43,18 @@ func TestARequestTooLargeForTheModelSaysSo(t *testing.T) {
 	editor := tests.Staff(t, client.Context(), models.RoleEditor)
 	halogentest.FakeAssistant(t, client).Script(halogentest.RefusalReply(http.StatusRequestEntityTooLarge, "Request too large for the model"))
 
+	// The editor reads Vietnamese, in the Forge's catalog of Halogen's words.
+	catalog, err := os.ReadFile("../../resources/lang/halogen/vi.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var vietnamese map[string]string
+	if err := json.Unmarshal(catalog, &vietnamese); err != nil {
+		t.Fatal(err)
+	}
+
 	halogentest.NewAssistant(t, client, forgeAssistant, editor).Send("How many comments wait for review?").
-		AssertFailed("The request is too large for the model.")
+		AssertFailed(vietnamese["assistant.errors.too_large"])
 }
 
 // A provider's ask to wait, as on a rate limit, shows in the stream before the answer.
