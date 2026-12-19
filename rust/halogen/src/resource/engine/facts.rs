@@ -1,6 +1,7 @@
 use std::any::TypeId;
 use std::fmt;
 use std::marker::PhantomData;
+use std::sync::Arc;
 
 use laravel::db::{Decode, IntoExpr};
 use laravel::model::Model;
@@ -12,16 +13,17 @@ use super::records::Records;
 use crate::form::input::to_wire;
 use crate::resource::attributes::{attribute_of, attributes_of};
 use crate::resource::{ErasedRecord, decode_key};
-use crate::table::option_text;
+use crate::table::{Row, option_text};
 
 /// What the engine knows of a resource's records, whatever holds them: their type, their key, the key that URLs name
 /// them by, and how they read as the wire holds them.
+#[derive(Clone)]
 pub struct RecordFacts {
     pub(crate) record: TypeId,
     pub(crate) name: &'static str,
     pub(crate) key: &'static str,
     pub(crate) route_key: &'static str,
-    read: Box<dyn ReadsRecords>,
+    read: Arc<dyn ReadsRecords>,
 }
 
 trait ReadsRecords: Send + Sync {
@@ -79,6 +81,42 @@ impl<M: Model + Serialize + RouteModel<Key: IntoExpr + Decode + Serialize>> Read
     }
 }
 
+struct OfRow<R>(PhantomData<fn() -> R>);
+
+impl<R: Row + Clone> ReadsRecords for OfRow<R> {
+    fn no_records(&self) -> Records {
+        Records::new(Vec::<R>::new())
+    }
+
+    fn key_text(&self, value: &Value) -> Option<String> {
+        option_text(value)
+    }
+
+    fn json(&self, record: &ErasedRecord<'_>) -> laravel::Result<Value> {
+        Ok(to_wire(serde_json::to_value(record.downcast_ref::<R>()?)?))
+    }
+
+    fn attributes(
+        &self,
+        record: &ErasedRecord<'_>,
+        names: &[&str],
+        beside: Map<String, Value>,
+    ) -> laravel::Result<Map<String, Value>> {
+        attributes_of(record.downcast_ref::<R>()?, names, beside)
+    }
+
+    fn attribute(&self, record: &ErasedRecord<'_>, name: &str) -> laravel::Result<Value> {
+        attribute_of(record.downcast_ref::<R>()?, name)
+    }
+
+    fn copy(&self, record: &ErasedRecord<'_>) -> laravel::Result<ErasedRecord<'static>> {
+        Ok(ErasedRecord::owned(
+            record.resource(),
+            record.downcast_ref::<R>()?.clone(),
+        ))
+    }
+}
+
 impl RecordFacts {
     /// Those of the records of the model `M`.
     pub(crate) fn model<M: Model + Serialize + RouteModel<Key: IntoExpr + Decode + Serialize>>() -> Self {
@@ -88,7 +126,18 @@ impl RecordFacts {
             name: meta.name,
             key: meta.key.name(),
             route_key: meta.route_key,
-            read: Box::new(Of::<M>(PhantomData)),
+            read: Arc::new(Of::<M>(PhantomData)),
+        }
+    }
+
+    /// Those of the rows `R` of a record store, which URLs name by their key.
+    pub(crate) fn row<R: Row + Clone>() -> Self {
+        Self {
+            record: TypeId::of::<R>(),
+            name: R::NAME,
+            key: R::KEY,
+            route_key: R::KEY,
+            read: Arc::new(OfRow::<R>(PhantomData)),
         }
     }
 

@@ -16,7 +16,7 @@ pub(crate) mod reorder;
 pub(crate) mod saved_view;
 pub(crate) mod search;
 pub(crate) mod sort;
-mod source;
+pub(crate) mod source;
 pub(crate) mod spec;
 mod summaries;
 mod tab;

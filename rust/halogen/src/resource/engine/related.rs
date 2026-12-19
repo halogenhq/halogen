@@ -54,7 +54,10 @@ impl EditForm<'_> {
                 if policy.can_create().await? {
                     continue;
                 }
-                if record.is_none() && !self.writes.creates_itself && fact.is_required_by(self.model) {
+                if record.is_none()
+                    && !self.writes.creates_itself
+                    && self.model.is_some_and(|model| fact.is_required_by(model))
+                {
                     return Err(laravel::abort(403));
                 }
                 withheld.push((fact.name(), Withheld::Hidden));
