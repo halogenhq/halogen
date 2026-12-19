@@ -20,7 +20,7 @@ const (
 	textColumnGlobal         text = "columns.global"
 	textFormName             text = "form.name"
 	textFormAbilities        text = "form.abilities"
-	textFormAbilitiesHelper  text = "form.abilities_helper"
+	textFormAbilitiesHint    text = "form.abilities_hint"
 	textNoLongerChecked      text = "form.no_longer_checked"
 	textAbilityViewAny       text = "abilities.view_any"
 	textAbilityView          text = "abilities.view"
@@ -60,7 +60,7 @@ var english []byte
 // halogen.Panel.CatalogTranslations, key for key of lang/en.json.
 var Catalog = i18n.NewCatalog("permissions",
 	textRole, textRoles, textNavigation, textColumnName, textColumnAbilities, textColumnUsers, textColumnGlobal,
-	textFormName, textFormAbilities, textFormAbilitiesHelper, textNoLongerChecked,
+	textFormName, textFormAbilities, textFormAbilitiesHint, textNoLongerChecked,
 	textAbilityViewAny, textAbilityView, textAbilityCreate, textAbilityUpdate, textAbilityDelete, textAbilityRestore,
 	textAbilityForceDelete, textAbilityExport, textAbilityImport, textAbilityReorder, textAbilityShareViews,
 	textAbilityAuthorizeSave, textAssignLabel, textAssignHeading, textAssignDescription,

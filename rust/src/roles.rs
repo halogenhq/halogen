@@ -148,7 +148,7 @@ macro_rules! role_resource {
                         .max_length(255),
                     CheckboxList::related("abilities", Abilities::<U, $role>::default())
                         .label(PermissionsText::Abilities)
-                        .helper_text(PermissionsText::AbilitiesHelper)
+                        .hint(PermissionsText::AbilitiesHint)
                         .searchable()
                         .bulk_toggleable()
                         .columns(2),

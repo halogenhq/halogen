@@ -17,8 +17,8 @@ pub(crate) enum PermissionsText {
     Name,
     #[key("form.abilities")]
     Abilities,
-    #[key("form.abilities_helper")]
-    AbilitiesHelper,
+    #[key("form.abilities_hint")]
+    AbilitiesHint,
     #[key("form.no_longer_checked")]
     NoLongerChecked,
     #[key("abilities.view_any")]

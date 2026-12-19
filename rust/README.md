@@ -55,7 +55,7 @@ registrar
 
 The roles page, at `/admin/roles`, lists the panel's roles with how many abilities each grants and how many users hold it. A role's form has its name and its abilities, which `Panel::abilities` lists: the panel's own, then each resource's, then each page's, under their labels. The usual methods read in words, such as **Edit** for `PostPolicy::update`, an action's `authorize` reads as the action, such as **Publish post**, and every option shows its full name below it.
 
-- A note under the abilities says that they are what the policies may allow the role's holders, not what they will.
+- A note beside **Abilities** says that they are what the policies may allow the role's holders, not what they will.
 - An ability that the editor's roles don't hold shows, and can't be checked.
 - A save writes what changed, and keeps the grants that the editor doesn't hold.
 - A name that the role stores and the panel no longer checks, such as one of a renamed resource, shows under **No longer checked**, where any editor of the role unchecks it.
