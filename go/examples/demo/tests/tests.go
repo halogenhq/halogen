@@ -21,6 +21,7 @@ import (
 	"go.laravel.com/webtest"
 
 	medialibrary "github.com/spatie/laravel-medialibrary-go"
+	spatie "github.com/spatie/laravel-permission-go"
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/halogentest"
@@ -75,6 +76,28 @@ func NewOf(t testing.TB, options laravel.Options, with ...laraveltest.Option) *l
 		t.Fatal(err)
 	}
 	return client
+}
+
+// Grant gives each persona's role abilities, by their names, that a fixture's
+// panel checks and The Forge's own doesn't, such as a plugin's action. The
+// seed's roles hold what The Forge's panel lists, and a server database seeds
+// once for every test, so an ability that a fixture adds waits for its grant,
+// as one that a release adds waits for the editor-in-chief's.
+func Grant(t testing.TB, ctx context.Context, abilities ...string) {
+	t.Helper()
+	registrar := spatie.From(ctx)
+	granted := make([]spatie.Ref, len(abilities))
+	for i, name := range abilities {
+		if _, err := registrar.FindOrCreatePermission(ctx, name, "admin"); err != nil {
+			t.Fatal(err)
+		}
+		granted[i] = spatie.Name(name)
+	}
+	for _, role := range []models.Role{models.RoleAdmin, models.RoleEditor, models.RoleAuthor, models.RoleContributor, models.RoleModerator, models.RoleViewer} {
+		if err := registrar.GivePermissionToRole(ctx, spatie.Name(string(role)), "admin", granted...); err != nil {
+			t.Fatal(err)
+		}
+	}
 }
 
 // Granting returns a client of The Forge whose admin panel asks grant
