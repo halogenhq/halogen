@@ -263,7 +263,7 @@ func Posts(comments *Resource[models.Comment], tags *Resource[models.Tag]) *Reso
 									Label(newsroom.Words.Label("posts.canonical_url")).
 									URL().
 									Disabled().
-									Hint(form.Markdown("Set on **import**")).
+									Hint(form.Markdown(newsroom.Words.Label("posts.canonical_url_hint"))).
 									HintColor(schema.ColorInfo).
 									HintIcon(schema.IconLock).
 									HintIconTooltip(newsroom.Words.Label("posts.canonical_url_tooltip")),

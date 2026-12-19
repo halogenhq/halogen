@@ -460,6 +460,8 @@ pub enum Newsroom {
     CanonicalUrl,
     #[key("posts.canonical_url_tooltip")]
     CanonicalUrlTooltip,
+    #[key("posts.canonical_url_hint")]
+    CanonicalUrlHint,
     #[key("posts.no_tags")]
     NoTags,
     #[key("posts.no_excerpt")]

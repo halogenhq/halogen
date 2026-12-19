@@ -476,7 +476,7 @@ impl halogen::ResourceHooks for PostResource {
                                 .label(Newsroom::CanonicalUrl)
                                 .url()
                                 .disabled()
-                                .hint(Text::markdown("Set on **import**"))
+                                .hint(Text::markdown(Newsroom::CanonicalUrlHint))
                                 .hint_color(Color::Info)
                                 .hint_icon(Icon::Lock)
                                 .hint_icon_tooltip(Newsroom::CanonicalUrlTooltip),

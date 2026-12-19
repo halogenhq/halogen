@@ -227,6 +227,7 @@
     "posts.seo_title_help": "Follows the title until edited.",
     "posts.canonical_url": "Canonical URL",
     "posts.canonical_url_tooltip": "An imported post points search engines at the address where it first ran.",
+    "posts.canonical_url_hint": "Set on **import**",
     "posts.no_tags": "No tags",
     "posts.no_excerpt": "No excerpt yet",
     "posts.article": "Article",

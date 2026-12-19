@@ -224,6 +224,7 @@
     "posts.seo_title_help": "Theo tiêu đề cho đến khi được sửa.",
     "posts.canonical_url": "URL chính tắc",
     "posts.canonical_url_tooltip": "Bài viết được nhập dẫn công cụ tìm kiếm đến địa chỉ nơi bài đăng lần đầu.",
+    "posts.canonical_url_hint": "Đặt khi **nhập**",
     "posts.no_tags": "Chưa có thẻ",
     "posts.no_excerpt": "Chưa có đoạn trích",
     "posts.article": "Nội dung bài viết",
