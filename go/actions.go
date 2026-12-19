@@ -419,7 +419,7 @@ func answerActions(ctx context.Context, items []bind.ActionItem) ([]actionAnswer
 		case item.Action != nil:
 			answers[i], err = answerAction(ctx, item.Action)
 		case item.Group != nil:
-			answers[i].Items, err = answerActions(ctx, item.Group.Items)
+			answers[i], err = answerGroup(ctx, item.Group)
 		}
 		if err != nil {
 			return nil, err
@@ -427,6 +427,20 @@ func answerActions(ctx context.Context, items []bind.ActionItem) ([]actionAnswer
 	}
 
 	return answers, nil
+}
+
+func answerGroup(ctx context.Context, group *bind.ActionGroup) (actionAnswer, error) {
+	var answer actionAnswer
+	if group.LabelFunc != nil {
+		answer.Label = new(group.LabelFunc(ctx))
+	}
+	if group.TooltipFunc != nil {
+		answer.Texts = map[string]string{"tooltip": group.TooltipFunc(ctx)}
+	}
+	var err error
+	answer.Items, err = answerActions(ctx, group.Items)
+
+	return answer, err
 }
 
 func answerAction(ctx context.Context, action *bind.Action) (actionAnswer, error) {
@@ -491,6 +505,12 @@ func shownActions(items []bind.ActionItem, answers []actionAnswer) ([]schema.Act
 			shown = append(shown, schema.ActionItem{Action: &action})
 		case item.Group != nil:
 			group := item.Group.Schema
+			if label := answers[i].Label; label != nil {
+				group.Label = label
+			}
+			if tooltip, ok := answers[i].Texts["tooltip"]; ok {
+				group.Tooltip = &tooltip
+			}
 			items, err := shownActions(item.Group.Items, answers[i].Items)
 			if err != nil {
 				return nil, err

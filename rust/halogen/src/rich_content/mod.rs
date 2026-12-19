@@ -10,7 +10,10 @@
 //!
 //! impl CustomBlock for MeetupCard {
 //!     const ID: &'static str = "meetup-card";
-//!     const LABEL: &'static str = "Meetup card";
+//!
+//!     fn label() -> Label {
+//!         "Meetup card".into()
+//!     }
 //!
 //!     async fn form(form: Form<Self>) -> laravel::Result<Form<Self>> {
 //!         Ok(form.components((Select::new(MeetupCard::meetup_id).options(upcoming().await?).required(),)))
@@ -63,8 +66,9 @@ pub trait CustomBlock: Input + Sync {
     /// What the content stores as the block's type, unique among an editor's blocks.
     const ID: &'static str;
 
-    /// What the custom blocks tool and the block's modal call it.
-    const LABEL: &'static str;
+    /// What the custom blocks tool and the block's modal call it: words, or a catalog's key, which reads in the
+    /// request's locale, as `Forge::MeetupCard.into()`.
+    fn label() -> Label;
 
     /// The icon beside its label in the custom blocks tool.
     fn icon() -> Option<Icon> {
@@ -143,7 +147,7 @@ impl<B: CustomBlock> BlockType for Block<B> {
     }
 
     fn label(&self) -> String {
-        Label::from(B::LABEL).text()
+        B::label().text()
     }
 
     fn icon(&self) -> Option<Icon> {

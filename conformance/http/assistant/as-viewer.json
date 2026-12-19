@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "The assistant does no more than Dung Hoang, the viewer, may: approving the pending comments and deleting the spam, which only moderators and editors may, are refused with the policy's words before anything is proposed, and every comment stays as it was.",
+    "description": "The assistant does no more than Dung Hoang, the viewer, may: approving the pending comments, which a viewer's role doesn't ask, answers with the questions that it may, deleting the spam, which only moderators and editors may, is refused by the policy before anything is proposed and answers that the viewer may not, and every comment stays as it was.",
     "persona": "viewer",
     "steps": [
         {
@@ -31,69 +31,18 @@
                         "type": "start-step"
                     },
                     {
-                        "type": "tool-input-available",
-                        "toolCallId": "call-1-0",
-                        "toolName": "list-records",
-                        "input": {
-                            "resource": "comments",
-                            "read": "pending"
-                        },
-                        "dynamic": true,
-                        "title": "List comments"
-                    },
-                    {
-                        "type": "tool-output-available",
-                        "toolCallId": "call-1-0",
-                        "output": {
-                            "summary": "Read 10 comments",
-                            "records": "$any"
-                        }
-                    },
-                    {
-                        "type": "finish-step"
-                    },
-                    {
-                        "type": "start-step"
-                    },
-                    {
-                        "type": "tool-input-available",
-                        "toolCallId": "call-1-1",
-                        "toolName": "run-action",
-                        "input": {
-                            "resource": "comments",
-                            "action": "approve-selected",
-                            "selection": {
-                                "all": true,
-                                "read": "pending"
-                            }
-                        },
-                        "dynamic": true,
-                        "title": "Run Approve"
-                    },
-                    {
-                        "type": "tool-output-error",
-                        "toolCallId": "call-1-1",
-                        "errorText": "Only moderators and editors moderate comments."
-                    },
-                    {
-                        "type": "finish-step"
-                    },
-                    {
-                        "type": "start-step"
-                    },
-                    {
                         "type": "text-start",
                         "id": "text-1"
                     },
                     {
                         "type": "text-delta",
                         "id": "text-1",
-                        "delta": "I couldn't do that: Only"
+                        "delta": "This assistant runs a script, not a model, so it"
                     },
                     {
                         "type": "text-delta",
                         "id": "text-1",
-                        "delta": " moderators and editors moderate comments."
+                        "delta": " knows a few questions alone:\n\n- Delete the spam comments"
                     },
                     {
                         "type": "text-end",
@@ -173,12 +122,12 @@
                     {
                         "type": "text-delta",
                         "id": "text-1",
-                        "delta": "I couldn't do that: Only"
+                        "delta": "I couldn't do that:"
                     },
                     {
                         "type": "text-delta",
                         "id": "text-1",
-                        "delta": " moderators and editors moderate comments."
+                        "delta": " you may not."
                     },
                     {
                         "type": "text-end",

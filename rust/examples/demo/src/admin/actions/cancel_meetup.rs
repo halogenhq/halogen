@@ -1,9 +1,11 @@
 use halogen::form::Textarea;
+use halogen::i18n::Catalog;
 use halogen::{Action, ActionDefinition, ActionResult, Color, Input, Notification};
 use laravel::auth::Access;
 use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
 
+use crate::admin::newsroom::Newsroom;
 use crate::admin::relation_managers::MeetupsRelationManager;
 use crate::models::{Meetup, MeetupPolicy, User};
 
@@ -25,17 +27,18 @@ impl Action<MeetupsRelationManager> for CancelMeetup {
         definition: ActionDefinition<Meetup, CancelMeetupInput>,
     ) -> ActionDefinition<Meetup, CancelMeetupInput> {
         definition
-            .label("Cancel meetup")
+            .label(Newsroom::MeetupsCancel)
             .color(Color::Danger)
             .slide_over()
-            .modal_description_with(|meetup| format!("“{}” comes off the calendar.", meetup.title))
+            .modal_description_with(|meetup| {
+                Newsroom::MeetupsCancelDescription.message_with(&[("title", &meetup.title)])
+            })
             .schema((Textarea::new(CancelMeetupInput::reason)
-                .label("Reason")
-                .helper_text("The event page tells the registrants.")
+                .helper_text(Newsroom::MeetupsCancelReasonHelp)
                 .required()
                 .max_length(500)
                 .rows(4),))
-            .modal_submit_action_label("Cancel meetup")
+            .modal_submit_action_label(Newsroom::MeetupsCancel)
             .visible_with(|meetup| meetup.cancelled_at.is_none() && meetup.starts_at > Timestamp::now())
     }
 
@@ -50,7 +53,7 @@ impl Action<MeetupsRelationManager> for CancelMeetup {
             .cancellation_reason(Some(input.reason))
             .await?;
         Ok(ActionResult::success(
-            Notification::new("Meetup cancelled.").body(meetup.title.clone()),
+            Notification::new(Newsroom::MeetupsCancelled.message()).body(meetup.title.clone()),
         ))
     }
 }

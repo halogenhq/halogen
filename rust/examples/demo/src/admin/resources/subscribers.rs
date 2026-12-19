@@ -3,6 +3,7 @@ use halogen::ai::AiAccess;
 use halogen::entries::{Infolist, TextEntry};
 use halogen::export::{Csv, ExportAction, ExportBulkAction, ExportColumn, Xlsx};
 use halogen::form::{CheckboxList, Form, Hidden, Operation, Radio, Select, TextInput, Toggle, field};
+use halogen::i18n::Catalog;
 use halogen::import::{ImportAction, ImportColumn};
 use halogen::table::{
     DateConstraint, DateFilter, FiltersLayout, FiltersSection, QueryBuilder, SearchMode, SelectConstraint,
@@ -143,7 +144,7 @@ impl halogen::ResourceHooks for SubscriberResource {
             .queue(confirmation_email(subscriber)?)
             .await?;
         Notification::new(Newsroom::SubscribersConfirmationSent)
-            .markdown_body(&format!("The link in it confirms **{}**.", subscriber.email))
+            .markdown_body(&Newsroom::SubscribersConfirmationLink.message_with(&[("email", &subscriber.email)]))
             .status(Status::Info)
             .color(Color::Info)
             .send()

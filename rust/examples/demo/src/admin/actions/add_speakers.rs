@@ -1,4 +1,5 @@
 use halogen::form::{Form, FormState, Repeater, TextInput};
+use halogen::i18n::Catalog;
 use halogen::{Action, ActionDefinition, ActionResult, BulkAction, Fail, Input};
 use laravel::auth::Access;
 use laravel::db::Json;
@@ -89,7 +90,7 @@ impl Action<MeetupResource> for AddSpeakers {
 
     async fn handle(meetup: &mut Meetup, _user: &User, input: AddSpeakersInput) -> laravel::Result<ActionResult> {
         add(meetup, &input.speakers).await?;
-        Ok(ActionResult::success("Speakers added."))
+        Ok(ActionResult::success(Newsroom::MeetupsSpeakersAdded.message()))
     }
 }
 
@@ -111,7 +112,7 @@ impl BulkAction<MeetupResource> for AddSpeakersToSelected {
             .slide_over()
             .schema((speakers(),))
             .atomic()
-            .failure_notification_title("Not every meetup got the speakers")
+            .failure_notification_title(Newsroom::MeetupsSpeakersNotAdded)
     }
 
     async fn authorize(user: &User, meetup: &Meetup) -> laravel::Result<Access> {
@@ -120,7 +121,7 @@ impl BulkAction<MeetupResource> for AddSpeakersToSelected {
 
     async fn handle(meetup: &mut Meetup, _user: &User, input: &AddSpeakersInput) -> laravel::Result<()> {
         if meetup.speakers.0.len() + input.speakers.len() > LINEUP as usize {
-            return Err(Fail(format!("{}'s lineup is full", meetup.title)).into());
+            return Err(Fail(Newsroom::MeetupsLineupFull.message_with(&[("title", &meetup.title)])).into());
         }
         add(meetup, &input.speakers).await
     }

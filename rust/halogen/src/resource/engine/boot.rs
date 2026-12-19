@@ -14,7 +14,7 @@ pub fn table_problems(
     is_manager: bool,
 ) -> Vec<String> {
     let mut problems = relation_problems(owner, table, model);
-    let name = model.name;
+    let name = model.record().name;
     if table.has_trashed_filter() && model.deletion_time().is_none() {
         problems.push(format!(
             "{owner}'s `TrashedFilter` lists the trash, and the resource deletes its records for good: soft-delete \

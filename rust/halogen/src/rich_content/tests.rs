@@ -15,7 +15,10 @@ impl Input for Quote {}
 
 impl CustomBlock for Quote {
     const ID: &'static str = "quote";
-    const LABEL: &'static str = "Quote";
+
+    fn label() -> Label {
+        "Quote".into()
+    }
 
     async fn form(form: Form<Self>) -> laravel::Result<Form<Self>> {
         Ok(form)

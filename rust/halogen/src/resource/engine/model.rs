@@ -1,4 +1,3 @@
-use std::any::TypeId;
 use std::collections::HashSet;
 use std::fmt;
 
@@ -14,33 +13,30 @@ use serde_json::{Map, Value, json};
 
 use super::columns::{ColumnFact, ColumnKind, Decoded, DescribedAs, Literal, Searched};
 use super::conditions::untyped;
+use super::facts::RecordFacts;
 use super::order::{ROW_KEY, RelatedTrash};
 use super::query::ModelQuery;
-use super::records::Records;
 use super::relations::{ForeignKey, RelationColumn, RelationFact};
 use crate::form::input::to_wire;
 use crate::form::json_schema;
 use crate::model_column::RelationValue;
 use crate::model_database::{text_matches, translation_matches, untranslated};
-use crate::resource::attributes::{attribute_of, attributes_of};
+use crate::resource::attributes::attribute_of;
 use crate::resource::{BoxFuture, ErasedRecord, decode_key, parse_key};
 use crate::schema::Interval;
-use crate::table::{MAX_RELATED_MATCHES, SearchMode, option_text};
+use crate::table::{MAX_RELATED_MATCHES, SearchMode};
 use crate::widgets::{Aggregate, Aggregates, GroupRow, TrendRow, Within, grouped};
 
-/// What the engine knows of a resource's model: its table, the columns and the relations that the
-/// resource's declarations name, and how its keys and its records read. `#[halogen::resource]`
+/// What the engine knows of a resource's model: its records, its table, the columns and the relations
+/// that the resource's declarations name, and how its keys read in a query. `#[halogen::resource]`
 /// gathers them once per resource.
 pub struct ModelFacts {
-    pub(crate) model: TypeId,
-    pub(crate) name: &'static str,
+    record: RecordFacts,
     pub(crate) table: &'static str,
-    pub(crate) key: &'static str,
-    pub(crate) route_key: &'static str,
     pub(crate) connection: Option<&'static str>,
     pub(crate) deleted_at: Option<&'static str>,
     fields: Vec<FieldFact>,
-    record: Box<dyn RecordFacts>,
+    queries: Box<dyn TypedModel>,
     columns: Vec<ColumnFact>,
     relations: Vec<RelationFact>,
     pub(crate) relation_columns: Vec<RelationColumn>,
@@ -55,10 +51,8 @@ struct FieldFact {
     relations: &'static [&'static str],
 }
 
-trait RecordFacts: Send + Sync {
+trait TypedModel: Send + Sync {
     fn query(&self) -> ModelQuery;
-
-    fn no_records(&self) -> Records;
 
     fn route_key(&self, text: &str) -> Option<Expr>;
 
@@ -67,8 +61,6 @@ trait RecordFacts: Send + Sync {
     fn parse_key(&self, text: &str) -> Option<Expr>;
 
     fn key(&self, value: &Value) -> Option<Expr>;
-
-    fn key_text(&self, value: &Value) -> Option<String>;
 
     fn row_key_text(&self, row: &Row, column: &str) -> laravel::Result<String>;
 
@@ -93,19 +85,6 @@ trait RecordFacts: Send + Sync {
     ) -> BoxFuture<'static, (Vec<Value>, CursorPaginator<()>)>;
 
     fn get_route_keys(&self, keys: &Builder) -> BoxFuture<'static, Vec<Value>>;
-
-    fn json(&self, record: &ErasedRecord<'_>) -> laravel::Result<Value>;
-
-    fn attributes(
-        &self,
-        record: &ErasedRecord<'_>,
-        names: &[&str],
-        beside: Map<String, Value>,
-    ) -> laravel::Result<Map<String, Value>>;
-
-    fn attribute(&self, record: &ErasedRecord<'_>, name: &str) -> laravel::Result<Value>;
-
-    fn copy(&self, record: &ErasedRecord<'_>) -> laravel::Result<ErasedRecord<'static>>;
 
     fn column_value<'a>(&self, record: &'a ErasedRecord<'_>, name: &str) -> laravel::Result<Option<db::Value<'a>>>;
 
@@ -148,13 +127,9 @@ impl<K: Decode> FromRow for KeyedRow<K> {
 
 struct Of<M>(fn() -> Builder<M>);
 
-impl<M: Model + Serialize + RouteModel<Key: IntoExpr + Decode + Serialize>> RecordFacts for Of<M> {
+impl<M: Model + Serialize + RouteModel<Key: IntoExpr + Decode + Serialize>> TypedModel for Of<M> {
     fn query(&self) -> ModelQuery {
         ModelQuery::new((self.0)())
-    }
-
-    fn no_records(&self) -> Records {
-        Records::new(Vec::<M>::new())
     }
 
     fn route_key(&self, text: &str) -> Option<Expr> {
@@ -171,10 +146,6 @@ impl<M: Model + Serialize + RouteModel<Key: IntoExpr + Decode + Serialize>> Reco
 
     fn key(&self, value: &Value) -> Option<Expr> {
         decode_key::<<M as Model>::Key>(value).map(db::expr)
-    }
-
-    fn key_text(&self, value: &Value) -> Option<String> {
-        decode_key::<<M as Model>::Key>(value).map(|key| key.to_string())
     }
 
     fn row_key_text(&self, row: &Row, column: &str) -> laravel::Result<String> {
@@ -236,30 +207,6 @@ impl<M: Model + Serialize + RouteModel<Key: IntoExpr + Decode + Serialize>> Reco
         Box::pin(async move { Ok(keys.await?.iter().map(serde_json::to_value).collect::<Result<_, _>>()?) })
     }
 
-    fn json(&self, record: &ErasedRecord<'_>) -> laravel::Result<Value> {
-        Ok(to_wire(serde_json::to_value(record.downcast_ref::<M>()?)?))
-    }
-
-    fn attributes(
-        &self,
-        record: &ErasedRecord<'_>,
-        names: &[&str],
-        beside: Map<String, Value>,
-    ) -> laravel::Result<Map<String, Value>> {
-        attributes_of(record.downcast_ref::<M>()?, names, beside)
-    }
-
-    fn attribute(&self, record: &ErasedRecord<'_>, name: &str) -> laravel::Result<Value> {
-        attribute_of(record.downcast_ref::<M>()?, name)
-    }
-
-    fn copy(&self, record: &ErasedRecord<'_>) -> laravel::Result<ErasedRecord<'static>> {
-        Ok(ErasedRecord::owned(
-            record.resource(),
-            record.downcast_ref::<M>()?.clone(),
-        ))
-    }
-
     fn column_value<'a>(&self, record: &'a ErasedRecord<'_>, name: &str) -> laravel::Result<Option<db::Value<'a>>> {
         let record = record.downcast_ref::<M>()?;
         Ok(M::META
@@ -283,7 +230,7 @@ impl<M: Model + Serialize + RouteModel<Key: IntoExpr + Decode + Serialize>> Reco
                 return Ok(());
             }
             let key = M::META.key.name();
-            let Some(value) = self.key(&self.attribute(record, key)?) else {
+            let Some(value) = self.key(&attribute_of(record.downcast_ref::<M>()?, key)?) else {
                 return Ok(());
             };
             let step = 10_i128.pow(9 - u32::from(precision.min(9)));
@@ -332,11 +279,8 @@ impl ModelFacts {
     ) -> Self {
         let meta = M::META;
         Self {
-            model: TypeId::of::<M>(),
-            name: meta.name,
+            record: RecordFacts::model::<M>(),
             table: meta.table,
-            key: meta.key.name(),
-            route_key: meta.route_key,
             connection: meta.connection,
             deleted_at: None,
             fields: meta
@@ -348,7 +292,7 @@ impl ModelFacts {
                     relations: field.relations,
                 })
                 .collect(),
-            record: Box::new(Of(query)),
+            queries: Box::new(Of(query)),
             columns: Vec::new(),
             relations: Vec::new(),
             relation_columns: Vec::new(),
@@ -446,13 +390,14 @@ impl ModelFacts {
             .any(|(name, fact)| *name == relation && fact.name() == column && fact.is_text())
     }
 
-    // Every record, whatever the resource's query scope.
-    pub(crate) fn query(&self) -> ModelQuery {
-        self.record.query()
+    /// What the engine knows of its records, whatever its query.
+    pub fn record(&self) -> &RecordFacts {
+        &self.record
     }
 
-    pub(crate) fn no_records(&self) -> Records {
-        self.record.no_records()
+    // Every record, whatever the resource's query scope.
+    pub(crate) fn query(&self) -> ModelQuery {
+        self.queries.query()
     }
 
     pub(crate) fn connection(&self) -> laravel::Result<Connection> {
@@ -474,12 +419,12 @@ impl ModelFacts {
 
     /// The column of the model's key.
     pub fn key_column(&self) -> Expr {
-        self.column(self.key)
+        self.column(self.record.key)
     }
 
     /// The column of the key that URLs name a record by.
     pub fn route_key_column(&self) -> Expr {
-        self.column(self.route_key)
+        self.column(self.record.route_key)
     }
 
     pub(crate) fn deletion_time(&self) -> Option<Expr> {
@@ -488,12 +433,12 @@ impl ModelFacts {
 
     // `None` for a text that isn't a route key of the model's.
     pub(crate) fn parse_route_key(&self, text: &str) -> Option<Expr> {
-        self.record.route_key(text)
+        self.queries.route_key(text)
     }
 
     // `None` for a JSON value that isn't a route key of the model's.
     pub(crate) fn decode_route_key(&self, value: &Value) -> Option<Expr> {
-        self.record.decode_route_key(value)
+        self.queries.decode_route_key(value)
     }
 
     pub(crate) fn parse_route_keys<'k>(&self, texts: impl IntoIterator<Item = &'k String>) -> Vec<Expr> {
@@ -510,37 +455,32 @@ impl ModelFacts {
 
     // As `parse_route_key`, for the model's key.
     pub(crate) fn parse_key(&self, text: &str) -> Option<Expr> {
-        self.record.parse_key(text)
+        self.queries.parse_key(text)
     }
 
     // `None` for a value that isn't a key of the model's.
     pub(crate) fn decode_key(&self, value: &Value) -> Option<Expr> {
-        self.record.key(value)
-    }
-
-    // The key of `value` as a text that tells it from every other key, or `None` for a value that isn't one.
-    pub(crate) fn key_text(&self, value: &Value) -> Option<String> {
-        self.record.key_text(value)
+        self.queries.key(value)
     }
 
     // As `key_text`, of the key in the `column` of `row`.
     pub(crate) fn row_key_text(&self, row: &Row, column: &str) -> laravel::Result<String> {
-        self.record.row_key_text(row, column)
+        self.queries.row_key_text(row, column)
     }
 
     // Each key once, or `None` when one of `texts` isn't a key of the model's.
     pub(crate) fn parse_keys(&self, texts: &[String]) -> Option<Vec<Expr>> {
-        self.record.keys(texts)
+        self.queries.keys(texts)
     }
 
     // The keys that `keys`, a query that selects the model's key alone, finds.
     pub(crate) fn get_keys(&self, keys: &Builder) -> BoxFuture<'static, Vec<Value>> {
-        self.record.get_keys(keys)
+        self.queries.get_keys(keys)
     }
 
     // As `get_keys`, one after the other.
     pub(crate) fn stream_keys(&self, keys: &Builder) -> BoxStream<'static, laravel::Result<Value>> {
-        self.record.stream_keys(keys)
+        self.queries.stream_keys(keys)
     }
 
     // As `get_keys`, of a page of them, or of the first without one.
@@ -550,7 +490,7 @@ impl ModelFacts {
         per_page: u64,
         page: Option<u64>,
     ) -> BoxFuture<'static, (Vec<Value>, SimplePaginator<()>)> {
-        self.record.simple_key_page(keys, per_page, page.unwrap_or(1))
+        self.queries.simple_key_page(keys, per_page, page.unwrap_or(1))
     }
 
     // As `get_keys`, of the page of `Sort::cursor_keys` after `cursor`, or of the first without one.
@@ -560,41 +500,14 @@ impl ModelFacts {
         per_page: u64,
         cursor: Option<String>,
     ) -> BoxFuture<'static, (Vec<Value>, CursorPaginator<()>)> {
-        self.record.cursor_key_page(keys, per_page, cursor.unwrap_or_default())
-    }
-
-    // `record` as the wire holds it.
-    pub(crate) fn json(&self, record: &ErasedRecord<'_>) -> laravel::Result<Value> {
-        self.record.json(record)
-    }
-
-    pub(crate) fn attributes(
-        &self,
-        record: &ErasedRecord<'_>,
-        names: &[&str],
-        beside: Map<String, Value>,
-    ) -> laravel::Result<Map<String, Value>> {
-        self.record.attributes(record, names, beside)
-    }
-
-    pub(crate) fn attribute(&self, record: &ErasedRecord<'_>, name: &str) -> laravel::Result<Value> {
-        self.record.attribute(record, name)
+        self.queries.cursor_key_page(keys, per_page, cursor.unwrap_or_default())
     }
 
     pub(crate) fn is_trashed(&self, record: &ErasedRecord<'_>) -> laravel::Result<bool> {
         match self.deleted_at {
-            Some(name) => Ok(!self.attribute(record, name)?.is_null()),
+            Some(name) => Ok(!self.record.attribute(record, name)?.is_null()),
             None => Ok(false),
         }
-    }
-
-    pub(crate) fn key_of(&self, record: &ErasedRecord<'_>) -> laravel::Result<Value> {
-        self.attribute(record, self.key)
-    }
-
-    // A copy of `record` that the engine keeps.
-    pub(crate) fn copy(&self, record: &ErasedRecord<'_>) -> laravel::Result<ErasedRecord<'static>> {
-        self.record.copy(record)
     }
 
     // The value that `record` holds in the model's column `name`, as the database takes it.
@@ -603,7 +516,7 @@ impl ModelFacts {
         record: &'a ErasedRecord<'_>,
         name: &str,
     ) -> laravel::Result<Option<db::Value<'a>>> {
-        self.record.column_value(record, name)
+        self.queries.column_value(record, name)
     }
 
     // Moves the `updated_at` of `record`, if its model has one that a write of its columns hasn't moved since `before`. The
@@ -614,16 +527,16 @@ impl ModelFacts {
         before: &ErasedRecord<'_>,
     ) -> laravel::Result<()> {
         let precision = self.connection()?.configuration().time_precision;
-        self.record.touch(record, before, precision).await
+        self.queries.touch(record, before, precision).await
     }
 
     // The key of `record`, which a `unique` rule ignores on edit.
     pub(crate) fn key_value(&self, record: &ErasedRecord<'_>) -> laravel::Result<db::Value<'static>> {
-        let value = self.column_value(record, self.key)?;
+        let value = self.column_value(record, self.record.key)?;
         value.map(db::Value::into_owned).ok_or_else(|| {
             laravel::Error::msg(format!(
                 "the columns of `{}` don't include its key `{}`",
-                self.name, self.key
+                self.record.name, self.record.key
             ))
         })
     }
@@ -637,28 +550,13 @@ impl ModelFacts {
             .collect()
     }
 
-    // The text that URLs and a bulk action's selection name `record` by.
-    pub(crate) fn route_key_of(&self, record: &ErasedRecord<'_>) -> laravel::Result<String> {
-        self.route_key_text(&self.attribute(record, self.route_key)?)
-    }
-
     // Those of the records that `query` finds, in its order, which reads nothing else of them.
     pub(crate) async fn route_keys_of(&self, query: ModelQuery) -> laravel::Result<Vec<String>> {
         let keys = query.select_column(self.route_key_column());
-        let keys = self.record.get_route_keys(&keys).await?;
-        keys.into_iter().map(|key| self.route_key_text(&to_wire(key))).collect()
-    }
-
-    // As `route_key_of`, of a record's attributes.
-    pub(crate) fn route_key_in(&self, record: &Value) -> laravel::Result<String> {
-        self.route_key_text(&record[self.route_key])
-    }
-
-    fn route_key_text(&self, key: &Value) -> laravel::Result<String> {
-        option_text(key).ok_or_else(|| {
-            let (name, route_key) = (self.name, self.route_key);
-            laravel::Error::msg(format!("a `{name}` record serializes no route key `{route_key}`"))
-        })
+        let keys = self.queries.get_route_keys(&keys).await?;
+        keys.into_iter()
+            .map(|key| self.record.route_key_text(&to_wire(key)))
+            .collect()
     }
 
     pub(crate) fn has_column(&self, name: &str) -> bool {
@@ -713,7 +611,7 @@ impl ModelFacts {
     // The attributes of `record` that `names` names, a relation column's among them.
     pub(crate) fn shown_attributes(&self, record: &ErasedRecord<'_>, names: &[&str]) -> laravel::Result<Value> {
         let relations = self.relation_values(record, names)?;
-        Ok(Value::Object(self.attributes(record, names, relations)?))
+        Ok(Value::Object(self.record.attributes(record, names, relations)?))
     }
 
     // The relation column of the table that shows the column of a related record under `name`.
@@ -729,7 +627,7 @@ impl ModelFacts {
             return Ok(Value::Null);
         };
         match self.foreign_key(shown.relation) {
-            Some(foreign_key) => self.attribute(record, foreign_key.name),
+            Some(foreign_key) => self.record.attribute(record, foreign_key.name),
             None => shown.related_key(record),
         }
     }
@@ -757,7 +655,7 @@ impl ModelFacts {
         aggregate: Aggregate,
         within: Option<Within>,
     ) -> BoxFuture<'static, Value> {
-        self.record.aggregate(query, aggregate, within)
+        self.queries.aggregate(query, aggregate, within)
     }
 
     // The rows of each bucket of `interval` of `date` between `from` and `to`, as a typed `Trend` reads them.
@@ -770,7 +668,7 @@ impl ModelFacts {
         from: Timestamp,
         to: Timestamp,
     ) -> BoxFuture<'static, Vec<TrendRow>> {
-        self.record.trend(query, aggregate, date, interval, from, to)
+        self.queries.trend(query, aggregate, date, interval, from, to)
     }
 
     // The rows of each value of `column`, which `key` reads, as a typed `Partition` by the column's values reads them.
@@ -781,7 +679,7 @@ impl ModelFacts {
         column: &'static str,
         key: Decoded,
     ) -> BoxFuture<'static, Vec<GroupRow<Value>>> {
-        self.record.group(query, aggregate, column, key)
+        self.queries.group(query, aggregate, column, key)
     }
 
     /// `value` bound as the type of the model's column `name`, so that a date compares as one rather
@@ -906,7 +804,7 @@ impl fmt::Debug for ModelFacts {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter
             .debug_struct("ModelFacts")
-            .field("name", &self.name)
+            .field("name", &self.record.name)
             .finish_non_exhaustive()
     }
 }

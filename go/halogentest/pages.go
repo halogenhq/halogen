@@ -74,7 +74,7 @@ func AssertNotified(t testing.TB, response *webtest.Response, status schema.Stat
 // whole: its title, body, status, color and actions.
 func AssertNotification(t testing.TB, response *webtest.Response, notification *halogen.Notification) {
 	t.Helper()
-	want := notification.Toast()
+	want := notification.Toast(t.Context())
 	toasts := readToasts(t, response)
 	if !slices.ContainsFunc(toasts, func(toast schema.Notification) bool { return reflect.DeepEqual(toast, want) }) {
 		t.Fatalf("expected the toast %s, but the page shows %s", describeToast(want), describeToasts(toasts))

@@ -8,12 +8,14 @@ use serde_json::{Map, Value};
 use super::ResourceEngine;
 use super::children::{ChildFact, item_keys};
 use super::deletes::Trash;
+use super::facts::RecordFacts;
 use super::finders::{find, find_locked};
 use super::join_rows::JoinRowValue;
 use super::links::LinkFact;
 use super::model::ModelFacts;
 use super::related::{Withheld, check_unique, names_another};
 use super::related_values::{PrecedingWrite, RelatedFiles, RelatedValue, RelatedWrite, TakenValues, replicate};
+use super::source::RecordSource;
 use super::writer::Writer;
 use crate::action::{Replica, version_text};
 use crate::events::{FieldChange, MASKED, RecordCreated, RecordUpdated};
@@ -82,8 +84,8 @@ impl<'f> EditForm<'f> {
     /// Fails when the record isn't one of the model's, or doesn't serialize.
     pub fn edit_record(&self, record: &ErasedRecord<'_>) -> laravel::Result<Value> {
         let values = match self.attributes {
-            Some(names) => Value::Object(self.model.attributes(record, names, Map::new())?),
-            None => self.model.json(record)?,
+            Some(names) => Value::Object(self.model.record().attributes(record, names, Map::new())?),
+            None => self.model.record().json(record)?,
         };
         self.form.format_states(values)
     }
@@ -133,7 +135,7 @@ impl<'f> EditForm<'f> {
     // The record as it is stored, with its related values, which an edit's conditions read for the fields that its
     // input leaves out.
     async fn stored_values(&self, record: &ErasedRecord<'_>) -> laravel::Result<Value> {
-        let mut values = self.model.json(record)?;
+        let mut values = self.model.record().json(record)?;
         self.add_related(record, &mut values, false, false).await?;
         Ok(values)
     }
@@ -463,7 +465,7 @@ async fn store_or_preview(
     let transactions = edit.transactions(declared, &write.kind).create(enabled) || previewed.is_some();
     let mut files = StoredFiles::default();
     let related_files = RelatedFiles::of(engine.slug());
-    let created = transaction(edit.model, transactions, async || {
+    let created = transaction(engine.source(), transactions, async || {
         let validated = validate(engine, writer, declared, Operation::Create, None, write, &related_files);
         let mut form = trace.validate(validated).await?;
         let save = engine.save(&mut form, replaceable)?;
@@ -519,7 +521,7 @@ async fn store_or_preview(
         dispatch_write(RecordCreated {
             panel,
             resource: engine.slug().to_owned(),
-            key: edit.model.key_of(&record)?,
+            key: edit.model.record().key_of(&record)?,
             actor,
             origin,
             changes,
@@ -604,7 +606,7 @@ async fn update_or_preview(
         || previewed.is_some();
     let mut files = StoredFiles::default();
     let related_files = RelatedFiles::of(engine.slug());
-    let updated = transaction(edit.model, transactions, async || {
+    let updated = transaction(engine.source(), transactions, async || {
         // Inside the write's transaction, the row stays locked until it ends, so that no other save comes between
         // the checks and the write. The locked row is authorized again, since a save that came first may have taken
         // it out of the user's reach.
@@ -647,7 +649,7 @@ async fn update_or_preview(
             return conflict(&edit, writer, &record, theirs).await;
         }
         let save = engine.save(&mut form, replaceable)?;
-        let key = edit.model.key_of(&record)?;
+        let key = edit.model.record().key_of(&record)?;
         if previewed.is_none() {
             files = boxed(|| form.store_files(edit.form, engine.slug(), Some(&stored), Some(&key), &item_keys)).await?;
         }
@@ -658,7 +660,7 @@ async fn update_or_preview(
         if let Some(hook) = save.before_save(&record).filter(|_| previewed.is_none()) {
             hook.await?;
         }
-        let before = edit.model.copy(&record)?;
+        let before = edit.model.record().copy(&record)?;
         if let Some(translating) = Translating::take(edit.form, &mut form).await? {
             form.extend(translating.values(edit.model, &record).await?);
         }
@@ -699,7 +701,7 @@ async fn update_or_preview(
             dispatch_write(RecordUpdated {
                 panel,
                 resource: engine.slug().to_owned(),
-                key: edit.model.key_of(&record)?,
+                key: edit.model.record().key_of(&record)?,
                 actor,
                 origin,
                 changes,
@@ -727,7 +729,7 @@ async fn conflict(
     theirs: Value,
 ) -> laravel::Result<Update> {
     let version = edit.version_of(record, &theirs)?;
-    let mut theirs = record_object(edit.model, theirs)?;
+    let mut theirs = record_object(edit.model.record(), theirs)?;
     for (field, how) in edit.withheld(writer, Some(record)).await? {
         if how == Withheld::Hidden {
             theirs.remove(field);
@@ -756,7 +758,7 @@ async fn authorize_update(
 
 // Boxed, since on the `sync` queue an import's whole run nests inside the request that starts it.
 pub(crate) async fn transaction<T>(
-    model: &ModelFacts,
+    source: &dyn RecordSource,
     enabled: bool,
     write: impl AsyncFnOnce() -> laravel::Result<T>,
 ) -> laravel::Result<T> {
@@ -764,7 +766,10 @@ pub(crate) async fn transaction<T>(
     if !enabled {
         return write.await;
     }
-    transaction_on(&model.connection()?, write).await
+    match source.connection()? {
+        Some(connection) => transaction_on(&connection, write).await,
+        None => write.await,
+    }
 }
 
 // An update's record comes with its JSON, which holds the items of its has-many repeaters.
@@ -794,7 +799,7 @@ fn validate<'a>(
                 .unique_rule(column)
                 .expect("`new` checks that every unique field has a rule");
             let rule = match &key {
-                Some(key) => rule.ignore(key.clone()).ignore_column(model.key),
+                Some(key) => rule.ignore(key.clone()).ignore_column(model.record().key),
                 None => rule,
             };
             match field {
@@ -804,9 +809,11 @@ fn validate<'a>(
         };
         // An edit's conditions read the record's values, its related values among them, for the fields its input leaves
         // out.
-        let stored = stored.map(|stored| record_object(model, stored.clone())).transpose()?;
+        let stored = stored
+            .map(|stored| record_object(model.record(), stored.clone()))
+            .transpose()?;
         // A relationship that ignores the record being edited may not choose it.
-        let except = record.map(|record| model.route_key_of(record)).transpose()?;
+        let except = record.map(|record| model.record().route_key_of(record)).transpose()?;
         let required = if edit.writes.creates_itself {
             Vec::new()
         } else {
@@ -839,12 +846,12 @@ fn validate<'a>(
     })
 }
 
-pub(super) fn record_object(model: &ModelFacts, json: Value) -> laravel::Result<Map<String, Value>> {
+pub(super) fn record_object(facts: &RecordFacts, json: Value) -> laravel::Result<Map<String, Value>> {
     match json {
         Value::Object(attributes) => Ok(attributes),
         _ => Err(laravel::Error::msg(format!(
             "a record of `{}` serializes as something other than an object of its attributes",
-            model.name
+            facts.name
         ))),
     }
 }
@@ -853,8 +860,8 @@ pub(super) fn record_object(model: &ModelFacts, json: Value) -> laravel::Result<
 // user may now do to it, its title, the one that the resource's `record_title` gives the record as saved or else its
 // title attribute's value, and the page and the toast that the resource's hooks choose.
 async fn saved(engine: &dyn ResourceEngine, record: &ErasedRecord<'_>, created: bool) -> laravel::Result<SavedRecord> {
-    let model = engine.model();
-    let attributes = model.json(record)?;
+    let facts = engine.source().record();
+    let attributes = facts.json(record)?;
     let SavedPage { redirect, notification } = engine.saved_page(record, created)?;
     let title = match engine.own_title(record)? {
         Some(title) => Some(title),
@@ -863,8 +870,8 @@ async fn saved(engine: &dyn ResourceEngine, record: &ErasedRecord<'_>, created: 
             .and_then(|title| option_text(&attributes[title])),
     };
     Ok(SavedRecord {
-        key: model.route_key_in(&attributes)?,
-        model_key: attributes[model.key].clone(),
+        key: facts.route_key_in(&attributes)?,
+        model_key: attributes[facts.key].clone(),
         can: engine.abilities(record).await?,
         title,
         redirect,
@@ -886,7 +893,7 @@ pub fn changes(
     before: Option<&ErasedRecord<'_>>,
     after: Option<&ErasedRecord<'_>>,
 ) -> laravel::Result<Vec<FieldChange>> {
-    let json = |record: Option<&ErasedRecord<'_>>| record.map_or(Ok(Value::Null), |record| model.json(record));
+    let json = |record: Option<&ErasedRecord<'_>>| record.map_or(Ok(Value::Null), |record| model.record().json(record));
     let (old, new) = (json(before)?, json(after)?);
     let mut changes = Vec::new();
     for &(name, masked) in &facts.changed {
