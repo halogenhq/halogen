@@ -1706,6 +1706,9 @@ func (r *resource) attributes(ctx context.Context, record any) (schema.ResourceR
 	if err := r.addJoinRow(ctx, attributes, record); err != nil {
 		return nil, err
 	}
+	if err := r.addJoinRowItems(ctx, attributes, record); err != nil {
+		return nil, err
+	}
 	access.Hide(attributes)
 	encoded, err := json.Marshal(version)
 	if err != nil {
