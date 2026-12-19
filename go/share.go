@@ -42,12 +42,16 @@ func (p *panel) share(r *web.Request) (inertia.Props, error) {
 	member := false
 	// The verification prompt and a denied user's error page share these
 	// props too, so the user's data goes only to a user the panel lets in.
-	if logged != nil && p.mayUsePanel(logged) && p.factorGate(r, logged) == "" {
-		allowed, err := isAllowed(p.authorizeAccess(r))
+	if logged != nil && p.mayUsePanel(logged) {
+		gate, err := p.factorGate(r, logged)
 		if err != nil {
 			return nil, err
 		}
-		member = allowed
+		if gate == "" {
+			if member, err = isAllowed(p.authorizeAccess(r)); err != nil {
+				return nil, err
+			}
+		}
 	}
 	if member {
 		panelUser, err := p.panelUser(logged)
@@ -81,6 +85,9 @@ func (p *panel) share(r *web.Request) (inertia.Props, error) {
 	}
 	if base != "" {
 		p.shareNavigation(r, shared, logged, base)
+	}
+	if admitted != nil {
+		p.shareUserMenu(r, shared, admitted, base)
 	}
 	hasBadges := member && base != "" && !optional.Value(p.shell.brand.WithoutNavigation) &&
 		p.shell.hasBadges(logged, p.shell.targets(base, p.resources, p.inSidebar))
@@ -423,7 +430,7 @@ func (p *panel) sharePanel(r *web.Request, base string, member bool) inertia.Pro
 		panel["errorNotifications"] = p.errorNotifications.worded(r)
 	}
 	if p.assets != nil && len(p.assets.modules) > 0 {
-		panel["assetModules"] = p.assets.moduleURLs(r)
+		panel["assetModules"] = p.assets.moduleSchemas(r)
 	}
 	if member && p.broadcasting.isConnected() {
 		panel["broadcasting"] = p.broadcasting.connectionAt(path)
@@ -464,10 +471,19 @@ func (p *panel) shareNavigation(r *web.Request, panel inertia.Props, user auth.A
 	panel["creatableResources"] = keptProp("creatableResources", page, func(r *web.Request) ([]schema.CreatableResource, error) {
 		return creatable(r, base, p.resources)
 	})
-	if user == nil || p.look.withoutUserMenu {
+}
+
+// A member outside a tenant, as on the page that registers one, has the menu
+// too, without the profile, which lives under a tenant.
+func (p *panel) shareUserMenu(r *web.Request, panel inertia.Props, user auth.Authenticatable, base string) {
+	if p.look.withoutUserMenu {
 		return
 	}
+	page := func(ctx context.Context) (*web.Request, error) { return p.pageOf(ctx, r, user) }
 	panel["userMenu"] = keptProp("userMenu", page, func(r *web.Request) (schema.UserMenu, error) {
+		if base == "" {
+			return p.shell.userMenu(r, nil)
+		}
 		profile, ok, err := p.profileItem(r, base)
 		if err != nil || !ok {
 			return p.shell.userMenu(r, nil)

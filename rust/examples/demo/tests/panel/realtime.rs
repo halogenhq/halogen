@@ -1,8 +1,9 @@
 //! The panel's realtime (D28): with Reverb, every page tells the browser how to reach it and its
 //! Content Security Policy lets the page connect, a list's records refresh on their resource's
-//! channel, the bell's count on the user's own, and the panel authorizes those private channels
-//! behind its own middleware, by the resource's policy and to the user alone. Without Reverb, as in
-//! the other tests, the page connects to nothing and a list polls.
+//! channel, the bell's count on the user's own, the sidebar's badges on the title's navigation
+//! channel, and the panel authorizes those private channels behind its own middleware, by the
+//! resource's policy, to the user alone and to the title's staff. Without Reverb, as in the other
+//! tests, the page connects to nothing and a list polls.
 
 use app::models::{Role, User};
 use halogen::testing::prelude::*;
@@ -130,6 +131,23 @@ async fn a_users_channel_is_their_own(app: Application) -> laravel::Result<()> {
         .await
         .assert_ok();
     subscribe(&app, &author, &format!("halogen-user.{}", editor.id))
+        .await
+        .assert_forbidden();
+    Ok(())
+}
+
+#[laravel::test(app = with_reverb)]
+async fn the_navigation_channel_is_the_titles_staffs(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let author = staff(Role::Author).await?;
+    let channel = format!("halogen-navigation.admin.{}", forge.slug);
+    subscribe(&app, &author, &channel).await.assert_ok();
+    subscribe(&app, &author, "halogen-navigation.admin.anvil")
+        .await
+        .assert_forbidden();
+    app.post("/admin/broadcasting/auth")
+        .json(json!({ "socket_id": "1234.5678", "channel_name": format!("private-{channel}") }))
+        .acting_as_past_challenge(&author)
         .await
         .assert_forbidden();
     Ok(())

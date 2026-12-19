@@ -23,6 +23,7 @@ use crate::form::{
 };
 use crate::i18n::Label;
 use crate::model_column::ModelColumn;
+use crate::panel::AbilityList;
 use crate::resource::BoxFuture;
 use crate::schema::{self, Alignment, FormTransform};
 
@@ -895,6 +896,12 @@ impl Items {
         Ok(())
     }
 
+    pub(crate) fn list_abilities<'p, U: Send + Sync + 'static>(&'p self, list: &mut AbilityList<'p, U>) {
+        for kind in self.kinds() {
+            kind.form.list_abilities(list);
+        }
+    }
+
     #[cfg(feature = "dev-mcp")]
     pub(crate) fn abilities(&self, name: &str) -> Vec<ComponentAbility> {
         let of_kind = |kind: ItemKind<'_>| {
@@ -1147,6 +1154,7 @@ impl FormSpec {
                         ValidationError::Failed(error) => return Err(error),
                     }
                 }
+                self.check_disabled_options(&item, access, &mut item_errors, &wording);
                 self.resolve_items(operation, &mut item, access, &mut item_errors)
                     .await?;
                 item

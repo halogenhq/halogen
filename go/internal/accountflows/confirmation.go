@@ -134,7 +134,11 @@ func (a *Accounts) ConfirmationRequired(r *web.Request, action string) error {
 // a stolen session could turn a factor of its own on and confirm with that.
 func (a *Accounts) AllowRequiredSetUp(r *web.Request, next web.Next) *web.Response {
 	user := a.users.Current(r)
-	if a.services.Factors.IsRequired(user) && len(a.enabled(user)) == 0 && a.isWithinTimeout(r, accountsession.LoggedInKey) {
+	required, err := a.services.Factors.IsRequired(r, user)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if required && len(a.enabled(user)) == 0 && a.isWithinTimeout(r, accountsession.LoggedInKey) {
 		accountsession.From(r).Recent = true
 	}
 

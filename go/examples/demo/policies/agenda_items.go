@@ -6,37 +6,33 @@ import (
 	"go.laravel.com/auth"
 
 	"demo/models"
+
+	"halogenhq.dev/halogen/ability"
 )
 
 // The programme is the editors': moderators run a meetup's logistics but
 // not its agenda. A confirmed slot can't be removed, only rescheduled.
 
 // ViewAnyAgendaItems lets every staff member read a meetup's programme.
-func ViewAnyAgendaItems() auth.Ability[models.User] {
-	return allow
-}
+var ViewAnyAgendaItems = ability.New("AgendaItemPolicy", "view_any", allow)
 
 // CreateAgendaItem lets the editors add a slot.
-func CreateAgendaItem() auth.Ability[models.User] {
-	return programmes
-}
+var CreateAgendaItem = ability.New("AgendaItemPolicy", "create", programmes)
 
 // UpdateAgendaItem lets the editors change a slot.
-func UpdateAgendaItem(*models.AgendaItem) auth.Ability[models.User] {
-	return programmes
-}
+var UpdateAgendaItem = ability.NewRecord("AgendaItemPolicy", "update", func(ctx context.Context, user *models.User, _ *models.AgendaItem) error {
+	return programmes(ctx, user)
+})
 
 // DeleteAgendaItem lets the editors remove a slot that its speaker hasn't
 // confirmed.
-func DeleteAgendaItem(item *models.AgendaItem) auth.Ability[models.User] {
-	return func(ctx context.Context, user *models.User) error {
-		if item.Confirmed {
-			return auth.Deny(models.Records.Message(ctx, "refusals.confirmed_slot"))
-		}
-
-		return programmes(ctx, user)
+var DeleteAgendaItem = ability.NewRecord("AgendaItemPolicy", "delete", func(ctx context.Context, user *models.User, item *models.AgendaItem) error {
+	if item.Confirmed {
+		return auth.Deny(models.Records.Message(ctx, "refusals.confirmed_slot"))
 	}
-}
+
+	return programmes(ctx, user)
+})
 
 func programmes(ctx context.Context, user *models.User) error {
 	if user.Role.CanEdit() {

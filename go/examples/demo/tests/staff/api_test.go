@@ -34,10 +34,11 @@ import (
 // test's.
 
 // withReviewers adds the reviewers to the admin panel, whose API opens their
-// reviews.
+// reviews, under the staff's policy.
 func withReviewers(_ testing.TB, options *laravel.Options) {
 	reviewers := panels.NewResource[models.User]().Slug("reviewers").WithoutTenantScope().WithoutCreatePage().
 		Policy(Policy[models.User]{
+			Owner:   "UserPolicy",
 			ViewAny: policies.ViewAnyStaff, Create: policies.InviteStaff, View: policies.ViewStaffMember,
 			Update: policies.UpdateStaffMember, Delete: policies.DeleteStaffMember,
 		}).
@@ -53,10 +54,11 @@ func withReviewers(_ testing.TB, options *laravel.Options) {
 }
 
 // withCorrespondents adds the correspondents to the admin panel, whose API
-// gives them their beats.
+// gives them their beats, under the staff's policy.
 func withCorrespondents(_ testing.TB, options *laravel.Options) {
 	correspondents := panels.NewResource[models.User]().Slug("correspondents").WithoutTenantScope().WithoutCreatePage().
 		Policy(Policy[models.User]{
+			Owner:   "UserPolicy",
 			ViewAny: policies.ViewAnyStaff, Create: policies.InviteStaff, View: policies.ViewStaffMember,
 			Update: policies.UpdateStaffMember, Delete: policies.DeleteStaffMember,
 		}).

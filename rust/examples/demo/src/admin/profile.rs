@@ -33,7 +33,7 @@ pub struct Profile {
 /// authenticator app with its recovery codes, codes by email, and passkeys, such as the admin's
 /// laptop's fingerprint reader. Their AI access follows: the personal access tokens with which their AI
 /// clients work in the newsroom as them, such as an editor's read-only token for Claude Code.
-#[halogen::page(policy = AdminPolicy::view_panel)]
+#[halogen::page(title = Newsroom::Profile, policy = AdminPolicy::view_panel)]
 impl halogen::Page for ProfilePage {
     fn components(form: Form<Profile>) -> Form<Profile> {
         form.components((

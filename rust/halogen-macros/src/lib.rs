@@ -25,6 +25,7 @@
 
 #![warn(missing_docs)]
 
+mod ability;
 mod access_token;
 mod action;
 mod activity_log;
@@ -117,6 +118,20 @@ pub fn catalog(item: TokenStream) -> TokenStream {
 #[proc_macro_derive(HasOptions)]
 pub fn has_options(item: TokenStream) -> TokenStream {
     options::expand_options(item.into())
+        .unwrap_or_else(syn::Error::into_compile_error)
+        .into()
+}
+
+/// Names the ability that a function decides, for a setter that takes one, such as a field's
+/// `visible_for`: `ability!(PostPolicy::view_fee)` is the function `PostPolicy::view_fee` under the
+/// name `PostPolicy::view_fee`, and `ability!(policies::view_reports)` is `policies::view_reports`.
+/// The last two segments of the path are the owner and the method, without their generic arguments,
+/// so `ability!(HealthPolicy::view::<User>)` is `HealthPolicy::view`. The panel lists the ability and
+/// its `authorize_with` hooks answer it, while a function passed without `ability!` runs as written,
+/// under no name.
+#[proc_macro]
+pub fn ability(input: TokenStream) -> TokenStream {
+    ability::expand(input.into())
         .unwrap_or_else(syn::Error::into_compile_error)
         .into()
 }

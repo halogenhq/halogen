@@ -157,4 +157,20 @@ pub enum Records {
     StyleGuideWriters,
     #[key("refusals.admins_choose_role")]
     AdminsChooseRole,
+    #[key("refusals.admins_see_access")]
+    AdminsSeeAccess,
+    #[key("subscribers.statuses.pending")]
+    SubscriberPending,
+    #[key("subscribers.statuses.subscribed")]
+    SubscriberSubscribed,
+    #[key("subscribers.statuses.unsubscribed")]
+    SubscriberUnsubscribed,
+    #[key("subscribers.statuses.bounced")]
+    SubscriberBounced,
+    #[key("issues.statuses.draft")]
+    IssueStatusDraft,
+    #[key("issues.statuses.scheduled")]
+    IssueStatusScheduled,
+    #[key("issues.statuses.sent")]
+    IssueStatusSent,
 }

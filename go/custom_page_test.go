@@ -3,6 +3,7 @@ package halogen_test
 import (
 	"context"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -163,6 +164,26 @@ func TestACustomPagesHandlerAnswersItsOutputUnderBothAuthorizations(t *testing.T
 	as(staffer{ID: 1, Email: "guest@example.com"}).PostJSON("/admin/tally/count-up", map[string]any{"by": 1}).AssertForbidden()
 	if count != 6 {
 		t.Errorf("the tally is %d", count)
+	}
+}
+
+// The page, its header action and its handler go by their own types, whose Authorize each is.
+func TestACustomPagesAbilitiesGoByTheirTypes(t *testing.T) {
+	count := 0
+	renderer := halogentest.NewFixtureRenderer()
+	panel := halogen.NewPanel("admin", staffersOnly).Renderer(renderer).CustomPages(
+		halogen.NewCustomPage(tallyPage{&count}).HeaderActions(action.NewPageAction(resetTally{&count})).Handler(countUp{&count}),
+	).AssetModules(testModule(renderer).Pages("Tally"))
+	laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}})
+
+	var listed []string
+	for _, ability := range panel.Abilities(t.Context()) {
+		if ability.Subject == halogen.AbilitySubjectPage && ability.Slug == "tally" {
+			listed = append(listed, ability.Name)
+		}
+	}
+	if want := []string{"TallyPage::authorize", "ResetTally::authorize", "CountUp::authorize"}; !slices.Equal(listed, want) {
+		t.Errorf("the page lists %v, want %v", listed, want)
 	}
 }
 

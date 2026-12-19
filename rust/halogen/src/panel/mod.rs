@@ -1,4 +1,4 @@
-mod abilities;
+pub(crate) mod abilities;
 pub(crate) mod ai;
 mod any_panel;
 pub(crate) mod assets;
@@ -23,10 +23,10 @@ use std::collections::BTreeMap;
 use std::ops::{Deref, DerefMut};
 use std::sync::Arc;
 
-use laravel::auth::Ability;
-
-pub(crate) use self::abilities::before;
-pub use self::abilities::{AbilitySubject, AuthorizeWith, PanelAbility, PolicyAbility};
+pub use self::abilities::{
+    AbilityList, AbilitySubject, AuthorizeWith, ByName, IntoAbility, NamedAbility, PanelAbility, PolicyAbility, Unnamed,
+};
+pub(crate) use self::abilities::{Decider, before, checked};
 pub use self::branding::{Colors, Font, ThemeColor};
 pub(crate) use self::branding::{Theme, attribute, css_length};
 pub(crate) use self::mounted::{CURRENT, CURRENT_URL, Panels, current, current_id, current_name, message, translator};
@@ -128,7 +128,7 @@ impl<U: PanelUser> Panel<U> {
     /// panel with [`id`](Self::id).
     pub fn new<F, M>(access: F) -> Self
     where
-        F: Ability<U, (), M> + 'static,
+        F: crate::IntoAbility<U, (), M>,
         M: 'static,
     {
         let any = AnyPanel {

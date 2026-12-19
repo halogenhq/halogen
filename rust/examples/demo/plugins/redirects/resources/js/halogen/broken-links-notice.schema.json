@@ -13,11 +13,21 @@
         "url": {
             "type": "string",
             "description": "Where their list downloads, as a CSV file."
+        },
+        "lead": {
+            "type": "string",
+            "description": "How many lead nowhere, in the user's language."
+        },
+        "download": {
+            "type": "string",
+            "description": "The label of the link to their list, in the user's language."
         }
     },
     "required": [
         "count",
-        "url"
+        "url",
+        "lead",
+        "download"
     ],
     "additionalProperties": false
 }

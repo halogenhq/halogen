@@ -29,6 +29,7 @@ func Venues(meetups *Resource[models.Meetup]) *Resource[models.Venue] {
 		GloballySearchableAttributes(func(p *models.Venue) []any { return []any{&p.Name, &p.City} }).
 		RecordTitleAttribute(func(v *models.Venue) *string { return &v.Name }).
 		Policy(Policy[models.Venue]{
+			Owner:   "VenuePolicy",
 			ViewAny: policies.ViewAnyVenues,
 			View:    policies.ViewVenue,
 			Create:  policies.CreateVenue,

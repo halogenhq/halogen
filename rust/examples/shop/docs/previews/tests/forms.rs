@@ -4,7 +4,7 @@ mod common;
 
 use std::process::ExitCode;
 
-use common::{Scene, form_scene, run};
+use common::{Scene, form_scene, run, seen_form_scene};
 use halogen::form::Form;
 
 fn main() -> ExitCode {
@@ -39,7 +39,7 @@ fn scenes() -> Vec<(&'static str, Scene)> {
         ),
         (
             "forms/checkbox-list/7",
-            form_scene(forms_fields::checkbox_list::disabled_options::form(
+            seen_form_scene(forms_fields::checkbox_list::disabled_options::form(
                 Form::new(),
             )),
         ),

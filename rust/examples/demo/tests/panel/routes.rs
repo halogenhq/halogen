@@ -221,7 +221,8 @@ async fn each_asset_module_loads_at_its_content_hash(app: Application) -> larave
         .prop("panel.assetModules")
         .cloned()
         .unwrap_or_default();
-    let [extensions, redirects] = [&modules[0], &modules[1]].map(|url| url.as_str().unwrap_or_default().to_owned());
+    let [extensions, redirects] =
+        [&modules[0], &modules[1]].map(|module| module["url"].as_str().unwrap_or_default().to_owned());
     // The demo's own module, from `public`, at its content hash.
     assert!(
         extensions.starts_with("/build/halogen-extensions/extensions.js?id="),

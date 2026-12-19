@@ -11,6 +11,7 @@ import { announced, checkCombobox, serveOptions, vietnamese } from '@/test/combo
 
 afterEach(() => {
     cleanup();
+    if (vi.isFakeTimers()) vi.runOnlyPendingTimers();
     vi.restoreAllMocks();
     vi.useRealTimers();
 });
@@ -396,6 +397,7 @@ describe('SelectField', () => {
                 params: { search: 'fra', page: 1 },
             }),
         );
+        if (vi.isFakeTimers()) vi.runOnlyPendingTimers();
         vi.useRealTimers();
         fireEvent.click(await screen.findByRole('option', { name: 'France' }));
         expect(onChange).toHaveBeenLastCalledWith('France');

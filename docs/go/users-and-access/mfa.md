@@ -17,11 +17,11 @@ A second factor keeps a leaked password from opening the panel. Users set theirs
 
 ## Configure providers and required enrollment
 
-Shop's team chooses between an authenticator app with recovery codes, emailed codes and passkeys. Admins must set one up. `RequiredFor` takes a function over the user that says who must:
+Shop's team chooses between an authenticator app with recovery codes, emailed codes and passkeys, and admins must set one up. `RequiredFor` takes a policy's function without a record, whose ability allows the users who must. Here `ability.New` declares that function with its name:
 
 ::include[../../../go/examples/shop/docs/users-and-access/mfa/admin/panel.go#users-and-access/mfa/1]{meta='title="admin/panel.go"'}
 
-`Required()` asks it of everyone, and without either setter a second factor is optional. The challenge offers a user's active providers in the order that you add them, and opens on the first.
+`Required()` asks a factor of everyone, and without either setter a second factor is optional. The requirement is one of the panel's [abilities](../resources/authorization.md#list-the-abilities-that-the-panel-checks), here `SecurityPolicy::requires_multi_factor_authentication`, so a roles plugin's hook answers it first. A plain policy function has no name, and decides alone. The challenge offers a user's active providers in the order that you add them, and opens on the first.
 
 A panel without a profile fails the boot, and so does one with a provider twice:
 
@@ -42,7 +42,7 @@ Each provider keeps its state in columns of the user's row. The fields' types co
 | Email | `has_email_authentication` | `bool` |
 | Passkeys | `passkeys` | `*db.JSON[[]accounts.Passkey]` |
 
-The boot checks the columns of the providers you offer. It names each one that is missing, has another type or lacks the `json:"-"` tag, which keeps secrets and passkeys out of the user's JSON. The email flag may be public. Emailed codes also need the user's address, from a `MailAddress() mail.Address` method.
+The boot checks the columns of the providers that you offer. It names each one that is missing, has another type or lacks the `json:"-"` tag, which keeps secrets and passkeys out of the user's JSON. The email flag may be public. Emailed codes also need the user's address, from a `MailAddress() mail.Address` method.
 
 The migration adds the five columns. The email flag starts false, and the others start null:
 
@@ -50,15 +50,15 @@ The migration adds the five columns. The email flag starts false, and the others
 
 ## Complete challenges and enrollment
 
-A user with an active factor goes from the password to `{panel}/multi-factor-authentication/challenge`. They aren't logged in until they pass it, and the password they gave counts for ten minutes. All providers share five answers a minute per user, and an answer counts before the panel checks it.
+A user with an active factor goes from the password to `{panel}/multi-factor-authentication/challenge`. They aren't logged in until they pass it, and the password that they gave counts for ten minutes. All providers share five answers a minute per user, and an answer counts before the panel checks it.
 
 After ten minutes, or once the password changes or every factor is off, the challenge sends the user back to the login page. A user who logged in elsewhere in the application meets the challenge too. A JSON request that needs it gets a `403`.
 
-A user who must have a factor and has none goes to `{panel}/multi-factor-authentication/set-up`, and reaches the page they wanted from there. They can always log out instead.
+A user who must have a factor and has none goes to `{panel}/multi-factor-authentication/set-up`, and reaches the page that they wanted from there. They can always log out instead.
 
 ## Confirm before a factor changes
 
-Every change of a second factor needs a [recent confirmation](password-confirmation.md#what-counts-as-a-confirmation): turning one on or off, replacing the recovery codes, adding or removing a passkey, and the actions of a provider of your own. Someone who finds an unlocked session can neither turn off the user's factor nor add one of theirs.
+Every change of a second factor needs a [recent confirmation](password-confirmation.md#what-counts-as-a-confirmation): turning one on or off, replacing the recovery codes, adding or removing a passkey, and the actions of a provider of your own. Someone who finds an unlocked session can neither turn off the user's factor nor add one of their own.
 
 A user with a factor confirms with it or with a recovery code, and any other user with their password. A change without a confirmation leads to the confirm page and back to the profile, and answers a script with a `423`.
 
@@ -70,15 +70,15 @@ The set-up that the panel requires asks for nothing more. The login that led the
 
 ::include[../../../go/examples/shop/docs/users-and-access/mfa/codes/codes.go#users-and-access/mfa/4]{meta='title="admin/codes.go"'}
 
-The codes are SHA-1 TOTP codes of six digits, one every 30 seconds. The panel also accepts the code before the current one and the code after it. It stores the period of each code that passes, so of two requests with one code, one passes. A first code turns the app on, which shows that the app holds its key.
+The codes are SHA-1 TOTP codes of six digits, one every 30 seconds. The panel also accepts the code before the current one and the code after it. It stores the period of each code that passes, so of two requests with one code, only one passes. A first code turns the app on, which shows that the app holds its key.
 
-`Recoverable` gives the user eight single-use codes unless `RecoveryCodeCount` sets another number. They show once, as the user turns the app on or replaces them. `WithoutRecoveryCodeRegeneration` takes away the button that replaces them.
+`Recoverable` gives the user eight single-use codes, unless `RecoveryCodeCount` sets another number. They show once, as the user turns the app on or replaces them. `WithoutRecoveryCodeRegeneration` takes away the button that replaces them.
 
 ## Configure emailed codes
 
 An emailed code has six digits and lasts four minutes, or the time that `CodeExpiry` gives it, such as `CodeExpiry(10 * time.Minute)`. The cache keeps its hash for this user, panel and browser, and a correct answer spends it.
 
-Turning emailed codes on takes one, which shows that the address works. At a login, the code goes out as the challenge opens on the email provider, and reloading the page sends no other. **Send a new code** replaces it, twice a minute per user at most. `accounts.EmailAuthenticationCode` is a queued mail, so production needs a [queue worker](../deployment/workers.md).
+Turning emailed codes on takes one code, which shows that the address works. At a login, the code goes out as the challenge opens on the email provider, and reloading the page sends no other. **Send a new code** replaces it, twice a minute per user at most. `accounts.EmailAuthenticationCode` is a queued mail, so production needs a [queue worker](../deployment/workers.md).
 
 ## Offer passkeys
 
@@ -110,7 +110,7 @@ A type of yours that implements [`accounts.MultiFactorAuthenticationProvider`](h
 
 `Prepare` runs as the challenge first opens on the provider, and returns an `accounts.Prepared`. With `CodeSent`, the challenge offers to send another code, which runs `Prepare` again. A `*rate.TooManyAttemptsError` leaves the last code standing.
 
-Keep what `Prepare` saves under the `User`, `Panel` and `Session` of its `accounts.Challenge`. A code sent to one browser must fail in another.
+Keep what `Prepare` saves under the `User`, `Panel` and `Session` of its `accounts.Challenge`, so that a code sent to one browser fails in another.
 
 ### Setting it up from the profile
 

@@ -1098,7 +1098,7 @@ export interface ToolCallRecord {
  */
 export type BroadcastChannel = string;
 /**
- * The names that the panel's broadcasts arrive under, each with its payload: `RecordsChanged` a `RecordsChanged`, `DiscussionChanged` a `DiscussionChanged`, `halogen.notification` a `Notification`, `halogen.queued-run` a `QueuedRunProgress`, `halogen.collaboration` a `CollaborationUpdated`, and the client events that browsers send each other, `client-focus` a `FieldFocus` and `client-awareness` a `CaretAwareness`. A presence channel's member info is a `PresenceMember`. A host's own event, which a list, a widget or the navigation's badges follow on a channel of the host's (`live_on_channel`), arrives under the host's name for it with a payload that the contract doesn't describe: it reaches the renderer through the page's live props alone, and a list counts each one as one change, since it names no record.
+ * The names that the panel's broadcasts arrive under, each with its payload: `RecordsChanged` a `RecordsChanged`, `DiscussionChanged` a `DiscussionChanged`, `halogen.notification` a `Notification`, `halogen.queued-run` a `QueuedRunProgress`, `halogen.navigation-badges` a `NavigationBadgesChanged`, `halogen.collaboration` a `CollaborationUpdated`, and the client events that browsers send each other, `client-focus` a `FieldFocus` and `client-awareness` a `CaretAwareness`. A presence channel's member info is a `PresenceMember`. A host's own event, which a list, a widget or the navigation's badges follow on a channel of the host's (`live_on_channel`), arrives under the host's name for it with a payload that the contract doesn't describe: it reaches the renderer through the page's live props alone, and a list counts each one as one change, since it names no record.
  *
  * This interface was referenced by `HalogenContractV1Broadcast`'s JSON-Schema
  * via the `definition` "BroadcastEvent".
@@ -1108,6 +1108,7 @@ export type BroadcastEvent =
     | 'DiscussionChanged'
     | 'halogen.notification'
     | 'halogen.queued-run'
+    | 'halogen.navigation-badges'
     | 'halogen.collaboration'
     | 'client-focus'
     | 'client-awareness';
@@ -1254,6 +1255,13 @@ export interface PresenceMember {
      */
     name: string;
 }
+/**
+ * The event `halogen.navigation-badges` on the panel's navigation channel: a write changed records of a resource that has a navigation badge, and each browser reloads its badges, which the server counts under its user's own checks. It names nothing, so that a user who can't see the resource learns no more than that a badge may have changed. A run on many records tells of them once.
+ *
+ * This interface was referenced by `HalogenContractV1Broadcast`'s JSON-Schema
+ * via the `definition` "NavigationBadgesChanged".
+ */
+export interface NavigationBadgesChanged {}
 /**
  * The event `halogen.queued-run` on the user's channel: a queued run of theirs moved on, and the pages reload its progress.
  *
@@ -8406,10 +8414,20 @@ export type CheckboxList = FieldBase & {
      */
     minItems?: number;
     /**
-     * The options, in the order they are shown. A relationship's are loaded from the field-options
-     * endpoint instead.
+     * The options shown under a heading, after `options`, in the order they are shown.
+     */
+    optionGroups?: OptionGroup[];
+    /**
+     * The options, in the order they are shown, before those of the groups. A relationship's, and those
+     * of `recordOptions`, are loaded from the field-options endpoint instead.
      */
     options?: SelectOption[];
+    /**
+     * Whether the options are those of a related value, which the server decides for each record and
+     * request: the field-options endpoint answers them as `CheckboxListOptions`, for the record that
+     * `?record=` names, or for a new one without it.
+     */
+    recordOptions?: boolean;
     /**
      * The relationship whose related records are the options, when the field edits one.
      */
@@ -11445,7 +11463,7 @@ export interface LiveField {
     onBlur?: boolean;
 }
 /**
- * Options of a `Select` shown under a heading.
+ * Options of a `Select` or a `CheckboxList` shown under a heading.
  *
  * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
  * via the `definition` "OptionGroup".
@@ -12813,6 +12831,29 @@ export interface ChartFilterOption {
      * What the query string carries.
      */
     value: string;
+}
+/**
+ * The options of a `CheckboxList` with `recordOptions`, which the field-options endpoint answers
+ * for one record and request, in the order they are shown. A value that the record holds and that
+ * no option shows stays checked.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "CheckboxListOptions".
+ */
+export interface CheckboxListOptions {
+    /**
+     * The values of the options that show but can't be checked, which the server refuses unless the
+     * record holds them.
+     */
+    disabledOptions?: string[];
+    /**
+     * The options shown under a heading, after `options`.
+     */
+    optionGroups?: OptionGroup[];
+    /**
+     * The options without a heading.
+     */
+    options?: SelectOption[];
 }
 /**
  * A plugin's table column, which its renderer package registers under its `component`: the props that every column has, typed, and its own beside them, the extension point of the column union. Its name is none of the built-ins', and it has no `custom` key.
@@ -14981,6 +15022,32 @@ export interface HalogenContractV1Shared {
     [k: string]: unknown;
 }
 /**
+ * An ES module that registers the host's or a plugin's components and pages. One that lists none of them loads
+ * with every page of the panel's layout; one that lists them loads with a page that shows one of them, before the page
+ * renders.
+ *
+ * This interface was referenced by `HalogenContractV1Shared`'s JSON-Schema
+ * via the `definition` "AssetModule".
+ */
+export interface AssetModule {
+    /**
+     * The components that it registers, which a page shows as a custom component or in a render hook.
+     */
+    components?: string[];
+    /**
+     * The custom pages that it registers.
+     */
+    pages?: string[];
+    /**
+     * The URLs of the stylesheets that load with it, before what it registers renders.
+     */
+    stylesheets?: string[];
+    /**
+     * Its URL, at its content hash.
+     */
+    url: string;
+}
+/**
  * The logged-in user, as every page shares them.
  *
  * This interface was referenced by `HalogenContractV1Shared`'s JSON-Schema
@@ -15291,10 +15358,9 @@ export interface NavigationItem {
  */
 export interface Panel {
     /**
-     * The URLs of the host's ES modules that register its components and pages, which the
-     * renderer loads before the first page of the panel's layout.
+     * The host's and the plugins' ES modules, which the renderer loads with the pages that need them.
      */
-    assetModules?: string[];
+    assetModules?: AssetModule[];
     /**
      * The panel's assistant, for a user who may open it while a provider serves it.
      */

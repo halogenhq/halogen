@@ -38,6 +38,7 @@ use crate::import::{ImportedRow, Importer, QueuedImport};
 use crate::macro_support::FormActionEntry;
 use crate::navigation::{Badge, NavigationParent};
 use crate::page::SubNavigationPage;
+use crate::panel::AbilityList;
 use crate::records::ExposedSchema;
 use crate::records::search::FoundRecord;
 use crate::relation_manager::RelationManager;
@@ -265,6 +266,9 @@ pub trait ResourceNavigation<U>: Send + Sync + Sealed {
     /// nested resource's counts under the parent record that binds it, and shows on its list's item
     /// in that record's sub-navigation; while no record binds it, it shows nothing.
     fn navigation_badge<'a>(&'a self, user: &'a U) -> Option<BoxFuture<'a, Option<Badge>>>;
+    /// Whether the resource has a `navigation_badge`, whoever the user, whose writes the panel's navigation
+    /// channel tells of.
+    fn has_navigation_badge(&self) -> bool;
 
     /// The resource or the page whose item the resource's item nests under, as
     /// `navigation_parent_item = PostResource` sets it. None by default.
@@ -311,6 +315,14 @@ pub trait ResourceSchema<U>: Send + Sync + Sealed {
     /// What keeps the resource from booting, such as a form field it can't save or a cursor-paginated
     /// table sorted by a nullable column, each naming the resource: the panel reports them at boot.
     fn problems(&self) -> &[String];
+
+    /// Lists in `list` what the resource's parts check beside its policy, which
+    /// [`AnyPanel::abilities`](crate::AnyPanel::abilities) lists under it: its record pages'
+    /// `policy`, its actions' own `authorize`, and the abilities of its form, table, infolist,
+    /// widgets and relation managers. None by default.
+    fn list_abilities<'p>(&'p self, list: &mut AbilityList<'p, U>) {
+        let _ = list;
+    }
 
     /// What `halogen:doctor` checks of the resource: its model's table as the database has it, with
     /// how the resource pages, projects and authorizes. None for a relation manager's records, which
@@ -778,6 +790,20 @@ pub trait ResourceReads<U>: Send + Sync + Sealed {
         parent: Value,
     ) -> BoxFuture<'a, Option<Vec<schema::SelectOption>>>;
 
+    /// The options that the related value of the field `field` offers `user` for the record whose route key is
+    /// `record`, or for a new record without one, as a [`CheckboxList::related`](crate::form::CheckboxList::related)
+    /// loads them. None when the form keeps no related value that offers options under `field`. A record outside
+    /// the user's scope is a `404`, and one whose View and edit pages the policy keeps from them a `403`.
+    fn related_options<'a>(
+        &'a self,
+        user: &'a U,
+        field: &'a str,
+        record: Option<&'a str>,
+    ) -> BoxFuture<'a, Option<schema::CheckboxListOptions>> {
+        let _ = (user, field, record);
+        Box::pin(async { Ok(None) })
+    }
+
     /// This resource's records as the options of another resource's relationship: the page of
     /// `options` among those of the user's query scope that it finds, ordered by their title, with
     /// their total (see [`RecordOptions`]).
@@ -1016,10 +1042,17 @@ pub trait ResourceAuthorization<U>: Send + Sync + Sealed {
     }
 
     /// The abilities of the resource's policy that the panel checks, which
-    /// [`AnyPanel::abilities`](crate::AnyPanel::abilities) lists: none by default, as a relation
-    /// manager's are its related resource's.
+    /// [`AnyPanel::abilities`](crate::AnyPanel::abilities) lists: those that its pages, writes and
+    /// built-in actions call, and the optional methods that the policy declares. None by default, as
+    /// a relation manager's are its related resource's.
     fn abilities(&self) -> Vec<PolicyAbility> {
         Vec::new()
+    }
+
+    /// The policy's type, which tells the abilities that [`abilities`](Self::abilities) lists apart
+    /// from another policy's of the same name. None by default.
+    fn policy_type(&self) -> Option<TypeId> {
+        None
     }
 
     /// Whether the policy's `reorder` lets `user` put the records of a

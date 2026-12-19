@@ -54,6 +54,7 @@ impl Group for Settings {
 /// tools that keep the website and its staff working in its header, and a test of the mail beside the
 /// address it goes out from.
 #[halogen::page(
+    title = Newsroom::SettingsTitle,
     policy = AdminPolicy::view_settings,
     store = Store<Settings>,
     navigation_icon = Icon::Settings,
@@ -65,24 +66,30 @@ impl halogen::Page for SettingsPage {
         form.components((
             // A settings page reads down its headings, each beside the fields it describes.
             Section::new("Publication")
-                .description("The magazine's name, and where readers write to.")
+                .description(Newsroom::SettingsPublicationDescription)
                 .aside()
                 .inline_label()
                 .schema((
-                    TextInput::new(Settings::site_name).required().max_length(100),
-                    TextInput::new(Settings::tagline).max_length(255),
+                    TextInput::new(Settings::site_name)
+                        .label(Newsroom::SettingsSiteName)
+                        .required()
+                        .max_length(100),
+                    TextInput::new(Settings::tagline)
+                        .label(Newsroom::SettingsTagline)
+                        .max_length(255),
                     TextInput::new(Settings::contact_email)
+                        .label(Newsroom::SettingsContactEmail)
                         .email()
                         .required()
-                        .helper_text("Where readers write to, and the sender of the magazine's mail.")
+                        .helper_text(Newsroom::SettingsContactEmailHelp)
                         .hint_action::<SendTestEmail>(),
-                    Toggle::new(Settings::comments_enabled_by_default).label("Open new posts for comments"),
+                    Toggle::new(Settings::comments_enabled_by_default).label(Newsroom::SettingsCommentsEnabled),
                 )),
             Section::new("Search engines")
-                .description("The publisher's JSON-LD, which the website embeds in every page.")
+                .description(Newsroom::SettingsSearchEnginesDescription)
                 .aside()
                 .schema((CodeEditor::new(Settings::structured_data)
-                    .label("Structured data")
+                    .label(Newsroom::SettingsStructuredData)
                     .language(Language::Json),)),
         ))
     }
@@ -91,7 +98,7 @@ impl halogen::Page for SettingsPage {
     fn header_actions(actions: PageActions<Self>) -> PageActions<Self> {
         actions.group(
             PageActionGroup::new()
-                .label("Tools")
+                .label(Newsroom::SettingsTools)
                 .icon(Icon::Wrench)
                 .button()
                 .outlined()
@@ -120,10 +127,10 @@ impl PageAction<SettingsPage> for PurgeCache {
 
     fn definition(definition: ActionDefinition<(), ()>) -> ActionDefinition<(), ()> {
         definition
-            .label("Purge the website's cache")
+            .label(Newsroom::SettingsPurgeCache)
             .icon(Icon::RefreshCw)
             .requires_confirmation()
-            .modal_description("Every page renders afresh on its next visit, which slows the website for a while.")
+            .modal_description(Newsroom::SettingsPurgeCacheDescription)
             .authorization_tooltip()
     }
 
@@ -188,7 +195,7 @@ impl FormAction<Settings> for SendTestEmail {
 
     fn definition(definition: ActionDefinition<(), ()>) -> ActionDefinition<(), ()> {
         definition
-            .label("Send a test email")
+            .label(Newsroom::SettingsSendTestEmail)
             .rate_limit(Limit::per_hour(5))
             .rate_limited_notification_with(|wait| {
                 Notification::new("Five test emails an hour")
@@ -258,7 +265,7 @@ impl PageAction<SettingsPage> for InviteStaff {
 
     fn definition(definition: ActionDefinition<(), InviteStaffInput>) -> ActionDefinition<(), InviteStaffInput> {
         definition
-            .label("Invite staff")
+            .label(Newsroom::SettingsInviteStaff)
             .icon(Icon::UserPlus)
             .slide_over()
             .modal_submit_action_label("Send invitations")

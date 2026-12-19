@@ -260,7 +260,7 @@ func (f *field[F]) ReadOnly() F {
 // field and its value out, and the panel neither validates nor writes it:
 //
 //	form.NewTextInput(&p.Fee).VisibleFor(policies.ViewFee)
-func (f *field[F]) VisibleFor[U any](ability func() auth.Ability[U]) F {
+func (f *field[F]) VisibleFor[U any, A ~func() auth.Ability[U]](ability A) F {
 	f.visibleFor = bind.AbilityOf(ability)
 
 	return f.self
@@ -269,7 +269,7 @@ func (f *field[F]) VisibleFor[U any](ability func() auth.Ability[U]) F {
 // EditableFor lets only the users whom ability allows change the field, as
 // VisibleFor lets them see it. Any other user sees it read-only, and the
 // panel neither validates nor writes it.
-func (f *field[F]) EditableFor[U any](ability func() auth.Ability[U]) F {
+func (f *field[F]) EditableFor[U any, A ~func() auth.Ability[U]](ability A) F {
 	f.editableFor = bind.AbilityOf(ability)
 
 	return f.self

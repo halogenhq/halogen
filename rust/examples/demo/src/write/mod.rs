@@ -8,7 +8,7 @@ mod sign_up;
 
 use halogen::custom::CustomPage;
 use halogen::i18n::chosen_locale;
-use halogen::{AssetModule, Colors, Panel, PanelId, ResourcePage};
+use halogen::{AssetModule, Colors, Panel, PanelId, ResourcePage, ability};
 use halogen_forge_theme::Forge;
 use halogen_react::React;
 use laravel::http::middleware::CacheHeaders;
@@ -38,7 +38,7 @@ pub const PATH: &str = "/write";
 /// their drafts, as `/write/forge/drafts`, and a freelance writer whom no editor added to one yet reads that they
 /// wait for an editor.
 pub fn panel() -> Panel<User, Write> {
-    Panel::new(PortalPolicy::view_portal)
+    Panel::new(ability!(PortalPolicy::view_portal))
         .id::<Write>()
         .path(PATH)
         .renderer::<React>()
@@ -53,6 +53,8 @@ pub fn panel() -> Panel<User, Write> {
         .home_url_with(|_| DraftResource::url_in::<Write>(ResourcePage::Index))
         .locale("vi")
         .locales(["vi", "en"])
+        // A tenant is a publication, in English as in Vietnamese.
+        .translations("en", include_str!("../../resources/lang/halogen/en.json"))
         .translations("vi", include_str!("../../resources/lang/halogen/vi.json"))
         // The writer's own choice, apart from the staff panel's language, or else the one this browser keeps.
         .locale_with(|request, user: Option<&User>| {

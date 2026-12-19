@@ -6,8 +6,9 @@
 // corners (UX-059); the loading shell's sidebar is the app's (UX-061), the tenant menu holds its place (UX-062) and the
 // Redirects plugin's notice paints with the post's edit page rather than pushing it down (UX-051); an error page leads
 // a logged-in user home by its name (UX-014, UX-081); the action bar takes the page's tone (UX-082) and the
-// impersonation banner keeps its button on its row (UX-084). It changes no data.
-import type { Page } from '@playwright/test';
+// impersonation banner keeps its button on its row (UX-084); a table's header stays above the rows that scroll under
+// it, its pinned cells above the cells that scroll beside them, every cell of it opaque. It changes no data.
+import type { Locator, Page } from '@playwright/test';
 
 import { expect, openDashboard, redirectsNotice, signIn, test } from './support';
 
@@ -44,6 +45,45 @@ function hiddenFocus(page: Page) {
     });
 }
 
+/**
+ * The header cells of `table` that something else paints over, or that let the rows show through, at the middle of
+ * each one that its scrolling box shows. A cell is opaque when its background's alpha is 1, as `rgb()` or `/ 1`
+ * writes it.
+ */
+function coveredHeaderCells(table: Locator) {
+    return table.locator('[data-halogen-table-header]').evaluate((head) =>
+        [...head.querySelectorAll('th')]
+            .filter((th) => th.checkVisibility())
+            .flatMap((th) => {
+                const box = th.getBoundingClientRect();
+                const view = th.closest('table')?.parentElement?.getBoundingClientRect();
+                const x = box.left + box.width / 2;
+                if (!view || x < Math.max(view.left, 0) || x > Math.min(view.right, innerWidth)) return [];
+                const top = document.elementFromPoint(x, box.top + box.height / 2);
+                const background = getComputedStyle(th).backgroundColor;
+                const slash = /\/\s*([\d.]+%?)\s*\)$/.exec(background)?.[1];
+                const alpha = slash ?? /^rgba\([^)]*,\s*([\d.]+)\)$/.exec(background)?.[1];
+                const opaque = alpha === undefined || parseFloat(alpha) === (alpha.endsWith('%') ? 100 : 1);
+                const name = th.textContent?.trim() || th.dataset.column || 'a cell without a label';
+                const over = top?.closest('td') ? 'a row' : top?.tagName;
+                const under = top && head.contains(top) ? [] : [`${name} lies under ${over}`];
+                return [...under, ...(opaque ? [] : [`${name} shows the rows through ${background}`])];
+            }),
+    );
+}
+
+/** Scrolls the page until `table`'s header has followed it under the top bar. */
+async function stickHeader(table: Locator) {
+    await table.evaluate((element) => {
+        const bar = document.querySelector('main > header')?.getBoundingClientRect().bottom ?? 0;
+        document.scrollingElement?.scrollBy(0, element.getBoundingClientRect().top - bar + 160);
+    });
+    const header = table.locator('[data-halogen-table-header]');
+    const offset = () =>
+        header.evaluate((head) => parseFloat(getComputedStyle(head).getPropertyValue('--table-head-offset')) || 0);
+    await expect.poll(offset).toBeGreaterThan(0);
+}
+
 /** Tabs through the page `count` times, and checks that no focused control hides under a sticky layer. */
 async function walk(page: Page, count: number, key = 'Tab') {
     for (let step = 0; step < count; step += 1) {
@@ -76,6 +116,32 @@ test('the focus stays clear of the sticky layers', async ({ page }) => {
     expect(bar!.y, "the editor's toolbar sticks under the section links").toBeGreaterThanOrEqual(
         nav!.y + nav!.height - 1,
     );
+});
+
+// The header moves with the page as each of its cells, since WebKit stacks no table section of its own: there a header
+// that moved as one drew under the rows' pinned and positioned cells.
+test("a table's header stays above its rows, and its pinned cells above the cells beside them", async ({ page }) => {
+    await page.setViewportSize({ width: 1100, height: 700 });
+    await signIn(page, 'admin');
+    for (const [path, name] of [
+        ['/admin/forge/comments?tab=approved', 'Comments'],
+        ['/admin/forge/posts', 'Posts'],
+        ['/admin/forge', 'Pending comments'],
+    ] as const) {
+        await page.goto(path);
+        const table = page.getByRole('table', { name, exact: true });
+        await expect(table.getByRole('row').nth(1)).toBeVisible();
+        await stickHeader(table);
+        expect(await coveredHeaderCells(table), `${name}'s header, scrolled down`).toEqual([]);
+        // Sideways too, where the rows scroll under the pinned cells.
+        const sideways = await table.evaluate((element) => {
+            const box = element.parentElement;
+            if (!box || box.scrollWidth <= box.clientWidth) return false;
+            box.scrollLeft = box.scrollWidth;
+            return true;
+        });
+        if (sideways) expect(await coveredHeaderCells(table), `${name}'s header, scrolled sideways`).toEqual([]);
+    }
 });
 
 test("the user menu leaves the top bar's actions in place", async ({ page }) => {

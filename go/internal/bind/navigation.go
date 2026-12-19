@@ -28,7 +28,7 @@ type NavigationItem struct {
 	Group          i18n.Label
 	Sort           *int64
 	NewTab         bool
-	Visible        users.Check
+	Visible        *users.Named
 	// Badge is asked for only of an item that the user sees, nil without one.
 	Badge func(ctx context.Context) (*schema.NavigationBadge, error)
 	// Users is what URLFunc, Visible and Badge take.
@@ -120,7 +120,7 @@ type MenuItem struct {
 	Icon         schema.Icon
 	Color        schema.Color
 	NewTab       bool
-	Visible      users.Check
+	Visible      *users.Named
 	// Users is what URLFunc and Visible take.
 	Users users.Taken
 	// Action is the action that the item runs, or nil for a link.

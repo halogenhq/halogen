@@ -1,5 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
-import { openDatabaseNotifications, subscribeToDatabaseNotificationsOpen, toastPlacement } from './toast';
+import {
+    coverWindowBottom,
+    openDatabaseNotifications,
+    subscribeToDatabaseNotificationsOpen,
+    subscribeToWindowBottom,
+    toastPlacement,
+} from './toast';
 import { failed } from './writes';
 import type { Page } from '@inertiajs/core';
 
@@ -8,6 +14,22 @@ describe('toastPlacement', () => {
         expect(toastPlacement()).toEqual({ side: 'bottom', align: 'end' });
         expect(toastPlacement('top-center')).toEqual({ side: 'top', align: 'center' });
         expect(toastPlacement('bottom-start')).toEqual({ side: 'bottom', align: 'start' });
+    });
+
+    it("drops a phone's toasts from the top while a layer covers the window's bottom, until the last one closes", () => {
+        const changed = vi.fn();
+        const unsubscribe = subscribeToWindowBottom(changed);
+        const sheet = coverWindowBottom();
+        const drawer = coverWindowBottom();
+        expect(toastPlacement('bottom-end', { phone: true })).toEqual({ side: 'top', align: 'end' });
+        expect(toastPlacement('bottom-end')).toEqual({ side: 'bottom', align: 'end' });
+        sheet();
+        sheet();
+        expect(toastPlacement('bottom-end', { phone: true }).side).toBe('top');
+        drawer();
+        expect(toastPlacement('bottom-end', { phone: true }).side).toBe('bottom');
+        expect(changed).toHaveBeenCalledTimes(4);
+        unsubscribe();
     });
 });
 

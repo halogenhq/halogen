@@ -125,21 +125,22 @@ test("choosing a meetup's venue fills its capacity from the server, and saves no
         if (path === '/admin/forge/meetups/form-state') states.push(request.postDataJSON());
         else if (path.startsWith('/admin/forge/meetups') && request.method() !== 'GET') writes.push(path);
     });
+    // The moderator reads the panel in Vietnamese.
     await signIn(page, 'moderator');
     // The page's clock, which the checks that no more requests follow run on.
     await page.clock.install();
 
     await page.goto('/admin/forge/meetups/create');
-    const capacity = page.getByLabel('Capacity', { exact: true });
+    const capacity = page.getByLabel('Sức chứa', { exact: true });
     await capacity.waitFor();
     await expect(capacity, 'a new meetup has no capacity').toHaveValue('');
-    await expect(page.getByLabel('Reserved seats', { exact: true }), 'nor reserved seats').toBeHidden();
+    await expect(page.getByLabel('Ghế giữ trước', { exact: true }), 'nor reserved seats').toBeHidden();
 
-    await page.getByRole('combobox', { name: 'Venue', exact: true }).click();
+    await page.getByRole('combobox', { name: 'Địa điểm', exact: true }).click();
     await page.getByRole('option', { name: 'Saigon Assembly Hall (Ho Chi Minh City)', exact: true }).click();
     await expect(capacity, "choosing a venue fills the capacity with its room's").toHaveValue('150');
     await expect(
-        page.getByLabel('Reserved seats', { exact: true }),
+        page.getByLabel('Ghế giữ trước', { exact: true }),
         "the filled capacity meets the reserved seats' condition",
     ).toBeVisible();
     await page.clock.runFor(400);

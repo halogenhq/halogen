@@ -235,7 +235,7 @@ function Control({ component, field, context }: BuiltinFieldProps) {
         case 'Checkbox':
             return <checkbox.CheckboxField component={component} {...props} />;
         case 'CheckboxList':
-            return <CheckboxListField component={component} {...props} optionsUrl={optionsUrl} />;
+            return <CheckboxListField component={component} {...props} optionsUrl={optionsUrl} recordKey={recordKey} />;
         case 'Radio':
             return <RadioField component={component} {...props} />;
         case 'ToggleButtons':

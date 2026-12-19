@@ -18,6 +18,7 @@ beforeEach(() => {
 
 afterEach(() => {
     cleanup();
+    if (vi.isFakeTimers()) vi.runOnlyPendingTimers();
     vi.useRealTimers();
     vi.restoreAllMocks();
 });

@@ -132,6 +132,17 @@ pub fn key<T: Tenant>() -> laravel::Result<<T as HasKey>::Key> {
         .ok_or_else(|| laravel::Error::msg("the request's tenant has no key of its model's type"))
 }
 
+/// The key of the tenant that the request's URL named, or of the request that dispatched the job, as a `K`, whatever
+/// the tenant's model: such as `halogen::tenancy::key_as::<i64>()` in a plugin that keeps its own rows apart by the
+/// tenant's ID and doesn't know the application's tenant model, which [`key`] names. A job reads the key as the JSON
+/// that its payload carries, so `K` is the type that the key decodes into, such as `i64` for an ID.
+///
+/// `None` where no tenant was identified, as outside a panel's request or under a panel without tenants, and when the
+/// key isn't a `K`.
+pub fn key_as<K: DeserializeOwned>() -> Option<K> {
+    Identified::current().and_then(|tenant| serde_json::from_value(tenant.key).ok())
+}
+
 /// The identity of the tenant that the request's URL named, or of the request that dispatched the job,
 /// whatever its model: the model's name and the tenant's key, as `Publication:3`, by which a
 /// credential's grant names it. A plugin that doesn't know the application's tenant model keeps its own

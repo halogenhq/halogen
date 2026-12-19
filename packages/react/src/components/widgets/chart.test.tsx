@@ -64,6 +64,11 @@ describe('ChartWidget', () => {
         expect(rows).toEqual(['Nov 23, 2026', 'Nov 30, 2026 (so far)']);
     });
 
+    it("opens its values from a line that is a whole target's height", () => {
+        draw(weekly);
+        expect(screen.getByText('Show the data').classList).toContain('hit-area');
+    });
+
     it("shows a polar area's slice in its tooltip with the slice's value, in the chart's number format", async () => {
         vi.stubGlobal('ResizeObserver', undefined);
         const { container } = draw({

@@ -1,7 +1,6 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use laravel::auth::Ability;
 use laravel::mail::Address;
 use laravel::notification::Receives;
 use laravel::time::ZonedDateTimeArithmetic;
@@ -117,7 +116,7 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
     /// fails to boot when it keeps no activity log.
     pub fn activity_log_page<F, M>(mut self, ability: F) -> Self
     where
-        F: Ability<U, (), M> + 'static,
+        F: crate::IntoAbility<U, (), M>,
         M: 'static,
     {
         self.checks.sets("activity_log_page");

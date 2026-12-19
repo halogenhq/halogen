@@ -36,6 +36,22 @@ func formOf[M any](t testing.TB, build func(p *M) *form.Form) schema.Form {
 	return bound.Schema
 }
 
+// shownFormOf is formOf's form as a request sees it, with what its functions decide for the request.
+func shownFormOf[M any](t testing.TB, build func(p *M) *form.Form) schema.Form {
+	t.Helper()
+	probe, p := bind.NewProbe[M]()
+	bound, err := build(p).BindForm(probe)
+	if err != nil {
+		t.Fatal(err)
+	}
+	shown, err := bind.Adjust(t.Context(), bound.Adjustments, bound.Schema)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return shown
+}
+
 func textInput(t testing.TB) []conformance.Parts {
 	withErrors := conformance.Parts{Form: new(formOf(t, func(p *post) *form.Form {
 		return form.New(

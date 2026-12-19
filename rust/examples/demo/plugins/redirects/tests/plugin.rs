@@ -258,7 +258,12 @@ async fn the_banner_of_a_posts_edit_page_lists_its_own_old_links(app: Applicatio
     let key = banner["propsKey"].as_str().expect("its props' key").to_owned();
     edit.reload_only(&["renderHookProps"]).await.equals(
         &format!("renderHookProps.{key}"),
-        json!({ "postPath": "/posts/", "oldLinks": ["/posts/rust-in-2026"] }),
+        json!({
+            "postPath": "/posts/",
+            "oldLinks": ["/posts/rust-in-2026"],
+            "kept": "Renamed posts keep their old :path links.",
+            "oldLinksLead": "This post's old links lead here: :links.",
+        }),
     );
     Ok(())
 }

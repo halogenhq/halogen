@@ -6,7 +6,7 @@ use laravel::inertia;
 
 use super::record::{AnyRecordPage, RecordPage, RegisteredRecordPage};
 use crate::http::routes::is_record_segment;
-use crate::panel::AnyPanel;
+use crate::panel::{AbilityList, AnyPanel, Decider};
 use crate::relation_manager::{OwnedBy, RelationManager};
 use crate::resource::engine::managers::ManagesRelation;
 use crate::resource::{ErasedRecord, key_segment};
@@ -147,6 +147,21 @@ where
 impl<U> SubNavigationPage<U> {
     pub(crate) fn kind(&self) -> &SubPage<U> {
         &self.kind
+    }
+
+    pub(crate) fn list_abilities<'p>(&'p self, list: &mut AbilityList<'p, U>)
+    where
+        U: Send + Sync + 'static,
+    {
+        match &self.kind {
+            SubPage::Page(page) => {
+                list.record(page.ability(), None);
+                list.record(page.submit_ability(), Some(Decider::Type(page.page_type())));
+                page.form().list_abilities(list);
+            }
+            SubPage::Relation(manager) => manager.manager().list_abilities(list),
+            SubPage::View | SubPage::Edit | SubPage::Nested { .. } => {}
+        }
     }
 
     /// The relation manager of a relation page, which joins the resource's managers.

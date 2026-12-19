@@ -26,10 +26,11 @@ async fn broken_redirect() -> laravel::Result<Redirect> {
     .await
 }
 
+// The editors' sidebar shows the broken links notice, so their pages load the plugin's module and its stylesheet.
 #[laravel::test]
 async fn the_plugins_stylesheet_follows_the_panels(app: Application) -> laravel::Result<()> {
-    let author = staff(Role::Author).await?;
-    let page = app.get("/admin/forge").acting_as_past_challenge(&author).await;
+    let editor = staff(Role::Editor).await?;
+    let page = app.get("/admin/forge").acting_as_past_challenge(&editor).await;
     let html = page.text();
     let theme = html
         .find("theme.css?id=")
@@ -108,7 +109,12 @@ async fn the_editors_notice_counts_the_redirects_that_lead_nowhere(app: Applicat
         .await;
     assert_eq!(
         props,
-        json!({ "count": 1, "url": "http://localhost/admin/redirects/broken-links" })
+        json!({
+            "count": 1,
+            "url": "http://localhost/admin/redirects/broken-links",
+            "lead": "1 redirect leads nowhere.",
+            "download": "Download the list",
+        })
     );
 
     // A writer keeps no links, so neither the notice nor its props are theirs.
@@ -162,7 +168,12 @@ async fn the_redirects_banner_on_a_posts_edit_page_lists_that_posts_own_old_link
         .await;
     assert_eq!(
         props,
-        json!({ "postPath": "/posts/", "oldLinks": ["/posts/rust-in-2026"] })
+        json!({
+            "postPath": "/posts/",
+            "oldLinks": ["/posts/rust-in-2026"],
+            "kept": "Renamed posts keep their old :path links.",
+            "oldLinksLead": "This post's old links lead here: :links.",
+        })
     );
 
     // The banner renders on the pages of posts alone, so the dashboard computes no props for it.

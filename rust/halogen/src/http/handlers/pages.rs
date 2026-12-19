@@ -36,7 +36,7 @@ pub(crate) async fn show<P: Page, I: PanelId>(
     let query_string = request.uri().query().unwrap_or_default().to_owned();
     let (form, access) = page.form().schema_for(&user).await?;
     let submit_denial = if P::HAS_SUBMIT {
-        denial(P::authorize_submit(&user).await?)
+        denial(page::authorize_submit::<P>(&user).await?)
     } else {
         None
     };
@@ -162,7 +162,7 @@ pub(crate) async fn update<P: Page, I: PanelId>(
 ) -> laravel::Result<Response> {
     let page = panel.find_page::<P>()?;
     P::authorize(&user).await?.authorize()?;
-    P::authorize_submit(&user).await?.authorize()?;
+    page::authorize_submit::<P>(&user).await?.authorize()?;
     let sent = if P::HAS_VERSION {
         input.remove(VERSION).filter(|version| !version.is_null())
     } else {
@@ -256,7 +256,7 @@ pub(crate) async fn options<P: Page, I: PanelId>(
 ) -> laravel::Result<Json<FieldOptions>> {
     let page = panel.find_page::<P>()?;
     page::authorize::<P>(&user).await?.authorize()?;
-    P::authorize_submit(&user).await?.authorize()?;
+    page::authorize_submit::<P>(&user).await?.authorize()?;
     let access = page.form().access(&user).await?;
     let query = OptionsQuery::of(&request);
     Ok(Json(

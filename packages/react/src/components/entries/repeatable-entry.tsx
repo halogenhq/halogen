@@ -5,14 +5,19 @@ import { GridLayout } from '@/components/fields/grid';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { cn } from '@/lib/cn';
 
-// `states` holds the components' values and URLs.
-export type RenderSchema = (components: Component[], columns: PerSize<number>, states: EntryStates) => ReactNode;
+// `states` holds the components' values and URLs, and a grid that `fits` its content sizes a table's cell.
+export type RenderSchema = (
+    components: Component[],
+    columns: PerSize<number>,
+    states: EntryStates,
+    fits?: boolean,
+) => ReactNode;
 
 const ALIGNMENTS: Record<Alignment, string> = { start: 'text-start', center: 'text-center', end: 'text-end' };
 
 // Each item shows the entry's `children` with its values in `columns` columns: a card of its own, or inside a card
 // (`nested`), a row between hairlines, since a card never holds another. The items stack, or lie in a grid of `grid`
-// columns, and lose their card or hairlines when `contained` is `false`. With `table`, the items are the rows of a
+// columns, each under a hairline inside a card, and lose their card or hairlines when `contained` is `false`. With `table`, the items are the rows of a
 // table whose columns head the children, one cell each. Without an item it shows its `placeholder`.
 export function RepeatableEntryContent({
     component,
@@ -77,6 +82,7 @@ export function RepeatableEntryContent({
                                                     ],
                                                     gridColumns({}),
                                                     item,
+                                                    true,
                                                 )}
                                         </TableCell>
                                     );
@@ -90,9 +96,10 @@ export function RepeatableEntryContent({
     }
     const columns = gridColumns(component.columns);
     // First and last items only mark the outside edges in a single column.
-    const rows = nested && contained && !Object.values(component.grid ?? {}).some((count) => count > 1);
+    const grid = Object.values(component.grid ?? {}).some((count) => count > 1);
+    const apart = nested && contained && (grid ? 'entry-grid gap-3' : 'entry-rows gap-y-0');
     return (
-        <GridLayout columns={gridColumns(component.grid ?? {})} className={rows ? 'entry-rows gap-y-0' : 'gap-3'}>
+        <GridLayout columns={gridColumns(component.grid ?? {})} className={apart || 'gap-3'}>
             {items.map((item, index) => (
                 <div key={index} className={cn('min-w-0', contained && !nested && 'rounded-lg border p-4')}>
                     {renderSchema(component.children, columns, item)}

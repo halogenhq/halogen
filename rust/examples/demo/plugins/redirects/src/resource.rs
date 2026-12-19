@@ -4,7 +4,7 @@ use halogen::{Color, HasOptions, Icon, Placement};
 use serde_json::Value;
 
 use crate::page::path_of;
-use crate::{Redirect, RedirectPolicy, RedirectStatus, RedirectsUser};
+use crate::{Redirect, RedirectPolicy, RedirectStatus, RedirectsText, RedirectsUser};
 
 /// The website's old links and where each leads: those that the plugin keeps as posts are renamed,
 /// and those that the editors add, such as the old feed's.
@@ -12,6 +12,9 @@ use crate::{Redirect, RedirectPolicy, RedirectStatus, RedirectsUser};
     model = Redirect,
     policy = RedirectPolicy,
     without_tenant_scope,
+    model_label = RedirectsText::Model,
+    plural_model_label = RedirectsText::Plural,
+    navigation_label = RedirectsText::Navigation,
     navigation_icon = Icon::ArrowRightLeft,
     record_title_attribute = Redirect::from_path,
     configuration = Placement
@@ -22,7 +25,7 @@ impl<U: RedirectsUser> halogen::ResourceHooks for RedirectResource<U> {
             // Kept as Check a link reads a link, so that a reader's link finds it with its host, its
             // query string or a trailing slash.
             TextInput::new(Redirect::from_path)
-                .label("Old link")
+                .label(RedirectsText::OldLink)
                 .prefix_icon(Icon::Link)
                 .placeholder("/posts/an-old-headline")
                 .required()
@@ -33,16 +36,17 @@ impl<U: RedirectsUser> halogen::ResourceHooks for RedirectResource<U> {
                     other => other,
                 }),
             TextInput::new(Redirect::to_path)
-                .label("Leads to")
+                .label(RedirectsText::LeadsTo)
                 .placeholder("/posts/the-new-headline")
                 .required()
                 .max_length(512)
                 .starts_with(["/"]),
             Select::new(Redirect::status)
+                .label(RedirectsText::Status)
                 .enum_options()
                 .required()
                 .default(RedirectStatus::MovedPermanently)
-                .helper_text("301 unless the old link comes back."),
+                .helper_text(RedirectsText::StatusHelp),
         ))
     }
 
@@ -53,21 +57,25 @@ impl<U: RedirectsUser> halogen::ResourceHooks for RedirectResource<U> {
         table
             .columns((
                 TextColumn::new(Redirect::from_path)
-                    .label("Old link")
+                    .label(RedirectsText::OldLink)
                     .searchable()
                     .without_search_folding()
                     .sortable()
                     .sort_collation(Collation::Binary)
                     .copyable(),
                 TextColumn::new(Redirect::to_path)
-                    .label("Leads to")
+                    .label(RedirectsText::LeadsTo)
                     .searchable()
                     .without_search_folding(),
                 TextColumn::new(Redirect::status)
+                    .label(RedirectsText::Status)
                     .badge()
                     .labels(RedirectStatus::options())
                     .colors([(RedirectStatus::Found, Color::Warning)]),
-                TextColumn::new(Redirect::created_at).label("Kept").since().sortable(),
+                TextColumn::new(Redirect::created_at)
+                    .label(RedirectsText::Kept)
+                    .since()
+                    .sortable(),
             ))
             .default_sort(Redirect::created_at, SortDirection::Desc)
     }

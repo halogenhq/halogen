@@ -11,7 +11,7 @@ use halogen::table::{
     CollapsiblePanel, ContainerSize, FontWeight, ImageColumn, Responsive, Split, Stack, Table, TextColumn,
 };
 use halogen::widgets::{WidgetPage, Widgets};
-use halogen::{HasIcon, HasOptions, Icon};
+use halogen::{HasIcon, HasOptions, Icon, ability};
 
 use crate::admin::actions::{LocateOnMap, ScheduleMeetup, meetups_nearby};
 use crate::admin::components::{LocationColumn, LocationEntry, LocationProps, MapPicker, MapPickerProps};
@@ -97,7 +97,7 @@ impl halogen::ResourceHooks for VenueResource {
                 .column_span_full(),
             // The door code and the Wi-Fi are the community team's, who open the venue on the night.
             KeyValue::new(Venue::details)
-                .visible_for(VenuePolicy::view_details)
+                .visible_for(ability!(VenuePolicy::view_details))
                 .key_label(Newsroom::VenuesDetail)
                 .value_label(Newsroom::VenuesValue)
                 .key_placeholder(Newsroom::VenuesDoorCode)
@@ -153,7 +153,7 @@ impl halogen::ResourceHooks for VenueResource {
                 .placeholder(Newsroom::VenuesNoPhotos)
                 .column_span_full(),
             KeyValueEntry::new(Venue::details)
-                .visible_for(VenuePolicy::view_details)
+                .visible_for(ability!(VenuePolicy::view_details))
                 .key_label(Newsroom::VenuesDetail)
                 .value_label(Newsroom::VenuesValue)
                 .column_span_full(),

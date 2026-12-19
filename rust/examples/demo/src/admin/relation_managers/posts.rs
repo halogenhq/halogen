@@ -2,7 +2,7 @@ use halogen::action::{Actions, DeleteAction, EditAction};
 use halogen::export::ExportAction;
 use halogen::form::{Form, Select, TextInput};
 use halogen::table::{IconColumn, Table, TextColumn};
-use halogen::{Badge, HasColor, HasOptions, Icon};
+use halogen::{Badge, HasColor, HasOptions, Icon, ability};
 
 use crate::admin::actions::Publish;
 use crate::models::{Category, Post, PostPolicy, Stage, Tag, User};
@@ -45,7 +45,7 @@ impl halogen::RelationManagerHooks for PostsRelationManager {
                 TextColumn::new(Post::fee)
                     .money("VND")
                     .default(0)
-                    .visible_for(PostPolicy::view_fee),
+                    .visible_for(ability!(PostPolicy::view_fee)),
             ))
             .simple_paginate()
     }

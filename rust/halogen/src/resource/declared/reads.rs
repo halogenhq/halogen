@@ -6,7 +6,7 @@ use serde_json::{Map, Value};
 use super::{DeclaredResource, ResourceReads};
 use crate::form::OPTIONS_LIMIT;
 use crate::resource::engine::aggregates::{Aggregated, Aggregation, aggregate};
-use crate::resource::engine::finders::{find_key, record_links, tree_node, viewable_records};
+use crate::resource::engine::finders::{find_key, record_links, related_options, tree_node, viewable_records};
 use crate::resource::engine::list::{expansion, index, matching_keys, summaries, tab_counts};
 use crate::resource::engine::options::{can_choose, record_options, record_options_for};
 use crate::resource::{
@@ -209,6 +209,15 @@ impl<U: PanelUser> ResourceReads<U> for DeclaredResource<'_, U> {
         parent: Value,
     ) -> BoxFuture<'a, Option<Vec<schema::SelectOption>>> {
         Box::pin(self.parts.form.dependent_options(field, parent))
+    }
+
+    fn related_options<'a>(
+        &'a self,
+        user: &'a U,
+        field: &'a str,
+        record: Option<&'a str>,
+    ) -> BoxFuture<'a, Option<schema::CheckboxListOptions>> {
+        related_options(self.engine(Some(user)), field, record)
     }
 
     fn record_options<'a>(

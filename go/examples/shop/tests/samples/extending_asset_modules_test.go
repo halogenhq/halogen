@@ -1,6 +1,7 @@
 package samples
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -35,9 +36,10 @@ func TestThePluginLoadsItsReactModuleOnAReactPanel(t *testing.T) {
 		o.Packages[len(o.Packages)-1] = panel
 	}))
 	user := client.Create(factories.User)
-	modules := client.ActingAs(&user).Get("/admin").AssertOK().Prop[[]string]("panel.assetModules")
-	if len(modules) != 1 || !strings.Contains(modules[0], "/vendor/stock-alerts/react/stock-alerts.js") {
-		t.Errorf("the panel loads %q", modules)
+	modules := client.ActingAs(&user).Get("/admin").AssertOK().Prop[[]schema.AssetModule]("panel.assetModules")
+	if len(modules) != 1 || !strings.Contains(modules[0].URL, "/vendor/stock-alerts/react/stock-alerts.js") ||
+		!slices.Equal(modules[0].Components, []string{"StockAlertsNotice"}) {
+		t.Errorf("the panel loads %v", modules)
 	}
 }
 
