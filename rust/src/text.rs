@@ -1,7 +1,9 @@
 /// What the plugin says, from `lang/en.json` and `lang/vi.json`, which the Go module's catalog matches key for key.
+/// An application rewords the catalog, or gives it another locale, with the panel's
+/// `catalog_translations::<PermissionsText>(locale, json)`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, halogen::i18n::Catalog)]
 #[catalog(en = include_str!("../lang/en.json"), vi = include_str!("../lang/vi.json"))]
-pub(crate) enum PermissionsText {
+pub enum PermissionsText {
     Role,
     Roles,
     Navigation,
