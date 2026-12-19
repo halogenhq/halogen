@@ -682,7 +682,7 @@ func (x *run) step(ctx context.Context, tools []assistant.ToolDefinition) (done,
 	defer func() {
 		names := make([]string, len(response.ToolCalls))
 		for i, call := range response.ToolCalls {
-			names[i] = call.Name
+			names[i] = spannedTool(call.Name)
 		}
 		span.SetAttributes(attribute.String("halogen.finish_reason", string(response.FinishReason)), attribute.StringSlice("halogen.tools", names),
 			attribute.Int64("halogen.input_tokens", response.Usage.InputTokens), attribute.Int64("halogen.output_tokens", response.Usage.OutputTokens))
@@ -1082,7 +1082,7 @@ func refusedInput(field, message string) error {
 // callSpan is a tool call's span, with the tool and the resource that it
 // names, and the request that the call runs under it.
 func (x *run) callSpan(call assistant.ToolCall) (*web.Request, tracing.Span) {
-	about := []any{"halogen.tool", call.Name}
+	about := []any{"halogen.tool", spannedTool(call.Name)}
 	var asked struct {
 		Resource string `json:"resource"`
 	}
@@ -1092,6 +1092,16 @@ func (x *run) callSpan(call assistant.ToolCall) (*web.Request, tracing.Span) {
 	ctx, span := tracing.Start(x.r.Context(), "halogen.assistant.call", about...)
 
 	return x.r.WithContext(ctx), span
+}
+
+// spannedTool is a call's tool as a span names it: one of the panel's, or "unknown" for a name that the model made up,
+// which may hold any text.
+func spannedTool(name string) string {
+	if _, found := assistantTool(name); found || name == showScreen || name == getSharedContext || name == suggestEdits {
+		return name
+	}
+
+	return "unknown"
 }
 
 // providerName names a provider in a span: Halogen's own by their wire, URL

@@ -116,6 +116,8 @@ func TestARunsSpansNameItsToolsAndCountsAndHoldNoneOfItsText(t *testing.T) {
 	editor := tests.Staff(t, client.Context(), models.RoleEditor)
 	halogentest.FakeAssistant(t, client).Script(
 		halogentest.CallReply("list-records", map[string]any{"resource": "posts", "search": "zebra crossing"}),
+		// A tool's name that the model made up may hold any text.
+		halogentest.CallReply("find-the-zebra-crossing", map[string]any{}),
 		halogentest.TextReply("The answer about the zebra crossing."),
 	)
 
