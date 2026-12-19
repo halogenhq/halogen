@@ -185,7 +185,7 @@ func (m *MorphToSelect) bindWithin(probe *bind.Probe, outer visibility) (schema.
 	if nullable {
 		for i, input := range inputs {
 			other := inputs[1-i]
-			inputs[i].Rules = append(slices.Clone(input.Rules), requiredWith{other: other.Field.Column, label: other.Attribute})
+			inputs[i].Rules = append(slices.Clone(input.Rules), requiredWith{other: other.Field.Column, label: other.AttributeIn})
 		}
 	}
 	component, err := schema.ComponentOf(schema.BuiltinComponent{FusedGroup: &schema.FusedGroup{
