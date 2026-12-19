@@ -19,6 +19,7 @@ import (
 	laravel "go.laravel.com"
 	"go.laravel.com/storage"
 	"go.laravel.com/validation"
+	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/form"
@@ -36,9 +37,25 @@ const mediaUploadComponent = "MediaUpload"
 //
 //	medialibrary.NewMediaUpload(&m.Photos, photos).Label("Photos")
 func NewMediaUpload[M any](field *[]MediaItem, collection *MediaCollection[M]) *form.CustomField {
-	return form.NewRelatedCustomField[M](field, mediaUploadComponent, collection).
+	upload := form.NewRelatedCustomField[M](field, mediaUploadComponent, collection).
 		Props(collection.props()).
 		Uploads(collection.rules())
+	// A rule of the field, so that the panel names the field by its label.
+	if limit := collection.limit(); limit > 0 {
+		upload.Rules(rule.Max(limit)).ValidationMessage(form.RuleKindMaxItems, holdsAtMost(limit))
+	}
+
+	return upload
+}
+
+// holdsAtMost words the collection's limit of limit media, kept and new
+// together.
+func holdsAtMost(limit int) i18n.Label {
+	if limit == 1 {
+		return catalog.Label(textHoldsAtMostOne)
+	}
+
+	return catalog.LabelWith(textHoldsAtMost, map[string]string{"count": strconv.Itoa(limit)})
 }
 
 // MediaUploadProps is what the MediaUpload element receives as props, which
@@ -277,7 +294,6 @@ func (c *MediaCollection[M]) Load(ctx context.Context, records []*M) ([][]MediaI
 // twice, and an upload that isn't there.
 func (c *MediaCollection[M]) Check(ctx context.Context, record *M, items []MediaItem, check *form.Check) error {
 	var invalid validation.Errors
-	c.countErrors(ctx, &invalid, check.Field, len(items))
 	owned, err := c.owned(ctx, record, items)
 	if err != nil {
 		return err
@@ -325,10 +341,6 @@ func (c *MediaCollection[M]) Version(items []MediaItem) any {
 // Save keeps the media that items name in their order, renames and crops
 // them, adds the uploads and deletes the collection's other media.
 func (c *MediaCollection[M]) Save(ctx context.Context, record *M, items []MediaItem, save *form.Save) (*form.Change, error) {
-	var invalid validation.Errors
-	if c.countErrors(ctx, &invalid, save.Field, len(items)); len(invalid) > 0 {
-		return nil, inputError(invalid)
-	}
 	library := spatie.From(ctx)
 	owner, err := spatie.OwnerOf(record)
 	if err != nil {
@@ -437,18 +449,6 @@ func (c *MediaCollection[M]) owned(ctx context.Context, record *M, items []Media
 	}
 
 	return owned, nil
-}
-
-func (c *MediaCollection[M]) countErrors(ctx context.Context, invalid *validation.Errors, field string, count int) {
-	limit := c.limit()
-	if limit == 0 || count <= limit {
-		return
-	}
-	if limit == 1 {
-		invalid.Add(field, catalog.MessageWith(ctx, textHoldsAtMostOne, map[string]string{"field": field}))
-		return
-	}
-	invalid.Add(field, catalog.MessageWith(ctx, textHoldsAtMost, map[string]string{"field": field, "count": strconv.Itoa(limit)}))
 }
 
 // add hands upload's stream to Spatie with its name, its place and its crop,

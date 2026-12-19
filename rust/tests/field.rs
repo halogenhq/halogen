@@ -189,7 +189,7 @@ async fn the_count_counts_the_kept_media_and_the_new_files(app: Application) -> 
         .acting_as(&ada())
         .with_cookies_from(&session)
         .await
-        .assert_invalid(&["photos"]);
+        .assert_invalid_messages(&[("photos", "The gallery field holds at most 3 files.")]);
     assert_eq!(media(&meetup, "photos").await?.len(), 2);
     Ok(())
 }
@@ -367,6 +367,20 @@ async fn drop_label(app: &Application) -> laravel::Result<Value> {
 #[laravel::test(app = in_vietnamese)]
 async fn a_panel_in_vietnamese_shows_the_fields_words_in_vietnamese(app: Application) -> laravel::Result<()> {
     assert_eq!(drop_label(&app).await?, "Thả tệp vào đây, hoặc chọn tệp.");
+    Ok(())
+}
+
+#[laravel::test(app = in_vietnamese)]
+async fn a_panel_in_vietnamese_names_the_field_by_its_label_in_its_limits_message(
+    app: Application,
+) -> laravel::Result<()> {
+    let (session, photos) = uploads(&app, "photos", None, &["a.png", "b.png", "c.png", "d.png"]).await;
+    app.halogen::<User>()
+        .store_raw::<MeetupResource>(json!({ "title": "Rust meetup", "photos": photos, "scans": [] }))
+        .acting_as(&ada())
+        .with_cookies_from(&session)
+        .await
+        .assert_invalid_messages(&[("photos", "Trường gallery chỉ chứa tối đa 3 tệp.")]);
     Ok(())
 }
 

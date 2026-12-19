@@ -138,7 +138,7 @@ impl halogen::ResourceHooks for MeetupResource {
     fn form(form: Form<Meetup>) -> Form<Meetup> {
         form.components((
             TextInput::new(Meetup::title).required(),
-            MediaUpload::related("photos", photos()),
+            MediaUpload::related("photos", photos()).label("Gallery"),
             MediaUpload::related("scans", scans()),
         ))
     }

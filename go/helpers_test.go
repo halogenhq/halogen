@@ -145,7 +145,7 @@ func meetups() *halogen.Resource[meetup, user] {
 		Form(func(m *meetup) *form.Form {
 			return form.New(
 				form.NewTextInput(&m.Title).Required(),
-				medialibrary.NewMediaUpload(&m.Photos, photos()),
+				medialibrary.NewMediaUpload(&m.Photos, photos()).Label("Gallery"),
 				medialibrary.NewMediaUpload(&m.Scans, scans()),
 			)
 		}).
