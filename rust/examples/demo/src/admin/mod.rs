@@ -98,7 +98,7 @@ pub fn panel() -> Panel<User> {
                 .app(AppAuthentication::new().recoverable())
                 .email(EmailAuthentication::new())
                 .passkeys(PasskeyAuthentication::new())
-                .required_for(ability!(AdminPolicy::requires_multi_factor_authentication)),
+                .required_for(AdminPolicy::requires_multi_factor_authentication),
         ),
     };
     // The visitors of a public deployment start its data over themselves.

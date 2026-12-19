@@ -835,7 +835,7 @@ impl halogen::ResourceHooks for PostResource {
             .selectable()
             .column_manager_layout(ColumnManagerLayout::Modal)
             .column_manager_columns(2)
-            .read_only_for(ability!(PostPolicy::read_only))
+            .read_only_for(PostPolicy::read_only)
             .empty_state_action::<SyncPartnerFeed>()
     }
 
