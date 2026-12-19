@@ -38,11 +38,11 @@ impl<U: PanelUser> ResourceIdentity<U> for DeclaredResource<'_, U> {
     }
 
     fn model(&self) -> TypeId {
-        self.parts.model.model
+        self.parts.model.record().record
     }
 
     fn record_route_key_name(&self) -> &'static str {
-        self.parts.model.route_key
+        self.parts.model.record().route_key
     }
 
     fn record_title_attribute(&self) -> Option<&'static str> {
@@ -59,8 +59,8 @@ impl<U: PanelUser> ResourceIdentity<U> for DeclaredResource<'_, U> {
         if let Some(title) = self.typed.own_title(record)? {
             return Ok(title);
         }
-        let model = self.parts.model;
-        let title = model.attribute(record, self.parts.facts.title_attribute.unwrap_or(model.route_key))?;
+        let facts = self.parts.model.record();
+        let title = facts.attribute(record, self.parts.facts.title_attribute.unwrap_or(facts.route_key))?;
         Ok(option_text(&title).unwrap_or_default())
     }
 
@@ -71,7 +71,7 @@ impl<U: PanelUser> ResourceIdentity<U> for DeclaredResource<'_, U> {
                 record.resource()
             )));
         }
-        self.parts.model.key_of(record)
+        self.parts.model.record().key_of(record)
     }
 
     fn parent_model(&self) -> Option<TypeId> {
@@ -182,7 +182,7 @@ impl<U: PanelUser> ResourceTenancy for DeclaredResource<'_, U> {
 #[cfg(feature = "dev-mcp")]
 impl<U: PanelUser> ResourceDevelopment<U> for DeclaredResource<'_, U> {
     fn model_name(&self) -> &'static str {
-        self.parts.model.name
+        self.parts.model.record().name
     }
 
     fn policy(&self) -> Vec<(&'static str, String)> {

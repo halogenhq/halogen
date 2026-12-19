@@ -102,7 +102,7 @@ pub fn aggregate<'a>(
         engine.authorize_view_any(trace).await?;
         let table = engine.viewer().table(engine.table()).await?;
         let table = table.without(&withheld);
-        let named = Named::of(engine.model(), &table, &aggregation)?;
+        let named = Named::of(engine.query()?.model(), &table, &aggregation)?;
         let query = client_query(&table, validate_filters(&table, query).await?);
         let (matching, _) = filtered(&*engine, &table, &query).await?;
         trace.query(run(&*engine, matching, named)).await
@@ -247,7 +247,7 @@ fn related(model: &ModelFacts, table: &TableSpec, by: &str) -> Option<NamedSplit
 }
 
 async fn run(engine: &dyn ResourceEngine, matching: ModelQuery, named: Named) -> laravel::Result<Aggregated> {
-    let (model, aggregate) = (engine.model(), named.aggregate);
+    let (model, aggregate) = (engine.query()?.model(), named.aggregate);
     Ok(match named.split {
         NamedSplit::Whole => Aggregated::Figure {
             value: zero_for_no_sum(aggregate, model.aggregate(matching, aggregate, None).await?),

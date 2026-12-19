@@ -254,7 +254,7 @@ impl FormSpec {
     /// relationship field.
     pub async fn relationship_options_for<U: Sync>(
         &self,
-        user: &U,
+        user: Option<&U>,
         field: &str,
         related: &dyn Resource<U>,
         values: &[Value],

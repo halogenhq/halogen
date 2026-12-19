@@ -957,8 +957,13 @@ impl halogen::ResourceHooks for PostResource {
         AiAccess::read()
             .description("The magazine's articles, from a writer's draft through review to publication.")
             .update()
-            .action::<Publish>()
+            .action_with::<Publish>(|tool| {
+                tool.description(
+                    "Publishes the post for readers: now, or at `published_at` when the editor gives a time.",
+                )
+            })
             .bulk_action::<PublishSelected>()
+            .relation_manager::<TagsRelationManager>()
             .without_fields([Post::fee])
     }
 

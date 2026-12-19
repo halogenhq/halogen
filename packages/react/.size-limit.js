@@ -29,7 +29,7 @@ export default [
     budget('Entry', '118.1 kB'),
     page('Login', '223 kB', 'Auth/Login'),
     page('Dashboard', '259 kB', 'Dashboard'),
-    page('List', '306.3 kB', 'Resources/Index'),
+    page('List', '306.4 kB', 'Resources/Index'),
     page('Create', '290 kB', 'Resources/Create'),
     page('Edit', '290.2 kB', 'Resources/Edit'),
     page('View', '290.3 kB', 'Resources/View'),

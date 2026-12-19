@@ -338,6 +338,7 @@ impl TableSpec {
             .iter()
             .map(|(key, _)| {
                 model
+                    .record()
                     .key_text(key)
                     .and_then(|key| by_key.remove(&key))
                     .unwrap_or_default()

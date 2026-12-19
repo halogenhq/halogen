@@ -17,10 +17,18 @@ type bulkDefinition[M, U, I any] interface {
 	Authorize(context.Context, *U, *M) error
 }
 
-// BulkCollection handles all the records allowed by Authorize in one call.
+// BulkCollection is an action on the selected records of the model M
+// together, for the user U, with the input I that its modal collects.
 type BulkCollection[M, U, I any] interface {
-	bulkDefinition[M, U, I]
-	Handle(context.Context, []*M, *U, I) (*Result, error)
+	// Definition sets how the action shows and what its modal collects. Its
+	// VisibleFunc and DisabledFunc leave out the records they hide or
+	// disable.
+	Definition(d *Definition[M, I]) *Definition[M, I]
+	// Authorize says whether user may run the action on record; a record
+	// that it denies is left out, with the denial's message as the reason.
+	Authorize(ctx context.Context, user *U, record *M) error
+	// Handle runs the action once, on every record that Authorize allows.
+	Handle(ctx context.Context, records []*M, user *U, input I) (*Result, error)
 }
 
 // NewBulkCollectionAction returns a toolbar action that receives the allowed selection together.
