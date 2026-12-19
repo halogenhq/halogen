@@ -1,8 +1,9 @@
 // Package doctor holds the report of a panel's checkup, as halogen:doctor
-// prints it and Panel.Checkup returns it: the panel's defaults that are
-// unsafe outside local development, its plugins, themes and icon sets, and
-// each resource's problems with the name of the policy method that decides
-// each of its abilities.
+// prints it, the development server's doctor tool answers it and the
+// readiness route reads it: the panel's defaults that are unsafe outside
+// local development, its plugins, themes and icon sets, and each resource's
+// problems with the name of the policy method that decides each of its
+// abilities.
 package doctor
 
 // Report is what halogen:doctor found of a panel: its own problems, its

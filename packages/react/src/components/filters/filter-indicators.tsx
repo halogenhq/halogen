@@ -1,8 +1,7 @@
 import { type Filter, type FilterIndicator, type FilterValue } from '@halogenhq/core';
-import { formFilterRecord, indicatorOf } from '@halogenhq/core/filters';
+import { formFilterRecord, indicatorOf, type FilterLabels } from '@halogenhq/core/filters';
 import { FilterChips, type FilterChip } from '@/components/patterns/filter-button';
 import { Button } from '@/components/ui/button';
-import type { FilterLabels } from '@/hooks/use-filter-labels';
 import { useTranslator } from '@/lib/i18n';
 
 type Props = {

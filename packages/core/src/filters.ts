@@ -2,6 +2,7 @@ import { isBuiltinFilterName } from './components';
 import { isObject, sameJson } from './json';
 import { dateRange } from './date-filter';
 import type { Translator } from './i18n';
+import { requestJson } from './writes';
 import type {
     BuiltinFilter,
     CustomFilter,
@@ -221,4 +222,135 @@ export function indicatorOf(filter: Filter, value: FilterValue, labels: Record<s
     }
     const shown = toList(value).map((key) => labels[key] ?? key);
     return t('table.filters.indicator', { label: filter.label, value: shown.join(', ') || placeholder(filter, t) });
+}
+
+// By filter name, then by value.
+export type FilterLabels = Record<string, Record<string, string>>;
+
+export type FilterLabelsOptions = {
+    filters: Filter[];
+    values: Record<string, FilterValue>;
+    // The list's URL, under which `filters/{name}/options` answers the labels of a filter's chosen records.
+    optionsUrl: string;
+    t: Translator;
+};
+
+type FilterLabelsSession = {
+    subscribe: (listener: () => void) => () => void;
+    // The same object until something changes.
+    getSnapshot: () => FilterLabels;
+    // A renderer sets them after each of its renders.
+    setOptions: (options: FilterLabelsOptions) => void;
+    // Once the filters show, until the function that it returns runs.
+    start: () => () => void;
+};
+
+// The labels of the filters' values, which their controls and indicators show. The page carries an option's label, and
+// the filter's options endpoint gives those of the related records that a filter searching the server has chosen. A
+// label that can't be loaded shows its value.
+export function createFilterLabels(initial: FilterLabelsOptions): FilterLabelsSession {
+    const listeners = new Set<() => void>();
+    let options = initial;
+    let loaded: FilterLabels = {};
+    let snapshot = labelsOf(options, loaded);
+    // What the last reads asked for, which a change of the values or the URL replaces.
+    let asked = '';
+    let reads: AbortController | undefined;
+    let started = false;
+
+    const show = () => {
+        snapshot = labelsOf(options, loaded);
+        listeners.forEach((listener) => listener());
+    };
+    const load = () => {
+        const { filters, values, optionsUrl } = options;
+        const missing = missingLabels(filters, values, snapshot);
+        const next = JSON.stringify([optionsUrl, missing]);
+        if (next === asked) return;
+        asked = next;
+        reads?.abort();
+        const { signal } = (reads = new AbortController());
+        for (const [name, keys] of Object.entries(missing)) {
+            requestJson<FilterOption[]>({
+                method: 'get',
+                url: `${optionsUrl}/filters/${encodeURIComponent(name)}/options`,
+                params: { values: keys },
+                signal,
+            })
+                .then((found) => {
+                    loaded = { ...loaded, [name]: { ...loaded[name], ...Object.fromEntries(found.map(toEntry)) } };
+                    show();
+                })
+                .catch(() => {});
+        }
+    };
+
+    return {
+        subscribe: (listener) => {
+            listeners.add(listener);
+            return () => listeners.delete(listener);
+        },
+        getSnapshot: () => snapshot,
+        setOptions: (next) => {
+            const previous = options;
+            options = next;
+            if (next.filters !== previous.filters || next.t !== previous.t) show();
+            if (started) load();
+        },
+        start: () => {
+            started = true;
+            load();
+            return () => {
+                started = false;
+                asked = '';
+                reads?.abort();
+            };
+        },
+    };
+}
+
+function labelsOf({ filters, t }: FilterLabelsOptions, loaded: FilterLabels): FilterLabels {
+    return Object.fromEntries(
+        filters.map((filter) => [
+            filter.name,
+            { ...loaded[filter.name], ...Object.fromEntries(labelledOptions(filter, t).map(toEntry)) },
+        ]),
+    );
+}
+
+// The values of each filter searching the server that have no label yet.
+function missingLabels(
+    filters: Filter[],
+    values: Record<string, FilterValue>,
+    labels: FilterLabels,
+): Record<string, string[]> {
+    const missing: Record<string, string[]> = {};
+    for (const filter of filters) {
+        if (!isBuiltinFilter(filter) || filter.component !== 'SelectFilter' || !searchesServer(filter)) continue;
+        const unknown = toList(values[filter.name]).filter((value) => !(value in labels[filter.name]));
+        if (unknown.length) missing[filter.name] = unknown;
+    }
+    return missing;
+}
+
+// Of a ternary, trashed or select filter.
+function labelledOptions(filter: Filter, t: Translator): FilterOption[] {
+    if (!isBuiltinFilter(filter)) return [];
+    switch (filter.component) {
+        case 'TernaryFilter': {
+            // A screen's query holds JSON's `true` and `false`, which the server reads as `1` and `0`.
+            const [yes, no] = ternaryOptions(filter, t);
+            return [yes, no, { ...yes, value: 'true' }, { ...no, value: 'false' }];
+        }
+        case 'TrashedFilter':
+            return ternaryOptions(filter, t);
+        case 'SelectFilter':
+            return selectOptions(filter, t);
+        default:
+            return [];
+    }
+}
+
+function toEntry(option: FilterOption): [string, string] {
+    return [option.value, option.label];
 }

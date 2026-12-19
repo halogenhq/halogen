@@ -17,6 +17,7 @@ import {
     isCollapsible,
     isCustomFilter,
     shownFilters,
+    type FilterLabels,
     type FilterOf,
 } from '@halogenhq/core/filters';
 import { gridColumns } from '@halogenhq/core/grid';
@@ -35,7 +36,6 @@ import { AliasedIcon } from '@/components/icon';
 import { Button } from '@/components/ui/button';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { Skeleton } from '@/components/ui/skeleton';
-import type { FilterLabels } from '@/hooks/use-filter-labels';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 import { lazyExport } from '@/lib/lazy';

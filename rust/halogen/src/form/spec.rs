@@ -206,19 +206,25 @@ impl FormSpec {
     /// `editable_for` called with `user`, and the values their `default_with` starts `user`'s create
     /// page with.
     pub async fn access<U: Send + Sync + 'static>(&self, user: &U) -> laravel::Result<FieldAccess> {
-        self.access_of(user).await
+        self.access_of(Some(user)).await
+    }
+
+    /// What a guest may see of the fields on a View page, by the policy methods of their `visible_for` called with no
+    /// user: a guest edits nothing, so no field takes a default or disables an option.
+    pub async fn guest_access(&self) -> laravel::Result<FieldAccess> {
+        self.access_of(None).await
     }
 
     // Boxed, since an item's form asks for its own items' access.
-    pub(crate) fn access_of<'a>(&'a self, user: &'a (dyn Any + Send + Sync)) -> BoxFuture<'a, FieldAccess> {
+    pub(crate) fn access_of<'a>(&'a self, user: Option<&'a (dyn Any + Send + Sync)>) -> BoxFuture<'a, FieldAccess> {
         Box::pin(self.field_access(user))
     }
 
-    async fn field_access(&self, user: &(dyn Any + Send + Sync)) -> laravel::Result<FieldAccess> {
+    async fn field_access(&self, user: Option<&(dyn Any + Send + Sync)>) -> laravel::Result<FieldAccess> {
         let mut access = FieldAccess::default();
         let restrictions = self.components.iter().flat_map(|component| component.restrictions());
         for (position, restriction) in restrictions.enumerate() {
-            if restriction.ability.allows(Some(user)).await? {
+            if restriction.ability.allows(user).await? {
                 continue;
             }
             access.denied.push((position, restriction.ability.clone()));
@@ -239,11 +245,13 @@ impl FormSpec {
             if !field.is_editable_by(user).await? {
                 access.read_only.push(field.name());
             }
-            if let Some(default) = field.hydrated_default(user)? {
-                access.defaults.insert(field.name(), default);
-            }
-            if let Some(disabled) = field.disabled_options_for(user) {
-                access.disable_options(field.name(), disabled);
+            if let Some(user) = user {
+                if let Some(default) = field.hydrated_default(user)? {
+                    access.defaults.insert(field.name(), default);
+                }
+                if let Some(disabled) = field.disabled_options_for(user) {
+                    access.disable_options(field.name(), disabled);
+                }
             }
             if let Some(items) = field.items() {
                 items.access(field, user, &mut access).await?;

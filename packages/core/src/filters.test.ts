@@ -1,9 +1,11 @@
 import { readdirSync, readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { http } from '@inertiajs/core';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
     besideFrom,
     changedFilters,
     chosenSummary,
+    createFilterLabels,
     defersFilters,
     EMPTY_OPTION,
     filterParams,
@@ -218,5 +220,93 @@ describe('filters', () => {
         expect(indicatorOf(segment, { '0': { constraint: 'email', operator: 'contains', value: 'a' } }, {}, t)).toBe(
             'Segment',
         );
+    });
+});
+
+describe('createFilterLabels', () => {
+    const author: FilterOf<'SelectFilter'> = {
+        component: 'SelectFilter',
+        name: 'author',
+        label: 'Author',
+        multiple: true,
+        relationship: { name: 'author', titleAttribute: 'name' },
+    };
+    const featured: FilterOf<'TernaryFilter'> = { component: 'TernaryFilter', name: 'featured', label: 'Featured' };
+
+    type Request = { url: string; params: { values: string[] }; signal: AbortSignal };
+
+    // Answers each value's label as its name in capitals, unless `fails`.
+    function server(fails = false) {
+        const request = vi.fn(async ({ params }: Request) => {
+            if (fails) throw new Error('offline');
+            const found = params.values.map((value) => ({ value, label: value.toUpperCase() }));
+            return { status: 200, data: JSON.stringify(found), headers: {} };
+        });
+        vi.spyOn(http, 'getClient').mockReturnValue({ request } as unknown as ReturnType<typeof http.getClient>);
+        return request;
+    }
+
+    const options = (values: Record<string, string[] | string>) => ({
+        filters: [stage, author, featured] as Filter[],
+        values,
+        optionsUrl: '/admin/posts',
+        t: t as never,
+    });
+
+    afterEach(() => {
+        vi.restoreAllMocks();
+    });
+
+    it("labels the options that the page carries, a ternary's JSON true and false among them, and asks for none", () => {
+        const request = server();
+        const labels = createFilterLabels(options({ stage: ['pitch'], featured: 'true' }));
+        labels.start();
+        expect(labels.getSnapshot()).toEqual({
+            stage: { pitch: 'Pitch', ready: 'Ready' },
+            author: {},
+            featured: { '1': 'values.true', '0': 'values.false', true: 'values.true', false: 'values.false' },
+        });
+        expect(request).not.toHaveBeenCalled();
+    });
+
+    it("asks the filter's options for the chosen records' labels once it starts, and shows them", async () => {
+        const request = server();
+        const labels = createFilterLabels(options({ author: ['ada', 'grace'] }));
+        const listener = vi.fn();
+        labels.subscribe(listener);
+        expect(request).not.toHaveBeenCalled();
+        labels.start();
+        await vi.waitFor(() => expect(labels.getSnapshot().author).toEqual({ ada: 'ADA', grace: 'GRACE' }));
+        expect(listener).toHaveBeenCalled();
+        expect(request).toHaveBeenCalledTimes(1);
+        expect(request.mock.calls[0][0]).toMatchObject({
+            url: '/admin/posts/filters/author/options',
+            params: { values: ['ada', 'grace'] },
+        });
+
+        labels.setOptions(options({ author: ['ada', 'grace'] }));
+        expect(request, 'a label it has is never asked again').toHaveBeenCalledTimes(1);
+    });
+
+    it('asks for the values that a change brings, dropping the read that it replaces', () => {
+        const request = server();
+        const labels = createFilterLabels(options({ author: ['ada'] }));
+        labels.start();
+        labels.setOptions(options({ author: ['ada', 'linus'] }));
+        expect(request).toHaveBeenCalledTimes(2);
+        expect(request.mock.calls[0][0].signal.aborted).toBe(true);
+        expect(request.mock.calls[1][0].params.values).toEqual(['ada', 'linus']);
+    });
+
+    it("leaves a value whose label can't be loaded unlabelled, and asks nothing once stopped", async () => {
+        const request = server(true);
+        const labels = createFilterLabels(options({ author: ['ada'] }));
+        const stop = labels.start();
+        await vi.waitFor(() => expect(request).toHaveBeenCalledTimes(1));
+        expect(labels.getSnapshot().author).toEqual({});
+        stop();
+        expect(request.mock.calls[0][0].signal.aborted).toBe(true);
+        labels.setOptions(options({ author: ['linus'] }));
+        expect(request).toHaveBeenCalledTimes(1);
     });
 });
