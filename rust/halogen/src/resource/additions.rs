@@ -1199,7 +1199,7 @@ impl<U: Send + Sync + 'static> ResourceReads<U> for Added<U> {
         self.inner.reads().expansion(user, key)
     }
 
-    fn record_version(&self, record: &crate::ErasedRecord<'_>) -> laravel::Result<Option<Value>> {
+    fn record_version<'a>(&'a self, record: &'a crate::ErasedRecord<'a>) -> BoxFuture<'a, Option<Value>> {
         self.inner.reads().record_version(record)
     }
 

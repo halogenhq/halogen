@@ -46,7 +46,7 @@ pub use self::configuration::{ResourceConfiguration, configured_labels, registra
 use self::decisions::ReadRecord;
 pub use self::declared::{
     Declared, DeclaredResource, Missing, NavigationFacts, OptionalMethod, OptionalMethods, Policy, RecordMethod,
-    Related, ResourceFacts, ResourceParts, TypedResource, UserMethod,
+    RecordPages, Related, ResourceFacts, ResourceParts, TypedResource, UserMethod,
 };
 pub use self::engine::finders::reaches_nothing;
 use self::engine::query::AnyQuery;
