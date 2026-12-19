@@ -1,6 +1,6 @@
 ---
 title: Choosing Halogen
-description: Compare the work of connecting a panel to your Go models, enforcing access, extending the browser controls and deploying the application.
+description: Compare how Go panels bind models, enforce access, translate interface messages and deliver custom controls.
 type: explanation
 related:
   - getting-started/coming-from-filament
@@ -11,49 +11,52 @@ prerequisites:
   - getting-started
 ---
 
-Try the part of your store that has the most exceptions. For Shop, both admins and staff can find products, only admins see cost, and only admins can change prices. A useful comparison follows a price change all the way to the database, including a request by someone who can't make it.
+Choose one operation with different rules for two users. In Shop, staff can find a product, but only admins see its cost and change its price. Try that price change in each panel you're considering. Check the response to a direct request by a staff member as well as the form an admin sees.
 
 ## Application and rendering choices
 
-Halogen runs inside a Laravel for Go application. A [resource](quickstart.md) ties a model to its policy, form and table. The panel sends the resulting schema and the values the user may read as Inertia props. The React renderer draws the controls.
+Halogen runs inside your Laravel for Go application. A [resource](quickstart.md) connects a model to its policy, form and table. The panel sends a schema and the values the user may read as Inertia props. The React renderer draws the controls.
 
-| Decision | What to check in a prototype |
+| Area | What to check |
 |---|---|
-| Model binding | Can the form bind your price type and offer categories through the product's relationship? |
-| Authorization | Does the staff member's response omit cost? Does a direct edit request fail? |
-| Storage | Do product names match as expected under your [database's search rules](../reference/databases.md#search)? |
-| Browser | Can a team member filter the list, visit a product and return to the same set of rows? |
-| Extensions | Can a plugin register the extra page you need? Does a custom control need its own asset module? |
-| Delivery | Can you deploy the application binary, your public files and any workers the workflow uses? |
+| Model | Bind your price type and load the product's categories through a relationship. |
+| Access | Verify that staff never receive the cost and that a direct price edit fails. |
+| Storage | Search for product names under your [database's search rules](../reference/databases.md#search). |
+| Browser | Filter the list, visit a product and return to the same rows. |
+| Language | Check field names, validation errors and the confirmation after saving. |
+| Extensions | Add a page through a plugin and identify controls that need their own asset module. |
+| Delivery | Deploy the application binary, public files and any workers the operation uses. |
 
-The `react` package embeds the panel bundle. A change to the product form calls for a Go build. A theme or a component of your own can also require a frontend build. Check the work to deploy both before choosing where to customize the panel.
+The `react` package embeds the panel bundle. A change to the form needs a Go build. A theme or a custom control can also require a frontend build.
 
 ## Filament's vocabulary and ecosystem
 
-If your application uses PHP, [Filament](https://filamentphp.com/) lets you keep your models and build the panel with PHP and Livewire. Look through its [plugin directory](https://filamentphp.com/plugins) for integrations you would otherwise maintain. Check each plugin's supported versions and who publishes it.
+[Filament](https://filamentphp.com/) works with PHP and Livewire. If your application uses PHP, check the [plugin directory](https://filamentphp.com/plugins) for maintained integrations that fit your release.
 
-[Halogen for Filament developers](coming-from-filament.md) shows how a familiar field declaration translates to Go. A Filament plugin depends on the PHP application. For a Go project, check which parts you can cover with a Halogen plugin, a [render hook](../extending/render-hooks.md) or a custom element. Include translation work in that estimate. Halogen ships English messages and accepts translations and application catalogs.
+[Halogen for Filament developers](coming-from-filament.md) maps familiar declarations to Go. A Filament plugin depends on the PHP application. Estimate how much of its work a Halogen plugin, [render hook](../extending/render-hooks.md) or custom element can cover.
+
+Halogen maintains English (`en`) and Vietnamese (`vi`) in core and every official plugin. Budget for [your own catalog](../panels/languages.md) to add other languages and to translate application labels such as **In stock**.
 
 ## Other Go panels [#other-rust-panels]
 
-Start with the integration points each project provides. [GoAdmin](https://github.com/GoAdminGroup/go-admin/tree/master/adapter) organizes its web framework integrations as adapters. For [QOR5 Admin](https://github.com/qor5/admin), inspect the `presets` package and the database dependencies in its [module manifest](https://github.com/qor5/admin/blob/main/go.mod). Check how each would use your application's sessions, model types and access rules.
+Inspect [GoAdmin's adapters](https://github.com/GoAdminGroup/go-admin/tree/master/adapter) and the `presets` package and [module dependencies](https://github.com/qor5/admin/blob/main/go.mod) of [QOR5 Admin](https://github.com/qor5/admin). Check how each panel would use your application's sessions, models and policies.
 
-Give each prototype the same product data, including a price that fails validation. Check the SQL for the category lookup and the response for a staff member. Then add an operation such as shipping an order. That shows how much code you need beyond the generated forms.
+Give each prototype the same records. Inspect the SQL for the category picker, submit a price that fails validation and ship an order. The order workflow shows the work beyond a generated form.
 
 ## Costs of typed declarations
 
-Go catches a toggle bound to a string when you compile. A pointer to the right type on the wrong model can still compile. Halogen checks that pointer when the panel registers. A test that boots the application catches both kinds of mistakes before deployment.
+The compiler catches a toggle bound to a string. A pointer to a field of the right type on the wrong model can compile. Halogen resolves field pointers when the panel registers, so include a test that boots your application.
 
-Your team still has to decide who may see cost and which orders can ship. Budget for [tests of allowed and denied requests](../testing/forms.md) and for checking the queries against production-sized data.
+Your team decides who may see cost and which orders can ship. Include [tests of allowed and denied requests](../testing/forms.md) and inspect the queries on production-sized data.
 
 ## Why it works this way
 
-The [schema](../../shared/schema.md) lets the same renderer draw forms for both Halogen editions. You can change most fields in Go while keeping the browser controls that ship with the renderer. When you need a control the renderer doesn't draw, your team takes on its browser behavior and its integration with the schema.
+A shared [schema](../../shared/schema.md) lets both backend editions use the same renderer. You can change field declarations in Go and keep the browser controls. For a custom control, your team owns its browser behavior and the code that reads its props.
 
-The Forge's [request benchmark](../concepts/performance.md#the-benchmark) measures latency, query counts and response sizes for its own lists and operations. Use the same measures on your store's workflow before drawing conclusions about performance.
+The Forge's [request benchmark](../concepts/performance.md#the-benchmark) measures its own lists and operations. Compare the same measures on your workflow, including latency, query counts and response sizes.
 
 ## See also
 
-- Reference: [Requirements and compatibility](compatibility.md)
-- Explanation: [Types, boot checks and request checks](../concepts/type-safety.md)
-- How-to: [Install Halogen](installation.md)
+- [Requirements and compatibility](compatibility.md) (reference)
+- [Types, boot checks and request checks](../concepts/type-safety.md) (explanation)
+- [Install Halogen](installation.md) (how-to)

@@ -3,6 +3,7 @@ package halogen
 import (
 	"context"
 	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"reflect"
@@ -302,9 +303,29 @@ func (p *panel) reached(ctx context.Context, key string, d discussion.Delivery) 
 // discussion through then.
 type SendDiscussionEmail[U auth.Authenticatable] struct {
 	// User is the user's key.
-	User string `json:"user"`
-	// Delivery is the notification that the email repeats.
+	User     string
+	delivery discussion.Delivery
+}
+
+type queuedDiscussionEmail struct {
+	User     string              `json:"user"`
 	Delivery discussion.Delivery `json:"delivery"`
+}
+
+// MarshalJSON writes the job as the queue keeps it.
+func (j SendDiscussionEmail[U]) MarshalJSON() ([]byte, error) {
+	return json.Marshal(queuedDiscussionEmail{User: j.User, Delivery: j.delivery})
+}
+
+// UnmarshalJSON reads the job as the queue kept it.
+func (j *SendDiscussionEmail[U]) UnmarshalJSON(data []byte) error {
+	var queued queuedDiscussionEmail
+	if err := json.Unmarshal(data, &queued); err != nil {
+		return err
+	}
+	j.User, j.delivery = queued.User, queued.Delivery
+
+	return nil
 }
 
 // JobName names the job by the panel's user type.
@@ -320,14 +341,14 @@ func (SendDiscussionEmail[U]) JobOptions() queue.Options {
 
 // Handle sends the email to a user who may still read the discussion.
 func (j SendDiscussionEmail[U]) Handle(ctx context.Context) error {
-	p, err := panelFor(ctx, j.Delivery.Panel, reflect.TypeFor[U]())
+	p, err := panelFor(ctx, j.delivery.Panel, reflect.TypeFor[U]())
 	if err != nil {
 		return err
 	}
-	if !p.discussions.isMailed(DiscussionReason(j.Delivery.Reason)) {
+	if !p.discussions.isMailed(DiscussionReason(j.delivery.Reason)) {
 		return nil
 	}
-	recipient, toast, err := p.reached(ctx, j.User, j.Delivery)
+	recipient, toast, err := p.reached(ctx, j.User, j.delivery)
 	if err != nil || recipient == nil {
 		return err
 	}

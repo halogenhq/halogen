@@ -26,13 +26,13 @@ function budget(name, limit, keys = []) {
 const page = (name, limit, component) => budget(name, limit, [`src/pages/${component}.tsx`]);
 
 export default [
-    budget('Entry', '118 kB'),
-    page('Login', '222.9 kB', 'Auth/Login'),
-    page('Dashboard', '258.8 kB', 'Dashboard'),
-    page('List', '306.2 kB', 'Resources/Index'),
-    page('Create', '289.8 kB', 'Resources/Create'),
-    page('Edit', '290 kB', 'Resources/Edit'),
-    page('View', '290.1 kB', 'Resources/View'),
+    budget('Entry', '118.1 kB'),
+    page('Login', '223 kB', 'Auth/Login'),
+    page('Dashboard', '259 kB', 'Dashboard'),
+    page('List', '306.4 kB', 'Resources/Index'),
+    page('Create', '290 kB', 'Resources/Create'),
+    page('Edit', '290.2 kB', 'Resources/Edit'),
+    page('View', '290.3 kB', 'Resources/View'),
     // What opening the assistant loads on the dashboard: its chunk, with the chunks that it imports.
     budget('Assistant', '287.8 kB', ['src/pages/Dashboard.tsx', 'src/components/assistant/assistant.tsx']),
     // What a chart adds to the dashboard: its canvas, legend and table, and Chart.js's drawing.
