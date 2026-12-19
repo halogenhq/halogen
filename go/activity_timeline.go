@@ -448,7 +448,7 @@ func activityOrigin(origin Origin) *schema.ActivityOrigin {
 func (p *panel) activityEntry(ctx context.Context, stored storedActivity, pr *activityProjection, opens openPages) (schema.ActivityEntry, error) {
 	e := schema.ActivityEntry{ID: stored.id, Event: stored.Event, Origin: activityOrigin(stored.Origin), Resource: optional.Of(stored.Resource), RecordKey: optional.Of(stored.RecordKey), CreatedAt: stored.createdAt.UTC().Format(time.RFC3339Nano)}
 	if stored.user != nil {
-		actor, err := p.panelUser(stored.user)
+		actor, err := p.panelUser(ctx, stored.user)
 		if err != nil {
 			return e, err
 		}

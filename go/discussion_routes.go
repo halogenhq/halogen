@@ -140,7 +140,7 @@ func (p *panel) thread(r *web.Request, resolve func() (*discussionContext, error
 	}
 	reader := user.AuthIdentifier()
 	for _, stored := range slices.Backward(page) {
-		message, err := p.message(reader, discussed, stored)
+		message, err := p.message(r, reader, discussed, stored)
 		if err != nil {
 			return web.Fail(err)
 		}
@@ -341,7 +341,7 @@ func (p *panel) mentionCandidates(r *web.Request, resolve func() (*discussionCon
 		if !readable {
 			continue
 		}
-		shown, err := p.discussionUser(found[i])
+		shown, err := p.discussionUser(r, found[i])
 		if err != nil {
 			return web.Fail(err)
 		}
@@ -403,7 +403,7 @@ func (p *panel) posted(ctx context.Context, discussed *discussionContext, id, au
 	if stored == nil {
 		return schema.DiscussionPosted{}, web.Errorf(http.StatusNotFound, "Not Found")
 	}
-	message, err := p.message(author, discussed, *stored)
+	message, err := p.message(ctx, author, discussed, *stored)
 	if err != nil {
 		return schema.DiscussionPosted{}, err
 	}
@@ -415,7 +415,7 @@ func (p *panel) posted(ctx context.Context, discussed *discussionContext, id, au
 	return schema.DiscussionPosted{Message: message, Unnotified: unnotified}, nil
 }
 
-func (p *panel) message(reader string, discussed *discussionContext, stored storedMessage) (schema.DiscussionMessage, error) {
+func (p *panel) message(ctx context.Context, reader string, discussed *discussionContext, stored storedMessage) (schema.DiscussionMessage, error) {
 	isOwn := isAuthor(&stored, reader)
 	deleted := stored.deletedAt != nil
 	canEdit := !deleted && (isOwn || discussed.canModerate)
@@ -424,7 +424,7 @@ func (p *panel) message(reader string, discussed *discussionContext, stored stor
 		message.ParentID = &stored.parent
 	}
 	if stored.author != nil {
-		author, err := p.discussionUser(stored.author)
+		author, err := p.discussionUser(ctx, stored.author)
 		if err != nil {
 			return schema.DiscussionMessage{}, err
 		}
@@ -451,8 +451,8 @@ func (p *panel) message(reader string, discussed *discussionContext, stored stor
 }
 
 // A discussion never shows a user's email address.
-func (p *panel) discussionUser(user auth.Authenticatable) (schema.DiscussionUser, error) {
-	shown, err := p.panelUser(user)
+func (p *panel) discussionUser(ctx context.Context, user auth.Authenticatable) (schema.DiscussionUser, error) {
+	shown, err := p.panelUser(ctx, user)
 
 	return schema.DiscussionUser{ID: shown.ID, Name: shown.Name, AvatarURL: shown.AvatarURL}, err
 }
@@ -461,7 +461,7 @@ func (p *panel) notifyDiscussion(r *web.Request, author auth.Authenticatable, di
 	if len(users) == 0 {
 		return nil
 	}
-	shown, err := p.panelUser(author)
+	shown, err := p.panelUser(r, author)
 	if err != nil {
 		return err
 	}

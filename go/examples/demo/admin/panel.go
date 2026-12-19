@@ -107,7 +107,7 @@ func Panel() *halogen.Panel[models.User] {
 		EmailVerification().
 		EmailChangeVerification().Impersonation().SocialLogin(accounts.NewProvider("github")).
 		FormDefaults(halogen.NewFormDefaults().WithoutSeconds()).
-		UserNameFunc(func(u *models.User) string { return u.Name + " (" + u.Role.Label() + ")" }).
+		UserNameFunc(func(_ context.Context, u *models.User) string { return u.Name + " (" + u.Role.Label() + ")" }).
 		UserAvatarFunc(avatar).
 		Tenant[models.Publication]().
 		TenantRegistration(RegisterPublication()).

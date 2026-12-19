@@ -246,7 +246,7 @@ func TestAGuestIsNoUserToThePagesThatAskForOne(t *testing.T) {
 				asked = append(asked, user)
 				return "en", nil
 			}).
-			UserNameFunc(func(user *member) string { return user.Email })
+			UserNameFunc(func(_ context.Context, user *member) string { return user.Email })
 	})
 
 	client.NewBrowser().Get("/admin/login").AssertOK().AssertProp("auth.user", nil)

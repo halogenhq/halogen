@@ -60,7 +60,7 @@ type panel struct {
 	path           string
 	brandName      string
 	loginField     string
-	userName       func(user auth.Authenticatable) string
+	userName       func(ctx context.Context, user auth.Authenticatable) string
 	access         *users.Named
 	decided        func(ctx context.Context, user string) (struct{}, error)
 	// A panel without UI serves its MCP server, its API and its probe alone.
@@ -166,17 +166,20 @@ func (p *Panel[U]) LoginField(field string) *Panel[U] {
 }
 
 // UserNameFunc sets the name that the panel shows of the signed-in user,
-// which name gives, such as their name with their role:
+// which name gives for the request of ctx, such as their name with their
+// role in the request's locale:
 //
-//	panel.UserNameFunc(func(u *models.User) string { return u.Name + " (" + u.Role.Label() + ")" })
+//	panel.UserNameFunc(func(ctx context.Context, u *models.User) string {
+//		return u.Name + " (" + u.Role.Label().Message(ctx) + ")"
+//	})
 //
 // Without it, the panel shows the user's name attribute, or else their
 // login.
-func (p *Panel[U]) UserNameFunc(name func(user *U) string) *Panel[U] {
+func (p *Panel[U]) UserNameFunc(name func(ctx context.Context, user *U) string) *Panel[U] {
 	p.engine.checks.sets("UserNameFunc")
 	p.engine.userName = nil
 	if name != nil {
-		p.engine.userName = func(user auth.Authenticatable) string { return name(users.As[U](user)) }
+		p.engine.userName = func(ctx context.Context, user auth.Authenticatable) string { return name(ctx, users.As[U](user)) }
 	}
 
 	return p

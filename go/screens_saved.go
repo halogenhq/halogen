@@ -65,7 +65,7 @@ func (p *panel) savedScreenOf(r *web.Request, saved assistant.SavedScreen) schem
 	}
 	if saved.UserID != auth.ID(r) {
 		if owner, err := p.users.Find(r, saved.UserID); err == nil && owner != nil {
-			if user, err := p.discussionUser(owner); err == nil {
+			if user, err := p.discussionUser(r, owner); err == nil {
 				shown.Owner = &user
 			}
 		}
