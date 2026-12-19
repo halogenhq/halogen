@@ -33,7 +33,7 @@ use crate::i18n::Label;
 use crate::panel::AbilityList;
 use crate::resource::{BoxAbility, BoxFuture};
 use crate::schema::{AssistantPanel, Key, KeyBinding};
-use crate::widgets::{LoneWidget, Widget, lone};
+use crate::widgets::{LoneWidget, Widget, WidgetOptions, lone};
 
 /// The panel's assistant: who may open it, and what an empty conversation offers.
 ///
@@ -48,7 +48,7 @@ use crate::widgets::{LoneWidget, Widget, lone};
 /// ```
 pub struct Assistant<U> {
     visible_for: Option<BoxAbility<U>>,
-    share_screens_for: Option<BoxAbility<U>>,
+    pub(crate) share_screens_for: Option<BoxAbility<U>>,
     widgets: Vec<Arc<dyn LoneWidget<U>>>,
     description: Option<Label>,
     suggestions: Suggestions<U>,
@@ -302,8 +302,8 @@ impl<U: Send + Sync + 'static> Assistant<U> {
         self
     }
 
-    /// The calls of the model that one answer makes at most, 10 unless set: a run that reaches them
-    /// ends, with what it wrote.
+    /// The calls of the model that one answer makes at most, from 1 to 50, 10 unless set: a run that
+    /// reaches them ends, with what it wrote.
     #[must_use]
     pub fn max_steps(mut self, steps: u32) -> Self {
         self.max_steps = steps;
@@ -426,14 +426,33 @@ impl<U: Send + Sync + 'static> Assistant<U> {
 
 impl<U: PanelUser> Assistant<U> {
     /// Offers the widget `W` to the screens that the assistant composes, by its name, with its typed
-    /// filters. Its own visibility decides who sees it there, as on a dashboard.
+    /// filters, to each user who may list the records of its model, where it has one.
     ///
     /// # Panics
     ///
     /// When the assistant offers another widget of `W`'s name, so that the panel fails to boot.
     #[must_use]
-    pub fn widget<W: Widget<User = U>>(mut self) -> Self {
-        let widget = lone::<W>();
+    pub fn widget<W: Widget<User = U>>(self) -> Self {
+        self.widget_with::<W>(|widget| widget)
+    }
+
+    /// Offers the widget `W` as [`widget`](Self::widget) does, with the options that `configure` sets, as
+    /// [`Widgets::add_with`](crate::widgets::Widgets::add_with) does:
+    /// `.widget_with::<WriterFees>(|widget| widget.visible_for(PostPolicy::view_fee))`. A screen shows the notice in
+    /// its place to a user whom `visible_for` denies.
+    ///
+    /// # Panics
+    ///
+    /// When the assistant offers another widget of `W`'s name, so that the panel fails to boot.
+    #[must_use]
+    pub fn widget_with<W: Widget<User = U>>(
+        self,
+        configure: impl FnOnce(WidgetOptions<U>) -> WidgetOptions<U>,
+    ) -> Self {
+        self.offer(lone::<W>(configure))
+    }
+
+    fn offer(mut self, widget: Arc<dyn LoneWidget<U>>) -> Self {
         assert!(
             self.widgets.iter().all(|offered| offered.name() != widget.name()),
             "the assistant offers two widgets named `{}`: declare another name for one of them with \

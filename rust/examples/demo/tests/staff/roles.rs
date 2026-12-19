@@ -25,9 +25,9 @@ fn to(role: Role) -> ChangeRoleInput {
 #[laravel::test]
 async fn a_role_change_waits_for_the_admin_to_confirm_it_is_them_then_resumes(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
-    let events = event::fake();
     let admin = staff(Role::Admin).await?;
     let writer = staff(Role::Author).await?;
+    let events = event::fake();
     let resumed = format!("/admin/forge/staff?search=An&action=change-role&record={}", writer.id);
 
     // Without a recent confirmation the run changes nothing, and the visit goes to the confirm page.

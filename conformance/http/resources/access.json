@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "An admin opens an author's Access page, which lists every ability that The Forge checks, once each by the label of what it guards: the panel's own, each resource's and each page's, from their policies, their actions' own authorize, their record pages' and the abilities that their setters take, with what the author's role gets of each, and a record's abilities depending on the record. Only admins open the page, by its own policy method: an editor is refused it, and a moderator, who has no staff list, too.",
+    "description": "An admin opens an author's Access page, which lists every ability that The Forge checks, once each by the label of what it guards: the panel's own, each resource's and each page's, from their policies, their actions' own authorize, their record pages' and the abilities that their setters take, with what the author gets of each, and a record's abilities depending on the record. The Permissions plugin's Roles page's abilities are among them, which no persona's role holds but the editor-in-chief's. A persona's role starts with every ability that the panel checks, so the author gets what their policies allow, and the viewer gets it but the activity log, which the editor-in-chief took from the viewers' role. Only admins open the page, by its own policy method: an editor is refused it, and a moderator, who has no staff list, too.",
     "persona": "admin",
     "steps": [
         {
@@ -78,6 +78,7 @@
                             "The Forge · HealthPolicy::view": "Denied",
                             "The Forge · PortalPolicy::view_portal": "Allowed",
                             "The Forge · PostPolicy::create": "Allowed",
+                            "The Forge · PostPolicy::view_fee": "Denied",
                             "The Forge · RedirectPolicy::create": "Denied",
                             "Topics · RenameTag::authorize": "Depends on the record",
                             "Topics · TagPolicy::create": "Denied",
@@ -181,10 +182,16 @@
                             "redirects · RedirectPolicy::delete": "Depends on the record",
                             "redirects · RedirectPolicy::update": "Depends on the record",
                             "redirects · RedirectPolicy::view_any": "Denied",
+                            "roles · RolePolicy::create": "Denied",
+                            "roles · RolePolicy::delete": "Depends on the record",
+                            "roles · RolePolicy::update": "Depends on the record",
+                            "roles · RolePolicy::view": "Depends on the record",
+                            "roles · RolePolicy::view_any": "Denied",
                             "staff · AdminPolicy::view_activity": "Denied",
                             "staff · ChangeRole::authorize": "Depends on the record",
                             "staff · DownloadFeeStatement::authorize": "Depends on the record",
                             "staff · ImpersonateAction::authorize": "Depends on the record",
+                            "staff · PostPolicy::export": "Allowed",
                             "staff · PostPolicy::view_fee": "Denied",
                             "staff · Publish::authorize": "Depends on the record",
                             "staff · RegenerateApiToken::authorize": "Depends on the record",
@@ -228,6 +235,27 @@
                             "workflow runs · OperationsPolicy::view": "Depends on the record",
                             "workflow runs · OperationsPolicy::view_any": "Denied",
                             "workflow runs · RetryRun::authorize": "Depends on the record"
+                        },
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/staff/6/access" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Pages/Show",
+                "props": {
+                    "record": {
+                        "abilities": {
+                            "The Forge · AdminPolicy::view_activity": "Denied",
+                            "The Forge · AdminPolicy::view_panel": "Allowed",
+                            "posts · PostPolicy::view_any": "Allowed",
+                            "roles · RolePolicy::view_any": "Denied",
+                            "staff · AdminPolicy::view_activity": "Denied",
+                            "$etc": true
                         },
                         "$etc": true
                     },

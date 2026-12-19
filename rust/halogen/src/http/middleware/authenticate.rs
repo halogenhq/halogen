@@ -80,13 +80,15 @@ impl<U: PanelUser, P: PanelId> Authenticate<U, P> {
 }
 
 impl<U: PanelUser, P: PanelId> Middleware for Authenticate<U, P> {
-    async fn handle(&self, request: Request, next: Next) -> laravel::Result<Response> {
-        self.admit(
-            request,
-            next,
-            |request, next| async move { Ok(next.run(request).await) },
-        )
-        .await
+    fn handle(&self, request: Request, next: Next) -> impl Future<Output = laravel::Result<Response>> + Send {
+        crate::macro_support::boxed(move || async move {
+            self.admit(
+                request,
+                next,
+                |request, next| async move { Ok(next.run(request).await) },
+            )
+            .await
+        })
     }
 }
 
@@ -115,13 +117,15 @@ impl<U: PanelUser, P: PanelId> AllowGuests<U, P> {
 }
 
 impl<U: PanelUser, P: PanelId> Middleware for AllowGuests<U, P> {
-    async fn handle(&self, request: Request, next: Next) -> laravel::Result<Response> {
-        self.admit(
-            request,
-            next,
-            |request, next| async move { Ok(next.run(request).await) },
-        )
-        .await
+    fn handle(&self, request: Request, next: Next) -> impl Future<Output = laravel::Result<Response>> + Send {
+        crate::macro_support::boxed(move || async move {
+            self.admit(
+                request,
+                next,
+                |request, next| async move { Ok(next.run(request).await) },
+            )
+            .await
+        })
     }
 }
 

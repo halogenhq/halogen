@@ -180,6 +180,8 @@ func (x *run) showScreen(call assistant.ToolCall) assistant.ContentPart {
 		}
 	}
 	output, _ := json.Marshal(schema.ToolOutput{Screen: &schema.ScreenOutput{Screen: view}})
+	// The row holds the call before the browser reads its output, which asks for the screen's parts from any server.
+	x.write(x.r)
 	x.emit(runEvent{Event: "output", ToolCallID: call.ID, Output: output})
 	value, _ := json.Marshal(answer)
 
@@ -205,7 +207,7 @@ func (p *panel) callScreen(r *web.Request) (schema.Screen, string, error) {
 // calledScreen is the screen that the call called of the conversation conversation composed, which the caller found
 // as the user's, or a 404.
 func (p *panel) calledScreen(r *web.Request, conversation, called string) (schema.Screen, error) {
-	messages, err := p.ai.conversations.Messages(r, conversation)
+	messages, err := p.ai.conversations.Messages(r, conversation, shownMessages)
 	if err != nil {
 		return schema.Screen{}, err
 	}

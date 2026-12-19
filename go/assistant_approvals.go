@@ -39,7 +39,7 @@ func (p *panel) storeApprovals(r *web.Request) *web.Response {
 	if len(written.Answers) == 0 {
 		return web.Invalid("answers", p.trans(r, "assistant.errors.answers", nil))
 	}
-	messages, err := p.ai.conversations.Messages(r, conversation.ID)
+	messages, err := p.ai.conversations.Messages(r, conversation.ID, sentMessages)
 	if err != nil {
 		return web.Fail(err)
 	}

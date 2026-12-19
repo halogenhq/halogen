@@ -124,8 +124,9 @@ impl Tool {
                 "Lists a page of a resource's records, as its list in the admin panel does: in one of its tabs or \
                  lenses, searched, filtered, sorted and grouped by what describe-resources says the list offers, each with \
                  its key, its title and its attributes, and with `summaries`, its columns' summaries of the page and of \
-                 every record that matches. Long texts come cut, with their length: get-record with `field` reads one \
-                 whole. Pass `next` back as `cursor`, alone, for the next page.",
+                 every record that matches. To count the records that match, ask for one with `per_page` 1 and read \
+                 `count`. Long texts come cut, with their length: get-record with `field` reads one whole. Pass `next` \
+                 back as `cursor`, alone, for the next page.",
                 schemas::<list::Arguments, list::Output>(),
             ),
             Self::GetRecord => (
@@ -859,6 +860,17 @@ impl Key {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn list_records_says_how_to_count_without_reading_every_record() {
+        let list = Tool::ListRecords.definition(&[], false);
+        assert!(
+            list.description
+                .contains("ask for one with `per_page` 1 and read `count`"),
+            "{}",
+            list.description
+        );
+    }
 
     #[test]
     fn each_tool_has_a_wire_name_that_mcp_allows() {

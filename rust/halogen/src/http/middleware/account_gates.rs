@@ -55,20 +55,22 @@ impl<U, P: PanelId> AccountGates<U, P> {
 }
 
 impl<U: PanelUser, P: PanelId> Middleware for AccountGates<U, P> {
-    async fn handle(&self, request: Request, next: Next) -> laravel::Result<Response> {
-        match &self.admits {
-            None => self.gate(request, next).await,
-            Some(Admits::Members(authenticate)) => {
-                authenticate
-                    .admit(request, next, |request, next| self.gate(request, next))
-                    .await
+    fn handle(&self, request: Request, next: Next) -> impl Future<Output = laravel::Result<Response>> + Send {
+        crate::macro_support::boxed(move || async move {
+            match &self.admits {
+                None => self.gate(request, next).await,
+                Some(Admits::Members(authenticate)) => {
+                    authenticate
+                        .admit(request, next, |request, next| self.gate(request, next))
+                        .await
+                }
+                Some(Admits::Guests(guests)) => {
+                    guests
+                        .admit(request, next, |request, next| self.gate(request, next))
+                        .await
+                }
             }
-            Some(Admits::Guests(guests)) => {
-                guests
-                    .admit(request, next, |request, next| self.gate(request, next))
-                    .await
-            }
-        }
+        })
     }
 }
 
@@ -153,14 +155,16 @@ async fn confirm<U: PanelUser, P: PanelId>(
 pub(crate) struct AllowRequiredSetUp<U, P: PanelId = Admin>(pub Panel<U, P>);
 
 impl<U: PanelUser, P: PanelId> Middleware for AllowRequiredSetUp<U, P> {
-    async fn handle(&self, request: Request, next: Next) -> laravel::Result<Response> {
-        if !confirmation::is_noted_recent()
-            && let Some(user) = request_user::<U>(&request).await?
-            && confirmation::can_set_up_required_factor(&self.0, request.session()?, &user).await?
-        {
-            confirmation::note_recent(true);
-        }
-        Ok(next.run(request).await)
+    fn handle(&self, request: Request, next: Next) -> impl Future<Output = laravel::Result<Response>> + Send {
+        crate::macro_support::boxed(move || async move {
+            if !confirmation::is_noted_recent()
+                && let Some(user) = request_user::<U>(&request).await?
+                && confirmation::can_set_up_required_factor(&self.0, request.session()?, &user).await?
+            {
+                confirmation::note_recent(true);
+            }
+            Ok(next.run(request).await)
+        })
     }
 }
 
@@ -168,10 +172,12 @@ impl<U: PanelUser, P: PanelId> Middleware for AllowRequiredSetUp<U, P> {
 pub(crate) struct RequireRecentConfirmation<U, P: PanelId = Admin>(pub Panel<U, P>);
 
 impl<U: PanelUser, P: PanelId> Middleware for RequireRecentConfirmation<U, P> {
-    async fn handle(&self, request: Request, next: Next) -> laravel::Result<Response> {
-        if !confirmation::is_noted_recent() {
-            return Err(confirmation::refuse(&self.0));
-        }
-        Ok(next.run(request).await)
+    fn handle(&self, request: Request, next: Next) -> impl Future<Output = laravel::Result<Response>> + Send {
+        crate::macro_support::boxed(move || async move {
+            if !confirmation::is_noted_recent() {
+                return Err(confirmation::refuse(&self.0));
+            }
+            Ok(next.run(request).await)
+        })
     }
 }

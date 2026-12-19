@@ -377,6 +377,7 @@ impl BulkAction<ToursWithoutTransactions> for AddThenFailFull {
 async fn a_meetup_is_duplicated_as_next_months_through_its_form(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
     let moderator = staff(Role::Moderator).await?;
+    let viewer = staff(Role::Viewer).await?;
     let starts_at: Timestamp = "2027-03-04T11:00:00Z".parse()?;
     let march = create!(Meetup::factory() {
         title: "Rust Hanoi monthly",
@@ -413,7 +414,6 @@ async fn a_meetup_is_duplicated_as_next_months_through_its_form(app: Application
     });
 
     // The policy's `create` decides: a viewer, who creates no meetup, isn't offered a copy.
-    let viewer = staff(Role::Viewer).await?;
     app.halogen()
         .tenant(&forge)
         .index::<MeetupResource>()

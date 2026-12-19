@@ -10,6 +10,7 @@ pub mod navigation;
 pub mod newsroom;
 pub mod operations;
 pub mod pages;
+pub mod permissions;
 pub mod photos;
 pub mod profile;
 pub mod redirects;
@@ -45,7 +46,7 @@ use self::components::{LocationColumn, LocationEntry, MapPicker};
 use self::navigation::{Desk, WebsiteCluster};
 use self::pages::{CalendarPage, EditPublicationProfilePage, PurgeCache, RegisterPublicationPage};
 use self::resources::{PostResource, Shelf};
-use self::widgets::NextMeetupData;
+use self::widgets::{NextMeetupData, PostsPerWeek, WriterFees};
 use crate::models::{
     AccessToken, ActivityEntry, CollaborationDraft, Conversation, DatabaseNotification, DiscussionMessage, Issue,
     OauthClient, PostPolicy, Publication, Records, SavedView, Screen, User,
@@ -212,6 +213,9 @@ pub fn panel() -> Panel<User> {
         .assistant(
             Assistant::new()
                 .share_screens_for(ability!(AdminPolicy::share_screens))
+                // A screen shows the fees to the staff who may read them, as the dashboard does.
+                .widget::<PostsPerWeek>()
+                .widget_with::<WriterFees>(|widget| widget.visible_for(ability!(PostPolicy::view_fee)))
                 .instructions(
                     "A post goes from a writer's draft to review, where an editor takes it on, then to ready, and only \
                      an editor publishes it.",
@@ -290,6 +294,8 @@ pub fn panel() -> Panel<User> {
         // The queue that sends the issues and the exports, the jobs that failed for good and the schedule's tasks, for
         // the editors and the admins, in the Operations cluster.
         .plugin_with(operations::operations())
+        // The editor-in-chief narrows what each persona's role may do on the Roles page, beside Staff.
+        .plugin_with(permissions::permissions())
         // The meetups' topics in English and Vietnamese, which the editors keep on a page of the Events desk.
         .plugin_with(topics::plugin())
         // The meetups' photos, which the community team adds to a meetup and the editors keep on a page of the Events

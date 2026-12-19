@@ -12,12 +12,14 @@ use crate::{Admin, Panel, PanelId, PanelUser};
 pub(crate) struct RequestContext<U, P: PanelId = Admin>(pub Panel<U, P>);
 
 impl<U: PanelUser, P: PanelId> Middleware for RequestContext<U, P> {
-    async fn handle(&self, request: Request, next: Next) -> laravel::Result<Response> {
-        set_locale(&self.0, &request).await?;
-        let request = record_remembered_login(&self.0, request).await?;
-        share_appearance(self.0.branding.theme, &request);
-        let mut response = next.run(request).await;
-        ask_for_scheme(&mut response);
-        Ok(response)
+    fn handle(&self, request: Request, next: Next) -> impl Future<Output = laravel::Result<Response>> + Send {
+        crate::macro_support::boxed(move || async move {
+            set_locale(&self.0, &request).await?;
+            let request = record_remembered_login(&self.0, request).await?;
+            share_appearance(self.0.branding.theme, &request);
+            let mut response = next.run(request).await;
+            ask_for_scheme(&mut response);
+            Ok(response)
+        })
     }
 }

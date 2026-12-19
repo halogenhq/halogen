@@ -1,0 +1,102 @@
+{
+    "$schema": "./case.schema.json",
+    "description": "The provider asks the run to wait two seconds before its step goes again, then answers. The wait is a transient chunk, which the message doesn't keep.",
+    "events": [
+        {
+            "event": "start",
+            "messageId": "01KCV8Y41B7H2C9D3E5F6G8H0K",
+            "metadata": {
+                "conversationId": "01KCV8Y3ZQ5E6WJ1R9T4M2N7PB",
+                "createdAt": "2026-12-17T09:30:00Z",
+                "status": "running"
+            }
+        },
+        {
+            "event": "step-start"
+        },
+        {
+            "event": "wait",
+            "seconds": 2
+        },
+        {
+            "event": "text",
+            "id": "text-1",
+            "delta": "The desk is clear."
+        },
+        {
+            "event": "step-end"
+        },
+        {
+            "event": "end",
+            "metadata": {
+                "conversationId": "01KCV8Y3ZQ5E6WJ1R9T4M2N7PB",
+                "createdAt": "2026-12-17T09:30:00Z",
+                "status": "completed"
+            }
+        }
+    ],
+    "chunks": [
+        {
+            "type": "start",
+            "messageId": "01KCV8Y41B7H2C9D3E5F6G8H0K",
+            "messageMetadata": {
+                "conversationId": "01KCV8Y3ZQ5E6WJ1R9T4M2N7PB",
+                "createdAt": "2026-12-17T09:30:00Z",
+                "status": "running"
+            }
+        },
+        {
+            "type": "start-step"
+        },
+        {
+            "type": "data-wait",
+            "data": {
+                "seconds": 2
+            },
+            "transient": true
+        },
+        {
+            "type": "text-start",
+            "id": "text-1"
+        },
+        {
+            "type": "text-delta",
+            "id": "text-1",
+            "delta": "The desk is clear."
+        },
+        {
+            "type": "text-end",
+            "id": "text-1"
+        },
+        {
+            "type": "finish-step"
+        },
+        {
+            "type": "finish",
+            "messageMetadata": {
+                "conversationId": "01KCV8Y3ZQ5E6WJ1R9T4M2N7PB",
+                "createdAt": "2026-12-17T09:30:00Z",
+                "status": "completed"
+            }
+        }
+    ],
+    "message": {
+        "id": "01KCV8Y41B7H2C9D3E5F6G8H0K",
+        "role": "assistant",
+        "metadata": {
+            "conversationId": "01KCV8Y3ZQ5E6WJ1R9T4M2N7PB",
+            "createdAt": "2026-12-17T09:30:00Z",
+            "status": "completed"
+        },
+        "parts": [
+            {
+                "type": "step-start"
+            },
+            {
+                "type": "text",
+                "text": "The desk is clear.",
+                "state": "done"
+            }
+        ]
+    }
+}

@@ -76,15 +76,18 @@ impl<U, I> AuthorizeUpload<U, I> {
 }
 
 impl<U: PanelUser, I: PanelId> Middleware for AuthorizeUpload<U, I> {
-    async fn handle(&self, mut request: Request, next: Next) -> laravel::Result<Response> {
-        let panel = laravel::resolve::<Panel<U, I>>().await?;
-        let user = request_user::<U>(&request).await?.ok_or_else(|| laravel::abort(403))?;
-        rate_limit::attempt(&format!("halogen.uploads:{}", owner(&user)), UPLOAD_LIMIT).await??;
-        let upload: UploadFor = request.query().await?;
-        let (authorized, rules) = crate::macro_support::boxed(|| authorize(&panel, &user, upload)).await?;
-        laravel::context::add_hidden(FILE_RULES, rules);
-        request.extensions_mut().insert(authorized);
-        Ok(next.run(request).await)
+    fn handle(&self, request: Request, next: Next) -> impl Future<Output = laravel::Result<Response>> + Send {
+        crate::macro_support::boxed(move || async move {
+            let mut request = request;
+            let panel = laravel::resolve::<Panel<U, I>>().await?;
+            let user = request_user::<U>(&request).await?.ok_or_else(|| laravel::abort(403))?;
+            rate_limit::attempt(&format!("halogen.uploads:{}", owner(&user)), UPLOAD_LIMIT).await??;
+            let upload: UploadFor = request.query().await?;
+            let (authorized, rules) = crate::macro_support::boxed(|| authorize(&panel, &user, upload)).await?;
+            laravel::context::add_hidden(FILE_RULES, rules);
+            request.extensions_mut().insert(authorized);
+            Ok(next.run(request).await)
+        })
     }
 }
 

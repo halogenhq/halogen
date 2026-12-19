@@ -11,7 +11,20 @@
 import type { Locator, Page } from '@playwright/test';
 
 import { fill, newsroom, words } from './backend';
-import { answers, ask, audit, closing, expect, openAssistant, records, script, signIn, test, toast } from './support';
+import {
+    answers,
+    ask,
+    audit,
+    closing,
+    expect,
+    navigation,
+    openAssistant,
+    records,
+    script,
+    signIn,
+    test,
+    toast,
+} from './support';
 
 const vi = words('vi');
 /** The title of the script's screen of the posts in review, in Vietnamese. */
@@ -36,6 +49,16 @@ async function pendingComment(page: Page, name: string) {
 }
 
 const titlesOf = (table: Locator) => records(table).getByRole('cell').first().allInnerTexts();
+// The number on a badge, which a count of none hides.
+const count = (text: string) => Number(text.match(/\d+/)?.[0] ?? 0);
+const pendingTab = async (page: Page) => count(await page.getByRole('tab', { name: /^Chờ duyệt/ }).innerText());
+const sidebarBadge = async (page: Page) => {
+    // `has` looks inside each item, so the link's locator starts from the page.
+    const link = page.getByRole('link', { name: 'Bình luận', exact: true });
+    return count(
+        await navigation(page, vi['layout.navigation']).getByRole('listitem').filter({ has: link }).innerText(),
+    );
+};
 
 test('an editor finds the posts in review in a table of the answer, which sorts in place', async ({ page }) => {
     await signIn(page, 'editor');
@@ -106,6 +129,10 @@ test('a moderator approves the pending comments through the assistant, then undo
     const rows = () => records(page.getByRole('table', { name: 'Bình luận', exact: true }));
     await page.goto(pending);
     await expect(rows()).toHaveCount(2);
+    // The tabs' counts and the badges load after the page.
+    await expect.poll(() => pendingTab(page)).toBeGreaterThan(0);
+    await expect.poll(() => sidebarBadge(page)).toBeGreaterThan(0);
+    const [tabBefore, sidebarBefore] = [await pendingTab(page), await sidebarBadge(page)];
 
     const panel = await openAssistant(page, vi);
     const question = script.questions.find((each) => each.ask.startsWith('Approve the pending comments'))!.ask;
@@ -121,6 +148,9 @@ test('a moderator approves the pending comments through the assistant, then undo
         page.getByText(fill(vi['table.no_results.heading'], { label: 'bình luận' })),
         'the approved comments leave the pending tab',
     ).toBeVisible();
+    // The tabs' counts and the sidebar's badge follow as well, as after the list's own approval.
+    await expect.poll(() => pendingTab(page), { message: "the pending tab's count drops" }).toBeLessThan(tabBefore);
+    await expect.poll(() => sidebarBadge(page), { message: "the sidebar's count drops" }).toBeLessThan(sidebarBefore);
 
     // A reload keeps the conversation, whose step still offers its Undo.
     await page.goto(pending);

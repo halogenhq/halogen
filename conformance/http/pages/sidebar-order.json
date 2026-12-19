@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "The sidebar orders a group's items by their navigation sort, lowest first, and the rest as the panel added them: its resources first, then its pages, each cluster where its first member came, then its own items. Administration's resources, Staff and the Backup plugin's archives, come first, then the Website cluster, the Health plugin's page and the Operations cluster, and the panel's links and the Redirects plugin's follow them. Events' Topics, the Tags plugin's page, follows the Calendar by its sort, and Photos, the Media library plugin's page, which has none, comes last. The admin's saved screens follow the desks, in the assistant's group.",
+    "description": "The sidebar orders a group's items by their navigation sort, lowest first, and the rest as the panel added them: its resources first, then its pages, each cluster where its first member came, then its own items. Administration's resources, Staff, the Backup plugin's archives and the Permissions plugin's roles, come first, then the Website cluster, the Health plugin's page and the Operations cluster, and the panel's links and the Redirects plugin's follow them. Events' Topics, the Tags plugin's page, follows the Calendar by its sort, and Photos, the Media library plugin's page, which has none, comes last. The admin's saved screens follow the desks, in the assistant's group.",
     "persona": "admin",
     "steps": [
         {
@@ -37,6 +37,7 @@
                                 "items": [
                                     { "label": "Staff", "$etc": true },
                                     { "label": "Backups", "$etc": true },
+                                    { "label": "Roles", "$etc": true },
                                     { "label": "Website", "$etc": true },
                                     { "label": "Health", "$etc": true },
                                     { "label": "Operations", "$etc": true },

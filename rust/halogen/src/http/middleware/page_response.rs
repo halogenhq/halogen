@@ -14,27 +14,29 @@ use crate::{Admin, Panel, PanelId, PanelUser, navigation};
 pub(crate) struct PageResponse<U, P: PanelId = Admin>(pub Panel<U, P>);
 
 impl<U: PanelUser, P: PanelId> Middleware for PageResponse<U, P> {
-    async fn handle(&self, request: Request, next: Next) -> laravel::Result<Response> {
-        let viewer = if takes_navigation(&request) {
-            boxed(|| Viewer::of(&self.0, &request)).await?
-        } else {
-            None
-        };
-        let impersonated = request
-            .session()
-            .is_ok_and(crate::auth::impersonation::is_impersonating);
-        let response = match maintenance_page(&self.0, &request) {
-            Some(page) => page,
-            None => rendered(check_forgery(&self.0, request, next).await),
-        };
-        // Inertia's middleware shares its props before `IdentifyTenant` runs, and a once prop's key is read before the
-        // prop is computed. So the navigation, whose items and key follow the tenant, is shared once the route has
-        // answered.
-        if let Some(viewer) = viewer
-            && !response.status().is_redirection()
-        {
-            boxed(|| navigation::share_once(&self.0, viewer.member(), impersonated)).await?;
-        }
-        Ok(response)
+    fn handle(&self, request: Request, next: Next) -> impl Future<Output = laravel::Result<Response>> + Send {
+        crate::macro_support::boxed(move || async move {
+            let viewer = if takes_navigation(&request) {
+                boxed(|| Viewer::of(&self.0, &request)).await?
+            } else {
+                None
+            };
+            let impersonated = request
+                .session()
+                .is_ok_and(crate::auth::impersonation::is_impersonating);
+            let response = match maintenance_page(&self.0, &request) {
+                Some(page) => page,
+                None => rendered(check_forgery(&self.0, request, next).await),
+            };
+            // Inertia's middleware shares its props before `IdentifyTenant` runs, and a once prop's key is read before the
+            // prop is computed. So the navigation, whose items and key follow the tenant, is shared once the route has
+            // answered.
+            if let Some(viewer) = viewer
+                && !response.status().is_redirection()
+            {
+                boxed(|| navigation::share_once(&self.0, viewer.member(), impersonated)).await?;
+            }
+            Ok(response)
+        })
     }
 }

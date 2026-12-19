@@ -91,7 +91,7 @@ func (p *panel) showConversation(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	stored, err := p.ai.conversations.Messages(r, conversation.ID)
+	stored, err := p.ai.conversations.Messages(r, conversation.ID, shownMessages)
 	if err != nil {
 		return web.Fail(err)
 	}

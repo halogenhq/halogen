@@ -68,6 +68,7 @@ A stream answers `200` with `content-type: text/event-stream` and the header `x-
 | `tool-output-denied` | A call that the user declined |
 | `message-metadata` | A change of what the panel says of the answer, such as its status |
 | `finish-step` | The end of a step |
+| `data-wait` | A wait that the provider asked for before the run asks again, as on a rate limit or an overload, in `data.seconds`, rounded up. The protocol's transient data part, which no message keeps: the next chunk ends it. |
 | `error` | A failure of the run, with its `errorText`. `finish` follows. |
 | `abort` | The user's stop of the run, with its `reason` |
 | `finish` | The end of the message, with its final `messageMetadata` |

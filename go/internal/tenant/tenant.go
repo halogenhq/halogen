@@ -141,9 +141,15 @@ func RoutingOf(ctx context.Context) (Routing, bool) {
 }
 
 // Key returns the key of ctx's tenant as a K: the request's own, or the
-// value that a job's context carries as JSON, which decodes into K.
+// value that a job's context carries as JSON, which decodes into K. A tenant
+// that the request names and hasn't found yet, as the shared props have it,
+// has no key.
 func Key[K any](ctx context.Context) (K, bool) {
 	if found, ok := ctx.Value(contextKey{}).(identified); ok {
+		if found.current.Key == nil {
+			var none K
+			return none, false
+		}
 		key, isK := found.current.Key.(K)
 		if isK {
 			return key, true

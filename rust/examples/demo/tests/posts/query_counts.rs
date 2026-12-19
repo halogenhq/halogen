@@ -36,13 +36,24 @@ impl Log {
     }
 
     /// The queries since the last call, each of which must read one of `tables`, and each of
-    /// `tables` once, besides the two that open every request under The Forge: the title by its slug,
-    /// and the user's place on its staff.
+    /// `tables` once, besides those that open every request under The Forge: the title by its slug,
+    /// the user's place on its staff, and what their roles grant in it, which the Permissions plugin
+    /// reads once for the request.
     #[track_caller]
     fn assert_read(&self, tables: &[&str]) {
         let queries: Vec<String> = std::mem::take(&mut *self.0.lock().unwrap())
             .into_iter()
-            .filter(|sql| !names(sql, "publications"))
+            .filter(|sql| {
+                ![
+                    "publications",
+                    "model_has_roles",
+                    "roles",
+                    "role_has_permissions",
+                    "permissions",
+                ]
+                .iter()
+                .any(|table| names(sql, table))
+            })
             .collect();
         assert_eq!(queries.len(), tables.len(), "{queries:#?}");
         for table in tables {

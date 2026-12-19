@@ -108,7 +108,8 @@ type ToolDefinition struct {
 }
 
 // StepEvent is what a step gives as the model answers: a TextDelta, a
-// ToolCall, a Usage or, last, its StepResponse.
+// ToolCall, a Usage or, last, its StepResponse, and before them a Wait for
+// each time that the provider asks the step to wait.
 type StepEvent interface {
 	stepEvent()
 }
@@ -132,6 +133,12 @@ type Usage struct {
 	ReasoningTokens       int64 `json:"reasoning_tokens,omitzero"`
 }
 
+// Wait is a wait that the provider asked for, as on a rate limit or an
+// overload, before the step's request goes again.
+type Wait struct {
+	Duration time.Duration
+}
+
 // StepResponse is a step's end, with all that it gave.
 type StepResponse struct {
 	Text         string
@@ -147,6 +154,7 @@ func (TextDelta) stepEvent()    {}
 func (ToolCall) stepEvent()     {}
 func (Usage) stepEvent()        {}
 func (StepResponse) stepEvent() {}
+func (Wait) stepEvent()         {}
 
 // FinishReason is why a step ended.
 type FinishReason string
@@ -348,7 +356,20 @@ func (w wire) stream(ctx context.Context, d decoder) iter.Seq2[StepEvent, error]
 			JSON(w.body).
 			Timeout(idleTimeout).
 			Retry(len(waits)+1, waits...).
-			RetryWhen(func(err error, _ int) bool { return isRetryable(err) })
+			RetryWhen(func(err error, attempt int) bool {
+				if !isRetryable(err) {
+					return false
+				}
+				// The run shows the wait as the client takes it: its backoff, or the longer one that the provider asks for.
+				wait := waits[min(attempt, len(waits))-1]
+				if status, ok := errors.AsType[*httpclient.StatusError](err); ok {
+					if asked, ok := status.Response.RetryAfter(ctx); ok {
+						wait = max(wait, asked)
+					}
+				}
+
+				return yield(Wait{Duration: wait}, nil)
+			})
 		res, err := client.Stream(ctx, http.MethodPost, w.url)
 		if err != nil {
 			yield(nil, w.failure(err))
@@ -415,6 +436,9 @@ func (e *providerError) Error() string {
 
 	return fmt.Sprintf("the %s provider failed: %s", e.provider, e.message)
 }
+
+// Status is the HTTP status that the provider answered, or 0.
+func (e *providerError) Status() int { return e.status }
 
 // failure is err as a step's error. The client's own errors show the
 // answer's body, so a status's message is read from it again, and every

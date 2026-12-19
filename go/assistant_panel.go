@@ -10,8 +10,12 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// The most suggestions that an empty conversation shows.
-const maxSuggestions = 4
+const (
+	// The most suggestions that an empty conversation shows.
+	maxSuggestions = 4
+	// The most steps that MaxSteps allows.
+	mostSteps = 50
+)
 
 func (p *panel) assistantProblems() []error {
 	var problems []error
@@ -39,6 +43,12 @@ func (p *panel) assistantProblems() []error {
 	}
 	if len(settings.Suggestions) > maxSuggestions {
 		problem("its assistant offers %d suggestions, and an empty conversation shows %d at most: keep the questions that matter most", len(settings.Suggestions), maxSuggestions)
+	}
+	if settings.MaxSteps < 1 || settings.MaxSteps > mostSteps {
+		problem("its assistant takes %d steps at most, and a run takes from 1 to %d", settings.MaxSteps, mostSteps)
+	}
+	if budget := settings.DailyTokenBudget; budget != nil && *budget < 1 {
+		problem("its assistant's daily token budget is %d, which no message fits: raise it", *budget)
 	}
 	if users := p.users.Type(); settings.User != nil && settings.User != users {
 		problem("its assistant's VisibleFor takes an ability of %s, and the panel's users are %s: pass one of the panel's policies", settings.User, users)

@@ -6,7 +6,8 @@
 //! confirmed it's them, and the staff's AI access: the personal access tokens that each creates on
 //! their profile and that an admin revokes from a colleague's Staff page, the AI clients that staff
 //! connect to the newsroom's MCP server with OAuth, what those clients read of the staff, and the
-//! Access page, which shows what a member's role may do of every ability that the panel checks.
+//! Access page, which shows what a member's role may do of every ability that the panel checks, and the
+//! Permissions plugin's roles, which the editor-in-chief narrows and gives on the Roles page and the Staff list.
 
 #[path = "../support/mod.rs"]
 mod support;
@@ -23,6 +24,7 @@ mod invitations;
 mod list;
 mod mcp;
 mod oauth;
+mod permissions;
 mod relation_managers;
 mod roles;
 mod top_writers;

@@ -105,6 +105,15 @@
             "request": {
                 "method": "POST",
                 "path": "/admin/forge/assistant/conversations/{conversation}/approvals",
+                "headers": { "Accept": "text/event-stream" },
+                "json": { "answers": [] }
+            },
+            "response": { "status": 422, "json": { "errors": { "answers": "$any" }, "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/assistant/conversations/{conversation}/approvals",
                 "json": { "answers": [{ "id": "{approval}", "approved": true }], "keys": [1] }
             },
             "response": { "status": 422, "json": { "errors": { "body": "$any" }, "$etc": true } }
