@@ -26,6 +26,53 @@ use crate::resource::{BoxFuture, ErasedRecord, ModelResource, RecordOptions};
 use crate::schema::{self, props::OptionLabels};
 use crate::{PanelUser, PolicyAbility};
 
+/// What a run of an action takes from its caller: the values of the action's modal, by field, and what a Precognition
+/// request asks to check of them, in place of the run. Nothing about it travels in the request's context.
+#[derive(Debug, Clone, Default)]
+pub struct RunInput {
+    pub(crate) values: Map<String, Value>,
+    pub(crate) check: Option<Precognition>,
+}
+
+impl RunInput {
+    /// The run of `values`.
+    pub fn new(values: Map<String, Value>) -> Self {
+        Self { values, check: None }
+    }
+
+    /// The run that a request sends, with `check`, what its Precognition headers ask, which its handler reads.
+    pub(crate) fn sent(values: Map<String, Value>, check: Option<Precognition>) -> Self {
+        Self { values, check }
+    }
+
+    /// The run of `values` that checks them as the run would, and runs nothing.
+    pub(crate) fn checking(values: Map<String, Value>) -> Self {
+        Self {
+            values,
+            check: Some(Precognition::whole()),
+        }
+    }
+
+    /// The modal's values, by field.
+    pub fn values(&self) -> &Map<String, Value> {
+        &self.values
+    }
+
+    /// Whether the run checks its input alone, and stops before it writes.
+    pub fn is_check(&self) -> bool {
+        self.check.is_some()
+    }
+
+    /// Stops a check with the `204` that its endpoint answers, once what comes before the write passed. A run goes on.
+    ///
+    /// # Errors
+    ///
+    /// The `204` of a check.
+    pub fn stop_check(&self) -> laravel::Result<()> {
+        Precognition::stop(self.check.as_ref())
+    }
+}
+
 // What a record action's type does, which the engine runs on the record and the valid input it found.
 pub(super) trait Runner<U>: Send + Sync {
     // The action's own `authorize`, which `authorize` asks the panel's hooks about first.
@@ -180,13 +227,13 @@ pub(super) fn declared_input(form: Option<&FormSpec>, own: impl FnOnce() -> Sche
     form.map_or_else(own, |form| form.json_schema(Operation::Create, &FieldAccess::default()))
 }
 
-// A Precognition request (D29) stops here with a `204` once the input is valid, so the action never runs.
+// A check (D29) stops here with a `204` once the input is valid, so the action never runs.
 pub(crate) async fn validated<U: Send + Sync + 'static>(
     form: Option<&FormSpec>,
     user: &U,
-    input: Map<String, Value>,
+    input: RunInput,
 ) -> laravel::Result<Map<String, Value>> {
-    let check = Precognition::current();
+    let RunInput { values: input, check } = input;
     let check = check.as_ref();
     let Some(form) = form else {
         Precognition::stop(check)?;
@@ -256,7 +303,7 @@ async fn store_modal_files(
 pub(super) async fn validated_with_files<U: Send + Sync + 'static>(
     form: Option<&FormSpec>,
     user: &U,
-    input: Map<String, Value>,
+    input: RunInput,
     uploads: Option<&UploadTarget>,
 ) -> laravel::Result<(Map<String, Value>, StoredFiles)> {
     let mut values = validated(form, user, input).await?;
@@ -271,13 +318,14 @@ pub(crate) fn assert_no_uploads(name: &str, form: Option<&FormSpec>, place: &str
     }
 }
 
-// A Precognition request runs nothing, so its middleware's own throttle bounds it.
+// A check runs nothing, so the Precognition middleware's own throttle bounds it.
 pub(super) async fn throttle<U: PanelUser>(
     rate_limit: Option<&RateLimit>,
     user: &U,
     scope: &str,
+    check: Option<&Precognition>,
 ) -> laravel::Result<()> {
-    let (Some(rate_limit), None) = (rate_limit, Precognition::current()) else {
+    let (Some(rate_limit), None) = (rate_limit, check) else {
         return Ok(());
     };
     let (path, actor, _) = crate::macro_support::written_by(user)?;

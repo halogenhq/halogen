@@ -39,6 +39,7 @@ pub(crate) use self::schema::{DescribedRecords, ExposedActions, exposed_schema};
 use self::shape::{
     column_labels, entry_labels, field_labels, labelled, shaped, text, with_every_column, withheld_title,
 };
+use crate::action::run::RunInput;
 use crate::action::{
     ActionName, ActionResult, BulkCheck, BulkOutcome, DeleteAction, MAX_QUEUED_RECORDS, QueuedRun, Selection,
     version_text,
@@ -1120,7 +1121,7 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
     /// [`Stale`](ResourceError::Stale) when the record isn't at `version`, and
     /// [`Forbidden`](ResourceError::Forbidden) when the policy's `delete` refuses the user.
     pub async fn delete(&self, key: &str, version: Option<&Value>) -> Result<(), ResourceError> {
-        Ok(self.deleted(key, version).await?)
+        Ok(self.deleted(key, version, RunInput::default()).await?)
     }
 
     /// What [`delete`](Self::delete) answers, without deleting the record.
@@ -1129,23 +1130,17 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
     ///
     /// As [`delete`](Self::delete).
     pub async fn check_delete(&self, key: &str, version: Option<&Value>) -> Result<(), ResourceError> {
-        Ok(precognition::check(self.deleted(key, version)).await?)
+        Ok(precognition::check(self.deleted(key, version, RunInput::checking(Map::new()))).await?)
     }
 
-    async fn deleted(&self, key: &str, version: Option<&Value>) -> laravel::Result<()> {
+    // `input` checks the delete alone when it is a check.
+    async fn deleted(&self, key: &str, version: Option<&Value>, input: RunInput) -> laravel::Result<()> {
         let version = version.map(version_text);
         refuse_read_only(self.resource(), self.user, DeleteAction::NAME, RunsOn::Record(key)).await?;
         let related = self.panel.related_resources(self.resource());
         self.resource()
             .actions()
-            .run_action(
-                self.user,
-                key,
-                DeleteAction::NAME,
-                Map::new(),
-                version.as_deref(),
-                &related,
-            )
+            .run_action(self.user, key, DeleteAction::NAME, input, version.as_deref(), &related)
             .await?;
         Ok(())
     }
@@ -1346,6 +1341,7 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
         self.refuse_run(action, run).await?;
         let related = self.panel.related_resources(self.resource());
         let actions = self.resource().actions();
+        let input = RunInput::checking(input);
         precognition::check(async {
             match run {
                 RunTarget::Record { key, version } => {
@@ -1387,7 +1383,14 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
             RunTarget::Record { key, version } => {
                 let version = version.as_ref().map(version_text);
                 let mut result = actions
-                    .run_action(self.user, &key, &action.name, input, version.as_deref(), &related)
+                    .run_action(
+                        self.user,
+                        &key,
+                        &action.name,
+                        RunInput::new(input),
+                        version.as_deref(),
+                        &related,
+                    )
                     .await?;
                 if let Some(pending) = result.take_pending_queue() {
                     let label = pending.label;
@@ -1403,7 +1406,9 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
                 Ok(RunResult::Ran(result))
             }
             RunTarget::Resource => {
-                let mut result = actions.run_record_less_action(self.user, &action.name, input).await?;
+                let mut result = actions
+                    .run_record_less_action(self.user, &action.name, RunInput::new(input))
+                    .await?;
                 if let Some(pending) = result.take_pending_queue() {
                     let label = pending.label;
                     let run = QueuedRun::record_less(self.user, (&slug, &action.name, &label), pending.input)
@@ -1427,7 +1432,13 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
                     // A run on no record checks the input and counts the run against the rate limit;
                     // the queue's jobs then run it on the selected records.
                     actions
-                        .run_bulk_action(self.user, &action.name, &[], BTreeMap::new(), input.clone())
+                        .run_bulk_action(
+                            self.user,
+                            &action.name,
+                            &[],
+                            BTreeMap::new(),
+                            RunInput::new(input.clone()),
+                        )
                         .await?;
                     let records = keys.len();
                     let mut run =
@@ -1442,7 +1453,7 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
                         records,
                     });
                 }
-                let run = actions.run_bulk_action(self.user, &action.name, &keys, versions, input);
+                let run = actions.run_bulk_action(self.user, &action.name, &keys, versions, RunInput::new(input));
                 let mut outcome = gathered(run).await?;
                 if !self.exposure().excluded_fields().is_empty() {
                     outcome.without_titles();

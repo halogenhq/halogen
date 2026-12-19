@@ -13,7 +13,7 @@ use app::models::{Category, DatabaseNotification, Post, PostPolicy, Role, Stage,
 use halogen::action::{Actions, BulkActions, RecordOutcome};
 use halogen::events::{ActionRan, FieldChange};
 use halogen::form::{Form, Select, TextInput};
-use halogen::macro_support::ResourceCapabilities;
+use halogen::macro_support::{ResourceCapabilities, RunInput};
 use halogen::schema::props::OptionLabel;
 use halogen::table::{Table, TextColumn};
 use halogen::testing::assert_write_event;
@@ -30,7 +30,7 @@ use laravel::testing::{TestRequest, TestResponse};
 use laravel::time::{Timestamp, ToSpan};
 use laravel::{notification, queue};
 use serde::{Deserialize, Serialize};
-use serde_json::{Map, Value};
+use serde_json::Value;
 
 use crate::edit_of;
 use crate::support::{forge, staff};
@@ -777,7 +777,7 @@ async fn run_handover(user: &User, post: &Post, action: &str, input: Value) -> l
     let related: [(&str, &dyn Resource<User>); 1] = [("user_id", &staff)];
     HandedPostResource::new()
         .actions()
-        .run_action(user, &post.id.to_string(), action, input, None, &related)
+        .run_action(user, &post.id.to_string(), action, RunInput::new(input), None, &related)
         .await
 }
 
@@ -907,7 +907,7 @@ async fn a_record_action_checks_the_record_again_once_it_holds_its_lock(_app: Ap
             &author,
             &post.id.to_string(),
             "publish-contested",
-            Map::new(),
+            RunInput::default(),
             None,
             &[],
         )
@@ -929,7 +929,7 @@ async fn a_bulk_action_skips_a_record_that_no_longer_allows_it_once_locked(_app:
             "publish-contested-selected",
             &[post.id.to_string()],
             Default::default(),
-            Map::new(),
+            RunInput::default(),
         )
         .await?;
     assert_eq!(outcome.records().len(), 1);

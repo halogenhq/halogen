@@ -12,8 +12,10 @@ use crate::events::{Registered, dispatch_reported, dispatch_security};
 use crate::form::{Form, FormSpec, Wording};
 use crate::http::handlers::auth::throttled;
 use crate::http::handlers::{dashboard, verification};
+use crate::http::precognition::Precognition;
 use crate::icon_nodes;
 use crate::panel::AnyPanel;
+use crate::resource::{Write, WriteKind};
 use crate::schema::PageComponent;
 use crate::{Panel, auth};
 use crate::{PanelId, PanelUser};
@@ -86,7 +88,11 @@ pub(crate) async fn store<P: Registration, I: PanelId>(
     }
     // Validated first, so that the passwords stay out of the input flashed back with the errors.
     let password = request.validate::<NewPassword>().await;
-    let form = validate(&form::<P>(&panel), input).await;
+    let form = validate(
+        &form::<P>(&panel),
+        Write::sent(WriteKind::Form, input, Precognition::current()),
+    )
+    .await;
     let (NewPassword { password }, (data, values)) = match (password, form) {
         (Ok(password), Ok(form)) => (password, form),
         (password, form) => return Err(every_error(form.err(), password.err())),

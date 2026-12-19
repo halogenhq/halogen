@@ -2,6 +2,7 @@ use laravel::prelude::*;
 use serde_json::{Map, Value};
 
 use crate::action::QueuedRun;
+use crate::action::run::RunInput;
 use crate::http::precognition::{self, Precognition};
 use crate::page::PanelPage;
 use crate::panel::AnyPanel;
@@ -20,13 +21,15 @@ pub(crate) async fn store<P: PanelPage, I: PanelId>(
     let (page, actions) = panel.find_page_actions::<P>()?;
     page.authorize(&user).await?.authorize()?;
     let transactions = panel.writes.database_transactions;
+    let input = RunInput::sent(input, Precognition::current());
+    let checks = input.is_check();
     let mut ran = actions.run(&user, page.slug(), &action, input, transactions).await;
     // The run goes back to the page that it came from, or to its own page for a request that names none.
     let page_url = request
         .header("referer")
         .is_none()
         .then(|| panel.url(format!("/{}", page.slug()).trim_end_matches('/')));
-    if Precognition::current().is_none()
+    if !checks
         && let Ok(result) = &mut ran
         && let Some(pending) = result.take_pending_queue()
     {

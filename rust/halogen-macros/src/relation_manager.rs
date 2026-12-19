@@ -404,7 +404,7 @@ pub(crate) fn kind(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                     async fn join_values(
                         form: &::halogen::macro_support::FormSpec,
                         user: &#user,
-                        input: &::halogen::json::Map<::std::string::String, Value>,
+                        input: &::halogen::macro_support::RunInput,
                     ) -> ::laravel::Result<::laravel::model::JoinValues<#row>> {
                         fn take<T: ::halogen::form::FormValue>(
                             values: &mut ::halogen::macro_support::FormInput,
@@ -781,8 +781,8 @@ pub(crate) fn kind(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                         .into()
                 };
                 #join_values_let
-                // A Precognition request is authorized as the run is, and stops before it links.
-                if ::halogen::macro_support::is_precognitive() {
+                // A check is authorized as the run is, and stops before it links.
+                if input.is_check() {
                     if action == ::halogen::relation_manager::ManagerAction::Associate {
                         #check_foreign_key
                     }
@@ -794,7 +794,7 @@ pub(crate) fn kind(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                         let record = record.ok_or_else(invalid)?;
                         allows(scope, user, &record, ::halogen::RecordAbility::Update).await?.authorize()?;
                     }
-                    ::halogen::macro_support::stop_precognition()?;
+                    input.stop_check()?;
                 }
                 transaction(#database_transactions, async || {
                     for key in keys {
@@ -1344,7 +1344,7 @@ pub(crate) fn kind(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                 user: &'a #user,
                 action: &'a str,
                 keys: &'a [::std::string::String],
-                input: &'a ::halogen::json::Map<::std::string::String, Value>,
+                input: &'a ::halogen::macro_support::RunInput,
             ) -> ::halogen::macro_support::BoxFuture<'a, ()> {
                 #link
             }

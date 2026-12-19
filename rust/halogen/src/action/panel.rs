@@ -8,7 +8,9 @@ use serde_json::{Map, Value};
 
 use super::definition::{self, Words};
 use super::record_less::Runner;
-use super::run::{assert_no_uploads, check_modal, input_json_schema, modal_for, ran_on_panel, throttle, validated};
+use super::run::{
+    RunInput, assert_no_uploads, check_modal, input_json_schema, modal_for, ran_on_panel, throttle, validated,
+};
 use super::{ActionDefinition, ActionName, ActionResult, Input, RateLimit, assert_not_builtin};
 use crate::form::FormSpec;
 use crate::macro_support::hooked;
@@ -185,10 +187,11 @@ impl<U: PanelUser> AnyPanelAction<U> {
         self.form.as_ref().ok_or_else(|| laravel::abort(404))
     }
 
-    async fn run(&self, user: &U, input: Map<String, Value>) -> laravel::Result<ActionResult> {
+    async fn run(&self, user: &U, input: RunInput) -> laravel::Result<ActionResult> {
         self.authorize(user).await?;
-        crate::auth::confirmation::require::<U>(&self.schema, None).await?;
-        throttle(self.rate_limit.as_ref(), user, &format!("panel|{}", self.name())).await?;
+        let check = input.check.as_ref();
+        crate::auth::confirmation::require::<U>(&self.schema, None, check).await?;
+        throttle(self.rate_limit.as_ref(), user, &format!("panel|{}", self.name()), check).await?;
         let values = validated(self.form.as_ref(), user, input).await?;
         let result = self.runner.run(user, values)?.await?;
         ran_on_panel(user, self.name()).await?;
@@ -196,12 +199,7 @@ impl<U: PanelUser> AnyPanelAction<U> {
     }
 
     // In the transaction that the panel's writes run in, as a page's actions do.
-    pub(crate) async fn run_in(
-        &self,
-        panel: &AnyPanel<U>,
-        user: &U,
-        input: Map<String, Value>,
-    ) -> laravel::Result<ActionResult> {
+    pub(crate) async fn run_in(&self, panel: &AnyPanel<U>, user: &U, input: RunInput) -> laravel::Result<ActionResult> {
         let transactions = panel.writes.database_transactions && !self.without_database_transactions;
         crate::page::transaction(transactions, Box::pin(self.run(user, input))).await
     }

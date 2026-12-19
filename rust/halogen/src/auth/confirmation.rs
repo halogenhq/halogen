@@ -121,13 +121,13 @@ pub(crate) fn is_noted_recent() -> bool {
     context::Context::current().is_some() && context::get_hidden::<bool>(RECENT) == Some(true)
 }
 
-// A Precognition request runs nothing, and a queued run's job inherits the note of the request that queued it, so
-// neither is refused.
+// A check runs nothing, and a queued run's job inherits the note of the request that queued it, so neither is refused.
 pub(crate) async fn require<U: Send + Sync + 'static>(
     action: &schema::Action,
     record: Option<(&str, &str)>,
+    check: Option<&Precognition>,
 ) -> laravel::Result<()> {
-    if !action.requires_password_confirmation || Precognition::current().is_some() {
+    if !action.requires_password_confirmation || check.is_some() {
         return Ok(());
     }
     if context::Context::current().is_none() || context::get_hidden::<bool>(RECENT) == Some(true) {

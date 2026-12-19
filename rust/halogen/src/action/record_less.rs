@@ -12,11 +12,13 @@ use super::badges::ReadBadge;
 use super::builtin::assert_not_builtin;
 use super::definition::{self, ActionSpec, Authorization, Denied, UserBadgeFn, Words};
 use super::run::{
-    ModalAccess, check_modal, input_json_schema, modal_access, modal_with, throttle, validated, validated_with_files,
+    ModalAccess, RunInput, check_modal, input_json_schema, modal_access, modal_with, throttle, validated,
+    validated_with_files,
 };
 use super::url::{ResourceUrlAction, UserUrlFn};
 use super::{ActionDefinition, ActionName, ActionResult, ActionState, Input, PendingQueue, RateLimit};
 use crate::form::{FormSpec, UploadTarget};
+use crate::http::precognition::Precognition;
 use crate::macro_support::hooked;
 use crate::panel::{AbilityList, Decider};
 use crate::resource::{BoxAbility, BoxFuture, ErasedRecord, ModelResource, RecordFn};
@@ -382,14 +384,14 @@ impl<U: Send + Sync + 'static> RecordLessAction<U> {
     pub(crate) async fn run(
         &self,
         user: &U,
-        input: Map<String, Value>,
+        input: RunInput,
         uploads: Option<&UploadTarget>,
     ) -> laravel::Result<ActionResult> {
         let runner = self.runner.as_ref().ok_or_else(|| laravel::abort(404))?;
         if self.schema.queued && !super::queued::is_running() {
             validated(self.form.as_ref(), user, input.clone()).await?;
             return Ok(ActionResult::pending_queue(PendingQueue {
-                input,
+                input: input.values,
                 label: self.label_text(),
                 options: self.run.clone(),
             }));
@@ -441,13 +443,19 @@ impl<U: PanelUser> RecordLessAction<U> {
     /// under `owner`, the resource's slug or the page's. A run over it is a `429`, and one that
     /// [requires a password confirmation](ActionDefinition::requires_password_confirmation) the user
     /// hasn't given recently a `423`.
-    pub async fn throttle(&self, user: &U, owner: &str) -> laravel::Result<()> {
+    pub(crate) async fn throttle(&self, user: &U, owner: &str, check: Option<&Precognition>) -> laravel::Result<()> {
         // The request that queued the run counted it and asked for the password.
         if self.schema.queued && super::queued::is_running() {
             return Ok(());
         }
-        crate::auth::confirmation::require::<U>(&self.schema, None).await?;
-        throttle(self.rate_limit.as_ref(), user, &format!("{owner}|{}", self.name())).await
+        crate::auth::confirmation::require::<U>(&self.schema, None, check).await?;
+        throttle(
+            self.rate_limit.as_ref(),
+            user,
+            &format!("{owner}|{}", self.name()),
+            check,
+        )
+        .await
     }
 }
 

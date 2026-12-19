@@ -14,6 +14,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
 use super::definition::ActionSpec;
+use super::run::RunInput;
 use super::{BulkOutcome, RecordOutcome};
 use crate::broadcast::gathered;
 use crate::form::has_uploads;
@@ -534,7 +535,7 @@ async fn run_on_resource<U: PanelUser>(
     let actions = resource.actions();
     Ok(match kind {
         QueuedKind::Bulk => {
-            let (versions, input) = (run.versions.clone(), run.input.clone());
+            let (versions, input) = (run.versions.clone(), RunInput::new(run.input.clone()));
             let mut outcome = gathered(actions.run_bulk_action(user, &run.action, keys, versions, input)).await?;
             Outcomes {
                 records: outcome.to_schema(),
@@ -548,7 +549,7 @@ async fn run_on_resource<U: PanelUser>(
         QueuedKind::Record { version } => {
             let key = keys.first().cloned().unwrap_or_default();
             let related = panel.related_resources(resource);
-            let input = run.input.clone();
+            let input = RunInput::new(run.input.clone());
             let ran = actions
                 .run_action(user, &key, &run.action, input, version.as_deref(), &related)
                 .await;
@@ -565,7 +566,7 @@ async fn run_on_resource<U: PanelUser>(
         }
         QueuedKind::RecordLess | QueuedKind::Page => {
             let ran = actions
-                .run_record_less_action(user, &run.action, run.input.clone())
+                .run_record_less_action(user, &run.action, RunInput::new(run.input.clone()))
                 .await;
             let (_, toast) = ran_once(panel, ran)?;
             Outcomes {

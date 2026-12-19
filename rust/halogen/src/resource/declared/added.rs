@@ -7,10 +7,11 @@ use std::future::Future;
 use std::sync::Arc;
 
 use laravel::auth::Access;
-use serde_json::{Map, Value};
+use serde_json::Value;
 
 use super::DeclaredResource;
 use crate::action::changes;
+use crate::action::run::RunInput;
 use crate::action::{ActionResult, AddedAction, BulkCheck, BulkOutcome, Placement, PreparedBulk, RecordOutcome, Skip};
 use crate::form::FormSpec;
 use crate::panel::AbilityList;
@@ -354,7 +355,7 @@ impl<U: PanelUser> DeclaredResource<'_, U> {
         user: &U,
         key: &str,
         added: &AddedAction<U>,
-        input: Map<String, Value>,
+        input: RunInput,
     ) -> laravel::Result<ActionResult> {
         let (Placement::Record(ability) | Placement::RecordHeader(ability)) = added.placement else {
             return Err(laravel::abort(404));
@@ -368,7 +369,9 @@ impl<U: PanelUser> DeclaredResource<'_, U> {
                 transactions,
                 move |access| async move {
                     added.authorize(access?)?;
-                    added.require_confirmation(Some((self.slug(), key))).await?;
+                    added
+                        .require_confirmation(Some((self.slug(), key)), input.check.as_ref())
+                        .await?;
                     Ok(Some((added.run(user, self, Some(key), input).await?, true)))
                 },
             )
@@ -380,10 +383,10 @@ impl<U: PanelUser> DeclaredResource<'_, U> {
         &self,
         user: &U,
         added: &AddedAction<U>,
-        input: Map<String, Value>,
+        input: RunInput,
     ) -> laravel::Result<ActionResult> {
         added.authorize(self.header_access(user, added).await?)?;
-        added.require_confirmation(None).await?;
+        added.require_confirmation(None, input.check.as_ref()).await?;
         let result = added.run(user, self, None, input).await?;
         self.ran_without_changes(user, added.name(), None, false).await?;
         Ok(result)
@@ -411,13 +414,13 @@ impl<U: PanelUser> DeclaredResource<'_, U> {
         user: &U,
         added: &AddedAction<U>,
         keys: &[String],
-        input: Map<String, Value>,
+        input: RunInput,
     ) -> laravel::Result<BulkOutcome> {
         let Placement::Bulk(ability) = added.placement else {
             return Err(laravel::abort(404));
         };
         added.authorize(Access::allow())?;
-        added.require_confirmation(None).await?;
+        added.require_confirmation(None, input.check.as_ref()).await?;
         let prepared = added.prepare_bulk(user, input).await?;
         let prepared = &*prepared;
         let mut outcome = added.outcome(keys);

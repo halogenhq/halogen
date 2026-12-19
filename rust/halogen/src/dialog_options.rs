@@ -8,7 +8,7 @@ use laravel::validation::InvalidInput;
 use serde_json::{Map, Value};
 
 use crate::action::Input;
-use crate::action::run::{assert_no_uploads, check_modal, validated};
+use crate::action::run::{RunInput, assert_no_uploads, check_modal, validated};
 use crate::form::{Form, FormComponent, FormSpec, IntoComponents};
 
 // The options that a user chose, as their input.
@@ -49,7 +49,8 @@ impl OptionsForm {
         user: &U,
         values: Map<String, Value>,
     ) -> laravel::Result<Map<String, Value>> {
-        let values = validated(Some(&self.form), user, values).await?;
+        // An export's or an import's route takes no Precognition request.
+        let values = validated(Some(&self.form), user, RunInput::new(values)).await?;
         // A value that its field's type can't hold fails here, rather than in a job.
         self.decode(&values)?;
         Ok(values)
