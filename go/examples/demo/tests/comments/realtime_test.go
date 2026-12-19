@@ -1,9 +1,12 @@
 package comments
 
 import (
+	"reflect"
 	"slices"
+	"strings"
 	"testing"
 
+	"go.laravel.com/broadcasttest"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/webtest"
 
@@ -13,12 +16,13 @@ import (
 	"demo/tests"
 )
 
-// The moderation queue in realtime: with Reverb, the queue, the Comments
-// badge and the dashboard's count of pending comments and queue table reload
-// as comments change, on the comments' channel, which the panel's
-// moderation feeds, and on the title's channel of the website's comments,
-// which the website feeds. Without Reverb, the dashboard's queue table and
-// the queue poll.
+// The moderation queue in realtime: with Reverb, the queue and the
+// dashboard's count of pending comments and queue table reload as comments
+// change, on the comments' channel, which the panel's moderation feeds, and
+// on the title's channel of the website's comments, which the website feeds.
+// The Comments badge reloads with the sidebar's others on the title's
+// navigation channel, and on the website's. Without Reverb, the dashboard's
+// queue table and the queue poll.
 
 var reverb = laraveltest.Env(map[string]string{
 	"BROADCAST_CONNECTION": "reverb",
@@ -54,11 +58,44 @@ func TestTheBadgeAndTheDashboardsPendingCommentsFollowTheQueue(t *testing.T) {
 	admin := tests.As(t, client, models.RoleAdmin)
 
 	page := admin.Get("/admin/forge").AssertOK()
-	assertFollowsComments(t, page, "navigationBadges")
+	assertFollows(t, page, "navigationBadges", "halogen-navigation.admin.forge", "halogen.navigation-badges")
+	assertFollows(t, page, "navigationBadges", "comments.forge", "CommentPosted")
+	badges := halogentest.LiveProps(t, page)["navigationBadges"]
+	if slices.ContainsFunc(badges.Listeners, func(listener halogentest.LiveListener) bool {
+		return strings.HasPrefix(listener.Channel.Name, "halogen.")
+	}) {
+		t.Errorf("a badge opens its resource's channel: %+v", badges.Listeners)
+	}
 	assertFollowsComments(t, page, "widget:audience-overview")
 	assertFollowsComments(t, page, "widget:pending-comments")
 	// A live widget reloads on its channel rather than on a timer.
 	page.AssertPropMissing("dashboard.widgets.4.pollingInterval")
+}
+
+func TestAModerationTellsTheTitlesNavigationAndNamesNothing(t *testing.T) {
+	client := tests.New(t)
+	broadcasts := broadcasttest.New(client)
+	moderator := tests.As(t, client, models.RoleModerator)
+
+	halogentest.CallAction(moderator.From(queue).WithoutRedirects(), queue+"/1", "approve", nil).AssertFound()
+
+	told := broadcasts.Named("halogen.navigation-badges")
+	if len(told) == 0 {
+		t.Fatal("the Comments badge counts the queue, and nothing told the navigation")
+	}
+	for _, sent := range told {
+		// Every badge counts again under its viewer's checks.
+		if payload := sent.Payload(); len(payload) != 0 {
+			t.Errorf("the broadcast names %v", payload)
+		}
+		var channels []string
+		for _, channel := range sent.Channels {
+			channels = append(channels, channel.String())
+		}
+		if want := []string{"private-halogen-navigation.admin.forge"}; !reflect.DeepEqual(channels, want) {
+			t.Errorf("it went out on %v, not %v", channels, want)
+		}
+	}
 }
 
 func TestTheQueueCountsAReadersCommentAsTheWebsiteSavesIt(t *testing.T) {

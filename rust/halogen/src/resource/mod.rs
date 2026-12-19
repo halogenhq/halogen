@@ -1409,6 +1409,19 @@ impl<U: Send + Sync + 'static> BoxAbility<U> {
         }
     }
 
+    /// `ability`, whose `true` restricts the user, such as a second factor's requirement: its policy's alone, under no
+    /// name, since a hook that denies what a role lacks would lift it.
+    pub(crate) fn restriction<F, M>(ability: F) -> Self
+    where
+        F: crate::IntoAbility<U, (), M>,
+    {
+        let (function, _) = ability.into_named();
+        Self {
+            check: Arc::new(move |user| Box::pin(function.check(user, ()))),
+            named: None,
+        }
+    }
+
     pub(crate) fn ability(&self) -> Option<crate::PolicyAbility> {
         self.named.map(|(ability, _)| ability)
     }

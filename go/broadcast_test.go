@@ -78,12 +78,36 @@ func writesOf(resource string, deleted bool, keys ...any) RecordsChanged {
 	return changed
 }
 
+func changesOf(run *gathering) []RecordsChanged {
+	changes, _ := run.end()
+
+	return changes
+}
+
+func TestARunTellsTheNavigationOnceOfAWriteThatABadgeCounts(t *testing.T) {
+	run := &gathering{}
+	run.add(writesOf("posts", false, 1), false)
+	run.add(writesOf("comments", false, 2), true)
+	run.add(writesOf("comments", false, 3), true)
+	if _, badges := run.end(); !badges {
+		t.Error("the run tells the navigation of the comments")
+	}
+	unbadged := &gathering{}
+	unbadged.add(writesOf("posts", false, 1), false)
+	if _, badges := unbadged.end(); badges {
+		t.Error("the posts have no badge")
+	}
+	if got := navigationChannel("/admin", "forge"); got != "halogen-navigation.admin.forge" {
+		t.Errorf("the navigation's channel is %s", got)
+	}
+}
+
 func TestARunTellsOfAHundredRecordsInEachEvent(t *testing.T) {
 	run := &gathering{}
 	for key := range 250 {
-		run.add(writesOf("posts", false, key+1))
+		run.add(writesOf("posts", false, key+1), false)
 	}
-	events := eventsOf(run.end())
+	events := eventsOf(changesOf(run))
 	var told []int
 	for _, event := range events {
 		told = append(told, len(event.Keys))
@@ -94,7 +118,7 @@ func TestARunTellsOfAHundredRecordsInEachEvent(t *testing.T) {
 	if first, last := events[0].Keys[0], events[2].Keys[49]; first != wireKey(1) || last != wireKey(250) {
 		t.Errorf("the events name the records from %v to %v", first, last)
 	}
-	if run.add(writesOf("posts", false, 251)) {
+	if run.add(writesOf("posts", false, 251), false) {
 		t.Error("a write after the run waits for an event that nothing sends")
 	}
 }
@@ -106,10 +130,10 @@ func TestARunTellsOfEachRecordOnceAndOfADeletedOneAsDeleted(t *testing.T) {
 		writesOf("posts", true, 1), writesOf("posts", false, 1), writesOf("posts", true, 2), writesOf("posts", false, 2),
 		writesOf("posts", false, 3), writesOf("posts", false, 3), writesOf("tags", false, 1),
 	} {
-		run.add(changed)
+		run.add(changed, false)
 	}
 	want := []RecordsChanged{writesOf("posts", true, 1, 2), writesOf("posts", false, 3), writesOf("tags", false, 1)}
-	if got := eventsOf(run.end()); !reflect.DeepEqual(got, want) {
+	if got := eventsOf(changesOf(run)); !reflect.DeepEqual(got, want) {
 		t.Errorf("the run's events are %+v, not %+v", got, want)
 	}
 }
@@ -117,9 +141,9 @@ func TestARunTellsOfEachRecordOnceAndOfADeletedOneAsDeleted(t *testing.T) {
 func TestAnEventOfLongKeysStaysWithinWhatReverbTakes(t *testing.T) {
 	run := &gathering{}
 	for i := range 100 {
-		run.add(writesOf("newsletter-subscribers", false, fmt.Sprintf("0199f3a2-7c5e-7d10-8f00-%012d", i)))
+		run.add(writesOf("newsletter-subscribers", false, fmt.Sprintf("0199f3a2-7c5e-7d10-8f00-%012d", i)), false)
 	}
-	events := eventsOf(run.end())
+	events := eventsOf(changesOf(run))
 	records := 0
 	for _, event := range events {
 		records += len(event.Keys)

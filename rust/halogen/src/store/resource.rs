@@ -1086,6 +1086,10 @@ impl<R: StoreResource> ResourceNavigation<R::User> for R {
         R::hooks().navigation_badge.map(|badge| badge(user))
     }
 
+    fn has_navigation_badge(&self) -> bool {
+        R::hooks().navigation_badge.is_some()
+    }
+
     fn sub_navigation(&self) -> &[SubNavigationPage<R::User>] {
         &self.parts().sub_navigation
     }

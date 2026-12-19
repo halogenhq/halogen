@@ -325,3 +325,45 @@ func TestThePanelListsARelationManagersExportAndImport(t *testing.T) {
 		}
 	}
 }
+
+// Each staffer sets up a second factor and reads the clippings alone.
+var (
+	requiresSecondFactor = ability.New("SecurityPolicy", "requires_second_factor", func(context.Context, *staffer) error { return nil })
+	readsClippingsOnly   = ability.New("SecurityPolicy", "reads_clippings_only", func(context.Context, *staffer) error { return nil })
+)
+
+// A hook that denies what a role lacks never lifts a check that restricts the user.
+func TestAGrantHookLeavesARestrictionInPlace(t *testing.T) {
+	sms := halogentest.NewFakeMultiFactorAuthenticationProvider[staffer]("sms")
+	enrolled := &staffer{ID: 2}
+	sms.Enable(enrolled)
+	profile := halogen.NewPage[address]("Profile", staffersOnly).
+		Form(func(p *address) *form.Form { return form.New(form.NewTextInput(&p.Email)) }).
+		MountFunc(func(context.Context, *staffer) (*address, error) { return &address{}, nil }).
+		SubmitFunc(func(context.Context, *staffer, address) (*halogen.Notification, error) { return nil, nil })
+	clippings := halogen.NewStoreResource[clipping, staffer](clippings{rows: []clipping{{Name: "hanoi.png"}}}, func(c *clipping) *string { return &c.Name }).
+		Policy(clippingPolicy()).
+		WithoutCreatePage().WithoutEditPage().WithoutViewPage().RecordActions().
+		Table(func(c *clipping) *table.Table {
+			return table.New(table.NewTextColumn(&c.Name)).ReadOnlyFor(readsClippingsOnly)
+		})
+	panel := halogen.NewPanel("admin", staffersOnly).Renderer(halogentest.NewFixtureRenderer()).Profile(profile).
+		MultiFactorAuthentication(accounts.NewMultiFactorAuthentication().Provider(sms).RequiredFor(requiresSecondFactor)).
+		Resources(clippings).
+		AuthorizeFunc(func(_ context.Context, _ *staffer, ability halogen.PolicyAbility) (*bool, error) {
+			return new(ability.Name == "ClippingPolicy::view_any"), nil
+		})
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}})
+
+	client.Client.NewBrowser().WithoutRedirects().WithContext(func(ctx context.Context) context.Context { return auth.WithUser(ctx, &staffer{ID: 1}) }).
+		Get("/admin/clippings").AssertRedirect("/admin/multi-factor-authentication/set-up")
+	client.Client.NewBrowser().WithContext(func(ctx context.Context) context.Context {
+		return halogentest.WithMultiFactorChallengePassed(ctx, enrolled)
+	}).
+		Get("/admin/clippings").AssertOK().AssertProp("resource.table.readOnly", true)
+	for _, listed := range panel.Abilities(t.Context()) {
+		if strings.HasPrefix(listed.Name, "SecurityPolicy::") {
+			t.Errorf("the panel lists %s, which restricts the user", listed.Name)
+		}
+	}
+}

@@ -74,8 +74,8 @@ A custom action checks its own `Authorize`, and a [record page](record-pages.md)
 
 | Guards | Abilities |
 |---|---|
-| The panel, `AbilitySubjectPanel` | Its access, `ActivityLogPage`, the second factor's `RequiredFor` and its providers' actions' `Authorize`, the `VisibleFor` of its navigation items, user menu items, render hooks, widgets and assistant, the assistant's `ShareScreensFor`, and its own actions' `Authorize` |
-| A resource, `AbilitySubjectResource` | The policy's abilities that its pages call, its export, import and reorder, and the optional ones that the policy sets, such as `ShareViews` and `RevokeAIAccess`. Then its record pages' `VisibleFor` and `SubmitFor`, each action's own `Authorize`, the abilities that its fields, layouts, columns, entries, widgets, URL actions and relation managers take with a `For` setter, and its relation managers' export and import, by the names of their records' policy |
+| The panel, `AbilitySubjectPanel` | Its access, `ActivityLogPage`, its second factor providers' actions' `Authorize`, the `VisibleFor` of its navigation items, user menu items, render hooks, widgets and assistant, with the assistant's `ShareScreensFor`, and its own actions' `Authorize` |
+| A resource, `AbilitySubjectResource` | The policy's abilities that its pages call, its export, import and reorder, and the optional ones that the policy sets, such as `ShareViews` and `RevokeAIAccess`. Then its record pages' `VisibleFor` and `SubmitFor`, each action's own `Authorize`, the abilities that its fields, layouts, columns, entries, widgets, URL actions and relation managers take with a `For` setter, except a table's `ReadOnlyFor`, and its relation managers' export and import, by the names of their records' policy |
 | A page, `AbilitySubjectPage` | A [schema page](../pages/schema-pages.md)'s access, `SubmitFor` and `ModerateDiscussionFor`, a [custom page](../pages/custom-pages.md)'s `Authorize` and its handlers', a dashboard's `VisibleFor`, and its actions' and fields' abilities |
 
 A second factor's providers are those that `Panel.MultiFactorAuthenticationProvider` adds, such as a plugin's codes by text message, whose **Turn off** action is listed in the order that the panel takes its providers and each provider its actions.
@@ -126,6 +126,8 @@ An unverified user loses the controls that create, edit and delete products, and
 Your hooks and the plugins' run in the order that they were added, and the first answer decides. A guest skips the hooks, as Laravel for Go denies a guest before an ability runs. A denial of `ReportsPage::authorize` hides the page and blocks its handlers and header actions too. A request that only reads asks the hooks once about each ability of a user, so a navigation item's `VisibleFor(policies.CreateProduct)`, declared as `ProductPolicy::create`, and the resource's own `Create` get one answer.
 
 The hooks answer each ability that the report lists, and nothing else, so declare a check with `ability.New` when a role editor should decide it. They can't widen a tenant's or a resource's query scope: a record outside the scope stays a `404`. An ability that a store's policy leaves out never reaches them, so no answer opens it.
+
+A check that restricts the user, the second factor's [`RequiredFor`](../users-and-access/mfa.md) and a table's `ReadOnlyFor`, is its policy's alone, so no hook or role lifts it, even when `ability.New` declares its function.
 
 In a panel with tenants, the panel checks its access rule before it identifies the tenant, and a page outside a tenant, such as the one that registers a tenant, has none. `tenancy.ID` and `tenancy.Key` report false there, so a hook that keeps its answers by tenant returns `nil` and leaves those checks to their policies.
 

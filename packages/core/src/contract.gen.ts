@@ -1098,7 +1098,7 @@ export interface ToolCallRecord {
  */
 export type BroadcastChannel = string;
 /**
- * The names that the panel's broadcasts arrive under, each with its payload: `RecordsChanged` a `RecordsChanged`, `DiscussionChanged` a `DiscussionChanged`, `halogen.notification` a `Notification`, `halogen.queued-run` a `QueuedRunProgress`, `halogen.collaboration` a `CollaborationUpdated`, and the client events that browsers send each other, `client-focus` a `FieldFocus` and `client-awareness` a `CaretAwareness`. A presence channel's member info is a `PresenceMember`. A host's own event, which a list, a widget or the navigation's badges follow on a channel of the host's (`live_on_channel`), arrives under the host's name for it with a payload that the contract doesn't describe: it reaches the renderer through the page's live props alone, and a list counts each one as one change, since it names no record.
+ * The names that the panel's broadcasts arrive under, each with its payload: `RecordsChanged` a `RecordsChanged`, `DiscussionChanged` a `DiscussionChanged`, `halogen.notification` a `Notification`, `halogen.queued-run` a `QueuedRunProgress`, `halogen.navigation-badges` a `NavigationBadgesChanged`, `halogen.collaboration` a `CollaborationUpdated`, and the client events that browsers send each other, `client-focus` a `FieldFocus` and `client-awareness` a `CaretAwareness`. A presence channel's member info is a `PresenceMember`. A host's own event, which a list, a widget or the navigation's badges follow on a channel of the host's (`live_on_channel`), arrives under the host's name for it with a payload that the contract doesn't describe: it reaches the renderer through the page's live props alone, and a list counts each one as one change, since it names no record.
  *
  * This interface was referenced by `HalogenContractV1Broadcast`'s JSON-Schema
  * via the `definition` "BroadcastEvent".
@@ -1108,6 +1108,7 @@ export type BroadcastEvent =
     | 'DiscussionChanged'
     | 'halogen.notification'
     | 'halogen.queued-run'
+    | 'halogen.navigation-badges'
     | 'halogen.collaboration'
     | 'client-focus'
     | 'client-awareness';
@@ -1254,6 +1255,13 @@ export interface PresenceMember {
      */
     name: string;
 }
+/**
+ * The event `halogen.navigation-badges` on the panel's navigation channel: a write changed records of a resource that has a navigation badge, and each browser reloads its badges, which the server counts under its user's own checks. It names nothing, so that a user who can't see the resource learns no more than that a badge may have changed. A run on many records tells of them once.
+ *
+ * This interface was referenced by `HalogenContractV1Broadcast`'s JSON-Schema
+ * via the `definition` "NavigationBadgesChanged".
+ */
+export interface NavigationBadgesChanged {}
 /**
  * The event `halogen.queued-run` on the user's channel: a queued run of theirs moved on, and the pages reload its progress.
  *

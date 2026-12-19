@@ -266,6 +266,9 @@ pub trait ResourceNavigation<U>: Send + Sync + Sealed {
     /// nested resource's counts under the parent record that binds it, and shows on its list's item
     /// in that record's sub-navigation; while no record binds it, it shows nothing.
     fn navigation_badge<'a>(&'a self, user: &'a U) -> Option<BoxFuture<'a, Option<Badge>>>;
+    /// Whether the resource has a `navigation_badge`, whoever the user, whose writes the panel's navigation
+    /// channel tells of.
+    fn has_navigation_badge(&self) -> bool;
 
     /// The resource or the page whose item the resource's item nests under, as
     /// `navigation_parent_item = PostResource` sets it. None by default.

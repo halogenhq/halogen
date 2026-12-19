@@ -19,9 +19,9 @@ type AbilitySubject int
 // The subjects of a panel's abilities.
 const (
 	// AbilitySubjectPanel is the panel itself: its access, its second
-	// factor's requirement and its second factors' actions, its navigation,
-	// its user menu, its render hooks, the widgets that it adds to its home
-	// dashboard, its Activity page and its assistant.
+	// factors' actions, its navigation, its user menu, its render hooks, the
+	// widgets that it adds to its home dashboard, its Activity page and its
+	// assistant.
 	AbilitySubjectPanel AbilitySubject = iota
 	// AbilitySubjectResource is a resource: its policy, its record pages,
 	// its actions, the abilities of its form, table, infolist and widgets,
@@ -281,7 +281,6 @@ func (l *abilityList) table(table bind.Table) {
 	for _, column := range slices.Sorted(maps.Keys(table.VisibleFor)) {
 		l.ability(table.VisibleFor[column])
 	}
-	l.ability(table.ReadOnlyFor)
 }
 
 func (p *panel) abilityChecks() []abilityCheck {
@@ -305,7 +304,6 @@ func (p *panel) listAbilities() *abilityList {
 	}
 	list.add(p.access, p.activity.page)
 	if p.factors != nil {
-		list.add(p.factors.Requirement())
 		for _, provider := range p.factors.Providers() {
 			for _, action := range p.factorActions[provider.ID()] {
 				list.action(action)

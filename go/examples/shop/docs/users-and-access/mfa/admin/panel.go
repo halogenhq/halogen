@@ -10,7 +10,6 @@ import (
 	"go.laravel.com/auth"
 
 	"halogenhq.dev/halogen"
-	"halogenhq.dev/halogen/ability"
 	"halogenhq.dev/halogen/accounts"
 	"halogenhq.dev/halogen/react"
 
@@ -32,8 +31,10 @@ func Panel() *halogen.Panel[models.User] {
 			RequiredFor(requiresSecondFactor))
 }
 
-var requiresSecondFactor = ability.New("SecurityPolicy", "requires_multi_factor_authentication", func(_ context.Context, user *models.User) error {
-	return auth.Allow(user.Role == models.RoleAdmin)
-})
+func requiresSecondFactor() auth.Ability[models.User] {
+	return func(_ context.Context, user *models.User) error {
+		return auth.Allow(user.Role == models.RoleAdmin)
+	}
+}
 
 //#endregion users-and-access/mfa/1

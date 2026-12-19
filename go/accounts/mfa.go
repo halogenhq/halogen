@@ -68,10 +68,13 @@ func (m *MultiFactorAuthentication) Required() *MultiFactorAuthentication {
 
 // RequiredFor requires a second factor of the users whom ability allows, a
 // policy's function without a record, as
-// RequiredFor(policies.RequiresSecondFactor).
+// RequiredFor(policies.RequiresSecondFactor). The function alone decides it,
+// even when package ability declares its name: the panel's AuthorizeFunc
+// hooks don't answer it and Abilities doesn't list it, since a hook that
+// denies what a role lacks would lift the requirement.
 func (m *MultiFactorAuthentication) RequiredFor[U any, A ~func() auth.Ability[U]](ability A) *MultiFactorAuthentication {
 	m.users.Add[U]()
-	m.required = users.NamedOf(ability)
+	m.required = users.RestrictionOf(ability)
 
 	return m
 }

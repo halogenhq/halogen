@@ -50,6 +50,9 @@ func TestASaveTellsTheOtherBrowsersByTheIDsOfThePostAndItsEditor(t *testing.T) {
 		AssertRedirect(edit + "/edit")
 
 	halogentest.AssertRecordBroadcast(t, broadcasts, "posts", post.ID)
+	if told := broadcasts.Named("halogen.navigation-badges"); len(told) != 0 {
+		t.Errorf("the posts have no badge, and the navigation heard of them: %v", told)
+	}
 	sent := broadcasts.Named("RecordsChanged")
 	want := map[string]any{"panel": "/admin", "tenant": "forge", "resource": "posts", "keys": []any{float64(post.ID)}, "actor": float64(me.ID), "deleted": false}
 	// The broadcast carries the IDs of the post and its editor, never its title.
@@ -245,6 +248,15 @@ func TestAUsersChannelIsTheirOwn(t *testing.T) {
 
 	subscribe(author, "/admin/forge/broadcasting/auth", "private-halogen-user."+strconv.FormatInt(mine.ID, 10)).AssertOK()
 	subscribe(author, "/admin/forge/broadcasting/auth", "private-halogen-user."+strconv.FormatInt(theirs.ID, 10)).AssertForbidden()
+}
+
+func TestTheNavigationChannelIsTheTitlesStaffs(t *testing.T) {
+	client := tests.New(t, reverb)
+	author := tests.As(t, client, models.RoleAuthor)
+
+	subscribe(author, "/admin/forge/broadcasting/auth", "private-halogen-navigation.admin.forge").AssertOK()
+	subscribe(author, "/admin/forge/broadcasting/auth", "private-halogen-navigation.admin.anvil").AssertForbidden()
+	subscribe(author, "/admin/broadcasting/auth", "private-halogen-navigation.admin.forge").AssertForbidden()
 }
 
 func TestAGuestSubscribesToNothing(t *testing.T) {

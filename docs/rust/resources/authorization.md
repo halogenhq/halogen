@@ -59,8 +59,8 @@ Build a role report from `Panel::abilities`. It lists every named ability that t
 
 | Guards | Abilities |
 |---|---|
-| The panel | Its access rule, `activity_log_page`, the second factor's `required_for` and its providers' actions' `authorize`, the `visible_for` of its navigation items, user menu items, render hooks, widgets and assistant, with the assistant's `share_screens_for`, and its own actions' `authorize` |
-| A resource | The policy's methods that its pages call, its export, import and reorder, and the optional methods that the policy declares, such as `share_views` and `revoke_ai_access`. Then its record pages' `policy` and own `authorize_submit`, each action's own `authorize`, the abilities that its fields, layouts, columns, entries, widgets, URL actions and relation managers take with an `_for` setter, and its relation managers' export and import, by the names of their records' policy |
+| The panel | Its access rule, `activity_log_page`, its second factor providers' actions' `authorize`, the `visible_for` of its navigation items, user menu items, render hooks, widgets and assistant, with the assistant's `share_screens_for`, and its own actions' `authorize` |
+| A resource | The policy's methods that its pages call, its export, import and reorder, and the optional methods that the policy declares, such as `share_views` and `revoke_ai_access`. Then its record pages' `policy` and own `authorize_submit`, each action's own `authorize`, the abilities that its fields, layouts, columns, entries, widgets, URL actions and relation managers take with an `_for` setter, except a table's `read_only_for`, and its relation managers' export and import, by the names of their records' policy |
 | A page | A [schema page](../pages/schema-pages.md)'s policy method and its own `authorize_submit`, a [custom page](../pages/custom-pages.md)'s and a dashboard's `authorize`, a custom page's handlers' `authorize`, and its actions' and fields' abilities |
 
 An ability's name is `Owner::method`, declared once, with the ability:
@@ -105,6 +105,8 @@ An unverified user loses the controls that create, edit and delete products, and
 Your hooks and plugins' hooks run in the order they were registered. The first `Some(true)` allows, and the first `Some(false)` denies. Guests skip the hooks. A denial of `ReportsPage::authorize` hides the page and blocks its handlers and header actions too. A request that only reads asks the hooks once about each ability of a user, so a navigation item's `visible_for(ability!(ProductPolicy::create))` and the resource's own `create` get one answer.
 
 The hooks answer every ability that the report lists, and nothing else. Name a check with `ability!` or `OWNER` when a role editor should decide it. The hooks can't widen a tenant's or a resource's query scope, and a record outside the scope stays a `404`.
+
+A check that restricts the user, the second factor's [`required_for`](../users-and-access/mfa.md) and a table's `read_only_for`, is its policy's alone, so no hook or role lifts it, even when `ability!` names its function.
 
 In a panel with tenants, the panel checks its access rule before it identifies the tenant, and a page outside a tenant, such as the one that registers a tenant, has none. `halogen::tenancy::id()` answers `None` there, so a hook that keeps its answers by tenant returns `None` and leaves those checks to their policies.
 

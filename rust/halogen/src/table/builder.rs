@@ -144,14 +144,18 @@ impl<M: 'static> Table<M> {
     /// Makes the table read-only for the users whom `ability` allows, a policy method that takes no
     /// record, as in `PostPolicy::read_only`: it offers them no record or toolbar action, no column
     /// action and no selection, and the panel refuses their run of one of its actions with a `403`,
-    /// unless the record's View or edit page offers that action too. It is checked on each request.
+    /// unless the record's View or edit page offers that action too. It is checked on each request, by
+    /// the method alone, even when [`ability!`](crate::ability) names it: the panel's
+    /// [`authorize_with`](crate::Panel::authorize_with) hooks don't answer it and
+    /// [`abilities`](crate::AnyPanel::abilities) doesn't list it, since a hook that denies what a role
+    /// lacks would lift the restriction.
     pub fn read_only_for<U, F, K>(mut self, ability: F) -> Self
     where
         U: Send + Sync + 'static,
         F: crate::IntoAbility<U, (), K>,
         K: 'static,
     {
-        self.spec.read_only = ReadOnly::When(Arc::new(BoxAbility::new(ability)));
+        self.spec.read_only = ReadOnly::When(Arc::new(BoxAbility::restriction(ability)));
         self
     }
 
