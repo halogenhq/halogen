@@ -72,8 +72,6 @@ type Redirect struct {
 	UpdatedAt time.Time `json:"updated_at"`
 }
 
-const keptByEditors = "The editors keep the website's links."
-
 // Who reads and keeps the website's links, by the methods of the host's user
 // type U, as RedirectPolicy's abilities. A plugin declares them once, so that
 // each is one ability wherever its panel asks it.
@@ -95,18 +93,18 @@ func newPolicy[U User]() policy[U] {
 
 // The users who read the links list the redirects and check where a reader's
 // link leads.
-func readsLinks[U User](_ context.Context, user *U) error {
+func readsLinks[U User](ctx context.Context, user *U) error {
 	if !(*user).CanReadLinks() {
-		return auth.Deny(keptByEditors)
+		return auth.Deny(Text.Message(ctx, "redirects.kept_by_editors"))
 	}
 	return nil
 }
 
 // The users who keep the links add, change and remove a redirect, download
 // the ones that lead nowhere and open Search Console.
-func keepsLinks[U User](_ context.Context, user *U) error {
+func keepsLinks[U User](ctx context.Context, user *U) error {
 	if !(*user).CanKeepLinks() {
-		return auth.Deny(keptByEditors)
+		return auth.Deny(Text.Message(ctx, "redirects.kept_by_editors"))
 	}
 	return nil
 }

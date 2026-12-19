@@ -26,6 +26,10 @@ pub enum RedirectsText {
     Post,
     #[key("redirects.added_by_an_editor")]
     AddedByAnEditor,
+    #[key("redirects.kept_by_editors")]
+    KeptByEditors,
+    #[key("redirects.old_link_taken")]
+    OldLinkTaken,
     #[key("check.title")]
     CheckALink,
     #[key("check.link")]

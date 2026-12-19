@@ -1,9 +1,10 @@
+use halogen::i18n::Catalog;
 use laravel::auth::Access;
 use laravel::model::{Faker, IntoCreate, create, factory, model};
 use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
 
-use crate::RedirectsUser;
+use crate::{RedirectsText, RedirectsUser};
 
 /// The HTTP status that the website answers an old link with.
 #[derive(
@@ -60,7 +61,7 @@ impl RedirectPolicy {
         if user.can_read_links() {
             Access::allow()
         } else {
-            Access::deny("The editors keep the website's links.")
+            Access::deny(RedirectsText::KeptByEditors.message())
         }
     }
 
@@ -81,7 +82,7 @@ fn keeps_links<U: RedirectsUser>(user: &U) -> Access {
     if user.can_keep_links() {
         Access::allow()
     } else {
-        Access::deny("The editors keep the website's links.")
+        Access::deny(RedirectsText::KeptByEditors.message())
     }
 }
 

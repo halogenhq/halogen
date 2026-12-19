@@ -9,6 +9,8 @@
     "redirects.kept": "Lưu lúc",
     "redirects.post": "Bài viết",
     "redirects.added_by_an_editor": "Do biên tập viên thêm",
+    "redirects.kept_by_editors": "Biên tập viên quản lý các liên kết của trang web.",
+    "redirects.old_link_taken": "Địa chỉ \":path\" là một liên kết cũ dẫn đến :to. Hãy chọn tiêu đề khác.",
     "check.title": "Kiểm tra liên kết",
     "check.link": "Liên kết",
     "check.link_help": "Dán liên kết mà độc giả gửi, như https://theforge.example/posts/a-headline.",
