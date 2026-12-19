@@ -107,7 +107,9 @@ export function FileUploadField(props: Props) {
         if (!target) return;
         const key = nextKey++;
         const controller = new AbortController();
-        setPending((files) => [...files, { key, name: file.name, progress: 0, controller }]);
+        // A single file takes the place of one that the field refused too.
+        const kept = (files: Pending[]) => (multiple ? files : files.filter((other) => !other.error));
+        setPending((files) => [...kept(files), { key, name: file.name, progress: 0, controller }]);
         const end = trackUpload?.();
         try {
             const prepared = await prepareImage(file, component, crop);

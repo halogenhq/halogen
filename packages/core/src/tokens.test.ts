@@ -130,6 +130,22 @@ describe('density', () => {
     });
 });
 
+describe('text entries', () => {
+    it('read 16 px or more on a coarse pointer at any width, where iOS zooms into a smaller one as it takes the focus', async () => {
+        const entries = "input, textarea, select, [contenteditable]:not([contenteditable='false'])";
+        const coarseEntries = declarations(css, entries, '@media (pointer: coarse)');
+        expect(coarseEntries.get('--text-xs')).toBe('1rem');
+        expect(coarseEntries.get('--text-sm')).toBe('1rem');
+        expect(coarseEntries.get('font-size'), 'and one that inherits its size never drops below').toBe(
+            'max(1rem, 1em)',
+        );
+        // The registry's fields are `md:text-sm`, and a field of Halogen's own may be `text-sm` at any width.
+        const built = await stylesheet(['text-sm', 'md:text-sm']);
+        expect(declarations(built, '.text-sm').get('font-size')).toBe('var(--text-sm)');
+        expect(declarations(built, '.md\\:text-sm', '@media (width >= 48rem)').get('font-size')).toBe('var(--text-sm)');
+    });
+});
+
 describe('dark surfaces', () => {
     it('rise in lightness from the page to the inset, the card and the popover', () => {
         const luminances = ['background', 'inset', 'card', 'popover'].map((token) =>

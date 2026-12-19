@@ -181,6 +181,72 @@ async fn only_admins_see_and_set_a_writers_fee(app: Application) -> laravel::Res
 }
 
 #[laravel::test]
+async fn a_vietnamese_editor_reads_the_posts_in_vietnamese(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let minh = create!(User::factory().role(Role::Editor).has(User::publications, &forge) { locale: "vi" }).await?;
+
+    let list = app
+        .halogen()
+        .tenant(&forge)
+        .index::<PostResource>()
+        .acting_as_past_challenge(&minh)
+        .await
+        .assert_halogen();
+    let named = |prop: &str, name: &str| {
+        list.prop(prop)
+            .and_then(Value::as_array)
+            .and_then(|items| items.iter().find(|item| item["name"] == name))
+            .cloned()
+            .unwrap_or_else(|| panic!("the list has no {name} in {prop}"))
+    };
+    for (name, label) in [
+        ("title", "Tiêu đề"),
+        ("stage", "Giai đoạn"),
+        ("user__name", "Tác giả"),
+        ("category_id", "Chuyên mục"),
+        ("published_at", "Ngày xuất bản"),
+        ("comments_count", "Bình luận"),
+    ] {
+        assert_eq!(
+            named("resource.table.columns", name)["label"],
+            label,
+            "the {name} column"
+        );
+    }
+    assert_eq!(
+        named("resource.table.columns", "stage")["labels"],
+        json!([
+            { "value": "pitch", "label": "Đề xuất" },
+            { "value": "draft", "label": "Bản nháp" },
+            { "value": "in_review", "label": "Đang duyệt" },
+            { "value": "ready", "label": "Sẵn sàng" },
+        ])
+    );
+    assert_eq!(named("resource.table.filters", "mine")["label"], "Bài của tôi");
+    assert_eq!(named("resource.table.filters", "has_comments")["label"], "Có bình luận");
+
+    let form = app
+        .halogen()
+        .tenant(&forge)
+        .create::<PostResource>()
+        .acting_as_past_challenge(&minh)
+        .await
+        .assert_halogen()
+        .resource::<PostResource>();
+    assert_eq!(form.form_field(Post::title)["label"], "Tiêu đề");
+    assert_eq!(form.form_field(Post::excerpt)["label"], "Đoạn trích");
+    assert_eq!(
+        form.form_field(Post::excerpt)["helperText"],
+        "Đoạn giới thiệu dưới tiêu đề, bài viết cần có trước khi sẵn sàng."
+    );
+    assert_eq!(form.form_field(Post::content)["label"], "Nội dung");
+    assert_eq!(form.form_field(Post::reading_time)["label"], "Thời gian đọc");
+    assert_eq!(form.form_field(Post::reading_time)["suffix"], "phút");
+    assert_eq!(form.form_field(Post::visibility)["label"], "Chế độ hiển thị");
+    Ok(())
+}
+
+#[laravel::test]
 async fn a_writers_fee_reads_in_the_admins_language_and_posts_as_a_number(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
     let admin = create!(User::factory().has(User::publications, &forge).admin() { locale: "vi" }).await?;

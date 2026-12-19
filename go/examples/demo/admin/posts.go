@@ -143,11 +143,12 @@ func Posts(comments *Resource[models.Comment], tags *Resource[models.Tag]) *Reso
 				// Side by side once the form has 48 rem: the aside's 320 px
 				// leave the writing column a readable measure.
 				form.NewFlex().From(schema.ContainerSize3XL).Schema(
-					form.NewSection("Content").Schema(
-						form.NewSelect(&p.UserID).Relationship(&p.User, "name").Label("Author").HiddenOn(schema.OperationCreate).ReadOnly(),
-						form.NewTextInput(&p.Title).Required().MaxLength(255).Autofocus(),
+					form.NewSection(newsroom.Words.Label("posts.content")).Schema(
+						form.NewSelect(&p.UserID).Relationship(&p.User, "name").Label(newsroom.Words.Label("posts.author")).HiddenOn(schema.OperationCreate).ReadOnly(),
+						form.NewTextInput(&p.Title).Label(newsroom.Words.Label("posts.title")).Required().MaxLength(255).Autofocus(),
 						form.NewGrid().Schema(
 							form.NewToggleButtons(&p.Stage).
+								Label(newsroom.Words.Label("posts.stage")).
 								EnumOptions(workflow...).
 								Colors(stageColors()).
 								Icons(stageIcons()).
@@ -155,20 +156,20 @@ func Posts(comments *Resource[models.Comment], tags *Resource[models.Tag]) *Reso
 								Grouped(),
 							// An editor tags a post with a topic the magazine
 							// hasn't covered yet without leaving it.
-							form.NewBelongsToManySelect(&p.Tags, "name").CreateOptionForm(),
+							form.NewBelongsToManySelect(&p.Tags, "name").Label(newsroom.Words.Label("posts.tags")).CreateOptionForm(),
 						),
 						// An editor files a contributor's post: they see its
 						// category but list none to choose.
 						form.NewGrid().Schema(
-							form.NewSelect(&p.CategoryID).Relationship(&p.Category, "name").Label("Category").EditableFor(policies.ViewAnyCategories),
-							form.NewSelect(&p.SubcategoryID).Label("Subcategory").OptionsFunc(subcategories, &p.CategoryID).EditableFor(policies.ViewAnyCategories),
+							form.NewSelect(&p.CategoryID).Relationship(&p.Category, "name").Label(newsroom.Words.Label("posts.category")).EditableFor(policies.ViewAnyCategories),
+							form.NewSelect(&p.SubcategoryID).Label(newsroom.Words.Label("posts.subcategory")).OptionsFunc(subcategories, &p.CategoryID).EditableFor(policies.ViewAnyCategories),
 						),
 						// Writers see the reviewer an editor chose but can't
 						// change it. Only verified staff review, found by name
 						// or email, and the editor tells them apart by their
 						// portraits.
 						form.NewSelect(&p.ReviewerID).Relationship(&p.Reviewer, "name").
-							Label("Reviewer").
+							Label(newsroom.Words.Label("posts.reviewer")).
 							EditableFor(policies.AssignReviewer).
 							QueryFunc(func(_ context.Context, query *model.Builder[models.User], _ *models.User) *model.Builder[models.User] {
 								return query.WhereNotNull("email_verified_at")
@@ -185,11 +186,12 @@ func Posts(comments *Resource[models.Comment], tags *Resource[models.Tag]) *Reso
 							}).
 							VisibleWhen(form.Field(&p.Stage).IsIn(models.StageInReview, models.StageReady)),
 						form.NewTextarea(&p.Excerpt).
+							Label(newsroom.Words.Label("posts.excerpt")).
 							Rows(3).
 							Autosize().
 							MaxLength(500).
 							RequiredIf(&p.Stage, models.StageReady).
-							HelperText("The teaser under the headline, which a post needs before it's ready.").
+							HelperText(newsroom.Words.Label("posts.excerpt_help")).
 							BelowContent(form.NewCharacterCountSlot()).
 							ColumnSpanFull(),
 						contentEditor(p),
@@ -197,6 +199,7 @@ func Posts(comments *Resource[models.Comment], tags *Resource[models.Tag]) *Reso
 						// previews use signed URLs that expire. The website's cover
 						// slot is 16:9 and 640 pixels wide.
 						form.NewFileUpload(&p.Cover).
+							Label(newsroom.Words.Label("posts.cover")).
 							Image().
 							Disk("local").
 							Directory("covers").
@@ -206,132 +209,82 @@ func Posts(comments *Resource[models.Comment], tags *Resource[models.Tag]) *Reso
 							ImageDimensions(form.ImageDimensions{MinWidth: 640}).
 							ColumnSpanFull(),
 						form.NewCheckbox(&p.CoverLicensed).
-							Label("Licensed cover").
-							HelperText("The magazine holds the rights to this cover.").
+							Label(newsroom.Words.Label("posts.cover_licensed")).
+							HelperText(newsroom.Words.Label("posts.cover_licensed_help")).
 							Accepted().
 							VisibleWhen(form.Field(&p.Cover).Filled()),
-						form.NewTextInput(&p.ReadingTime).MinValue(1).MaxValue(600).Suffix("min"),
+						form.NewTextInput(&p.ReadingTime).Label(newsroom.Words.Label("posts.reading_time")).MinValue(1).MaxValue(600).Suffix(newsroom.Words.Label("posts.minutes")),
 						// Đồng, read and grouped as the staff member's
 						// language writes them.
 						form.NewTextInput(&p.Fee).
+							Label(newsroom.Words.Label("posts.fee")).
 							Money("VND").
 							MinValue(0).
-							HelperText("What the magazine pays a freelance writer.").
+							HelperText(newsroom.Words.Label("posts.fee_help")).
 							VisibleFor(policies.ViewFee),
-						entries.NewTextEntry(&p.CreatedAt).Label("Created").DateTime().HiddenOn(schema.OperationCreate),
-						entries.NewComputedTextEntry("word_count", words).Label("Words").HiddenOn(schema.OperationCreate),
+						entries.NewTextEntry(&p.CreatedAt).Label(newsroom.Words.Label("posts.created")).DateTime().HiddenOn(schema.OperationCreate),
+						entries.NewComputedTextEntry("word_count", words).Label(newsroom.Words.Label("posts.words")).HiddenOn(schema.OperationCreate),
 					),
 					form.NewGroup().WithoutGrow().Schema(
-						form.NewSection("Publishing").
-							Description("When and to whom readers see the post.").
+						form.NewSection(newsroom.Words.Label("posts.publishing")).
+							Description(newsroom.Words.Label("posts.publishing_description")).
 							Icon(schema.IconSend).
 							Compact().
 							Collapsible().
 							HeaderActions(action.NewFormAction(PublishNow{})).
 							Schema(
 								form.NewToggle(&p.Published).
+									Label(newsroom.Words.Label("posts.is_published")).
 									OnIcon(schema.IconEye).
 									OffIcon(schema.IconEyeOff).
 									OnColor(schema.ColorSuccess).
 									EditableFor(policies.PublishPosts),
 								form.NewDateTimePicker(&p.PublishedAt).
+									Label(newsroom.Words.Label("posts.published_at")).
 									MinDate(date.Date{Year: 2019, Month: time.April, Day: 1}).
 									VisibleWhen(form.Field(&p.Published).IsTrue()).
 									EditableFor(policies.PublishPosts),
-								form.NewDatePicker(&p.ExpiresOn).HelperText("The last day the post is shown."),
+								form.NewDatePicker(&p.ExpiresOn).Label(newsroom.Words.Label("posts.expires_on")).HelperText(newsroom.Words.Label("posts.expires_on_help")),
 								form.NewRadio(&p.Visibility).
+									Label(newsroom.Words.Label("posts.visibility")).
 									EnumOptions(models.VisibilityPublic, models.VisibilityMembers, models.VisibilityPrivate).
 									Descriptions(visibilityDescriptions()).
 									Default(models.VisibilityPublic).
 									Inline(),
-								form.NewRadio(&p.CommentsEnabled).Boolean().Default(true).Label("Comments"),
+								form.NewRadio(&p.CommentsEnabled).Boolean().Default(true).Label(newsroom.Words.Label("posts.comments")),
 								form.NewCheckbox(&p.Featured).
-									HelperText("Pin the post to the top of the home page.").
+									Label(newsroom.Words.Label("posts.is_featured")).
+									HelperText(newsroom.Words.Label("posts.featured_help")).
 									VisibleFor(policies.FeaturePosts),
 							),
-						form.NewSection("Search engines").
+						form.NewSection(newsroom.Words.Label("posts.search_engines")).
 							Icon(schema.IconSearch).
 							Compact().
 							Collapsed().
 							Schema(
 								form.NewTextInput(&p.SEOTitle).
-									Label("SEO title").
+									Label(newsroom.Words.Label("posts.seo_title")).
 									DeriveFrom(&p.Title, schema.DeriveTransformCopy).
 									MaxLength(255).
-									HelperText("Follows the title until edited."),
+									HelperText(newsroom.Words.Label("posts.seo_title_help")),
 								form.NewTextInput(&p.CanonicalURL).
-									Label("Canonical URL").
+									Label(newsroom.Words.Label("posts.canonical_url")).
 									URL().
 									Disabled().
 									Hint(form.Markdown("Set on **import**")).
 									HintColor(schema.ColorInfo).
 									HintIcon(schema.IconLock).
-									HintIconTooltip("An imported post points search engines at the address where it first ran."),
+									HintIconTooltip(newsroom.Words.Label("posts.canonical_url_tooltip")),
 							),
 					),
 				),
 			).TableOfContents()
 		}).
 		Infolist(postInfolist).
+		// The editors' queues sit in tabs above the list, and an empty list
+		// offers to pull the syndication partners' feed.
 		Table(func(p *models.Post) *table.Table {
-			return table.New(
-				table.NewTextColumn(&p.ID).Label("ID").Sortable().ToggleableHiddenByDefault(),
-				table.NewTextColumn(&p.Title).Description(&p.Excerpt).Weight(schema.FontWeightSemibold).IconFunc(pinned).Sortable().Searchable().CardTitle(),
-				table.NewTextColumn(&p.Slug).FontFamily(schema.FontFamilyMono).Size(schema.TextSizeXS).ToggleableHiddenByDefault(),
-				table.NewTextColumn(&p.Stage).Badge().Labels(stageLabels()...).Colors(stageValueColors()...).Toggleable().CardBadge(),
-				table.NewRelationshipTextColumn(&p.User, "name").Label("Author").URLToRelated().Sortable().Searchable().CardMeta(),
-				table.NewSelectColumn(&p.CategoryID).Relationship(&p.Category, "name").Label("Category").Placeholder("Uncategorized").SearchableOptions().VisibleFor(policies.ViewAnyCategories),
-			).ColumnGroup(table.NewColumnGroup("Publishing",
-				table.NewIconColumn(&p.Published).Boolean().Alignment(schema.AlignmentCenter),
-				table.NewTextColumn(&p.PublishedAt).DateTime().SinceTooltip().Sortable().CardMeta(),
-				table.NewTextColumn(&p.ExpiresOn).Date().ToggleableHiddenByDefault(),
-				table.NewToggleColumn(&p.Featured).OnIcon(schema.IconPin).OffIcon(schema.IconPinOff).VisibleFor(policies.FeaturePosts).ToggleableHiddenByDefault(),
-			)).Columns(
-				table.NewTextInputColumn(&p.ReadingTime).Suffix("min").VisibleFrom(schema.ContainerSize3XL).ToggleableHiddenByDefault(),
-				table.NewTextColumn(&p.SubmittedAt).Label("Submitted").Since().Sortable().ToggleableHiddenByDefault(),
-				table.NewTextColumn(&p.Fee).Money("VND").Default(0).Summarize(table.NewSum().Label("Fees")).VisibleFor(policies.ViewFee).ToggleableHiddenByDefault(),
-				table.NewCountTextColumn(&p.Comments).Label("Comments").Numeric(0),
-				// A post that draws abuse closes its comments from the list.
-				table.NewCheckboxColumn(&p.CommentsEnabled).Label("Comments open").ToggleableHiddenByDefault(),
-				// Covers are landscape, as the website crops them.
-				table.NewImageColumn(&p.Cover).Alt("Cover").Disk("local").ImageWidth(48).ImageHeight(32).ToggleableHiddenByDefault(),
-				table.NewTextColumn(&p.CreatedAt).DateTime().Label("Created").Sortable().ToggleableHiddenByDefault(),
-			).Filters(
-				table.NewTernaryFilter(&p.Published),
-				table.NewTernaryFilter(&p.Cover).Label("Cover").Placeholder("With or without a cover").
-					TrueLabel("With a cover").FalseLabel("Without a cover"),
-				table.NewSelectFilter(&p.Stage).EnumOptions(workflow...).Multiple().Placeholder("Any stage"),
-				// Only writers sign posts, and the desk tells the freelancers
-				// from the staff writers.
-				table.NewRelationshipSelectFilter(&p.User, "name").Label("Author").
-					QueryFunc(func(_ context.Context, query *model.Builder[models.User], _ *models.User) *model.Builder[models.User] {
-						return query.WhereIn("role", []models.Role{models.RoleAuthor, models.RoleContributor})
-					}).
-					OptionLabelFunc(func(_ context.Context, writer *models.User) string {
-						if writer.Role == models.RoleContributor {
-							return writer.Name + " (freelance)"
-						}
-						return writer.Name
-					}),
-				table.NewRelationshipSelectFilter(&p.Category, "name").Label("Category").
-					Preload().EmptyOption().EmptyOptionLabel("Uncategorized"),
-				table.NewQueryFilter("mine").Label("My posts").Toggle().QueryFunc(mine),
-				// The desk finds the posts that have waited in review since
-				// before a day.
-				table.NewDateFilter(&p.SubmittedAt).Label("Submitted for review"),
-				table.NewQueryTernaryFilter("has_comments").Label("Has comments").QueryFunc(hasComments),
-				// Two narrow number fields fit side by side at every width, a
-				// filter's column included.
-				table.NewFormQueryFilter("reading_time", func(i *ReadingTime) *form.Form {
-					return form.New(
-						form.NewTextInput(&i.Min).Label("From").Integer().MinValue(1).Suffix("min").ColumnSpan(1),
-						form.NewTextInput(&i.Max).Label("To").Integer().MinValue(1).Suffix("min").ColumnSpan(1),
-					).ResponsiveColumns(schema.NewResponsive(2))
-				}).
-					Label("Reading time").
-					QueryFunc(readingTime).
-					IndicatorsFunc(readingTimeChips),
-			).Tabs(
+			return postsTable(p).Tabs(
 				table.NewTab("all").Label(newsroom.Words.Label("posts.tab_all")).Icon(schema.IconList),
 				// The editors' queue: posts in review that no editor took on
 				// yet.
@@ -341,49 +294,7 @@ func Posts(comments *Resource[models.Comment], tags *Resource[models.Tag]) *Reso
 					BadgeCount().
 					BadgeColor(schema.ColorWarning),
 				table.NewTab("scheduled").Label(newsroom.Words.Label("posts.tab_scheduled")).Icon(schema.IconClock).QueryFunc(scheduled).BadgeCount(),
-			).
-				// The editors' weekly plan: every stage's posts together, in
-				// the workflow's order, or every section's, when the desk plans
-				// the website's front pages.
-				Groups(
-					table.NewGroup(&p.Stage).Labels(stageLabels()...).Collapsible(),
-					table.NewRelationshipGroup(&p.Category, "name").Label("Section").Collapsible(),
-				).
-				DefaultSortBy(
-					table.NewSort(&p.Stage, table.SortDirectionAsc),
-					table.NewSort(&p.PublishedAt, table.SortDirectionDesc),
-				).
-				// An editor finds a post by a phrase of its text, its writer,
-				// its URL or its ID, the most relevant first, or by the subject
-				// of a newsletter issue that led with it.
-				SearchPlaceholder(newsroom.Words.Label("posts.search")).
-				Searchable(&p.ID, &p.Slug, &p.Excerpt, &p.Content, table.NewRelatedSearch(&p.Issues, "subject")).
-				SearchMode(schema.SearchModeFullText).
-				SearchLanguage("english_unaccent").
-				SearchVector().
-				// Editors combine several of the filters at once, in a modal
-				// wide enough for them: the six choices three to a row, and the
-				// review's date, "Has comments" and the reading time's two
-				// fields on a row below. A phone stacks them.
-				FiltersLayout(schema.FiltersLayoutModal).
-				FiltersFormWidth(schema.Width4XL).
-				FiltersFormSchema(
-					table.NewResponsiveFiltersGrid(schema.Responsive[int]{Default: new(1), At: map[schema.ContainerSize]int{
-						schema.ContainerSizeSM: 2, schema.ContainerSize3XL: 3, schema.ContainerSize6XL: 6,
-					}}).Filters("published", "cover", "stage", "user", "category", "mine"),
-					table.NewResponsiveFiltersGrid(schema.Responsive[int]{Default: new(1), At: map[schema.ContainerSize]int{
-						schema.ContainerSize3XL: 3,
-					}}).Filters("submitted_at", "has_comments", "reading_time"),
-				).
-				Selectable().
-				ColumnManagerLayout(schema.ColumnManagerLayoutModal).
-				ColumnManagerColumns(2).
-				// Board members read the list, and nothing on it writes for
-				// them.
-				ReadOnlyFor(policies.ReadPostsOnly).
-				// An empty list offers to pull the syndication partners'
-				// feed.
-				EmptyStateAction[SyncPartnerFeed]()
+			).EmptyStateAction[SyncPartnerFeed]()
 		}).
 		// An editor publishes a post from its row, features it on the home
 		// page or hands it over from the menu's Editorial section, and opens
@@ -396,7 +307,7 @@ func Posts(comments *Resource[models.Comment], tags *Resource[models.Tag]) *Reso
 					action.NewRecordAction(Feature{}),
 					action.NewRecordAction(ChangeAuthor{posts: posts}),
 					action.NewRecordAction(CopyCategoryToSelected{}),
-				).Label("Editorial"),
+				).Label(newsroom.Words.Label("posts.editorial")),
 				openOriginal(),
 				action.NewEditAction(),
 				action.NewDeleteAction(),
@@ -407,8 +318,8 @@ func Posts(comments *Resource[models.Comment], tags *Resource[models.Tag]) *Reso
 		// dialog, with each syndicated post's original URL and its tags.
 		Export(func(p *models.Post) *export.Exporter {
 			return export.New(
-				export.NewColumn(&p.CanonicalURL).Label("Original URL"),
-				export.NewRelationshipColumn(&p.Tags, "name").Label("Tags").Separator("; "),
+				export.NewColumn(&p.CanonicalURL).Label(newsroom.Words.Label("posts.original_url")),
+				export.NewRelationshipColumn(&p.Tags, "name").Label(newsroom.Words.Label("posts.tags")).Separator("; "),
 			)
 		}).
 		// The partners' syndicated articles, from the spreadsheet their feeds
@@ -451,6 +362,108 @@ func Posts(comments *Resource[models.Comment], tags *Resource[models.Tag]) *Reso
 			action.NewEditAction(),
 		).
 		RecordSubNavigation(postPages()).PageHeadingFunc(postHeading("posts.subheading"))
+}
+
+// The posts' list, which the archive shows without the tabs and the feed of
+// the whole shelf.
+func postsTable(p *models.Post) *table.Table {
+	return table.New(
+		table.NewTextColumn(&p.ID).Label("ID").Sortable().ToggleableHiddenByDefault(),
+		table.NewTextColumn(&p.Title).Label(newsroom.Words.Label("posts.title")).Description(&p.Excerpt).Weight(schema.FontWeightSemibold).IconFunc(pinned).Sortable().Searchable().CardTitle(),
+		table.NewTextColumn(&p.Slug).Label(newsroom.Words.Label("posts.slug")).FontFamily(schema.FontFamilyMono).Size(schema.TextSizeXS).ToggleableHiddenByDefault(),
+		table.NewTextColumn(&p.Stage).Label(newsroom.Words.Label("posts.stage")).Badge().Labels(stageLabels()...).Colors(stageValueColors()...).Toggleable().CardBadge(),
+		table.NewRelationshipTextColumn(&p.User, "name").Label(newsroom.Words.Label("posts.author")).URLToRelated().Sortable().Searchable().CardMeta(),
+		table.NewSelectColumn(&p.CategoryID).Relationship(&p.Category, "name").Label(newsroom.Words.Label("posts.category")).Placeholder(newsroom.Words.Label("search.uncategorized")).SearchableOptions().VisibleFor(policies.ViewAnyCategories),
+	).ColumnGroup(table.NewColumnGroup(newsroom.Words.Label("posts.publishing"),
+		table.NewIconColumn(&p.Published).Label(newsroom.Words.Label("posts.is_published")).Boolean().Alignment(schema.AlignmentCenter),
+		table.NewTextColumn(&p.PublishedAt).Label(newsroom.Words.Label("posts.published_at")).DateTime().SinceTooltip().Sortable().CardMeta(),
+		table.NewTextColumn(&p.ExpiresOn).Label(newsroom.Words.Label("posts.expires_on")).Date().ToggleableHiddenByDefault(),
+		table.NewToggleColumn(&p.Featured).Label(newsroom.Words.Label("posts.is_featured")).OnIcon(schema.IconPin).OffIcon(schema.IconPinOff).VisibleFor(policies.FeaturePosts).ToggleableHiddenByDefault(),
+	)).Columns(
+		table.NewTextInputColumn(&p.ReadingTime).Label(newsroom.Words.Label("posts.reading_time")).Suffix(newsroom.Words.Label("posts.minutes")).VisibleFrom(schema.ContainerSize3XL).ToggleableHiddenByDefault(),
+		table.NewTextColumn(&p.SubmittedAt).Label(newsroom.Words.Label("posts.submitted")).Since().Sortable().ToggleableHiddenByDefault(),
+		table.NewTextColumn(&p.Fee).Label(newsroom.Words.Label("posts.fee")).Money("VND").Default(0).Summarize(table.NewSum().Label(newsroom.Words.Label("widgets.fees"))).VisibleFor(policies.ViewFee).ToggleableHiddenByDefault(),
+		table.NewCountTextColumn(&p.Comments).Label(newsroom.Words.Label("posts.comments")).Numeric(0),
+		// A post that draws abuse closes its comments from the list.
+		table.NewCheckboxColumn(&p.CommentsEnabled).Label(newsroom.Words.Label("posts.comments_open")).ToggleableHiddenByDefault(),
+		// Covers are landscape, as the website crops them.
+		table.NewImageColumn(&p.Cover).Label(newsroom.Words.Label("posts.cover")).Alt(newsroom.Words.Label("posts.cover")).Disk("local").ImageWidth(48).ImageHeight(32).ToggleableHiddenByDefault(),
+		table.NewTextColumn(&p.CreatedAt).DateTime().Label(newsroom.Words.Label("posts.created")).Sortable().ToggleableHiddenByDefault(),
+	).Filters(
+		table.NewTernaryFilter(&p.Published).Label(newsroom.Words.Label("posts.is_published")),
+		table.NewTernaryFilter(&p.Cover).Label(newsroom.Words.Label("posts.cover")).Placeholder(newsroom.Words.Label("posts.with_or_without_cover")).
+			TrueLabel(newsroom.Words.Label("posts.with_cover")).FalseLabel(newsroom.Words.Label("posts.without_cover")),
+		table.NewSelectFilter(&p.Stage).Label(newsroom.Words.Label("posts.stage")).EnumOptions(workflow...).Multiple().Placeholder(newsroom.Words.Label("posts.any_stage")),
+		// Only writers sign posts, and the desk tells the freelancers
+		// from the staff writers.
+		table.NewRelationshipSelectFilter(&p.User, "name").Label(newsroom.Words.Label("posts.author")).
+			QueryFunc(func(_ context.Context, query *model.Builder[models.User], _ *models.User) *model.Builder[models.User] {
+				return query.WhereIn("role", []models.Role{models.RoleAuthor, models.RoleContributor})
+			}).
+			OptionLabelFunc(func(ctx context.Context, writer *models.User) string {
+				if writer.Role == models.RoleContributor {
+					return newsroom.Words.MessageWith(ctx, "posts.freelance", map[string]string{"name": writer.Name})
+				}
+				return writer.Name
+			}),
+		table.NewRelationshipSelectFilter(&p.Category, "name").Label(newsroom.Words.Label("posts.category")).
+			Preload().EmptyOption().EmptyOptionLabel(newsroom.Words.Label("search.uncategorized")),
+		table.NewQueryFilter("mine").Label(newsroom.Words.Label("posts.mine")).Toggle().QueryFunc(mine),
+		// The desk finds the posts that have waited in review since
+		// before a day.
+		table.NewDateFilter(&p.SubmittedAt).Label(newsroom.Words.Label("posts.submitted_for_review")),
+		table.NewQueryTernaryFilter("has_comments").Label(newsroom.Words.Label("posts.has_comments")).QueryFunc(hasComments),
+		// Two narrow number fields fit side by side at every width, a
+		// filter's column included.
+		table.NewFormQueryFilter("reading_time", func(i *ReadingTime) *form.Form {
+			return form.New(
+				form.NewTextInput(&i.Min).Label(newsroom.Words.Label("dashboard.from")).Integer().MinValue(1).Suffix(newsroom.Words.Label("posts.minutes")).ColumnSpan(1),
+				form.NewTextInput(&i.Max).Label(newsroom.Words.Label("dashboard.to")).Integer().MinValue(1).Suffix(newsroom.Words.Label("posts.minutes")).ColumnSpan(1),
+			).ResponsiveColumns(schema.NewResponsive(2))
+		}).
+			Label(newsroom.Words.Label("posts.reading_time")).
+			QueryFunc(readingTime).
+			IndicatorsFunc(readingTimeChips),
+	).
+		// The editors' weekly plan: every stage's posts together, in
+		// the workflow's order, or every section's, when the desk plans
+		// the website's front pages.
+		Groups(
+			table.NewGroup(&p.Stage).Label(newsroom.Words.Label("posts.stage")).Labels(stageLabels()...).Collapsible(),
+			table.NewRelationshipGroup(&p.Category, "name").Label(newsroom.Words.Label("posts.section")).Collapsible(),
+		).
+		DefaultSortBy(
+			table.NewSort(&p.Stage, table.SortDirectionAsc),
+			table.NewSort(&p.PublishedAt, table.SortDirectionDesc),
+		).
+		// An editor finds a post by a phrase of its text, its writer,
+		// its URL or its ID, the most relevant first, or by the subject
+		// of a newsletter issue that led with it.
+		SearchPlaceholder(newsroom.Words.Label("posts.search")).
+		Searchable(&p.ID, &p.Slug, &p.Excerpt, &p.Content, table.NewRelatedSearch(&p.Issues, "subject")).
+		SearchMode(schema.SearchModeFullText).
+		SearchLanguage("english_unaccent").
+		SearchVector().
+		// Editors combine several of the filters at once, in a modal
+		// wide enough for them: the six choices three to a row, and the
+		// review's date, "Has comments" and the reading time's two
+		// fields on a row below. A phone stacks them.
+		FiltersLayout(schema.FiltersLayoutModal).
+		FiltersFormWidth(schema.Width4XL).
+		FiltersFormSchema(
+			table.NewResponsiveFiltersGrid(schema.Responsive[int]{Default: new(1), At: map[schema.ContainerSize]int{
+				schema.ContainerSizeSM: 2, schema.ContainerSize3XL: 3, schema.ContainerSize6XL: 6,
+			}}).Filters("published", "cover", "stage", "user", "category", "mine"),
+			table.NewResponsiveFiltersGrid(schema.Responsive[int]{Default: new(1), At: map[schema.ContainerSize]int{
+				schema.ContainerSize3XL: 3,
+			}}).Filters("submitted_at", "has_comments", "reading_time"),
+		).
+		Selectable().
+		ColumnManagerLayout(schema.ColumnManagerLayoutModal).
+		ColumnManagerColumns(2).
+		// Board members read the list, and nothing on it writes for
+		// them.
+		ReadOnlyFor(policies.ReadPostsOnly)
 }
 
 // As 31/12/2026.
@@ -521,13 +534,15 @@ func readingTime(_ context.Context, query *model.Builder[models.Post], _ *models
 	return query
 }
 
-func readingTimeChips(_ context.Context, input *ReadingTime) []*table.Indicator {
+func readingTimeChips(ctx context.Context, input *ReadingTime) []*table.Indicator {
 	var chips []*table.Indicator
 	if input.Min != nil {
-		chips = append(chips, table.NewIndicator(fmt.Sprintf("Reads in %d min or more", *input.Min)).Removing(&input.Min))
+		reads := newsroom.Words.MessageWith(ctx, "posts.reads_at_least", map[string]string{"minutes": strconv.Itoa(int(*input.Min))})
+		chips = append(chips, table.NewIndicator(reads).Removing(&input.Min))
 	}
 	if input.Max != nil {
-		chips = append(chips, table.NewIndicator(fmt.Sprintf("Reads in %d min or less", *input.Max)).Removing(&input.Max))
+		reads := newsroom.Words.MessageWith(ctx, "posts.reads_at_most", map[string]string{"minutes": strconv.Itoa(int(*input.Max))})
+		chips = append(chips, table.NewIndicator(reads).Removing(&input.Max))
 	}
 
 	return chips
@@ -759,18 +774,19 @@ func (PublishNow) Handle(ctx context.Context, state *form.State, p *models.Post,
 // refuses it as taken.
 func PostTags() *halogen.RelationManager[models.Post, models.Tag, models.User] {
 	return panels.NewRelationManager(func(p *models.Post) *[]models.Tag { return &p.Tags }).
+		Title(newsroom.Words.Label("posts.tags")).
 		Icon(schema.IconTags).
 		RecordTitleAttribute(func(t *models.Tag) *string { return &t.Name }).
 		Form(func(t *models.Tag) *form.Form {
 			return form.New(
-				form.NewTextInput(&t.Name).Required().MaxLength(255),
-				form.NewTextInput(&t.Handle).Required().MaxLength(255).Rules(rule.AlphaNum),
+				form.NewTextInput(&t.Name).Label(newsroom.Words.Label("tags.name")).Required().MaxLength(255),
+				form.NewTextInput(&t.Handle).Label(newsroom.Words.Label("tags.handle")).Required().MaxLength(255).Rules(rule.AlphaNum),
 			)
 		}).
 		Table(func(t *models.Tag) *table.Table {
 			return table.New(
-				table.NewTextColumn(&t.Name).Sortable().Searchable(),
-				table.NewTextColumn(&t.Handle).Prefix("#"),
+				table.NewTextColumn(&t.Name).Label(newsroom.Words.Label("tags.name")).Sortable().Searchable(),
+				table.NewTextColumn(&t.Handle).Label(newsroom.Words.Label("tags.handle")).Prefix("#"),
 			)
 		}).
 		HeaderActions(
@@ -785,7 +801,7 @@ func PostTags() *halogen.RelationManager[models.Post, models.Tag, models.User] {
 // allTags opens the tags' list, where an editor deletes a tag and reads how
 // many posts carry it.
 func allTags(tags *Resource[models.Tag]) *action.ResourceURLAction {
-	return action.NewResourceURLAction("Tags").
+	return action.NewResourceURLAction("Tags").Label(newsroom.Words.Label("posts.tags")).
 		URLFunc(func(ctx context.Context, _ *models.User) (string, error) {
 			return widgets.NewListURL(tags).URL(ctx)
 		}).
@@ -814,6 +830,7 @@ func reuseTag(ctx context.Context, tag *models.Tag) (*models.Tag, error) {
 // The posts import gives a syndicated post its canonical URL.
 func openOriginal() *action.URLAction[models.Post] {
 	return action.NewURLAction[models.Post]("Open original").
+		Label(newsroom.Words.Label("posts.open_original")).
 		Icon(schema.IconExternalLink).
 		URLFunc(func(_ context.Context, post *models.Post) (string, error) {
 			if post.CanonicalURL == nil {
@@ -828,6 +845,7 @@ func openOriginal() *action.URLAction[models.Post] {
 // interviewed to check their quotes.
 func previewPost() *action.URLAction[models.Post] {
 	return action.NewURLAction[models.Post]("Preview").
+		Label(newsroom.Words.Label("posts.preview")).
 		URLFunc(func(ctx context.Context, post *models.Post) (string, error) {
 			return urls.TemporarySignedRoute(ctx, "posts.preview", 24*time.Hour, post.ID)
 		}).
@@ -837,6 +855,7 @@ func previewPost() *action.URLAction[models.Post] {
 // As when a reader sends their comment by email and a moderator files it.
 func addComment(comments *Resource[models.Comment]) *action.URLAction[models.Post] {
 	return action.NewURLAction[models.Post]("Add comment").
+		Label(newsroom.Words.Label("posts.add_comment")).
 		URLFunc(func(ctx context.Context, post *models.Post) (string, error) {
 			return comments.CreateURL(ctx, func(data *form.FormData[models.Comment]) {
 				data.Set(&data.Record().PostID, post.ID)
@@ -911,8 +930,8 @@ func stageIcons() map[string]schema.Icon {
 	return icons
 }
 
-func visibilityDescriptions() map[string]string {
-	descriptions := map[string]string{}
+func visibilityDescriptions() map[string]i18n.Label {
+	descriptions := map[string]i18n.Label{}
 	for _, visibility := range []models.Visibility{models.VisibilityPublic, models.VisibilityMembers, models.VisibilityPrivate} {
 		descriptions[string(visibility)] = visibility.Description()
 	}

@@ -34,7 +34,7 @@ export function ActivitySection({ url }: { url?: string | null }) {
                 url && (
                     <Link
                         href={url}
-                        className="inline-flex items-center gap-1 text-sm text-primary-text link-underline"
+                        className="relative hit-area inline-flex items-center gap-1 text-sm text-primary-text link-underline"
                     >
                         {t('activity.view_all')}
                         <ArrowRightIcon aria-hidden="true" className="size-4 rtl:rotate-180" />

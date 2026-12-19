@@ -42,17 +42,19 @@ func Categories() *Resource[models.Category] {
 		Form(func(c *models.Category) *form.Form {
 			return form.New(
 				form.NewTextInput(&c.Name).
+					Label(newsroom.Words.Label("categories.name")).
 					Required().
 					MaxLength(255).
 					UniqueWhere(func(query *model.Builder[models.Category]) *model.Builder[models.Category] {
 						return query.WhereNull("parent_id")
 					}).
-					ValidationMessage(form.RuleKindUnique, "A top-level category already has this :attribute."),
+					ValidationMessage(form.RuleKindUnique, newsroom.Words.Label("categories.name_taken")),
 				form.NewTextInput(&c.Slug).
+					Label(newsroom.Words.Label("categories.slug")).
 					DeriveFrom(&c.Name, schema.DeriveTransformSlug).
-					Hint("Follows the name until you edit it").
+					Hint(newsroom.Words.Label("categories.slug_hint")).
 					// A renamed section takes a slug of its new name again.
-					HintAction(action.NewSetClientAction("Generate from name", &c.Slug, &c.Name, schema.DeriveTransformSlug)).
+					HintAction(action.NewSetClientAction(newsroom.Words.Label("categories.generate_slug"), &c.Slug, &c.Name, schema.DeriveTransformSlug)).
 					Prefix("/categories/").
 					Required().
 					MaxLength(255).
@@ -67,13 +69,14 @@ func Categories() *Resource[models.Category] {
 				// which leaves out the section itself and refuses those under
 				// it.
 				form.NewTreeSelect(&c.ParentID, &c.Parent, "name", "parent_id").
-					Label("Parent").
+					Label(newsroom.Words.Label("categories.parent")).
 					IgnoreRecord(),
 				// The website's theme holds a palette of accents, which a new
 				// section picks from.
 				form.NewColorPicker(&c.Color).
+					Label(newsroom.Words.Label("categories.color")).
 					Swatches("#1d4ed8", "#0891b2", "#7c3aed", "#16a34a", "#0d9488", "#ea580c", "#db2777").
-					HelperText("The section's accent on the website."),
+					HelperText(newsroom.Words.Label("categories.color_help")),
 			)
 		}).
 		// The section's accent shows as its swatch, and a designer copies it
@@ -82,10 +85,10 @@ func Categories() *Resource[models.Category] {
 		// searches them without asking the server.
 		Table(func(c *models.Category) *table.Table {
 			return table.New(
-				table.NewTextColumn(&c.Name).Sortable().Searchable(),
-				table.NewTextColumn(&c.Slug),
-				table.NewColorColumn(&c.Color).Label("Accent").Copyable(),
-				table.NewCountTextColumn(&c.Posts).Label("Posts").Sortable(),
+				table.NewTextColumn(&c.Name).Label(newsroom.Words.Label("categories.name")).Sortable().Searchable(),
+				table.NewTextColumn(&c.Slug).Label(newsroom.Words.Label("categories.slug")),
+				table.NewColorColumn(&c.Color).Label(newsroom.Words.Label("categories.accent")).Copyable(),
+				table.NewCountTextColumn(&c.Posts).Label(newsroom.Words.Label("categories.posts")).Sortable(),
 			).ClientSide().
 				DefaultSortBy(table.NewSort(&c.Position, table.SortDirectionAsc)).
 				Reorderable(&c.Position)

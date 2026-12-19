@@ -2,6 +2,7 @@ package comments
 
 import (
 	"encoding/json/v2"
+	"fmt"
 	"net/url"
 	"reflect"
 	"testing"
@@ -37,6 +38,20 @@ func TestApproveShowsTheWholeCommentAndWhenItWasPosted(t *testing.T) {
 	if _, ok := modal.Content.Values["created_at"]; !ok {
 		t.Errorf("the modal doesn't say when the comment was posted: %v", modal.Content.Values)
 	}
+}
+
+// A post's thread badges each comment's status as the queue words it, in
+// the reader's language and the status's color.
+func TestAPostsCommentsBadgeTheirStatusInTheReadersLanguage(t *testing.T) {
+	client := tests.New(t)
+	comment := client.Find[models.Comment](1)
+	page := fmt.Sprintf("/admin/forge/posts/%d/comments", comment.PostID)
+	const status = "relationManager:comments.resource.table.columns.2."
+	tests.As(t, client, models.RoleModerator).Get(page).AssertOK().
+		AssertProp(status+"name", "status").
+		AssertProp(status+"labels.0.label", "Chờ duyệt").
+		AssertProp(status+"colors.0.color", "warning")
+	tests.As(t, client, models.RoleAdmin).Get(page).AssertOK().AssertProp(status+"labels.0.label", "Pending")
 }
 
 func TestTheDashboardsPendingCommentsOfferTheQueuesActions(t *testing.T) {

@@ -5,25 +5,40 @@ use halogen::relation_manager::HeaderActions;
 use halogen::table::{Table, TextColumn};
 use laravel::model::create;
 
+use crate::admin::newsroom::Newsroom;
 use crate::models::{Post, Publication, Tag, User};
 
 /// A post's tags, which its edit page attaches, picked by handle or name, creates and detaches, one by
 /// one or several at once when a post is retagged, keeping the tags themselves. A tag typed here that
 /// the magazine has already is that tag, which the post takes, where the Tags list refuses it as
 /// taken.
-#[halogen::relation_manager(relationship = Post::tags, record_title_attribute = Tag::name, icon = Icon::Tags)]
+#[halogen::relation_manager(
+    relationship = Post::tags,
+    title = Newsroom::PostTags,
+    record_title_attribute = Tag::name,
+    icon = Icon::Tags
+)]
 impl halogen::RelationManagerHooks for TagsRelationManager {
     fn form(form: Form<Tag>) -> Form<Tag> {
         form.components((
-            TextInput::new(Tag::name).required().max_length(255),
-            TextInput::new(Tag::handle).required().alpha_num(),
+            TextInput::new(Tag::name)
+                .label(Newsroom::TagName)
+                .required()
+                .max_length(255),
+            TextInput::new(Tag::handle)
+                .label(Newsroom::TagHandle)
+                .required()
+                .alpha_num(),
         ))
     }
 
     fn table(table: Table<Tag>) -> Table<Tag> {
         table.columns((
-            TextColumn::new(Tag::name).sortable().searchable(),
-            TextColumn::new(Tag::handle).prefix("#"),
+            TextColumn::new(Tag::name)
+                .label(Newsroom::TagName)
+                .sortable()
+                .searchable(),
+            TextColumn::new(Tag::handle).label(Newsroom::TagHandle).prefix("#"),
         ))
     }
 
