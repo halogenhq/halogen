@@ -3,23 +3,18 @@ use std::fmt;
 use std::sync::Arc;
 
 use laravel::auth::Access;
+use laravel::model::{ManyToMany, Model};
 use laravel::validation::InvalidInput;
 use serde_json::{Map, Value};
-
-use laravel::model::{ManyToMany, Model};
 
 use super::relation::OPTIONS_LIMIT;
 use super::repeater::{LinkedKey, Repeater};
 use super::select::Select;
-use crate::form::FormComponent;
-use crate::form::FormComponentSpec;
 use crate::form::with_attribute;
-use crate::form::{FormInput, FormSpec, FormValue, relation_name};
+use crate::form::{FormComponent, FormComponentSpec, FormInput, FormSpec, FormValue, relation_name};
 use crate::i18n::Label;
-use crate::model_column::Searchable;
-use crate::model_column::{HasKey, HasQuery, HasRelation, ModelColumn, Position};
-use crate::resource::RecordOptions;
-use crate::resource::{BoxFuture, ErasedRecord};
+use crate::model_column::{HasKey, HasQuery, HasRelation, ModelColumn, Position, Searchable};
+use crate::resource::{BoxFuture, ErasedRecord, RecordOptions};
 use crate::schema::names;
 use crate::table::option_text;
 use crate::{RecordAbility, Resource};
@@ -75,11 +70,16 @@ impl<M: Model, J: 'static> Repeater<M, J> {
     ///
     /// # Panics
     ///
-    /// After [`schema`](Self::schema), whose items the select heads: call it before.
+    /// After [`schema`](Self::schema), whose items the select heads: call it before. On a repeater that
+    /// [`belongs_to_many`](Self::belongs_to_many) doesn't make, which has no such select.
     #[track_caller]
     pub fn related_label(mut self, label: impl Into<Label>) -> Self {
         let Some(links) = &mut self.spec.links else {
-            return self;
+            panic!(
+                "the `{}` repeater's `related_label` labels the select of a repeater over join rows: drop it, or make \
+                 the repeater with `Repeater::belongs_to_many`",
+                self.spec.field.name(),
+            );
         };
         assert!(
             !links.laid_out,

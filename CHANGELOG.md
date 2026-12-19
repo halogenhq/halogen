@@ -29,6 +29,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- A repeater edits the links of a `#[belongs_to_many]` relation with the values of each join row: `Repeater::belongs_to_many(Supplier::products, Product::name)` with a `schema` over the join row in Rust, and `form.NewBelongsToManyRepeater(&s.Products, "name")` with a `Schema` over the join row's struct in Go. A select of the related record heads each item, and a save syncs the links and writes each join row inside its transaction. `related_label` and `RelatedLabel` name the select.
 - In Rust, a guest reads the View page of a resource without an infolist, as in Go: the form read-only, without the fields whose `visible_for` refuses a guest, and with a relationship's label when the related resource lets a guest list its records.
 - Go: `assistant.IsFailoverable(err)` reports whether a provider's failure leaves the step to another provider: a rate limit, credits or a quota run out, an overloaded or failing server, or a lost connection, the failures after which Laravel's AI SDK fails over in Rust.
 - Markdown text takes a catalog's label, which renders in the request's locale and is sanitized as the host's own Markdown is, for a field's helper text, hint and text slot: `Text::markdown` takes an `impl Into<Label>` in Rust, and `form.Markdown` words or an `i18n.Label` in Go.
