@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { http } from '@inertiajs/react';
-import { cleanup, fireEvent, screen } from '@testing-library/react';
+import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CheckboxListField } from '@/components/fields/checkbox-list';
 import { base, controlled, options } from '@/test/fields';
@@ -76,5 +76,74 @@ describe('CheckboxListField', () => {
         fireEvent.click(await screen.findByRole('checkbox', { name: 'Published' }));
         expect(onChange).toHaveBeenLastCalledWith(['published']);
         expect(request).toHaveBeenCalledTimes(1);
+    });
+
+    it('shows each group under its heading, and keeps a disabled option as the record holds it', () => {
+        const component = {
+            ...base,
+            name: 'channels',
+            options: [{ value: 'web', label: 'Website' }],
+            optionGroups: [
+                { label: 'Email', options: [{ value: 'newsletter', label: 'Newsletter' }] },
+                { label: 'Paper', options: [{ value: 'print', label: 'Print' }] },
+            ],
+            disabledOptions: ['print'],
+            bulkToggleable: true,
+            searchable: true,
+        };
+        const { onChange } = controlled(['print'], (props) => (
+            <CheckboxListField component={component} optionsUrl="/admin/posts" {...props} />
+        ));
+        const paper = screen.getByRole('group', { name: 'Paper' });
+        const print = within(paper).getByRole('checkbox', { name: 'Print' });
+        expect(print.getAttribute('aria-checked')).toBe('true');
+        expect(print.getAttribute('aria-disabled')).toBe('true');
+        expect(
+            within(screen.getByRole('group', { name: 'Email' }))
+                .getByRole('checkbox')
+                .getAttribute('aria-checked'),
+        ).toBe('false');
+        fireEvent.click(screen.getByRole('button', { name: 'Select all' }));
+        expect(onChange).toHaveBeenLastCalledWith(['print', 'web', 'newsletter']);
+        fireEvent.click(screen.getByRole('button', { name: 'Deselect all' }));
+        expect(onChange).toHaveBeenLastCalledWith(['print']);
+        fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'news' } });
+        expect(screen.queryByRole('group', { name: 'Paper' })).toBeNull();
+        expect(screen.getAllByRole('checkbox')).toHaveLength(1);
+    });
+
+    it("loads a related value's options for the record, with their groups, descriptions and disabled ones", async () => {
+        const answer = {
+            optionGroups: [
+                {
+                    label: 'Posts',
+                    options: [
+                        { value: 'PostPolicy::update', label: 'Edit', description: 'PostPolicy::update' },
+                        { value: 'PostPolicy::delete', label: 'Delete', description: 'PostPolicy::delete' },
+                    ],
+                },
+            ],
+            disabledOptions: ['PostPolicy::delete'],
+        };
+        const request = vi.fn<(config: { url: string; params?: unknown }) => Promise<{ data: string }>>(async () => ({
+            data: JSON.stringify(answer),
+        }));
+        vi.spyOn(http, 'getClient').mockReturnValue({ request } as unknown as ReturnType<typeof http.getClient>);
+        const permissions = { ...base, name: 'permissions', recordOptions: true };
+        const { onChange } = controlled([], (props) => (
+            <CheckboxListField component={permissions} optionsUrl="/admin/roles" recordKey="7" {...props} />
+        ));
+        const posts = await screen.findByRole('group', { name: 'Posts' });
+        const edit = within(posts).getByRole('checkbox', { name: 'Edit' });
+        expect(document.getElementById(edit.getAttribute('aria-describedby') ?? '')?.textContent).toBe(
+            'PostPolicy::update',
+        );
+        expect(within(posts).getByRole('checkbox', { name: 'Delete' }).getAttribute('aria-disabled')).toBe('true');
+        fireEvent.click(edit);
+        expect(onChange).toHaveBeenLastCalledWith(['PostPolicy::update']);
+        expect(request).toHaveBeenCalledTimes(1);
+        expect(request.mock.calls[0][0]).toEqual(
+            expect.objectContaining({ url: '/admin/roles/fields/permissions/options', params: { record: '7' } }),
+        );
     });
 });

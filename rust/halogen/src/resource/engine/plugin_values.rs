@@ -17,8 +17,10 @@ use super::writes::EditForm;
 use crate::events::FieldChange;
 use crate::form::input::{FormInput, FormValue};
 use crate::form::spec::FormSpec;
-use crate::form::{Check, FileRules, ItemKeys, Read, Save};
+use crate::form::{Check, FileRules, ItemKeys, Offer, Read, Save};
 use crate::resource::{BoxFuture, ErasedRecord};
+use crate::schema::CheckboxListOptions;
+use crate::table::option_text;
 
 pub(crate) struct PluginValue<M, R> {
     name: &'static str,
@@ -66,6 +68,25 @@ where
         }
     }
 
+    fn options<'a>(
+        &'a self,
+        record: Option<&'a ErasedRecord<'a>>,
+        user: &'a (dyn Any + Send + Sync),
+    ) -> BoxFuture<'a, Option<CheckboxListOptions>> {
+        Box::pin(async move {
+            if !R::OPTIONS {
+                return Ok(None);
+            }
+            let record = record.map(ErasedRecord::downcast_ref::<M>).transpose()?;
+            let offer = Offer {
+                field: self.name,
+                user,
+                locale: crate::i18n::locale(),
+            };
+            Ok(Some(self.value.options(record, &offer).await?.into_schema()))
+        })
+    }
+
     fn load<'a>(&'a self, _: &'a EditForm<'a>, record: &'a ErasedRecord<'a>, _: bool) -> BoxFuture<'a, Option<Value>> {
         Box::pin(async move {
             let record = record.downcast_ref::<M>()?;
@@ -94,6 +115,13 @@ where
                 return Ok(());
             };
             let value = decode::<R::Value>(self.name, sent.clone())?;
+            if let Some(options) = self.options(record, writer.user().as_any()).await? {
+                let held = stored
+                    .and_then(|stored| stored.get(self.name))
+                    .map(texts)
+                    .unwrap_or_default();
+                offered(form, self.name, &options, &held, &texts(sent)).await?;
+            }
             let record = record.map(ErasedRecord::downcast_ref::<M>).transpose()?;
             let check = Check {
                 field: self.name,
@@ -163,6 +191,40 @@ fn saving<'a>(field: &'static str, write: RelatedWrite<'a>) -> Save<'a> {
         field,
         files: write.files,
         rules: uploads_of(write.edit.form, field),
+    }
+}
+
+// Each value that a save sends is an option or one that the record holds, and a disabled option one that it holds.
+async fn offered(
+    form: &FormSpec,
+    name: &str,
+    options: &CheckboxListOptions,
+    held: &[String],
+    sent: &[String],
+) -> laravel::Result<()> {
+    let offered = options
+        .options
+        .iter()
+        .chain(options.option_groups.iter().flat_map(|group| &group.options));
+    let values: Vec<&str> = offered.map(|option| option.value.as_str()).collect();
+    let refused = sent.iter().any(|value| {
+        !held.contains(value) && (!values.contains(&value.as_str()) || options.disabled_options.contains(value))
+    });
+    if !refused {
+        return Ok(());
+    }
+    let label = form.fields().find(|field| field.name() == name).map_or_else(
+        || name.to_owned(),
+        |field| field.field_rules().attribute(&field.label()),
+    );
+    let message = crate::form::with_attribute(&crate::form::word("validation.in").await, &label);
+    Err(InvalidInput::new().with(name, message).into())
+}
+
+fn texts(value: &Value) -> Vec<String> {
+    match value {
+        Value::Array(values) => values.iter().filter_map(option_text).collect(),
+        value => option_text(value).into_iter().collect(),
     }
 }
 

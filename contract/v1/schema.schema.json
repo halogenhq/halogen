@@ -2588,12 +2588,23 @@
                             "minimum": 0,
                             "type": "integer"
                         },
+                        "optionGroups": {
+                            "description": "The options shown under a heading, after `options`, in the order they are shown.",
+                            "items": {
+                                "$ref": "#/$defs/OptionGroup"
+                            },
+                            "type": "array"
+                        },
                         "options": {
-                            "description": "The options, in the order they are shown. A relationship's are loaded from the field-options\nendpoint instead.",
+                            "description": "The options, in the order they are shown, before those of the groups. A relationship's, and those\nof `recordOptions`, are loaded from the field-options endpoint instead.",
                             "items": {
                                 "$ref": "#/$defs/SelectOption"
                             },
                             "type": "array"
+                        },
+                        "recordOptions": {
+                            "description": "Whether the options are those of a related value, which the server decides for each record and\nrequest: the field-options endpoint answers them as `CheckboxListOptions`, for the record that\n`?record=` names, or for a new one without it.",
+                            "type": "boolean"
                         },
                         "relationship": {
                             "$ref": "#/$defs/Relationship",
@@ -2606,6 +2617,34 @@
                     }
                 }
             ]
+        },
+        "CheckboxListOptions": {
+            "description": "The options of a `CheckboxList` with `recordOptions`, which the field-options endpoint answers\nfor one record and request, in the order they are shown. A value that the record holds and that\nno option shows stays checked.",
+            "properties": {
+                "disabledOptions": {
+                    "description": "The values of the options that show but can't be checked, which the server refuses unless the\nrecord holds them.",
+                    "items": {
+                        "type": "string"
+                    },
+                    "type": "array"
+                },
+                "optionGroups": {
+                    "description": "The options shown under a heading, after `options`.",
+                    "items": {
+                        "$ref": "#/$defs/OptionGroup"
+                    },
+                    "type": "array"
+                },
+                "options": {
+                    "description": "The options without a heading.",
+                    "items": {
+                        "$ref": "#/$defs/SelectOption"
+                    },
+                    "type": "array"
+                }
+            },
+            "type": "object",
+            "additionalProperties": false
         },
         "CodeEditor": {
             "description": "An editor of code, which highlights its `language` and keeps the text as written. The wire carries\nthe text, which the server parses into the column's JSON on a JSON column.",
@@ -6798,7 +6837,7 @@
             "additionalProperties": false
         },
         "OptionGroup": {
-            "description": "Options of a `Select` shown under a heading.",
+            "description": "Options of a `Select` or a `CheckboxList` shown under a heading.",
             "properties": {
                 "label": {
                     "description": "The group's heading in the list of options.",

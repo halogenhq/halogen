@@ -12,8 +12,8 @@ use crate::form::{
 };
 use crate::panel::AnyPanel;
 use crate::resource::RecordOptions;
-use crate::schema::SelectOption;
 use crate::schema::props::{OptionLabel, OptionLabels};
+use crate::schema::{CheckboxListOptions, SelectOption};
 use crate::{PanelUser, Resource};
 
 #[derive(Debug, Serialize)]
@@ -21,6 +21,7 @@ use crate::{PanelUser, Resource};
 pub(crate) enum FieldOptions {
     List(Vec<SelectOption>),
     Page(Paginator<SelectOption>),
+    Record(CheckboxListOptions),
 }
 
 /// What the query string of a field's options asks for.
@@ -28,7 +29,8 @@ pub(crate) enum FieldOptions {
 pub(crate) struct OptionsQuery {
     pub(crate) search: Option<String>,
     pub(crate) page: Option<u64>,
-    // The route key of the record that a select with `ignore_record` leaves out.
+    // The route key of the record that a select with `ignore_record` leaves out, or whose related value's options a
+    // checkbox list loads.
     pub(crate) record: Option<String>,
     // One parent's value, or a list of several parents', in order.
     pub(crate) parent: Value,

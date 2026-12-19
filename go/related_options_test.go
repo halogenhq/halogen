@@ -17,9 +17,10 @@ import (
 )
 
 type workshop struct {
-	ID     int64   `json:"id"`
-	Title  string  `json:"title"`
-	Topics []topic `json:"topics" db:"-"`
+	ID     int64    `json:"id"`
+	Title  string   `json:"title"`
+	Topics []topic  `json:"topics" db:"-"`
+	Levels []string `json:"levels" db:"-"`
 }
 
 type topic struct {
@@ -102,4 +103,89 @@ func TestAStoreResourceRefusesARelatedField(t *testing.T) {
 	if !strings.Contains(message, want) {
 		t.Errorf("the boot error doesn't say %q:\n%s", want, message)
 	}
+}
+
+// workshopLevels keeps the levels that a workshop teaches, which a plugin's table would hold, and offers them for each
+// request: only the first staffer teaches a masterclass.
+type workshopLevels struct{}
+
+func (workshopLevels) Load(_ context.Context, records []*workshop) ([][]string, error) {
+	return make([][]string, len(records)), nil
+}
+
+func (workshopLevels) Save(context.Context, *workshop, []string, *form.Save) (*form.Change, error) {
+	return nil, nil
+}
+
+func (workshopLevels) Options(ctx context.Context, _ *workshop) (schema.CheckboxListOptions, error) {
+	options := schema.CheckboxListOptions{
+		Options: []schema.SelectOption{{Value: "open", Label: "Open"}},
+		OptionGroups: []schema.OptionGroup{{Label: "Hands-on", Options: []schema.SelectOption{
+			{Value: "beginner", Label: "Beginner"},
+			{Value: "masterclass", Label: "Masterclass", Description: new("By invitation")},
+		}}},
+	}
+	if auth.User[staffer](ctx).ID != 1 {
+		options.DisabledOptions = []string{"masterclass"}
+	}
+
+	return options, nil
+}
+
+func TestARelatedCheckboxListOffersItsOptionsForEachRequestAndKeepsTheSaveToThem(t *testing.T) {
+	workshops := halogen.For[staffer]().NewResource[workshop]().Policy(workshopPolicy()).
+		Form(func(w *workshop) *form.Form {
+			return form.New(
+				form.NewTextInput(&w.Title).Required(),
+				form.NewRelatedCheckboxList[workshop](&w.Levels, workshopLevels{}).Searchable(),
+				form.NewRelatedCustomField[workshop](&w.Topics, "TopicsInput", workshopTopics{}).VisibleFor(editorsOnly),
+			)
+		}).
+		Table(func(w *workshop) *table.Table { return table.New(table.NewTextColumn(&w.Title)) })
+	panel := halogen.NewPanel("admin", staffersOnly).
+		Renderer(halogentest.NewFixtureRenderer()).
+		AssetModules(testModule(halogen.CustomElements{}).Components("TopicsInput")).
+		Resources(workshops)
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}})
+	organizer, writer := client.ActingAs(&staffer{ID: 1}), client.ActingAs(&staffer{ID: 2})
+
+	organizer.GetJSON("/admin/workshops/fields/levels/options").AssertOK().AssertJSON(map[string]any{
+		"options": []map[string]any{{"value": "open", "label": "Open"}},
+		"optionGroups": []map[string]any{{"label": "Hands-on", "options": []map[string]any{
+			{"value": "beginner", "label": "Beginner"},
+			{"value": "masterclass", "label": "Masterclass", "description": "By invitation"},
+		}}},
+	})
+	writer.GetJSON("/admin/workshops/fields/levels/options").AssertOK().AssertJSONPath("disabledOptions", []any{"masterclass"})
+
+	levels := func(levels ...string) map[string]any { return map[string]any{"title": "Systems", "levels": levels} }
+	writer.WithPrecognition().PostJSON("/admin/workshops", levels("open", "beginner")).AssertSuccessfulPrecognition()
+	writer.WithPrecognition().PostJSON("/admin/workshops", levels("masterclass")).AssertUnprocessable().
+		AssertInvalidMessage("levels", "The selected levels is invalid.")
+	writer.WithPrecognition().PostJSON("/admin/workshops", levels("expert")).AssertUnprocessable().AssertInvalid("levels")
+	organizer.WithPrecognition().PostJSON("/admin/workshops", levels("masterclass")).AssertSuccessfulPrecognition()
+}
+
+func TestARelatedCheckboxListNeedsAValueThatOffersOptions(t *testing.T) {
+	message := boot(t, halogen.NewPanel("admin", everyone).Resources(halogen.For[user]().NewResource[workshop]().
+		Policy(open[workshop]()).
+		Form(func(w *workshop) *form.Form {
+			return form.New(form.NewRelatedCheckboxList[workshop](&w.Levels, workshopTopicNames{}))
+		}).
+		Table(func(w *workshop) *table.Table { return table.New(table.NewTextColumn(&w.Title)) })))
+	want := "the levels checkbox list offers the options of its related value, which offers none: implement form.RelatedOptioner"
+	if !strings.Contains(message, want) {
+		t.Errorf("the boot error doesn't say %q:\n%s", want, message)
+	}
+}
+
+// workshopTopicNames keeps a workshop's topics by name, and offers no options.
+type workshopTopicNames struct{}
+
+func (workshopTopicNames) Load(_ context.Context, records []*workshop) ([][]string, error) {
+	return make([][]string, len(records)), nil
+}
+
+func (workshopTopicNames) Save(context.Context, *workshop, []string, *form.Save) (*form.Change, error) {
+	return nil, nil
 }

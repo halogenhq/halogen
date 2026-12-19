@@ -107,6 +107,61 @@ func TestAChoiceTakesOnlyItsEnabledOptions(t *testing.T) {
 	}
 }
 
+// A reader who isn't an editor may not choose print.
+type editorKey struct{}
+
+func TestACheckboxListDisablesTheOptionsThatTheRequestsUserMayNotCheck(t *testing.T) {
+	bound := mustBindIssue(t, func(i *issue) *form.Form {
+		return form.New(form.NewCheckboxList(&i.Channels).
+			Options(form.Option("web", "Website")).
+			OptionGroups(form.NewOptionGroup("Paper", form.Option("print", "Print"), form.Option("flyer", "Flyer"))).
+			DisabledOptionsFunc(func(ctx context.Context, channel string) bool {
+				return channel == "print" && ctx.Value(editorKey{}) == nil
+			}))
+	})
+	shown := func(ctx context.Context) map[string]any {
+		form, err := bind.Adjust(ctx, bound.Adjustments, bound.Schema)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return component(t, bind.Form{Schema: form}, 0)
+	}
+	checked := func(ctx context.Context, channels ...string) []string {
+		target := struct {
+			Value []string `json:"value"`
+		}{channels}
+		invalid, err := validation.Validate(ctx, &target, rule.Field(&target.Value, bound.Inputs[0].Rules...))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return invalid.Messages("value")
+	}
+	writer, editor := t.Context(), context.WithValue(t.Context(), editorKey{}, true)
+
+	list := shown(writer)
+	if groups, _ := list["optionGroups"].([]any); len(groups) != 1 || list["disabledOptions"] == nil {
+		t.Errorf("the writer's list is %v", list)
+	}
+	if disabled, _ := list["disabledOptions"].([]any); len(disabled) != 1 || disabled[0] != "print" {
+		t.Errorf("the writer may not check %v", disabled)
+	}
+	if _, ok := shown(editor)["disabledOptions"]; ok {
+		t.Error("the editor's list disables an option")
+	}
+	if got := checked(writer, "web", "flyer"); len(got) != 0 {
+		t.Errorf("the writer may not check a grouped option: %v", got)
+	}
+	if got := checked(writer, "web", "print"); !slices.Contains(got, "The selected value is invalid.") {
+		t.Errorf("the writer checks print: %v", got)
+	}
+	if got := checked(editor, "print"); len(got) != 0 {
+		t.Errorf("the editor may not check print: %v", got)
+	}
+	if got := checked(editor, "fax"); len(got) == 0 {
+		t.Error("the editor checks an option that the list doesn't offer")
+	}
+}
+
 func TestAChoiceRefusesWhatItsColumnCantHold(t *testing.T) {
 	tests := map[string]struct {
 		build func(i *issue) *form.Form
@@ -147,7 +202,7 @@ func TestAChoiceRefusesWhatItsColumnCantHold(t *testing.T) {
 		},
 		"a checkbox list without options": {
 			func(i *issue) *form.Form { return form.New(form.NewCheckboxList(&i.Channels)) },
-			"the channels checkbox list names no source of options: call Options or EnumOptions",
+			"the channels checkbox list names no source of options: call Options, EnumOptions or OptionGroups",
 		},
 		"toggle buttons without options": {
 			func(i *issue) *form.Form { return form.New(form.NewToggleButtons(&i.Status)) },
