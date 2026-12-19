@@ -256,7 +256,7 @@ func (f *FormQueryFilter[I]) bind(*bind.Probe) (schema.Filter, bind.Filter, erro
 			if err != nil || !ok {
 				return nil, err
 			}
-			return chips(name, indicators(ctx, read), bind.ProbeOf(read))
+			return chips(ctx, name, indicators(ctx, read), bind.ProbeOf(read))
 		}
 	}
 
@@ -376,17 +376,17 @@ func memberType(t reflect.Type, key string) reflect.Type {
 	return nil
 }
 
-func chips(name string, indicators []*Indicator, probe *bind.Probe) ([]schema.FilterIndicator, error) {
+func chips(ctx context.Context, name string, indicators []*Indicator, probe *bind.Probe) ([]schema.FilterIndicator, error) {
 	var chips []schema.FilterIndicator
 	for _, indicator := range indicators {
-		chip := schema.FilterIndicator{Label: indicator.label}
+		chip := schema.FilterIndicator{Label: indicator.label.Message(ctx)}
 		if indicator.removable {
 			chip.Removable = new(true)
 		}
 		if indicator.field != nil {
 			field, err := probe.Resolve(indicator.field)
 			if err != nil {
-				return nil, fmt.Errorf("the %s filter's indicator %q: %w", name, indicator.label, err)
+				return nil, fmt.Errorf("the %s filter's indicator %q: %w", name, chip.Label, err)
 			}
 			chip.Field = new(field.Column)
 		}
@@ -399,15 +399,16 @@ func chips(name string, indicators []*Indicator, probe *bind.Probe) ([]schema.Fi
 // Indicator is a chip above the list that says what a form query filter or
 // a custom filter keeps, which its IndicatorsFunc gives for its input.
 type Indicator struct {
-	label     string
+	label     i18n.Label
 	removable bool
 	field     any
 }
 
-// NewIndicator returns a chip that says label, which the user can't remove
-// on its own.
-func NewIndicator(label string) *Indicator {
-	return &Indicator{label: label}
+// NewIndicator returns a chip that says label, words or a catalog's label,
+// which reads in the request's locale, and which the user can't remove on
+// its own.
+func NewIndicator[T i18n.Words](label T) *Indicator {
+	return &Indicator{label: i18n.LabelOf(label)}
 }
 
 // Removable lets the user remove the chip, which clears the whole filter.

@@ -13,8 +13,9 @@ use crate::resource::BoxFuture;
 /// reads the messages' model from `#[conversation(messages = ..)]`, `crate::models::ConversationMessage`
 /// unless set.
 ///
-/// `panel` is the panel's path, with the tenant's key after it under a tenant. A user reaches only
-/// their own conversations in one place: another's is `None`, which the routes answer with a `404`.
+/// `panel` is the panel's path, after its domain when it has one, as `admin.example.com/admin`,
+/// with the tenant's key after it under a tenant. A user reaches only their own conversations in
+/// one place: another's is `None`, which the routes answer with a `404`.
 /// A message is read and written by its conversation's ID once its conversation was found that way.
 /// Times are RFC 3339.
 pub trait ConversationStore<U>: Send + Sync + 'static {
@@ -77,8 +78,8 @@ pub trait ConversationStore<U>: Send + Sync + 'static {
     fn spent_tokens(user: &U, since: &str) -> impl Future<Output = laravel::Result<u64>> + Send;
 
     /// Deletes the conversations of `panel` whose last message is older than `before`, with their
-    /// messages, and says how many went. With `tenants`, `panel` is a panel's path, and the
-    /// conversations of each of its tenants go too.
+    /// messages, and says how many went. With `tenants`, `panel` is a panel's place without a
+    /// tenant, and the conversations of each of its tenants go too.
     fn prune(panel: &str, tenants: bool, before: &str) -> impl Future<Output = laravel::Result<u64>> + Send;
 
     /// Whether the database has the three tables, which `halogen:doctor` checks.

@@ -233,9 +233,10 @@ func (c *Conversations) Delete(ctx context.Context, user, place, id string) (boo
 	return deleted > 0, err
 }
 
-// Prune deletes the conversations of the panel at path whose last message is
-// older than before, with their messages, and returns how many. With
-// tenants, the conversations of each of the panel's tenants go too.
+// Prune deletes the conversations of the panel at path, after its domain when
+// it has one, whose last message is older than before, with their messages,
+// and returns how many. With tenants, the conversations of each of the
+// panel's tenants go too.
 func (c *Conversations) Prune(ctx context.Context, path string, tenants bool, before time.Time) (int64, error) {
 	var pruned int64
 	err := db.Transaction(ctx, func(ctx context.Context) error {
@@ -395,6 +396,14 @@ func (c *Conversations) Message(ctx context.Context, conversation, id string) (S
 	}
 
 	return rows[0].stored(ctx), true, nil
+}
+
+// ReplaceSteps keeps steps as the answer id's, on the condition that its
+// status is still status, as when a later run empties what it read.
+func (c *Conversations) ReplaceSteps(ctx context.Context, id, status string, steps jsontext.Value) error {
+	_, err := db.Table(c.messages).WhereEq("id", id).WhereEq("status", status).Update(ctx, db.Values{"steps": crypt.NewEncrypted(steps), "updated_at": now(ctx)})
+
+	return err
 }
 
 // Written is what a run keeps of its answer.
