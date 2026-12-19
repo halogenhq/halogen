@@ -3,10 +3,11 @@ use std::collections::BTreeSet;
 use schemars::Schema;
 use serde_json::Value;
 
-use super::shape::{KeptOut, shows_relation, with_every_column};
+use super::shape::with_every_column;
 use crate::Resource;
 use crate::action::{ActionsSpec, BulkActionsSpec};
 use crate::form::{FieldAccess, FormSpec, Operation, json_schema};
+use crate::resource::unseen::{Unseen, shows_relation};
 use crate::resource::{Exposure, UserTable, index_attributes, view_attributes};
 use crate::schema::TableGroup;
 use crate::table::PaginationMode;
@@ -352,7 +353,7 @@ pub(crate) struct DescribedRecords {
 impl DescribedRecords {
     pub(crate) fn of<U>(resource: &dyn Resource<U>, exposure: &Exposure) -> Self {
         let declared = with_every_column(resource);
-        let kept_out = KeptOut::of(resource, exposure.excluded_fields());
+        let kept_out = Unseen::excluding(resource, exposure.excluded_fields());
         let relations = resource.schema().entry_relations();
         let is_related = |name: &str| relations.iter().any(|(relation, _)| shows_relation(name, relation));
         // A client kept from a field reads the record's own value, which no hook of the form's made.

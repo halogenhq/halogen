@@ -156,7 +156,7 @@ The toolbox's gates run in this order, for the MCP server's clients and for the 
 1. the resource's `fn ai()`;
 2. the policy that the panel's pages ask for the same operation;
 3. the tenant's and the resource's scope;
-4. the hidden fields, which `resource/withheld.rs` and Go's `hidingAccess` keep out;
+4. the hidden fields, which Rust's `Unseen` and Go's `readerAccess` keep out;
 5. validation;
 6. the version.
 

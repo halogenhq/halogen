@@ -241,7 +241,7 @@ func itemAccess(ctx context.Context, field bind.Input) (bind.Access, error) {
 	switch {
 	case field.Children != nil:
 		return bind.ResolveAccess(ctx, field.Children.Inputs)
-	case field.JoinRow:
+	case field.JoinRow, field.JoinRows != nil:
 		return bind.ResolveAccess(ctx, field.Items.Kinds[0].Inputs)
 	}
 

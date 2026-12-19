@@ -701,7 +701,7 @@ impl<U: Send + Sync + 'static> Run<U> {
         let Value::Object(mut values) = form.format_states(fill)? else {
             return Ok(Map::new());
         };
-        form.access(user).await?.hide_in(&mut values);
+        form.access(user).await?.unseen().leave_out_of(&mut values);
         values.retain(|name, _| !form.fields().any(|field| field.name() == name && field.is_password()));
         Ok(values)
     }
