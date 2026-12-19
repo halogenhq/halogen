@@ -512,6 +512,9 @@ impl<U: PanelUser> AnyPanel<U> {
         }
         if let Some(authentication) = &self.auth.multi_factor_authentication {
             list.ability(authentication.required.as_ref());
+            for action in authentication.hosted.iter().flat_map(|hosted| hosted.actions.iter()) {
+                action.abilities(&mut list);
+            }
         }
         for item in &self.navigation.items {
             item.abilities(&mut list);

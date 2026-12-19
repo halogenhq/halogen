@@ -12,15 +12,15 @@ prerequisites:
 filament: Resource authorization
 ---
 
-Let staff browse the catalog while only admins change it. A [policy](../concepts/authorization.md) decides which operations a user can perform. A [query scope](scoping.md) decides which rows they can reach.
+Let staff browse the catalog while only admins change it. A [policy](../concepts/authorization.md) decides which operations a user can perform, and a [query scope](scoping.md) decides which rows they can reach.
 
 ## Declare operation abilities
 
-Set `policy = ProductPolicy` on the [resource](definition.md). This policy allows everyone on the panel to list products. The other three methods call `keeps_catalog`, so staff get the same reason for each refusal.
+Set `policy = ProductPolicy` on the [resource](definition.md). This policy lets everyone on the panel list products, and its other three methods call `keeps_catalog`, so staff get the same reason for each refusal.
 
 ::include[../../../rust/examples/shop/docs/resources/src/authorization.rs#resources/authorization/1]{meta='title="src/models/product.rs"'}
 
-An ability returns `bool`, `Access` or a `laravel::Result` wrapping either, and runs synchronously or asynchronously. Use `Access::deny` for a specific message. A missing required method fails to compile.
+An ability returns `bool`, `Access` or a `laravel::Result` wrapping either, and runs synchronously or asynchronously. `Access::deny` gives a specific message. A missing required method fails to compile.
 
 ## Match abilities to requests
 
@@ -39,7 +39,7 @@ Halogen leaves out the controls of denied operations. A direct visit to a denied
 
 ## Add user-dependent validation
 
-Use `rules` when a user may edit an order but can't choose every status. Here staff get a field error when they submit `Cancelled`, and admins get no extra rule.
+Use `rules` when a user may edit an order but can't choose every status. Staff get a field error when they submit `Cancelled`, and admins get no extra rule.
 
 ::include[../../../rust/examples/shop/docs/resources/src/authorization.rs#resources/authorization/2]{meta='title="src/admin/resources/orders.rs"'}
 
@@ -57,11 +57,11 @@ Build a role report from `Panel::abilities`. It lists every named ability that t
 
 | Guards | Abilities |
 |---|---|
-| The panel | Its access rule, `activity_log_page`, the second factor's `required_for`, and the `visible_for` of its navigation items, user menu items, render hooks, widgets and assistant, with the assistant's `share_screens_for`, and its own actions' `authorize` |
+| The panel | Its access rule, `activity_log_page`, the second factor's `required_for` and its providers' actions' `authorize`, the `visible_for` of its navigation items, user menu items, render hooks, widgets and assistant, with the assistant's `share_screens_for`, and its own actions' `authorize` |
 | A resource | The policy's methods that its pages call, its export, import and reorder, and the optional methods that the policy declares, such as `share_views` and `revoke_ai_access`. Then its record pages' `policy` and own `authorize_submit`, each action's own `authorize`, and the abilities that its fields, layouts, columns, entries, widgets, URL actions and relation managers take with an `_for` setter |
 | A page | A [schema page](../pages/schema-pages.md)'s policy method and its own `authorize_submit`, a [custom page](../pages/custom-pages.md)'s and a dashboard's `authorize`, a custom page's handlers' `authorize`, and its actions' and fields' abilities |
 
-An ability's name is `Owner::method`, and you declare it once, with the ability:
+An ability's name is `Owner::method`, declared once, with the ability:
 
 | Ability | Named by | Name |
 |---|---|---|
@@ -76,7 +76,7 @@ An ability's name is `Owner::method`, and you declare it once, with the ability:
 
 ::include[../../../rust/examples/shop/docs/resources/src/authorization.rs#resources/authorization/named-ability]{meta='title="src/admin/resources/products.rs"'}
 
-A function passed without `ability!`, such as `visible_for(ProductPolicy::view_cost)`, or a closure, runs as written but has no name. The report leaves it out, the hooks never see it, and no role can grant it, so a permissions editor shows only named abilities. A page's `policy` of one segment, such as `policy = can_view_reports`, has no owner and no name, nor has a custom page, a dashboard or a handler without `OWNER`. The built-in actions, such as `DeleteAction`, ask the resource's policy and add no name of their own.
+A function passed without `ability!`, such as `visible_for(ProductPolicy::view_cost)`, or a closure, runs as written but has no name. The report leaves it out, the hooks never see it, and no role can grant it, so a permissions editor shows only named abilities. A page's `policy` of one segment, such as `policy = can_view_reports`, has no owner and no name, and neither has a custom page, a dashboard or a handler without `OWNER`. The built-in actions, such as `DeleteAction`, ask the resource's policy and add no name of their own.
 
 The owner is an identifier that starts with a letter, and the method is in snake case. One function named in several places, such as `view_cost` on a field and a column, is one ability, listed once for each part that it guards. The panel refuses to boot over a malformed name, and over two different checks under one name, such as two actions named `Publish` in two modules:
 
@@ -103,6 +103,8 @@ An unverified user loses the controls that create, edit and delete products, and
 Your hooks and plugins' hooks run in the order they were registered. The first `Some(true)` allows, and the first `Some(false)` denies. Guests skip the hooks. A denial of `ReportsPage::authorize` hides the page and blocks its handlers and header actions too. A request that only reads asks the hooks once about each ability of a user, so a navigation item's `visible_for(ability!(ProductPolicy::create))` and the resource's own `create` get one answer.
 
 The hooks answer every ability that the report lists, and nothing else. Name a check with `ability!` or `OWNER` when a role editor should decide it. The hooks can't widen a tenant's or a resource's query scope, and a record outside the scope stays a `404`.
+
+In a panel with tenants, the panel checks its access rule before it identifies the tenant, and a page outside a tenant, such as the one that registers a tenant, has none. `halogen::tenancy::id()` answers `None` there, so a hook that keeps its answers by tenant returns `None` and leaves those checks to their policies.
 
 ### Grants that a roles table keeps
 
