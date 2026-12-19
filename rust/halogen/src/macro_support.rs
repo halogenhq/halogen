@@ -63,8 +63,8 @@ pub use crate::resource::engine::join_rows::{JOIN_ROW, JoinRowValue, LoadJoinRow
 pub use crate::resource::engine::links::LinkFact;
 pub use crate::resource::engine::list::{expansion, index, matching_keys, summaries, tab_counts};
 pub use crate::resource::engine::managers::{
-    BoundRelation, LINKED, ManagesRelation, add_join_rows, exchange_actions, join_row_problems, link_problems,
-    needs_update, option_form_problems, page_keys, related_resource, validate_join_row,
+    BoundRelation, LINKED, ManagesRelation, add_join_rows, exchange_actions, join_row_problems, join_row_schema,
+    link_actions, link_problems, needs_update, option_form_problems, page_keys, related_resource, validate_join_row,
 };
 pub use crate::resource::engine::model::ModelFacts;
 pub use crate::resource::engine::options::{
