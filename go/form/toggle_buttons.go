@@ -1,6 +1,7 @@
 package form
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"reflect"
@@ -22,7 +23,7 @@ type ToggleButtons struct {
 
 	colors             map[string]schema.Color
 	icons              map[string]schema.Icon
-	tooltips           map[string]string
+	tooltips           optionTexts
 	grouped            bool
 	size               schema.ActionSize
 	hiddenButtonLabels bool
@@ -95,11 +96,15 @@ func (t *ToggleButtons) Icons(icons map[string]schema.Icon) *ToggleButtons {
 }
 
 // Tooltips explains the button of each option of their values in a
-// tooltip.
-func (t *ToggleButtons) Tooltips(tooltips map[string]string) *ToggleButtons {
-	t.tooltips = tooltips
+// tooltip: words, or a catalog's label, which reads in the request's locale.
+func (t *ToggleButtons) Tooltips[T i18n.Words](given map[string]T) *ToggleButtons {
+	t.tooltips = optionTextsOf("tooltips", given)
 
 	return t
+}
+
+func (t *ToggleButtons) requestOwnProps() func(ctx context.Context) (map[string]any, error) {
+	return t.tooltips.requestOwnProps()
 }
 
 // HiddenButtonLabels shows the buttons' icons alone, each named by its
@@ -192,13 +197,13 @@ func (t *ToggleButtons) bind(probe *bind.Probe) (schema.Component, []bind.Input,
 		problems = append(problems, fmt.Errorf("the %s toggle buttons name no source of options: call Options, EnumOptions or Boolean", column.Column))
 	}
 	problems = append(problems, t.check(column.Column, column.Type, map[string]map[string]bool{
-		"color": keysOf(t.colors), "icon": keysOf(t.icons), "tooltip": keysOf(t.tooltips),
+		"color": keysOf(t.colors), "icon": keysOf(t.icons), "tooltip": keysOf(t.tooltips.words),
 	})...)
 	if t.hiddenButtonLabels {
 		for _, value := range t.values() {
 			if _, ok := t.icons[value]; !ok {
 				problems = append(problems, fmt.Errorf("the option %q of the %s toggle buttons hides its label, so it needs an icon and a tooltip: set both with Icons and Tooltips", value, column.Column))
-			} else if _, ok := t.tooltips[value]; !ok {
+			} else if _, ok := t.tooltips.words[value]; !ok {
 				problems = append(problems, fmt.Errorf("the option %q of the %s toggle buttons hides its label, so it needs an icon and a tooltip: set both with Icons and Tooltips", value, column.Column))
 			}
 		}
@@ -229,7 +234,7 @@ func (t *ToggleButtons) bind(probe *bind.Probe) (schema.Component, []bind.Input,
 		Icons:           t.icons,
 		Options:         t.options,
 		Size:            t.size,
-		Tooltips:        t.tooltips,
+		Tooltips:        t.tooltips.words,
 	}
 	setFlags(map[**bool]bool{
 		&buttons.Boolean:            t.boolean,

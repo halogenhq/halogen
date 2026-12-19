@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"slices"
+	"strconv"
 
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
@@ -367,13 +369,19 @@ type UnorderedList struct {
 	placed[*UnorderedList]
 
 	items []string
+	// The catalog's labels among the items, by their position.
+	keys messages.Labels
 }
 
-// NewUnorderedList returns a list of items, in order:
+// NewUnorderedList returns a list of items, in order, each words or a
+// catalog's label, which reads in the request's locale:
 //
 //	form.NewUnorderedList("Pick the date", "Check the cover")
-func NewUnorderedList(items ...string) *UnorderedList {
-	l := &UnorderedList{items: items}
+func NewUnorderedList[T i18n.Words](items ...T) *UnorderedList {
+	l := &UnorderedList{items: make([]string, len(items))}
+	for i, item := range items {
+		l.items[i] = l.keys.Add(strconv.Itoa(i), i18n.LabelOf(item))
+	}
 	l.self = l
 
 	return l
@@ -386,11 +394,24 @@ func (l *UnorderedList) bindWithin(probe *bind.Probe, outer visibility) (schema.
 		items = []string{}
 	}
 
-	return builtin(schema.BuiltinComponent{UnorderedList: &schema.UnorderedList{
+	component, inputs, err := builtin(schema.BuiltinComponent{UnorderedList: &schema.UnorderedList{
 		Visibility:  shown.schema(),
 		ColumnOrder: l.columnOrder,
 		ColumnSpan:  l.columnSpan,
 		ColumnStart: l.columnStart,
 		Items:       items,
 	}}, nil, err)
+	if keys := l.keys; len(keys) > 0 && outer.adjusting != nil {
+		outer.adjusting.mark(&component, bind.Adjustment{Props: func(ctx context.Context) (map[string]any, error) {
+			worded := slices.Clone(items)
+			for at, text := range keys.In(ctx) {
+				if i, err := strconv.Atoi(at); err == nil {
+					worded[i] = text
+				}
+			}
+			return map[string]any{"items": worded}, nil
+		}})
+	}
+
+	return component, inputs, err
 }
