@@ -1731,7 +1731,8 @@ impl<U, M: ModelResource> TestRelationManager<'_, U, M> {
 
 impl<U: PanelUser, T> TestPanel<'_, U, T> {
     /// Runs `callback` in a context of its own as the panel's request runs its code: in the panel,
-    /// and under the tenant that [`tenant`](Self::tenant) names. Work that the test runs itself, rather
+    /// with its [`catalog_translations`](crate::Panel::catalog_translations), and under the tenant that
+    /// [`tenant`](Self::tenant) names. Work that the test runs itself, rather
     /// than through a request, reaches the tenant's records and builds its URLs under the tenant this
     /// way, as `PostResource::url(..)`, a queued import that the test stores, or a resource's records
     /// as the editor reaches them:
@@ -1755,8 +1756,9 @@ impl<U: PanelUser, T> TestPanel<'_, U, T> {
     pub async fn scope<R>(&self, callback: impl AsyncFnOnce() -> laravel::Result<R>) -> laravel::Result<R> {
         self.app
             .scope(async || {
-                self.workplace().await?.enter();
-                callback().await
+                let panel = self.registered().await?;
+                self.workplace(&panel)?.enter();
+                panel.translating(callback()).await
             })
             .await
     }
@@ -1782,13 +1784,12 @@ impl<U: PanelUser, T> TestPanel<'_, U, T> {
             .ok_or_else(|| laravel::Error::msg(format!("the panel `{}` isn't registered", self.panel)))
     }
 
-    async fn workplace(&self) -> laravel::Result<Workplace> {
-        let panel = self.registered().await?;
+    fn workplace(&self, panel: &AnyPanel<U>) -> laravel::Result<Workplace> {
         let tenant = self
             .tenant
             .as_ref()
             .map(|tenant| tenant(panel.tenancy.attribute()))
             .transpose()?;
-        Ok(Workplace::of(&panel, tenant))
+        Ok(Workplace::of(panel, tenant))
     }
 }

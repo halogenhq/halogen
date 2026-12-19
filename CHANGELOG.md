@@ -29,6 +29,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- In Rust, `Panel::catalog_translations::<C>(locale, json)` gives a catalog, such as a plugin's, an application's messages of a locale, as Go's `CatalogTranslations` does: a locale that the catalog lacks, or the rewording of some of its messages, which its keys and labels read first in that panel's requests, its HTTP API and MCP calls and the jobs that they queue. The boot refuses translations that aren't an object of messages, that name a key the catalog doesn't declare, or whose catalog the panel doesn't register.
 - In Rust, a guest reads the View page of a resource without an infolist, as in Go: the form read-only, without the fields whose `visible_for` refuses a guest, and with a relationship's label when the related resource lets a guest list its records.
 - Go: `assistant.IsFailoverable(err)` reports whether a provider's failure leaves the step to another provider: a rate limit, credits or a quota run out, an overloaded or failing server, or a lost connection, the failures after which Laravel's AI SDK fails over in Rust.
 - Markdown text takes a catalog's label, which renders in the request's locale and is sanitized as the host's own Markdown is, for a field's helper text, hint and text slot: `Text::markdown` takes an `impl Into<Label>` in Rust, and `form.Markdown` words or an `i18n.Label` in Go.

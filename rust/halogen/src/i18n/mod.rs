@@ -17,7 +17,9 @@
 //! laravel-rust has no translation module yet (upstream ask U7), so Halogen keeps its own.
 //!
 //! The application's own messages, such as its labels, are a [`Catalog`] of its own, whose keys are
-//! an enum's variants, which [`Panel::catalog`](crate::Panel::catalog) registers.
+//! an enum's variants, which [`Panel::catalog`](crate::Panel::catalog) registers. A panel gives a
+//! catalog, such as a plugin's, the application's own messages of a locale with
+//! [`Panel::catalog_translations`](crate::Panel::catalog_translations).
 //!
 //! A field, a column, an entry or a filter that sets no label takes its column's name from the
 //! panel's catalog, under `validation.attributes.<column>` as Laravel's attribute map names it, with
@@ -46,7 +48,10 @@ mod timezone;
 #[cfg(test)]
 pub(crate) use catalog::tests::Forge as TestCatalog;
 pub use catalog::{Catalog, Label, Messages};
-pub(crate) use catalog::{CatalogCheck, CatalogLabels, problems as catalog_problems};
+pub(crate) use catalog::{
+    CatalogCheck, CatalogLabels, CatalogTranslations, carrying_translations, carrying_translations_through,
+    problems as catalog_problems, translating,
+};
 pub use format::formatting_locale;
 pub(crate) use format::{is_currency, set_formatting_locale, tag_problem};
 pub use halogen_macros::Catalog;

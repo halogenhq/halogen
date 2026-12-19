@@ -528,7 +528,7 @@ func (pg *resourcePages) relationEdit(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	attributes, err := mp.resource.attributes(r, record)
+	attributes, err := mp.resource.attributes(r, pageReader, record)
 	if err != nil {
 		return web.Fail(err)
 	}

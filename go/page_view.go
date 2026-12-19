@@ -571,7 +571,7 @@ func (pg *resourcePages) recordView(r *web.Request) *web.Response {
 }
 
 func (pg *resourcePages) recordViewOf(r *web.Request, record any) (schema.RecordView, error) {
-	attributes, err := pg.resource.attributes(r, record)
+	attributes, err := pg.resource.attributes(r, pageReader, record)
 	if err != nil {
 		return schema.RecordView{}, err
 	}
