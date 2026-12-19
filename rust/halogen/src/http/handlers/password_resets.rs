@@ -15,8 +15,10 @@ use crate::auth::{
 use crate::events::{PasswordReset, PasswordResetRequested, dispatch_security};
 use crate::form::{Form, FormSpec, Wording};
 use crate::http::handlers::auth::throttled;
+use crate::http::precognition::Precognition;
 use crate::icon_nodes;
 use crate::panel::AnyPanel;
+use crate::resource::{Write, WriteKind};
 use crate::schema::PageComponent;
 use crate::{Notification, Panel, Status};
 use crate::{PanelId, PanelUser};
@@ -114,7 +116,11 @@ where
 {
     request.load_input().await?;
     let input: Map<String, Value> = request.parse()?;
-    let (data, values) = validate(&request_form::<Q>(panel), input).await?;
+    let (data, values) = validate(
+        &request_form::<Q>(panel),
+        Write::sent(WriteKind::Form, input, Precognition::current()),
+    )
+    .await?;
     let email = validated_email(&values).await?;
     Q::authenticate(data, request).await?;
     dispatch_security(PasswordResetRequested {
@@ -188,7 +194,8 @@ pub(crate) async fn reset_password<R: ResetPassword, I: PanelId>(
     // Validated first, so that the passwords stay out of the input flashed back with the errors.
     let form: NewPassword = request.validate().await?;
     // The email is read-only, so the form keeps none: it is the link's, as the token was made for it.
-    let (data, _) = validate(&reset_form::<R>(&panel), input.clone()).await?;
+    let write = Write::sent(WriteKind::Form, input.clone(), Precognition::current());
+    let (data, _) = validate(&reset_form::<R>(&panel), write).await?;
     let email = validated_email(&input).await?;
     R::authenticate(data, &request).await?;
 

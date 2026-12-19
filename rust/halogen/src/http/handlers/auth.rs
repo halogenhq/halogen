@@ -17,8 +17,10 @@ use crate::auth::{AuthSlugs, Login, LoginFields, confirmation, login_key, multi_
 use crate::events::{Lockout, LoggedIn, LoggedOut, LoginFailed, dispatch_reported, dispatch_security};
 use crate::form::{Form, FormSpec};
 use crate::http::handlers::{dashboard, multi_factor_challenge, registrations, social_logins};
+use crate::http::precognition::Precognition;
 use crate::icon_nodes;
 use crate::panel::AnyPanel;
+use crate::resource::{Write, WriteKind};
 use crate::schema::PageComponent;
 use crate::{Panel, PanelUser};
 
@@ -123,7 +125,8 @@ pub(crate) async fn login<P: Login, I: PanelId>(
     request.load_input().await?;
     let credentials = request.parse::<Credentials>();
     let input: Map<String, Value> = request.parse()?;
-    let (data, values) = validate(&form::<P>(&panel), input).await?;
+    let write = Write::sent(WriteKind::Form, input, Precognition::current());
+    let (data, values) = validate(&form::<P>(&panel), write).await?;
     let credentials = credentials?;
     let login = values.get(login_field).and_then(Value::as_str).unwrap_or_default();
 

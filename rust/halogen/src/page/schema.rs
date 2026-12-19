@@ -13,13 +13,12 @@ use crate::cluster::ClusterInfo;
 use crate::form::options::{related_models, related_resources};
 use crate::form::state::{after_validation_problem, live_fields_problem};
 use crate::form::{FileRules, Form, FormInput, FormSpec, ItemKeys, Operation, StoredFiles, UploadTarget, store_files};
-use crate::http::precognition::Precognition;
 use crate::http::user_decisions::decided_once;
 use crate::i18n::Label;
 use crate::macro_support::hooked;
 use crate::navigation::Badge;
 use crate::panel::{AbilityList, AnyPanel, Decider};
-use crate::resource::{BoxFuture, Write, WriteKind};
+use crate::resource::{BoxFuture, Write};
 use crate::schema::{self, Version, Width};
 use crate::widgets::{WidgetConfiguration, Widgets};
 use crate::{Admin, PanelId};
@@ -408,7 +407,7 @@ impl<P: Page> Registered<P> {
         &self,
         panel: &AnyPanel<P::User>,
         user: &P::User,
-        input: Map<String, Value>,
+        write: Write,
         mounted: Option<Map<String, Value>>,
     ) -> laravel::Result<(P::Data, StoredFiles)> {
         let operation = Self::operation(mounted.is_some(), true);
@@ -417,7 +416,7 @@ impl<P: Page> Registered<P> {
             &self.form,
             operation,
             user,
-            Write::sent(WriteKind::Form, input, Precognition::current()),
+            write,
             mounted.as_ref(),
             rules,
             &[],
@@ -569,7 +568,13 @@ impl<P: Page> AnyPage<P::User> for Registered<P> {
         input: Map<String, Value>,
         transactions: bool,
     ) -> BoxFuture<'a, ActionResult> {
-        Box::pin(self.actions.run(user, self.slug(), action, input, transactions))
+        Box::pin(self.actions.run(
+            user,
+            self.slug(),
+            action,
+            crate::action::run::RunInput::new(input),
+            transactions,
+        ))
     }
 
     fn upload_rules<'a>(

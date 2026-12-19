@@ -13,9 +13,8 @@ use crate::form::{
     Autocomplete, Checkbox, Form, FormComponent, FormComponentSpec, FormInput, FormSpec, IntoComponents, Masked,
     Operation, TextInput,
 };
-use crate::http::precognition::Precognition;
 use crate::panel::AnyPanel;
-use crate::resource::{Write, WriteKind};
+use crate::resource::Write;
 
 /// The panel's login page, `{panel}/login`, which [`Panel::login`](crate::Panel::login) replaces
 /// with a type of the host's, as Filament's `login(Login::class)` takes a subclass:
@@ -286,10 +285,7 @@ impl Default for AuthSlugs {
 
 pub(crate) type AuthRoutes = fn(&mut Router, &AuthSlugs);
 
-pub(crate) async fn validate<D: Input>(
-    form: &FormSpec,
-    input: Map<String, Value>,
-) -> laravel::Result<(D, Map<String, Value>)> {
+pub(crate) async fn validate<D: Input>(form: &FormSpec, write: Write) -> laravel::Result<(D, Map<String, Value>)> {
     if let Some(field) = form.fields().find(|field| field.is_unique() && !field.has_unique_in()) {
         return Err(laravel::Error::msg(format!(
             "the login pages can't check `{}` as unique: name the column to check with `unique_in`",
@@ -298,17 +294,7 @@ pub(crate) async fn validate<D: Input>(
     }
     // A guest's input is no record yet, so a `unique_in` check ignores none.
     let unique = crate::page::unique_in(form, None);
-    let validated = FormInput::validate(
-        form,
-        Operation::Create,
-        &(),
-        Write::sent(WriteKind::Form, input, Precognition::current()),
-        None,
-        Rules::new(),
-        &[],
-        unique,
-    )
-    .await?;
+    let validated = FormInput::validate(form, Operation::Create, &(), write, None, Rules::new(), &[], unique).await?;
     let values = validated.into_values();
     Ok((D::decode(values.clone())?, values))
 }
