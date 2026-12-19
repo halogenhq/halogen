@@ -48,7 +48,7 @@ impl<U: PanelUser, P: PanelId> inertia::Middleware for HandleInertiaRequests<U, 
             .0
             .renderer
             .ok_or_else(|| laravel::Error::msg("the panel has no renderer"))?;
-        // The theme's class, which `HandleAppearance` picks, so that a dark page paints dark.
+        // The theme's class, which `RequestContext` picks, so that a dark page paints dark.
         let class = if is_dark() { "h-full dark" } else { "h-full" };
         let url = |file| Html::raw(attribute(&renderer.url(file)));
         let chunks = renderer.chunks(&page.page().component);
@@ -206,7 +206,7 @@ impl<U: PanelUser, P: PanelId> HandleInertiaRequests<U, P> {
             Some(user) => Some(navigation::badges_prop(self.0.erased(), user, tenant_segment).await?),
             None => None,
         };
-        // A full visit gets these from `ShareNavigation`, once the request's tenant is known.
+        // A full visit gets these from `PageResponse`, once the request's tenant is known.
         if let Some(viewer) = &viewer {
             panel.extend(navigation::props(&self.0.erased(), viewer.member(), is_impersonating));
         }

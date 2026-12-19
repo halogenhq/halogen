@@ -1,5 +1,4 @@
 use laravel::http::header::{HeaderValue, VARY};
-use laravel::http::{Middleware, Next};
 use laravel::prelude::*;
 
 use crate::panel::Theme;
@@ -14,35 +13,31 @@ const DARK: &str = "halogen.dark";
 const APPEARANCE: &str = "halogen.appearance";
 
 // The page paints in its theme without a script in `<head>` (D30).
-pub(crate) struct HandleAppearance(pub Theme);
+pub(super) fn share_appearance(theme: Theme, request: &Request) {
+    let (choice, dark) = resolve(
+        theme,
+        request.cookie(COOKIE).as_deref(),
+        request.header(HINT),
+        request.cookie(SCHEME_COOKIE).as_deref(),
+    );
+    laravel::context::add_hidden(DARK, dark);
+    laravel::context::add_hidden(APPEARANCE, mode_name(choice));
+}
 
-impl Middleware for HandleAppearance {
-    fn handle(&self, request: Request, next: Next) -> impl Future<Output = laravel::Result<Response>> + Send {
-        crate::macro_support::boxed(move || async move {
-            let (choice, dark) = resolve(
-                self.0,
-                request.cookie(COOKIE).as_deref(),
-                request.header(HINT),
-                request.cookie(SCHEME_COOKIE).as_deref(),
-            );
-            laravel::context::add_hidden(DARK, dark);
-            laravel::context::add_hidden(APPEARANCE, mode_name(choice));
-            let mut response = next.run(request).await;
-            let headers = response.headers_mut();
-            headers.insert("accept-ch", HeaderValue::from_static(HINT));
-            // One `Vary` header, which caches and the framework's test assertions read whole, after Inertia's own.
-            let vary = headers
-                .get_all(VARY)
-                .iter()
-                .filter_map(|value| value.to_str().ok())
-                .chain([HINT])
-                .collect::<Vec<_>>()
-                .join(", ");
-            if let Ok(vary) = HeaderValue::from_str(&vary) {
-                headers.insert(VARY, vary);
-            }
-            Ok(response)
-        })
+// The browser sends its color scheme's hint on the requests after this one.
+pub(super) fn ask_for_scheme(response: &mut Response) {
+    let headers = response.headers_mut();
+    headers.insert("accept-ch", HeaderValue::from_static(HINT));
+    // One `Vary` header, which caches and the framework's test assertions read whole, after Inertia's own.
+    let vary = headers
+        .get_all(VARY)
+        .iter()
+        .filter_map(|value| value.to_str().ok())
+        .chain([HINT])
+        .collect::<Vec<_>>()
+        .join(", ");
+    if let Ok(vary) = HeaderValue::from_str(&vary) {
+        headers.insert(VARY, vary);
     }
 }
 

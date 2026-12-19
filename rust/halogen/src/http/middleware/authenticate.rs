@@ -32,63 +32,99 @@ pub(crate) fn panel_access<'a, U: PanelUser>(panel: &'a AnyPanel<U>, user: &'a U
     })
 }
 
+impl<U: PanelUser, P: PanelId> Authenticate<U, P> {
+    // Lets the user in, then `inner` answers in place of the rest of the stack, which a gate that runs right after
+    // takes, so that the two make one middleware.
+    pub(crate) async fn admit<F, Fut>(&self, request: Request, next: Next, inner: F) -> laravel::Result<Response>
+    where
+        F: FnOnce(Request, Next) -> Fut,
+        Fut: Future<Output = laravel::Result<Response>>,
+    {
+        let Some(user) = request_user::<U>(&request).await? else {
+            // The application's login page is no Inertia page: an Inertia visit, such as the sign-up's
+            // link to the login, loads the page in full, which the application then takes there.
+            if self.0.auth.login.is_none() && *request.method() == Method::GET && request.header("x-inertia").is_some()
+            {
+                return Ok(laravel::inertia::location(request.full_url())?.into_response());
+            }
+            if self.0.auth.login.is_none() || request.expects_json() {
+                return boxed(|| laravel::auth::Authenticate.handle(request, next)).await;
+            }
+            let login = self.0.redirect_to_own_page(self.0.login_url(), StatusCode::FOUND)?;
+            return detour(&request, login);
+        };
+        let denied = |method: &Method, path: &str| -> laravel::Result<AuthorizationDenied> {
+            Ok(AuthorizationDenied {
+                panel: self.0.path.to_string(),
+                actor: serde_json::to_value(user.auth_id())?,
+                origin: Origin::current(),
+                method: method.to_string(),
+                path: path.to_owned(),
+            })
+        };
+        let (method, path) = (request.method().clone(), request.uri().path().to_owned());
+        if let Err(error) = panel_access(&self.0, &user).await?.authorize() {
+            dispatch_security(denied(&method, &path)?).await;
+            return Err(error);
+        }
+        laravel::context::add_hidden(ACTOR, user.auth_id());
+        laravel::context::add_hidden(PANEL, self.0.path.clone());
+        self.0.share_forms(&request).await;
+        let response = rendered(inner(request, next).await);
+        let denied_otherwise = laravel::context::get_hidden::<bool>(DENIED).unwrap_or_default();
+        if response.status() == StatusCode::FORBIDDEN || denied_otherwise {
+            dispatch_security(denied(&method, &path)?).await;
+        }
+        Ok(response)
+    }
+}
+
 impl<U: PanelUser, P: PanelId> Middleware for Authenticate<U, P> {
     fn handle(&self, request: Request, next: Next) -> impl Future<Output = laravel::Result<Response>> + Send {
         crate::macro_support::boxed(move || async move {
-            let Some(user) = request_user::<U>(&request).await? else {
-                // The application's login page is no Inertia page: an Inertia visit, such as the sign-up's
-                // link to the login, loads the page in full, which the application then takes there.
-                if self.0.auth.login.is_none()
-                    && *request.method() == Method::GET
-                    && request.header("x-inertia").is_some()
-                {
-                    return Ok(laravel::inertia::location(request.full_url())?.into_response());
-                }
-                if self.0.auth.login.is_none() || request.expects_json() {
-                    return boxed(|| laravel::auth::Authenticate.handle(request, next)).await;
-                }
-                let login = self.0.redirect_to_own_page(self.0.login_url(), StatusCode::FOUND)?;
-                return detour(&request, login);
-            };
-            let denied = |method: &Method, path: &str| -> laravel::Result<AuthorizationDenied> {
-                Ok(AuthorizationDenied {
-                    panel: self.0.path.to_string(),
-                    actor: serde_json::to_value(user.auth_id())?,
-                    origin: Origin::current(),
-                    method: method.to_string(),
-                    path: path.to_owned(),
-                })
-            };
-            let (method, path) = (request.method().clone(), request.uri().path().to_owned());
-            if let Err(error) = panel_access(&self.0, &user).await?.authorize() {
-                dispatch_security(denied(&method, &path)?).await;
-                return Err(error);
-            }
-            laravel::context::add_hidden(ACTOR, user.auth_id());
-            laravel::context::add_hidden(PANEL, self.0.path.clone());
-            self.0.share_forms(&request).await;
-            let response = next.run(request).await;
-            let denied_otherwise = laravel::context::get_hidden::<bool>(DENIED).unwrap_or_default();
-            if response.status() == StatusCode::FORBIDDEN || denied_otherwise {
-                dispatch_security(denied(&method, &path)?).await;
-            }
-            Ok(response)
+            self.admit(
+                request,
+                next,
+                |request, next| async move { Ok(next.run(request).await) },
+            )
+            .await
         })
     }
 }
 
+// An error is the page that the stack draws, as the error of a middleware of its own is.
+pub(crate) fn rendered(result: laravel::Result<Response>) -> Response {
+    result.unwrap_or_else(|error| Response::from_http(laravel::axum::response::IntoResponse::into_response(error)))
+}
+
 pub(crate) struct AllowGuests<U, P: PanelId = Admin>(pub Authenticate<U, P>);
+
+impl<U: PanelUser, P: PanelId> AllowGuests<U, P> {
+    // Lets the user in, or a guest through, as `Authenticate::admit` does.
+    pub(crate) async fn admit<F, Fut>(&self, request: Request, next: Next, inner: F) -> laravel::Result<Response>
+    where
+        F: FnOnce(Request, Next) -> Fut,
+        Fut: Future<Output = laravel::Result<Response>>,
+    {
+        if request_user::<U>(&request).await?.is_some() {
+            return self.0.admit(request, next, inner).await;
+        }
+        let panel = &self.0.0;
+        laravel::context::add_hidden(PANEL, panel.path.clone());
+        panel.share_forms(&request).await;
+        Ok(rendered(inner(request, next).await))
+    }
+}
 
 impl<U: PanelUser, P: PanelId> Middleware for AllowGuests<U, P> {
     fn handle(&self, request: Request, next: Next) -> impl Future<Output = laravel::Result<Response>> + Send {
         crate::macro_support::boxed(move || async move {
-            if request_user::<U>(&request).await?.is_some() {
-                return self.0.handle(request, next).await;
-            }
-            let panel = &self.0.0;
-            laravel::context::add_hidden(PANEL, panel.path.clone());
-            panel.share_forms(&request).await;
-            Ok(next.run(request).await)
+            self.admit(
+                request,
+                next,
+                |request, next| async move { Ok(next.run(request).await) },
+            )
+            .await
         })
     }
 }

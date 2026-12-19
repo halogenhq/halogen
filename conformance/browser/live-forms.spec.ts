@@ -14,8 +14,8 @@ async function staffPage(browser: Browser, role: Role) {
     return page;
 }
 
-// Linh reads the panel in English, and Minh in Vietnamese.
-const title = (page: Page) => page.getByLabel(/^(Title|Tiêu đề)$/);
+// Linh reads the panel in English, and Minh in Vietnamese, whose editor's Heading tools share the title's label.
+const title = (page: Page) => page.getByRole('textbox', { name: /^(Title|Tiêu đề)$/ });
 const excerpt = (page: Page) => page.getByLabel(/^(Excerpt|Đoạn trích)$/);
 
 /**
