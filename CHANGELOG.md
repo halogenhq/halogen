@@ -245,6 +245,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - A plugin's asset module loads with the pages that show one of its components or pages, rather than with every page, with its stylesheets. `panel.assetModules` holds an object for each module, its `url` and, for a plugin's, the `components`, `pages` and `stylesheets` that it lists. In `@halogenhq/core/registry`, `loadAssetModules` takes those objects, `modulesOf(page)` gives a page's modules and `moduleLoading(name, modules)` loads the module of a component that a later response brings. The application's own modules load with every page as before.
 - Go: a provider that `AI_PROVIDER` names without its key or model, or a name of no provider, keeps the assistant off, and `halogen:doctor` reports it, as in Rust. It stopped the boot.
 - The assistant's instructions are `conformance/assistant/instructions.json` in both editions: a change happens only through its tool call, and a count comes from `list-records`' `count`, with `per_page` 1.
+- Rust: a panel's request in a debug build reaches its handler about 200 KiB less deep in the stack. The account gates, the request's context and the page's response each run as one middleware, and the gates let the user in themselves where the panel has no `auth_middleware`. The order of the checks stays.
 
 ### Fixed
 
