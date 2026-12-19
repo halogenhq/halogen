@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"halogenhq.dev/halogen/i18n"
+	"halogenhq.dev/halogen/internal/localize"
 	"halogenhq.dev/halogen/internal/messages"
 )
 
@@ -236,7 +237,8 @@ func TestTheCatalogHasEveryKeyThatHalogenLooksUp(t *testing.T) {
 				return true
 			}
 			value, err := strconv.Unquote(literal.Value)
-			if err != nil || !isKey(value) {
+			// The attribute map's prefix heads the host's keys, which Halogen's catalog doesn't hold.
+			if err != nil || !isKey(value) || value == localize.Attributes {
 				return true
 			}
 			looked++

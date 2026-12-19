@@ -11,7 +11,6 @@ use super::filter::{Constraint, FilterValue};
 use super::filters::custom::FilterInput;
 use super::group::{GroupOrder, GroupSpec};
 use super::sort::{DefaultLevel, SortTarget};
-use super::spec::ReadOnly;
 use super::tab::TabSpec;
 use super::{ColumnSpec, FilterSpec, MAX_SEARCH_LENGTH, MAX_SEARCH_TERMS, TableSpec};
 #[cfg(feature = "dev-mcp")]
@@ -21,7 +20,7 @@ use crate::icon_nodes;
 use crate::panel::AbilityList;
 use crate::resource::engine::query::ModelQuery;
 use crate::resource::engine::viewer::ErasedUser;
-use crate::resource::{BoxAbility, ErasedRecord, RecordOptions, TableQuery};
+use crate::resource::{ErasedRecord, RecordOptions, TableQuery};
 use crate::schema;
 use crate::schema::props::SortLevel;
 
@@ -40,14 +39,11 @@ impl TableSpec {
         }
     }
 
-    /// Lists in `list` the `visible_for` of the table's columns, its `read_only_for`, the abilities of the infolist that
-    /// expands a row and of its filters' forms.
+    /// Lists in `list` the `visible_for` of the table's columns, the abilities of the infolist that expands a row and of
+    /// its filters' forms.
     pub(crate) fn list_abilities<'p, U: Send + Sync + 'static>(&'p self, list: &mut AbilityList<'p, U>) {
         for column in self.columns.iter().chain(&self.unshown) {
             list.ability(column.column().visible_ability::<U>());
-        }
-        if let ReadOnly::When(ability) = &self.read_only {
-            list.ability(ability.downcast_ref::<BoxAbility<U>>());
         }
         if let Some(infolist) = &self.expansion {
             infolist.list_abilities(list);
@@ -219,7 +215,7 @@ impl TableSpec {
             .searched_columns
             .iter()
             .filter(|&&name| !self.is_withheld(name) && !self.iter_columns().any(|column| column.name() == name))
-            .map(|&name| crate::model_column::label_for(name))
+            .map(|&name| crate::i18n::Label::attribute(name).text())
             .collect();
         if unshown.is_empty() {
             return None;

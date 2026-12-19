@@ -170,7 +170,7 @@ func (t *sourceTable) declaredFor(ctx context.Context, slug string) (schema.Reso
 	if err != nil {
 		return schema.Resource{}, err
 	}
-	table, err = shownExpansion(bind.SearchLabels(seen.withheld.Table(table), seen.list.UnshownSearch), seen.expansion)
+	table, err = shownExpansion(bind.SearchLabels(seen.withheld.Table(table), bind.SearchNames(ctx, seen.list.UnshownSearch)), seen.expansion)
 	labels := labelsOf(t.row)
 	return schema.Resource{Slug: slug, ModelLabel: labels.ModelLabel, PluralModelLabel: labels.PluralModelLabel, NavigationLabel: labels.NavigationLabel, RecordRouteKeyName: t.key, Table: table}, err
 }

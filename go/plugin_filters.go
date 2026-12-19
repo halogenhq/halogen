@@ -123,7 +123,7 @@ func (f *PanelFilter[U]) OptionLabelsFunc(labels func(ctx context.Context, value
 func (f *panelFilter) schema(ctx context.Context) (schema.Filter, error) {
 	shown := schema.SelectFilter{FilterBase: schema.FilterBase{Name: f.name, Label: message(ctx, f.label, f.labelKey)}}
 	if shown.Label == "" {
-		shown.Label = bind.Field{Column: f.name}.Label()
+		shown.Label = i18n.AttributeLabel(f.name).Message(ctx)
 	}
 	if f.alwaysOn {
 		shown.AlwaysOn = new(true)

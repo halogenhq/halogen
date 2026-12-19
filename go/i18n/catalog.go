@@ -283,6 +283,26 @@ func (l Label) Equal(other Label) bool {
 	return l.key == other.key && l.catalog == other.catalog
 }
 
+// attributes marks a label that a column's name gives, which the panel's
+// attribute map may word.
+type attributes struct{}
+
+// AttributeLabel returns the label of a field, a column, an entry or a filter
+// over column that sets none: what the panel's catalog calls column under
+// validation.attributes, as Laravel's attribute map names it, with its first
+// letter in upper case, in the request's locale, or else the column's name in
+// words, as first_name reads "First name".
+func AttributeLabel(column string) Label {
+	words := localize.ColumnWords(column)
+
+	return Label{key: words, catalog: attributes{}, message: func(ctx context.Context) string {
+		if attribute, ok := localize.Attribute(ctx, Locale(ctx), column); ok {
+			return localize.UpperFirst(attribute)
+		}
+		return words
+	}}
+}
+
 // Words is what a builder shows as a label or a placeholder: words, the same
 // in every locale, or a catalog's Label.
 type Words interface {

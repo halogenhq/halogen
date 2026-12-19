@@ -192,3 +192,29 @@ pub mod register_every_used_catalog {
         //#endregion panels/languages/11
     }
 }
+
+pub mod name_columns {
+    //#region panels/languages/12
+    use halogen::Panel;
+    use halogen_react::React;
+
+    use crate::models::User;
+    use crate::policies::AdminPolicy;
+
+    /// What the team calls the products' columns in Spanish, which their fields, columns, filters and validation
+    /// messages read.
+    pub fn panel() -> Panel<User> {
+        Panel::new(AdminPolicy::view_panel)
+            .renderer::<React>()
+            .translations(
+                "es",
+                r#"{
+                    "validation.attributes.name": "nombre",
+                    "validation.attributes.price": "precio",
+                    "validation.attributes.stock": "existencias"
+                }"#,
+            )
+            .locale("es")
+    }
+    //#endregion panels/languages/12
+}

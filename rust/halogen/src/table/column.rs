@@ -6,7 +6,7 @@ use serde_json::Value;
 
 use crate::form::FileStorage;
 use crate::i18n::Label;
-use crate::model_column::{RelationKey, RelationSource, RelationValue, label_for};
+use crate::model_column::{RelationKey, RelationSource, RelationValue};
 use crate::resource::BoxAbility;
 use crate::schema::{self, Alignment, CardRole, ContainerSize, VerticalAlignment};
 
@@ -142,9 +142,12 @@ impl Column {
         self.name
     }
 
-    /// The header's text, which defaults to the column's name in sentence case.
+    /// The header's text, which defaults to what the panel's catalog calls the column, or else its name in sentence
+    /// case.
     pub fn label(&self) -> String {
-        self.label.as_ref().map_or_else(|| label_for(self.name), Label::text)
+        self.label
+            .as_ref()
+            .map_or_else(|| Label::attribute(self.name).text(), Label::text)
     }
 
     /// Whether the header sorts the table by the column.

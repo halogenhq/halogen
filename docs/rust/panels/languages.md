@@ -1,6 +1,6 @@
 ---
 title: "Translate a panel"
-description: Load translated interface messages and typed application labels, count messages by the locale's plural rules, offer languages and pick each request's locale.
+description: Load translated interface messages and typed application labels, name your columns once, count messages by the locale's plural rules, offer languages and pick each request's locale.
 type: how-to
 related:
   - panels/user-menu
@@ -12,7 +12,7 @@ prerequisites:
 filament: Localization
 ---
 
-Serve a [panel](index.md) in Spanish, with English for the messages that you haven't translated. Two kinds of catalog hold its words: Halogen's interface messages, which `Panel::translations` loads, and your application's labels, a typed `Catalog`. The boot checks both.
+Serve a [panel](index.md) in Spanish, with English for the messages that you haven't translated. Two kinds of catalog hold its words: Halogen's interface messages, which `Panel::translations` loads with what you call your columns, and your application's labels, a typed `Catalog`. The boot checks both.
 
 ## Load an interface catalog
 
@@ -98,7 +98,7 @@ Every setter whose argument the panel shows takes `impl Into<Label>`: a `&str`, 
 - the labels of a column's, an entry's and a group's values, and of a select's, a radio's and a filter's options, with an enum's `#[label(ShopText::LowStock)]`, which `HasLabel` derives
 - the headings of a select's option groups
 
-Helper text, hints and text slots also take Markdown. A constructor that names its component by its words, such as `Section::new("Shipping")` or `Tab::new("Details")`, takes words alone.
+Helper text, hints and text slots also take Markdown. A layout's heading or label, such as `Section::new(ShopText::Shipping)` or `Tab::new(ShopText::Details)`, takes a catalog's key too, and a tab's or a step's key in the URL comes from its words in `en`.
 
 Halogen pluralizes and title-cases English words alone. A `model_label` from a catalog needs its `plural_model_label`, and a plural from a catalog its `navigation_label`, or the resource fails to compile:
 
@@ -111,6 +111,16 @@ A counted message has a form for each of the locale's plural categories, as `low
 ::include[../../../rust/examples/shop/docs/panels/src/languages.rs#panels/languages/10]{meta='title="src/admin/widgets/low_stock.rs"'}
 
 `Label::count` and `Label::with` give the same messages as a `Label`, for a setter that shows words, and read in the locale of each request that shows them.
+
+## Name your columns [#name-your-columns]
+
+A field, a column, an entry or a filter that sets no label reads its column's name, as `first_name` reads **First name**. Give the panel's translations a `validation.attributes.<column>` message, as Laravel's attribute map names it, and the label reads that instead, with its first letter in upper case, in the locale of each request. The field's validation messages name it as the map writes it. This Spanish panel names the products' name, price and stock:
+
+::include[../../../rust/examples/shop/docs/panels/src/languages.rs#panels/languages/12]{meta='title="src/admin/mod.rs"'}
+
+The products' form shows **Nombre**, **Precio** and **Existencias**, and an empty name reads "The nombre field is required." until the Spanish messages give `validation.required` too. A label of the field's own wins over the map, and a column that the map leaves out keeps its words. The same message names the column in a table's header, an entry, a filter, a query builder's rule, a group, an export's and an import's columns and the search's placeholder, and a job that the request dispatches reads it as the request does.
+
+The boot accepts any `validation.attributes.*` key, since the columns are yours to name. A key that names no column changes nothing.
 
 ## Register every used catalog
 

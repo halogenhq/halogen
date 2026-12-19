@@ -9,7 +9,7 @@ use serde_json::Value;
 
 use crate::form::relation_name;
 use crate::i18n::{Label, timezone};
-use crate::model_column::{DateTime, HasRelation, RelationKey, RelationSource, RelationValue, label_for};
+use crate::model_column::{DateTime, HasRelation, RelationKey, RelationSource, RelationValue};
 use crate::schema::props::RecordGroup;
 use crate::table::option_text;
 use crate::{ModelColumn, schema};
@@ -209,10 +209,10 @@ impl GroupSpec {
     pub(crate) fn to_schema(&self) -> schema::TableGroup {
         schema::TableGroup {
             name: self.name.into(),
-            label: self
-                .label
-                .as_ref()
-                .map_or_else(|| label_for(self.relation().unwrap_or(self.name)), Label::text),
+            label: self.label.as_ref().map_or_else(
+                || Label::attribute(self.relation().unwrap_or(self.name)).text(),
+                Label::text,
+            ),
             collapsible: self.collapsible,
             date: self.date,
             descending: self.descending,
