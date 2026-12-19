@@ -77,6 +77,8 @@ This one answers every message with a notice while the store renews its contract
 
 A provider keeps no state between steps: the assistant holds the conversation and runs the tools. It fails before its first event when it refuses the request, and an error in the stream ends the step. The [SDK's guide](https://laravel.com/rust/docs/0.x/ai) describes the trait and its types.
 
+A provider that answers in another's place while that one is busy follows it with the SDK's `ProviderTarget::or`, as in `environment.or(custom_provider(Script))`. The SDK hands it a step that the first refuses before its first event as rate-limited, out of credits, overloaded or unreachable.
+
 ## How the requests go
 
 The SDK builds and sends each request through the framework's [HTTP client](https://laravel.com/rust/docs/0.x/http-client), whose fakes see it in tests. The assistant gives it one step at a time, with each of its tools as a client tool, so that the SDK ends after the model's answer and the assistant makes the calls itself.
