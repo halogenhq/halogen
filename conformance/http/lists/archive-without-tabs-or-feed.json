@@ -1,0 +1,50 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "The archive lists the posts again under its own registration, whose table and header are its own: the whole shelf's list has the editors' queues in tabs, the partners' feed and spreadsheet above it and the feed in its empty state, and the archive, which no tab matches and which takes no new posts, has none of them.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "resource": {
+                        "table": {
+                            "tabs": [
+                                { "name": "all", "$etc": true },
+                                { "name": "needs_review", "$etc": true },
+                                { "name": "scheduled", "$etc": true }
+                            ],
+                            "emptyStateActions": ["sync-partner-feed"],
+                            "$etc": true
+                        },
+                        "$etc": true
+                    },
+                    "headerActions": {
+                        "$contains": [
+                            { "name": "sync-partner-feed", "$etc": true },
+                            { "name": "import", "$etc": true }
+                        ]
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/archived-posts" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "resource": {
+                        "table": { "tabs": "$absent", "emptyStateActions": "$absent", "$etc": true },
+                        "$etc": true
+                    },
+                    "headerActions": [],
+                    "$etc": true
+                }
+            }
+        }
+    ]
+}

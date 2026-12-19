@@ -4,6 +4,7 @@ use halogen::table::FilterValue;
 use halogen::widgets::ListUrl;
 use serde_json::json;
 
+use crate::admin::newsroom::Newsroom;
 use crate::admin::resources::MeetupResource;
 use crate::models::Venue;
 
@@ -11,6 +12,7 @@ use crate::models::Venue;
 /// another night there.
 pub fn meetups_nearby() -> UrlAction<Venue> {
     UrlAction::new("Meetups nearby")
+        .label(Newsroom::VenuesMeetupsNearby)
         .icon(Icon::Radar)
         .url_with(|venue: &Venue| {
             let near = FilterValue::from_json(&json!({ "place": venue.location?, "km": 50 }))?;

@@ -16,7 +16,7 @@ pub async fn health() -> laravel::Result<()> {
         let checks = [
             ("Database", "Database", CheckResult::make().ok("")),
             ("Cache", "Cache", CheckResult::make().ok("")),
-            ("UsedDiskSpace", "Disk space used", disk.short_summary(used)),
+            ("UsedDiskSpace", "Used Disk Space", disk.short_summary(used)),
         ];
         HealthHistory::store(&Snapshot {
             finished_at: at(days, 5, 0)?.as_second().unsigned_abs(),

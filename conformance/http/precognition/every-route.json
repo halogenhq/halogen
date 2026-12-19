@@ -92,7 +92,7 @@
             "response": {
                 "status": 422,
                 "headers": { "precognition": "true", "precognition-success": null },
-                "json": { "message": "$any", "errors": { "subject": ["Trường subject là bắt buộc."] } }
+                "json": { "message": "$any", "errors": { "subject": ["Trường tiêu đề thư là bắt buộc."] } }
             }
         },
         {
@@ -114,7 +114,7 @@
             "response": {
                 "status": 422,
                 "headers": { "precognition": "true", "precognition-success": null },
-                "json": { "message": "$any", "errors": { "title": ["Trường title là bắt buộc."] } }
+                "json": { "message": "$any", "errors": { "title": ["Trường tiêu đề là bắt buộc."] } }
             }
         },
         {

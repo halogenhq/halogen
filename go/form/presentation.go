@@ -8,20 +8,30 @@ import (
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/markdown"
+	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/schema"
 )
 
-// MarkdownText is Markdown that the panel rendered to HTML and sanitized,
+// MarkdownText is Markdown that the panel renders to HTML and sanitizes,
 // for a field's hint, helper text or text slot.
 type MarkdownText struct {
 	html string
+	// The catalog's label of the source, which each request renders in its
+	// locale.
+	source *i18n.Label
 }
 
 // Markdown renders source, CommonMark with strikethrough, to HTML with no
 // raw HTML and nothing unsafe, each link with rel="noopener noreferrer
 // nofollow". A single paragraph reads as a line of text, without its <p>.
-func Markdown(source string) MarkdownText {
-	return MarkdownText{html: markdown.HTML(source)}
+// source is words, or a catalog's label, whose message each request renders
+// in its locale as safely:
+//
+//	form.Markdown(Text.Label(ShopTextImportedHint))
+func Markdown[T i18n.Words](source T) MarkdownText {
+	words, label := messages.WordsOf(source)
+
+	return MarkdownText{html: markdown.HTML(words), source: label}
 }
 
 // TextOrMarkdown is what a field's hint, helper text or text slot shows:
@@ -30,17 +40,20 @@ type TextOrMarkdown interface {
 	string | MarkdownText
 }
 
-func labelledTextOf[T interface{ TextOrMarkdown | i18n.Label }](text T) (words, html string, label *i18n.Label) {
+// labelledTextOf returns text as it reads at boot, as words or as HTML, with
+// the catalog's label that a request reads its words from, or renders its
+// HTML from.
+func labelledTextOf[T interface{ TextOrMarkdown | i18n.Label }](text T) (words, html string, label, markdownLabel *i18n.Label) {
 	switch text := any(text).(type) {
 	case MarkdownText:
-		return "", text.html, nil
+		return "", text.html, nil, text.source
 	case i18n.Label:
-		return text.Message(context.Background()), "", &text
+		return text.Message(context.Background()), "", &text, nil
 	case string:
-		return text, "", nil
+		return text, "", nil, nil
 	}
 
-	return "", "", nil
+	return "", "", nil, nil
 }
 
 // Slot is a short text or an icon beside a field's label or below its
@@ -49,20 +62,23 @@ type Slot struct {
 	slot schema.FieldSlot
 	// The catalog's label of the text, which each request reads in its locale.
 	textKey *i18n.Label
+	// The catalog's label of the Markdown, which each request renders in its
+	// locale.
+	htmlKey *i18n.Label
 }
 
 // NewTextSlot returns a slot that shows text: words, a catalog's label, read
 // in the request's locale, or form.Markdown.
 func NewTextSlot[T interface{ TextOrMarkdown | i18n.Label }](text T) *Slot {
 	slot := schema.FieldSlot{Type: schema.FieldSlotTypeText}
-	words, html, label := labelledTextOf(text)
+	words, html, label, markdownLabel := labelledTextOf(text)
 	if html != "" {
 		slot.HTML = new(html)
 	} else {
 		slot.Text = new(words)
 	}
 
-	return &Slot{slot: slot, textKey: label}
+	return &Slot{slot: slot, textKey: label, htmlKey: markdownLabel}
 }
 
 // NewIconSlot returns a slot that shows icon alone.
@@ -158,7 +174,7 @@ func slotsOf(slots []Slot) []schema.FieldSlot {
 func (p presentation) requestSlots() func(ctx context.Context) map[string]any {
 	translated := map[string][]Slot{}
 	for prop, slots := range map[string][]Slot{"afterLabel": p.afterLabel, "belowContent": p.belowContent} {
-		if slices.ContainsFunc(slots, func(slot Slot) bool { return slot.textKey != nil }) {
+		if slices.ContainsFunc(slots, func(slot Slot) bool { return slot.textKey != nil || slot.htmlKey != nil }) {
 			translated[prop] = slots
 		}
 	}
@@ -173,6 +189,9 @@ func (p presentation) requestSlots() func(ctx context.Context) map[string]any {
 			for i, slot := range slots {
 				if slot.textKey != nil {
 					shown[i].Text = new(slot.textKey.Message(ctx))
+				}
+				if slot.htmlKey != nil {
+					shown[i].HTML = new(markdown.HTML(slot.htmlKey.Message(ctx)))
 				}
 			}
 			props[prop] = shown

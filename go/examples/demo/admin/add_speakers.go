@@ -31,9 +31,9 @@ func lineup(in *AddSpeakersInput) []form.Component {
 		form.NewRepeater(&in.Speakers).
 			Schema(func(s *models.Speaker) []form.Component {
 				return []form.Component{
-					form.NewTextInput(&s.Name).Label(newsroom.Words.Label("meetups.speaker_name")).Required().MaxLength(100).LiveOnBlur().AfterStateUpdated(fillTalk(s)),
-					form.NewTextInput(&s.Topic).Label(newsroom.Words.Label("meetups.speaker_topic")).Required(),
-					form.NewTextInput(&s.Minutes).Label(newsroom.Words.Label("meetups.minutes")).Required().MinValue(5).MaxValue(120),
+					form.NewTextInput(&s.Name).Required().MaxLength(100).LiveOnBlur().AfterStateUpdated(fillTalk(s)),
+					form.NewTextInput(&s.Topic).Required(),
+					form.NewTextInput(&s.Minutes).Required().MinValue(5).MaxValue(120),
 				}
 			}).
 			Columns(2).

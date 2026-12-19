@@ -13,13 +13,13 @@ test("a lead's type decides which records its search finds", async ({ page }) =>
         if (url.pathname === OPTIONS) searched.push(url.searchParams.get('parent'));
     });
     await page.goto('/admin/forge/issues/create');
-    const type = page.getByRole('combobox', { name: 'Lead type', exact: true });
-    const lead = page.getByRole('combobox', { name: 'Lead', exact: true });
+    const type = page.getByRole('combobox', { name: 'Loại mở đầu', exact: true });
+    const lead = page.getByRole('combobox', { name: 'Mở đầu', exact: true });
     await expect(lead, 'the search waits for a type').toBeDisabled();
     expect(searched, 'and asks for nothing').toEqual([]);
 
     await type.click();
-    await page.getByRole('option', { name: 'Meetup', exact: true }).click();
+    await page.getByRole('option', { name: 'Buổi gặp mặt', exact: true }).click();
     await lead.click();
     await lead.fill('WebAssembly');
     await page.getByRole('option', { name: /^WebAssembly beyond the browser/ }).click();
@@ -27,7 +27,7 @@ test("a lead's type decides which records its search finds", async ({ page }) =>
     expect(new Set(searched), 'the search sends the type').toEqual(new Set(['meetup']));
 
     await type.click();
-    await page.getByRole('option', { name: 'Post', exact: true }).click();
+    await page.getByRole('option', { name: 'Bài viết', exact: true }).click();
     await expect(lead, 'a meetup leads no issue as a post').toHaveValue('');
     await lead.click();
     await lead.fill('WebAssembly components in practice');

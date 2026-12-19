@@ -98,7 +98,7 @@ Every setter whose argument the panel shows takes `impl Into<Label>`: a `&str`, 
 - the labels of a column's, an entry's and a group's values, and of a select's, a radio's and a filter's options, with an enum's `#[label(ShopText::LowStock)]`, which `HasLabel` derives
 - the headings of a select's option groups
 
-Helper text, hints and text slots also take Markdown. A layout's heading or label, such as `Section::new(ShopText::Shipping)` or `Tab::new(ShopText::Details)`, takes a catalog's key too, and a tab's or a step's key in the URL comes from its words in `en`.
+Helper text, hints and text slots also take Markdown, whose source may be a catalog's key, as `Text::markdown(ShopText::ImportedHint)`, which renders in the request's locale. A layout's heading or label, such as `Section::new(ShopText::Shipping)` or `Tab::new(ShopText::Details)`, takes a catalog's key too, and a tab's or a step's key in the URL comes from its words in `en`.
 
 Halogen pluralizes and title-cases English words alone. A `model_label` from a catalog needs its `plural_model_label`, and a plural from a catalog its `navigation_label`, or the resource fails to compile:
 

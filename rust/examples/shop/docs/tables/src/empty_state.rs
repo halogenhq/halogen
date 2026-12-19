@@ -55,7 +55,7 @@ pub mod offer_action_fills_list {
                 .empty_state_action::<SyncSupplierCatalog>()
         }
 
-        fn index_header_actions(actions: Actions<Self>) -> Actions<Self> {
+        fn index_header_actions(actions: Actions<Self>, _: &()) -> Actions<Self> {
             actions.add_resource_action::<SyncSupplierCatalog>()
         }
     }

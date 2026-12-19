@@ -14,6 +14,7 @@ import (
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 
+	"demo/admin/newsroom"
 	"demo/models"
 )
 
@@ -23,15 +24,15 @@ func hasSecondFactor(u *models.User) bool {
 
 func staffForm(u *models.User, in *StaffInput, profile ...form.Component) *form.Form {
 	// A new password is saved on its own, without the profile changes that are still being made.
-	password := form.NewSection("Password").Description("Leave it blank to keep the current one.").
+	password := form.NewSection(newsroom.Words.Label("staff.password")).Description(newsroom.Words.Label("staff.password_help")).
 		FooterActions(action.NewSaveSectionAction()).Schema(
 		form.NewTextInput(&u.Password).Password().Revealable().MinLength(8).Rules(hash.Password).Confirmed(),
-		form.NewTextInput(&in.PasswordConfirmation).Label("Confirm password").Password(),
+		form.NewTextInput(&in.PasswordConfirmation).Label(newsroom.Words.Label("staff.confirm_password")).Password(),
 	)
-	secondFactor := form.NewSection("Multi-factor authentication").Description("Set up on their own profile.").Icon(schema.IconShieldCheck).
+	secondFactor := form.NewSection(newsroom.Words.Label("staff.mfa")).Description(newsroom.Words.Label("staff.mfa_help")).Icon(schema.IconShieldCheck).
 		HiddenOn(schema.OperationCreate).Schema(
 		entries.NewComputedTextEntry("multi_factor_authentication", func(_ context.Context, u *models.User) any { return hasSecondFactor(u) }).
-			Label("Second factor").Badge().Labels(table.ValueLabel(true, "Set up"), table.ValueLabel(false, "Not set up")).
+			Label(newsroom.Words.Label("staff.second_factor")).Badge().Labels(table.ValueLabel(true, "Set up"), table.ValueLabel(false, "Not set up")).
 			Colors(table.ValueColor(true, schema.ColorSuccess), table.ValueColor(false, schema.ColorWarning)),
 	)
 	// A person's settings read down a list of tabs: who they are, how they
@@ -39,12 +40,12 @@ func staffForm(u *models.User, in *StaffInput, profile ...form.Component) *form.
 	// they are ticked.
 	return form.New(form.NewTabs().
 		Vertical().
-		Tab(form.NewTab("Profile").Icon(schema.IconUser).Schema(profile...)).
-		Tab(form.NewTab("Security").Icon(schema.IconKeyRound).HiddenOn(schema.OperationCreate).Schema(password, apiAccess(u), secondFactor)).
-		Tab(form.NewTab("Beats").Icon(schema.IconFolder).BadgeCount(&u.Categories).Schema(
+		Tab(form.NewTab(newsroom.Words.Label("staff.profile")).Icon(schema.IconUser).Schema(profile...)).
+		Tab(form.NewTab(newsroom.Words.Label("staff.security")).Icon(schema.IconKeyRound).HiddenOn(schema.OperationCreate).Schema(password, apiAccess(u), secondFactor)).
+		Tab(form.NewTab(newsroom.Words.Label("staff.beats")).Icon(schema.IconFolder).BadgeCount(&u.Categories).Schema(
 			form.NewBelongsToManyCheckboxList(&u.Categories, "name").
-				Label("Beats").
-				HelperText("The sections they cover.").
+				Label(newsroom.Words.Label("staff.beats")).
+				HelperText(newsroom.Words.Label("staff.beats_help")).
 				Searchable().
 				Columns(2),
 		)))

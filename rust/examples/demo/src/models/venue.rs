@@ -27,14 +27,16 @@ use crate::models::{Meetup, Records, Role, User};
 )]
 #[serde(rename_all = "snake_case")]
 pub enum Amenity {
-    #[label("Wi-Fi")]
+    #[label(Records::AmenityWifi)]
     #[icon(Wifi)]
     Wifi,
-    #[label("Step-free access")]
+    #[label(Records::AmenityStepFreeAccess)]
     #[icon(PersonWheelchair)]
     StepFreeAccess,
+    #[label(Records::AmenityProjector)]
     #[icon(Projector)]
     Projector,
+    #[label(Records::AmenityParking)]
     #[icon(Car)]
     Parking,
 }

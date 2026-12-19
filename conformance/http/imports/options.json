@@ -16,7 +16,7 @@
                                     {
                                         "component": "Toggle",
                                         "name": "send_confirmation",
-                                        "label": "Send the confirmation email",
+                                        "label": "Gửi email xác nhận",
                                         "$etc": true
                                     }
                                 ],

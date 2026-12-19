@@ -33,13 +33,11 @@ impl halogen::ResourceHooks for CategoryResource {
     fn form(form: Form<Category>) -> Form<Category> {
         form.components((
             TextInput::new(Category::name)
-                .label(Newsroom::CategoryName)
                 .required()
                 .max_length(255)
                 .unique_where(|rule| rule.filter(Category::parent_id.is_null()))
                 .validation_message(RuleKind::Unique, Newsroom::CategoryNameTaken),
             TextInput::new(Category::slug)
-                .label(Newsroom::CategorySlug)
                 .derive_from(Category::name, Derive::Slug)
                 .hint(Newsroom::CategorySlugHint)
                 // A renamed section takes a slug of its new name again.
@@ -64,7 +62,6 @@ impl halogen::ResourceHooks for CategoryResource {
                 .ignore_record(),
             // The website's theme holds a palette of accents, which a new section picks from.
             ColorPicker::new(Category::color)
-                .label(Newsroom::CategoryColor)
                 .swatches([
                     "#1d4ed8", "#0891b2", "#7c3aed", "#16a34a", "#0d9488", "#ea580c", "#db2777",
                 ])
@@ -79,11 +76,8 @@ impl halogen::ResourceHooks for CategoryResource {
     fn table(table: Table<Category>) -> Table<Category> {
         table
             .columns((
-                TextColumn::new(Category::name)
-                    .label(Newsroom::CategoryName)
-                    .sortable()
-                    .searchable(),
-                TextColumn::new(Category::slug).label(Newsroom::CategorySlug),
+                TextColumn::new(Category::name).sortable().searchable(),
+                TextColumn::new(Category::slug),
                 ColorColumn::new(Category::color)
                     .label(Newsroom::CategoryAccent)
                     .copyable(),

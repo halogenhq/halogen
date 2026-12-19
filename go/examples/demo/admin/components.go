@@ -13,6 +13,33 @@ type MapPickerProps struct {
 	// latitude and longitude.
 	Center [2]float64 `json:"center"`
 	Zoom   uint8      `json:"zoom"`
+	// Map is the map's name for a screen reader.
+	Map i18n.Label `json:"map"`
+	// Latitude and Lat are the latitude's name for a screen reader and its
+	// short name beside its input.
+	Latitude i18n.Label `json:"latitude"`
+	Lat      i18n.Label `json:"lat"`
+	// Longitude and Lng are the longitude's name for a screen reader and its
+	// short name beside its input.
+	Longitude i18n.Label `json:"longitude"`
+	Lng       i18n.Label `json:"lng"`
+	// UseCenter is the button that goes back to Center.
+	UseCenter i18n.Label `json:"useCenter"`
+}
+
+// MapPickerAt returns the props of a picker that starts from center at
+// zoom, in the reader's words.
+func MapPickerAt(center [2]float64, zoom uint8) MapPickerProps {
+	return MapPickerProps{
+		Center:    center,
+		Zoom:      zoom,
+		Map:       newsroom.Words.Label("places.map"),
+		Latitude:  newsroom.Words.Label("places.latitude"),
+		Lat:       newsroom.Words.Label("places.lat"),
+		Longitude: newsroom.Words.Label("places.longitude"),
+		Lng:       newsroom.Words.Label("places.lng"),
+		UseCenter: newsroom.Words.Label("places.use_center"),
+	}
 }
 
 // LocationProps is what the LocationColumn and LocationEntry components

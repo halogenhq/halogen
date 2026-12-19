@@ -15,7 +15,7 @@ func health(ctx context.Context) error {
 	for _, morning := range []struct{ days, disk int }{{-2, 64}, {-1, 83}, {0, 41}} {
 		finished := at(ctx, morning.days, 5, 0)
 		used := fmt.Sprintf("%d%%", morning.disk)
-		disk := checks.Result{Name: "Disk space", Label: "Disk space used", Status: checks.OK, ShortSummary: used}
+		disk := checks.Result{Name: "UsedDiskSpace", Label: "UsedDiskSpace", Status: checks.OK, ShortSummary: used}
 		if morning.disk > 70 {
 			disk.Status = checks.Warning
 			disk.NotificationMessage = fmt.Sprintf("The disk is almost full (%s used).", used)

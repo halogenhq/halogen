@@ -19,10 +19,7 @@ const (
 	PortalPost            Portal = "drafts.post"
 	PortalPosts           Portal = "drafts.posts"
 	PortalMyPosts         Portal = "drafts.my_posts"
-	PortalTitle           Portal = "drafts.title"
-	PortalStage           Portal = "drafts.stage"
 	PortalExcerpt         Portal = "drafts.excerpt"
-	PortalContent         Portal = "drafts.content"
 	PortalUpdated         Portal = "drafts.updated"
 	PortalSubmitForReview Portal = "drafts.submit_for_review"
 	PortalTooManyDrafts   Portal = "drafts.too_many"
@@ -36,7 +33,7 @@ const (
 // to boot when one of its locales lacks a key's message.
 var Words = i18n.NewCatalog("portal",
 	PortalSignUpHeading, PortalSignUpNotice, PortalSignUpByline,
-	PortalPost, PortalPosts, PortalMyPosts, PortalTitle, PortalStage, PortalExcerpt, PortalContent, PortalUpdated,
+	PortalPost, PortalPosts, PortalMyPosts, PortalExcerpt, PortalUpdated,
 	PortalSubmitForReview, PortalTooManyDrafts, PortalSlugTaken,
 	PortalMeetupCalendar, PortalMeetups, PortalMeetupsThisWeek,
 ).Messages("en", resources.PortalEn).Messages("vi", resources.PortalVi)

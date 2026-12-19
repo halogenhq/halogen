@@ -23,7 +23,7 @@
             "response": {
                 "status": 422,
                 "headers": { "precognition": "true", "precognition-success": null, "set-cookie": null },
-                "json": { "message": "$any", "errors": { "sections.1.data.title": ["Trường title là bắt buộc."] } }
+                "json": { "message": "$any", "errors": { "sections.1.data.title": ["Trường tiêu đề là bắt buộc."] } }
             }
         },
         {

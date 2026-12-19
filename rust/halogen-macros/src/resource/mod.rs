@@ -156,6 +156,15 @@ impl<'a> Declaration<'a> {
         })
     }
 
+    /// The registration's configuration, which the constructor holds, for a hook that takes it: `&()`
+    /// for a resource without one.
+    pub(crate) fn configuration_argument(&self) -> TokenStream {
+        match &self.args.configuration {
+            Some(_) => quote!(&configuration),
+            None => quote!(&()),
+        }
+    }
+
     /// The call of the resource's `policy()`, which a resource generic over its user names the user in.
     pub(crate) fn policy(&self) -> TokenStream {
         let user = self.user;
@@ -220,7 +229,10 @@ pub(crate) fn generate(args: Args, block: ItemImpl, manager: Option<Manager>) ->
     let form = declaration.required("form", "Form")?;
     let table = declaration.required("table", "Table")?;
     let lenses = Lenses::of(declaration)?;
-    let tables = &lenses.with_table(table);
+    let configured_table = declaration
+        .function("configured_table")
+        .filter(|_| declaration.manager.is_none());
+    let tables = &lenses.with_table(table, configured_table);
     let infolist = Infolist::of(declaration)?;
     let exchange = Exchange::of(declaration)?;
     let (rules, rule_columns) = validation::rules(declaration);

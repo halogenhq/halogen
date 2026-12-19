@@ -34,7 +34,7 @@ export default function MapPicker({
     error,
     disabled,
 }: CustomFieldProps<MapPickerProps, Location>) {
-    const { center, zoom } = component.props;
+    const { center, zoom, map: mapLabel, latitude, lat, longitude, lng, useCenter } = component.props;
     // A list's filter reads its value from the query string, as text.
     const placed = value ? ([Number(value.lat), Number(value.lng)] as [number, number]) : null;
     const [text, setText] = useState(() => coordinates(value));
@@ -130,13 +130,13 @@ export default function MapPicker({
             <div
                 ref={element}
                 role="region"
-                aria-label="Map: click to place the pin"
+                aria-label={mapLabel}
                 // `isolate` keeps the map's panes under the form's sticky action bar.
                 className="isolate h-64 overflow-hidden rounded-lg border @xl:h-80"
             />
             <div className="grid gap-3 @md:grid-cols-2">
-                {coordinate('lat', 'Lat', 'Latitude', id)}
-                {coordinate('lng', 'Lng', 'Longitude', `${id}-lng`)}
+                {coordinate('lat', lat, latitude, id)}
+                {coordinate('lng', lng, longitude, `${id}-lng`)}
                 <Button
                     type="button"
                     variant="outline"
@@ -147,7 +147,7 @@ export default function MapPicker({
                         view.current?.map.setView(center, zoom);
                     }}
                 >
-                    Use the center
+                    {useCenter}
                 </Button>
             </div>
         </div>

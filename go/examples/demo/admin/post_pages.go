@@ -26,9 +26,10 @@ func postPages() *halogen.SubNavigation[models.Post, models.User] {
 	preview := panels.NewRecordPage[SearchListing, models.Post](newsroom.Words.Label("posts.seo_preview")).NavigationIcon(schema.IconSearch).
 		Form(func(s *SearchListing) *form.Form {
 			return form.New(
-				form.NewTextInput(&s.Title).Label(newsroom.Words.Label("posts.title")).MaxLength(60),
-				form.NewTextInput(&s.Slug).Label(newsroom.Words.Label("posts.slug")).Prefix("/"),
-				form.NewTextarea(&s.Description).Label(newsroom.Words.Label("posts.seo_description")).MaxLength(160).Autosize(),
+				form.NewText(newsroom.Words.Label("posts.seo_preview_note")),
+				form.NewTextInput(&s.Title).MaxLength(60),
+				form.NewTextInput(&s.Slug).Prefix("/"),
+				form.NewTextarea(&s.Description).MaxLength(160).Autosize(),
 				form.NewTextInput(&s.CanonicalURL).Label(newsroom.Words.Label("posts.canonical_url")).URL(),
 			)
 		}).
@@ -51,9 +52,13 @@ func postHeading(key newsroom.Key) func(context.Context, halogen.RecordLessPage,
 	}
 }
 
+// No tab of the whole shelf matches a post published 90 days ago, and the
+// partners' feed and spreadsheet add new posts, so the archive's list has
+// neither.
 func archivedPosts(posts *Resource[models.Post]) *Resource[models.Post] {
 	label := newsroom.Words.Label("posts.archived")
 	return posts.Clone().Slug("archived-posts").PluralModelLabel(label).NavigationLabel(label).NavigationIcon(schema.IconArchive).WithoutCreatePage().PageHeadingFunc(postHeading("posts.archived_subheading")).
+		Table(postsTable).IndexHeaderActions().
 		QueryFunc(func(_ context.Context, q *model.Builder[models.Post], u *models.User) *model.Builder[models.Post] {
 			if u.Role.IsWriter() {
 				q = q.WhereEq("user_id", u.ID)

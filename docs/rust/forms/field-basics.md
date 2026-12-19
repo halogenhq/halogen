@@ -63,7 +63,7 @@ See [Validation rules](validation-rules.md) for constraints. Use [expressions](e
 
 Halogen turns the column name into a sentence-case label. Keep a label even when the input has a placeholder. Helper text and hints contribute to the accessible description.
 
-Every text here takes words or a [catalog key](../panels/languages.md#label-your-own-fields-from-a-catalog), which resolves in the request's locale. Helper text and hints also take `Text::markdown`, which Halogen sanitizes.
+Every text here takes words or a [catalog key](../panels/languages.md#label-your-own-fields-from-a-catalog), which resolves in the request's locale. Helper text and hints also take `Text::markdown`, of words or a catalog key, which Halogen renders in the request's locale and sanitizes, a catalog's message as much as your own words.
 
 ### Field label [#label]
 

@@ -49,21 +49,10 @@ impl halogen::ResourceHooks for AgendaItemResource {
 
     fn form(form: Form<AgendaItem>) -> Form<AgendaItem> {
         form.components((
-            TextInput::new(AgendaItem::title)
-                .label(Newsroom::MeetupsTitle)
-                .required()
-                .max_length(255),
-            TimePicker::new(AgendaItem::starts_at)
-                .label(Newsroom::MeetupsStartsAt)
-                .required()
-                .minutes_step(5),
-            TextInput::new(AgendaItem::minutes)
-                .label(Newsroom::MeetupsMinutes)
-                .min_value(5)
-                .max_value(240),
-            Toggle::new(AgendaItem::confirmed)
-                .label(Newsroom::AgendaConfirmed)
-                .helper_text(Newsroom::AgendaConfirmedHelp),
+            TextInput::new(AgendaItem::title).required().max_length(255),
+            TimePicker::new(AgendaItem::starts_at).required().minutes_step(5),
+            TextInput::new(AgendaItem::minutes).min_value(5).max_value(240),
+            Toggle::new(AgendaItem::confirmed).helper_text(Newsroom::AgendaConfirmedHelp),
         ))
     }
 
@@ -72,16 +61,10 @@ impl halogen::ResourceHooks for AgendaItemResource {
         table
             .columns((
                 TextColumn::new(AgendaItem::position).label("#"),
-                TextColumn::new(AgendaItem::title)
-                    .label(Newsroom::MeetupsTitle)
-                    .searchable(),
-                TextColumn::new(AgendaItem::starts_at)
-                    .label(Newsroom::MeetupsStartsAt)
-                    .time(),
-                TextColumn::new(AgendaItem::minutes)
-                    .label(Newsroom::MeetupsMinutes)
-                    .numeric(0),
-                ToggleColumn::new(AgendaItem::confirmed).label(Newsroom::AgendaConfirmed),
+                TextColumn::new(AgendaItem::title).searchable(),
+                TextColumn::new(AgendaItem::starts_at).time(),
+                TextColumn::new(AgendaItem::minutes).numeric(0),
+                ToggleColumn::new(AgendaItem::confirmed),
             ))
             .default_sort(AgendaItem::position, SortDirection::Asc)
     }

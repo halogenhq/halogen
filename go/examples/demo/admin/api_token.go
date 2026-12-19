@@ -9,6 +9,7 @@ import (
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/schema"
 
+	"demo/admin/newsroom"
 	"demo/models"
 	"demo/policies"
 )
@@ -17,16 +18,16 @@ import (
 // Anyone else gets neither the section nor its field, and the server ignores
 // a token that they send.
 func apiAccess(u *models.User) form.Component {
-	return form.NewSection("API access").
-		Description("The magazine's API reads the token.").
+	return form.NewSection(newsroom.Words.Label("staff.api_access")).
+		Description(newsroom.Words.Label("staff.api_access_help")).
 		Icon(schema.IconLock).
 		VisibleFor(policies.ManageAPITokens).
 		Schema(
 			form.NewTextInput(&u.APIToken).
-				Label("API token").
+				Label(newsroom.Words.Label("staff.api_token")).
 				MinLength(32).
 				MaxLength(255).
-				HelperText("A regenerated token takes effect once saved.").
+				HelperText(newsroom.Words.Label("staff.api_token_help")).
 				SuffixAction(action.NewFormAction(RegenerateAPIToken{})).
 				SuffixAction(action.NewCopyClientAction("Copy", &u.APIToken).Icon(schema.IconCopy)),
 		)

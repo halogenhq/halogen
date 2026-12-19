@@ -24,9 +24,7 @@ impl halogen::RelationManagerHooks for CommentsRelationManager {
                 .label(Newsroom::CommentAuthor)
                 .required()
                 .max_length(255),
-            MarkdownEditor::new(Comment::body)
-                .label(Newsroom::CommentBody)
-                .required(),
+            MarkdownEditor::new(Comment::body).required(),
         ))
     }
 
@@ -37,13 +35,11 @@ impl halogen::RelationManagerHooks for CommentsRelationManager {
                     .label(Newsroom::CommentAuthor)
                     .searchable(),
                 TextColumn::new(Comment::body)
-                    .label(Newsroom::CommentBody)
                     .searchable()
                     .markdown()
                     .line_clamp(2)
                     .grow(),
                 TextColumn::new(Comment::status)
-                    .label(Newsroom::CommentStatusLabel)
                     .badge()
                     .labels(CommentStatus::options())
                     .colors(CommentStatus::colors()),
@@ -52,9 +48,7 @@ impl halogen::RelationManagerHooks for CommentsRelationManager {
                     .since()
                     .sortable(),
             ))
-            .filters((SelectFilter::new(Comment::status)
-                .label(Newsroom::CommentStatusLabel)
-                .options(CommentStatus::options()),))
+            .filters((SelectFilter::new(Comment::status).options(CommentStatus::options()),))
     }
 
     fn record_actions(actions: Actions<Self>) -> Actions<Self> {

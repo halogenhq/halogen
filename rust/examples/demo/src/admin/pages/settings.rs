@@ -70,15 +70,9 @@ impl halogen::Page for SettingsPage {
                 .aside()
                 .inline_label()
                 .schema((
-                    TextInput::new(Settings::site_name)
-                        .label(Newsroom::SettingsSiteName)
-                        .required()
-                        .max_length(100),
-                    TextInput::new(Settings::tagline)
-                        .label(Newsroom::SettingsTagline)
-                        .max_length(255),
+                    TextInput::new(Settings::site_name).required().max_length(100),
+                    TextInput::new(Settings::tagline).max_length(255),
                     TextInput::new(Settings::contact_email)
-                        .label(Newsroom::SettingsContactEmail)
                         .email()
                         .required()
                         .helper_text(Newsroom::SettingsContactEmailHelp)
@@ -88,9 +82,7 @@ impl halogen::Page for SettingsPage {
             Section::new("Search engines")
                 .description(Newsroom::SettingsSearchEnginesDescription)
                 .aside()
-                .schema((CodeEditor::new(Settings::structured_data)
-                    .label(Newsroom::SettingsStructuredData)
-                    .language(Language::Json),)),
+                .schema((CodeEditor::new(Settings::structured_data).language(Language::Json),)),
         ))
     }
 

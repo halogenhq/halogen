@@ -26,17 +26,23 @@ use crate::models::{Category, Post, Publication, Records};
 pub enum Role {
     /// The editor-in-chief and the publisher: everything, and the only ones who see writers' fees
     /// and manage other staff.
+    #[label(Records::RoleAdmin)]
     Admin,
     /// Section editors: every post, the taxonomy, issues and settings.
+    #[label(Records::RoleEditor)]
     Editor,
     /// Staff writers, who reach only their own posts.
+    #[label(Records::RoleAuthor)]
     Author,
     /// Freelance writers: as authors, but an editor publishes their posts and their licensed covers
     /// stay private.
+    #[label(Records::RoleContributor)]
     Contributor,
     /// Community managers: comments, meetups, venues and subscribers.
+    #[label(Records::RoleModerator)]
     Moderator,
     /// Board members and analysts, who read everything but subscribers and write nothing.
+    #[label(Records::RoleViewer)]
     Viewer,
 }
 
