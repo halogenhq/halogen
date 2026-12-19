@@ -868,6 +868,7 @@
     "table.summary.range": "Range",
     "table.summary.between": ":min to :max",
     "table.summary.none": "None",
+    "table.summary.column": ":column (:summary)",
     "table.lazy_value": "Loading :label…",
     "table.expand.label": "Expand",
     "table.expand.show": "Show more of :title",
