@@ -2,6 +2,7 @@ package backup
 
 import (
 	"context"
+	"log/slog"
 	"slices"
 	"time"
 
@@ -21,7 +22,9 @@ func destinations(ctx context.Context) ([]spatie.Status, error) {
 	return cache.Remember(ctx, readingKey, time.Minute, read)
 }
 
-// The same from the disks, before something that can't be taken back.
+// The same from the disks, before something that can't be taken back. The
+// log has what each failed check says, which the destination's card leaves
+// out.
 func read(ctx context.Context) ([]spatie.Status, error) {
 	statuses, err := spatie.From(ctx).Statuses(ctx, "")
 	if err != nil {
@@ -29,6 +32,10 @@ func read(ctx context.Context) ([]spatie.Status, error) {
 	}
 	unhealthy := []string{}
 	for _, status := range statuses {
+		for _, failure := range status.Failures {
+			slog.WarnContext(ctx, "halogen-backup: a monitored destination fails a check",
+				"backup", status.Name, "disk", status.Disk, "check", failure.Check, "message", failure.Message)
+		}
 		if !status.Healthy() {
 			unhealthy = append(unhealthy, destinationID(status.Name, status.Disk))
 		}

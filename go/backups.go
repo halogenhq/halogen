@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"time"
 
+	laravel "go.laravel.com"
 	"go.laravel.com/rate"
 
 	"halogenhq.dev/halogen"
@@ -41,7 +42,11 @@ func (BackUpNow[U]) Handle(ctx context.Context, _ *U, _ struct{}) (*action.Resul
 	made, err := makeBackup(ctx)
 	switch {
 	case err != nil:
-		return action.Danger(Catalog.MessageWith(ctx, textBackUpNowFailed, map[string]string{"error": err.Error()})), nil
+		laravel.Report(ctx, err)
+
+		return action.Notify(halogen.NewNotification(Catalog.Message(ctx, textBackUpNowFailed)).
+			Body(Catalog.Message(ctx, textBackUpNowFailedBody)).
+			Status(schema.StatusDanger)), nil
 	case !made:
 		return action.Notify(halogen.NewNotification(Catalog.Message(ctx, textBackUpNowSkipped)).Status(schema.StatusWarning)), nil
 	}

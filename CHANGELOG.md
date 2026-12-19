@@ -14,3 +14,7 @@ All notable changes to `halogen-backup` are documented in this file. The format 
 - The number of unhealthy destinations in the sidebar.
 - Every word from one catalog, `lang/en.json`, the same in both editions, which a Go application translates with `CatalogTranslations`.
 - The same abilities under the same names in both editions, which a panel lists and its grant hooks answer: `BackupPolicy::view_any`, `create`, `view`, `update` and `delete`, `DownloadArchive::authorize` and `BackUpNow::authorize`.
+
+### Fixed
+
+- The cards and **Back up now**'s notification say what went wrong in the plugin's words, in the reader's locale, and leave laravel-backup's English to the log: the run's error, the disk's and the messages of the application's own checks. A run of **Back up now** that fails is reported.

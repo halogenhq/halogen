@@ -1,7 +1,6 @@
 use laravel::cache;
 use laravel::event::Event;
 use laravel::time::{Timestamp, ToSpan};
-use serde::{Deserialize, Serialize};
 use spatie_backup::backup::RunOptions;
 use spatie_backup::commands::{BackupCommand, BackupManager, CommonOptions};
 use spatie_backup::events::{
@@ -34,21 +33,14 @@ pub(crate) async fn make() -> laravel::Result<bool> {
     Ok(code != BUSY)
 }
 
-/// What the last runs did on one destination, scheduled ones too: the last failure, until a run succeeds.
-#[derive(Clone, Debug, Default, Serialize, Deserialize)]
-pub(crate) struct Outcome {
-    pub(crate) failure: Option<(Timestamp, String)>,
-}
-
-impl Outcome {
-    pub(crate) async fn of(destination: &str) -> laravel::Result<Self> {
-        Ok(cache::get(&key(destination)).await?.unwrap_or_default())
-    }
+/// When the last run failed on one destination, scheduled ones too, until a run succeeds.
+pub(crate) async fn failed_at(destination: &str) -> laravel::Result<Option<Timestamp>> {
+    cache::get(&key(destination)).await
 }
 
 // A failure that names no disk is the whole run's.
 fn key(destination: &str) -> String {
-    format!("halogen-backup.outcome.{destination}")
+    format!("halogen-backup.failed_at.{destination}")
 }
 
 pub(crate) const WHOLE_RUN: &str = "*";
@@ -64,10 +56,13 @@ async fn failed(event: &BackupHasFailed) -> laravel::Result<()> {
         (Some(backup), Some(disk)) => destination_id(backup, disk),
         _ => WHOLE_RUN.to_owned(),
     };
-    let outcome = Outcome {
-        failure: Some((laravel::now().timestamp(), event.error.clone())),
-    };
-    cache::put(&key(&destination), outcome, 30.days()).await?;
+    tracing::error!(
+        backup = ?event.backup_name,
+        disk = ?event.disk_name,
+        error = %event.error,
+        "halogen-backup: a backup failed"
+    );
+    cache::put(&key(&destination), laravel::now().timestamp(), 30.days()).await?;
     Ok(())
 }
 

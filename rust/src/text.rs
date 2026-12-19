@@ -29,6 +29,8 @@ pub(crate) enum BackupText {
     BackUpNowSkipped,
     #[key("back_up_now.failed")]
     BackUpNowFailed,
+    #[key("back_up_now.failed_body")]
+    BackUpNowFailedBody,
     #[key("download.label")]
     Download,
     #[key("denied.view")]
@@ -63,8 +65,12 @@ pub(crate) enum BackupText {
     TooOld,
     #[key("problems.too_large")]
     TooLarge,
+    #[key("problems.own_checks")]
+    OwnChecksFail,
     #[key("problems.run_failed")]
     RunFailedOnDisk,
+    #[key("problems.logged")]
+    Logged,
     #[key("destinations.empty.heading")]
     NoDestination,
     #[key("destinations.empty.description")]

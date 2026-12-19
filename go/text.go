@@ -26,6 +26,7 @@ const (
 	textBackUpNowMade            text = "back_up_now.made"
 	textBackUpNowSkipped         text = "back_up_now.skipped"
 	textBackUpNowFailed          text = "back_up_now.failed"
+	textBackUpNowFailedBody      text = "back_up_now.failed_body"
 	textDownload                 text = "download.label"
 	textCantView                 text = "denied.view"
 	textCantManage               text = "denied.manage"
@@ -43,7 +44,9 @@ const (
 	textNoArchive                text = "problems.no_archive"
 	textTooOld                   text = "problems.too_old"
 	textTooLarge                 text = "problems.too_large"
+	textOwnChecksFail            text = "problems.own_checks"
 	textRunFailedOnDisk          text = "problems.run_failed"
+	textLogged                   text = "problems.logged"
 	textNoDestination            text = "destinations.empty.heading"
 	textNoDestinationDescription text = "destinations.empty.description"
 )
@@ -59,9 +62,8 @@ var vietnamese []byte
 var Catalog = i18n.NewCatalog("backup",
 	textBackups, textArchive, textArchives, textArchiveColumn, textDiskColumn, textSizeColumn, textMadeColumn,
 	textMegabytes, textEmptyHeading, textEmptyDescription, textBackUpNow, textBackUpNowDescription,
-	textBackUpNowMade, textBackUpNowSkipped, textBackUpNowFailed, textDownload, textCantView, textCantManage,
-	textCantDownload, textNewest, textLastRun, textLastRunFailed, textLastRunFailure, textDestination, textHealthy,
-	textUnhealthy,
-	textUnreachable, textUsage, textCantRead,
-	textNoArchive, textTooOld, textTooLarge, textRunFailedOnDisk, textNoDestination, textNoDestinationDescription,
+	textBackUpNowMade, textBackUpNowSkipped, textBackUpNowFailed, textBackUpNowFailedBody, textDownload, textCantView,
+	textCantManage, textCantDownload, textNewest, textLastRun, textLastRunFailed, textLastRunFailure, textDestination,
+	textHealthy, textUnhealthy, textUnreachable, textUsage, textCantRead, textNoArchive, textTooOld, textTooLarge,
+	textOwnChecksFail, textRunFailedOnDisk, textLogged, textNoDestination, textNoDestinationDescription,
 ).Messages("en", english).Messages("vi", vietnamese)

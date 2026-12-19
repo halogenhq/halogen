@@ -13,7 +13,9 @@ use halogen::testing::prelude::*;
 use halogen::testing::{FixtureNotification, assert_plugin_conforms, plugin_app};
 use halogen::{AbilitySubject, Cluster, Notification, Panel, Plugin, Status, any_user};
 use halogen_backup::spatie_backup::Config;
+use halogen_backup::spatie_backup::commands::BackupManager;
 use halogen_backup::spatie_backup::events::BackupHasFailed;
+use halogen_backup::spatie_backup::monitor::MaximumAgeInDays;
 use halogen_backup::{
     BackUpNow, Backup, BackupResource, BackupUser, CheckUser, DestinationCards, DownloadArchive, LastRun,
 };
@@ -23,7 +25,7 @@ use laravel::auth::Authenticatable;
 use laravel::axum::body::Body;
 use laravel::config::filesystems::LocalDisk;
 use laravel::db::Json;
-use laravel::foundation::Providers;
+use laravel::foundation::{ApplicationBuilder, Providers};
 use laravel::hash::PasswordHash;
 use laravel::http::{Next, Request, Response, header, middleware};
 use laravel::model::{create, model};
@@ -34,6 +36,7 @@ use laravel::time::{Timestamp, ToSpan};
 use laravel::{cache, event, notification, queue};
 use serde::Serialize;
 use spatie_package_tools::Package;
+use tokio::sync::Mutex;
 
 laravel::db::migrations!(fn migrations = "tests/database/migrations");
 
@@ -79,9 +82,42 @@ fn create_for_runs() -> Application {
     )
 }
 
+fn application<U: BackupUser>(panel: Panel<U>) -> Application {
+    builder(panel).create()
+}
+
+// laravel-backup's age check under a name of the application's own, which finds every archive too old, in the binding
+// of the manager where an application registers its checks.
+fn create_with_a_check_of_its_own() -> Application {
+    builder(panel().plugin::<Backup>())
+        .with_services(|services| {
+            services.bind(async |_| {
+                let mut manager = BackupManager::from_framework()?;
+                manager.checks.insert("Fresh".into(), Box::new(MaximumAgeInDays));
+                manager.config.monitor_backups[0]
+                    .health_checks
+                    .insert("Fresh".into(), 0.0);
+                Ok(Mutex::new(manager))
+            });
+        })
+        .create()
+}
+
+// A run that writes to the disk that is a file, which fails.
+fn create_for_runs_that_fail() -> Application {
+    builder(
+        Panel::new(any_user::<Staffer>)
+            .renderer::<React>()
+            .database_notifications::<DatabaseNotification>()
+            .plugin::<Backup>(),
+    )
+    .with_config(|config, _| config.section_mut::<Config>().backup.destination.disks = vec!["broken".into()])
+    .create()
+}
+
 // The newest archive is a tebibyte, which no download buffers in time, and a second destination's disk is a file,
 // which can't be listed.
-fn application<U: BackupUser>(panel: Panel<U>) -> Application {
+fn builder<U: BackupUser>(panel: Panel<U>) -> ApplicationBuilder {
     let root = root();
     archive(&root, OLD, 1024);
     archive(&root, NEW, 1 << 40);
@@ -111,7 +147,6 @@ fn application<U: BackupUser>(panel: Panel<U>) -> Application {
         Ok(url) => app.with_env("DATABASE_URL", url),
         Err(_) => app,
     }
-    .create()
 }
 
 // A download answers with its first chunk alone, which a stream sends before it reads the rest.
@@ -251,7 +286,7 @@ fn key(name: &str) -> String {
         .collect()
 }
 
-async fn assert_last_run(app: &Application, texts: &[&str]) {
+async fn assert_last_run(app: &Application, description: &str) {
     let page = app
         .get("/admin/backups")
         .acting_as(&bao())
@@ -260,14 +295,8 @@ async fn assert_last_run(app: &Application, texts: &[&str]) {
         .assert_halogen();
     let run = page.widget_data::<LastRun<Member>>().await;
     assert_eq!(run.stats.len(), 1, "one card of the last run");
-    let shown = format!(
-        "{} {}",
-        run.stats[0].value,
-        run.stats[0].description.as_deref().unwrap_or_default()
-    );
-    for text in texts {
-        assert!(shown.contains(text), "{shown}");
-    }
+    assert_eq!(run.stats[0].value, "Failed");
+    assert_eq!(run.stats[0].description.as_deref(), Some(description));
 }
 
 struct Support;
@@ -334,8 +363,31 @@ async fn the_list_has_the_archives_newest_first_and_each_card_says_what_is_wrong
     let size = &cards.stats[0].description_values["size"].value;
     assert_eq!(*size, serde_json::json!(1024 + (1_u64 << 40)));
     assert_eq!(cards.stats[1].value, "Unreachable");
-    let unreadable = cards.stats[1].description.as_deref().unwrap_or_default();
-    assert!(unreadable.starts_with("The disk can't be read"), "{unreadable}");
+    assert_eq!(
+        cards.stats[1].description.as_deref(),
+        Some("The disk can't be read. The log has the details.")
+    );
+}
+
+/// A check of the application's own, which the card counts and whose message it leaves to the log.
+#[laravel::test(app = create_with_a_check_of_its_own)]
+async fn a_card_counts_the_applications_own_checks_that_fail(app: Application) -> laravel::Result<()> {
+    let page = app
+        .get("/admin/backups")
+        .acting_as(&bao())
+        .await
+        .assert_ok()
+        .assert_halogen();
+    let cards = page.widget_data::<DestinationCards<Member>>().await;
+    assert_eq!(
+        cards.stats[0].description.as_deref(),
+        Some(
+            "The newest archive is older than the monitor allows. The archives take more room than the monitor allows. \
+             The destination fails one of the application's own checks. The log has the details. The newest archive \
+             was made :newest, and the archives take :size."
+        )
+    );
+    Ok(())
 }
 
 #[laravel::test(app = create)]
@@ -530,14 +582,48 @@ async fn a_backup_that_finds_another_running_makes_none(app: Application) -> lar
 }
 
 #[laravel::test(app = create)]
-async fn a_scheduled_run_that_fails_shows_why(app: Application) -> laravel::Result<()> {
+async fn a_scheduled_run_that_fails_shows_when_and_leaves_why_to_the_log(app: Application) -> laravel::Result<()> {
     event::dispatch(BackupHasFailed {
         disk_name: None,
         backup_name: Some("shop".into()),
         error: "pg_dump isn't installed".into(),
     })
     .await?;
-    assert_last_run(&app, &["Failed", "pg_dump isn't installed"]).await;
+    assert_last_run(&app, "It failed :failed. The log has the error.").await;
+    Ok(())
+}
+
+/// "Back up now" that fails tells the member so in the plugin's words, and the destination's card says when.
+#[laravel::test(app = create_for_runs_that_fail)]
+async fn back_up_now_that_fails_says_so_and_leaves_the_error_to_the_log(app: Application) -> laravel::Result<()> {
+    let ada = create!(Staffer { id: 1, name: "Ada" }).await?;
+    let queue = queue::fake();
+    let notifications = notification::fake();
+    app.halogen::<Staffer>()
+        .call_resource_action::<StaffBackups, BackUpNow>(())
+        .acting_as(&ada)
+        .await;
+    let (jobs, finished) = queue.queued_run::<StaffBackups, DatabaseNotification, Staffer>();
+    for job in jobs {
+        app.job(job).await.assert_succeeded();
+    }
+    app.callback(finished).finally().await?;
+    notifications.assert_database_notification_sent::<Notification>(&ada, |notification| {
+        notification.title == "The backup failed."
+            && notification.body.as_deref() == Some("The log has the error.")
+            && notification.status == Status::Danger
+    });
+    let page = app
+        .get("/admin/backups")
+        .acting_as(&ada)
+        .await
+        .assert_ok()
+        .assert_halogen();
+    let cards = page.widget_data::<DestinationCards<Staffer>>().await;
+    assert_eq!(
+        cards.stats[1].description.as_deref(),
+        Some("The disk can't be read. The last run failed :failed. The log has the details.")
+    );
     Ok(())
 }
 
