@@ -1,6 +1,6 @@
 ---
 title: Summarize columns
-description: Show sums, averages, counts and ranges for the current page, all matching records and individual groups.
+description: Show sums, averages, counts and ranges for the current page, all matching records, each group and a table widget.
 type: how-to
 related:
   - tables/grouping
@@ -49,7 +49,7 @@ Use `Label` to tell the reader what the value measures. `Locale` fixes the forma
 
 ## How the values are counted
 
-Halogen reads all the aggregates of the rows in view in one query and those of all their groups in another, and sends both with the rows. It sums every match in a request of its own, so a slow total never holds the rows or the tabs' counts back. Null values contribute to none of them. With no values, count and sum return zero. The average and the endpoints of a range are null.
+Halogen reads all the aggregates of the rows in view in one query and those of all their groups, by value, by related record or by day, in another, and sends both with the rows. It sums every match in a request of its own, so a slow total never holds the rows or the tabs' counts back. Null values contribute to none of them. With no values, count and sum return zero. The average and the endpoints of a range are null.
 
 An integer sum outside the safe integer range of a JavaScript number travels as text. Floating-point sums and averages travel as numbers. A range keeps the column's value type at both ends.
 
@@ -59,11 +59,13 @@ The last footer row covers every match after the resource scope, [filters](filte
 
 If a numbered or simple paginator has another page, **This page** shows the aggregates for the rows in view above that row. Cursor pagination shows the totals for all matches alone.
 
-A [relation manager](../resources/relation-managers.md) summarizes the owner's related records and sends the summaries with its rows. A table widget leaves summaries out, even over the resource's table.
+On a narrow screen, where the list shows each order as a card, the same summaries follow the cards. A card has no column header above it, so a summary that keeps its kind's word takes its column's label too, as **Quantity (Average)**, while a labelled one reads as it is.
+
+A [relation manager](../resources/relation-managers.md) summarizes the owner's related records and sends the summaries with its rows. A [table widget](../widgets/table-widgets.md) does the same over the records that it keeps: its query, search, filters and tab, those past its `Limit` too, with **This page** when it has other numbered or simple pages.
 
 ## Summaries of each group
 
-[Group the orders](grouping.md) by status and count their numbers. The row under **Pending** counts every matching pending order, even when the page ends partway through the group. Collapsing the group hides its summary too. Groups by day have no summary row.
+[Group the orders](grouping.md) by status and count their numbers. The row under **Pending** counts every matching pending order, even when the page ends partway through the group. A group by day sums up its day the same way: it holds the orders from the day's first moment to its last in the [request's time zone](../panels/time-zones.md), and a `date.Date` field's day is its date. Collapsing the group hides its summary too.
 
 ## Who sees a summary
 

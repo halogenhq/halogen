@@ -1,6 +1,6 @@
 ---
 title: Summarize columns
-description: Add sums, averages, counts and ranges of a column for the page, for all matching records and for each group.
+description: Add sums, averages, counts and ranges of a column for the page, all matching records, each group and a table widget.
 type: how-to
 related:
   - tables/grouping
@@ -47,7 +47,7 @@ Set `Sum::label` to head the result **Revenue**. `locale("en-US")` fixes that su
 
 ## How the values are counted
 
-The server reads all the aggregates of the visible page in one query and those of all its groups in another, and sends both with the rows. It sums every match in a request of its own, so a slow total never holds the rows or the tabs' counts back. A sum keeps the column's numeric type. Integer sums above the safe numeric range travel as text. Decimal sums travel as text to preserve every digit.
+The server reads all the aggregates of the visible page in one query and those of all its groups, by value, by related record or by day, in another, and sends both with the rows. It sums every match in a request of its own, so a slow total never holds the rows or the tabs' counts back. A sum keeps the column's numeric type. Integer sums above the safe numeric range travel as text. Decimal sums travel as text to preserve every digit.
 
 Integer and floating-point averages return a float. For a `Decimal` average, Halogen divides the exact sum by the count and rounds to the sum's scale, with a tie away from zero as Laravel and the databases round it. For example, `10.00` and `10.25` average to `10.13`, and `10.00`, `10.00` and `10.01` to `10.00`. On SQLite the stored values determine the scale.
 
@@ -59,11 +59,13 @@ Integer and floating-point averages return a float. For a `Decimal` average, Hal
 
 When numbered or simple pagination has other pages, **This page** appears above it for the visible page. Cursor and infinite lists show only the overall result.
 
-A [relation manager](../resources/relation-managers.md) summarizes the owner's related records and sends the summaries with its rows. A table widget omits summaries even if it uses the resource's table.
+On a narrow screen, where the list shows each order as a card, the same summaries follow the cards. A card has no column header above it, so a summary that keeps its kind's word takes its column's label too, as **Total (Average)**, while **Revenue** reads as it is.
+
+A [relation manager](../resources/relation-managers.md) summarizes the owner's related records and sends the summaries with its rows. A [table widget](../widgets/table-widgets.md) does the same over the records that it keeps: its query, search, filters and tab, those past its `limit` too, with **This page** when it has other numbered or simple pages.
 
 ## Summaries of each group
 
-[Group by value](grouping.md) to see a summary below each group's rows. It covers all matches in that group across pages. Collapsing the group hides its summary too. Day groups omit summaries.
+[Group the orders](grouping.md) to see a summary below each group's rows. It covers all matches in that group across pages, so a day of **Day placed** that runs onto the next page counts that page's orders too. A day holds the orders from its first moment to its last in the [request's time zone](../panels/time-zones.md), and a `civil::Date` column's day is its date. Collapsing the group hides its summary too.
 
 ## Who sees a summary
 
