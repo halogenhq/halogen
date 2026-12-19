@@ -17,6 +17,7 @@ use crate::form::field::FieldAbility;
 use crate::form::{IntoComponents, Shown, positions, tuples};
 use crate::model_column::RelationValue;
 use crate::panel::AbilityList;
+use crate::resource::unseen::Unseen;
 use crate::resource::{BoxFuture, ErasedRecord, RecordFn};
 use crate::schema::{self, Operation, Responsive, Visibility};
 
@@ -203,8 +204,9 @@ impl<M> std::fmt::Debug for Infolist<M> {
 /// entries' suffix actions and the sections' header actions with their states.
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
 pub struct InfolistAccess {
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    hidden: Vec<&'static str>,
+    // The entries hidden whole. Those of a repeatable entry's items are their own access's.
+    #[serde(skip_serializing_if = "Unseen::is_empty")]
+    hidden: Unseen,
     // Each with its layout's position in the infolist, by which a resource's `SchemaAnswer` names it.
     #[serde(skip_serializing_if = "Vec::is_empty", serialize_with = "positions")]
     denied: Vec<(usize, FieldAbility)>,
@@ -222,7 +224,7 @@ pub struct InfolistAccess {
 impl InfolistAccess {
     /// Whether the page leaves out the entry named `entry`, with its value.
     pub fn is_hidden(&self, entry: &str) -> bool {
-        self.hidden.contains(&entry)
+        self.hidden.hides(entry)
     }
 
     pub(crate) fn hides(&self, shown: &Shown) -> bool {
@@ -259,18 +261,20 @@ impl InfolistAccess {
         for shown in entries_of(components) {
             let base = shown.entry.base();
             if !self.is_hidden(base.name()) && !base.is_visible_on(record) {
-                self.hidden.push(base.name());
+                self.hidden.hide(base.name());
             }
         }
     }
 
     fn hide(&mut self, layout: &InfolistLayout<'_>) {
-        self.hidden.extend(&layout.entries);
+        for entry in &layout.entries {
+            self.hidden.hide(entry);
+        }
     }
 
     // Two repeatable entries of one name share their states, so each hides what the other does.
     fn join(&mut self, other: Self) {
-        self.hidden.extend(other.hidden);
+        self.hidden.add(other.hidden);
         self.denied.extend(other.denied);
         for (name, items) in other.items {
             self.items.entry(name).or_default().join(items);
@@ -358,7 +362,7 @@ fn access_of<'a>(
                 continue;
             }
             if !shown.entry.base().is_visible_for(user).await? {
-                access.hidden.push(name);
+                access.hidden.hide(name);
                 continue;
             }
             let items = access_of(shown.entry.items(), user).await?;
@@ -928,7 +932,7 @@ mod tests {
     fn a_hidden_entry_leaves_the_schema_and_the_states_with_a_layout_it_empties() {
         let infolist = infolist();
         let access = InfolistAccess {
-            hidden: vec!["views", "title", "tabbed"],
+            hidden: Unseen::hiding(&["views", "title", "tabbed"]),
             ..InfolistAccess::default()
         };
         let states = ready(infolist.spec.entry_states(&record(&Post), &attributes(), &access)).unwrap();
