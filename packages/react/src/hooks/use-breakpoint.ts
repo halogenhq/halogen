@@ -21,9 +21,23 @@ function mediaBelow(breakpoint: ScreenSize): MediaQueryList | undefined {
 export function useIsBelow(breakpoint: ScreenSize): boolean {
     const subscribe = useCallback(
         (onChange: () => void) => {
-            const media = mediaBelow(breakpoint);
-            media?.addEventListener('change', onChange);
-            return () => media?.removeEventListener('change', onChange);
+            let media = mediaBelow(breakpoint);
+            // WebKit runs the bundle without waiting for the stylesheets of the document's head, so the first render
+            // can come before the theme's: its breakpoint is read again as each stylesheet loads, until one sets it.
+            const loaded = (event: Event) => {
+                if (!(event.target instanceof HTMLLinkElement)) return;
+                media = mediaBelow(breakpoint);
+                if (!media) return;
+                document.removeEventListener('load', loaded, true);
+                media.addEventListener('change', onChange);
+                onChange();
+            };
+            if (media) media.addEventListener('change', onChange);
+            else document.addEventListener('load', loaded, true);
+            return () => {
+                document.removeEventListener('load', loaded, true);
+                media?.removeEventListener('change', onChange);
+            };
         },
         [breakpoint],
     );

@@ -6,8 +6,9 @@ import { isHalogenPage } from '@/lib/pages';
 export const chunks = {
     // A stat writes its moments, sizes and lengths of time with code that no other part of a page needs.
     statsOverview: () => import('@/components/widgets/stats-overview'),
-    // Recharts brings its weight to it.
     chart: () => import('@/components/widgets/chart'),
+    // Chart.js, which draws in the browser alone, after the chart's canvas and table.
+    chartDrawing: () => import('@/components/widgets/chart-drawing'),
     tableWidget: () => import('@/components/widgets/table'),
     screenTable: () => import('@/components/screens/screen-table'),
     dashboardFilters: () => import('@/components/widgets/dashboard-filters'),
@@ -63,7 +64,7 @@ const starts: { [Name in PageComponent]?: (props: Props<Name>) => void } = {
     },
     'Halogen/Screens/Show': ({ view }) => {
         const types = new Set(view.parts.map((part) => part.type));
-        if (types.has('chart')) void chunks.chart();
+        if (types.has('chart')) startChart();
         if (types.has('table')) void chunks.screenTable();
     },
     'Halogen/Resources/Create': ({ resource }) => startForm(resource?.form),
@@ -111,8 +112,13 @@ function startLocales(part: Localized | undefined) {
     if (part?.locales) void chunks.localeSwitcher();
 }
 
+function startChart() {
+    void chunks.chart();
+    void chunks.chartDrawing();
+}
+
 function startWidgets(widgets: Widget[]) {
     if (widgets.some((widget) => widget.component === 'StatsOverviewWidget')) void chunks.statsOverview();
-    if (widgets.some((widget) => widget.component === 'ChartWidget')) void chunks.chart();
+    if (widgets.some((widget) => widget.component === 'ChartWidget')) startChart();
     if (widgets.some((widget) => widget.component === 'TableWidget')) void chunks.tableWidget();
 }

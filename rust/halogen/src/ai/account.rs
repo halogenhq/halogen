@@ -9,8 +9,8 @@ use super::oauth::ConnectedClient;
 use super::oauth::servers::Server;
 use super::{Grant, Operation, PersonalAccessToken, Scope};
 use crate::panel::AnyPanel;
-use crate::resource::decisions::ReadRecord;
 use crate::resource::key_segment;
+use crate::resource::{PageReader, Seen};
 use crate::schema::props::{
     AccessTokenItem, AiAccessState, AiClientItem, AiClientServer, AiGrantSummary, AiResourceOption, AiTenantOption,
     NewAccessTokenOptions,
@@ -402,7 +402,7 @@ pub(crate) fn record_props<U: PanelUser>(
     panel: &Arc<AnyPanel<U>>,
     user: &U,
     resource: &Arc<dyn Resource<U>>,
-    owner: &ReadRecord,
+    owner: &Seen<PageReader>,
     key: &str,
     props: Props,
 ) -> Props {
@@ -411,7 +411,7 @@ pub(crate) fn record_props<U: PanelUser>(
         return props;
     }
     let (panel, user, resource) = (Arc::clone(panel), user.clone(), Arc::clone(resource));
-    let (owner, key) = (owner.clone(), key.to_owned());
+    let (owner, key) = (owner.read().clone(), key.to_owned());
     props.with(
         "aiAccess",
         inertia::lazy(async move || {

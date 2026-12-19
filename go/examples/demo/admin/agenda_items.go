@@ -66,6 +66,9 @@ func AgendaItems(meetups *Resource[models.Meetup]) *Resource[models.AgendaItem] 
 				table.NewToggleColumn(&a.Confirmed),
 			).DefaultSort(&a.Position, table.SortDirectionAsc)
 		}).
+		// A slot opens to read from the meetup's View page too, where its
+		// programme lists the same rows.
+		RecordActions(action.NewViewAction(), action.NewEditAction(), action.NewDeleteAction()).
 		// The programme as the venue prints it for the evening, in the
 		// order the list shows.
 		Export(func(*models.AgendaItem) *export.Exporter { return export.New() }).

@@ -13,7 +13,7 @@ time {
 /*
  * A chart's dates, which its drawing writes along its axis. A mask's box would follow their width, and so the day of
  * the run, so they are hidden instead, which keeps their place. Every renderer marks the labels of a chart's category
- * axis with the contract's hook, since no role reaches them inside the drawing, hidden from assistive technology.
+ * axis with the contract's hook, and the canvas writes each in its element's visibility.
  */
 [data-halogen-chart-labels] {
     visibility: hidden;
@@ -56,8 +56,8 @@ dl:has(> dt + dd + dd) > dd:first-of-type polyline {
 /*
  * The posts' weekly chart, whose bars fall into calendar weeks, and so follow the weekday of the run. Its drawing is
  * hidden rather than masked, which keeps its place: a phone's bottom sheet over the list shows its edge too. The
- * drawing is the box before the chart's table of data.
+ * drawing is the box before the chart's table of data, with its canvas and its legend.
  */
-section[aria-label='Published per week'] div[aria-hidden='true']:has(+ details) {
+section[aria-label='Published per week'] div:has(+ details) {
     visibility: hidden;
 }

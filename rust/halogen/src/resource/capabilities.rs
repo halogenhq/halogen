@@ -13,9 +13,9 @@ use serde_json::{Map, Value};
 
 use super::engine::aggregates::{Aggregated, Aggregation};
 use super::{
-    BoxFuture, ErasedRecord, Exposure, FormRecord, IndexRecords, LensSpec, ModelQuery, Narrowing, PageHeader,
-    PageHeaders, ParentRecord, Preview, RecordAbility, RecordLessPage, RecordOptions, Reordering, ResourceAbility,
-    ResourceAdditions, SavedRecord, SchemaAnswer, TableActions, TableAnswer, TableQuery, Update, ViewedRecords,
+    BoxFuture, ErasedRecord, Exposure, IndexRecords, LensSpec, ModelQuery, Narrowing, PageHeader, PageHeaders,
+    PageReader, ParentRecord, Preview, RecordAbility, RecordLessPage, RecordOptions, Reordering, ResourceAbility,
+    ResourceAdditions, SavedRecord, SchemaAnswer, Seen, TableActions, TableAnswer, TableQuery, Update, ViewedRecords,
 };
 use crate::NotificationAction;
 use crate::PolicyAbility;
@@ -154,7 +154,7 @@ pub trait ResourceCapabilities<U>: Send + Sync {
 
     /// The nested resource bound to `parent`, whose records it reads and writes alone: its slug is
     /// its path under the panel, below the parent record's. A resource that isn't nested is a `404`.
-    fn nest(self: Arc<Self>, parent: ParentRecord) -> laravel::Result<Arc<dyn Resource<U>>> {
+    fn nest(&self, parent: ParentRecord) -> laravel::Result<Arc<dyn Resource<U>>> {
         let _ = parent;
         Err(laravel::abort(404))
     }
@@ -650,8 +650,8 @@ pub trait ResourceReads<U>: Send + Sync + Sealed {
         limit: u64,
     ) -> BoxFuture<'a, Vec<String>>;
 
-    /// The record of the View page, which shows the infolist, or else the form read-only, and which the
-    /// HTTP API and the MCP server read too, with or without the page. `related`
+    /// The record of the View page as it shows it to `user`, or a guest, through the infolist, or else the form
+    /// read-only, and which the HTTP API and the MCP server read too, with or without the page. `related`
     /// holds the resources of the [`entry_relations`](ResourceSchema::entry_relations)' related
     /// models, by relation: an entry shows only the related records of that resource's `query` scope,
     /// and none to a user whom its policy doesn't allow to `view_any`. A relation without a resource
@@ -661,7 +661,7 @@ pub trait ResourceReads<U>: Send + Sync + Sealed {
         user: Option<&'a U>,
         key: &'a str,
         related: &'a [(&'a str, &'a dyn Resource<U>)],
-    ) -> BoxFuture<'a, FormRecord>;
+    ) -> BoxFuture<'a, Seen<PageReader>>;
 
     /// The records of `keys`, each with the relations and the aggregates that the View page's entries
     /// show, as [`view_record`](Self::view_record) reads one. It doesn't ask the policy about them. None
@@ -673,8 +673,8 @@ pub trait ResourceReads<U>: Send + Sync + Sealed {
         related: &'a [(&'a str, &'a dyn Resource<U>)],
     ) -> BoxFuture<'a, Option<ViewedRecords>>;
 
-    /// The record of the edit page.
-    fn edit_record<'a>(&'a self, user: &'a U, key: &'a str) -> BoxFuture<'a, FormRecord>;
+    /// The record of the edit page as it shows it to `user`.
+    fn edit_record<'a>(&'a self, user: &'a U, key: &'a str) -> BoxFuture<'a, Seen<PageReader>>;
 
     /// The states of the entries of the infolist's lazy section whose key is `section`, of the record
     /// whose key is `key`, which the View page loads once the section shows. The record is found and

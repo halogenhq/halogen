@@ -1620,7 +1620,7 @@ mod tests {
         assert_eq!(schema["components"][0]["readOnly"], json!(true));
 
         let mut record = input(json!({ "members": [{ "name": "Ann", "email": "ann@example.com" }] }));
-        editor.hide_in(&mut record);
+        editor.unseen().leave_out_of(&mut record);
         assert_eq!(Value::Object(record), json!({ "members": [{ "name": "Ann" }] }));
     }
 

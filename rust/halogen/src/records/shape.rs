@@ -3,6 +3,7 @@ use serde_json::{Map, Value};
 use super::ExposedField;
 use crate::Resource;
 use crate::resource::TableAnswer;
+use crate::resource::unseen::Unseen;
 
 /// The title of `record` for a client that `withheld` keeps from some fields: the value of the
 /// resource's `record_title_attribute`, unless it is one of them, or else the route key, since the
@@ -20,7 +21,7 @@ pub fn withheld_title<U>(
     let column = declared
         .record_title_attribute
         .as_deref()
-        .filter(|attribute| !KeptOut::of(resource, withheld).holds(attribute))
+        .filter(|attribute| !Unseen::excluding(resource, withheld).holds(attribute))
         .unwrap_or(declared.record_route_key_name.as_str());
     let values = resource.reads().record_attributes(record, &[column])?;
     Ok(values.get(column).and_then(text).unwrap_or_default())
@@ -91,13 +92,19 @@ fn value_labels(entries: &[Value]) -> Map<String, Value> {
 }
 
 pub(super) fn shaped(
-    attributes: Map<String, Value>,
-    kept_out: &KeptOut<'_>,
+    mut attributes: Map<String, Value>,
+    kept_out: &Unseen,
     labels: &Map<String, Value>,
 ) -> Map<String, Value> {
+    kept_out.leave_out_of(&mut attributes);
+    labelled(attributes, labels)
+}
+
+// Without the members that the pages keep for themselves, such as `$title`, and with a value's label where it has one.
+pub(super) fn labelled(attributes: Map<String, Value>, labels: &Map<String, Value>) -> Map<String, Value> {
     attributes
         .into_iter()
-        .filter(|(name, _)| !name.starts_with('$') && !kept_out.holds(name))
+        .filter(|(name, _)| !name.starts_with('$'))
         .map(|(name, value)| {
             let label = labels
                 .get(&name)
@@ -110,50 +117,6 @@ pub(super) fn shaped(
             (name, value)
         })
         .collect()
-}
-
-// What an interface keeps from its clients: the fields that its resource names, and the relations whose foreign key is
-// one of them, since the related record tells whom the key names.
-pub(super) struct KeptOut<'a> {
-    pub(super) fields: &'a [&'static str],
-    relations: Vec<&'static str>,
-}
-
-impl<'a> KeptOut<'a> {
-    pub(super) fn of<U>(resource: &dyn Resource<U>, fields: &'a [&'static str]) -> Self {
-        let relations = if fields.is_empty() {
-            Vec::new()
-        } else {
-            let keys = resource.schema().foreign_keys().into_iter();
-            keys.filter(|(_, foreign_key)| fields.contains(foreign_key))
-                .map(|(relation, _)| relation)
-                .collect()
-        };
-        Self { fields, relations }
-    }
-
-    pub(super) fn is_empty(&self) -> bool {
-        self.fields.is_empty()
-    }
-
-    pub(super) fn holds(&self, name: &str) -> bool {
-        let column = name.split_once('.').map_or(name, |(column, _)| column);
-        self.fields.contains(&name)
-            || self.fields.contains(&column)
-            || self.relations.iter().any(|relation| shows_relation(name, relation))
-    }
-}
-
-// Whether `name` is `relation`'s, under which a model serializes its loaded records, or what a table, an infolist or
-// the model names after it: `user__name`, `comments_count` or `comments_sum_votes`.
-pub(super) fn shows_relation(name: &str, relation: &str) -> bool {
-    let aggregates = ["_sum_", "_avg_", "_min_", "_max_"];
-    name.strip_prefix(relation).is_some_and(|value| {
-        matches!(value, "" | "_count" | "_exists")
-            || value.starts_with('.')
-            || value.starts_with("__")
-            || aggregates.iter().any(|aggregate| value.starts_with(aggregate))
-    })
 }
 
 pub(super) fn text(value: &Value) -> Option<String> {
@@ -170,11 +133,10 @@ mod tests {
 
     use super::*;
 
-    fn without_fee() -> KeptOut<'static> {
-        KeptOut {
-            fields: &["fee"],
-            relations: Vec::new(),
-        }
+    fn without_fee() -> Unseen {
+        let mut hidden = Unseen::default();
+        hidden.hide("fee");
+        hidden
     }
 
     #[test]
@@ -205,11 +167,7 @@ mod tests {
             "comments_count",
         ];
         let row = Map::from_iter(names.map(|name| (name.to_owned(), json!(1))));
-        let kept_out = KeptOut {
-            fields: &["user_id"],
-            relations: vec!["user"],
-        };
-        let read = shaped(row, &kept_out, &Map::new());
+        let read = shaped(row, &Unseen::with_relation("user_id", "user"), &Map::new());
         assert_eq!(
             Value::Object(read),
             json!({ "title": 1, "user_agent": 1, "comments_count": 1 })

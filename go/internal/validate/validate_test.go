@@ -82,9 +82,20 @@ func sent(t *testing.T, body string) map[string]jsontext.Value {
 	return values
 }
 
+// modal checks values as the modal of inputs, as the panel checks an action's, and fills an I with them.
+func modal[I any](ctx context.Context, values map[string]jsontext.Value, inputs []bind.Input) (I, error) {
+	var input I
+	checked, err := validate.Check(ctx, validate.Form{Inputs: inputs, Operation: schema.OperationCreate, Values: values})
+	if err == nil {
+		err = checked.Into(&input)
+	}
+
+	return input, err
+}
+
 func TestAModalPassesOnWhatTheUserMayWriteAlone(t *testing.T) {
 	body := `{"title":" Rust ","fee":500,"desk":"Opinion","tags":["go","rust"],"reviewed":false,"reviewer":"Ana","secret":"forged"}`
-	input, err := validate.Input[pitch](run("").Context(), sent(t, body), pitches(t))
+	input, err := modal[pitch](run("").Context(), sent(t, body), pitches(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -97,7 +108,7 @@ func TestAModalPassesOnWhatTheUserMayWriteAlone(t *testing.T) {
 
 func TestAModalFailsUnderTheFieldsThatItRequires(t *testing.T) {
 	inputs := pitches(t)
-	_, err := validate.Input[pitch](run("").Context(), sent(t, `{"title":"","reviewed":true}`), inputs)
+	_, err := modal[pitch](run("").Context(), sent(t, `{"title":"","reviewed":true}`), inputs)
 	invalid, ok := errors.AsType[*web.InputError](err)
 	if !ok {
 		t.Fatalf("an invalid modal answers %v", err)
@@ -110,7 +121,7 @@ func TestAModalFailsUnderTheFieldsThatItRequires(t *testing.T) {
 		t.Errorf("the errors are under %v, not the title and the reviewer", fields)
 	}
 
-	input, err := validate.Input[pitch](run("").Context(), sent(t, `{"title":"Rust","tags":["go"],"reviewed":true,"reviewer":"Ana","fee":5}`), inputs)
+	input, err := modal[pitch](run("").Context(), sent(t, `{"title":"Rust","tags":["go"],"reviewed":true,"reviewer":"Ana","fee":5}`), inputs)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -122,13 +133,16 @@ func TestAModalFailsUnderTheFieldsThatItRequires(t *testing.T) {
 func TestAPagesFormValidatesAsTheRecordsDoes(t *testing.T) {
 	stored := schema.ResourceRecord{"title": jsontext.Value(`"Rust"`), "reviewed": jsontext.Value("true"), "reviewer": jsontext.Value(`"Ana"`)}
 	ana, ctx := "Ana", run("").Context()
-	save := func(ctx context.Context, body string) (pitch, []string) {
+	save := func(asked *validate.Precognition, body string) (pitch, []string) {
 		saved := pitch{Title: "Rust", Reviewed: true, Reviewer: &ana}
 		values, err := validate.Values(run(body))
 		if err != nil {
 			t.Fatal(err)
 		}
-		_, err = validate.Fill(ctx, values, pitches(t), schema.OperationEdit, &saved, stored)
+		checked, err := validate.Check(ctx, validate.Form{Inputs: pitches(t), Operation: schema.OperationEdit, Values: values, Stored: stored, Asked: asked})
+		if err == nil {
+			err = checked.Into(&saved)
+		}
 		invalid, ok := errors.AsType[*web.InputError](err)
 		if err != nil && !ok {
 			t.Fatal(err)
@@ -143,14 +157,14 @@ func TestAPagesFormValidatesAsTheRecordsDoes(t *testing.T) {
 	}
 
 	// The form shows the reviewer of a pitch that the save leaves reviewed, and requires one.
-	if _, failed := save(ctx, `{"title":"","reviewer":null}`); !slices.Equal(failed, []string{"title", "reviewer"}) {
+	if _, failed := save(nil, `{"title":"","reviewer":null}`); !slices.Equal(failed, []string{"title", "reviewer"}) {
 		t.Errorf("a save without its title and its reviewer fails on %v", failed)
 	}
-	if saved, failed := save(ctx, `{"title":"Rust 2026","reviewer":"Linh"}`); failed != nil || saved.Title != "Rust 2026" || *saved.Reviewer != "Linh" || !saved.Reviewed {
+	if saved, failed := save(nil, `{"title":"Rust 2026","reviewer":"Linh"}`); failed != nil || saved.Title != "Rust 2026" || *saved.Reviewer != "Linh" || !saved.Reviewed {
 		t.Errorf("the save leaves %+v, failing on %v", saved, failed)
 	}
 
-	asked := validate.WithPrecognition(ctx, validate.Precognition{Only: []string{"reviewer"}, Named: true})
+	asked := &validate.Precognition{Only: []string{"reviewer"}, Named: true}
 	if _, failed := save(asked, `{"title":"","reviewer":null}`); !slices.Equal(failed, []string{"reviewer"}) {
 		t.Errorf("a check of the reviewer alone fails on %v", failed)
 	}
@@ -171,7 +185,7 @@ func TestANumberKeepsEveryDigitAndEachTextOfAListIsCleaned(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	input, err := validate.Input[invoice](run("").Context(), values, bound.Inputs)
+	input, err := modal[invoice](run("").Context(), values, bound.Inputs)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -214,11 +228,11 @@ func TestAModalsRelationshipSelectKeepsToTheRecordsThatItsContextLetsTheUserReac
 		return reachable("3"), nil
 	})
 
-	_, err = validate.Input[handover](scoped, sent(t, `{"writer_id":9}`), bound.Inputs)
+	_, err = modal[handover](scoped, sent(t, `{"writer_id":9}`), bound.Inputs)
 	if invalid, ok := errors.AsType[*web.InputError](err); !ok || len(invalid.Fields) != 1 || invalid.Fields[0].Field != "writer_id" {
 		t.Fatalf("a writer out of the user's reach answers %v", err)
 	}
-	input, err := validate.Input[handover](scoped, sent(t, `{"writer_id":3}`), bound.Inputs)
+	input, err := modal[handover](scoped, sent(t, `{"writer_id":3}`), bound.Inputs)
 	if err != nil || input.WriterID != 3 {
 		t.Fatalf("a writer within the user's reach passes on %+v, %v", input, err)
 	}

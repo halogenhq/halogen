@@ -107,6 +107,7 @@ use serde_json::{Map, Value};
 
 use crate::form::field::FieldAbility;
 use crate::resource::DeclarationId;
+use crate::resource::unseen::Unseen;
 use crate::schema;
 pub use crate::schema::{
     ActionSize, AspectRatio, Autocapitalize, Autocomplete, ColorFormat, ColumnSpan, Columns, ContainerSize, Derive,
@@ -249,8 +250,9 @@ impl<M: 'static> Form<M> {
 /// `disabled_options_with` keeps them from choosing.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 pub struct FieldAccess {
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    hidden: Vec<&'static str>,
+    // The fields hidden whole. Those of the items are their own access's.
+    #[serde(skip_serializing_if = "Unseen::is_empty")]
+    hidden: Unseen,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     read_only: Vec<&'static str>,
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
@@ -291,7 +293,7 @@ impl FieldAccess {
 
     /// Whether the page leaves out the field `field`.
     pub fn is_hidden(&self, field: &str) -> bool {
-        self.hidden.contains(&field)
+        self.hidden.hides(field)
     }
 
     /// Whether the page shows the field `field` and writes none of it.
@@ -415,14 +417,20 @@ impl FieldAccess {
     }
 
     pub(crate) fn hide(&mut self, field: &'static str) {
-        if !self.hidden.contains(&field) {
-            self.hidden.push(field);
-        }
+        self.hidden.hide(field);
     }
 
     pub(crate) fn lock(&mut self, field: &'static str) {
         if !self.read_only.contains(&field) {
             self.read_only.push(field);
+        }
+    }
+
+    /// Hides and locks the fields that `other` does.
+    pub(crate) fn narrow(&mut self, other: &FieldAccess) {
+        self.hidden.add(other.hidden.clone());
+        for field in &other.read_only {
+            self.lock(field);
         }
     }
 
@@ -434,40 +442,13 @@ impl FieldAccess {
         }
     }
 
-    pub(crate) fn shown_value(&self, field: &str, value: Value) -> Value {
-        let mut record = Map::from_iter([(field.to_owned(), value)]);
-        self.hide_in(&mut record);
-        record.remove(field).unwrap_or_default()
-    }
-
-    /// Removes the hidden fields' values from `record`, such as the record of an edit page.
-    pub fn hide_in(&self, record: &mut Map<String, Value>) {
-        for field in &self.hidden {
-            record.remove(*field);
-        }
+    /// What the page leaves out of a record: the hidden fields, and those of the items of each list.
+    pub(crate) fn unseen(&self) -> Unseen {
+        let mut unseen = self.hidden.clone();
         for (items, access) in &self.items {
-            let (list, block) = match items.split_once('.') {
-                Some((list, block)) => (list, Some(block)),
-                None => (items.as_str(), None),
-            };
-            let items = match record.get_mut(list) {
-                Some(Value::Array(items)) => items.as_mut_slice(),
-                Some(related) => std::slice::from_mut(related),
-                None => continue,
-            };
-            for item in items.iter_mut().filter_map(Value::as_object_mut) {
-                let values = match block {
-                    None => Some(item),
-                    Some(block) if item.get("type").and_then(Value::as_str) == Some(block) => {
-                        item.get_mut("data").and_then(Value::as_object_mut)
-                    }
-                    Some(_) => None,
-                };
-                if let Some(values) = values {
-                    access.hide_in(values);
-                }
-            }
+            unseen.hide_items(items, access.unseen());
         }
+        unseen
     }
 }
 
@@ -475,7 +456,7 @@ impl FieldAccess {
 impl FieldAccess {
     pub(crate) fn hiding_item_fields(items: &[&str], fields: &[&'static str]) -> Self {
         let hidden = || Self {
-            hidden: fields.to_vec(),
+            hidden: Unseen::hiding(fields),
             ..Self::default()
         };
         Self {
@@ -813,7 +794,7 @@ mod tests {
         assert_eq!(components[1]["children"][0]["readOnly"], json!(true));
 
         let mut record = object(json!({ "title": "A", "published": true, "body": "B" }));
-        access.hide_in(&mut record);
+        access.unseen().leave_out_of(&mut record);
         assert_eq!(Value::Object(record), json!({ "title": "A", "body": "B" }));
 
         let input = object(json!({ "title": "A", "published": true, "body": "B" }));

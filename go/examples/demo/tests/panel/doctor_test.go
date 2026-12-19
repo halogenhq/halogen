@@ -56,7 +56,7 @@ func TestTheForgesTablesMatchItsResources(t *testing.T) {
 		report.Panels[1].ID != "write" || len(report.Panels[1].Findings) != 0 {
 		t.Fatalf("the report is %+v", report)
 	}
-	if themes := report.Panels[0].Themes; len(themes) != 1 || themes[0].ID != "forge-theme" || themes[0].Contract != 1 {
+	if themes := report.Panels[0].Themes; len(themes) != 1 || themes[0].ID != "forge-theme" || themes[0].Contract != 2 {
 		t.Fatalf("the themes' report is %+v", themes)
 	}
 	posts := report.Panels[0].Resources[0]

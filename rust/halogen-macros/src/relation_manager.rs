@@ -44,6 +44,7 @@ pub(crate) fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenS
         "#[halogen::relation_manager]",
         "RelationManagerHooks",
         "PostsRelationManager",
+        false,
     )?;
     let model = table_model(&block, manager)?;
     let (args, manager) = parse(args, model, &block)?;
@@ -938,7 +939,7 @@ pub(crate) fn kind(args: &Args, context: &Context, manager: &Manager) -> syn::Re
         ::halogen::macro_support::related_resource::<#user>(::core::any::TypeId::of::<ResourceModel>()).await?
     };
     // A bound manager is the related resource's records under the owner record, which its declared resource answers.
-    let bound_resource = resource::resource_impl::delegated(&quote!(Bound<'_>), user, &quote!(&self.resource), false);
+    let bound_resource = resource::resource_impl::delegated(&quote!(Bound<'_>), user, &quote!(&self.resource), None);
     let items = quote! {
         type OwnerModel = #owner;
 

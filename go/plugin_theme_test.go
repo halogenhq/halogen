@@ -17,7 +17,7 @@ import (
 )
 
 func soft() *halogen.Theme {
-	return halogen.NewTheme("soft-theme", 1, fstest.MapFS{"theme.css": {Data: []byte(":root { --radius: 1rem; }\n")}}).
+	return halogen.NewTheme("soft-theme", 2, fstest.MapFS{"theme.css": {Data: []byte(":root { --radius: 1rem; }\n")}}).
 		Density(schema.DensityCompact).Colors(halogen.NewColors().Primary("#7c3aed"))
 }
 
@@ -48,9 +48,9 @@ func TestAThemePresetLayersOverTheRenderersStylesheetOnce(t *testing.T) {
 func TestAPanelRefusesThemesItCantServe(t *testing.T) {
 	renderer := halogentest.NewFixtureRenderer()
 	err := halogen.NewPanel("admin", func() auth.Ability[member] { return func(context.Context, *member) error { return nil } }).Renderer(renderer).
-		ThemePreset(halogen.NewTheme("halogen-soft", 1, fstest.MapFS{"theme.css": {}})).
-		ThemePreset(halogen.NewTheme("bare", 1, fstest.MapFS{"fonts/inter.woff2": {}})).
-		ThemePreset(halogen.NewTheme("tests", 1, fstest.MapFS{"theme.css": {}})).
+		ThemePreset(halogen.NewTheme("halogen-soft", 2, fstest.MapFS{"theme.css": {}})).
+		ThemePreset(halogen.NewTheme("bare", 2, fstest.MapFS{"fonts/inter.woff2": {}})).
+		ThemePreset(halogen.NewTheme("tests", 2, fstest.MapFS{"theme.css": {}})).
 		AssetModules(testModule(renderer)).Check()
 	for _, want := range []string{
 		`the admin panel's theme halogen-soft: its ID "halogen-soft" isn't a plain name of its own`,
@@ -66,12 +66,12 @@ func TestAPanelRefusesThemesItCantServe(t *testing.T) {
 func TestAPanelRefusesAThemeForAnotherVersionOfTheThemeContract(t *testing.T) {
 	files := fstest.MapFS{"theme.css": {}}
 	err := halogen.NewPanel("admin", func() auth.Ability[member] { return func(context.Context, *member) error { return nil } }).Renderer(halogentest.NewFixtureRenderer()).
-		ThemePreset(halogen.NewTheme("behind", 0, files)).
-		ThemePreset(halogen.NewTheme("ahead", 2, files)).
+		ThemePreset(halogen.NewTheme("behind", 1, files)).
+		ThemePreset(halogen.NewTheme("ahead", 3, files)).
 		ThemePreset(soft()).Check()
 	for _, want := range []string{
-		"the admin panel's theme behind: it targets version 0 of the theme contract, but this Halogen draws version 1: update the theme to its release for version 1",
-		"the admin panel's theme ahead: it targets version 2 of the theme contract, but this Halogen draws version 1: update Halogen to a release that draws version 2, or take the theme's release for version 1",
+		"the admin panel's theme behind: it targets version 1 of the theme contract, but this Halogen draws version 2: update the theme to its release for version 2",
+		"the admin panel's theme ahead: it targets version 3 of the theme contract, but this Halogen draws version 2: update Halogen to a release that draws version 3, or take the theme's release for version 2",
 	} {
 		if err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("the boot doesn't refuse with %q:\n%v", want, err)
@@ -83,7 +83,7 @@ func TestAPanelRefusesAThemeForAnotherVersionOfTheThemeContract(t *testing.T) {
 }
 
 func TestAPanelRefusesAThemeThatLoadsWhatItCantServe(t *testing.T) {
-	theme := halogen.NewTheme("remote", 1, fstest.MapFS{"theme.css": {Data: []byte(
+	theme := halogen.NewTheme("remote", 2, fstest.MapFS{"theme.css": {Data: []byte(
 		"@import url(missing.css);\n@font-face { font-family: Remote; src: url(https://fonts.example.com/remote.woff2); }\n")}})
 	everyone := func() auth.Ability[member] { return func(context.Context, *member) error { return nil } }
 	boot := func(panel *halogen.Panel[member]) string {
@@ -110,7 +110,7 @@ func TestAPanelRefusesAThemeThatLoadsWhatItCantServe(t *testing.T) {
 
 func TestAChangeToAStylesheetThatAThemeImportsChangesTheAssetVersion(t *testing.T) {
 	version := func(radius string) string {
-		theme := halogen.NewTheme("soft-theme", 1, fstest.MapFS{
+		theme := halogen.NewTheme("soft-theme", 2, fstest.MapFS{
 			"theme.css":  {Data: []byte("@import url('tokens.css');\n")},
 			"tokens.css": {Data: []byte(":root { --radius: " + radius + "; }\n")},
 		})

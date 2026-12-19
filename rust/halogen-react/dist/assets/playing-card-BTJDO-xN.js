@@ -1,0 +1,1 @@
+import{r as e}from"./react-BvDFM2Lq.js";var t={name:`playing-card`,size:24,node:[[`path`,{d:`M12.832 8.445a1 1 0 0 0-1.589-.098l-2.075 3.098a1 1 0 0 0 0 1.11l2 3a1 1 0 0 0 1.664 0l2-3a1 1 0 0 0 0-1.11z`,key:`1gvd63`}],[`rect`,{x:`5`,y:`2`,width:`14`,height:`20`,rx:`2`,key:`1k0ky4`}]]};t.node;var n=e(t);export{t as __iconData,n as default};

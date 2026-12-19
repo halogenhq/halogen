@@ -13,6 +13,7 @@ use crate::cluster::ClusterInfo;
 use crate::form::options::{related_models, related_resources};
 use crate::form::state::{after_validation_problem, live_fields_problem};
 use crate::form::{FileRules, Form, FormInput, FormSpec, ItemKeys, Operation, StoredFiles, UploadTarget, store_files};
+use crate::http::precognition::Precognition;
 use crate::http::user_decisions::decided_once;
 use crate::i18n::Label;
 use crate::macro_support::hooked;
@@ -416,7 +417,7 @@ impl<P: Page> Registered<P> {
             &self.form,
             operation,
             user,
-            Write::sent(WriteKind::Form, input),
+            Write::sent(WriteKind::Form, input, Precognition::current()),
             mounted.as_ref(),
             rules,
             &[],

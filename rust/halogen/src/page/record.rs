@@ -394,7 +394,7 @@ where
             &self.form,
             Operation::Edit,
             user,
-            Write::sent(WriteKind::Form, input),
+            Write::sent(WriteKind::Form, input, Precognition::current()),
             Some(&mounted),
             laravel::validation::Rules::new(),
             &[],

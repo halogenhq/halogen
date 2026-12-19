@@ -20,8 +20,6 @@
                             "lucide-react",
                             "lucide-react/*",
                             "@lucide/*",
-                            "recharts",
-                            "recharts/*",
                             "@tiptap/react",
                             "@tiptap/react/*",
                             "@tiptap/vue-3",

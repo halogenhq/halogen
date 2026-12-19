@@ -133,8 +133,6 @@ func NewBuiltinAction(builtin Builtin, kind ActionKind) *Action {
 		Builtin:  builtin,
 		LabelKey: "actions." + string(builtin),
 		Schema:   schema.Action{Name: string(builtin)},
-		// A built-in's modal asks nothing.
-		Prepare: func(context.Context, map[string]jsontext.Value) (any, error) { return nil, nil },
 	}
 	switch builtin {
 	case BuiltinEdit:
@@ -245,16 +243,18 @@ type Action struct {
 	// the panel adds to every resource needs, which the panel checks before
 	// its Authorize, "" for a resource's own action.
 	Ability string
-	// Inputs are the fields of the action's modal, which Prepare validates
+	// Inputs are the fields of the action's modal, which the panel validates
 	// and whose files a run stores.
 	Inputs []Input
 	// StepHooks are the AfterValidation of the modal's wizard's steps.
 	StepHooks []StepHook
-	// Prepare validates values, the input of the action's modal by field, as
-	// JSON, and returns it for Handle.
-	Prepare func(ctx context.Context, values map[string]jsontext.Value) (any, error)
+	// NewInput returns a pointer to a new value of the type of the modal's
+	// input, whose probe Inputs bind, for the panel to fill with the values
+	// that pass their rules. It is nil for an action that takes no input,
+	// such as a built-in.
+	NewInput func() any
 	// Handle runs the action on record, nil for an action that runs on none,
-	// with the input that Prepare returned.
+	// with the input that NewInput's value holds, nil without one.
 	Handle func(ctx context.Context, record any, input any) (*Result, error)
 	// Modal, when set, returns what the action's modal shows of record for
 	// the user on ctx, which the modal reads as it opens.
