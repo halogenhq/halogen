@@ -24,11 +24,10 @@ use crate::macro_support::boxed;
 use crate::page::{ActivePage, record_page_path, sub_navigation, sub_navigation_badges};
 use crate::panel::AnyPanel;
 use crate::render_hook::{self, HookPage};
-use crate::resource::decisions::ReadRecord;
 use crate::resource::pages::{applied, offer_related, saved_toast, saved_url, summarizes, table_schema};
 use crate::resource::{
-    FormRecord, IndexRecords, Narrowing, PageAnswer, PageForm, PageHeader, RecordLessPage, RecordOptions, SavedRecord,
-    TableQuery, Update, Write, WriteKind, lens_items,
+    IndexRecords, Narrowing, PageAnswer, PageForm, PageHeader, PageReader, RecordLessPage, RecordOptions, SavedRecord,
+    Seen, TableQuery, Update, Write, WriteKind, lens_items,
 };
 use crate::resource_url::bracketed;
 use crate::schema::{self, IconNodes, Operation, PageComponent, Status};
@@ -619,23 +618,17 @@ fn record_modal_prop<U: PanelUser>(
                 ..schema::props::RecordModal::default()
             });
         };
-        let FormRecord {
-            mut record,
-            can_view,
-            locked_form,
-            ..
-        } = resource.reads().edit_record(&user, &key).await?;
+        let mut seen = resource.reads().edit_record(&user, &key).await?;
+        let mut record = seen.take_values();
         hydrate_extra_inputs(&resource.schema().form_fields(), &mut record)?;
-        let access = resource.schema().form_access(&user).await?;
-        hide_fields(&access, &mut record);
         let labels = option_labels(&panel, Some(&user), &*resource, &record, Operation::Edit).await?;
         let fields = resource.schema().form_fields();
         Ok(schema::props::RecordModal {
-            file_urls: file_urls(fields.iter().copied(), &record, can_view).await?,
-            download_urls: download_urls(fields, &record, can_view).await?,
+            file_urls: file_urls(fields.iter().copied(), &record, seen.can_view()).await?,
+            download_urls: download_urls(fields, &record, seen.can_view()).await?,
             record: Some(serde_json::from_value(record)?),
             option_labels: serde_json::from_value(Value::Object(labels))?,
-            locked_form: locked_form.map(|(form, _)| form),
+            locked_form: seen.own_form().cloned(),
         })
     };
     if opens {
@@ -672,7 +665,10 @@ async fn create_page<U: PanelUser>(
     let access = resource.schema().create_form_access(&user, fill).await?;
     let schema_prop = if partial::takes(request, PageComponent::ResourcesCreate, "resource") {
         let form = PageForm::Seen(access.clone());
-        schema_prop(&resource, member_answer(panel, &user, &*resource, form, None).await?)?
+        schema_prop(
+            &resource,
+            member_answer(panel, &user, &*resource, Some(form), None).await?,
+        )?
     } else {
         inertia::null()
     };
@@ -798,38 +794,31 @@ async fn guest_record_page<U: PanelUser>(
     request: &Request,
 ) -> laravel::Result<Response> {
     let related = panel.entry_resources(&**resource);
-    let FormRecord {
-        mut record,
-        entry_urls,
-        can_view,
-        infolist,
-        lazy_sections,
-        ..
-    } = match resource.reads().view_record(None, key, &related).await {
-        Ok(record) => record,
+    let mut seen = match resource.reads().view_record(None, key, &related).await {
+        Ok(seen) => seen,
         Err(denial) => return deny_guest(panel, request, denial),
     };
+    let (record, entry_urls) = (seen.take_values(), seen.take_entry_urls());
     let mut props = Props::new();
-    // Without an infolist, the page shows a guest the form read-only, without the fields that a guest may not see.
-    let form = if infolist.is_none() {
-        let access = resource.schema().guest_form_access().await?;
-        hide_fields(&access, &mut record);
+    // Without an infolist, the page shows a guest the form read-only.
+    if seen.infolist().is_none() {
         let labels = option_labels(panel, None, &**resource, &record, Operation::View).await?;
         let fields = resource.schema().form_fields();
         props = props
             .with("optionLabels", labels)
-            .with("fileUrls", file_urls(fields.iter().copied(), &record, can_view).await?)
-            .with("downloadUrls", download_urls(fields, &record, can_view).await?);
-        Some(PageForm::Seen(access))
-    } else {
-        None
-    };
-    let answer = PageAnswer::of(&**resource, None, form, infolist)
+            .with(
+                "fileUrls",
+                file_urls(fields.iter().copied(), &record, seen.can_view()).await?,
+            )
+            .with("downloadUrls", download_urls(fields, &record, seen.can_view()).await?);
+    }
+    let answer = PageAnswer::of(&**resource, None, seen.form().cloned(), seen.infolist().cloned())
         .await?
         .in_panel(panel, &**resource);
     let schema_prop = schema_prop(resource, answer)?;
-    for section in lazy_sections {
-        let (panel, resource, key) = (Arc::clone(panel), Arc::clone(resource), key.to_owned());
+    for section in seen.lazy_sections() {
+        let (panel, resource, key, section) =
+            (Arc::clone(panel), Arc::clone(resource), key.to_owned(), section.clone());
         let prop = format!("lazyEntries.{section}");
         let entries = inertia::optional(async move || {
             let related = panel.entry_resources(&*resource);
@@ -873,49 +862,59 @@ pub(crate) async fn member_record_view<U: PanelUser>(
         return Err(laravel::abort(404));
     }
     let related = panel.entry_resources(&**resource);
-    let FormRecord {
-        mut record,
-        entry_urls,
-        can_view,
-        locked_form,
-        infolist,
-        lazy_sections,
-        ..
-    } = resource.reads().view_record(Some(user), key, &related).await?;
-    hydrate_extra_inputs(&resource.schema().form_fields(), &mut record)?;
-    let (form, access) = record_access(&**resource, user, locked_form).await?;
+    let seen = resource.reads().view_record(Some(user), key, &related).await?;
+    record_view_of(panel, Some(user), resource, key, &related, seen).await
+}
+
+// The View page's record as JSON: the infolist with its lazy sections, or else the form read-only.
+async fn record_view_of<U: PanelUser>(
+    panel: &AnyPanel<U>,
+    user: Option<&U>,
+    resource: &Arc<dyn Resource<U>>,
+    key: &str,
+    related: &[(&str, &dyn Resource<U>)],
+    mut seen: Seen<PageReader>,
+) -> laravel::Result<schema::props::RecordView> {
+    let (mut record, entry_urls) = (seen.take_values(), seen.take_entry_urls());
+    if user.is_some() {
+        hydrate_extra_inputs(&resource.schema().form_fields(), &mut record)?;
+    }
     let mut view = schema::props::RecordView {
         entry_urls,
         ..schema::props::RecordView::default()
     };
-    if infolist.is_some() {
-        view.lazy_entries = all_lazy_entries(resource, Some(user), key, lazy_sections, &related).await?;
+    if seen.infolist().is_some() {
+        let sections = seen.lazy_sections().to_vec();
+        view.lazy_entries = all_lazy_entries(resource, user, key, sections, related).await?;
     } else {
-        hide_fields(&access, &mut record);
-        let labels = option_labels(panel, Some(user), &**resource, &record, Operation::View).await?;
+        let labels = option_labels(panel, user, &**resource, &record, Operation::View).await?;
         let fields = resource.schema().form_fields();
         view.option_labels = Some(serde_json::from_value(Value::Object(labels))?);
-        view.file_urls = Some(file_urls(fields.iter().copied(), &record, can_view).await?);
-        view.download_urls = Some(download_urls(fields, &record, can_view).await?);
+        view.file_urls = Some(file_urls(fields.iter().copied(), &record, seen.can_view()).await?);
+        view.download_urls = Some(download_urls(fields, &record, seen.can_view()).await?);
     }
     view.record = serde_json::from_value(record)?;
-    let answer = PageAnswer::of(&**resource, Some(user), Some(form), infolist).await?;
+    let form = schema_form(&**resource, user, &seen).await?;
+    let answer = PageAnswer::of(&**resource, user, form, seen.infolist().cloned()).await?;
     view.resource = drawn_schema(&**resource, &answer);
     Ok(view)
 }
 
-// The form of a record's page, its own where the record locks it or a policy withholds its related records, with what
-// the user may do with its fields.
-async fn record_access<U: PanelUser>(
+// The form of a record page's schema: the one that shows the record, or beside a member's infolist, the resource's form
+// as the user sees it.
+async fn schema_form<U: PanelUser>(
     resource: &dyn Resource<U>,
-    user: &U,
-    own: Option<(schema::Form, FieldAccess)>,
-) -> laravel::Result<(PageForm, Arc<FieldAccess>)> {
-    if let Some((form, access)) = own {
-        return Ok((PageForm::OfRecord(form), Arc::new(access)));
+    user: Option<&U>,
+    seen: &Seen<PageReader>,
+) -> laravel::Result<Option<PageForm>> {
+    match (seen.form(), user) {
+        (Some(form), _) => Ok(Some(form.clone())),
+        (None, Some(user)) => {
+            let access = resource.schema().form_access(user).await?;
+            Ok(Some(PageForm::Seen(FieldAccess::clone(&access))))
+        }
+        (None, None) => Ok(None),
     }
-    let access = resource.schema().form_access(user).await?;
-    Ok((PageForm::Seen(FieldAccess::clone(&access)), access))
 }
 
 // A guest reads the infolist, or else the form read-only, without the fields that a guest may not see.
@@ -928,35 +927,8 @@ async fn guest_record_view<U: PanelUser>(
         return Err(laravel::abort(404));
     }
     let related = panel.entry_resources(&**resource);
-    let FormRecord {
-        mut record,
-        entry_urls,
-        can_view,
-        infolist,
-        lazy_sections,
-        ..
-    } = resource.reads().view_record(None, key, &related).await?;
-    let mut view = schema::props::RecordView {
-        entry_urls,
-        ..schema::props::RecordView::default()
-    };
-    let form = if infolist.is_some() {
-        view.lazy_entries = all_lazy_entries(resource, None, key, lazy_sections, &related).await?;
-        None
-    } else {
-        let access = resource.schema().guest_form_access().await?;
-        hide_fields(&access, &mut record);
-        let labels = option_labels(panel, None, &**resource, &record, Operation::View).await?;
-        let fields = resource.schema().form_fields();
-        view.option_labels = Some(serde_json::from_value(Value::Object(labels))?);
-        view.file_urls = Some(file_urls(fields.iter().copied(), &record, can_view).await?);
-        view.download_urls = Some(download_urls(fields, &record, can_view).await?);
-        Some(PageForm::Seen(access))
-    };
-    view.record = serde_json::from_value(record)?;
-    let answer = PageAnswer::of(&**resource, None, form, infolist).await?;
-    view.resource = drawn_schema(&**resource, &answer);
-    Ok(view)
+    let seen = resource.reads().view_record(None, key, &related).await?;
+    record_view_of(panel, None, resource, key, &related, seen).await
 }
 
 async fn all_lazy_entries<U: PanelUser>(
@@ -991,42 +963,30 @@ async fn record_page<U: PanelUser>(
     resource: &Arc<dyn Resource<U>>,
     key: &str,
     request: &Request,
-    record: FormRecord,
+    mut seen: Seen<PageReader>,
     operation: Operation,
 ) -> laravel::Result<Page> {
     // A simple resource edits its records in its list's modal.
     if operation == Operation::Edit && resource.identity().is_simple() {
         return Err(laravel::abort(404));
     }
-    let FormRecord {
-        model: owner,
-        key: record_key,
-        mut record,
-        entry_urls,
-        header_actions,
-        action_states,
-        action_badges,
-        can_view,
-        locked_form,
-        infolist,
-        lazy_sections,
-    } = record;
-    render_hook::enter(HookPage::record(resource.identity().slug(), record_key.clone()));
+    let (mut record, entry_urls, header) = (seen.take_values(), seen.take_entry_urls(), seen.take_header());
+    render_hook::enter(HookPage::record(resource.identity().slug(), seen.key().clone()));
     hydrate_extra_inputs(&resource.schema().form_fields(), &mut record)?;
-    let (form, access) = record_access(&**resource, user, locked_form).await?;
     let (component, page) = match operation {
         Operation::View => (PageComponent::ResourcesView, Operation::View),
         _ => (PageComponent::ResourcesEdit, Operation::Edit),
     };
-    let mut nodes = icon_nodes::of(&(&header_actions, &action_states));
-    let mut props = if infolist.is_some() {
-        lazy_entries(panel, user, resource, key, lazy_sections)
+    let mut nodes = icon_nodes::of(&(&header.actions, &header.states));
+    let mut props = if seen.infolist().is_some() {
+        lazy_entries(panel, user, resource, key, seen.lazy_sections().to_vec())
     } else {
-        hide_fields(&access, &mut record);
-        form_props(panel, user, resource, &record, operation, can_view)
+        form_props(panel, user, resource, &record, operation, seen.can_view())
     };
-    props.extend(action_badges.prop());
+    props.extend(header.badges.prop());
     let schema_prop = if partial::takes(request, component, "resource") {
+        let form = boxed(|| schema_form(&**resource, Some(user), &seen)).await?;
+        let infolist = seen.infolist().cloned();
         schema_prop(
             resource,
             boxed(|| member_answer(panel, user, &**resource, form, infolist)).await?,
@@ -1036,12 +996,12 @@ async fn record_page<U: PanelUser>(
     };
     if operation == Operation::Edit {
         let form_actions =
-            boxed(|| form_action_runs::states(&**resource, user, operation, Some(owner.record()))).await?;
+            boxed(|| form_action_runs::states(&**resource, user, operation, Some(seen.record()))).await?;
         nodes.extend(icon_nodes::of(&form_actions));
         props = props.with("formActions", form_actions);
     }
     let query_string = request.uri().query().unwrap_or_default();
-    let (tabs, managers) = boxed(|| manager_props(panel, user, resource, &owner, query_string, page)).await?;
+    let (tabs, managers) = boxed(|| manager_props(panel, user, resource, &seen, query_string, page)).await?;
     nodes.extend(icon_nodes::of(&tabs));
     let location = match page {
         Operation::View => Location::Record(WidgetPage::View, key.to_owned()),
@@ -1061,19 +1021,19 @@ async fn record_page<U: PanelUser>(
         if let Some(badges) = boxed(|| sub_navigation_badges(panel, user, resource, key)).await? {
             props = props.with("subNavigationBadges", badges);
         }
-        let (items, icon_nodes) = sub_navigation_props(panel, user, resource, &owner, key, page, nodes);
+        let (items, icon_nodes) = sub_navigation_props(panel, user, resource, &seen, key, page, nodes);
         props = props.with("subNavigation", items);
         icon_nodes
     };
     if resource.navigation().has_record_headings() {
-        props = props.with("heading", heading(user, resource, &owner, page));
+        props = props.with("heading", heading(user, resource, &seen, page));
     }
     // In a panel that broadcasts, the edit form follows the saves that other browsers make, and shows
     // who else has the record open.
     let record = match operation {
         Operation::Edit => {
             let (record, presence) =
-                crate::broadcast::edit_record(panel, resource.identity().slug(), &record_key, record);
+                crate::broadcast::edit_record(panel, resource.identity().slug(), seen.key(), record);
             if let Some(presence) = presence {
                 props = props.with("presence", presence);
             }
@@ -1082,18 +1042,18 @@ async fn record_page<U: PanelUser>(
         _ => inertia::Prop::value(record),
     };
     if operation == Operation::View {
-        props = boxed(|| crate::activity_log::timeline::record_props(panel, user, resource, &owner, props)).await?;
-        props = crate::ai::account::record_props(panel, user, resource, &owner, key, props);
+        props = boxed(|| crate::activity_log::timeline::record_props(panel, user, resource, &seen, props)).await?;
+        props = crate::ai::account::record_props(panel, user, resource, &seen, key, props);
     }
-    props = boxed(|| crate::discussions::context::record_props(panel, user, &**resource, &owner, props)).await?;
+    props = boxed(|| crate::discussions::context::record_props(panel, user, &**resource, &seen, props)).await?;
     let props = props
         .with("resource", schema_prop)
         .with("record", record)
         .with("entryUrls", entry_urls)
-        .with("headerActions", header_actions)
-        .with("actionStates", action_states)
+        .with("headerActions", header.actions)
+        .with("actionStates", header.states)
         .with("iconNodes", icon_nodes)
-        .with("canView", can_view)
+        .with("canView", seen.can_view())
         .with("relationManagers", tabs);
     Ok(inertia::render(
         component,
@@ -1148,7 +1108,7 @@ fn sub_navigation_props<U: PanelUser>(
     panel: &Arc<AnyPanel<U>>,
     user: &U,
     resource: &Arc<dyn Resource<U>>,
-    owner: &ReadRecord,
+    owner: &Seen<PageReader>,
     key: &str,
     page: Operation,
     nodes: IconNodes,
@@ -1163,8 +1123,8 @@ fn sub_navigation_props<U: PanelUser>(
     )
 }
 
-fn heading<U: PanelUser>(user: &U, resource: &Arc<dyn Resource<U>>, owner: &ReadRecord, page: Operation) -> Prop {
-    let (user, resource, owner) = (user.clone(), Arc::clone(resource), owner.clone());
+fn heading<U: PanelUser>(user: &U, resource: &Arc<dyn Resource<U>>, owner: &Seen<PageReader>, page: Operation) -> Prop {
+    let (user, resource, owner) = (user.clone(), Arc::clone(resource), owner.read().clone());
     inertia::lazy(async move || {
         let page = ResourcePage::of_record(page, owner.record());
         resource.navigation().page_heading(&user, page).await
@@ -1176,7 +1136,7 @@ fn record_sub_navigation<U: PanelUser>(
     panel: &Arc<AnyPanel<U>>,
     user: &U,
     resource: &Arc<dyn Resource<U>>,
-    owner: &ReadRecord,
+    owner: &Seen<PageReader>,
     key: &str,
     page: Operation,
 ) -> impl Future<Output = laravel::Result<Arc<Vec<schema::SubNavigationItem>>>> + Send + 'static {
@@ -1186,7 +1146,7 @@ fn record_sub_navigation<U: PanelUser>(
             Arc::clone(panel),
             user.clone(),
             Arc::clone(resource),
-            owner.clone(),
+            owner.read().clone(),
             key.to_owned(),
         ),
         move |(panel, user, resource, owner, key)| async move {
@@ -1200,29 +1160,24 @@ fn record_sub_navigation<U: PanelUser>(
     )
 }
 
-pub(super) fn hide_fields(access: &FieldAccess, record: &mut Value) {
-    if let Value::Object(record) = record {
-        access.hide_in(record);
-    }
-}
-
 pub(super) async fn list_answer<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: &U,
     resource: &dyn Resource<U>,
 ) -> laravel::Result<PageAnswer> {
     let access = resource.schema().form_access(user).await?;
-    member_answer(panel, user, resource, PageForm::Seen(FieldAccess::clone(&access)), None).await
+    let form = PageForm::Seen(FieldAccess::clone(&access));
+    member_answer(panel, user, resource, Some(form), None).await
 }
 
 async fn member_answer<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: &U,
     resource: &dyn Resource<U>,
-    form: PageForm,
+    form: Option<PageForm>,
     infolist: Option<InfolistAccess>,
 ) -> laravel::Result<PageAnswer> {
-    let answer = PageAnswer::of(resource, Some(user), Some(form), infolist).await?;
+    let answer = PageAnswer::of(resource, Some(user), form, infolist).await?;
     Ok(answer.in_panel(panel, resource))
 }
 
@@ -1439,7 +1394,7 @@ async fn update_record<U: PanelUser>(
         }
         Ok(Update::Conflict(mut conflict)) => {
             let access = resource.schema().form_access(user).await?;
-            access.hide_in(&mut conflict.theirs);
+            access.unseen().leave_out_of(&mut conflict.theirs);
             inertia::flash("conflict", conflict)?;
             return Ok(Redirect::back().into_response());
         }

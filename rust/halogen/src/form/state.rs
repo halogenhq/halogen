@@ -498,7 +498,7 @@ mod tests {
         );
 
         let access = FieldAccess {
-            hidden: vec!["views", "published"],
+            hidden: crate::resource::unseen::Unseen::hiding(&["views", "published"]),
             ..FieldAccess::default()
         };
         let patch = update(&form, &access, "title", json!({ "title": "Hello", "views": 2 })).unwrap();

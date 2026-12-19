@@ -5,14 +5,12 @@ use laravel::prelude::*;
 use laravel::str::Str;
 use serde_json::{Map, Value};
 
-use super::resources::{hide_fields, option_labels, respond_with};
+use super::resources::{option_labels, respond_with};
 use crate::form::options::{FieldOptions, OptionsQuery};
-use crate::form::{
-    Field, FieldAccess, FormSpec, SelectModals, download_urls, file_urls, located, search_results, value_labels,
-};
+use crate::form::{Field, FormSpec, SelectModals, download_urls, file_urls, located, search_results, value_labels};
 use crate::icon_nodes;
 use crate::panel::AnyPanel;
-use crate::resource::{FormRecord, RecordOptions, SavedRecord, Update, Write, WriteKind};
+use crate::resource::{PageForm, RecordOptions, SavedRecord, Update, Write, WriteKind};
 use crate::schema::{Operation, OptionForm, SelectOption};
 use crate::tenancy::Segments;
 use crate::{Panel, Resource};
@@ -218,20 +216,14 @@ pub(crate) async fn edit<U: PanelUser, I: PanelId>(
 ) -> laravel::Result<Json<OptionForm>> {
     let related = option_form(&panel, &user, &slug, &field, &of, |modals| modals.edit_option_form).await?;
     let key = route_key(related, &user, &key).await?;
-    let FormRecord {
-        mut record,
-        can_view,
-        locked_form,
-        ..
-    } = related.reads().edit_record(&user, &key).await?;
-    let (form, access) = match locked_form {
-        Some(locked) => locked,
-        None => {
-            let access = related.schema().form_access(&user).await?;
-            (related.schema().form_schema_for(&access), FieldAccess::clone(&access))
-        }
+    let mut seen = related.reads().edit_record(&user, &key).await?;
+    let record = seen.take_values();
+    let can_view = seen.can_view();
+    let form = match seen.form() {
+        Some(PageForm::OfRecord(form)) => form.clone(),
+        Some(PageForm::Seen(access)) => related.schema().form_schema_for(access),
+        None => return Err(laravel::abort(404)),
     };
-    hide_fields(&access, &mut record);
     let schema = related.schema().declared();
     let labels = option_labels(&panel, Some(&user), related, &record, Operation::Edit).await?;
     let fields = related.schema().form_fields();

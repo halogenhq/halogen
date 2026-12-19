@@ -1,4 +1,5 @@
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 use laravel::pagination::Paginator;
 use serde_json::{Map, Value};
@@ -10,7 +11,8 @@ use crate::resource::engine::finders::{find_key, record_links, related_options, 
 use crate::resource::engine::list::{expansion, index, matching_keys, summaries, tab_counts};
 use crate::resource::engine::options::{can_choose, record_options, record_options_for};
 use crate::resource::{
-    BoxFuture, ErasedRecord, FormRecord, IndexRecords, Narrowing, RecordOptions, TableQuery, ViewedRecords,
+    BoxFuture, ErasedRecord, IndexRecords, Narrowing, PageReader, RecordOptions, ResourceSchema as _, Seen, TableQuery,
+    ViewedRecords,
 };
 use crate::schema::{self, props::ColumnSummaries};
 use crate::{PanelUser, Resource};
@@ -74,13 +76,19 @@ impl<U: PanelUser> ResourceReads<U> for DeclaredResource<'_, U> {
         user: Option<&'a U>,
         key: &'a str,
         related: &'a [(&'a str, &'a dyn Resource<U>)],
-    ) -> BoxFuture<'a, FormRecord> {
+    ) -> BoxFuture<'a, Seen<PageReader>> {
         Box::pin(async move {
             let mut record = self.typed.view_record(self, user, key, related).await?;
             if let Some(user) = user {
                 self.add_to_record_header(user, &mut record).await?;
             }
-            Ok(record)
+            // The page shows the infolist, or else the form, which the record's own holds where it has one.
+            let access = match (user, record.infolist.is_some() || record.locked_form.is_some()) {
+                (_, true) => None,
+                (Some(user), false) => Some(self.form_access(user).await?),
+                (None, false) => Some(Arc::new(self.guest_form_access().await?)),
+            };
+            Ok(Seen::page(record, access))
         })
     }
 
@@ -113,11 +121,15 @@ impl<U: PanelUser> ResourceReads<U> for DeclaredResource<'_, U> {
         })
     }
 
-    fn edit_record<'a>(&'a self, user: &'a U, key: &'a str) -> BoxFuture<'a, FormRecord> {
+    fn edit_record<'a>(&'a self, user: &'a U, key: &'a str) -> BoxFuture<'a, Seen<PageReader>> {
         Box::pin(async move {
             let mut record = self.typed.edit_record(self, user, key).await?;
             self.add_to_record_header(user, &mut record).await?;
-            Ok(record)
+            let access = match record.locked_form {
+                Some(_) => None,
+                None => Some(self.form_access(user).await?),
+            };
+            Ok(Seen::page(record, access))
         })
     }
 
