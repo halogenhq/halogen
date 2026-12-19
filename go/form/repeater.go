@@ -148,6 +148,7 @@ type Repeater struct {
 	itemProps func(ctx context.Context) (map[string]any, error)
 
 	items         *itemForm
+	joinRows      *joinRows
 	simple        bool
 	table         []*TableColumn
 	compact       bool
@@ -180,6 +181,10 @@ func NewRepeater[V any](field *V) *Repeater {
 // item, whose fields the item form's fields point to, and lays them out in
 // one column unless Columns says otherwise.
 func (r *Repeater) Schema[I any](build func(item *I) []Component) *Repeater {
+	if r.joinRows != nil {
+		r.items = new(r.joinRows.items(reflect.TypeFor[I](), func(row any) []Component { return build(row.(*I)) }))
+		return r
+	}
 	r.items = new(newItemForm(build))
 
 	return r
@@ -400,10 +405,15 @@ func (r *Repeater) bind(probe *bind.Probe) (schema.Component, []bind.Input, erro
 	}
 	problems := append(slices.Clone(r.problems), r.relationshipProblems(probe, column.Column)...)
 	item, isList := r.related, true
+	if r.joinRows != nil && r.items != nil {
+		item = r.items.item
+	}
 	if item == nil {
 		item, isList = listItem(column.Type)
 	}
 	switch {
+	case r.items == nil && r.joinRows != nil:
+		problems = append(problems, fmt.Errorf("the %s repeater edits join rows, whose columns its Schema lays out over a probe of the join row: give it one, or choose the records with NewBelongsToManySelect", column.Column))
 	case r.items == nil:
 		problems = append(problems, fmt.Errorf("the %s repeater has no item form: give it one with Schema or Simple", column.Column))
 	case !isList:
@@ -515,10 +525,17 @@ func (r *Repeater) bind(probe *bind.Probe) (schema.Component, []bind.Input, erro
 	input := resolved.input
 	input.Items = &bind.Items{Kinds: []bind.ItemKind{{Inputs: form.inputs}}, MaxItemsForProcessing: r.processing}
 	input.Wire = reflect.TypeFor[[]any]()
-	if r.related == nil {
+	switch {
+	case r.joinRows != nil:
+		found, err := r.joinRows.relation(probe)
+		if err != nil {
+			return schema.Component{}, nil, err
+		}
+		input.JoinRows = &bind.JoinRows{Relation: found, Key: r.joinRows.column, Item: item}
+	case r.related == nil:
 		input.Dehydrate = dehydrateItems(column.Type, item, nil)
 		input.EditableFor = itemsEditableFor(input.EditableFor, form.inputs)
-	} else {
+	default:
 		input.Dehydrate = dehydrateRecords
 		input.Children, err = r.children(probe, itemProbe, form)
 		if err != nil {

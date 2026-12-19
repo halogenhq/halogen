@@ -142,6 +142,10 @@ type Input struct {
 	// JoinRow is whether the field holds a relation manager's join row,
 	// whose fields Items gives, beside the related record's own.
 	JoinRow bool
+	// JoinRows, when set, is the belongs-to-many relationship whose links
+	// the field's items are, each a related record's key and its join row's
+	// values, which Items' fields give.
+	JoinRows *JoinRows
 	// Translatable is whether the field keeps a value for each of the
 	// panel's content locales, in a JSON column that maps each locale to its
 	// value: Rules apply to each locale's value, under the field's column and
@@ -254,6 +258,19 @@ type Input struct {
 	// Content is an editor's format, and a rich editor's rules, blocks and
 	// mentions.
 	Content *Content
+}
+
+// JoinRows is a belongs-to-many relationship whose join rows a repeater's
+// items edit.
+type JoinRows struct {
+	// Relation is the relationship, with its join table and its columns.
+	Relation Relation
+	// Key is the item's field of the related record's key, the related
+	// model's key column.
+	Key string
+	// Item is the type of an item: the related record's key beside the join
+	// row's columns.
+	Item reflect.Type
 }
 
 // Link is a belongs-to-many relationship whose related records a field

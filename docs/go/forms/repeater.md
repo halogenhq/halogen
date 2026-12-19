@@ -1,6 +1,6 @@
 ---
 title: Repeater
-description: Repeater edits a list by repeating one item form, over a JSON column or the records of a has-many relationship.
+description: Repeater edits a list by repeating one item form, over a JSON column, the records of a has-many relationship or a join table's rows.
 type: reference
 related:
   - forms/form-state
@@ -76,6 +76,7 @@ A save writes a JSON list whole. A member of the item that the form leaves out t
 | [Hooks on related records](#hooks-on-related-records) | `AfterSave` | `func(ctx context.Context, record *R) error` | Runs after a change. |
 | [Hooks on related records](#hooks-on-related-records) | `BeforeDelete` | `func(ctx context.Context, record *R) error` | Runs before a removal. |
 | [Hooks on related records](#hooks-on-related-records) | `AfterDelete` | `func(ctx context.Context, record *R) error` | Runs after a removal. |
+| [Records of a join table](#records-of-a-join-table) | `RelatedLabel` | words or an `i18n.Label` | Labels the select of each item's record. |
 
 See [Field basics](field-basics.md) for the settings that every field shares and [Validation rules](validation-rules.md) for list and field errors.
 
@@ -385,7 +386,15 @@ the items repeater: its AfterCreate takes a *models.Order, but its records are m
 
 ### Records of a join table
 
-A belongs-to-many relationship doesn't offer its join rows as items. When the join table has a model with a key, declare a has-many relationship to that model, choose the other side with a relationship select and edit the join table's columns beside it.
+`form.NewBelongsToManyRepeater` repeats the links of a belongs_to_many relationship whose join table has columns of its own. A select of the related record heads each item, shown and searched by the title column, and `Schema` lays out the join row's fields over a probe of the join row's struct. Here each item of a supplier's form is a product and its supply terms.
+
+::include[../../../go/examples/shop/docs/forms/repeater/suppliers/suppliers.go#forms/repeater/join-rows]{meta='title="admin/suppliers.go"'}
+
+The field takes the relationship's name, `products`. Each item holds the product's key under the product's key column beside the join row's columns, as `{ "id": 7, "preferred": true, "lead_time_days": 5 }`, and Edit lists the linked products by key. `RelatedLabel` names the select, which the related model's name labels by default.
+
+A save writes the supplier, then links it to exactly the chosen products in the same transaction, writing each item's fields into its join row. A product appears once among the items, and each must be one that the select offers from the product resource's scope, or the item's `id` gets a `422`.
+
+A repeater of join rows without a `Schema` stops the boot: choose the records with `NewBelongsToManySelect` instead. A join table with a model and key of its own takes a has-many relationship to that model and [NewHasManyRepeater](#repeaterhas_many). For many links, a search or separate saves, use a [relation manager](../resources/relation-managers.md) with its join-row form.
 
 ## Testing
 
