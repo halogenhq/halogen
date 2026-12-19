@@ -6,13 +6,105 @@ use laravel::auth::Access;
 use laravel::validation::InvalidInput;
 use serde_json::{Map, Value};
 
-use super::repeater::Repeater;
+use laravel::model::{ManyToMany, Model};
+
+use super::relation::OPTIONS_LIMIT;
+use super::repeater::{LinkedKey, Repeater};
+use super::select::Select;
+use crate::form::FormComponent;
+use crate::form::FormComponentSpec;
 use crate::form::with_attribute;
 use crate::form::{FormInput, FormSpec, FormValue, relation_name};
+use crate::i18n::Label;
+use crate::model_column::Searchable;
 use crate::model_column::{HasKey, HasQuery, HasRelation, ModelColumn, Position};
+use crate::resource::RecordOptions;
 use crate::resource::{BoxFuture, ErasedRecord};
+use crate::schema::names;
 use crate::table::option_text;
 use crate::{RecordAbility, Resource};
+
+impl<M: Model, J: 'static> Repeater<M, J> {
+    /// Repeats the links of `relation`, a `#[belongs_to_many]` relation whose join row has columns of its own, as
+    /// `User::categories` over the join row `Beat`: each item chooses a related record in a select that heads it,
+    /// labelled and searched by `title` as [`Select::relationship`](crate::form::Select::relationship) is, beside the
+    /// join row's fields that [`schema`](Self::schema) lays out over a form of the join row. The field is named
+    /// after the relation, and each item holds its record's key under the related model's key column.
+    ///
+    /// ```ignore
+    /// Repeater::belongs_to_many(User::categories, Category::name)
+    ///     .schema(|beat: Form<Beat>| beat.components((Toggle::new(Beat::lead_editor), DatePicker::new(Beat::since))))
+    /// ```
+    ///
+    /// The edit page starts with the records that the record links, in the order of their keys, each with its join
+    /// row. `#[halogen::resource]` links the record to exactly the chosen records with the relation's `sync`, after it
+    /// writes the record and inside the save's transaction, writing each item's fields into its join row. A record
+    /// appears once among the items, and each must exist and be one that the select offers, from the related
+    /// model's resource in the panel, which the panel fails to boot without.
+    pub fn belongs_to_many<R, N, T>(_relation: R, title: T) -> Self
+    where
+        R: Fn(&M) -> ManyToMany<M, N, J> + 'static,
+        N: Model,
+        N::Key: FormValue,
+        T: ModelColumn<N>,
+        T::Value: Searchable,
+    {
+        let mut repeater = Self::list(relation_name::<R>(), false);
+        repeater.spec.links = Some(LinkedKey {
+            select: key_select::<J, N>,
+            title: title.name(),
+            label: None,
+            laid_out: false,
+        });
+        // The links keep no order of their own.
+        repeater.spec.without_reordering = true;
+        repeater.headed()
+    }
+
+    // The items headed by their select alone, until the host's `schema` lays them out.
+    fn headed(self) -> Self {
+        let mut repeater = self.schema(|form| form);
+        if let Some(links) = &mut repeater.spec.links {
+            links.laid_out = false;
+        }
+        repeater
+    }
+
+    /// Labels the select that chooses each item's related record, which the related model's name labels unless
+    /// set.
+    ///
+    /// # Panics
+    ///
+    /// After [`schema`](Self::schema), whose items the select heads: call it before.
+    #[track_caller]
+    pub fn related_label(mut self, label: impl Into<Label>) -> Self {
+        let Some(links) = &mut self.spec.links else {
+            return self;
+        };
+        assert!(
+            !links.laid_out,
+            "the `{}` repeater's `related_label` comes after its `schema`, whose items the select heads: call it before",
+            self.spec.field.name(),
+        );
+        links.label = Some(label.into());
+        self.headed()
+    }
+}
+
+// Required, since a join row links one record, and distinct, since the join table links a record once.
+fn key_select<J: 'static, N: Model>(title: &'static str, label: Option<Label>) -> Box<dyn FormComponentSpec>
+where
+    N::Key: FormValue,
+{
+    let mut select = Select::<J, N::Key, N>::for_column(N::KEY_COLUMN);
+    select
+        .spec
+        .field
+        .set_relationship(RecordOptions::new(title, OPTIONS_LIMIT).of_model::<N>());
+    select.spec.settle_details();
+    let label = label.unwrap_or_else(|| Label::from(names::headline(crate::boot::short_name::<N>())));
+    Box::new(select.label(label).required().distinct()).into_spec()
+}
 
 impl<M, N: HasQuery> Repeater<M, N> {
     /// Repeats the records that `relation`, a `#[has_many]` relation such as `Post::comments`,
@@ -823,6 +915,12 @@ impl FormValue for RecordValues {
     fn encode(input: Self::Input) -> Value {
         Value::Object(input)
     }
+}
+
+/// The items of the list `field` that `form` validated, each as its fields' values. None when the input doesn't
+/// write the field.
+pub(crate) fn item_values(form: &mut FormInput, field: &str) -> Option<Vec<Map<String, Value>>> {
+    form.take::<ItemValues>(field)
 }
 
 struct ItemValues;
