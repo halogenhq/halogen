@@ -90,7 +90,10 @@ func TestTheAssistantReadsWhatTheMessageSharesAsItsUser(t *testing.T) {
 		return slices.ContainsFunc(step.Tools, func(tool assistant.ToolDefinition) bool { return tool.Name == "get-shared-context" }) &&
 			!slices.ContainsFunc(step.Tools, func(tool assistant.ToolDefinition) bool { return tool.Name == "suggest-edits" })
 	})
-	provider.AssertSent(func(step assistant.StepRequest) bool { return halogentest.StepContains(step, "sort=-published_at") })
+	// The list's sort, as list-records takes it, in the tool's answer that the step's JSON holds as a string.
+	provider.AssertSent(func(step assistant.StepRequest) bool {
+		return halogentest.StepContains(step, `\"sort\":\"-published_at\"`)
+	})
 }
 
 func TestAMessageThatSharesNothingListsNoSharedTool(t *testing.T) {
@@ -113,6 +116,8 @@ func TestARunsSpansNameItsToolsAndCountsAndHoldNoneOfItsText(t *testing.T) {
 	editor := tests.Staff(t, client.Context(), models.RoleEditor)
 	halogentest.FakeAssistant(t, client).Script(
 		halogentest.CallReply("list-records", map[string]any{"resource": "posts", "search": "zebra crossing"}),
+		// A tool's name that the model made up may hold any text.
+		halogentest.CallReply("find-the-zebra-crossing", map[string]any{}),
 		halogentest.TextReply("The answer about the zebra crossing."),
 	)
 

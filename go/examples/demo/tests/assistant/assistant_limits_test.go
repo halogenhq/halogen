@@ -131,6 +131,31 @@ func TestAStoppedAnswerStillCountsAgainstTheBudget(t *testing.T) {
 	}
 }
 
+// A provider such as OpenAI counts a step's tokens at its end alone, so a step stopped before it counts what it sent
+// and wrote.
+func TestAStoppedAnswerWhoseProviderCountedNothingYetCountsWhatItSentAndWrote(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	editor := tests.Staff(t, ctx, models.RoleEditor)
+	provider := halogentest.FakeAssistant(t, client)
+	provider.Script(halogentest.TextReply("Let me write it all out").Held())
+	t.Cleanup(provider.Release)
+	staff := halogentest.NewAssistant(t, client, forgeAssistant, editor)
+	answered := make(chan *halogentest.AssistantAnswer, 1)
+	go func() { answered <- staff.Send("Write it all") }()
+	id := runningConversation(t, client, editor)
+	halogentest.NewAssistant(t, client, forgeAssistant, editor).InConversation(id).Stop().AssertNoContent()
+	<-answered
+
+	spent, err := db.Table("halogen_conversation_tokens").WhereEq("user_id", editor.ID).Sum[int64](ctx, "tokens")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if written := int64(len("Let me write it all out")); spent <= written {
+		t.Errorf("the stopped step spent %d tokens, not what it sent beside the %d bytes that it wrote", spent, written)
+	}
+}
+
 func TestSuggestionsWithoutASharedFormAreAToolErrorAndTheRunEnds(t *testing.T) {
 	client := tests.New(t)
 	editor := tests.Staff(t, client.Context(), models.RoleEditor)

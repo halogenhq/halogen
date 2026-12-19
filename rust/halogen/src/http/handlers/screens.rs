@@ -175,9 +175,11 @@ pub(crate) async fn update<U: PanelUser, I: PanelId>(
     Params(Segments(id)): Params<Segments<String>>,
     Valid(input): Valid<UpdateScreen>,
 ) -> laravel::Result<Redirect> {
-    let store = owned(&panel, &user, &session, &id).await?;
+    let (store, stored) = owned(&panel, &user, &session, &id).await?;
     let shared = input.shared.present().copied();
-    if shared == Some(true) && !assistant(&panel)?.can_share_screens(&user).await? {
+    // A write that leaves the screen shared takes the ability: a share, and a new title, screen or pin of a screen that
+    // the team sees, which its owner shared before losing it. A withdrawal, and a change of a private screen, don't.
+    if shared.unwrap_or(stored.shared) && !assistant(&panel)?.can_share_screens(&user).await? {
         return Err(laravel::abort(403));
     }
     let screen = match &input.source {
@@ -202,23 +204,23 @@ pub(crate) async fn destroy<U: PanelUser, I: PanelId>(
     session: Session,
     Params(Segments(id)): Params<Segments<String>>,
 ) -> laravel::Result<Redirect> {
-    let store = owned(&panel, &user, &session, &id).await?;
+    let (store, _) = owned(&panel, &user, &session, &id).await?;
     store.delete(&user, &place(&panel), &id).await?;
     notify(&panel, "screens.deleted")?;
     Ok(Redirect::to(format!("{}/screens", base_url(&panel))))
 }
 
-// The panel's screens, when the user owns the screen `id`: another user's that they may open is a `403`, and one that they
-// may not a `404`.
+// The panel's screens, with the screen `id` when the user owns it: another user's that they may open is a `403`, and one
+// that they may not a `404`.
 async fn owned<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: &U,
     session: &Session,
     id: &str,
-) -> laravel::Result<Screens<U>> {
+) -> laravel::Result<(Screens<U>, StoredScreen<U>)> {
     let store = admitted(panel, user, session).await?;
     match store.screen(user, &place(panel), id).await? {
-        Some(screen) if screen.is_own => Ok(store),
+        Some(screen) if screen.is_own => Ok((store, screen)),
         Some(_) => Err(laravel::abort(403)),
         None => Err(laravel::abort(404)),
     }

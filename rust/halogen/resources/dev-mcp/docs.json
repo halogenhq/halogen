@@ -15489,7 +15489,7 @@
     {
      "depth": 2,
      "heading": "Keep the screens that staff save",
-     "markdown": "`laravel halogen:install --assistant` writes the `Screen` model and the `halogen_screens` table beside the conversations'. A row holds the screen's ULID, its owner's key, its place, its title, its queries as JSON, and whether it is shared and pinned. The place is the panel's path, and in a panel with tenants the tenant's key after it, as `/admin/1`.\n\n```rs title=\"src/models/screen.rs\"\nuse laravel::db::Json;\nuse laravel::model::model;\nuse laravel::str::Ulid;\nuse laravel::time::Timestamp;\n\n/// A screen that a member of the team saved from the assistant: its queries, which each viewer's\n/// own reads fill.\n#[model(table = \"halogen_screens\")]\n#[derive(halogen::ScreenStore)]\npub struct Screen {\n    pub id: Ulid,\n    pub user_id: i64,\n    pub panel: String,\n    pub title: String,\n    pub screen: Json<halogen::schema::Screen>,\n    pub shared: bool,\n    pub pinned: bool,\n    pub created_at: Timestamp,\n    pub updated_at: Timestamp,\n}\n```\n\nRegister the store with `screens::<Screen>()`, beside `conversations`. A panel that keeps screens and has no assistant fails to boot.\n\n```rs title=\"src/admin/mod.rs\"\n/// The admins share the screens that they save with the rest of the team.\nfn share_screens(user: &User) -> bool {\n    user.is_admin()\n}\n\npub fn panel(panel: Panel<User>) -> Panel<User> {\n    panel\n        .conversations::<Conversation>()\n        .screens::<Screen>()\n        .assistant(\n            Assistant::new()\n                .share_screens_for(share_screens)\n                .widget::<RevenuePerWeek>(),\n        )\n}\n```\n\nThe sidebar shows **Screens** to each user whom the assistant admits. A saved screen opens with no provider, so the team reads its screens while the assistant is off. An admin who acts as someone else gets a `404`, as from the assistant."
+     "markdown": "`laravel halogen:install --assistant` writes the `Screen` model and the `halogen_screens` table beside the conversations'. A row holds the screen's ULID, its owner's key, its place, its title, its queries, and whether it is shared and pinned. The application's key encrypts the title and the queries, as it encrypts a conversation's messages, since a screen comes out of a conversation and its words may name what the conversation read.\n\nThe place keeps each panel's screens apart: the panel's path, after its domain when the panel has one, and in a panel with tenants the tenant's key after it, as `/admin/1` or `admin.example.com/admin/1`.\n\n```rs title=\"src/models/screen.rs\"\nuse laravel::crypt::Encrypted;\nuse laravel::model::model;\nuse laravel::str::Ulid;\nuse laravel::time::Timestamp;\n\n/// A screen that a member of the team saved from the assistant: its queries, which each viewer's\n/// own reads fill.\n#[model(table = \"halogen_screens\")]\n#[derive(halogen::ScreenStore)]\npub struct Screen {\n    pub id: Ulid,\n    pub user_id: i64,\n    pub panel: String,\n    #[serde(skip)]\n    pub title: Encrypted<String>,\n    #[serde(skip)]\n    pub screen: Encrypted<serde_json::Value>,\n    pub shared: bool,\n    pub pinned: bool,\n    pub created_at: Timestamp,\n    pub updated_at: Timestamp,\n}\n```\n\nRegister the store with `screens::<Screen>()`, beside `conversations`. A panel that keeps screens and has no assistant fails to boot.\n\n```rs title=\"src/admin/mod.rs\"\n/// The admins share the screens that they save with the rest of the team.\nfn share_screens(user: &User) -> bool {\n    user.is_admin()\n}\n\npub fn panel(panel: Panel<User>) -> Panel<User> {\n    panel\n        .conversations::<Conversation>()\n        .screens::<Screen>()\n        .assistant(\n            Assistant::new()\n                .share_screens_for(share_screens)\n                .widget::<RevenuePerWeek>(),\n        )\n}\n```\n\nThe sidebar shows **Screens** to each user whom the assistant admits. A saved screen opens with no provider, so the team reads its screens while the assistant is off. An admin who acts as someone else gets a `404`, as from the assistant."
     },
     {
      "depth": 2,
@@ -15504,7 +15504,7 @@
     {
      "depth": 2,
      "heading": "Share, pin and copy a screen",
-     "markdown": "A screen in the conversation has **Open as a page** and **Save**. **Save** keeps it as the user's own, private and unpinned, under its title, and opens its page. On the page of a screen that the user saved, a screen of the conversation offers **Replace**, which gives the saved screen its queries. **Refresh** reads the parts again.\n\n- **Share.** A user whom `share_screens_for` allows shares a screen with those who may open the assistant in that panel and tenant. Nobody shares one unless the panel sets it.\n- **Pin.** A pinned screen shows in the sidebar under **Screens**: for its owner, and once shared, for the team.\n- **Copy.** **Save a copy** on another user's shared screen keeps the same queries as the viewer's own private screen.\n\nOnly a screen's owner renames, shares, pins, replaces or deletes it. Another user's change answers `403`, as does a share by a user whom `share_screens_for` doesn't allow. A screen that the user may not open answers `404`."
+     "markdown": "A screen in the conversation has **Open as a page** and **Save**. **Save** keeps it as the user's own, private and unpinned, under its title, and opens its page. On the page of a screen that the user saved, a screen of the conversation offers **Replace**, which gives the saved screen its queries. **Refresh** reads the parts again. Only a screen that the assistant showed saves or replaces: a call that it refused, or that its answer never ran, answers `404`.\n\n- **Share.** A user whom `share_screens_for` allows shares a screen with those who may open the assistant in that panel and tenant. Nobody shares one unless the panel sets it.\n- **Pin.** A pinned screen shows in the sidebar under **Screens**: for its owner, and once shared, for the team.\n- **Copy.** **Save a copy** on another user's shared screen keeps the same queries as the viewer's own private screen.\n\nOnly a screen's owner renames, shares, pins, replaces or deletes it, and another user's change answers `403`. What the team sees takes `share_screens_for` too. An owner whom it doesn't allow gets a `403` for a share, and for a new title, new queries or a pin of a screen that they shared before. They can still unshare it, then change it as their own, and delete it. A screen that the user may not open answers `404`."
     },
     {
      "depth": 2,
@@ -15514,7 +15514,7 @@
     {
      "depth": 2,
      "heading": "Know the limits",
-     "markdown": "| Limit | What happens past it |\n|---|---|\n| 12 parts | The screen is refused at `parts` |\n| 6 figures in a stats part | Refused at `parts[i].stats` |\n| 366 buckets of a chart's `last`, 366 days of a figure's `days` | Refused at `parts[i].last` or `parts[i].stats[j].days` |\n| 50 rows of a table's `per_page` | Refused at `parts[i].per_page` |\n| The contract's lengths: 120 characters of a title, a heading or a figure's label, 500 of a description, 1,000 of a search, 5,000 of a text | Refused at the text's path |\n| A filter that the list doesn't declare | Refused at `parts[i].filters.{name}` |\n| A column that the viewer doesn't see, or that `fn ai` keeps out | Refused where it is named, as `parts[i].column`, `date`, `by` or `columns[j]` |\n| A column of the wrong type for its aggregate, its `date` or its `by` | Refused where it is named |\n| A `per_page` that the table doesn't offer | The largest page size that it offers below it, or its smallest |\n| 50 groups | A chart by options shows its first 49, and one by a relation the 49 related records of the most value. The rest count under **Other** |\n\nThe server checks a screen against the contract's schema each time it resolves one, for the assistant and for a saved screen. When the assistant shows a screen with a fault, the tool refuses it whole, with every fault and its path, and the model corrects the parts and shows it again. A saved screen past its bounds shows the notice in place of each part."
+     "markdown": "| Limit | What happens past it |\n|---|---|\n| 12 parts | The screen is refused at `parts` |\n| 6 figures in a stats part | Refused at `parts[i].stats` |\n| 366 buckets of a chart's `last`, 366 days of a figure's `days` | Refused at `parts[i].last` or `parts[i].stats[j].days` |\n| 50 rows of a table's `per_page` | Refused at `parts[i].per_page` |\n| The contract's lengths: 120 characters of a title, a heading or a figure's label, 500 of a description, 1,000 of a search, 5,000 of a text | Refused at the text's path |\n| A filter that the list doesn't declare | Refused at `parts[i].filters.{name}` |\n| A column that the viewer doesn't see, or that `fn ai` keeps out | Refused where it is named, as `parts[i].column`, `date`, `by` or `columns[j]` |\n| A column of the wrong type for its aggregate, its `date` or its `by` | Refused where it is named |\n| A `per_page` that the table doesn't offer | The largest page size that it offers below it, or its smallest |\n| 50 groups | A chart by options shows its first 49, and one by a relation the 49 related records of the most value. The rest count under **Other** |\n\nThe server checks a screen against the contract's schema each time it resolves one, for the assistant, for a saved screen and for each part's data. When the assistant shows a screen with a fault, the tool refuses it whole, with every fault and its path, and the model corrects the parts and shows it again. A saved screen past its bounds shows the notice in place of each part, and none of its parts answers its data."
     },
     {
      "depth": 2,
@@ -19977,202 +19977,277 @@
     {
      "depth": 1,
      "heading": "Upgrade to 0.5 from 0.4",
-     "markdown": "Move a Halogen 0.4 panel and its Laravel to 0.5, declare what AI clients reach in fn ai, and keep OAuth consents per server.\n\nAllow about 10 minutes to move Shop from Halogen 0.4 to 0.5, most of it for the OAuth server's migration. A panel without an MCP server or OAuth has little to change. Budget more time if many resources declare what AI clients reach, if the panel keeps an activity log and its pages hold secrets, if a listener and an after hook of one resource depend on each other, if a plugin reads the panel's resources, or if you wrote a renderer.\n\nHalogen 0.5 runs on [Laravel for Rust 0.5](../../shared/support-policy.md#laravel-versions), so both move in one change. Follow the [upgrade procedure](index.md), and set `laravel-rust`, `halogen` and `halogen-react` to `\"0.5\"`, with any `@halogenhq/core` and `@halogenhq/react` dependencies. Keep your database driver feature. The schema version stays at 1.\n\nFive changes compile and behave differently, so check them by hand: [the activity log records a page's saves](#page-saves-in-the-activity-log), [the grant hook answers every named check](#grant-hook), [an after hook runs before the write's event](#hook-before-event), [an OAuth client's write through the HTTP API carries the client's name](#oauth-credential), and [a create sets a translatable field's locales on the record that it inserted](#translation-driver). The compiler finds the other changes to your Rust code, and TypeScript those to your components. The panel refuses to boot over the [renamed messages](#confirmation-messages), the [reserved slugs](#reserved-slugs), a [choice field without options](#choice-options), a [ternary filter of a column with a closure](#ternary-choice), a [default page size outside the sizes](#default-page-size), [two tabs of one name](#tab-names), [a record page's reserved slugs](#record-segments) and [a page's field named `version`](#page-version)."
+     "markdown": "Upgrade a Rust panel, migrate OAuth consents, update resource hooks and labels, and check grants, activity logs and queued actions."
     },
     {
      "depth": 2,
+     "heading": "Upgrade the dependencies together",
+     "markdown": "Allow about 10 minutes for Shop, mostly for the [OAuth migration](#consent-resource). Allow more for custom stores, plugins, renderers and panels with many resource hooks. Follow the [upgrade procedure](index.md) and keep your database driver feature. The schema stays at version 1.\n\n| Target | From 0.4 to 0.5 |\n|---|---|\n| Tagged release | Change `halogen = \"0.4\"`, `halogen-react = \"0.4\"` and `laravel-rust = \"0.4\"` to `\"0.5\"` together. Mixing Laravel versions can give you incompatible types with the same name. |\n| Before the tags | Use [one Halogen commit](../plugins/publish.md#build-on-halogen-between-two-releases) for the `0.5.0-dev.0` crates. Cargo can't find that version on crates.io. Keep the `0.4.0` Laravel requirement and patch both framework crates at the workspace root as below. |\n| Your own browser assets | Match `@halogenhq/core` and `@halogenhq/react` to the same release or checkout. npm doesn't carry `0.5.0-dev.0`. Refresh the lock files and rebuild the assets. |\n\nThe development build tracks Laravel's `0.x` branch. These pins match [Halogen's lock file](https://github.com/halogenhq/halogen/blob/main/rust/Cargo.lock) for this upgrade. Merge them into your existing patch table. Remove the development patches when you switch to the releases.\n\n```toml\n[patch.crates-io]\nlaravel-rust = { git = \"https://github.com/laravel/rust-framework\", rev = \"93222d0fd750dd8ee8f70b216fc0e07d583c8ac7\" }\nlaravel-rust-database-macros = { git = \"https://github.com/laravel/rust-framework\", rev = \"93222d0fd750dd8ee8f70b216fc0e07d583c8ac7\" }\n```"
+    },
+    {
+     "depth": 3,
      "heading": "High impact",
-     "markdown": "- [Declare what AI clients reach in `fn ai`](#ai-access)\n- [Turn OAuth on from the panel](#oauth-switch)\n- [Keep an OAuth consent per server](#consent-resource)"
+     "markdown": "Check [AI access](#ai-access) and [OAuth](#oauth-switch). Before you deploy, migrate [consents](#consent-resource) and finish [queued actions](#queued-run-jobs) on 0.4. A 0.5 worker can't run those jobs."
     },
     {
-     "depth": 2,
+     "depth": 3,
      "heading": "Medium impact",
-     "markdown": "- [Keep a page's secrets out of the activity log](#page-saves-in-the-activity-log)\n- [Match a ternary filter's choice as a `bool`](#ternary-choice)\n- [Name each check that the grant hook answers](#grant-hook)"
+     "markdown": "Review [grant names](#grant-hook), [labels](#has-label), [custom blocks](#custom-block-label) and [filters](#ternary-choice). The compiler can't detect missing grants, [plain text secrets in the log](#page-saves-in-the-activity-log), [event order](#hook-before-event) or [when translations reach a record](#translation-writes)."
     },
     {
-     "depth": 2,
+     "depth": 3,
      "heading": "Low impact",
-     "markdown": "- [Let an after hook run before the event](#hook-before-event)\n- [Read a resource through its identity](#resource-identity)\n- [Import `Tool` from `halogen::ai`](#tool)\n- [Rename the messages of a confirmation](#confirmation-messages)\n- [Read the conversation of the assistant's origin](#assistant-origin)\n- [Match the pages that you don't name](#page-components)\n- [Move a resource off `assistant` and `screens`](#reserved-slugs)\n- [Word the Edit and View headings by their operation](#record-heading)\n- [Take the registration's configuration in the list's header actions](#index-header-actions)\n- [Rename a page's field named `version`](#page-version)\n- [Name an OAuth client by its registered name](#oauth-credential)\n- [Move a record page off `create` and `action-downloads`](#record-segments)\n- [Take the group off a cluster's page](#cluster-members)\n- [Read a task with `task`](#read-a-task)\n- [Keep what you read of the panel](#any-panel)\n- [Show the server of an OAuth client](#oauth-servers)\n- [Keep a custom component's props across threads](#custom-props)\n- [Give an input's plain members a JSON Schema](#input-member-schemas)\n- [Return a `Label` from `HasLabel`](#has-label)\n- [Give each choice field its options](#choice-options)\n- [Take the request in a checkbox list's disabled options](#checkbox-list-disabled-options)\n- [Drop `edit_option_form` from a select of several records](#edit-option-form)\n- [Run the queued actions' jobs from the notifications' model](#queued-run-jobs)\n- [Offer the default page size among the sizes](#default-page-size)\n- [Give each tab its own name](#tab-names)\n- [Show a date column with `date`](#time-of-a-date)\n- [Give the translation driver the record](#translation-driver)\n- [Return a custom block's label from `label`](#custom-block-label)\n- [Update core calls](#core-calls)"
+     "markdown": "Check [plugins and tests](#resource-identity), [translation drivers](#translation-driver), [browser code](#core-calls), [boot checks](#reserved-slugs) and [changes users see](#display)."
     },
     {
      "depth": 2,
-     "heading": "Declare what AI clients reach in fn ai",
-     "markdown": "**Likelihood of impact** High, on a panel with an MCP server\n\n**You're affected if** a resource declares `fn mcp`, or your code checks an AI client's access itself.\n\n**How you'll notice** Rust rejects the hook and its type:\n\n```text\nerror[E0407]: method `mcp` is not a member of trait `halogen::ResourceHooks`\nerror[E0603]: module `mcp` is private\n```\n\n**What to do** Rename the hook and the type. The setters keep their names, and a resource that declares nothing still opens its reads alone. `Panel::mcp`, which serves the MCP server, stays as it is.\n\n| 0.4 | 0.5 |\n|---|---|\n| `use halogen::mcp::McpAccess;` | `use halogen::ai::AiAccess;` |\n| `fn mcp() -> McpAccess<Self>` | `fn ai() -> AiAccess<Self>` |\n| `McpAccess::read()`, `McpAccess::none()` | `AiAccess::read()`, `AiAccess::none()` |\n| The trait `halogen::ai::AiAccess` and `halogen::ai::can` | Gone. Each resource's `fn ai` decides. |\n\nThe boot problems of an access name `ai` in place of `mcp`. `list-resources` and `describe-resource` of the [development server](../getting-started/coding-agents.md) give the access as `aiAccess`, in place of `mcpAccess`.\n\nSee [choose what each resource opens](../integrations/resource-access.md)."
+     "heading": "Update AI access and OAuth",
+     "markdown": ""
+    },
+    {
+     "depth": 3,
+     "heading": "Declare what clients can reach",
+     "markdown": "A resource with `fn mcp` fails to compile.\n\n```text\nerror[E0407]: method `mcp` is not a member of trait `halogen::ResourceHooks`\nerror[E0603]: module `mcp` is private\n```\n\nKeep `Panel::mcp` for the server. A resource without a hook still allows reads alone.\n\n| 0.4 | 0.5 |\n|---|---|\n| `use halogen::mcp::McpAccess;` | `use halogen::ai::AiAccess;` |\n| `fn mcp() -> McpAccess<Self>` | `fn ai() -> AiAccess<Self>` |\n| `McpAccess::read()` or `McpAccess::none()` | `AiAccess::read()` or `AiAccess::none()` with the same setters |\n| Implement the `ai::AiAccess` trait or call `ai::can` and match `ai::Decision` | Declare [resource access](../integrations/resource-access.md) in `fn ai`. `AiAccess` is the builder. |\n\nIf you parse `list-resources` or `describe-resource` from the [development server](../getting-started/coding-agents.md), read `aiAccess` in place of `mcpAccess`. Boot errors refer to `ai`."
+    },
+    {
+     "depth": 3,
+     "heading": "Import the tool and read the task",
+     "markdown": "MCP tests that import `halogen::mcp::Tool` hit the same private module error. Use `halogen::ai::Tool`. The variants and wire names stay the same."
+    },
+    {
+     "depth": 4,
+     "heading": "Read a queued task",
+     "markdown": "If Rust reports no method named `get_task`, replace `client.get_task(&id).await` with `client.task(&id).await` in [MCP tests](../testing/mcp.md). Keep `cancel_task`."
+    },
+    {
+     "depth": 3,
+     "heading": "Enable OAuth on the panel",
+     "markdown": "If you enabled OAuth on `Mcp`, E0599 reports no method named `oauth` or `dynamic_client_registration`. Move the settings to the [panel](../integrations/oauth.md#enable-the-authorization-server).\n\n| 0.4 | 0.5 |\n|---|---|\n| `.mcp(Mcp::default().oauth())` with the OAuth store | `.mcp(Mcp::default()).oauth::<OauthClient>()` |\n| `mcp.dynamic_client_registration()` | `panel.dynamic_client_registration()` |\n\n`Panel::oauth` issues tokens for both MCP and the [HTTP API](../integrations/http-api.md). Boot fails if you enable neither server."
+    },
+    {
+     "depth": 3,
+     "heading": "Keep a consent per server",
+     "markdown": "On panels with OAuth, the store derive reports E0599 or E0609 for the missing `resource` on `OauthConsent`. Add `pub resource: String` after `oauth_client_id`. A handwritten `OauthStore` gets a parameter count error. Change `consent(user: &U, client: &str)` to `consent(user: &U, client: &str, resource: &str)` and look up the grant by all three values.\n\nIf you construct `Consent` or `ConnectedClient`, supply `resource: server_url`. Save each grant under its server URL. Return one entry per client and server from `consents`. Revoke the client's grants at all servers together.\n\nMigrate `halogen_oauth_consents` before serving requests. Extend the unique key from `(user_id, oauth_client_id)` to `(user_id, oauth_client_id, resource)`. Use the public MCP URL for every 0.4 row. Replace `/admin` with your panel path.\n\n```rs title=\"database/migrations/2026_12_17_140000_add_resource_to_halogen_oauth_consents_table.rs\"\nuse laravel::db::Transaction;\n\npub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {\n    // Halogen 0.4 issued tokens for the MCP server alone, at the panel's URL.\n    let mcp = format!(\"{}/admin/mcp\", laravel::config().app.url.trim_end_matches('/'));\n    tx.schema()\n        .alter(\"halogen_oauth_consents\", |table| {\n            table.string(\"resource\").default(mcp.as_str());\n            table.unique([\"user_id\", \"oauth_client_id\", \"resource\"]);\n            table.drop_unique([\"user_id\", \"oauth_client_id\"]);\n        })\n        .await\n}\n```\n\nAn existing client keeps its MCP grant. Requesting API access prompts for [separate consent](../integrations/oauth.md#keep-a-consent-per-server)."
+    },
+    {
+     "depth": 3,
+     "heading": "Fix enterprise identity store imports",
+     "markdown": "If a test fake implements this trait by hand, replace `use halogen::ai::oauth::enterprise::EnterpriseIdentityStore;` with `use halogen::store::EnterpriseIdentityStore;`. The old path can report E0432 (unresolved import) or E0603 (private import). Applications using `#[derive(halogen::OauthStore)]` need no change."
+    },
+    {
+     "depth": 3,
+     "heading": "Read each client's grants",
+     "markdown": "Code that reads `AiClientItem` gets E0609 for `grant` or `issuer`. TypeScript reports `Property 'grant' does not exist on type 'AiClientItem'`. Loop over `&client.servers` and read `server.label`, `server.grant` and `server.issuer` for each server, MCP first. On the [consent page](../../shared/pages.md#oauth-authorize), show `server.label` for the requested `server.url`."
+    },
+    {
+     "depth": 3,
+     "heading": "Match the write origin",
+     "markdown": "If you construct or match `Origin::Assistant`, Rust expects a struct variant. Use `Origin::Assistant { conversation }` for the ID of the conversation that approved the write, or `Origin::Assistant { .. }` to ignore it."
+    },
+    {
+     "depth": 4,
+     "heading": "Identify an HTTP client",
+     "markdown": "`Credential::Oauth { token, client }` reports a missing `name`. Supply `Credential::Oauth { token, client, name }` or match with `..`. Check [event listeners](../reference/events.md) too. For OAuth writes, `Origin::Api` carries the registered client name in `client`, like `Origin::Mcp`. A lookup by the client's row ID will miss."
     },
     {
      "depth": 2,
-     "heading": "Turn OAuth on from the panel",
-     "markdown": "**Likelihood of impact** High, on a panel with an OAuth server\n\n**You're affected if** the panel calls `Mcp::oauth` or `Mcp::dynamic_client_registration`.\n\n**How you'll notice** Rust finds neither method:\n\n```text\nerror[E0599]: no method named `oauth` found for struct `halogen::ai::Mcp` in the current scope\n```\n\n**What to do** `Panel::oauth::<OauthClient>()`, which names the server's tables, turns the server on alone. It issues tokens for the MCP server and the [HTTP API](../integrations/http-api.md) alike.\n\n| 0.4 | 0.5 |\n|---|---|\n| `.mcp(Mcp::new().oauth())` | `.mcp(Mcp::new())`, beside `.oauth::<OauthClient>()` |\n| `Mcp::new().dynamic_client_registration()` | `.dynamic_client_registration()` on the panel |\n\nA panel with `Panel::oauth` and neither an MCP server nor an HTTP API fails to boot.\n\nSee [enable the authorization server](../integrations/oauth.md#enable-the-authorization-server)."
+     "heading": "Update permissions and navigation",
+     "markdown": ""
+    },
+    {
+     "depth": 3,
+     "heading": "Name the checks that roles decide",
+     "markdown": "If you run `authorize_with` or build a permissions editor, compare your stored grants with [`panel.abilities()`](../resources/authorization.md#list-the-abilities-that-the-panel-checks). E0599 flags `PolicyAbility::policy` and `Page::ABILITY`. Comparisons against the old `name()` can compile and silently miss.\n\n| 0.4 | 0.5 |\n|---|---|\n| `ability.policy()` | `ability.owner()` |\n| `ability.name()` for the method | `ability.method()` |\n| `format!(\"{}::{}\", ability.policy(), ability.name())` | `ability.name()` returns the full `String` |\n| `RegisterStorePage::ABILITY` | `RegisterStorePage::ability()` |\n| Match only `AbilitySubject::Resource` and `AbilitySubject::Page` | Handle `AbilitySubject::Panel` too or use the listed ability's `label()` |\n\nA bare function still runs its policy, but it stays out of the list and bypasses the hook. To let a role decide panel access or an `_for` check, name it explicitly. Import `halogen::ability` and change `visible_for(ProductPolicy::view_cost)` to `visible_for(ability!(ProductPolicy::view_cost))`. For custom pages, dashboards, handlers and handwritten `ActionName` implementations, set `const OWNER: &'static str = \"ReportsPage\";` using your type's name.\n\nA resource's policy supplies its method names. A schema page uses the last two segments of the policy path. `#[derive(Action)]` supplies the action owner. Boot rejects malformed names and different checks sharing a name.\n\nThe hook covers named checks across the panel, including optional policy methods, record pages, `authorize_submit` and actions' own `authorize` checks. Returning `Some(false)` for an unknown grant can block them. Return `Ok(None)` wherever the policy should decide. `required_for` and `read_only_for` always use the policy, even when named. Neither appears in the list. Test both restrictions with a role that has no grants."
     },
     {
      "depth": 2,
-     "heading": "Keep an OAuth consent per server",
-     "markdown": "**Likelihood of impact** High, on a panel with an OAuth server\n\n**You're affected if** the panel has `Panel::oauth`.\n\n**How you'll notice** The store's derive doesn't find the consent's server:\n\n```text\nerror[E0599]: no associated function or constant named `resource` found for struct `OauthConsent` in the current scope\nerror[E0609]: no field `resource` on type `OauthConsent`\n```\n\n**What to do** A consent belongs to one server, the MCP server or the HTTP API, by the URL that its `resource` column holds. Add `pub resource: String` to `OauthConsent`, after `oauth_client_id`, and a migration that adds the column to `halogen_oauth_consents`. It fills each consent with the URL of the panel's MCP server, which every 0.4 consent was for, and makes the unique key cover the server too:\n\n```rs title=\"database/migrations/2026_12_17_140000_add_resource_to_halogen_oauth_consents_table.rs\"\nuse laravel::db::Transaction;\n\npub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {\n    // Halogen 0.4 issued tokens for the MCP server alone, at the panel's URL.\n    let mcp = format!(\"{}/admin/mcp\", laravel::config().app.url.trim_end_matches('/'));\n    tx.schema()\n        .alter(\"halogen_oauth_consents\", |table| {\n            table.string(\"resource\").default(mcp.as_str());\n            table.unique([\"user_id\", \"oauth_client_id\", \"resource\"]);\n            table.drop_unique([\"user_id\", \"oauth_client_id\"]);\n        })\n        .await\n}\n```\n\nReplace `/admin` with your panel's path. The clients that your users connected keep working at the MCP server, and one that asks for the HTTP API shows the consent page again.\n\nSee [keep a consent per server](../integrations/oauth.md#keep-a-consent-per-server)."
+     "heading": "Update resources, plugins and tests",
+     "markdown": "If a resource's model or a relation manager's owner fails to compile, look for the first diagnostic, such as “`Draft` isn't a model”. Point the declaration at a `#[model]` type, for example `model = Order`."
+    },
+    {
+     "depth": 3,
+     "heading": "Split record and list headings",
+     "markdown": "If `record_heading` has an incompatible trait signature, replace `page: ResourcePage<'_, Order>` with `operation: Operation, order: &Order`. Keep `user` and, for a model resource, `configuration`. Match `Operation::Edit` and `Operation::View`. Move `ResourcePage::Index` and `ResourcePage::Create` to [`page_heading`](../resources/labels-and-urls.md#word-the-page-headings) as `RecordLessPage::Index` and `RecordLessPage::Create`."
+    },
+    {
+     "depth": 3,
+     "heading": "Configure the list header per registration",
+     "markdown": "For a model resource, `index_header_actions(actions: Actions<Self>)` has too few parameters. Use `fn index_header_actions(actions: Actions<Self>, _: &()) -> Actions<Self>` or take `configuration: &Self::Configuration` for a [configured resource](../resources/labels-and-urls.md#register-a-configured-resource). Use `configured_table(table, configuration)` to adjust the base table per registration. A secondary registration can omit import and export. Store resources keep the one-argument hook."
+    },
+    {
+     "depth": 3,
+     "heading": "Read resources through the panel",
+     "markdown": "If a plugin gets E0432 for `halogen::ResourceReads` or E0599 for a missing accessor, use `identity()` for metadata. `AnyPanel::resources()` already returns identities. For operations, open `let records = panel.records(&user, \"orders\").await?;`.\n\n| 0.4 | 0.5 |\n|---|---|\n| `resource.identity().slug()` inside the panel loop | `resource.slug()` |\n| `identity.labels().model_label.text()` and its plural | `identity.model_label()` and `identity.plural_model_label()` |\n| `resource.reads().view_record(Some(&user), key, &related)` | `records.read(key).await?` |\n| `resource.writes()` and `resource.actions()` | `records.update(key, version, values).await?` and `records.run(name, target, input).await?` |\n| `resource.schema()` | `records.schema().await?` for the exposed schema |\n| `halogen::store::page_url::<R>(ResourcePage::View(record))` | `R::page_url(ResourcePage::View(record))` |\n| `halogen::{ExposedSchema, ExposedField, ExposedAction, ActionTarget}` | `halogen::records::{ExposedSchema, ExposedField, ExposedAction, ActionTarget}` |\n\nFor `ExposedAction` literals, supply `fields` in modal order, such as `fields: vec![]` for an action without inputs. Add `..` to patterns that omit it. A widget can name its query type as `halogen::table::TableQuery`.\n\nAn identity exposes labels and routing metadata. Remove calls to `problems`, `doctor`, `relationships`, `entry_relations`, `foreign_keys`, `related_links`, `route_key_of`, `transaction` and `lens` on it.\n\nRemove bounds on the capability traits from `ResourceNavigation` through `ResourceDiscussions`. Generated helpers such as `Exposure`, `LensSpec`, `FoundRecord`, `ParentRecord`, `ManagesRelation`, `BoundRelation`, `StoreResource` and `ExportRequest` have no public equivalents. Use the [server API](../reference/server-api.md#modules-of-halogen) and test the rendered pages through `halogen::testing`."
+    },
+    {
+     "depth": 4,
+     "heading": "Keep the values a plugin needs",
+     "markdown": "`AnyPanel` doesn't implement `Clone`. In `boot` or `on_boot`, replace an owned panel copy with the value you use, such as `panel.path().to_owned()`. Tests that explicitly supplied `plugin_app::<Admin>` need `plugin_app::<_, Admin>`. [Plugin tests](../plugins/publish.md#test-the-crate) can pass a panel with their own user type."
+    },
+    {
+     "depth": 4,
+     "heading": "Handle additional pages",
+     "markdown": "An exhaustive match on `halogen::schema::PageComponent` fails with E0004. Add a fallback arm such as `_ => return None,` in a lookup that returns an `Option`."
     },
     {
      "depth": 2,
-     "heading": "Keep a page's secrets out of the activity log",
-     "markdown": "**Likelihood of impact** Medium\n\n**You're affected if** the panel has an `activity_log`, and the form of a schema page that saves, such as the store's settings, holds a secret in a plain text field.\n\n**How you'll notice** Each save of a schema page leaves an entry with the fields that it changed. The log stores what a plain `TextInput` held, an API key included.\n\n**What to do** Before you deploy, make each field that holds a secret a `password()` input, whose value the log redacts. To leave a page out of the log, add `without_activity_log` to its `#[halogen::page]`.\n\nSee [keep a secret out of the log](../resources/activity-log.md#keep-a-secret-out)."
+     "heading": "Update forms, tables and labels",
+     "markdown": ""
+    },
+    {
+     "depth": 3,
+     "heading": "Return labels from enums",
+     "markdown": "For handwritten traits, E0053 reports an incompatible return type. Import `halogen::i18n::Label`. Derived labels keep working. To use a string method such as `to_lowercase`, call `status.label().text().to_lowercase()`. `format!` accepts the label directly.\n\n| 0.4 | 0.5 |\n|---|---|\n| `HasLabel::label` returns `String` | `fn label(&self) -> Label { \"In review\".into() }` |\n| `HasDescription::description` returns `Option<String>` | `fn description(&self) -> Option<Label> { Some(\"Awaiting approval\".into()) }` |\n| `Vec<(Self, String)>` from `HasOptions::options` or `descriptions()` | `Vec<(Self, Label)>` |\n\nColumn, group and entry `labels`, choice and filter `options`, toggle button `tooltips` and rich editor `merge_tags` accept words or [catalog keys](../panels/languages.md#label-your-own-fields-from-a-catalog). Check chart filters and exported cells in the reader's locale."
+    },
+    {
+     "depth": 3,
+     "heading": "Return a custom block's label",
+     "markdown": "Every [`CustomBlock`](../forms/rich-editor.md#custom_block) implementation needs a method.\n\n```text\nerror[E0438]: const `LABEL` is not a member of trait `CustomBlock`\nerror[E0046]: not all trait items implemented, missing: `label`\n```\n\nReplace `const LABEL: &'static str = \"Product card\";` with `fn label() -> Label { \"Product card\".into() }`. Add `use halogen::i18n::Label;`. The block picker and modal resolve the label for each request."
+    },
+    {
+     "depth": 3,
+     "heading": "Pass labels to actions and exports",
+     "markdown": "The constructors for `UrlAction`, `ResourceUrlAction` and `NotificationAction` take `impl Into<Label>` in place of `impl Into<String>`. So do export column `prefix` and `suffix`. Types that convert only to `String` can trigger E0277. For a `Cow<'_, str>` change `column.prefix(currency)` to `column.prefix(currency.into_owned())`. Keep `&str` and `String` arguments. A translated action takes its name from its English label."
+    },
+    {
+     "depth": 3,
+     "heading": "Update disabled checkbox options",
+     "markdown": "For a [checkbox list](../forms/checkbox-list.md#disabled_options_with), E0593 says `closure is expected to take 2 arguments, but it takes 1 argument`. Change `.disabled_options_with(|value| value == \"back_in_stock\")` to `.disabled_options_with(|value, _| value == \"back_in_stock\")`. The second argument is an `Offer` with the user and locale. Test the page and save with a request. `to_schema()` alone leaves out `disabledOptions`. Other choice controls keep the one-argument closure."
+    },
+    {
+     "depth": 3,
+     "heading": "Edit only a single selection",
+     "markdown": "On `Select::belongs_to_many`, E0277 says `edit_option_form` edits one record. Drop `.edit_option_form()`. Keep `.create_option_form()` if users can add records. A [single selection](../forms/relationship-select.md#edit_option_form) can still offer both."
+    },
+    {
+     "depth": 3,
+     "heading": "Scope validation on each request",
+     "markdown": "If `exists_in_where` consumes a captured value, Rust reports an `FnOnce` closure where `Fn + Send + Sync + 'static` is required. Capture owned data and clone it inside the closure. For example, change `move |rule| rule.message(message)` to `move |rule| rule.message(message.clone())` for a `String`. A message you set in the scope overrides the localized default."
+    },
+    {
+     "depth": 3,
+     "heading": "Describe nested input types",
+     "markdown": "If `#[derive(halogen::Input)]` reports unsatisfied `normalizer` bounds such as `Courier: JsonSchema`, add `schemars = \"1\"`. Change `#[derive(Serialize)]` on the plain member type to `#[derive(Serialize, schemars::JsonSchema)]`. For a nested form, derive `halogen::Input`.\n\nStores that encrypt by schema should check existing data too. A plain struct or `BTreeMap<String, Secret>` could have schema `true` in 0.4. Check for unencrypted values and protect them. Nested [secrets](../forms/text-input.md#secret) carry `writeOnly` in the schema."
+    },
+    {
+     "depth": 3,
+     "heading": "Make custom props safe to share",
+     "markdown": "If `Props` on a `CustomField`, `CustomColumn`, `CustomEntry`, `CustomFilter` or `CustomLayout` can't be sent or shared between threads, Rust reports E0277. Use owned `Send + Sync + 'static` values. For example, replace `title: Rc<str>` with `title: String`. The panel serializes the props per request."
+    },
+    {
+     "depth": 3,
+     "heading": "Match a ternary filter on a boolean",
+     "markdown": "If `Some(true)` and `None` produce E0308 in `query_with`, replace the optional match with `if value { query.has(Customer::orders) } else { query.doesnt_have(Customer::orders) }`. A blank filter skips the closure and keeps all rows, including for guests.\n\nBoot refuses `query_with` on a column filter. Drop it or start a [query filter](../tables/ternary-filter.md#ternaryfilterquery) with `TernaryFilter::query(\"shipped_at\").label(\"Shipped\")` and attach the closure there."
+    },
+    {
+     "depth": 3,
+     "heading": "Format a date without a time",
+     "markdown": "On `civil::Date` or `Option<civil::Date>`, `TextColumn` and `TextEntry` fail the `TimeOfDay` bound. Replace `birthday.time()` or `birthday.date_time().time_style(DateStyle::Medium)` with `birthday.date()`. Keep `time()` for `Timestamp`, `civil::DateTime` or a [clock time](../tables/text-formatting.md#time) of type `civil::Time`."
+    },
+    {
+     "depth": 3,
+     "heading": "Pass records to the translation driver",
+     "markdown": "If you adopted translatable fields from a development revision, update your driver. Custom [translation drivers](../forms/translatable-fields.md#write-a-driver) get E0050 for the extra parameter. Downcast the record to the model and read or replace the named column. Use `halogen::ErasedRecord`, `halogen::form::Translation` and `halogen::custom::BoxFuture`.\n\n| Map-based driver | 0.5 |\n|---|---|\n| `get_translation` reads `&Value` and returns `Option<Translation>` | `fn get_translation(&self, record: &ErasedRecord<'_>, column: &str, locale: &str, fallback: bool) -> laravel::Result<Option<Translation>>` |\n| `set_translation` mutates `&mut Value` synchronously | `fn set_translation<'a>(&'a self, record: &'a mut ErasedRecord<'static>, column: &'a str, locale: &'a str, value: Value) -> BoxFuture<'a, ()>` |\n| `forget_translation` mutates the same map | `fn forget_translation<'a>(&'a self, record: &'a mut ErasedRecord<'static>, column: &'a str, locale: &'a str) -> BoxFuture<'a, ()>` |\n\nIf `FakeTranslations` reports a missing `Deserialize` bound, add `#[derive(serde::Deserialize)]` to the test model."
+    },
+    {
+     "depth": 3,
+     "heading": "Move queued jobs to the notification model",
+     "markdown": "If a resource or relation manager queues actions, finish all 0.4 runs with 0.4 workers before switching binaries. Stop accepting those jobs while you drain the queue. A 0.5 worker can't find `{Resource}QueuedRun`.\n\n`#[derive(halogen::DatabaseNotificationStore)]` supplies the job and callback. Move any `QueuedActions` bound from the resource to the store. In [queue tests](../actions/queued-actions.md#know-what-a-queued-action-cant-do), E0107 on `queued_run` says `method takes 3 generic arguments but 2 generic arguments were supplied`.\n\n| 0.4 | 0.5 |\n|---|---|\n| `queue.queued_run::<ProductResource, _>()` | `queue.queued_run::<ProductResource, DatabaseNotification, _>()` |\n| `queue.queued_relation_manager_run::<R, M, _>()` | `queue.queued_relation_manager_run::<R, M, DatabaseNotification, _>()` |"
     },
     {
      "depth": 2,
-     "heading": "Match a ternary filter's choice as a bool",
-     "markdown": "**Likelihood of impact** Medium\n\n**You're affected if** a `TernaryFilter` has a `query_with` closure.\n\n**How you'll notice** The closure's arms for `Some(true)`, `Some(false)` and `None` don't compile:\n\n```text\nerror[E0308]: mismatched types\n```\n\nA `query_with` on `TernaryFilter::new(column)` fails the boot:\n\n```text\nOrderResource's `shipped_at` filter is a filter of the `shipped_at` column, which keeps its values: drop its `query_with`, or name a filter of a query with `TernaryFilter::query`\n```\n\n**What to do** Branch on the `bool`, and drop the arm for a blank filter, which keeps every record and runs no closure. A guest's list then keeps its records until the guest turns the filter on. Move a closure off a filter of a column onto `TernaryFilter::query(name)`, with the column's `label`.\n\n| 0.4 | 0.5 |\n|---|---|\n| `match value { Some(true) => query.has(Customer::orders), Some(false) => query.doesnt_have(Customer::orders), None => query }` | `if value { query.has(Customer::orders) } else { query.doesnt_have(Customer::orders) }` |\n| `TernaryFilter::new(Order::shipped_at).query_with(..)` | `TernaryFilter::query(\"shipped_at\").label(\"Shipped\").query_with(..)` |\n\nSee [the query condition](../tables/ternary-filter.md#ternaryfilterquery)."
+     "heading": "Update custom renderers and components",
+     "markdown": "Skip this step if you only use the bundled renderer. For missing exports or incompatible TypeScript arguments, use [core's sessions](../../shared/write-a-renderer.md#bind-the-sessions). Paths below start at `@halogenhq/core`. Import both action helpers from `@halogenhq/core/action-run`.\n\n| 0.4 | 0.5 |\n|---|---|\n| `NOTIFICATION` | `createRealtime` from `/realtime` calls `notify` |\n| `FIELD_FOCUS` and `fieldFocus` | `createRecordPresence` from `/realtime` supplies `focus` and `focusedOn` |\n| `listParams`, `querySearches`, `searchParams`, `sameSearches`, `groupParam`, `GROUP`, `sortLevels`, `namespaced`, `withoutNamespace`, `withoutCarriedTotal` and `arrivalQuery` | Use `createListSession` from `/table` to visit the list |\n| `rangeKeys`, `exceptAfter` and `TableSelection` | Use `createSelection` from `/table` and its `toggle` and `getSnapshot` |\n| `selectionCount(selection, total, selected)` | `selectionCount(selection.getSnapshot(), total)` |\n| `refusedWriteToasts` | Set `onHttpException: keepPageOnRefusal(t, notify)` on the visit |\n| `formatDate` from the root | `import { formatDate } from \"@halogenhq/core/formatted-date\"` |\n| `run(action, url, options)` on `createActionRun` | `run(action, url, trigger, options)` with the triggering element or `null`. Use `finalFocus` and `restoreFocus` when closing. |\n| `createActionModal(options).load()` | Create `const modal = createActionModal({ ...options, open, loads })`. Keep the cleanup function from `modal.start()` and call `modal.setOptions` as the modal opens and closes. |\n\nIf a plugin component is missing on first use, check `panel.assetModules`. Each URL string becomes an object with `url`. Plugins also list `components`, `pages` and `stylesheets`. In `@halogenhq/core/registry` replace `loadAssetModules(urls)` with `loadAssetModules(modulesOf(page))`. Use `moduleLoading(name, modules)` for components arriving later. Application modules still load on every page."
     },
     {
      "depth": 2,
-     "heading": "Name each check that the grant hook answers",
-     "markdown": "**Likelihood of impact** Medium, on a panel with `authorize_with` or a screen of `Panel::abilities`\n\n**You're affected if** your code reads a `PolicyAbility`'s `policy` or `name`, matches on `AbilitySubject`, or reads a schema page's `ABILITY`, or a hook of `authorize_with` compares abilities' names.\n\n**How you'll notice** Rust reports each call, as in:\n\n```text\nerror[E0599]: no method named `policy` found for struct `PolicyAbility` in the current scope\nerror[E0599]: no associated function or constant named `ABILITY` found for struct `ReportPage` in the current scope\n```\n\nA `match` on `AbilitySubject` without an arm for `Panel` is non-exhaustive, and `name` returns a `String` where 0.4 returned the method's `&'static str`. The rest compiles and behaves differently:\n\n- A hook answers every named check that `abilities` lists, where 0.4 asked it about the resources' policies and the pages alone: the optional methods that a resource's policy declares, each record page's `policy`, a page's own `authorize_submit` and each action's own `authorize`. A hook that returns `Some(false)` for every name outside its grants denies all of these too.\n- A function that `Panel::new` or an `_for` setter takes, such as a navigation item's `visible_for`, has a name only when you declare it with `ability!`. A custom page's, a dashboard's and a handler's `authorize` have one only with `OWNER`. Without it, the check runs as written, the list leaves it out and no hook answers it.\n- Each name is declared: a resource's policy methods by its `policy`, a page's policy by the path's last two segments, an action's `authorize` by the type that `#[derive(Action)]` names, and the rest by `ability!` and `OWNER`. None comes from Rust's type names, so a new toolchain can't rename the abilities that your roles store. The panel refuses to boot over a malformed name or two different checks under one name.\n- A request that only reads asks the hooks once about each ability of a user, so a hook that counts its calls counts fewer.\n\n**What to do** Read the owner and the method apart, and the whole name with `name`:\n\n| 0.4 | 0.5 |\n|---|---|\n| `ability.policy()` | `ability.owner()` |\n| `ability.name()`, the method | `ability.method()` |\n| `format!(\"{}::{}\", ability.policy(), ability.name())` | `ability.name()` |\n| `RegisterStorePage::ABILITY` | `RegisterStorePage::ability()` |\n| `AbilitySubject::Resource(slug) \\| AbilitySubject::Page(slug) => slug` | An arm for `AbilitySubject::Panel` too, or `ability.label()` |\n\nThen name each check that a role should decide:\n\n| Check | Its name in 0.5 |\n|---|---|\n| A function that `Panel::new` or an `_for` setter takes | `visible_for(ability!(ProductPolicy::create))` |\n| A custom page's, a dashboard's or a handler's `authorize` | `const OWNER: &'static str = \"ReportsPage\";` in its trait's impl |\n| A hand-written `ActionName` | `const OWNER: &'static str = \"RefundOrder\";`, which `#[derive(Action)]` writes for you |\n\nGrant the abilities that the list holds in your roles' store.\n\nSee [list the abilities that the panel checks](../resources/authorization.md#list-the-abilities-that-the-panel-checks)."
+     "heading": "Fix boot errors",
+     "markdown": ""
+    },
+    {
+     "depth": 3,
+     "heading": "Free reserved paths and shortcuts",
+     "markdown": "A resource or page using `assistant` or `screens` fails boot because the panel owns the path. Both are reserved tenant slugs too. Change `slug = \"screens\"` to `slug = \"displays\"` and update links.\n\nAction bindings for `mod+j` and `mod+b` fail with `give it another key`. They open the assistant and toggle the sidebar. Replace `KeyBinding::primary(Key::J)` with an unused binding such as `KeyBinding::primary(Key::P).shift()`."
+    },
+    {
+     "depth": 4,
+     "heading": "Rename record routes",
+     "markdown": "A record page at `create` or `action-downloads` takes a built-in route. Nested resources also reserve `action-downloads`. Pick a [different slug](../resources/labels-and-urls.md#avoid-the-panels-own-paths), such as `slug = \"stock\"`."
+    },
+    {
+     "depth": 4,
+     "heading": "Reserve the version field",
+     "markdown": "On a versioned schema page, including one with a versioned store, rename the form field `version` to `release` and update its binding. Boot reports `rename the field`. If `#[halogen::page]` rejects `version` without `submit`, remove `version` on a display-only page or supply the save handler."
+    },
+    {
+     "depth": 3,
+     "heading": "Move sidebar settings to the cluster",
+     "markdown": "If boot says a page joins both a cluster and a navigation group, remove the group from the page or dashboard. This includes settings on `PanelPage` and `#[halogen::page]`. Use `without_navigation_group()` in `page_with` or `custom_page_with` to clear an inherited group. Put `navigation_group` on the [cluster](../panels/clusters.md#keep-the-boundary-valid)."
+    },
+    {
+     "depth": 3,
+     "heading": "Check form fields and option sources",
+     "markdown": "| Boot problem | 0.4 | 0.5 |\n|---|---|---|\n| Store resource `whose form has no field` | Empty `StoreHooks::form` with Create or Edit enabled | Supply a field or omit both pages with `without_create_page, without_edit_page`. The default form is empty. |\n| Choice field `names no source of options` | `Select`, `Radio`, `CheckboxList` or `ToggleButtons` without a source | Add a source such as `.options([(\"ground\", \"Ground\")])` for a string field or remove the field |\n\nAn empty source boots but offers no valid choice. Repeated `options`, `enum_options` and select `option_groups` calls append choices instead of panicking. Combining incompatible sources still fails."
+    },
+    {
+     "depth": 3,
+     "heading": "Include the default page size",
+     "markdown": "If the default `30` isn't among `[25, 50, 100]`, boot fails instead of opening at 25. Change to `.paginated([25, 30, 50, 100])` or remove `.default_pagination_page_option(30)`."
+    },
+    {
+     "depth": 3,
+     "heading": "Give tabs distinct names",
+     "markdown": "If the table reports two tabs named `pending`, keep one or rename the second. Change links for the second from `?tab=pending` to its own name, such as `?tab=overdue`."
+    },
+    {
+     "depth": 3,
+     "heading": "Check catalogs and confirmation keys",
+     "markdown": "Halogen includes Vietnamese. If you copied The Forge's `resources/lang/halogen/vi.json`, remove the file and its registration. Change `.translations(\"vi\", vi).locale(\"vi\")` to `.locale(\"vi\")`. Keep any language picker, application catalogs and intentional overrides. A full copy masks updates to the built-in messages.\n\nIf boot reports `translations name messages that Halogen doesn't have`, rename the keys in your [overrides](../panels/languages.md).\n\n| 0.4 | 0.5 |\n|---|---|\n| `mcp.confirmation.run` | `ai.proposals.run` |\n| `mcp.confirmation.record` | `ai.proposals.record` |\n| `mcp.confirmation.records.one` and `.other` | `ai.proposals.records.one` and `.other` |\n\nKeep `mcp.confirmation.field` and `mcp.confirmation.in_panel`. Check counted messages such as import notifications in each locale. The server uses the locale's CLDR plural categories in place of a fixed choice between `one` and `other`."
     },
     {
      "depth": 2,
-     "heading": "Let an after hook run before the event",
-     "markdown": "**Likelihood of impact** Low\n\n**You're affected if** a resource has an `after_create`, `after_save` or `after_delete` hook, and a listener of `RecordCreated`, `RecordUpdated` or `RecordDeleted` does work that the hook reads.\n\n**How you'll notice** The hook doesn't find what the listener writes. A hook that fails outside a transaction leaves the write saved with no event, so the activity log has no entry of it.\n\n**What to do** Move the work that the hook needs into the hook, or the work that needs the listener into a listener of its own. The event is the last step of a write in both editions, so a listener finds what the hook did.\n\nSee [keep operation order explicit](../resources/lifecycle-hooks.md#keep-operation-order-explicit)."
+     "heading": "Check behavior before deployment",
+     "markdown": ""
     },
     {
-     "depth": 2,
-     "heading": "Read a resource through its identity",
-     "markdown": "**Likelihood of impact** Low\n\n**You're affected if** your code or a plugin's calls a resource's `reads()`, `writes()`, `schema()` or another capability, or names an item that the macros' code alone calls.\n\n**How you'll notice** Rust doesn't find the trait, the method or the function:\n\n```text\nerror[E0432]: unresolved import `halogen::ResourceReads`\nerror[E0599]: no method named `labels` found for reference `&dyn ResourceIdentity<User>` in the current scope\n```\n\n**What to do** Keep to `identity()`, which `AnyPanel::resources` gives for each resource of a panel. Read, write and run actions through `AnyPanel::records`, which opens a resource's records for a user, and test the pages with [`halogen::testing`](../testing/reference.md).\n\n| 0.4 | 0.5 |\n|---|---|\n| `panel.resources()`, then `resource.identity().slug()` | `panel.resources()`, then `resource.slug()` |\n| `resource.identity().labels().model_label.text()` | `resource.identity().model_label()` |\n| `resource.identity().labels().plural_model_label.text()` | `resource.identity().plural_model_label()` |\n| `resource.reads().view_record(Some(&user), key, &related)` | `panel.records(&user, \"orders\").await?.read(key)` |\n| `resource.writes().expect(\"writes\").update(&user, key, input, &related)` | `panel.records(&user, \"orders\").await?.update(key, version, values)` |\n| `resource.actions().run_action(&user, key, name, input, version, &related)` | `panel.records(&user, \"orders\").await?.run(name, target, input)` |\n| The other accessors, with their traits from `ResourceNavigation` to `ResourceDiscussions`, and `Exposure` | No part of the API |\n| `halogen::ExposedSchema`, `ExposedField`, `ExposedAction`, `ActionTarget` | The same names in `halogen::records` |\n| `halogen::store::page_url::<R>(ResourcePage::View(record))` | `R::page_url(ResourcePage::View(record))` |\n\n`identity()` has no `problems`, `doctor`, `relationships`, `entry_relations`, `foreign_keys`, `related_links`, `route_key_of`, `transaction` or `lens`. `LensSpec`, `FoundRecord`, `ParentRecord`, `ManagesRelation`, `BoundRelation`, `StoreResource`, `ExportRequest` and the functions beside them in `halogen::relation_manager`, `store`, `export`, `import`, `discussions`, `activity_log` and `tenancy` are gone from those modules.\n\nSee [the server's modules](../reference/server-api.md#modules-of-halogen) and [the crate root](../reference/server-api.md#the-crate-root)."
+     "depth": 3,
+     "heading": "Keep secrets out of the activity log",
+     "markdown": "If you log activity, a schema page save records the fields it changed. A plain input can log an API key without warning. Change `key_input` to `key_input.password()` before the first save. To omit the whole page, add `without_activity_log` to `#[halogen::page]`. This excludes header actions too. A page with neither saves nor header actions rejects the opt-out.\n\nCheck [activity log](../resources/activity-log.md#keep-a-secret-out) assertions and event listeners.\n\n| If you relied on | Expect in 0.5 |\n|---|---|\n| `PageSaved` for a record page | Listen for `RecordUpdated`. It includes changed resource columns and the page's fields. Readers need page access to see those fields. Fields hidden by a record page stay hidden. |\n| No log entry for form actions | Expect `ActionRan` on Edit, `ResourceActionRan` on Create and `PageActionRan` on schema pages, without field changes |\n| Recordless activity across tenants | An export download appears under its tenant alone. An entry with no tenant, such as login, appears under each tenant. |"
     },
     {
-     "depth": 2,
-     "heading": "Import Tool from halogen::ai",
-     "markdown": "**Likelihood of impact** Low\n\n**You're affected if** a test calls the MCP server's tools.\n\n**How you'll notice** Rust reports that the module `mcp` is private.\n\n**What to do** Replace `use halogen::mcp::Tool;` with `use halogen::ai::Tool;`. Its variants and wire names stay as they are.\n\nSee [test the MCP server](../testing/mcp.md)."
+     "depth": 3,
+     "heading": "Run after hooks before listeners",
+     "markdown": "If `after_create`, `after_save` or `after_delete` reads work done by a `RecordCreated`, `RecordUpdated` or `RecordDeleted` listener, move that work into the hook. The [event follows the hook](../resources/lifecycle-hooks.md#keep-operation-order-explicit). If the hook fails outside a transaction, the write can persist without an event or log entry."
     },
     {
-     "depth": 2,
-     "heading": "Rename the messages of a confirmation",
-     "markdown": "**Likelihood of impact** Low\n\n**You're affected if** a catalog that you give the panel with `Panel::translations` has one of these keys.\n\n**How you'll notice** The panel fails to boot, and lists the keys:\n\n```text\nthe `vi` translations name messages that Halogen doesn't have: `mcp.confirmation.record`, `mcp.confirmation.run`\n```\n\n**What to do** Rename the keys and keep their messages. `mcp.confirmation.field` and `mcp.confirmation.in_panel` stay as they are.\n\n| 0.4 | 0.5 |\n|---|---|\n| `mcp.confirmation.run` | `ai.proposals.run` |\n| `mcp.confirmation.record` | `ai.proposals.record` |\n| `mcp.confirmation.records.one`, `.other` | `ai.proposals.records.one`, `.other` |"
+     "depth": 3,
+     "heading": "Check when translations are saved",
+     "markdown": "If you use the development version of translatable fields, review save hooks too. On resources with [translatable fields](../forms/translatable-fields.md#how-a-save-sets-each-locale), `mutate_before_create`, `mutate_before_save`, `before_create` and `before_save` see the submitted map before the driver runs. Expect `null` for a blank locale. Saves apply only changed locales to a copy of the stored record. Lists, View and exports read through the driver.\n\nCreate inserts `{}`, then updates the inserted record with translations in the same transaction. A `creating` hook, a replaced create and a `Created` listener see empty maps. Move work that needs the translations to `after_create` or the following `Updated` event."
     },
     {
-     "depth": 2,
-     "heading": "Read the conversation of the assistant's origin",
-     "markdown": "**Likelihood of impact** Low\n\n**You're affected if** your code matches on `Origin::Assistant` or constructs it.\n\n**How you'll notice** Rust reports that `Origin::Assistant` is a struct variant.\n\n**What to do** Match `Origin::Assistant { conversation }`, the ID of the conversation in which the user approved the write, or `Origin::Assistant { .. }` without it.\n\nSee [write events](../reference/events.md)."
+     "depth": 3,
+     "heading": "Test access and rate limits",
+     "markdown": "| If your application relies on | Check in 0.5 |\n|---|---|\n| A separate failed-login allowance per address | IPv4 counts per address. IPv6 addresses in one `/64` share a limit. |\n| Separate API or MCP budgets per token or client | Each service counts by user across credentials. Two users of one OAuth client have separate budgets. Check 429 handling. |\n| A policy callback running for every use | A read asks once per recordless ability, user and tenant. Keep side effects out of checks. Writes check each time. |\n| A generic unauthorized response in a toast or error page | Assert `errors.descriptions.forbidden` instead of “This action is unauthorized.” A policy's own reason still appears. |\n| Every field present in HTTP API or MCP results | Treat hidden fields as absent. `visible_with` on entries or layouts applies to each record and list item in `representation` and `without_fields`. Check unreadable relationships and lens row expansions too. A denied relationship can omit a field where you expected a 500. |\n\nIf you assert absolute URLs, expect paths such as `/admin/orders` in breadcrumbs and record and cluster navigation. A redirect to a default list view skips schema construction. Keep work that must run on redirects outside the schema builder."
     },
     {
-     "depth": 2,
-     "heading": "Match the pages that you don't name",
-     "markdown": "**Likelihood of impact** Low\n\n**You're affected if** your code matches on `halogen::schema::PageComponent`.\n\n**How you'll notice** Rust reports a non-exhaustive match, also where it names every page.\n\n**What to do** Add a `_` arm. A patch release may add a page."
+     "depth": 3,
+     "heading": "Check queued actions and links",
+     "markdown": "Queued action jobs run once. If an action on one record or none returns no toast, expect “:label finished.” in place of a failure notice. If you link to an action without a modal, such as `?action=archive&record=12`, expect a confirmation prompt where the link opened only the list.\n\nIf you subscribe to navigation badges yourself, replace per-resource subscriptions with the private channel `halogen-navigation.{panel}`, adding `.{tenant}` for tenancy. On `halogen.navigation-badges`, reload the user's counts. A write to a resource with a badge sends one empty payload per run. Any admitted panel user can subscribe.\n\nIf you test assistant answers, expect changes to require a tool call. For a count, expect `list-records` with `per_page` set to 1 and read `count`."
     },
     {
-     "depth": 2,
-     "heading": "Move a resource off assistant and screens",
-     "markdown": "**Likelihood of impact** Low\n\n**You're affected if** a resource or a page has the slug `assistant` or `screens`.\n\n**How you'll notice** The panel fails to boot. `halogen::tenancy::is_reserved_slug` also refuses both as a tenant's slug.\n\n```text\nScreenResource's slug `screens` is one of the panel's own paths, whose routes would shadow it: give it another\n```\n\n**What to do** Choose another slug, and redirect the old URL if people bookmarked it.\n\nSee [reserved paths](../resources/labels-and-urls.md#avoid-the-panels-own-paths)."
+     "depth": 3,
+     "heading": "Review browser assertions and themes",
+     "markdown": "For custom styles and snapshots, compare these screens with your 0.4 baseline.\n\n| Screen | What changes |\n|---|---|\n| Lists | Empty toolbars take no space. Empty lists hide column headers. A search with no results offers “Clear search and filters”. Pagination reads “1 to 10 of 60”, “1 to 10” without totals or “10 on this page” for cursors. |\n| Filters and widgets | From and Until move above the date inputs, which share a row down to 16rem. On phones, open header widgets by their headings and dashboard filters with Filters. A widget alone in a row spans it. |\n| Fields and cells | Disabled and read-only values share a dashed border. A locked select column shows its label. False icons use gray. To keep red, set `.false_color(Color::Danger)`. |\n| Charts and stats | Dark mode uses a light neutral first series. A compared sparkline follows the comparison color. To keep a fixed color use `.chart_color(Color::Success)`. |\n| Records and profile | Expect the record title alone on View, with View in the breadcrumbs. The modal keeps `resources.pages.view.title`. Password, multi-factor and AI access cards sit beside their headings. Factor status uses square badges and unfilled buttons. |\n| Messages | File limits use localized kB or MB, such as “Up to 2 MB.” Check `formatKilobytes` in core, the notifications empty state, Activity search by record ID and the conflict title “Someone else saved changes first”. |"
     },
     {
-     "depth": 2,
-     "heading": "Word the Edit and View headings by their operation",
-     "markdown": "**Likelihood of impact** Low\n\n**You're affected if** a resource or a store's resource writes `record_heading`.\n\n**How you'll notice** Rust reports that `record_heading` has an incompatible type for the trait.\n\n**What to do** Take the page's `Operation`, `Edit` or `View`, and its record, in place of a `ResourcePage`. `record_heading` words those two pages alone, so move what it said of the list and the create page to `page_heading`, which a resource may write beside it.\n\n| 0.4 | 0.5 |\n|---|---|\n| `record_heading(page: ResourcePage<'_, Order>, user, configuration)` | `record_heading(operation: Operation, order: &Order, user, configuration)` |\n| `ResourcePage::Edit(order)` | `Operation::Edit` with `order` |\n| `ResourcePage::Index`, `ResourcePage::Create` | `page_heading` with `RecordLessPage::Index` and `RecordLessPage::Create` |\n\nA store's resource takes the same arguments without the configuration.\n\nSee [word the page headings](../resources/labels-and-urls.md#word-the-page-headings)."
-    },
-    {
-     "depth": 2,
-     "heading": "Take the registration's configuration in the list's header actions",
-     "markdown": "**Likelihood of impact** Low\n\n**You're affected if** a resource over a model writes `index_header_actions`.\n\n**How you'll notice** Rust reports that `index_header_actions` has an incompatible type for the trait.\n\n**What to do** Take the registration's configuration after the actions, `&()` for a resource without one. A [resource registered twice](../resources/labels-and-urls.md#register-a-configured-resource) shows each registration's header actions from it, and builds each registration's table in `configured_table`.\n\n| 0.4 | 0.5 |\n|---|---|\n| `index_header_actions(actions: Actions<Self>)` | `index_header_actions(actions: Actions<Self>, _: &())` |\n\nA store's resource keeps its `index_header_actions` as it is."
-    },
-    {
-     "depth": 2,
-     "heading": "Rename a page's field named version",
-     "markdown": "**Likelihood of impact** Low\n\n**You're affected if** a schema page with a `version`, its own or its store's, has a field named `version`, or writes `version` without a `submit`.\n\n**How you'll notice** The panel fails to boot over the field, where the page failed its requests. The attribute refuses a `version` without a `submit`.\n\n```text\nSettingsPage has a `version`, which its form sends under the name of its field `version`: rename the field\n```\n\n```text\na page's `version` checks its saves, and it has no `submit` to save: add `submit`, or remove `version`\n```\n\n**What to do** Bind the field to another name, such as `release`, and remove a `version` from a page that saves nothing.\n\nSee [keep two admins from overwriting each other](../pages/schema-pages.md#keep-two-admins-from-overwriting-each-other)."
-    },
-    {
-     "depth": 2,
-     "heading": "Name an OAuth client by its registered name",
-     "markdown": "**Likelihood of impact** Low\n\n**You're affected if** your code builds or matches `halogen::ai::Credential::Oauth`, or a listener reads the `client` of an `Origin::Api` that an OAuth client's write carries.\n\n**How you'll notice** Rust reports a missing field `name` where you build the variant, and a pattern that doesn't mention it. A listener compiles and reads the client's registered name, such as `Claude`, where it read the ID of the client's row.\n\n**What to do** Give `name` where you build the variant, and match `Credential::Oauth { token, client, .. }` where you don't read it. A listener reads the client's name as it reads a personal access token's, and as `Origin::Mcp` names the client.\n\nSee [write events](../reference/events.md)."
-    },
-    {
-     "depth": 2,
-     "heading": "Move a record page off create and action-downloads",
-     "markdown": "**Likelihood of impact** Low\n\n**You're affected if** a record page has the slug `create` or `action-downloads`, or a nested resource the slug `action-downloads`.\n\n**How you'll notice** The panel fails to boot.\n\n```text\nProductResource's record page `create` takes the path of one of the record's own routes: give it another slug\n```\n\n**What to do** Choose another slug, such as `stock`.\n\nSee [reserved paths](../resources/labels-and-urls.md#avoid-the-panels-own-paths)."
-    },
-    {
-     "depth": 2,
-     "heading": "Take the group off a cluster's page",
-     "markdown": "**Likelihood of impact** Low\n\n**You're affected if** a schema page, a custom page or a dashboard joins a cluster and has a navigation group: its `#[halogen::page]` or `PanelPage` declares both, or its registration's `page_with` or `custom_page_with` files it in a cluster while it declares a group.\n\n**How you'll notice** The panel fails to boot:\n\n```text\nthe page `StockCountPage` joins the cluster `CatalogCluster` and the navigation group `Sales` in this panel: a member of a cluster shows in the cluster's sub-navigation, and the cluster's item takes the group, so give the group to the cluster instead\n```\n\n**What to do** A cluster's members show in its sub-navigation, which has no groups. 0.4 refused a resource's group there and dropped a page's without a word. Remove the page's group, or drop it in the registration that files the page in a cluster with `without_navigation_group()`. Give the cluster its own `navigation_group` where its item belongs in a group.\n\nSee [keep the boundary valid](../panels/clusters.md#keep-the-boundary-valid)."
-    },
-    {
-     "depth": 2,
-     "heading": "Read a task with task",
-     "markdown": "**Likelihood of impact** Low\n\n**You're affected if** a test reads the task of a queued action through `app.halogen().mcp(&user)`.\n\n**How you'll notice** Rust finds no method named `get_task`.\n\n**What to do** Call it by what it returns. `cancel_task` keeps its name.\n\n| 0.4 | 0.5 |\n|---|---|\n| `client.get_task(&id)` | `client.task(&id)` |\n\nSee [test the MCP server](../testing/mcp.md)."
-    },
-    {
-     "depth": 2,
-     "heading": "Keep what you read of the panel",
-     "markdown": "**Likelihood of impact** Low\n\n**You're affected if** a plugin's `boot` or the panel's `on_boot` clones the `&AnyPanel` that it gets.\n\n**How you'll notice** Rust reports that `AnyPanel` doesn't implement `Clone`.\n\n**What to do** Keep the values that you need, such as `panel.path().to_owned()`."
-    },
-    {
-     "depth": 2,
-     "heading": "Show the server of an OAuth client",
-     "markdown": "**Likelihood of impact** Low\n\n**You're affected if** you wrote a renderer, or a component of yours reads the connected clients of `aiAccess`.\n\n**How you'll notice** TypeScript reports `Property 'grant' does not exist on type 'AiClientItem'.`\n\n**What to do** A connected client lists what it may do at each server in `servers`, each with its `label`, `grant` and `issuer`, the MCP server first. The consent page's props gain `server`, with the `url` that the client asked for and its `label`, which the page shows.\n\n| 0.4 | 0.5 |\n|---|---|\n| `client.grant`, `client.issuer` | `client.servers[i].grant`, `client.servers[i].issuer` |\n\nSee [OAuth Authorize](../../shared/pages.md#oauth-authorize)."
-    },
-    {
-     "depth": 2,
-     "heading": "Keep a custom component's props across threads",
-     "markdown": "**Likelihood of impact** Low\n\n**You're affected if** the `Props` of a `CustomField`, `CustomColumn`, `CustomEntry`, `CustomFilter` or `CustomLayout` hold an `Rc`, a `RefCell` or a borrowed value.\n\n**How you'll notice** Rust reports that the type can't be shared or sent between threads, as a bound of `Props`:\n\n```text\nerror[E0277]: `Rc<str>` cannot be shared between threads safely\nerror[E0277]: `Rc<str>` cannot be sent between threads safely\n```\n\n**What to do** Hold owned, thread-safe values, such as a `String` or an `Arc<str>` in place of an `Rc<str>`. The panel keeps the props and serializes them as it builds each request's schema, so a [`Label`](../extending/custom-components.md#give-the-component-words) in them reads in the request's locale."
-    },
-    {
-     "depth": 2,
-     "heading": "Give an input's plain members a JSON Schema",
-     "markdown": "**Likelihood of impact** Low\n\n**You're affected if** a struct that derives `halogen::Input` has a member whose type no form field writes, such as a struct that derives `Serialize` alone.\n\n**How you'll notice** The derive doesn't compile, and names the member's type:\n\n```text\nerror[E0599]: the method `normalizer` exists for reference `&_::Field<Courier>`, but its trait bounds were not satisfied\n...\nnote: the following trait bounds were not satisfied:\n      `<Courier as FormValue>::Input = Courier`\n      `Courier: FormValue`\n      `Courier: JsonSchema`\n```\n\n**What to do** Derive `schemars::JsonSchema` on the member's type, with `schemars = \"1\"` among your dependencies, or derive `halogen::Input` on it when a form edits it. The member's schema then describes it in the HTTP API and the MCP server, and keeps a `Secret` inside it `writeOnly`.\n\nSee [secrets](../forms/text-input.md#secret)."
-    },
-    {
-     "depth": 2,
-     "heading": "Return a Label from HasLabel",
-     "markdown": "**Likelihood of impact** Low\n\n**You're affected if** you implement `HasLabel` by hand, or read an enum's `label()` or the labels of its `options()` as a `String`, such as `role.label().to_lowercase()`.\n\n**How you'll notice** Rust reports the mismatched type:\n\n```text\nerror[E0053]: method `label` has an incompatible type for trait\nerror[E0599]: no method named `to_lowercase` found for struct `halogen::i18n::Label` in the current scope\nerror[E0277]: the trait bound `std::string::String: std::convert::From<halogen::i18n::Label>` is not satisfied\n```\n\n**What to do** Return a `Label` from `label`: words, as `\"In review\".into()`, or a [catalog's key](../panels/languages.md#label-your-own-fields-from-a-catalog), as `ShopText::LowStock.into()`. Where you need a `String`, such as a chart's `labels` or a console command's choice, read the label's `text()`, which words it in the request's locale. `format!` takes a `Label` as it is. An enum that derives `HasLabel` needs no change, and the labels that its `#[label(..)]` takes from a catalog read in each request's locale in a column's `labels` and a select's options."
-    },
-    {
-     "depth": 2,
-     "heading": "Give each choice field its options",
-     "markdown": "**Likelihood of impact** Low\n\n**You're affected if** a `Select`, `Radio`, `CheckboxList` or `ToggleButtons` names no source of options: no `options`, `enum_options`, `boolean` or other source.\n\n**How you'll notice** The panel fails to boot, and names the field:\n\n```text\nOrderResource: `shipping_method` names no source of options: give it one with `options`, `enum_options` or `boolean`\n```\n\n**What to do** Give the field its options, or remove it, since a save could choose no value of it. A source that gives no option, such as a query that finds no record, boots. In 0.5, a second call of `options`, `enum_options` or a select's `option_groups` adds its options after the first's, where 0.4 panicked, so options split across calls need no change.\n\nSee [Select](../forms/select.md#options-and-values), [Radio](../forms/radio.md#options-and-values), [CheckboxList](../forms/checkbox-list.md#options-and-values) and [ToggleButtons](../forms/toggle-buttons.md#options-and-values)."
-    },
-    {
-     "depth": 2,
-     "heading": "Take the request in a checkbox list's disabled options",
-     "markdown": "**Likelihood of impact** Low\n\n**You're affected if** a `CheckboxList` calls `disabled_options_with`.\n\n**How you'll notice** Rust reports the closure's arguments:\n\n```text\nerror[E0593]: closure is expected to take 2 arguments, but it takes 1 argument\n```\n\n**What to do** Take the request's `Offer` after the option's value, as `_` when the closure reads nothing of the request. The panel asks the closure on each request, for the page's schema and for the save, with the request's user and locale, so a list may disable an option for one user and offer it to another. A form's schema built without a request, as a test's `to_schema()`, holds no disabled option. A `Select`, `Radio`, `ToggleButtons` and `SelectColumn` keep their closures of the value alone.\n\n| 0.4 | 0.5 |\n|---|---|\n| `.disabled_options_with(\\|newsletter\\| newsletter == \"back_in_stock\")` | `.disabled_options_with(\\|newsletter, _\\| newsletter == \"back_in_stock\")` |\n\nSee [unavailable choices](../forms/checkbox-list.md#disabled_options_with)."
-    },
-    {
-     "depth": 2,
-     "heading": "Drop edit_option_form from a select of several records",
-     "markdown": "**Likelihood of impact** Low\n\n**You're affected if** a `Select::belongs_to_many` calls `edit_option_form`.\n\n**How you'll notice** Rust rejects the call:\n\n```text\nerror[E0277]: `edit_option_form` edits the one record that a select chooses, and a `halogen::macro_support::RelatedKeys` select chooses several\n```\n\n**What to do** Remove `edit_option_form`, since a select of several records can't tell which one to edit. Keep `create_option_form` to add a record to the choice.\n\nSee [editing the selection](../forms/relationship-select.md#edit_option_form)."
-    },
-    {
-     "depth": 2,
-     "heading": "Run the queued actions' jobs from the notifications' model",
-     "markdown": "**Likelihood of impact** Low\n\n**You're affected if** a resource or a relation manager has a queued action, and a test runs its jobs, or the queue holds runs when you deploy.\n\n**How you'll notice** Rust reports that `queued_run` and `queued_relation_manager_run` take the notification model:\n\n```text\nerror[E0107]: method takes 3 generic arguments but 2 generic arguments were supplied\n```\n\nA run that 0.4 queued names the resource's job, `{Resource}QueuedRun`, which 0.5's worker doesn't find.\n\n**What to do** Name the panel's notification model in the test, as in `queue.queued_run::<ProductResource, DatabaseNotification, _>()`. `#[derive(halogen::DatabaseNotificationStore)]` writes the jobs of every queued run, so a store of your own derives it. Deploy once the workers have run the queued actions' jobs that wait.\n\nSee [run long actions in the background](../actions/queued-actions.md#know-what-a-queued-action-cant-do)."
-    },
-    {
-     "depth": 2,
-     "heading": "Offer the default page size among the sizes",
-     "markdown": "**Likelihood of impact** Low\n\n**You're affected if** a table's `default_pagination_page_option` names a size that its `paginated` sizes leave out.\n\n**How you'll notice** The panel fails to boot, where 0.4 opened the list at the first size:\n\n```text\nOrderResource's default page size, 30, isn't one of its page sizes [25, 50, 100]: add it to `paginated`, or remove `default_pagination_page_option`\n```\n\n**What to do** Add the size to `paginated`, or remove `default_pagination_page_option` to open on the first size.\n\nSee [pick the page sizes](../tables/pagination.md#pick-the-page-sizes)."
-    },
-    {
-     "depth": 2,
-     "heading": "Give each tab its own name",
-     "markdown": "**Likelihood of impact** Low\n\n**You're affected if** a table has two tabs of one name, which `?tab=` can't tell apart.\n\n**How you'll notice** The panel fails to boot:\n\n```text\nOrderResource's table has two tabs named `pending`: keep one\n```\n\n**What to do** Keep one of the two, or give the other a name of its own.\n\nSee [tabs](../tables/tabs.md)."
-    },
-    {
-     "depth": 2,
-     "heading": "Show a date column with date",
-     "markdown": "**Likelihood of impact** Low\n\n**You're affected if** a `TextColumn` or a `TextEntry` calls `time` or `time_style` on a `civil::Date` column, or an `Option` of one.\n\n**How you'll notice** Rust rejects the call, with this note:\n\n```text\n= note: `time` takes a `Timestamp`, `civil::DateTime` or `civil::Time` column, or an `Option` of one; a `civil::Date` has no time of day, so `date` shows it\n```\n\n**What to do** Show the column with `date`, and remove its `time_style`. A date has no time of day, so 0.4 showed it as midnight, 12:00 AM in English. `time` and `time_style` also take a `civil::Time` column, a time of day, which they write in the viewer's locale with no time zone.\n\n| 0.4 | 0.5 |\n|---|---|\n| `TextColumn::new(Customer::birthday).time()` | `TextColumn::new(Customer::birthday).date()` |\n| `TextEntry::new(Customer::birthday).date_time().time_style(DateStyle::Medium)` | `TextEntry::new(Customer::birthday).date()` |\n\nSee [clock time](../tables/text-formatting.md#time) and [time detail](../tables/text-formatting.md#time_style)."
-    },
-    {
-     "depth": 2,
-     "heading": "Give the translation driver the record",
-     "markdown": "**Likelihood of impact** Low\n\n**You're affected if** you wrote a `TranslationDriver`, or a resource with a translatable field has a listener of the model's `Created`, a `creating` hook, a replaced create, or a `mutate_before_*` or `before_*` hook that reads the field.\n\n**How you'll notice** Rust reports that the driver's methods don't match the trait:\n\n```text\nerror[E0050]: method `get_translation` has 4 parameters but the declaration in trait `TranslationDriver::get_translation` has 5\nerror[E0050]: method `set_translation` has 4 parameters but the declaration in trait `TranslationDriver::set_translation` has 5\n```\n\nThe rest compiles. A create inserts `{}` in each translatable column, then sets each locale on the created record and writes the maps with an update, inside its transaction. A `creating` hook, a `Created` listener and a replaced create see the empty maps, where 0.4 gave them the locales, and the `Updated` that follows carries them. The save hooks see the map that the form sent, with a blank locale as `null`, since the driver sets the locales after them.\n\n**What to do** Take the record and the column in each method, and read and change the column on the record, which you downcast to its model:\n\n| 0.4 | 0.5 |\n|---|---|\n| `get_translation(&self, translations: &Value, locale, fallback) -> Option<Translation>` | `get_translation(&self, record: &ErasedRecord<'_>, column: &str, locale, fallback) -> laravel::Result<Option<Translation>>` |\n| `set_translation(&self, translations: &mut Value, locale, value) -> laravel::Result<()>` | `set_translation<'a>(&'a self, record: &'a mut ErasedRecord<'static>, column: &'a str, locale: &'a str, value: Value) -> BoxFuture<'a, ()>` |\n| `forget_translation(&self, translations: &mut Value, locale) -> laravel::Result<()>` | `forget_translation<'a>(&'a self, record: &'a mut ErasedRecord<'static>, column: &'a str, locale: &'a str) -> BoxFuture<'a, ()>` |\n\n`BoxFuture` is `halogen::custom::BoxFuture`. A `FakeTranslations` of a test needs its models to derive `Deserialize`. Move code that reads a translatable field's locales at create time from a `creating` hook, a `Created` listener or a replaced create to a listener of `Updated` or an `after_create` hook.\n\nSee [how a save sets each locale](../forms/translatable-fields.md#how-a-save-sets-each-locale) and [write a driver](../forms/translatable-fields.md#write-a-driver)."
-    },
-    {
-     "depth": 2,
-     "heading": "Return a custom block's label from label",
-     "markdown": "**Likelihood of impact** Low\n\n**You're affected if** you implement `CustomBlock`.\n\n**How you'll notice** Rust reports the constant and the missing method:\n\n```text\nerror[E0438]: const `LABEL` is not a member of trait `CustomBlock`\nerror[E0046]: not all trait items implemented, missing: `label`\n```\n\n**What to do** Replace `const LABEL` with `fn label() -> Label`, which returns words, as `\"Product card\".into()`, or a [catalog's key](../panels/languages.md#label-your-own-fields-from-a-catalog), as `ShopText::ProductCard.into()`. The custom blocks tool and the block's modal read it in the request's locale.\n\n| 0.4 | 0.5 |\n|---|---|\n| `const LABEL: &'static str = \"Product card\";` | `fn label() -> Label { \"Product card\".into() }` |\n\nSee [custom content blocks](../forms/rich-editor.md#custom_block)."
-    },
-    {
-     "depth": 2,
-     "heading": "Update core calls",
-     "markdown": "**Likelihood of impact** Low\n\n**You're affected if** you wrote a renderer, or a component of yours reads the panel's broadcasts, holds a list's query or selection itself, or writes a date with `formatDate`.\n\n**How you'll notice** TypeScript reports that `@halogenhq/core` has no exported member of that name.\n\n**What to do** Let core's sessions follow the broadcasts and hold the list's state, and import `formatDate` from `@halogenhq/core/formatted-date`, which loads with the parts that show a date rather than with every page.\n\n| 0.4 | 0.5 |\n|---|---|\n| `NOTIFICATION` | `createRealtime` from `@halogenhq/core/realtime`, whose `notify` gets each notification |\n| `FIELD_FOCUS` and `fieldFocus` | `createRecordPresence` from `@halogenhq/core/realtime`, with its `focus` and `focusedOn` |\n| `listParams`, `querySearches`, `searchParams`, `sameSearches`, `groupParam`, `GROUP`, `sortLevels`, `namespaced`, `withoutNamespace`, `withoutCarriedTotal` and `arrivalQuery` from `@halogenhq/core/table` | `createListSession` from the same entry, whose methods visit the list |\n| `rangeKeys`, `exceptAfter` and `TableSelection` from `@halogenhq/core/table` | `createSelection` from the same entry, with its `toggle` and `getSnapshot` |\n| `refusedWriteToasts` | `keepPageOnRefusal(t, notify)`, an Inertia visit's `onHttpException`, which hands each toast to `notify` |\n| `selectionCount(selection, total, selected)` | `selectionCount(selection.getSnapshot(), total)` |\n| `formatDate` from `@halogenhq/core` | `formatDate` from `@halogenhq/core/formatted-date` |\n\nSee [bind the sessions](../../shared/write-a-renderer.md#bind-the-sessions)."
+     "depth": 3,
+     "heading": "Compare generated plugin and theme files",
+     "markdown": "If you maintain a plugin or theme, compare your published `halogen:stubs` templates and release scripts with `make:halogen-plugin --crate` and `make:halogen-theme --crate`. If you adopt the generated layout, move paths that assume a root package to `rust/` and shared assets to `ui/`. The UI build copies into the edition. One `vX.Y.Z` tag releases all editions.\n\nGenerated crates use MIT and a committed `Cargo.lock`. Replace `rustsec/audit-check` with `cargo machete` and `cargo deny check` using the generated `deny.toml`. Packaging, semver and directory checks skip a patched manifest. Release refuses it."
     },
     {
      "depth": 2,
      "heading": "See also",
-     "markdown": "- How-to: [Serve an MCP server](../integrations/mcp-server.md)\n- How-to: [Connect clients with OAuth](../integrations/oauth.md)\n- Testing: [Test the MCP server](../testing/mcp.md)\n- Reference: [Release and support policy](../../shared/support-policy.md)\n- Reference: [Changelog](../../shared/changelog.md)"
+     "markdown": "- [How to connect OAuth clients](../integrations/oauth.md)\n- [Reference for write events](../reference/events.md)\n- [Testing guide for panels](../testing/index.md)\n- [How to check a release](../deployment/doctor.md)\n- [Release and support policy](../../shared/support-policy.md)"
     }
    ]
   },

@@ -216,6 +216,8 @@ func (d *Dashboard[U, F]) HeaderActions(items ...action.Item) *Dashboard[U, F] {
 type DashboardPage[U auth.Authenticatable] interface {
 	hostDeclared
 	panelDashboard(*Panel[U]) *dashboard
+	BindPageItem() bind.NavigationTarget
+	BindParentItem() bind.NavigationTarget
 }
 
 // Dashboards adds dashboards to the panel: the one at the empty slug is its
@@ -335,6 +337,16 @@ func (d *dashboard) boot() error {
 func (d *Dashboard[U, F]) panelDashboard(*Panel[U]) *dashboard { return d.engine }
 
 func (d *Dashboard[U, F]) declared() any { return d.engine }
+
+// BindPageItem returns the dashboard as a navigation item names it.
+func (d *Dashboard[U, F]) BindPageItem() bind.NavigationTarget {
+	return bind.NavigationTarget{Member: d.engine}
+}
+
+// BindParentItem returns the dashboard as a navigation item's parent names it.
+func (d *Dashboard[U, F]) BindParentItem() bind.NavigationTarget {
+	return bind.NavigationTarget{Member: d.engine}
+}
 
 func (d *dashboard) isHome() bool {
 	return d.slug == ""

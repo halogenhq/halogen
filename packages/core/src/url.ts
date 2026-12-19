@@ -20,9 +20,15 @@ export function isSafeUrl(url: string): boolean {
     }
 }
 
-// Whether an Inertia visit can follow `url`, as it can't leave the panel at `panelPath`.
+// Whether an Inertia visit can follow `url`, as it can't leave the panel at `panelPath`. An address that doesn't parse,
+// which a model may copy from a record, leads nowhere in the panel.
 export function isPanelUrl(url: string, panelPath: string): boolean {
-    const target = resolveUrl(url);
+    let target: URL;
+    try {
+        target = resolveUrl(url);
+    } catch {
+        return false;
+    }
     return (
         target.origin === new URL(pageAddress()).origin &&
         (target.pathname === panelPath || target.pathname.startsWith(`${panelPath}/`))

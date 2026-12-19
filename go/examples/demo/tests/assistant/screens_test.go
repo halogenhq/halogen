@@ -278,6 +278,18 @@ func TestAChartByARelationNamesItsGroupsByTheSectionsThatTheViewerMaySee(t *test
 	})
 }
 
+func shownCall(t *testing.T, answer *halogentest.AssistantAnswer) string {
+	t.Helper()
+	for _, part := range answer.Message.Parts {
+		if part.Tool != nil && part.Tool.ToolName == "show-screen" {
+			return part.Tool.ToolCallID
+		}
+	}
+	t.Fatal("the answer shows no screen")
+
+	return ""
+}
+
 func TestAScreensPartsAreTheirConversationsOwnersAlone(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
@@ -353,6 +365,30 @@ func TestAContributorCountsHisOwnPostsInAnEditorsSharedScreen(t *testing.T) {
 	tests.AsUser(client, contributor).PatchJSON(screen, map[string]any{"shared": true}).AssertStatus(http.StatusForbidden)
 	tests.AsUser(client, contributor).WithoutRedirects().PostJSON(forgeAssistant+"/screens", map[string]any{"copy": path.Base(screen)}).
 		AssertStatus(http.StatusFound)
+}
+
+func TestAnEditorWhoMayNoLongerShareWithdrawsHerSharedScreenAndChangesNothingThatTheTeamSees(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	editor := tests.Staff(t, ctx, models.RoleEditor)
+	halogentest.FakeAssistant(t, client).Script(
+		halogentest.CallReply("show-screen", map[string]any{"title": "Desk", "parts": []any{map[string]any{"type": "text", "text": "The desk."}}}),
+		halogentest.TextReply("Done."),
+	)
+	answer := halogentest.NewAssistant(t, client, forgeAssistant, editor).Send("The desk").AssertText("Done.")
+	source := map[string]any{"conversationId": answer.Message.Metadata.ConversationID, "toolCallId": shownCall(t, answer)}
+	screen := tests.AsUser(client, editor).WithoutRedirects().PostJSON(forgeAssistant+"/screens", map[string]any{"source": source, "shared": true}).
+		AssertStatus(http.StatusFound).Header.Get("Location")
+	if _, err := db.Table("users").WhereEq("id", editor.ID).Update(ctx, db.Values{"role": models.RoleAuthor}); err != nil {
+		t.Fatal(err)
+	}
+	editor.Role = models.RoleAuthor
+
+	for _, change := range []map[string]any{{"title": "Read this first"}, {"pinned": true}} {
+		tests.AsUser(client, editor).PatchJSON(screen, change).AssertStatus(http.StatusForbidden)
+	}
+	tests.AsUser(client, editor).WithoutRedirects().PatchJSON(screen, map[string]any{"shared": false}).AssertStatus(http.StatusSeeOther)
+	tests.AsUser(client, editor).WithoutRedirects().PatchJSON(screen, map[string]any{"title": "My desk", "pinned": true}).AssertStatus(http.StatusSeeOther)
 }
 
 func TestAScreenThatAnEditorSharesAndPinsShowsInTheNewsroomsSidebar(t *testing.T) {
