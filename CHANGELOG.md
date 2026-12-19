@@ -89,6 +89,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `@halogenhq/core/action-run`, how the actions of a page run in a renderer: `createActionRun` holds the modal that an action opens and posts its run, `createActionModal` reads what that modal shows of its record, and `@halogenhq/core/table` has a bulk action's endpoint and selection.
 - `@halogenhq/core/database-notifications` runs the notifications' drawer, and `createAllSummaries` of `@halogenhq/core/table` a list's summaries of every record.
 - `createListSession` of `@halogenhq/core/table` runs a list's query for a renderer: its visits, the summary that a visit announces, and the query that the browser remembers.
+- `createFilterLabels` of `@halogenhq/core/filters` reads the labels of a list's filter values for a renderer: those of the options that the page carries, and those of the records that a filter searching the server has chosen.
+- `runList` of `@halogenhq/conformance` checks what a renderer's list asks the server for, its sort, search, pages, page size, tab and filters, and what its selection's bulk run sends, against any renderer's binding.
 - `createSelection` of `@halogenhq/core/table` runs a list's selection for a renderer: across pages, by range, and over every matching record but those deselected.
 - Go: `halogen:doctor` asks for an index on a `morph_to` relationship's type and key, as in Rust.
 - The panel's OAuth server issues tokens for its HTTP API too, and for each tenant's MCP server and API: a client asks for one URL with `resource` (RFC 8707), and its token works there alone. The consent page names the server, and each tenant's MCP URL has its own protected resource metadata. The API's metadata names the authorization server.
