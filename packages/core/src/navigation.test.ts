@@ -87,17 +87,18 @@ describe('backCrumb', () => {
         expect(backCrumb([website, { title: 'Redirects' }], cluster)).toBeUndefined();
     });
 
-    it('leads from a record of a cluster to its list', () => {
+    it('leads from a record of a cluster to the record, and from the record or a new one to its list', () => {
         const title = { title: '/posts/old', href: '/admin/website/redirects/1' };
-        expect(backCrumb([website, redirects, title, { title: 'Edit' }], cluster)).toBe(redirects);
+        expect(backCrumb([website, redirects, title, { title: 'Edit' }], cluster)).toBe(title);
+        expect(backCrumb([website, redirects, { title: '/posts/old' }, { title: 'View' }], cluster)).toBe(redirects);
         expect(backCrumb([website, redirects, { title: 'Create' }], cluster)).toBe(redirects);
     });
 
-    it('leads from a record page to its list, whatever its tabs', () => {
-        expect(backCrumb([meetups, meetup, { title: 'Agenda' }], record)).toBe(meetups);
+    it("leads from a record's own pages to the record, and from the record to its list, whatever its tabs", () => {
+        expect(backCrumb([meetups, meetup, { title: 'Agenda' }], record)).toBe(meetup);
+        expect(backCrumb([meetups, meetup, { title: 'Edit' }])).toBe(meetup);
         expect(backCrumb([meetups, { title: 'Talk' }, { title: 'View' }], record)).toBe(meetups);
         expect(backCrumb([meetups, { title: 'Talk' }, { title: 'View' }], record.slice(0, 1))).toBe(meetups);
-        expect(backCrumb([meetups, meetup, { title: 'Edit' }])).toBe(meetups);
     });
 
     it('needs a crumb above the page that links somewhere', () => {

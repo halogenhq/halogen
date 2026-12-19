@@ -130,6 +130,47 @@ func TestAContributorsFormLeavesOutWhatTheirAbilitiesHideAndLocksWhatTheyMayNotC
 	}
 }
 
+// The editor reads the posts' own words in Vietnamese beside Halogen's: the
+// list's columns, filters and stages, and the form's fields and help.
+func TestTheEditorReadsThePostsInVietnamese(t *testing.T) {
+	client := tests.New(t)
+	editor := tests.As(t, client, models.RoleEditor)
+
+	list := editor.Get("/admin/forge/posts").AssertOK()
+	columns := map[string]map[string]any{}
+	for _, column := range list.Prop[[]map[string]any]("resource.table.columns") {
+		columns[column["name"].(string)] = column
+	}
+	for name, label := range map[string]string{"title": "Tiêu đề", "stage": "Giai đoạn", "user__name": "Tác giả", "category_id": "Chuyên mục", "published_at": "Ngày xuất bản", "comments_count": "Bình luận"} {
+		if columns[name]["label"] != label {
+			t.Errorf("the %s column reads %v, want %s", name, columns[name]["label"], label)
+		}
+	}
+	if !is(t, columns["stage"]["labels"], `[{"value": "pitch", "label": "Đề xuất"}, {"value": "draft", "label": "Bản nháp"}, {"value": "in_review", "label": "Đang duyệt"}, {"value": "ready", "label": "Sẵn sàng"}]`) {
+		t.Errorf("the stages read %v", columns["stage"]["labels"])
+	}
+	filters := map[string]string{}
+	for _, filter := range list.Prop[[]map[string]any]("resource.table.filters") {
+		filters[filter["name"].(string)], _ = filter["label"].(string)
+	}
+	if filters["mine"] != "Bài của tôi" || filters["has_comments"] != "Có bình luận" {
+		t.Errorf("the filters read %v", filters)
+	}
+
+	form := editor.Get("/admin/forge/posts/create").AssertOK()
+	for name, label := range map[string]string{"title": "Tiêu đề", "excerpt": "Đoạn trích", "content": "Nội dung", "reading_time": "Thời gian đọc", "visibility": "Chế độ hiển thị"} {
+		if got := formField(t, form, name)["label"]; got != label {
+			t.Errorf("the %s field reads %v, want %s", name, got, label)
+		}
+	}
+	if help := formField(t, form, "excerpt")["helperText"]; help != "Đoạn giới thiệu dưới tiêu đề, bài viết cần có trước khi sẵn sàng." {
+		t.Errorf("the excerpt's help reads %v", help)
+	}
+	if suffix := formField(t, form, "reading_time")["suffix"]; suffix != "phút" {
+		t.Errorf("the reading time reads in %v", suffix)
+	}
+}
+
 func TestTheContentSitsBesideThePublishingAside(t *testing.T) {
 	client := tests.New(t)
 	editor := tests.As(t, client, models.RoleEditor)
@@ -137,17 +178,17 @@ func TestTheContentSitsBesideThePublishingAside(t *testing.T) {
 
 	row := layout(t, page, "Flex", "")
 	children := row["children"].([]any)
-	if row["from"] != "3xl" || children[0].(map[string]any)["heading"] != "Content" || children[1].(map[string]any)["grow"] != false {
+	if row["from"] != "3xl" || children[0].(map[string]any)["heading"] != "Nội dung" || children[1].(map[string]any)["grow"] != false {
 		t.Errorf("the content doesn't sit beside an aside that keeps its width from 3xl: %v", row)
 	}
-	publishing := layout(t, page, "Section", "Publishing")
-	if publishing["description"] != "When and to whom readers see the post." || publishing["collapsible"] != true || publishing["compact"] != true {
+	publishing := layout(t, page, "Section", "Xuất bản")
+	if publishing["description"] != "Khi nào và những ai đọc được bài viết." || publishing["collapsible"] != true || publishing["compact"] != true {
 		t.Errorf("the Publishing section is %v", publishing)
 	}
 	if want := []any{"published", "published_at", "expires_on", "visibility", "comments_enabled", "featured"}; !slices.Equal(names(publishing), want) {
 		t.Errorf("the Publishing section holds %v", names(publishing))
 	}
-	search := layout(t, page, "Section", "Search engines")
+	search := layout(t, page, "Section", "Công cụ tìm kiếm")
 	if search["collapsed"] != true || !slices.Equal(names(search), []any{"seo_title", "canonical_url"}) {
 		t.Errorf("the Search engines section is %v", search)
 	}

@@ -9,7 +9,7 @@
                 "status": 200,
                 "component": "Halogen/Resources/Index",
                 "props": {
-                    "headerActions": { "$contains": [{ "name": "tags", "label": "Tags", "icon": "$absent", "$etc": true }] },
+                    "headerActions": { "$contains": [{ "name": "tags", "label": "Thẻ", "icon": "$absent", "$etc": true }] },
                     "actionStates": { "tags": { "url": "$any" }, "$etc": true },
                     "$etc": true
                 }

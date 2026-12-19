@@ -7,7 +7,7 @@
 // named for the run, and publishes a draft that it writes for the run.
 import type { Browser, Page } from '@playwright/test';
 
-import { columnName, newsroom } from './backend';
+import { newsroom } from './backend';
 import { expect, openDashboard, records, type Role, sessionFile, test, toast } from './support';
 
 const rows = (page: Page) => records(page.getByRole('table', { name: 'Comments' }));
@@ -68,7 +68,7 @@ test("a publish shows the post's author a toast", async ({ browser, run }) => {
     const title = `Realtime draft ${run}`;
     const contributor = await staffPage(browser, 'contributor');
     await contributor.goto('/admin/forge/posts/create');
-    await contributor.getByRole('textbox', { name: columnName('vi', 'title'), exact: true }).fill(title);
+    await contributor.getByRole('textbox', { name: 'Tiêu đề', exact: true }).fill(title);
     // The contributor reads the panel in Vietnamese.
     await contributor.getByRole('button', { name: 'Tạo', exact: true }).click();
     await contributor.waitForURL(/\/admin\/forge\/posts\/\d+\/edit(\?|$)/);

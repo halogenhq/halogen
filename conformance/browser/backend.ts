@@ -42,13 +42,6 @@ export function newsroom(locale: string): Record<string, string> {
     return JSON.parse(readFileSync(join(backend.catalogs, '..', 'newsroom', `${locale}.json`), 'utf8'));
 }
 
-// What the Forge's translation into `locale` calls `column`, as a field or a column that sets no label of its own
-// shows it: the attribute map's name, its first letter in upper case.
-export function columnName(locale: string, column: string): string {
-    const name = catalog(locale)[`validation.attributes.${column}`] ?? column.replaceAll('_', ' ');
-    return name.charAt(0).toUpperCase() + name.slice(1);
-}
-
 // The Forge's records catalog in `locale`: the names that its records' values show, such as a staff member's role.
 export function recordWords(locale: string): Record<string, string> {
     return JSON.parse(readFileSync(join(backend.catalogs, '..', 'records', `${locale}.json`), 'utf8'));

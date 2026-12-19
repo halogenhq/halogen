@@ -18,7 +18,7 @@ func TestANameIsUniqueAmongTheTopLevelSections(t *testing.T) {
 
 	editor.PostJSON("/admin/forge/categories", map[string]any{"name": "News", "slug": "more-news"}).
 		AssertUnprocessable().
-		AssertInvalidMessage("name", "Đã có một chuyên mục cấp cao nhất mang tên này.")
+		AssertInvalidMessage("name", "Một chuyên mục cấp cao nhất đã có tên này.")
 
 	// Releases is a subsection of News, whose name a top-level section may take.
 	editor.PostJSON("/admin/forge/categories", map[string]any{"name": "Releases", "slug": "all-releases"}).AssertFound()
@@ -146,7 +146,7 @@ func TestTheSectionsAccentIsASwatchThatADesignerCopies(t *testing.T) {
 	page := tests.As(t, client, models.RoleEditor).Get("/admin/forge/categories").AssertOK()
 
 	accent := page.Prop[map[string]any]("resource.table.columns.2")
-	if accent["component"] != "ColorColumn" || accent["name"] != "color" || accent["label"] != "Accent" || accent["copyable"] != true {
+	if accent["component"] != "ColorColumn" || accent["name"] != "color" || accent["label"] != "Màu nhấn" || accent["copyable"] != true {
 		t.Errorf("the accent's column is %v", accent)
 	}
 }
@@ -155,7 +155,7 @@ func TestARenamedSectionTakesASlugOfItsNewNameInTheBrowser(t *testing.T) {
 	client := tests.New(t)
 	page := tests.As(t, client, models.RoleEditor).Get("/admin/forge/categories").AssertOK()
 
-	page.AssertProp("resource.form.components.1.hint", "Follows the name until you edit it").
-		AssertProp("resource.form.components.1.hintActions.0.label", "Generate from name").
+	page.AssertProp("resource.form.components.1.hint", "Theo tên cho đến khi bạn sửa").
+		AssertProp("resource.form.components.1.hintActions.0.label", "Tạo từ tên").
 		AssertProp("resource.form.components.1.hintActions.0.transform", map[string]any{"type": "set", "field": "slug", "from": "name", "using": "slug"})
 }

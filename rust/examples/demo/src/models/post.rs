@@ -29,16 +29,20 @@ use crate::models::{Category, Comment, Issue, Publication, Records, Role, Tag, U
 #[serde(rename_all = "snake_case")]
 pub enum Stage {
     /// An idea the writer proposes, which an editor commissions or turns down.
+    #[label(Records::StagePitch)]
     #[color(Gray)]
     #[icon(Lightbulb)]
     Pitch,
+    #[label(Records::StageDraft)]
     #[color(Gray)]
     #[icon(PencilLine)]
     Draft,
+    #[label(Records::StageInReview)]
     #[color(Warning)]
     #[icon(ScanEye)]
     InReview,
     /// Reviewed and ready to publish.
+    #[label(Records::StageReady)]
     #[color(Success)]
     #[icon(CircleCheck)]
     Ready,
@@ -63,17 +67,20 @@ pub enum Stage {
 )]
 #[serde(rename_all = "snake_case")]
 pub enum Visibility {
+    #[label(Records::VisibilityPublic)]
     #[color(Success)]
     #[icon(Globe)]
-    #[description("Anyone on the website.")]
+    #[description(Records::VisibilityPublicDescription)]
     Public,
+    #[label(Records::VisibilityMembers)]
     #[color(Info)]
     #[icon(Users)]
-    #[description("Readers who are signed in.")]
+    #[description(Records::VisibilityMembersDescription)]
     Members,
+    #[label(Records::VisibilityPrivate)]
     #[color(Gray)]
     #[icon(Lock)]
-    #[description("Only the staff.")]
+    #[description(Records::VisibilityPrivateDescription)]
     Private,
 }
 

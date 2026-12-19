@@ -133,7 +133,7 @@ func TestTheAuthorFilterOffersTheWritersAlone(t *testing.T) {
 	for _, writer := range writers {
 		want[strconv.FormatInt(writer.ID, 10)] = writer.Name
 		if writer.Role == models.RoleContributor {
-			want[strconv.FormatInt(writer.ID, 10)] = writer.Name + " (freelance)"
+			want[strconv.FormatInt(writer.ID, 10)] = writer.Name + " (cộng tác viên)"
 		}
 	}
 

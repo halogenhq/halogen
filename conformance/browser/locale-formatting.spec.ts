@@ -7,7 +7,7 @@
 // it had.
 import type { Page } from '@playwright/test';
 
-import { columnName, newsroom } from './backend';
+import { newsroom } from './backend';
 import { expect, records, staff, test } from './support';
 
 test.use({ storageState: staff('admin') });
@@ -52,7 +52,7 @@ test("an admin reads and types the writers' fees in her language", async ({ page
         await page.getByRole('button', { name: 'Hiển thị', exact: true }).click();
         await page.getByRole('button', { name: 'Cột', exact: true }).click();
         const columns = page.getByRole('dialog', { name: 'Cột' });
-        await columns.getByRole('checkbox', { name: columnName('vi', 'fee'), exact: true }).click();
+        await columns.getByRole('checkbox', { name: newsroom('vi')['posts.fee'], exact: true }).click();
         await columns.getByRole('button', { name: 'Áp dụng', exact: true }).click();
         await expect(columns).toHaveCount(0);
         const paid = records(table).filter({ has: page.getByRole('cell', { name: '2.500.000 ₫', exact: true }) });
@@ -60,16 +60,15 @@ test("an admin reads and types the writers' fees in her language", async ({ page
         await paid.first().getByRole('link').first().click();
         await page.waitForURL(/\/admin\/forge\/posts\/\d+\/edit$/);
 
-        const fee = page.getByRole('spinbutton', { name: columnName('vi', 'fee'), exact: true });
+        const fee = page.getByRole('spinbutton', { name: newsroom('vi')['posts.fee'], exact: true });
         await expect(fee, 'the fee input groups the amount as Vietnamese does').toHaveValue('2.500.000');
         await expect(page.getByText('₫', { exact: true }), 'with the đồng sign beside it').toBeVisible();
         await fee.fill('2.500.000');
         await page.getByRole('button', { name: 'Lưu thay đổi', exact: true }).click();
         await page.waitForLoadState('networkidle');
-        await expect(
-            page.getByRole('spinbutton', { name: columnName('vi', 'fee'), exact: true }),
-            'the save kept 2500000',
-        ).toHaveValue('2.500.000');
+        await expect(fee, 'the save kept 2500000').toHaveValue(
+            '2.500.000',
+        );
         await expect(fee, 'with no error under it').toHaveAttribute('aria-invalid', 'false');
     } finally {
         await chooseLanguage(page, 'English', 'Lưu thay đổi', 'Save changes');

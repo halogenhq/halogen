@@ -1,9 +1,9 @@
 /// The staff panel's own words where its Vietnamese staff read them beside Halogen's messages: the
 /// desks of the sidebar with the links that the panel adds, the names of the newsroom's records, the
 /// dashboards' filters, widgets and action, the details under the global search's results, the posts'
-/// shelves, tabs, search and actions, the comments' tabs, titles and actions, the calendar's title,
-/// the queued tools' labels and the scripted assistant's words. Its English messages are the
-/// catalog's fallback.
+/// shelves, lists, forms, pages, tabs, search and actions, the comments' tabs, titles and actions, the
+/// lists and forms of the tags, the sections and the images, the calendar's title, the queued tools'
+/// labels and the scripted assistant's words. Its English messages are the catalog's fallback.
 #[derive(Clone, Copy, halogen::i18n::Catalog)]
 #[catalog(
     en = include_str!("../../resources/lang/newsroom/en.json"),
@@ -98,8 +98,6 @@ pub enum Newsroom {
     CategoriesPlural,
     #[key("categories.navigation")]
     CategoriesNavigation,
-    #[key("categories.name_taken")]
-    CategoriesNameTaken,
     #[key("media.model")]
     MediaModel,
     #[key("media.plural")]
@@ -392,6 +390,194 @@ pub enum Newsroom {
     QuarterBySection,
     #[key("assistant.quarter_latest")]
     QuarterLatest,
+    #[key("posts.title")]
+    PostTitle,
+    #[key("posts.stage")]
+    PostStage,
+    #[key("posts.author")]
+    PostAuthor,
+    #[key("posts.category")]
+    PostCategory,
+    #[key("posts.subcategory")]
+    PostSubcategory,
+    #[key("posts.reviewer")]
+    PostReviewer,
+    #[key("posts.tags")]
+    PostTags,
+    #[key("posts.excerpt")]
+    PostExcerpt,
+    #[key("posts.excerpt_help")]
+    PostExcerptHelp,
+    #[key("posts.content")]
+    PostContent,
+    #[key("posts.content_locked")]
+    PostContentLocked,
+    #[key("posts.cover")]
+    PostCover,
+    #[key("posts.cover_licensed")]
+    PostCoverLicensed,
+    #[key("posts.cover_licensed_help")]
+    PostCoverLicensedHelp,
+    #[key("posts.reading_time")]
+    PostReadingTime,
+    #[key("posts.minutes")]
+    Minutes,
+    #[key("posts.minutes_after")]
+    MinutesAfter,
+    #[key("posts.fee")]
+    PostFee,
+    #[key("posts.fee_help")]
+    PostFeeHelp,
+    #[key("posts.created")]
+    PostCreated,
+    #[key("posts.updated")]
+    PostUpdated,
+    #[key("posts.words")]
+    PostWords,
+    #[key("posts.words_tooltip")]
+    PostWordsTooltip,
+    #[key("posts.publishing_description")]
+    PublishingDescription,
+    #[key("posts.publishing")]
+    PostPublishing,
+    #[key("posts.search_engines")]
+    PostSearchEngines,
+    #[key("posts.dates_words_comments")]
+    PostDatesWordsComments,
+    #[key("posts.heading_tools")]
+    PostHeadingTools,
+    #[key("posts.freelance")]
+    Freelance,
+    #[key("posts.reads_at_least")]
+    ReadsAtLeast,
+    #[key("posts.reads_at_most")]
+    ReadsAtMost,
+    #[key("posts.is_published")]
+    PostPublished,
+    #[key("posts.published_at")]
+    PostPublishedAt,
+    #[key("posts.expires_on")]
+    PostExpiresOn,
+    #[key("posts.expires_on_help")]
+    PostExpiresOnHelp,
+    #[key("posts.visibility")]
+    PostVisibility,
+    #[key("posts.comments")]
+    PostComments,
+    #[key("posts.is_featured")]
+    PostFeatured,
+    #[key("posts.featured_help")]
+    PostFeaturedHelp,
+    #[key("posts.seo_title")]
+    SeoTitle,
+    #[key("posts.seo_title_help")]
+    SeoTitleHelp,
+    #[key("posts.canonical_url")]
+    CanonicalUrl,
+    #[key("posts.canonical_url_tooltip")]
+    CanonicalUrlTooltip,
+    #[key("posts.no_tags")]
+    NoTags,
+    #[key("posts.no_excerpt")]
+    NoExcerpt,
+    #[key("posts.article")]
+    Article,
+    #[key("posts.not_written")]
+    NotWritten,
+    #[key("posts.no_cover")]
+    NoCover,
+    #[key("posts.seo_title_placeholder")]
+    SeoTitlePlaceholder,
+    #[key("posts.slug")]
+    PostSlug,
+    #[key("posts.written_here")]
+    WrittenHere,
+    #[key("posts.fee_description")]
+    FeeDescription,
+    #[key("posts.no_fee")]
+    NoFee,
+    #[key("posts.not_published")]
+    NotPublished,
+    #[key("posts.never")]
+    Never,
+    #[key("posts.not_timed")]
+    NotTimed,
+    #[key("posts.comment_written")]
+    CommentWritten,
+    #[key("posts.submitted")]
+    Submitted,
+    #[key("posts.comments_open")]
+    CommentsOpen,
+    #[key("posts.with_or_without_cover")]
+    WithOrWithoutCover,
+    #[key("posts.with_cover")]
+    WithCover,
+    #[key("posts.without_cover")]
+    WithoutCover,
+    #[key("posts.any_stage")]
+    AnyStage,
+    #[key("posts.mine")]
+    MyPosts,
+    #[key("posts.submitted_for_review")]
+    ReviewSubmitted,
+    #[key("posts.has_comments")]
+    HasComments,
+    #[key("posts.section")]
+    PostSection,
+    #[key("posts.original_url")]
+    OriginalUrl,
+    #[key("posts.editorial")]
+    Editorial,
+    #[key("posts.open_original")]
+    OpenOriginal,
+    #[key("posts.preview")]
+    Preview,
+    #[key("posts.add_comment")]
+    AddComment,
+    #[key("posts.seo_preview")]
+    SeoPreview,
+    #[key("posts.seo_description")]
+    SeoDescription,
+    #[key("tags.model")]
+    TagsModel,
+    #[key("tags.plural")]
+    TagsPlural,
+    #[key("tags.navigation")]
+    TagsNavigation,
+    #[key("tags.name")]
+    TagName,
+    #[key("tags.handle")]
+    TagHandle,
+    #[key("tags.posts")]
+    TagPosts,
+    #[key("categories.name")]
+    CategoryName,
+    #[key("categories.slug")]
+    CategorySlug,
+    #[key("categories.generate_slug")]
+    GenerateSlug,
+    #[key("categories.slug_hint")]
+    CategorySlugHint,
+    #[key("categories.name_taken")]
+    CategoryNameTaken,
+    #[key("categories.parent")]
+    CategoryParent,
+    #[key("categories.color")]
+    CategoryColor,
+    #[key("categories.color_help")]
+    CategoryColorHelp,
+    #[key("categories.accent")]
+    CategoryAccent,
+    #[key("categories.posts")]
+    CategoryPosts,
+    #[key("media.file_name")]
+    FileName,
+    #[key("media.file_name_help")]
+    FileNameHelp,
+    #[key("media.size")]
+    FileSize,
+    #[key("media.uploaded")]
+    FileUploaded,
     #[key("meetups.title")]
     MeetupsTitle,
     #[key("meetups.starts_at")]

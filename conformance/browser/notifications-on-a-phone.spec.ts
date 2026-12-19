@@ -2,7 +2,7 @@
 // title of a draft, which an editor publishes. On a 390 px phone, the drawer fills the screen's width, and the
 // notification's body, which holds the title, breaks the URL rather than pushing the drawer wider. The draft's title is
 // unique to the run, and the contributor ends with no notifications, as the seed has them.
-import { catalog, columnName } from './backend';
+import { catalog } from './backend';
 import { expect, openDashboard, records, signIn, test, toast } from './support';
 
 const vi = catalog('vi');
@@ -17,7 +17,7 @@ test('the drawer fills a phone and breaks a long title', async ({ browser, run }
     const writing = await writer.newPage();
     await signIn(writing, 'contributor');
     await writing.goto('/admin/forge/posts/create');
-    await writing.getByRole('textbox', { name: columnName('vi', 'title'), exact: true }).fill(title);
+    await writing.getByRole('textbox', { name: 'Tiêu đề', exact: true }).fill(title);
     await writing.getByRole('button', { name: vi['resources.form.create'], exact: true }).click();
     await writing.waitForURL(/\/admin\/forge\/posts\/\d+\/edit(\?|$)/);
     await writer.close();

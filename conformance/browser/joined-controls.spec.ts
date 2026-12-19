@@ -4,7 +4,6 @@
 // postal code and city are one control on one row, whose focus and invalid rings the row draws, which stacks into
 // separate fields where its container is narrower than 20 rem.
 import type { Locator, Page } from '@playwright/test';
-import { columnName } from './backend';
 import { compactDensity, expect, signIn, sessionFile, test } from './support';
 
 const box = async (locator: Locator) => (await locator.boundingBox())!;
@@ -53,9 +52,9 @@ test("a venue's amenities keep their gap, and its postal code and city share one
 });
 
 // How a post's Stage lays its buttons out once it has settled. UI SDK's toggle group joins its buttons with no space
-// between them, and its fieldset, named by its legend, holds it.
-async function stage(page: Page) {
-    const field = page.getByRole('group', { name: 'Stage' }).first();
+// between them, and its fieldset, named by its legend in the user's language, holds it.
+async function stage(page: Page, label: string) {
+    const field = page.getByRole('group', { name: label }).first();
     const read = () =>
         field.evaluate((fieldset) => {
             const group = fieldset.querySelector('[role="group"]')!;
@@ -66,6 +65,9 @@ async function stage(page: Page) {
                 rowWidth: group.scrollWidth,
                 fieldWidth: fieldset.clientWidth,
                 rows: new Set(buttons.map((button) => Math.round(button.getBoundingClientRect().top))).size,
+                perRow: Object.values(
+                    Object.groupBy(buttons, (button) => Math.round(button.getBoundingClientRect().top)),
+                ).map((row) => row!.length),
                 count: buttons.length,
                 past: Math.max(0, ...buttons.map((button) => button.getBoundingClientRect().right - end)),
             };
@@ -90,15 +92,17 @@ test("a post's stage buttons join in one row while it fits, and part and wrap wh
     for (const [role, density] of [
         ['admin', 'comfortable'],
         ['admin', 'compact'],
-        // Minh Nguyen works in Vietnamese.
+        // Minh Nguyen works in Vietnamese, whose stages are too long to join in the form's column at 1440 px, so they
+        // part into two rows of two.
         ['editor', 'comfortable'],
     ] as const) {
+        const label = role === 'editor' ? 'Giai đoạn' : 'Stage';
         const page = await (
             await browser.newContext({ viewport: { width: 1440, height: 900 }, storageState: sessionFile(role) })
         ).newPage();
         if (density === 'compact') await compactDensity(page);
         await page.goto('/admin/forge/posts/create');
-        const selected = page.getByRole('group', { name: columnName(role === 'editor' ? 'vi' : 'en', 'stage') }).first().getByRole('button', { pressed: true });
+        const selected = page.getByRole('group', { name: label }).first().getByRole('button', { pressed: true });
         await expect
             .poll(
                 () => selected.evaluate((button) => getComputedStyle(button).backgroundColor),
@@ -109,12 +113,14 @@ test("a post's stage buttons join in one row while it fits, and part and wrap wh
         for (const width of [1440, 1280, 1024, 390]) {
             const at = `at ${width} px, ${density}, as the ${role}`;
             await page.setViewportSize({ width, height: 900 });
-            const { joined, rows, count, past, rowWidth, fieldWidth } = await stage(page);
-            if (width === 1440) expect(joined, `the stage is one joined row ${at}`).toBe(true);
+            const { joined, rows, perRow, count, past, rowWidth, fieldWidth } = await stage(page, label);
+            if (width === 1440 && role === 'admin') expect(joined, `the stage is one joined row ${at}`).toBe(true);
             if (joined) joinedWidth = rowWidth;
             if (fieldWidth >= joinedWidth) expect(joined, `the stage rejoins when it fits ${at}`).toBe(true);
             if (width === 390 && density === 'comfortable') expect(joined, `the stage parts ${at}`).toBe(false);
             if (!joined) expect(rows, `the parted stage never stacks one button a row ${at}`).toBeLessThan(count);
+            // Parted rows hold as many buttons as each other, the last one fewer at most, so none is left alone.
+            if (!joined) expect(Math.max(...perRow) - Math.min(...perRow), `the parted rows balance ${at}`).toBeLessThan(2);
             expect(past, `the stage stays inside its field ${at}`).toBeLessThanOrEqual(1);
         }
         await page.context().close();

@@ -30,7 +30,7 @@ func TestAnEditorCreatesATagFromThePostFormWhichTheSelectChooses(t *testing.T) {
 		t.Error(err)
 	}
 	modal := answer.JSON[schema.OptionForm]()
-	if modal.Heading != "Tạo tag" || modal.Resource != "tags" || modal.ResourceURL != "/admin/forge/tags" {
+	if modal.Heading != "Tạo thẻ" || modal.Resource != "tags" || modal.ResourceURL != "/admin/forge/tags" {
 		t.Errorf("the modal is %q of %s at %s", modal.Heading, modal.Resource, modal.ResourceURL)
 	}
 	var fields []string

@@ -6,11 +6,12 @@ import (
 	"demo/resources"
 )
 
-// Records are the words of the magazine's records that the staff read in their
-// language: the kinds, levels, languages and audiences of meetups, the headings
-// that group the levels, where readers subscribed, the line above the current
-// publication, the comments' statuses and the policies' refusals. Its English
-// messages are the catalog's fallback.
+// Records are the words of the magazine's records that the staff read in
+// their language: the kinds, levels, languages and audiences of meetups, the
+// headings that group the levels, the amenities of venues, where readers
+// subscribed, the line above the current publication, the staff's roles, the
+// comments' statuses, the posts' stages and visibilities and the policies'
+// refusals. Its English messages are the catalog's fallback.
 var Records = i18n.NewCatalog("records",
 	"meetups.kinds.talk", "meetups.kinds.workshop", "meetups.kinds.social", "meetups.levels.open",
 	"meetups.levels.beginner", "meetups.levels.intermediate", "meetups.levels.advanced",
@@ -26,6 +27,10 @@ var Records = i18n.NewCatalog("records",
 	"staff.roles.admin", "staff.roles.editor", "staff.roles.author", "staff.roles.contributor", "staff.roles.moderator",
 	"staff.roles.viewer",
 	"comments.statuses.pending", "comments.statuses.approved", "comments.statuses.spam",
+	"posts.stages.pitch", "posts.stages.draft", "posts.stages.in_review", "posts.stages.ready",
+	"posts.visibilities.public", "posts.visibilities.members", "posts.visibilities.private",
+	"posts.visibilities.public_description", "posts.visibilities.members_description",
+	"posts.visibilities.private_description",
 	"refusals.writers_keep_drafts", "refusals.admins_see_fees", "refusals.already_in_review",
 	"refusals.pitch_commissioned", "refusals.already_reviewed", "refusals.community_organises_meetups",
 	"refusals.editors_change_settings", "refusals.confirmed_slot", "refusals.editors_set_programme",

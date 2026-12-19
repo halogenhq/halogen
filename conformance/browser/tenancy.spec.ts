@@ -4,7 +4,6 @@
 // and axe finds no violation in the open menu. The new title's name is unique to the run.
 import type { Page } from '@playwright/test';
 
-import { columnName } from './backend';
 import { audit, columnIndex, expect, records, signIn, test } from './support';
 
 /** The trigger of the publication menu, which names the current title. */
@@ -17,7 +16,7 @@ async function postTitles(page: Page) {
     const table = page.getByRole('table', { name: 'Bài viết', exact: true });
     const rows = records(table);
     await rows.first().waitFor();
-    const column = await columnIndex(table, columnName('vi', 'title'));
+    const column = await columnIndex(table, 'Tiêu đề');
     const cells = await Promise.all((await rows.all()).map((row) => row.getByRole('cell').nth(column).innerText()));
     return cells.map((text) => text.split('\n')[0].trim());
 }

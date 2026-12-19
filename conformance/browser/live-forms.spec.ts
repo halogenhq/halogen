@@ -5,7 +5,6 @@
 // goes through; and a delete tells the other form that the post is gone. The scenario writes a draft for the run.
 import type { Browser, Page } from '@playwright/test';
 
-import { columnName } from './backend';
 import { expect, openDashboard, type Role, sessionFile, test, toast } from './support';
 
 /** A browser of its own, with the session of the seeded staff member who has `role`. */
@@ -15,10 +14,9 @@ async function staffPage(browser: Browser, role: Role) {
     return page;
 }
 
-// Minh reads the panel in Vietnamese, and Linh in English.
-const title = (page: Page, locale = 'en') =>
-    page.getByRole('textbox', { name: columnName(locale, 'title'), exact: true });
-const excerpt = (page: Page, locale = 'en') => page.getByLabel(columnName(locale, 'excerpt'), { exact: true });
+// Linh reads the panel in English, and Minh in Vietnamese.
+const title = (page: Page) => page.getByLabel(/^(Title|Tiêu đề)$/);
+const excerpt = (page: Page) => page.getByLabel(/^(Excerpt|Đoạn trích)$/);
 
 /**
  * Saves the page's edit form with its button, which `label` names in the user's language, and waits for the edit page
@@ -46,7 +44,7 @@ test("another editor's save goes into the fields the user left alone", async ({ 
 
     // Linh retitles the post while Minh, who reads the panel in Vietnamese, writes its excerpt and saves.
     await title(linh).fill(`Live draft ${run}, retitled`);
-    await excerpt(minh, 'vi').fill('A first teaser.');
+    await excerpt(minh).fill('A first teaser.');
     await save(minh, 'Lưu thay đổi');
     await expect(excerpt(linh), 'the untouched excerpt takes the saved value').toHaveValue('A first teaser.');
     await expect(title(linh), "the title being typed keeps the user's value").toHaveValue(
@@ -56,7 +54,7 @@ test("another editor's save goes into the fields the user left alone", async ({ 
 
     // Both change the excerpt: Linh's form keeps hers and says who saved theirs.
     await excerpt(linh).fill('My teaser.');
-    await excerpt(minh, 'vi').fill('Their teaser.');
+    await excerpt(minh).fill('Their teaser.');
     await save(minh, 'Lưu thay đổi');
     const review = linh.getByRole('button', { name: 'Review changes' });
     await expect(review, 'the conflict shows a banner').toBeVisible();
@@ -74,8 +72,8 @@ test("another editor's save goes into the fields the user left alone", async ({ 
     await expect(toast(linh, /saved/i).first()).toBeVisible();
     await expect(linh.getByRole('alertdialog')).toHaveCount(0);
     await minh.reload();
-    await expect(excerpt(minh, 'vi')).toHaveValue('My teaser.');
-    await expect(title(minh, 'vi')).toHaveValue(`Live draft ${run}, retitled`);
+    await expect(excerpt(minh)).toHaveValue('My teaser.');
+    await expect(title(minh)).toHaveValue(`Live draft ${run}, retitled`);
 
     // A delete, from the header's "More" menu where destructive actions go apart, tells the other form that the post is
     // gone. Minh's reloaded form first joins the post's channels and its article's document, as it does before anyone

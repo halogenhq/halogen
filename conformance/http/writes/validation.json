@@ -22,7 +22,7 @@
             "response": {
                 "status": 200,
                 "component": "Halogen/Resources/Index",
-                "errors": { "name": "Trường tên là bắt buộc.", "handle": "Định danh đã được dùng." },
+                "errors": { "name": "Trường tên là bắt buộc.", "handle": "Hashtag đã được dùng." },
                 "props": { "records": { "total": 12, "$etc": true }, "$etc": true }
             }
         },
@@ -34,7 +34,7 @@
                     "message": "$any",
                     "errors": {
                         "name": ["Tên đã được dùng."],
-                        "handle": ["Trường định danh chỉ được chứa chữ cái và chữ số."]
+                        "handle": ["Trường hashtag chỉ được chứa chữ cái và chữ số."]
                     }
                 }
             }

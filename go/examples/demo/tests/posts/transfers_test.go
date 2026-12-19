@@ -41,7 +41,7 @@ func TestAPartnerPicksTheColumnsOfTheirFileWithTheOriginalURLAndTags(t *testing.
 		Columns: []string{"tags__name", "canonical_url", "title"},
 		Keys:    []string{strconv.FormatInt(syndicated.ID, 10)},
 	})
-	if want := [][]string{{"Tiêu đề", "Original URL", "Tags"}, {syndicated.Title, *syndicated.CanonicalURL, tags}}; !reflect.DeepEqual(rows, want) {
+	if want := [][]string{{"Tiêu đề", "URL gốc", "Thẻ"}, {syndicated.Title, *syndicated.CanonicalURL, tags}}; !reflect.DeepEqual(rows, want) {
 		t.Errorf("the file holds %q, want %q", rows, want)
 	}
 }

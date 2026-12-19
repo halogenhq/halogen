@@ -2,9 +2,10 @@
 // announcement after a visit; `aria-sort`; the first invalid field after a failed save; the focus back on a dialog's
 // trigger and on the next row after a delete; the Publish modal, a post's Delete confirmation and the Settings page's
 // Invite staff slide-over, which hold the focus and leave the page behind them inert; a search of the posts, which
-// announces its result summary once; and a tab of the Staff form that a failed save marks, named with its error count
-// apart from its label. It creates three categories named for the run and deletes them; every modal closes without
-// running, and the Staff form's save fails.
+// announces its result summary once; a tab of the Staff form that a failed save marks, named with its error count
+// apart from its label; and on a phone, the focus on the next card after an approval takes a comment out of the queue.
+// It creates three categories named for the run and deletes them, and files two pending comments named for the run and
+// approves one; every other modal closes without running, and the Staff form's save fails.
 import type { Locator, Page } from '@playwright/test';
 
 import { audit, expect, navigation, records, staff, test } from './support';
@@ -260,4 +261,40 @@ test("a tab's name tells its errors apart from its label", async ({ page, errors
         page.getByRole('tab', { name: 'Beats 0', exact: true }),
         'a tab without errors keeps its label and its badge',
     ).toBeVisible();
+});
+
+test.describe('on a phone', () => {
+    test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+
+    test("an approval that takes a comment's card out of the queue focuses the card in its place", async ({
+        page,
+        run,
+    }) => {
+        const [first, second] = [`First reader ${run}`, `Second reader ${run}`];
+        for (const reader of [first, second]) {
+            await page.goto('/admin/forge/comments/create');
+            await page.getByRole('combobox', { name: 'Post', exact: true }).fill('React 19 in practice');
+            await page.getByRole('option', { name: 'React 19 in practice', exact: true }).click();
+            await page.getByLabel('Author name', { exact: true }).fill(reader);
+            await page.getByLabel('Author email', { exact: true }).fill(`reader.${run}@example.net`);
+            await page.getByLabel('Body', { exact: true }).fill('Thanks for the write-up.');
+            await page.getByRole('combobox', { name: 'Status', exact: true }).click();
+            await page.getByRole('option', { name: 'Pending', exact: true }).click();
+            await page.getByRole('button', { name: 'Create', exact: true }).click();
+            await page.waitForURL(/\/admin\/forge\/comments\/\d+\/edit$/);
+        }
+
+        await page.goto(`/admin/forge/comments?tab=pending&search=${encodeURIComponent(run)}`);
+        const card = (reader: string) => page.getByRole('main').getByRole('listitem').filter({ hasText: reader });
+        // The newest comment comes first.
+        await card(second).getByRole('button', { name: 'Approve', exact: true }).click();
+        const dialog = page.getByRole('dialog', { name: `Approve ${second}'s comment?` });
+        await dialog.getByRole('button', { name: 'Approve', exact: true }).click();
+        await expect(card(second), 'the approval takes the comment out of the queue').toHaveCount(0);
+        await expect
+            .poll(() => card(first).evaluate((element) => element.contains(document.activeElement)), {
+                message: 'the focus goes to the card in its place, not to the page',
+            })
+            .toBe(true);
+    });
 });
