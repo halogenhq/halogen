@@ -74,7 +74,7 @@ func (r *resource) onRecord(ctx context.Context, access bind.Access, record any)
 
 // needs reports whether a record can't be created without the one of children, whose key its foreign key holds.
 func (r *resource) needs(children *bind.Children) bool {
-	return children.Precedes() && r.createRecord == nil &&
+	return children.Precedes() && r.lifecycle.createRecord == nil &&
 		slices.Contains(requiredColumns(r.model.Type(), r.keyColumn), children.Local.Column)
 }
 

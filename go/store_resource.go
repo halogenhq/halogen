@@ -66,6 +66,16 @@ func (s *StoreResource[R, U]) declared() any {
 	return s.resource.engine
 }
 
+// BindResourceItem returns the resource as a navigation item names it.
+func (s *StoreResource[R, U]) BindResourceItem() bind.NavigationTarget {
+	return s.resource.BindResourceItem()
+}
+
+// BindParentItem returns the resource as a navigation item's parent names it.
+func (s *StoreResource[R, U]) BindParentItem() bind.NavigationTarget {
+	return s.resource.BindParentItem()
+}
+
 // Clone returns a copy of the resource, as [Resource.Clone] does.
 func (s *StoreResource[R, U]) Clone() *StoreResource[R, U] {
 	return &StoreResource[R, U]{resource: s.resource.Clone()}

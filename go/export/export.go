@@ -228,8 +228,8 @@ type Column struct {
 	stateOptions            func(ctx context.Context, record, options any) any
 	formatOptions           func(ctx context.Context, value, options any) string
 
-	prefix      string
-	suffix      string
+	prefix      i18n.Label
+	suffix      i18n.Label
 	limit       int
 	separator   *string
 	unprotected bool
@@ -323,16 +323,18 @@ func (c *Column) FormatOptionsFunc[I any](format func(ctx context.Context, value
 	return c
 }
 
-// Prefix writes prefix before each cell that has a value.
-func (c *Column) Prefix(prefix string) *Column {
-	c.prefix = prefix
+// Prefix writes prefix, words or a catalog's label, which reads in the
+// export's locale, before each cell that has a value.
+func (c *Column) Prefix[T i18n.Words](prefix T) *Column {
+	c.prefix = i18n.LabelOf(prefix)
 
 	return c
 }
 
-// Suffix writes suffix after each cell that has a value.
-func (c *Column) Suffix(suffix string) *Column {
-	c.suffix = suffix
+// Suffix writes suffix, words or a catalog's label, which reads in the
+// export's locale, after each cell that has a value.
+func (c *Column) Suffix[T i18n.Words](suffix T) *Column {
+	c.suffix = i18n.LabelOf(suffix)
 
 	return c
 }

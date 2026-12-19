@@ -529,7 +529,7 @@ func (m *relationManager) resolveOnce() []error {
 		switch action.Builtin {
 		case bind.BuiltinCreate:
 			if action.Create != nil {
-				m.declared.createRecord = action.Create
+				m.declared.lifecycle.createRecord = action.Create
 			}
 		case bind.BuiltinExport:
 			if m.declared.exporter == nil {
@@ -862,8 +862,8 @@ func (m *relationManager) boot(related *resource) error {
 	inner.query, inner.parentKeys = related.query, related.parentKeys
 	inner.owner, inner.shared = related.owner, related.shared
 	inner.version, inner.withoutVersionCheck = related.version, related.withoutVersionCheck
-	if inner.replacedDelete == nil {
-		inner.replacedDelete = related.replacedDelete
+	if inner.lifecycle.replacedDelete == nil {
+		inner.lifecycle.replacedDelete = related.lifecycle.replacedDelete
 	}
 	inner.booted, inner.bootErr, inner.managed = false, nil, true
 	if err := inner.boot(); err != nil {

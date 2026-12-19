@@ -291,6 +291,40 @@ async fn an_approved_delete_of_a_record_changed_since_deletes_nothing(app: Appli
 }
 
 #[laravel::test]
+async fn an_approved_delete_whose_call_sent_a_null_version_runs_at_the_card_s(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let moderator = staff(Role::Moderator).await?;
+    let post = draft(&staff(Role::Author).await?, "Lifetimes in the wild").await?;
+    let comment = pending_comment(&post).await?;
+    let _provider = app.fake_assistant().script([
+        Reply::call(
+            "delete-record",
+            json!({ "resource": "comments", "key": comment.id, "version": null }),
+        ),
+        Reply::text("It changed under me."),
+    ]);
+    let assistant = app.halogen().tenant(&forge).assistant(&moderator);
+    let asked = assistant.send("Delete that comment").await;
+    asked.assert_status(MessageStatus::AwaitingApproval);
+
+    let mut decided = Comment::find_or_fail(comment.id).await?;
+    let next = decided.lock_version + 1;
+    decided
+        .update()
+        .status(CommentStatus::Approved)
+        .lock_version(next)
+        .await?;
+
+    assistant
+        .approve(&asked)
+        .await
+        .assert_status(MessageStatus::Completed)
+        .assert_tool_error(Tool::DeleteRecord, "Someone saved the record");
+    assert_eq!(Comment::find_or_fail(comment.id).await?.deleted_at, None);
+    Ok(())
+}
+
+#[laravel::test]
 async fn an_approved_run_over_a_post_changed_since_names_it_and_runs_on_none(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
     let editor = staff(Role::Editor).await?;

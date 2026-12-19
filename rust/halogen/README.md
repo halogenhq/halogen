@@ -2,21 +2,19 @@
 
 [![crates.io](https://img.shields.io/crates/v/halogen)](https://crates.io/crates/halogen) [![docs.rs](https://img.shields.io/docsrs/halogen)](https://docs.rs/halogen)
 
-Open-source admin panels for Laravel Rust and Laravel Go, declared in typed code and guarded by your policies.
-
-This crate provides the Laravel Rust panel, its resource builders and its request handlers. Builders bind to typed model columns, and policies guard every read and write. The panel sends its schema through Inertia to the renderer you choose.
+Declare an admin panel for Laravel for Rust with typed model columns and policy methods. This crate handles requests, validates input and sends an Inertia schema to your renderer. The `halogen-react` crate embeds the browser assets.
 
 ## Install
 
 ```shell
-cargo add halogen
+cargo add halogen halogen-react
 ```
 
-Add a renderer and register the panel with the [installation guide](https://halogenhq.dev/rust/docs/0.x/getting-started/installation).
+Keep the database driver in your application. In `src/app.rs`, register `halogen::HalogenServiceProvider::<halogen_react::React>::new()` in `with_providers`. Run `laravel halogen:install` and replace that provider with `admin::panel()`. Follow [installation](https://halogenhq.dev/rust/docs/0.x/getting-started/installation) to set access and create an account.
 
 ## Example
 
-This excerpt uses Shop's `app` crate for its models and policy. It declares a required product name and a searchable, sortable column.
+Shop's `app` crate supplies the product and its policy. Bind the editor and list to the same typed column.
 
 ```rust,standalone_crate
 use app::models::{self, Product, ProductPolicy};
@@ -37,12 +35,37 @@ impl halogen::ResourceHooks for ProductResource {
 fn main() {}
 ```
 
-Keep the model's other required fields in its form. The [quickstart](https://halogenhq.dev/rust/docs/0.x/getting-started/quickstart) includes Shop's SKU, price and stock.
+Register the resource with `.resource::<ProductResource>()` on the panel. The [quickstart](https://halogenhq.dev/rust/docs/0.x/getting-started/quickstart) adds the other fields a product requires and tests allowed and denied requests.
+
+## Builders
+
+[Forms](https://halogenhq.dev/rust/docs/0.x/forms) collect values. [Tables](https://halogenhq.dev/rust/docs/0.x/tables) display records and apply filters. Use `Select::tree` for a `TreeSelect` and supply a writable form field for each editable column.
+
+| Fields | `halogen::form` |
+|---|---|
+| Text and code | `TextInput`, `Textarea`, `OneTimeCodeInput`, `RichEditor`, `MarkdownEditor`, `CodeEditor` |
+| Choices | `Select`, `TreeSelect`, `MorphToSelect`, `Radio`, `CheckboxList`, `ToggleButtons` |
+| Flags | `Checkbox`, `Toggle` |
+| Dates and times | `DatePicker`, `DateTimePicker`, `DateRangePicker`, `TimePicker` |
+| Other values | `ColorPicker`, `Slider`, `Hidden`, `FileUpload` |
+| Collections | `TagsInput`, `KeyValue`, `Repeater`, `Builder` |
+
+| Columns | `halogen::table` |
+|---|---|
+| Display | `TextColumn`, `IconColumn`, `ImageColumn`, `ColorColumn` |
+| Inline edits | `CheckboxColumn`, `ToggleColumn`, `SelectColumn`, `TextInputColumn` |
+
+| Filters | `halogen::table` |
+|---|---|
+| Values | `SelectFilter`, `TernaryFilter`, `DateFilter` |
+| Record state | `TrashedFilter`, `UntranslatedFilter` |
+| Queries | `QueryFilter`, `QueryBuilder` |
+| Custom input | `HostFilter` |
 
 ## Releases
 
-Rust 0.4.1 is released. Minor releases before 1.0 may change public APIs: read the [support policy](https://halogenhq.dev/docs/0.x/shared/support-policy) and the [upgrade guide](https://halogenhq.dev/rust/docs/0.x/upgrade) before you upgrade.
+Match the Laravel minor to the Halogen minor. Before 1.0, a minor release can change public APIs. Review the [support policy](https://halogenhq.dev/docs/0.x/shared/support-policy) and [upgrade guide](https://halogenhq.dev/rust/docs/0.x/upgrade) when changing versions.
 
 ## License
 
-[MIT](LICENSE.md).
+[MIT](LICENSE.md)

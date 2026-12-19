@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"maps"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"slices"
@@ -15,6 +16,7 @@ import (
 	"testing"
 
 	laravel "go.laravel.com"
+	"go.laravel.com/httpclient"
 	"go.laravel.com/httpclienttest"
 	"go.laravel.com/laraveltest"
 )
@@ -316,5 +318,28 @@ func TestAProviderShowsNoKeyInAFormatOrALog(t *testing.T) {
 				t.Errorf("%T shows its key: %s", provider, text)
 			}
 		}
+	}
+}
+
+func TestAProviderShowsNoGatewaysCredentialsThatItsURLHolds(t *testing.T) {
+	const secret = "gw-secret-7f3a"
+	for _, provider := range []TextProvider{
+		NewOpenAICompatible("https://team:" + secret + "@gateway.example/v1"),
+		NewOpenAICompatible("https://gateway.example/v1?api-key=" + secret),
+	} {
+		if text := fmt.Sprint(provider); strings.Contains(text, secret) || !strings.Contains(text, "gateway.example/v1") {
+			t.Errorf("the provider shows as %s", text)
+		}
+	}
+}
+
+func TestAnErrorThatQuotesTheKeyPastItsCutShowsNoPartOfIt(t *testing.T) {
+	const key = "sk-live-0123456789abcdefghijklmnopqrstuvwxyz"
+	// A body that isn't the wire's JSON, whose start the error keeps, with the key across where it's cut.
+	body := []byte(strings.Repeat("x", 185) + " key " + key + " was refused")
+	address, _ := url.Parse("https://model.example/v1/chat/completions")
+	failed := wire{provider: "test", key: key}.failure(&httpclient.StatusError{Response: &httpclient.Response{Status: 401, Body: body, URL: address}})
+	if message := failed.Error(); strings.Contains(message, key[:10]) {
+		t.Errorf("the error shows part of the key: %s", message)
 	}
 }

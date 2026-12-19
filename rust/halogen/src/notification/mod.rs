@@ -393,9 +393,12 @@ mod tests {
     fn a_catalogs_words_read_in_the_locale_that_the_notification_is_sent_in() {
         let notification = Notification::new(Forge::Calendar)
             .body(Label::count(Forge::MeetupsHeld, 2, &[("venue", &"Hanoi")]))
-            .actions([NotificationAction::new("Open")
-                .label(Forge::Calendar)
-                .url("/admin/calendar")]);
+            .actions([
+                NotificationAction::new("Open")
+                    .label(Forge::Calendar)
+                    .url("/admin/calendar"),
+                NotificationAction::new(Forge::Calendar).url("/admin/calendar"),
+            ]);
         let english = notification.in_locale("en");
         assert_eq!(
             (
@@ -405,6 +408,10 @@ mod tests {
             ),
             ("Calendar", Some("2 meetups at Hanoi"), "Calendar")
         );
+        // A catalog's action is named by its `en` words.
+        let vietnamese = notification.in_locale("vi");
+        assert_eq!(vietnamese.actions[1].name, "calendar");
+        assert_eq!(vietnamese.actions[1].label, vietnamese.title);
         let worded = notification.clone().worded_in("vi");
         assert_eq!(worded.in_locale("en"), worded.in_locale("vi"));
         assert_eq!(worded.in_locale("en"), notification.in_locale("vi"));
