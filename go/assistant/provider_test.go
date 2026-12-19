@@ -282,7 +282,13 @@ func TestAWireSendsAgainOnlyWhatMayPassLater(t *testing.T) {
 	} {
 		client := laraveltest.New(t, laravel.Options{})
 		fake := httpclienttest.New(client).Respond("*", httpclienttest.Status(status)).PreventStrayRequests()
-		for _, err := range NewAnthropic("key").StreamStep(client.Context(), StepRequest{Messages: []Message{}}) {
+		waited := 0
+		for event, err := range NewAnthropic("key").StreamStep(client.Context(), StepRequest{Messages: []Message{}}) {
+			if _, ok := event.(Wait); ok && err == nil {
+				waited++
+
+				continue
+			}
 			if err == nil {
 				t.Fatalf("a %d gave an event", status)
 			}
@@ -293,6 +299,9 @@ func TestAWireSendsAgainOnlyWhatMayPassLater(t *testing.T) {
 		}
 		if sent := len(fake.Sent()); sent != want {
 			t.Errorf("a %d was sent %d times, not %d", status, sent, want)
+		}
+		if waited != want-1 {
+			t.Errorf("a %d waited %d times, not %d", status, waited, want-1)
 		}
 	}
 }
