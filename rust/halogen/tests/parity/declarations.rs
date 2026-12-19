@@ -143,7 +143,10 @@ pub struct MeetupCard {
 
 impl CustomBlock for MeetupCard {
     const ID: &'static str = "meetup-card";
-    const LABEL: &'static str = "Meetup card";
+
+    fn label() -> halogen::i18n::Label {
+        "Meetup card".into()
+    }
 
     fn icon() -> Option<Icon> {
         Some(Icon::CalendarDays)

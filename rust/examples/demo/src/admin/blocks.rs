@@ -1,5 +1,6 @@
 use halogen::Icon;
 use halogen::form::{Form, Select};
+use halogen::i18n::Label;
 use halogen::rich_content::CustomBlock;
 use laravel::time::tz::TimeZone;
 use laravel::time::{Dates, Timestamp};
@@ -20,7 +21,10 @@ pub struct MeetupCard {
 
 impl CustomBlock for MeetupCard {
     const ID: &'static str = "meetup-card";
-    const LABEL: &'static str = "Meetup card";
+
+    fn label() -> Label {
+        "Meetup card".into()
+    }
 
     fn icon() -> Option<Icon> {
         Some(Icon::CalendarDays)

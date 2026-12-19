@@ -180,6 +180,7 @@ pub mod custom_block {
     //#region forms/rich-editor/10
     use halogen::Icon;
     use halogen::form::{Form, Select};
+    use halogen::i18n::Label;
     use halogen::rich_content::CustomBlock;
     use laravel::view::{Html, data, view};
     use serde::{Deserialize, Serialize};
@@ -194,7 +195,10 @@ pub mod custom_block {
 
     impl CustomBlock for ProductCard {
         const ID: &'static str = "product-card";
-        const LABEL: &'static str = "Product card";
+
+        fn label() -> Label {
+            "Product card".into()
+        }
 
         fn icon() -> Option<Icon> {
             Some(Icon::Package)
@@ -231,6 +235,7 @@ pub mod custom_block {
 pub mod custom_block_2 {
     use crate::models::Product;
     use halogen::form::*;
+    use halogen::i18n::Label;
     use halogen::rich_content::CustomBlock;
     #[derive(halogen::Input, serde::Serialize, serde::Deserialize)]
     pub struct ProductCard {
@@ -238,7 +243,10 @@ pub mod custom_block_2 {
     }
     impl CustomBlock for ProductCard {
         const ID: &'static str = "product-card";
-        const LABEL: &'static str = "Product card";
+
+        fn label() -> Label {
+            "Product card".into()
+        }
         async fn form(form: Form<Self>) -> laravel::Result<Form<Self>> {
             Ok(form)
         }
