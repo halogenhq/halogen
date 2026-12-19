@@ -41,16 +41,11 @@ export function ListRows({
     if (cards)
         return (
             <ListCards
-                resource={grid.resource}
-                stateOf={grid.stateOf}
-                runs={grid.runs}
+                {...grid}
                 isEmpty={isEmpty}
                 selectable={selectable}
-                loading={grid.loading}
                 columns={columns}
                 linkColumn={linkColumn}
-                isCollapsed={grid.isCollapsed}
-                groupProps={grid.groupProps}
                 empty={empty}
             />
         );
