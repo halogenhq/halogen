@@ -16,9 +16,9 @@ use crate::support::{forge, staff};
 #[laravel::test]
 async fn an_admin_sees_the_panel_as_a_writer_until_they_stop(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
-    let events = event::fake();
     let admin = staff(Role::Admin).await?;
     let writer = staff(Role::Author).await?;
+    let events = event::fake();
 
     let run = app
         .halogen()

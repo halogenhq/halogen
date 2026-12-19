@@ -19,26 +19,30 @@ use crate::models::{Publication, Role, User};
 /// can't head an email, the account is rolled back with it.
 pub async fn invite(name: &str, email: &str, role: Role) -> laravel::Result<User> {
     let publication = halogen::tenancy::key::<Publication>()?;
-    db::transaction(async |_| {
-        // Nobody knows this password: the invitee sets their own through the reset link.
-        let staff = create!(User {
-            name,
-            email: email.trim().to_lowercase(),
-            password: laravel::str::random(40),
-            role,
+    // Built off a debug build's stack: an action runs the invitation deep in the panel's request, and the new member's
+    // roles open transactions inside this one.
+    halogen::macro_support::boxed(|| {
+        db::transaction(async |_| {
+            // Nobody knows this password: the invitee sets their own through the reset link.
+            let staff = create!(User {
+                name,
+                email: email.trim().to_lowercase(),
+                password: laravel::str::random(40),
+                role,
+            })
+            .await?;
+            staff.publications().attach(publication).await?;
+            let link = url::to("/admin/forgot-password");
+            let message = Message::new()
+                .subject("You're invited to The Forge's panel")
+                .text(format!(
+                    "Hi {},\n\nYou join The Forge as {}. Set your password at {link} with this address, then log in.",
+                    staff.name,
+                    staff.role.label().text().to_lowercase(),
+                ));
+            mail::to(&staff).queue(message).await?;
+            Ok(staff)
         })
-        .await?;
-        staff.publications().attach(publication).await?;
-        let link = url::to("/admin/forgot-password");
-        let message = Message::new()
-            .subject("You're invited to The Forge's panel")
-            .text(format!(
-                "Hi {},\n\nYou join The Forge as {}. Set your password at {link} with this address, then log in.",
-                staff.name,
-                staff.role.label().text().to_lowercase(),
-            ));
-        mail::to(&staff).queue(message).await?;
-        Ok(staff)
     })
     .await
 }
