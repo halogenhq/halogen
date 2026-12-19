@@ -1031,6 +1031,7 @@
     "widgets.failed": "This widget could not be loaded.",
     "widgets.retry": "Try again",
     "widgets.empty": "No data to show.",
+    "widgets.chart.unnamed": "Chart",
     "widgets.chart.data": "Show the data",
     "widgets.chart.label": "Label",
     "widgets.chart.dataset": "Dataset",

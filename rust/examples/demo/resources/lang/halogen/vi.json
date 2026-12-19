@@ -999,6 +999,7 @@
     "widgets.failed": "Không tải được tiện ích này.",
     "widgets.retry": "Thử lại",
     "widgets.empty": "Không có dữ liệu để hiển thị.",
+    "widgets.chart.unnamed": "Biểu đồ",
     "widgets.chart.data": "Xem dữ liệu",
     "widgets.chart.label": "Nhãn",
     "widgets.chart.dataset": "Bộ dữ liệu",
