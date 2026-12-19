@@ -98,6 +98,16 @@ describe('createMessageReader', () => {
         cutAndFollowed(run, whole);
     });
 
+    it('holds the wait for the provider until the stream goes on, and keeps none of it in the message', () => {
+        const reader = build(run.slice(0, 1));
+        const before = reader.message();
+        reader.read({ type: 'data-wait', data: { seconds: 58 }, transient: true });
+        expect(reader.waiting()).toBe(58);
+        expect(reader.message()).toBe(before);
+        reader.read(run[1]);
+        expect(reader.waiting()).toBeUndefined();
+    });
+
     it('builds a new message object for each chunk that changes it', () => {
         const reader = build(run.slice(0, 8));
         const before = reader.message();

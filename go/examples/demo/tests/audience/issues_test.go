@@ -55,7 +55,7 @@ func contested() *halogen.Panel[models.User] {
 					return "", err
 				}
 				if issue.Status == models.IssueStatusSent {
-					return "This issue has been sent, so it can't change.", nil
+					return "Số bản tin này đã được gửi, nên không thể thay đổi.", nil
 				}
 				return "", nil
 			}).
@@ -85,7 +85,7 @@ func TestASentIssueChangesNoMore(t *testing.T) {
 	// offers no save to press, nor its shortcut.
 	writer.Get(edit+"/edit").AssertOK().
 		AssertProp("resource.form.components.0.component", "Callout").
-		AssertProp("resource.form.components.0.heading", "This issue has been sent, so it can't change.").
+		AssertProp("resource.form.components.0.heading", "Số bản tin này đã được gửi, nên không thể thay đổi.").
 		AssertProp("resource.form.components.0.status", "warning").
 		AssertProp("resource.form.locked", true)
 	halogentest.ReadFormPage(t, writer.Get(edit+"/edit").AssertOK()).
@@ -97,7 +97,7 @@ func TestASentIssueChangesNoMore(t *testing.T) {
 	writer.WithoutRedirects().From(edit+"/edit").
 		PatchJSON(edit, map[string]any{"subject": "Changed", "status": "draft", "track_opens": false}).
 		AssertRedirect(edit + "/edit")
-	halogentest.AssertNotified(t, writer.Get(edit+"/edit"), schema.StatusDanger, "This issue has been sent, so it can't change.")
+	halogentest.AssertNotified(t, writer.Get(edit+"/edit"), schema.StatusDanger, "Số bản tin này đã được gửi, nên không thể thay đổi.")
 	if issue := client.Find[models.Issue](sent.ID); issue.Subject != "Sent" {
 		t.Errorf("the sent issue is %q", issue.Subject)
 	}
@@ -130,7 +130,7 @@ func TestASaveChecksTheLockAgainOnceItHoldsTheIssue(t *testing.T) {
 	edit := "/desk/forge/contested-issues/" + strconv.FormatInt(draft.ID, 10)
 	editor.From(edit+"/edit").
 		PatchJSON(edit, map[string]any{"subject": "Changed"}).
-		AssertFlash("toasts.0.title", "This issue has been sent, so it can't change.")
+		AssertFlash("toasts.0.title", "Số bản tin này đã được gửi, nên không thể thay đổi.")
 	issue := client.Find[models.Issue](draft.ID)
 	if issue.Subject != "Draft" || issue.Status != models.IssueStatusSent {
 		t.Errorf("the raced save left the issue %q and %s, not the draft's subject, sent", issue.Subject, issue.Status)
@@ -232,7 +232,7 @@ func TestAnIssueOpensItsEmailWithWhatItLeadsWith(t *testing.T) {
 	minh.GetJSON("/admin/forge/issues/fields/lead_id/options?parent=meetup&search=Wasm").AssertOK().AssertExactJSON([]map[string]any{
 		{"value": strconv.FormatInt(meetup.ID, 10), "label": "Wasm night", "description": "Thursday 11 March 2027, 18:30"},
 	})
-	save("meetup", cancelled.ID).AssertUnprocessable().AssertInvalidMessage("lead_id", "Lead đã chọn không hợp lệ.")
+	save("meetup", cancelled.ID).AssertUnprocessable().AssertInvalidMessage("lead_id", "Mở đầu đã chọn không hợp lệ.")
 
 	sent := mailtest.New(client)
 	for _, lead := range []struct {

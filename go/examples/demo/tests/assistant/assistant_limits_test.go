@@ -1,7 +1,9 @@
 package assistant_test
 
 import (
+	"encoding/json/v2"
 	"net/http"
+	"os"
 	"slices"
 	"strings"
 	"testing"
@@ -33,6 +35,37 @@ func TestAnApprovedWriteWhoseRecordChangedSinceFailsAndChangesNothing(t *testing
 	}
 
 	staff.Approve(asked).AssertToolError("delete-record", "")
+}
+
+// A request that the provider takes as too large meets the same answer again, so the user hears why rather than to try again.
+func TestARequestTooLargeForTheModelSaysSo(t *testing.T) {
+	client := tests.New(t)
+	editor := tests.Staff(t, client.Context(), models.RoleEditor)
+	halogentest.FakeAssistant(t, client).Script(halogentest.RefusalReply(http.StatusRequestEntityTooLarge, "Request too large for the model"))
+
+	// The editor reads Vietnamese, in the Forge's catalog of Halogen's words.
+	catalog, err := os.ReadFile("../../resources/lang/halogen/vi.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var vietnamese map[string]string
+	if err := json.Unmarshal(catalog, &vietnamese); err != nil {
+		t.Fatal(err)
+	}
+
+	halogentest.NewAssistant(t, client, forgeAssistant, editor).Send("How many comments wait for review?").
+		AssertFailed(vietnamese["assistant.errors.too_large"])
+}
+
+// A provider's ask to wait, as on a rate limit, shows in the stream before the answer.
+func TestAWaitForTheProviderShowsInTheStream(t *testing.T) {
+	client := tests.New(t)
+	editor := tests.Staff(t, client.Context(), models.RoleEditor)
+	halogentest.FakeAssistant(t, client).Script(halogentest.TextReply("The desk is clear.").Waited(1500 * time.Millisecond))
+
+	halogentest.NewAssistant(t, client, forgeAssistant, editor).Send("Is the desk clear?").
+		AssertWaited(2).
+		AssertText("The desk is clear.")
 }
 
 func TestAConversationIsItsPlacesAlone(t *testing.T) {

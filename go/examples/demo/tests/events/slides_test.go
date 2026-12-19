@@ -100,7 +100,7 @@ func TestAnActionsUploadServesThatActionAlone(t *testing.T) {
 	}.Encode(), nil, deck("Async Rust.pdf")))
 	halogentest.CallAction(organiser.WithHeader("Accept", "application/json"), page, "upload-slides", map[string]any{"slides": []string{formSlides}}).
 		AssertUnprocessable().
-		AssertInvalidMessage("slides", "Slides đã chọn không hợp lệ.")
+		AssertInvalidMessage("slides", "Slide trình bày đã chọn không hợp lệ.")
 
 	saved := client.Find[models.Meetup](rust.ID)
 	if len(saved.Slides.V) != 0 {

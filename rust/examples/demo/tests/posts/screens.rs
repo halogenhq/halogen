@@ -271,6 +271,29 @@ async fn a_screen_past_the_contracts_bounds_is_refused_before_any_read(app: Appl
     Ok(())
 }
 
+// The model says how a chart over a date buckets its records and how far back, which no default guesses.
+#[laravel::test]
+async fn a_chart_over_a_date_names_its_interval_and_how_many_buckets(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let editor = staff(Role::Editor).await?;
+    let undated = json!({ "title": "By week", "parts": [
+        { "type": "chart", "resource": "posts", "chart": "bar", "aggregate": "count", "date": "published_at" }
+    ] });
+    app.halogen()
+        .tenant(&forge)
+        .resolve_screen(&editor, undated)
+        .await
+        .assert_fault(
+            "parts[0].interval",
+            "A chart over a date takes an `interval`: day, week, month or year.",
+        )
+        .assert_fault(
+            "parts[0].last",
+            "A chart over a date takes `last`: how many buckets it covers, up to today's.",
+        );
+    Ok(())
+}
+
 #[laravel::test]
 async fn a_screen_resolves_without_a_conversation_for_its_rules(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
@@ -395,6 +418,46 @@ async fn an_admin_acting_as_someone_else_has_none_of_their_screens(app: Applicat
         .assert_halogen();
     let navigation = page.prop("panel.navigation").expect("the panel shares its navigation");
     assert!(!navigation.to_string().contains("/screens"), "{navigation}");
+    Ok(())
+}
+
+// The browser asks for a screen's parts as its output arrives, while the model still writes, from any server.
+#[laravel::test]
+async fn a_screen_s_parts_load_while_its_answer_goes_on(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let editor = staff(Role::Editor).await?;
+    let provider = app.fake_assistant().script([
+        Reply::call(
+            "show-screen",
+            json!({ "title": "Desk", "parts": [
+                { "type": "table", "resource": "posts", "columns": ["title"], "per_page": 5 }
+            ] }),
+        ),
+        Reply::text("Here is the desk.").held(),
+    ]);
+    let assistant = app.halogen().tenant(&forge).assistant(&editor);
+    let going = tokio::time::timeout(
+        std::time::Duration::from_millis(500),
+        assistant.send("Show me the desk"),
+    )
+    .await;
+    assert!(going.is_err(), "the held answer ended");
+
+    let conversations = "/admin/forge/assistant/conversations";
+    let listed = app
+        .get(conversations)
+        .header("accept", "application/json")
+        .acting_as_past_challenge(&editor)
+        .await;
+    let conversation = listed.json()["data"][0]["id"]
+        .as_str()
+        .expect("the conversation")
+        .to_owned();
+    app.get(format!("{conversations}/{conversation}/calls/call-1-0/screen/0"))
+        .acting_as_past_challenge(&editor)
+        .await
+        .assert_status(200);
+    provider.release();
     Ok(())
 }
 

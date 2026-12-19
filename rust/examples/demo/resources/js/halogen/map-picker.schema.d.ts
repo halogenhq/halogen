@@ -17,6 +17,30 @@ export interface MapPickerProps {
      */
     center: [number, number];
     zoom: number;
+    /**
+     * The map's name for a screen reader.
+     */
+    map: string;
+    /**
+     * The latitude's name for a screen reader.
+     */
+    latitude: string;
+    /**
+     * The latitude's short name beside its input.
+     */
+    lat: string;
+    /**
+     * The longitude's name for a screen reader.
+     */
+    longitude: string;
+    /**
+     * The longitude's short name beside its input.
+     */
+    lng: string;
+    /**
+     * The button that goes back to the center.
+     */
+    useCenter: string;
 }
 /**
  * A place on the map, in degrees.

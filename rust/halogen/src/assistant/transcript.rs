@@ -1,8 +1,11 @@
+use std::time::Duration;
+
 use crate::schema::{
     AbortChunk, ConversationMessageMetadata, ConversationPart, ErrorChunk, FinishChunk, MessageChunk,
     MessageMetadataChunk, StartChunk, TextDeltaChunk, TextEndChunk, TextMessagePart, TextStartChunk, TextState,
     ToolApproval, ToolApprovalRequestChunk, ToolApprovalResponseChunk, ToolCallState, ToolInputAvailableChunk,
-    ToolMessagePart, ToolOutput, ToolOutputAvailableChunk, ToolOutputDeniedChunk, ToolOutputErrorChunk,
+    ToolMessagePart, ToolOutput, ToolOutputAvailableChunk, ToolOutputDeniedChunk, ToolOutputErrorChunk, Wait,
+    WaitChunk,
 };
 
 /// An answer's parts, with the chunks of the UI message stream that each change of them gives. The run
@@ -360,6 +363,16 @@ pub(crate) fn finish(metadata: ConversationMessageMetadata) -> MessageChunk {
     })
 }
 
+// A wait for the provider in whole seconds, rounded up, in the protocol's transient data part.
+pub(crate) fn wait(wait: Duration) -> MessageChunk {
+    MessageChunk::Wait(WaitChunk {
+        data: Wait {
+            seconds: wait.as_secs() + u64::from(wait.subsec_nanos() > 0),
+        },
+        transient: true,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use std::path::PathBuf;
@@ -420,6 +433,9 @@ mod tests {
             metadata: ConversationMessageMetadata,
         },
         StepEnd,
+        Wait {
+            seconds: u64,
+        },
         Error {
             error_text: String,
         },
@@ -497,6 +513,7 @@ mod tests {
                 Event::Denied { tool_call_id } => transcript.deny(&tool_call_id),
                 Event::Status { metadata } => vec![status(metadata)],
                 Event::StepEnd => transcript.step_end(),
+                Event::Wait { seconds } => vec![wait(Duration::from_secs(seconds))],
                 Event::Error { error_text } => vec![error(error_text)],
                 Event::Stop { reason } => {
                     let mut chunks = transcript.close_text();

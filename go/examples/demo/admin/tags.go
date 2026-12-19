@@ -35,9 +35,8 @@ func Tags() *Resource[models.Tag] {
 		}).
 		Form(func(t *models.Tag) *form.Form {
 			return form.New(
-				form.NewTextInput(&t.Name).Label(newsroom.Words.Label("tags.name")).Required().MaxLength(255).Unique(),
+				form.NewTextInput(&t.Name).Required().MaxLength(255).Unique(),
 				form.NewTextInput(&t.Handle).
-					Label(newsroom.Words.Label("tags.handle")).
 					DeriveFrom(&t.Name, schema.DeriveTransformLowercase).
 					Prefix("#").
 					Required().
@@ -48,8 +47,8 @@ func Tags() *Resource[models.Tag] {
 		}).
 		Table(func(t *models.Tag) *table.Table {
 			return table.New(
-				table.NewTextColumn(&t.Name).Label(newsroom.Words.Label("tags.name")).Sortable().Searchable(),
-				table.NewTextColumn(&t.Handle).Label(newsroom.Words.Label("tags.handle")).Prefix("#").Copyable(),
+				table.NewTextColumn(&t.Name).Sortable().Searchable(),
+				table.NewTextColumn(&t.Handle).Prefix("#").Copyable(),
 				table.NewCountTextColumn(&t.Posts).Label(newsroom.Words.Label("tags.posts")).Sortable(),
 			)
 		})

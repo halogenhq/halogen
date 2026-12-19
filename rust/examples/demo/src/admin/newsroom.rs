@@ -260,8 +260,6 @@ pub enum Newsroom {
     Unfeatured,
     #[key("posts.schedule_instead")]
     ScheduleInstead,
-    #[key("posts.publish_on")]
-    PublishOn,
     #[key("posts.publish_on_help")]
     PublishOnHelp,
     #[key("posts.schedule_heading")]
@@ -338,14 +336,6 @@ pub enum Newsroom {
     CommentPost,
     #[key("comments.author")]
     CommentAuthor,
-    #[key("comments.author_name")]
-    CommentAuthorName,
-    #[key("comments.author_email")]
-    CommentAuthorEmail,
-    #[key("comments.body")]
-    CommentBody,
-    #[key("comments.status")]
-    CommentStatusLabel,
     #[key("comments.ip_address")]
     CommentIpAddress,
     #[key("comments.received")]
@@ -376,6 +366,18 @@ pub enum Newsroom {
     OpenMap,
     #[key("places.none")]
     NoLocation,
+    #[key("places.map")]
+    PickerMap,
+    #[key("places.latitude")]
+    PickerLatitude,
+    #[key("places.lat")]
+    PickerLat,
+    #[key("places.longitude")]
+    PickerLongitude,
+    #[key("places.lng")]
+    PickerLng,
+    #[key("places.use_center")]
+    PickerUseCenter,
     #[key("posts.not_ready")]
     NotReady,
     #[key("assistant.review_screen")]
@@ -388,10 +390,6 @@ pub enum Newsroom {
     QuarterBySection,
     #[key("assistant.quarter_latest")]
     QuarterLatest,
-    #[key("posts.title")]
-    PostTitle,
-    #[key("posts.stage")]
-    PostStage,
     #[key("posts.author")]
     PostAuthor,
     #[key("posts.category")]
@@ -402,8 +400,6 @@ pub enum Newsroom {
     PostReviewer,
     #[key("posts.tags")]
     PostTags,
-    #[key("posts.excerpt")]
-    PostExcerpt,
     #[key("posts.excerpt_help")]
     PostExcerptHelp,
     #[key("posts.content")]
@@ -450,20 +446,10 @@ pub enum Newsroom {
     ReadsAtLeast,
     #[key("posts.reads_at_most")]
     ReadsAtMost,
-    #[key("posts.is_published")]
-    PostPublished,
-    #[key("posts.published_at")]
-    PostPublishedAt,
-    #[key("posts.expires_on")]
-    PostExpiresOn,
     #[key("posts.expires_on_help")]
     PostExpiresOnHelp,
-    #[key("posts.visibility")]
-    PostVisibility,
     #[key("posts.comments")]
     PostComments,
-    #[key("posts.is_featured")]
-    PostFeatured,
     #[key("posts.featured_help")]
     PostFeaturedHelp,
     #[key("posts.seo_title")]
@@ -474,6 +460,8 @@ pub enum Newsroom {
     CanonicalUrl,
     #[key("posts.canonical_url_tooltip")]
     CanonicalUrlTooltip,
+    #[key("posts.canonical_url_hint")]
+    CanonicalUrlHint,
     #[key("posts.no_tags")]
     NoTags,
     #[key("posts.no_excerpt")]
@@ -486,8 +474,6 @@ pub enum Newsroom {
     NoCover,
     #[key("posts.seo_title_placeholder")]
     SeoTitlePlaceholder,
-    #[key("posts.slug")]
-    PostSlug,
     #[key("posts.written_here")]
     WrittenHere,
     #[key("posts.fee_description")]
@@ -534,24 +520,16 @@ pub enum Newsroom {
     AddComment,
     #[key("posts.seo_preview")]
     SeoPreview,
-    #[key("posts.seo_description")]
-    SeoDescription,
+    #[key("posts.seo_preview_note")]
+    SeoPreviewNote,
     #[key("tags.model")]
     TagsModel,
     #[key("tags.plural")]
     TagsPlural,
     #[key("tags.navigation")]
     TagsNavigation,
-    #[key("tags.name")]
-    TagName,
-    #[key("tags.handle")]
-    TagHandle,
     #[key("tags.posts")]
     TagPosts,
-    #[key("categories.name")]
-    CategoryName,
-    #[key("categories.slug")]
-    CategorySlug,
     #[key("categories.generate_slug")]
     GenerateSlug,
     #[key("categories.slug_hint")]
@@ -560,8 +538,6 @@ pub enum Newsroom {
     CategoryNameTaken,
     #[key("categories.parent")]
     CategoryParent,
-    #[key("categories.color")]
-    CategoryColor,
     #[key("categories.color_help")]
     CategoryColorHelp,
     #[key("categories.accent")]
@@ -572,22 +548,14 @@ pub enum Newsroom {
     FileName,
     #[key("media.file_name_help")]
     FileNameHelp,
-    #[key("media.size")]
-    FileSize,
     #[key("media.uploaded")]
     FileUploaded,
     #[key("meetups.title")]
     MeetupsTitle,
-    #[key("meetups.kind")]
-    MeetupsKind,
-    #[key("meetups.level")]
-    MeetupsLevel,
     #[key("meetups.starts_at")]
     MeetupsStartsAt,
     #[key("meetups.ends_at")]
     MeetupsEndsAt,
-    #[key("meetups.registration_closes_at")]
-    MeetupsRegistrationClosesAt,
     #[key("meetups.registration_closes_help")]
     MeetupsRegistrationClosesHelp,
     #[key("meetups.recorded")]
@@ -598,42 +566,20 @@ pub enum Newsroom {
     MeetupsStreamUrl,
     #[key("meetups.stream_address")]
     MeetupsStreamAddress,
-    #[key("meetups.stream_key")]
-    MeetupsStreamKey,
-    #[key("meetups.capacity")]
-    MeetupsCapacity,
     #[key("meetups.unlimited")]
     MeetupsUnlimited,
-    #[key("meetups.reserved_seats")]
-    MeetupsReservedSeats,
     #[key("meetups.sponsors_hold_all")]
     MeetupsSponsorsHoldAll,
     #[key("meetups.sponsors_hold_all_description")]
     MeetupsSponsorsHoldAllDescription,
     #[key("meetups.paid")]
     MeetupsPaid,
-    #[key("meetups.price")]
-    MeetupsPrice,
     #[key("meetups.topics")]
     MeetupsTopics,
-    #[key("meetups.keywords")]
-    MeetupsKeywords,
     #[key("meetups.keywords_help")]
     MeetupsKeywordsHelp,
-    #[key("meetups.languages")]
-    MeetupsLanguages,
-    #[key("meetups.audiences")]
-    MeetupsAudiences,
-    #[key("meetups.description")]
-    MeetupsDescription,
-    #[key("meetups.slides")]
-    MeetupsSlides,
     #[key("meetups.slides_help")]
     MeetupsSlidesHelp,
-    #[key("meetups.speakers")]
-    MeetupsSpeakers,
-    #[key("meetups.speaker_name")]
-    MeetupsSpeakerName,
     #[key("meetups.speaker_topic")]
     MeetupsSpeakerTopic,
     #[key("meetups.minutes")]
@@ -642,8 +588,6 @@ pub enum Newsroom {
     MeetupsGithubAccount,
     #[key("meetups.keynote")]
     MeetupsKeynote,
-    #[key("meetups.headshot")]
-    MeetupsHeadshot,
     #[key("meetups.copy_email")]
     MeetupsCopyEmail,
     #[key("meetups.add_speaker")]
@@ -696,28 +640,18 @@ pub enum Newsroom {
     AgendaModel,
     #[key("agenda.plural")]
     AgendaPlural,
-    #[key("agenda.confirmed")]
-    AgendaConfirmed,
     #[key("agenda.confirmed_help")]
     AgendaConfirmedHelp,
     #[key("settings.title")]
     SettingsTitle,
     #[key("settings.publication_description")]
     SettingsPublicationDescription,
-    #[key("settings.site_name")]
-    SettingsSiteName,
-    #[key("settings.tagline")]
-    SettingsTagline,
-    #[key("settings.contact_email")]
-    SettingsContactEmail,
     #[key("settings.contact_email_help")]
     SettingsContactEmailHelp,
     #[key("settings.comments_enabled")]
     SettingsCommentsEnabled,
     #[key("settings.search_engines_description")]
     SettingsSearchEnginesDescription,
-    #[key("settings.structured_data")]
-    SettingsStructuredData,
     #[key("settings.tools")]
     SettingsTools,
     #[key("settings.send_test_email")]
@@ -750,10 +684,258 @@ pub enum Newsroom {
     MeetupsAddSpeakers,
     #[key("meetups.upload_slides")]
     MeetupsUploadSlides,
-    #[key("meetups.hashtags")]
-    MeetupsHashtags,
     #[key("meetups.no_hashtags")]
     MeetupsNoHashtags,
     #[key("meetups.photos")]
     MeetupsPhotos,
+    #[key("venues.address")]
+    VenuesAddress,
+    #[key("venues.street")]
+    VenuesStreet,
+    #[key("venues.postal_code_and_city")]
+    VenuesPostalCodeAndCity,
+    #[key("venues.country")]
+    VenuesCountry,
+    #[key("venues.country_help")]
+    VenuesCountryHelp,
+    #[key("venues.detail")]
+    VenuesDetail,
+    #[key("venues.value")]
+    VenuesValue,
+    #[key("venues.door_code")]
+    VenuesDoorCode,
+    #[key("venues.details_help")]
+    VenuesDetailsHelp,
+    #[key("venues.no_phone")]
+    VenuesNoPhone,
+    #[key("venues.photo")]
+    VenuesPhoto,
+    #[key("venues.no_photos")]
+    VenuesNoPhotos,
+    #[key("venues.meetups_booked")]
+    VenuesMeetupsBooked,
+    #[key("venues.meetups")]
+    VenuesMeetups,
+    #[key("venues.no_meetups")]
+    VenuesNoMeetups,
+    #[key("venues.starts")]
+    VenuesStarts,
+    #[key("venues.ends")]
+    VenuesEnds,
+    #[key("venues.open_end")]
+    VenuesOpenEnd,
+    #[key("venues.entry")]
+    VenuesEntry,
+    #[key("venues.free")]
+    VenuesFree,
+    #[key("venues.meetups_nearby")]
+    VenuesMeetupsNearby,
+    #[key("venues.reserved")]
+    VenuesReserved,
+    #[key("subscribers.language")]
+    SubscribersLanguage,
+    #[key("subscribers.editions")]
+    SubscribersEditions,
+    #[key("subscribers.send_confirmation")]
+    SubscribersSendConfirmation,
+    #[key("subscribers.send_confirmation_help")]
+    SubscribersSendConfirmationHelp,
+    #[key("subscribers.confirmation_sent")]
+    SubscribersConfirmationSent,
+    #[key("subscribers.no_edition")]
+    SubscribersNoEdition,
+    #[key("subscribers.subscribed_from")]
+    SubscribersSubscribedFrom,
+    #[key("subscribers.confirmed")]
+    SubscribersConfirmed,
+    #[key("subscribers.not_yet")]
+    SubscribersNotYet,
+    #[key("subscribers.subscribed")]
+    SubscribersSubscribed,
+    #[key("subscribers.rules")]
+    SubscribersRules,
+    #[key("subscribers.subscription")]
+    SubscribersSubscription,
+    #[key("subscribers.segment")]
+    SubscribersSegment,
+    #[key("subscribers.segment_help")]
+    SubscribersSegmentHelp,
+    #[key("subscribers.mask")]
+    SubscribersMask,
+    #[key("subscribers.mask_help")]
+    SubscribersMaskHelp,
+    #[key("subscribers.send_the_confirmation")]
+    SubscribersSendTheConfirmation,
+    #[key("issues.compose")]
+    IssuesCompose,
+    #[key("issues.compose_help")]
+    IssuesComposeHelp,
+    #[key("issues.editors_note")]
+    IssuesEditorsNote,
+    #[key("issues.sections")]
+    IssuesSections,
+    #[key("issues.sections_help")]
+    IssuesSectionsHelp,
+    #[key("issues.post")]
+    IssuesPost,
+    #[key("issues.post_help")]
+    IssuesPostHelp,
+    #[key("issues.url")]
+    IssuesUrl,
+    #[key("issues.add_section")]
+    IssuesAddSection,
+    #[key("issues.schedule")]
+    IssuesSchedule,
+    #[key("issues.schedule_help")]
+    IssuesScheduleHelp,
+    #[key("issues.hanoi_time")]
+    IssuesHanoiTime,
+    #[key("issues.hanoi_time_help")]
+    IssuesHanoiTimeHelp,
+    #[key("issues.no_preheader")]
+    IssuesNoPreheader,
+    #[key("issues.sends")]
+    IssuesSends,
+    #[key("issues.sent")]
+    IssuesSent,
+    #[key("issues.preheader_untranslated")]
+    IssuesPreheaderUntranslated,
+    #[key("staff.profile")]
+    StaffProfile,
+    #[key("staff.time_zone")]
+    StaffTimeZone,
+    #[key("staff.hanoi")]
+    StaffHanoi,
+    #[key("staff.time_zone_help")]
+    StaffTimeZoneHelp,
+    #[key("staff.email_verified")]
+    StaffEmailVerified,
+    #[key("staff.not_verified")]
+    StaffNotVerified,
+    #[key("staff.security")]
+    StaffSecurity,
+    #[key("staff.password")]
+    StaffPassword,
+    #[key("staff.password_help")]
+    StaffPasswordHelp,
+    #[key("staff.confirm_password")]
+    StaffConfirmPassword,
+    #[key("staff.api_access")]
+    StaffApiAccess,
+    #[key("staff.api_access_help")]
+    StaffApiAccessHelp,
+    #[key("staff.api_token")]
+    StaffApiToken,
+    #[key("staff.api_token_help")]
+    StaffApiTokenHelp,
+    #[key("staff.mfa")]
+    StaffMfa,
+    #[key("staff.mfa_help")]
+    StaffMfaHelp,
+    #[key("staff.second_factor")]
+    StaffSecondFactor,
+    #[key("staff.beats")]
+    StaffBeats,
+    #[key("staff.reviews")]
+    StaffReviews,
+    #[key("staff.awaiting_review")]
+    StaffAwaitingReview,
+    #[key("staff.covering_since")]
+    StaffCoveringSince,
+    #[key("staff.not_recorded")]
+    StaffNotRecorded,
+    #[key("staff.invitation_subject")]
+    InvitationSubject,
+    #[key("staff.invitation_text")]
+    InvitationText,
+    #[key("staff.beats_help")]
+    StaffBeatsHelp,
+    #[key("staff.posts")]
+    StaffPosts,
+    #[key("staff.fees")]
+    StaffFees,
+    #[key("staff.fees_help")]
+    StaffFeesHelp,
+    #[key("staff.average_reading_time")]
+    StaffAverageReadingTime,
+    #[key("staff.reading_time_help")]
+    StaffReadingTimeHelp,
+    #[key("staff.posts_this_quarter")]
+    StaffPostsThisQuarter,
+    #[key("staff.fees_this_quarter")]
+    StaffFeesThisQuarter,
+    #[key("staff.no_posts_this_quarter")]
+    StaffNoPostsThisQuarter,
+    #[key("profile.account")]
+    ProfileAccount,
+    #[key("profile.current_password_hint")]
+    ProfileCurrentPasswordHint,
+    #[key("profile.about_you")]
+    ProfileAboutYou,
+    #[key("profile.portrait")]
+    ProfilePortrait,
+    #[key("profile.bio_help")]
+    ProfileBioHelp,
+    #[key("profile.language")]
+    ProfileLanguage,
+    #[key("profile.saved")]
+    ProfileSaved,
+    #[key("publications.tagline_help")]
+    PublicationsTaglineHelp,
+    #[key("publications.accent")]
+    PublicationsAccent,
+    #[key("publications.accent_help")]
+    PublicationsAccentHelp,
+    #[key("publications.saved")]
+    PublicationsSaved,
+    #[key("publications.register")]
+    PublicationsRegister,
+    #[key("publications.profile")]
+    PublicationsProfile,
+    #[key("publications.slug_reserved")]
+    PublicationsSlugReserved,
+    #[key("meetups.reserved_for_sponsors")]
+    MeetupsReservedForSponsors,
+    #[key("meetups.within_km")]
+    MeetupsWithinKm,
+    #[key("venues.seats")]
+    VenuesSeats,
+    #[key("venues.seats_suffix")]
+    VenuesSeatsSuffix,
+    #[key("venues.locate_on_map")]
+    VenuesLocateOnMap,
+    #[key("venues.address_first")]
+    VenuesAddressFirst,
+    #[key("venues.map_unreachable")]
+    VenuesMapUnreachable,
+    #[key("venues.map_unexpected")]
+    VenuesMapUnexpected,
+    #[key("venues.address_unknown")]
+    VenuesAddressUnknown,
+    #[key("subscribers.email")]
+    SubscribersEmail,
+    #[key("subscribers.first_name")]
+    SubscribersFirstName,
+    #[key("subscribers.name")]
+    SubscribersName,
+    #[key("subscribers.send_the_confirmation_help")]
+    SubscribersSendTheConfirmationHelp,
+    #[key("issues.preheader_help")]
+    IssuesPreheaderHelp,
+    #[key("issues.meetup")]
+    IssuesMeetup,
+    #[key("issues.check_test")]
+    IssuesCheckTest,
+    #[key("issues.check_links")]
+    IssuesCheckLinks,
+    #[key("issues.check_sponsor")]
+    IssuesCheckSponsor,
+    #[key("issues.heading")]
+    IssuesHeading,
+    #[key("issues.story")]
+    IssuesStory,
+    #[key("issues.sponsor")]
+    IssuesSponsor,
+    #[key("issues.locked")]
+    IssuesLocked,
 }

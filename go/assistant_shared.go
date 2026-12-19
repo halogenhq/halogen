@@ -31,7 +31,7 @@ func (x *run) ownTools() []assistant.ToolDefinition {
 	}
 	tools = append(tools, assistant.ToolDefinition{
 		Name: getSharedContext, Parameters: jsontext.Value(`{"type":"object","properties":{},"additionalProperties":false}`),
-		Description: "Reads what the user shared with the message: a record, a list, a selection of records, a form with the values that the user typed, or a screen. Call it when the message speaks of \"this\" page, record or form.",
+		Description: "Reads what the user shared with their message, as they may see it: a record, a list as they filtered it, the records they selected, or the form they are editing with its unsaved values. Call it before you answer about what they shared.",
 	})
 	if x.sharedForm() != nil {
 		tools = append(tools, assistant.ToolDefinition{

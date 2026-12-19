@@ -23,19 +23,12 @@ fn speakers() -> Repeater<AddSpeakersInput, Speaker> {
         .schema(|speaker: Form<Speaker>| {
             speaker.columns(2).components((
                 TextInput::new(Speaker::name)
-                    .label(Newsroom::MeetupsSpeakerName)
                     .required()
                     .max_length(100)
                     .live_on_blur()
                     .after_state_updated(fill_talk),
-                TextInput::new(Speaker::topic)
-                    .label(Newsroom::MeetupsSpeakerTopic)
-                    .required(),
-                TextInput::new(Speaker::minutes)
-                    .label(Newsroom::MeetupsMinutes)
-                    .required()
-                    .min_value(5)
-                    .max_value(120),
+                TextInput::new(Speaker::topic).required(),
+                TextInput::new(Speaker::minutes).required().min_value(5).max_value(120),
             ))
         })
         .item_label(Speaker::name)

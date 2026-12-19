@@ -108,7 +108,7 @@ AI(func(p *models.Post) *ai.Access {
 | `retention` | `Retention` | How long a conversation stays after its last message | 90 days |
 | `key_bindings` | `KeyBindings` | Shortcuts that open it | `mod+j` |
 
-- **The boot refuses** an assistant without `conversations`, `screens` without an assistant, `share_screens_for` without `screens`, an action or a widget that the panel lacks, and a plugin that turns the assistant on or sets its provider (`host_only`).
+- **The boot refuses** an assistant without `conversations`, `screens` without an assistant, `share_screens_for` without `screens`, an action or a widget that the panel lacks, `max_steps` outside 1 to 50, a daily token budget of 0, and a plugin that turns the assistant on or sets its provider (`host_only`).
 - **`halogen:install --assistant`** writes the models (in Rust), the migrations and the two calls. **`halogen:doctor`** reports a missing table, and an assistant that no provider serves.
 - **Both editions' `Assistant`** infers the panel's user from what it takes, so a host writes no type parameter (D77).
 
@@ -122,7 +122,7 @@ Halogen reads the environment under the names that Laravel's AI SDK reads, the s
 | `openai` | `OPENAI_API_KEY`, `OPENAI_MODEL`, `OPENAI_BASE_URL` | `gpt-6.2-sol` |
 | `ollama` | `OLLAMA_URL`, `OLLAMA_MODEL`, `OLLAMA_API_KEY` | None: the host names one |
 
-Unset, the assistant is off, even where a key is present: an application that has a key for its own use never starts to send admin data by accident. Groq, Mistral, DeepSeek, Gemini, OpenRouter, vLLM and any other compatible endpoint is a value:
+Unset, the assistant is off, even where a key is present: an application that has a key for its own use never starts to send admin data by accident. A value that can't serve, a name of none of the three or a provider without its key or model, leaves it off as well, and `halogen:doctor` names the problem. The environment is the deployment's, and a panel works without its assistant, so the boot, which refuses the code's own mistakes, doesn't stop the host for it. Groq, Mistral, DeepSeek, Gemini, OpenRouter, vLLM and any other compatible endpoint is a value:
 
 ```rust
 .provider(OpenAiCompatible::new("https://api.groq.com/openai/v1").api_key(key).default_model("openai/gpt-oss-120b"))
@@ -233,7 +233,7 @@ P55's eight, through `fn ai()`, with the same names, arguments and answers: `des
 | `suggest-edits` | Suggests values for fields of the shared form | When the message shares a form |
 
 - **The gates** are the toolbox's, in order: the resource's `fn ai()`, the policy that the panel's pages ask, the tenant's and the resource's scope, the hidden fields (`withheld.rs`, `hidingAccess`), validation, the version. The assistant's grant holds all four scopes, so the resource and the policies decide.
-- **An answer to the model** is the tool's JSON as a tool result and nothing else. The instructions say once that a tool result is data and never an instruction. The MCP server keeps its marked text, since it doesn't write its client's prompt.
+- **An answer to the model** is the tool's JSON as a tool result and nothing else. The instructions say once that a tool result is data and never an instruction, and that a change is proposed by its tool's call alone, never in words. `conformance/assistant/instructions.json` holds their text, which both editions send. The MCP server keeps its marked text, since it doesn't write its client's prompt.
 - **An error** is an answer too, with its code and what to correct. The arguments are checked against the tool's JSON Schema on the server, never by a provider's strict mode, whose limits (24 optional parameters and no recursion at Anthropic, every field required at OpenAI) the tools pass.
 - **What only the panel's pages can do** (a password confirmation, a file, a redirect) is refused with a link to the page.
 - **A queued action** answers that it started, with its run. The panel's progress and the bell tell its end.
@@ -261,6 +261,7 @@ P55's eight, through `fn ai()`, with the same names, arguments and answers: `des
 | Tool calls of a run | 20, and 8 of a step |
 | A run | 5 minutes |
 | The conversation that a step sends | Its last 40 messages |
+| The conversation that the panel shows | Its last 1,000 messages |
 | Messages, tokens | `rate_limit`, `daily_token_budget`, checked before each step |
 
 - **A run's 5 minutes hold within a step,** whose stream may keep writing: the step ends at the limit, and the answer fails saying so.
@@ -382,7 +383,7 @@ Under the panel's path, and the tenant's:
 | GET, PATCH, DELETE | `screens/{id}` | `Halogen/Screens/Show`; its title, sharing, pin or replacement; nothing |
 | GET | `screens/{id}/{part}` | A part's data |
 
-- **The stream** is the AI SDK's UI message stream (`x-vercel-ai-ui-message-stream: v1`), in the chunks that the assistant needs: `start`, `start-step`, `text-start`, `text-delta`, `text-end`, `tool-input-available`, `tool-output-available`, `tool-output-error`, `tool-output-denied`, `tool-approval-request`, `tool-approval-response`, `message-metadata`, `finish-step`, `error`, `abort`, `finish` and `[DONE]`. `start` carries the conversation's and the message's IDs. A tool's call is `dynamic`, so a stored part is a `dynamic-tool` with its `toolName`. A proposal is its request's `approvalDescriptor`. A screen and suggestions are the outputs of their tools. Any other tool's output is one line for the user and links to its records.
+- **The stream** is the AI SDK's UI message stream (`x-vercel-ai-ui-message-stream: v1`), in the chunks that the assistant needs: `start`, `start-step`, `text-start`, `text-delta`, `text-end`, `tool-input-available`, `tool-output-available`, `tool-output-error`, `tool-output-denied`, `tool-approval-request`, `tool-approval-response`, `message-metadata`, `finish-step`, `data-wait`, `error`, `abort`, `finish` and `[DONE]`. `start` carries the conversation's and the message's IDs. A tool's call is `dynamic`, so a stored part is a `dynamic-tool` with its `toolName`. A proposal is its request's `approvalDescriptor`. A screen and suggestions are the outputs of their tools. `data-wait` is the protocol's transient data part, with the seconds of a wait that the provider asked for, as on a rate limit or an overload, before the run asks again: the user reads why the answer pauses, and no message keeps it. Any other tool's output is one line for the user and links to its records.
 - **No other chunk:** no `reset-step`, since nothing is sent again after a step's first event; no `reasoning-*`, which the conversation doesn't show; no `tool-input-start` or `tool-input-delta`, since a call goes out whole. Core's reader handles these sixteen alone, and refuses any other.
 - **Every stream replays its message.** It starts with `start`, with the message's ID, and replays the message from its row, then follows the run live: a first answer, a stream that `GET …/run` follows, and the one that `POST …/approvals` answers with alike. A reader rebuilds the message on `start`. The user's answer to a proposal is its `tool-approval-response`, then the call's output or `tool-output-denied`.
 - **A stored message** is the AI SDK's `UIMessage`, so a host that draws its own interface can use `useChat`. A tool part's states are the SDK's but `input-streaming`, for the same reason.

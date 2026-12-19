@@ -81,10 +81,10 @@ func Comments() *Resource[models.Comment] {
 				// The magazine has thousands of posts, so a moderator searches
 				// them, or narrows their own table by author, section and date.
 				form.NewSelect(&c.PostID).Relationship(&c.Post, "title").Label(newsroom.Words.Label("comments.post")).Searchable().TableSelect().Required(),
-				form.NewTextInput(&c.AuthorName).Label(newsroom.Words.Label("comments.author_name")).Required().MaxLength(255),
-				form.NewTextInput(&c.AuthorEmail).Label(newsroom.Words.Label("comments.author_email")).Email().Required(),
-				form.NewMarkdownEditor(&c.Body).Label(newsroom.Words.Label("comments.body")).Required().MaxLength(10000).FileAttachmentsDirectory("comments").MaxHeight("32rem"),
-				form.NewSelect(&c.Status).Label(newsroom.Words.Label("comments.status")).EnumOptions(moderation...).Required(),
+				form.NewTextInput(&c.AuthorName).Required().MaxLength(255),
+				form.NewTextInput(&c.AuthorEmail).Email().Required(),
+				form.NewMarkdownEditor(&c.Body).Required().MaxLength(10000).FileAttachmentsDirectory("comments").MaxHeight("32rem"),
+				form.NewSelect(&c.Status).EnumOptions(moderation...).Required(),
 				form.NewTextInput(&c.IPAddress).Label(newsroom.Words.Label("comments.ip_address")).ReadOnly(),
 			)
 		}).
@@ -96,8 +96,8 @@ func Comments() *Resource[models.Comment] {
 		Table(func(c *models.Comment) *table.Table {
 			return table.New(
 				table.NewTextColumn(&c.AuthorName).Label(newsroom.Words.Label("comments.author")).Searchable().Description(&c.AuthorEmail).CardTitle(),
-				table.NewTextColumn(&c.Body).Label(newsroom.Words.Label("comments.body")).Searchable().Markdown().LineClamp(2).Grow().CardDescription(),
-				table.NewSelectColumn(&c.Status).Label(newsroom.Words.Label("comments.status")).EnumOptions(moderation...).DisabledFunc(func(c *models.Comment) bool { return c.DeletedAt != nil }).Width("8rem").CardMeta(),
+				table.NewTextColumn(&c.Body).Searchable().Markdown().LineClamp(2).Grow().CardDescription(),
+				table.NewSelectColumn(&c.Status).EnumOptions(moderation...).DisabledFunc(func(c *models.Comment) bool { return c.DeletedAt != nil }).Width("8rem").CardMeta(),
 				table.NewTextColumn(&c.CreatedAt).Label(newsroom.Words.Label("comments.received")).Since().DateTimeTooltip().Sortable().CardMeta(),
 			).RecordActionsPosition(schema.RecordActionsPositionBeforeColumns).Filters(
 				table.NewRelationshipSelectFilter(&c.Post, "title").Label(newsroom.Words.Label("comments.post")).Searchable(),
@@ -149,7 +149,7 @@ func PostComments() *halogen.RelationManager[models.Post, models.Comment, models
 		Title(newsroom.Words.Label("posts.comments")).
 		Icon(schema.IconMessageSquare).RecordTitleAttribute(func(c *models.Comment) *string { return &c.AuthorName }).
 		Form(func(c *models.Comment) *form.Form {
-			return form.New(form.NewTextInput(&c.AuthorName).Label(newsroom.Words.Label("comments.author")).Required().MaxLength(255), form.NewMarkdownEditor(&c.Body).Label(newsroom.Words.Label("comments.body")).Required())
+			return form.New(form.NewTextInput(&c.AuthorName).Label(newsroom.Words.Label("comments.author")).Required().MaxLength(255), form.NewMarkdownEditor(&c.Body).Required())
 		}).
 		Table(func(c *models.Comment) *table.Table {
 			return table.New(

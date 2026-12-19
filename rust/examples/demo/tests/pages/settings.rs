@@ -433,7 +433,7 @@ async fn an_admin_invites_staff_who_then_set_their_password(app: Application) ->
         queued.has_to("hoa@example.com")
             && queued
                 .text()
-                .is_some_and(|text| text.contains("/admin/forgot-password") && text.contains("as author"))
+                .is_some_and(|text| text.contains("/admin/forgot-password") && text.contains("as Author"))
     });
 
     // The panel's password reset mails the invitee their link.

@@ -74,6 +74,7 @@ export function Assistant({ tools }: { tools: (content: ReactNode) => ReactNode 
                 status={status}
                 reading={reading}
                 error={conversation.error}
+                waiting={conversation.waiting}
                 failure={conversation.failure}
                 onSend={(text, context) => {
                     end.follow();

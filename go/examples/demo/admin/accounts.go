@@ -165,13 +165,21 @@ func invite(ctx context.Context, colleague *models.User) (*models.User, error) {
 		return nil, err
 	}
 
-	return colleague, mail.To(colleague).Queue(ctx, Invitation{colleague.Name, colleague.Role.Label(), urls.To(ctx, "/admin/forgot-password")})
+	// The colleague reads no language yet, so the mail is in the inviter's,
+	// worded here since the queue builds it outside the request.
+	link := urls.To(ctx, "/admin/forgot-password")
+	text := newsroom.Words.MessageWith(ctx, "staff.invitation_text", map[string]string{
+		"name": colleague.Name, "role": colleague.Role.Label().Message(ctx), "link": link,
+	})
+
+	return colleague, mail.To(colleague).Queue(ctx, Invitation{Subject: newsroom.Words.Message(ctx, "staff.invitation_subject"), Text: text, URL: link})
 }
 
-// Invitation directs a colleague to choose a password through the panel's reset page.
-type Invitation struct{ Name, Role, URL string }
+// Invitation directs a colleague to choose a password through the panel's
+// reset page, at URL.
+type Invitation struct{ Subject, Text, URL string }
 
 // Build returns the invitation to the magazine.
 func (m Invitation) Build() mail.Message {
-	return mail.Message{Subject: "You're invited to The Forge's panel", Text: fmt.Sprintf("Hi %s,\n\nYou join The Forge as %s. Set your password at %s with this address, then log in.", m.Name, strings.ToLower(m.Role), m.URL)}
+	return mail.Message{Subject: m.Subject, Text: m.Text}
 }

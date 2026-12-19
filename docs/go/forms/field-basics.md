@@ -74,7 +74,7 @@ The operations are the constants of package `schema`: `schema.OperationCreate`, 
 
 The column's name in sentence case is the default label. A label identifies its control, while helper text and hints describe it to assistive technology too. A placeholder alone can't replace a label.
 
-Every text here takes words or a label of one of your [catalogs](../panels/languages.md#label-your-own-fields-from-a-catalog), which reads in the request's locale. Helper text and hints also take `form.Markdown`, which the server renders and sanitizes.
+Every text here takes words or a label of one of your [catalogs](../panels/languages.md#label-your-own-fields-from-a-catalog), which reads in the request's locale. Helper text and hints also take `form.Markdown`, of words or an `i18n.Label`, which the server renders in the request's locale and sanitizes, a catalog's message as much as your own words.
 
 ### Field label [#label]
 

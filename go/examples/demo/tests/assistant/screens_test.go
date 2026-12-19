@@ -8,13 +8,16 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
+	"go.laravel.com/db"
 	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen/assistant"
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/schema"
 
+	"demo/admin"
 	"demo/models"
 	"demo/tests"
 )
@@ -157,6 +160,44 @@ func TestAScreenThatAsksForWhatTheEditorCantReadIsRefusedWithEachFaultsPath(t *t
 		// fee is kept out of AI: the refusal names it as any unknown column.
 		return halogentest.StepContains(step, "These records have no column `fee` that you may read.")
 	})
+}
+
+// The browser asks for a screen's parts as its output arrives, while the model still writes, from any server: the
+// running answer's row holds the screen's call before the model's next step ends.
+func TestAScreensPartsLoadWhileItsAnswerGoesOn(t *testing.T) {
+	client := tests.New(t)
+	editor := tests.Staff(t, client.Context(), models.RoleEditor)
+	provider := halogentest.FakeAssistant(t, client).Script(
+		halogentest.CallReply("show-screen", map[string]any{"title": "Desk", "parts": []any{
+			map[string]any{"type": "table", "resource": "posts", "columns": []string{"title"}, "per_page": 5},
+		}}),
+		halogentest.TextReply("Here is the desk.").Held(),
+	)
+	t.Cleanup(provider.Release)
+	answered := make(chan *halogentest.AssistantAnswer, 1)
+	go func() {
+		answered <- halogentest.NewAssistant(t, client, forgeAssistant, editor).Send("Show me the desk")
+	}()
+	conversation := runningConversation(t, client, editor)
+	for deadline := time.Now().Add(10 * time.Second); len(provider.Sent()) < 2; time.Sleep(50 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("the model never wrote after the screen")
+		}
+	}
+
+	// A request waits for the run to end, so the row says what another server reads meanwhile.
+	messages, err := admin.Conversations.Messages(db.Concurrent(client.Context()), conversation, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.ContainsFunc(messages, func(message assistant.StoredMessage) bool {
+		return message.Status == "running" && strings.Contains(string(message.Steps), `"call-1-0"`)
+	}) {
+		t.Fatal("the running answer's row holds no screen's call while the model writes")
+	}
+	provider.Release()
+	<-answered
+	tests.AsUser(client, editor).Get("/admin/forge/assistant/conversations/" + conversation + "/calls/call-1-0/screen/0").AssertOK()
 }
 
 func TestAScreensTableComesInAPageSizeThatItsListOffers(t *testing.T) {

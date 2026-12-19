@@ -63,9 +63,8 @@ func Drafts() *Resource[models.Post] {
 				form.NewHidden(&p.UserID).FillOnCreateFunc(func(ctx context.Context) (int64, error) {
 					return auth.User[models.User](ctx).ID, nil
 				}),
-				form.NewTextInput(&p.Title).Label(Words.Label(PortalTitle)).Required().MaxLength(255).Autofocus(),
+				form.NewTextInput(&p.Title).Required().MaxLength(255).Autofocus(),
 				form.NewToggleButtons(&p.Stage).
-					Label(Words.Label(PortalStage)).
 					EnumOptions(starts...).
 					Colors(stageColors()).
 					Icons(stageIcons()).
@@ -76,15 +75,14 @@ func Drafts() *Resource[models.Post] {
 				// The article's images stay on the private disk beside those
 				// that the editors attach in /admin.
 				form.NewRichEditor(&p.Content).
-					Label(Words.Label(PortalContent)).
 					FileAttachmentsDisk("local").
 					FileAttachmentsDirectory("posts"),
 			)
 		}).
 		Table(func(p *models.Post) *table.Table {
 			return table.New(
-				table.NewTextColumn(&p.Title).Label(Words.Label(PortalTitle)).Description(&p.Excerpt).Searchable().Sortable().CardTitle(),
-				table.NewTextColumn(&p.Stage).Label(Words.Label(PortalStage)).Badge().Labels(stageLabels()...).Colors(stageValueColors()...).CardBadge(),
+				table.NewTextColumn(&p.Title).Description(&p.Excerpt).Searchable().Sortable().CardTitle(),
+				table.NewTextColumn(&p.Stage).Badge().Labels(stageLabels()...).Colors(stageValueColors()...).CardBadge(),
 				table.NewTextColumn(&p.UpdatedAt).Label(Words.Label(PortalUpdated)).Since().Sortable().CardMeta(),
 			).DefaultSort(&p.UpdatedAt, table.SortDirectionDesc)
 		}).

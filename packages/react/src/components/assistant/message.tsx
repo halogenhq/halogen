@@ -48,6 +48,13 @@ export function Message({ message, reading = false, conversation, conversationsU
     const waiting = message.parts.filter(
         (part): part is ToolMessagePart => part.type === 'dynamic-tool' && part.state === 'approval-requested',
     );
+    // A provider may end a step with no text and no call, as on a refusal that it drops, which would otherwise show nothing.
+    const isEmpty =
+        !mine &&
+        message.metadata.status === 'completed' &&
+        !message.parts.some(
+            (part) => part.type === 'dynamic-tool' || (part.type === 'text' && part.text.trim() !== ''),
+        );
     return (
         <article className="flex flex-col gap-2">
             <h3 className="sr-only">{t(mine ? 'assistant.you' : 'assistant.title')}</h3>
@@ -68,6 +75,7 @@ export function Message({ message, reading = false, conversation, conversationsU
                 />
             ))}
             {waiting.length > 0 && <ProposalCard calls={waiting} onAnswer={onAnswer} />}
+            {isEmpty && <p className="text-muted-foreground">{t('assistant.no_answer')}</p>}
         </article>
     );
 }

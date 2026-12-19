@@ -26,22 +26,22 @@ func TestAMessageShowsItsBodyToWhoeverMayEditItAlone(t *testing.T) {
 	stored := storedMessage{id: "01J", author: &discussant{id: "1"}, body: "**Cut** it?"}
 	moderated := &discussionContext{canModerate: true}
 
-	own, err := p.engine.message("1", &discussionContext{}, stored)
+	own, err := p.engine.message(t.Context(), "1", &discussionContext{}, stored)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if own.Body == nil || own.IsOwn == nil || own.CanEdit == nil || own.CanDelete == nil || !strings.Contains(own.BodyHTML, "<strong>Cut</strong>") {
 		t.Errorf("the author reads %+v", own)
 	}
-	other, _ := p.engine.message("2", &discussionContext{}, stored)
+	other, _ := p.engine.message(t.Context(), "2", &discussionContext{}, stored)
 	if other.Body != nil || other.IsOwn != nil || other.CanEdit != nil {
 		t.Errorf("another reader reads %+v", other)
 	}
-	if byModerator, _ := p.engine.message("2", moderated, stored); byModerator.CanDelete == nil || byModerator.Body == nil {
+	if byModerator, _ := p.engine.message(t.Context(), "2", moderated, stored); byModerator.CanDelete == nil || byModerator.Body == nil {
 		t.Errorf("a moderator reads %+v", byModerator)
 	}
 	stored.deletedAt = new(stored.createdAt)
-	deleted, _ := p.engine.message("1", moderated, stored)
+	deleted, _ := p.engine.message(t.Context(), "1", moderated, stored)
 	if deleted.BodyHTML != "" || deleted.Body != nil || deleted.CanEdit != nil || deleted.Deleted == nil {
 		t.Errorf("a deleted message reads %+v", deleted)
 	}
@@ -49,7 +49,7 @@ func TestAMessageShowsItsBodyToWhoeverMayEditItAlone(t *testing.T) {
 
 func TestADiscussionShowsAUserByTheirKeyNameAndAvatarAlone(t *testing.T) {
 	p := NewPanel[discussant, func() auth.Ability[discussant]]("admin", nil)
-	shown, err := p.engine.discussionUser(&discussant{id: "7", Name: "An Pham", Email: "an@example.com"})
+	shown, err := p.engine.discussionUser(t.Context(), &discussant{id: "7", Name: "An Pham", Email: "an@example.com"})
 	if err != nil {
 		t.Fatal(err)
 	}

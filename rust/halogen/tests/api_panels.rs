@@ -371,6 +371,25 @@ fn the_assistant_opens_a_panel_s_action_and_proposes_none_that_nothing_runs() {
 }
 
 #[test]
+fn an_assistant_refuses_limits_that_no_run_fits_and_a_share_of_screens_that_the_panel_keeps_none_of() {
+    let report = boot_report(
+        &api_only().assistant(
+            Assistant::new()
+                .max_steps(51)
+                .daily_token_budget(0)
+                .share_screens_for(BookPolicy::create),
+        ),
+    );
+    for problem in [
+        "its assistant takes 51 steps at most, and a run takes from 1 to 50",
+        "its assistant's daily token budget is 0, which no message fits: raise it",
+        "its assistant's `share_screens_for` shares the saved screens, and the panel keeps none",
+    ] {
+        assert!(report.contains(problem), "{report}");
+    }
+}
+
+#[test]
 fn an_assistant_offers_four_questions_at_most() {
     let report = boot_report(&api_only().assistant(Assistant::new().suggestions(["1?", "2?", "3?", "4?", "5?"])));
     assert!(

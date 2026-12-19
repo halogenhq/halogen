@@ -315,6 +315,24 @@ describe('a message', () => {
         expect(screen.getByText('Two').tagName).toBe('STRONG');
     });
 
+    it('says that the model returned no answer, where a completed answer holds no text and no call', () => {
+        const message: ConversationMessage = {
+            id: 'm1',
+            role: 'assistant',
+            metadata: { conversationId: 'c1', createdAt: '2026-12-17T08:00:00Z', status: 'completed' },
+            parts: [{ type: 'text', text: ' ', state: 'done' }],
+        };
+        render(
+            <Message
+                message={message}
+                conversation="c1"
+                conversationsUrl="/admin/assistant/conversations"
+                onAnswer={() => {}}
+            />,
+        );
+        expect(screen.getByText('The model returned no answer.')).toBeTruthy();
+    });
+
     it('sets the text after the steps apart from their lines, though it opens with a heading', () => {
         const step = answer('completed').parts[0];
         const text = { type: 'text' as const, text: '## What waits\n\nTwo posts.', state: 'done' as const };

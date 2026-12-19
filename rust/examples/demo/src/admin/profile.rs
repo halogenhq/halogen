@@ -1,4 +1,5 @@
 use halogen::form::{AiAccess, FileUpload, FileVisibility, Form, Radio, Section, TextInput, Textarea};
+use halogen::i18n::Catalog;
 use halogen::json::{Map, Value};
 use halogen::{ActionResult, Input};
 use laravel::validation::{DatabaseRules, Rule, Rules};
@@ -37,19 +38,18 @@ impl halogen::Page for ProfilePage {
     fn components(form: Form<Profile>) -> Form<Profile> {
         form.components((
             // Each section beside its heading, as the panel's own on this page.
-            Section::new("Account").aside().schema((
+            Section::new(Newsroom::ProfileAccount).aside().schema((
                 TextInput::new(Profile::name).required().max_length(255),
                 TextInput::new(Profile::email).email().required().max_length(255),
                 TextInput::new(Profile::current_password)
-                    .label("Current password")
                     .password()
                     .current_password()
-                    .hint("Needed to change your email address."),
+                    .hint(Newsroom::ProfileCurrentPasswordHint),
             )),
-            Section::new("About you").aside().schema((
+            Section::new(Newsroom::ProfileAboutYou).aside().schema((
                 // The staff form's portrait: a square that the editor crops round.
                 FileUpload::new(Profile::avatar)
-                    .label("Portrait")
+                    .label(Newsroom::ProfilePortrait)
                     .avatar()
                     .circle_cropper()
                     .disk("public")
@@ -59,9 +59,9 @@ impl halogen::Page for ProfilePage {
                 Textarea::new(Profile::bio)
                     .rows(3)
                     .max_length(500)
-                    .helper_text("Printed under your articles."),
+                    .helper_text(Newsroom::ProfileBioHelp),
                 Radio::new(Profile::locale)
-                    .label("Language")
+                    .label(Newsroom::ProfileLanguage)
                     .options([("en", "English"), ("vi", "Tiếng Việt")])
                     .required()
                     .inline(),
@@ -108,6 +108,6 @@ impl halogen::Page for ProfilePage {
             .bio(profile.bio)
             .locale(profile.locale)
             .await?;
-        Ok(ActionResult::success("Profile saved."))
+        Ok(ActionResult::success(Newsroom::ProfileSaved.message()))
     }
 }

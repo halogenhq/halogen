@@ -1,7 +1,7 @@
-/// The words of the magazine's records that the staff read in their language: the kinds, levels and languages of
-/// meetups, the headings that group the levels, where readers subscribed, the line above the current publication, the
-/// comments' statuses, the posts' stages and visibilities and the policies' refusals. Its English messages are the
-/// catalog's fallback.
+/// The words of the magazine's records that the staff read in their language: the kinds, levels, languages and
+/// audiences of meetups, the headings that group the levels, the amenities of venues, where readers subscribed, the
+/// line above the current publication, the staff's roles, the comments' statuses, the posts' stages and visibilities
+/// and the policies' refusals. Its English messages are the catalog's fallback.
 #[derive(Clone, Copy, halogen::i18n::Catalog)]
 #[catalog(
     en = include_str!("../../resources/lang/records/en.json"),
@@ -40,6 +40,30 @@ pub enum Records {
     Korean,
     #[key("meetups.languages.fr")]
     French,
+    #[key("meetups.audiences.beginners")]
+    AudienceBeginners,
+    #[key("meetups.audiences.experts")]
+    AudienceExperts,
+    #[key("meetups.audiences.students")]
+    AudienceStudents,
+    #[key("meetups.audiences.teams")]
+    AudienceTeams,
+    #[key("meetups.audience_descriptions.beginners")]
+    AudienceBeginnersDescription,
+    #[key("meetups.audience_descriptions.experts")]
+    AudienceExpertsDescription,
+    #[key("meetups.audience_descriptions.students")]
+    AudienceStudentsDescription,
+    #[key("meetups.audience_descriptions.teams")]
+    AudienceTeamsDescription,
+    #[key("venues.amenities.wifi")]
+    AmenityWifi,
+    #[key("venues.amenities.step_free_access")]
+    AmenityStepFreeAccess,
+    #[key("venues.amenities.projector")]
+    AmenityProjector,
+    #[key("venues.amenities.parking")]
+    AmenityParking,
     #[key("subscribers.sources.website")]
     Website,
     #[key("subscribers.sources.panel")]
@@ -48,6 +72,18 @@ pub enum Records {
     Import,
     #[key("publications.current")]
     CurrentPublication,
+    #[key("staff.roles.admin")]
+    RoleAdmin,
+    #[key("staff.roles.editor")]
+    RoleEditor,
+    #[key("staff.roles.author")]
+    RoleAuthor,
+    #[key("staff.roles.contributor")]
+    RoleContributor,
+    #[key("staff.roles.moderator")]
+    RoleModerator,
+    #[key("staff.roles.viewer")]
+    RoleViewer,
     #[key("comments.statuses.pending")]
     CommentPending,
     #[key("comments.statuses.approved")]

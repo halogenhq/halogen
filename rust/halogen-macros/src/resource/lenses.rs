@@ -24,12 +24,14 @@ impl<'a> Lenses<'a> {
         }
     }
 
-    /// `table`, the resource's own, followed by the lenses', for what reads every column that a list shows.
-    pub(super) fn with_table(&self, table: &ImplItemFn) -> ImplItemFn {
+    /// `table`, the resource's own, followed by `configured_table`, a registration's, and the lenses',
+    /// for what reads every column that a list shows.
+    pub(super) fn with_table(&self, table: &ImplItemFn, configured: Option<&ImplItemFn>) -> ImplItemFn {
         let mut tables = table.clone();
-        if let Some(lenses) = self.function {
-            let (own, lenses) = (&table.block, &lenses.block);
-            tables.block = parse_quote!({ #own #lenses });
+        let others: Vec<&ImplItemFn> = [configured, self.function].into_iter().flatten().collect();
+        if !others.is_empty() {
+            let blocks = std::iter::once(table).chain(others).map(|function| &function.block);
+            tables.block = parse_quote!({ #(#blocks)* });
         }
         Vecs.visit_block_mut(&mut tables.block);
         tables
@@ -105,7 +107,7 @@ mod tests {
         let tables = Lenses {
             function: Some(&lenses),
         }
-        .with_table(&table);
+        .with_table(&table, None);
         let expected: ImplItemFn = parse_quote! {
             fn table(table: Table<Post>) -> Table<Post> {
                 { table.columns((TextColumn::new(Post::title),)).default_group(std::vec![0; 2]) }

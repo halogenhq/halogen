@@ -51,19 +51,19 @@ func AgendaItems(meetups *Resource[models.Meetup]) *Resource[models.AgendaItem] 
 		}).
 		Form(func(a *models.AgendaItem) *form.Form {
 			return form.New(
-				form.NewTextInput(&a.Title).Label(newsroom.Words.Label("meetups.title")).Required().MaxLength(255),
-				form.NewTimePicker(&a.StartsAt).Label(newsroom.Words.Label("meetups.starts_at")).Required().MinutesStep(5),
-				form.NewTextInput(&a.Minutes).Label(newsroom.Words.Label("meetups.minutes")).MinValue(5).MaxValue(240),
-				form.NewToggle(&a.Confirmed).Label(newsroom.Words.Label("agenda.confirmed")).HelperText(newsroom.Words.Label("agenda.confirmed_help")),
+				form.NewTextInput(&a.Title).Required().MaxLength(255),
+				form.NewTimePicker(&a.StartsAt).Required().MinutesStep(5),
+				form.NewTextInput(&a.Minutes).MinValue(5).MaxValue(240),
+				form.NewToggle(&a.Confirmed).HelperText(newsroom.Words.Label("agenda.confirmed_help")),
 			)
 		}).
 		Table(func(a *models.AgendaItem) *table.Table {
 			return table.New(
 				table.NewTextColumn(&a.Position).Label("#"),
-				table.NewTextColumn(&a.Title).Label(newsroom.Words.Label("meetups.title")).Searchable(),
-				table.NewTextColumn(&a.StartsAt).Label(newsroom.Words.Label("meetups.starts_at")).Time(),
-				table.NewTextColumn(&a.Minutes).Label(newsroom.Words.Label("meetups.minutes")).Numeric(0),
-				table.NewToggleColumn(&a.Confirmed).Label(newsroom.Words.Label("agenda.confirmed")),
+				table.NewTextColumn(&a.Title).Searchable(),
+				table.NewTextColumn(&a.StartsAt).Time(),
+				table.NewTextColumn(&a.Minutes).Numeric(0),
+				table.NewToggleColumn(&a.Confirmed),
 			).DefaultSort(&a.Position, table.SortDirectionAsc)
 		}).
 		// The programme as the venue prints it for the evening, in the

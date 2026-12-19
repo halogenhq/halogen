@@ -15,6 +15,7 @@ import (
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/tenancy"
 
+	"demo/admin/newsroom"
 	"demo/models"
 	"demo/policies"
 )
@@ -33,16 +34,16 @@ type NewPublication struct {
 // first member, and takes them there. A slug that another title has, or
 // that one of the panel's own paths takes, is refused.
 func RegisterPublication() *halogen.Page[NewPublication, models.User] {
-	return halogen.NewPage[NewPublication]("Register publication", policies.CreatePublication).
+	return halogen.NewPage[NewPublication](newsroom.Words.Label("publications.register"), policies.CreatePublication).
 		Slug("new").
-		SubmitLabel("Register publication").
+		SubmitLabel(newsroom.Words.Label("publications.register")).
 		Form(func(p *NewPublication) *form.Form {
 			return form.New(
 				form.NewTextInput(&p.Name).Required().MaxLength(255),
 				form.NewTextInput(&p.Slug).Required().Rules(rule.AlphaDash).MaxLength(255).
 					UniqueIn(func(t *models.Publication) *string { return &t.Slug }),
 				form.NewTextInput(&p.Tagline).MaxLength(255).
-					HelperText("The line under the title on the website's masthead."),
+					HelperText(newsroom.Words.Label("publications.tagline_help")),
 			)
 		}).
 		SubmitFunc(func(ctx context.Context, user *models.User, data NewPublication) (*halogen.Notification, error) {
@@ -50,7 +51,7 @@ func RegisterPublication() *halogen.Page[NewPublication, models.User] {
 			// logout, would be shadowed by its route.
 			if tenancy.IsReservedSlug(data.Slug) {
 				var invalid validation.Errors
-				invalid.Add("slug", "The panel uses this address for a page of its own.")
+				invalid.Add("slug", newsroom.Words.Message(ctx, "publications.slug_reserved"))
 				return nil, &web.InputError{Fields: invalid}
 			}
 			publication := models.Publication{Name: data.Name, Slug: data.Slug, Tagline: data.Tagline}
@@ -79,17 +80,17 @@ type PublicationProfile struct {
 // publication menu links to for the admins, whom the ability lets edit it:
 // its name, its tagline, its logo and its accent.
 func EditPublicationProfile() *halogen.Page[PublicationProfile, models.User] {
-	return halogen.NewPage[PublicationProfile]("Publication profile", policies.UpdatePublication).
+	return halogen.NewPage[PublicationProfile](newsroom.Words.Label("publications.profile"), policies.UpdatePublication).
 		Slug("publication").
 		Form(func(p *PublicationProfile) *form.Form {
 			return form.New(
 				form.NewTextInput(&p.Name).Required().MaxLength(255),
 				form.NewTextInput(&p.Tagline).MaxLength(255).
-					HelperText("The line under the title on the website's masthead."),
+					HelperText(newsroom.Words.Label("publications.tagline_help")),
 				form.NewFileUpload(&p.Logo).Image().Disk("public").Directory("publications").
 					Visibility(schema.FileVisibilityPublic).MaxSize(512),
-				form.NewColorPicker(&p.Color).Label("Accent").
-					HelperText("The title's accent on the website."),
+				form.NewColorPicker(&p.Color).Label(newsroom.Words.Label("publications.accent")).
+					HelperText(newsroom.Words.Label("publications.accent_help")),
 			)
 		}).
 		MountFunc(func(ctx context.Context, _ *models.User) (*PublicationProfile, error) {
@@ -108,7 +109,7 @@ func EditPublicationProfile() *halogen.Page[PublicationProfile, models.User] {
 			if err := model.Update(ctx, &publication, values); err != nil {
 				return nil, err
 			}
-			return halogen.NewNotification("Publication saved.").Status(schema.StatusSuccess), nil
+			return halogen.NewNotification(newsroom.Words.Label("publications.saved")).Status(schema.StatusSuccess), nil
 		})
 }
 

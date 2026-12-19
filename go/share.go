@@ -54,7 +54,7 @@ func (p *panel) share(r *web.Request) (inertia.Props, error) {
 		}
 	}
 	if member {
-		panelUser, err := p.panelUser(logged)
+		panelUser, err := p.panelUser(r, logged)
 		if err != nil {
 			return nil, err
 		}
@@ -548,7 +548,7 @@ func propsOf(panel schema.Panel) (inertia.Props, error) {
 }
 
 // No more of the user goes here, since page props live on in the browser's history.
-func (p *panel) panelUser(user auth.Authenticatable) (schema.PanelUser, error) {
+func (p *panel) panelUser(ctx context.Context, user auth.Authenticatable) (schema.PanelUser, error) {
 	encoded, err := json.Marshal(user)
 	if err != nil {
 		return schema.PanelUser{}, err
@@ -571,7 +571,7 @@ func (p *panel) panelUser(user auth.Authenticatable) (schema.PanelUser, error) {
 	}
 	name := identifier
 	if p.userName != nil {
-		name = p.userName(user)
+		name = p.userName(ctx, user)
 	} else if named := text("name"); named != nil {
 		name = *named
 	} else if login := text(p.loginField); login != nil {

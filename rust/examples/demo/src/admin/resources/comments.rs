@@ -78,16 +78,9 @@ impl halogen::ResourceHooks for CommentResource {
                 .searchable()
                 .table_select::<PostResource>()
                 .required(),
-            TextInput::new(Comment::author_name)
-                .label(Newsroom::CommentAuthorName)
-                .required()
-                .max_length(255),
-            TextInput::new(Comment::author_email)
-                .label(Newsroom::CommentAuthorEmail)
-                .email()
-                .required(),
+            TextInput::new(Comment::author_name).required().max_length(255),
+            TextInput::new(Comment::author_email).email().required(),
             MarkdownEditor::new(Comment::body)
-                .label(Newsroom::CommentBody)
                 .required()
                 .max_length(10_000)
                 .toolbar_buttons(&[
@@ -98,10 +91,7 @@ impl halogen::ResourceHooks for CommentResource {
                 ])
                 .file_attachments_directory("comments")
                 .max_height("32rem"),
-            Select::new(Comment::status)
-                .label(Newsroom::CommentStatusLabel)
-                .enum_options()
-                .required(),
+            Select::new(Comment::status).enum_options().required(),
             TextInput::new(Comment::ip_address)
                 .label(Newsroom::CommentIpAddress)
                 .ip()
@@ -130,7 +120,6 @@ impl halogen::ResourceHooks for CommentResource {
                     .description_with(|comment: &Comment| comment.author_email.clone())
                     .card_title(),
                 TextColumn::new(Comment::body)
-                    .label(Newsroom::CommentBody)
                     .searchable()
                     .markdown()
                     .line_clamp(2)
@@ -138,7 +127,6 @@ impl halogen::ResourceHooks for CommentResource {
                     .card_description(),
                 // A deleted comment waits in the trash, where moderating it means nothing.
                 SelectColumn::new(Comment::status)
-                    .label(Newsroom::CommentStatusLabel)
                     .enum_options()
                     .disabled_with(|comment: &Comment| comment.deleted_at.is_some())
                     .width("8rem")
@@ -206,7 +194,7 @@ impl halogen::ResourceHooks for CommentResource {
 
     /// A moderator who opened the list on another tab, or searched it, gets back to the queue with its
     /// count from the header.
-    fn index_header_actions(actions: Actions<Self>) -> Actions<Self> {
+    fn index_header_actions(actions: Actions<Self>, _: &()) -> Actions<Self> {
         actions.add_resource_url(
             ResourceUrlAction::new("Pending")
                 .label(Newsroom::PendingQueue)
