@@ -1,10 +1,11 @@
 use halogen::i18n::Catalog;
 use spatie_health::{CheckResult, Status};
 
-/// What the plugin says, from `lang/en.json`, which the Go module's catalog matches key for key.
+/// What the plugin says, from `lang/en.json`, which the Go module's catalog matches key for key. An application
+/// rewords it, or gives it another locale, with the panel's `catalog_translations::<HealthText>(locale, json)`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, halogen::i18n::Catalog)]
 #[catalog(en = include_str!("../lang/en.json"), vi = include_str!("../lang/vi.json"))]
-pub(crate) enum HealthText {
+pub enum HealthText {
     Health,
     #[key("run_checks.label")]
     RunChecks,

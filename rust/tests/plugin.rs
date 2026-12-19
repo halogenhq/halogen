@@ -7,6 +7,7 @@
 
 use std::sync::Arc;
 
+use halogen::i18n::Catalog;
 use halogen::testing::prelude::*;
 use halogen::testing::{assert_plugin_conforms, plugin_app};
 use halogen::widgets::Widgets;
@@ -21,7 +22,9 @@ use halogen_health::spatie_health::stores::ResultStore;
 use halogen_health::spatie_health::{
     Check, CheckResult, Context, Error, RegisteredCheck, Result, RunOptions, Snapshot,
 };
-use halogen_health::{CheckUser, Health, HealthChecks, HealthPage, HealthSummary, HealthUser, RunHealthChecks};
+use halogen_health::{
+    CheckUser, Health, HealthChecks, HealthPage, HealthSummary, HealthText, HealthUser, RunHealthChecks,
+};
 use halogen_react::React;
 use laravel::Application;
 use laravel::auth::Authenticatable;
@@ -247,6 +250,11 @@ fn with_findings_in_vietnamese() -> Application {
     )
 }
 
+/// The application calls the plugin's page "Server health", as it keeps the words in `lang/vendor/health/en.json`.
+fn reworded() -> Application {
+    application(panel(Health::new(checks)).catalog_translations::<HealthText>("en", r#"{ "health": "Server health" }"#))
+}
+
 fn application(panel: Panel<Member>) -> Application {
     let app = plugin_app(env!("CARGO_MANIFEST_DIR"), panel).with_env("HEALTH_NOTIFICATIONS_ENABLED", "false");
     match std::env::var("DATABASE_URL") {
@@ -299,6 +307,21 @@ async fn the_panel_lists_the_plugins_checks_by_name(_app: Application) -> larave
             (health(), "HealthPolicy::view".to_owned(), Some(true)),
             (health(), "RunHealthChecks::authorize".to_owned(), Some(false)),
         ]
+    );
+    Ok(())
+}
+
+#[laravel::test(app = reworded)]
+async fn the_application_rewords_the_plugins_catalog(app: Application) -> laravel::Result<()> {
+    let reworded = app
+        .halogen::<Member>()
+        .scope(async || Ok(HealthText::Health.message()))
+        .await?;
+    assert_eq!(reworded, "Server health");
+    assert_eq!(
+        HealthText::Health.message(),
+        "Health",
+        "outside the panel's work, the plugin's own words"
     );
     Ok(())
 }

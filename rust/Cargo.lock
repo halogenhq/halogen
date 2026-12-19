@@ -1689,7 +1689,7 @@ dependencies = [
 [[package]]
 name = "halogen"
 version = "0.5.0-dev.0"
-source = "git+https://github.com/halogenhq/halogen?rev=b46086622474df03bcb1eed235102d469aed4a08#b46086622474df03bcb1eed235102d469aed4a08"
+source = "git+https://github.com/halogenhq/halogen?rev=93639c4284cdce03d5430ff60b9c2781a2c19232#93639c4284cdce03d5430ff60b9c2781a2c19232"
 dependencies = [
  "aide",
  "ammonia",
@@ -1749,7 +1749,7 @@ dependencies = [
 [[package]]
 name = "halogen-macros"
 version = "0.5.0-dev.0"
-source = "git+https://github.com/halogenhq/halogen?rev=b46086622474df03bcb1eed235102d469aed4a08#b46086622474df03bcb1eed235102d469aed4a08"
+source = "git+https://github.com/halogenhq/halogen?rev=93639c4284cdce03d5430ff60b9c2781a2c19232#93639c4284cdce03d5430ff60b9c2781a2c19232"
 dependencies = [
  "darling",
  "halogen-schema",
@@ -1762,7 +1762,7 @@ dependencies = [
 [[package]]
 name = "halogen-react"
 version = "0.5.0-dev.0"
-source = "git+https://github.com/halogenhq/halogen?rev=b46086622474df03bcb1eed235102d469aed4a08#b46086622474df03bcb1eed235102d469aed4a08"
+source = "git+https://github.com/halogenhq/halogen?rev=93639c4284cdce03d5430ff60b9c2781a2c19232#93639c4284cdce03d5430ff60b9c2781a2c19232"
 dependencies = [
  "halogen",
  "laravel-rust",
@@ -1771,7 +1771,7 @@ dependencies = [
 [[package]]
 name = "halogen-schema"
 version = "0.5.0-dev.0"
-source = "git+https://github.com/halogenhq/halogen?rev=b46086622474df03bcb1eed235102d469aed4a08#b46086622474df03bcb1eed235102d469aed4a08"
+source = "git+https://github.com/halogenhq/halogen?rev=93639c4284cdce03d5430ff60b9c2781a2c19232#93639c4284cdce03d5430ff60b9c2781a2c19232"
 dependencies = [
  "pluralizer",
  "serde",
@@ -2486,7 +2486,7 @@ dependencies = [
 [[package]]
 name = "laravel-rust"
 version = "0.4.0"
-source = "git+https://github.com/laravel/rust-framework?rev=7b2ec14476ff30b9916f16fa9258e626b9c08a3c#7b2ec14476ff30b9916f16fa9258e626b9c08a3c"
+source = "git+https://github.com/laravel/rust-framework?rev=93222d0fd750dd8ee8f70b216fc0e07d583c8ac7#93222d0fd750dd8ee8f70b216fc0e07d583c8ac7"
 dependencies = [
  "anyhow",
  "axum",
@@ -2560,7 +2560,7 @@ dependencies = [
 [[package]]
 name = "laravel-rust-ai"
 version = "0.4.0"
-source = "git+https://github.com/laravel/rust-framework?rev=7b2ec14476ff30b9916f16fa9258e626b9c08a3c#7b2ec14476ff30b9916f16fa9258e626b9c08a3c"
+source = "git+https://github.com/laravel/rust-framework?rev=93222d0fd750dd8ee8f70b216fc0e07d583c8ac7#93222d0fd750dd8ee8f70b216fc0e07d583c8ac7"
 dependencies = [
  "base64 0.23.1",
  "futures-util",
@@ -2590,7 +2590,7 @@ dependencies = [
 [[package]]
 name = "laravel-rust-ai-macros"
 version = "0.4.0"
-source = "git+https://github.com/laravel/rust-framework?rev=7b2ec14476ff30b9916f16fa9258e626b9c08a3c#7b2ec14476ff30b9916f16fa9258e626b9c08a3c"
+source = "git+https://github.com/laravel/rust-framework?rev=93222d0fd750dd8ee8f70b216fc0e07d583c8ac7#93222d0fd750dd8ee8f70b216fc0e07d583c8ac7"
 dependencies = [
  "laravel-rust-macro-support",
  "proc-macro2",
@@ -2601,7 +2601,7 @@ dependencies = [
 [[package]]
 name = "laravel-rust-cache"
 version = "0.4.0"
-source = "git+https://github.com/laravel/rust-framework?rev=7b2ec14476ff30b9916f16fa9258e626b9c08a3c#7b2ec14476ff30b9916f16fa9258e626b9c08a3c"
+source = "git+https://github.com/laravel/rust-framework?rev=93222d0fd750dd8ee8f70b216fc0e07d583c8ac7#93222d0fd750dd8ee8f70b216fc0e07d583c8ac7"
 dependencies = [
  "futures-util",
  "getrandom 0.4.4",
@@ -2621,7 +2621,7 @@ dependencies = [
 [[package]]
 name = "laravel-rust-client"
 version = "0.4.0"
-source = "git+https://github.com/laravel/rust-framework?rev=7b2ec14476ff30b9916f16fa9258e626b9c08a3c#7b2ec14476ff30b9916f16fa9258e626b9c08a3c"
+source = "git+https://github.com/laravel/rust-framework?rev=93222d0fd750dd8ee8f70b216fc0e07d583c8ac7#93222d0fd750dd8ee8f70b216fc0e07d583c8ac7"
 dependencies = [
  "base64 0.23.1",
  "bytes",
@@ -2646,7 +2646,7 @@ dependencies = [
 [[package]]
 name = "laravel-rust-console"
 version = "0.4.0"
-source = "git+https://github.com/laravel/rust-framework?rev=7b2ec14476ff30b9916f16fa9258e626b9c08a3c#7b2ec14476ff30b9916f16fa9258e626b9c08a3c"
+source = "git+https://github.com/laravel/rust-framework?rev=93222d0fd750dd8ee8f70b216fc0e07d583c8ac7#93222d0fd750dd8ee8f70b216fc0e07d583c8ac7"
 dependencies = [
  "clap",
  "cliclack",
@@ -2670,7 +2670,7 @@ dependencies = [
 [[package]]
 name = "laravel-rust-core"
 version = "0.4.0"
-source = "git+https://github.com/laravel/rust-framework?rev=7b2ec14476ff30b9916f16fa9258e626b9c08a3c#7b2ec14476ff30b9916f16fa9258e626b9c08a3c"
+source = "git+https://github.com/laravel/rust-framework?rev=93222d0fd750dd8ee8f70b216fc0e07d583c8ac7#93222d0fd750dd8ee8f70b216fc0e07d583c8ac7"
 dependencies = [
  "aes",
  "aes-gcm",
@@ -2717,7 +2717,7 @@ dependencies = [
 [[package]]
 name = "laravel-rust-database"
 version = "0.4.0"
-source = "git+https://github.com/laravel/rust-framework?rev=7b2ec14476ff30b9916f16fa9258e626b9c08a3c#7b2ec14476ff30b9916f16fa9258e626b9c08a3c"
+source = "git+https://github.com/laravel/rust-framework?rev=93222d0fd750dd8ee8f70b216fc0e07d583c8ac7#93222d0fd750dd8ee8f70b216fc0e07d583c8ac7"
 dependencies = [
  "anyhow",
  "async-stream",
@@ -2759,7 +2759,7 @@ dependencies = [
 [[package]]
 name = "laravel-rust-database-macros"
 version = "0.4.0"
-source = "git+https://github.com/laravel/rust-framework?rev=7b2ec14476ff30b9916f16fa9258e626b9c08a3c#7b2ec14476ff30b9916f16fa9258e626b9c08a3c"
+source = "git+https://github.com/laravel/rust-framework?rev=93222d0fd750dd8ee8f70b216fc0e07d583c8ac7#93222d0fd750dd8ee8f70b216fc0e07d583c8ac7"
 dependencies = [
  "laravel-rust-macro-support",
  "proc-macro2",
@@ -2770,7 +2770,7 @@ dependencies = [
 [[package]]
 name = "laravel-rust-events"
 version = "0.4.0"
-source = "git+https://github.com/laravel/rust-framework?rev=7b2ec14476ff30b9916f16fa9258e626b9c08a3c#7b2ec14476ff30b9916f16fa9258e626b9c08a3c"
+source = "git+https://github.com/laravel/rust-framework?rev=93222d0fd750dd8ee8f70b216fc0e07d583c8ac7#93222d0fd750dd8ee8f70b216fc0e07d583c8ac7"
 dependencies = [
  "anyhow",
  "futures-util",
@@ -2792,7 +2792,7 @@ dependencies = [
 [[package]]
 name = "laravel-rust-feature"
 version = "0.4.0"
-source = "git+https://github.com/laravel/rust-framework?rev=7b2ec14476ff30b9916f16fa9258e626b9c08a3c#7b2ec14476ff30b9916f16fa9258e626b9c08a3c"
+source = "git+https://github.com/laravel/rust-framework?rev=93222d0fd750dd8ee8f70b216fc0e07d583c8ac7#93222d0fd750dd8ee8f70b216fc0e07d583c8ac7"
 dependencies = [
  "anyhow",
  "axum",
@@ -2811,7 +2811,7 @@ dependencies = [
 [[package]]
 name = "laravel-rust-http"
 version = "0.4.0"
-source = "git+https://github.com/laravel/rust-framework?rev=7b2ec14476ff30b9916f16fa9258e626b9c08a3c#7b2ec14476ff30b9916f16fa9258e626b9c08a3c"
+source = "git+https://github.com/laravel/rust-framework?rev=93222d0fd750dd8ee8f70b216fc0e07d583c8ac7#93222d0fd750dd8ee8f70b216fc0e07d583c8ac7"
 dependencies = [
  "anyhow",
  "async-stream",
@@ -2872,7 +2872,7 @@ dependencies = [
 [[package]]
 name = "laravel-rust-http-macros"
 version = "0.4.0"
-source = "git+https://github.com/laravel/rust-framework?rev=7b2ec14476ff30b9916f16fa9258e626b9c08a3c#7b2ec14476ff30b9916f16fa9258e626b9c08a3c"
+source = "git+https://github.com/laravel/rust-framework?rev=93222d0fd750dd8ee8f70b216fc0e07d583c8ac7#93222d0fd750dd8ee8f70b216fc0e07d583c8ac7"
 dependencies = [
  "laravel-rust-macro-support",
  "proc-macro2",
@@ -2883,7 +2883,7 @@ dependencies = [
 [[package]]
 name = "laravel-rust-macro-support"
 version = "0.4.0"
-source = "git+https://github.com/laravel/rust-framework?rev=7b2ec14476ff30b9916f16fa9258e626b9c08a3c#7b2ec14476ff30b9916f16fa9258e626b9c08a3c"
+source = "git+https://github.com/laravel/rust-framework?rev=93222d0fd750dd8ee8f70b216fc0e07d583c8ac7#93222d0fd750dd8ee8f70b216fc0e07d583c8ac7"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -2893,7 +2893,7 @@ dependencies = [
 [[package]]
 name = "laravel-rust-macros"
 version = "0.4.0"
-source = "git+https://github.com/laravel/rust-framework?rev=7b2ec14476ff30b9916f16fa9258e626b9c08a3c#7b2ec14476ff30b9916f16fa9258e626b9c08a3c"
+source = "git+https://github.com/laravel/rust-framework?rev=93222d0fd750dd8ee8f70b216fc0e07d583c8ac7#93222d0fd750dd8ee8f70b216fc0e07d583c8ac7"
 dependencies = [
  "laravel-rust-macro-support",
  "proc-macro2",
@@ -2904,7 +2904,7 @@ dependencies = [
 [[package]]
 name = "laravel-rust-model-macros"
 version = "0.4.0"
-source = "git+https://github.com/laravel/rust-framework?rev=7b2ec14476ff30b9916f16fa9258e626b9c08a3c#7b2ec14476ff30b9916f16fa9258e626b9c08a3c"
+source = "git+https://github.com/laravel/rust-framework?rev=93222d0fd750dd8ee8f70b216fc0e07d583c8ac7#93222d0fd750dd8ee8f70b216fc0e07d583c8ac7"
 dependencies = [
  "laravel-rust-macro-support",
  "pluralizer",
@@ -2916,7 +2916,7 @@ dependencies = [
 [[package]]
 name = "laravel-rust-notifications"
 version = "0.4.0"
-source = "git+https://github.com/laravel/rust-framework?rev=7b2ec14476ff30b9916f16fa9258e626b9c08a3c#7b2ec14476ff30b9916f16fa9258e626b9c08a3c"
+source = "git+https://github.com/laravel/rust-framework?rev=93222d0fd750dd8ee8f70b216fc0e07d583c8ac7#93222d0fd750dd8ee8f70b216fc0e07d583c8ac7"
 dependencies = [
  "anyhow",
  "axum",
@@ -2943,7 +2943,7 @@ dependencies = [
 [[package]]
 name = "laravel-rust-queue"
 version = "0.4.0"
-source = "git+https://github.com/laravel/rust-framework?rev=7b2ec14476ff30b9916f16fa9258e626b9c08a3c#7b2ec14476ff30b9916f16fa9258e626b9c08a3c"
+source = "git+https://github.com/laravel/rust-framework?rev=93222d0fd750dd8ee8f70b216fc0e07d583c8ac7#93222d0fd750dd8ee8f70b216fc0e07d583c8ac7"
 dependencies = [
  "clap",
  "comfy-table",
@@ -2970,7 +2970,7 @@ dependencies = [
 [[package]]
 name = "laravel-rust-queue-macros"
 version = "0.4.0"
-source = "git+https://github.com/laravel/rust-framework?rev=7b2ec14476ff30b9916f16fa9258e626b9c08a3c#7b2ec14476ff30b9916f16fa9258e626b9c08a3c"
+source = "git+https://github.com/laravel/rust-framework?rev=93222d0fd750dd8ee8f70b216fc0e07d583c8ac7#93222d0fd750dd8ee8f70b216fc0e07d583c8ac7"
 dependencies = [
  "laravel-rust-macro-support",
  "proc-macro2",
@@ -2981,7 +2981,7 @@ dependencies = [
 [[package]]
 name = "laravel-rust-redis"
 version = "0.4.0"
-source = "git+https://github.com/laravel/rust-framework?rev=7b2ec14476ff30b9916f16fa9258e626b9c08a3c#7b2ec14476ff30b9916f16fa9258e626b9c08a3c"
+source = "git+https://github.com/laravel/rust-framework?rev=93222d0fd750dd8ee8f70b216fc0e07d583c8ac7#93222d0fd750dd8ee8f70b216fc0e07d583c8ac7"
 dependencies = [
  "futures-util",
  "inventory",
@@ -2995,7 +2995,7 @@ dependencies = [
 [[package]]
 name = "laravel-rust-schedule"
 version = "0.4.0"
-source = "git+https://github.com/laravel/rust-framework?rev=7b2ec14476ff30b9916f16fa9258e626b9c08a3c#7b2ec14476ff30b9916f16fa9258e626b9c08a3c"
+source = "git+https://github.com/laravel/rust-framework?rev=93222d0fd750dd8ee8f70b216fc0e07d583c8ac7#93222d0fd750dd8ee8f70b216fc0e07d583c8ac7"
 dependencies = [
  "bytes",
  "clap",
@@ -3023,7 +3023,7 @@ dependencies = [
 [[package]]
 name = "laravel-rust-search"
 version = "0.4.0"
-source = "git+https://github.com/laravel/rust-framework?rev=7b2ec14476ff30b9916f16fa9258e626b9c08a3c#7b2ec14476ff30b9916f16fa9258e626b9c08a3c"
+source = "git+https://github.com/laravel/rust-framework?rev=93222d0fd750dd8ee8f70b216fc0e07d583c8ac7#93222d0fd750dd8ee8f70b216fc0e07d583c8ac7"
 dependencies = [
  "futures-util",
  "hex",
@@ -3046,7 +3046,7 @@ dependencies = [
 [[package]]
 name = "laravel-rust-validation-macros"
 version = "0.4.0"
-source = "git+https://github.com/laravel/rust-framework?rev=7b2ec14476ff30b9916f16fa9258e626b9c08a3c#7b2ec14476ff30b9916f16fa9258e626b9c08a3c"
+source = "git+https://github.com/laravel/rust-framework?rev=93222d0fd750dd8ee8f70b216fc0e07d583c8ac7#93222d0fd750dd8ee8f70b216fc0e07d583c8ac7"
 dependencies = [
  "jiff",
  "laravel-rust-macro-support",
@@ -3059,7 +3059,7 @@ dependencies = [
 [[package]]
 name = "laravel-rust-workflow"
 version = "0.4.0"
-source = "git+https://github.com/laravel/rust-framework?rev=7b2ec14476ff30b9916f16fa9258e626b9c08a3c#7b2ec14476ff30b9916f16fa9258e626b9c08a3c"
+source = "git+https://github.com/laravel/rust-framework?rev=93222d0fd750dd8ee8f70b216fc0e07d583c8ac7#93222d0fd750dd8ee8f70b216fc0e07d583c8ac7"
 dependencies = [
  "axum",
  "clap",
