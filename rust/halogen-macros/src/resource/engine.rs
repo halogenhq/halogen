@@ -228,7 +228,7 @@ pub(super) fn engine(declaration: &Declaration, parts: EngineParts) -> TokenStre
                     let mut answers = ::std::vec::Vec::with_capacity(records.len());
                     for model in records {
                         let version = if shows_versions {
-                            current_version(resource, model)?
+                            current_version(resource, model).await?
                         } else {
                             ::core::option::Option::None
                         };

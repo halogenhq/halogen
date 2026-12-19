@@ -186,13 +186,14 @@ pub(super) fn form_records(parts: FormRecords) -> TokenStream {
 pub(super) fn current_version(resource: &Ident, user: &syn::Path) -> TokenStream {
     quote! {
         /// The record's version token (D24), which an action that requires one compares.
-        fn current_version(
+        async fn current_version(
             resource: &::halogen::macro_support::DeclaredResource<'_, #user>,
             model: &ResourceModel,
         ) -> ::laravel::Result<::core::option::Option<Value>> {
             resource
                 .edit_form()
                 .current_version(&::halogen::ErasedRecord::new(::core::stringify!(#resource), model))
+                .await
         }
     }
 }

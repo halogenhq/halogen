@@ -138,33 +138,40 @@ pub(crate) fn expand(args: StoreArgs, block: ItemImpl) -> syn::Result<TokenStrea
     let simple = args.simple;
 
     // Spanned at the policy, so that a policy that lacks a method is one error there.
-    let policy_check = |method: &str, takes_record: bool| {
+    let required = |method: &str, takes_record: bool| {
         let method = format_ident!("{method}", span = policy.span());
-        let check = if takes_record {
-            quote_spanned!(policy.span()=> check_record)
+        let (check, record) = if takes_record {
+            (quote_spanned!(policy.span()=> check_record), quote!(, record))
         } else {
-            quote_spanned!(policy.span()=> check)
+            (quote_spanned!(policy.span()=> check), TokenStream::new())
         };
-        let record = takes_record.then(|| quote!(, record));
-        quote_spanned!(policy.span()=> #check({
+        quote_spanned!(policy.span()=> ::core::option::Option::Some(#check({
             #[allow(unused_imports)]
             use policy_fallback::PolicyFallback as _;
             #policy::#method
-        }, user #record))
+        }, user #record)))
     };
-    // The panel's `authorize_with` hooks answer each of the policy's methods first, by the policy's name.
-    let policy_name = crate::resource::kind::policy_name(policy);
-    let ability = |method: &str, takes_record: bool| {
-        let constructor = if takes_record { quote!(of_record) } else { quote!(new) };
-        quote!(::halogen::PolicyAbility::#constructor(#policy_name, #method))
+    let optional = |method: &str, takes_record: bool| {
+        let method = format_ident!("{method}", span = policy.span());
+        let (arguments, argument) = if takes_record {
+            (quote!(&ResourceModel), quote!(record))
+        } else {
+            (quote!(()), quote!(()))
+        };
+        quote_spanned!(policy.span()=>
+            ::halogen::macro_support::OptionalMethod::<'_, #user, #arguments, _>::ask(#policy::#method, user, #argument)
+        )
     };
-    let hooked = |method: &str, takes_record: bool, check: TokenStream| {
-        let ability = ability(method, takes_record);
-        quote!(::halogen::macro_support::hooked(
-            ::core::option::Option::Some(#ability),
-            ::core::option::Option::Some(user),
-            #check,
-        ))
+    let declared_method = |method: &str, takes_record: bool| {
+        let method = format_ident!("{method}", span = policy.span());
+        let arguments = if takes_record {
+            quote!(&ResourceModel)
+        } else {
+            quote!(())
+        };
+        quote_spanned!(policy.span()=>
+            ::halogen::macro_support::OptionalMethod::<'_, #user, #arguments, _>::is_declared(&#policy::#method)
+        )
     };
     let [view_any, create, update, delete] = [
         ("view_any", false),
@@ -172,18 +179,25 @@ pub(crate) fn expand(args: StoreArgs, block: ItemImpl) -> syn::Result<TokenStrea
         ("update", true),
         ("delete", true),
     ]
-    .map(|(method, takes_record)| hooked(method, takes_record, policy_check(method, takes_record)));
-    let view = hooked(
-        "view",
-        true,
-        quote!(view_access(::core::option::Option::Some(user), record, #update)),
-    );
-    let [view_any_ability, create_ability] = [("view_any", false), ("create", false)].map(|(m, r)| ability(m, r));
-    let [view_ability, update_ability, delete_ability] =
-        [("view", true), ("update", true), ("delete", true)].map(|(m, r)| ability(m, r));
-    let development = cfg!(feature = "dev-mcp").then(|| crate::resource::development::store_methods(policy, user));
-    let view_items =
-        crate::resource::view_policy::view_items(policy, &quote!(#user), &quote!(check_record(self, user, record)));
+    .map(|(method, takes_record)| required(method, takes_record));
+    let [export, import, share_views] = ["export", "import", "share_views"].map(|method| optional(method, false));
+    let [view, view_activity, revoke_ai_access] =
+        ["view", "view_activity", "revoke_ai_access"].map(|method| optional(method, true));
+    let declares_view = declared_method("view", true);
+    let declares = [
+        ("view", true),
+        ("export", false),
+        ("import", false),
+        ("share_views", false),
+        ("view_activity", true),
+        ("revoke_ai_access", true),
+    ]
+    .map(|(method, takes_record)| {
+        let is_declared = declared_method(method, takes_record);
+        quote!(#method => #is_declared)
+    });
+    let policy_name = crate::resource::kind::policy_name(policy);
+    let development = cfg!(feature = "dev-mcp").then(|| crate::resource::development::store_methods(user));
     let store_spanned = quote_spanned!(store.span()=> <#store as ::halogen::table::TableSource<#user>>::Row);
 
     let declared = quote! {
@@ -280,24 +294,12 @@ pub(crate) fn expand(args: StoreArgs, block: ItemImpl) -> syn::Result<TokenStrea
                 record: &ResourceModel,
                 ability: ::halogen::RecordAbility,
             ) -> ::laravel::Result<::laravel::auth::Access> {
-                let ability = answering(::core::marker::PhantomData::<#user>, ability);
-                let ask = async move {
-                    match ability {
-                        ::halogen::RecordAbility::View => #view.await,
-                        ::halogen::RecordAbility::Update => #update.await,
-                        ::halogen::RecordAbility::Delete => #delete.await,
-                        // A store deletes its records for good.
-                        ::halogen::RecordAbility::Restore | ::halogen::RecordAbility::ForceDelete => {
-                            ::core::result::Result::Ok(::laravel::auth::Access::deny_as_not_found())
-                        }
-                    }
-                };
-                ::halogen::macro_support::decided::<Self, _, _>(::core::option::Option::Some(user), record, ability, ask)
-                    .await
+                let record = ::halogen::ErasedRecord::new(::core::stringify!(#resource), record);
+                policy().allows(::core::option::Option::Some(user), &record, ability).await
             }
 
             async fn check_create(user: &#user) -> ::laravel::Result<::laravel::auth::Access> {
-                #create.await
+                policy().create(user).await
             }
 
             fn page_url(page: ::halogen::ResourcePage<'_, ResourceModel>) -> ::laravel::Result<::std::string::String> {
@@ -331,21 +333,12 @@ pub(crate) fn expand(args: StoreArgs, block: ItemImpl) -> syn::Result<TokenStrea
                 &self.parts
             }
 
-            async fn check_view_any(user: &#user) -> ::laravel::Result<::laravel::auth::Access> {
-                #view_any.await
+            fn policy() -> ::halogen::macro_support::Policy<#user> {
+                policy()
             }
 
-            fn policy_type() -> ::core::any::TypeId {
-                ::core::any::TypeId::of::<#policy>()
-            }
-
-            fn policy_abilities() -> ::std::vec::Vec<::halogen::PolicyAbility> {
-                let mut abilities = ::std::vec![#view_any_ability, #create_ability];
-                if declares_view(::core::marker::PhantomData::<#user>) {
-                    abilities.push(#view_ability);
-                }
-                abilities.extend([#update_ability, #delete_ability]);
-                abilities
+            fn form() -> ::halogen::macro_support::FormSpec {
+                #form
             }
 
             #development
@@ -393,12 +386,90 @@ pub(crate) fn expand(args: StoreArgs, block: ItemImpl) -> syn::Result<TokenStrea
 
         impl<U, R> policy_fallback::PolicyFallback<U, R> for #policy {}
 
-        /// Runs a policy method that takes no record, such as `create`.
+        /// What the policy's method that takes no record says, or `None` where the policy has none.
+        fn ask<'a>(
+            method: ::halogen::macro_support::UserMethod,
+            user: ::core::option::Option<&'a #user>,
+        ) -> ::core::option::Option<::halogen::macro_support::BoxFuture<'a, ::laravel::auth::Access>> {
+            #[allow(unused_imports)]
+            use ::halogen::macro_support::OptionalMethods as _;
+            // A store reads its records for a user, so a guest reaches none of them.
+            if user.is_none() {
+                return ::core::option::Option::Some(::std::boxed::Box::pin(async {
+                    ::core::result::Result::Ok(::laravel::auth::Access::from(false))
+                }));
+            }
+            match method {
+                ::halogen::macro_support::UserMethod::ViewAny => #view_any,
+                ::halogen::macro_support::UserMethod::Create => #create,
+                ::halogen::macro_support::UserMethod::Export => #export,
+                ::halogen::macro_support::UserMethod::Import => #import,
+                // A store's table can't be reorderable, which its boot refuses.
+                ::halogen::macro_support::UserMethod::Reorder => ::core::option::Option::None,
+                ::halogen::macro_support::UserMethod::ShareViews => #share_views,
+            }
+        }
+
+        /// What the policy's method that takes `record` says, or `None` where the policy has none. A store deletes its
+        /// records for good, and keeps no discussion of them.
+        fn ask_of<'a>(
+            method: ::halogen::macro_support::RecordMethod,
+            user: ::core::option::Option<&'a #user>,
+            record: &'a ::halogen::ErasedRecord<'a>,
+        ) -> ::laravel::Result<::core::option::Option<::halogen::macro_support::BoxFuture<'a, ::laravel::auth::Access>>> {
+            #[allow(unused_imports)]
+            use ::halogen::macro_support::OptionalMethods as _;
+            if user.is_none() {
+                return ::core::result::Result::Ok(::core::option::Option::Some(::std::boxed::Box::pin(async {
+                    ::core::result::Result::Ok(::laravel::auth::Access::from(false))
+                })));
+            }
+            let record = record.downcast_ref::<ResourceModel>()?;
+            ::core::result::Result::Ok(match method {
+                ::halogen::macro_support::RecordMethod::View => #view,
+                ::halogen::macro_support::RecordMethod::Update => #update,
+                ::halogen::macro_support::RecordMethod::Delete => #delete,
+                ::halogen::macro_support::RecordMethod::ViewActivity => #view_activity,
+                ::halogen::macro_support::RecordMethod::RevokeAiAccess => #revoke_ai_access,
+                ::halogen::macro_support::RecordMethod::Restore
+                | ::halogen::macro_support::RecordMethod::ForceDelete
+                | ::halogen::macro_support::RecordMethod::Discuss
+                | ::halogen::macro_support::RecordMethod::ModerateDiscussion => ::core::option::Option::None,
+            })
+        }
+
+        /// The resource's policy, which the declared resource asks.
+        fn policy() -> ::halogen::macro_support::Policy<#user> {
+            ::halogen::macro_support::Policy {
+                name: #policy_name,
+                resource: ::core::any::TypeId::of::<#resource>(),
+                policy: ::core::any::TypeId::of::<#policy>(),
+                declares_view: {
+                    #[allow(unused_imports)]
+                    use ::halogen::macro_support::OptionalMethods as _;
+                    #declares_view
+                },
+                declares: |method| {
+                    #[allow(unused_imports)]
+                    use ::halogen::macro_support::OptionalMethods as _;
+                    match method {
+                        #(#declares,)*
+                        _ => false,
+                    }
+                },
+                has_trash: false,
+                ask,
+                ask_of,
+            }
+        }
+
+        /// Runs a policy method that takes no record, such as `create`, for a user or, with `None`, a
+        /// guest, whom a method that takes `&User` denies without running.
         fn check<'a, A: ::laravel::auth::Ability<#user, (), M> + 'a, M: 'a>(
             ability: A,
-            user: &'a #user,
+            user: impl ::core::convert::Into<::core::option::Option<&'a #user>>,
         ) -> ::halogen::macro_support::BoxFuture<'a, ::laravel::auth::Access> {
-            ::std::boxed::Box::pin(ability.check(::core::option::Option::Some(user), ()))
+            ::std::boxed::Box::pin(ability.check(user.into(), ()))
         }
 
         /// Runs a policy method that takes the record, such as `update`.
@@ -410,7 +481,6 @@ pub(crate) fn expand(args: StoreArgs, block: ItemImpl) -> syn::Result<TokenStrea
             ::std::boxed::Box::pin(ability.check(user.into(), record))
         }
 
-        #view_items
     };
     let (declared, items) = match &user_parameter {
         None => (declared, items),

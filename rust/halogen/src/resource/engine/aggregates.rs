@@ -102,7 +102,12 @@ pub fn aggregate<'a>(
         engine.authorize_view_any(trace).await?;
         let table = engine.viewer().table(engine.table()).await?;
         let table = table.without(&withheld);
-        let named = Named::of(engine.query()?.model(), &table, &aggregation)?;
+        let Some(source) = engine.source().query() else {
+            return Err(InvalidInput::new()
+                .with("aggregate", "These records can't be aggregated.")
+                .into());
+        };
+        let named = Named::of(source.model(), &table, &aggregation)?;
         let query = client_query(&table, validate_filters(&table, query).await?);
         let (matching, _) = filtered(&*engine, &table, &query).await?;
         trace.query(run(&*engine, matching, named)).await

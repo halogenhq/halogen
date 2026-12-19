@@ -67,13 +67,13 @@ Without `record_actions`, each row offers Edit and Delete as far as the store wr
 
 A [configuration](labels-and-urls.md#register-a-configured-resource) gives a registration its slug, labels, cluster, navigation group, icon and sort. Each registration lists the same records, since the store narrows them itself. [`simple`](simple-resources.md) creates and edits them in the list's modals.
 
-The store filters, searches and sorts the records itself, so a hook that reads or writes a model's table doesn't exist for it, and an argument that needs a model fails to compile. That covers `query`, lenses, soft deletes, global search, relation managers, exports and imports, reordering, [replacing a write](replacing-writes.md), discussions and a parent resource.
+The store filters, searches and sorts the records itself, so a hook that reads or writes a model's table doesn't exist for it, and an argument that needs a model fails to compile. That covers `query`, lenses, soft deletes, global search, relation managers, exports and imports, reordering, the resource's [replaced writes](replacing-writes.md), discussions and a parent resource. An action's own write still takes the store's place: `DeleteAction::delete_with` on a delete, and `EditAction::save_with` in a [simple](simple-resources.md) resource's edit modal.
 
 ```text
 `soft_deletes` needs a model's deletion time, which a store-backed resource has none of: remove it
 ```
 
-Without labels and a slug of its own, Halogen derives them from the row's type. A store that writes receives validated data. Field errors go back to the form, and a stale version opens the merge dialog.
+Without labels and a slug of its own, Halogen derives them from the row's type. A store that writes receives validated data. Field errors go back to the form, and a stale version opens the merge dialog. A write's [event](../reference/events.md) carries the changes of the form's fields, as a model resource's does, so a field that the store fills itself, such as a new record's key, isn't among them.
 
 ## Match exposed pages to storage
 

@@ -40,7 +40,7 @@ pub(crate) async fn show<U: PanelUser, I: PanelId>(
             SubPage::Page(record_page) if record_page.slug() == page => {
                 let (owner, sub_navigation) = owner(&panel, &user, &*resource, &key, &page).await?;
                 enter_record_page(&*resource, &owner);
-                let version = resource.reads().record_version(&owner)?;
+                let version = resource.reads().record_version(&owner).await?;
                 let title = record_page.label();
                 let frame = RecordFrame {
                     slug: record_page_path(resource.identity().slug(), &key, &page),
