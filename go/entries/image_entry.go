@@ -32,7 +32,7 @@ type ImageEntry struct {
 //	entries.NewImageEntry(&p.Cover).Alt("The post's cover")
 func NewImageEntry[V any](field *V) *ImageEntry {
 	e := &ImageEntry{}
-	e.of(e, e, field)
+	e.of(e, e.bindEntry, field)
 
 	return e
 }
@@ -167,8 +167,7 @@ func (e *ImageEntry) storageOf() *files.Storage {
 	return e.storage
 }
 
-// BindEntry binds the entry over probe in place.
-func (e *ImageEntry) BindEntry(probe *bind.Probe, place bind.EntryPlace) (schema.Component, func(ctx context.Context) (map[string]any, error), error) {
+func (e *ImageEntry) bindEntry(probe *bind.Probe, place bind.EntryPlace) (schema.Component, func(ctx context.Context) (map[string]any, error), error) {
 	b, err := e.bind(probe, place)
 	if err != nil && b.entry.Name == "" {
 		return schema.Component{}, nil, err

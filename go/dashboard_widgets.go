@@ -28,8 +28,11 @@ var pageNames = map[widgets.Page]string{widgets.PageIndex: "list", widgets.PageE
 
 // WidgetItem is a widget as a page places it, such as a *widgets.Item.
 type WidgetItem interface {
-	BindWidget(target bind.WidgetTarget) (bind.Widget, error)
+	widgetBinder
 }
+
+// Its own name keeps the binder's type out of the documentation.
+type widgetBinder = bind.WidgetItem
 
 type resourceWidgets struct {
 	header, footer           []WidgetItem

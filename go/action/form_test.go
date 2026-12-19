@@ -47,7 +47,7 @@ func TestAFormActionRefusesWhatOnlyARecordActionsModalHas(t *testing.T) {
 		},
 	} {
 		probe, _ := bind.NewProbe[note]()
-		if _, err := NewFormAction(clean{define}).BindFormAction(probe); err == nil || !strings.Contains(err.Error(), want) {
+		if _, err := NewFormAction(clean{define}).BindFormAction(probe, nil); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("want %q, got %v", want, err)
 		}
 	}
@@ -56,7 +56,7 @@ func TestAFormActionRefusesWhatOnlyARecordActionsModalHas(t *testing.T) {
 	confirmed := clean{func(d *Definition[note, struct{}]) *Definition[note, struct{}] {
 		return d.RequiresConfirmation().ModalHeading("Clean the note?")
 	}}
-	if _, err := NewFormAction(confirmed).BindFormAction(probe); err != nil {
+	if _, err := NewFormAction(confirmed).BindFormAction(probe, nil); err != nil {
 		t.Errorf("a confirmed form action binds with %v", err)
 	}
 }
