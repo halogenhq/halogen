@@ -3,6 +3,7 @@ package health_test
 import (
 	"cmp"
 	"context"
+	"encoding/json/v2"
 	"errors"
 	"os"
 	"slices"
@@ -235,6 +236,60 @@ func TestABuiltInCheckReadsInThePanelsLocaleAndOneThatTheApplicationLabelsKeepsI
 	}
 	page.AssertProp("table.resource.table.heading", "Các lần chạy").
 		AssertProp("table.records.data.0.problems", "Dung lượng đĩa đã dùng")
+}
+
+var errGone = errors.New("the store is gone")
+
+// What laravel-health's own checks find reads in the panel's locale, with the
+// numbers that they measured, and a check of the application's own keeps its
+// words.
+func TestWhatTheBuiltInChecksFindReadsInThePanelsLocaleWithItsNumbers(t *testing.T) {
+	findings := func(config *spatie.Config) {
+		config.NotificationsEnabled = false
+		config.Checks = []spatie.Registration{
+			spatie.Register("Database", finds(spatie.Result{Status: spatie.Failed, NotificationMessage: "Could not connect to the database."})),
+			spatie.Register("DatabaseConnectionCount", spatie.ThresholdCheck{
+				Measure:   func(context.Context) (float64, error) { return 60, nil },
+				FailAbove: 50,
+				Unit:      " connections",
+			}),
+			spatie.Register("UsedDiskSpace", spatie.UsedDiskSpaceCheck{
+				Usage: func(context.Context, string) (float64, error) { return 82, nil },
+			}),
+			spatie.Register("Cache", spatie.CheckFunc(func(context.Context) (spatie.Result, error) { return spatie.Result{}, errGone })),
+			spatie.Register("SearchIndex", finds(spatie.Result{
+				Status:              spatie.Failed,
+				ShortSummary:        "Stale",
+				NotificationMessage: "The search index is stale.",
+			})),
+		}
+	}
+	client := newAppOf(t, panel(health.New[member](findings)).Translations("vi", []byte("{}")).Locale("vi"))
+	runChecks(client, &admin).AssertOK()
+	client.AssertReported(errGone)
+
+	type card struct{ label, value, description string }
+	var got []card
+	for _, stat := range halogentest.StatsOverviewData[health.HealthChecks[member]](t, client.ActingAs(&admin).Get("/admin/health").AssertOK()).Stats {
+		shown := card{label: stat.Label}
+		if err := json.Unmarshal(stat.Value, &shown.value); err != nil {
+			t.Fatal(err)
+		}
+		if stat.Description != nil {
+			shown.description = *stat.Description
+		}
+		got = append(got, shown)
+	}
+	want := []card{
+		{"Cơ sở dữ liệu", "Đang lỗi", "Không kết nối được với cơ sở dữ liệu."},
+		{"Kết nối cơ sở dữ liệu", "60 kết nối", "Có quá nhiều kết nối cơ sở dữ liệu (60)."},
+		{"Dung lượng đĩa đã dùng", "82%", "Đĩa sắp đầy (đã dùng 82%)."},
+		{"Bộ nhớ đệm", "Chưa chạy xong", "Nhật ký có ghi lỗi."},
+		{"SearchIndex", "Stale", "The search index is stale."},
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("the cards are\n%+v\nwant\n%+v", got, want)
+	}
 }
 
 func TestTheHistoryListsTheRunsNewestFirstAPageAtATime(t *testing.T) {

@@ -34,35 +34,14 @@ func (HealthChecks[U]) Content(ctx context.Context, _ *widgets.Context[U, struct
 	), nil
 }
 
-// A card shows what the check measured, such as 3 ms, or else its status in
-// words, as Healthy rather than the check's "ok".
 func card(ctx context.Context, check spatie.Result) *widgets.Stat {
 	icon, color := look(check.Status)
-	value := check.ShortSummary
-	// A run writes the status, as "ok", in place of a summary that a check
-	// left empty.
-	if value == "" || value == string(check.Status) {
-		value = Catalog.Message(ctx, verdict(check.Status))
-	}
-	stat := widgets.NewStat(checkLabel(ctx, check), value).Icon(icon).Color(color)
-	if check.NotificationMessage != "" {
-		stat.Description(check.NotificationMessage)
+	stat := widgets.NewStat(checkLabel(ctx, check), checkSummary(ctx, check)).Icon(icon).Color(color)
+	if message := checkMessage(ctx, check); message != "" {
+		stat.Description(message)
 	}
 
 	return stat
-}
-
-func verdict(status spatie.Status) text {
-	switch status {
-	case spatie.OK:
-		return textHealthy
-	case spatie.Warning:
-		return textWarning
-	case spatie.Skipped:
-		return textSkipped
-	default:
-		return textFailing
-	}
 }
 
 func look(status spatie.Status) (schema.Icon, schema.Color) {

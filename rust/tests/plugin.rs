@@ -1,9 +1,9 @@
 //! The Health plugin conforms to the panel's plugin contract, and in an application of its own it
 //! names its checks as the Go edition does, shows the checks' results, the runs before them and the
-//! sidebar's count, runs the checks within its rate limit, says when a run is paused or fails, keeps
-//! the results from a user who can't see them and the run from one who can't run them, and registers
-//! laravel-health beside another Spatie package. The tests run on SQLite, or on the database that
-//! `DATABASE_URL` names.
+//! sidebar's count, words what laravel-health's own checks find in the panel's locale, runs the
+//! checks within its rate limit, says when a run is paused or fails, keeps the results from a user
+//! who can't see them and the run from one who can't run them, and registers laravel-health beside
+//! another Spatie package. The tests run on SQLite, or on the database that `DATABASE_URL` names.
 
 use std::sync::Arc;
 
@@ -11,7 +11,10 @@ use halogen::testing::prelude::*;
 use halogen::testing::{assert_plugin_conforms, plugin_app};
 use halogen::widgets::Widgets;
 use halogen::{AbilitySubject, Admin, Dashboard, Panel, PanelPage, Plugin, Status, any_user};
-use halogen_health::spatie_health::checks::{DatabaseCheck, DebugModeCheck, LaravelDatabase, UsedDiskSpaceCheck};
+use halogen_health::spatie_health::checks::{
+    CallbackCheck, DatabaseCheck, DatabaseConnectionCountCheck, DatabaseDiagnostics, DebugModeCheck, LaravelDatabase,
+    UsedDiskSpaceCheck,
+};
 use halogen_health::spatie_health::config::HealthConfig;
 use halogen_health::spatie_health::integration::{HealthFactory, run};
 use halogen_health::spatie_health::stores::ResultStore;
@@ -192,6 +195,58 @@ fn in_vietnamese() -> Application {
     )
 }
 
+/// A database that the checks can't reach, with more connections than they allow.
+struct Overloaded;
+
+impl DatabaseDiagnostics for Overloaded {
+    fn ping(&self, _connection: &str) -> Result<()> {
+        Err(Error::Invalid("connection refused".to_owned()))
+    }
+
+    fn database_size_mb(&self, _connection: &str) -> Result<f64> {
+        Ok(0.0)
+    }
+
+    fn table_size_mb(&self, _connection: &str, _table: &str) -> Result<f64> {
+        Ok(0.0)
+    }
+
+    fn connection_count(&self, _connection: &str) -> Result<u64> {
+        Ok(60)
+    }
+}
+
+/// The application whose panel speaks Vietnamese, with laravel-health's own checks finding what they warn of, one
+/// that crashes and one of the application's own.
+fn with_findings_in_vietnamese() -> Application {
+    application(
+        panel(Health::new(|health| {
+            let database: Arc<dyn DatabaseDiagnostics> = Arc::new(Overloaded);
+            health.checks([
+                DatabaseCheck::new(database.clone()).registered(),
+                DatabaseConnectionCountCheck::new(database).registered(),
+                UsedDiskSpaceCheck::new()
+                    .warn_when_used_space_is_above_percentage(0)
+                    .fail_when_used_space_is_above_percentage(100)
+                    .registered(),
+                CallbackCheck::new("Cache", |_: &Context<'_>| {
+                    Err(Error::Invalid("the store is gone".to_owned()))
+                })
+                .registered(),
+                RegisteredCheck::new(Finds(|| {
+                    CheckResult::make()
+                        .failed("The search index is stale.")
+                        .short_summary("Stale")
+                }))
+                .name("SearchIndex"),
+            ])?;
+            Ok(())
+        }))
+        .translations("vi", "{}")
+        .locale("vi".to_owned()),
+    )
+}
+
 fn application(panel: Panel<Member>) -> Application {
     let app = plugin_app(env!("CARGO_MANIFEST_DIR"), panel).with_env("HEALTH_NOTIFICATIONS_ENABLED", "false");
     match std::env::var("DATABASE_URL") {
@@ -342,6 +397,52 @@ async fn a_built_in_check_reads_in_the_panels_locale_and_one_that_the_applicatio
     assert_eq!(labels, ["Dung lượng đĩa đã dùng", "Primary database"]);
     page.equals("table.resource.table.heading", "Các lần chạy")
         .equals("table.records.data.0.problems", "Dung lượng đĩa đã dùng");
+}
+
+#[laravel::test(app = with_findings_in_vietnamese)]
+async fn what_the_built_in_checks_find_reads_in_the_panels_locale_with_its_numbers(app: Application) {
+    run_checks(&app, &ADMIN).await.assert_redirect();
+    let page = app
+        .get("/admin/health")
+        .acting_as(&ADMIN)
+        .await
+        .assert_ok()
+        .assert_halogen();
+    let checks = page.widget_data::<HealthChecks<Member>>().await;
+    let cards: Vec<_> = checks
+        .stats
+        .iter()
+        .map(|stat| (stat.label.as_str(), stat.value.clone(), stat.description.as_deref()))
+        .collect();
+    let used = cards[2]
+        .1
+        .as_str()
+        .and_then(|value| value.strip_suffix('%'))
+        .expect("the disk's percentage");
+    assert!(used.parse::<u8>().is_ok(), "{used}");
+    let disk_is_almost_full = format!("Đĩa sắp đầy (đã dùng {used}%).");
+    assert_eq!(
+        cards,
+        [
+            (
+                "Cơ sở dữ liệu",
+                "Đang lỗi".into(),
+                Some("Không kết nối được với cơ sở dữ liệu.")
+            ),
+            (
+                "Kết nối cơ sở dữ liệu",
+                "60 kết nối".into(),
+                Some("Có quá nhiều kết nối cơ sở dữ liệu (60).")
+            ),
+            (
+                "Dung lượng đĩa đã dùng",
+                format!("{used}%").into(),
+                Some(disk_is_almost_full.as_str())
+            ),
+            ("Bộ nhớ đệm", "Chưa chạy xong".into(), Some("Nhật ký có ghi lỗi.")),
+            ("Search Index", "Stale".into(), Some("The search index is stale.")),
+        ]
+    );
 }
 
 #[laravel::test(app = create)]

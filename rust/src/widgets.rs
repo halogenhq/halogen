@@ -6,7 +6,7 @@ use halogen::{Color, Icon, Page, PanelId};
 use spatie_health::{CheckResult, Status};
 
 use crate::runs::{latest, problems};
-use crate::text::{HealthText, check_label};
+use crate::text::{HealthText, check_label, check_message, check_summary};
 use crate::{HealthPage, HealthUser};
 
 /// A card for each check, with its last result and what it found.
@@ -28,30 +28,14 @@ impl<U: HealthUser> Widget for HealthChecks<U> {
     }
 }
 
-/// What the check measured, such as 3 ms, or else its status in words, as Healthy rather than the
-/// check's "ok".
 fn card(check: &CheckResult) -> Stat {
     let (icon, color) = look(check.status);
-    // A run writes the status, as "ok", in place of a summary that a check left empty.
-    let summary = check.short_summary.as_str();
-    let value = if summary.is_empty() || summary == check.status.as_str() {
-        verdict(check.status).message()
-    } else {
-        summary.to_owned()
-    };
-    let stat = Stat::new(check_label(check), value).icon(icon).color(color);
-    match check.notification_message.as_str() {
-        "" => stat,
-        message => stat.description(message),
-    }
-}
-
-fn verdict(status: Status) -> HealthText {
-    match status {
-        Status::Ok => HealthText::Healthy,
-        Status::Warning => HealthText::Warning,
-        Status::Failed | Status::Crashed => HealthText::Failing,
-        Status::Skipped => HealthText::Skipped,
+    let stat = Stat::new(check_label(check), check_summary(check))
+        .icon(icon)
+        .color(color);
+    match check_message(check) {
+        Some(message) => stat.description(message),
+        None => stat,
     }
 }
 
