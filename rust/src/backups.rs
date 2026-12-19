@@ -115,7 +115,13 @@ impl<U: BackupUser> ResourceAction<BackupResource<U>> for BackUpNow {
             Ok(false) => {
                 ActionResult::notify(Notification::new(BackupText::BackUpNowSkipped.message()).status(Status::Warning))
             }
-            Err(error) => ActionResult::danger(BackupText::BackUpNowFailed.message_with(&[("error", &error)])),
+            Err(error) => {
+                laravel::report(error);
+                ActionResult::danger(
+                    Notification::new(BackupText::BackUpNowFailed.message())
+                        .body(BackupText::BackUpNowFailedBody.message()),
+                )
+            }
         })
     }
 }

@@ -1,6 +1,6 @@
 # halogen-backup
 
-The application's backups on a page of a [Halogen](https://github.com/halogenhq/halogen) panel, over Spatie's [laravel-backup](https://spatie.be/docs/laravel-backup-rust) for Laravel for Rust and [its Go port](https://spatie.be/docs/laravel-backup-go). Each monitored destination has a card that says what is wrong with it, and one list has the archives of all of them, newest first. **Back up now** makes a whole backup on the `backups` queue, and the page follows it to its end. A scheduled run that failed at night shows there in the morning, with when and why.
+The application's backups on a page of a [Halogen](https://github.com/halogenhq/halogen) panel, over Spatie's [laravel-backup](https://spatie.be/docs/laravel-backup-rust) for Laravel for Rust and [its Go port](https://spatie.be/docs/laravel-backup-go). Each monitored destination has a card that says what is wrong with it, and one list has the archives of all of them, newest first. **Back up now** makes a whole backup on the `backups` queue, and the page follows it to its end. A scheduled run that failed at night shows there in the morning, and the application's log says why.
 
 | Edition | Package |
 |---|---|
@@ -13,10 +13,10 @@ The plugin draws with Halogen's own list and widgets, so it has no frontend of i
 
 ## What the page does
 
-- **A card for each destination** that `backup:monitor` watches: healthy, unhealthy with the checks that failed, or unreachable with the disk's error. It says how old the newest archive is and how much room the archives take, and a destination whose last run failed says when and why until a run succeeds. The reader's browser writes each size and moment in their locale and time zone.
+- **A card for each destination** that `backup:monitor` watches: healthy, unhealthy with the checks that failed, or unreachable. It says how old the newest archive is and how much room the archives take, and a destination whose last run failed says when until a run succeeds. It counts the application's own checks that fail, and leaves their messages, the disk's error and the run's to the application's log, where the plugin writes them. The reader's browser writes each size and moment in their locale and time zone.
 - **The archives** of every destination in one list, which a search narrows by name, backup or disk. The disks are read once a minute at most, since laravel-backup asks a disk for each archive's size.
-- **Back up now** makes a backup on the `backups` queue, one at a time, five an hour at most for each user, with six hours and one try. The panel follows the run, and a database notification tells who pressed it how it went, so the panel keeps database notifications. It takes the lock that `backup:run --isolated` takes, so it never runs beside a scheduled backup, and its notification says when it made none for one.
-- **The last run** that failed as a whole, scheduled or not, has a card that says when and why, until a run succeeds.
+- **Back up now** makes a backup on the `backups` queue, one at a time, five an hour at most for each user, with six hours and one try. The panel follows the run, and a database notification tells who pressed it how it went, so the panel keeps database notifications. It takes the lock that `backup:run --isolated` takes, so it never runs beside a scheduled backup, and its notification says when it made none for one. A run that fails is reported to the application's error reporting.
+- **The last run** that failed as a whole, scheduled or not, has a card that says when, until a run succeeds. The application's log has its error.
 - **A download** streams the archive from its disk, behind an ability of its own and the user's password. A forged key answers `404`: the archive has to be in the listing.
 - **A delete** removes an archive, but for the newest of its destination, which the disks are read again for.
 - **The sidebar** counts the destinations that the page or `backup:monitor` last found unhealthy.

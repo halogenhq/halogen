@@ -159,7 +159,7 @@ func (Archives[U]) Delete(ctx context.Context, key string, _ *U) error {
 	}
 	archive := withID(archivesOf(statuses), key)
 	if archive == nil {
-		return web.Errorf(http.StatusNotFound, "Not Found")
+		return &web.Error{Status: http.StatusNotFound}
 	}
 	if archive.IsNewest {
 		return web.Errorf(http.StatusConflict, "%s", Catalog.Message(ctx, textNewest))

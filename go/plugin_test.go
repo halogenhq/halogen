@@ -91,8 +91,8 @@ func createUsersTable(ctx context.Context) error {
 
 // newApp returns an application whose disk has two archives of the backup
 // shop, sparse so they take no room, and whose second monitored disk is a
-// file, which can't be listed.
-func newApp(t *testing.T) *laraveltest.Client {
+// file, which can't be listed, with the settings that configure changes.
+func newApp(t *testing.T, configure ...func(*spatie.Config)) *laraveltest.Client {
 	t.Helper()
 	files := t.TempDir()
 	if err := os.WriteFile(filepath.Join(files, "notes.txt"), []byte("notes"), 0o600); err != nil {
@@ -110,6 +110,9 @@ func newApp(t *testing.T) *laraveltest.Client {
 			Checks: []spatie.HealthCheck{spatie.MaximumAge(24 * time.Hour)},
 		}}
 		cfg.Notifications.Channels = map[string][]string{}
+		for _, change := range configure {
+			change(cfg)
+		}
 	})
 	client := laraveltest.New(t, laravel.Options{
 		Drivers: []db.Driver{sqlite.Driver, postgres.Driver, mysql.Driver},
@@ -246,7 +249,20 @@ func TestTheListHasTheArchivesNewestFirstAndEachCardSaysWhatIsWrong(t *testing.T
 	if err := json.Unmarshal(destinations[0].DescriptionValues["size"].Value, &size); err != nil || size != 1024+large {
 		t.Errorf("the archives take %d bytes: %v", size, err)
 	}
-	assertCard(t, destinations[1], "Unreachable", "The disk can't be read")
+	assertCard(t, destinations[1], "Unreachable", "The disk can't be read. The log has the details.")
+}
+
+// A check of the application's own, which the card counts and whose message
+// it leaves to the log.
+func TestACardCountsTheApplicationsOwnChecksThatFail(t *testing.T) {
+	client := newApp(t, func(cfg *spatie.Config) {
+		cfg.Monitors[0].Checks = append(cfg.Monitors[0].Checks, spatie.HealthCheckFunc(func(context.Context, spatie.Destination, []spatie.Backup) error {
+			return errors.New("the archives aren't encrypted")
+		}))
+	})
+	assertCard(t, cards[backup.DestinationCards[user]](t, client)[0], "Unhealthy",
+		"The newest archive is older than the monitor allows. The destination fails one of the application's own checks. "+
+			"The log has the details. The newest archive was made :newest, and the archives take :size.")
 }
 
 func TestAUserWhoCantSeeTheBackupsGetsNoneOfThem(t *testing.T) {
@@ -303,6 +319,17 @@ func TestAnArchiveThatBecameTheNewestSinceTheListWasReadStays(t *testing.T) {
 	if exists, err := storage.Use("backups").Exists(client.Context(), "shop/"+older); err != nil || !exists {
 		t.Errorf("the archive is there: %t, %v", exists, err)
 	}
+}
+
+// An archive that is gone since the list was read answers the framework's
+// 404.
+func TestAnArchiveGoneSinceTheListWasReadIsNotFound(t *testing.T) {
+	client := newApp(t)
+	client.ActingAs(&ada).Get("/admin/backups").AssertOK()
+	if err := storage.Use("backups").Delete(client.Context(), "shop/"+older); err != nil {
+		t.Fatal(err)
+	}
+	halogentest.CallAction(client.ActingAs(&ada).Client, record(older), "delete", nil).AssertNotFound()
 }
 
 // "Back up now" runs on the backups queue, one run at a time, and its
@@ -373,13 +400,35 @@ func TestABackupThatFindsAnotherRunningMakesNone(t *testing.T) {
 	})
 }
 
-func TestAScheduledRunThatFailsShowsWhy(t *testing.T) {
+func TestAScheduledRunThatFailsShowsWhenAndLeavesWhyToTheLog(t *testing.T) {
 	client := newApp(t)
 	failure := spatie.BackupHasFailed{Err: errors.New("pg_dump isn't installed"), BackupName: "shop"}
 	if err := event.Dispatch(client.Context(), failure); err != nil {
 		t.Fatal(err)
 	}
-	assertCard(t, cards[backup.LastRun[user]](t, client)[0], "Failed", "pg_dump isn't installed")
+	assertCard(t, cards[backup.LastRun[user]](t, client)[0], "Failed", "It failed :failed. The log has the error.")
+}
+
+var errDumpFailed = errors.New("pg_dump isn't installed")
+
+// "Back up now" that fails tells the user so in the plugin's words, reports
+// the error, and the last run's card says when.
+func TestBackUpNowThatFailsSaysSoAndReportsTheError(t *testing.T) {
+	client := newApp(t, func(cfg *spatie.Config) {
+		cfg.Run = func(context.Context, *spatie.Service, spatie.RunOptions) (spatie.Report, error) {
+			return spatie.Report{}, errDumpFailed
+		}
+	})
+	fake := queuetest.New(client)
+	notifications := notificationtest.New(client)
+	halogentest.CallResourceAction(client.ActingAs(&ada).Client, "/admin/backups", "back-up-now", nil)
+	finish(t, client, fake)
+	halogentest.AssertDatabaseNotificationSent[*halogen.Notification](t, notifications, &ada, func(n halogenschema.Notification) bool {
+		return n.Title == "The backup failed." && n.Body != nil && *n.Body == "The log has the error." &&
+			n.Status == halogenschema.StatusDanger
+	})
+	client.AssertReported(errDumpFailed)
+	assertCard(t, cards[backup.LastRun[user]](t, client)[0], "Failed", "It failed :failed. The log has the error.")
 }
 
 func TestTheSidebarCountsTheDestinationsThatBackupMonitorFoundUnhealthy(t *testing.T) {

@@ -19,11 +19,23 @@ pub(crate) async fn destinations() -> laravel::Result<Vec<BackupDestinationStatu
     cache::remember(READING, 1.minute(), read).await
 }
 
-/// The same from the disks, before something that can't be taken back.
+/// The same from the disks, before something that can't be taken back. The log has what each failed check says, which
+/// the destination's card leaves out.
 pub(crate) async fn read() -> laravel::Result<Vec<BackupDestinationStatus>> {
     let manager = laravel::resolve::<Mutex<BackupManager>>().await?;
     let manager = manager.lock().await;
     let statuses = monitor::statuses(&manager.config, &manager.storage, &manager.checks, now().await?.into()).await?;
+    for status in &statuses {
+        for failure in &status.failure_messages {
+            tracing::warn!(
+                backup = status.backup_name,
+                disk = status.disk_name,
+                check = failure.check,
+                message = failure.message,
+                "halogen-backup: a monitored destination fails a check"
+            );
+        }
+    }
     let unhealthy: Vec<_> = statuses.iter().filter(|status| !status.is_healthy()).map(id).collect();
     cache::put(UNHEALTHY, unhealthy, 30.days()).await?;
     Ok(statuses)

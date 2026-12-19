@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"time"
 
 	spatie "github.com/spatie/laravel-backup-go"
 
@@ -17,14 +18,14 @@ type LastRun[U User] struct{}
 
 // Content returns the card of the failed run.
 func (LastRun[U]) Content(ctx context.Context, _ *widgets.Context[U, struct{}]) (*widgets.StatsOverview, error) {
-	failed, err := outcomeOf(ctx, wholeRun)
-	if err != nil || failed.Failure == "" {
+	failed, err := failedAt(ctx, wholeRun)
+	if err != nil || failed == nil {
 		return widgets.NewStatsOverview(), err
 	}
 
 	return widgets.NewStatsOverview(widgets.NewStat(Catalog.Message(ctx, textLastRun), Catalog.Message(ctx, textLastRunFailed)).
-		Description(Catalog.MessageWith(ctx, textLastRunFailure, map[string]string{"error": failed.Failure})).
-		DescriptionValue("failed", widgets.Since(failed.FailedAt)).
+		Description(Catalog.Message(ctx, textLastRunFailure)).
+		DescriptionValue("failed", widgets.Since(*failed)).
 		Icon(schema.IconCircleX).
 		Color(schema.ColorDanger)), nil
 }
@@ -41,7 +42,7 @@ func (DestinationCards[U]) Content(ctx context.Context, _ *widgets.Context[U, st
 	}
 	var cards []*widgets.Stat
 	for _, status := range statuses {
-		failed, err := outcomeOf(ctx, destinationID(status.Name, status.Disk))
+		failed, err := failedAt(ctx, destinationID(status.Name, status.Disk))
 		if err != nil {
 			return nil, err
 		}
@@ -57,18 +58,37 @@ func (DestinationCards[U]) Content(ctx context.Context, _ *widgets.Context[U, st
 
 // What is wrong with the destination, then how old its newest archive is and
 // how much room the archives take, which the reader's browser writes in their
-// locale and time zone.
-func destinationCard(ctx context.Context, status spatie.Status, last outcome) *widgets.Stat {
+// locale and time zone. The disk's error, the messages of the application's
+// own checks and the run's error are in the log.
+func destinationCard(ctx context.Context, status spatie.Status, failed *time.Time) *widgets.Stat {
 	var lines []string
-	values := map[string]widgets.Formatted{}
+	ownChecks := 0
 	for _, failure := range status.Failures {
-		lines = append(lines, problem(ctx, status, failure))
+		switch {
+		case failure.Check == "IsReachable":
+			lines = append(lines, Catalog.Message(ctx, textCantRead))
+		case failure.Check == maximumAge && len(status.Backups) == 0:
+			lines = append(lines, Catalog.Message(ctx, textNoArchive))
+		case failure.Check == maximumAge:
+			lines = append(lines, Catalog.Message(ctx, textTooOld))
+		case failure.Check == maximumStorage:
+			lines = append(lines, Catalog.Message(ctx, textTooLarge))
+		default:
+			ownChecks++
+		}
 	}
-	if last.Failure != "" {
-		lines = append(lines, Catalog.MessageWith(ctx, textRunFailedOnDisk, map[string]string{"error": last.Failure}))
-		values["failed"] = widgets.Since(last.FailedAt)
+	if ownChecks > 0 {
+		lines = append(lines, Catalog.MessageCount(ctx, textOwnChecksFail, ownChecks, nil))
 	}
-	healthy := status.Healthy() && last.Failure == ""
+	values := map[string]widgets.Formatted{}
+	if failed != nil {
+		lines = append(lines, Catalog.Message(ctx, textRunFailedOnDisk))
+		values["failed"] = widgets.Since(*failed)
+	}
+	if !status.Reachable || ownChecks > 0 || failed != nil {
+		lines = append(lines, Catalog.Message(ctx, textLogged))
+	}
+	healthy := status.Healthy() && failed == nil
 	if len(status.Backups) > 0 {
 		var size int64
 		for _, backup := range status.Backups {
@@ -103,20 +123,3 @@ var (
 	maximumAge     = fmt.Sprintf("%T", spatie.MaximumAge(0))
 	maximumStorage = fmt.Sprintf("%T", spatie.MaximumStorage(0))
 )
-
-// laravel-backup's own checks in the reader's words, and the application's own
-// checks in theirs.
-func problem(ctx context.Context, status spatie.Status, failure spatie.Failure) string {
-	switch {
-	case failure.Check == "IsReachable":
-		return Catalog.MessageWith(ctx, textCantRead, map[string]string{"error": failure.Message})
-	case failure.Check == maximumAge && len(status.Backups) == 0:
-		return Catalog.Message(ctx, textNoArchive)
-	case failure.Check == maximumAge:
-		return Catalog.Message(ctx, textTooOld)
-	case failure.Check == maximumStorage:
-		return Catalog.Message(ctx, textTooLarge)
-	default:
-		return failure.Message
-	}
-}
