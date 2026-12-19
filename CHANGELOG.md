@@ -288,6 +288,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- In Rust, The Forge's post Comments page, under the posts and the archive, offers no **New comment**, as in Go. Its form leaves out the reader's email, which a comment requires, so each create failed with "Something went wrong". A moderator files a comment from the post's View page.
 - Go: an action group's label and tooltip from a catalog read in the request's locale, as Rust's do. They read in English, as the settings' Tools menu showed to a Vietnamese editor.
 - The panel's abilities list a second factor provider's actions, under the panel, and a relation manager's export and import, under its resource by the names of its records' policy, such as `MeetupPolicy::import`, in both editions. The grant hooks were asked those names, which a roles plugin that grants only what the list holds denied to everyone.
 - In Go, `tenancy.Key` and `tenancy.ID` report no tenant under the tenant that a request's path names before the panel finds it, as the shared props have it while the panel's access rule runs. They reported a tenant with no key, which a roles plugin read as a team.
