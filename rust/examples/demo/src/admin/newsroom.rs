@@ -354,6 +354,8 @@ pub enum Newsroom {
     CommentWhole,
     #[key("comments.pending")]
     PendingQueue,
+    #[key("comments.count")]
+    CommentCount,
     #[key("meetups.none_planned")]
     NoMeetupPlanned,
     #[key("meetups.in_person")]

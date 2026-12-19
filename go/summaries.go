@@ -79,7 +79,8 @@ func (r *resource) summaryRows(ctx context.Context, list *bind.Table, query sche
 	return bind.Narrow(ctx, matched, list, query)
 }
 
-func (r *resource) summarizeGroups(ctx context.Context, list *bind.Table, query schema.TableQuery, column string, rows []any, groups []schema.RecordGroup) error {
+func (r *resource) summarizeGroups(ctx context.Context, list *bind.Table, query schema.TableQuery, group bind.Group, rows []any, groups []schema.RecordGroup) error {
+	column := group.Column
 	matching, err := r.summaryRows(ctx, list, query)
 	if err != nil {
 		return err
@@ -103,6 +104,56 @@ func (r *resource) summarizeGroups(ctx context.Context, list *bind.Table, query 
 	}
 
 	return grouped.summarize(ctx, list.Summaries, groups)
+}
+
+// In one query, the summaries of each of groups, a page's groups by the day
+// of group's column: of the records within the group's day in the request's
+// time zone, or without a value for the group of the records without one.
+func (r *resource) summarizeDays(ctx context.Context, list *bind.Table, query schema.TableQuery, group bind.Group, _ []any, groups []schema.RecordGroup) error {
+	matching, err := r.summaryRows(ctx, list, query)
+	if err != nil {
+		return err
+	}
+	names := slices.Sorted(maps.Keys(list.Summaries))
+	totals := newTotals(db.From(ctx).Dialect(), list.Summaries)
+	var days *db.Query
+	for i, day := range groups {
+		within := matching.WhereNull(group.Column)
+		if day.Key != nil {
+			first, last, ok := group.Day(ctx, *day.Key)
+			if !ok {
+				continue
+			}
+			within = matching.WhereBetween(group.Column, first, last)
+		}
+		// The index is the engine's own number, never the request's.
+		summed := db.TableSub(within.Reorder().Select(names...), rowsAlias).
+			SelectRaw(strconv.Itoa(i) + " as " + groupKey + ", " + strings.Join(totals.selections, ", "))
+		if days == nil {
+			days = summed
+		} else {
+			days = days.UnionAll(summed)
+		}
+	}
+	if days == nil {
+		return nil
+	}
+	key := reflect.StructField{Name: "Key", Type: reflect.TypeFor[int64](), Tag: reflect.StructTag(`db:"` + groupKey + `"`)}
+	read := reflect.New(reflect.SliceOf(reflect.StructOf(append(totals.fields, key))))
+	if err := days.GetInto(ctx, read.Interface()); err != nil {
+		return err
+	}
+	for _, row := range read.Elem().Seq2() {
+		i := int(row.FieldByName("Key").Int())
+		if i < 0 || i >= len(groups) {
+			continue
+		}
+		if err := setGroupSummaries(&groups[i], totals, row); err != nil {
+			return err
+		}
+	}
+
+	return nil
 }
 
 // A list that scrolls on has no page to summarize apart from all its records.
@@ -189,15 +240,23 @@ func (g groupedRows) summarize(ctx context.Context, summaries map[string][]bind.
 		if i < 0 {
 			continue
 		}
-		values, err := totals.read(row)
-		if err != nil {
+		if err := setGroupSummaries(&groups[i], totals, row); err != nil {
 			return err
 		}
-		groups[i].Summaries = make(map[string]jsontext.Value, len(values))
-		for name, summary := range values {
-			if groups[i].Summaries[name], err = json.Marshal(summary); err != nil {
-				return err
-			}
+	}
+
+	return nil
+}
+
+func setGroupSummaries(group *schema.RecordGroup, totals totals, row reflect.Value) error {
+	values, err := totals.read(row)
+	if err != nil {
+		return err
+	}
+	group.Summaries = make(map[string]jsontext.Value, len(values))
+	for name, summary := range values {
+		if group.Summaries[name], err = json.Marshal(summary); err != nil {
+			return err
 		}
 	}
 

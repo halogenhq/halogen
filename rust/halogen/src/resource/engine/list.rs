@@ -447,8 +447,8 @@ fn record_groups(
     Ok((groups, sampled))
 }
 
-// Gives each of `groups` the summaries of its records among the `matching` ones, the groups told apart by `sampled` as
-// `record_groups` gives it.
+// Gives each of `groups` the summaries of its records among the `matching` ones, the groups by a value told apart by
+// `sampled` as `record_groups` gives it.
 async fn summarize_groups(
     model: &ModelFacts,
     table: &TableSpec,
@@ -457,17 +457,22 @@ async fn summarize_groups(
     groups: &mut [RecordGroup],
     sampled: &[(Value, bool)],
 ) -> laravel::Result<()> {
-    // A group by a related record holds the records of one foreign key.
-    let column = table.summarized_group(query).and_then(|column| {
-        match table.group_order(query).and_then(|group| group.relation) {
-            Some(relation) => model.foreign_key(relation).map(|foreign| foreign.name),
-            None => Some(column),
-        }
-    });
-    let Some(column) = column else {
+    let Some(group) = table.summarized_group(query) else {
         return Ok(());
     };
-    let summaries = table.summarize_groups(model, matching, column, sampled).await?;
+    let summaries = if group.is_by_day() {
+        table.summarize_days(model, matching, group, groups).await?
+    } else {
+        // A group by a related record holds the records of one foreign key.
+        let column = match group.relation() {
+            Some(relation) => match model.foreign_key(relation) {
+                Some(foreign) => foreign.name,
+                None => return Ok(()),
+            },
+            None => group.name(),
+        };
+        table.summarize_groups(model, matching, column, sampled).await?
+    };
     for (group, summaries) in groups.iter_mut().zip(summaries) {
         group.summaries = summaries
             .into_iter()

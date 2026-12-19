@@ -174,6 +174,7 @@
     "comments.empty_description": "Comments show here once a reader writes one.",
     "comments.comment": "Comment",
     "comments.pending": "Pending",
+    "comments.count": "Comments",
     "meetups.none_planned": "No meetup is planned.",
     "meetups.in_person": "In person",
     "meetups.online": "Online",

@@ -8,6 +8,8 @@ import (
 	"strings"
 	"time"
 
+	"go.laravel.com/date"
+
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/wire"
 	"halogenhq.dev/halogen/schema"
@@ -27,6 +29,9 @@ type Group struct {
 	// Date keys the groups by the day of the column's values, in the
 	// request's time zone.
 	Date bool
+	// Dates is whether a group by the day holds a column of dates, which
+	// no time zone shifts, rather than of instants.
+	Dates bool
 	// Labels title the groups by their values, in the order the groups
 	// follow.
 	Labels []GroupLabel
@@ -106,6 +111,23 @@ func (g Group) key(ctx context.Context, value jsontext.Value) *string {
 	}
 
 	return &text
+}
+
+// Day returns the first and the last value of the column that the group
+// of the day key holds, a group by the day's key: the first and the last
+// moment of the day in the request's time zone, or the date itself for a
+// column of dates. It returns false for a key that names no day.
+func (g Group) Day(ctx context.Context, key string) (first, last any, ok bool) {
+	day, err := date.Parse(key)
+	if !g.Date || err != nil {
+		return nil, nil, false
+	}
+	if g.Dates {
+		return day, day, true
+	}
+	zone := i18n.Timezone(ctx)
+
+	return day.In(zone).UTC(), day.AddDays(1).In(zone).Add(-time.Microsecond).UTC(), true
 }
 
 func (g Group) title(ctx context.Context, writer *wire.Writer, record any, value jsontext.Value, key string) (*string, error) {

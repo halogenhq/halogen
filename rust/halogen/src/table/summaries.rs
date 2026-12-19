@@ -5,13 +5,15 @@ use laravel::numeric::Decimal;
 use laravel::time::{Timestamp, civil};
 use serde_json::{Value, json};
 
-use super::TableSpec;
+use super::{GroupSpec, TableSpec};
 use crate::form::to_wire;
 use crate::i18n::{Label, tag_problem};
 use crate::resource::TableQuery;
+use crate::resource::engine::conditions::condition;
 use crate::resource::engine::model::ModelFacts;
 use crate::resource::engine::query::ModelQuery;
-use crate::schema::{self, SummaryKind, props::ColumnSummaries};
+use crate::schema::props::{ColumnSummaries, RecordGroup};
+use crate::schema::{self, SummaryKind};
 use crate::widgets::{Number, Summable, decimal_average};
 
 /// A column type whose smallest and largest values a [`Range`] reads: a number, text, a date or a
@@ -345,6 +347,50 @@ impl TableSpec {
             .collect())
     }
 
+    // The values that `summarize` gives over each of `groups`, those of a page grouped by `group`, the day of a moment, in
+    // their order and in one query: those of `records` within the group's day in the panel's time zone, or without a
+    // moment for the group of the records without one.
+    pub(crate) async fn summarize_days(
+        &self,
+        model: &ModelFacts,
+        records: ModelQuery,
+        group: &GroupSpec,
+        groups: &[RecordGroup],
+    ) -> laravel::Result<Vec<ColumnSummaries>> {
+        let columns = self.summarized_columns();
+        let queries: Vec<Builder> = groups
+            .iter()
+            .enumerate()
+            .filter_map(|(index, record_group)| {
+                let within = match &record_group.key {
+                    Some(day) => condition(model, group.day(day)?)?,
+                    None => model.column(group.name()).is_null(),
+                };
+                let mut selected = selections(model.table, &columns);
+                selected.push(db::expr(index as i64).alias(GROUP_KEY));
+                Some(
+                    records
+                        .clone()
+                        .filter(within)
+                        .unordered()
+                        .select_column(model.key_column())
+                        .select(selected),
+                )
+            })
+            .collect();
+        let mut summaries = vec![ColumnSummaries::new(); groups.len()];
+        if queries.is_empty() {
+            return Ok(summaries);
+        }
+        for row in db::union_all(queries).into_query().select().await? {
+            let index = usize::try_from(row.try_get::<i64>(GROUP_KEY)?).ok();
+            if let Some(summary) = index.and_then(|index| summaries.get_mut(index)) {
+                *summary = values(&row, &columns)?;
+            }
+        }
+        Ok(summaries)
+    }
+
     fn summarized_columns(&self) -> Vec<(&str, &[Summary])> {
         self.shown_columns()
             .filter(|column| !column.summaries().is_empty())
@@ -352,15 +398,12 @@ impl TableSpec {
             .collect()
     }
 
-    /// The column of `query`'s group when the list summarizes each group's records: a group by a
-    /// column's values, rather than by the day of a moment, which falls in the panel's time zone.
-    pub fn summarized_group(&self, query: &TableQuery) -> Option<&'static str> {
-        let order = self.group_order(query)?;
-        let by_value = self
-            .groups
-            .iter()
-            .any(|group| group.name() == order.column && !group.to_schema().date);
-        (self.has_summaries() && by_value).then_some(order.column)
+    /// The group of `query` when the list summarizes each group's records: by a column's values, by
+    /// a related record or by the day of a moment, which falls in the panel's time zone.
+    pub fn summarized_group(&self, query: &TableQuery) -> Option<&GroupSpec> {
+        self.query_group(query)
+            .map(|(group, _)| group)
+            .filter(|_| self.has_summaries())
     }
 }
 
