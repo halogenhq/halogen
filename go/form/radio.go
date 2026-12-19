@@ -21,7 +21,7 @@ type Radio struct {
 	field[*Radio]
 	choices
 
-	descriptions descriptions
+	descriptions optionTexts
 	inline       bool
 }
 
@@ -67,7 +67,7 @@ func (r *Radio) Boolean() *Radio {
 // Descriptions shows a line under the labels of the options of their
 // values: words, or a catalog's label, which reads in the request's locale.
 func (r *Radio) Descriptions[T i18n.Words](given map[string]T) *Radio {
-	r.descriptions = descriptionsOf(given)
+	r.descriptions = optionTextsOf("descriptions", given)
 
 	return r
 }
