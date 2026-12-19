@@ -74,7 +74,7 @@ func (p *panel) storeApprovals(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	resumed, err := p.ai.conversations.Resume(r, conversation.ID, stored.ID)
+	resumed, err := p.ai.conversations.Resume(r, conversation.ID, stored)
 	switch {
 	case err != nil:
 		return web.Fail(err)

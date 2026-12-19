@@ -8,6 +8,8 @@ import (
 
 	"go.laravel.com/db"
 
+	"halogenhq.dev/halogen/assistant"
+
 	"demo/admin"
 	"demo/models"
 	"demo/tests"
@@ -58,5 +60,41 @@ func TestAPruneDeletesItsOwnPanelsOldConversationsAlone(t *testing.T) {
 	left, err := db.Table("halogen_conversations").WhereIn("id", []string{opened["/admin"], opened["/admin/1"], opened["/desk"]}).Pluck[string](ctx, "id")
 	if err != nil || len(left) != 1 || left[0] != opened["/desk"] {
 		t.Errorf("the prune left %v of another panel's and its own: %v", left, err)
+	}
+}
+
+func TestAnApprovalReadBeforeItsAnswerWentOnToOtherProposalsResumesNothing(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	editor := strconv.FormatInt(tests.Staff(t, ctx, models.RoleEditor).ID, 10)
+	opened, err := admin.Conversations.Open(ctx, editor, "/admin", "Hello", jsontext.Value(`[{"type":"text","text":"Hello","state":"done"}]`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	waits := func(proposal string) assistant.StoredMessage {
+		t.Helper()
+		steps := jsontext.Value(`{"proposals":[{"id":"` + proposal + `"}]}`)
+		if ended, err := admin.Conversations.End(ctx, opened.ConversationID, opened.AnswerID, "awaitingApproval", assistant.Written{Parts: jsontext.Value(`[]`), Steps: steps}); err != nil || !ended {
+			t.Fatalf("the answer didn't wait: %v", err)
+		}
+		waiting, found, err := admin.Conversations.Message(ctx, opened.ConversationID, opened.AnswerID)
+		if err != nil || !found {
+			t.Fatalf("the answer is gone: %v", err)
+		}
+		return waiting
+	}
+	first := waits("first")
+	if resumed, err := admin.Conversations.Resume(ctx, opened.ConversationID, first); err != nil || !resumed {
+		t.Fatalf("the first approval resumed nothing: %v", err)
+	}
+	// Its run wrote, then the model proposed again.
+	second := waits("second")
+
+	// A second request had read the answer as it first waited.
+	if resumed, err := admin.Conversations.Resume(ctx, opened.ConversationID, first); err != nil || resumed {
+		t.Errorf("the delayed approval resumed the answer again: %v", err)
+	}
+	if resumed, err := admin.Conversations.Resume(ctx, opened.ConversationID, second); err != nil || !resumed {
+		t.Errorf("the second round's approval resumed nothing: %v", err)
 	}
 }
