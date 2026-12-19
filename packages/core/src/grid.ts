@@ -132,6 +132,21 @@ export function choiceLayout(
     return { className: `grid gap-5 ${layout.className}`, style: layout.style };
 }
 
+// How many columns of buttons that don't fit on one row take, so that every row but the last holds as many as the
+// others and the last at most one fewer: the fewest rows whose columns, each as wide as its widest button, fit `room`.
+// None when not even one button to a row fits.
+export function balancedColumns(widths: readonly number[], gap: number, room: number): number | null {
+    for (let rows = 2; rows <= widths.length; rows++) {
+        const columns = Math.ceil(widths.length / rows);
+        let width = gap * (columns - 1);
+        for (let column = 0; column < columns; column++) {
+            width += Math.max(...widths.filter((_, index) => index % columns === column));
+        }
+        if (width <= room) return columns;
+    }
+    return null;
+}
+
 // The span of each item at each size, where an item that its row would hold alone, with room left beside it, spans the
 // row, as the grid places them in order. An item absent below a size leaves its place to the next there. Items placed
 // by a start or an order keep their own spans, since the order of the rows is theirs.
