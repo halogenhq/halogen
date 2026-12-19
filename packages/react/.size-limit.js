@@ -29,12 +29,12 @@ export default [
     budget('Entry', '118.1 kB'),
     page('Login', '223 kB', 'Auth/Login'),
     page('Dashboard', '259 kB', 'Dashboard'),
-    page('List', '306.7 kB', 'Resources/Index'),
+    page('List', '306.9 kB', 'Resources/Index'),
     page('Create', '290 kB', 'Resources/Create'),
     page('Edit', '290.2 kB', 'Resources/Edit'),
     page('View', '290.3 kB', 'Resources/View'),
     // What opening the assistant loads on the dashboard: its chunk, with the chunks that it imports.
-    budget('Assistant', '288 kB', ['src/pages/Dashboard.tsx', 'src/components/assistant/assistant.tsx']),
+    budget('Assistant', '288.5 kB', ['src/pages/Dashboard.tsx', 'src/components/assistant/assistant.tsx']),
     // Read by the Node process of a host that turns server-side rendering on, and by no browser.
     { name: 'Server', limit: '700 kB', path: `${BUNDLE}/ssr.js` },
 ];

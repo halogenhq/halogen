@@ -571,6 +571,29 @@ describe("the sidebar's breakpoint", () => {
         expect(screen.queryByRole('dialog')).toBeNull();
     });
 
+    it('closes over the page as a visit to another page starts, so that the tap shows that page', async () => {
+        windowWidth(390);
+        renderLayout('/admin/posts');
+        const toggle = within(screen.getByRole('banner')).getByRole('button', { name: 'Toggle Sidebar' });
+        fireEvent.click(toggle);
+        await screen.findByRole('dialog', { name: 'Sidebar' });
+        const visit = {
+            method: 'get',
+            url: new URL('/admin/screens', window.location.href),
+            only: [],
+            except: [],
+            reset: [],
+            async: false,
+            prefetch: false,
+            component: null,
+        };
+        act(
+            () =>
+                void document.dispatchEvent(new CustomEvent('inertia:before', { detail: { visit }, cancelable: true })),
+        );
+        await vi.waitFor(() => expect(toggle.getAttribute('aria-expanded')).toBe('false'));
+    });
+
     it('keeps a sidebar that never collapses off the page on a phone, and opens and closes it from its toggle', async () => {
         windowWidth(390);
         renderLayout('/admin/posts', { sidebar: { collapsible: 'none' } });

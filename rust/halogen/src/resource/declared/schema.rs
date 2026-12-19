@@ -120,6 +120,7 @@ impl<U: PanelUser> ResourceSchema<U> for DeclaredResource<'_, U> {
 
     fn list_abilities<'p>(&'p self, list: &mut AbilityList<'p, U>) {
         self.parts.list_abilities(list);
+        self.added_abilities(list);
     }
 
     fn doctor<'a>(&'a self) -> Option<BoxFuture<'a, Inspection>> {
@@ -146,12 +147,14 @@ impl<U: PanelUser> ResourceSchema<U> for DeclaredResource<'_, U> {
     }
 
     fn declared(&self) -> schema::Resource {
-        schema::Resource {
+        let mut declared = schema::Resource {
             slug: self.slug().to_owned(),
             lens: self.shown_lens().map(|lens| lens.name().to_owned()),
             breadcrumbs: self.breadcrumbs(),
             ..self.parts.declared_schema_of(self.table())
-        }
+        };
+        self.add_to_declared(&mut declared);
+        declared
     }
 
     fn attribute_schema(&self, name: &str) -> Option<Schema> {
@@ -222,13 +225,15 @@ impl<U: PanelUser> ResourceSchema<U> for DeclaredResource<'_, U> {
                 Some(user) if table.is_reorderable() && !table.is_read_only() => self.can_reorder(user).await?,
                 _ => false,
             };
-            Ok(TableAnswer {
+            let mut answer = TableAnswer {
                 access: table.seen().clone(),
                 reorderable,
                 export_options: self.parts.transfer_access(BuiltinActionName::Export, user).await?,
                 import_options: self.parts.transfer_access(BuiltinActionName::Import, user).await?,
                 ..TableAnswer::default()
-            })
+            };
+            self.add_to_table_answer(&mut answer);
+            Ok(answer)
         })
     }
 
@@ -241,7 +246,7 @@ impl<U: PanelUser> ResourceSchema<U> for DeclaredResource<'_, U> {
                 }),
                 None => None,
             };
-            Ok(SchemaAnswer {
+            let mut answer = SchemaAnswer {
                 slug: self.slug().to_owned(),
                 lens: self.shown_lens().map(|lens| lens.name().to_owned()),
                 breadcrumbs: self.breadcrumbs(),
@@ -252,7 +257,9 @@ impl<U: PanelUser> ResourceSchema<U> for DeclaredResource<'_, U> {
                     None => Default::default(),
                 },
                 ..SchemaAnswer::default()
-            })
+            };
+            self.add_to_schema_answer(user, &mut answer).await?;
+            Ok(answer)
         })
     }
 
@@ -270,6 +277,7 @@ impl<U: PanelUser> ResourceSchema<U> for DeclaredResource<'_, U> {
         for filter in &self.parts.facts.relation_filters {
             seen.fill_relationship_options(&mut table, filter, Vec::new());
         }
+        table.columns.extend(answer.added_columns.iter().cloned());
         table
     }
 
@@ -279,6 +287,9 @@ impl<U: PanelUser> ResourceSchema<U> for DeclaredResource<'_, U> {
             table.record_actions = self.parts.record_actions.to_schema_for(&actions.record_actions);
             table.toolbar_actions = self.parts.toolbar_actions.to_schema_for(&actions.toolbar_actions);
         }
+        let added = &answer.added_actions;
+        table.record_actions.extend(added.record_actions.iter().cloned());
+        table.toolbar_actions.extend(added.toolbar_actions.iter().cloned());
         schema::Resource {
             slug: answer.slug.clone(),
             lens: answer.lens.clone(),
@@ -382,10 +393,12 @@ impl<U: PanelUser> ResourceSchema<U> for DeclaredResource<'_, U> {
 
     fn table_actions_for<'a>(&'a self, user: &'a U) -> BoxFuture<'a, TableActions> {
         Box::pin(async move {
-            Ok(TableActions {
+            let mut actions = TableActions {
                 record_actions: self.parts.record_actions.schema_for(user).await?,
                 toolbar_actions: self.parts.toolbar_actions.schema_for(user).await?,
-            })
+            };
+            self.add_to_table_actions(user, &mut actions).await?;
+            Ok(actions)
         })
     }
 
@@ -419,11 +432,15 @@ impl<U: PanelUser> ResourceSchema<U> for DeclaredResource<'_, U> {
             if page == RecordLessPage::Index {
                 badges.extend(parts.toolbar_actions.badges(user, &states));
             }
-            Ok(PageHeader {
+            let mut header = PageHeader {
                 actions: actions.schema_for(user).await?,
                 states,
                 badges,
-            })
+            };
+            if page == RecordLessPage::Index {
+                self.add_to_list_header(user, &mut header).await?;
+            }
+            Ok(header)
         })
     }
 
@@ -439,12 +456,14 @@ impl<U: PanelUser> ResourceSchema<U> for DeclaredResource<'_, U> {
         if self.related_resource().is_some() {
             return PageHeaders::default();
         }
-        PageHeaders {
+        let mut headers = PageHeaders {
             index: self.parts.index_actions.to_schema(),
             create: self.parts.create_actions.to_schema(),
             edit: self.parts.edit_actions.to_schema(),
             view: self.parts.view_actions.to_schema(),
-        }
+        };
+        self.add_to_page_headers(&mut headers);
+        headers
     }
 
     fn offers_impersonation(&self) -> bool {
