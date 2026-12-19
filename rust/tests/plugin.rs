@@ -53,12 +53,13 @@ impl Authenticatable for Member {
     }
 }
 
-/// A post, which its author alone edits and deletes, whatever a role grants.
+/// A post, which its author alone edits and nobody deletes once it is published, whatever a role grants.
 #[model]
 pub struct Post {
     pub id: i64,
     pub title: String,
     pub author_id: i64,
+    pub published: bool,
 }
 
 pub struct PostPolicy;
@@ -80,8 +81,8 @@ impl PostPolicy {
         post.author_id == member.id
     }
 
-    pub fn delete(member: &Member, post: &Post) -> bool {
-        post.author_id == member.id
+    pub fn delete(_member: &Member, post: &Post) -> bool {
+        !post.published
     }
 }
 
@@ -253,7 +254,7 @@ async fn member(name: &str) -> laravel::Result<Member> {
 }
 
 async fn post(title: &str, author: &Member) -> laravel::Result<Post> {
-    Post::create().title(title).author_id(author.id).await
+    Post::create().title(title).author_id(author.id).published(false).await
 }
 
 /// The role `name` of the newsroom's guard, which grants `abilities`.
@@ -435,7 +436,8 @@ async fn the_super_admin_role_keeps_its_last_holder(app: Application) -> laravel
 }
 
 #[laravel::test(app = create)]
-async fn a_super_admin_is_allowed_every_ability(app: Application) -> laravel::Result<()> {
+async fn a_super_admin_holds_every_ability_and_still_meets_the_policy(app: Application) -> laravel::Result<()> {
+    // Ada's role stores no ability, as no role stores one that a release adds.
     let ada = ada().await?;
     for page in [
         "/admin/posts",
@@ -446,6 +448,25 @@ async fn a_super_admin_is_allowed_every_ability(app: Application) -> laravel::Re
     ] {
         app.get(page).acting_as(&ada).await.assert_ok();
     }
+
+    let draft = post("Draft", &ada).await?;
+    let published = Post::create()
+        .title("Published")
+        .author_id(ada.id)
+        .published(true)
+        .await?;
+    app.post(format!("/admin/posts/{}/actions/delete", published.id))
+        .json(json!({}))
+        .acting_as(&ada)
+        .await
+        .assert_forbidden();
+    app.post(format!("/admin/posts/{}/actions/delete", draft.id))
+        .json(json!({}))
+        .acting_as(&ada)
+        .await
+        .assert_redirect();
+    let left: Vec<i64> = Post::query().get().await?.iter().map(|post| post.id).collect();
+    assert_eq!(left, [published.id]);
     Ok(())
 }
 

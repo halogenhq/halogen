@@ -59,7 +59,7 @@ The roles page, at `/admin/roles`, lists the panel's roles with how many abiliti
 - A save writes what changed, and keeps the grants that the editor doesn't hold.
 - A name that the role stores and the panel no longer checks, such as one of a renamed resource, shows under **No longer checked**, where any editor of the role unchecks it.
 
-The hook answers each named check before its policy: a super admin is allowed it, a user whose roles don't hold it is denied it, and the policy decides the rest. A check that you pass without `halogen::ability!`, or a closure, has no name, so no role grants it and the hook leaves it alone. The [authorization guide](https://github.com/halogenhq/halogen/blob/main/docs/rust/resources/authorization.md#list-the-abilities-that-the-panel-checks) says how to name one.
+The hook answers each named check before its policy: a super admin holds every ability, and the policy still decides, so a policy's state and owner rules hold for everyone. A user whose roles don't hold an ability is denied it, and the policy decides the rest. A check that you pass without `halogen::ability!`, or a closure, has no name, so no role grants it and the hook leaves it alone. The [authorization guide](https://github.com/halogenhq/halogen/blob/main/docs/rust/resources/authorization.md#list-the-abilities-that-the-panel-checks) says how to name one.
 
 ## Give users roles
 

@@ -11,7 +11,7 @@ Neither package has a release yet. An edition's README has its installation from
 
 ## What it does
 
-- **A hook before every check.** The plugin answers each ability that the panel names, such as `PostPolicy::update`: a super admin is allowed it, a user whose roles don't hold it is denied it, and otherwise the ability's own policy decides. A granted `update` still meets the policy's owner and state rules. A check that the panel doesn't name, such as a closure, runs as written.
+- **A hook before every check.** The plugin answers each ability that the panel names, such as `PostPolicy::update`. A super admin holds every ability, and the policy still decides. A user whose roles don't hold an ability is denied it, and the ability's policy decides the rest. A grant only narrows, so a policy's state and owner rules hold for everyone: a granted `update` still meets the policy's owner rule, and a super admin can't delete a record that the policy keeps. A check that the panel doesn't name, such as a closure, runs as written.
 - **One read for each request.** A user's roles and their abilities are read once, and every check of the request answers from them. A change takes effect on the next request.
 - **The roles page.** Each role has a name and a matrix of the panel's abilities, grouped under the panel, each resource and each page, with the usual methods in words, such as **Edit** for `update`. A name that a role stores and the panel no longer checks shows under **No longer checked**, where an admin unchecks it.
 - **Nobody grants what they lack.** A role's editor checks only the abilities that they hold. A save writes only what changed, and keeps the grants that the editor can't change.
@@ -29,22 +29,22 @@ What no role holds is denied, so a panel that adds the plugin lets nobody throug
 ## Left out
 
 - **A user's own grants.** Spatie keeps permissions given to a user directly. The plugin reads only what a user's roles grant, since a role of one covers the same need, and its pages show no direct grant.
-- **Generated policies.** The panel's policies stay yours. The plugin answers before them and never replaces them.
+- **Generated policies.** The panel's policies stay yours. The plugin answers before them and never replaces them, for a super admin too.
 - **A role on sign-up.** The plugin gives nobody a role. Entry to the panel stays the panel's.
 - **Spatie's wildcards.** The panel's names hold `::`, and a page's title may hold a dot, a comma or a star, so a wildcard would make one grant cover others. The panel refuses to boot when they are on.
 
 ## Where the editions differ
 
-- **The role model.** Spatie's Rust crate has two: `Role`, and `TeamRole`, whose roles carry a team. A Rust panel with tenants adds `Permissions::teams()`, or `Permissions<TeamRole>`, and the one without adds `Permissions::new()`. The Go port has one `Role`, whose team is text.
+- **The role model.** Spatie's Rust crate has two: `Role`, and `TeamRole`, whose roles carry a team. A Rust panel with tenants adds `Permissions::teams()`, or `Permissions<TeamRole>`, and one without adds `Permissions::new()`. The Go port has one `Role`, whose team is text.
 - **Teams in a panel without tenants.** With Spatie's teams on, the Rust crate gives a role to a user only under a team, so a Rust panel without tenants refuses to boot with teams on. The Go port keeps an empty team as the application's, so a Go application may run a staff panel and a tenant portal side by side with teams on.
 - **The users' keys.** Spatie's Rust models keep a user's key as an integer, so a Rust panel's users have integer keys.
 
 ## Requires
 
-The plugin stands on two Halogen changes that land with Halogen 0.5.0:
+Halogen 0.5.0, whose two additions the plugin stands on:
 
 - A checkbox list over a plugin's own rows, whose options come for each request and each record, grouped, with options that the user can't check. The roles form's matrix is one.
-- In Rust, `halogen::tenancy::key_as`, the request's tenant's key without its model's type, which Spatie's team column holds. Go has had `tenancy.Key`.
+- In Rust, `halogen::tenancy::key_as`, the request's tenant's key without its model's type, which Spatie's team column holds. Go has `tenancy.Key`.
 
 ## Releases
 

@@ -14,10 +14,11 @@
 //!     .plugin_with(Permissions::teams());
 //! ```
 //!
-//! A hook of the panel answers each check that the panel names: a super admin is allowed it, a user whose roles don't
-//! hold it is denied it, and otherwise the check's own policy decides, so a granted `update` still meets its owner
-//! rule. The plugin reads a user's grants once for each request. It brings Spatie's tables, which `migrate` runs with
-//! the application's, and says every word from its catalog, `lang/en.json`.
+//! A hook of the panel answers each check that the panel names: a user whose roles don't hold it is denied it, and the
+//! check's own policy decides the rest, for a super admin too, who holds every ability. So a granted `update` still
+//! meets its owner rule, and a policy's state rules hold for a super admin. The plugin reads a user's grants once for
+//! each request. It brings Spatie's tables, which `migrate` runs with the application's, and says every word from its
+//! catalog, `lang/en.json`.
 
 mod abilities;
 mod grants;
@@ -96,8 +97,8 @@ impl Permissions<TeamRole> {
 }
 
 impl<R> Permissions<R> {
-    /// Names the role that answers every check of the panel, `super-admin` by default. Only its holders give it or
-    /// change it, nobody renames or deletes it, and its last holder keeps it.
+    /// Names the role that holds every ability of the panel, `super-admin` by default, whose holders still meet the
+    /// policies. Only its holders give it or change it, nobody renames or deletes it, and its last holder keeps it.
     pub fn super_admin(mut self, name: impl Into<String>) -> Self {
         self.super_admin = name.into();
         self

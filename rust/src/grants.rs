@@ -32,19 +32,15 @@ pub(crate) async fn of<U: PermissionsUser, R: PanelRole>(user: &U) -> laravel::R
     .await
 }
 
-/// Answers each of the panel's checks for `user` before its policy: a super admin is allowed it, a user whose roles
-/// don't hold it is denied it, and the policy decides the rest. The roles' own records are the exception, which
-/// [`RolePolicy`](crate::RolePolicy) decides for a super admin too, since nobody deletes the super-admin role.
+/// Answers each of the panel's checks for `user` before its policy: a user whose roles don't hold the ability is denied
+/// it, and the policy decides the rest, for a super admin too, who holds every ability. A grant only narrows, so a
+/// policy's state and owner rules hold for everyone.
 pub(crate) async fn granted<U: PermissionsUser, R: PanelRole>(
     user: &U,
     ability: PolicyAbility,
 ) -> laravel::Result<Option<bool>> {
     let grants = of::<U, R>(user).await?;
-    if grants.super_admin {
-        let decided_by_the_role = ability.owner() == "RolePolicy" && ability.takes_record();
-        return Ok((!decided_by_the_role).then_some(true));
-    }
-    Ok((!grants.abilities.contains(&ability.name())).then_some(false))
+    Ok((!grants.holds(&ability.name())).then_some(false))
 }
 
 async fn read<R: PanelRole>(subject: Subject) -> laravel::Result<Arc<Grants>> {
