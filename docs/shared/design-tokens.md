@@ -11,7 +11,7 @@ related:
 
 The panel's design tokens are the CSS custom properties that hold its colors, type, spacing and control sizes. Every renderer reads them, so overriding one in a [theme](themes.md) changes each primitive and pattern that uses it.
 
-The tokens on this page are version 1 of the [theme contract](themes.md#the-theme-contract), except where a section says otherwise. A theme preset sets these and no others.
+The tokens on this page are version 2 of the [theme contract](themes.md#the-theme-contract), except where a section says otherwise. A theme preset sets these and no others.
 
 ## Stylesheet entries
 

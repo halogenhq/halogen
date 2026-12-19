@@ -28,7 +28,6 @@ import (
 	"halogenhq.dev/halogen/internal/pages"
 	"halogenhq.dev/halogen/internal/safeurl"
 	"halogenhq.dev/halogen/internal/upload"
-	"halogenhq.dev/halogen/internal/validate"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/widgets"
 )
@@ -863,7 +862,7 @@ func (pg *resourcePages) update(r *web.Request) *web.Response {
 
 // A toast keeps the page and its form; a precognitive request, which no page follows, gets the failure as it is.
 func (pg *resourcePages) failed(r *web.Request, err error) *web.Response {
-	_, precognitive := validate.PrecognitionOf(r)
+	precognitive := precognitionOf(r) != nil
 	tooMany, throttled := errors.AsType[*rate.TooManyAttemptsError](err)
 	switch {
 	case web.StatusOf(err) == http.StatusUnprocessableEntity || precognitive:

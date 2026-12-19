@@ -81,6 +81,56 @@ func TestAnEditorPlansAMeetupsProgrammeUnderTheMeetup(t *testing.T) {
 	editor.Get("/admin/forge/agenda-items").AssertNotFound()
 }
 
+func TestTheMeetupsViewPageListsItsProgrammeAsTheAgendaPageDoes(t *testing.T) {
+	client := tests.New(t)
+	editor := tests.As(t, client, models.RoleEditor)
+	meetup, err := model.Query[models.Meetup]().WhereEq("title", "WebAssembly beyond the browser").First(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	base := "/admin/forge/meetups/" + itoa(meetup.ID)
+
+	list := editor.Get(base + "/agenda-items").AssertOK().Prop[[]map[string]any]("records.data")
+	view := editor.Get(base + "?relation=agenda_items").AssertOK()
+	tabs := view.Prop[[]schema.RelationManagerTab]("relationManagers")
+	if len(tabs) != 1 || tabs[0].Name != "agenda_items" || tabs[0].Icon != schema.IconListOrdered {
+		t.Errorf("the meetup's View page has the tabs %+v", tabs)
+	}
+	manager := halogentest.ReadRelationManager(t, view, "agenda_items")
+	keys := make([]any, len(list))
+	for i, record := range list {
+		keys[i] = record["id"]
+	}
+	manager.AssertCanSeeTableRecords(keys...).AssertCountTableRecords(len(list))
+	if slug := view.Prop[string]("relationManager:agenda_items.resource.slug"); slug != "meetups/"+itoa(meetup.ID)+"/agenda-items" {
+		t.Errorf("the manager's resource is %q", slug)
+	}
+
+	// A slot opens read-only under its own meetup, and another meetup's is
+	// not found, as on the Agenda page.
+	slot, err := model.Query[models.AgendaItem]().WhereEq("meetup_id", meetup.ID).First(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	other, err := model.Query[models.AgendaItem]().Where("meetup_id", "<>", meetup.ID).First(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	relation := base + "/relations/agenda_items/"
+	opened := editor.GetJSON(relation + itoa(slot.ID) + "?operation=view").AssertOK().JSON[struct {
+		Record map[string]any `json:"record"`
+	}]()
+	if opened.Record["title"] != slot.Title {
+		t.Errorf("the opened slot is %v", opened.Record["title"])
+	}
+	editor.GetJSON(relation + itoa(other.ID) + "?operation=view").AssertNotFound()
+
+	// The edit form writes the slots itself, so the edit page has no
+	// manager, and its writes aren't routed.
+	editor.Get(base + "/edit?relation=agenda_items").AssertOK().AssertPropMissing("relationManager:agenda_items")
+	editor.GetJSON(relation + itoa(slot.ID)).AssertNotFound()
+}
+
 func TestAModeratorReadsTheProgrammeButTheEditorsSetIt(t *testing.T) {
 	client := tests.New(t)
 	organiser := tests.As(t, client, models.RoleModerator)

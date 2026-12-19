@@ -35,6 +35,12 @@ export default [
     page('View', '290.3 kB', 'Resources/View'),
     // What opening the assistant loads on the dashboard: its chunk, with the chunks that it imports.
     budget('Assistant', '288.5 kB', ['src/pages/Dashboard.tsx', 'src/components/assistant/assistant.tsx']),
+    // What a chart adds to the dashboard: its canvas, legend and table, and Chart.js's drawing.
+    budget('Chart', '338 kB', [
+        'src/pages/Dashboard.tsx',
+        'src/components/widgets/chart.tsx',
+        'src/components/widgets/chart-drawing.tsx',
+    ]),
     // Read by the Node process of a host that turns server-side rendering on, and by no browser.
     { name: 'Server', limit: '700 kB', path: `${BUNDLE}/ssr.js` },
 ];

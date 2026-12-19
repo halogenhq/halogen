@@ -1,0 +1,1 @@
+import{r as e}from"./react-BvDFM2Lq.js";var t={name:`rectangle-horizontal`,size:24,node:[[`rect`,{x:`2`,y:`5`,width:`20`,height:`14`,rx:`2`,key:`qneu4z`}]]};t.node;var n=e(t);export{t as __iconData,n as default};

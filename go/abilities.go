@@ -374,8 +374,12 @@ func (r *resource) listAbilities(list *abilityList) {
 	}
 }
 
-// A manager's export and import ask the policy of the panel's resource of its records, by that policy's names.
+// A manager's export and import ask the policy of the panel's resource of its records, by that policy's names. A
+// manager over a nested resource checks what that resource does, which lists its own.
 func (l *abilityList) relationManager(m *relationManager) {
+	if m.nested != nil {
+		return
+	}
 	l.actions(m.headerSet)
 	for _, related := range slices.SortedFunc(maps.Keys(m.bound), func(a, b *resource) int { return strings.Compare(a.labels.Slug, b.labels.Slug) }) {
 		m.bound[related].listComponents(l)

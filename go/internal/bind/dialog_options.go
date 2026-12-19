@@ -7,14 +7,14 @@ import (
 )
 
 // DialogOptions is the options that the dialog of an export or an import
-// asks for: the modal of an action that runs nothing, whose Prepare returns
-// the input that the request chose.
+// asks for: the modal of an action that runs nothing, whose NewInput's value
+// the panel fills with the input that the request chose.
 type DialogOptions struct {
 	*Action
 	// Input is the type of the input.
 	Input reflect.Type
-	// Decode returns the input that encoded, the JSON of one that Prepare
-	// returned, holds.
+	// Decode returns the input that encoded, the JSON of one that the panel
+	// filled, holds.
 	Decode func(encoded jsontext.Value) (any, error)
 }
 

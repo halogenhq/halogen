@@ -1,1 +1,0 @@
-import{i as e}from"./react-DYH7eKx9.js";var t={name:`letter-q`,size:24,node:[[`circle`,{cx:`12`,cy:`12`,r:`8`,key:`46899m`}],[`path`,{d:`m20 20-5-5`,key:`10l9ix`}]]};t.node;var n=e(t);export{t as __iconData,n as default};

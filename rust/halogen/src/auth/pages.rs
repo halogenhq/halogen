@@ -13,6 +13,7 @@ use crate::form::{
     Autocomplete, Checkbox, Form, FormComponent, FormComponentSpec, FormInput, FormSpec, IntoComponents, Masked,
     Operation, TextInput,
 };
+use crate::http::precognition::Precognition;
 use crate::panel::AnyPanel;
 use crate::resource::{Write, WriteKind};
 
@@ -301,7 +302,7 @@ pub(crate) async fn validate<D: Input>(
         form,
         Operation::Create,
         &(),
-        Write::sent(WriteKind::Form, input),
+        Write::sent(WriteKind::Form, input, Precognition::current()),
         None,
         Rules::new(),
         &[],

@@ -741,12 +741,13 @@ async fn store_record<U: PanelUser>(
 ) -> laravel::Result<Response> {
     let slug = resource.identity().slug();
     let related = panel.related_resources(resource);
+    let check = Precognition::current();
     let stored = resource
         .writes()
         .ok_or_else(|| laravel::abort(404))?
-        .store(user, Write::sent(WriteKind::Form, input), &related)
+        .store(user, Write::sent(WriteKind::Form, input, check.clone()), &related)
         .await;
-    if Precognition::current().is_some() {
+    if check.is_some() {
         return precognition::respond(stored);
     }
     let toast = |saved: &SavedRecord| saved_toast(panel, resource, saved, "resources.notifications.created");
@@ -1377,12 +1378,13 @@ async fn update_record<U: PanelUser>(
     } else {
         WriteKind::Form
     };
+    let check = Precognition::current();
     let updated = resource
         .writes()
         .ok_or_else(|| laravel::abort(404))?
-        .update(user, key, Write::sent(kind, input), &related)
+        .update(user, key, Write::sent(kind, input, check.clone()), &related)
         .await;
-    if Precognition::current().is_some() {
+    if check.is_some() {
         return precognition::respond(updated);
     }
     // A conflict goes back to the edit page, never as a 409 or a 423: Inertia reads a 409 as a

@@ -1,7 +1,8 @@
-use std::any::TypeId;
+use std::any::{Any, TypeId};
+use std::collections::HashMap;
 use std::fmt;
 use std::marker::PhantomData;
-use std::sync::Arc;
+use std::sync::{Arc, LazyLock, PoisonError, RwLock};
 
 use laravel::db::{Decode, IntoExpr};
 use laravel::model::Model;
@@ -201,5 +202,59 @@ impl fmt::Debug for RecordFacts {
             .debug_struct("RecordFacts")
             .field("name", &self.name)
             .finish_non_exhaustive()
+    }
+}
+
+type KeptFacts = dyn Any + Send + Sync;
+
+/// The facts that `build` gives a resource generic over its model, built once for each model `M` that the resource
+/// takes and kept for the process, since a static in a generic function is one for every model. `K` is a type of the
+/// resource's own, which keeps two resources over one model apart.
+pub fn facts_of<K: 'static, M: 'static, F: Send + Sync + 'static>(build: impl FnOnce() -> F) -> &'static F {
+    // A resource's facts derive from its declaration and its model's type alone, so they are the same in every
+    // application of the process.
+    static FACTS: LazyLock<RwLock<HashMap<(TypeId, TypeId), &'static KeptFacts>>> = LazyLock::new(RwLock::default);
+    let key = (TypeId::of::<K>(), TypeId::of::<M>());
+    let kept = FACTS.read().unwrap_or_else(PoisonError::into_inner).get(&key).copied();
+    let facts = match kept {
+        Some(facts) => facts,
+        // Built outside the lock, since building one resource's facts may read another's. Two threads that build at
+        // once keep the first.
+        None => {
+            let built: &'static KeptFacts = Box::leak(Box::new(build()));
+            *FACTS
+                .write()
+                .unwrap_or_else(PoisonError::into_inner)
+                .entry(key)
+                .or_insert(built)
+        }
+    };
+    facts.downcast_ref().expect("a resource's facts are of one type")
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    use super::facts_of;
+
+    #[test]
+    fn a_resources_facts_are_built_once_for_each_model() {
+        struct Resource;
+        struct Other;
+        static BUILT: AtomicUsize = AtomicUsize::new(0);
+        let build = |facts: &'static str| {
+            move || {
+                BUILT.fetch_add(1, Ordering::SeqCst);
+                facts
+            }
+        };
+
+        let label = facts_of::<Resource, u8, _>(build("labels"));
+        assert!(std::ptr::eq(label, facts_of::<Resource, u8, _>(build("again"))));
+        assert_eq!(*label, "labels");
+        assert_eq!(*facts_of::<Resource, u16, _>(build("topics")), "topics");
+        assert_eq!(*facts_of::<Other, u8, _>(build("other")), "other");
+        assert_eq!(BUILT.load(Ordering::SeqCst), 3);
     }
 }
