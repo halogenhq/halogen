@@ -19,6 +19,7 @@ mod enterprise_authorization;
 mod extension_points;
 mod global_search;
 mod grants;
+mod guests;
 mod health;
 mod history;
 mod i18n;
