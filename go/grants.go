@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"strconv"
-	"strings"
 
 	spatie "github.com/spatie/laravel-permission-go"
 	laravel "go.laravel.com"
@@ -102,24 +101,16 @@ func (p *Plugin[U]) grantsOf(ctx context.Context, user *U) (*grants, error) {
 	return held(ctx, holder{subject: p.subjectOf((*user).AuthIdentifier()), team: team(ctx), superAdmin: p.superAdmin})
 }
 
-// answer allows a super admin's checks, as Laravel's Gate::before does, and
-// denies an ability that none of the user's roles holds, including one that a
-// release adds, until an admin grants it. Whatever a role holds, the ability
-// still decides, so a granted update still meets its policy's owner rule.
-// RolePolicy's rules of a record hold for a super admin too, as nobody
-// deletes the super-admin role.
+// answer denies an ability that none of the user's roles holds, including one
+// that a release adds, until an admin grants it, and leaves the rest to the
+// ability. A super admin holds every ability, and the policy still decides,
+// so a granted update still meets its owner and state rules, for a super
+// admin too.
 func (p *Plugin[U]) answer(ctx context.Context, user *U, ability halogen.PolicyAbility) (*bool, error) {
 	found, err := p.grantsOf(ctx, user)
-	switch {
-	case err != nil:
+	if err != nil || found.holds(ability.Name) {
 		return nil, err
-	case found.superAdmin && strings.HasPrefix(ability.Name, "RolePolicy::") && ability.TakesRecord:
-		return nil, nil
-	case found.superAdmin:
-		return new(true), nil
-	case !found.holds(ability.Name):
-		return new(false), nil
 	}
 
-	return nil, nil
+	return new(false), nil
 }

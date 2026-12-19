@@ -5,13 +5,28 @@ import (
 
 	laravel "go.laravel.com"
 	"go.laravel.com/model"
+
+	"halogenhq.dev/halogen/halogentest"
+	"halogenhq.dev/halogen/schema"
 )
 
-func TestASuperAdminIsAllowedEveryAbility(t *testing.T) {
+func TestASuperAdminHoldsEveryAbilityAndThePolicyStillDecides(t *testing.T) {
 	client := newApp(t, panel())
-	seed(t, client.Context(), "admin")
+	ctx := client.Context()
+	seed(t, ctx, "admin")
+	unpublished, published := post{Title: "Draft", UserID: cam.ID}, post{Title: "Out", UserID: cam.ID, Published: true}
+	for _, held := range []*post{&unpublished, &published} {
+		if err := model.Create(ctx, held); err != nil {
+			t.Fatal(err)
+		}
+	}
 
-	client.ActingAs(&ada).Get("/admin/posts").AssertOK()
+	// No role holds PostPolicy::delete, which Ada holds, and the policy keeps a published post from everyone.
+	halogentest.ReadList(t, client.ActingAs(&ada).Get("/admin/posts").AssertOK()).
+		AssertRecordAllowed(schema.RecordAbilityDelete, unpublished.ID).
+		AssertRecordForbidden(schema.RecordAbilityDelete, published.ID)
+	halogentest.ReadList(t, client.ActingAs(&cam).Get("/admin/posts").AssertOK()).
+		AssertRecordForbidden(schema.RecordAbilityDelete, unpublished.ID)
 	client.ActingAs(&ada).Get("/admin/roles").AssertOK()
 	client.ActingAs(&ada).Get("/admin/users").AssertOK()
 }

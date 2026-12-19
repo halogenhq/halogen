@@ -4,7 +4,7 @@ Roles and permissions in a [Halogen](https://github.com/halogenhq/halogen) panel
 
 ## Installation
 
-The module has no release yet. It requires Halogen 0.5.0, which is on Halogen's `main` until its release and builds on Laravel for Go's `0.x` until Laravel 0.5.0. Add it from its repository, which `go get` takes with the versions of Halogen and Laravel that its `go.mod` requires:
+The module has no release yet. It requires Halogen 0.5.0, which is on Halogen's `main` until its release and builds on Laravel for Go's `0.x` until Laravel 0.5.0. Add it from its repository, and `go get` takes the versions of Halogen and Laravel that its `go.mod` requires:
 
 ```shell
 go get github.com/halogenhq/halogen-permissions/go@main
@@ -19,7 +19,7 @@ halogen.NewPanel("admin", policies.ViewPanel).
 	Plugins(permissions.New[models.User]().NavigationGroup("Staff"))
 ```
 
-The plugin installs laravel-permission, with its commands and the migration of its tables, so your application doesn't list `permission.New()` in its packages. Run `laravel migrate` to create the tables.
+The plugin installs laravel-permission with its commands and its tables, so your application doesn't list `permission.New()` in its packages. Run `laravel migrate` to create the tables. They have the port's table and column names, and the index of each model's assignments has a name of its own, as the PHP package's migration gives it, since MySQL and MariaDB refuse the 66 characters of the name that the port's migration builds from the columns.
 
 ## Give the first super admin a role
 
@@ -40,7 +40,7 @@ if err != nil {
 return held.AssignRole(ctx, permission.FromModel(superAdmin))
 ```
 
-`SuperAdmin("Editor-in-chief")` names another role. Only a super admin gives it or edits it, nobody renames or deletes it, and its last holder keeps it. The role is the application's: a role of that name that a tenant owns grants nothing more.
+A super admin holds every ability, and the policy still decides, so a policy's owner and state rules hold for a super admin as for everyone, such as a refusal to delete a published post. `SuperAdmin("Editor-in-chief")` names another role. Only a super admin gives it or edits it, nobody renames or deletes it, and its last holder keeps it. The role is the application's: a role of that name that a tenant owns holds nothing more.
 
 ## Grant abilities to roles
 
@@ -50,7 +50,7 @@ The roles page, at `/admin/roles`, lists the panel's roles with how many abiliti
 - A save writes what changed, and keeps the grants that the editor doesn't hold.
 - A name that the role stores and the panel no longer checks, such as one of a renamed resource, shows under **No longer checked**, where an editor who holds it unchecks it.
 
-The hook answers each named check before its ability: a super admin is allowed it, a user whose roles don't hold it is denied it, and the ability decides the rest. A function that you pass without `ability.New`, or a policy function as it is, has no name, so no role grants it and the hook leaves it alone. The [authorization guide](https://github.com/halogenhq/halogen/blob/main/docs/go/resources/authorization.md#list-the-abilities-that-the-panel-checks) says how to name one. The panel's own access is one of them when `NewPanel` takes a named ability, and then a user enters the panel only through a role that holds it.
+The hook answers each named check before its ability: it denies an ability that none of the user's roles holds, and leaves every other to the ability, so a granted `update` still meets its owner and state rules. A function that you pass without `ability.New`, or a policy function as it is, has no name, so no role grants it and the hook leaves it alone. The [authorization guide](https://github.com/halogenhq/halogen/blob/main/docs/go/resources/authorization.md#list-the-abilities-that-the-panel-checks) says how to name one. The panel's own access is one of them when `NewPanel` takes a named ability, and a user then enters the panel only through a role that holds it.
 
 ## Give users roles
 
@@ -82,7 +82,7 @@ halogen.NewPanel("portal", policies.ViewPortal).
 	Plugins(permissions.New[models.User]())
 ```
 
-A role that the roles page creates belongs to the request's tenant. A role without a team, such as the super-admin role, is the application's: it shows on every tenant's page, marked **Whole application**, and only a super admin changes it. **Roles** gives a role under the request's tenant, so a user holds it in each tenant where it was given. Outside a request, the team is the one that `permission.WithTeam` sets, as a seeder that gives a tenant's roles does.
+A role that the roles page creates belongs to the request's tenant. A role without a team, such as the super-admin role, is the application's: it shows on every tenant's page, marked **Whole application**, and only a super admin changes it. **Roles** gives a role under the request's tenant, so a user holds it in each tenant where it was given. Outside a request, the team is the one that `permission.WithTeam` sets, as in a seeder that gives a tenant's roles.
 
 Spatie's port keeps an empty team as the application's, so a panel without tenants works with teams on too, and one application may run a staff panel and a tenant portal side by side. The boot fails on a panel with tenants and teams off, and when Spatie's wildcards are on.
 

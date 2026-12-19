@@ -57,11 +57,13 @@ func (publication) RouteKeyName() string { return "slug" }
 
 func (p publication) TenantName() string { return p.Name }
 
-// A post, which its author alone edits, whatever a role grants.
+// A post, which its author alone edits, and nobody deletes once it is
+// published, whatever a role grants.
 type post struct {
-	ID     int64  `json:"id"`
-	Title  string `json:"title"`
-	UserID int64  `json:"user_id"`
+	ID        int64  `json:"id"`
+	Title     string `json:"title"`
+	UserID    int64  `json:"user_id"`
+	Published bool   `json:"published" db:",default"`
 }
 
 // Ada is the super admin, Bao the editor, who manages the users and the
@@ -78,6 +80,10 @@ func everyoneOn[M any](*M) auth.Ability[user] { return everyone() }
 
 func authorOf(p *post) auth.Ability[user] {
 	return func(_ context.Context, u *user) error { return auth.Allow(p.UserID == u.ID) }
+}
+
+func draft(p *post) auth.Ability[user] {
+	return func(context.Context, *user) error { return auth.Allow(!p.Published) }
 }
 
 func usersResource() *halogen.Resource[user, user] {
@@ -102,7 +108,7 @@ func postsResource() *halogen.Resource[post, user] {
 			View:    everyoneOn[post],
 			Create:  everyone,
 			Update:  authorOf,
-			Delete:  authorOf,
+			Delete:  draft,
 			Export:  everyone,
 		}).
 		Form(func(p *post) *form.Form {
@@ -143,6 +149,7 @@ var migrations = []db.Migration{
 			table.ID()
 			table.String("title")
 			table.ForeignID("user_id")
+			table.Boolean("published").Default(false)
 		})
 	}},
 	{Name: "0001_01_01_000002_create_publications_table", Run: func(ctx context.Context) error {

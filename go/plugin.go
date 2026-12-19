@@ -9,8 +9,9 @@
 //		Plugins(permissions.New[models.User]().NavigationGroup("Staff"))
 //
 // The holders of the super-admin role, named "super-admin" unless SuperAdmin
-// names another, pass every check. The plugin creates no role and gives none,
-// so the application seeds the first super admin with Spatie's API.
+// names another, hold every ability, and the policies still decide. The
+// plugin creates no role and gives none, so the application seeds the first
+// super admin with Spatie's API.
 //
 // Every word that the plugin shows is a key of Catalog, which an application
 // translates with the panel's CatalogTranslations.
@@ -44,7 +45,7 @@ func New[U auth.Authenticatable]() *Plugin[U] {
 	return &Plugin[U]{superAdmin: "super-admin"}
 }
 
-// SuperAdmin names the role whose holders pass every check, "super-admin"
+// SuperAdmin names the role whose holders hold every ability, "super-admin"
 // unless it names another: a role of the whole application, in the panel's
 // guard, which only a super admin gives or edits, and which nobody renames or
 // deletes.
@@ -79,7 +80,7 @@ func (*Plugin[U]) Schema() int { return 1 }
 // CheckSettings refuses a super-admin role without a name.
 func (p *Plugin[U]) CheckSettings() error {
 	if strings.TrimSpace(p.superAdmin) == "" {
-		return errors.New("its SuperAdmin names no role: name the role whose holders pass every check, such as super-admin")
+		return errors.New("its SuperAdmin names no role: name the role whose holders hold every ability, such as super-admin")
 	}
 
 	return nil
