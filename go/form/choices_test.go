@@ -488,6 +488,36 @@ func TestOptionsFromACatalogReadInEachRequest(t *testing.T) {
 	}
 }
 
+func TestMarkdownFromACatalogRendersInEachRequestAsSafely(t *testing.T) {
+	hints := i18n.NewCatalog("hints", "imported").
+		Messages("en", []byte(`{"imported": "Set on **import**"}`)).
+		Messages("vi", []byte(`{"imported": "Đặt khi **nhập**<script>alert(1)</script>"}`))
+	bound := mustBindIssue(t, func(i *issue) *form.Form {
+		return form.New(form.NewTextInput(&i.Slug).Hint(form.Markdown(hints.Label("imported"))).HelperText(form.Markdown("Use **https**.")))
+	})
+	html := func(components []schema.Component, prop string) string {
+		var html string
+		if err := json.Unmarshal(components[0].Props[prop], &html); err != nil {
+			t.Fatal(err)
+		}
+		return html
+	}
+	if got := html(bound.Schema.Components, "hintHtml"); got != "Set on <strong>import</strong>" {
+		t.Errorf("the hint at boot is %q", got)
+	}
+	adjusted, err := bind.Adjust(i18n.WithLocale(context.Background(), "vi"), bound.Adjustments, bound.Schema)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The catalog's entry renders as safely as the host's own Markdown: no script survives.
+	if got := html(adjusted.Components, "hintHtml"); got != "Đặt khi <strong>nhập</strong>" {
+		t.Errorf("the hint in vi is %q", got)
+	}
+	if got := html(adjusted.Components, "helperTextHtml"); got != "Use <strong>https</strong>." {
+		t.Errorf("the helper text in vi is %q", got)
+	}
+}
+
 func TestMergeTagsFromACatalogReadInEachRequest(t *testing.T) {
 	bound := mustBindIssue(t, func(i *issue) *form.Form {
 		return form.New(form.NewRichEditor(&i.Slug).MergeTags(form.Option("channel", channels.Label(channelEmail)), form.Option("first_name", "First name")))

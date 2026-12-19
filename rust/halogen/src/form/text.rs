@@ -6,16 +6,17 @@ use crate::schema::{Color, FieldSlot, Icon};
 
 /// Text that a field shows beside its label or under its input: a label, words or a catalog's key
 /// as in `hint("Optional")` or `hint(Forge::Optional)`, or Markdown, as in
-/// `helper_text(Text::markdown("Use **https**."))`. A label resolves in the request's locale. The
-/// server renders the Markdown and sanitizes the HTML with the rich editor's allow-list before any
-/// page receives it.
+/// `helper_text(Text::markdown("Use **https**."))` or `hint(Text::markdown(Forge::Imported))`. A
+/// label resolves in the request's locale, and so does the source of Markdown. The server renders
+/// the Markdown and sanitizes the HTML with the rich editor's allow-list before any page receives
+/// it, a catalog's message as much as the host's own words.
 #[derive(Debug, Clone)]
 pub struct Text(Content);
 
 #[derive(Debug, Clone)]
 enum Content {
     Words(Label),
-    Html(String),
+    Markdown(Label),
 }
 
 impl Text {
@@ -24,38 +25,40 @@ impl Text {
         Self(Content::Words(text.into()))
     }
 
-    /// Markdown, with links, emphasis, code and lists, rendered to HTML on the server and sanitized.
-    pub fn markdown(markdown: impl AsRef<str>) -> Self {
-        let mut rendered = String::new();
-        html::push_html(
-            &mut rendered,
-            Parser::new_ext(markdown.as_ref(), Options::ENABLE_STRIKETHROUGH),
-        );
-        let rendered = rendered.trim();
-        // A single paragraph reads as a line of text beside a label or under an input.
-        let rendered = match rendered
-            .strip_prefix("<p>")
-            .and_then(|inner| inner.strip_suffix("</p>"))
-        {
-            Some(inner) if !inner.contains("<p>") => inner,
-            _ => rendered,
-        };
-        Self(Content::Html(sanitize_html(rendered)))
+    /// Markdown, with links, emphasis, code and lists, rendered to HTML on the server and sanitized:
+    /// words, or a catalog's key, whose message renders in the request's locale.
+    pub fn markdown(markdown: impl Into<Label>) -> Self {
+        Self(Content::Markdown(markdown.into()))
     }
 
     pub(crate) fn plain_text(&self) -> Option<String> {
         match &self.0 {
             Content::Words(label) => Some(label.text()),
-            Content::Html(_) => None,
+            Content::Markdown(_) => None,
         }
     }
 
     pub(crate) fn html(&self) -> Option<String> {
         match &self.0 {
             Content::Words(_) => None,
-            Content::Html(html) => Some(html.clone()),
+            Content::Markdown(source) => Some(render(&source.text())),
         }
     }
+}
+
+fn render(markdown: &str) -> String {
+    let mut rendered = String::new();
+    html::push_html(&mut rendered, Parser::new_ext(markdown, Options::ENABLE_STRIKETHROUGH));
+    let rendered = rendered.trim();
+    // A single paragraph reads as a line of text beside a label or under an input.
+    let rendered = match rendered
+        .strip_prefix("<p>")
+        .and_then(|inner| inner.strip_suffix("</p>"))
+    {
+        Some(inner) if !inner.contains("<p>") => inner,
+        _ => rendered,
+    };
+    sanitize_html(rendered)
 }
 
 impl From<Label> for Text {
@@ -225,9 +228,16 @@ mod tests {
     fn a_catalogs_text_resolves_in_the_requests_locale(_app: laravel::Application) {
         let text = Text::from(TestCatalog::Calendar);
         let slot = Slot::text(TestCatalog::Calendar);
+        let markdown = Text::markdown(TestCatalog::Calendar);
         assert_eq!(text.plain_text().as_deref(), Some("Calendar"));
+        assert_eq!(markdown.html().as_deref(), Some("Calendar"));
         crate::i18n::set_locale("vi");
         assert_eq!(text.plain_text().as_deref(), Some("Lịch"));
+        assert_eq!(
+            markdown.html().as_deref(),
+            Some("Lịch"),
+            "Markdown renders its catalog's message in the request's locale"
+        );
         assert!(
             matches!(slot.to_schema(), FieldSlot::Text { text: Some(text), .. } if text == "Lịch"),
             "a slot words its text as the page renders"
