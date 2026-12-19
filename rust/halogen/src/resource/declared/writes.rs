@@ -11,10 +11,11 @@ use crate::export::{Export, ExportRequest, ExportSpec, QueuedExport};
 use crate::form::FormSpec;
 use crate::import::{ImportedRow, Importer, QueuedImport};
 use crate::macro_support::{
-    SavedRecord, Trace, Update, Writing, changes, export, export_chunk, has_imported_rows_table, import_row,
-    imported_lines, plan_export, prune_imported_rows, restorable, restore_key, store, update, written_by,
+    SavedRecord, Trace, Update, Writing, export, export_chunk, has_imported_rows_table, import_row, imported_lines,
+    plan_export, prune_imported_rows, restorable, restore_key, store, update, written_by,
 };
 use crate::resource::engine::deletes::may_restore;
+use crate::resource::engine::model::ModelFacts;
 use crate::resource::engine::writes::{preview_store, preview_update};
 use crate::resource::{BoxFuture, ErasedRecord, Preview, Reordering, ResourceAbility, Write};
 use crate::{PanelUser, Resource};
@@ -42,6 +43,11 @@ impl<U: PanelUser> DeclaredResource<'_, U> {
             Ok(spec)
         })
     }
+}
+
+// A store's records have no table of imported rows.
+fn no_imports(slug: &str) -> laravel::Error {
+    laravel::Error::msg(format!("the resource `{slug}` imports none of its records"))
 }
 
 impl<U: PanelUser> ResourceWrites<U> for DeclaredResource<'_, U> {
@@ -96,15 +102,18 @@ impl<U: PanelUser> ResourceWrites<U> for DeclaredResource<'_, U> {
     }
 
     fn has_soft_deletes(&self) -> bool {
-        self.parts.model.deleted_at.is_some()
+        self.parts.model.is_some_and(|model| model.deleted_at.is_some())
     }
 
     fn untrashed(&self) -> Option<laravel::db::Condition> {
-        self.parts.model.deletion_time().map(|deleted_at| deleted_at.is_null())
+        self.parts
+            .model
+            .and_then(ModelFacts::deletion_time)
+            .map(|deleted_at| deleted_at.is_null())
     }
 
     fn changes(&self, before: &ErasedRecord<'_>, after: &ErasedRecord<'_>) -> laravel::Result<Vec<FieldChange>> {
-        changes(self.parts.model, self.parts.writes, Some(before), Some(after))
+        self.edit_form().changes(Some(before), Some(after))
     }
 
     fn restorable<'a>(&'a self, user: &'a U, keys: &'a [String]) -> BoxFuture<'a, Vec<String>> {
@@ -215,11 +224,17 @@ impl<U: PanelUser> ResourceImports<U> for DeclaredResource<'_, U> {
     }
 
     fn imported_lines<'a>(&'a self, import: &'a str, lines: Range<u64>) -> BoxFuture<'a, Vec<u64>> {
-        imported_lines(self.parts.model, import, lines)
+        match self.parts.model {
+            Some(model) => imported_lines(model, import, lines),
+            None => Box::pin(async { Err(no_imports(self.slug())) }),
+        }
     }
 
     fn prune_imported_rows<'a>(&'a self, imports: &'a [String]) -> BoxFuture<'a, ()> {
-        prune_imported_rows(self.parts.model, imports)
+        match self.parts.model {
+            Some(model) => prune_imported_rows(model, imports),
+            None => Box::pin(async { Ok(()) }),
+        }
     }
 
     fn queue_import<'a>(&'a self, user: &'a U, import: QueuedImport) -> BoxFuture<'a, RunId> {
@@ -227,10 +242,13 @@ impl<U: PanelUser> ResourceImports<U> for DeclaredResource<'_, U> {
     }
 
     fn has_imported_rows_table(&self) -> BoxFuture<'_, bool> {
-        has_imported_rows_table(self.parts.model)
+        match self.parts.model {
+            Some(model) => has_imported_rows_table(model),
+            None => Box::pin(async { Ok(false) }),
+        }
     }
 
     fn imported_rows_connection(&self) -> Option<&'static str> {
-        self.parts.model.connection
+        self.parts.model.and_then(|model| model.connection)
     }
 }

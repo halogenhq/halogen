@@ -37,9 +37,11 @@
 //! Each `has_table`, which `halogen:doctor` asks, defaults to the model's table on the model's
 //! connection.
 
+pub(crate) mod declaration;
+mod engine;
 pub(crate) mod hooks;
 mod query;
-pub(crate) mod resource;
+mod typed;
 
 use std::future::Future;
 

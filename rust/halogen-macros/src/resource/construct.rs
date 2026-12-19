@@ -345,6 +345,7 @@ pub(super) fn facts(parts: &FactParts) -> TokenStream {
             has_discussions: #has_discussions,
             has_development: #is_resource,
             decode: fill_value,
+            record_pages: ::halogen::macro_support::RecordPages::ALL,
         }
     }
 }

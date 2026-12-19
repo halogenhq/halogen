@@ -34,19 +34,20 @@ impl<U: PanelUser> DeclaredResource<'_, U> {
     /// What the policy lets `user`, or a guest, do to `record`. A resource whose policy
     /// has no `view` lets those who may update the record view it.
     pub async fn abilities(&self, user: Option<&U>, record: &ErasedRecord<'_>) -> laravel::Result<Abilities> {
+        let pages = self.parts.facts.record_pages;
         let mut can = Vec::new();
         let update = self.allows(user, record, RecordAbility::Update).await?.allowed();
         let view = match self.related_resource() {
             None if !self.policy()?.declares_view => update,
             _ => self.allows(user, record, RecordAbility::View).await?.allowed(),
         };
-        if view {
+        if view && pages.view {
             can.push(props::RecordAbility::View);
         }
-        if update {
+        if update && pages.edit {
             can.push(props::RecordAbility::Update);
         }
-        if self.allows(user, record, RecordAbility::Delete).await?.allowed() {
+        if pages.delete && self.allows(user, record, RecordAbility::Delete).await?.allowed() {
             can.push(props::RecordAbility::Delete);
         }
         Ok(can)
@@ -113,6 +114,10 @@ impl<U: PanelUser> ResourceAuthorization<U> for DeclaredResource<'_, U> {
 
     fn has_create_page(&self) -> bool {
         self.parts.facts.has_create_page
+    }
+
+    fn has_view_page(&self) -> bool {
+        self.parts.facts.record_pages.view
     }
 
     fn can<'a>(&'a self, user: &'a U, ability: ResourceAbility) -> BoxFuture<'a, bool> {

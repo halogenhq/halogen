@@ -697,16 +697,16 @@ pub trait ResourceReads<U>: Send + Sync + Sealed {
     /// The version token (D24) of `record`, a record of the resource's model, which a record page
     /// sends with its form and compares as it saves: none for a resource that checks no versions, or
     /// isn't a resource of its own, as a relation manager isn't. A record of another model is a `500`.
-    fn record_version(&self, record: &ErasedRecord<'_>) -> laravel::Result<Option<Value>> {
+    fn record_version<'a>(&'a self, record: &'a ErasedRecord<'a>) -> BoxFuture<'a, Option<Value>> {
         let _ = record;
-        Ok(None)
+        Box::pin(async { Ok(None) })
     }
 
     /// The version token of `record` as its edit page and the API give it, and as a save compares it:
     /// its [`record_version`](Self::record_version), which the records of the form's has-many
     /// repeaters change too.
     fn page_version<'a>(&'a self, record: &'a ErasedRecord<'a>) -> BoxFuture<'a, Option<Value>> {
-        Box::pin(async move { self.record_version(record) })
+        self.record_version(record)
     }
 
     /// The attributes `names` of `record`, a record of the resource's model, as the model serializes
@@ -1012,13 +1012,13 @@ pub trait ResourceAuthorization<U>: Send + Sync + Sealed {
     /// Whether the resource has a create page, whose URL is a `404` without one. Every resource has
     /// one but a simple resource, which creates in its list's modal, a registration whose
     /// [`ResourceConfiguration`](crate::ResourceConfiguration) creates no records, and a store-backed
-    /// resource whose store doesn't create (see [`StorePages`](crate::store::resource::StorePages)).
+    /// resource whose store doesn't create (see [`StorePages`](crate::store::declaration::StorePages)).
     fn has_create_page(&self) -> bool {
         true
     }
 
     /// Whether the resource has a View page, whose URL is a `404` without one. Every resource has one
-    /// but a store-backed resource that leaves it out (see [`StorePages`](crate::store::resource::StorePages)).
+    /// but a store-backed resource that leaves it out (see [`StorePages`](crate::store::declaration::StorePages)).
     /// The HTTP API and the MCP server read a record without it, as the policy lets them.
     fn has_view_page(&self) -> bool {
         true

@@ -23,10 +23,12 @@ func init() {
 		}
 
 		return testhook.Resource{
-			Boot:               resource.boot,
-			Declared:           resource.declaredFor,
-			Query:              resource.tableQuery,
-			Attributes:         resource.attributes,
+			Boot:     resource.boot,
+			Declared: resource.declaredFor,
+			Query:    resource.tableQuery,
+			Attributes: func(ctx context.Context, record any) (schema.ResourceRecord, error) {
+				return resource.attributes(ctx, pageReader, record)
+			},
 			IsSimple:           resource.isSimple,
 			Parent:             func() (string, bool) { labels, ok := resource.parentLabels(); return labels.Slug, ok },
 			RouteKey:           resource.routeKeyOf,

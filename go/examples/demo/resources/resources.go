@@ -13,8 +13,8 @@ var files embed.FS
 // Views are the views in resources/views.
 var Views, _ = fs.Sub(files, "views")
 
-// The Forge's wording for tenants and column names, followed by its own catalogs.
-// CI copies them from the Rust edition's resources/lang.
+// The Forge's wording for tenants and column names, its own catalogs and its
+// wording of a plugin's. CI copies them from the Rust edition's resources/lang.
 var (
 	//go:embed lang/overrides/en.json
 	OverridesEn []byte
@@ -32,4 +32,6 @@ var (
 	RecordsEn []byte
 	//go:embed lang/records/vi.json
 	RecordsVi []byte
+	//go:embed lang/vendor/redirects/vi.json
+	RedirectsVi []byte
 )

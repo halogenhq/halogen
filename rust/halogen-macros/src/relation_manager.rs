@@ -743,10 +743,10 @@ pub(crate) fn kind(args: &Args, context: &Context, manager: &Manager) -> syn::Re
         #authorize_unlink
         #unlink
 
-        fn reported_version(
-            &self,
-            record: &::halogen::ErasedRecord<'_>,
-        ) -> ::laravel::Result<::core::option::Option<Value>> {
+        fn reported_version<'a>(
+            &'a self,
+            record: &'a ::halogen::ErasedRecord<'a>,
+        ) -> ::halogen::macro_support::BoxFuture<'a, ::core::option::Option<Value>> {
             self.scope.related.reads().record_version(record)
         }
 
@@ -917,7 +917,7 @@ pub(crate) fn kind(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                 let key = key_value(record)?;
                 let before = ::halogen::ErasedRecord::new(slug, before);
                 let record = ::halogen::ErasedRecord::new(slug, record);
-                ::halogen::macro_support::keep_undo_version(slug, &key, || scope.related.reads().record_version(&record))?;
+                ::halogen::macro_support::keep_undo_version(slug, &key, || scope.related.reads().record_version(&record)).await?;
                 ::halogen::macro_support::dispatch_write(::halogen::events::ActionRan {
                     panel,
                     resource: ::std::string::String::from(slug),
@@ -1049,7 +1049,7 @@ pub(crate) fn kind(args: &Args, context: &Context, manager: &Manager) -> syn::Re
             }
 
             fn related_links(&self) -> ::std::vec::Vec<(&'static str, ::core::any::TypeId)> {
-                ::halogen::macro_support::related_links(&self.parts.table, self.parts.model)
+                ::halogen::macro_support::related_links(&self.parts.table, model_facts())
             }
 
             fn importer(&self) -> ::core::option::Option<&::halogen::import::Importer> {

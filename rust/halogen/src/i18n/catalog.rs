@@ -1,6 +1,9 @@
+use std::any::TypeId;
 use std::collections::BTreeMap;
 use std::fmt::Display;
+use std::sync::Arc;
 
+use laravel::stream::{Stream, StreamExt, stream};
 use serde::{Serialize, Serializer};
 
 use crate::schema::{SelectOption, ValueLabel};
@@ -29,7 +32,9 @@ use crate::schema::{SelectOption, ValueLabel};
 /// plural categories under the key, as `meetups.held.one` and `meetups.held.other`, which
 /// [`message_count`](Catalog::message_count) picks. [`Panel::catalog`](crate::Panel::catalog)
 /// registers the catalog, so that the panel fails to boot when one of its locales lacks a key's
-/// message, or a counted message its `other` form.
+/// message, or a counted message its `other` form. A panel's
+/// [`catalog_translations`](crate::Panel::catalog_translations) come before the catalog's own
+/// messages, in that panel's requests and the jobs that they queue.
 pub trait Catalog: Copy + Send + Sync + 'static {
     /// Every key of the catalog.
     const KEYS: &'static [Self];
@@ -45,13 +50,22 @@ pub trait Catalog: Copy + Send + Sync + 'static {
 
     /// The key's message in the request's locale, or else in `en`, or else the key itself.
     fn message(self) -> String {
-        Self::messages().message(&super::locale(), self.key()).to_owned()
+        translated(TypeId::of::<Self>(), |translated| {
+            Self::messages()
+                .message(translated, &super::locale(), self.key())
+                .to_owned()
+        })
     }
 
     /// The key's [`message`](Catalog::message), with each `:name` replaced by the value that
     /// `replacements` gives `name`, as Halogen's own messages are.
     fn message_with(self, replacements: &[(&str, &dyn Display)]) -> String {
-        super::replace(Self::messages().message(&super::locale(), self.key()), replacements)
+        translated(TypeId::of::<Self>(), |translated| {
+            super::replace(
+                Self::messages().message(translated, &super::locale(), self.key()),
+                replacements,
+            )
+        })
     }
 
     /// The key's message for `count` in the request's locale, in the form that the locale's CLDR plural rules
@@ -64,11 +78,123 @@ pub trait Catalog: Copy + Send + Sync + 'static {
     /// Health::ChecksFailed.message_count(3, &[])
     /// ```
     fn message_count(self, count: u64, replacements: &[(&str, &dyn Display)]) -> String {
-        let message = Self::messages().plural_message(&super::locale(), self.key(), count);
         let mut values: Vec<(&str, &dyn Display)> = vec![("count", &count)];
         values.extend_from_slice(replacements);
-        super::replace(message, &values)
+        translated(TypeId::of::<Self>(), |translated| {
+            let message = Self::messages().plural_message(translated, &super::locale(), self.key(), count);
+            super::replace(message, &values)
+        })
     }
+}
+
+// Each locale's messages, by tag.
+type Locales = BTreeMap<String, BTreeMap<String, String>>;
+
+tokio::task_local! {
+    // The panel's, for its request or a job that it queued, since a catalog has no panel of its own to ask.
+    static TRANSLATIONS: Arc<CatalogTranslations>;
+}
+
+/// The messages that a panel's host gives the catalogs that it shows, such as a plugin's, by catalog and locale, which
+/// the catalogs read before their own.
+#[derive(Debug, Clone, Default)]
+pub(crate) struct CatalogTranslations(BTreeMap<TypeId, Translated>);
+
+#[derive(Debug, Clone)]
+struct Translated {
+    name: &'static str,
+    locales: Locales,
+}
+
+impl CatalogTranslations {
+    /// Adds `json`, a JSON object of messages, to `C`'s in `locale`, over those added before it.
+    pub(crate) fn add<C: Catalog>(&mut self, locale: &str, json: &str) -> Result<(), String> {
+        let name = catalog_name::<C>();
+        let tag = locale.replace('_', "-");
+        if let Some(problem) = super::tag_problem(&tag) {
+            return Err(format!("the panel's translations of the `{name}` catalog: {problem}"));
+        }
+        let messages: BTreeMap<String, String> = serde_json::from_str(json).map_err(|error| {
+            format!(
+                "the panel's `{tag}` translations of the `{name}` catalog aren't a JSON object of messages: {error}"
+            )
+        })?;
+        let translated = self.0.entry(TypeId::of::<C>()).or_insert_with(|| Translated {
+            name,
+            locales: Locales::new(),
+        });
+        let tag = find(&translated.locales, &tag).map_or(tag, |(known, _)| known.to_owned());
+        translated.locales.entry(tag).or_default().extend(messages);
+        Ok(())
+    }
+
+    pub(crate) fn of(&self, catalog: TypeId) -> Option<&Locales> {
+        self.0.get(&catalog).map(|translated| &translated.locales)
+    }
+
+    /// The translations of a catalog that the panel doesn't register, which nothing would check.
+    pub(crate) fn unregistered(&self, is_registered: impl Fn(TypeId) -> bool) -> Vec<String> {
+        self.0
+            .iter()
+            .filter(|(catalog, _)| !is_registered(**catalog))
+            .flat_map(|(_, translated)| {
+                translated.locales.keys().map(|tag| {
+                    format!(
+                        "the `{}` catalog's `{tag}` translations are for a catalog that the panel doesn't register: \
+                         add it with `Panel::catalog`",
+                        translated.name
+                    )
+                })
+            })
+            .collect()
+    }
+}
+
+/// Runs `work` with a panel's `translations`, which the catalogs read before their own messages.
+pub(crate) fn translating<F: Future>(
+    translations: Arc<CatalogTranslations>,
+    work: F,
+) -> impl Future<Output = F::Output> {
+    TRANSLATIONS.scope(translations, work)
+}
+
+/// Runs `work` with the translations of the code that calls it, for work that runs in a task of its own.
+pub(crate) fn carrying_translations<F: Future>(work: F) -> impl Future<Output = F::Output> {
+    translating(TRANSLATIONS.try_with(Arc::clone).unwrap_or_default(), work)
+}
+
+/// Reads `items` with the translations of the code that calls it, for a stream that outlives it, as a response's body.
+pub(crate) fn carrying_translations_through<S: Stream<Item: Send> + Send + 'static>(
+    items: S,
+) -> impl Stream<Item = S::Item> + Send {
+    let translations = TRANSLATIONS.try_with(Arc::clone).unwrap_or_default();
+    let mut items = Box::pin(items);
+    stream! {
+        while let Some(item) = translating(Arc::clone(&translations), items.next()).await {
+            yield item;
+        }
+    }
+}
+
+// Reads `catalog`'s translations by the current panel's host, outside of which it has none.
+fn translated<R>(catalog: TypeId, read: impl FnOnce(Option<&Locales>) -> R) -> R {
+    let translations = TRANSLATIONS.try_with(Arc::clone).ok();
+    read(
+        translations
+            .as_deref()
+            .and_then(|translations| translations.of(catalog)),
+    )
+}
+
+fn find<'a>(locales: &'a Locales, locale: &str) -> Option<(&'a str, &'a BTreeMap<String, String>)> {
+    locales
+        .iter()
+        .find(|(tag, _)| tag.eq_ignore_ascii_case(locale))
+        .map(|(tag, messages)| (tag.as_str(), messages))
+}
+
+fn catalog_name<C>() -> &'static str {
+    std::any::type_name::<C>().rsplit("::").next().unwrap_or_default()
 }
 
 /// The messages of a [`Catalog`], by locale, which `#[derive(Catalog)]` parses once from the
@@ -91,62 +217,89 @@ impl Messages {
         Self(parsed)
     }
 
-    fn message<'a>(&'a self, locale: &str, key: &'a str) -> &'a str {
-        let Ok(locales) = &self.0 else {
-            return key;
-        };
-        [locale, super::FALLBACK]
-            .into_iter()
-            .find_map(|locale| self.find(locale).and_then(|tag| locales[tag].get(key)))
-            .map_or(key, String::as_str)
-    }
-
-    fn plural_message<'a>(&'a self, locale: &str, key: &'a str, count: u64) -> &'a str {
-        let Ok(locales) = &self.0 else {
-            return key;
-        };
+    // In `locale`, or else in the fallback locale: the panel's `translated` messages, then the catalog's own.
+    fn message<'a>(&'a self, translated: Option<&'a Locales>, locale: &str, key: &'a str) -> &'a str {
         [locale, super::FALLBACK]
             .into_iter()
             .find_map(|locale| {
-                let tag = self.find(locale)?;
-                super::counted(&locales[tag], tag, key, count)
+                self.in_locale(translated, locale)
+                    .find_map(|(_, messages)| messages.get(key))
             })
             .map_or(key, String::as_str)
     }
 
+    fn plural_message<'a>(
+        &'a self,
+        translated: Option<&'a Locales>,
+        locale: &str,
+        key: &'a str,
+        count: u64,
+    ) -> &'a str {
+        [locale, super::FALLBACK]
+            .into_iter()
+            .find_map(|locale| {
+                self.in_locale(translated, locale)
+                    .find_map(|(tag, messages)| super::counted(messages, tag, key, count))
+            })
+            .map_or(key, String::as_str)
+    }
+
+    fn in_locale<'a>(
+        &'a self,
+        translated: Option<&'a Locales>,
+        locale: &str,
+    ) -> impl Iterator<Item = (&'a str, &'a BTreeMap<String, String>)> {
+        let own = self.0.as_ref().ok().and_then(|locales| find(locales, locale));
+        translated
+            .and_then(|locales| find(locales, locale))
+            .into_iter()
+            .chain(own)
+    }
+
     fn find(&self, locale: &str) -> Option<&str> {
-        self.0
-            .as_ref()
-            .ok()?
-            .keys()
-            .find(|tag| tag.eq_ignore_ascii_case(locale))
-            .map(String::as_str)
+        find(self.0.as_ref().ok()?, locale).map(|(tag, _)| tag)
     }
 }
 
-pub(crate) type CatalogCheck = fn(&[&str]) -> Vec<String>;
+pub(crate) type CatalogCheck = fn(&[&str], Option<&Locales>) -> Vec<String>;
 
-pub(crate) fn problems<C: Catalog>(locales: &[&str]) -> Vec<String> {
-    let name = std::any::type_name::<C>().rsplit("::").next().unwrap_or_default();
+/// What keeps a panel whose locales are `locales` from booting with the catalog `C`, beside `translated`, the messages
+/// that the panel's host gives it.
+pub(crate) fn problems<C: Catalog>(locales: &[&str], translated: Option<&Locales>) -> Vec<String> {
+    let name = catalog_name::<C>();
     let messages = C::messages();
     let catalogs = match &messages.0 {
         Ok(catalogs) => catalogs,
         Err(problem) => return vec![format!("the `{name}` catalog: {problem}")],
     };
+    let none = Locales::new();
+    let translated = translated.unwrap_or(&none);
     let keys: Vec<&str> = C::KEYS.iter().map(|key| key.key()).collect();
     let mut problems = Vec::new();
     for locale in locales {
-        if messages.find(locale).is_none() {
+        if messages.find(locale).is_none() && find(translated, locale).is_none() {
             problems.push(format!(
                 "the `{name}` catalog has no `{locale}` messages, a locale of the panel: add them to its `#[catalog(..)]`"
             ));
         }
     }
-    // Each locale that the catalog holds covers its keys, whether or not the panel shows it.
-    for (tag, catalog) in catalogs {
+    // Each locale that the catalog holds covers its keys, whether or not the panel shows it, and so does each of the
+    // panel's that only the host gives it.
+    let only_translated = locales
+        .iter()
+        .filter(|locale| messages.find(locale).is_none())
+        .filter_map(|locale| find(translated, locale));
+    let held = catalogs.iter().map(|(tag, own)| (tag.as_str(), Some(own)));
+    for (tag, own) in held.chain(only_translated.map(|(tag, _)| (tag, None))) {
+        let added = find(translated, tag).map(|(_, added)| added);
         let missing: Vec<_> = keys
             .iter()
-            .filter(|key| !super::has_message(catalog, key))
+            .filter(|key| {
+                ![own, added]
+                    .into_iter()
+                    .flatten()
+                    .any(|forms| super::has_message(forms, key))
+            })
             .map(|key| format!("`{key}`"))
             .collect();
         if !missing.is_empty() {
@@ -156,16 +309,25 @@ pub(crate) fn problems<C: Catalog>(locales: &[&str]) -> Vec<String> {
             ));
         }
     }
-    for (tag, catalog) in catalogs {
-        let unknown: Vec<_> = catalog
+    let undeclared = |messages: &BTreeMap<String, String>| -> Option<String> {
+        let unknown: Vec<_> = messages
             .keys()
             .filter(|key| !keys.contains(&key.as_str()) && !super::is_form_of(key, |base| keys.contains(&base)))
             .map(|key| format!("`{key}`"))
             .collect();
-        if !unknown.is_empty() {
+        (!unknown.is_empty()).then(|| unknown.join(", "))
+    };
+    for (tag, catalog) in catalogs {
+        if let Some(unknown) = undeclared(catalog) {
             problems.push(format!(
-                "the `{name}` catalog's `{tag}` messages name keys that it doesn't declare: {}",
-                unknown.join(", ")
+                "the `{name}` catalog's `{tag}` messages name keys that it doesn't declare: {unknown}"
+            ));
+        }
+    }
+    for (tag, added) in translated {
+        if let Some(unknown) = undeclared(added) {
+            problems.push(format!(
+                "the panel's `{tag}` translations of the `{name}` catalog name keys that it doesn't declare: {unknown}"
             ));
         }
     }
@@ -190,6 +352,7 @@ enum Text {
     Attribute(String),
     Key {
         key: &'static str,
+        catalog: TypeId,
         messages: fn() -> &'static Messages,
         // A counted message's count, and the values of the placeholders, which resolve with the message.
         count: Option<u64>,
@@ -218,6 +381,7 @@ impl Label {
             .collect();
         Self(Text::Key {
             key: key.key(),
+            catalog: TypeId::of::<C>(),
             messages: C::messages,
             count,
             values,
@@ -243,14 +407,11 @@ impl Label {
             }
             Text::Key {
                 key,
+                catalog,
                 messages,
                 count,
                 values,
             } => {
-                let message = match count {
-                    Some(count) => messages().plural_message(locale, key, *count),
-                    None => messages().message(locale, key),
-                };
                 let mut replacements: Vec<(&str, &dyn Display)> = values
                     .iter()
                     .map(|(name, value)| (name.as_str(), value as &dyn Display))
@@ -258,7 +419,13 @@ impl Label {
                 if let Some(count) = count {
                     replacements.push(("count", count));
                 }
-                super::replace(message, &replacements)
+                translated(*catalog, |translated| {
+                    let message = match count {
+                        Some(count) => messages().plural_message(translated, locale, key, *count),
+                        None => messages().message(translated, locale, key),
+                    };
+                    super::replace(message, &replacements)
+                })
             }
         }
     }
@@ -278,17 +445,19 @@ impl Label {
             (
                 Text::Key {
                     key,
-                    messages,
+                    catalog,
                     count,
                     values,
+                    ..
                 },
                 Text::Key {
                     key: other,
-                    messages: others,
+                    catalog: other_catalog,
                     count: other_count,
                     values: other_values,
+                    ..
                 },
-            ) => key == other && std::ptr::eq(messages(), others()) && count == other_count && values == other_values,
+            ) => key == other && catalog == other_catalog && count == other_count && values == other_values,
             _ => false,
         }
     }
@@ -486,15 +655,15 @@ pub(crate) mod tests {
     #[test]
     fn a_key_resolves_in_the_locale_then_in_english() {
         let messages = Forge::messages();
-        assert_eq!(messages.message("vi", "calendar"), "Lịch");
+        assert_eq!(messages.message(None, "vi", "calendar"), "Lịch");
         assert_eq!(
-            messages.message("vi-VN", "calendar"),
+            messages.message(None, "vi-VN", "calendar"),
             "Calendar",
             "the request's locale is a tag of the panel's"
         );
-        assert_eq!(messages.message("VI", "calendar"), "Lịch");
-        assert_eq!(messages.message("fr", "calendar"), "Calendar");
-        assert_eq!(messages.message("fr", "agenda"), "agenda");
+        assert_eq!(messages.message(None, "VI", "calendar"), "Lịch");
+        assert_eq!(messages.message(None, "fr", "calendar"), "Calendar");
+        assert_eq!(messages.message(None, "fr", "agenda"), "agenda");
     }
 
     #[test]
@@ -528,12 +697,12 @@ pub(crate) mod tests {
         );
         let messages = Forge::messages();
         assert_eq!(
-            messages.plural_message("vi", "meetups.held", 1),
+            messages.plural_message(None, "vi", "meetups.held", 1),
             ":count buổi gặp tại :venue",
             "a language without a plural has its `other` form alone"
         );
         assert_eq!(
-            messages.plural_message("fr", "meetups.held", 1),
+            messages.plural_message(None, "fr", "meetups.held", 1),
             ":count meetup at :venue"
         );
     }
@@ -568,13 +737,13 @@ pub(crate) mod tests {
 
     #[test]
     fn a_complete_catalog_boots() {
-        assert_eq!(problems::<Forge>(&["en", "vi"]), Vec::<String>::new());
+        assert_eq!(problems::<Forge>(&["en", "vi"], None), Vec::<String>::new());
     }
 
     #[test]
     fn a_key_missing_from_a_locale_of_the_panel_fails_the_boot() {
         assert_eq!(
-            problems::<Broken>(&["en", "vi", "fr"]),
+            problems::<Broken>(&["en", "vi", "fr"], None),
             [
                 "the `Broken` catalog has no `fr` messages, a locale of the panel: add them to its `#[catalog(..)]`",
                 "the `Broken` catalog's `vi` messages lack `agenda`",
@@ -586,7 +755,7 @@ pub(crate) mod tests {
     #[test]
     fn a_locale_that_the_catalog_holds_covers_its_keys_though_the_panel_doesnt_show_it() {
         assert_eq!(
-            problems::<Broken>(&["en"]),
+            problems::<Broken>(&["en"], None),
             [
                 "the `Broken` catalog's `vi` messages lack `agenda`",
                 "the `Broken` catalog's `en` messages name keys that it doesn't declare: `calender`",
@@ -597,12 +766,113 @@ pub(crate) mod tests {
     #[test]
     fn a_locale_that_isnt_json_fails_the_boot() {
         let messages = Messages::new(&[("en", "[]")]);
-        assert_eq!(messages.message("en", "calendar"), "calendar");
+        assert_eq!(messages.message(None, "en", "calendar"), "calendar");
         assert!(
             messages
                 .0
                 .unwrap_err()
                 .starts_with("its `en` messages aren't a JSON object of messages")
+        );
+    }
+
+    fn forge_in_vietnamese_and_spanish() -> CatalogTranslations {
+        let mut translations = CatalogTranslations::default();
+        translations
+            .add::<Forge>(
+                "vi",
+                r#"{ "calendar": "Lịch họp", "meetups.held.other": ":count buổi tại :venue" }"#,
+            )
+            .unwrap();
+        translations
+            .add::<Forge>("es", r#"{ "calendar": "Calendario" }"#)
+            .unwrap();
+        translations
+    }
+
+    #[test]
+    fn the_hosts_translations_come_before_the_catalogs_own_where_the_panel_runs() {
+        let in_vietnamese = |label: Label| label.text_in("vi");
+        TRANSLATIONS.sync_scope(Arc::new(forge_in_vietnamese_and_spanish()), || {
+            assert_eq!(in_vietnamese(Forge::Calendar.into()), "Lịch họp");
+            assert_eq!(
+                in_vietnamese(Forge::MeetupsThisWeek.into()),
+                ":count buổi gặp tuần này",
+                "a key that the host leaves out keeps the catalog's message"
+            );
+            assert_eq!(
+                in_vietnamese(Label::count(Forge::MeetupsHeld, 3, &[("venue", &"Hub")])),
+                "3 buổi tại Hub"
+            );
+            assert_eq!(
+                Label::from(Forge::Calendar).text_in("ES"),
+                "Calendario",
+                "a locale that the catalog lacks"
+            );
+            assert_eq!(
+                Label::from(Forge::MeetupsThisWeek).text_in("es"),
+                ":count meetups this week"
+            );
+        });
+        assert_eq!(
+            in_vietnamese(Forge::Calendar.into()),
+            "Lịch",
+            "outside the panel's work"
+        );
+    }
+
+    #[test]
+    fn work_in_a_task_of_its_own_carries_the_translations_that_it_starts_with() {
+        let runtime = tokio::runtime::Builder::new_current_thread().build().unwrap();
+        let text = runtime.block_on(translating(Arc::new(forge_in_vietnamese_and_spanish()), async {
+            let carried = carrying_translations(async { Label::from(Forge::Calendar).text_in("vi") });
+            tokio::spawn(carried).await.unwrap()
+        }));
+        assert_eq!(text, "Lịch họp");
+    }
+
+    #[test]
+    fn the_hosts_translations_give_the_catalog_a_locale_and_are_checked_as_its_own() {
+        let translations = forge_in_vietnamese_and_spanish();
+        assert_eq!(
+            problems::<Forge>(&["en", "vi", "es"], translations.of(TypeId::of::<Forge>())),
+            ["the `Forge` catalog's `es` messages lack `meetups.this_week`, `meetups.held`"],
+            "a locale that only the host gives covers the keys too"
+        );
+        let mut misspelt = CatalogTranslations::default();
+        misspelt
+            .add::<Broken>("vi", r#"{ "agenda": "Lịch trình", "agnda": "Lịch trình" }"#)
+            .unwrap();
+        assert_eq!(
+            problems::<Broken>(&["en", "vi"], misspelt.of(TypeId::of::<Broken>())),
+            [
+                "the `Broken` catalog's `en` messages name keys that it doesn't declare: `calender`",
+                "the panel's `vi` translations of the `Broken` catalog name keys that it doesn't declare: `agnda`",
+            ],
+            "the host's message gives `vi` the key that it lacks"
+        );
+    }
+
+    #[test]
+    fn translations_that_arent_messages_or_whose_catalog_isnt_registered_fail_the_boot() {
+        let mut translations = CatalogTranslations::default();
+        assert!(
+            translations
+                .add::<Forge>("vi", "[]")
+                .unwrap_err()
+                .starts_with("the panel's `vi` translations of the `Forge` catalog aren't a JSON object of messages")
+        );
+        assert!(translations.add::<Forge>("vi_VN", "{}").is_ok());
+        assert_eq!(
+            translations.unregistered(|catalog| catalog == TypeId::of::<Broken>()),
+            [
+                "the `Forge` catalog's `vi-VN` translations are for a catalog that the panel doesn't register: add it \
+                 with `Panel::catalog`"
+            ]
+        );
+        assert!(
+            translations
+                .unregistered(|catalog| catalog == TypeId::of::<Forge>())
+                .is_empty()
         );
     }
 }
