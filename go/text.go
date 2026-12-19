@@ -6,8 +6,8 @@ import (
 	"halogenhq.dev/halogen/i18n"
 )
 
-// text is a key of what the plugin says, in lang/en.json, which the crate's
-// catalog matches key for key.
+// text is a key of what the plugin says, in lang/en.json and lang/vi.json,
+// which the crate's catalog matches key for key.
 type text string
 
 const (
@@ -56,6 +56,9 @@ const (
 //go:embed lang/en.json
 var english []byte
 
+//go:embed lang/vi.json
+var vietnamese []byte
+
 // Catalog is what the plugin says, which an application translates with
 // halogen.Panel.CatalogTranslations, key for key of lang/en.json.
 var Catalog = i18n.NewCatalog("permissions",
@@ -67,4 +70,4 @@ var Catalog = i18n.NewCatalog("permissions",
 	textAssignGive, textAssignTake, textAssignSaved, textUsersColumn, textUsersFilter, textChangesRoles,
 	textLacksRole, textSuperAdminOnly, textRenameSuperAdmin,
 	textDeleteSuperAdmin, textLastSuperAdmin, textGlobalRole, textNameTaken, textUnknownRole,
-).Messages("en", english)
+).Messages("en", english).Messages("vi", vietnamese)
