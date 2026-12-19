@@ -51,6 +51,9 @@ type ConversationStore interface {
 	// Write keeps what the answer id has written while it runs, and reports
 	// false when it no longer runs.
 	Write(ctx context.Context, id string, written assistant.Written) (bool, error)
+	// ReplaceSteps keeps steps as the answer id's, on the condition that its
+	// status is still status, as when a later run empties what it read.
+	ReplaceSteps(ctx context.Context, id, status string, steps jsontext.Value) error
 	// Touch marks the answer id as alive while its run waits, and reports
 	// false when it no longer runs.
 	Touch(ctx context.Context, id string) (bool, error)
