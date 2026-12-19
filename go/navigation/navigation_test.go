@@ -8,11 +8,18 @@ import (
 	"go.laravel.com/auth"
 
 	"halogenhq.dev/halogen/i18n"
+	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/navigation"
 	"halogenhq.dev/halogen/schema"
 )
 
 type user struct{ ID string }
+
+// member stands in for a panel's resource or page.
+type member string
+
+func (m member) BindResourceItem() bind.NavigationTarget { return bind.NavigationTarget{Member: m} }
+func (m member) BindPageItem() bind.NavigationTarget     { return bind.NavigationTarget{Member: m} }
 
 func (u user) AuthIdentifier() string    { return u.ID }
 func (u user) AuthPassword() string      { return "" }
@@ -112,7 +119,7 @@ func TestGroupsOfTwoCatalogsWithOneKeyAndOfItsWordsStayApart(t *testing.T) {
 }
 
 func TestAResourcesItemLaysItsOwnSettingsOverTheResourcesAndLeadsToItsList(t *testing.T) {
-	item := navigation.NewResourceItem("posts").Icon("pen").Sort(2).OpenURLInNewTab()
+	item := navigation.NewResourceItem(member("posts")).Icon("pen").Sort(2).OpenURLInNewTab()
 	shown, group := item.BindItem().Overlay(schema.NavigationItem{Label: "Posts", URL: "/admin/posts", Icon: "file", ActiveIcon: "file-text", Sort: new(int64(5))}, i18n.LabelOf("Newsroom"))
 	if shown.Label != "Posts" || shown.Icon != "pen" || shown.ActiveIcon != "file-text" || *shown.Sort != 2 || !*shown.OpenURLInNewTab || group.Key() != "Newsroom" {
 		t.Errorf("the item is %+v in %q", shown, group.Key())
@@ -120,7 +127,7 @@ func TestAResourcesItemLaysItsOwnSettingsOverTheResourcesAndLeadsToItsList(t *te
 	if problem := item.BindItem().Problem(); problem != nil {
 		t.Errorf("the item has a problem: %v", problem)
 	}
-	if problem := navigation.NewPageItem("settings").URL("/settings").BindItem().Problem(); problem == nil || !strings.Contains(problem.Error(), "leads to its page") {
+	if problem := navigation.NewPageItem(member("settings")).URL("/settings").BindItem().Problem(); problem == nil || !strings.Contains(problem.Error(), "leads to its page") {
 		t.Errorf("the problem is %v", problem)
 	}
 }
