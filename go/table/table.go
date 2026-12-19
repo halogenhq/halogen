@@ -528,9 +528,12 @@ func (t *Table) WithoutRecordURL() *Table {
 // offers them no record or toolbar action, no column action and no
 // selection, and the panel refuses their run of one of its actions with a
 // 403, unless the record's View or edit page offers that action too. It is
-// checked on each request.
+// checked on each request, by the function alone, even when package ability
+// declares its name: the panel's AuthorizeFunc hooks don't answer it and
+// Abilities doesn't list it, since a hook that denies what a role lacks
+// would lift the restriction.
 func (t *Table) ReadOnlyFor[U any, A ~func() auth.Ability[U]](ability A) *Table {
-	t.readOnlyFor = bind.AbilityOf(ability)
+	t.readOnlyFor = bind.RestrictionOf(ability)
 
 	return t
 }
@@ -627,7 +630,7 @@ func (t *Table) BindTable(probe *bind.Probe, title string) (bind.Table, error) {
 				table.SearchRelated = append(table.SearchRelated, column)
 			}
 			if name := column.Relation + "__" + column.Column; !slices.Contains(named, name) {
-				unshown = append(unshown, bind.Field{Column: name}.Label())
+				unshown = append(unshown, name)
 			}
 			continue
 		}
@@ -641,7 +644,7 @@ func (t *Table) BindTable(probe *bind.Probe, title string) (bind.Table, error) {
 		}
 		table.SearchIn(field.Column, "")
 		if !slices.Contains(named, field.Column) {
-			unshown = append(unshown, field.Label())
+			unshown = append(unshown, field.Column)
 		}
 	}
 	placeOnCards(columns, title)

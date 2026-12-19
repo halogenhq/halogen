@@ -7,9 +7,10 @@ use app::admin::actions::{Approve, MarkAsSpam};
 use app::admin::pages::SeoPreviewPage;
 use app::admin::relation_managers::CommentsRelationManager;
 use app::admin::resources::PostResource;
-use app::models::{Comment, CommentStatus, Role};
+use app::models::{Comment, CommentStatus, Role, User};
 use halogen::testing::AssertableHalogenPage;
 use halogen::testing::prelude::*;
+use laravel::model::create;
 use laravel::testing::prelude::*;
 use serde_json::Value;
 
@@ -144,5 +145,34 @@ async fn a_moderator_works_through_a_posts_comments_on_its_page(app: Application
         .await
         .assert_forbidden();
     assert_eq!(Comment::find_or_fail(spam.id).await?.status, CommentStatus::Spam);
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_posts_comments_badge_their_status_in_the_moderators_language(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let chi = create!(User::factory().role(Role::Moderator).has(User::publications, &forge) { locale: "vi" }).await?;
+    let post = draft(&staff(Role::Author).await?, "Ownership in practice").await?;
+    pending_comment(&post).await?;
+    let comments = app
+        .halogen()
+        .tenant(&forge)
+        .relation_manager::<PostResource, CommentsRelationManager>(post.id);
+    let status = format!("{}.resource.table.columns.2", comments.prop());
+
+    comments
+        .page()
+        .acting_as_past_challenge(&chi)
+        .await
+        .assert_halogen()
+        .equals(&format!("{status}.name"), "status")
+        .equals(&format!("{status}.labels.0.label"), "Chờ duyệt")
+        .equals(&format!("{status}.colors.0.color"), "warning");
+    comments
+        .page()
+        .acting_as_past_challenge(&staff(Role::Moderator).await?)
+        .await
+        .assert_halogen()
+        .equals(&format!("{status}.labels.0.label"), "Pending");
     Ok(())
 }

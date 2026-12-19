@@ -1,4 +1,4 @@
-import type { Action, ActionItem } from '@halogenhq/core';
+import { afterWrites, type Action, type ActionItem } from '@halogenhq/core';
 import { createActionRun, opensModal, type RunOptions } from '@halogenhq/core/action-run';
 import { useLayoutEffect, useState, type ReactNode } from 'react';
 import { startAction } from '@/components/actions/action-chunks';
@@ -24,11 +24,11 @@ export type ActionRunner = {
     modal: ReactNode;
 };
 
-// Where the user opened a modal from: its trigger, with the trigger's row and its place among the table's rows, which a
-// delete takes away.
-type Origin = { trigger: HTMLElement | null; scope: HTMLElement | null; index: number };
+// Where the user opened a modal from: its trigger, with the trigger's row or card, the list that holds it and its place
+// among the list's records, which a run may take away.
+type Origin = { trigger: HTMLElement | null; scope: HTMLElement | null; list: HTMLElement | null; index: number };
 
-const NOWHERE: Origin = { trigger: null, scope: null, index: -1 };
+const NOWHERE: Origin = { trigger: null, scope: null, list: null, index: -1 };
 
 type RunnerOptions = {
     // The resource, or the page, whose actions run, which a run invalidates the cached pages of.
@@ -51,8 +51,9 @@ type RunnerOptions = {
 // opens that action's modal on the record once the page has authorized it, as a link in a notification asks.
 //
 // The modal lives with the page rather than with its trigger: the run re-renders the record, which may remount the
-// trigger's cell or take the trigger away. The focus then goes to the first control of the trigger's row, or of the row
-// that took the place of a deleted one, or else to the table's caption.
+// trigger's cell or take the trigger away, as a delete does, or an approval that takes a comment out of the pending tab
+// once its visit comes back. The focus then goes to the first control of the trigger's row or card, or of the one that
+// took its place, or else to the table's caption.
 export function useActionRunner({ slug, resourceUrl, deepLinks, uploads, defaults }: RunnerOptions): ActionRunner {
     const t = useTranslator();
     const options = { slug, resourceUrl, deepLinks, defaults, t, notify: toast, onOpen: startAction };
@@ -75,8 +76,8 @@ export function useActionRunner({ slug, resourceUrl, deepLinks, uploads, default
         // A menu item that opened the modal is gone by then, so the focus returns to the menu's trigger.
         finalFocus: () => (origin.trigger?.isConnected ? origin.trigger : nearest(origin)),
         onClosed: () => {
-            const target = nearest(origin);
-            if (target && document.activeElement === document.body) target.focus();
+            refocus(origin);
+            if (origin.scope) void afterWrites().then(() => requestAnimationFrame(() => refocus(origin)));
         },
     };
     const modal =
@@ -98,20 +99,28 @@ export function useActionRunner({ slug, resourceUrl, deepLinks, uploads, default
 }
 
 function originOf(trigger: HTMLElement | null): Origin {
-    const scope = trigger?.closest<HTMLElement>('tr[data-record-row]') ?? null;
-    const rows = scope?.closest('table')?.querySelectorAll('tr[data-record-row]');
-    return { trigger, scope, index: rows ? Array.prototype.indexOf.call(rows, scope) : -1 };
+    const scope = trigger?.closest<HTMLElement>('[data-record-row]') ?? null;
+    const list = scope?.closest<HTMLElement>('[data-halogen-table]') ?? null;
+    const rows = list?.querySelectorAll('[data-record-row]');
+    return { trigger, scope, list, index: rows ? Array.prototype.indexOf.call(rows, scope) : -1 };
 }
 
-// Where the focus goes once a modal closes when its trigger is gone: the first control of the trigger's row, or of the
-// row now at its place, which followed a deleted row, or else the last row, or else the table's caption.
-function nearest({ scope, index }: Origin): HTMLElement | null {
-    if (scope?.isConnected) return firstControl(scope) ?? scope.closest('table')?.caption ?? null;
-    const table = document.querySelector<HTMLTableElement>('table:has(> caption)');
-    if (!table) return null;
-    const rows = table.querySelectorAll<HTMLElement>('tr[data-record-row]');
+// Takes back the focus that the page dropped as the trigger went, unless the user has moved it, or the list has gone.
+function refocus(origin: Origin) {
+    if (document.activeElement !== document.body || origin.list?.isConnected === false) return;
+    nearest(origin)?.focus();
+}
+
+// Where the focus goes once a modal closes when its trigger is gone: the first control of the trigger's row or card, or
+// of the one now at its place, which followed the one that went, or else the last, or else the table's caption.
+function nearest({ scope, list, index }: Origin): HTMLElement | null {
+    const caption = (within: Element | null) => within?.querySelector<HTMLElement>('caption') ?? null;
+    if (scope?.isConnected) return firstControl(scope) ?? caption(list);
+    const records = list ?? document.querySelector<HTMLElement>('[data-halogen-table]:has(caption)');
+    if (!records) return null;
+    const rows = records.querySelectorAll<HTMLElement>('[data-record-row]');
     const row = index >= 0 ? rows[Math.min(index, rows.length - 1)] : undefined;
-    return (row && firstControl(row)) ?? table.caption ?? null;
+    return (row && firstControl(row)) ?? caption(records);
 }
 
 // The row itself when the keyboard moves along the rows, or else its link to its record, or else its first control.

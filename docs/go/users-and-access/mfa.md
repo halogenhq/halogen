@@ -17,11 +17,11 @@ A second factor keeps a leaked password from opening the panel. Users set theirs
 
 ## Configure providers and required enrollment
 
-Shop's team chooses between an authenticator app with recovery codes, emailed codes and passkeys, and admins must set one up. `RequiredFor` takes a policy's function without a record, whose ability allows the users who must. Here `ability.New` declares that function with its name:
+Shop's team chooses between an authenticator app with recovery codes, emailed codes and passkeys, and admins must set one up. `RequiredFor` takes a policy's function without a record, whose ability allows the users who must:
 
 ::include[../../../go/examples/shop/docs/users-and-access/mfa/admin/panel.go#users-and-access/mfa/1]{meta='title="admin/panel.go"'}
 
-`Required()` asks a factor of everyone, and without either setter a second factor is optional. The requirement is one of the panel's [abilities](../resources/authorization.md#list-the-abilities-that-the-panel-checks), here `SecurityPolicy::requires_multi_factor_authentication`, so a roles plugin's hook answers it first. A plain policy function has no name, and decides alone. The challenge offers a user's active providers in the order that you add them, and opens on the first.
+`Required()` asks a factor of everyone, and without either setter a second factor is optional. The function alone decides who must. The requirement restricts a user, so the panel's [abilities](../resources/authorization.md#answer-before-the-policies) leave it out and no hook or role lifts it, even when `ability.New` declares the function. The challenge offers a user's active providers in the order that you add them, and opens on the first.
 
 A panel without a profile fails the boot, and so does one with a provider twice:
 

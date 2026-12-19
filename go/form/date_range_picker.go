@@ -22,9 +22,12 @@ import (
 // and times, from its start to its end: a control over two pickers, each of
 // which writes its own column.
 type DateRangePicker struct {
-	start, end    *DateTimePicker
-	label         string
-	labelKey      *i18n.Label
+	start, end *DateTimePicker
+	label      string
+	labelKey   *i18n.Label
+	// The first column, whose name labels a range that sets no label, as the
+	// range binds it.
+	attribute     string
 	helperText    string
 	helperTextKey *i18n.Label
 	columnSpan    *schema.Responsive[schema.ColumnSpan]
@@ -320,8 +323,9 @@ func (d *DateRangePicker) bind(probe *bind.Probe) (schema.Component, []bind.Inpu
 	}
 	first := inputs[0]
 	label := d.label
+	d.attribute = ""
 	if label == "" {
-		label = columns[0].Label()
+		label, d.attribute = columns[0].Label(), columns[0].Column
 	}
 	rangePicker := &schema.DateRangePicker{
 		Children:    children,
@@ -346,8 +350,12 @@ func (d *DateRangePicker) bindWithin(probe *bind.Probe, outer visibility) (schem
 	if err != nil {
 		return component, inputs, err
 	}
-	if d.labelKey != nil || d.helperTextKey != nil {
-		label, helperText := d.labelKey, d.helperTextKey
+	label := d.labelKey
+	if label == nil && d.attribute != "" {
+		label = new(i18n.AttributeLabel(d.attribute))
+	}
+	if label != nil || d.helperTextKey != nil {
+		helperText := d.helperTextKey
 		outer.adjusting.mark(&component, bind.Adjustment{Props: func(ctx context.Context) (map[string]any, error) {
 			props := map[string]any{}
 			if label != nil {
@@ -374,7 +382,7 @@ func (d *DateRangePicker) finishEnds(component *schema.Component, inputs []bind.
 		return err
 	}
 	for i, picker := range d.pickers() {
-		label, seconds := picker.labelKey, picker.followsSeconds()
+		label, seconds := picker.shownLabel(), picker.followsSeconds()
 		if label != nil {
 			inputs[i].LabelKey = label
 			inputs[i].AttributeFunc = func(ctx context.Context) string { return attributeOf(label.Message(ctx)) }

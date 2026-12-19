@@ -352,6 +352,9 @@ func (l *languages) boot() []error {
 	}
 	translated, translationProblems := l.catalogTranslated()
 	problems = append(problems, translationProblems...)
+	if attributes := translator.Attributes(); len(attributes) > 0 {
+		translated[localize.Attributes] = attributes
+	}
 	for _, registered := range l.applicationCatalogs {
 		catalog := registered.catalog
 		if registered.plugin == "" {

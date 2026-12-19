@@ -29,8 +29,9 @@ export function EditorToolbar<T extends string>({
     );
 }
 
-// Dimmed while the tool is unavailable.
-export const toolClassName = cn(toggleVariants({ size: 'sm' }), 'aria-disabled:opacity-50');
+// Dimmed while the tool is unavailable. On a coarse pointer a tool is a target high, and keeps its width, at which a
+// phone's toolbar still shows its first group of tools.
+export const toolClassName = cn(toggleVariants({ size: 'sm' }), 'aria-disabled:opacity-50 pointer-coarse:h-control');
 
 // A press on a tool would otherwise move the focus away from the editor's selection.
 const keepSelection = (event: MouseEvent) => event.preventDefault();

@@ -317,7 +317,7 @@ impl Base {
             label: self
                 .label
                 .as_ref()
-                .map_or_else(|| crate::model_column::label_for(self.column), Label::text),
+                .map_or_else(|| Label::attribute(self.column).text(), Label::text),
             kind: self.kind,
             operators: self.operators.clone(),
             options,

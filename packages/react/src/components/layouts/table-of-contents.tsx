@@ -1,5 +1,5 @@
 import type { ContainerSize } from '@halogenhq/core';
-import { type RefObject, useEffect, useRef, useState } from 'react';
+import { type RefObject, useCallback, useEffect, useRef, useState } from 'react';
 import { sectionId } from '@/components/fields/section';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
@@ -31,7 +31,7 @@ export function TableOfContents({
     hiddenFrom?: ContainerSize | 'default';
 }) {
     const t = useTranslator();
-    const current = useSectionInView(headings.map(sectionId));
+    const [current, follow] = useSectionInView(headings.map(sectionId));
     const nav = useRef<HTMLElement>(null);
     const shown = useShown(nav);
     if (headings.length === 0) return null;
@@ -50,6 +50,7 @@ export function TableOfContents({
                     <li key={heading} className="shrink-0">
                         <a
                             href={`#${sectionId(heading)}`}
+                            onClick={() => follow(sectionId(heading))}
                             aria-current={sectionId(heading) === current ? 'location' : undefined}
                             className={cn(
                                 'inline-flex items-center rounded-sm text-muted-foreground underline-offset-4 outline-none hover:text-foreground hover:underline focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:min-h-(--section-links-height)',
@@ -65,31 +66,51 @@ export function TableOfContents({
     );
 }
 
-// The ID of the first section, in the form's order, that crosses the top half of the window, or of the last one to have
-// done so.
+// The ID of the last section, in the form's order, whose top has reached the sticky bars, the line that a link to a
+// section scrolls it to (`scroll-padding-top`), or of the first while none has. At the foot of a page that has scrolled,
+// where the last sections may never reach the bars, the last. A link that the user follows marks its own section, which
+// the foot may keep from the bars too, until they scroll on their own.
 function useSectionInView(ids: string[]) {
     const [current, setCurrent] = useState<string | undefined>(ids[0]);
+    const followed = useRef<string>(undefined);
     // A slug holds no space.
     const key = ids.join(' ');
     useEffect(() => {
         const sections = key.split(' ').flatMap((id) => document.getElementById(id) ?? []);
         if (sections.length === 0) return;
-        const shown = new Set<Element>();
-        const observer = new IntersectionObserver(
-            (entries) => {
-                for (const entry of entries) {
-                    if (entry.isIntersecting) shown.add(entry.target);
-                    else shown.delete(entry.target);
-                }
-                const first = sections.find((section) => shown.has(section));
-                if (first) setCurrent(first.id);
-            },
-            { rootMargin: '0px 0px -50% 0px' },
-        );
-        for (const section of sections) observer.observe(section);
-        return () => observer.disconnect();
+        let frame = 0;
+        const update = () => {
+            frame = 0;
+            if (followed.current) return;
+            const page = document.documentElement;
+            const line = (Number.parseFloat(getComputedStyle(page).scrollPaddingTop) || 0) + 1;
+            const atFoot = window.scrollY > 0 && window.scrollY + window.innerHeight >= page.scrollHeight - 1;
+            const reached = sections.filter((section) => section.getBoundingClientRect().top <= line);
+            setCurrent((atFoot ? sections.at(-1) : (reached.at(-1) ?? sections[0]))?.id);
+        };
+        const schedule = () => {
+            frame ||= requestAnimationFrame(update);
+        };
+        const release = () => {
+            followed.current = undefined;
+        };
+        update();
+        const scrolls = ['wheel', 'touchmove', 'keydown'] as const;
+        for (const type of scrolls) window.addEventListener(type, release, { passive: true });
+        window.addEventListener('scroll', schedule, { passive: true });
+        window.addEventListener('resize', schedule);
+        return () => {
+            cancelAnimationFrame(frame);
+            for (const type of scrolls) window.removeEventListener(type, release);
+            window.removeEventListener('scroll', schedule);
+            window.removeEventListener('resize', schedule);
+        };
     }, [key]);
-    return current;
+    const follow = useCallback((id: string) => {
+        followed.current = id;
+        setCurrent(id);
+    }, []);
+    return [current, follow] as const;
 }
 
 // Whether the element displays, as its container's width decides, which only the browser knows.

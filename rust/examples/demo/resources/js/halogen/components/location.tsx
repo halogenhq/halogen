@@ -57,7 +57,7 @@ function MapLink({
             href={`https://www.openstreetmap.org/?mlat=${lat}&mlon=${lng}#map=${zoom}/${lat}/${lng}`}
             target="_blank"
             rel="noreferrer"
-            className="underline underline-offset-4"
+            className="relative hit-area underline underline-offset-4"
         >
             {children}
         </a>

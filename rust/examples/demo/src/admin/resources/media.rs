@@ -30,8 +30,8 @@ use crate::stores::{MediaFile, MediaStore};
 impl halogen::StoreHooks for MediaResource {
     fn form(form: Form<MediaFile>) -> Form<MediaFile> {
         form.components((TextInput::new(MediaFile::name)
-            .label("File name")
-            .helper_text("Name the image for what it shows, keeping its extension, as hanoi-meetup-stage.jpg.")
+            .label(Newsroom::FileName)
+            .helper_text(Newsroom::FileNameHelp)
             .required()
             .max_length(255),))
     }
@@ -40,17 +40,18 @@ impl halogen::StoreHooks for MediaResource {
         table
             .columns((
                 TextColumn::new(MediaFile::name)
-                    .label("File name")
+                    .label(Newsroom::FileName)
                     .sortable()
                     .searchable(),
                 // In kilobytes of 1,000 bytes, as a photo is weighed for the web.
                 TextColumn::new(MediaFile::size)
+                    .label(Newsroom::FileSize)
                     .divide_by(1000)
                     .numeric(1)
                     .suffix(" kB")
                     .sortable(),
                 TextColumn::new(MediaFile::modified_at)
-                    .label("Uploaded")
+                    .label(Newsroom::FileUploaded)
                     .since()
                     .sortable(),
             ))

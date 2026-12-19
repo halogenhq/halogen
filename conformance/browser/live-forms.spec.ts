@@ -14,8 +14,9 @@ async function staffPage(browser: Browser, role: Role) {
     return page;
 }
 
-const title = (page: Page) => page.getByLabel('Title', { exact: true });
-const excerpt = (page: Page) => page.getByLabel('Excerpt', { exact: true });
+// Linh reads the panel in English, and Minh in Vietnamese.
+const title = (page: Page) => page.getByLabel(/^(Title|Tiêu đề)$/);
+const excerpt = (page: Page) => page.getByLabel(/^(Excerpt|Đoạn trích)$/);
 
 /**
  * Saves the page's edit form with its button, which `label` names in the user's language, and waits for the edit page
