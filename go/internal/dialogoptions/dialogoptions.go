@@ -3,7 +3,6 @@
 package dialogoptions
 
 import (
-	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
@@ -16,7 +15,6 @@ import (
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/upload"
-	"halogenhq.dev/halogen/internal/validate"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -60,16 +58,14 @@ func Bind[I any](transfer, label string, build func(in *I) []form.Component) (*b
 			return *chosen, err
 		},
 	}
-	options.Prepare = func(ctx context.Context, values map[string]jsontext.Value) (any, error) {
-		chosen, err := validate.Input[I](ctx, values, bound.Inputs)
-		return chosen, underMember(err)
-	}
+	options.NewInput = func() any { return new(I) }
 
 	return options, errors.Join(problems...)
 }
 
-// The dialog shows the options beside fields of its own.
-func underMember(err error) error {
+// UnderMember moves the errors of an invalid choice of options under
+// [Member], since the dialog shows the options beside fields of its own.
+func UnderMember(err error) error {
 	invalid, ok := errors.AsType[*web.InputError](err)
 	if !ok {
 		return err

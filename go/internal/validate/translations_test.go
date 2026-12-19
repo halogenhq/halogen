@@ -9,7 +9,6 @@ import (
 
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/internal/bind"
-	"halogenhq.dev/halogen/internal/validate"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -37,7 +36,7 @@ func failures(t *testing.T, inputs []bind.Input, body string) map[string][]strin
 		Available: []schema.ContentLocale{{Code: "en", Label: "English"}, {Code: "vi", Label: "Vietnamese"}},
 		Active:    "en",
 	})
-	_, err := validate.Input[meetup](ctx, sent(t, body), inputs)
+	_, err := modal[meetup](ctx, sent(t, body), inputs)
 	if err == nil {
 		return nil
 	}
