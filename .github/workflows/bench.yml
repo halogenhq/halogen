@@ -6,8 +6,9 @@ name: bench
 # tolerances of report.rs and report_test.go. Times are reported alone, since they follow the runner. A dispatch without
 # the comparison makes the next baseline after an intended cost.
 #
-# The build suite, by hand, measures the Rust Forge's build cost with rust/examples/demo/benches/build-cost.sh: the run's
-# commit, and the base's before it on the same runner, such as main's before a change to the macros or the engine.
+# The build suite, by hand, measures the Rust Forge's build cost with rust/examples/demo/benches/build-cost/measure.sh:
+# the run's commit, and the base's before it on the same runner, such as main's before a change to the macros or the
+# engine.
 
 on:
   schedule:
@@ -164,12 +165,12 @@ jobs:
           CARGO_TARGET_DIR: ${{ runner.temp }}/target
         run: |
           (cd base/rust && rustup toolchain install)
-          rust/examples/demo/benches/build-cost.sh base "$RUNNER_TEMP/build-cost/base"
+          rust/examples/demo/benches/build-cost/measure.sh base "$RUNNER_TEMP/build-cost/base"
           cat "$RUNNER_TEMP/build-cost/base/report.md" >>"$GITHUB_STEP_SUMMARY"
       - env:
           CARGO_TARGET_DIR: ${{ runner.temp }}/target
         run: |
-          rust/examples/demo/benches/build-cost.sh . "$RUNNER_TEMP/build-cost/head"
+          rust/examples/demo/benches/build-cost/measure.sh . "$RUNNER_TEMP/build-cost/head"
           cat "$RUNNER_TEMP/build-cost/head/report.md" >>"$GITHUB_STEP_SUMMARY"
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

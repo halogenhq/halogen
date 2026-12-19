@@ -1,4 +1,4 @@
-# Reads cargo llvm-lines' tables for build-cost.sh. With one, prints its total lines and functions. With two, the
+# Reads cargo llvm-lines' tables for measure.sh. With one, prints its total lines and functions. With two, the
 # Forge's and the Forge's with one more full resource, prints the functions that the resource adds lines to, most
 # first: each of Halogen's is a body that every resource compiles again.
 
