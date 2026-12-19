@@ -2,6 +2,7 @@ use laravel::prelude::*;
 
 use crate::form::Field;
 use crate::form::options::OptionsQuery;
+use crate::http::handlers::field_options::{OfType, morph_type};
 use crate::panel::AnyPanel;
 use crate::relation_manager::bind;
 use crate::resource::Narrowing;
@@ -29,22 +30,39 @@ async fn of_field<U: PanelUser>(
     request: &Request,
 ) -> laravel::Result<Json<SelectTable>> {
     let access = resource.schema().form_access(user).await?;
-    if !access.select_modals(field).table_select {
-        return Err(laravel::abort(403));
-    }
-    let related = panel
-        .related(Some(user), resource, field)
-        .await?
-        .ok_or_else(|| laravel::abort(403))?;
-    let mut options = resource
-        .schema()
-        .form_fields()
-        .into_iter()
-        .filter(|candidate| candidate.name() == field)
-        .find_map(Field::relationship)
-        .cloned()
-        .ok_or_else(|| laravel::abort(404))?;
-    options.set_except(OptionsQuery::of(request).record.as_deref());
+    let query = OptionsQuery::of(request);
+    let of = OfType::of(query.parent.as_str());
+    let (related, mut options) = match morph_type(resource, field, &of) {
+        Some(options) => {
+            if !access.type_modals(field, of.kind()).table_select {
+                return Err(laravel::abort(403));
+            }
+            let related = options
+                .model()
+                .and_then(|model| panel.resource_of(model))
+                .ok_or_else(|| laravel::abort(403))?;
+            (&**related, options)
+        }
+        None => {
+            if !access.select_modals(field).table_select {
+                return Err(laravel::abort(403));
+            }
+            let related = panel
+                .related(Some(user), resource, field)
+                .await?
+                .ok_or_else(|| laravel::abort(403))?;
+            let options = resource
+                .schema()
+                .form_fields()
+                .into_iter()
+                .filter(|candidate| candidate.name() == field)
+                .find_map(Field::relationship)
+                .cloned()
+                .ok_or_else(|| laravel::abort(404))?;
+            (related, options)
+        }
+    };
+    options.set_except(query.record.as_deref());
     let query = request.uri().query().unwrap_or_default();
     Ok(Json(
         select_table(panel, user, related, Narrowing::of_choices(options), query).await?,

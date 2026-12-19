@@ -283,7 +283,8 @@ impl FormComponentSpec for MorphToSelectSpec {
 
     fn to_schema_for(&self, access: &FieldAccess) -> Option<schema::Component> {
         let kind = self.kind.to_schema_for(access)?;
-        let record = self.record.to_schema_for(access)?;
+        let mut record = self.record.to_schema_for(access)?;
+        access.show_type_modals(self.record.field.name(), &mut record.props);
         Some(self.to_builtin(kind, record).into())
     }
 
@@ -394,6 +395,28 @@ impl<R: Model> MorphToSelectType<R> {
         self.options.set_limit(limit);
         self
     }
+
+    /// Lets the user create a record of the type in a modal while the type is chosen, through its resource's
+    /// form, which the resource's policy authorizes and its write path saves, and choose it, as
+    /// [`Select::create_option_form`] does for a select of one related model.
+    pub fn create_option_form(mut self) -> Self {
+        self.options.set_create_option_form();
+        self
+    }
+
+    /// Lets the user edit the chosen record of the type in a modal, as
+    /// [`Select::edit_option_form`] does.
+    pub fn edit_option_form(mut self) -> Self {
+        self.options.set_edit_option_form();
+        self
+    }
+
+    /// Lets the user choose a record of the type from its resource's table in a modal, with its search, sort,
+    /// filters and tabs, as [`Select::table_select`] does.
+    pub fn table_select(mut self) -> Self {
+        self.options.set_table_select();
+        self
+    }
 }
 
 impl<R> MorphToSelectType<R> {
@@ -502,8 +525,8 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::form::Form;
     use crate::form::fields::repeater::{ItemsAre, check_item_form};
+    use crate::form::{Form, SelectModals};
 
     #[model]
     pub struct Article {
@@ -568,6 +591,47 @@ mod tests {
             Err(ValidationError::Invalid(invalid)) => invalid.errors().values().flatten().cloned().collect(),
             Err(error) => panic!("validation failed to run: {error:?}"),
         }
+    }
+
+    #[test]
+    fn a_type_opens_its_modals_while_it_is_chosen_for_a_user_whom_they_are_granted() {
+        let select = MorphToSelect::<Newsletter, _, _>::new(
+            Newsletter::lead_type,
+            Newsletter::lead_id,
+            (
+                MorphToSelectType::new(Article::title)
+                    .table_select()
+                    .create_option_form(),
+                MorphToSelectType::new(LiveStream::name),
+            ),
+        );
+        let morph = select.spec.record.field.morph().expect("the record select's types");
+        let article = Value::String(Article::META.morph.to_owned());
+        let options = morph.of(Some(&article)).expect("the article type");
+        assert!(options.has_table_select() && options.has_create_option_form() && !options.has_edit_option_form());
+        let stream = Value::String(LiveStream::META.morph.to_owned());
+        assert!(!morph.of(Some(&stream)).expect("the stream type").opens_modals());
+
+        // The schema shows what the access grants, as it does a select's own modals.
+        let mut access = FieldAccess::default();
+        assert!(
+            select.spec.to_schema_for(&access).unwrap().props["children"][1]
+                .get("typeModals")
+                .is_none()
+        );
+        let granted = SelectModals {
+            create_option_form: false,
+            edit_option_form: false,
+            table_select: true,
+        };
+        access.grant_type_modals("lead_id", Article::META.morph, granted);
+        access.grant_type_modals("lead_id", LiveStream::META.morph, SelectModals::default());
+        let schema = serde_json::to_value(select.spec.to_schema_for(&access).unwrap()).unwrap();
+        assert_eq!(
+            schema["children"][1]["typeModals"],
+            json!({ (Article::META.morph): { "tableSelect": true } })
+        );
+        assert_eq!(access.type_modals("lead_id", Article::META.morph), granted);
     }
 
     #[test]

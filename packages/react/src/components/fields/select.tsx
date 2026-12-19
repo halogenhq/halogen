@@ -146,6 +146,9 @@ export function SelectField(props: Props) {
     const shown = dependent && !dependent.loaded ? null : value;
     const single = { choice, value: toKey(shown), onChange: (key: string | null) => onChange(key) };
     const list = { choice, value: toList(shown), onChange: (keys: string[]) => onChange(keys) };
+    // A polymorphic relation's record select opens the modals of the type that its type field holds.
+    const kind = component.typeModals && typeof parents === 'string' ? parents : null;
+    const modals = component.typeModals ? (kind === null ? undefined : component.typeModals[kind]) : component;
     const related: Related = {
         url,
         preload: !!relationship?.preload,
@@ -156,14 +159,15 @@ export function SelectField(props: Props) {
         debounce: component.searchDebounce ?? undefined,
         optionForm: {
             url: `${props.optionsUrl}/fields/${field}/option-form`,
-            create: !!component.createOptionForm && !disabled && !component.readOnly,
-            edit: !!component.editOptionForm && !disabled && !component.readOnly,
+            query: kind === null ? '' : `?${new URLSearchParams({ parent: kind }).toString()}`,
+            create: !!modals?.createOptionForm && !disabled && !component.readOnly,
+            edit: !!modals?.editOptionForm && !disabled && !component.readOnly,
             label: component.label,
             titleAttribute: relationship?.titleAttribute,
         },
         table: {
             url: `${props.optionsUrl}/fields/${field}/table`,
-            show: !!component.tableSelect && !disabled && !component.readOnly,
+            show: !!modals?.tableSelect && !disabled && !component.readOnly,
             label: component.label,
         },
     };

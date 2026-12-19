@@ -83,7 +83,9 @@ func Issues() *Resource[models.Issue] {
 						// The week opens with an article, or with the meetup
 						// that comes up.
 						form.NewMorphToSelect(&i.Lead,
-							form.NewMorphToSelectType[models.Post]("title").Label(newsroom.Words.Label("issues.post")),
+							// The editor weighs the week's articles by section
+							// and date before one leads.
+							form.NewMorphToSelectType[models.Post]("title").Label(newsroom.Words.Label("issues.post")).TableSelect(),
 							form.NewMorphToSelectType[models.Meetup]("title").
 								Label(newsroom.Words.Label("issues.meetup")).
 								QueryFunc(func(_ context.Context, query *model.Builder[models.Meetup], _ *models.User) *model.Builder[models.Meetup] {

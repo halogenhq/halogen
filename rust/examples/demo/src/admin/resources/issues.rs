@@ -115,7 +115,10 @@ impl halogen::ResourceHooks for IssueResource {
                             Issue::lead_type,
                             Issue::lead_id,
                             (
-                                MorphToSelectType::new(Post::title).label(Newsroom::IssuesPost),
+                                // The editor weighs the week's articles by section and date before one leads.
+                                MorphToSelectType::new(Post::title)
+                                    .label(Newsroom::IssuesPost)
+                                    .table_select(),
                                 MorphToSelectType::new(Meetup::title)
                                     .label(Newsroom::IssuesMeetup)
                                     .query_with(|meetups, _: &User| meetups.filter(Meetup::cancelled_at.is_null()))
