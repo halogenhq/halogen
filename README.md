@@ -5,7 +5,7 @@
   </picture>
 </h1>
 
-Open-source admin panels for Laravel Rust and Laravel Go, declared in typed code and guarded by your policies.
+Build admin panels for Laravel for Rust and Laravel for Go. Declare a resource against a model, give it a policy and choose how the team sees and edits its records.
 
 [![crates.io](https://img.shields.io/crates/v/halogen)](https://crates.io/crates/halogen) [![docs.rs](https://img.shields.io/docsrs/halogen)](https://docs.rs/halogen) [![npm](https://img.shields.io/npm/v/@halogenhq/react)](https://www.npmjs.com/package/@halogenhq/react) [![MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE.md)
 
@@ -25,38 +25,25 @@ Open-source admin panels for Laravel Rust and Laravel Go, declared in typed code
   <img width="49%" alt="A dashboard of revenue, order and customer stats with trends and sparklines, a revenue chart and an orders by status chart" src="art/dashboard-light.webp">
 </picture>
 
-## Features
+## How a resource works
 
-The Rust edition includes:
+In [Shop](rust/examples/shop/README.md), a product has a category, a price and a status. The resource binds form fields and table columns to the model. A policy decides who can read the catalog and who can change it. The panel sends the schema and authorized data through Inertia to the embedded React renderer.
 
-- Resources declared over typed model columns.
-- Policies guarding every read and write.
-- Forms with server validation and relationship fields.
-- Tables with search, sorting, filters and bulk actions.
-- Infolists for read-only record views.
-- Typed actions with confirmation forms and queued execution.
-- Dashboards with stats, charts and table widgets.
-- Toasts and database notifications.
-- Multiple panels with their own access rules.
-- Multi-tenancy with scoped records and tenant membership checks.
-- CSV and Excel import and export.
-- Realtime record updates and collaborative rich text.
-- Plugins for reusable panel features.
-- Themes, dark mode and translated interfaces.
-- A testing kit for panel requests, policies and side effects.
-- A prebuilt renderer that needs no Node process at runtime.
+Both editions support record actions, dashboards, notifications, imports and exports, tenant panels and plugins. The renderer ships with the backend, so serving a panel needs no frontend build. Explore the [magazine demo](https://demo.halogenhq.dev) or follow the store tutorial in [Rust](https://halogenhq.dev/rust/docs/0.x/tutorial) or [Go](https://halogenhq.dev/go/docs/main/tutorial).
 
 ## Quick start
 
 ### Rust
 
-Add Halogen to your Laravel Rust application:
+In a Laravel for Rust application, install the panel and renderer.
 
 ```shell
 cargo add halogen halogen-react
 ```
 
-This excerpt from [Shop's quickstart](https://halogenhq.dev/rust/docs/0.x/getting-started/quickstart) uses Shop's `app` crate for its models and policy. It declares a required name and a searchable, sortable column.
+[Register the command provider](https://halogenhq.dev/rust/docs/0.x/getting-started/installation), run `laravel halogen:install` and register `admin::panel()` in its place. The generated panel selects the renderer with `.renderer::<halogen_react::React>()`.
+
+This excerpt uses [Shop's product model and policy](rust/examples/shop/src/models/product.rs). A required field and a sortable, searchable column both refer to `Product::name`.
 
 ```rust,standalone_crate
 use app::models::{self, Product, ProductPolicy};
@@ -77,17 +64,19 @@ impl halogen::ResourceHooks for ProductResource {
 fn main() {}
 ```
 
-Follow the [installation guide](https://halogenhq.dev/rust/docs/0.x/getting-started/installation) to register the renderer and the panel, set access and add the resource. Keep your model's other required fields in its form; the quickstart includes Shop's SKU, price and stock.
+Register `.resource::<ProductResource>()` on the panel. Follow the [quickstart](https://halogenhq.dev/rust/docs/0.x/getting-started/quickstart) for the remaining required fields, including the SKU, price and stock.
 
 ### Go
 
-Add the development branch to your Laravel Go application:
+Install the development branch in a Laravel for Go application.
 
 ```shell
 go get halogenhq.dev/halogen/console@main
 ```
 
-This excerpt from [Go Shop's products resource](go/examples/shop/admin/products.go) uses its `models` and `policies` packages, with Halogen's `form` and `table`. The panel's package declares `panels`, `Resource` and `Policy` once, for its user type. Builders take pointers to model fields.
+Add `console.New[models.User]()` to `Packages` in `bootstrap/app.go`. Run `laravel halogen:install --renderer halogenhq.dev/halogen/react`, add `admin.Panel()` beside the command package and run `go mod tidy`.
+
+[Go Shop's panel](go/examples/shop/admin/panel.go) declares `panels`, `Resource` and `Policy` for the team member's user type. This excerpt binds the same field and column with pointers to a product's name.
 
 ```go
 func Products() *Resource[models.Product] {
@@ -105,25 +94,45 @@ func Products() *Resource[models.Product] {
 }
 ```
 
-Follow the [Go installation guide](https://halogenhq.dev/go/docs/main/getting-started/installation) to register the panel and the renderer. Keep the model's other required fields in its form. Go resolves the field pointers to columns when the panel registers, and returns every configuration error together.
+Add `Products()` to the panel's `Resources`. Use the [full product resource](go/examples/shop/admin/products.go) for the remaining fields and the [installation guide](https://halogenhq.dev/go/docs/main/getting-started/installation) to check registration and sign in.
+
+## Resource builders
+
+These tables use the Rust builder names. See the [Go package map](https://halogenhq.dev/go/docs/main/reference/server-api) for the corresponding constructors. `Select::tree` creates a `TreeSelect`. Editable columns write through their form fields.
+
+| Fields | `halogen::form` |
+|---|---|
+| Text and code | `TextInput`, `Textarea`, `OneTimeCodeInput`, `RichEditor`, `MarkdownEditor`, `CodeEditor` |
+| Choices | `Select`, `TreeSelect`, `MorphToSelect`, `Radio`, `CheckboxList`, `ToggleButtons` |
+| Flags | `Checkbox`, `Toggle` |
+| Dates and times | `DatePicker`, `DateTimePicker`, `DateRangePicker`, `TimePicker` |
+| Other values | `ColorPicker`, `Slider`, `Hidden`, `FileUpload` |
+| Collections | `TagsInput`, `KeyValue`, `Repeater`, `Builder` |
+
+| Columns | `halogen::table` |
+|---|---|
+| Display | `TextColumn`, `IconColumn`, `ImageColumn`, `ColorColumn` |
+| Inline edits | `CheckboxColumn`, `ToggleColumn`, `SelectColumn`, `TextInputColumn` |
+
+| Filters | `halogen::table` |
+|---|---|
+| Values | `SelectFilter`, `TernaryFilter`, `DateFilter` |
+| Record state | `TrashedFilter`, `UntranslatedFilter` |
+| Queries | `QueryFilter`, `QueryBuilder` |
+| Custom input | `HostFilter` |
 
 ## Requirements
 
-- Rust 1.99 or later.
-- Go 1.27 or later.
-- Laravel Rust (`laravel-rust`) and Laravel Go (`go.laravel.com`) of Halogen's minor: 0.4 for Halogen 0.4.
-- PostgreSQL, MySQL, MariaDB or SQLite.
-
-The [support policy](https://halogenhq.dev/docs/main/shared/support-policy#laravel-versions) lists the Laravel minor of each Halogen line, and the [compatibility reference](https://halogenhq.dev/rust/docs/0.x/getting-started/compatibility) the supported versions of each dependency and database.
+Use Rust 1.99 or later or Go 1.27 or later with the matching Laravel minor. Halogen 0.4 uses Laravel 0.4. The application supplies the driver for PostgreSQL, MySQL, MariaDB or SQLite. Check the [support policy](https://halogenhq.dev/docs/main/shared/support-policy#laravel-versions) and [compatibility reference](https://halogenhq.dev/rust/docs/0.x/getting-started/compatibility) before upgrading.
 
 ## Contributing
 
-Read [CONTRIBUTING.md](.github/CONTRIBUTING.md) for bugs, feature proposals and pull requests. Questions go to [GitHub Discussions](https://github.com/halogenhq/halogen/discussions).
+[Contributing](.github/CONTRIBUTING.md) covers bug reports, proposals and pull requests. Ask usage questions in [Discussions](https://github.com/halogenhq/halogen/discussions).
 
 ## Security
 
-Report vulnerabilities privately through the process in [SECURITY.md](SECURITY.md).
+[Report vulnerabilities privately](SECURITY.md).
 
 ## License
 
-Halogen is licensed under [MIT](LICENSE.md).
+[MIT](LICENSE.md)

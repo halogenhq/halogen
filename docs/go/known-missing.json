@@ -1,10 +1,4 @@
 {
-  "description": "The pages of the Rust edition that the Go edition has no page for yet, each as { \"page\", \"phase\" }, the phase being the one that writes its Go page: P70 for a page of v1, and its own phase for a page of a phase after 1.0, whose Go half lands with that phase. An entry has a \"reason\" when its page waits on a builder or a part of Go Shop that the Go edition lacks. The docs test fails on a Rust page that has no Go page and no entry here, unless the docs skill's outline marks it as the Rust edition's alone, and on an entry for a page that Go has, that Rust lacks or that the outline marks so.",
-  "missing": [
-    {
-      "page": "reference/configuration",
-      "phase": "P70",
-      "reason": "its assistant provider settings need T70.53"
-    }
-  ]
+  "description": "List each missing Go page by its Rust slug (page) and the phase that will supply it (phase). Use P70 for v1, including the access, OAuth, MCP, assistant, coding agent and HTTP API pages covered by D60. Use the owning phase for later work. An optional reason identifies a missing builder or Shop dependency. Omit Rust-only pages and remove each entry when its Go page lands.",
+  "missing": []
 }

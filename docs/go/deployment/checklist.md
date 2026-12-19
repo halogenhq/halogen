@@ -1,95 +1,93 @@
 ---
 title: Production checklist
-description: Verify access, runtime services, files, database and browser protections before release.
+description: Check a panel with the production configuration and verify the proxy, browser, workers and storage before admitting traffic.
 type: reference
 related:
-  - deployment/index
-  - concepts/type-safety
-  - concepts/writes
+  - deployment/doctor
+  - deployment/deployment
+  - deployment/workers
+  - deployment/files
+  - reference/configuration
 prerequisites:
-  - concepts/schema-and-renderers
+  - panels/configuration
 ---
 
-Review each requirement before a release takes traffic and after a change to the infrastructure. Each row says whether Halogen checks it or you verify it yourself.
+After migrating, run `./shop halogen:doctor --strict` with the release's [environment](../reference/configuration.md). A finding or an inspection error gives a nonzero exit. The [doctor](doctor.md) checks the application it runs in. Use the checks below to verify what happens beyond that process.
 
 ## Access
 
-| Check | Requirement | Verification |
-|---|---|---|
-| Panel membership | Give `halogen.NewPanel` an ability that admits the intended team. The rule that `halogen:install` writes admits only in `local` and `testing`. | [Decide who may use a panel](../users-and-access/panel-access.md). |
-| Resource abilities | Set the policy's abilities that each resource's pages need. | Boot check. |
-| Tenant ownership | Declare each tenant resource's owner, or use `WithoutTenantScope` for shared records. | Boot check. |
-| Debug output | Set `APP_ENV=production` and `APP_DEBUG=false`. | Inspect the release's environment. |
-| Encryption key | Keep a production `APP_KEY` the same across servers and deployments. | Inspect the secrets' configuration. |
+| Check | How to verify it |
+|---|---|
+| Panel entry | Replace the installer's development rule with [your admission policy](../users-and-access/panel-access.md). Test an admitted user and a denied user. |
+| Resource access | Registration checks the policy abilities required by each page. Test a denied write as well as a permitted one. |
+| Tenant ownership | At boot, each tenant resource needs an owner or an explicit `WithoutTenantScope` for shared records. Try a record from another tenant. |
+| Error details | Inspect the deployed settings for `APP_ENV=production` and `APP_DEBUG=false`. |
+| Encryption | Check that every server and worker uses the same stable `APP_KEY` across releases. |
 
 ## HTTPS, proxies and hosts
 
-| Check | Requirement | Verification |
-|---|---|---|
-| HTTPS | Use an HTTPS `APP_URL`, for secure cookies, history encryption and passkeys. | Inspect the environment and the browser. |
-| History encryption | Keep the default, without `WithoutHistoryEncryption`. | Doctor. |
-| Proxy trust | Trust the load balancer's networks, so throttles see the clients' addresses and URLs use the public scheme. | Follow [Deploy a panel](deployment.md#trust-the-load-balancer-and-the-hosts) and test through the proxy. |
-| Host trust | Accept the application's, the panels' and the tenants' hosts. | A request to another host answers `400`. |
-| Tenant sessions | Set `SESSION_DOMAIN` to the shared parent domain when tenants use subdomains. | Test a login across the tenants' hosts. |
+| Check | How to verify it |
+|---|---|
+| Public origin | Set `APP_URL` to the public HTTPS origin. Follow a password reset link through the deployed proxy and check the host and scheme. |
+| Secure cookies | Set `SESSION_SECURE_COOKIE=true` and inspect the session cookie's `Secure` flag after login. [Laravel for Go](https://laravel.com/go/docs/0.x/session) otherwise derives it from whether the request arrived over HTTPS. |
+| Trusted proxies | Set `Middleware.Proxies` to the [load balancer networks](deployment.md#trust-the-load-balancer-and-the-hosts). Check that throttling sees the client address and Laravel sees HTTPS. |
+| Trusted hosts | Configure `middleware.TrustHosts` for the application, panel and tenant hosts. A request reaching the application with an unlisted host should return `400`. |
+| Tenant cookies | If tenants share a login across subdomains, set `SESSION_DOMAIN` to their common parent and test switching hosts. |
+| Browser history | Keep history encryption enabled. The doctor flags `WithoutHistoryEncryption`. |
 
 ## Background work
 
-| Check | Requirement | Verification |
-|---|---|---|
-| Queue connection | Use a connection that workers read, not `sync`. | Doctor outside `local` and `testing`. |
-| Workers | Run `queue:work` under a process manager, and restart the workers on each release. | The process manager and the queue's monitoring. |
-| Scheduler | Run `schedule:work`, or `schedule:run` every minute, or turn on the hosting platform's scheduler. | The scheduler's monitoring. |
-| Pruning | Let the panel's hourly prune run on the schedule, or run `halogen:prune`. | The scheduler's results and the error logs. |
-| Durable imports | Run the migrations that `halogen:install --imports` writes, for the workflow tables and `imported_rows`. | The doctor reports a missing `imported_rows` table, and a missing workflow table when the workflows run in the database. |
-| Shared state | Use a cache store that every server and the console share, which the throttles and the session lock read. | Check `CACHE_STORE`, `memory` unless set, and its connection. |
-| Sessions | Keep the session lock, and use a server-side session driver, whose writes the lock puts in order. | Check `SESSION_DRIVER`, `cookie` unless set; [Run one write of a session at a time](deployment.md#run-one-write-of-a-session-at-a-time). |
-| Idle sessions | Set how long the panel stays open on a screen that nobody uses. Neither a list that polls nor typing in a form [extends the session](deployment.md#run-one-write-of-a-session-at-a-time), and an unsaved form waits for its user to log in again. | Check `SESSION_LIFETIME`, 120 minutes unless set. |
+| Check | How to verify it |
+|---|---|
+| Queue | Set `QUEUE_CONNECTION` to a connection the workers consume. The doctor reports `sync` outside `local` and `testing`. |
+| Workers | Supervise `queue:work` and restart workers on deploy. Dispatch a job to each queue and confirm a worker finishes it. |
+| Scheduler | Run `schedule:run` every minute or supervise `schedule:work`. Check the last successful tick. |
+| Pruning | Each panel schedules hourly pruning. Check the [scheduled tasks](workers.md#schedule-halogenprune) and logs for failures. |
+| Imports | Migrate the batch and workflow tables and `imported_rows`. Check workflow recovery and pruning. The doctor checks receipts and the database workflow store when used. |
+| Shared cache | Set `CACHE_STORE` to a store the console and every server share. Check that throttles and locks work across instances. |
+| Session writes | Keep the [session lock](deployment.md#run-one-write-of-a-session-at-a-time). Choose a server-side `SESSION_DRIVER`. The doctor flags `cookie` outside development. |
+| Idle timeout | Set `SESSION_LIFETIME` in minutes, 120 by default. Leave a polling list open and verify that the session expires. |
 
 ## Files
 
-| Check | Requirement | Verification |
-|---|---|---|
-| Privacy | Keep the panel's files disk and each export's or import's `FileDisk` private. | Boot check; the doctor reports `AllowPublicFilesDisk`. |
-| Storage access | Allow writes and deletes on the panel's files disk. | The doctor tries both. |
-| Durability | Give every server and worker the same durable files. | Inspect the storage's mounts or the bucket's configuration. |
-| Bucket policy | Keep an S3 bucket of private files closed to public readers. | Inspect the policy; Halogen can't read it. |
+| Check | How to verify it |
+|---|---|
+| Private working files | Choose a private panel disk and keep each import and export's `FileDisk` private. Boot checks the selection. The doctor reports `AllowPublicFilesDisk`. |
+| Permissions | The doctor writes and deletes a probe file. Check the worker's credentials separately if they differ. |
+| Shared storage | Open a [file](files.md) produced by a worker from another server. Confirm that it survives deployment. |
+| Public access | Inspect the bucket policy and try an anonymous download of a private test file. The doctor can't inspect bucket policies. |
 
 ## Database
 
-| Check | Requirement | Verification |
-|---|---|---|
-| Schema | Run the migrations once for each deployment. | The doctor reports missing resource tables and model columns. |
-| Nullable fields | Match each pointer field of a model that a form binds to its column's nullability. | Doctor. |
-| Unique values | Back `Unique` with a unique index that fits it. | Doctor; review a custom `UniqueWhere` yourself. |
-| Lookups and sorts | Index the relations' keys and the sorts' columns, with the tenant's equality column. | Doctor. |
-| Large lists | Choose an indexed search, and a pagination with a bounded count or none, where a list needs it. | The doctor warns from 100,000 rows; inspect the search's indexes yourself. |
-| Feature tables | Migrate the tables of the features you enable: notifications, saved views, the activity log, discussions, collaborative drafts, and the imports' workflow and `imported_rows` tables. | The doctor checks the notifications', the saved views', the activity log's, the discussions' and the imports' tables. |
-| PostgreSQL search | Install `unaccent` and the extensions or indexes that the chosen search mode needs. | Inspect the migrations. |
-| Projection | Keep the pages' records projected, and review any `WithoutProjection`. | Doctor. |
+| Check | How to verify it |
+|---|---|
+| Migrations | Migrate once per release. The doctor checks resource tables, model columns and the nullability of form fields bound to pointer fields. |
+| Feature tables | Apply migrations for enabled features, including notifications, saved views, activity, discussions, collaboration, imports and client access. Review the doctor's store findings. |
+| Unique rules | Back `Unique` with a matching unique index. The doctor checks the index. Review custom `UniqueWhere` conditions yourself. |
+| Relationships and sorting | Review the doctor's index findings, including equality columns for scoped queries. |
+| Large lists | At 100,000 rows, review the doctor's warnings, query plans, search indexes and pagination counts. |
+| PostgreSQL | Verify that migrations install `unaccent` and any other extensions your search mode uses. |
+| Record data | The doctor flags `WithoutProjection`. Review which attributes reach the browser. |
 
 ## The browser
 
-| Check | Requirement | Verification |
-|---|---|---|
-| Content sources | Allow the origins your content needs with `ContentSecurityPolicy` and a `halogen.Directive` constant. | The sources are validated as the panel boots; the browser reports at run time. |
-| CSP reports | Send the violations somewhere with `ContentSecurityPolicyReportToPanel` or `ContentSecurityPolicyReportTo`, and try a change of the policy under `ContentSecurityPolicyReportOnly`. | Follow [Configure Content Security Policy](csp.md). |
-| Realtime | Configure reachable Reverb credentials and run its broadcast worker. | Follow [Run realtime in production](realtime.md). Without a configuration the panel polls; a configured server that can't be reached needs repair. |
-| Server rendering | For a panel that calls `SSR`, set `INERTIA_SSR=true`, run `halogen:ssr` with each release and restart its Node process, whose port stays off the public network. | The doctor reports files of another build. Follow [Render pages on the server](server-rendering.md). |
+| Check | How to verify it |
+|---|---|
+| Content sources | Allow required origins with `ContentSecurityPolicy`. Boot validates sources. Inspect browser violations on the deployed pages. |
+| Reports | Test [CSP](csp.md) changes in report-only mode, verify delivery to your reporting endpoint and enable enforcement. |
+| Realtime | Verify [Reverb](realtime.md) from a browser and confirm that a broadcast worker delivers an update. |
+| Server rendering | For `SSR`, set `INERTIA_SSR=true`, run `halogen:ssr` per release and restart the [Node process](server-rendering.md) on a private port. The doctor detects stale files. |
 
 ## The release
 
-| Check | Requirement | Verification |
-|---|---|---|
-| Boot in CI | Run the `TestThePanelBoots` test that `halogen:install` writes, with `halogentest.AssertPanelBoots`. | The test's result. |
-| Maintenance | Hold traffic at the load balancer or the platform while the migrations run, and admit it once the release passes its checks. | [Hold the panels in maintenance](deployment.md#hold-the-panels-in-maintenance). |
-| Database inspection | Run `./shop halogen:doctor --strict` after the migrations, with the production settings. | A nonzero exit on a finding or an error while inspecting. |
-| Readiness | Turn on the panel's `ReadinessRoute` for the deployment's probes. | `{panel}/ready` answers `204` without findings, and `503` with findings; an error while inspecting propagates. |
-| Liveness | Use the application's health route, `/up`, for the load balancer's frequent checks. | The framework's health response. |
-| Audit and traces | Keep the security events and export the spans to your tracing system. | Follow [Trace requests and audit security](observability.md). |
+1. Run the generated `TestThePanelBoots` test in CI.
+2. [Hold traffic](deployment.md#hold-the-panels-in-maintenance) at the load balancer while you migrate. Run `./shop halogen:doctor --strict` and resolve the findings.
+3. Use `/up` for frequent liveness checks. With `ReadinessRoute` enabled, request `{panel}/ready`. Expect `204` on a clean inspection and `503` on findings. Inspection errors propagate.
+4. Admit traffic and check [security events and traces](observability.md) for a sign-in and a resource visit.
 
 ## See also
 
-- Explanation: [Types, boot checks and request checks](../concepts/type-safety.md)
-- How-to: [Run workers, scheduling and pruning](workers.md)
-- How-to: [Check a release with halogen:doctor](doctor.md)
-- Explanation: [Testing a panel](../testing/index.md)
+- [Deploy a panel](deployment.md) gives the release commands.
+- [Run workers, scheduling and pruning](workers.md) covers process setup.
+- [Smoke-test every resource](../testing/smoke-tests.md) checks registered pages.
+- [Types, boot checks and request checks](../concepts/type-safety.md) explains when each check runs.
