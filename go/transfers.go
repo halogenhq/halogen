@@ -17,6 +17,7 @@ import (
 
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/dialogoptions"
 	"halogenhq.dev/halogen/internal/registry"
 	"halogenhq.dev/halogen/internal/validate"
 	"halogenhq.dev/halogen/schema"
@@ -125,9 +126,13 @@ func chosenOptions(ctx context.Context, options *bind.DialogOptions, sent jsonte
 	if err != nil {
 		return nil, err
 	}
-	chosen, err := options.Prepare(ctx, values)
+	chosen := options.NewInput()
+	checked, err := validate.Check(ctx, validate.Form{Inputs: options.Inputs, Operation: schema.OperationCreate, Values: values})
+	if err == nil {
+		err = checked.Into(chosen)
+	}
 	if err != nil {
-		return nil, err
+		return nil, dialogoptions.UnderMember(err)
 	}
 
 	return json.Marshal(chosen)

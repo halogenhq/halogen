@@ -1,1 +1,0 @@
-import{i as e}from"./react-DYH7eKx9.js";var t={name:`russian-ruble`,size:24,node:[[`path`,{d:`M4 16h6`,key:`m3hhay`}],[`path`,{d:`M7 20V5a1 1 0 0 1 1-1h6a4 4 0 0 1 0 8H4`,key:`2wewti`}]]};t.node;var n=e(t);export{t as __iconData,n as default};

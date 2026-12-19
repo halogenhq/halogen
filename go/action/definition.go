@@ -19,7 +19,6 @@ import (
 	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/internal/optional"
 	"halogenhq.dev/halogen/internal/rows"
-	"halogenhq.dev/halogen/internal/validate"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -425,13 +424,7 @@ func (d *Definition[M, I]) bind(name string) (*bind.Action, error) {
 		disabled := d.disabled
 		action.Disabled = func(_ context.Context, record any) bool { return disabled(rows.As[M](record)) }
 	}
-	action.Prepare = func(ctx context.Context, values map[string]jsontext.Value) (any, error) {
-		if len(inputs) == 0 {
-			return *new(I), nil
-		}
-
-		return validate.Input[I](ctx, values, inputs)
-	}
+	action.NewInput = func() any { return new(I) }
 	d.inputs = inputs
 
 	return action, errors.Join(problems...)

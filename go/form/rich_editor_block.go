@@ -126,7 +126,11 @@ func (b *CustomBlock[C]) BlockConfig(ctx context.Context, values map[string]json
 	if err != nil {
 		return nil, err
 	}
-	config, err := validate.Input[C](ctx, values, inputs)
+	var config C
+	checked, err := validate.Check(ctx, validate.Form{Inputs: inputs, Operation: schema.OperationCreate, Values: values})
+	if err == nil {
+		err = checked.Into(&config)
+	}
 	if err != nil {
 		return nil, err
 	}

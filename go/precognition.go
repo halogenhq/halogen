@@ -42,6 +42,16 @@ func handlePrecognitiveRequests(r *web.Request, next web.Next) *web.Response {
 	})
 }
 
+// precognitionOf returns what the request's Precognition headers ask, for its handler to put in the write or the run that
+// it makes of the request, or nil for a request that writes.
+func precognitionOf(r *web.Request) *validate.Precognition {
+	if asked, ok := validate.PrecognitionOf(r); ok {
+		return &asked
+	}
+
+	return nil
+}
+
 func precognitionIn(header http.Header) validate.Precognition {
 	only, named := header[validateOnlyHeader]
 	request := validate.Precognition{Named: named}
@@ -75,10 +85,9 @@ func precognitionResponse(err error) *web.Response {
 	}
 }
 
-// prepared answers a precognitive request about the form of an action's modal or of a page, whose input, values,
-// failed with err.
-func prepared(r *web.Request, values map[string]jsontext.Value, inputs []bind.Input, hooks []bind.StepHook, operation schema.Operation, err error) *web.Response {
-	request, _ := validate.PrecognitionOf(r)
+// prepared answers request, a precognitive request about the form of an action's modal or of a page, whose input,
+// values, failed with err.
+func prepared(r *web.Request, values map[string]jsontext.Value, inputs []bind.Input, hooks []bind.StepHook, operation schema.Operation, request validate.Precognition, err error) *web.Response {
 	if err = request.FailuresOf(err); err != nil {
 		return precognitionResponse(err)
 	}

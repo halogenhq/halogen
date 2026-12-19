@@ -1,0 +1,1 @@
+import{r as e}from"./react-BvDFM2Lq.js";var t={name:`dollar-sign`,size:24,node:[[`path`,{d:`M12 3v18`,key:`108xh3`}],[`path`,{d:`M17 5H9.5a1 1 0 0 0 0 7h5a1 1 0 0 1 0 7H6`,key:`1q08p3`}]]};t.node;var n=e(t);export{t as __iconData,n as default};
