@@ -70,8 +70,8 @@ Build a role report from `Panel.Abilities(ctx)`. It lists every named ability th
 
 | Guards | Abilities |
 |---|---|
-| The panel, `AbilitySubjectPanel` | Its access, `ActivityLogPage`, the second factor's `RequiredFor`, and the `VisibleFor` of its navigation items, user menu items, render hooks, widgets and assistant, with the assistant's `ShareScreensFor`, and its own actions' `Authorize` |
-| A resource, `AbilitySubjectResource` | The policy's abilities that its pages call, its export, import and reorder, and the optional ones that the policy sets, such as `ShareViews` and `RevokeAIAccess`. Then its record pages' `VisibleFor` and `SubmitFor`, each action's own `Authorize`, and the abilities that its fields, layouts, columns, entries, widgets, URL actions and relation managers take with a `For` setter |
+| The panel, `AbilitySubjectPanel` | Its access, `ActivityLogPage`, the `VisibleFor` of its navigation items, user menu items, render hooks, widgets and assistant, with the assistant's `ShareScreensFor`, and its own actions' `Authorize` |
+| A resource, `AbilitySubjectResource` | The policy's abilities that its pages call, its export, import and reorder, and the optional ones that the policy sets, such as `ShareViews` and `RevokeAIAccess`. Then its record pages' `VisibleFor` and `SubmitFor`, each action's own `Authorize`, and the abilities that its fields, layouts, columns, entries, widgets, URL actions and relation managers take with a `For` setter, except a table's `ReadOnlyFor` |
 | A page, `AbilitySubjectPage` | A [schema page](../pages/schema-pages.md)'s access, `SubmitFor` and `ModerateDiscussionFor`, a [custom page](../pages/custom-pages.md)'s `Authorize` and its handlers', a dashboard's `VisibleFor`, and its actions' and fields' abilities |
 
 An ability's name is `Owner::method`, and you declare it once, with the ability:
@@ -118,6 +118,8 @@ An unverified user loses the controls that create, edit and delete products, and
 Your hooks and plugins' hooks run in the order they were added. The first answer decides. Guests skip the hooks, as Laravel for Go denies a guest before an ability runs. A denial of `ReportsPage::authorize` hides the page and blocks its handlers and header actions too. A request that only reads asks the hooks once about each ability of a user, so a navigation item's `VisibleFor(policies.CreateProduct)`, declared as `ProductPolicy::create`, and the resource's own `Create` get one answer.
 
 The hooks answer every ability that the report lists, and nothing else. Declare a check with `ability.New` when a role editor should decide it. The hooks can't widen a tenant's or a resource's query scope, and a record outside the scope stays a `404`. An ability that a store's policy leaves out never reaches the hooks, so no answer opens it.
+
+A check that restricts the user, the second factor's [`RequiredFor`](../users-and-access/mfa.md) and a table's `ReadOnlyFor`, is its policy's alone, so no hook or role lifts it, even when `ability.New` declares its function.
 
 ### Grants that a roles table keeps
 
