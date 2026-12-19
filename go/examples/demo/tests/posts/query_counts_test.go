@@ -41,13 +41,15 @@ func listening() (*queryLog, laraveltest.Option) {
 	})
 }
 
-// It leaves out the two reads that open every request: the title by its slug, and the user's place on its staff.
+// It leaves out the reads that open every request: the title by its slug, the user's place on its staff, and the
+// abilities that their roles hold.
 func (l *queryLog) take() []string {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	// PostgreSQL's and MySQL's unions open with a parenthesis.
 	taken := slices.DeleteFunc(l.sql, func(sql string) bool {
-		return !strings.HasPrefix(strings.TrimPrefix(sql, "("), "select") || reads(sql, "publications")
+		return !strings.HasPrefix(strings.TrimPrefix(sql, "("), "select") || reads(sql, "publications") ||
+			reads(sql, "roles") || reads(sql, "permissions")
 	})
 	l.sql = nil
 

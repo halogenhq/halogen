@@ -81,6 +81,11 @@ pub trait ManagesRelation<U>: Send + Sync + 'static {
         None
     }
 
+    /// Whether the manager has an `fn export`, which its related resource's policy authorizes. False by default.
+    fn has_export(&self) -> bool {
+        false
+    }
+
     /// The disk that the manager's `fn export` names for its files, which `halogen:prune` cleans.
     /// None by default, as for an export that keeps its files on the panel's disk.
     fn export_file_disk(&self) -> Option<&str> {

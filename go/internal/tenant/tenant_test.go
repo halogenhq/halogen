@@ -103,6 +103,19 @@ func TestARequestsTenantReachesItsJobsAsJSON(t *testing.T) {
 	}
 }
 
+// Inertia shares the props of a tenant's page under the tenant that its path
+// names, before the route finds its record.
+func TestATenantThatTheRequestHasntFoundHasNoKey(t *testing.T) {
+	ctx := With(context.Background(), Current{Segment: "forge"}, Routing{Panel: "admin", Path: "/admin"})
+
+	if key, ok := Key[any](ctx); ok {
+		t.Errorf("Key[any] = %v under a tenant not found yet", key)
+	}
+	if key, ok := Key[int64](ctx); ok {
+		t.Errorf("Key[int64] = %v under a tenant not found yet", key)
+	}
+}
+
 func TestATenantsIDNamesItsModelAndItsWholeKey(t *testing.T) {
 	request := With(context.Background(), Current{Key: int64(1000000), Model: "models.Publication"}, Routing{})
 	if got, ok := Of(request); !ok || got.ID() != "Publication:1000000" {

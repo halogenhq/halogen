@@ -16,4 +16,9 @@ func TestIDNamesTheTenantWhateverItsModel(t *testing.T) {
 	if id, ok := tenancy.ID(context.Background()); ok {
 		t.Errorf("tenancy.ID outside a tenant = %q", id)
 	}
+	// Inertia shares a tenant's page's props under the tenant that its path names, before the route finds its record.
+	unfound := tenant.With(context.Background(), tenant.Current{Segment: "forge"}, tenant.Routing{Panel: "admin", Path: "/admin"})
+	if id, ok := tenancy.ID(unfound); ok {
+		t.Errorf("tenancy.ID under a tenant not found yet = %q", id)
+	}
 }

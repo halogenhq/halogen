@@ -29,8 +29,8 @@ async fn an_editor_creates_a_read_token_for_posts_and_comments_that_shows_once(
     app: Application,
 ) -> laravel::Result<()> {
     let forge = forge().await?;
-    let events = event::fake();
     let editor = staff(Role::Editor).await?;
+    let events = event::fake();
 
     let created = app
         .post(TOKENS)
@@ -226,10 +226,10 @@ async fn staff_revoke_their_own_tokens_and_no_one_else_s(app: Application) -> la
 #[laravel::test]
 async fn an_admin_revokes_a_contributor_s_forgotten_token_from_his_staff_page(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
-    let events = event::fake();
     let admin = staff(Role::Admin).await?;
     let editor = staff(Role::Editor).await?;
     let contributor = staff(Role::Contributor).await?;
+    let events = event::fake();
     let plain_text = app
         .halogen()
         .tenant(&forge)

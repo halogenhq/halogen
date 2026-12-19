@@ -1041,6 +1041,14 @@ pub trait ResourceAuthorization<U>: Send + Sync + Sealed {
         self.can(user, ability)
     }
 
+    /// The policy's method that [`policy_allows`](Self::policy_allows) asks the panel's hooks about for `ability`,
+    /// such as `MeetupPolicy::import`, which [`AnyPanel::abilities`](crate::AnyPanel::abilities) lists under each
+    /// resource whose relation manager exports or imports these records. None by default.
+    fn policy_ability(&self, ability: ResourceAbility) -> Option<PolicyAbility> {
+        let _ = ability;
+        None
+    }
+
     /// The abilities of the resource's policy that the panel checks, which
     /// [`AnyPanel::abilities`](crate::AnyPanel::abilities) lists: those that its pages, writes and
     /// built-in actions call, and the optional methods that the policy declares. None by default, as

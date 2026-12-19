@@ -1048,6 +1048,10 @@ pub(crate) fn kind(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                 ::halogen::macro_support::prune_imported_rows(model_facts(), imports)
             }
 
+            fn has_export(&self) -> bool {
+                self.parts.export.is_some()
+            }
+
             fn export_file_disk(&self) -> ::core::option::Option<&str> {
                 self.parts.export.as_ref().and_then(::halogen::macro_support::ExportSpec::file_disk_name)
             }

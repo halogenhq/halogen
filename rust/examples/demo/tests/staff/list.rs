@@ -142,7 +142,8 @@ async fn only_admins_see_what_the_magazine_paid_each_writer(app: Application) ->
             "role",
             "posts_count",
             "posts_sum_fee",
-            "posts_avg_reading_time"
+            "posts_avg_reading_time",
+            "roles"
         ]
     );
     page.equals("records.data.0.posts_count", 2)
@@ -200,8 +201,11 @@ async fn the_list_tells_what_each_role_may_do_to_each_member(app: Application) -
         .equals(&format!("can.{}", admin.id), ["view", "update"])
         .equals(&format!("can.{}", editor.id), ["view", "update", "delete"])
         .equals("resource.table.toolbarActions.0.group.0.name", "delete")
-        .equals(&format!("bulkActions.{}", editor.id), ["delete"])
-        .missing(&format!("bulkActions.{}", admin.id));
+        .equals(
+            &format!("bulkActions.{}", editor.id),
+            ["delete", "assign-roles-in-bulk"],
+        )
+        .equals(&format!("bulkActions.{}", admin.id), ["assign-roles-in-bulk"]);
 
     // Writers reach only their own record; moderators have no staff list.
     let author = &masthead.author;
@@ -360,7 +364,8 @@ async fn pages_receive_only_the_attributes_they_show(app: Application) -> larave
             "posts_avg_reading_time",
             "posts_count",
             "posts_sum_fee",
-            "role"
+            "role",
+            "roles"
         ],
         "the route key, the title and the table's columns"
     );

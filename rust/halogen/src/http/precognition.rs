@@ -28,26 +28,29 @@ pub(crate) fn throttle() -> Throttle {
 pub(crate) struct HandlePrecognitiveRequests;
 
 impl Middleware for HandlePrecognitiveRequests {
-    async fn handle(&self, mut request: Request, next: Next) -> laravel::Result<Response> {
-        if !request.is_attempting_precognition() {
-            return Ok(vary(next.run(request).await));
-        }
-        let only = request.header("precognition-validate-only").map(|fields| {
-            fields
-                .split(',')
-                .map(str::trim)
-                .filter(|field| !field.is_empty())
-                .map(str::to_owned)
-                .collect()
-        });
-        laravel::context::add_hidden(KEY, Precognition { only });
-        request.headers_mut().remove("precognition");
-        match throttle().handle(request, next).await {
-            Ok(response) => Ok(vary(response.with_header("precognition", "true"))),
-            Err(error) => Err(error
-                .with_header("precognition", "true")
-                .with_header(VARY, PRECOGNITION)),
-        }
+    fn handle(&self, request: Request, next: Next) -> impl Future<Output = laravel::Result<Response>> + Send {
+        crate::macro_support::boxed(move || async move {
+            let mut request = request;
+            if !request.is_attempting_precognition() {
+                return Ok(vary(next.run(request).await));
+            }
+            let only = request.header("precognition-validate-only").map(|fields| {
+                fields
+                    .split(',')
+                    .map(str::trim)
+                    .filter(|field| !field.is_empty())
+                    .map(str::to_owned)
+                    .collect()
+            });
+            laravel::context::add_hidden(KEY, Precognition { only });
+            request.headers_mut().remove("precognition");
+            match throttle().handle(request, next).await {
+                Ok(response) => Ok(vary(response.with_header("precognition", "true"))),
+                Err(error) => Err(error
+                    .with_header("precognition", "true")
+                    .with_header(VARY, PRECOGNITION)),
+            }
+        })
     }
 }
 
