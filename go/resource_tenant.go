@@ -127,7 +127,7 @@ func (r *resource) tenantSubscription() *bool { return r.subscription }
 
 // A store scopes its records to the tenant itself.
 func (r *resource) hasTenantOwnership() bool {
-	return r.records != nil || r.owner != nil || r.shared
+	return r.isStored() || r.owner != nil || r.shared
 }
 
 // A unique field of a resource owned through a parent has no tenant in its table to keep the check within.

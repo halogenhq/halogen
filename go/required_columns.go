@@ -62,7 +62,7 @@ func leftOut(inputs []bind.Input, required []string) []string {
 
 // The panel checks it as it registers the resource, so that Boot alone still draws a form of a field or two.
 func (r *resource) requiredColumnsProblem() error {
-	if r.withoutCreate || r.records != nil {
+	if r.withoutCreate || r.isStored() {
 		return nil
 	}
 	problems := childColumnProblems(r.inputs)

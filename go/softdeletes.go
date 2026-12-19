@@ -109,9 +109,10 @@ func (r *resource) listScope(ctx context.Context, query schema.TableQuery) rows.
 }
 
 func (r *resource) deleteRecord(ctx context.Context, record any) error {
-	if r.records != nil {
-		return r.deleteStored(ctx, record)
-	}
+	return r.records.deleteRecord(ctx, r, record)
+}
+
+func (tableRecords) deleteRecord(ctx context.Context, r *resource, record any) error {
 	if r.isTrashed(record) {
 		return auth.Allow(false)
 	}

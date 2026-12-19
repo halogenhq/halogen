@@ -323,7 +323,7 @@ func probeFilesDisk(ctx context.Context, disk files.Storage) error {
 var scannerType = reflect.TypeFor[sql.Scanner]()
 
 func (r *resource) inspect(ctx context.Context) ([]string, []doctor.Policy, error) {
-	if r.records != nil {
+	if !r.records.inDatabase() {
 		return nil, r.policyFunctions(), nil
 	}
 	t := r.model.Type()

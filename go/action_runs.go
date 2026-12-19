@@ -34,14 +34,10 @@ import (
 )
 
 func (r *resource) lockRecord(ctx context.Context, record any) (any, error) {
-	if r.records != nil {
-		// A store's record has no row to lock: its store reads it again.
-		key, err := r.routeKeyOf(record)
-		if err != nil {
-			return nil, err
-		}
-		return r.find(ctx, key)
-	}
+	return r.records.lockRecord(ctx, r, record)
+}
+
+func (tableRecords) lockRecord(ctx context.Context, r *resource, record any) (any, error) {
 	key, err := model.RouteKey(record, r.keyColumn)
 	if err != nil {
 		return nil, err
@@ -55,9 +51,10 @@ func (r *resource) lockRecord(ctx context.Context, record any) (any, error) {
 }
 
 func (r *resource) findLocked(ctx context.Context, key string) (any, error) {
-	if r.records != nil {
-		return r.findStored(ctx, key)
-	}
+	return r.records.findLocked(ctx, r, key)
+}
+
+func (tableRecords) findLocked(ctx context.Context, r *resource, key string) (any, error) {
 	record, err := r.includingTrash(ctx).LockForUpdate().FromRouteBy(ctx, key, r.routeKey)
 	if err != nil {
 		return nil, err

@@ -241,10 +241,6 @@ func isRecordInDatabase(ctx context.Context) bool {
 	return !ctx.Value(recordFrameKey{}).(recordFrame).resource.isStored()
 }
 
-func (r *resource) isStored() bool {
-	return r.records != nil
-}
-
 func recordVersionOn(ctx context.Context) (schema.RecordVersion, error) {
 	frame := ctx.Value(recordFrameKey{}).(recordFrame)
 

@@ -44,9 +44,10 @@ func (e *conflictError) Error() string {
 // A create that links records, writes related ones or stores files runs in a transaction, with its hooks and its event,
 // so that a write that fails creates nothing and the files end as the record does.
 func (r *resource) store(ctx context.Context, w write) (any, error) {
-	if r.records != nil {
-		return r.createStored(ctx, w)
-	}
+	return r.records.createRecord(ctx, r, w)
+}
+
+func (tableRecords) createRecord(ctx context.Context, r *resource, w write) (any, error) {
 	if w.check != nil || !r.hasRelatedValues() && !hasChildren(r.inputs) && !r.takesFiles(w) && !r.undoesReplaced(ctx, r.createRecord != nil) {
 		return r.insert(ctx, w)
 	}
@@ -195,9 +196,10 @@ func (r *resource) insert(ctx context.Context, w write) (_ any, err error) {
 // A version, a form that may lock, a link, a related record, a file or a tree's check needs the transaction. A save in
 // one, its own or its caller's, reads the record again with its row locked, unless an import has just found it.
 func (r *resource) update(ctx context.Context, record any, w write) error {
-	if r.records != nil {
-		return r.updateStored(ctx, record, w)
-	}
+	return r.records.updateRecord(ctx, r, record, w)
+}
+
+func (tableRecords) updateRecord(ctx context.Context, r *resource, record any, w write) error {
 	if err := r.checkFormLock(ctx, record); err != nil {
 		return err
 	}
@@ -1025,10 +1027,8 @@ func (r *resource) sameVersion(ctx context.Context, record any, w write) (schema
 // The version column, or else updated_at, or else a hash of the record's attributes without its related records.
 // A record is encoded only when neither its store, its version's column nor its updated_at versions it.
 func (r *resource) recordVersion(_ context.Context, record any) (schema.RecordVersion, error) {
-	if r.records != nil {
-		if version, ok := r.storedVersion(record); ok {
-			return version, nil
-		}
+	if version, ok := r.records.versionOf(record); ok {
+		return version, nil
 	}
 	fields := reflect.ValueOf(record).Elem()
 	if r.versionField != nil {

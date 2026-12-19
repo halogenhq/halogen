@@ -175,11 +175,10 @@ type resource struct {
 	withoutCreate  bool
 	withoutView    bool
 	withoutEdit    bool
-	// Nil for a model's table.
-	records       *recordStore
-	heading       func(ctx context.Context, page RecordLessPage) (schema.PageHeading, error)
-	recordHeading func(ctx context.Context, operation schema.Operation, record any) (schema.PageHeading, error)
-	titleFunc     func(ctx context.Context, record any) string
+	records        records
+	heading        func(ctx context.Context, page RecordLessPage) (schema.PageHeading, error)
+	recordHeading  func(ctx context.Context, operation schema.Operation, record any) (schema.PageHeading, error)
+	titleFunc      func(ctx context.Context, record any) string
 	// A catalog's label derives neither the plural nor the navigation label, so the host sets both.
 	pluralSet, navigationSet bool
 
@@ -229,7 +228,7 @@ type rulesFunc func(ctx context.Context, record any) ([]validation.Rule, error)
 // NewResource returns the resource of the model M for the users of type U.
 func (Typed[U]) NewResource[M any]() *Resource[M, U] {
 	return &Resource[M, U]{&resource{
-		model: rows.ModelOf[M](), users: users.Of[U](), labels: labelsOf(bind.TypeName(reflect.TypeFor[M]())),
+		model: rows.ModelOf[M](), users: users.Of[U](), labels: labelsOf(bind.TypeName(reflect.TypeFor[M]())), records: tableRecords{},
 	}}
 }
 
@@ -452,10 +451,7 @@ func (r *Resource[M, U]) DeleteRecordFunc(write func(ctx context.Context, record
 }
 
 func (r *resource) databaseTransactions(panel bool) bool {
-	if r.records != nil {
-		return false
-	}
-	return panel && !r.withoutTransactions
+	return r.records.inDatabase() && panel && !r.withoutTransactions
 }
 
 // RecordTitleAttribute names the column that names each record in titles
@@ -983,7 +979,7 @@ func (r *resource) boot() error {
 
 func (r *resource) bootProblems() []error {
 	modelType := r.model.Type()
-	if r.records == nil {
+	if !r.isStored() {
 		key, err := bind.KeyColumn(modelType)
 		if err != nil {
 			return []error{err}
@@ -997,8 +993,8 @@ func (r *resource) bootProblems() []error {
 
 	problems := r.policyProblems()
 	probe := bind.ProbeOf(r.model.New())
-	if r.records != nil {
-		key, err := r.records.key(probe)
+	if store := r.stored(); store != nil {
+		key, err := store.key(probe)
 		if err != nil {
 			return append(problems, fmt.Errorf("its store's key: %w", err))
 		}
@@ -1151,7 +1147,7 @@ func (r *resource) bootProblems() []error {
 	problems = append(problems, r.bootEntries(probe, form.Entries)...)
 	problems = append(problems, r.managerProblems()...)
 	problems = append(problems, r.bootExposures(probe)...)
-	if r.records != nil {
+	if r.isStored() {
 		problems = append(problems, r.bootStore(table)...)
 	}
 	if len(problems) > 0 {
@@ -1172,7 +1168,7 @@ type routeKeyNamer interface {
 // A policy without an ability that the pages need would let everyone whom the panel lets in do it.
 func (r *resource) policyProblems() []error {
 	abilities := []policyNeed{{"ViewAny", r.policy.viewAny == nil && r.policy.guestViewAny == nil}}
-	if r.records == nil {
+	if !r.isStored() {
 		abilities = append(abilities,
 			policyNeed{"Create", r.policy.create == nil},
 			policyNeed{"Update", r.policy.update == nil},
@@ -1293,9 +1289,10 @@ func (r *resource) namingColumns() []string {
 }
 
 func (r *resource) routeKeyOf(record any) (string, error) {
-	if r.records != nil {
-		return r.storedKey(record)
-	}
+	return r.records.routeKeyOf(r, record)
+}
+
+func (tableRecords) routeKeyOf(r *resource, record any) (string, error) {
 	key, err := model.RouteKey(record, r.routeKey)
 	if err != nil {
 		return "", err
@@ -1305,10 +1302,10 @@ func (r *resource) routeKeyOf(record any) (string, error) {
 }
 
 func (r *resource) recordKeyOf(record any) (any, error) {
-	if r.records != nil {
-		return columnValue(record, r.keyColumn)
-	}
+	return r.records.keyOf(r, record)
+}
 
+func (tableRecords) keyOf(r *resource, record any) (any, error) {
 	return model.RouteKey(record, r.keyColumn)
 }
 
@@ -1425,10 +1422,10 @@ func (r *resource) tableQuery(req *web.Request) schema.TableQuery {
 
 // The key ends the sort, so that a page holds the same records each time.
 func (r *resource) listRecords(req *web.Request, query schema.TableQuery) (recordList, error) {
-	if r.records != nil {
-		return r.storedListing(req, query)
-	}
+	return r.records.listRecords(req, r, query)
+}
 
+func (tableRecords) listRecords(req *web.Request, r *resource, query schema.TableQuery) (recordList, error) {
 	return r.index(req, r.listScope(req, query), query, 0)
 }
 
@@ -1545,9 +1542,10 @@ func (r *resource) filterIndicators(ctx context.Context, list *bind.Table, query
 }
 
 func (r *resource) tabCounts(ctx context.Context) (map[string]int64, error) {
-	if r.records != nil {
-		return map[string]int64{}, nil
-	}
+	return r.records.countTabs(ctx, r)
+}
+
+func (tableRecords) countTabs(ctx context.Context, r *resource) (map[string]int64, error) {
 	var names []string
 	var kept []*db.Query
 	key := bind.TableOf(r.model.Type()) + "." + r.keyColumn
@@ -1595,9 +1593,10 @@ func project(record schema.ResourceRecord, columns []string) schema.ResourceReco
 }
 
 func (r *resource) find(ctx context.Context, key string) (any, error) {
-	if r.records != nil {
-		return r.findStored(ctx, key)
-	}
+	return r.records.findRecord(ctx, r, key)
+}
+
+func (tableRecords) findRecord(ctx context.Context, r *resource, key string) (any, error) {
 	record, err := r.includingTrash(ctx).FromRouteBy(ctx, key, r.routeKey)
 	if err != nil {
 		return nil, err

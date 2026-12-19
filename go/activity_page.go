@@ -360,9 +360,10 @@ type reachedRecord struct {
 
 // Only a deleted record falls back to the tenant recorded at write time.
 func (r *resource) activityReach(ctx context.Context, keys []string) (map[string]reachedRecord, error) {
-	if r.isStored() {
-		return r.storedReach(ctx, keys)
-	}
+	return r.records.reach(ctx, r, keys)
+}
+
+func (tableRecords) reach(ctx context.Context, r *resource, keys []string) (map[string]reachedRecord, error) {
 	found, err := r.underParents(ctx, r.scoped(ctx)).WhereIn(r.keyColumn, keys).Get(ctx)
 	if err != nil {
 		return nil, err
@@ -407,13 +408,13 @@ func (r *resource) activityReach(ctx context.Context, keys []string) (map[string
 }
 
 // A record that the store doesn't find may be outside the user's reach as well as gone, which only a StoreExister tells.
-func (r *resource) storedReach(ctx context.Context, keys []string) (map[string]reachedRecord, error) {
+func (s *recordStore) reach(ctx context.Context, r *resource, keys []string) (map[string]reachedRecord, error) {
 	reached := map[string]reachedRecord{}
-	if r.records.find == nil {
+	if s.find == nil {
 		return reached, nil
 	}
 	for _, key := range keys {
-		record, err := r.records.find(ctx, key)
+		record, err := s.find(ctx, key)
 		if err != nil {
 			return nil, err
 		}
@@ -423,10 +424,10 @@ func (r *resource) storedReach(ctx context.Context, keys []string) (map[string]r
 			}
 			continue
 		}
-		if r.records.exists == nil {
+		if s.exists == nil {
 			continue
 		}
-		exists, err := r.records.exists(ctx, key)
+		exists, err := s.exists(ctx, key)
 		if err != nil {
 			return nil, err
 		}

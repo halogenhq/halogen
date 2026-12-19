@@ -73,7 +73,7 @@ func (r *resource) creatingWith(form bind.Form) (*resource, []error) {
 			problems = append(problems, fmt.Errorf("the resource's own form has no field %s, which it could save", input.Field.Column))
 		}
 	}
-	if r.createRecord == nil && r.records == nil {
+	if r.createRecord == nil && !r.isStored() {
 		required := requiredColumns(r.model.Type(), r.keyColumn)
 		var missing []string
 		for _, own := range r.inputs {
