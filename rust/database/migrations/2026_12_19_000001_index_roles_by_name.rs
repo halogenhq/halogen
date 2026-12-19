@@ -1,6 +1,6 @@
 use laravel::db::Transaction;
 use laravel::model::Model;
-use spatie_permission::{PermissionConfig, RoleModel, TeamRole};
+use spatie_permission::{GrantModel, PermissionConfig, TeamRole};
 
 /// With Spatie's teams, the roles' unique index leads with the team, so the roles page, which sorts by name, gets an
 /// index of the name.
