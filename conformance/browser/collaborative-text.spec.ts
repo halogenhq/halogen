@@ -52,9 +52,9 @@ test('the writer and his editor type into one article and see each other', async
     // Minh puts his caret at the start of the article, its one paragraph, with a click before its first word.
     await content(minh).getByRole('paragraph').click({ position: { x: 1, y: 4 } });
     await minh.keyboard.type('Rule one: ');
-    // Minh's caret, with his name, stays after his words in Bao's editor.
+    // Minh's caret, with his name and his role in Bao's language, stays after his words in Bao's editor.
     await expect(content(bao), "Minh's words reach Bao's editor").toContainText(
-        /Rule one: (Minh Nguyen \(Editor\))?Begin small\. Measure first\./,
+        /Rule one: (Minh Nguyen \([^)]+\))?Begin small\. Measure first\./,
     );
     await expect(content(bao).getByText('Minh Nguyen'), "Bao sees Minh's caret").toBeVisible();
     await expect(content(minh)).toContainText('Rule one: Begin small. Measure first.');
