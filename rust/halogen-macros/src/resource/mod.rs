@@ -579,15 +579,13 @@ fn expansion(declaration: &Declaration, block: &ItemImpl, items: &[TokenStream])
             user.forward(&[resource], items)?,
         ),
     };
-    // Spanned at the arguments, so that an error points at the model or policy the user wrote. A
-    // struct that isn't a `#[model]` fails the check. The model is then named `ResourceModel`
-    // through the type its create returns, which stays unknown for such a struct rather than
-    // becoming a type whose every use is another error. Records only pass through functions whose
-    // signatures name `ResourceModel`, which keeps them unknown too.
+    // Spanned at the model the user wrote. rustc checks an impl's bounds before any body, so a struct
+    // that isn't a `#[model]` gets this error first, and the errors of each use of it follow.
     let is_model = quote_spanned!(model.span()=>
-        const _: fn() = || {
-            fn is_model<T: ::laravel::model::Model>() {}
-            is_model::<#model>();
+        const _: () = {
+            #[allow(dead_code)]
+            trait Model: ::halogen::macro_support::IsModel {}
+            impl Model for #model {}
         };
     );
     let record = quote_spanned!(model.span()=>
