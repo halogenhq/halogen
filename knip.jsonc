@@ -36,6 +36,12 @@
             // TipTap's docs install the bubble menu's extension beside `@tiptap/react/menus`, which imports it.
             "ignoreDependencies": ["@tiptap/extension-bubble-menu"]
         },
+        // The Vue renderer, private until it is complete (P71). `cn:tables` reads `cn.config.mjs`. Its bindings, its icon,
+        // its toasts and its hosts of a host's components are entries until the app, the pages and the components that
+        // import them land.
+        "packages/vue": {
+            "entry": ["cn.config.mjs", "src/lib/*.ts", "src/components/*.vue"]
+        },
         // Tailwind's docs install `tailwindcss` beside its CLI, which a theme's CSS imports.
         "rust/examples/demo": {
             "project": ["resources/js/**/*.{ts,tsx}"],
