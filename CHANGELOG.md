@@ -168,6 +168,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Core ships Vietnamese alongside English. Rust and Go panels can select `vi` without a host catalog and override individual messages.
 - A list grouped by the day of a moment sums up each day, over every matching record from the day's first moment to its last in the request's time zone, a table widget sums up its records in its footer, and a list's cards on a narrow screen show the summaries under each group's cards and the list's, in both editions.
 - An `IconColumn` counts its records, and with `Count::icons` (`Icons` in Go) the records of each value that it draws an icon for, each icon beside its count in the footer and under each group, in both editions.
+- In Rust, `UserRecords::check_create` and `check_update` answer what `create` and `update` would of their values and write nothing, as `check_delete` and `check_run` do. A check travels in the write that the engine takes, never in the request's context.
 
 ### Changed
 
