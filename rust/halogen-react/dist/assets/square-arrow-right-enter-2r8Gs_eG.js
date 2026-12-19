@@ -1,0 +1,1 @@
+import{r as e}from"./react-BvDFM2Lq.js";var t={name:`square-arrow-right-enter`,size:24,node:[[`path`,{d:`M3 12h10`,key:`2cagby`}],[`path`,{d:`M3 8V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-3`,key:`1bqs5q`}],[`path`,{d:`m9 16 4-4-4-4`,key:`18tmfs`}]]};t.node;var n=e(t);export{t as __iconData,n as default};

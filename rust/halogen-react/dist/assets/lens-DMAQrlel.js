@@ -1,1 +1,0 @@
-import{i as e}from"./react-DYH7eKx9.js";var t={name:`lens`,size:24,node:[[`path`,{d:`M15.725 7.296h.01`,key:`bv0cmm`}],[`path`,{d:`M6 12a6 6 0 0 1 6-6`,key:`yz4kf3`}],[`circle`,{cx:`12`,cy:`12`,r:`10`,key:`1mglay`}]]};t.node;var n=e(t);export{t as __iconData,n as default};
