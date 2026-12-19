@@ -878,6 +878,13 @@ pub(crate) fn kind(args: &Args, context: &Context, manager: &Manager) -> syn::Re
         })),
     };
     let has_visibility = manager.is_visible.is_some();
+    let join_row_input = manager.join_row.as_ref().map(|_| {
+        quote! {
+            fn join_row_schema(&self) -> ::core::option::Option<::halogen::json::Value> {
+                ::core::option::Option::Some(::halogen::macro_support::join_row_schema(&self.join_row_form))
+            }
+        }
+    });
     let visible_call = match &manager.is_visible {
         Some(name) => quote!(<#resource as ::halogen::RelationManagerHooks>::#name(&self.typed.owner)),
         None => quote!(true),
@@ -1023,6 +1030,16 @@ pub(crate) fn kind(args: &Args, context: &Context, manager: &Manager) -> syn::Re
             fn modal_forms(&self) -> ::std::vec::Vec<(&str, &::halogen::macro_support::FormSpec)> {
                 self.parts.modal_forms()
             }
+
+            fn link_actions(&self) -> ::std::vec::Vec<&'static str> {
+                ::halogen::macro_support::link_actions(
+                    self.header_actions.contains(::halogen::relation_manager::ManagerAction::Attach),
+                    self.header_actions.contains(::halogen::relation_manager::ManagerAction::Associate),
+                    &[self.parts.record_actions.to_schema(), self.parts.toolbar_actions.to_schema()],
+                )
+            }
+
+            #join_row_input
 
             fn list_abilities<'p>(&'p self, list: &mut ::halogen::macro_support::AbilityList<'p, #user>) {
                 self.parts.list_abilities(list)

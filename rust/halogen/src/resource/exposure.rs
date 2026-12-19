@@ -32,6 +32,7 @@ pub struct Exposure {
     pub(crate) description: Option<String>,
     pub(crate) representation: Option<Representation>,
     pub(crate) input: Option<InputMapping>,
+    pub(crate) action_tools: Vec<ActionToolSpec>,
     // Everything that the resource has is open, as it is to the application's own code.
     pub(crate) is_whole: bool,
 }
@@ -56,6 +57,7 @@ impl Exposure {
             description: None,
             representation: None,
             input: None,
+            action_tools: Vec::new(),
             is_whole: false,
         }
     }
@@ -103,6 +105,7 @@ impl Exposure {
             Operation::Delete => self.deletes,
             Operation::Action(name) => self.actions.iter().any(|action| action == name),
             Operation::BulkAction(name) => self.bulk_actions.iter().any(|action| action == name),
+            Operation::Relationship(name) => self.relation_managers.iter().any(|relation| relation == name),
         }
     }
 
@@ -170,6 +173,18 @@ impl Exposure {
         push(&mut self.actions, name);
     }
 
+    /// The tool of its own that the action named `name` runs with, which `AiAccess::action_with` gives
+    /// it: none for an action that runs as its modal does.
+    pub(crate) fn action_tool(&self, name: &str) -> Option<&ActionToolSpec> {
+        self.action_tools.iter().find(|tool| tool.action == name)
+    }
+
+    pub(crate) fn push_action_tool(&mut self, tool: ActionToolSpec) {
+        self.push_action(tool.action);
+        self.action_tools.retain(|declared| declared.action != tool.action);
+        self.action_tools.push(tool);
+    }
+
     pub(crate) fn push_bulk_action(&mut self, name: &'static str) {
         push(&mut self.bulk_actions, name);
     }
@@ -205,6 +220,10 @@ impl fmt::Debug for Exposure {
             .field("description", &self.description)
             .field("has_representation", &self.representation.is_some())
             .field("has_input", &self.input.is_some())
+            .field(
+                "action_tools",
+                &self.action_tools.iter().map(|tool| tool.action).collect::<Vec<_>>(),
+            )
             .finish()
     }
 }
@@ -254,6 +273,50 @@ impl InputMapping {
             decode: |values| Ok(I::decode(values)?.into().into_values()),
             schema: I::json_schema,
         }
+    }
+}
+
+/// What an action's tool says and takes in place of the action's modal.
+#[derive(Clone)]
+pub(crate) struct ActionToolSpec {
+    pub(crate) action: &'static str,
+    pub(crate) description: Option<String>,
+    pub(crate) input: Option<ActionInput>,
+}
+
+/// An input that a client fills in place of an action's modal, which turns into the modal's.
+#[derive(Clone, Copy)]
+pub(crate) struct ActionInput {
+    decode: fn(Values) -> laravel::Result<Values>,
+    schema: fn() -> schemars::Schema,
+}
+
+impl ActionInput {
+    pub(crate) fn of<I, T>() -> Self
+    where
+        I: Input,
+        T: Input + Into<I>,
+    {
+        Self {
+            decode: |values| {
+                let modal: I = T::decode(values)?.into();
+                match serde_json::to_value(modal)? {
+                    Value::Object(values) => Ok(values),
+                    _ => Ok(Values::new()),
+                }
+            },
+            schema: T::json_schema,
+        }
+    }
+
+    /// `values`, the client's, decoded and turned into the modal's values, which the modal's own rules check after.
+    pub(crate) fn decode(&self, values: Values) -> laravel::Result<Values> {
+        (self.decode)(values)
+    }
+
+    /// The JSON Schema of the values that a client sends.
+    pub(crate) fn schema(&self) -> Value {
+        (self.schema)().to_value()
     }
 }
 
@@ -401,5 +464,48 @@ mod tests {
             Map::from_iter([("title".to_owned(), json!("Hello"))])
         );
         assert!(exposure.form_values(Map::new()).unwrap().is_err());
+    }
+
+    #[derive(Serialize, Deserialize)]
+    struct Schedule {
+        publish_on: Option<String>,
+    }
+
+    impl Input for Schedule {}
+
+    #[derive(Serialize, Deserialize)]
+    struct ScheduleForAgents {
+        day: String,
+    }
+
+    impl Input for ScheduleForAgents {
+        fn json_schema() -> schemars::Schema {
+            schemars::json_schema!({ "type": "object", "properties": { "day": { "format": "date" } } })
+        }
+    }
+
+    impl From<ScheduleForAgents> for Schedule {
+        fn from(agent: ScheduleForAgents) -> Self {
+            Self {
+                publish_on: Some(format!("{}T09:00:00Z", agent.day)),
+            }
+        }
+    }
+
+    #[test]
+    fn an_action_s_tool_takes_its_own_input_and_gives_the_modal_s() {
+        let input = ActionInput::of::<Schedule, ScheduleForAgents>();
+
+        let values = Map::from_iter([("day".to_owned(), json!("2027-01-05"))]);
+        assert_eq!(
+            input.decode(values).unwrap(),
+            Map::from_iter([("publish_on".to_owned(), json!("2027-01-05T09:00:00Z"))])
+        );
+        assert_eq!(input.schema()["properties"]["day"]["format"], "date");
+        assert!(
+            input
+                .decode(Map::from_iter([("publish_on".to_owned(), json!(1))]))
+                .is_err()
+        );
     }
 }
