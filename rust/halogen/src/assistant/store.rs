@@ -79,8 +79,15 @@ pub trait ConversationStore<U>: Send + Sync + 'static {
 
     /// Deletes the conversations of `panel` whose last message is older than `before`, with their
     /// messages, and says how many went. With `tenants`, `panel` is a panel's place without a
-    /// tenant, and the conversations of each of its tenants go too.
-    fn prune(panel: &str, tenants: bool, before: &str) -> impl Future<Output = laravel::Result<u64>> + Send;
+    /// tenant, and the conversations of each of its tenants go too. `nested` are the places of the
+    /// panels at a path under it, as `/admin/desk` is under `/admin`, whose conversations and their
+    /// tenants' stay.
+    fn prune(
+        panel: &str,
+        tenants: bool,
+        nested: &[String],
+        before: &str,
+    ) -> impl Future<Output = laravel::Result<u64>> + Send;
 
     /// Whether the database has the three tables, which `halogen:doctor` checks.
     fn has_table() -> impl Future<Output = laravel::Result<bool>> + Send;
@@ -220,7 +227,7 @@ pub(crate) trait UserConversations<U>: Send + Sync {
 
     fn spent_tokens<'a>(&'a self, user: &'a U, since: &'a str) -> BoxFuture<'a, u64>;
 
-    fn prune<'a>(&'a self, panel: &'a str, tenants: bool, before: &'a str) -> BoxFuture<'a, u64>;
+    fn prune<'a>(&'a self, panel: &'a str, tenants: bool, nested: &'a [String], before: &'a str) -> BoxFuture<'a, u64>;
 
     fn has_table(&self) -> BoxFuture<'static, bool>;
 }
@@ -360,8 +367,8 @@ where
         Box::pin(S::spent_tokens(user, since))
     }
 
-    fn prune<'a>(&'a self, panel: &'a str, tenants: bool, before: &'a str) -> BoxFuture<'a, u64> {
-        Box::pin(async move { transaction_on(&connection::<S>()?, S::prune(panel, tenants, before)).await })
+    fn prune<'a>(&'a self, panel: &'a str, tenants: bool, nested: &'a [String], before: &'a str) -> BoxFuture<'a, u64> {
+        Box::pin(async move { transaction_on(&connection::<S>()?, S::prune(panel, tenants, nested, before)).await })
     }
 
     fn has_table(&self) -> BoxFuture<'static, bool> {
