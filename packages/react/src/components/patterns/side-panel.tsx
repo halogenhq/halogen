@@ -1,5 +1,4 @@
-import { isPageVisit, readJson, userStorageKey, writeJson } from '@halogenhq/core';
-import { router } from '@inertiajs/react';
+import { readJson, userStorageKey, writeJson } from '@halogenhq/core';
 import { DialogContent } from '@ui-sdk/react/dialog';
 import { XIcon } from 'lucide-react';
 import {
@@ -22,6 +21,7 @@ import { Suspense } from '@/components/suspense';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetClose, SheetDescription, SheetTitle } from '@/components/ui/sheet';
 import { useIsBelow } from '@/hooks/use-breakpoint';
+import { useCloseOnVisit } from '@/hooks/use-close-on-visit';
 import { useCoversWindowBottom } from '@/hooks/use-covers-window-bottom';
 import { useShellSidebar } from '@/hooks/use-shell-sidebar';
 import { useDirection, useTranslator } from '@/lib/i18n';
@@ -72,7 +72,7 @@ export function SidePanelDock({ children }: { children: ReactNode }) {
     const { opened, setOpened, setTarget, setTools } = use(SidePanelContext)!;
     const { overPage } = useShellSidebar();
     const isOpen = opened !== null;
-    const close = () => setOpened(null);
+    const close = useCallback(() => setOpened(null), [setOpened]);
     const owner = { auth: useAuth(), panel: usePanel() };
     const widthKey = userStorageKey('side-panel-width', owner, owner.panel.path);
     const [width, setWidth] = useState(() => readJson<number>(widthKey) ?? WIDTH);
@@ -100,18 +100,7 @@ export function SidePanelDock({ children }: { children: ReactNode }) {
                 (opener.current as HTMLElement | null)?.focus?.();
         };
     }, [openedId]);
-    // Over the page, a link's visit closes it as it starts, so that the tap shows the page, and a write's as it lands on
-    // another page.
-    useEffect(() => {
-        if (!overPage || !isOpen) return;
-        const stops = [
-            router.on('before', ({ detail: { visit } }) => {
-                if (isPageVisit(visit)) setOpened(null);
-            }),
-            router.on('navigate', () => setOpened(null)),
-        ];
-        return () => stops.forEach((stop) => stop());
-    }, [overPage, isOpen, setOpened]);
+    useCloseOnVisit(overPage && isOpen, close);
 
     const content = (dialog: boolean) => {
         if (!opened) return null;
