@@ -89,7 +89,7 @@ test("a post's stage buttons join in one row while it fits, and part and wrap wh
     for (const [role, density] of [
         ['admin', 'comfortable'],
         ['admin', 'compact'],
-        // Minh Nguyen works in Vietnamese.
+        // Minh Nguyen works in Vietnamese, whose stages are too long to join in the form's column at 1440 px.
         ['editor', 'comfortable'],
     ] as const) {
         const label = role === 'editor' ? 'Giai đoạn' : 'Stage';
@@ -110,7 +110,7 @@ test("a post's stage buttons join in one row while it fits, and part and wrap wh
             const at = `at ${width} px, ${density}, as the ${role}`;
             await page.setViewportSize({ width, height: 900 });
             const { joined, rows, count, past, rowWidth, fieldWidth } = await stage(page, label);
-            if (width === 1440) expect(joined, `the stage is one joined row ${at}`).toBe(true);
+            if (width === 1440 && role === 'admin') expect(joined, `the stage is one joined row ${at}`).toBe(true);
             if (joined) joinedWidth = rowWidth;
             if (fieldWidth >= joinedWidth) expect(joined, `the stage rejoins when it fits ${at}`).toBe(true);
             if (width === 390 && density === 'comfortable') expect(joined, `the stage parts ${at}`).toBe(false);
