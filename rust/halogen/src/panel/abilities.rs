@@ -453,6 +453,11 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
     /// A function given as it is, or a closure, has no name that a role could hold, so it runs as
     /// written, without the hooks. A guest skips the hooks, as a policy's `before` skips a guest.
     ///
+    /// A check whose `true` restricts the user runs without the hooks, named or not, since a hook that
+    /// denies what a role lacks would lift the restriction: the second factor's
+    /// [`required_for`](crate::auth::MultiFactorAuthentication::required_for) and a table's
+    /// [`read_only_for`](crate::table::Table::read_only_for).
+    ///
     /// The hooks run in the order they were added, the host's and its plugins', and the first that
     /// answers decides. A request that only reads asks them once about each ability of a user.
     pub fn authorize_with<F>(mut self, hook: F) -> Self
@@ -509,9 +514,6 @@ impl<U: PanelUser> AnyPanel<U> {
         list.ability(Some(&self.access.rule));
         if let Some(log) = &self.features.activity_log {
             list.ability(log.page.as_ref());
-        }
-        if let Some(authentication) = &self.auth.multi_factor_authentication {
-            list.ability(authentication.required.as_ref());
         }
         for item in &self.navigation.items {
             item.abilities(&mut list);

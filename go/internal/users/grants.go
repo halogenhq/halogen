@@ -80,6 +80,26 @@ func NamedOf[U any, C ~func() auth.Ability[U]](check C) *Named {
 	return n
 }
 
+// RestrictionOf returns check, a policy's function without a record whose
+// allowing restricts the user, such as a second factor's requirement, as the
+// panel asks it, nil without one: under no name, even when package ability
+// declares one, so that no grant answers it and the panel lists it nowhere,
+// since a grant that denies what a role lacks would lift the restriction.
+func RestrictionOf[U any, C ~func() auth.Ability[U]](check C) *Named {
+	if check == nil {
+		return nil
+	}
+
+	return NamedCheck("", func(ctx context.Context) error {
+		user := auth.User[U](ctx)
+		if user == nil {
+			return auth.Allow(false)
+		}
+
+		return check()(ctx, user)
+	})
+}
+
 // NamedAs returns ability, such as a custom page's Authorize, which answers
 // a guest too, as the panel asks it under name.
 func NamedAs[U any](name string, ability auth.Ability[U]) *Named {
