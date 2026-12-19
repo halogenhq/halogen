@@ -504,15 +504,12 @@ test("a chart's legend stays inside its card", async ({ page }) => {
     await page.goto('/admin/forge/subscribers');
     const widget = page.getByRole('region', { name: 'Subscribers by status', exact: true });
     await expect(widget).toBeVisible();
-    const escaping = await widget.evaluate(async (section) => {
+    await widget.getByRole('img', { name: 'Subscribers by status' }).waitFor();
+    const escaping = await widget.evaluate((section) => {
         const card = section.querySelector('[data-halogen-card]')!.getBoundingClientRect();
-        // Recharts lays its legend out once it has measured the drawing.
-        const legend = await new Promise<Element>((resolve) => {
-            const found = () => section.querySelector('.recharts-legend-wrapper');
-            const wait = () => (found()?.firstElementChild ? resolve(found()!) : requestAnimationFrame(wait));
-            wait();
-        });
-        return [...legend.querySelectorAll(':scope > div > div')].flatMap((item) => {
+        // The legend follows the canvas's box.
+        const legend = section.querySelector('canvas')!.parentElement!.nextElementSibling!;
+        return [...legend.children].flatMap((item) => {
             const box = item.getBoundingClientRect();
             return box.left < card.left - 0.5 || box.right > card.right + 0.5 ? [item.textContent] : [];
         });
