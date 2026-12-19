@@ -390,10 +390,6 @@ pub enum Newsroom {
     QuarterBySection,
     #[key("assistant.quarter_latest")]
     QuarterLatest,
-    #[key("posts.title")]
-    PostTitle,
-    #[key("posts.stage")]
-    PostStage,
     #[key("posts.author")]
     PostAuthor,
     #[key("posts.category")]
@@ -404,8 +400,6 @@ pub enum Newsroom {
     PostReviewer,
     #[key("posts.tags")]
     PostTags,
-    #[key("posts.excerpt")]
-    PostExcerpt,
     #[key("posts.excerpt_help")]
     PostExcerptHelp,
     #[key("posts.content")]
@@ -452,20 +446,10 @@ pub enum Newsroom {
     ReadsAtLeast,
     #[key("posts.reads_at_most")]
     ReadsAtMost,
-    #[key("posts.is_published")]
-    PostPublished,
-    #[key("posts.published_at")]
-    PostPublishedAt,
-    #[key("posts.expires_on")]
-    PostExpiresOn,
     #[key("posts.expires_on_help")]
     PostExpiresOnHelp,
-    #[key("posts.visibility")]
-    PostVisibility,
     #[key("posts.comments")]
     PostComments,
-    #[key("posts.is_featured")]
-    PostFeatured,
     #[key("posts.featured_help")]
     PostFeaturedHelp,
     #[key("posts.seo_title")]
@@ -488,8 +472,6 @@ pub enum Newsroom {
     NoCover,
     #[key("posts.seo_title_placeholder")]
     SeoTitlePlaceholder,
-    #[key("posts.slug")]
-    PostSlug,
     #[key("posts.written_here")]
     WrittenHere,
     #[key("posts.fee_description")]
@@ -536,24 +518,16 @@ pub enum Newsroom {
     AddComment,
     #[key("posts.seo_preview")]
     SeoPreview,
-    #[key("posts.seo_description")]
-    SeoDescription,
+    #[key("posts.seo_preview_note")]
+    SeoPreviewNote,
     #[key("tags.model")]
     TagsModel,
     #[key("tags.plural")]
     TagsPlural,
     #[key("tags.navigation")]
     TagsNavigation,
-    #[key("tags.name")]
-    TagName,
-    #[key("tags.handle")]
-    TagHandle,
     #[key("tags.posts")]
     TagPosts,
-    #[key("categories.name")]
-    CategoryName,
-    #[key("categories.slug")]
-    CategorySlug,
     #[key("categories.generate_slug")]
     GenerateSlug,
     #[key("categories.slug_hint")]
@@ -562,8 +536,6 @@ pub enum Newsroom {
     CategoryNameTaken,
     #[key("categories.parent")]
     CategoryParent,
-    #[key("categories.color")]
-    CategoryColor,
     #[key("categories.color_help")]
     CategoryColorHelp,
     #[key("categories.accent")]
@@ -574,8 +546,6 @@ pub enum Newsroom {
     FileName,
     #[key("media.file_name_help")]
     FileNameHelp,
-    #[key("media.size")]
-    FileSize,
     #[key("media.uploaded")]
     FileUploaded,
     #[key("meetups.title")]

@@ -279,14 +279,9 @@ impl halogen::ResourceHooks for PostResource {
                         .label(Newsroom::PostAuthor)
                         .hidden_on(Operation::Create)
                         .read_only(),
-                    TextInput::new(Post::title)
-                        .label(Newsroom::PostTitle)
-                        .required()
-                        .max_length(255)
-                        .autofocus(),
+                    TextInput::new(Post::title).required().max_length(255).autofocus(),
                     Grid::new().schema((
                         ToggleButtons::new(Post::stage)
-                            .label(Newsroom::PostStage)
                             .options(Stage::options())
                             .colors(Stage::colors())
                             .icons(Stage::icons())
@@ -318,7 +313,6 @@ impl halogen::ResourceHooks for PostResource {
                         .option_image_with(User::avatar_url)
                         .visible_when(field(Post::stage).is_in(["in_review", "ready"])),
                     Textarea::new(Post::excerpt)
-                        .label(Newsroom::PostExcerpt)
                         .rows(3)
                         .autosize()
                         .max_length(500)
@@ -334,7 +328,6 @@ impl halogen::ResourceHooks for PostResource {
                     // images the other attaches, in a draft that reaches the post only when one of them saves. Once
                     // the editor passes it as ready, the copy is frozen: changing it takes the post back to review.
                     RichEditor::new(Post::content)
-                        .label(Newsroom::PostContent)
                         .collaborative()
                         .disabled_when(field(Post::stage).eq("ready"))
                         .hint(Newsroom::PostContentLocked)
@@ -405,7 +398,6 @@ impl halogen::ResourceHooks for PostResource {
                     // Covers are licensed: the `local` disk is private, and the previews use signed URLs that
                     // expire. The website's cover slot is 16:9 and 640 pixels wide.
                     FileUpload::new(Post::cover)
-                        .label(Newsroom::PostCover)
                         .image()
                         .disk("local")
                         .directory("covers")
@@ -420,13 +412,11 @@ impl halogen::ResourceHooks for PostResource {
                         .accepted()
                         .visible_when(field(Post::cover).filled()),
                     TextInput::new(Post::reading_time)
-                        .label(Newsroom::PostReadingTime)
                         .min_value(1)
                         .max_value(600)
                         .suffix(Newsroom::Minutes),
                     // Đồng, read and grouped as the staff member's language writes them.
                     TextInput::new(Post::fee)
-                        .label(Newsroom::PostFee)
                         .money("VND")
                         .min_value(0)
                         .helper_text(Newsroom::PostFeeHelp)
@@ -450,21 +440,16 @@ impl halogen::ResourceHooks for PostResource {
                         .header_actions(FormActions::new().add::<PublishNow>())
                         .schema((
                             Toggle::new(Post::published)
-                                .label(Newsroom::PostPublished)
                                 .on_icon(Icon::Eye)
                                 .off_icon(Icon::EyeOff)
                                 .on_color(Color::Success)
                                 .editable_for(ability!(PostPolicy::publish_posts)),
                             DateTimePicker::new(Post::published_at)
-                                .label(Newsroom::PostPublishedAt)
                                 .min_date(Self::FOUNDED_ON)
                                 .visible_when(field(Post::published).is_true())
                                 .editable_for(ability!(PostPolicy::publish_posts)),
-                            DatePicker::new(Post::expires_on)
-                                .label(Newsroom::PostExpiresOn)
-                                .helper_text(Newsroom::PostExpiresOnHelp),
+                            DatePicker::new(Post::expires_on).helper_text(Newsroom::PostExpiresOnHelp),
                             Radio::new(Post::visibility)
-                                .label(Newsroom::PostVisibility)
                                 .enum_options()
                                 .descriptions(Visibility::descriptions())
                                 .default(Visibility::Public)
@@ -474,7 +459,6 @@ impl halogen::ResourceHooks for PostResource {
                                 .default(true)
                                 .label(Newsroom::PostComments),
                             Checkbox::new(Post::featured)
-                                .label(Newsroom::PostFeatured)
                                 .helper_text(Newsroom::PostFeaturedHelp)
                                 .visible_for(ability!(PostPolicy::feature)),
                         )),
@@ -508,7 +492,6 @@ impl halogen::ResourceHooks for PostResource {
     fn infolist(infolist: Infolist<Post>) -> Infolist<Post> {
         infolist.components((
             TextEntry::new(Post::title)
-                .label(Newsroom::PostTitle)
                 .hidden_label()
                 .size(TextSize::Large)
                 .weight(FontWeight::SemiBold)
@@ -519,7 +502,6 @@ impl halogen::ResourceHooks for PostResource {
                     .label(Newsroom::PostAuthor)
                     .suffix_action::<ChangeAuthor>(),
                 TextEntry::new(Post::stage)
-                    .label(Newsroom::PostStage)
                     .badge()
                     .labels(Stage::options())
                     .colors(Stage::colors()),
@@ -530,16 +512,14 @@ impl halogen::ResourceHooks for PostResource {
                     .limit_list(5)
                     .expandable_limited_list()
                     .placeholder(Newsroom::NoTags),
-                IconEntry::new(Post::published).label(Newsroom::PostPublished).boolean(),
+                IconEntry::new(Post::published).boolean(),
                 // The lock or the globe beside Private or Public.
                 IconEntry::new(Post::visibility)
-                    .label(Newsroom::PostVisibility)
                     .icons(Visibility::icons())
                     .colors(Visibility::colors())
                     .labels(Visibility::options()),
             )),
             TextEntry::new(Post::excerpt)
-                .label(Newsroom::PostExcerpt)
                 .line_clamp(3)
                 .placeholder(Newsroom::NoExcerpt)
                 .column_span_full(),
@@ -556,7 +536,6 @@ impl halogen::ResourceHooks for PostResource {
             // The `local` disk is private: the cover shows by a signed URL that expires, and a cover
             // that a storage cleanup removed shows as no cover.
             ImageEntry::new(Post::cover)
-                .label(Newsroom::PostCover)
                 .alt(Newsroom::PostCover)
                 .disk("local")
                 .check_file_existence()
@@ -567,10 +546,7 @@ impl halogen::ResourceHooks for PostResource {
                     .label(Newsroom::SeoTitle)
                     .limit(60)
                     .placeholder(Newsroom::SeoTitlePlaceholder),
-                TextEntry::new(Post::slug)
-                    .label(Newsroom::PostSlug)
-                    .font_family(FontFamily::Mono)
-                    .copyable(),
+                TextEntry::new(Post::slug).font_family(FontFamily::Mono).copyable(),
                 TextEntry::new(Post::canonical_url)
                     .label(Newsroom::CanonicalUrl)
                     .placeholder(Newsroom::WrittenHere)
@@ -582,7 +558,6 @@ impl halogen::ResourceHooks for PostResource {
                 .description(Newsroom::FeeDescription)
                 .visible_for(ability!(PostPolicy::view_fee))
                 .schema((TextEntry::new(Post::fee)
-                    .label(Newsroom::PostFee)
                     .money("VND")
                     .locale("vi-VN")
                     .placeholder(Newsroom::NoFee),)),
@@ -591,16 +566,11 @@ impl halogen::ResourceHooks for PostResource {
                 .columns(3)
                 .schema((
                     TextEntry::new(Post::published_at)
-                        .label(Newsroom::PostPublishedAt)
                         .since()
                         .date_time_tooltip()
                         .placeholder(Newsroom::NotPublished),
-                    TextEntry::new(Post::expires_on)
-                        .label(Newsroom::PostExpiresOn)
-                        .date()
-                        .placeholder(Newsroom::Never),
+                    TextEntry::new(Post::expires_on).date().placeholder(Newsroom::Never),
                     TextEntry::new(Post::reading_time)
-                        .label(Newsroom::PostReadingTime)
                         .numeric(0)
                         .suffix(Newsroom::MinutesAfter)
                         .placeholder(Newsroom::NotTimed),
@@ -642,7 +612,6 @@ impl halogen::ResourceHooks for PostResource {
                     .sortable()
                     .toggleable_hidden_by_default(),
                 TextColumn::new(Post::title)
-                    .label(Newsroom::PostTitle)
                     .description(Post::excerpt)
                     .weight(FontWeight::SemiBold)
                     .icon_with(|post: &Post| post.featured.then_some(Icon::Pin))
@@ -650,12 +619,10 @@ impl halogen::ResourceHooks for PostResource {
                     .searchable()
                     .card_title(),
                 TextColumn::new(Post::slug)
-                    .label(Newsroom::PostSlug)
                     .font_family(FontFamily::Mono)
                     .size(TextSize::ExtraSmall)
                     .toggleable_hidden_by_default(),
                 TextColumn::new(Post::stage)
-                    .label(Newsroom::PostStage)
                     .badge()
                     .labels(Stage::options())
                     .colors(Stage::colors())
@@ -678,23 +645,15 @@ impl halogen::ResourceHooks for PostResource {
             .column_group(ColumnGroup::new(
                 Newsroom::PostPublishing,
                 (
-                    IconColumn::new(Post::published)
-                        .label(Newsroom::PostPublished)
-                        .boolean()
-                        .alignment(Alignment::Center),
+                    IconColumn::new(Post::published).boolean().alignment(Alignment::Center),
                     TextColumn::new(Post::published_at)
-                        .label(Newsroom::PostPublishedAt)
                         .date_time()
                         .since_tooltip()
                         .sortable()
                         .card_meta(),
-                    TextColumn::new(Post::expires_on)
-                        .label(Newsroom::PostExpiresOn)
-                        .date()
-                        .toggleable_hidden_by_default(),
+                    TextColumn::new(Post::expires_on).date().toggleable_hidden_by_default(),
                     // Editors pin a post to the home page from the list as they plan the front page.
                     ToggleColumn::new(Post::featured)
-                        .label(Newsroom::PostFeatured)
                         .on_icon(Icon::Pin)
                         .off_icon(Icon::PinOff)
                         .visible_for(ability!(PostPolicy::feature))
@@ -704,7 +663,6 @@ impl halogen::ResourceHooks for PostResource {
             .columns((
                 // A writer corrects the counted reading time in the row, under the form's rules.
                 TextInputColumn::new(Post::reading_time)
-                    .label(Newsroom::PostReadingTime)
                     .suffix(Newsroom::Minutes)
                     .visible_from(ContainerSize::Xl3)
                     .toggleable_hidden_by_default(),
@@ -717,7 +675,6 @@ impl halogen::ResourceHooks for PostResource {
                 // language writes đồng. Admins budget the freelance fees of the posts a filter keeps,
                 // and of each stage of the plan.
                 TextColumn::new(Post::fee)
-                    .label(Newsroom::PostFee)
                     .money("VND")
                     .default(0)
                     .summarize(Sum::new().label(Newsroom::Fees))
@@ -732,7 +689,6 @@ impl halogen::ResourceHooks for PostResource {
                     .toggleable_hidden_by_default(),
                 // Covers are landscape, as the website crops them.
                 ImageColumn::new(Post::cover)
-                    .label(Newsroom::PostCover)
                     .alt(Newsroom::PostCover)
                     .disk("local")
                     .image_width(48)
@@ -745,14 +701,12 @@ impl halogen::ResourceHooks for PostResource {
                     .toggleable_hidden_by_default(),
             ))
             .filters((
-                TernaryFilter::new(Post::published).label(Newsroom::PostPublished),
+                TernaryFilter::new(Post::published),
                 TernaryFilter::new(Post::cover)
-                    .label(Newsroom::PostCover)
                     .placeholder(Newsroom::WithOrWithoutCover)
                     .true_label(Newsroom::WithCover)
                     .false_label(Newsroom::WithoutCover),
                 SelectFilter::new(Post::stage)
-                    .label(Newsroom::PostStage)
                     .enum_options()
                     .multiple()
                     .placeholder(Newsroom::AnyStage),
@@ -845,7 +799,6 @@ impl halogen::ResourceHooks for PostResource {
             // section's, when the desk plans the website's front pages.
             .groups((
                 halogen::table::Group::new(Post::stage)
-                    .label(Newsroom::PostStage)
                     .labels(Stage::options())
                     .collapsible(),
                 halogen::table::Group::relationship(Post::category, Category::name)

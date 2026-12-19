@@ -145,10 +145,9 @@ func Posts(comments *Resource[models.Comment], tags *Resource[models.Tag]) *Reso
 				form.NewFlex().From(schema.ContainerSize3XL).Schema(
 					form.NewSection(newsroom.Words.Label("posts.content")).Schema(
 						form.NewSelect(&p.UserID).Relationship(&p.User, "name").Label(newsroom.Words.Label("posts.author")).HiddenOn(schema.OperationCreate).ReadOnly(),
-						form.NewTextInput(&p.Title).Label(newsroom.Words.Label("posts.title")).Required().MaxLength(255).Autofocus(),
+						form.NewTextInput(&p.Title).Required().MaxLength(255).Autofocus(),
 						form.NewGrid().Schema(
 							form.NewToggleButtons(&p.Stage).
-								Label(newsroom.Words.Label("posts.stage")).
 								EnumOptions(workflow...).
 								Colors(stageColors()).
 								Icons(stageIcons()).
@@ -186,7 +185,6 @@ func Posts(comments *Resource[models.Comment], tags *Resource[models.Tag]) *Reso
 							}).
 							VisibleWhen(form.Field(&p.Stage).IsIn(models.StageInReview, models.StageReady)),
 						form.NewTextarea(&p.Excerpt).
-							Label(newsroom.Words.Label("posts.excerpt")).
 							Rows(3).
 							Autosize().
 							MaxLength(500).
@@ -199,7 +197,6 @@ func Posts(comments *Resource[models.Comment], tags *Resource[models.Tag]) *Reso
 						// previews use signed URLs that expire. The website's cover
 						// slot is 16:9 and 640 pixels wide.
 						form.NewFileUpload(&p.Cover).
-							Label(newsroom.Words.Label("posts.cover")).
 							Image().
 							Disk("local").
 							Directory("covers").
@@ -213,11 +210,10 @@ func Posts(comments *Resource[models.Comment], tags *Resource[models.Tag]) *Reso
 							HelperText(newsroom.Words.Label("posts.cover_licensed_help")).
 							Accepted().
 							VisibleWhen(form.Field(&p.Cover).Filled()),
-						form.NewTextInput(&p.ReadingTime).Label(newsroom.Words.Label("posts.reading_time")).MinValue(1).MaxValue(600).Suffix(newsroom.Words.Label("posts.minutes")),
+						form.NewTextInput(&p.ReadingTime).MinValue(1).MaxValue(600).Suffix(newsroom.Words.Label("posts.minutes")),
 						// Đồng, read and grouped as the staff member's
 						// language writes them.
 						form.NewTextInput(&p.Fee).
-							Label(newsroom.Words.Label("posts.fee")).
 							Money("VND").
 							MinValue(0).
 							HelperText(newsroom.Words.Label("posts.fee_help")).
@@ -234,26 +230,22 @@ func Posts(comments *Resource[models.Comment], tags *Resource[models.Tag]) *Reso
 							HeaderActions(action.NewFormAction(PublishNow{})).
 							Schema(
 								form.NewToggle(&p.Published).
-									Label(newsroom.Words.Label("posts.is_published")).
 									OnIcon(schema.IconEye).
 									OffIcon(schema.IconEyeOff).
 									OnColor(schema.ColorSuccess).
 									EditableFor(policies.PublishPosts),
 								form.NewDateTimePicker(&p.PublishedAt).
-									Label(newsroom.Words.Label("posts.published_at")).
 									MinDate(date.Date{Year: 2019, Month: time.April, Day: 1}).
 									VisibleWhen(form.Field(&p.Published).IsTrue()).
 									EditableFor(policies.PublishPosts),
-								form.NewDatePicker(&p.ExpiresOn).Label(newsroom.Words.Label("posts.expires_on")).HelperText(newsroom.Words.Label("posts.expires_on_help")),
+								form.NewDatePicker(&p.ExpiresOn).HelperText(newsroom.Words.Label("posts.expires_on_help")),
 								form.NewRadio(&p.Visibility).
-									Label(newsroom.Words.Label("posts.visibility")).
 									EnumOptions(models.VisibilityPublic, models.VisibilityMembers, models.VisibilityPrivate).
 									Descriptions(visibilityDescriptions()).
 									Default(models.VisibilityPublic).
 									Inline(),
 								form.NewRadio(&p.CommentsEnabled).Boolean().Default(true).Label(newsroom.Words.Label("posts.comments")),
 								form.NewCheckbox(&p.Featured).
-									Label(newsroom.Words.Label("posts.is_featured")).
 									HelperText(newsroom.Words.Label("posts.featured_help")).
 									VisibleFor(policies.FeaturePosts),
 							),
@@ -369,31 +361,31 @@ func Posts(comments *Resource[models.Comment], tags *Resource[models.Tag]) *Reso
 func postsTable(p *models.Post) *table.Table {
 	return table.New(
 		table.NewTextColumn(&p.ID).Label("ID").Sortable().ToggleableHiddenByDefault(),
-		table.NewTextColumn(&p.Title).Label(newsroom.Words.Label("posts.title")).Description(&p.Excerpt).Weight(schema.FontWeightSemibold).IconFunc(pinned).Sortable().Searchable().CardTitle(),
-		table.NewTextColumn(&p.Slug).Label(newsroom.Words.Label("posts.slug")).FontFamily(schema.FontFamilyMono).Size(schema.TextSizeXS).ToggleableHiddenByDefault(),
-		table.NewTextColumn(&p.Stage).Label(newsroom.Words.Label("posts.stage")).Badge().Labels(stageLabels()...).Colors(stageValueColors()...).Toggleable().CardBadge(),
+		table.NewTextColumn(&p.Title).Description(&p.Excerpt).Weight(schema.FontWeightSemibold).IconFunc(pinned).Sortable().Searchable().CardTitle(),
+		table.NewTextColumn(&p.Slug).FontFamily(schema.FontFamilyMono).Size(schema.TextSizeXS).ToggleableHiddenByDefault(),
+		table.NewTextColumn(&p.Stage).Badge().Labels(stageLabels()...).Colors(stageValueColors()...).Toggleable().CardBadge(),
 		table.NewRelationshipTextColumn(&p.User, "name").Label(newsroom.Words.Label("posts.author")).URLToRelated().Sortable().Searchable().CardMeta(),
 		table.NewSelectColumn(&p.CategoryID).Relationship(&p.Category, "name").Label(newsroom.Words.Label("posts.category")).Placeholder(newsroom.Words.Label("search.uncategorized")).SearchableOptions().VisibleFor(policies.ViewAnyCategories),
 	).ColumnGroup(table.NewColumnGroup(newsroom.Words.Label("posts.publishing"),
-		table.NewIconColumn(&p.Published).Label(newsroom.Words.Label("posts.is_published")).Boolean().Alignment(schema.AlignmentCenter),
-		table.NewTextColumn(&p.PublishedAt).Label(newsroom.Words.Label("posts.published_at")).DateTime().SinceTooltip().Sortable().CardMeta(),
-		table.NewTextColumn(&p.ExpiresOn).Label(newsroom.Words.Label("posts.expires_on")).Date().ToggleableHiddenByDefault(),
-		table.NewToggleColumn(&p.Featured).Label(newsroom.Words.Label("posts.is_featured")).OnIcon(schema.IconPin).OffIcon(schema.IconPinOff).VisibleFor(policies.FeaturePosts).ToggleableHiddenByDefault(),
+		table.NewIconColumn(&p.Published).Boolean().Alignment(schema.AlignmentCenter),
+		table.NewTextColumn(&p.PublishedAt).DateTime().SinceTooltip().Sortable().CardMeta(),
+		table.NewTextColumn(&p.ExpiresOn).Date().ToggleableHiddenByDefault(),
+		table.NewToggleColumn(&p.Featured).OnIcon(schema.IconPin).OffIcon(schema.IconPinOff).VisibleFor(policies.FeaturePosts).ToggleableHiddenByDefault(),
 	)).Columns(
-		table.NewTextInputColumn(&p.ReadingTime).Label(newsroom.Words.Label("posts.reading_time")).Suffix(newsroom.Words.Label("posts.minutes")).VisibleFrom(schema.ContainerSize3XL).ToggleableHiddenByDefault(),
+		table.NewTextInputColumn(&p.ReadingTime).Suffix(newsroom.Words.Label("posts.minutes")).VisibleFrom(schema.ContainerSize3XL).ToggleableHiddenByDefault(),
 		table.NewTextColumn(&p.SubmittedAt).Label(newsroom.Words.Label("posts.submitted")).Since().Sortable().ToggleableHiddenByDefault(),
-		table.NewTextColumn(&p.Fee).Label(newsroom.Words.Label("posts.fee")).Money("VND").Default(0).Summarize(table.NewSum().Label(newsroom.Words.Label("widgets.fees"))).VisibleFor(policies.ViewFee).ToggleableHiddenByDefault(),
+		table.NewTextColumn(&p.Fee).Money("VND").Default(0).Summarize(table.NewSum().Label(newsroom.Words.Label("widgets.fees"))).VisibleFor(policies.ViewFee).ToggleableHiddenByDefault(),
 		table.NewCountTextColumn(&p.Comments).Label(newsroom.Words.Label("posts.comments")).Numeric(0),
 		// A post that draws abuse closes its comments from the list.
 		table.NewCheckboxColumn(&p.CommentsEnabled).Label(newsroom.Words.Label("posts.comments_open")).ToggleableHiddenByDefault(),
 		// Covers are landscape, as the website crops them.
-		table.NewImageColumn(&p.Cover).Label(newsroom.Words.Label("posts.cover")).Alt(newsroom.Words.Label("posts.cover")).Disk("local").ImageWidth(48).ImageHeight(32).ToggleableHiddenByDefault(),
+		table.NewImageColumn(&p.Cover).Alt(newsroom.Words.Label("posts.cover")).Disk("local").ImageWidth(48).ImageHeight(32).ToggleableHiddenByDefault(),
 		table.NewTextColumn(&p.CreatedAt).DateTime().Label(newsroom.Words.Label("posts.created")).Sortable().ToggleableHiddenByDefault(),
 	).Filters(
-		table.NewTernaryFilter(&p.Published).Label(newsroom.Words.Label("posts.is_published")),
-		table.NewTernaryFilter(&p.Cover).Label(newsroom.Words.Label("posts.cover")).Placeholder(newsroom.Words.Label("posts.with_or_without_cover")).
+		table.NewTernaryFilter(&p.Published),
+		table.NewTernaryFilter(&p.Cover).Placeholder(newsroom.Words.Label("posts.with_or_without_cover")).
 			TrueLabel(newsroom.Words.Label("posts.with_cover")).FalseLabel(newsroom.Words.Label("posts.without_cover")),
-		table.NewSelectFilter(&p.Stage).Label(newsroom.Words.Label("posts.stage")).EnumOptions(workflow...).Multiple().Placeholder(newsroom.Words.Label("posts.any_stage")),
+		table.NewSelectFilter(&p.Stage).EnumOptions(workflow...).Multiple().Placeholder(newsroom.Words.Label("posts.any_stage")),
 		// Only writers sign posts, and the desk tells the freelancers
 		// from the staff writers.
 		table.NewRelationshipSelectFilter(&p.User, "name").Label(newsroom.Words.Label("posts.author")).
@@ -429,7 +421,7 @@ func postsTable(p *models.Post) *table.Table {
 		// the workflow's order, or every section's, when the desk plans
 		// the website's front pages.
 		Groups(
-			table.NewGroup(&p.Stage).Label(newsroom.Words.Label("posts.stage")).Labels(stageLabels()...).Collapsible(),
+			table.NewGroup(&p.Stage).Labels(stageLabels()...).Collapsible(),
 			table.NewRelationshipGroup(&p.Category, "name").Label(newsroom.Words.Label("posts.section")).Collapsible(),
 		).
 		DefaultSortBy(
@@ -778,14 +770,14 @@ func PostTags() *halogen.RelationManager[models.Post, models.Tag, models.User] {
 		RecordTitleAttribute(func(t *models.Tag) *string { return &t.Name }).
 		Form(func(t *models.Tag) *form.Form {
 			return form.New(
-				form.NewTextInput(&t.Name).Label(newsroom.Words.Label("tags.name")).Required().MaxLength(255),
-				form.NewTextInput(&t.Handle).Label(newsroom.Words.Label("tags.handle")).Required().MaxLength(255).Rules(rule.AlphaNum),
+				form.NewTextInput(&t.Name).Required().MaxLength(255),
+				form.NewTextInput(&t.Handle).Required().MaxLength(255).Rules(rule.AlphaNum),
 			)
 		}).
 		Table(func(t *models.Tag) *table.Table {
 			return table.New(
-				table.NewTextColumn(&t.Name).Label(newsroom.Words.Label("tags.name")).Sortable().Searchable(),
-				table.NewTextColumn(&t.Handle).Label(newsroom.Words.Label("tags.handle")).Prefix("#"),
+				table.NewTextColumn(&t.Name).Sortable().Searchable(),
+				table.NewTextColumn(&t.Handle).Prefix("#"),
 			)
 		}).
 		HeaderActions(
