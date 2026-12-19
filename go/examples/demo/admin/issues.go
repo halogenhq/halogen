@@ -102,8 +102,8 @@ func Issues() *Resource[models.Issue] {
 								[]schema.RichEditorTool{schema.RichEditorToolUndo, schema.RichEditorToolRedo},
 							).
 							MergeTags(
-								schema.MergeTag{Name: string(models.SubscriberTagFirstName), Label: "First name"},
-								schema.MergeTag{Name: string(models.SubscriberTagEmail), Label: "Email"},
+								form.Option(string(models.SubscriberTagFirstName), newsroom.Words.Label("subscribers.first_name")),
+								form.Option(string(models.SubscriberTagEmail), newsroom.Words.Label("subscribers.email")),
 							),
 					)).
 				Step(form.NewStep(newsroom.Words.Label("issues.sections")).

@@ -59,7 +59,7 @@ The server sanitizes every save against what the editor writes, whatever the bro
 | [Image resizing](#resizable_images) | `ResizableImages` | None | Lets the user resize images. |
 | [Custom content blocks](#custom_block) | `CustomBlock` | A `richcontent.Block`, such as a `*form.CustomBlock[C]` | Inserts typed content. |
 | [Record mentions](#mentions) | `Mentions[R]` | A title column and the searched columns | Mentions a record of `R`. |
-| [Merge placeholders](#merge_tags) | `MergeTags` | `schema.MergeTag` values | Inserts placeholders. |
+| [Merge placeholders](#merge_tags) | `MergeTags` | `form.Option` values | Inserts placeholders. |
 | [Editor extensions](#extension) | `Extension` | A `richcontent.Extension` | Loads TipTap extensions and keeps what they write. |
 | [Shared editing](#collaborative) | `Collaborative` | None | Shares a draft between editors. |
 
@@ -223,7 +223,7 @@ The search returns the first 50 matches within the scope of the panel's product 
 
 ### Merge placeholders [#merge_tags]
 
-`OrderEmailFields` lays out an action's modal: a required subject and a rich message. `CustomerTags` declares two tags, each a `schema.MergeTag` with the name that the content stores and the label that the editor shows:
+`OrderEmailFields` lays out an action's modal: a required subject and a rich message. `CustomerTags` declares two tags, each a `form.Option` of the name that the content stores and the label that the editor shows, words or a catalog's `i18n.Label`, which reads in the request's locale:
 
 ::include[../../../go/examples/shop/docs/forms/rich-editor/admin/order_email.go#forms/rich-editor/13]{meta='title="admin/order_email.go"'}
 

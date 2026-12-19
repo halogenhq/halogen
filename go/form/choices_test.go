@@ -488,6 +488,29 @@ func TestOptionsFromACatalogReadInEachRequest(t *testing.T) {
 	}
 }
 
+func TestMergeTagsFromACatalogReadInEachRequest(t *testing.T) {
+	bound := mustBindIssue(t, func(i *issue) *form.Form {
+		return form.New(form.NewRichEditor(&i.Slug).MergeTags(form.Option("channel", channels.Label(channelEmail)), form.Option("first_name", "First name")))
+	})
+	tags := func(components []schema.Component) []schema.MergeTag {
+		var tags []schema.MergeTag
+		if err := json.Unmarshal(components[0].Props["mergeTags"], &tags); err != nil {
+			t.Fatal(err)
+		}
+		return tags
+	}
+	if got, want := tags(bound.Schema.Components), []schema.MergeTag{{Name: "channel", Label: "Email"}, {Name: "first_name", Label: "First name"}}; !slices.Equal(got, want) {
+		t.Errorf("the merge tags at boot are %+v, not %+v", got, want)
+	}
+	adjusted, err := bind.Adjust(i18n.WithLocale(context.Background(), "vi"), bound.Adjustments, bound.Schema)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := tags(adjusted.Components), []schema.MergeTag{{Name: "channel", Label: "Thư điện tử"}, {Name: "first_name", Label: "First name"}}; !slices.Equal(got, want) {
+		t.Errorf("the merge tags in vi are %+v, not %+v", got, want)
+	}
+}
+
 func TestAnOptionGroupsHeadingAndEnumOptionsFromACatalogReadInEachRequest(t *testing.T) {
 	bound := mustBindIssue(t, func(i *issue) *form.Form {
 		return form.New(
