@@ -22,7 +22,7 @@ pub fn export<'a>(
     mut request: ExportRequest,
 ) -> BoxFuture<'a, Export> {
     Box::pin(async move {
-        let (model, viewer) = (engine.model(), engine.viewer());
+        let (model, viewer) = (engine.query()?.model(), engine.viewer());
         let table = viewer.table(engine.table()).await?;
         let (sheet, format) = action.choose(&table, &request, viewer).await?;
         request.query = validate_filters(&table, request.query).await?;
@@ -53,7 +53,7 @@ pub fn export<'a>(
 /// into ranges of [`RANGE_ROWS`](crate::export::RANGE_ROWS), one for each job.
 pub fn plan_export<'a>(engine: Box<dyn ResourceEngine + 'a>, export: QueuedExport) -> BoxFuture<'a, QueuedExport> {
     Box::pin(async move {
-        let (model, viewer) = (engine.model(), engine.viewer());
+        let (model, viewer) = (engine.query()?.model(), engine.viewer());
         let table = viewer.table(engine.table()).await?;
         let mut request = export.request().clone();
         request.query = validate_filters(&table, request.query).await?;
@@ -73,7 +73,7 @@ pub fn export_chunk<'a>(
     chunk: u64,
 ) -> BoxFuture<'a, ()> {
     Box::pin(async move {
-        let (model, viewer) = (engine.model(), engine.viewer());
+        let (model, viewer) = (engine.query()?.model(), engine.viewer());
         let table = viewer.table(engine.table()).await?;
         let sheet = export.sheet(action.sheet(&table, &export.request().options)?)?;
         let shown = sheet.names();
@@ -122,11 +122,11 @@ async fn exported(
     request: &ExportRequest,
 ) -> laravel::Result<ModelQuery> {
     let (matching, _) = filtered(engine, table, &request.query).await?;
-    let limit = engine.table().selection_limit();
+    let (model, limit) = (engine.query()?.model(), engine.table().selection_limit());
     match &request.keys {
-        None => Ok(without_keys(engine.model(), matching, &request.except, limit)),
+        None => Ok(without_keys(model, matching, &request.except, limit)),
         Some(keys) if keys.len() as u64 > limit => Err(laravel::abort(422)),
-        Some(keys) => Ok(with_keys(engine.model(), matching, keys)),
+        Some(keys) => Ok(with_keys(model, matching, keys)),
     }
 }
 
