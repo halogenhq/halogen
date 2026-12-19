@@ -50,7 +50,7 @@ pub mod usage {
 pub mod default {
     use crate::models::Product;
     use halogen::form::{Form, Toggle};
-    fn form(form: Form<Product>) -> Form<Product> {
+    pub fn form(form: Form<Product>) -> Form<Product> {
         form.components((
             //#region forms/toggle/3
             Toggle::new(Product::featured).default(true),

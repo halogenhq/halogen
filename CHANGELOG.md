@@ -147,6 +147,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Go: `assistant.EnvironmentProvider(ctx)` gives a `ProviderFunc` the provider that `AI_PROVIDER` names, or nil, to prefer it to one of its own.
 - Rust: `AiAccess::relation_manager::<M>()` opens a relation manager to the assistant and MCP clients. `run-action` takes `relationship` and `record`, and attaches, associates, detaches or dissociates the records in `keys`, a detach once the user confirms it. `describe-resources` lists each relation with its actions and its join row's input.
 - Rust: `AiAccess::action_with::<A>(|tool| tool.description(..).input::<T>())` gives an action a tool of its own for AI: its description, and an input that converts into the modal's and passes its rules.
+- The [Go configuration reference](https://halogenhq.dev/go/docs/main/reference/configuration) lists assistant providers, required settings, model defaults and enterprise identity settings. The [coding agents guide](https://halogenhq.dev/go/docs/main/getting-started/coding-agents) shows how to inspect a local panel with `halogen:mcp`.
+- The [catalog tutorial](https://halogenhq.dev/rust/docs/main/tutorial/products) shares one `HasOptions` enum across the form, badges and filter. The [plugin guide](https://halogenhq.dev/rust/docs/main/plugins/build) covers the generated provider and Vite build. Both editions' production checklists distinguish doctor findings from proxy, cookie, worker and storage checks.
+- Both editions preview the starting values of **Gift wrap**, **Featured** and the category color on Create, alongside the saved values on Edit.
 - Core ships Vietnamese alongside English. Rust and Go panels can select `vi` without a host catalog and override individual messages.
 
 ### Changed

@@ -74,7 +74,7 @@ pub mod swatches {
 pub mod default {
     use crate::models::Category;
     use halogen::form::{ColorPicker, Form};
-    fn form(form: Form<Category>) -> Form<Category> {
+    pub fn form(form: Form<Category>) -> Form<Category> {
         form.components((
             //#region forms/color-picker/5
             ColorPicker::new(Category::color).default("#1d4ed8"),
