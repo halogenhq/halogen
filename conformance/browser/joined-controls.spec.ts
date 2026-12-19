@@ -4,6 +4,7 @@
 // postal code and city are one control on one row, whose focus and invalid rings the row draws, which stacks into
 // separate fields where its container is narrower than 20 rem.
 import type { Locator, Page } from '@playwright/test';
+import { columnName } from './backend';
 import { compactDensity, expect, signIn, sessionFile, test } from './support';
 
 const box = async (locator: Locator) => (await locator.boundingBox())!;
@@ -97,7 +98,7 @@ test("a post's stage buttons join in one row while it fits, and part and wrap wh
         ).newPage();
         if (density === 'compact') await compactDensity(page);
         await page.goto('/admin/forge/posts/create');
-        const selected = page.getByRole('group', { name: 'Stage' }).first().getByRole('button', { pressed: true });
+        const selected = page.getByRole('group', { name: columnName(role === 'editor' ? 'vi' : 'en', 'stage') }).first().getByRole('button', { pressed: true });
         await expect
             .poll(
                 () => selected.evaluate((button) => getComputedStyle(button).backgroundColor),

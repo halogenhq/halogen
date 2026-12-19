@@ -141,7 +141,7 @@ func TestThePostsPresenceShowsItsEditorsByNameAndFollowsItsPolicy(t *testing.T) 
 	// never their email address.
 	shown := editor.Get("/admin/forge").AssertOK().Prop[schema.PanelUser]("auth.user")
 	me := *tests.Staff(t, ctx, models.RoleEditor)
-	if member.UserID != strconv.FormatInt(me.ID, 10) || member.UserInfo.ID != shown.ID || member.UserInfo.Name != shown.Name || member.UserInfo.Name != me.Name+" (Editor)" || !reflect.DeepEqual(member.UserInfo.AvatarURL, shown.AvatarURL) {
+	if member.UserID != strconv.FormatInt(me.ID, 10) || member.UserInfo.ID != shown.ID || member.UserInfo.Name != shown.Name || member.UserInfo.Name != me.Name+" (Biên tập viên)" || !reflect.DeepEqual(member.UserInfo.AvatarURL, shown.AvatarURL) {
 		t.Errorf("the others see %+v, not %+v", member, shown)
 	}
 	if strings.Contains(grant["channel_data"], me.Email) {

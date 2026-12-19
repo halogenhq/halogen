@@ -36,7 +36,7 @@ impl halogen::ResourceHooks for CategoryResource {
                 .required()
                 .max_length(255)
                 .unique_where(|rule| rule.filter(Category::parent_id.is_null()))
-                .validation_message(RuleKind::Unique, "A top-level category already has this :attribute."),
+                .validation_message(RuleKind::Unique, Newsroom::CategoriesNameTaken),
             TextInput::new(Category::slug)
                 .derive_from(Category::name, Derive::Slug)
                 .hint("Follows the name until you edit it")

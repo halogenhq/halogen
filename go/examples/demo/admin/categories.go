@@ -47,7 +47,7 @@ func Categories() *Resource[models.Category] {
 					UniqueWhere(func(query *model.Builder[models.Category]) *model.Builder[models.Category] {
 						return query.WhereNull("parent_id")
 					}).
-					ValidationMessage(form.RuleKindUnique, "A top-level category already has this :attribute."),
+					ValidationMessage(form.RuleKindUnique, newsroom.Words.Label("categories.name_taken")),
 				form.NewTextInput(&c.Slug).
 					DeriveFrom(&c.Name, schema.DeriveTransformSlug).
 					Hint("Follows the name until you edit it").

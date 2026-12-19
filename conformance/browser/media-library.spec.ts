@@ -4,7 +4,7 @@
 // The editor reads the panel in Vietnamese, so the panel's own words are the demo's `vi` catalog's.
 import type { Page } from '@playwright/test';
 
-import { catalog } from './backend';
+import { catalog, columnName } from './backend';
 import { expect, navigation, records, signIn, test, toast } from './support';
 
 const vi = catalog('vi');
@@ -20,7 +20,7 @@ test('an editor browses, renames and deletes the images of the articles', async 
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Thư viện ảnh');
 
     // The largest first, then a search by name.
-    await page.getByRole('button', { name: 'Size' }).click();
+    await page.getByRole('button', { name: columnName('vi', 'size') }).click();
     await page.getByRole('textbox', { name: vi['table.search'], exact: true }).fill('crowd');
     await expect(records(images(page)), 'the search finds the crowd photo alone').toHaveCount(1);
     await expect(records(images(page)).first()).toContainText('hanoi-meetup-crowd.jpg');

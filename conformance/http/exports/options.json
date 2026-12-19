@@ -16,7 +16,7 @@
                                     {
                                         "component": "Toggle",
                                         "name": "mask_addresses",
-                                        "label": "Mask the addresses",
+                                        "label": "Che địa chỉ email",
                                         "$etc": true
                                     }
                                 ],

@@ -63,7 +63,7 @@
             },
             "response": {
                 "status": 422,
-                "json": { "message": "$any", "errors": { "lead_id": ["Lead đã chọn không hợp lệ."] } }
+                "json": { "message": "$any", "errors": { "lead_id": ["Mở đầu đã chọn không hợp lệ."] } }
             }
         },
         {
@@ -82,7 +82,7 @@
                 "status": 422,
                 "json": {
                     "message": "$any",
-                    "errors": { "lead_id": ["Trường lead là bắt buộc khi có lead type."] }
+                    "errors": { "lead_id": ["Trường mở đầu là bắt buộc khi có loại mở đầu."] }
                 }
             }
         },
@@ -100,7 +100,7 @@
             },
             "response": {
                 "status": 422,
-                "json": { "message": "$any", "errors": { "lead_type": ["Lead type đã chọn không hợp lệ."] } }
+                "json": { "message": "$any", "errors": { "lead_type": ["Loại mở đầu đã chọn không hợp lệ."] } }
             }
         },
         {

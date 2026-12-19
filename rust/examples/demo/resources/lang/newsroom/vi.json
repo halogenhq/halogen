@@ -43,6 +43,7 @@
     "categories.model": "chuyên mục",
     "categories.plural": "chuyên mục",
     "categories.navigation": "Chuyên mục",
+    "categories.name_taken": "Đã có một chuyên mục cấp cao nhất mang tên này.",
     "media.model": "ảnh",
     "media.plural": "ảnh",
     "media.navigation": "Thư viện ảnh",

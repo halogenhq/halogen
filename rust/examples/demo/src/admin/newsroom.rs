@@ -98,6 +98,8 @@ pub enum Newsroom {
     CategoriesPlural,
     #[key("categories.navigation")]
     CategoriesNavigation,
+    #[key("categories.name_taken")]
+    CategoriesNameTaken,
     #[key("media.model")]
     MediaModel,
     #[key("media.plural")]

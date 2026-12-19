@@ -4,6 +4,7 @@
 // alone, never what is typed in it. The scenario writes a draft for the run.
 import type { Browser, WebSocket } from '@playwright/test';
 
+import { columnName } from './backend';
 import { expect, openDashboard, type Role, sessionFile, test } from './support';
 
 /** A browser of its own, with the session of the seeded staff member who has `role`. */
@@ -32,11 +33,11 @@ test('each editor sees the other, and the field the other is in', async ({ brows
     ).toBeVisible();
 
     const typed = `Secret words ${run}`;
-    await minh.getByLabel('Excerpt', { exact: true }).fill(typed);
+    await minh.getByLabel(columnName('vi', 'excerpt'), { exact: true }).fill(typed);
     await expect(linh.getByRole('group', { name: 'Also in Excerpt' }), 'the field shows who is in it').toBeVisible();
     await expect(linh.getByRole('group', { name: 'Also in Title' })).toHaveCount(0);
 
-    await minh.getByLabel('Title', { exact: true }).focus();
+    await minh.getByLabel(columnName('vi', 'title'), { exact: true }).focus();
     await expect(linh.getByRole('group', { name: 'Also in Title' })).toBeVisible();
     await expect(
         linh.getByRole('group', { name: 'Also in Excerpt' }),

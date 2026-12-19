@@ -18,7 +18,7 @@ func TestANameIsUniqueAmongTheTopLevelSections(t *testing.T) {
 
 	editor.PostJSON("/admin/forge/categories", map[string]any{"name": "News", "slug": "more-news"}).
 		AssertUnprocessable().
-		AssertInvalidMessage("name", "A top-level category already has this name.")
+		AssertInvalidMessage("name", "Đã có một chuyên mục cấp cao nhất mang tên này.")
 
 	// Releases is a subsection of News, whose name a top-level section may take.
 	editor.PostJSON("/admin/forge/categories", map[string]any{"name": "Releases", "slug": "all-releases"}).AssertFound()

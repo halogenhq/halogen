@@ -89,5 +89,5 @@ func (LocateOnMap) Handle(ctx context.Context, state *form.State, v *models.Venu
 		}
 	}
 
-	return action.Notify(halogen.NewNotification(newsroom.Words.Label("venues.address_unknown")).Status(schema.StatusWarning)), nil
+	return action.Notify(halogen.NewNotification(newsroom.Words.Message(ctx, "venues.address_unknown")).Status(schema.StatusWarning)), nil
 }

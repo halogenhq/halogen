@@ -4,6 +4,7 @@
 // through the version check like any other and shows in Bao's form. The scenario writes a draft for the run.
 import type { Browser, Page } from '@playwright/test';
 
+import { columnName } from './backend';
 import { expect, openDashboard, type Role, sessionFile, test, toast } from './support';
 
 /** A browser of its own, with the session of the seeded staff member who has `role`. */
@@ -13,13 +14,13 @@ async function staffPage(browser: Browser, role: Role) {
     return page;
 }
 
-const content = (page: Page) => page.getByRole('textbox', { name: 'Content' });
+const content = (page: Page) => page.getByRole('textbox', { name: columnName('vi', 'content') });
 
 /** Bao's new draft, open in his browser and in Minh's, with its edit page's URL. */
 async function coWritten(browser: Browser, title: string) {
     const bao = await staffPage(browser, 'contributor');
     await bao.goto('/admin/forge/posts/create');
-    await bao.getByLabel('Title', { exact: true }).fill(title);
+    await bao.getByLabel(columnName('vi', 'title'), { exact: true }).fill(title);
     await content(bao).click();
     await content(bao).pressSequentially('Begin small.');
     // Both read the panel in Vietnamese.

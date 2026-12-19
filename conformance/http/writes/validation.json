@@ -22,7 +22,7 @@
             "response": {
                 "status": 200,
                 "component": "Halogen/Resources/Index",
-                "errors": { "name": "Trường name là bắt buộc.", "handle": "Handle đã được dùng." },
+                "errors": { "name": "Trường tên là bắt buộc.", "handle": "Định danh đã được dùng." },
                 "props": { "records": { "total": 12, "$etc": true }, "$etc": true }
             }
         },
@@ -33,8 +33,8 @@
                 "json": {
                     "message": "$any",
                     "errors": {
-                        "name": ["Name đã được dùng."],
-                        "handle": ["Trường handle chỉ được chứa chữ cái và chữ số."]
+                        "name": ["Tên đã được dùng."],
+                        "handle": ["Trường định danh chỉ được chứa chữ cái và chữ số."]
                     }
                 }
             }

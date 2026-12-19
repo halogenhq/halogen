@@ -44,6 +44,7 @@
     "categories.model": "category",
     "categories.plural": "categories",
     "categories.navigation": "Categories",
+    "categories.name_taken": "A top-level category already has this name.",
     "media.model": "image",
     "media.plural": "images",
     "media.navigation": "Media",

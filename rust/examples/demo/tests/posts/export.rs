@@ -308,7 +308,7 @@ async fn a_vietnamese_admins_export_keeps_the_fee_a_number(app: Application) -> 
         .await?;
 
     // The list writes the fee as "2.500.000 ₫" for Minh, once he shows it, and the file as the number,
-    // which a spreadsheet shows in its own locale.
+    // which a spreadsheet shows in its own locale, under the column's Vietnamese name.
     let file = rows(
         &app.halogen()
             .tenant(&forge)
@@ -319,7 +319,7 @@ async fn a_vietnamese_admins_export_keeps_the_fee_a_number(app: Application) -> 
             .assert_ok()
             .text(),
     );
-    assert_eq!(column(&file, "Fee (VND)"), ["2500000"]);
+    assert_eq!(column(&file, "Nhuận bút (VND)"), ["2500000"]);
     Ok(())
 }
 

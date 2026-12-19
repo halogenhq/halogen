@@ -10,7 +10,7 @@
 // Chi read the panel in Vietnamese, whose missing messages are Halogen's English.
 import type { Locator, Page } from '@playwright/test';
 
-import { fill, newsroom, words } from './backend';
+import { columnName, fill, newsroom, words } from './backend';
 import { answers, ask, audit, closing, expect, openAssistant, records, script, signIn, test, toast } from './support';
 
 const vi = words('vi');
@@ -61,11 +61,11 @@ test('an editor finds the posts in review in a table of the answer, which sorts 
             );
         });
     let sorting = sorted(false);
-    await table.getByRole('button', { name: 'Title', exact: true }).click();
+    await table.getByRole('button', { name: columnName('vi', 'title'), exact: true }).click();
     await sorting;
     const ascending = await titlesOf(table);
     sorting = sorted(true);
-    await table.getByRole('button', { name: 'Title', exact: true }).click();
+    await table.getByRole('button', { name: columnName('vi', 'title'), exact: true }).click();
     await sorting;
     if (ascending.length > 1) await expect.poll(() => titlesOf(table)).not.toEqual(ascending);
     await expect(answers(panel, vi), 'the table paged in place').toHaveCount(1);
@@ -145,10 +145,10 @@ test("an editor shares a draft's form and accepts the suggested excerpt, keeping
     const suggested = asked.calls[0].input.suggestions.find(({ field }) => field === 'excerpt')!.value;
     await signIn(page, 'editor');
     await page.goto('/admin/forge/posts/create');
-    await page.getByLabel('Title', { exact: true }).fill(`Suggested excerpt ${run}`);
+    await page.getByLabel(columnName('vi', 'title'), { exact: true }).fill(`Suggested excerpt ${run}`);
     await page.getByRole('button', { name: vi['resources.form.create'], exact: true }).click();
     await page.waitForURL(/\/admin\/forge\/posts\/\d+\/edit(\?|$)/);
-    const title = page.getByLabel('Title', { exact: true });
+    const title = page.getByLabel(columnName('vi', 'title'), { exact: true });
     await title.fill(`Suggested excerpt, retitled ${run}`);
 
     // The form's action bar, which his change shows, stops at the page's side and leaves the composer uncovered. The
@@ -170,7 +170,7 @@ test("an editor shares a draft's form and accepts the suggested excerpt, keeping
     const answer = await ask(panel, vi, question);
     await expect(answer).toContainText(closing(question, 'vi'));
 
-    const excerpt = page.getByLabel('Excerpt', { exact: true });
+    const excerpt = page.getByLabel(columnName('vi', 'excerpt'), { exact: true });
     const suggestion = page
         .locator('[data-halogen-field]')
         .filter({ has: excerpt })
