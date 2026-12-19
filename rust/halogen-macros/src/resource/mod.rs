@@ -586,7 +586,7 @@ fn expansion(declaration: &Declaration, block: &ItemImpl, items: &[TokenStream])
     // signatures name `ResourceModel`, which keeps them unknown too.
     let is_model = quote_spanned!(model.span()=>
         const _: fn() = || {
-            fn is_model<T: ::laravel::model::Model>() {}
+            fn is_model<T: ::halogen::macro_support::IsModel>() {}
             is_model::<#model>();
         };
     );
