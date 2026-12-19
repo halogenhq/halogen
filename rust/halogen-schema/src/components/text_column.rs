@@ -105,14 +105,19 @@ pub struct TextColumn {
 
 builtin_column!(TextColumn);
 
-/// A summary of a [`TextColumn`]'s values, whose value a list's summaries carry under its `kind`,
-/// for the page, for all the matching records and for each group.
+/// A summary of a [`TextColumn`]'s or an [`IconColumn`](super::IconColumn)'s values, whose value a
+/// list's summaries carry under its `kind`, for the page, for all the matching records and for each
+/// group.
 #[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Summarizer {
     /// What the summary computes, which also names its value.
     pub kind: SummaryKind,
+    /// Whether a `count` of an `IconColumn` counts the records of each value that the column draws
+    /// an icon for, which the summary's `icons` carries.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub icons: bool,
     /// What the summary's value is headed by, rather than the kind's own word.
     pub label: Option<String>,
     /// The BCP 47 locale that writes the summary's value, as in `"vi-VN"`, rather than the column's

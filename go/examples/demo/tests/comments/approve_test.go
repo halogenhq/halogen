@@ -87,6 +87,11 @@ func TestTheDashboardsPendingCommentsOfferTheQueuesActions(t *testing.T) {
 	if len(pending.RecordActions) == 0 {
 		t.Error("the widget's rows offer no action")
 	}
+	// Its footer counts the 40 pending comments that the seed holds, those past
+	// its first page too, which scrolls on rather than numbering pages.
+	if summaries := pending.Summaries; summaries == nil || summaries.Page != nil || summaries.All["created_at"].Count == nil || *summaries.All["created_at"].Count != 40 {
+		t.Errorf("the widget sums its comments up as %+v", summaries)
+	}
 }
 
 func TestTheDashboardsPendingCommentsTurnTheirPagesByCursor(t *testing.T) {

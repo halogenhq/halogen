@@ -39,6 +39,9 @@ pub struct IndexRecords {
     /// The summaries of the table's columns over the page's records, when they have any and the page is one of
     /// several.
     pub page_summaries: Option<ColumnSummaries>,
+    /// The summaries of the table's columns over every record that a table widget's query keeps, when they have
+    /// any. A list's page reads them after the page instead.
+    pub all_summaries: Option<ColumnSummaries>,
     /// The values of the table's lazy columns, by route key and then by column name, when the list's
     /// page asked for them and the table has lazy columns.
     pub lazy_states: Option<BTreeMap<String, Map<String, Value>>>,

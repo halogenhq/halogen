@@ -89,10 +89,20 @@ type ColumnSummary struct {
 	Average Nullable[jsontext.Value] `json:"average,omitzero"`
 	// Count is how many records have a value.
 	Count *int64 `json:"count,omitzero"`
+	// Icons is, for a count of its icons, how many records have each value that the column draws an
+	// icon for, in the column's order: `true` then `false` for a `boolean` column, else its `icons`'
+	// values.
+	Icons []SummaryIcon `json:"icons,omitzero"`
 	// Range is the smallest and the largest value, as the records carry them.
 	Range *SummaryRange `json:"range,omitzero"`
 	// Sum is the sum of the values.
 	Sum Nullable[jsontext.Value] `json:"sum,omitzero"`
+}
+
+// SummaryIcon is how many records have Value, a value that an IconColumn draws an icon for.
+type SummaryIcon struct {
+	Count int64          `json:"count"`
+	Value jsontext.Value `json:"value"`
 }
 
 // SummaryRange is the smallest and the largest of a column's values, each a number, text or null.

@@ -163,6 +163,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - The [catalog tutorial](https://halogenhq.dev/rust/docs/main/tutorial/products) shares one `HasOptions` enum across the form, badges and filter. The [plugin guide](https://halogenhq.dev/rust/docs/main/plugins/build) covers the generated provider and Vite build. Both editions' production checklists distinguish doctor findings from proxy, cookie, worker and storage checks.
 - Both editions preview the starting values of **Gift wrap**, **Featured** and the category color on Create, alongside the saved values on Edit.
 - Core ships Vietnamese alongside English. Rust and Go panels can select `vi` without a host catalog and override individual messages.
+- A list grouped by the day of a moment sums up each day, over every matching record from the day's first moment to its last in the request's time zone, a table widget sums up its records in its footer, and a list's cards on a narrow screen show the summaries under each group's cards and the list's, in both editions.
+- An `IconColumn` counts its records, and with `Count::icons` (`Icons` in Go) the records of each value that it draws an icon for, each icon beside its count in the footer and under each group, in both editions.
 
 ### Changed
 

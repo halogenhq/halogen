@@ -3,6 +3,7 @@ package admin
 
 //#region tables/summaries/1
 import (
+	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 
 	"shop/models"
@@ -30,6 +31,20 @@ func OrdersTable(o *models.Order) *table.Table {
 }
 
 //#endregion tables/summaries/2
+
+//#region tables/summaries/count-icons
+
+// PackingTable counts the orders to gift wrap and the plain ones.
+func PackingTable(o *models.Order) *table.Table {
+	return table.New(
+		table.NewTextColumn(&o.Number),
+		table.NewIconColumn(&o.GiftWrap).TrueIcon(schema.IconGift).
+			Labels(table.ValueLabel(true, "Gift wrapped"), table.ValueLabel(false, "Plain")).
+			Summarize(table.NewCount().Icons()),
+	)
+}
+
+//#endregion tables/summaries/count-icons
 
 //#region tables/summaries/4
 
