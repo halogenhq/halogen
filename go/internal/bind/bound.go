@@ -264,6 +264,9 @@ type Link struct {
 	// Keys converts the keys that the request sends to the related model's
 	// key type.
 	Keys func(keys []string) ([]any, error)
+	// Pivot holds the columns that a write sets in the join row of each
+	// record that it links, nil for none.
+	Pivot db.Values
 }
 
 // Morph is a polymorphic relationship, whose key one field writes beside the

@@ -80,7 +80,7 @@ func (v linkValue) write(ctx context.Context, r *resource, w relatedWrite) (*Fie
 	if err != nil {
 		return nil, err
 	}
-	synced, err := r.model.Sync(ctx, w.record, link.Relation, keys)
+	synced, err := r.model.Sync(ctx, w.record, link.Relation, keys, link.Pivot)
 	if err != nil || !synced && w.before != nil {
 		return nil, err
 	}

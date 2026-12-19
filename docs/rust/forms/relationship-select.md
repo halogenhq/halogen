@@ -49,6 +49,7 @@ A user whom the related resource doesn't let `view_any` sees no choices, and the
 |---|---|---|---|
 | [Single related record](#selectrelationship) | `Select::relationship` | A foreign key, a title column | Writes a foreign key. |
 | [Many-to-many records](#selectbelongs_to_many) | `Select::belongs_to_many` | A relation, a title column | Synchronizes a relation. |
+| [Join-row values](#pivot_data) | `pivot_data` | The join row's `JoinValues` | Writes columns of each join row. |
 | [Hierarchical choices](#selecttree) | `Select::tree` | A foreign key, the title and parent columns | Shows a hierarchy. |
 | [Initial option load](#preload) | `preload` | Nothing | Loads the first choices early. |
 | [Restricted record query](#query_with) | `query_with` | `Fn(R::Query, &U) -> R::Query` | Narrows the records. |
@@ -83,6 +84,20 @@ Pass the foreign key first and the related title column second. The server searc
 The field takes the relation's name. The save synchronizes the join table in its transaction, so only the chosen tags stay attached, and a sync that fails rolls the save back. A repeated key counts once.
 
 [`Select::belongs_to_many` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.belongs_to_many)
+
+### Join-row values [#pivot_data]
+
+A join table can hold more than the two keys, such as whether a tag is pinned to the product. Describe its columns in a [join row](https://laravel.com/rust/docs/0.x/model-relationships#defining-join-row-models), declare the relation as `BelongsToMany<Tag, ProductTag>`, and pass the values to `pivot_data` as `joined!` builds them: `pivot_data(joined!(ProductTag { pinned: false }))`. The save writes them into the join row of each tag that it attaches and of each that stays attached, as the relation's `sync` does.
+
+Values of another join row, or of a relation without one, stop the boot:
+
+```text
+ProductResource's field `tags` writes the join row `Pinned` with `pivot_data`, and the `tags` relation's is `ProductTag`: give it `joined!(ProductTag { .. })`
+```
+
+The values are the same for every record. To edit each record's join row, use a relation manager's [join-row form](../resources/relation-managers.md#show-the-join-rows-columns).
+
+[`Select::pivot_data` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.pivot_data)
 
 ## Hierarchical choices [#selecttree]
 

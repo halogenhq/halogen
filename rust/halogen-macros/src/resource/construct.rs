@@ -214,7 +214,7 @@ pub(super) fn constructor(parts: Constructor) -> TokenStream {
                     ::core::stringify!(#resource),
                     &form,
                     model_facts(),
-                    &write_facts().children,
+                    write_facts(),
                     &required(),
                     #is_simple,
                 ));

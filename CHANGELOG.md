@@ -29,6 +29,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- A belongs-to-many select writes the same values into the join row of each record that it links, on the rows that a save adds and on those that it keeps: `Select::pivot_data(joined!(ProductTag { pinned: false }))`, typed by the relation's `#[join_row]`, in Rust, and `PivotData(models.ProductTag{Pinned: false})` in Go. The boot refuses another join row's values in Rust, and in Go a row that isn't a struct of columns or a select that links no records.
 - In Rust, a guest reads the View page of a resource without an infolist, as in Go: the form read-only, without the fields whose `visible_for` refuses a guest, and with a relationship's label when the related resource lets a guest list its records.
 - Go: `assistant.IsFailoverable(err)` reports whether a provider's failure leaves the step to another provider: a rate limit, credits or a quota run out, an overloaded or failing server, or a lost connection, the failures after which Laravel's AI SDK fails over in Rust.
 - Markdown text takes a catalog's label, which renders in the request's locale and is sanitized as the host's own Markdown is, for a field's helper text, hint and text slot: `Text::markdown` takes an `impl Into<Label>` in Rust, and `form.Markdown` words or an `i18n.Label` in Go.
