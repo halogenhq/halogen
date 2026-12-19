@@ -215,7 +215,7 @@ impl TableSpec {
             .searched_columns
             .iter()
             .filter(|&&name| !self.is_withheld(name) && !self.iter_columns().any(|column| column.name() == name))
-            .map(|&name| crate::model_column::label_for(name))
+            .map(|&name| crate::i18n::Label::attribute(name).text())
             .collect();
         if unshown.is_empty() {
             return None;

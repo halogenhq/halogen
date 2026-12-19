@@ -387,8 +387,9 @@ type Table struct {
 	Searchable []string
 	// SearchRelated are the related records' columns that ?search= looks in.
 	SearchRelated []RelatedColumn
-	// UnshownSearch are the labels of what ?search= looks in that no
-	// column shows, a model's column or a related record's.
+	// UnshownSearch are the names of what ?search= looks in that no column
+	// shows, a model's column or a related record's, which SearchNames
+	// labels in a request's locale.
 	UnshownSearch []string
 	// PageSizes are the page sizes that ?per_page= may ask for, the first
 	// being the default.
@@ -830,6 +831,17 @@ func (w Withheld) Table(declared schema.Table) schema.Table {
 	}
 
 	return declared
+}
+
+// SearchNames returns the labels of names, columns that ?search= looks in,
+// in the locale of ctx.
+func SearchNames(ctx context.Context, names []string) []string {
+	labels := make([]string, len(names))
+	for i, name := range names {
+		labels[i] = i18n.AttributeLabel(name).Message(ctx)
+	}
+
+	return labels
 }
 
 // SearchLabels returns shown, a table as its user sees it, with the labels

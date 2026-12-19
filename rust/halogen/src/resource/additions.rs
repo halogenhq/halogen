@@ -153,7 +153,7 @@ impl<U: Sync + 'static> PanelColumn<U> {
         let label = self
             .label
             .as_ref()
-            .map_or_else(|| crate::model_column::label_for(self.name), Label::text);
+            .map_or_else(|| Label::attribute(self.name).text(), Label::text);
         schema::BuiltinColumn::TextColumn(schema::TextColumn {
             column: schema::ColumnBase {
                 name: self.name.to_owned(),

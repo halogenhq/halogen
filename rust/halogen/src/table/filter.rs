@@ -5,7 +5,6 @@ use serde_json::Value;
 
 use super::callback::{Argument, KeysCallback, QueryCallback, QueryClosure};
 use crate::i18n::Label;
-use crate::model_column::label_for;
 use crate::schema::{self, Responsive};
 
 /// What every table filter shares: the `filter[name]` key it reads, the column it constrains, its
@@ -65,9 +64,12 @@ impl Filter {
         self.column
     }
 
-    /// The filter's label, which defaults to its name in sentence case.
+    /// The filter's label, which defaults to what the panel's catalog calls its column, or else its name in sentence
+    /// case.
     pub fn label(&self) -> String {
-        self.label.as_ref().map_or_else(|| label_for(self.name), Label::text)
+        self.label
+            .as_ref()
+            .map_or_else(|| Label::attribute(self.name).text(), Label::text)
     }
 
     /// Whether the filter shows whatever the user chose, which `always_visible` says.

@@ -186,6 +186,8 @@ pub struct Label(Text);
 #[derive(Clone)]
 enum Text {
     Words(String),
+    // A column's name, which the panel's catalog may call something.
+    Attribute(String),
     Key {
         key: &'static str,
         messages: fn() -> &'static Messages,
@@ -222,6 +224,11 @@ impl Label {
         })
     }
 
+    /// The label of the column `name`, which sets none: what the panel's catalog calls it, or else its name in words.
+    pub(crate) fn attribute(name: &str) -> Self {
+        Self(Text::Attribute(name.to_owned()))
+    }
+
     /// The label's text in the request's locale.
     pub fn text(&self) -> String {
         self.text_in(&super::locale())
@@ -231,6 +238,9 @@ impl Label {
     pub(crate) fn text_in(&self, locale: &str) -> String {
         match &self.0 {
             Text::Words(words) => words.clone(),
+            Text::Attribute(name) => {
+                super::attribute_label(locale, name).unwrap_or_else(|| crate::model_column::label_for(name))
+            }
             Text::Key {
                 key,
                 messages,
@@ -256,13 +266,15 @@ impl Label {
     pub(crate) fn words(&self) -> Option<&str> {
         match &self.0 {
             Text::Words(words) => Some(words),
-            Text::Key { .. } => None,
+            Text::Attribute(_) | Text::Key { .. } => None,
         }
     }
 
     pub(crate) fn matches(&self, other: &Self) -> bool {
         match (&self.0, &other.0) {
-            (Text::Words(words), Text::Words(others)) => words == others,
+            (Text::Words(words), Text::Words(others)) | (Text::Attribute(words), Text::Attribute(others)) => {
+                words == others
+            }
             (
                 Text::Key {
                     key,
@@ -299,6 +311,7 @@ impl std::fmt::Debug for Label {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match &self.0 {
             Text::Words(words) => f.debug_tuple("Label").field(words).finish(),
+            Text::Attribute(name) => f.debug_struct("Label").field("attribute", name).finish(),
             Text::Key { key, count, .. } => f.debug_struct("Label").field("key", key).field("count", count).finish(),
         }
     }

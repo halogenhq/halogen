@@ -190,38 +190,40 @@ func (c itemsCap) Validate(ctx context.Context, field validation.Field) error {
 	return nil
 }
 
-// descriptions are the lines under options' labels, by value: words, with
-// the catalog's labels among them, which each request reads in its locale.
-type descriptions struct {
+// optionTexts are texts of options by value, such as the lines under their
+// labels: words, with the catalog's labels among them, which each request
+// reads in its locale, in the prop that names them.
+type optionTexts struct {
+	prop  string
 	words map[string]string
 	keys  messages.Labels
 }
 
-func descriptionsOf[T i18n.Words](given map[string]T) descriptions {
-	d := descriptions{words: make(map[string]string, len(given))}
+func optionTextsOf[T i18n.Words](prop string, given map[string]T) optionTexts {
+	texts := optionTexts{prop: prop, words: make(map[string]string, len(given))}
 	for value, text := range given {
-		d.words[value] = d.keys.Add(value, i18n.LabelOf(text))
+		texts.words[value] = texts.keys.Add(value, i18n.LabelOf(text))
 	}
 
-	return d
+	return texts
 }
 
-// in returns the descriptions in the locale of ctx.
-func (d descriptions) in(ctx context.Context) map[string]string {
-	words := maps.Clone(d.words)
-	maps.Copy(words, d.keys.In(ctx))
+// in returns the texts in the locale of ctx.
+func (o optionTexts) in(ctx context.Context) map[string]string {
+	words := maps.Clone(o.words)
+	maps.Copy(words, o.keys.In(ctx))
 
 	return words
 }
 
-// requestOwnProps returns the descriptions in the request's locale, where a
-// catalog gives some.
-func (d descriptions) requestOwnProps() func(ctx context.Context) (map[string]any, error) {
-	if len(d.keys) == 0 {
+// requestOwnProps returns the texts in the request's locale, where a catalog
+// gives some.
+func (o optionTexts) requestOwnProps() func(ctx context.Context) (map[string]any, error) {
+	if len(o.keys) == 0 {
 		return nil
 	}
 
 	return func(ctx context.Context) (map[string]any, error) {
-		return map[string]any{"descriptions": d.in(ctx)}, nil
+		return map[string]any{o.prop: o.in(ctx)}, nil
 	}
 }

@@ -27,7 +27,7 @@ type CheckboxList struct {
 
 	groups         []schema.OptionGroup
 	groupKeys      messages.Labels
-	descriptions   descriptions
+	descriptions   optionTexts
 	disabledFor    func(ctx context.Context, value string) bool
 	bulkToggleable bool
 	searchable     bool
@@ -153,7 +153,7 @@ func (c *CheckboxList) OptionGroups(groups ...*OptionGroup) *CheckboxList {
 // Descriptions shows a line under the labels of the options of their
 // values: words, or a catalog's label, which reads in the request's locale.
 func (c *CheckboxList) Descriptions[T i18n.Words](given map[string]T) *CheckboxList {
-	c.descriptions = descriptionsOf(given)
+	c.descriptions = optionTextsOf("descriptions", given)
 
 	return c
 }
