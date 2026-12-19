@@ -289,15 +289,18 @@ func (s *Section) bindWithin(probe *bind.Probe, outer visibility) (schema.Compon
 // own.
 type RecordHeaderAction interface {
 	Action
-	BindHeaderAction(probe *bind.Probe) (bind.HeaderAction, error)
+	headerActionBinder
 }
+
+// Its own name keeps the binder's type out of the documentation.
+type headerActionBinder = bind.HeaderActionBinder
 
 func (s *Section) bindFooter(probe *bind.Probe) ([]schema.SectionFooterAction, actionWords, error) {
 	var footer []schema.SectionFooterAction
 	var words actionWords
 	var problems []error
 	for i, action := range s.footerActions {
-		bound, err := action.BindFormAction(probe)
+		bound, err := action.BindFormAction(probe, runState)
 		if err != nil {
 			problems = append(problems, fmt.Errorf("action %d: %w", i+1, err))
 			continue

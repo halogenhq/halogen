@@ -3,9 +3,6 @@
 // that the resource's form function receives, such as
 // form.NewTextInput(&p.Name), which the panel resolves to the column when it
 // registers.
-//
-// A name that starts with Bind is how Halogen's own packages read a builder.
-// It takes or returns types that no application can name.
 package form
 
 import (
@@ -25,6 +22,9 @@ var saves = []schema.Operation{schema.OperationCreate, schema.OperationEdit}
 
 // Form is a resource's form: its components, laid out in a grid of columns.
 type Form struct {
+	formBinding
+	infolistLayout
+
 	components      []Component
 	columns         *schema.Responsive[int]
 	maxWidth        schema.Width
@@ -43,8 +43,17 @@ type Component interface {
 // New returns a form of components, which lays them out in as many of two
 // columns as its container fits.
 func New(components ...Component) *Form {
-	return &Form{components: components}
+	f := &Form{components: components}
+	f.formBinding, f.infolistLayout = f.bindForm, f.bindInfolist
+
+	return f
 }
+
+// Their own names keep the bindings' types out of the documentation.
+type (
+	formBinding    = bind.FormBinding
+	infolistLayout = bind.InfolistLayoutBinding
+)
 
 // Columns lays the form out in as many of columns as its container fits,
 // each at least 14rem wide, one on a narrow screen.
@@ -92,12 +101,9 @@ func (f *Form) DisabledWhen(expression *Expression) *Form {
 	return f
 }
 
-// BindForm resolves the form's fields over probe, the value that the
-// resource's form function received. The panel calls it when it registers,
-// and fails with every field that isn't a column. Two fields may share a
-// column when no page writes it through both, such as a post's author that
-// a hidden field fills on create and a read-only select shows on edit.
-func (f *Form) BindForm(probe *bind.Probe) (bind.Form, error) {
+// Two fields may share a column when no page writes it through both, such as a post's author that a hidden field fills
+// on create and a read-only select shows on edit.
+func (f *Form) bindForm(probe *bind.Probe) (bind.Form, error) {
 	adjusting := &adjusting{}
 	components, inputs, err := bindChildren(probe, visibility{adjusting: adjusting}, "the form", f.components)
 	adjustments, components, placeErr := adjusting.placed(components)

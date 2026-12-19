@@ -36,14 +36,20 @@ import (
 // FormSchema is a resource's form, such as a *form.Form, which the resource
 // resolves over its model when the panel registers.
 type FormSchema interface {
-	BindForm(probe *bind.Probe) (bind.Form, error)
+	formBinder
 }
 
 // TableSchema is a resource's table, such as a *table.Table, which the
 // resource resolves over its model when the panel registers.
 type TableSchema interface {
-	BindTable(probe *bind.Probe, title string) (bind.Table, error)
+	tableBinder
 }
+
+// Their own names keep the binders' types out of the documentation.
+type (
+	formBinder  = bind.FormBinder
+	tableBinder = bind.TableBinder
+)
 
 // Policy is what the users of type U may do with the records of a model M:
 // an ability for each of a resource's operations, as the application's
@@ -99,7 +105,12 @@ type Policy[M any, U auth.Authenticatable] struct {
 //
 //	panels.NewResource[models.Product]()
 type Resource[M any, U auth.Authenticatable] struct {
+	resourceMember
 	engine *resource
+}
+
+func resourceShell[M any, U auth.Authenticatable](engine *resource) *Resource[M, U] {
+	return &Resource[M, U]{resourceMemberOf(engine), engine}
 }
 
 // A record crosses it as an any that holds the model's *M.
@@ -244,9 +255,9 @@ type rulesFunc func(ctx context.Context, record any) ([]validation.Rule, error)
 
 // NewResource returns the resource of the model M for the users of type U.
 func (Typed[U]) NewResource[M any]() *Resource[M, U] {
-	return &Resource[M, U]{&resource{
+	return resourceShell[M, U](&resource{
 		model: rows.ModelOf[M](), users: users.Of[U](), labels: labelsOf(bind.TypeName(reflect.TypeFor[M]())), records: tableRecords{},
-	}}
+	})
 }
 
 // Slug sets the segment of the resource's URLs, in kebab case, such as
@@ -274,7 +285,7 @@ func (r *Resource[M, U]) Clone() *Resource[M, U] {
 	clone.managers = slices.Clip(clone.managers)
 	clone.rules = slices.Clip(clone.rules)
 
-	return &Resource[M, U]{&clone}
+	return resourceShell[M, U](&clone)
 }
 
 // The same for a resource and its clones.

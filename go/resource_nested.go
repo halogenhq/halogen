@@ -195,7 +195,7 @@ func (r *resource) nestedRoute() (string, string, bool, error) {
 //
 // Its URLs fail when the resource nests under no resource of P.
 func (r *Resource[M, U]) Under[P any](parent *P) *Resource[M, U] {
-	return &Resource[M, U]{r.engine.under(parent, reflect.TypeFor[P]())}
+	return resourceShell[M, U](r.engine.under(parent, reflect.TypeFor[P]()))
 }
 
 func (r *resource) under(parent any, model reflect.Type) *resource {

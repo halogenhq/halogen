@@ -131,9 +131,7 @@ type MenuItem struct {
 	// Users is what URLFunc and Visible take.
 	Users users.Taken
 	// Action is the action that the item runs, or nil for a link.
-	Action interface {
-		BindPanelAction(target ActionTarget) (*Action, error)
-	}
+	Action PanelActionBinder
 }
 
 // Problem returns what keeps the item from showing, or nil.

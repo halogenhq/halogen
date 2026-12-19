@@ -372,7 +372,7 @@ func TestAHookWritesWhatItSetsOfTheFormsFieldsAlone(t *testing.T) {
 	}
 
 	values := resource.formValues(&written, schema.OperationEdit)
-	data := form.BindFormData(written.scratch.Interface().(*story), values)
+	data := formDataOf(written.scratch.Interface().(*story), values)
 	record := data.Record()
 	if title, ok := data.Get(&record.Title); !ok || title != "TypeScript 6" {
 		t.Errorf("the hook reads the title as %q (%v), not the request's", title, ok)
