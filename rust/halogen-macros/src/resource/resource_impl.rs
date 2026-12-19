@@ -44,11 +44,11 @@ pub(crate) fn delegated(target: &TokenStream, user: &syn::Path, declared: &Token
                 self.0.nested(parent)
             }
 
-            fn add_filters(
+            fn add(
                 &self,
-                filters: ::halogen::macro_support::PanelFilters,
+                additions: ::halogen::ResourceAdditions<#user>,
             ) -> ::core::option::Option<::std::sync::Arc<dyn ::halogen::Resource<#user>>> {
-                ::core::option::Option::Some(::std::sync::Arc::new(Self(self.0.add_filters(filters)?)))
+                ::core::option::Option::Some(::std::sync::Arc::new(Self(self.0.add(additions)?)))
             }
         }
     });
