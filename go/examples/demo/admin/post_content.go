@@ -25,7 +25,7 @@ type MeetupCard struct {
 	MeetupID int64 `json:"meetup_id"`
 }
 
-var meetupCard = form.NewCustomBlock("meetup-card", "Meetup card", func(ctx context.Context, c *MeetupCard) ([]form.Component, error) {
+var meetupCard = form.NewCustomBlock("meetup-card", newsroom.Words.Label("posts.meetup_card"), func(ctx context.Context, c *MeetupCard) ([]form.Component, error) {
 	upcoming, err := upcomingMeetups(ctx)
 	if err != nil {
 		return nil, err

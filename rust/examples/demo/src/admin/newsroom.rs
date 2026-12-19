@@ -1029,6 +1029,8 @@ pub enum Newsroom {
     ReviewNow,
     #[key("posts.meetup")]
     PostsMeetup,
+    #[key("posts.meetup_card")]
+    PostsMeetupCard,
     #[key("calendar.this_week")]
     CalendarThisWeek,
     #[key("calendar.moved")]

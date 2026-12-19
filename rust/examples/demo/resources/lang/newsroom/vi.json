@@ -509,6 +509,7 @@
     "posts.feed_synced": "Đã đồng bộ nguồn tin đối tác: :filed bài mới, :updated bài cập nhật.",
     "posts.notifications.review_now": "Duyệt ngay",
     "posts.meetup": "Buổi gặp mặt",
+    "posts.meetup_card": "Thẻ buổi gặp mặt",
     "calendar.this_week": "Buổi gặp mặt tuần này",
     "calendar.moved": ":title được dời sang ngày :date.",
     "calendar.months": "Các tháng",

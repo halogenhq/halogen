@@ -513,6 +513,7 @@
     "posts.feed_synced": "Synced the partner feed: :filed new, :updated updated.",
     "posts.notifications.review_now": "Review now",
     "posts.meetup": "Meetup",
+    "posts.meetup_card": "Meetup card",
     "calendar.this_week": "Meetups this week",
     "calendar.moved": ":title moves to :day.",
     "calendar.months": "Months",
