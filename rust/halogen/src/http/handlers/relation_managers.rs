@@ -13,7 +13,7 @@ use super::action_runs::{ModalQuery, sent_version};
 use super::bulk_action_runs::{
     BulkActionRun, bulk_response, bulk_undo, queued_response, refuses_all, selected_up_to, succeeded,
 };
-use super::resources::{default_labels, hide_fields, option_labels, respond, respond_with};
+use super::resources::{default_labels, option_labels, respond, respond_with};
 use crate::action::{MAX_QUEUED_RECORDS, QueuedRun, undo};
 use crate::broadcast::gathered;
 use crate::form::Field;
@@ -27,7 +27,7 @@ use crate::relation_manager::{
 use crate::resource::decisions::ReadRecord;
 use crate::resource::engine::managers::{BoundRelation, LINKED};
 use crate::resource::pages::{offer_related, summarizes};
-use crate::resource::{FormRecord, IndexRecords, Narrowing, SavedRecord, TableQuery, Update, Write, WriteKind};
+use crate::resource::{IndexRecords, Narrowing, PageReader, SavedRecord, Seen, TableQuery, Update, Write, WriteKind};
 use crate::schema::props::{RecordGroup, TableSummaries};
 use crate::schema::{self, BuiltinActionName, Operation, RecordActionState, Status};
 use crate::table::option_text;
@@ -40,10 +40,11 @@ pub(super) async fn manager_props<U: PanelUser>(
     panel: &Arc<AnyPanel<U>>,
     user: &U,
     resource: &Arc<dyn Resource<U>>,
-    owner: &ReadRecord,
+    owner: &Seen<PageReader>,
     query_string: &str,
     page: Operation,
 ) -> laravel::Result<(Vec<RelationManagerTab>, Props)> {
+    let owner = owner.read();
     let open = form_urlencoded::parse(query_string.as_bytes())
         .find(|(name, _)| name == RELATION)
         .map(|(_, value)| value.into_owned());
@@ -296,27 +297,14 @@ pub(crate) async fn edit<U: PanelUser, I: PanelId>(
     ) {
         return Err(laravel::abort(403));
     }
-    let (mut record, operation, locked) = if viewing {
-        (
-            manager
-                .reads()
-                .view_record(Some(&user), &related_key, &[])
-                .await?
-                .record,
-            Operation::View,
-            None,
-        )
-    } else {
-        let FormRecord {
-            record, locked_form, ..
-        } = manager.reads().edit_record(&user, &related_key).await?;
-        (record, Operation::Edit, locked_form)
+    let mut seen = match page {
+        Operation::View => manager.reads().view_record(Some(&user), &related_key, &[]).await?,
+        _ => manager.reads().edit_record(&user, &related_key).await?,
     };
-    let access = manager.schema().form_access(&user).await?;
-    hide_fields(&access, &mut record);
-    let option_labels = option_labels(&panel, Some(&user), &*manager, &record, operation).await?;
+    let record = seen.take_values();
+    let option_labels = option_labels(&panel, Some(&user), &*manager, &record, page).await?;
     let mut modal = serde_json::json!({ "record": record, "optionLabels": option_labels });
-    if let Some((form, _)) = locked {
+    if let Some(form) = seen.own_form().filter(|_| !viewing) {
         modal["lockedForm"] = serde_json::to_value(form)?;
     }
     Ok(Json(modal))
@@ -603,7 +591,7 @@ pub(crate) mod form_states {
                     .reads()
                     .edit_record(&user, related_key)
                     .await?
-                    .locked_form
+                    .own_form()
                     .is_some()
                 {
                     return Err(laravel::abort(403));
