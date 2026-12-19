@@ -18,7 +18,7 @@ import {
     UserRoundXIcon,
     XIcon,
 } from 'lucide-react';
-import { useId, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type Ref } from 'react';
 import { namesItsRecord, ProposalCard, ProposalRecords } from '@/components/assistant/proposal-card';
 import { NotificationActions } from '@/components/notification-actions';
 import { Suspense } from '@/components/suspense';
@@ -41,13 +41,22 @@ type Props = {
 };
 
 // A message under a heading of its own: the user's text as typed, or the assistant's text as Markdown, a line for each
-// call, and one card for the proposals that wait.
+// call, and one card for the proposals that wait. The card goes once it is answered, and the line that takes its place
+// takes the focus that nothing else holds, again as the run's stream draws the message anew, until the stream ends.
 export function Message({ message, reading = false, conversation, conversationsUrl, onAnswer }: Props) {
     const t = useTranslator();
     const mine = message.role === 'user';
     const waiting = message.parts.filter(
         (part): part is ToolMessagePart => part.type === 'dynamic-tool' && part.state === 'approval-requested',
     );
+    const answered = useRef<string | null>(null);
+    useEffect(() => {
+        if (!reading) answered.current = null;
+    }, [reading]);
+    const focusAnswered = (call: string) => (line: HTMLElement | null) => {
+        const focused = document.activeElement;
+        if (line && answered.current === call && (!focused || focused.contains(line))) line.focus();
+    };
     // A provider may end a step with no text and no call, as on a refusal that it drops, which would otherwise show nothing.
     const isEmpty =
         !mine &&
@@ -72,9 +81,18 @@ export function Message({ message, reading = false, conversation, conversationsU
                     reading={reading}
                     conversation={conversation}
                     conversationsUrl={conversationsUrl}
+                    answeredRef={part.type === 'dynamic-tool' ? focusAnswered(part.toolCallId) : undefined}
                 />
             ))}
-            {waiting.length > 0 && <ProposalCard calls={waiting} onAnswer={onAnswer} />}
+            {waiting.length > 0 && (
+                <ProposalCard
+                    calls={waiting}
+                    onAnswer={(answers) => {
+                        answered.current = waiting[0].toolCallId;
+                        onAnswer(answers);
+                    }}
+                />
+            )}
             {isEmpty && <p className="text-muted-foreground">{t('assistant.no_answer')}</p>}
         </article>
     );
@@ -87,6 +105,7 @@ function Part({
     reading,
     conversation,
     conversationsUrl,
+    answeredRef,
 }: {
     part: ConversationPart;
     afterStep: boolean;
@@ -94,6 +113,7 @@ function Part({
     reading: boolean;
     conversation: string | undefined;
     conversationsUrl: string;
+    answeredRef?: Ref<HTMLElement>;
 }) {
     switch (part.type) {
         case 'text':
@@ -108,7 +128,7 @@ function Part({
             if (part.state === 'approval-requested') return null;
             return (
                 <>
-                    {part.approval?.approved !== undefined && <Answered approval={part.approval} />}
+                    {part.approval?.approved !== undefined && <Answered ref={answeredRef} approval={part.approval} />}
                     <Step part={part} conversation={conversation} conversationsUrl={conversationsUrl} />
                     {part.output && 'screen' in part.output && conversation && (
                         <Suspense>
@@ -134,7 +154,7 @@ function Answer({ text, className }: { text: string; className?: string }) {
 }
 
 // The user's answer to a proposal, which stays as one line once its card goes, and opens to the records that it named.
-function Answered({ approval }: { approval: ToolApproval }) {
+function Answered({ ref, approval }: { ref?: Ref<HTMLElement>; approval: ToolApproval }) {
     const t = useTranslator();
     const proposal = approval.descriptor;
     if (!proposal) return null;
@@ -151,10 +171,23 @@ function Answered({ approval }: { approval: ToolApproval }) {
         </>
     );
     const opens = proposal.records.length > 0 && (!namesItsRecord(proposal) || !!proposal.records[0].description);
-    if (!opens) return <p className="flex items-center gap-2 text-muted-foreground">{line}</p>;
+    if (!opens) {
+        return (
+            <p
+                ref={ref as Ref<HTMLParagraphElement>}
+                tabIndex={-1}
+                className="flex items-center gap-2 text-muted-foreground outline-none"
+            >
+                {line}
+            </p>
+        );
+    }
     return (
         <Collapsible>
-            <CollapsibleTrigger className="group/step flex w-full items-center gap-2 text-start text-muted-foreground">
+            <CollapsibleTrigger
+                ref={ref as Ref<HTMLButtonElement>}
+                className="group/step flex w-full items-center gap-2 text-start text-muted-foreground"
+            >
                 {line}
                 <Chevron />
             </CollapsibleTrigger>
@@ -169,7 +202,7 @@ function Chevron() {
     return (
         <ChevronRightIcon
             aria-hidden="true"
-            className="size-4 shrink-0 transition-transform rtl:rotate-180 group-data-open/step:rotate-90 rtl:group-data-open/step:rotate-90"
+            className="size-4 shrink-0 transition-transform motion-reduce:transition-none rtl:rotate-180 group-data-open/step:rotate-90 rtl:group-data-open/step:rotate-90"
         />
     );
 }
@@ -198,6 +231,7 @@ function Step({
     const { path } = usePanel();
     const [sent, setSent] = useState<string | null>(null);
     const [undone, setUndone] = useState(false);
+    const trigger = useRef<HTMLButtonElement>(null);
     const Icon = ICONS[part.state];
     const output = part.output;
     const summary = output && 'summary' in output ? output : undefined;
@@ -222,6 +256,7 @@ function Step({
             }}
         >
             <CollapsibleTrigger
+                ref={trigger}
                 className="group/step flex w-full items-center gap-2 text-start text-muted-foreground"
                 aria-describedby={part.state === 'output-error' ? error : undefined}
             >
@@ -241,7 +276,11 @@ function Step({
                         actions={actions}
                         panelPath={path}
                         onAction={(action, _event, run) => {
-                            if (action.name === UNDO_ACTION) setUndone(true);
+                            // Undo leaves with its press, so its step takes the focus.
+                            if (action.name === UNDO_ACTION) {
+                                trigger.current?.focus();
+                                setUndone(true);
+                            }
                             run?.();
                         }}
                     />
@@ -284,11 +323,13 @@ function Step({
                     </dl>
                 )}
                 <p className="font-medium">{t('assistant.step.json')}</p>
-                <pre className="overflow-x-auto rounded bg-muted p-2">{JSON.stringify(part.input, null, 2)}</pre>
+                <pre className="rounded bg-muted p-2 wrap-anywhere whitespace-pre-wrap">
+                    {JSON.stringify(part.input, null, 2)}
+                </pre>
                 {sent !== null && (
                     <>
                         <p className="font-medium">{t('assistant.step.sent')}</p>
-                        <pre className="overflow-x-auto rounded bg-muted p-2">{sent}</pre>
+                        <pre className="rounded bg-muted p-2 wrap-anywhere whitespace-pre-wrap">{sent}</pre>
                     </>
                 )}
             </CollapsibleContent>
