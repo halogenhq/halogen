@@ -15,6 +15,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - The failed-login limits count by network, an IPv4 address or an IPv6 `/64`, as Laravel's own limits count, in both editions. A host with a `/64` of its own had a limit for each of its addresses.
 - The second factor's `required_for` and a table's `read_only_for` (`RequiredFor` and `ReadOnlyFor` in Go) are their policy's alone, named or not: the grant hooks don't answer them and the panel's abilities don't list them, so a hook that denies what a role lacks can't lift them.
 - The assistant keeps apart the conversations and saved screens of two panels that share a path on two hosts, in both editions. A user of each with the same ID read the other's conversations, and each panel's team saw the other's shared screens.
+- A saved screen that the team sees changes only for an owner who may still share screens, in both editions. An owner who lost the ability could rename, replace or pin for the team a screen that they had shared. Withdrawing it, and changing a private screen, take no ability.
 
 ### Added
 
