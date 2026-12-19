@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "A moderator, who books the venues, walks them through their list, the create page and a venue's edit page; a viewer reads a venue's page and is refused the create page and its delete.",
+    "description": "A moderator, who books the venues, walks them through their list, the create page and a venue's edit page, and changes the venue's phone number there, which the page then shows; a viewer reads a venue's page and is refused the create page and its delete.",
     "persona": "moderator",
     "steps": [
         {
@@ -38,6 +38,64 @@
                 "status": 200,
                 "component": "Halogen/Resources/Edit",
                 "props": {
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/venues/1",
+                "inertia": true,
+                "from": "/admin/forge/venues/1/edit",
+                "json": {
+                    "name": "The Forge Loft",
+                    "capacity": 80,
+                    "address": "12 Hang Bai, Hoan Kiem",
+                    "postal_code": "100000",
+                    "city": "Hanoi",
+                    "country_code": "VN",
+                    "phone": "+84 24 3826 0199",
+                    "website": "https://example.com/venues/hanoi",
+                    "amenities": [
+                        "wifi",
+                        "projector",
+                        "step_free_access"
+                    ],
+                    "details": {
+                        "Wi-Fi": "Forge-Guest",
+                        "Contact": "Chi Vo",
+                        "Door code": "2468#"
+                    },
+                    "photos": [
+                        "venues/hanoi-1.jpg",
+                        "venues/hanoi-2.jpg"
+                    ],
+                    "location": {
+                        "lat": 21.0245,
+                        "lng": 105.8532
+                    }
+                }
+            },
+            "response": {
+                "status": 303,
+                "redirect": "/admin/forge/venues/1/edit"
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/venues/1/edit"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": {
+                    "record": {
+                        "id": 1,
+                        "phone": "+84 24 3826 0199",
+                        "$etc": true
+                    },
                     "$etc": true
                 }
             }

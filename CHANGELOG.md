@@ -14,6 +14,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - In Go, a record action, a bulk run and a delete run on the record read again with its row locked, and check the action's visibility and authorization on it, as in Rust. Two runs at once could both pass the checks. A save that runs in a transaction without a version does the same.
 - The failed-login limits count by network, an IPv4 address or an IPv6 `/64`, as Laravel's own limits count, in both editions. A host with a `/64` of its own had a limit for each of its addresses.
 - The second factor's `required_for` and a table's `read_only_for` (`RequiredFor` and `ReadOnlyFor` in Go) are their policy's alone, named or not: the grant hooks don't answer them and the panel's abilities don't list them, so a hook that denies what a role lacks can't lift them.
+- In Go, an application error that the assistant's tools meet, such as the database's or a host function's, reaches neither the user nor the model, as in Rust. The call fails with "The tool failed.", a screen's part with "This part couldn't be read.", and the log reports the error. Suggested edits and a screen's figures and records repeated its words.
+- A policy's refusal of a record that a message shares is `AuthorizationDenied` with the assistant's origin, as a call's refusal is, in both editions. The shared context's read succeeds whole, with the refusal inside it, so the log missed it.
+- A list or a whole selection that a message shares reaches the model as its table's state, its tab, search, filters, sort and group, as `list-records` takes them, never as its whole address, which may carry what isn't the table's, such as a link's token, in both editions.
+- A provider's error shows no part of a key that it quotes. Go cut a long answer before it took the key out, so a key across the cut kept its start. A provider's URL shows without the credentials that a gateway's user, query or fragment may hold, in Rust's `Settings` `Debug` and Go's logs and spans, and Go's spans name a tool that the model made up as `unknown`.
+- In Go, a step stopped before its provider counted a token spends a token of each byte that it sent and wrote, as in Rust, on the answer's row and the user's day. OpenAI counts a step at its end alone, so stopping each answer spared the daily budget. Rust's count of what a cut-short step wrote takes the model's calls too.
+- The assistant runs an approved write once. An approval read before its answer went on to other proposals is a `409`, rather than running the first round's writes again, in both editions. In Rust, a message sent while an approval resumes the answer is a `409` too, rather than a second run beside the first.
+- An approved `delete-record` runs at the version that its card found, also when the call sent `null` or an empty version, so a record saved since is `stale`, in both editions.
+- An approved bulk action that its card narrows to one record runs as the bulk action, never as a record action of the same name, in both editions.
+- The assistant keeps apart the conversations and saved screens of two panels that share a path on two hosts, in both editions. A user of each with the same ID read the other's conversations, and each panel's team saw the other's shared screens.
+- A saved screen that the team sees changes only for an owner who may still share screens, in both editions. An owner who lost the ability could rename, replace or pin for the team a screen that they had shared. Withdrawing it, and changing a private screen, take no ability.
+- An earlier answer's results are emptied in the conversation's rows once a later run starts, as the model reads them, so a call's details no longer show what an earlier answer read, in both editions. Go emptied them in what a step sent alone, and Rust left those of a step that a stop cut short. Go words an emptied result as Rust does.
+- The application's key encrypts a saved screen's title and queries, as it encrypts a conversation's messages, in both editions, since a screen comes out of a conversation and may name what it read. `halogen:install --assistant` writes the title as text, and in Rust the model's `title` as `Encrypted<String>` and `screen` as `Encrypted<serde_json::Value>`. A place's screens sort by title once read.
 
 ### Added
 
@@ -154,6 +166,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- In Rust, `UrlAction::new`, `ResourceUrlAction::new` and `NotificationAction::new` take words or a catalog's key, which read in the request's locale, or a notification reader's, and an action is named by its `en` words. An export column's `prefix` and `suffix` take them too, in the export's locale.
+- In Go, `action.NewURLAction`, `action.NewResourceURLAction`, `halogen.NewNotificationAction`, `table.NewIndicator`, `widgets.NewStat`, `widgets.NewDataset`, `NewPointsDataset` and `NewBubblesDataset`, a chart's `Trend` and `Partition`, and an export column's `Prefix` and `Suffix` take words or a catalog's label, read in the request's locale.
 - In Rust, a resource registered twice gives each registration its own table and list header, as Go's `Clone` does: `configured_table` builds a registration's table on `table`, and `index_header_actions` takes the registration's configuration after the actions, `&()` without one. Another registration than the default may leave out the import and the export.
 - A checkbox list's disabled options are the request's: `disabled_options_with` takes the option's value and an `Offer`, which gives the request's user and locale, in Rust, and `DisabledOptionsFunc` takes the request's `ctx` before the value in Go. The panel asks it for each request's schema and save, so the schema of a list that has one carries no `disabledOptions` until a request's do. Write `|value, _| ..` in place of `|value| ..`, and `func(_ context.Context, value string) bool` in Go.
 - In Rust, `PolicyAbility` names its ability with `owner`, `method` and `name`, which replace `policy`, and a schema page's access is `Page::ability()`, which replaces `Page::ABILITY`.
@@ -262,6 +276,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Go: a provider that `AI_PROVIDER` names without its key or model, or a name of no provider, keeps the assistant off, and `halogen:doctor` reports it, as in Rust. It stopped the boot.
 - The assistant's instructions are `conformance/assistant/instructions.json` in both editions: a change happens only through its tool call, and a count comes from `list-records`' `count`, with `per_page` 1.
 - Rust: a panel's request in a debug build reaches its handler about 200 KiB less deep in the stack. The account gates, the request's context and the page's response each run as one middleware, and the gates let the user in themselves where the panel has no `auth_middleware`. The order of the checks stays.
+- In Go, `navigation.NewResourceItem`, `NewPageItem`, `NewClusterItem` and `Item.ParentItem` take a panel's resource, page or cluster through the interfaces `navigation.Resource`, `Page`, `Cluster` and `Parent`, in place of `any`, so a value of another type fails to compile.
 
 ### Fixed
 
@@ -349,6 +364,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - A screen's parts load as each of its calls returns, while the answer streams, in both editions.
 - After the assistant's approved write, the page reloads its other props as well, such as a list's tab counts and the sidebar's badges. It reloaded a list's rows alone, since Inertia reloads only the props that a reload resets.
 - A record's edit and View pages hold their relation managers' place with the first one's table loading while the managers' code arrives, rather than nothing, so the page doesn't grow under the reader.
+- A link whose address doesn't parse, which a model may copy from a record, shows its text in an answer, a screen's text and a suggested value, rather than stopping the drawing. `isPanelUrl` answers false for it.
+- In Rust, the assistant's heartbeat lets a tool that holds a database connection go on while it writes the answer's row. An approved write that took over a second could wait on its own connection and fail the run, as on a pool of one connection.
+- In Go, a screen that the assistant refused, or never got to show, can't be saved, and none of its parts answer, as in Rust. A screen past its whole bounds, such as one of thirteen valid parts, answered each part's data, and saved as an empty page.
+- In Go, the page links of a list that another page embeds, a relation manager's or a dashboard's table widget, name its page under the list's namespace, as `posts[page]=2`, on the page that embeds it, with that page's query. They named `page=2`, which left the list's query and the page.
 
 ## [0.4.1] - 2026-12-17
 

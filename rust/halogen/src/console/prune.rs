@@ -177,7 +177,7 @@ impl PanelFiles {
             collaboration_drafts,
             conversations: match (&panel.ai.assistant, &panel.ai.conversations) {
                 (Some(assistant), Some(store)) => Some((
-                    panel.path.to_string(),
+                    panel.channel_path(),
                     panel.tenancy.is_enabled(),
                     assistant.retention,
                     Arc::new(Arc::clone(store)) as Arc<dyn PruneConversations>,

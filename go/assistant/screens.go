@@ -1,10 +1,14 @@
 package assistant
 
 import (
+	"cmp"
 	"context"
 	"encoding/json/jsontext"
+	"slices"
+	"strings"
 	"time"
 
+	"go.laravel.com/crypt"
 	"go.laravel.com/db"
 	"go.laravel.com/str"
 )
@@ -12,7 +16,9 @@ import (
 // Screens keeps the screens that a panel's assistant composed and its users
 // saved, in a table of the application's database that halogen:install
 // --assistant writes. A screen keeps its queries alone, never data, and
-// belongs to its owner and its place: a panel, or a panel's tenant.
+// belongs to its owner and its place: a panel, or a panel's tenant. Its title
+// and queries are encrypted with the application's key, as a conversation's
+// messages are, since they come out of one and may name what it read.
 type Screens struct {
 	table string
 }
@@ -43,13 +49,11 @@ type ScreenChanges struct {
 	Screen         jsontext.Value
 }
 
-// The screen is the text of a JSON column, which a jsontext.Value can't
-// scan.
 type screenRow struct {
 	ID        string
 	UserID    string
-	Title     string
-	Screen    db.JSON[jsontext.Value]
+	Title     crypt.Encrypted[string]
+	Screen    crypt.Encrypted[jsontext.Value]
 	Shared    bool
 	Pinned    bool
 	UpdatedAt time.Time
@@ -57,7 +61,7 @@ type screenRow struct {
 
 func (row screenRow) saved() SavedScreen {
 	return SavedScreen{
-		ID: row.ID, UserID: row.UserID, Title: row.Title, Screen: row.Screen.V, Shared: row.Shared, Pinned: row.Pinned,
+		ID: row.ID, UserID: row.UserID, Title: row.Title.Value, Screen: row.Screen.Value, Shared: row.Shared, Pinned: row.Pinned,
 		UpdatedAt: row.UpdatedAt,
 	}
 }
@@ -77,7 +81,7 @@ func (s *Screens) seen(user, place string) *db.Query {
 // List returns the screens in place that user saved, and those that others
 // shared there.
 func (s *Screens) List(ctx context.Context, user, place string) ([]SavedScreen, error) {
-	rows, err := s.seen(user, place).OrderBy("title").OrderBy("id").Get[screenRow](ctx)
+	rows, err := s.seen(user, place).Get[screenRow](ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -85,6 +89,10 @@ func (s *Screens) List(ctx context.Context, user, place string) ([]SavedScreen, 
 	for i, row := range rows {
 		screens[i] = row.saved()
 	}
+	// The titles are encrypted, so they sort once read: a place's own and shared screens are few, each saved by hand.
+	slices.SortFunc(screens, func(a, b SavedScreen) int {
+		return cmp.Or(strings.Compare(a.Title, b.Title), strings.Compare(a.ID, b.ID))
+	})
 
 	return screens, nil
 }
@@ -106,7 +114,7 @@ func (s *Screens) Save(ctx context.Context, user, place, title string, screen js
 	at := now(ctx)
 	saved := SavedScreen{ID: str.ULID(), UserID: user, Title: title, Screen: screen, UpdatedAt: at}
 	err := db.Table(s.table).Insert(ctx, db.Values{
-		"id": saved.ID, "panel": place, "user_id": user, "title": title, "screen": string(screen),
+		"id": saved.ID, "panel": place, "user_id": user, "title": crypt.NewEncrypted(title), "screen": crypt.NewEncrypted(screen),
 		"shared": false, "pinned": false, "created_at": at, "updated_at": at,
 	})
 
@@ -118,7 +126,7 @@ func (s *Screens) Save(ctx context.Context, user, place, title string, screen js
 func (s *Screens) Change(ctx context.Context, user, place, id string, changes ScreenChanges) (bool, error) {
 	values := db.Values{"updated_at": now(ctx)}
 	if changes.Title != nil {
-		values["title"] = *changes.Title
+		values["title"] = crypt.NewEncrypted(*changes.Title)
 	}
 	if changes.Shared != nil {
 		values["shared"] = *changes.Shared
@@ -127,7 +135,7 @@ func (s *Screens) Change(ctx context.Context, user, place, id string, changes Sc
 		values["pinned"] = *changes.Pinned
 	}
 	if changes.Screen != nil {
-		values["screen"] = string(changes.Screen)
+		values["screen"] = crypt.NewEncrypted(changes.Screen)
 	}
 	changed, err := db.Table(s.table).WhereEq("panel", place).WhereEq("user_id", user).WhereEq("id", id).Update(ctx, values)
 

@@ -53,13 +53,14 @@ impl std::fmt::Debug for NotificationAction {
 }
 
 impl NotificationAction {
-    /// An action labelled `label`, which `url` points somewhere or `run` runs on the server.
-    pub fn new(label: impl Into<String>) -> Self {
-        let label = label.into();
+    /// An action labelled `label`, words or a catalog's key, which reads in the locale of the notification's
+    /// reader, and which `url` points somewhere or `run` runs on the server.
+    pub fn new(label: impl Into<Label>) -> Self {
+        let label: Label = label.into();
         Self {
-            name: names::kebab(&label),
+            name: names::kebab(&label.text_in(crate::i18n::FALLBACK)),
             trigger: Trigger {
-                label: Some(label.into()),
+                label: Some(label),
                 ..Trigger::default()
             },
             url: None,

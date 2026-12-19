@@ -44,10 +44,11 @@ func (e *conflictError) Error() string {
 // A create that links records, writes related ones or stores files runs in a transaction, with its hooks and its event,
 // so that a write that fails creates nothing and the files end as the record does.
 func (r *resource) store(ctx context.Context, w write) (any, error) {
-	if r.records != nil {
-		return r.createStored(ctx, w)
-	}
-	if w.check != nil || !r.hasRelatedValues() && !hasChildren(r.inputs) && !r.takesFiles(w) && !r.undoesReplaced(ctx, r.createRecord != nil) {
+	return r.records.createRecord(ctx, r, w)
+}
+
+func (tableRecords) createRecord(ctx context.Context, r *resource, w write) (any, error) {
+	if w.check != nil || !r.hasRelatedValues() && !hasChildren(r.inputs) && !r.takesFiles(w) && !r.undoesReplaced(ctx, r.lifecycle.createRecord != nil) {
 		return r.insert(ctx, w)
 	}
 
@@ -76,9 +77,9 @@ func (r *resource) insert(ctx context.Context, w write) (_ any, err error) {
 		return nil, err
 	}
 	ctx = written.hooked(ctx)
-	if r.mutateBeforeCreate != nil {
+	if r.lifecycle.mutateBeforeCreate != nil {
 		values := r.formValues(&written, schema.OperationCreate)
-		if err := r.mutateBeforeCreate(ctx, written.scratch.Interface(), values, nil); err != nil {
+		if err := r.lifecycle.mutateBeforeCreate(ctx, written.scratch.Interface(), values, nil); err != nil {
 			return nil, err
 		}
 		if values.Err != nil {
@@ -86,8 +87,8 @@ func (r *resource) insert(ctx context.Context, w write) (_ any, err error) {
 		}
 		written.inputs = values.Written
 	}
-	if r.beforeCreate != nil {
-		if err := r.beforeCreate(ctx); err != nil {
+	if r.lifecycle.beforeCreate != nil {
+		if err := r.lifecycle.beforeCreate(ctx); err != nil {
 			return nil, err
 		}
 	}
@@ -115,12 +116,12 @@ func (r *resource) insert(ctx context.Context, w write) (_ any, err error) {
 	if err := r.translate(ctx, record, nil, &written); err != nil {
 		return nil, err
 	}
-	if r.createRecord == nil {
+	if r.lifecycle.createRecord == nil {
 		if err := r.model.Create(ctx, record); err != nil {
 			return nil, err
 		}
 	} else {
-		created, err := r.createRecord(ctx, record)
+		created, err := r.lifecycle.createRecord(ctx, record)
 		if err != nil {
 			return nil, err
 		}
@@ -132,7 +133,7 @@ func (r *resource) insert(ctx context.Context, w write) (_ any, err error) {
 	if err := r.attachTenant(ctx, record); err != nil {
 		return nil, err
 	}
-	if r.createRecord != nil {
+	if r.lifecycle.createRecord != nil {
 		if err := r.keepsTenant(ctx, record); err != nil {
 			return nil, err
 		}
@@ -144,7 +145,7 @@ func (r *resource) insert(ctx context.Context, w write) (_ any, err error) {
 		}
 		// A replaced create may return a record that the owner has already.
 		related := false
-		if r.createRecord != nil {
+		if r.lifecycle.createRecord != nil {
 			if related, err = r.relation.related().Where(r.keyColumn, "=", key).Exists(ctx); err != nil {
 				return nil, err
 			}
@@ -169,8 +170,8 @@ func (r *resource) insert(ctx context.Context, w write) (_ any, err error) {
 			return nil, err
 		}
 	}
-	if r.afterCreate != nil {
-		if err := r.afterCreate(ctx, record); err != nil {
+	if r.lifecycle.afterCreate != nil {
+		if err := r.lifecycle.afterCreate(ctx, record); err != nil {
 			return nil, err
 		}
 	}
@@ -195,16 +196,17 @@ func (r *resource) insert(ctx context.Context, w write) (_ any, err error) {
 // A version, a form that may lock, a link, a related record, a file or a tree's check needs the transaction. A save in
 // one, its own or its caller's, reads the record again with its row locked, unless an import has just found it.
 func (r *resource) update(ctx context.Context, record any, w write) error {
-	if r.records != nil {
-		return r.updateStored(ctx, record, w)
-	}
+	return r.records.updateRecord(ctx, r, record, w)
+}
+
+func (tableRecords) updateRecord(ctx context.Context, r *resource, record any, w write) error {
 	if err := r.checkFormLock(ctx, record); err != nil {
 		return err
 	}
 	// Validating isn't saving, so a save since the page opened is no
 	// conflict yet.
 	checked := w.version != "" && !r.withoutVersionCheck && w.check == nil
-	opens := checked || r.formLocked != nil || r.hasRelatedValues() || hasChildren(r.inputs) || r.hasTree() || r.takesFiles(w) || r.undoesReplaced(ctx, r.replacedSave != nil || w.replaced != nil)
+	opens := checked || r.formLocked != nil || r.hasRelatedValues() || hasChildren(r.inputs) || r.hasTree() || r.takesFiles(w) || r.undoesReplaced(ctx, r.lifecycle.replacedSave != nil || w.replaced != nil)
 	if w.check != nil || !opens && (w.kind == writeImport || !db.InTransaction(ctx)) {
 		return r.saveForm(ctx, record, w)
 	}
@@ -278,9 +280,9 @@ func (r *resource) saveForm(ctx context.Context, record any, w write) (err error
 	}
 	defer func() { stored.Settle(ctx, err) }()
 	ctx = written.hooked(ctx)
-	if r.mutateBeforeSave != nil {
+	if r.lifecycle.mutateBeforeSave != nil {
 		values := r.formValues(&written, schema.OperationEdit)
-		if err := r.mutateBeforeSave(ctx, written.scratch.Interface(), values, record); err != nil {
+		if err := r.lifecycle.mutateBeforeSave(ctx, written.scratch.Interface(), values, record); err != nil {
 			return err
 		}
 		if values.Err != nil {
@@ -288,8 +290,8 @@ func (r *resource) saveForm(ctx context.Context, record any, w write) (err error
 		}
 		written.inputs = values.Written
 	}
-	if r.beforeSave != nil {
-		if err := r.beforeSave(ctx, record); err != nil {
+	if r.lifecycle.beforeSave != nil {
+		if err := r.lifecycle.beforeSave(ctx, record); err != nil {
 			return err
 		}
 	}
@@ -335,8 +337,8 @@ func (r *resource) saveForm(ctx context.Context, record any, w write) (err error
 	if err != nil {
 		return err
 	}
-	if r.afterSave != nil {
-		if err := r.afterSave(ctx, record); err != nil {
+	if r.lifecycle.afterSave != nil {
+		if err := r.lifecycle.afterSave(ctx, record); err != nil {
 			return err
 		}
 	}
@@ -358,7 +360,7 @@ func (r *resource) saveForm(ctx context.Context, record any, w write) (err error
 
 // replaced is the save of the action that writes, if it has its own.
 func (r *resource) save(ctx context.Context, record, before any, values db.Values, replaced func(context.Context, any, db.Values) error) error {
-	write := r.replacedSave
+	write := r.lifecycle.replacedSave
 	if replaced != nil {
 		write = replaced
 	}
@@ -418,8 +420,8 @@ func (r *resource) keepsTenant(ctx context.Context, record any) error {
 
 // replaced is the delete of the action that runs, if it has its own.
 func (r *resource) destroy(ctx context.Context, record any, replaced func(context.Context, any) error) error {
-	if r.beforeDelete != nil {
-		if err := r.beforeDelete(ctx, record); err != nil {
+	if r.lifecycle.beforeDelete != nil {
+		if err := r.lifecycle.beforeDelete(ctx, record); err != nil {
 			return err
 		}
 	}
@@ -434,8 +436,8 @@ func (r *resource) destroy(ctx context.Context, record any, replaced func(contex
 	if err != nil {
 		return err
 	}
-	if r.afterDelete != nil {
-		if err := r.afterDelete(ctx, record); err != nil {
+	if r.lifecycle.afterDelete != nil {
+		if err := r.lifecycle.afterDelete(ctx, record); err != nil {
 			return err
 		}
 	}
@@ -571,7 +573,7 @@ func (r *resource) validate(ctx context.Context, operation schema.Operation, rec
 		return written{}, err
 	}
 	if w.check != nil {
-		return written{}, stepValidation(ctx, r.inputs, r.stepHooks, operation, *w.check, checked.Sent)
+		return written{}, stepValidation(ctx, r.inputs, r.lifecycle.stepHooks, operation, *w.check, checked.Sent)
 	}
 	if err := checkCurrentPasswords(ctx, form.Fields(checked.Validated), w.values); err != nil {
 		return written{}, err
@@ -1025,10 +1027,8 @@ func (r *resource) sameVersion(ctx context.Context, record any, w write) (schema
 // The version column, or else updated_at, or else a hash of the record's attributes without its related records.
 // A record is encoded only when neither its store, its version's column nor its updated_at versions it.
 func (r *resource) recordVersion(_ context.Context, record any) (schema.RecordVersion, error) {
-	if r.records != nil {
-		if version, ok := r.storedVersion(record); ok {
-			return version, nil
-		}
+	if version, ok := r.records.versionOf(record); ok {
+		return version, nil
 	}
 	fields := reflect.ValueOf(record).Elem()
 	if r.versionField != nil {

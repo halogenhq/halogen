@@ -4,6 +4,7 @@ import (
 	"go.laravel.com/auth"
 	"go.laravel.com/pagination"
 
+	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -17,6 +18,8 @@ type PanelResource[U auth.Authenticatable] interface {
 	Labels() Labels
 	hostDeclared
 	panelResource(*Panel[U]) *resource
+	BindResourceItem() bind.NavigationTarget
+	BindParentItem() bind.NavigationTarget
 }
 
 func (r *Resource[M, U]) panelResource(*Panel[U]) *resource {
@@ -24,6 +27,16 @@ func (r *Resource[M, U]) panelResource(*Panel[U]) *resource {
 }
 
 func (r *Resource[M, U]) declared() any { return r.engine }
+
+// BindResourceItem returns the resource as a navigation item names it.
+func (r *Resource[M, U]) BindResourceItem() bind.NavigationTarget {
+	return bind.NavigationTarget{Member: r.engine}
+}
+
+// BindParentItem returns the resource as a navigation item's parent names it.
+func (r *Resource[M, U]) BindParentItem() bind.NavigationTarget {
+	return bind.NavigationTarget{Member: r.engine}
+}
 
 // hostDeclared is what a host names a resource or a page by where a setter takes one of any type.
 type hostDeclared interface {

@@ -1,0 +1,246 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A moderator's first answer reads the pending comments, then waits on a proposal that her next message declines. Once a third message starts another run, the first answer's call keeps its input and reads as emptied, as the model reads it in later steps: the conversation keeps no copy of what an earlier answer read.",
+    "persona": "moderator",
+    "steps": [
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/assistant/conversations",
+                "json": {
+                    "text": "Approve the pending comments that aren't spam"
+                }
+            },
+            "response": {
+                "status": 200,
+                "headers": {
+                    "content-type": "text/event-stream",
+                    "x-vercel-ai-ui-message-stream": "v1"
+                },
+                "stream": [
+                    {
+                        "type": "start",
+                        "messageId": "$any",
+                        "messageMetadata": {
+                            "conversationId": {
+                                "$capture": "conversation"
+                            },
+                            "createdAt": "$any",
+                            "status": "running"
+                        }
+                    },
+                    {
+                        "type": "start-step"
+                    },
+                    {
+                        "type": "tool-input-available",
+                        "toolCallId": "call-1-0",
+                        "toolName": "list-records",
+                        "input": {
+                            "resource": "comments",
+                            "read": "pending"
+                        },
+                        "dynamic": true,
+                        "title": "Liệt kê bình luận"
+                    },
+                    {
+                        "type": "tool-output-available",
+                        "toolCallId": "call-1-0",
+                        "output": {
+                            "summary": "Đã đọc 10 bình luận",
+                            "records": "$any"
+                        }
+                    },
+                    {
+                        "type": "finish-step"
+                    },
+                    {
+                        "type": "start-step"
+                    },
+                    {
+                        "type": "tool-input-available",
+                        "toolCallId": "call-1-1",
+                        "toolName": "run-action",
+                        "input": {
+                            "resource": "comments",
+                            "action": "approve-selected",
+                            "selection": {
+                                "all": true,
+                                "read": "pending"
+                            }
+                        },
+                        "dynamic": true,
+                        "title": "Chạy Duyệt"
+                    },
+                    {
+                        "type": "tool-approval-request",
+                        "toolCallId": "call-1-1",
+                        "approvalId": {
+                            "$capture": "approval"
+                        },
+                        "approvalDescriptor": {
+                            "label": "Duyệt",
+                            "summary": "Duyệt 40 bình luận",
+                            "records": "$any",
+                            "expiresAt": "$any",
+                            "count": 40,
+                            "undoable": true
+                        }
+                    },
+                    {
+                        "type": "finish-step"
+                    },
+                    {
+                        "type": "finish",
+                        "messageMetadata": {
+                            "conversationId": "$any",
+                            "createdAt": "$any",
+                            "status": "awaitingApproval"
+                        }
+                    }
+                ]
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/assistant/conversations/{conversation}/messages",
+                "json": {
+                    "text": "Is the coffee machine fixed?"
+                }
+            },
+            "response": {
+                "status": 200,
+                "headers": {
+                    "content-type": "text/event-stream",
+                    "x-vercel-ai-ui-message-stream": "v1"
+                },
+                "stream": [
+                    {
+                        "type": "start",
+                        "messageId": "$any",
+                        "messageMetadata": {
+                            "conversationId": "$any",
+                            "createdAt": "$any",
+                            "status": "running"
+                        }
+                    },
+                    {
+                        "type": "start-step"
+                    },
+                    {
+                        "type": "text-start",
+                        "id": "text-1"
+                    },
+                    {
+                        "type": "text-delta",
+                        "id": "text-1",
+                        "delta": "Trợ lý này chạy theo kịch bản, không phải một mô hình, nên chỉ biết vài câu hỏi:\n\n- Duyệt các"
+                    },
+                    {
+                        "type": "text-delta",
+                        "id": "text-1",
+                        "delta": " bình luận đang chờ không phải thư rác\n- Xóa các bình luận thư rác\n- Dọn hàng đợi bình luận"
+                    },
+                    {
+                        "type": "text-end",
+                        "id": "text-1"
+                    },
+                    {
+                        "type": "finish-step"
+                    },
+                    {
+                        "type": "finish",
+                        "messageMetadata": {
+                            "conversationId": "$any",
+                            "createdAt": "$any",
+                            "status": "completed"
+                        }
+                    }
+                ]
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/assistant/conversations/{conversation}/messages",
+                "json": {
+                    "text": "Is the coffee machine fixed?"
+                }
+            },
+            "response": {
+                "status": 200,
+                "headers": {
+                    "content-type": "text/event-stream",
+                    "x-vercel-ai-ui-message-stream": "v1"
+                },
+                "stream": [
+                    {
+                        "type": "start",
+                        "messageId": "$any",
+                        "messageMetadata": {
+                            "conversationId": "$any",
+                            "createdAt": "$any",
+                            "status": "running"
+                        }
+                    },
+                    {
+                        "type": "start-step"
+                    },
+                    {
+                        "type": "text-start",
+                        "id": "text-1"
+                    },
+                    {
+                        "type": "text-delta",
+                        "id": "text-1",
+                        "delta": "Trợ lý này chạy theo kịch bản, không phải một mô hình, nên chỉ biết vài câu hỏi:\n\n- Duyệt các"
+                    },
+                    {
+                        "type": "text-delta",
+                        "id": "text-1",
+                        "delta": " bình luận đang chờ không phải thư rác\n- Xóa các bình luận thư rác\n- Dọn hàng đợi bình luận"
+                    },
+                    {
+                        "type": "text-end",
+                        "id": "text-1"
+                    },
+                    {
+                        "type": "finish-step"
+                    },
+                    {
+                        "type": "finish",
+                        "messageMetadata": {
+                            "conversationId": "$any",
+                            "createdAt": "$any",
+                            "status": "completed"
+                        }
+                    }
+                ]
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/assistant/conversations/{conversation}/calls/call-1-0",
+                "headers": {
+                    "Accept": "application/json"
+                }
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "toolName": "list-records",
+                    "input": {
+                        "resource": "comments",
+                        "read": "pending"
+                    },
+                    "result": {
+                        "error": "emptied",
+                        "message": "This result belongs to an earlier answer and was emptied. Call the tool again to read it."
+                    }
+                }
+            }
+        }
+    ]
+}

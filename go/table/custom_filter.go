@@ -173,7 +173,7 @@ func (f *CustomFilter[I]) bind(*bind.Probe) (schema.Filter, bind.Filter, error) 
 			if !ok {
 				return nil, nil
 			}
-			return chips(name, indicators(ctx, input), bind.ProbeOf(input))
+			return chips(ctx, name, indicators(ctx, input), bind.ProbeOf(input))
 		}
 	}
 

@@ -980,7 +980,7 @@ func (pg *resourcePages) canCreate(r *web.Request) (bool, error) {
 func (pg *resourcePages) abilities(r *web.Request, record any) ([]schema.RecordAbility, error) {
 	abilities := []schema.RecordAbility{}
 	for _, ability := range []schema.RecordAbility{schema.RecordAbilityView, schema.RecordAbilityUpdate, schema.RecordAbilityDelete} {
-		if ability == schema.RecordAbilityView && pg.resource.withoutView {
+		if ability == schema.RecordAbilityView && pg.resource.pages.withoutView {
 			continue
 		}
 		allowed, err := isAllowed(pg.authorize(r, ability, record))

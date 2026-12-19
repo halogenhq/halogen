@@ -284,7 +284,7 @@ mod tests {
     }
 
     #[test]
-    fn two_panels_on_two_hosts_at_one_path_have_names_and_channels_of_their_own() {
+    fn two_panels_on_two_hosts_at_one_path_have_names_channels_and_places_of_their_own() {
         let staff = admin().domain("Admin.Example.com").path("/").erased();
         let readers = Panel::new(any_user::<Reader>)
             .domain("app.example.com")
@@ -300,6 +300,9 @@ mod tests {
         assert_ne!(staff.name(), readers.name(), "two user types share the ID `admin`");
         assert_eq!(staff.channel_path(), "admin.example.com/");
         assert_ne!(staff.channel_path(), readers.channel_path());
+        // Where the assistant keeps each user's conversations and screens, whose IDs may be equal in both.
+        assert_eq!(crate::screens::place(&staff), "admin.example.com/");
+        assert_eq!(crate::screens::place(&readers), "app.example.com/");
     }
 
     #[test]

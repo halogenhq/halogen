@@ -79,6 +79,21 @@ func TestAManagersTableLoadsWhenItsTabAsksForIt(t *testing.T) {
 	if keys := searched.Keys(); len(keys) != 5 || searched.Table.Query.Search == nil || *searched.Table.Query.Search != "TypeScript" {
 		t.Fatalf("the search found %v under %v", keys, searched.Table.Query.Search)
 	}
+
+	// The next page keeps the edit page and the table's query, under the
+	// manager's namespace.
+	sorted := halogentest.ReadRelationManager(t, posts.Query("sort", "-title").Page(browser).AssertOK(), "posts")
+	if sorted.Table.Records.Simple == nil || sorted.Table.Records.Simple.NextPageURL == nil {
+		t.Fatalf("the Posts tab has no next page: %+v", sorted.Table.Records)
+	}
+	next, err := url.Parse(*sorted.Table.Records.Simple.NextPageURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := url.Values{"relation": {"posts"}, "posts[sort]": {"-title"}, "posts[page]": {"2"}}
+	if next.Path != staffURL(author)+"/edit" || next.Query().Encode() != want.Encode() {
+		t.Errorf("the Posts tab's next page is %s", next)
+	}
 }
 
 func TestAWriterCreatesEditsAndDeletesTheirPosts(t *testing.T) {

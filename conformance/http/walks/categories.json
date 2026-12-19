@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "An editor, who keeps the sections, lists them; a contributor, whose posts an editor files, is refused the list, and a viewer, who reads it, is refused a section's delete.",
+    "description": "An editor, who keeps the sections, lists them and recolours the news section, which the list then shows; a contributor, whose posts an editor files, is refused the list, and a viewer, who reads it, is refused a section's delete.",
     "persona": "editor",
     "steps": [
         {
@@ -12,6 +12,49 @@
                 "status": 200,
                 "component": "Halogen/Resources/Index",
                 "props": {
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/categories/news",
+                "inertia": true,
+                "from": "/admin/forge/categories",
+                "json": {
+                    "name": "News",
+                    "slug": "news",
+                    "parent_id": null,
+                    "color": "#2563eb"
+                }
+            },
+            "response": {
+                "status": 303,
+                "redirect": "/admin/forge/categories"
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/categories"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "records": {
+                        "data": {
+                            "$contains": [
+                                {
+                                    "slug": "news",
+                                    "color": "#2563eb",
+                                    "$etc": true
+                                }
+                            ]
+                        },
+                        "$etc": true
+                    },
                     "$etc": true
                 }
             }
