@@ -998,7 +998,7 @@ The magazine has no use for these features, in either edition unless an entry na
 - **The entries' other presentation:** `TextEntry::markdown`, `words`, `TextEntry::exists`, `sum` and `avg`, `ColorEntry`, `CodeEntry`, and `ImageEntry`'s `square`, `ring` and `overlap`. [TextEntry](../../../docs/rust/infolists/text-entry.md).
 - **The widgets' other options:** polar area, radar, scatter and bubble charts, `horizontal`, `y_axis`, `max_height`, `collapsible`, hours and minutes in a trend, and a table widget's own query and limit. [Chart widgets](../../../docs/rust/widgets/charts.md).
 - **A stat's length of time:** `Formatted::duration` and `widgets.Duration` in Go. The magazine's figures count records, money, sizes and moments. [Stats widgets](../../../docs/rust/widgets/stats.md).
-- **What a record page loads and uploads:** a relationship select and a file on a record page, and a page's table of a resource. [Add pages under a record](../../../docs/rust/resources/record-pages.md), [Build a page from fields, tables and widgets](../../../docs/rust/pages/schema-pages.md).
+- **What a record page loads and uploads:** a relationship select and a file on a record page, and a page's table of a resource, which a user who may not list the resource doesn't get: Halogen's `tests/schema_pages.rs` and Go's `schema_page_test.go`, with a table widget, cover it. [Add pages under a record](../../../docs/rust/resources/record-pages.md), [Build a page from fields, tables and widgets](../../../docs/rust/pages/schema-pages.md).
 - **A custom page's header actions,** which run the Settings page's code path. [Integrate a custom page](../../../docs/rust/pages/custom-pages.md).
 
 **The panel**

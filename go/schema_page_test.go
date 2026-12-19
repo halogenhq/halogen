@@ -179,6 +179,49 @@ func TestAPageHasItsUsersHeadingItsActionsAndItsWidgets(t *testing.T) {
 	as(staffer{ID: 7}).PostJSON("/admin/greetings/actions/archive", map[string]any{}).AssertNotFound()
 }
 
+// A page lists a resource's records in a table widget, which only the user 7
+// may list: the user 8 opens the page without it.
+func TestAPagesTableWidgetShowsToAUserWhoMayListItsResourceAlone(t *testing.T) {
+	anyone := func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }
+	each := func(*tag) auth.Ability[staffer] { return anyone() }
+	desk := func() auth.Ability[staffer] {
+		return func(_ context.Context, u *staffer) error {
+			if u.ID != 7 {
+				return auth.Deny("Only the desk lists the tags.")
+			}
+			return nil
+		}
+	}
+	tags := halogen.For[staffer]().NewResource[tag]().
+		Policy(halogen.Policy[tag, staffer]{ViewAny: desk, Create: anyone, Update: each, Delete: each}).
+		Slug("tags").
+		Table(func(p *tag) *table.Table { return table.New(table.NewTextColumn(&p.Name)) })
+	page := halogen.NewPage[preferences]("Desk", anyone).
+		Form(func(p *preferences) *form.Form { return form.New(form.NewTextInput(&p.Theme)) }).
+		FooterWidgets(widgets.New(tagsTable{}))
+	panel := halogen.NewPanel("admin", anyone).
+		Renderer(halogentest.NewFixtureRenderer()).
+		Resources(tags).
+		Pages(page)
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}})
+	as := func(who staffer) *webtest.Client {
+		return client.Client.NewBrowser().WithContext(func(ctx context.Context) context.Context { return auth.WithUser(ctx, &who) })
+	}
+
+	as(staffer{ID: 7}).Get("/admin/desk").AssertOK().AssertProp("footerWidgets.0.name", "tags-table")
+	as(staffer{ID: 8}).Get("/admin/desk").
+		AssertOK().
+		AssertInertia("Halogen/Pages/Show").
+		AssertProp("page.title", "Desk").
+		AssertProp("footerWidgets", []any{})
+}
+
+type tagsTable struct{}
+
+func (tagsTable) Content(context.Context, *widgets.Context[staffer, struct{}]) (*widgets.TableWidget[tag], error) {
+	return widgets.NewTableWidget[tag](), nil
+}
+
 func TestALiveFieldOfThePagesFormFillsAnother(t *testing.T) {
 	as := greetingsClient(t, new(int))
 	change := func(field string) map[string]any {

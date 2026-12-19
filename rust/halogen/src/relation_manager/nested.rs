@@ -16,8 +16,8 @@ use crate::page::NestedResource;
 use crate::resource::engine::finders::route_key_of;
 use crate::resource::engine::managers::{BoundRelation, ManagesRelation, exchange_actions};
 use crate::resource::{
-    BoxFuture, ErasedRecord, ModelResource, Narrowing, PanelFilters, ParentRecord, Resource, ResourceAbility,
-    ResourceActions, ResourceActivityLog, ResourceAuthorization, ResourceCapabilities, ResourceDiscussions,
+    BoxFuture, ErasedRecord, ModelResource, Narrowing, ParentRecord, Resource, ResourceAbility, ResourceActions,
+    ResourceActivityLog, ResourceAdditions, ResourceAuthorization, ResourceCapabilities, ResourceDiscussions,
     ResourceExports, ResourceGlobalSearch, ResourceIdentity, ResourceImports, ResourceNavigation, ResourceReads,
     ResourceSchema, ResourceTenancy, ResourceWrites, Sealed, bind_parent, key_segment,
 };
@@ -200,8 +200,8 @@ impl<U: PanelUser> ResourceCapabilities<U> for Nested<U> {
         self.resource.nest(parent)
     }
 
-    fn add_filters(&self, filters: PanelFilters) -> Option<Arc<dyn Resource<U>>> {
-        self.resource.add_filters(filters)
+    fn add(&self, additions: ResourceAdditions<U>) -> Option<Arc<dyn Resource<U>>> {
+        self.resource.add(additions)
     }
 }
 
