@@ -1,5 +1,6 @@
 // `@halogenhq/core/action-run`: how the actions of a page run, which a renderer's triggers and modals bind to.
 import { router, type FormDataConvertible, type OptimisticCallback } from '@inertiajs/core';
+import { finalFocus, NOWHERE, originOf, restoreFocus } from './action-focus';
 import type { ActionLink } from './action-link';
 import { resourceCacheTag } from './cache-tags';
 import type { Action, ActionItem, BulkSelection, Notification, RecordActionState } from './contract.gen';
@@ -73,13 +74,19 @@ type ActionRun = {
     getSnapshot: () => ActionRunSnapshot;
     // A renderer sets them after each of its renders.
     setOptions: (options: ActionRunOptions) => void;
-    // Runs `action` at its endpoint `url`, or opens its modal first when it has one (see `opensModal`). An action that
-    // shows its page in a modal, such as `ViewAction`, opens the page at `url` there.
-    run: (action: Action, url: string, options?: RunOptions) => void;
+    // Runs `action` at its endpoint `url`, or opens its modal first when it has one (see `opensModal`), from the
+    // `trigger` that the focus returns to. An action that shows its page in a modal, such as `ViewAction`, opens the
+    // page at `url` there.
+    run: (action: Action, url: string, trigger: HTMLElement | null, options?: RunOptions) => void;
     // Opens the modal of the record action that the page's address names, as a link in a notification asks, once the
     // page has authorized it. Answers whether the action is one of `deepLinks`.
     openLink: (link: ActionLink) => boolean;
     setOpen: (open: boolean) => void;
+    // Where the focus goes as the modal closes: its trigger, or the first control of the trigger's row or card, or of
+    // the one that took its place, once the run has taken the trigger away, or else the list's caption.
+    finalFocus: () => HTMLElement | null;
+    // Once the modal has closed, takes back the focus that the page dropped as the run took the trigger away.
+    restoreFocus: () => void;
 };
 
 // Runs the actions of a page's records and holds the one modal that they open, which lives with the page rather than
@@ -88,6 +95,7 @@ export function createActionRun(initial: ActionRunOptions): ActionRun {
     const listeners = new Set<() => void>();
     let options = initial;
     let snapshot: ActionRunSnapshot = { opened: null, open: false, running: null };
+    let origin = NOWHERE;
 
     const show = (changes: Partial<ActionRunSnapshot>) => {
         snapshot = { ...snapshot, ...changes };
@@ -107,19 +115,25 @@ export function createActionRun(initial: ActionRunOptions): ActionRun {
         setOptions: (next) => {
             options = next;
         },
-        run: (action, url, given) => {
+        run: (action, url, trigger, given) => {
             const all = { ...options.defaults, ...given };
-            if (opensModal(action)) return openModal({ action, url, options: all });
+            if (opensModal(action)) {
+                origin = originOf(trigger);
+                return openModal({ action, url, options: all });
+            }
             postRun(url, options, all, (running) => show({ running: running ? url : null }));
         },
         openLink: ({ action: name, record: key, version }) => {
             const linked = actionsOf(options.deepLinks ?? []).find((action) => action.name === name);
             if (!linked || key === null || linked.resourceAction || opensPage(linked)) return false;
             const url = `${options.resourceUrl}/${encodeURIComponent(key)}/actions/${encodeURIComponent(name)}`;
+            origin = NOWHERE;
             openModal({ action: linkedAction(linked), url, options: { authorize: true, key, version } });
             return true;
         },
         setOpen: (open) => show({ open }),
+        finalFocus: () => finalFocus(origin),
+        restoreFocus: () => restoreFocus(origin),
     };
 }
 
