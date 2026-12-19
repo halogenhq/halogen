@@ -17,6 +17,9 @@ use crate::{PanelUser, Resource};
 
 impl<U: PanelUser> ResourceReads<U> for DeclaredResource<'_, U> {
     fn route_key_of<'a>(&'a self, user: &'a U, key: &'a str) -> BoxFuture<'a, Option<String>> {
+        if self.parts.model.is_none() {
+            return Box::pin(async { Ok(None) });
+        }
         crate::resource::engine::finders::route_key_by_key(self.engine(Some(user)), key)
     }
 
@@ -159,6 +162,9 @@ impl<U: PanelUser> ResourceReads<U> for DeclaredResource<'_, U> {
     }
 
     fn find_key<'a>(&'a self, user: &'a U, column: &'a str, value: Value) -> BoxFuture<'a, Option<Value>> {
+        if self.parts.model.is_none() {
+            return Box::pin(async { Ok(None) });
+        }
         find_key(self.engine(Some(user)), column, value)
     }
 
@@ -228,6 +234,9 @@ impl<U: PanelUser> ResourceReads<U> for DeclaredResource<'_, U> {
         field: &'a str,
         record: Option<&'a str>,
     ) -> BoxFuture<'a, Option<schema::CheckboxListOptions>> {
+        if self.parts.model.is_none() {
+            return Box::pin(async { Ok(None) });
+        }
         related_options(self.engine(Some(user)), field, record)
     }
 
@@ -236,6 +245,11 @@ impl<U: PanelUser> ResourceReads<U> for DeclaredResource<'_, U> {
         user: &'a U,
         options: &'a RecordOptions,
     ) -> BoxFuture<'a, Paginator<schema::SelectOption>> {
+        // A store's records are no model's related records, so they are no relationship's options.
+        if self.parts.model.is_none() {
+            let page = Paginator::new(Vec::new(), 0, options.limit(), options.page());
+            return Box::pin(async move { Ok(page) });
+        }
         record_options(self.engine(Some(user)), options)
     }
 
@@ -245,14 +259,23 @@ impl<U: PanelUser> ResourceReads<U> for DeclaredResource<'_, U> {
         options: &'a RecordOptions,
         keys: &'a [Value],
     ) -> BoxFuture<'a, Vec<Option<schema::SelectOption>>> {
+        if self.parts.model.is_none() {
+            return Box::pin(async move { Ok(vec![None; keys.len()]) });
+        }
         record_options_for(self.engine(user), options, keys)
     }
 
     fn can_choose<'a>(&'a self, user: &'a U, options: &'a RecordOptions, keys: &'a [String]) -> BoxFuture<'a, bool> {
+        if self.parts.model.is_none() {
+            return Box::pin(async { Ok(false) });
+        }
         can_choose(self.engine(Some(user)), options, keys)
     }
 
     fn record_links<'a>(&'a self, user: &'a U, keys: &'a [Value]) -> BoxFuture<'a, Vec<Option<String>>> {
+        if self.parts.model.is_none() {
+            return Box::pin(async move { Ok(vec![None; keys.len()]) });
+        }
         Box::pin(async move {
             let declares_view = self.policy()?.declares_view;
             record_links::<U>(self.engine(Some(user)), declares_view, self.parts.facts.is_simple, keys).await
@@ -264,6 +287,9 @@ impl<U: PanelUser> ResourceReads<U> for DeclaredResource<'_, U> {
         user: &'a U,
         keys: &'a [Value],
     ) -> BoxFuture<'a, Vec<Option<ErasedRecord<'static>>>> {
+        if self.parts.model.is_none() {
+            return Box::pin(async move { Ok(keys.iter().map(|_| None).collect()) });
+        }
         Box::pin(async move {
             let declares_view = self.policy()?.declares_view;
             viewable_records(self.engine(Some(user)), declares_view, keys).await
@@ -271,6 +297,9 @@ impl<U: PanelUser> ResourceReads<U> for DeclaredResource<'_, U> {
     }
 
     fn tree_node<'a>(&'a self, parent: &'a str, key: &'a Value) -> BoxFuture<'a, Option<(String, Value)>> {
+        if self.parts.model.is_none() {
+            return Box::pin(async { Ok(None) });
+        }
         tree_node(self.engine(None), parent, key)
     }
 }
