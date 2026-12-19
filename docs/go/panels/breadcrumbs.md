@@ -12,7 +12,7 @@ prerequisites:
 filament: Breadcrumbs
 ---
 
-On an order's Edit page, users can follow **Orders** back to the list. The [resource's labels and record titles](../resources/labels-and-urls.md) supply the names along the way.
+Every page below a resource's list shows the way back to it. On an order's Edit page, the trail reads **Orders**, the order's title, then **Edit**. Each name comes from the [resource's labels and the record's title](../resources/labels-and-urls.md), so a trail needs no declaration of its own.
 
 ## Read the generated trail
 
@@ -23,19 +23,30 @@ On an order's Edit page, users can follow **Orders** back to the list. The [reso
 | Edit | Orders → record title → Edit |
 | View | Orders → record title → View |
 
-Halogen tries the resource's `RecordTitleFunc` first, then its `RecordTitleAttribute` column, then the route key. On Edit, the record title links to View if the user may open it.
+The record's title is what the resource's `RecordTitleFunc` returns, or else the value of its `RecordTitleAttribute` field, or else the route key. On the Edit page, the title links to the View page when the resource has one. **Orders** links to the list, and the last crumb, the page itself, links nowhere.
 
-A cluster adds its own crumb at the start. A nested resource adds the parent list and parent record. Record pages start with the resource list and the record. Links stay in the panel and tenant that served the page.
+Other pages extend the trail at its start:
+
+- A resource or page in a [cluster](clusters.md) starts with the cluster's crumb.
+- A [nested resource](../resources/nested-resources.md) starts with the parent's list and the parent record.
+- A [record page](../resources/record-pages.md) starts with the resource's list and the record.
+- A [lens](../resources/lenses.md) adds the resource's list before its own name.
+
+Every link stays in the panel and the tenant that served the page.
 
 ## Change the wording
 
-Set the cluster's `Breadcrumb` to change its leading text, as `halogen.NewCluster("Store").Breadcrumb("Store settings")`. For a list, change the resource labels. For an order, set the [record title](../resources/labels-and-urls.md#name-individual-records).
+To change a cluster's crumb, call its `Breadcrumb`, as `halogen.NewCluster("Store").Breadcrumb("Store settings")`. It defaults to the cluster's title. To change **Orders**, change the resource's labels. To change the order's crumb, set the [record title](../resources/labels-and-urls.md#name-individual-records), which the headings and global search use too.
 
-To change the last crumb for one page, set the `Breadcrumb` of the `schema.PageHeading` that the resource's [`PageHeadingFunc` or `RecordHeadingFunc`](../resources/labels-and-urls.md#word-the-page-headings) returns. Both take the user, and `RecordHeadingFunc` the record of an Edit or View page. For a panel-wide change, override the `resources.pages.*.breadcrumb` keys with the panel's [`Translations`](languages.md#reword-english-messages).
+To change the last crumb of one resource's pages, set the `Breadcrumb` field of the `schema.PageHeading` that the resource's [`PageHeadingFunc` or `RecordHeadingFunc`](../resources/labels-and-urls.md#word-the-page-headings) returns. `PageHeadingFunc` covers the list and Create pages. `RecordHeadingFunc` covers Edit and View, and takes the record that the page loaded. Both take the user.
+
+To change **Create**, **Edit** and **View** in every resource, give the `resources.pages.create.breadcrumb`, `resources.pages.edit.breadcrumb` and `resources.pages.view.breadcrumb` keys new messages with the panel's [`Translations`](languages.md#reword-english-messages).
 
 ## Choose placement
 
-The top bar holds the trail. If you use top navigation or remove the bar, the trail moves above the content. Long trails truncate. Below 640 pixels, users see one back link to the first linked crumb, such as **Back to Orders**.
+The top bar holds the trail. With top navigation, or without the top bar, the trail moves above the page's heading. A crumb that doesn't fit is truncated.
+
+Below 640 pixels, one link replaces the trail. It names the nearest linked crumb before the page, with an arrow, and screen readers announce it as **Back to Orders**. On an order's Edit page, that crumb is the order's title when it links to the View page, and **Orders** otherwise.
 
 ## Remove trails from the panel
 
@@ -43,10 +54,11 @@ Call `WithoutBreadcrumbs` on the panel.
 
 ::include[../../../go/examples/shop/docs/panels/breadcrumbs/admin/panel.go#panels/breadcrumbs/1]{meta='title="admin/panel.go"'}
 
-This removes trails on error pages too. Page headings and navigation stay visible. Check a nested record as well as a top-level record when testing your labels.
+Error pages lose their trail too. Page headings and the navigation stay. The narrow back link goes with the trail, so check how users return from a nested record on a phone.
 
 ## See also
 
-- How-to: [Group resources in a cluster](clusters.md)
-- Explanation: [Page kinds](../pages/index.md)
-- Testing: [Test in a browser](../testing/browser-tests.md)
+- **How-to** [Group resources in a cluster](clusters.md)
+- **Explanation** [Page kinds](../pages/index.md)
+- **How-to** [Set content widths and navigation layout](layout.md)
+- **Testing** [Test in a browser](../testing/browser-tests.md)
