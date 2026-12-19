@@ -1,13 +1,18 @@
 //! `Panel::authorize_with`, which no page of the reference app uses until a roles plugin does: its
 //! hooks answer before the panel's policy checks and a custom page's `authorize`, a denial wins over
-//! a policy that allows, and a hook that lets the policy decide changes nothing.
+//! a policy that allows, and a hook that lets the policy decide changes nothing. A check whose `true`
+//! restricts the user is its policy's alone, which no hook lifts.
 
+use halogen::auth::MultiFactorAuthentication;
 use halogen::custom::CustomPage;
-use halogen::form::Form;
+use halogen::form::{Form, TextInput};
 use halogen::i18n::Label;
+use halogen::table::{Table, TextColumn};
 use halogen::testing::prelude::*;
-use halogen::{AbilitySubject, AssetModule, Page, Panel, PanelPage, PolicyAbility, any_user};
+use halogen::testing::{FakeMultiFactorAuthenticationProvider, PassesMultiFactorChallenges};
+use halogen::{AbilitySubject, AssetModule, Page, Panel, PanelPage, PolicyAbility, ability, any_user};
 use laravel::auth::{Access, policy};
+use laravel::model::model;
 use laravel::testing::prelude::*;
 
 pub mod support;
@@ -136,5 +141,137 @@ async fn the_panel_lists_the_pages_ability(_app: Application) {
     assert_eq!(
         panel.allows(&DECIDED_BY_POLICY, &abilities[1]).await.unwrap(),
         Some(true)
+    );
+}
+
+#[model]
+pub struct Venue {
+    pub id: i64,
+    pub name: String,
+}
+
+pub struct VenuePolicy;
+
+impl VenuePolicy {
+    pub fn view_any(_user: &User) -> bool {
+        true
+    }
+
+    pub fn create(_user: &User) -> bool {
+        true
+    }
+
+    pub fn update(_user: &User, _venue: &Venue) -> bool {
+        true
+    }
+
+    pub fn delete(_user: &User, _venue: &Venue) -> bool {
+        true
+    }
+}
+
+/// Restricts every user: each sets up a second factor and reads the venues alone.
+pub struct SecurityPolicy;
+
+impl SecurityPolicy {
+    pub fn requires_second_factor(_user: &User) -> bool {
+        true
+    }
+
+    pub fn reads_venues_only(_user: &User) -> bool {
+        true
+    }
+}
+
+#[halogen::resource(model = Venue, policy = VenuePolicy, user = User)]
+impl halogen::ResourceHooks for VenueResource {
+    fn form(form: Form<Venue>) -> Form<Venue> {
+        form.components((TextInput::new(Venue::name).required(),))
+    }
+
+    fn table(table: Table<Venue>) -> Table<Venue> {
+        table
+            .columns((TextColumn::new(Venue::name),))
+            .read_only_for(ability!(SecurityPolicy::reads_venues_only))
+            .lazy_loaded()
+    }
+}
+
+/// The profile, where a user sets up a second factor.
+struct Profile;
+
+impl PanelPage for Profile {
+    type User = User;
+    const SLUG: &'static str = "profile";
+
+    fn title() -> Label {
+        "Profile".into()
+    }
+}
+
+impl Page for Profile {
+    type Data = ();
+
+    async fn authorize(_user: &User) -> laravel::Result<Access> {
+        Ok(Access::allow())
+    }
+
+    fn components(form: Form<()>) -> Form<()> {
+        form
+    }
+}
+
+/// A user who set up a second factor.
+const ENROLLED: User = User::new(9, "Cam");
+
+/// Grants the venues' list and denies every other ability, as a roles plugin does to a role that holds that alone.
+async fn lists_venues_alone(_user: &User, ability: PolicyAbility) -> laravel::Result<Option<bool>> {
+    Ok(Some(ability == PolicyAbility::new("VenuePolicy", "view_any")))
+}
+
+fn with_restrictions() -> Application {
+    let sms = FakeMultiFactorAuthenticationProvider::new("sms");
+    sms.enable(&ENROLLED);
+    support::create(
+        Panel::new(any_user::<User>)
+            .renderer::<Fixture>()
+            .profile::<Profile>()
+            .multi_factor_authentication(
+                MultiFactorAuthentication::new()
+                    .provider(sms)
+                    .required_for(ability!(SecurityPolicy::requires_second_factor)),
+            )
+            .resource::<VenueResource>()
+            .authorize_with(lists_venues_alone),
+    )
+}
+
+#[laravel::test(app = with_restrictions)]
+async fn a_hook_that_denies_a_restriction_leaves_it_in_place(app: Application) {
+    app.get("/admin/venues")
+        .acting_as(&DENIED)
+        .await
+        .assert_redirect_to("/admin/multi-factor-authentication/set-up");
+    app.halogen()
+        .index::<VenueResource>()
+        .acting_as_past_challenge(&ENROLLED)
+        .await
+        .assert_halogen()
+        .equals("resource.table.readOnly", true);
+
+    let panel = laravel::resolve::<Panel<User>>().await.unwrap();
+    let listed: Vec<String> = panel
+        .abilities()
+        .iter()
+        .map(|ability| ability.ability().name())
+        .collect();
+    assert_eq!(
+        listed,
+        [
+            "VenuePolicy::view_any",
+            "VenuePolicy::create",
+            "VenuePolicy::update",
+            "VenuePolicy::delete"
+        ]
     );
 }

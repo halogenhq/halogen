@@ -23,9 +23,11 @@ var ViewAnalytics = ability.New("AdminPolicy", "view_analytics", editors("refusa
 // RequiresMultiFactorAuthentication asks the admins and the editors, who
 // publish, change the settings and keep the staff, for a second factor: the
 // panel sends one without it to set one up before anything else.
-var RequiresMultiFactorAuthentication = ability.New("AdminPolicy", "requires_multi_factor_authentication", func(_ context.Context, user *models.User) error {
-	return auth.Allow(user.Role.CanEdit())
-})
+func RequiresMultiFactorAuthentication() auth.Ability[models.User] {
+	return func(_ context.Context, user *models.User) error {
+		return auth.Allow(user.Role.CanEdit())
+	}
+}
 
 // ViewActivity lets the editor-in-chief and the board, the admins and the
 // viewers, review the newsroom's changes on the Activity page.

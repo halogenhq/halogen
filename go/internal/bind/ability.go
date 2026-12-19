@@ -27,6 +27,13 @@ func AbilityOf[U any, A ~func() auth.Ability[U]](ability A) *Ability {
 	return &Ability{Allows: check.Allows, Checks: []*users.Named{check}}
 }
 
+// RestrictionOf returns the ability whose allowing restricts the user, such
+// as a read-only table's, which its policy's function decides alone, with no
+// check that the panel lists or its grants answer.
+func RestrictionOf[U any, A ~func() auth.Ability[U]](ability A) *Ability {
+	return &Ability{Allows: users.RestrictionOf(ability).Allows}
+}
+
 // AllOf returns the ability that a user has who has every one of abilities,
 // whose nil ones allow everyone, or nil when each is.
 func AllOf(abilities ...*Ability) *Ability {

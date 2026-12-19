@@ -38,16 +38,20 @@ type PolicyAbility struct {
 //	})
 //
 // The checks are those that Abilities lists: the panel's access and the
-// abilities of its own setters, such as ActivityLogPage, the second factor's
-// RequiredFor and a navigation item's VisibleFor; each resource's policy,
-// its optional abilities among them, each record page's VisibleFor and
-// SubmitFor, each action's own Authorize and each ability that an XFor
-// setter takes, such as a field's VisibleFor; each schema page's access and
-// SubmitFor, each custom page's and its handlers' Authorize and each
-// dashboard's VisibleFor, with their actions' and fields'. A setter's plain
-// function, which package ability doesn't declare, has no name that a role
-// could hold, so it runs as it is written, without the hooks. A guest skips
-// the hooks, as Laravel for Go denies a guest before an ability runs.
+// abilities of its own setters, such as ActivityLogPage and a navigation
+// item's VisibleFor; each resource's policy, its optional abilities among
+// them, each record page's VisibleFor and SubmitFor, each action's own
+// Authorize and each ability that an XFor setter takes, such as a field's
+// VisibleFor; each schema page's access and SubmitFor, each custom page's
+// and its handlers' Authorize and each dashboard's VisibleFor, with their
+// actions' and fields'. A setter's plain function, which package ability
+// doesn't declare, has no name that a role could hold, so it runs as it is
+// written, without the hooks. A guest skips the hooks, as Laravel for Go
+// denies a guest before an ability runs.
+//
+// A check whose allowing restricts the user runs without the hooks, declared
+// or not, since a hook that denies what a role lacks would lift the
+// restriction: the second factor's RequiredFor and a table's ReadOnlyFor.
 //
 // The hooks run in the order they were added, the host's and its plugins',
 // and the first that answers decides. A request that only reads asks them
