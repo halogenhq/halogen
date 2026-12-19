@@ -53,8 +53,9 @@ const titlesOf = (table: Locator) => records(table).getByRole('cell').first().al
 const count = (text: string) => Number(text.match(/\d+/)?.[0] ?? 0);
 const pendingTab = async (page: Page) => count(await page.getByRole('tab', { name: /^Chờ duyệt/ }).innerText());
 const sidebarBadge = async (page: Page) => {
-    const link = navigation(page).getByRole('link', { name: 'Bình luận', exact: true });
-    return count(await navigation(page).getByRole('listitem').filter({ has: link }).innerText());
+    const sidebar = navigation(page, vi['layout.navigation']);
+    const link = sidebar.getByRole('link', { name: 'Bình luận', exact: true });
+    return count(await sidebar.getByRole('listitem').filter({ has: link }).innerText());
 };
 
 test('an editor finds the posts in review in a table of the answer, which sorts in place', async ({ page }) => {
