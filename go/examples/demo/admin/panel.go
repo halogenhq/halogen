@@ -239,6 +239,7 @@ func Panel() *halogen.Panel[models.User] {
 			// The issues' preheaders go through Spatie's laravel-translatable-go,
 			// as the rest of the newsroom's code reads them.
 			translatable.New[models.User](),
+			staffRoles(),
 		)
 
 	// The visitors of a public deployment share its account, where one

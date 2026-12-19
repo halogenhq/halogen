@@ -55,6 +55,9 @@ func NewOf(t testing.TB, options laravel.Options, with ...laraveltest.Option) *l
 		"APP_ENV":       "testing",
 		"APP_URL":       "http://localhost",
 		"APP_KEY":       key,
+		// The roles of each title are its own, which Spatie's teams keep
+		// apart.
+		"PERMISSION_TEAMS": "true",
 	}
 	if os.Getenv("DATABASE_URL") == "" {
 		env["DATABASE_URL"] = "sqlite::memory:"
