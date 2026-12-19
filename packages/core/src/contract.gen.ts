@@ -8414,10 +8414,20 @@ export type CheckboxList = FieldBase & {
      */
     minItems?: number;
     /**
-     * The options, in the order they are shown. A relationship's are loaded from the field-options
-     * endpoint instead.
+     * The options shown under a heading, after `options`, in the order they are shown.
+     */
+    optionGroups?: OptionGroup[];
+    /**
+     * The options, in the order they are shown, before those of the groups. A relationship's, and those
+     * of `recordOptions`, are loaded from the field-options endpoint instead.
      */
     options?: SelectOption[];
+    /**
+     * Whether the options are those of a related value, which the server decides for each record and
+     * request: the field-options endpoint answers them as `CheckboxListOptions`, for the record that
+     * `?record=` names, or for a new one without it.
+     */
+    recordOptions?: boolean;
     /**
      * The relationship whose related records are the options, when the field edits one.
      */
@@ -11453,7 +11463,7 @@ export interface LiveField {
     onBlur?: boolean;
 }
 /**
- * Options of a `Select` shown under a heading.
+ * Options of a `Select` or a `CheckboxList` shown under a heading.
  *
  * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
  * via the `definition` "OptionGroup".
@@ -12821,6 +12831,29 @@ export interface ChartFilterOption {
      * What the query string carries.
      */
     value: string;
+}
+/**
+ * The options of a `CheckboxList` with `recordOptions`, which the field-options endpoint answers
+ * for one record and request, in the order they are shown. A value that the record holds and that
+ * no option shows stays checked.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "CheckboxListOptions".
+ */
+export interface CheckboxListOptions {
+    /**
+     * The values of the options that show but can't be checked, which the server refuses unless the
+     * record holds them.
+     */
+    disabledOptions?: string[];
+    /**
+     * The options shown under a heading, after `options`.
+     */
+    optionGroups?: OptionGroup[];
+    /**
+     * The options without a heading.
+     */
+    options?: SelectOption[];
 }
 /**
  * A plugin's table column, which its renderer package registers under its `component`: the props that every column has, typed, and its own beside them, the extension point of the column union. Its name is none of the built-ins', and it has no `custom` key.

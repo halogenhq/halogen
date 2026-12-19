@@ -311,7 +311,7 @@ jobs:
           - name: the module and The Forge on SQLite
             module: true
             forge: true
-            raced: demo/tests/staff
+            raced: demo/tests/assistant
             url: 'sqlite::memory:'
             cache: save
           - name: Shop and its docs samples

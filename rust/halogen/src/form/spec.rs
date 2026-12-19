@@ -242,6 +242,9 @@ impl FormSpec {
             if let Some(default) = field.hydrated_default(user)? {
                 access.defaults.insert(field.name(), default);
             }
+            if let Some(disabled) = field.disabled_options_for(user) {
+                access.disable_options(field.name(), disabled);
+            }
             if let Some(items) = field.items() {
                 items.access(field, user, &mut access).await?;
             }

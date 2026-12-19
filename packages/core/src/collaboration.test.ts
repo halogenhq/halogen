@@ -237,6 +237,7 @@ describe('a collaborative document', () => {
         );
         await vi.advanceTimersByTimeAsync(2_000);
         await provider.ready;
+        if (vi.isFakeTimers()) vi.runOnlyPendingTimers();
         vi.useRealTimers();
 
         expect(provider.refused).toBe(false);

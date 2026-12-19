@@ -7,6 +7,7 @@ use crate::form::translatable;
 use crate::form::with_attribute;
 use crate::form::{Field, FieldAccess, FormSpec, Operation};
 use crate::schema::ContentLocale;
+use crate::table::option_text;
 
 impl FormSpec {
     #[cfg(test)]
@@ -104,6 +105,7 @@ impl FormSpec {
             Err(validation::ValidationError::Failed(error)) => return Err(error),
         };
         self.check_translations(input, &mut errors, &wording);
+        self.check_disabled_options(input, access, &mut errors, &wording);
         self.resolve_items(operation, input, access, &mut errors).await?;
         if errors.is_empty() { Ok(()) } else { Err(errors.into()) }
     }
@@ -146,6 +148,30 @@ pub(crate) fn locale_rules_in(
 }
 
 impl FormSpec {
+    // The options that `disabled_options_with` keeps the user from choosing, which the field's own rules allow.
+    pub(crate) fn check_disabled_options(
+        &self,
+        input: &Map<String, Value>,
+        access: &FieldAccess,
+        errors: &mut InvalidInput,
+        wording: &Wording,
+    ) {
+        for field in self.fields() {
+            let (Some(disabled), Some(value)) = (access.disabled_options_of(field.name()), input.get(field.name()))
+            else {
+                continue;
+            };
+            let chosen = match value {
+                Value::Array(values) => values.iter().filter_map(option_text).collect(),
+                value => option_text(value).into_iter().collect::<Vec<_>>(),
+            };
+            if chosen.iter().any(|value| disabled.contains(value)) {
+                let label = field.field_rules().attribute(&field.label());
+                errors.add(field.name(), with_attribute(&wording.message("validation.in"), &label));
+            }
+        }
+    }
+
     // A locked field submits nothing, whatever the input holds, but an import writes the columns that it names, which
     // the page may show disabled or read-only.
     pub(crate) fn resolve(

@@ -49,8 +49,8 @@ func shownOptions(options []SelectOption, keys *messages.Labels) []schema.Select
 	return shown
 }
 
-// OptionGroup is a group of a select's options under a heading, which
-// [Select.OptionGroups] takes.
+// OptionGroup is a group of options under a heading, which
+// [Select.OptionGroups] and [CheckboxList.OptionGroups] take.
 type OptionGroup struct {
 	label   i18n.Label
 	options []schema.SelectOption

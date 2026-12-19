@@ -790,6 +790,20 @@ pub trait ResourceReads<U>: Send + Sync + Sealed {
         parent: Value,
     ) -> BoxFuture<'a, Option<Vec<schema::SelectOption>>>;
 
+    /// The options that the related value of the field `field` offers `user` for the record whose route key is
+    /// `record`, or for a new record without one, as a [`CheckboxList::related`](crate::form::CheckboxList::related)
+    /// loads them. None when the form keeps no related value that offers options under `field`. A record outside
+    /// the user's scope is a `404`, and one whose View and edit pages the policy keeps from them a `403`.
+    fn related_options<'a>(
+        &'a self,
+        user: &'a U,
+        field: &'a str,
+        record: Option<&'a str>,
+    ) -> BoxFuture<'a, Option<schema::CheckboxListOptions>> {
+        let _ = (user, field, record);
+        Box::pin(async { Ok(None) })
+    }
+
     /// This resource's records as the options of another resource's relationship: the page of
     /// `options` among those of the user's query scope that it finds, ordered by their title, with
     /// their total (see [`RecordOptions`]).

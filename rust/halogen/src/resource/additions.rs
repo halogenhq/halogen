@@ -1261,6 +1261,15 @@ impl<U: Send + Sync + 'static> ResourceReads<U> for Added<U> {
         self.inner.reads().relationship_column_options(column)
     }
 
+    fn related_options<'a>(
+        &'a self,
+        user: &'a U,
+        field: &'a str,
+        record: Option<&'a str>,
+    ) -> BoxFuture<'a, Option<schema::CheckboxListOptions>> {
+        self.inner.reads().related_options(user, field, record)
+    }
+
     fn dependent_options<'a>(
         &'a self,
         field: &'a str,

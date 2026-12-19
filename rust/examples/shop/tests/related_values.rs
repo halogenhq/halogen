@@ -1,16 +1,19 @@
 //! A plugin's field whose value names rows that belong to the record, as a media
 //! collection names its files: an edit's check reads the record that the edit changes, a
 //! test names the field by its path to upload for it, the View page shows the value in a
-//! custom entry, and the edit page's version holds what the value versions alone.
+//! custom entry, and the edit page's version holds what the value versions alone. A
+//! checkbox list over a value offers its options for each record and user, and its save
+//! keeps to them in the record's transaction.
 
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use app::models::{Customer, CustomerPolicy, Order, User};
+use app::models::{Customer, CustomerPolicy, Order, Product, Tag, User};
 use app::policies::AdminPolicy;
 use halogen::custom::{CustomEntry, CustomField};
 use halogen::entries::Infolist;
 use halogen::form::{
-    Change, Check, FileRules, Form, Read, RelatedValue, Save, TextInput,
+    Change, Check, CheckboxList, FileRules, Form, Offer, Read, RelatedOption,
+    RelatedOptions, RelatedValue, Save, TextInput,
 };
 use halogen::table::{Table, TextColumn};
 use halogen::testing::prelude::*;
@@ -19,6 +22,7 @@ use halogen::{AssetModule, CustomElements, Panel};
 use halogen_react::React;
 use laravel::db::{self, col, values};
 use laravel::http::client::Attachment;
+use laravel::model::create;
 use laravel::storage;
 use laravel::testing::prelude::*;
 use laravel::validation::InvalidInput;
@@ -244,12 +248,126 @@ impl halogen::ResourceHooks for CustomerResource {
     }
 }
 
+/// A product's labels, the slugs of its tags in the catalog's `product_tag` rows, which a
+/// plugin's table would hold: only an admin puts a product on sale.
+struct Labels;
+
+impl RelatedValue<Product> for Labels {
+    type Value = Vec<String>;
+
+    const OPTIONS: bool = true;
+
+    async fn load(
+        &self,
+        products: &[&Product],
+        _read: &Read,
+    ) -> laravel::Result<Vec<Vec<String>>> {
+        let mut labels = Vec::with_capacity(products.len());
+        for product in products {
+            let tags = product
+                .tags()
+                .query()
+                .order_by(Tag::slug.asc())
+                .get()
+                .await?;
+            labels.push(tags.into_iter().map(|tag| tag.slug).collect());
+        }
+        Ok(labels)
+    }
+
+    async fn options(
+        &self,
+        _product: Option<&Product>,
+        offer: &Offer<'_>,
+    ) -> laravel::Result<RelatedOptions> {
+        let admin = offer.user::<User>().is_some_and(User::is_admin);
+        let tags = Tag::query().order_by(Tag::name.asc()).get().await?;
+        let labels = tags.into_iter().map(|tag| {
+            let label = RelatedOption::new(&tag.slug, tag.name).description(&tag.slug);
+            if tag.slug == "sale" && !admin {
+                label.disabled()
+            } else {
+                label
+            }
+        });
+        Ok(RelatedOptions::new().group("Tags", labels))
+    }
+
+    async fn save(
+        &self,
+        product: &Product,
+        labels: Vec<String>,
+        _save: &Save<'_>,
+    ) -> laravel::Result<Option<Change>> {
+        let tags = Tag::query()
+            .filter(Tag::slug.is_in(labels.clone()))
+            .get()
+            .await?;
+        product
+            .tags()
+            .sync(tags.iter().map(|tag| tag.id).collect::<Vec<_>>())
+            .await?;
+        // A save that a later part of the record's write refuses, as a fragile label is.
+        if labels.iter().any(|label| label == "fragile") {
+            return Err(InvalidInput::new()
+                .with("labels", "Pack it before labelling it fragile.")
+                .into());
+        }
+        Ok(None)
+    }
+}
+
+/// Everyone on the team labels the products.
+pub struct LabellingPolicy;
+
+impl LabellingPolicy {
+    pub fn view_any(_user: &User) -> bool {
+        true
+    }
+
+    pub fn view(_user: &User, _product: &Product) -> bool {
+        true
+    }
+
+    pub fn create(_user: &User) -> bool {
+        true
+    }
+
+    pub fn update(_user: &User, _product: &Product) -> bool {
+        true
+    }
+
+    pub fn delete(_user: &User, _product: &Product) -> bool {
+        false
+    }
+}
+
+#[halogen::resource(
+    model = Product,
+    policy = LabellingPolicy,
+    user = User,
+    slug = "labelled-products"
+)]
+impl halogen::ResourceHooks for LabelledProductResource {
+    fn form(form: Form<Product>) -> Form<Product> {
+        form.components((
+            TextInput::new(Product::name).required(),
+            CheckboxList::related("labels", Labels).searchable(),
+        ))
+    }
+
+    fn table(table: Table<Product>) -> Table<Product> {
+        table.columns((TextColumn::new(Product::name),))
+    }
+}
+
 fn customers() -> Application {
     app::testing::create_with(
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
             .resource::<CustomerResource>()
             .resource::<ContactResource>()
+            .resource::<LabelledProductResource>()
             .asset_module(
                 AssetModule::embedded(
                     CustomElements,
@@ -418,5 +536,117 @@ async fn the_edit_pages_version_holds_what_a_related_value_versions(
         .assert_halogen()
         .flash("conflict.theirs.phone_card.phone", "+1 555 0100");
     assert_eq!(Customer::find_or_fail(customer.id).await?.name, "Ada");
+    Ok(())
+}
+
+/// The slugs of the product's tags, as its rows hold them.
+async fn held(product: &Product) -> laravel::Result<Vec<String>> {
+    let tags = product
+        .tags()
+        .query()
+        .order_by(Tag::slug.asc())
+        .get()
+        .await?;
+    Ok(tags.into_iter().map(|tag| tag.slug).collect())
+}
+
+/// The product and the tags that label it: a gift, on sale.
+async fn labelled() -> laravel::Result<Product> {
+    for (name, slug) in [
+        ("Gift", "gift"),
+        ("On sale", "sale"),
+        ("Fragile", "fragile"),
+    ] {
+        create!(Tag::factory() { name: name, slug: slug }).await?;
+    }
+    let product =
+        create!(Product::factory() { name: "Aria Wireless Headphones" }).await?;
+    let sale = Tag::query()
+        .filter(Tag::slug.eq("sale"))
+        .first_or_fail()
+        .await?;
+    product.tags().attach([sale.id]).await?;
+    Ok(product)
+}
+
+#[laravel::test(app = customers)]
+async fn a_related_checkbox_lists_options_are_the_records_for_its_user(
+    app: Application,
+) -> laravel::Result<()> {
+    let (admin, staff) = (
+        User::factory().create().await?,
+        User::factory().staff().create().await?,
+    );
+    let product = labelled().await?;
+    let options = |user: &User| {
+        app.get(format!(
+            "/admin/labelled-products/fields/labels/options?record={}",
+            product.slug
+        ))
+        .acting_as(user)
+    };
+    let tag = |slug: &str, name: &str| json!({ "value": slug, "label": name, "description": slug });
+    options(&staff).await.assert_ok().assert_exact_json(json!({
+        "optionGroups": [{ "label": "Tags", "options": [
+            tag("fragile", "Fragile"),
+            tag("gift", "Gift"),
+            tag("sale", "On sale"),
+        ] }],
+        "disabledOptions": ["sale"],
+    }));
+    options(&admin)
+        .await
+        .assert_ok()
+        .assert_json_missing_path("disabledOptions");
+    app.get("/admin/labelled-products/fields/labels/options?record=gone")
+        .acting_as(&staff)
+        .await
+        .assert_not_found();
+    Ok(())
+}
+
+#[laravel::test(app = customers)]
+async fn a_related_checkbox_lists_save_keeps_to_its_options_in_the_records_transaction(
+    app: Application,
+) -> laravel::Result<()> {
+    let staff = User::factory().staff().create().await?;
+    let product = labelled().await?;
+    let save = |labels: &[&str]| {
+        app.halogen()
+            .update_raw::<LabelledProductResource>(
+                &product.slug,
+                json!({ "name": "Aria Headphones", "labels": labels }),
+            )
+            .acting_as(&staff)
+    };
+
+    // On sale stays, though the staff member may not put a product on sale.
+    save(&["sale", "gift"]).await.assert_redirect();
+    assert_eq!(held(&product).await?, ["gift", "sale"]);
+    save(&["gift", "unknown"])
+        .await
+        .assert_unprocessable()
+        .assert_invalid_messages(&[("labels", "The selected labels is invalid.")]);
+    // Leaving a disabled label out reaches the value's save, which drops it.
+    save(&["gift"]).await.assert_redirect();
+    assert_eq!(held(&product).await?, ["gift"]);
+    save(&["gift", "sale"])
+        .await
+        .assert_unprocessable()
+        .assert_invalid(&["labels"]);
+    save(&["gift", "fragile"])
+        .await
+        .assert_unprocessable()
+        .assert_invalid_messages(&[("labels", "Pack it before labelling it fragile.")]);
+    assert_eq!(
+        held(&product).await?,
+        ["gift"],
+        "the refused save wrote no row"
+    );
+    assert_eq!(
+        Product::find_or_fail(product.id).await?.name,
+        "Aria Headphones",
+        "nor the record"
+    );
     Ok(())
 }

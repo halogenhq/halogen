@@ -1,6 +1,15 @@
-import { trim, descriptionId, errorId, type CheckboxList, type FieldProps, type SelectOption } from '@halogenhq/core';
+import {
+    trim,
+    descriptionId,
+    errorId,
+    type CheckboxList,
+    type CheckboxListOptions,
+    type FieldProps,
+    type OptionGroup,
+    type SelectOption,
+} from '@halogenhq/core';
 import { gridColumns } from '@halogenhq/core/grid';
-import { useState } from 'react';
+import { useState, type ComponentProps } from 'react';
 import { controlState, fieldSurface } from '@/components/fields/control-state';
 import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
 import { ChoiceGrid } from '@/components/fields/grid';
@@ -12,24 +21,35 @@ import { cn } from '@/lib/cn';
 import { useJson } from '@/lib/http';
 import { useTranslator } from '@/lib/i18n';
 
-// A relationship's options load under the resource's URL.
-type Props = FieldProps<CheckboxList> & { optionsUrl: string };
+// A relationship's options, and a related value's for the record that `recordKey` names, load under the resource's URL.
+type Props = FieldProps<CheckboxList> & { optionsUrl: string; recordKey?: string };
 
-// A value that no option shows, such as a related record that the user can't see, stays in the list.
+type Choices = { options: SelectOption[]; optionGroups: OptionGroup[]; disabledOptions: string[] };
+
+// A value that no option shows, such as a related record that the user can't see, stays in the list. A disabled option
+// keeps its state, checked or not.
 export function CheckboxListField(props: Props) {
     const { component, value, onChange, onBlur, id, ariaDescribedBy, error, disabled } = props;
-    const { name, bulkToggleable, relationship, searchable, maxItems } = component;
-    const related = useRelatedOptions(
-        relationship ? `${props.optionsUrl}/fields/${encodeURIComponent(name)}/options` : null,
-    );
+    const { bulkToggleable, searchable, maxItems } = component;
+    const loaded = useLoadedChoices(component, props.optionsUrl, props.recordKey);
     const [search, setSearch] = useState('');
-    const all = related?.options ?? component.options ?? [];
+    const source: Choices = loaded?.choices ?? {
+        options: component.options ?? [],
+        optionGroups: component.optionGroups ?? [],
+        disabledOptions: component.disabledOptions ?? [],
+    };
     const query = trim(search).toLocaleLowerCase();
-    const options = query ? all.filter((option) => option.label.toLocaleLowerCase().includes(query)) : all;
+    const matches = (options: SelectOption[]) =>
+        query ? options.filter((option) => option.label.toLocaleLowerCase().includes(query)) : options;
+    const options = matches(source.options);
+    const groups = source.optionGroups
+        .map((group) => ({ ...group, options: matches(group.options) }))
+        .filter((group) => group.options.length > 0);
+    const shownOptions = [...options, ...groups.flatMap((group) => group.options)];
     const descriptions = component.descriptions ?? {};
-    const disabledOptions = new Set(component.disabledOptions ?? []);
+    const disabledOptions = new Set(source.disabledOptions);
     const checked = Array.isArray(value) ? value.map(String) : [];
-    const enabled = options.filter((option) => !disabledOptions.has(option.value));
+    const enabled = shownOptions.filter((option) => !disabledOptions.has(option.value));
     const shown = new Set(enabled.map((option) => option.value));
     const allChecked = enabled.length > 0 && enabled.every((option) => checked.includes(option.value));
     const full = maxItems != null && checked.length >= maxItems;
@@ -43,6 +63,44 @@ export function CheckboxListField(props: Props) {
                 ? checked.filter((key) => !shown.has(key))
                 : [...checked, ...enabled.map((option) => option.value).filter((key) => !checked.includes(key))],
         );
+    const grid = (options: SelectOption[], gridProps: ComponentProps<'div'>) => (
+        <ChoiceGrid
+            columns={gridColumns(component.columns ?? {})}
+            direction={component.gridDirection}
+            className="gap-3"
+            {...gridProps}
+        >
+            {options.map((option) => {
+                // The first checkbox has the field's id, which a failed save focuses.
+                const index = shownOptions.indexOf(option);
+                const optionId = index === 0 ? id : `${id}-${index}`;
+                const isChecked = checked.includes(option.value);
+                const description = descriptions[option.value] ?? option.description;
+                return (
+                    <Field key={option.value} orientation="horizontal">
+                        <Checkbox
+                            id={optionId}
+                            checked={isChecked}
+                            onCheckedChange={(on) => check(option.value, on === true)}
+                            onBlur={onBlur}
+                            disabled={disabled || disabledOptions.has(option.value) || (full && !isChecked)}
+                            aria-invalid={!!error}
+                            aria-describedby={description ? descriptionId(optionId) : undefined}
+                            className={fieldSurface}
+                        />
+                        <FieldContent>
+                            <FieldLabel htmlFor={optionId} className="font-normal">
+                                {option.label}
+                            </FieldLabel>
+                            {description && (
+                                <FieldDescription id={descriptionId(optionId)}>{description}</FieldDescription>
+                            )}
+                        </FieldContent>
+                    </Field>
+                );
+            })}
+        </ChoiceGrid>
+    );
 
     return (
         <FieldSet data-invalid={!!error}>
@@ -73,49 +131,31 @@ export function CheckboxListField(props: Props) {
                         : t('forms.fields.checkbox_list.select_all')}
                 </Button>
             )}
-            <ChoiceGrid
+            <div
                 id={`${id}-options`}
-                columns={gridColumns(component.columns ?? {})}
-                direction={component.gridDirection}
                 role="group"
                 aria-labelledby={`${id}-legend`}
                 aria-describedby={ariaDescribedBy}
-                className="gap-3"
+                className="flex flex-col gap-4"
             >
-                {options.map((option, index) => {
-                    // The first checkbox has the field's id, which a failed save focuses.
-                    const optionId = index === 0 ? id : `${id}-${index}`;
-                    const isChecked = checked.includes(option.value);
-                    const description = descriptions[option.value];
+                {options.length > 0 && grid(options, {})}
+                {groups.map((group, index) => {
+                    const headingId = `${id}-group-${index}`;
                     return (
-                        <Field key={option.value} orientation="horizontal">
-                            <Checkbox
-                                id={optionId}
-                                checked={isChecked}
-                                onCheckedChange={(on) => check(option.value, on === true)}
-                                onBlur={onBlur}
-                                disabled={disabled || disabledOptions.has(option.value) || (full && !isChecked)}
-                                aria-invalid={!!error}
-                                aria-describedby={description ? descriptionId(optionId) : undefined}
-                                className={fieldSurface}
-                            />
-                            <FieldContent>
-                                <FieldLabel htmlFor={optionId} className="font-normal">
-                                    {option.label}
-                                </FieldLabel>
-                                {description && (
-                                    <FieldDescription id={descriptionId(optionId)}>{description}</FieldDescription>
-                                )}
-                            </FieldContent>
-                        </Field>
+                        <div key={index} className="flex flex-col gap-2">
+                            <p id={headingId} className="text-sm font-medium text-muted-foreground">
+                                {group.label}
+                            </p>
+                            {grid(group.options, { role: 'group', 'aria-labelledby': headingId })}
+                        </div>
                     );
                 })}
-            </ChoiceGrid>
-            {query && options.length === 0 && (
+            </div>
+            {query && shownOptions.length === 0 && (
                 <FieldDescription role="status">{t('forms.fields.checkbox_list.empty')}</FieldDescription>
             )}
-            {related?.failed && <FieldDescription role="alert">{t('forms.fields.select.failed')}</FieldDescription>}
-            {related?.loaded && !related.failed && options.length === 0 && (
+            {loaded?.failed && <FieldDescription role="alert">{t('forms.fields.select.failed')}</FieldDescription>}
+            {loaded?.loaded && !loaded.failed && !query && shownOptions.length === 0 && (
                 <FieldDescription>{t('forms.fields.select.empty')}</FieldDescription>
             )}
             <FieldHelperText component={component} id={id} value={value} />
@@ -124,9 +164,24 @@ export function CheckboxListField(props: Props) {
     );
 }
 
-type RelatedOptions = { options: SelectOption[]; loaded: boolean; failed: boolean };
+type LoadedChoices = { choices: Choices; loaded: boolean; failed: boolean };
 
-function useRelatedOptions(url: string | null): RelatedOptions | null {
-    const { data, error, loading } = useJson<SelectOption[]>(url);
-    return url === null ? null : { options: data ?? [], loaded: !loading, failed: error !== undefined };
+// A relationship answers its records as options, and a related value the options of the record with their groups and
+// the disabled ones.
+function useLoadedChoices(component: CheckboxList, optionsUrl: string, recordKey?: string): LoadedChoices | null {
+    const loads = component.relationship !== undefined || component.recordOptions === true;
+    const url = loads ? `${optionsUrl}/fields/${encodeURIComponent(component.name)}/options` : null;
+    const params = component.recordOptions && recordKey !== undefined ? { record: recordKey } : undefined;
+    const { data, error, loading } = useJson<SelectOption[] | CheckboxListOptions>(url, { params });
+    if (url === null) return null;
+    const answer = Array.isArray(data) ? { options: data } : (data ?? {});
+    return {
+        choices: {
+            options: answer.options ?? [],
+            optionGroups: answer.optionGroups ?? [],
+            disabledOptions: answer.disabledOptions ?? [],
+        },
+        loaded: !loading,
+        failed: error !== undefined,
+    };
 }

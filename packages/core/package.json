@@ -251,13 +251,13 @@
     "devDependencies": {
         "@inertiajs/core": "^3.11.0",
         "@types/culori": "^4.0.1",
-        "@types/node": "^26.6.11",
+        "@types/node": "^26.6.12",
         "culori": "^4.0.2",
-        "jsdom": "^31.0.1",
+        "jsdom": "^31.2.0",
         "json-schema-to-typescript": "^16.0.0",
         "oxfmt": "^0.82.0",
         "oxlint": "^1.97.0",
-        "rolldown-plugin-dts": "^0.30.5",
+        "rolldown-plugin-dts": "^0.31.0",
         "typescript": "^7.0.2",
         "vite": "^8.4.2",
         "vitest": "^5.1.2"
