@@ -14,14 +14,15 @@ use super::definition::{self, ActionSpec, Words};
 use super::queued::{QueuedRun, assert_queueable};
 use super::record_less::{RecordLessAction, ResourceAction};
 use super::run::{
-    ActionsAccess, ModalAccess, assert_no_uploads, check_modal, failed, input_json_schema, modal_access, modal_with,
-    throttle, validated,
+    ActionsAccess, ModalAccess, RunInput, assert_no_uploads, check_modal, failed, input_json_schema, modal_access,
+    modal_with, throttle, validated,
 };
 use super::trigger::{Trigger, trigger_methods, trigger_style_methods};
 use super::{
     ActionDefinition, ActionName, ActionResult, Input, RateLimit, assert_same_panel, overlaps, shows_in, version_text,
 };
 use crate::form::FormSpec;
+use crate::http::precognition::Precognition;
 use crate::i18n::Label;
 use crate::macro_support::hooked;
 use crate::panel::{AbilityList, Decider};
@@ -1205,11 +1206,7 @@ impl<U: Send + Sync + 'static> BulkRecordAction<U> {
 
     /// The run of the action by `user`, once `input` passes the action's modal, for every record that
     /// it then runs on.
-    pub(crate) async fn prepare<'a>(
-        &'a self,
-        user: &'a U,
-        input: Map<String, Value>,
-    ) -> laravel::Result<BulkRun<'a, U>> {
+    pub(crate) async fn prepare<'a>(&'a self, user: &'a U, input: RunInput) -> laravel::Result<BulkRun<'a, U>> {
         if self.undoable {
             super::undo::collect();
         }
@@ -1229,12 +1226,18 @@ impl<U: PanelUser> BulkRecordAction<U> {
     /// A queued action counts the request that queues it, rather than its jobs. A run that
     /// [requires a password confirmation](ActionDefinition::requires_password_confirmation) the user
     /// hasn't given recently is a `423`.
-    pub async fn throttle(&self, user: &U, slug: &str) -> laravel::Result<()> {
-        crate::auth::confirmation::require::<U>(&self.schema, None).await?;
+    pub(crate) async fn throttle(&self, user: &U, slug: &str, check: Option<&Precognition>) -> laravel::Result<()> {
+        crate::auth::confirmation::require::<U>(&self.schema, None, check).await?;
         if self.queued && super::queued::is_running() {
             return Ok(());
         }
-        throttle(self.rate_limit.as_ref(), user, &format!("{slug}|{}", self.name())).await
+        throttle(
+            self.rate_limit.as_ref(),
+            user,
+            &format!("{slug}|{}", self.name()),
+            check,
+        )
+        .await
     }
 }
 

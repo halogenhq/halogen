@@ -6,7 +6,6 @@ use serde_json::{Map, Value};
 use crate::Resource;
 use crate::action::Input;
 use crate::form::{FormInput, FormSpec, Operation};
-use crate::http::precognition::Precognition;
 use crate::resource::{Write, WriteKind};
 use crate::resource_url::bracketed;
 
@@ -61,7 +60,8 @@ async fn decode<F: Input, U: Send + Sync + 'static>(
         form,
         Operation::Create,
         user,
-        Write::sent(WriteKind::Form, input, Precognition::current()),
+        // A dashboard's filters come with its page's visit, which no Precognition request makes.
+        Write::new(WriteKind::Form, input, None),
         None,
         Rules::new(),
         &[],

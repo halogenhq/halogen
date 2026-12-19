@@ -14,6 +14,7 @@ use super::bulk_action_runs::{
     BulkActionRun, bulk_response, bulk_undo, queued_response, refuses_all, selected_up_to, succeeded,
 };
 use super::resources::{default_labels, option_labels, respond, respond_with};
+use crate::action::run::RunInput;
 use crate::action::{MAX_QUEUED_RECORDS, QueuedRun, undo};
 use crate::broadcast::gathered;
 use crate::form::Field;
@@ -366,11 +367,13 @@ pub(crate) mod actions {
         let manager = bind(&panel, &user, &slug, &key, &relation).await?;
         let related = panel.related_resources(&*manager);
         let version = sent_version(&request);
+        let input = RunInput::sent(input, Precognition::current());
+        let checks = input.is_check();
         let ran = manager
             .actions()
             .run_action(&user, &related_key, &action, input, version.as_deref(), &related)
             .await;
-        if Precognition::current().is_some() {
+        if checks {
             return precognition::respond(ran);
         }
         let ran = match ran {
@@ -461,10 +464,16 @@ pub(crate) mod bulk_actions {
     ) -> laravel::Result<Response> {
         let manager = bind(&panel, &user, &slug, &key, &relation).await?;
         let (run, request) = input.into_parts();
-        if Precognition::current().is_some() {
+        if let Some(check) = Precognition::current() {
             let validated = manager
                 .actions()
-                .run_bulk_action(&user, &action, &[], BTreeMap::new(), run.input)
+                .run_bulk_action(
+                    &user,
+                    &action,
+                    &[],
+                    BTreeMap::new(),
+                    RunInput::sent(run.input, Some(check)),
+                )
                 .await;
             return precognition::respond(validated);
         }
@@ -495,7 +504,7 @@ pub(crate) mod bulk_actions {
             // As a resource's: a run on no record validates the input and counts the run.
             manager
                 .actions()
-                .run_bulk_action(&user, &action, &[], BTreeMap::new(), run.input.clone())
+                .run_bulk_action(&user, &action, &[], BTreeMap::new(), RunInput::new(run.input.clone()))
                 .await?;
             let queued = QueuedRun::bulk(&user, (&slug, &action, &definition.label), keys, versions, run.input)
                 .managed(key, relation);
@@ -503,7 +512,8 @@ pub(crate) mod bulk_actions {
             return queued_response(&panel, &definition.label, request.header("referer"), queued);
         }
         let actions = manager.actions();
-        let outcome = gathered(actions.run_bulk_action(&user, &action, &keys, versions, run.input)).await?;
+        let outcome =
+            gathered(actions.run_bulk_action(&user, &action, &keys, versions, RunInput::new(run.input))).await?;
         let undo = match undoing(&panel, &*manager) {
             Some(related) => bulk_undo(&panel, &user, related, &action, &succeeded(&outcome)).await?,
             None => None,
@@ -559,8 +569,9 @@ pub(crate) mod links {
             Some(Value::Array(keys)) => keys.iter().filter_map(option_text).collect(),
             _ => Vec::new(),
         };
+        let input = RunInput::sent(input, Precognition::current());
         let linked = manager.link(&user, &action, &keys, &input).await;
-        if Precognition::current().is_some() {
+        if input.is_check() {
             return precognition::respond(linked);
         }
         respond(&panel, linked, panel.trans(message, &[]), |_| Redirect::back())

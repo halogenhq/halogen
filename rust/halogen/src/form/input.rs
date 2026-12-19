@@ -1154,6 +1154,31 @@ pub(crate) async fn check_relationships<U: Sync + 'static>(
         .unwrap_or_default();
     for item in item_fields(form.fields(), values) {
         let name = item.field.name();
+        if let Some(morph) = item.field.morph() {
+            // The type and the key make one choice, which an item keeps from any of the record's items.
+            let text = |values: &Map<String, Value>, column: &str| values.get(column).and_then(option_text);
+            let kept = held.iter().any(|stored| {
+                stored.path == item.path
+                    && text(stored.values, name).is_some()
+                    && [name, morph.kind]
+                        .iter()
+                        .all(|column| text(stored.values, column) == text(item.values, column))
+            });
+            let allowed = kept
+                || match morph.written(name, item.values, None) {
+                    Written::Kept => true,
+                    Written::Chosen(options, key) => can_choose(related, user, options, key).await?,
+                    Written::Invalid => false,
+                };
+            if !allowed {
+                let label = item.field.field_rules().attribute(&item.field.label());
+                errors.add(
+                    format!("{}.{name}", item.item),
+                    with_attribute(&word("validation.exists").await, &label),
+                );
+            }
+            continue;
+        }
         let (Some(options), Some(value)) = (
             item.field.relationship(),
             item.values.get(name).filter(|value| !value.is_null()),

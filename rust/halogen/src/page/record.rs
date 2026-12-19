@@ -20,7 +20,7 @@ use crate::i18n::Label;
 use crate::icon_nodes;
 use crate::macro_support::hooked;
 use crate::panel::AnyPanel;
-use crate::resource::{BoxFuture, ErasedRecord, Write, WriteKind};
+use crate::resource::{BoxFuture, ErasedRecord, Write};
 use crate::schema::{self, Icon, Width};
 use crate::{ModelResource, PanelUser, RecordAbility, Resource};
 
@@ -216,7 +216,7 @@ pub(crate) trait AnyRecordPage<U>: Send + Sync {
         user: &'a U,
         resource: &'a dyn Resource<U>,
         key: &'a str,
-        input: Map<String, Value>,
+        write: Write,
     ) -> BoxFuture<'a, laravel::Result<Submitted>>;
 
     fn options<'a>(
@@ -325,7 +325,7 @@ where
         user: &User<P>,
         resource: &dyn Resource<User<P>>,
         key: &str,
-        mut input: Map<String, Value>,
+        mut write: Write,
     ) -> laravel::Result<laravel::Result<Submitted>> {
         let record: Model<P> = resource
             .authorization()
@@ -333,7 +333,8 @@ where
             .await?
             .downcast()?;
         authorize_submit::<P>(user, &record).await?;
-        let sent = input.remove("version");
+        write.values.remove("version");
+        let sent = write.version.take();
         let path = record_page_path(resource.identity().slug(), key, P::SLUG);
         // The row stays locked from the check to the write, as an edit page's does.
         let locks = panel.writes.database_transactions || sent.is_some();
@@ -350,7 +351,7 @@ where
                     .reads()
                     .record_version(&ErasedRecord::new(resource.identity().slug(), &record))
                     .await?,
-                Precognition::current(),
+                write.check.as_ref(),
             ) && sent != current
             {
                 let access = self.form.schema_for(user).await?.1;
@@ -362,7 +363,7 @@ where
             }
             let mounted = object(serde_json::to_value(data)?)?;
             let (data, values, files) = self
-                .validate(panel, user, &record, &path, input, mounted.clone())
+                .validate(panel, user, &record, &path, write, mounted.clone())
                 .await?;
             stored = files;
             let result = P::submit(user, &record, data).await?;
@@ -387,14 +388,14 @@ where
         user: &User<P>,
         record: &Model<P>,
         path: &str,
-        input: Map<String, Value>,
+        write: Write,
         mounted: Map<String, Value>,
     ) -> laravel::Result<(P::Data, Map<String, Value>, StoredFiles)> {
         let validated = FormInput::validate(
             &self.form,
             Operation::Edit,
             user,
-            Write::sent(WriteKind::Form, input, Precognition::current()),
+            write,
             Some(&mounted),
             laravel::validation::Rules::new(),
             &[],
@@ -519,9 +520,9 @@ where
         user: &'a User<P>,
         resource: &'a dyn Resource<User<P>>,
         key: &'a str,
-        input: Map<String, Value>,
+        write: Write,
     ) -> BoxFuture<'a, laravel::Result<Submitted>> {
-        Box::pin(self.submit(panel, user, resource, key, input))
+        Box::pin(self.submit(panel, user, resource, key, write))
     }
 
     fn options<'a>(

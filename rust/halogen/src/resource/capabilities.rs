@@ -20,6 +20,7 @@ use super::{
 use crate::NotificationAction;
 use crate::PolicyAbility;
 use crate::ResourcePage;
+use crate::action::run::RunInput;
 use crate::action::{ActionResult, BulkCheck, BulkOutcome, QueuedRun};
 use crate::activity_log::ActivityReach;
 use crate::broadcast::LiveEvent;
@@ -1195,7 +1196,7 @@ pub trait ResourceActions<U>: Send + Sync + Sealed {
         user: &'a U,
         key: &'a str,
         action: &'a str,
-        input: Map<String, Value>,
+        input: RunInput,
         version: Option<&'a str>,
         related: &'a [(&'a str, &'a dyn Resource<U>)],
     ) -> BoxFuture<'a, ActionResult>;
@@ -1211,7 +1212,7 @@ pub trait ResourceActions<U>: Send + Sync + Sealed {
         &'a self,
         user: &'a U,
         action: &'a str,
-        input: Map<String, Value>,
+        input: RunInput,
     ) -> BoxFuture<'a, ActionResult> {
         let _ = (user, action, input);
         Box::pin(async { Err(laravel::abort(404)) })
@@ -1271,7 +1272,7 @@ pub trait ResourceActions<U>: Send + Sync + Sealed {
         action: &'a str,
         keys: &'a [String],
         versions: BTreeMap<String, String>,
-        input: Map<String, Value>,
+        input: RunInput,
     ) -> BoxFuture<'a, BulkOutcome>;
 
     /// What the bulk action named `action` would take of the records whose route keys are `keys`,

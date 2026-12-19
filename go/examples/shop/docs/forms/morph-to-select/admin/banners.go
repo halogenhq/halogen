@@ -52,3 +52,20 @@ func TypeModalsForm(b *models.Banner) *form.Form {
 		//#endregion forms/morph-to-select/type-modals
 	))
 }
+
+//#region forms/morph-to-select/carousel-form
+
+// CarouselForm picks what each slide of the carousel opens.
+func CarouselForm(c *models.Carousel) *form.Form {
+	return form.New(form.NewRepeater(&c.Slides).Schema(func(s *models.Slide) []form.Component {
+		return []form.Component{
+			form.NewTextInput(&s.Heading).Required().MaxLength(80),
+			form.NewMorphToSelect(&s.Target,
+				form.NewMorphToSelectType[models.Product]("name"),
+				form.NewMorphToSelectType[models.Category]("name"),
+			),
+		}
+	}))
+}
+
+//#endregion forms/morph-to-select/carousel-form

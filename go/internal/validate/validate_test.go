@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/db"
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
@@ -276,6 +277,54 @@ func TestAWriteChecksAMorphsKeyAgainstTheTypeThatItLeavesTheRecordWith(t *testin
 		err := validate.Choices(ctx, bound.Inputs, test.input, test.stored)
 		invalid, ok := errors.AsType[*web.InputError](err)
 		if test.valid && err != nil || !test.valid && (!ok || invalid.Fields[0].Field != "lead_id") {
+			t.Errorf("%s answers %v", name, err)
+		}
+	}
+}
+
+func TestEachBlockChecksItsMorphsKeyAgainstItsOwnType(t *testing.T) {
+	type pick struct {
+		LeadType *string `json:"lead_type"`
+		LeadID   *int64  `json:"lead_id"`
+
+		Lead leadable `json:"lead,omitzero" model:"morph_to"`
+	}
+	type block struct {
+		Type string         `json:"type"`
+		Data jsontext.Value `json:"data"`
+	}
+	type rundown struct {
+		Sections db.JSON[[]block] `json:"sections"`
+	}
+	probe, r := bind.NewProbe[rundown]()
+	bound, err := form.New(form.NewBuilder(&r.Sections).Block(form.NewBuilderBlock("pick", func(p *pick) []form.Component {
+		return []form.Component{form.NewMorphToSelect(&p.Lead, form.NewMorphToSelectType[writer]("name"))}
+	}))).BindForm(probe)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := validate.WithOffers(t.Context(), func(_ context.Context, of bind.MorphType, key string) (bool, error) {
+		return of.Name == "writer" && key == "3", nil
+	})
+	picked := func(kind, key any) map[string]any {
+		return map[string]any{"type": "pick", "data": map[string]any{"lead_type": kind, "lead_id": key}}
+	}
+	stored := schema.ResourceRecord{"sections": jsontext.Value(`[{"type":"pick","data":{"lead_type":"writer","lead_id":9}}]`)}
+	for name, test := range map[string]struct {
+		sections []any
+		stored   schema.ResourceRecord
+		invalid  string
+	}{
+		"a record that the type offers":         {[]any{picked("writer", 3.0)}, nil, ""},
+		"another record":                        {[]any{picked("writer", 4.0)}, nil, "sections.0.data.lead_id"},
+		"a type that the field doesn't offer":   {[]any{picked("writer", 3.0), picked("banner", 3.0)}, nil, "sections.1.data.lead_id"},
+		"neither":                               {[]any{picked(nil, nil)}, nil, ""},
+		"the record's own, which a block keeps": {[]any{picked("writer", 3.0), picked("writer", "9")}, stored, ""},
+		"the record's key under another type":   {[]any{picked("banner", 9.0)}, stored, "sections.0.data.lead_id"},
+	} {
+		err := validate.Choices(ctx, bound.Inputs, map[string]any{"sections": test.sections}, test.stored)
+		invalid, ok := errors.AsType[*web.InputError](err)
+		if test.invalid == "" && err != nil || test.invalid != "" && (!ok || invalid.Fields[0].Field != test.invalid) {
 			t.Errorf("%s answers %v", name, err)
 		}
 	}

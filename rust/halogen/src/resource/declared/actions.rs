@@ -6,7 +6,7 @@ use serde_json::{Map, Value};
 use super::added::{is_bulk, is_header, is_record};
 use super::{DeclaredResource, ResourceActions};
 use crate::action::actions::ActionsSpec;
-use crate::action::run::{ran_on_record, ran_on_resource};
+use crate::action::run::{RunInput, ran_on_record, ran_on_resource};
 use crate::action::{ActionResult, BulkCheck, Placement, QueuedRun, RecordLessAction};
 use crate::events::{FieldChange, RecordUpdated};
 use crate::form::{FormSpec, Operation, UploadTarget};
@@ -154,7 +154,7 @@ impl<U: PanelUser> ResourceActions<U> for DeclaredResource<'_, U> {
         user: &'a U,
         key: &'a str,
         action: &'a str,
-        input: Map<String, Value>,
+        input: RunInput,
         version: Option<&'a str>,
         related: &'a [(&'a str, &'a dyn Resource<U>)],
     ) -> BoxFuture<'a, ActionResult> {
@@ -235,7 +235,7 @@ impl<U: PanelUser> ResourceActions<U> for DeclaredResource<'_, U> {
         &'a self,
         user: &'a U,
         action: &'a str,
-        input: Map<String, Value>,
+        input: RunInput,
     ) -> BoxFuture<'a, ActionResult> {
         if let Some(added) = self.added_action(action, is_header) {
             return Box::pin(self.run_added_header_action(user, added, input));
@@ -244,7 +244,9 @@ impl<U: PanelUser> ResourceActions<U> for DeclaredResource<'_, U> {
             let action = self.record_less_action(action)?;
             let trace = Trace::new(self.slug(), action.name());
             trace.authorize(action.authorize(user)).await?;
-            action.throttle(user, &self.parts.labels.slug).await?;
+            action
+                .throttle(user, &self.parts.labels.slug, input.check.as_ref())
+                .await?;
             let uploads = UploadTarget::ResourceAction(self.slug().to_owned(), action.name().to_owned());
             let result = trace.write(action.run(user, input, Some(&uploads))).await?;
             if !result.is_pending_queue() {
@@ -307,7 +309,7 @@ impl<U: PanelUser> ResourceActions<U> for DeclaredResource<'_, U> {
         action: &'a str,
         keys: &'a [String],
         versions: BTreeMap<String, String>,
-        input: Map<String, Value>,
+        input: RunInput,
     ) -> BoxFuture<'a, BulkOutcome> {
         if let Some(added) = self.added_action(action, is_bulk) {
             return Box::pin(self.run_added_bulk_action(user, added, keys, input));

@@ -2,7 +2,8 @@
 //! slide-over, whose items are validated with the item form's rules and keep only the values of its
 //! fields, whatever a direct request sends, a touring speaker whose name fills their talk, and a tour
 //! that goes on every selected meetup or on none, even where the resource's writes run without the
-//! panel's transactions. "Duplicate as next month's meetup", which copies a meetup through its form.
+//! panel's transactions. "Duplicate as next month's meetup", which copies a meetup through its form, and
+//! whose check creates no copy.
 
 use app::admin::actions::{AddSpeakers, AddSpeakersInput, AddSpeakersToSelected};
 use app::admin::resources::MeetupResource;
@@ -10,7 +11,9 @@ use app::models::{Meetup, MeetupPolicy, Role, Speaker, User};
 use halogen::action::{ActionName, BulkActions, Fail, RecordOutcome, ReplicateAction, Skip};
 use halogen::events::RecordCreated;
 use halogen::form::{Form, TextInput};
-use halogen::macro_support::ResourceCapabilities;
+use halogen::json::Map;
+use halogen::macro_support::{ResourceCapabilities, RunInput};
+use halogen::records::RunTarget;
 use halogen::table::{Table, TextColumn};
 use halogen::testing::assert_write_event;
 use halogen::testing::prelude::*;
@@ -254,7 +257,7 @@ async fn a_tour_rolls_back_without_the_panels_transactions(_app: Application) ->
             AddThenFailFull::NAME,
             &[hanoi.id.to_string(), full.id.to_string()],
             Default::default(),
-            serde_json::Map::new(),
+            RunInput::default(),
         )
         .await?;
     assert_eq!((outcome.total(), outcome.succeeded(), outcome.failed()), (2, 0, 1));
@@ -283,7 +286,7 @@ async fn a_skip_after_a_write_rolls_back_its_meetup_without_the_panels_transacti
             AddThenSkipFull::NAME,
             &[hanoi.id.to_string(), full.id.to_string()],
             Default::default(),
-            serde_json::Map::new(),
+            RunInput::default(),
         )
         .await?;
     assert_eq!((outcome.total(), outcome.succeeded(), outcome.failed()), (2, 1, 0));
@@ -394,6 +397,21 @@ async fn a_meetup_is_duplicated_as_next_months_through_its_form(app: Application
         .assert_halogen()
         .assert_record_action_visible::<ReplicateAction>(march.id)
         .assert_action_has_label::<ReplicateAction>("Duplicate as next month's meetup");
+    // A client's check of the copy, before it asks the moderator to confirm, creates none.
+    app.halogen::<User>()
+        .tenant(&forge)
+        .scope(async || {
+            let panel = halogen::panel::<User>().await?;
+            let meetups = panel.records(&moderator, "meetups").await?;
+            let target = RunTarget::Record {
+                key: march.id.to_string(),
+                version: None,
+            };
+            meetups.check_run(ReplicateAction::NAME, &target, Map::new()).await?;
+            Ok(())
+        })
+        .await?;
+    assert_eq!(Meetup::query().count().await?, 1);
     let events = event::fake();
 
     let copied = app

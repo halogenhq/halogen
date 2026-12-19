@@ -4,6 +4,7 @@ use serde_json::{Map, Value, json};
 
 use super::run_action::Output;
 use super::{Answer, Approval, Key, Proposal, Refusal, Reply, ToolError, Toolbox, Writes};
+use crate::action::run::RunInput;
 use crate::action::{BulkOutcome, RecordOutcome};
 use crate::ai::Operation;
 use crate::broadcast::gathered;
@@ -115,7 +116,7 @@ pub(super) async fn call<U: PanelUser>(
     let outcomes = if unlinks(&action) {
         unlink(toolbox, &*manager, &action, &keys).await?
     } else {
-        manager.link(user, &action, &keys, &input).await?;
+        manager.link(user, &action, &keys, &RunInput::new(input)).await?;
         keys.iter()
             .map(|key| json!({ "key": key, "outcome": "succeeded" }))
             .collect()
@@ -200,13 +201,16 @@ async fn unlink<U: PanelUser>(
     let actions = manager.actions();
     let user = toolbox.user;
     let outcome = if in_toolbar {
-        gathered(actions.run_bulk_action(user, action, keys, BTreeMap::new(), Map::new())).await?
+        gathered(actions.run_bulk_action(user, action, keys, BTreeMap::new(), RunInput::default())).await?
     } else {
         let related = toolbox.panel.related_resources(manager);
         let run = async {
             let mut outcome = BulkOutcome::new(keys);
             for key in keys {
-                let record = match actions.run_action(user, key, action, Map::new(), None, &related).await {
+                let record = match actions
+                    .run_action(user, key, action, RunInput::default(), None, &related)
+                    .await
+                {
                     Ok(_) => RecordOutcome::Succeeded,
                     Err(error) if error.status().is_client_error() => {
                         RecordOutcome::Rejected(Some(laravel::errors::public_message(&error)))

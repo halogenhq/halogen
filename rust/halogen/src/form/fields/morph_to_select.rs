@@ -520,13 +520,16 @@ mod tests {
     use std::pin::pin;
     use std::task::{Context, Poll, Waker};
 
+    use laravel::db::Json;
     use laravel::model::{MorphTo, MorphType, model, morph};
-    use laravel::validation::ValidationError;
+    use laravel::validation::{InvalidInput, ValidationError};
+    use serde::Deserialize;
     use serde_json::json;
 
     use super::*;
+    use crate::action::{Input, InputField};
     use crate::form::fields::repeater::{ItemsAre, check_item_form};
-    use crate::form::{Form, SelectModals};
+    use crate::form::{Form, Repeater, SelectModals};
 
     #[model]
     pub struct Article {
@@ -770,11 +773,109 @@ mod tests {
         assert_eq!(written(json!({ "lead_type": "article" }), None), "invalid");
     }
 
+    #[derive(Debug, PartialEq, Serialize, Deserialize)]
+    struct Pick {
+        #[serde(default)]
+        lead_type: Option<MorphType<Leadable>>,
+        #[serde(default)]
+        lead_id: Option<i64>,
+    }
+
+    impl Pick {
+        const LEAD_TYPE: InputField<Self, Option<MorphType<Leadable>>> = InputField::new("lead_type");
+        const LEAD_ID: InputField<Self, Option<i64>> = InputField::new("lead_id");
+    }
+
+    impl Input for Pick {}
+
+    impl FormValue for Pick {
+        type Input = Self;
+
+        fn decode(value: Value) -> Option<Self> {
+            serde_json::from_value(value).ok()
+        }
+
+        fn encode(input: Self) -> Value {
+            serde_json::to_value(input).unwrap()
+        }
+    }
+
+    struct Picks;
+
+    impl ModelColumn<Newsletter> for Picks {
+        type Value = Json<Vec<Pick>>;
+
+        fn name(&self) -> &'static str {
+            "picks"
+        }
+    }
+
+    fn picks(stream: MorphToSelectType<LiveStream>) -> Repeater<Newsletter, Pick> {
+        Repeater::new(Picks).schema(|item| {
+            item.components((MorphToSelect::new(
+                Pick::LEAD_TYPE,
+                Pick::LEAD_ID,
+                (MorphToSelectType::new(Article::title), stream),
+            ),))
+        })
+    }
+
     #[test]
-    #[should_panic(expected = "the `lead_id` field of the `links` repeater's items can't be a `MorphToSelect`'s")]
-    fn a_lists_items_dont_hold_one() {
+    fn a_lists_items_hold_one_whose_type_and_key_each_item_checks() {
+        let form = Form::<Newsletter>::new().components((picks(MorphToSelectType::new(LiveStream::name)),));
+        let lead = Form::<Newsletter>::new().components((lead(),));
+        check_item_form(&lead.spec, "`newsletters` repeater's items", ItemsAre::Records);
+        let item_errors = |input: Value| {
+            let Value::Object(input) = input else { unreachable!() };
+            let validated = form.spec.validate(Operation::Edit, input, None, |_| -> Rule {
+                unreachable!("no field is unique")
+            });
+            let mut validation = pin!(validated);
+            let Poll::Ready(result) = validation.as_mut().poll(&mut Context::from_waker(Waker::noop())) else {
+                panic!("validation waited");
+            };
+            let error = result.expect_err("the input is invalid");
+            let invalid = error.downcast_ref::<InvalidInput>().expect("field errors");
+            invalid.errors().clone().into_iter().collect::<Vec<_>>()
+        };
+        assert_eq!(
+            item_errors(json!({ "picks": [
+                { "lead_type": "article", "lead_id": 3 },
+                { "lead_type": "live_stream", "lead_id": null },
+            ] })),
+            [(
+                "picks.1.lead_id".to_owned(),
+                vec!["The lead field is required when lead type is present.".to_owned()]
+            )]
+        );
+        assert_eq!(
+            item_errors(json!({ "picks": [{ "lead_type": "banner", "lead_id": 3 }] })),
+            [(
+                "picks.0.lead_type".to_owned(),
+                vec!["The selected lead type is invalid.".to_owned()]
+            )]
+        );
+        let schema = serde_json::to_value(form.spec.to_schema()).unwrap();
+        let record = &schema["components"][0]["children"][0]["children"][1];
+        assert_eq!(
+            (&record["name"], &record["optionsFrom"], &record["searchResults"]),
+            (&json!("lead_id"), &json!("lead_type"), &json!(true))
+        );
+    }
+
+    #[test]
+    #[should_panic(
+        expected = "the `lead_id` field of the `picks` repeater's items can't be a select with option forms or a table"
+    )]
+    fn a_lists_items_open_no_modal_of_a_type() {
+        let _ = picks(MorphToSelectType::new(LiveStream::name).table_select());
+    }
+
+    #[test]
+    #[should_panic(expected = "the `lead_id` field of the `newsletter` relation's record can't be a `MorphToSelect`'s")]
+    fn a_related_records_layout_holds_none() {
         let form = Form::<Newsletter>::new().components((lead(),));
-        check_item_form(&form.spec, "`links` repeater's items", ItemsAre::Record);
+        check_item_form(&form.spec, "`newsletter` relation's record", ItemsAre::Record);
     }
 
     #[test]

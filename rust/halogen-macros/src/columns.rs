@@ -308,7 +308,7 @@ fn is_entry(call: &ExprCall) -> bool {
     )
 }
 
-fn constructs(call: &ExprCall, components: &[&str]) -> bool {
+pub(crate) fn constructs(call: &ExprCall, components: &[&str]) -> bool {
     let Expr::Path(function) = &*call.func else {
         return false;
     };

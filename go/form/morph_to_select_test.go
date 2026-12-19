@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 
+	"go.laravel.com/db"
+
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
@@ -121,6 +123,44 @@ func TestAMorphToSelectFusesTheTypeWithASearchOfItsRecords(t *testing.T) {
 	}
 	if found, err := key.Options(t.Context(), bind.OptionsQuery{Search: "Rust"}); err != nil || len(found) > 0 {
 		t.Errorf("the key without a type offers %v, %v", found, err)
+	}
+}
+
+type pick struct {
+	LeadType *string `json:"lead_type"`
+	LeadID   *int64  `json:"lead_id"`
+
+	Lead leadable `json:"lead,omitzero" model:"morph_to"`
+}
+
+type newsletter struct {
+	ID    int64           `json:"id"`
+	Picks db.JSON[[]pick] `json:"picks"`
+}
+
+func TestAListsItemsHoldOneWithoutTheModalsOfItsTypes(t *testing.T) {
+	picks := func(stream *form.MorphToSelectType) (bind.Form, error) {
+		probe, n := bind.NewProbe[newsletter]()
+
+		return form.New(form.NewRepeater(&n.Picks).Schema(func(p *pick) []form.Component {
+			return []form.Component{form.NewMorphToSelect(&p.Lead, form.NewMorphToSelectType[clip]("title"), stream)}
+		})).BindForm(probe)
+	}
+	bound, err := picks(form.NewMorphToSelectType[liveStream]("name"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	kinds := bound.Inputs[0].Items.Kinds
+	if len(kinds) != 1 || len(kinds[0].Inputs) != 2 || kinds[0].Inputs[1].Morph == nil {
+		t.Fatalf("the items hold %+v", kinds)
+	}
+	if key := kinds[0].Inputs[1].OfMorph("live_stream"); key.Field.Column != "lead_id" || key.Related != reflect.TypeFor[liveStream]() {
+		t.Errorf("an item's key of a stream is %s of %v", key.Field.Column, key.Related)
+	}
+
+	_, err = picks(form.NewMorphToSelectType[liveStream]("name").TableSelect())
+	if want := "the picks repeater's items can't open a modal from the lead_id select"; err == nil || !strings.Contains(err.Error(), want) {
+		t.Errorf("a type's table in an item fails with %v, not %q", err, want)
 	}
 }
 

@@ -7,6 +7,7 @@ use serde_json::{Map, Value};
 
 use super::{Place, RouteParams, body};
 use crate::PanelUser;
+use crate::action::run::RunInput;
 use crate::action::{BulkOutcome, RecordOutcome};
 use crate::ai::{Decision, Scope};
 use crate::api::auth;
@@ -33,7 +34,10 @@ pub(crate) async fn store<U: PanelUser>(
         Some(_) => return Err(InvalidInput::new().with("input", "The input must be an object.").into()),
     };
     let link = linking(&*manager, &user).await?.ok_or_else(|| laravel::abort(403))?;
-    manager.link(&user, link.name(), &keys, &input).await.map_err(to_body)?;
+    manager
+        .link(&user, link.name(), &keys, &RunInput::new(input))
+        .await
+        .map_err(to_body)?;
     Ok(NoContent.into_response())
 }
 
@@ -64,13 +68,15 @@ pub(crate) async fn destroy<U: PanelUser>(
     let actions = manager.actions();
     let in_toolbar = toolbar.iter().any(|declared| declared == unlink);
     let records = if in_toolbar {
-        let run = actions.run_bulk_action(&user, unlink, &keys, BTreeMap::new(), Map::new());
+        let run = actions.run_bulk_action(&user, unlink, &keys, BTreeMap::new(), RunInput::default());
         gathered(run).await?.to_schema()
     } else {
         let run = async {
             let mut outcome = BulkOutcome::new(&keys);
             for key in &keys {
-                let ran = actions.run_action(&user, key, unlink, Map::new(), None, &related).await;
+                let ran = actions
+                    .run_action(&user, key, unlink, RunInput::default(), None, &related)
+                    .await;
                 let record = match ran {
                     Ok(_) => RecordOutcome::Succeeded,
                     Err(error) if error.status().is_client_error() => {

@@ -8,10 +8,11 @@ use serde_json::{Map, Value};
 use super::builtin::assert_not_builtin;
 use super::bulk::Titles;
 use super::definition::ActionSpec;
-use super::run::{assert_no_uploads, modal_for, validated};
+use super::run::{RunInput, assert_no_uploads, modal_for, validated};
 use super::{ActionDefinition, ActionName, ActionResult, BulkOutcome, Input, RecordLessAction};
 use crate::PolicyAbility;
 use crate::form::FormSpec;
+use crate::http::precognition::Precognition;
 use crate::macro_support::hooked;
 use crate::panel::{AbilityList, Decider};
 use crate::resource::{BoxFuture, RecordAbility, ResourceAbility, ResourceIdentity};
@@ -251,8 +252,12 @@ impl<U: Send + Sync + 'static> AddedAction<U> {
         Some((self.name(), self.action.form()?))
     }
 
-    pub(crate) async fn require_confirmation(&self, record: Option<(&str, &str)>) -> laravel::Result<()> {
-        crate::auth::confirmation::require::<U>(&self.action.schema, record).await
+    pub(crate) async fn require_confirmation(
+        &self,
+        record: Option<(&str, &str)>,
+        check: Option<&Precognition>,
+    ) -> laravel::Result<()> {
+        crate::auth::confirmation::require::<U>(&self.action.schema, record, check).await
     }
 
     pub(crate) fn is_atomic(&self) -> bool {
@@ -286,7 +291,7 @@ impl<U: Send + Sync + 'static> AddedAction<U> {
         user: &U,
         resource: &dyn ResourceIdentity<U>,
         key: Option<&str>,
-        input: Map<String, Value>,
+        input: RunInput,
     ) -> laravel::Result<ActionResult> {
         let runs_on_a_record = match self.placement {
             Placement::Header(_) => false,
@@ -300,11 +305,7 @@ impl<U: Send + Sync + 'static> AddedAction<U> {
         self.runner.run(user, resource, key.unwrap_or_default(), values)?.await
     }
 
-    pub(crate) async fn prepare_bulk(
-        &self,
-        user: &U,
-        input: Map<String, Value>,
-    ) -> laravel::Result<Box<dyn PreparedBulk<U>>> {
+    pub(crate) async fn prepare_bulk(&self, user: &U, input: RunInput) -> laravel::Result<Box<dyn PreparedBulk<U>>> {
         if !matches!(self.placement, Placement::Bulk(_)) {
             return Err(laravel::abort(404));
         }

@@ -2,18 +2,17 @@ use std::any::TypeId;
 use std::borrow::Cow;
 use std::sync::Arc;
 
-use serde_json::{Map, Value};
-
 use super::any_panel::morph_models;
 use super::auth::Profile;
 use super::{AnyPanel, HomeUrl, Panel};
 use crate::action::AnyPanelAction;
+use crate::action::run::RunInput;
 use crate::boot::short_name;
 use crate::cluster::{self, ClusterInfo, RegisteredCluster};
 use crate::custom::{CustomPage, RegisteredPage};
 use crate::dashboard::{AnyDashboard, Dashboard, RegisteredDashboard};
-use crate::form::FormSpec;
 use crate::form::options::related_models;
+use crate::form::{FormSpec, item_form_fields};
 use crate::page::{AnyPage, Page, PageOptions, PanelPage, Registered, SubPage};
 use crate::panel_id::PanelId;
 use crate::records::ExposedAction;
@@ -376,8 +375,7 @@ pub(crate) struct PageActionRunner<U> {
     pub(crate) exposed: ExposePageAction<U>,
 }
 
-pub(crate) type RunPageAction<U> =
-    for<'a> fn(&'a AnyPanel<U>, &'a U, &'a str, Map<String, Value>) -> BoxFuture<'a, ActionResult>;
+pub(crate) type RunPageAction<U> = for<'a> fn(&'a AnyPanel<U>, &'a U, &'a str, RunInput) -> BoxFuture<'a, ActionResult>;
 
 pub(crate) type ExposePageAction<U> = for<'a> fn(&'a AnyPanel<U>, &'a U, &'a str) -> BoxFuture<'a, ExposedAction>;
 
@@ -428,7 +426,7 @@ fn run<'a, P: PanelPage>(
     panel: &'a AnyPanel<P::User>,
     user: &'a P::User,
     name: &'a str,
-    input: Map<String, Value>,
+    input: RunInput,
 ) -> BoxFuture<'a, ActionResult> {
     Box::pin(async move {
         let (page, actions) = panel.find_page_actions::<P>()?;
@@ -542,11 +540,17 @@ pub(crate) fn problems<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
                 problems.extend(unlinked(panel, &lens.owner(&owner), shown.schema().related_links()));
             }
         }
+        let items = item_form_fields(resource.schema().form_fields());
+        let item_morphs = items
+            .iter()
+            .filter(|(_, field)| field.morph().is_some())
+            .flat_map(|(_, field)| field.related_models());
         for (field, model) in resource
             .schema()
             .relationships()
             .into_iter()
             .chain(morph_models(&**resource))
+            .chain(item_morphs)
         {
             if panel.resource_of(model).is_none() {
                 problems.push(format!(

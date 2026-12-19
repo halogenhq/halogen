@@ -4,8 +4,8 @@ description: MorphToSelect picks the type of a polymorphic relationship's record
 type: reference
 related:
   - forms/relationship-select
+  - forms/repeater
   - forms/dependent-options
-  - forms/validation
   - testing/forms
 prerequisites:
   - forms/form-state
@@ -24,7 +24,7 @@ A banner on the store's home page opens a product or a category. Both implement 
 
 ::include[../../../go/examples/shop/docs/forms/morph-to-select/admin/banners.go#forms/morph-to-select/banner-form]{meta='title="admin/banners.go"'}
 
-**Binds to:** a `morph_to` relationship, whose type and key are the model's columns named after it, `target_type` and `target_id`. List each model in `laravel.Options.Morphs` too, or Laravel can't read the rows that name it.
+**Binds to:** a `morph_to` relationship, whose type and key are the model's columns named after it, `target_type` and `target_id`, or in a list's items, the item's fields of those JSON names. List each model in `laravel.Options.Morphs` too, or Laravel can't read the rows that name it.
 
 **Checked at boot:** the relationship is a `morph_to` with both columns, the select offers at least one type and no type twice, each type's model implements the relationship's interface, its key fits the key column, its title is one of its columns, and the panel has a resource for it.
 
@@ -43,7 +43,7 @@ Each type's resource bounds the records that the type offers with its policy and
 
 The search waits for a type. Changing the type clears the record, since a key belongs to one model. A save checks the pair again: it accepts a record that the chosen type offers, or the type and the key that the record already holds. Any other pair is an error on the key column.
 
-The items of a repeater or a builder can't hold a `MorphToSelect`, and neither can the form of an attach action's join row. The panel fails to boot.
+The form of an attach action's join row can't hold a `MorphToSelect`, and neither can a layout over one related record. The panel fails to boot.
 
 ## Options
 
@@ -155,17 +155,47 @@ The rows are the records that the type offers, under its resource's policy and s
 
 `CreateOptionForm` adds a button that opens the type's resource's create form, for users whom its policy lets create, and saving it chooses the new record. `EditOptionForm` opens the chosen record in the same resource's form, for users whom its policy lets update that record. Both save through the type's resource, with its validation, hooks and events, and the select labels the record as the type's search does.
 
-A type opens these modals in a resource's form. The boot refuses them in the form of a page, among a dashboard's filters and in an action's modal, and refuses `CreateOptionForm` and `EditOptionForm` in a relation manager's form, as it does [a relationship select's](relationship-select.md#creating-and-editing-the-related-record).
+A type opens these modals in a resource's own fields. The boot refuses them in a list's items, in the form of a page, among a dashboard's filters and in an action's modal, and refuses `CreateOptionForm` and `EditOptionForm` in a relation manager's form, as it does [a relationship select's](relationship-select.md#creating-and-editing-the-related-record).
 
 [`MorphToSelectType.CreateOptionForm` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#MorphToSelectType.CreateOptionForm)
+
+## In a list's items [#in-items]
+
+The items of a [repeater](repeater.md) and the blocks of a [builder](builder.md) hold a `MorphToSelect` over a relationship field of their own. The home page's carousel keeps its slides in a JSON column, and each slide opens a product or a category. The slide declares the relationship as a model does, beside its two fields:
+
+::include[../../../go/examples/shop/docs/forms/morph-to-select/models/carousel.go#forms/morph-to-select/carousel-model]{meta='title="models/carousel.go"'}
+
+The item form takes the select as a resource's form does:
+
+::include[../../../go/examples/shop/docs/forms/morph-to-select/admin/banners.go#forms/morph-to-select/carousel-form]{meta='title="admin/carousels.go"'}
+
+Each item searches the records of the type that it holds, so the search of the second slide sends its own type as `parent` to `slides.target_id`. The edit page labels each slide's record with its type, since a product and a category may share a key. A save checks each item's pair under the type's resource, and reports an invalid one on that item's key, as `slides.1.target_id`. An item keeps a pair that one of the record's items already holds, wherever the save moves it.
+
+A [has-many repeater's](repeater.md#repeaterhas_many) items take the select over the related model's `morph_to` relationship, and save its two columns with the rest of the record.
+
+A type in an item opens no modal: `TableSelect`, `CreateOptionForm` and `EditOptionForm` stop the boot there, as a relationship select's option modals do.
+
+<details>
+<summary>Boot error</summary>
+
+For a slide's type that opens the products' table, the problem reads:
+
+```text
+the slides repeater's items can't open a modal from the target_id select, which only a resource's form does: drop CreateOptionForm, CreateOptionFormWith, EditOptionForm and TableSelect
+```
+
+</details>
 
 ## Testing
 
 Submit both columns in a [form test](../testing/forms.md), with the type as `model.MorphName[models.Product]()`. Send a product's key with the category type too, and expect an error on `target_id`. To test the search, request the field's options route with the type's morph name as `parent`: `/admin/banners/fields/target_id/options?parent=product&search=desk`. The table and the option forms take `parent` too: `/admin/banners/fields/target_id/table?parent=product` and `/admin/banners/fields/target_id/option-form?parent=category`.
 
+In a list's items, request the options of the item field's path, `/admin/carousels/fields/slides.target_id/options?parent=product`, and expect a save's error under the item's path, as `slides.0.target_id`.
+
 ## See also
 
 - Reference: [Relationship selects](relationship-select.md)
+- Reference: [Repeater](repeater.md)
 - How-to: [Make options follow other fields](dependent-options.md)
 - Explanation: [Policies and record scopes](../concepts/authorization.md)
 - Testing: [Test forms](../testing/forms.md)

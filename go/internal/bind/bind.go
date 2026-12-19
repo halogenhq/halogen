@@ -195,6 +195,18 @@ func (p *Probe) Type() reflect.Type {
 	return p.model
 }
 
+// Column returns the probe's field that holds column, as a pointer to it
+// resolves: a model's column, or an item's JSON name.
+func (p *Probe) Column(column string) (Field, bool) {
+	for _, field := range p.fields {
+		if field.Column == column {
+			return Field{Column: field.Column, Index: field.Index, Type: p.model.FieldByIndex(field.Index).Type}, true
+		}
+	}
+
+	return Field{}, false
+}
+
 // Resolve returns the column that ptr, a pointer to a field of the probe,
 // names. It fails on a pointer outside the probe, to a field that is no
 // column (a db:"-" field, or a relation's model:"..." field), to an
