@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "An editor, who curates the tags, lists them and deletes one from the list; a contributor is refused the list, and a viewer, who reads it, is refused a tag's delete.",
+    "description": "An editor, who curates the tags, lists them, deletes one from the list and adds it again, which the list's search then finds; a contributor is refused the list, and a viewer, who reads it, is refused a tag's delete.",
     "persona": "editor",
     "steps": [
         {
@@ -62,6 +62,50 @@
             "response": {
                 "status": 302,
                 "redirect": "/admin/forge/tags"
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/tags",
+                "inertia": true,
+                "from": "/admin/forge/tags",
+                "json": {
+                    "name": "Rust",
+                    "handle": "rust"
+                }
+            },
+            "response": {
+                "status": 302,
+                "redirect": "/admin/forge/tags"
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/tags",
+                "query": {
+                    "search": "rust"
+                }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "records": {
+                        "data": {
+                            "$contains": [
+                                {
+                                    "handle": "rust",
+                                    "name": "Rust",
+                                    "$etc": true
+                                }
+                            ]
+                        },
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
             }
         }
     ]
