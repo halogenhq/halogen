@@ -125,7 +125,7 @@ func TestTheListShowsUpcomingMeetupsByStart(t *testing.T) {
 	}
 }
 
-func TestAStreamedMeetupsWhereCellOpensItsStream(t *testing.T) {
+func TestAStreamedMeetupsWhereCellOpensItsStreamAndItsFooterCountsThem(t *testing.T) {
 	client := tests.New(t)
 	streamed := models.Meetup{Title: "Rust night", StartsAt: time.Now().Add(7 * 24 * time.Hour), Online: true, StreamURL: new("https://stream.example/rust-night")}
 	inTheRoom := models.Meetup{Title: "Go night", StartsAt: time.Now().Add(14 * 24 * time.Hour), StreamURL: new("https://stream.example/go-night")}
@@ -144,6 +144,12 @@ func TestAStreamedMeetupsWhereCellOpensItsStream(t *testing.T) {
 	if where := column(t, list, "online"); where["openUrlInNewTab"] != true {
 		t.Errorf("the Where column is %v", where)
 	}
+	// The column's footer counts the meetups that stream and those in the
+	// room alone: the new two beside the seed's three upcoming ones.
+	list.ReloadOnly("allSummaries").AssertProp("allSummaries.online", map[string]any{
+		"count": float64(5),
+		"icons": []any{map[string]any{"value": true, "count": float64(1)}, map[string]any{"value": false, "count": float64(4)}},
+	})
 }
 
 func TestTheListColorsAMeetupsCapacityAsTheSponsorsTakeItsSeats(t *testing.T) {

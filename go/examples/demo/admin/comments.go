@@ -98,7 +98,8 @@ func Comments() *Resource[models.Comment] {
 				table.NewTextColumn(&c.AuthorName).Label(newsroom.Words.Label("comments.author")).Searchable().Description(&c.AuthorEmail).CardTitle(),
 				table.NewTextColumn(&c.Body).Searchable().Markdown().LineClamp(2).Grow().CardDescription(),
 				table.NewSelectColumn(&c.Status).EnumOptions(moderation...).DisabledFunc(func(c *models.Comment) bool { return c.DeletedAt != nil }).Width("8rem").CardMeta(),
-				table.NewTextColumn(&c.CreatedAt).Label(newsroom.Words.Label("comments.received")).Since().DateTimeTooltip().Sortable().CardMeta(),
+				table.NewTextColumn(&c.CreatedAt).Label(newsroom.Words.Label("comments.received")).Since().DateTimeTooltip().Sortable().CardMeta().
+					Summarize(table.NewCount().Label(newsroom.Words.Label("comments.count"))),
 			).RecordActionsPosition(schema.RecordActionsPositionBeforeColumns).Filters(
 				table.NewRelationshipSelectFilter(&c.Post, "title").Label(newsroom.Words.Label("comments.post")).Searchable(),
 				table.NewDateFilter(&c.CreatedAt).Label(newsroom.Words.Label("comments.received")).Time(),
@@ -107,7 +108,11 @@ func Comments() *Resource[models.Comment] {
 				table.NewTab("pending").Label(newsroom.Words.Label("comments.tab_pending")).Icon(schema.IconClock).Filter(&c.Status, models.CommentStatusPending).BadgeCount().BadgeColor(schema.ColorWarning),
 				table.NewTab("approved").Label(newsroom.Words.Label("comments.tab_approved")).Icon(schema.IconCheck).Filter(&c.Status, models.CommentStatusApproved),
 				table.NewTab("spam").Label(newsroom.Words.Label("comments.tab_spam")).Icon(schema.IconShieldX).Filter(&c.Status, models.CommentStatusSpam).BadgeCount().BadgeColor(schema.ColorDanger),
-			).DefaultSort(&c.CreatedAt, table.SortDirectionDesc).DefaultGroup(table.NewDateGroup(&c.CreatedAt).Label(newsroom.Words.Label("comments.received")).Descending()).
+			).DefaultSort(&c.CreatedAt, table.SortDirectionDesc).
+				// The queue by the day each comment arrived, the newest day first,
+				// each day with how many of its comments the tab holds, those that
+				// the moderator hasn't reached yet too.
+				DefaultGroup(table.NewDateGroup(&c.CreatedAt).Label(newsroom.Words.Label("comments.received")).Descending()).
 				EmptyStateHeading(newsroom.Words.Label("comments.empty_heading")).EmptyStateDescription(newsroom.Words.Label("comments.empty_description")).EmptyStateIcon(schema.IconMessageSquare).
 				LiveOnChannel[events.CommentPosted]("comments.{tenant}").Poll(30 * time.Second).PollingToggle().
 				WithoutSplitSearchTerms().InfiniteScroll().MaxSelectableRecords(500).RecordClick(schema.RecordClickSelect).

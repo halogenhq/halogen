@@ -81,7 +81,7 @@
             ]
         },
         "ColumnSummaries": {
-            "description": "The values of a table's summaries, by column name and then by the summarizer's kind: a sum, an\naverage or a count as a number, or as text for a `Decimal` or a whole number past what a\nJavaScript number holds, and a range as its `min` and `max`. A summary of no values is `null`.",
+            "description": "The values of a table's summaries, by column name and then by the summarizer's kind: a sum, an\naverage or a count as a number, or as text for a `Decimal` or a whole number past what a\nJavaScript number holds, and a range as its `min` and `max`. A summary of no values is `null`. A\ncount of an `IconColumn`'s icons carries each value's count under `icons` beside its own.",
             "type": "object",
             "additionalProperties": {
                 "type": "object",
@@ -99,6 +99,29 @@
                         "type": "integer",
                         "minimum": 0,
                         "maximum": 9007199254740991
+                    },
+                    "icons": {
+                        "description": "For a count of its icons, how many records have each value that the column draws an icon for,\nin the column's order: `true` then `false` for a `boolean` column, else its `icons`' values.",
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "count": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 9007199254740991
+                                },
+                                "value": {
+                                    "description": "The value, as the records carry it.",
+                                    "tsType": "unknown"
+                                }
+                            },
+                            "required": [
+                                "value",
+                                "count"
+                            ],
+                            "additionalProperties": false
+                        }
                     },
                     "range": {
                         "description": "The smallest and the largest value, as the records carry them.",

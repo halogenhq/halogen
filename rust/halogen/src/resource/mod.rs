@@ -741,12 +741,11 @@ impl Narrowing {
         self
     }
 
-    /// Whether the list reads the summaries of its page and groups: a table widget and a select's table show
-    /// none, a client only when it asks for them, a page that asks for the lazy columns' values alone reads
-    /// nothing else, and neither does a reload of some rows.
+    /// Whether the list reads the summaries of its page and groups, or for a table widget, of its page and all
+    /// its records: a select's table shows none, a client only when it asks for them, a page that asks for the
+    /// lazy columns' values alone reads nothing else, and neither does a reload of some rows.
     pub fn should_summarize(&self) -> bool {
-        !self.of_widget
-            && self.choices.is_none()
+        self.choices.is_none()
             && (self.interface.is_none() || self.client_summaries)
             && self.lazy_states != LazyStates::Loaded
             && self.keys.is_none()
@@ -755,6 +754,12 @@ impl Narrowing {
     /// Where the list's rows find the values of the table's lazy columns.
     pub fn lazy_states(&self) -> LazyStates {
         self.lazy_states
+    }
+
+    /// Whether the list is a table widget's, whose summaries cover all its records with its page's, and
+    /// which shows no groups.
+    pub fn is_of_widget(&self) -> bool {
+        self.of_widget
     }
 }
 
@@ -803,6 +808,9 @@ pub struct IndexRecords {
     /// The summaries of the table's columns over the page's records, when they have any and the page is one of
     /// several.
     pub page_summaries: Option<ColumnSummaries>,
+    /// The summaries of the table's columns over every record that a table widget's query keeps, when they have
+    /// any. A list's page reads them after the page instead.
+    pub all_summaries: Option<ColumnSummaries>,
     /// The values of the table's lazy columns, by route key and then by column name, when the list's
     /// page asked for them and the table has lazy columns.
     pub lazy_states: Option<BTreeMap<String, Map<String, Value>>>,

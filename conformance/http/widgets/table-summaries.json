@@ -1,0 +1,30 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A table widget sums its records up as its resource's list does: the dashboard's pending comments show the queue's first page and count all 40 pending comments in their footer, with no count of a page of their own, since the queue scrolls on rather than numbering its pages.",
+    "persona": "moderator",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge" },
+            "response": { "status": 200, "component": "Halogen/Dashboard" }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge",
+                "inertia": true,
+                "partial": { "component": "Halogen/Dashboard", "only": ["widget:pending-comments"] }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Dashboard",
+                "props": {
+                    "widget:pending-comments": {
+                        "query": { "tab": "pending", "$etc": true },
+                        "summaries": { "all": { "created_at": { "count": 40 } } },
+                        "$etc": true
+                    }
+                }
+            }
+        }
+    ]
+}

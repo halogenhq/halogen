@@ -169,7 +169,7 @@ func (g *Group) bind(probe *bind.Probe, nullable []string) (schema.TableGroup, b
 		if g.date && held != reflect.TypeFor[time.Time]() && held != reflect.TypeFor[date.Date]() {
 			return schema.TableGroup{}, bind.Group{}, fmt.Errorf("the table's date group by %s groups a time.Time or a date.Date column, not a %s one", field.Column, field.Type)
 		}
-		bound = bind.Group{Name: field.Column, Column: field.Column, Date: g.date, Nullable: slices.Contains(nullable, field.Column)}
+		bound = bind.Group{Name: field.Column, Column: field.Column, Date: g.date, Dates: g.date && held == reflect.TypeFor[date.Date](), Nullable: slices.Contains(nullable, field.Column)}
 		label, g.attribute = field.Label(), field.Column
 	}
 	for _, valued := range g.labels {
