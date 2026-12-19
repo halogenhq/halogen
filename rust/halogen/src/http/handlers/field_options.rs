@@ -104,7 +104,7 @@ pub(crate) async fn options<U: PanelUser>(
         if access.is_read_only(field) {
             return Err(laravel::abort(403));
         }
-        let Some(related) = panel.related(user, &**resource, field).await? else {
+        let Some(related) = panel.related(Some(user), &**resource, field).await? else {
             return Err(laravel::abort(403));
         };
         let fields = resource.schema().form_fields();
@@ -230,7 +230,7 @@ pub(crate) async fn edit<U: PanelUser, I: PanelId>(
     };
     hide_fields(&access, &mut record);
     let schema = related.schema().declared();
-    let labels = option_labels(&panel, &user, related, &record, Operation::Edit).await?;
+    let labels = option_labels(&panel, Some(&user), related, &record, Operation::Edit).await?;
     let fields = related.schema().form_fields();
     let file_urls = file_urls(fields.iter().copied(), &record, can_view).await?;
     let download_urls = download_urls(fields, &record, can_view).await?;
@@ -298,7 +298,7 @@ async fn option_form<'p, U: PanelUser>(
         return Err(laravel::abort(403));
     }
     panel
-        .related(user, &*resource, field)
+        .related(Some(user), &*resource, field)
         .await?
         .ok_or_else(|| laravel::abort(403))
 }
@@ -339,7 +339,7 @@ async fn saved_option<U: PanelUser>(
     let keys = [saved.model_key];
     let option = resource
         .reads()
-        .relationship_options_for(user, field, related, &keys)
+        .relationship_options_for(Some(user), field, related, &keys)
         .await?
         .pop()
         .flatten();

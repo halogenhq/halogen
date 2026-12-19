@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { isScene, runCorpus, runElements, type Scene } from '@halogenhq/conformance';
+import { isScene, runCorpus, runElements, runList, type Scene } from '@halogenhq/conformance';
 import type { Widget } from '@halogenhq/core';
 import { router } from '@inertiajs/react';
 import { act, render } from '@testing-library/react';
@@ -9,9 +9,9 @@ import pkg from '../package.json' with { type: 'json' };
 import { scenePage, SceneView, type ScenePage } from '../preview/scene';
 
 /*
- * The React renderer's binding of `@halogenhq/conformance`: it mounts each scene of the schema corpus and of the
- * element cases with the components that the panel's pages render it with (`preview/scene.tsx`), on a page of the panel
- * without a server.
+ * The React renderer's binding of `@halogenhq/conformance`: it mounts each scene of the schema corpus, of the element
+ * cases and of the list's cases with the components that the panel's pages render it with (`preview/scene.tsx`), on a
+ * page of the panel without a server.
  */
 
 // The components read the scene's page through `usePage`.
@@ -59,3 +59,4 @@ async function mount(scene: Scene, container: HTMLElement) {
 
 runCorpus({ mount, lucide: pkg.dependencies['lucide-react'] });
 runElements({ mount });
+runList({ mount });

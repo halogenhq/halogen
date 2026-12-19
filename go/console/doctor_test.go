@@ -12,9 +12,9 @@ import (
 	"go.laravel.com/laraveltest"
 
 	"halogenhq.dev/halogen"
-	"halogenhq.dev/halogen/doctor"
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/internal/advisories"
+	"halogenhq.dev/halogen/internal/doctor"
 	"halogenhq.dev/halogen/schema"
 )
 
