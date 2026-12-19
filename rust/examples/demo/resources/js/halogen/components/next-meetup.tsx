@@ -11,7 +11,7 @@ export default function NextMeetup({ data }: CustomWidgetProps<NextMeetupData>) 
         return <p className="text-sm text-muted-foreground">{words.none}</p>;
     }
     return (
-        <div className="flex flex-col gap-3 text-sm" data-next-meetup="">
+        <div className="flex flex-col gap-3 text-sm pointer-coarse:gap-6" data-next-meetup="">
             <div className="flex items-start justify-between gap-2">
                 <p className="font-medium">{data.title}</p>
                 <StatusBadge color={data.venue ? 'info' : 'gray'}>{data.venue ? words.inPerson : words.online}</StatusBadge>
@@ -24,7 +24,7 @@ export default function NextMeetup({ data }: CustomWidgetProps<NextMeetupData>) 
             />
             {data.location && <PlaceLink location={data.location} zoom={15} openMap={words.openMap} />}
             {data.calendarUrl && (
-                <Link href={data.calendarUrl} className="underline underline-offset-4">
+                <Link href={data.calendarUrl} className="relative hit-area underline underline-offset-4">
                     {words.calendar}
                 </Link>
             )}

@@ -15,6 +15,7 @@ import (
 	"halogenhq.dev/halogen/richcontent"
 	"halogenhq.dev/halogen/schema"
 
+	"demo/admin/newsroom"
 	"demo/models"
 )
 
@@ -85,9 +86,10 @@ func upcomingMeetups(ctx context.Context) ([]form.SelectOption, error) {
 // reaches the post only when one of them saves. Once the editor passes the post as ready, the copy is frozen.
 func contentEditor(p *models.Post) *form.RichEditor {
 	return form.NewRichEditor(&p.Content).
+		Label(newsroom.Words.Label("posts.content")).
 		Collaborative().
 		DisabledWhen(form.Field(&p.Stage).Eq(models.StageReady)).
-		Hint("Locked while the post is Ready.").
+		Hint(newsroom.Words.Label("posts.content_locked")).
 		ToolbarItems(
 			[]form.ToolbarItem{
 				form.Tool(schema.RichEditorToolBold),
@@ -99,7 +101,7 @@ func contentEditor(p *models.Post) *form.RichEditor {
 				form.Tool(schema.RichEditorToolLink),
 			},
 			[]form.ToolbarItem{
-				form.NewToolbarButtonGroup("Heading", schema.RichEditorToolH2, schema.RichEditorToolH3, schema.RichEditorToolH4).TextualButtons(),
+				form.NewToolbarButtonGroup(newsroom.Words.Label("posts.heading_tools"), schema.RichEditorToolH2, schema.RichEditorToolH3, schema.RichEditorToolH4).TextualButtons(),
 				form.Tool(schema.RichEditorToolLead),
 			},
 			[]form.ToolbarItem{

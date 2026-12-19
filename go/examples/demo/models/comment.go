@@ -6,6 +6,7 @@ import (
 	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen/i18n"
+	"halogenhq.dev/halogen/schema"
 )
 
 // CommentStatus is where a comment is in the moderation queue.
@@ -24,6 +25,18 @@ const (
 // language.
 func (s CommentStatus) Label() i18n.Label {
 	return Records.Label("comments.statuses." + string(s))
+}
+
+// Color returns the color of the status's badge on a post's comments.
+func (s CommentStatus) Color() schema.Color {
+	switch s {
+	case CommentStatusApproved:
+		return schema.ColorSuccess
+	case CommentStatusSpam:
+		return schema.ColorDanger
+	}
+
+	return schema.ColorWarning
 }
 
 // Comment is a reader's comment on a post, written on the website and

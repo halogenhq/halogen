@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import type { NavigationGroup, Panel } from '@halogenhq/core';
+import type { BreadcrumbItem, NavigationGroup, Panel } from '@halogenhq/core';
 import { router, usePage } from '@inertiajs/react';
 import { checkPattern } from '@ui-sdk/core/testing';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
@@ -50,6 +50,7 @@ function renderLayout(
     panel: Partial<Panel> = {},
     user: typeof member | null = null,
     props: Record<string, unknown> = {},
+    breadcrumbs: BreadcrumbItem[] = [{ title: 'Categories', href: '/admin/categories' }, { title: 'Edit' }],
 ) {
     const page = {
         url,
@@ -71,10 +72,7 @@ function renderLayout(
     } as unknown as ReturnType<typeof usePage>;
     vi.mocked(usePage).mockReturnValue(page);
     const view = render(
-        <AppLayout
-            title="Categories"
-            breadcrumbs={[{ title: 'Categories', href: '/admin/categories' }, { title: 'Edit' }]}
-        >
+        <AppLayout title="Categories" breadcrumbs={breadcrumbs}>
             <p>Content</p>
         </AppLayout>,
     );
@@ -461,6 +459,26 @@ describe('the topbar (U9)', () => {
         renderLayout('/admin/categories/1/edit', { withoutBreadcrumbs: true });
         expect(within(screen.getByRole('banner')).getByRole('button', { name: 'Toggle Sidebar' })).toBeTruthy();
         expect(divider()).toBeNull();
+    });
+
+    it("links a phone back up one level, to the record above a record's page, named by its title alone", () => {
+        renderLayout('/admin/posts/1/comments', { userMenu: {} }, member, {}, [
+            { title: 'Posts', href: '/admin/posts' },
+            { title: 'Rust 1.92 in practice', href: '/admin/posts/1' },
+            { title: 'Comments' },
+        ]);
+        const back = within(screen.getByRole('banner')).getByRole('link', { name: 'Back to Rust 1.92 in practice' });
+        expect(back.getAttribute('href')).toBe('/admin/posts/1');
+        expect(back.textContent).toBe('Rust 1.92 in practice');
+        cleanup();
+
+        renderLayout('/admin/posts/1', { userMenu: {} }, member, {}, [
+            { title: 'Posts', href: '/admin/posts' },
+            { title: 'Rust 1.92 in practice' },
+            { title: 'View' },
+        ]);
+        const list = within(screen.getByRole('banner')).getByRole('link', { name: 'Back to Posts' });
+        expect(list.getAttribute('href')).toBe('/admin/posts');
     });
 
     it("opens the user menu outside the top bar's row, which WebKit would widen by it (UX-007)", async () => {

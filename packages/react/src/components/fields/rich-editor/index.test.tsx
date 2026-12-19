@@ -27,7 +27,9 @@ describe('RichEditorField', () => {
         const editor = await screen.findByRole('textbox', { name: 'Body' });
         expect(editor.innerHTML).toContain('<p>Hello</p>');
         expect(screen.getByRole('toolbar', { name: 'Formatting of Body' })).toBeTruthy();
-        expect(screen.getByRole('button', { name: 'Bold' }).getAttribute('aria-pressed')).toBe('false');
+        const bold = screen.getByRole('button', { name: 'Bold' });
+        expect(bold.getAttribute('aria-pressed')).toBe('false');
+        expect(bold.classList, "a coarse pointer's target high").toContain('pointer-coarse:h-control');
         fireEvent.click(screen.getByRole('button', { name: 'Horizontal rule' }));
         await waitFor(() => expect(onChange).toHaveBeenLastCalledWith(expect.stringContaining('<hr>')));
         set('<p>Reset</p>');

@@ -13,7 +13,7 @@
             "response": {
                 "status": 422,
                 "headers": { "precognition": "true", "precognition-success": null },
-                "json": { "message": "$any", "errors": { "name": ["Trường name là bắt buộc."] } }
+                "json": { "message": "$any", "errors": { "name": ["Trường tên là bắt buộc."] } }
             }
         },
         {
@@ -26,7 +26,7 @@
             "response": {
                 "status": 422,
                 "headers": { "precognition": "true", "precognition-success": null },
-                "json": { "message": "$any", "errors": { "name": ["Trường name là bắt buộc."] } }
+                "json": { "message": "$any", "errors": { "name": ["Trường tên là bắt buộc."] } }
             }
         },
         {

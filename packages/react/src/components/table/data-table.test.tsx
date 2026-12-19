@@ -338,7 +338,9 @@ describe('cards', () => {
         expect(within(cards[0]).queryByText('Body')).toBeNull();
         const line = cards[0].firstElementChild as HTMLElement;
         expect(within(line).getByRole('checkbox', { name: t('table.selection.select_row') })).not.toBeNull();
-        expect(within(line).getByRole('button', { name: t('table.actions.open') })).not.toBeNull();
+        const open = within(line).getByRole('button', { name: t('table.actions.open') });
+        // A coarse pointer's hit areas reach 10 px past a 24 px button, so the card's buttons keep that apart.
+        expect(open.closest('.float-end')!.className.split(' ')).toContain('pointer-coarse:gap-2.5');
     });
 
     it('leads a card with its image, whose box stays in place where the image fails or the record has none', async () => {
@@ -607,9 +609,10 @@ describe('table options', () => {
         const linked = [{ ...data[0], $cells: { title: { url: 'https://partners.example/rust' } } }, data[1]];
         const table = renderTable(undefined, {}, { records: { ...records, data: linked } as unknown as Records });
         const [first, second] = within(table).getAllByRole('row').slice(1);
-        expect(within(first).getByRole('link', { name: 'Rust in production' }).getAttribute('href')).toBe(
-            'https://partners.example/rust',
-        );
+        const link = within(first).getByRole('link', { name: 'Rust in production' });
+        expect(link.getAttribute('href')).toBe('https://partners.example/rust');
+        // A line of text high, its target reaches past it, since a press beside it follows the row's own link.
+        expect([...link.classList]).toEqual(expect.arrayContaining(['relative', 'hit-area']));
         expect(first.querySelector('[data-row-link]')?.textContent).toBe('published');
         expect(second.querySelector('[data-row-link]')?.textContent).toBe('Draft: async traits');
     });
@@ -1357,9 +1360,15 @@ describe('the selection bar', () => {
         expect(small(t('actions.more'))).toBe(true);
         expect(small(t('table.selection.clear'))).toBe(true);
 
+        // On a phone its row sticks under the top bar while the user scrolls to pick more.
+        expect(row!.className.split(' ')).toEqual(
+            expect.arrayContaining(['max-sm:sticky', 'max-sm:top-(--sticky-offset)', 'max-sm:bg-background']),
+        );
+
         fireEvent.click(within(bar).getByRole('button', { name: t('table.selection.clear') }));
         expect(screen.queryByRole('region', { name: 'Selected posts' })).toBeNull();
         expect(screen.getByRole('textbox', { name: t('table.search') })).not.toBeNull();
+        expect(row!.className, 'and the search row stays in the flow').not.toContain('sticky');
         expect(document.activeElement?.tagName).toBe('CAPTION');
     });
 

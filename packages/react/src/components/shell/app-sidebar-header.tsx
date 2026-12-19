@@ -172,7 +172,8 @@ function ToggleDivider({ className }: { className?: string }) {
 }
 
 // A lone crumb that only repeats the page's heading is left out. Below `sm`, a link back to the page above stands for
-// them, and the toggle's divider goes with them when nothing stands for them there.
+// them, named by that crumb's title alone, which the arrow reads as back, and the toggle's divider goes with them when
+// nothing stands for them there.
 export function PageBreadcrumbs({
     title,
     breadcrumbs,
@@ -224,10 +225,11 @@ export function PageBreadcrumbs({
                     variant="ghost"
                     size="sm"
                     className="min-w-0 shrink sm:hidden"
+                    aria-label={t('layout.back', { title: back.title })}
                     render={<PanelLink href={back.href} />}
                 >
                     <ArrowLeftIcon className="rtl:rotate-180" />
-                    <span className="truncate">{t('layout.back', { title: back.title })}</span>
+                    <span className="truncate">{back.title}</span>
                 </Button>
             )}
         </>

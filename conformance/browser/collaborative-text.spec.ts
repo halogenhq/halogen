@@ -13,13 +13,14 @@ async function staffPage(browser: Browser, role: Role) {
     return page;
 }
 
-const content = (page: Page) => page.getByRole('textbox', { name: 'Content' });
+// Bao and Minh read the panel in Vietnamese.
+const content = (page: Page) => page.getByRole('textbox', { name: 'Nội dung' });
 
 /** Bao's new draft, open in his browser and in Minh's, with its edit page's URL. */
 async function coWritten(browser: Browser, title: string) {
     const bao = await staffPage(browser, 'contributor');
     await bao.goto('/admin/forge/posts/create');
-    await bao.getByLabel('Title', { exact: true }).fill(title);
+    await bao.getByRole('textbox', { name: 'Tiêu đề', exact: true }).fill(title);
     await content(bao).click();
     await content(bao).pressSequentially('Begin small.');
     // Both read the panel in Vietnamese.
