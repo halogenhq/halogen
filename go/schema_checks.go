@@ -33,9 +33,9 @@ func (p *panel) declaredSchemas(booted map[*resource]bool) []declaredSchema {
 		plugin := p.checks.pluginOf(func(plugin installedPlugin) [2]int { return plugin.resources }, i)
 		owner := p.owner(resource.Labels().Slug+" resource", plugin)
 		declared = append(declared, declaredSchema{owner, resource.declaredSchema()}, navigationIcons(owner, resource.navigation.icon, resource.navigation.active))
-		for _, list := range resource.lensLists {
+		for _, list := range resource.resolved.lensLists {
 			owner := list.lensOwner(owner)
-			declared = append(declared, declaredSchema{owner, list.declared.Table}, navigationIcons(owner, list.lens.icon, ""))
+			declared = append(declared, declaredSchema{owner, list.resolved.declared.Table}, navigationIcons(owner, list.lens.icon, ""))
 		}
 		for _, entry := range resource.relationManagers() {
 			related, ok := p.resourceOf(entry.manager.relatedModel())
@@ -81,7 +81,7 @@ func dashboardName(dashboard *dashboard) string {
 }
 
 func (r *resource) declaredSchema() any {
-	return r.declared
+	return r.resolved.declared
 }
 
 func (p *panel) schemaProblems(booted map[*resource]bool) []error {
@@ -280,7 +280,7 @@ func (p *panel) partsOf(booted map[*resource]bool) []labeledParts {
 		if resource == nil {
 			return
 		}
-		part := labeledParts{owner: owner, inputs: resource.formInputs(), links: resource.list.RelatedLinks}
+		part := labeledParts{owner: owner, inputs: resource.formInputs(), links: resource.resolved.list.RelatedLinks}
 		for place := range places {
 			part.actions = append(part.actions, resource.boundActions(actionPlace(place))...)
 		}
@@ -297,8 +297,8 @@ func (p *panel) partsOf(booted map[*resource]bool) []labeledParts {
 		owner := p.owner(resource.Labels().Slug+" resource", plugin)
 		add(owner, resource)
 		// Its actions and its form are the resource's, which are checked there.
-		for _, list := range resource.lensLists {
-			parts = append(parts, labeledParts{owner: list.lensOwner(owner), links: list.list.RelatedLinks})
+		for _, list := range resource.resolved.lensLists {
+			parts = append(parts, labeledParts{owner: list.lensOwner(owner), links: list.resolved.list.RelatedLinks})
 		}
 		for _, entry := range resource.relationManagers() {
 			if related, ok := p.resourceOf(entry.manager.relatedModel()); ok && booted[related] {

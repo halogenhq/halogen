@@ -163,13 +163,13 @@ func (b *toolbox) describe(r *web.Request, e exposed) (resourceDescription, erro
 	}
 	labels, kept := e.resource.labels.In(r), e.exposure().KeptOut
 	described := resourceDescription{
-		Resource: labels.Slug, Label: labels.NavigationLabel, RecordLabel: labels.ModelLabel, Key: e.resource.routeKey,
+		Resource: labels.Slug, Label: labels.NavigationLabel, RecordLabel: labels.ModelLabel, Key: e.resource.resolved.routeKey,
 		listDescription: list, Tools: reach.tools,
 	}
 	if text := e.exposure().Description; text != "" {
 		described.Description = &text
 	}
-	if column := e.resource.titleColumn; column != "" && !kept.Holds(column) {
+	if column := e.resource.resolved.titleColumn; column != "" && !kept.Holds(column) {
 		described.TitleAttribute = &column
 	}
 	if parent := e.resource.parent(); parent != nil {
@@ -178,7 +178,7 @@ func (b *toolbox) describe(r *web.Request, e exposed) (resourceDescription, erro
 	for _, tab := range shown.Table.Tabs {
 		described.Reads = append(described.Reads, describedRead{namedLabel: namedLabel{tab.Name, tab.Label}})
 	}
-	for _, listed := range e.resource.lensLists {
+	for _, listed := range e.resource.resolved.lensLists {
 		offered, err := exposed{panel: e.panel, resource: listed, at: e.at}.describedList(r)
 		if err != nil {
 			return resourceDescription{}, err
@@ -195,7 +195,7 @@ func (b *toolbox) describe(r *web.Request, e exposed) (resourceDescription, erro
 		return resourceDescription{}, err
 	}
 	if slices.Contains(reach.tools, createRecord) {
-		write, requires := writeSchemaOf(e.resource.inputs, props, access, kept, schema.OperationCreate)
+		write, requires := writeSchemaOf(e.resource.resolved.inputs, props, access, kept, schema.OperationCreate)
 		described.Create = write.document()
 		if len(requires) > 0 {
 			described.Create = map[string]any{"unavailable": uncreatable(requires)}
@@ -203,7 +203,7 @@ func (b *toolbox) describe(r *web.Request, e exposed) (resourceDescription, erro
 		}
 	}
 	if slices.Contains(reach.tools, updateRecord) {
-		write, _ := writeSchemaOf(e.resource.inputs, props, access, kept, schema.OperationEdit)
+		write, _ := writeSchemaOf(e.resource.resolved.inputs, props, access, kept, schema.OperationEdit)
 		described.Update = write.document()
 	}
 	for _, reached := range reach.actions {
@@ -256,7 +256,7 @@ func (b *toolbox) describedFields(r *web.Request, e exposed, access bind.Access,
 		return nil, err
 	}
 	var fields []describedField
-	for _, input := range e.resource.inputs {
+	for _, input := range e.resource.resolved.inputs {
 		column := input.Field.Column
 		if access.IsHidden(column) || input.CurrentPassword || e.exposure().KeptOut.Holds(column) {
 			continue

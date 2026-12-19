@@ -3,6 +3,7 @@ package halogen
 import (
 	"context"
 	"encoding/json/jsontext"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -51,30 +52,30 @@ type panelAI struct {
 
 // MCPServer is the settings of a panel's MCP server, which mcp.New returns.
 type MCPServer interface {
-	BindMCP() bind.MCP
+	mcpBinder
 }
 
 // AIAccess is what a resource opens to AI, which ai.NewAccess and
 // ai.NewReadAccess return.
 type AIAccess interface {
-	BindAIAccess(probe *bind.Probe) (bind.Exposure, error)
+	aiAccessBinder
 }
 
 // APIServer is the settings of a panel's HTTP API, which api.New returns.
 type APIServer interface {
-	BindAPI() bind.API
+	apiBinder
 }
 
 // APIAccess is what a resource opens to scripts through the HTTP API, which
 // api.NewAccess and api.NewReadAccess return.
 type APIAccess interface {
-	BindAPIAccess(probe *bind.Probe) (bind.Exposure, error)
+	apiAccessBinder
 }
 
 // PanelAction is an action of the panel, which runs for the user on no record
 // and no page, as action.NewPanelAction returns it.
 type PanelAction interface {
-	BindPanelAction(target bind.ActionTarget) (*bind.Action, error)
+	panelActionBinder
 }
 
 // Actions adds actions to the panel that no menu and no page shows, for its
@@ -95,8 +96,18 @@ func (p *Panel[U]) Actions(actions ...PanelAction) *Panel[U] {
 // AssistantSettings is the settings of a panel's assistant, which
 // assistant.New returns.
 type AssistantSettings interface {
-	BindAssistant() bind.Assistant
+	assistantBinder
 }
+
+// Their own names keep the binders' types out of the documentation.
+type (
+	mcpBinder         = bind.MCPBinder
+	aiAccessBinder    = bind.AIAccessBinder
+	apiBinder         = bind.APIBinder
+	apiAccessBinder   = bind.APIAccessBinder
+	panelActionBinder = bind.PanelActionBinder
+	assistantBinder   = bind.AssistantBinder
+)
 
 // Assistant turns the panel's assistant on, with settings' settings, for the
 // users whom it admits. It acts as the signed-in user, through the panel's
@@ -216,7 +227,11 @@ func (p *Panel[U]) API(server APIServer) *Panel[U] {
 // manager that the resource doesn't have.
 func (r *Resource[M, U]) API[A APIAccess](access func(p *M) A) *Resource[M, U] {
 	r.engine.accesses[bind.InterfaceAPI] = resolvedOver(func(probe *bind.Probe, p *M) (bind.Exposure, error) {
-		return access(p).BindAPIAccess(probe)
+		opened := access(p)
+		if isNil(opened) {
+			return bind.Exposure{}, errors.New("its function returns no access: return api.NewAccess() to open nothing")
+		}
+		return opened.BindAPIAccess(probe)
 	})
 
 	return r
@@ -234,7 +249,11 @@ func (r *Resource[M, U]) API[A APIAccess](access func(p *M) A) *Resource[M, U] {
 // resource doesn't run.
 func (r *Resource[M, U]) AI[A AIAccess](access func(p *M) A) *Resource[M, U] {
 	r.engine.accesses[bind.InterfaceAI] = resolvedOver(func(probe *bind.Probe, p *M) (bind.Exposure, error) {
-		return access(p).BindAIAccess(probe)
+		opened := access(p)
+		if isNil(opened) {
+			return bind.Exposure{}, errors.New("its function returns no access: return ai.NewAccess() to open nothing")
+		}
+		return opened.BindAIAccess(probe)
 	})
 
 	return r
@@ -242,7 +261,7 @@ func (r *Resource[M, U]) AI[A AIAccess](access func(p *M) A) *Resource[M, U] {
 
 // The API opens nothing unless it is told to.
 func (r *resource) bootExposures(probe *bind.Probe) []error {
-	r.exposures = [bind.Interfaces]bind.Exposure{bind.InterfaceAI: {Reads: true}}
+	r.resolved.exposures = [bind.Interfaces]bind.Exposure{bind.InterfaceAI: {Reads: true}}
 	var problems []error
 	for i, access := range r.accesses {
 		if access == nil {
@@ -255,7 +274,7 @@ func (r *resource) bootExposures(probe *bind.Probe) []error {
 			continue
 		}
 		problems = append(problems, r.exposureProblems(at, &exposure)...)
-		r.exposures[at] = exposure
+		r.resolved.exposures[at] = exposure
 	}
 
 	return problems
@@ -267,7 +286,7 @@ func (r *resource) exposureProblems(at bind.Interface, exposure *bind.Exposure) 
 	placed := func(runs func(action *bind.Action) bool, places ...actionPlace) []*bind.Action {
 		var actions []*bind.Action
 		for _, place := range places {
-			actions = append(actions, bind.Actions(r.actions.bound[place])...)
+			actions = append(actions, bind.Actions(r.resolved.actions.bound[place])...)
 		}
 
 		return slices.DeleteFunc(actions, func(action *bind.Action) bool { return !runs(action) })
@@ -414,7 +433,7 @@ func (p *panel) aiProblems() []error {
 		problem(`its API accepts no credential: keep personal access tokens with AccessTokens(ai.NewAccessTokens("halogen_access_tokens")), or let clients ask for access with OAuth(ai.NewOAuthServer("halogen_oauth"))`)
 	}
 	for _, resource := range p.resources {
-		if resource.exposures[bind.InterfaceAPI].IsOpen() && slices.Contains(apiSegments, resource.labels.Slug) {
+		if resource.resolved.exposures[bind.InterfaceAPI].IsOpen() && slices.Contains(apiSegments, resource.labels.Slug) {
 			problem("the %s resource opens to the API, whose own /%s path would shadow it: give it another Slug", resource.labels.Slug, resource.labels.Slug)
 		}
 	}

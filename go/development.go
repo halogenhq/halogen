@@ -227,8 +227,8 @@ func (r *resource) development(ctx context.Context) development.Resource {
 		tab := entry.manager.tab(ctx)
 		summary.RelationManagers = append(summary.RelationManagers, development.RelationManager{Name: entry.manager.name(), Label: tab.Label})
 	}
-	summary.AIAccess = developedAccess(r.exposures[bind.InterfaceAI])
-	summary.APIAccess = developedAccess(r.exposures[bind.InterfaceAPI])
+	summary.AIAccess = developedAccess(r.resolved.exposures[bind.InterfaceAI])
+	summary.APIAccess = developedAccess(r.resolved.exposures[bind.InterfaceAPI])
 
 	return summary
 }
@@ -314,7 +314,7 @@ func (r *resource) developmentSchema(ctx context.Context) (schema.Resource, erro
 	if err != nil {
 		return schema.Resource{}, err
 	}
-	if infolist := r.entries.infolist; infolist != nil {
+	if infolist := r.resolved.entries.infolist; infolist != nil {
 		adjusted, err := bind.Adjust(ctx, forEveryone(infolist.Adjustments), schema.Form{Columns: infolist.Schema.Columns, Components: infolist.Schema.Components})
 		if err != nil {
 			return schema.Resource{}, err
@@ -335,15 +335,15 @@ func forEveryone(adjustments []bind.Adjustment) []bind.Adjustment {
 }
 
 func (r *resource) componentAbilities() []development.ComponentAbility {
-	abilities := inputAbilities("", r.inputs)
-	for _, column := range r.declared.Table.Columns {
+	abilities := inputAbilities("", r.resolved.inputs)
+	for _, column := range r.resolved.declared.Table.Columns {
 		var name string
 		if json.Unmarshal(column.Props["name"], &name) == nil {
-			abilities = append(abilities, abilitiesOf("column", name, "visible", r.list.VisibleFor[name])...)
+			abilities = append(abilities, abilitiesOf("column", name, "visible", r.resolved.list.VisibleFor[name])...)
 		}
 	}
-	if r.entries.infolist != nil {
-		for _, entry := range r.entries.infolist.Entries {
+	if r.resolved.entries.infolist != nil {
+		for _, entry := range r.resolved.entries.infolist.Entries {
 			abilities = append(abilities, abilitiesOf("entry", entry.Name, "visible", entry.VisibleFor)...)
 		}
 	}

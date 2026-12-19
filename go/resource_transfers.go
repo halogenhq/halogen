@@ -63,11 +63,11 @@ func (pg *resourcePages) transferHandler(manager bool) func(transferAction) web.
 
 func (r *resource) dialogOptions() []*bind.DialogOptions {
 	var options []*bind.DialogOptions
-	if r.export != nil && r.export.Options != nil {
-		options = append(options, r.export.Options)
+	if r.resolved.export != nil && r.resolved.export.Options != nil {
+		options = append(options, r.resolved.export.Options)
 	}
-	if r.imports != nil && r.imports.Options != nil {
-		options = append(options, r.imports.Options)
+	if r.resolved.imports != nil && r.resolved.imports.Options != nil {
+		options = append(options, r.resolved.imports.Options)
 	}
 
 	return options

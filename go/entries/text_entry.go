@@ -64,7 +64,7 @@ func newTextEntry() *TextEntry {
 //	entries.NewTextEntry(&p.Title)
 func NewTextEntry[V any](field *V) *TextEntry {
 	e := newTextEntry()
-	e.of(e, e, field)
+	e.of(e, e.bindEntry, field)
 
 	return e
 }
@@ -80,7 +80,7 @@ func NewTextEntry[V any](field *V) *TextEntry {
 //	entries.NewLoadedTextEntry("page_views", func(p *models.Post) int64 { return p.ID }, analytics.PageViews)
 func NewLoadedTextEntry[M any, K comparable, V any](name string, key func(record *M) K, load func(ctx context.Context, keys []K) (map[K]V, error)) *TextEntry {
 	e := newTextEntry()
-	ofLoaded(&e.entry, e, e, name, key, load)
+	ofLoaded(&e.entry, e, e.bindEntry, name, key, load)
 
 	return e
 }
@@ -93,7 +93,7 @@ func NewLoadedTextEntry[M any, K comparable, V any](name string, key func(record
 //	entries.NewRelatedTextEntry(&p.ReorderBelow)
 func NewRelatedTextEntry[V any](field *V) *TextEntry {
 	e := newTextEntry()
-	e.ofRelated(e, e, field)
+	e.ofRelated(e, e.bindEntry, field)
 
 	return e
 }
@@ -109,7 +109,7 @@ func NewRelatedTextEntry[V any](field *V) *TextEntry {
 //	entries.NewRelationshipTextEntry(&p.Author, "name")
 func NewRelationshipTextEntry[R any](relation *R, column string) *TextEntry {
 	e := newTextEntry()
-	e.ofRelationship(e, e, relation, column)
+	e.ofRelationship(e, e.bindEntry, relation, column)
 
 	return e
 }
@@ -127,7 +127,7 @@ func NewRelationshipTextEntry[R any](relation *R, column string) *TextEntry {
 // resource doesn't let list them. An infolist alone holds it.
 func NewCountTextEntry[R any](relation *R) *TextEntry {
 	e := newTextEntry()
-	e.ofAggregate(e, e, relation, "count", "")
+	e.ofAggregate(e, e.bindEntry, relation, "count", "")
 
 	return e
 }
@@ -138,7 +138,7 @@ func NewCountTextEntry[R any](relation *R) *TextEntry {
 // them.
 func NewExistsTextEntry[R any](relation *R) *TextEntry {
 	e := newTextEntry()
-	e.ofAggregate(e, e, relation, "exists", "")
+	e.ofAggregate(e, e.bindEntry, relation, "exists", "")
 
 	return e
 }
@@ -149,7 +149,7 @@ func NewExistsTextEntry[R any](relation *R) *TextEntry {
 // model:"sum=meetups.price", as NewCountTextEntry counts them.
 func NewSumTextEntry[R any](relation *R, column string) *TextEntry {
 	e := newTextEntry()
-	e.ofAggregate(e, e, relation, "sum", column)
+	e.ofAggregate(e, e.bindEntry, relation, "sum", column)
 
 	return e
 }
@@ -161,7 +161,7 @@ func NewSumTextEntry[R any](relation *R, column string) *TextEntry {
 // them.
 func NewAvgTextEntry[R any](relation *R, column string) *TextEntry {
 	e := newTextEntry()
-	e.ofAggregate(e, e, relation, "avg", column)
+	e.ofAggregate(e, e.bindEntry, relation, "avg", column)
 
 	return e
 }
@@ -175,7 +175,7 @@ func NewAvgTextEntry[R any](relation *R, column string) *TextEntry {
 //	entries.NewComputedTextEntry("words", func(_ context.Context, p *models.Post) int { return wordCount(p.Content) })
 func NewComputedTextEntry[M, V any](name string, state func(ctx context.Context, record *M) V) *TextEntry {
 	e := newTextEntry()
-	ofComputed(&e.entry, e, e, name, state)
+	ofComputed(&e.entry, e, e.bindEntry, name, state)
 
 	return e
 }
@@ -232,8 +232,7 @@ func (e *TextEntry) WithoutWrap() *TextEntry {
 	return e
 }
 
-// BindEntry binds the entry over probe in place.
-func (e *TextEntry) BindEntry(probe *bind.Probe, place bind.EntryPlace) (schema.Component, func(ctx context.Context) (map[string]any, error), error) {
+func (e *TextEntry) bindEntry(probe *bind.Probe, place bind.EntryPlace) (schema.Component, func(ctx context.Context) (map[string]any, error), error) {
 	b, err := e.bind(probe, place)
 	if err != nil && b.entry.Name == "" {
 		return schema.Component{}, nil, err

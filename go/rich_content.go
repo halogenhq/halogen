@@ -16,7 +16,7 @@ import (
 )
 
 func (r *resource) editorContent(field string) (*bind.Content, bool) {
-	for _, input := range r.inputs {
+	for _, input := range r.resolved.inputs {
 		if input.Field.Column == field && input.Content != nil {
 			return input.Content, true
 		}

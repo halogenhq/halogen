@@ -46,7 +46,7 @@ type RepeatableEntry struct {
 //	entries.NewRepeatableEntry(&p.Credits).Schema(func(c *models.Credit) []form.Component { … })
 func NewRepeatableEntry[V any](field *V) *RepeatableEntry {
 	e := newRepeatableEntry()
-	e.of(e, e, field)
+	e.of(e, e.bindEntry, field)
 
 	return e
 }
@@ -59,7 +59,7 @@ func NewRepeatableEntry[V any](field *V) *RepeatableEntry {
 //	entries.NewRelationshipRepeatableEntry(&m.Agenda).Schema(func(t *models.Talk) []form.Component { … })
 func NewRelationshipRepeatableEntry[R any](relation *[]R) *RepeatableEntry {
 	e := newRepeatableEntry()
-	e.ofRelationship(e, e, relation, "")
+	e.ofRelationship(e, e.bindEntry, relation, "")
 	e.itemType = reflect.TypeFor[R]()
 
 	return e
@@ -100,7 +100,7 @@ func (e *RepeatableEntry) children(what string) (bind.Infolist, error) {
 		components = append(components, declared.build(item)...)
 	}
 
-	return form.BindInfolist(bind.ProbeOf(item), what, e.columns, components)
+	return form.New(components...).BindInfolistLayout(bind.ProbeOf(item), what, e.columns)
 }
 
 // Columns lays each item's entries out in columns.
@@ -149,8 +149,7 @@ func (e *RepeatableEntry) WithoutMaxItemsForProcessing() *RepeatableEntry {
 	return e
 }
 
-// BindEntry binds the entry over probe in place.
-func (e *RepeatableEntry) BindEntry(probe *bind.Probe, place bind.EntryPlace) (schema.Component, func(ctx context.Context) (map[string]any, error), error) {
+func (e *RepeatableEntry) bindEntry(probe *bind.Probe, place bind.EntryPlace) (schema.Component, func(ctx context.Context) (map[string]any, error), error) {
 	b, err := e.bindItems(probe, place)
 	if err != nil && b.entry.Name == "" {
 		return schema.Component{}, nil, err

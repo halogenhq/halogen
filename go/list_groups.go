@@ -38,14 +38,14 @@ func (r *resource) recordGroups(ctx context.Context, query schema.TableQuery, ro
 }
 
 func (r *resource) expansion(ctx context.Context, key string) (schema.EntryStates, error) {
-	if r.list.Expansion == nil {
+	if r.resolved.list.Expansion == nil {
 		return schema.EntryStates{}, web.Errorf(http.StatusNotFound, "")
 	}
 	record, err := r.find(ctx, key)
 	if err != nil {
 		return schema.EntryStates{}, err
 	}
-	states, err := modalContent(ctx, r.list.Expansion, record)
+	states, err := modalContent(ctx, r.resolved.list.Expansion, record)
 	if err != nil {
 		return schema.EntryStates{}, err
 	}

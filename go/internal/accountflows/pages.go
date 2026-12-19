@@ -60,7 +60,7 @@ type PageSettings struct {
 // BindLogin binds page, or the panel's own login page for nil.
 func (s PageSettings) BindLogin(page *accountsession.Page[accounts.LoginFields]) (*Page[LoginInput], error) {
 	if page == nil {
-		page = accounts.NewLogin[struct{}]().BindPage()
+		page = accounts.NewLogin[struct{}]().BindPage[accounts.LoginFields]()
 	}
 	input := reflect.StructOf([]reflect.StructField{
 		{Name: "Login", Type: reflect.TypeFor[string](), Tag: reflect.StructTag(`json:"` + s.LoginField + `" db:"` + s.LoginField + `"`)},
@@ -87,7 +87,7 @@ func (s PageSettings) BindLogin(page *accountsession.Page[accounts.LoginFields])
 // for a reset link for nil.
 func (s PageSettings) BindRequestPasswordReset(page *accountsession.Page[accounts.RequestPasswordResetFields]) (*Page[RequestPasswordResetInput], error) {
 	if page == nil {
-		page = accounts.NewRequestPasswordReset[struct{}]().BindPage()
+		page = accounts.NewRequestPasswordReset[struct{}]().BindPage[accounts.RequestPasswordResetFields]()
 	}
 
 	return bindPage(page, reflect.TypeFor[RequestPasswordResetInput](), func(input *RequestPasswordResetInput) (accounts.RequestPasswordResetFields, *form.Form) {
@@ -101,7 +101,7 @@ func (s PageSettings) BindRequestPasswordReset(page *accountsession.Page[account
 // password for nil.
 func (s PageSettings) BindResetPassword(page *accountsession.Page[accounts.ResetPasswordFields]) (*Page[ResetPasswordInput], error) {
 	if page == nil {
-		page = accounts.NewResetPassword[struct{}]().BindPage()
+		page = accounts.NewResetPassword[struct{}]().BindPage[accounts.ResetPasswordFields]()
 	}
 
 	return bindPage(page, reflect.TypeFor[ResetPasswordInput](), func(input *ResetPasswordInput) (accounts.ResetPasswordFields, *form.Form) {

@@ -450,7 +450,7 @@ func (r *Repeater) bind(probe *bind.Probe) (schema.Component, []bind.Input, erro
 		actions = r.extraActions(itemProbe)
 	}
 	for _, action := range actions {
-		bound, err := action.BindFormAction(itemProbe)
+		bound, err := action.BindFormAction(itemProbe, runState)
 		switch {
 		case err != nil:
 			problems = append(problems, fmt.Errorf("the %s repeater's item action: %w", column.Column, err))

@@ -38,11 +38,11 @@ func (r *resource) lockRecord(ctx context.Context, record any) (any, error) {
 }
 
 func (tableRecords) lockRecord(ctx context.Context, r *resource, record any) (any, error) {
-	key, err := model.RouteKey(record, r.keyColumn)
+	key, err := model.RouteKey(record, r.resolved.keyColumn)
 	if err != nil {
 		return nil, err
 	}
-	current, err := r.includingTrash(ctx).Where(r.keyColumn, "=", key).LockForUpdate().First(ctx)
+	current, err := r.includingTrash(ctx).Where(r.resolved.keyColumn, "=", key).LockForUpdate().First(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -55,7 +55,7 @@ func (r *resource) findLocked(ctx context.Context, key string) (any, error) {
 }
 
 func (tableRecords) findLocked(ctx context.Context, r *resource, key string) (any, error) {
-	record, err := r.includingTrash(ctx).LockForUpdate().FromRouteBy(ctx, key, r.routeKey)
+	record, err := r.includingTrash(ctx).LockForUpdate().FromRouteBy(ctx, key, r.resolved.routeKey)
 	if err != nil {
 		return nil, err
 	}
@@ -70,7 +70,7 @@ func (r *resource) matchingKeys(ctx context.Context, query schema.TableQuery, ex
 	}
 	// One record more than most past those that except can hold tells
 	// whether the selection fits.
-	records, err := builder.OrderByDirection(r.keyColumn, db.Asc).Limit(most+len(except)+1).Reading(ctx, r.routeKey)
+	records, err := builder.OrderByDirection(r.resolved.keyColumn, db.Asc).Limit(most+len(except)+1).Reading(ctx, r.resolved.routeKey)
 	if err != nil {
 		return nil, false, err
 	}
@@ -1330,7 +1330,7 @@ func (pg *resourcePages) formActionStates(r *web.Request, operation schema.Opera
 }
 
 func (r *resource) formInputs() []bind.Input {
-	return r.inputs
+	return r.resolved.inputs
 }
 
 func stateOf(bound map[string]any) (map[string]jsontext.Value, error) {

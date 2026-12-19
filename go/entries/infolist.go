@@ -11,6 +11,8 @@ import (
 // form's layouts: sections, a lazy one among them, fieldsets, grids, groups
 // and tabs. It holds no field.
 type Infolist struct {
+	infolistBinding
+
 	components []form.Component
 	columns    schema.Responsive[int]
 }
@@ -20,8 +22,14 @@ type Infolist struct {
 //
 //	entries.New(entries.NewTextEntry(&p.Title), form.NewSection("Activity").Lazy().Schema(…))
 func New(components ...form.Component) *Infolist {
-	return &Infolist{components: components, columns: grid.Columns(2)}
+	i := &Infolist{components: components, columns: grid.Columns(2)}
+	i.infolistBinding = i.bindInfolist
+
+	return i
 }
+
+// Its own name keeps the binding's type out of the documentation.
+type infolistBinding = bind.InfolistBinding
 
 // Columns lays the components out in columns, as a form's Columns does.
 func (i *Infolist) Columns(columns int) *Infolist {
@@ -38,7 +46,6 @@ func (i *Infolist) ResponsiveColumns(columns schema.Responsive[int]) *Infolist {
 	return i
 }
 
-// BindInfolist binds the infolist over probe.
-func (i *Infolist) BindInfolist(probe *bind.Probe) (bind.Infolist, error) {
-	return form.BindInfolist(probe, "the infolist", i.columns, i.components)
+func (i *Infolist) bindInfolist(probe *bind.Probe) (bind.Infolist, error) {
+	return form.New(i.components...).BindInfolistLayout(probe, "the infolist", i.columns)
 }

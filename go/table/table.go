@@ -104,6 +104,8 @@ func (s *Sort) QueryFunc[M any](order func(query *model.Builder[M], direction So
 // Table is a resource's list: its columns, which its query string searches
 // and sorts, its filters and tabs, and how it pages.
 type Table struct {
+	tableBinding
+
 	columns               []Column
 	filters               []Filter
 	filtersLayout         schema.FiltersLayout
@@ -173,8 +175,14 @@ type Column interface {
 
 // New returns a table of columns.
 func New(columns ...Column) *Table {
-	return &Table{columns: columns}
+	t := &Table{columns: columns}
+	t.tableBinding = t.bindTable
+
+	return t
 }
+
+// Its own name keeps the binding's type out of the documentation.
+type tableBinding = bind.TableBinding
 
 // Columns adds columns after the ones the table already has.
 func (t *Table) Columns(columns ...Column) *Table {
@@ -538,11 +546,7 @@ func (t *Table) ReadOnlyFor[U any, A ~func() auth.Ability[U]](ability A) *Table 
 	return t
 }
 
-// BindTable resolves the table's columns over probe, the value that the
-// resource's table function received, for records whose title is the column
-// title, if any. The panel calls it when it registers, and fails with every
-// column that isn't one of the model's.
-func (t *Table) BindTable(probe *bind.Probe, title string) (bind.Table, error) {
+func (t *Table) bindTable(probe *bind.Probe, title string) (bind.Table, error) {
 	maxSelectable := cmp.Or(t.maxSelectable, maxSelectableRecords)
 	pageSizes := cmpOr(t.pageSizes, defaultPageSizes)
 	cursor := t.pages == pagingCursor

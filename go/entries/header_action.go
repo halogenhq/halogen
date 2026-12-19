@@ -11,9 +11,7 @@ import (
 
 type headerAction struct {
 	named reflect.Type
-	url   interface {
-		BindAction(target bind.ActionTarget) (bind.ActionItem, error)
-	}
+	url   bind.ActionBinder
 }
 
 // HeaderAction shows the resource's record action A, one of its
@@ -34,7 +32,7 @@ func HeaderURLAction[M any](action *action.URLAction[M]) form.RecordHeaderAction
 
 // BindFormAction refuses the action in a form, whose section runs its
 // header's actions on the form's state.
-func (h *headerAction) BindFormAction(*bind.Probe) (bind.FormAction, error) {
+func (h *headerAction) BindFormAction(*bind.Probe, bind.StateRun[*form.State]) (bind.FormAction, error) {
 	return bind.FormAction{}, errors.New("a record action shows only in an infolist's section header")
 }
 

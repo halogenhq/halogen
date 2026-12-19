@@ -91,7 +91,7 @@ func keepUndo(ctx context.Context, key string, changes []FieldChange) error {
 
 // An undo of the record's own columns holds though a related record changed since.
 func (r *resource) undoVersion(ctx context.Context, record any, previous schema.ResourceRecord) (schema.RecordVersion, error) {
-	if writesChildren(r.inputs, previous) {
+	if writesChildren(r.resolved.inputs, previous) {
 		return r.formVersion(ctx, record)
 	}
 
@@ -340,7 +340,7 @@ func (pg *resourcePages) putBack(ctx context.Context, patch inverse) error {
 	}
 	// The form takes its own values back, not its columns'.
 	var changed []bind.Input
-	for _, input := range recordInputs(pg.resource.inputs) {
+	for _, input := range recordInputs(pg.resource.resolved.inputs) {
 		if _, ok := patch.Previous[input.Field.Column]; ok {
 			changed = append(changed, input)
 		}

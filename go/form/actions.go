@@ -18,8 +18,11 @@ import (
 // *action.ClientAction, which the browser runs alone. The form binds it over
 // its model.
 type Action interface {
-	BindFormAction(probe *bind.Probe) (bind.FormAction, error)
+	formActionBinder
 }
+
+// Its own name keeps the binder's type out of the documentation.
+type formActionBinder = bind.FormActionBinder[*State]
 
 // actionWords word, by name, the texts of the form actions that a catalog
 // gives, in each request's locale.
@@ -76,7 +79,7 @@ func bindActions(probe *bind.Probe, column string, actions []Action) ([]schema.F
 	var words actionWords
 	var problems []error
 	for i, action := range actions {
-		form, err := action.BindFormAction(probe)
+		form, err := action.BindFormAction(probe, runState)
 		if err != nil {
 			problems = append(problems, fmt.Errorf("action %d: %w", i+1, err))
 			continue
@@ -202,12 +205,10 @@ func (a *fieldActions) props(component *schema.Component) (func(ctx context.Cont
 	}, nil
 }
 
-// BindState runs run on a form's state on operation's page, values by column
-// as the browser holds them, over probe, the form's model, and returns what
-// it changed. A form action runs on it.
-func BindState(ctx context.Context, probe *bind.Probe, operation schema.Operation, values map[string]jsontext.Value, run func(state *State) error) (schema.FormStatePatch, error) {
+// A form action and a live field's AfterStateUpdated run on the state.
+func runState(ctx context.Context, probe *bind.Probe, operation schema.Operation, values map[string]jsontext.Value, hook func(ctx context.Context, state *State) error) (schema.FormStatePatch, error) {
 	state := &State{operation: operation, values: values, probe: probe}
-	if err := run(state); err != nil {
+	if err := hook(ctx, state); err != nil {
 		return schema.FormStatePatch{}, err
 	}
 	if err := errors.Join(state.problems...); err != nil {

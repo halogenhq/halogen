@@ -132,7 +132,7 @@ func (r *resource) hasTenantOwnership() bool {
 
 // A unique field of a resource owned through a parent has no tenant in its table to keep the check within.
 func (r *resource) bootOwnership(probe *bind.Probe) []error {
-	r.ownedBy, r.ownerField = nil, nil
+	r.resolved.ownedBy, r.resolved.ownerField = nil, nil
 	if r.owner == nil {
 		return nil
 	}
@@ -143,13 +143,13 @@ func (r *resource) bootOwnership(probe *bind.Probe) []error {
 	if err != nil {
 		return []error{fmt.Errorf("its TenantOwnershipRelationship: %w", err)}
 	}
-	r.ownedBy = &owner
+	r.resolved.ownedBy = &owner
 	if owner.by == ownedByColumn {
-		r.ownerField = &owner.field
+		r.resolved.ownerField = &owner.field
 	}
 	var problems []error
 	if owner.by == ownedByParent {
-		for _, input := range r.inputs {
+		for _, input := range r.resolved.inputs {
 			if input.Unique && input.UniqueWhere == nil {
 				problems = append(problems, fmt.Errorf("it checks that %s is unique across every tenant, since its records are owned through %s: own them by a column of the tenant's key, or narrow the check with UniqueWhere", input.Field.Column, owner.relation.Name))
 			}
@@ -160,17 +160,17 @@ func (r *resource) bootOwnership(probe *bind.Probe) []error {
 }
 
 func (r *resource) tenantScope(builder rows.Rows, key any) rows.Rows {
-	owner := r.ownedBy
+	owner := r.resolved.ownedBy
 	switch {
 	case owner == nil:
 		return builder
-	case owner.by == ownedByParent && r.parentKeys != nil:
+	case owner.by == ownedByParent && r.resolved.parentKeys != nil:
 		table, parents := bind.TableOf(r.model.Type()), bind.TableOf(owner.relation.Related)
 		if table == parents {
-			return builder.WhereIn(owner.relation.ForeignKey, r.parentKeys(key))
+			return builder.WhereIn(owner.relation.ForeignKey, r.resolved.parentKeys(key))
 		}
 		// SQLite lists every key of an in before the first record, where an exists looks up each record's parent.
-		return builder.WhereExists(r.parentKeys(key).WhereColumn(parents+"."+owner.relation.OwnerKey, "=", table+"."+owner.relation.ForeignKey))
+		return builder.WhereExists(r.resolved.parentKeys(key).WhereColumn(parents+"."+owner.relation.OwnerKey, "=", table+"."+owner.relation.ForeignKey))
 	case owner.by == ownedByParent:
 		// The panel's boot refuses a parent that no resource owns, so only a
 		// resource outside a panel gets here, and it reaches nothing.
@@ -191,38 +191,38 @@ func (r *resource) ownedKeys(key any, column string) *db.Query {
 }
 
 func (r *resource) ownership() (tenantOwner, bool) {
-	if r.ownedBy == nil {
+	if r.resolved.ownedBy == nil {
 		return tenantOwner{}, false
 	}
 
-	return *r.ownedBy, true
+	return *r.resolved.ownedBy, true
 }
 
 func (r *resource) ownThrough(parent *resource) {
-	column := r.ownedBy.relation.OwnerKey
-	r.parentKeys = func(key any) *db.Query { return parent.ownedKeys(key, column) }
-	for _, list := range r.lensLists {
-		list.parentKeys = r.parentKeys
+	column := r.resolved.ownedBy.relation.OwnerKey
+	r.resolved.parentKeys = func(key any) *db.Query { return parent.ownedKeys(key, column) }
+	for _, list := range r.resolved.lensLists {
+		list.resolved.parentKeys = r.resolved.parentKeys
 	}
 }
 
 func (r *resource) attachTenant(ctx context.Context, record any) error {
 	current, ok := tenantOf(ctx)
-	if !ok || r.ownedBy == nil || r.ownedBy.by != ownedByPivot {
+	if !ok || r.resolved.ownedBy == nil || r.resolved.ownedBy.by != ownedByPivot {
 		return nil
 	}
 
 	// A replaced create may have linked its record to the tenant itself.
 	if r.lifecycle.createRecord != nil {
-		return r.model.AttachMissingTo(ctx, record, r.ownedBy.relation.Name, current.Key)
+		return r.model.AttachMissingTo(ctx, record, r.resolved.ownedBy.relation.Name, current.Key)
 	}
 
-	return r.model.AttachTo(ctx, record, r.ownedBy.relation.Name, current.Key)
+	return r.model.AttachTo(ctx, record, r.resolved.ownedBy.relation.Name, current.Key)
 }
 
 func (r *resource) relatedModels() []reflect.Type {
 	var related []reflect.Type
-	for _, input := range optionFields(r.inputs) {
+	for _, input := range optionFields(r.resolved.inputs) {
 		for _, input := range input.Selects() {
 			if !slices.Contains(related, input.Related) {
 				related = append(related, input.Related)
@@ -235,13 +235,13 @@ func (r *resource) relatedModels() []reflect.Type {
 
 // The panel writes the tenant from the request, so no user may choose it.
 func (r *resource) ownershipFieldProblems(tenants reflect.Type) []error {
-	owner := r.ownedBy
+	owner := r.resolved.ownedBy
 	if owner == nil || owner.by == ownedByParent {
 		return nil
 	}
 	owning := owner.owning()
 	var problems []error
-	inputs := r.inputs
+	inputs := r.resolved.inputs
 	if r.lens != nil {
 		// The resource's own, which reports them.
 		inputs = nil
@@ -252,11 +252,11 @@ func (r *resource) ownershipFieldProblems(tenants reflect.Type) []error {
 			problems = append(problems, fmt.Errorf("its form field %s writes %s, which holds the record's tenant: the panel writes it from the request's tenant, so remove the field", input.Field.Column, owner.describe()))
 		}
 	}
-	if _, ok := r.list.Editable[owning]; ok {
+	if _, ok := r.resolved.list.Editable[owning]; ok {
 		problems = append(problems, fmt.Errorf("its column %s writes %s, which holds the record's tenant: the list already keeps to the request's tenant, so drop the column's editing", owning, owner.describe()))
 	}
-	searched := slices.Contains(r.list.Searchable, owning)
-	for name, individual := range r.list.Individual {
+	searched := slices.Contains(r.resolved.list.Searchable, owning)
+	for name, individual := range r.resolved.list.Individual {
 		if name == owning || slices.Contains(individual.Columns, owning) {
 			searched = true
 		}
@@ -264,7 +264,7 @@ func (r *resource) ownershipFieldProblems(tenants reflect.Type) []error {
 	if searched {
 		problems = append(problems, fmt.Errorf("its column %s searches %s, which holds the record's tenant: the list already keeps to the request's tenant, so drop the column's search", owning, owner.describe()))
 	}
-	for _, filter := range r.list.Filters {
+	for _, filter := range r.resolved.list.Filters {
 		if filter.Name == owning || filter.Column == owning || filter.Related == tenants {
 			problems = append(problems, fmt.Errorf("its filter %s filters by %s, which holds the record's tenant: the list already keeps to the request's tenant, so remove the filter", filter.Name, owner.describe()))
 		}
@@ -371,7 +371,7 @@ func (p *panel) tenantUnique(ctx context.Context, model reflect.Type) func(query
 
 func (r *resource) uniqueTenantScope(ctx context.Context) func(query rows.Rows) rows.Rows {
 	tenant, ok := tenantOf(ctx)
-	if !ok || r.ownedBy == nil {
+	if !ok || r.resolved.ownedBy == nil {
 		return nil
 	}
 

@@ -31,16 +31,21 @@ type ImpersonationStopped struct{ Panel, Actor, Impersonated string }
 
 // ImpersonateAction opens the panel as a user of its user resource, behind
 // a signed link that lasts a minute.
-type ImpersonateAction struct{}
+type ImpersonateAction struct{ actionBinding }
+
+// Its own name keeps the binding's type out of the documentation.
+type actionBinding = bind.ActionBinding
 
 // NewImpersonateAction returns the built-in action on a record of the
 // panel's user resource.
 func NewImpersonateAction() *ImpersonateAction {
-	return &ImpersonateAction{}
+	a := &ImpersonateAction{}
+	a.actionBinding = a.bindAction
+
+	return a
 }
 
-// BindAction binds the signed handoff to the panel's own user type.
-func (*ImpersonateAction) BindAction(target bind.ActionTarget) (bind.ActionItem, error) {
+func (*ImpersonateAction) bindAction(target bind.ActionTarget) (bind.ActionItem, error) {
 	if target.Model != target.User {
 		return bind.ActionItem{}, errors.New("halogen: ImpersonateAction belongs on the panel's user resource")
 	}

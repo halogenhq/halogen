@@ -290,7 +290,7 @@ func (r *resource) activitySchema(ctx context.Context) (schema.Resource, func(sc
 		return schema.Resource{}, nil, err
 	}
 	// The timeline has no related record to ask its policy about.
-	for _, input := range r.inputs {
+	for _, input := range r.resolved.inputs {
 		if !editsRelated(input) {
 			continue
 		}
@@ -306,11 +306,11 @@ func (r *resource) activitySchema(ctx context.Context) (schema.Resource, func(sc
 			access = access.Without(input.Field.Column)
 		}
 	}
-	declared := r.declared
-	if declared.Table.RecordActions, err = actionSchema(ctx, r.actions.bound[placeRecord]); err != nil {
+	declared := r.resolved.declared
+	if declared.Table.RecordActions, err = actionSchema(ctx, r.resolved.actions.bound[placeRecord]); err != nil {
 		return schema.Resource{}, nil, err
 	}
-	if declared.Table.ToolbarActions, err = actionSchema(ctx, r.actions.bound[placeToolbar]); err != nil {
+	if declared.Table.ToolbarActions, err = actionSchema(ctx, r.resolved.actions.bound[placeToolbar]); err != nil {
 		return schema.Resource{}, nil, err
 	}
 	added, err := r.additions(ctx)
@@ -320,7 +320,7 @@ func (r *resource) activitySchema(ctx context.Context) (schema.Resource, func(sc
 	declared.Table.RecordActions = append(declared.Table.RecordActions, added.RecordActions...)
 	declared.Table.ToolbarActions = append(declared.Table.ToolbarActions, added.ToolbarActions...)
 	declared.Table.Columns = slices.Concat(declared.Table.Columns, added.Columns)
-	form, err := bind.Adjust(ctx, r.adjustments, declared.Form)
+	form, err := bind.Adjust(ctx, r.resolved.adjustments, declared.Form)
 	declared.Form = access.Form(form)
 	return declared, access.Hide, err
 }
