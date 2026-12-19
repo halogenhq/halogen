@@ -42,7 +42,7 @@ pub use spatie_permission;
 use spatie_permission::{PermissionConfig, Role, TeamRole};
 
 pub use self::roles::{PanelRole, RolePolicy, RoleRegistration, RoleResource, TeamRoleResource};
-pub(crate) use self::text::PermissionsText;
+pub use self::text::PermissionsText;
 pub use self::users::{AssignRoles, AssignRolesInBulk, AssignRolesInput};
 
 laravel::db::migrations!(fn migrations = "database/migrations");

@@ -9,10 +9,12 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use halogen::events::{ActionChange, ActionRan, BulkActionRan, RecordUpdated};
 use halogen::form::{Form, TextInput};
+use halogen::i18n::Catalog;
 use halogen::table::{Table, TextColumn};
 use halogen::testing::prelude::*;
 use halogen::testing::{assert_plugin_conforms, assert_plugin_conforms_in, plugin_app};
 use halogen::{HasTenants, Panel, PanelId, Tenant, ability, any_user};
+use halogen_permissions::PermissionsText;
 use halogen_permissions::spatie_permission::{
     GrantModel, Identifier, PermissionRegistrar, Registrar, Role, RoleModel, Subject, TeamRole,
 };
@@ -215,6 +217,11 @@ fn on_database(panel: Panel<Member>, suffix: &str) -> ApplicationBuilder {
 
 fn create() -> Application {
     configure(newsroom()).create()
+}
+
+/// The application calls the roles "duties", as it keeps the words in `lang/vendor/permissions/en.json`.
+fn reworded() -> Application {
+    configure(newsroom().catalog_translations::<PermissionsText>("en", r#"{ "roles": "duties" }"#)).create()
 }
 
 /// The newsroom beside the members' portal, each with its own roles.
@@ -984,6 +991,21 @@ async fn the_roles_actions_record_who_gave_whom_which_role(app: Application) -> 
             [ActionChange::new("roles", "Roles", json!(["writers"]), json!([]))].as_slice(),
             [].as_slice(),
         ]
+    );
+    Ok(())
+}
+
+#[laravel::test(app = reworded)]
+async fn the_application_rewords_the_plugins_catalog(app: Application) -> laravel::Result<()> {
+    let reworded = app
+        .halogen::<Member>()
+        .scope(async || Ok(PermissionsText::Roles.message()))
+        .await?;
+    assert_eq!(reworded, "duties");
+    assert_eq!(
+        PermissionsText::Roles.message(),
+        "roles",
+        "outside the panel's work, the plugin's own words"
     );
     Ok(())
 }
