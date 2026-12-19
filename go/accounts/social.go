@@ -33,13 +33,21 @@ type HasSocialLogin[U any] interface {
 
 // Provider is a social login's button and the scopes it asks for.
 type Provider struct {
+	providerBinding
+
 	settings accountsession.SocialProvider
 }
+
+// Its own name keeps the binding's type out of the documentation.
+type providerBinding = accountsession.SocialProviderBinding
 
 // NewProvider offers the Laravel for Go social provider name, such as
 // social.GitHub, whose client the application's configuration sets.
 func NewProvider(name social.Provider) *Provider {
-	return &Provider{settings: accountsession.SocialProvider{Name: name}}
+	p := &Provider{settings: accountsession.SocialProvider{Name: name}}
+	p.providerBinding = p.bindProvider
+
+	return p
 }
 
 // Label sets the name on the provider's button: words, or a catalog's
@@ -64,8 +72,7 @@ func (p *Provider) Scopes(scopes ...string) *Provider {
 	return p
 }
 
-// BindProvider hands the panel the button's settings.
-func (p *Provider) BindProvider() accountsession.SocialProvider {
+func (p *Provider) bindProvider() accountsession.SocialProvider {
 	settings := p.settings
 	settings.Scopes = slices.Clone(settings.Scopes)
 

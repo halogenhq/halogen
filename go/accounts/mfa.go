@@ -20,6 +20,8 @@ import (
 // host's and the plugins' own providers, to a panel's users, which
 // halogen.Panel.MultiFactorAuthentication turns on.
 type MultiFactorAuthentication struct {
+	factorsBinding
+
 	app       *AppAuthentication
 	email     *EmailAuthentication
 	passkeys  *PasskeyAuthentication
@@ -32,8 +34,18 @@ type MultiFactorAuthentication struct {
 // NewMultiFactorAuthentication returns a second step for users who enable a
 // provider.
 func NewMultiFactorAuthentication() *MultiFactorAuthentication {
-	return &MultiFactorAuthentication{}
+	m := &MultiFactorAuthentication{}
+	m.factorsBinding = m.bindMultiFactorAuthentication
+
+	return m
 }
+
+// Their own names keep the bindings' and the binder's types out of the
+// documentation.
+type (
+	factorsBinding    = accountsession.FactorsBinding
+	panelActionBinder = bind.PanelActionBinder
+)
 
 // App offers codes from an authenticator app.
 func (m *MultiFactorAuthentication) App(app *AppAuthentication) *MultiFactorAuthentication {
@@ -89,9 +101,7 @@ func (m *MultiFactorAuthentication) Provider[U auth.Authenticatable](provider Mu
 	return m
 }
 
-// BindMultiFactorAuthentication hands the panel the settings, which it
-// checks against the user's model when it boots.
-func (m *MultiFactorAuthentication) BindMultiFactorAuthentication() accountsession.Factors {
+func (m *MultiFactorAuthentication) bindMultiFactorAuthentication() accountsession.Factors {
 	factors := accountsession.Factors{
 		Passkeys: m.passkeys != nil, Providers: slices.Clone(m.providers), Order: slices.Clone(m.order), Required: m.required, Users: m.users,
 	}
@@ -258,7 +268,7 @@ type MultiFactorAuthenticationProviderActions interface {
 // PanelAction is an action of the panel, which runs for the logged-in user
 // on no record.
 type PanelAction interface {
-	BindPanelAction(target bind.ActionTarget) (*bind.Action, error)
+	panelActionBinder
 }
 
 // Challenge is the challenge of a user whose password passed, with what

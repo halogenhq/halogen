@@ -46,11 +46,11 @@ func TestAPanelFilterKeepsTheRecordsWhoseKeyItsQuerySelectsForTheValuesThatItOff
 		return context.WithValue(auth.WithUser(t.Context(), &storyUser{ID: 7}), panelKey{}, p)
 	}
 
-	if list := res.listIn(in(write)); list != &res.list {
+	if list := res.listIn(in(write)); list != &res.resolved.list {
 		t.Errorf("the write panel, which adds no filter, lists with %d filters of its own", len(list.Filters))
 	}
 	list := res.listIn(in(admin))
-	if len(list.Filters) != len(res.list.Filters)+1 || len(list.Schema.Filters) != len(list.Filters) {
+	if len(list.Filters) != len(res.resolved.list.Filters)+1 || len(list.Schema.Filters) != len(list.Filters) {
 		t.Fatalf("the admin panel's list has the filters %+v", list.Filters)
 	}
 	filter := list.Filters[len(list.Filters)-1]

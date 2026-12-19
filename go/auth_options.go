@@ -118,7 +118,10 @@ func (p *Panel[U]) WithoutLogin() *Panel[U] {
 // password fields that the panel adds.
 func (p *Panel[U]) Registration(page *accounts.Registration[U]) *Panel[U] {
 	p.engine.checks.sets("Registration")
-	p.engine.accounts.Registration = page.BindRegistration()
+	p.engine.accounts.Registration = nil
+	if page != nil {
+		p.engine.accounts.Registration = page.BindRegistration()
+	}
 
 	return p
 }

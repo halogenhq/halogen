@@ -2,7 +2,6 @@ package api
 
 import (
 	"encoding/json/v2"
-	"errors"
 	"fmt"
 	"reflect"
 
@@ -15,6 +14,8 @@ import (
 // no client for consent. Opening something to the API opens nothing to the
 // MCP server, nor the other way round.
 type Access struct {
+	apiAccessBinding
+
 	exposure bind.Exposure
 	excluded []any
 	managers []any
@@ -25,8 +26,18 @@ type Access struct {
 // NewAccess returns an access that opens nothing, as a resource without an API
 // function opens.
 func NewAccess() *Access {
-	return &Access{}
+	return newAccess(bind.Exposure{})
 }
+
+func newAccess(exposure bind.Exposure) *Access {
+	a := &Access{exposure: exposure}
+	a.apiAccessBinding = a.bindAPIAccess
+
+	return a
+}
+
+// Its own name keeps the binding's type out of the documentation.
+type apiAccessBinding = bind.APIAccessBinding
 
 // NewReadAccess returns an access that opens the records' reads: listing and
 // reading them.
@@ -35,7 +46,7 @@ func NewAccess() *Access {
 //		return api.NewReadAccess().BulkAction[actions.ApproveSelected]().WithoutFields(&p.AuthorIP)
 //	})
 func NewReadAccess() *Access {
-	return &Access{exposure: bind.Exposure{Reads: true}}
+	return newAccess(bind.Exposure{Reads: true})
 }
 
 // Description says what the resource is for, which the API's document
@@ -136,7 +147,9 @@ func (a *Access) Input[M, I any](fill func(input I, data *form.FormData[M])) *Ac
 		}
 		record := new(M)
 		values := &bind.FormValues{Field: field}
-		fill(input, form.BindFormData(record, values))
+		data := &form.FormData[M]{}
+		data.Hold(record, values)
+		fill(input, data)
 		if values.Err != nil {
 			return nil, values.Err
 		}
@@ -152,12 +165,7 @@ func (a *Access) Input[M, I any](fill func(input I, data *form.FormData[M])) *Ac
 	return a
 }
 
-// BindAPIAccess returns what the access opens, its fields and relation
-// managers by their names in probe.
-func (a *Access) BindAPIAccess(probe *bind.Probe) (bind.Exposure, error) {
-	if a == nil {
-		return bind.Exposure{}, errors.New("its function returns no access: return api.NewAccess() to open nothing")
-	}
+func (a *Access) bindAPIAccess(probe *bind.Probe) (bind.Exposure, error) {
 	kept, err := probe.KeptOut(a.excluded)
 	if err != nil {
 		return bind.Exposure{}, fmt.Errorf("its WithoutFields: %w", err)

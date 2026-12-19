@@ -27,10 +27,10 @@ import (
 // column that no field writes goes nowhere. Get and Set take the fields of
 // the form's extra input too, as [Extra] returns it. A pointer to anything
 // else fails the write.
-type FormData[M any] struct {
-	record *M
-	values *bind.FormValues
-}
+type FormData[M any] struct{ formData }
+
+// Its own name keeps the holder's type out of the documentation.
+type formData = bind.FormData
 
 // NewFormData returns the form's values on record, which hold none of its
 // fields until Set sets one, as a test gives a record store the data that a
@@ -39,28 +39,20 @@ type FormData[M any] struct {
 //	data := form.NewFormData(&stores.Image{})
 //	data.Set(&data.Record().Name, "hanoi-2026.png")
 func NewFormData[M any](record *M) *FormData[M] {
-	return BindFormData(record, &bind.FormValues{Field: func(column string) (bind.Input, bool) {
+	data := &FormData[M]{}
+	data.Hold(record, &bind.FormValues{Field: func(column string) (bind.Input, bool) {
 		return bind.Input{Field: bind.Field{Column: column}}, true
 	}})
-}
 
-// BindFormData returns the values of record that values hold, which the panel
-// reads back once a hook has changed them.
-func BindFormData[M any](record *M, values *bind.FormValues) *FormData[M] {
-	if values.Probe == nil {
-		values.Probe = bind.ProbeOf(record)
-		if values.Extra != nil {
-			values.Probe.WithExtra(bind.ProbeOf(values.Extra))
-		}
-	}
-
-	return &FormData[M]{record: record, values: values}
+	return data
 }
 
 // Record returns the values as a record of the model, whose fields Get and
 // Set take pointers to.
 func (d *FormData[M]) Record() *M {
-	return d.record
+	record, _ := d.Held()
+
+	return record.(*M)
 }
 
 // Get returns the value of the field of Record that field points to, and
@@ -68,43 +60,45 @@ func (d *FormData[M]) Record() *M {
 // it or a hook set it, and on the edit and View pages, whether a field of
 // the form shows it.
 func (d *FormData[M]) Get[V any](field *V) (V, bool) {
-	column, err := d.values.Probe.ResolveWriteOnly(field)
+	_, values := d.Held()
+	column, err := values.Probe.ResolveWriteOnly(field)
 	if err != nil {
-		d.values.Err = errors.Join(d.values.Err, err)
+		values.Err = errors.Join(values.Err, err)
 		var zero V
 		return zero, false
 	}
 
-	return *field, d.has(column)
+	return *field, formHas(values, column)
 }
 
 // Set sets the field of Record that field points to to value, which the
 // write takes when a field of the form writes its column.
 func (d *FormData[M]) Set[V any](field *V, value V) {
-	column, err := d.values.Probe.ResolveWriteOnly(field)
+	_, values := d.Held()
+	column, err := values.Probe.ResolveWriteOnly(field)
 	if err != nil {
-		d.values.Err = errors.Join(d.values.Err, err)
+		values.Err = errors.Join(values.Err, err)
 		return
 	}
 	*field = value
 	switch {
-	case d.has(column):
+	case formHas(values, column):
 		return
 	case column.Extra:
-		d.values.Filled = append(d.values.Filled, column.Column)
+		values.Filled = append(values.Filled, column.Column)
 		return
-	case d.values.Field == nil:
+	case values.Field == nil:
 		return
 	}
-	if input, ok := d.values.Field(column.Column); ok {
-		d.values.Written = append(d.values.Written, input)
+	if input, ok := values.Field(column.Column); ok {
+		values.Written = append(values.Written, input)
 	}
 }
 
-func (d *FormData[M]) has(field bind.Field) bool {
+func formHas(values *bind.FormValues, field bind.Field) bool {
 	if field.Extra {
-		return slices.Contains(d.values.Filled, field.Column)
+		return slices.Contains(values.Filled, field.Column)
 	}
 
-	return slices.ContainsFunc(d.values.Written, func(input bind.Input) bool { return input.Field.Column == field.Column })
+	return slices.ContainsFunc(values.Written, func(input bind.Input) bool { return input.Field.Column == field.Column })
 }

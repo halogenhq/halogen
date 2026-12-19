@@ -13,6 +13,7 @@ import (
 )
 
 type builtin[T any] struct {
+	actionBinding
 	trigger[T]
 	modal[T]
 
@@ -54,7 +55,7 @@ type EditAction struct {
 // NewEditAction returns the built-in Edit.
 func NewEditAction() *EditAction {
 	a := &EditAction{builtin: builtin[*EditAction]{kind: bind.BuiltinEdit}}
-	a.trigger.self, a.modal.self = a, a
+	a.trigger.self, a.modal.self, a.actionBinding = a, a, a.bindAction
 
 	return a
 }
@@ -81,8 +82,7 @@ func (a *EditAction) SaveFunc[M any](write func(ctx context.Context, record *M, 
 	return a
 }
 
-// BindAction binds the action over its resource.
-func (a *EditAction) BindAction(target bind.ActionTarget) (bind.ActionItem, error) {
+func (a *EditAction) bindAction(target bind.ActionTarget) (bind.ActionItem, error) {
 	action := a.bind(bind.ActionRecord)
 	if a.save != nil {
 		if err := checkWrite(a.writes, target.Model, "SaveFunc", reflect.TypeFor[db.Values]()); err != nil {
@@ -115,13 +115,12 @@ type ViewAction struct {
 // NewViewAction returns the built-in View.
 func NewViewAction() *ViewAction {
 	a := &ViewAction{builtin[*ViewAction]{kind: bind.BuiltinView}}
-	a.trigger.self, a.modal.self = a, a
+	a.trigger.self, a.modal.self, a.actionBinding = a, a, a.bindAction
 
 	return a
 }
 
-// BindAction binds the action over its resource.
-func (a *ViewAction) BindAction(bind.ActionTarget) (bind.ActionItem, error) {
+func (a *ViewAction) bindAction(bind.ActionTarget) (bind.ActionItem, error) {
 	return bind.ActionItem{Action: a.bind(bind.ActionRecord)}, nil
 }
 
@@ -138,7 +137,7 @@ type DeleteAction struct {
 // NewDeleteAction returns the built-in Delete.
 func NewDeleteAction() *DeleteAction {
 	a := &DeleteAction{builtin: builtin[*DeleteAction]{kind: bind.BuiltinDelete}}
-	a.trigger.self, a.modal.self = a, a
+	a.trigger.self, a.modal.self, a.actionBinding = a, a, a.bindAction
 
 	return a
 }
@@ -155,8 +154,7 @@ func (a *DeleteAction) DeleteFunc[M any](write func(ctx context.Context, record 
 	return a
 }
 
-// BindAction binds the action over its resource.
-func (a *DeleteAction) BindAction(target bind.ActionTarget) (bind.ActionItem, error) {
+func (a *DeleteAction) bindAction(target bind.ActionTarget) (bind.ActionItem, error) {
 	action := a.bind(bind.ActionRecord)
 	if a.delete != nil {
 		if err := checkWrite(a.writes, target.Model, "DeleteFunc"); err != nil {
@@ -177,13 +175,12 @@ type DeleteBulkAction struct {
 // NewDeleteBulkAction returns the built-in bulk Delete.
 func NewDeleteBulkAction() *DeleteBulkAction {
 	a := &DeleteBulkAction{builtin[*DeleteBulkAction]{kind: bind.BuiltinDelete}}
-	a.trigger.self, a.modal.self = a, a
+	a.trigger.self, a.modal.self, a.actionBinding = a, a, a.bindAction
 
 	return a
 }
 
-// BindAction binds the action over its resource.
-func (a *DeleteBulkAction) BindAction(bind.ActionTarget) (bind.ActionItem, error) {
+func (a *DeleteBulkAction) bindAction(bind.ActionTarget) (bind.ActionItem, error) {
 	return bind.ActionItem{Action: a.bind(bind.ActionBulk)}, nil
 }
 
@@ -193,12 +190,11 @@ type RestoreAction struct{ builtin[*RestoreAction] }
 // NewRestoreAction returns the built-in record action.
 func NewRestoreAction() *RestoreAction {
 	a := &RestoreAction{builtin[*RestoreAction]{kind: bind.BuiltinRestore}}
-	a.trigger.self, a.modal.self = a, a
+	a.trigger.self, a.modal.self, a.actionBinding = a, a, a.bindAction
 	return a
 }
 
-// BindAction binds the action over its resource.
-func (a *RestoreAction) BindAction(bind.ActionTarget) (bind.ActionItem, error) {
+func (a *RestoreAction) bindAction(bind.ActionTarget) (bind.ActionItem, error) {
 	return bind.ActionItem{Action: a.bind(bind.ActionRecord)}, nil
 }
 
@@ -208,12 +204,11 @@ type RestoreBulkAction struct{ builtin[*RestoreBulkAction] }
 // NewRestoreBulkAction returns the built-in bulk action.
 func NewRestoreBulkAction() *RestoreBulkAction {
 	a := &RestoreBulkAction{builtin[*RestoreBulkAction]{kind: bind.BuiltinRestore}}
-	a.trigger.self, a.modal.self = a, a
+	a.trigger.self, a.modal.self, a.actionBinding = a, a, a.bindAction
 	return a
 }
 
-// BindAction binds the action over its resource.
-func (a *RestoreBulkAction) BindAction(bind.ActionTarget) (bind.ActionItem, error) {
+func (a *RestoreBulkAction) bindAction(bind.ActionTarget) (bind.ActionItem, error) {
 	return bind.ActionItem{Action: a.bind(bind.ActionBulk)}, nil
 }
 
@@ -223,12 +218,11 @@ type ForceDeleteAction struct{ builtin[*ForceDeleteAction] }
 // NewForceDeleteAction returns the built-in record action.
 func NewForceDeleteAction() *ForceDeleteAction {
 	a := &ForceDeleteAction{builtin[*ForceDeleteAction]{kind: bind.BuiltinForceDelete}}
-	a.trigger.self, a.modal.self = a, a
+	a.trigger.self, a.modal.self, a.actionBinding = a, a, a.bindAction
 	return a
 }
 
-// BindAction binds the action over its resource.
-func (a *ForceDeleteAction) BindAction(bind.ActionTarget) (bind.ActionItem, error) {
+func (a *ForceDeleteAction) bindAction(bind.ActionTarget) (bind.ActionItem, error) {
 	return bind.ActionItem{Action: a.bind(bind.ActionRecord)}, nil
 }
 
@@ -240,12 +234,11 @@ type ForceDeleteBulkAction struct {
 // NewForceDeleteBulkAction returns the built-in bulk action.
 func NewForceDeleteBulkAction() *ForceDeleteBulkAction {
 	a := &ForceDeleteBulkAction{builtin[*ForceDeleteBulkAction]{kind: bind.BuiltinForceDelete}}
-	a.trigger.self, a.modal.self = a, a
+	a.trigger.self, a.modal.self, a.actionBinding = a, a, a.bindAction
 	return a
 }
 
-// BindAction binds the action over its resource.
-func (a *ForceDeleteBulkAction) BindAction(bind.ActionTarget) (bind.ActionItem, error) {
+func (a *ForceDeleteBulkAction) bindAction(bind.ActionTarget) (bind.ActionItem, error) {
 	return bind.ActionItem{Action: a.bind(bind.ActionBulk)}, nil
 }
 
@@ -278,7 +271,7 @@ type ReplicateAction struct {
 // NewReplicateAction returns the built-in Replicate.
 func NewReplicateAction() *ReplicateAction {
 	a := &ReplicateAction{builtin: builtin[*ReplicateAction]{kind: bind.BuiltinReplicate}}
-	a.trigger.self, a.modal.self = a, a
+	a.trigger.self, a.modal.self, a.actionBinding = a, a, a.bindAction
 
 	return a
 }
@@ -299,14 +292,15 @@ func (a *ReplicateAction) ExcludedAttributes[M any](fields func(p *M) []any) *Re
 func (a *ReplicateAction) MutateRecordDataFunc[M any](mutate func(data *form.FormData[M], record *M)) *ReplicateAction {
 	a.mutates = reflect.TypeOf(mutate)
 	a.mutate = func(copied any, values *bind.FormValues, record any) {
-		mutate(form.BindFormData(rows.As[M](copied), values), rows.As[M](record))
+		data := &form.FormData[M]{}
+		data.Hold(rows.As[M](copied), values)
+		mutate(data, rows.As[M](record))
 	}
 
 	return a
 }
 
-// BindAction binds the action over its resource.
-func (a *ReplicateAction) BindAction(target bind.ActionTarget) (bind.ActionItem, error) {
+func (a *ReplicateAction) bindAction(target bind.ActionTarget) (bind.ActionItem, error) {
 	action := a.bind(bind.ActionRecord)
 	if a.excluded != nil {
 		fields := reflect.ValueOf(a.excluded)

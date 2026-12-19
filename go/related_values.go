@@ -238,7 +238,7 @@ func (v joinRowValue) write(ctx context.Context, r *resource, w relatedWrite) (*
 		}
 		values[input.Field.Column] = field.Interface()
 	}
-	key, err := model.RouteKey(w.record, r.keyColumn)
+	key, err := model.RouteKey(w.record, r.resolved.keyColumn)
 	if err != nil {
 		return nil, err
 	}
@@ -254,12 +254,12 @@ func (v joinRowValue) write(ctx context.Context, r *resource, w relatedWrite) (*
 }
 
 func (r *resource) joinRowInput() (bind.Input, bool) {
-	i := slices.IndexFunc(r.inputs, func(input bind.Input) bool { return input.JoinRow })
+	i := slices.IndexFunc(r.resolved.inputs, func(input bind.Input) bool { return input.JoinRow })
 	if i < 0 {
 		return bind.Input{}, false
 	}
 
-	return r.inputs[i], true
+	return r.resolved.inputs[i], true
 }
 
 // addJoinRow adds the join row that links record to the manager's owner to attributes, when the form edits it.
@@ -280,7 +280,7 @@ func (r *resource) joinRowValues(ctx context.Context, record any) (jsontext.Valu
 	if !ok || r.relation == nil || r.relation.joinRows == nil {
 		return jsontext.Value("null"), nil
 	}
-	key, err := model.RouteKey(record, r.keyColumn)
+	key, err := model.RouteKey(record, r.resolved.keyColumn)
 	if err != nil {
 		return nil, err
 	}
@@ -346,7 +346,7 @@ func (v pluginValue) write(ctx context.Context, r *resource, w relatedWrite) (*F
 // themselves, in the replica's save, apart from those of the fields that excluded names.
 func (r *resource) replicateRelated(ctx context.Context, source, replica any, excluded []string) error {
 	replicated := map[string]bool{}
-	for _, input := range r.inputs {
+	for _, input := range r.resolved.inputs {
 		if input.RelatedValue == nil || replicated[input.Field.Column] || slices.Contains(excluded, input.Field.Column) {
 			continue
 		}

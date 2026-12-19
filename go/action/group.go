@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 
+	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/optional"
 	"halogenhq.dev/halogen/schema"
@@ -14,13 +15,23 @@ import (
 // action.NewEditAction(), which the resource binds over its model when the
 // panel registers.
 type Item interface {
-	BindAction(target bind.ActionTarget) (bind.ActionItem, error)
+	actionBinder
 }
+
+// Their own names keep the binder's and the bindings' types out of the
+// documentation.
+type (
+	actionBinder       = bind.ActionBinder
+	actionBinding      = bind.ActionBinding
+	formActionBinding  = bind.FormActionBinding[*form.State]
+	panelActionBinding = bind.PanelActionBinding
+)
 
 // ActionGroup is a group of actions behind one trigger, a menu unless
 // ButtonGroup shows them side by side. A group inside a group is a labelled
 // section of its menu.
 type ActionGroup struct {
+	actionBinding
 	trigger[*ActionGroup]
 
 	items             []Item
@@ -35,7 +46,7 @@ type ActionGroup struct {
 //	action.NewActionGroup(action.NewEditAction(), action.NewDeleteAction())
 func NewActionGroup(items ...Item) *ActionGroup {
 	g := &ActionGroup{items: items}
-	g.self = g
+	g.self, g.actionBinding = g, g.bindAction
 
 	return g
 }
@@ -70,8 +81,7 @@ func (g *ActionGroup) ButtonGroup() *ActionGroup {
 	return g
 }
 
-// BindAction binds the group's actions over their resource.
-func (g *ActionGroup) BindAction(target bind.ActionTarget) (bind.ActionItem, error) {
+func (g *ActionGroup) bindAction(target bind.ActionTarget) (bind.ActionItem, error) {
 	var action schema.Action
 	g.apply(&action, "")
 	group := &bind.ActionGroup{Schema: schema.ActionGroup{

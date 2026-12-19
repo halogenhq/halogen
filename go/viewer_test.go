@@ -35,7 +35,7 @@ type feeTable struct {
 
 func newFeeTable() *feeTable {
 	fees := &feeTable{resource: &resource{users: users.Of[deskUser](), labels: labelsOf("Story")}}
-	fees.list.VisibleFor = map[string]*bind.Ability{"fee": {Allows: func(ctx context.Context) (bool, error) {
+	fees.resolved.list.VisibleFor = map[string]*bind.Ability{"fee": {Allows: func(ctx context.Context) (bool, error) {
 		fees.asked++
 		return auth.User[deskUser](ctx).Desk == "editors", nil
 	}}}
@@ -129,7 +129,7 @@ func TestWhatAReaderChangesOfASchemaStaysItsOwn(t *testing.T) {
 	named := func(name string) map[string]jsontext.Value {
 		return map[string]jsontext.Value{"name": jsontext.Value(strconv.Quote(name)), "action": jsontext.Value(`"open"`)}
 	}
-	stories.declared = schema.Resource{
+	stories.resolved.declared = schema.Resource{
 		Slug: "stories",
 		Table: schema.Table{
 			Columns: []schema.Column{{Component: "TextColumn", Props: named("title")}, {Component: "TextColumn", Props: named("note")}},
@@ -183,7 +183,9 @@ func TestWhatAReaderChangesOfASchemaStaysItsOwn(t *testing.T) {
 			shown.Form = bind.Fill(shown.Form, map[string]jsontext.Value{"title": jsontext.Value(`"Draft"`)})
 		},
 		"a form without a field": func(shown *schema.Resource) { shown.Form = bind.HidingNames([]string{"note"}).Form(shown.Form) },
-		"a locked form":          func(shown *schema.Resource) { shown.Form = bind.Access{}.LockAll(stories.inputs).Form(shown.Form) },
+		"a locked form": func(shown *schema.Resource) {
+			shown.Form = bind.Access{}.LockAll(stories.resolved.inputs).Form(shown.Form)
+		},
 	} {
 		shown := declared()
 		change(&shown)

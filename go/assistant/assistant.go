@@ -14,13 +14,19 @@ import (
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/users"
+	"halogenhq.dev/halogen/widgets"
 )
 
 // Assistant is the settings of a panel's assistant, which Panel.Assistant
 // takes.
 type Assistant struct {
+	assistantBinding
+
 	settings bind.Assistant
 }
+
+// Its own name keeps the binding's type out of the documentation.
+type assistantBinding = bind.AssistantBinding
 
 // The limits of an assistant unless set.
 const (
@@ -36,10 +42,13 @@ const (
 //
 //	panel.Conversations(store).Assistant(assistant.New().VisibleFor(policies.UseAssistant))
 func New() *Assistant {
-	return &Assistant{bind.Assistant{
+	a := &Assistant{settings: bind.Assistant{
 		KeyBindings: []string{"mod+j"}, RateLimit: rate.PerMinute(10), DailyTokenBudget: new(int64(defaultDailyTokenBudget)),
 		MaxSteps: defaultMaxSteps, Retention: defaultRetention,
 	}}
+	a.assistantBinding = a.bindAssistant
+
+	return a
 }
 
 // VisibleFor opens the assistant to the users whom the ability that ability
@@ -52,8 +61,10 @@ func (a *Assistant) VisibleFor[U any, A ~func() auth.Ability[U]](ability A) *Ass
 
 // Widgets offers the host's widgets to the assistant, which a screen shows
 // with the values of their filters, as Widgets(widgets.New(PostsPerWeek{})).
-func (a *Assistant) Widgets(widgets ...bind.WidgetItem) *Assistant {
-	a.settings.Widgets = append(a.settings.Widgets, widgets...)
+func (a *Assistant) Widgets(items ...*widgets.Item) *Assistant {
+	for _, item := range items {
+		a.settings.Widgets = append(a.settings.Widgets, item)
+	}
 
 	return a
 }
@@ -128,5 +139,4 @@ func (a *Assistant) Action[A any]() *Assistant {
 	return a
 }
 
-// BindAssistant returns the settings as the panel reads them.
-func (a *Assistant) BindAssistant() bind.Assistant { return a.settings }
+func (a *Assistant) bindAssistant() bind.Assistant { return a.settings }

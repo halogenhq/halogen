@@ -29,7 +29,7 @@ type CreateAction struct {
 // "New".
 func NewCreateAction() *CreateAction {
 	a := &CreateAction{builtin: builtin[*CreateAction]{kind: bind.BuiltinCreate}}
-	a.trigger.self, a.modal.self = a, a
+	a.trigger.self, a.modal.self, a.actionBinding = a, a, a.bindAction
 
 	return a
 }
@@ -54,8 +54,7 @@ func (a *CreateAction) CreateFunc[M any](write func(ctx context.Context, record 
 	return a
 }
 
-// BindAction binds the action over its manager's related model.
-func (a *CreateAction) BindAction(target bind.ActionTarget) (bind.ActionItem, error) {
+func (a *CreateAction) bindAction(target bind.ActionTarget) (bind.ActionItem, error) {
 	action := a.bind(bind.ActionPage)
 	if a.create != nil {
 		if want := reflect.FuncOf([]reflect.Type{reflect.TypeFor[context.Context](), reflect.PointerTo(target.Model)}, []reflect.Type{reflect.PointerTo(target.Model), reflect.TypeFor[error]()}, false); a.writes != want {
@@ -128,7 +127,7 @@ type AttachAction struct {
 // NewAttachAction returns a relation manager's built-in Attach.
 func NewAttachAction() *AttachAction {
 	a := &AttachAction{builtin: builtin[*AttachAction]{kind: bind.BuiltinAttach}}
-	a.trigger.self, a.modal.self, a.self = a, a, a
+	a.trigger.self, a.modal.self, a.self, a.actionBinding = a, a, a, a.bindAction
 
 	return a
 }
@@ -141,8 +140,7 @@ func (a *AttachAction) AllowDuplicates() *AttachAction {
 	return a
 }
 
-// BindAction binds the action over its manager's related model.
-func (a *AttachAction) BindAction(bind.ActionTarget) (bind.ActionItem, error) {
+func (a *AttachAction) bindAction(bind.ActionTarget) (bind.ActionItem, error) {
 	action := a.bind(bind.ActionPage)
 	action.Picker = &a.picked
 
@@ -162,13 +160,12 @@ type AssociateAction struct {
 // NewAssociateAction returns a relation manager's built-in Associate.
 func NewAssociateAction() *AssociateAction {
 	a := &AssociateAction{builtin: builtin[*AssociateAction]{kind: bind.BuiltinAssociate}}
-	a.trigger.self, a.modal.self, a.self = a, a, a
+	a.trigger.self, a.modal.self, a.self, a.actionBinding = a, a, a, a.bindAction
 
 	return a
 }
 
-// BindAction binds the action over its manager's related model.
-func (a *AssociateAction) BindAction(bind.ActionTarget) (bind.ActionItem, error) {
+func (a *AssociateAction) bindAction(bind.ActionTarget) (bind.ActionItem, error) {
 	action := a.bind(bind.ActionPage)
 	action.Picker = &a.picked
 
@@ -186,13 +183,12 @@ type DetachAction struct {
 // NewDetachAction returns a relation manager's built-in Detach.
 func NewDetachAction() *DetachAction {
 	a := &DetachAction{builtin[*DetachAction]{kind: bind.BuiltinDetach}}
-	a.trigger.self, a.modal.self = a, a
+	a.trigger.self, a.modal.self, a.actionBinding = a, a, a.bindAction
 
 	return a
 }
 
-// BindAction binds the action over its manager's related model.
-func (a *DetachAction) BindAction(bind.ActionTarget) (bind.ActionItem, error) {
+func (a *DetachAction) bindAction(bind.ActionTarget) (bind.ActionItem, error) {
 	return bind.ActionItem{Action: a.bind(bind.ActionRecord)}, nil
 }
 
@@ -206,13 +202,12 @@ type DetachBulkAction struct {
 // NewDetachBulkAction returns a relation manager's built-in bulk Detach.
 func NewDetachBulkAction() *DetachBulkAction {
 	a := &DetachBulkAction{builtin[*DetachBulkAction]{kind: bind.BuiltinDetach}}
-	a.trigger.self, a.modal.self = a, a
+	a.trigger.self, a.modal.self, a.actionBinding = a, a, a.bindAction
 
 	return a
 }
 
-// BindAction binds the action over its manager's related model.
-func (a *DetachBulkAction) BindAction(bind.ActionTarget) (bind.ActionItem, error) {
+func (a *DetachBulkAction) bindAction(bind.ActionTarget) (bind.ActionItem, error) {
 	return bind.ActionItem{Action: a.bind(bind.ActionBulk)}, nil
 }
 
@@ -227,13 +222,12 @@ type DissociateAction struct {
 // NewDissociateAction returns a relation manager's built-in Dissociate.
 func NewDissociateAction() *DissociateAction {
 	a := &DissociateAction{builtin[*DissociateAction]{kind: bind.BuiltinDissociate}}
-	a.trigger.self, a.modal.self = a, a
+	a.trigger.self, a.modal.self, a.actionBinding = a, a, a.bindAction
 
 	return a
 }
 
-// BindAction binds the action over its manager's related model.
-func (a *DissociateAction) BindAction(bind.ActionTarget) (bind.ActionItem, error) {
+func (a *DissociateAction) bindAction(bind.ActionTarget) (bind.ActionItem, error) {
 	return bind.ActionItem{Action: a.bind(bind.ActionRecord)}, nil
 }
 
@@ -248,12 +242,11 @@ type DissociateBulkAction struct {
 // Dissociate.
 func NewDissociateBulkAction() *DissociateBulkAction {
 	a := &DissociateBulkAction{builtin[*DissociateBulkAction]{kind: bind.BuiltinDissociate}}
-	a.trigger.self, a.modal.self = a, a
+	a.trigger.self, a.modal.self, a.actionBinding = a, a, a.bindAction
 
 	return a
 }
 
-// BindAction binds the action over its manager's related model.
-func (a *DissociateBulkAction) BindAction(bind.ActionTarget) (bind.ActionItem, error) {
+func (a *DissociateBulkAction) bindAction(bind.ActionTarget) (bind.ActionItem, error) {
 	return bind.ActionItem{Action: a.bind(bind.ActionBulk)}, nil
 }
