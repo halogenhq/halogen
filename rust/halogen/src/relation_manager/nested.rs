@@ -9,9 +9,10 @@ use std::sync::Arc;
 
 use laravel::model::Model;
 use serde::Serialize;
-use serde_json::{Map, Value};
+use serde_json::Value;
 
 use super::ManagerAction;
+use crate::action::run::RunInput;
 use crate::page::NestedResource;
 use crate::resource::engine::finders::route_key_of;
 use crate::resource::engine::managers::{BoundRelation, ManagesRelation, exchange_actions};
@@ -236,7 +237,7 @@ impl<U: PanelUser> BoundRelation<U> for Nested<U> {
         _user: &'a U,
         _action: &'a str,
         _keys: &'a [String],
-        _input: &'a Map<String, Value>,
+        _input: &'a RunInput,
     ) -> BoxFuture<'a, ()> {
         Box::pin(async { Err(laravel::abort(404)) })
     }
