@@ -824,14 +824,19 @@ describe("the assistant's place", () => {
         onPage.focus();
         act(reachAssistant);
         await screen.findByRole('region', { name: 'Assistant' });
-        await act(() => vi.dynamicImportSettled());
         expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Assistant' }));
 
+        // Pressed again before the assistant's code has come, the composer takes the focus as it shows.
         onPage.focus();
         act(reachAssistant);
+        expect(screen.queryByRole('textbox', { name: 'Message' })).toBeNull();
+        await act(() => vi.dynamicImportSettled());
         expect(document.activeElement, 'the shortcut brings the focus back').toBe(
             screen.getByRole('textbox', { name: 'Message' }),
         );
+        onPage.focus();
+        act(reachAssistant);
+        expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Message' }));
         act(reachAssistant);
         expect(screen.queryByRole('region', { name: 'Assistant' })).toBeNull();
         expect(document.activeElement).toBe(onPage);

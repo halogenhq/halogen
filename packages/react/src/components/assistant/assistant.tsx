@@ -2,7 +2,7 @@ import type { ConversationMessage } from '@halogenhq/core';
 import { answerText } from '@halogenhq/core/markdown';
 import { announce } from '@ui-sdk/core';
 import { ArrowRightIcon, LoaderCircleIcon } from 'lucide-react';
-import { useCallback, useEffect, useLayoutEffect, useRef, type ReactNode, type RefObject, type UIEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, type ReactNode, type RefCallback, type UIEvent } from 'react';
 import { Composer } from '@/components/assistant/composer';
 import { Message } from '@/components/assistant/message';
 import { useConversation } from '@/components/assistant/use-conversation';
@@ -20,7 +20,7 @@ export function Assistant({
     composer: given,
 }: {
     tools: (content: ReactNode) => ReactNode;
-    composer?: RefObject<HTMLTextAreaElement | null>;
+    composer?: RefCallback<HTMLTextAreaElement>;
 }) {
     const t = useTranslator();
     const { assistant, path } = usePanel();
@@ -30,9 +30,15 @@ export function Assistant({
     const status = last?.role === 'assistant' ? last.metadata.status : undefined;
     const working = reading || status === 'running';
     useAnnouncements(last, working, path);
-    const own = useRef<HTMLTextAreaElement>(null);
-    const composer = given ?? own;
-    const focusComposer = () => composer.current?.focus();
+    const box = useRef<HTMLTextAreaElement | null>(null);
+    const composer = useCallback(
+        (element: HTMLTextAreaElement | null) => {
+            box.current = element;
+            given?.(element);
+        },
+        [given],
+    );
+    const focusComposer = () => box.current?.focus();
 
     const end = useFollowEnd(messages);
 

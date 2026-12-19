@@ -1,5 +1,5 @@
 import { MessageSquareTextIcon } from 'lucide-react';
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { usePageOffer } from '@/components/assistant/page-offer';
 import { useIsSidePanelOpen, useSidePanel } from '@/components/patterns/side-panel';
 import { Suspense } from '@/components/suspense';
@@ -41,14 +41,26 @@ function Owner({ keys, description }: { keys: string; description?: string }) {
     const t = useTranslator();
     const side = useSidePanel('assistant', { title: t('assistant.title'), description });
     const { open, close, isOpen, hasFocus } = side;
-    const composer = useRef<HTMLTextAreaElement>(null);
+    // The assistant's code may still be on its way as the shortcut asks for the composer, which then takes the focus as
+    // it shows, unless the panel closes first.
+    const composer = useRef<HTMLTextAreaElement | null>(null);
+    const focusOnShow = useRef(false);
+    const composerRef = useCallback((box: HTMLTextAreaElement | null) => {
+        composer.current = box;
+        if (box && focusOnShow.current) {
+            focusOnShow.current = false;
+            box.focus();
+        }
+    }, []);
     useEffect(() => {
+        if (!isOpen) focusOnShow.current = false;
         const owner = {
             toggle: isOpen ? close : open,
             reach: () => {
                 if (!isOpen) open();
                 else if (hasFocus()) close();
-                else composer.current?.focus();
+                else if (composer.current) composer.current.focus();
+                else focusOnShow.current = true;
             },
         };
         owners.add(owner);
@@ -58,7 +70,7 @@ function Owner({ keys, description }: { keys: string; description?: string }) {
     usePageOffer();
     return side.portal(
         <Suspense>
-            <Assistant tools={side.tools} composer={composer} />
+            <Assistant tools={side.tools} composer={composerRef} />
         </Suspense>,
     );
 }
