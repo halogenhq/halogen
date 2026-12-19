@@ -578,14 +578,28 @@ pub(crate) fn problems<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
         for manager in resource.schema().relation_managers() {
             let manager = manager.manager();
             problems.extend_from_slice(manager.problems());
-            if panel.resource_of(manager.related_model()).is_none() {
-                problems.push(format!(
+            match panel.resource_of(manager.related_model()) {
+                None => problems.push(format!(
                     "the `{}` resource's relation manager of `{}` manages records of a model that the panel has \
                          no resource for: add that model's resource, whose query scope and policy the manager's \
                          records keep to",
                     resource.identity().slug(),
                     manager.relationship(),
-                ));
+                )),
+                Some(related)
+                    if manager.lists_nested_resource()
+                        && related.identity().parent_model() != Some(manager.owner_model()) =>
+                {
+                    problems.push(format!(
+                        "the `{}` resource's relation manager of `{}` lists a nested resource, but the panel's \
+                             resource of its records, `{}`, isn't nested under it: register the nested resource as \
+                             the panel's one resource of its model",
+                        resource.identity().slug(),
+                        manager.relationship(),
+                        related.identity().slug(),
+                    ))
+                }
+                Some(_) => {}
             }
             let owner = format!("{owner}'s relation manager of `{}`", manager.relationship());
             problems.extend(unrelated_modals(panel, &owner, &manager.modal_forms()));

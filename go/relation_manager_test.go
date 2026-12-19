@@ -11,6 +11,7 @@ import (
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/i18n"
+	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 )
 
@@ -93,6 +94,24 @@ func TestAPanelRefusesAManagerWithoutTheResourceOfItsRecords(t *testing.T) {
 	message := boot(t, halogen.NewPanel("admin", everyone).Resources(shelves(pins), books()))
 	if want := "the admin panel's shelves resource's pins relation manager: the panel has no resource of pin"; !strings.Contains(message, want) {
 		t.Errorf("the boot error doesn't say %q:\n%s", want, message)
+	}
+}
+
+func TestAResourceRefusesAManagerOverAResourceThatNestsUnderAnother(t *testing.T) {
+	loose := books()
+
+	err := hooks(shelves(halogen.NewResourceRelationManager(loose))).Boot()
+	if want := "its relation manager over the books resource lists records that don't nest under it: nest that resource with ParentResource(shelves, ..)"; err == nil || !strings.Contains(err.Error(), want) {
+		t.Errorf("a manager over a resource of its own boots with %v", err)
+	}
+}
+
+func TestAManagerHiddenOnTheCreatePageHidesNothing(t *testing.T) {
+	pins := panels.NewRelationManager(func(s *shelf) *[]pin { return &s.Pins }).HiddenOn(schema.OperationCreate)
+
+	err := hooks(shelves(pins)).Boot()
+	if want := `HiddenOn("create") hides nothing, since a relation manager shows on a record's edit and View pages alone`; err == nil || !strings.Contains(err.Error(), want) {
+		t.Errorf("a manager hidden on the create page boots with %v", err)
 	}
 }
 

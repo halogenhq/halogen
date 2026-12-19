@@ -1,0 +1,75 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "The WebAssembly meetup's View page lists its programme in the Agenda manager, which is the nested Agenda list under the meetup: the same slots in the same order, and a slot that opens read-only under its own meetup alone, so one of its slots is not found under the year-end social. The edit form writes the slots itself, so the edit page has no Agenda manager and its endpoints are not found there.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/meetups/6", "query": { "relation": "agenda_items" } },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/View",
+                "props": {
+                    "relationManagers": [{ "name": "agenda_items", "label": "$any", "icon": "list-ordered" }],
+                    "relationManager:agenda_items": {
+                        "resource": { "slug": "meetups/6/agenda-items", "$etc": true },
+                        "records": {
+                            "data": [
+                                { "id": 17, "$etc": true },
+                                { "id": 18, "$etc": true },
+                                { "id": 19, "$etc": true },
+                                { "id": 20, "$etc": true },
+                                { "id": 21, "$etc": true }
+                            ],
+                            "$etc": true
+                        },
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/meetups/6/agenda-items", "inertia": true },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "records": {
+                        "data": [
+                            { "id": 17, "$etc": true },
+                            { "id": 18, "$etc": true },
+                            { "id": 19, "$etc": true },
+                            { "id": 20, "$etc": true },
+                            { "id": 21, "$etc": true }
+                        ],
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/meetups/6/relations/agenda_items/19", "query": { "operation": "view" } },
+            "response": {
+                "status": 200,
+                "json": { "record": { "id": 19, "title": "WASI for the rest of us", "$etc": true }, "$etc": true }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/meetups/7/relations/agenda_items/19", "query": { "operation": "view" } },
+            "response": { "status": 404 }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/meetups/6/edit", "query": { "relation": "agenda_items" }, "inertia": true },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": { "relationManager:agenda_items": "$absent", "$etc": true }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/meetups/6/relations/agenda_items/19" },
+            "response": { "status": 404 }
+        }
+    ]
+}

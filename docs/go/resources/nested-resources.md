@@ -1,6 +1,6 @@
 ---
 title: Nest a resource under its parent
-description: Place related records beneath a parent's URL, with full pages, links under the parent, a badge on the parent's sub-navigation and parent-scoped authorization.
+description: Place related records beneath a parent's URL, with full pages, links under the parent, a badge on the parent's sub-navigation, a manager on its pages and parent-scoped authorization.
 type: how-to
 related:
   - resources/record-pages
@@ -13,7 +13,7 @@ prerequisites:
 filament: Nested resource
 ---
 
-Give order items [resource pages](index.md) of their own under each order. The order supplies the URL's prefix, the breadcrumbs and the sub-navigation. For short edits in a modal beside the order's form, use a [relation manager](relation-managers.md) instead.
+Give order items [resource pages](index.md) of their own under each order. The order supplies the URL's prefix, the breadcrumbs and the sub-navigation. For short edits in a modal beside the order's form, use a [relation manager](relation-managers.md) instead, or [list the nested resource in a manager](#list-the-records-in-a-relation-manager) on the order's pages.
 
 ## Declare the parent relationship
 
@@ -50,6 +50,22 @@ A nested resource has no item of its own to count for, so it takes no `Navigatio
 laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's order-items resource: a nested resource needs ParentNavigationBadgeFunc instead of NavigationBadgeFunc
 ```
 
+## List the records in a relation manager
+
+To show an order's lines on its own Edit and View pages as well, pass the nested resource to `halogen.NewResourceRelationManager` and list the manager in the order's `RelationManagers`. The manager takes the nested list's table, actions and policy, under the order, so the **Items** tab and `/admin/orders/10263/order-items` show the same lines and run the same writes.
+
+::include[../../../go/examples/shop/docs/resources/nested-resources/manager/orders.go#resources/nested-resources/relation-manager]{meta='title="admin/orders.go"'}
+
+The manager is named for the nested resource's slug in snake case, here `order_items`, which names its tab, its `?relation=order_items` and its endpoints under `/admin/orders/10263/relations/order_items`. Its tab takes the nested resource's navigation label and icon. Its header creates a line in a modal when the items' `Create` allows it, and offers **Export** and **Import** when the nested resource declares them. A line of another order answers `404` from the manager too.
+
+A manager over a resource that doesn't nest under the owner's stops the boot, and so does a panel whose resource of the items is another one:
+
+```text
+laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's orders resource: its relation manager over the order-items resource lists records that don't nest under it: nest that resource with ParentResource(orders, ..)
+```
+
+When the order's edit form writes the lines already, as a [has-many repeater](../forms/repeater.md) does, show the manager on the View page alone with `HiddenOn(schema.OperationEdit)`.
+
 ## Retain parent context in other operations
 
 The parent's boundary reaches every part that a resource of its own has. On the nested list, a header or footer widget's `Context.Scope` narrows a query of the child's model to the order's lines. An export writes that order's lines alone. The child's query function and its validation work within that boundary.
@@ -75,6 +91,6 @@ Index the parent's foreign key that every child query filters on, here `order_it
 ## See also
 
 - How-to: [Add pages under a record](record-pages.md)
-- How-to: [Keep lists, records and widgets live](../realtime/live-data.md)
+- How-to: [Manage related records](relation-managers.md)
 - Explanation: [Policies and record scopes](../concepts/authorization.md)
 - Testing: [Test resource pages and writes](../testing/resources.md)
