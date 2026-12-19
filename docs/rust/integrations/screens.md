@@ -67,7 +67,7 @@ Only a screen's owner renames, shares, pins, replaces or deletes it. Another use
 
 ## Offer your widgets
 
-`Assistant::widget::<W>()` offers the widget `W` to the assistant's screens by its name. The model shows it as a `widget` part with values for its `Filters`, which decode as the widget's typed filters. Its `content` runs for the viewer. A table widget shows only to a user who may list its records, and one that the viewer may not see shows the notice.
+`Assistant::widget::<W>()` offers the widget `W` to the assistant's screens by its name, and `widget_with::<W>(configure)` offers it with the options that a dashboard's `add_with` sets, such as `visible_for`. The model shows it as a `widget` part with values for its `Filters`, which decode as the widget's typed filters. Its `content` runs for the viewer. A table widget shows only to a user who may list its records, one with `visible_for` only to a user whom the ability allows, and one that the viewer may not see shows the notice.
 
 The sample above offers `RevenuePerWeek`. Offering two widgets of one name panics as the panel builds, so it fails to boot: give one of them another with `#[widget(name = "..")]`.
 

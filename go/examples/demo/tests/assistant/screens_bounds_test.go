@@ -10,6 +10,20 @@ import (
 	"demo/tests"
 )
 
+// The model says how a chart over a date buckets its records and how far back, which no default guesses.
+func TestAChartOverADateNamesItsIntervalAndHowManyBuckets(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	editor := tests.Staff(t, ctx, models.RoleEditor)
+	screen := map[string]any{"title": "By week", "parts": []any{
+		map[string]any{"type": "chart", "chart": "bar", "resource": "posts", "aggregate": "count", "date": "published_at"},
+	}}
+
+	halogentest.ResolveScreen(t, ctx, "admin", "forge", editor, screen).
+		AssertFault("parts[0].interval", "A chart over a date takes an `interval`: day, week, month or year.").
+		AssertFault("parts[0].last", "A chart over a date takes `last`: how many buckets it covers, up to today's.")
+}
+
 // A span of a hundred million days would hold as many buckets, so a screen past its contract reads nothing.
 func TestAScreenPastItsBoundsIsRefusedWithEachFaultsPath(t *testing.T) {
 	client := tests.New(t)

@@ -429,6 +429,9 @@
                     "$ref": "#/$defs/FinishStepChunk"
                 },
                 {
+                    "$ref": "#/$defs/WaitChunk"
+                },
+                {
                     "$ref": "#/$defs/ErrorChunk"
                 },
                 {
@@ -1262,6 +1265,38 @@
             },
             "required": [
                 "summary"
+            ],
+            "type": "object"
+        },
+        "WaitChunk": {
+            "additionalProperties": false,
+            "description": "The provider asked the run to wait before it asks again, as on a rate limit or an overload, in the protocol's transient data part, which no message keeps. The step's own chunks follow once it answers, or `error`.",
+            "properties": {
+                "data": {
+                    "additionalProperties": false,
+                    "properties": {
+                        "seconds": {
+                            "description": "How long the run waits before it asks again.",
+                            "minimum": 0,
+                            "type": "integer"
+                        }
+                    },
+                    "required": [
+                        "seconds"
+                    ],
+                    "type": "object"
+                },
+                "transient": {
+                    "const": true
+                },
+                "type": {
+                    "const": "data-wait"
+                }
+            },
+            "required": [
+                "type",
+                "data",
+                "transient"
             ],
             "type": "object"
         }

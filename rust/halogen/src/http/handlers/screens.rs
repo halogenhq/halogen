@@ -32,7 +32,13 @@ impl StoreScreen {
         let words = Wording::current().await;
         Ok(rules
             .field("copy", [words.rule("validation.max.string", Rule::max_length(26))])
-            .field("title", [words.rule("validation.max.string", Rule::max_length(255))]))
+            .field(
+                "title",
+                [
+                    words.rule("validation.required", Rule::filled()),
+                    words.rule("validation.max.string", Rule::max_length(120)),
+                ],
+            ))
     }
 }
 
@@ -61,7 +67,7 @@ impl UpdateScreen {
             "title",
             [
                 words.rule("validation.required", Rule::required()),
-                words.rule("validation.max.string", Rule::max_length(255)),
+                words.rule("validation.max.string", Rule::max_length(120)),
             ],
         ))
     }

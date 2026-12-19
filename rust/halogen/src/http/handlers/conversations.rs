@@ -4,7 +4,8 @@
 use laravel::http::StatusCode;
 use laravel::prelude::*;
 use laravel::session::Session;
-use serde_json::{Map, Value};
+use laravel::validation::InvalidInput;
+use serde_json::{Map, Value, json};
 
 use crate::assistant::conversation::Assisted;
 use crate::auth::impersonation;
@@ -26,6 +27,16 @@ async fn assisted<U: PanelUser, I: PanelId>(
     Assisted::of(panel.erased(), user, impersonation::is_impersonating(session)).await
 }
 
+// A stream's request accepts `text/event-stream`, for which the framework answers invalid input with a redirect back, and
+// its errors go back as JSON whatever the request accepts.
+fn invalid_as_json(error: laravel::Error) -> laravel::Result<Response> {
+    let Some(invalid) = error.downcast_ref::<InvalidInput>() else {
+        return Err(error);
+    };
+    let body = json!({ "message": invalid.to_string(), "errors": invalid });
+    Ok((StatusCode::UNPROCESSABLE_ENTITY, Json(body)).into_response())
+}
+
 pub(crate) async fn index<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
@@ -42,7 +53,11 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
     session: Session,
     Json(body): Json<Map<String, Value>>,
 ) -> laravel::Result<Response> {
-    assisted(&panel, user, &session).await?.send(None, body).await
+    assisted(&panel, user, &session)
+        .await?
+        .send(None, body)
+        .await
+        .or_else(invalid_as_json)
 }
 
 pub(crate) async fn show<U: PanelUser, I: PanelId>(
@@ -83,7 +98,11 @@ pub(crate) async fn message<U: PanelUser, I: PanelId>(
     Params(Segments(id)): Params<Segments<String>>,
     Json(body): Json<Map<String, Value>>,
 ) -> laravel::Result<Response> {
-    assisted(&panel, user, &session).await?.send(Some(&id), body).await
+    assisted(&panel, user, &session)
+        .await?
+        .send(Some(&id), body)
+        .await
+        .or_else(invalid_as_json)
 }
 
 pub(crate) async fn approvals<U: PanelUser, I: PanelId>(
@@ -93,7 +112,11 @@ pub(crate) async fn approvals<U: PanelUser, I: PanelId>(
     Params(Segments(id)): Params<Segments<String>>,
     Json(body): Json<Map<String, Value>>,
 ) -> laravel::Result<Response> {
-    assisted(&panel, user, &session).await?.approve(&id, body).await
+    assisted(&panel, user, &session)
+        .await?
+        .approve(&id, body)
+        .await
+        .or_else(invalid_as_json)
 }
 
 pub(crate) async fn run<U: PanelUser, I: PanelId>(

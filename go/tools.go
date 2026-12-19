@@ -127,7 +127,7 @@ var aiTools = []aiTool{
 	},
 	{
 		name: listRecords, title: "List records", kind: bind.OperationList,
-		description: "Lists a page of a resource's records, as its list in the admin panel does: in one of its tabs or lenses, searched, filtered, sorted and grouped by what describe-resources says the list offers, each with its key, its title and its attributes, and with `summaries`, its columns' summaries of the page and of every record that matches. Long texts come cut, with their length: get-record with `field` reads one whole. Pass `next` back as `cursor`, alone, for the next page.",
+		description: "Lists a page of a resource's records, as its list in the admin panel does: in one of its tabs or lenses, searched, filtered, sorted and grouped by what describe-resources says the list offers, each with its key, its title and its attributes, and with `summaries`, its columns' summaries of the page and of every record that matches. To count the records that match, ask for one with `per_page` 1 and read `count`. Long texts come cut, with their length: get-record with `field` reads one whole. Pass `next` back as `cursor`, alone, for the next page.",
 		schemas: schemasOf[listArguments](func(takes map[string]*jsonschema.Schema) {
 			takes["search"].MaxLength = new(longestSearch)
 			takes["per_page"].Minimum, takes["per_page"].Maximum = new(1.0), new(float64(maxExposedPage))

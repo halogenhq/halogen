@@ -173,11 +173,11 @@ func (p *panel) showScreenPart(r *web.Request) *web.Response {
 
 // savedWrite is the body of a save or a change: what the browser sends, never a screen of its own.
 type savedWrite struct {
-	Source *schema.ScreenSource `json:"source,omitzero"`
-	Copy   *string              `json:"copy,omitzero"`
-	Title  *string              `json:"title,omitzero"`
-	Shared *bool                `json:"shared,omitzero"`
-	Pinned *bool                `json:"pinned,omitzero"`
+	Source *schema.ScreenSource         `json:"source,omitzero"`
+	Copy   *string                      `json:"copy,omitzero"`
+	Title  validation.Sometimes[string] `json:"title,omitzero"`
+	Shared *bool                        `json:"shared,omitzero"`
+	Pinned *bool                        `json:"pinned,omitzero"`
 }
 
 func (w savedWrite) check(creating bool) error {
@@ -190,8 +190,9 @@ func (w savedWrite) check(creating bool) error {
 	case !creating && w.Copy != nil:
 		invalid.Add("copy", "A copy is a new screen: save it.")
 	}
-	if w.Title != nil {
-		if count := utf8.RuneCountInString(strings.TrimSpace(*w.Title)); count == 0 || count > maxScreenTitle {
+	// A blank title reaches the handler as null, which is present too.
+	if title, given := w.Title.Get(); given {
+		if count := utf8.RuneCountInString(strings.TrimSpace(title)); count == 0 || count > maxScreenTitle {
 			invalid.Add("title", "A screen's title has 1 to 120 characters.")
 		}
 	}
@@ -248,8 +249,8 @@ func (p *panel) storeScreen(r *web.Request) *web.Response {
 		}
 		title = screen.Title
 	}
-	if asked.Title != nil {
-		title = strings.TrimSpace(*asked.Title)
+	if given, ok := asked.Title.Get(); ok {
+		title = strings.TrimSpace(given)
 	}
 	saved, err := p.ai.screens.Save(r, auth.ID(r), place, title, kept)
 	if err == nil && (asked.Shared != nil || asked.Pinned != nil) {
@@ -297,8 +298,8 @@ func (p *panel) updateScreen(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	changes := assistant.ScreenChanges{Shared: asked.Shared, Pinned: asked.Pinned}
-	if asked.Title != nil {
-		changes.Title = new(strings.TrimSpace(*asked.Title))
+	if given, ok := asked.Title.Get(); ok {
+		changes.Title = new(strings.TrimSpace(given))
 	}
 	if asked.Source != nil {
 		screen, err := p.sourceScreen(r, *asked.Source)

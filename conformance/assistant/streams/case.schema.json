@@ -278,6 +278,25 @@
                 },
                 {
                     "type": "object",
+                    "description": "The provider asked the run to wait before it asks again, as on a rate limit: a transient chunk, which the message doesn't keep.",
+                    "additionalProperties": false,
+                    "properties": {
+                        "event": {
+                            "const": "wait"
+                        },
+                        "seconds": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "description": "How long the run waits, rounded up to a second."
+                        }
+                    },
+                    "required": [
+                        "event",
+                        "seconds"
+                    ]
+                },
+                {
+                    "type": "object",
                     "description": "The run fails.",
                     "additionalProperties": false,
                     "properties": {

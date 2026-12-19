@@ -544,6 +544,9 @@ pub enum MessageChunk {
     /// The end of a step.
     #[serde(rename = "finish-step")]
     FinishStep,
+    /// The provider asked the run to wait before it asks again, which no message keeps.
+    #[serde(rename = "data-wait")]
+    Wait(WaitChunk),
     /// A failure of the run. `finish` follows.
     #[serde(rename = "error")]
     Error(ErrorChunk),
@@ -667,6 +670,25 @@ pub struct ToolOutputDeniedChunk {
 pub struct MessageMetadataChunk {
     /// All of it.
     pub message_metadata: ConversationMessageMetadata,
+}
+
+/// The provider asked the run to wait before it asks again, as on a rate limit or an overload, in the protocol's
+/// transient data part, which no message keeps.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct WaitChunk {
+    /// How long the run waits.
+    pub data: Wait,
+    /// That no message keeps it, which the protocol's readers honour.
+    pub transient: bool,
+}
+
+/// How long the run waits before it asks the provider again.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Wait {
+    /// In seconds.
+    pub seconds: u64,
 }
 
 /// A failure of the run. `finish` follows.

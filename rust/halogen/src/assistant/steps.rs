@@ -18,8 +18,8 @@ pub(crate) struct Steps {
     /// results of its calls.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub(crate) messages: Vec<Message>,
-    /// The results of the calls of the waiting step that ran before it waited, which the answers to
-    /// its proposals complete.
+    /// The results of the step's calls that ran: while the step runs, so that the browser reads what a call showed
+    /// as its output comes, and while it waits, until the answers to its proposals complete them.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub(crate) results: Vec<ToolResult>,
     /// The calls that the answer proposed, which wait for the user until they answer.

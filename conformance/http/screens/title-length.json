@@ -1,0 +1,69 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "The editor renames his copy of the newsroom's shared screen. A title takes 1 to 120 characters, as the contract's SavedScreenWrite says: 121 or a blank one is refused with the title's error, and 120 is kept.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/screens" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Screens/Index",
+                "props": {
+                    "screens": {
+                        "$contains": [{ "id": { "$capture": "shared" }, "title": "Publishing this quarter", "$etc": true }]
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/screens",
+                "inertia": true,
+                "from": "/admin/forge/screens",
+                "json": { "copy": "{shared}" }
+            },
+            "response": { "status": 302, "headers": { "location": { "$capture": "copy" } } }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "{copy}",
+                "json": {
+                    "title": "Publishing this quarter, section by section and week by week, with every story that the desk sent to the printers on time"
+                }
+            },
+            "response": { "status": 422, "json": { "errors": { "title": "$any" }, "$etc": true } }
+        },
+        {
+            "request": { "method": "PATCH", "path": "{copy}", "json": { "title": " " } },
+            "response": { "status": 422, "json": { "errors": { "title": "$any" }, "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "{copy}",
+                "inertia": true,
+                "json": {
+                    "title": "Publishing this quarter, section by section and week by week, with every story that the desk sent to the printer on time"
+                }
+            },
+            "response": { "status": 303, "headers": { "location": { "$capture": "renamed" } } }
+        },
+        {
+            "request": { "method": "GET", "path": "{renamed}", "inertia": true },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Screens/Show",
+                "props": {
+                    "saved": {
+                        "title": "Publishing this quarter, section by section and week by week, with every story that the desk sent to the printer on time",
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        }
+    ]
+}

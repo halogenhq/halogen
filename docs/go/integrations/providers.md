@@ -32,10 +32,10 @@ These are the names that Laravel's AI SDK reads. `OLLAMA_URL` is `http://localho
 
 Without `AI_PROVIDER`, the assistant is off, even where a key is set, so an application that holds a key for its own features never sends the panel's records by accident. A saved screen still opens while it is off.
 
-A value that names none of the three, or a provider without its key or model, stops the boot. `laravel.New` returns the problem:
+A value that names none of the three, or a provider without its key or model, leaves the assistant off as well, and `halogen:doctor` names the problem:
 
 ```text
-halogen: the admin panel's assistant: AI_PROVIDER is anthropic, and ANTHROPIC_API_KEY isn't set
+AI_PROVIDER is anthropic, and ANTHROPIC_API_KEY isn't set.
 ```
 
 A panel whose assistant sets `Provider` or `ProviderFunc` in code reads none of these.
@@ -60,7 +60,7 @@ Pass the assistant to the panel's `Assistant`. A compatible endpoint without a d
 
 ::include[../../../go/examples/shop/docs/integrations/providers/peruser/assistant.go#integrations/providers/provider-for-each-user]{meta='title="admin/assistant.go"'}
 
-An error from the function fails the message as a provider's failure does. `Provider` and `ProviderFunc` replace each other, and either replaces the environment's provider.
+An error from the function fails the message as a provider's failure does. `Provider` and `ProviderFunc` replace each other, and either replaces the environment's provider. Inside a `ProviderFunc`, `assistant.EnvironmentProvider(ctx)` gives the environment's provider, or nil where it names none that serves, for a function that answers with it before its own.
 
 ## Write a provider of your own
 

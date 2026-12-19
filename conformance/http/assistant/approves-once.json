@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "The moderator approves the proposal: the stream replays the answer from its row, runs the frozen write, whose step offers the run's Undo as the panel's toast does, and closes with the script's words; the same approval again is a 409, and the comments are approved once.",
+    "description": "The moderator approves the proposal: the stream replays the answer from its row, runs the frozen write, whose step offers the run's Undo as the panel's toast does, and closes with the script's words; the same approval again is a 409, and the comments are approved once. The reload that the page makes after a write, of every prop but the record, brings the tabs' counts and the navigation's badges again.",
     "persona": "moderator",
     "steps": [
         {
@@ -190,6 +190,19 @@
                 "status": 200,
                 "component": "Halogen/Resources/Index",
                 "props": { "tabCounts": { "pending": 0, "$etc": true } }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/comments",
+                "query": { "tab": "pending" },
+                "partial": { "component": "Halogen/Resources/Index", "except": ["record"] }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": { "tabCounts": { "pending": 0, "$etc": true }, "navigationBadges": "$any", "$etc": true }
             }
         }
     ]

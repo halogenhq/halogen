@@ -142,6 +142,7 @@ export type MessageChunk =
     | ToolOutputDeniedChunk
     | MessageMetadataChunk
     | FinishStepChunk
+    | WaitChunk
     | ErrorChunk
     | AbortChunk
     | FinishChunk;
@@ -1069,6 +1070,22 @@ export interface MessageMetadataChunk {
      */
     messageMetadata: ConversationMessageMetadata;
     type: 'message-metadata';
+}
+/**
+ * The provider asked the run to wait before it asks again, as on a rate limit or an overload, in the protocol's transient data part, which no message keeps. The step's own chunks follow once it answers, or `error`.
+ *
+ * This interface was referenced by `HalogenContractV1Assistant`'s JSON-Schema
+ * via the `definition` "WaitChunk".
+ */
+export interface WaitChunk {
+    data: {
+        /**
+         * How long the run waits before it asks again.
+         */
+        seconds: number;
+    };
+    transient: true;
+    type: 'data-wait';
 }
 /**
  * What the provider received of a call, `GET {conversation}/calls/{call}`, which answers while the panel keeps it.
