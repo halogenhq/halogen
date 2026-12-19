@@ -215,7 +215,7 @@ async fn a_shared_screen_counts_the_posts_that_each_viewer_reads(app: Applicatio
 async fn an_editor_who_may_no_longer_share_withdraws_her_shared_screen_and_changes_nothing_that_the_team_sees(
     app: Application,
 ) -> laravel::Result<()> {
-    let editor = staff(Role::Editor).await?;
+    let mut editor = staff(Role::Editor).await?;
     let screen = saved(&app, &editor, desk()).await;
     app.patch(&screen)
         .json(json!({ "shared": true }))
