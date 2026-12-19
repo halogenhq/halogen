@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "A moderator, who moderates the comments, walks them through their list, the create page and a comment's edit page; an author and a viewer, who read them, are refused the create page and a comment's delete.",
+    "description": "A moderator, who moderates the comments, walks them through their list, the create page and a comment's edit page, and approves the comment there, which its edit page then shows; an author and a viewer, who read them, are refused the create page and a comment's delete.",
     "persona": "moderator",
     "steps": [
         {
@@ -41,6 +41,44 @@
                 "status": 200,
                 "component": "Halogen/Resources/Edit",
                 "props": {
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/comments/1",
+                "inertia": true,
+                "from": "/admin/forge/comments/1/edit",
+                "json": {
+                    "post_id": 1,
+                    "author_name": "Thu Ha Nguyen",
+                    "author_email": "thuha.nguyen@example.net",
+                    "body": "Great write-up. We hit the same issue last month and ended up with almost the same fix.",
+                    "status": "approved",
+                    "ip_address": "203.0.113.1"
+                }
+            },
+            "response": {
+                "status": 303,
+                "redirect": "/admin/forge/comments/1/edit"
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/comments/1/edit"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": {
+                    "record": {
+                        "id": 1,
+                        "status": "approved",
+                        "$etc": true
+                    },
                     "$etc": true
                 }
             }

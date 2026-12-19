@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "An editor, who writes the newsletter, walks its issues through their list, the create page, an issue's edit page and the delete of the draft, whose edit page is then a 404; a viewer, who reads them, is refused the create page and the draft's delete.",
+    "description": "An editor, who writes the newsletter, walks its issues through their list, the create page and an issue's edit page, renames the draft from its edit page, which the page then shows, deletes the draft, whose edit page is then a 404, and writes it again, which leads to the new issue's edit page; a viewer, who reads them, is refused the create page and the draft's delete.",
     "persona": "editor",
     "steps": [
         {
@@ -38,6 +38,84 @@
                 "status": 200,
                 "component": "Halogen/Resources/Edit",
                 "props": {
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/issues/6",
+                "inertia": true,
+                "from": "/admin/forge/issues/6/edit",
+                "json": {
+                    "number": 6,
+                    "subject": "The year in review, part one",
+                    "preheader": {
+                        "en": "Our best stories of the year"
+                    },
+                    "lead_type": null,
+                    "lead_id": null,
+                    "intro": "<p>Hi <span data-type=\"mergeTag\" data-id=\"first_name\">{{ First name }}</span>,</p><p>A draft of the year's last issue.</p>",
+                    "sections": [
+                        {
+                            "type": "heading",
+                            "data": {
+                                "content": "The year in review"
+                            }
+                        },
+                        {
+                            "type": "story",
+                            "data": {
+                                "title": "The year in review: the full story",
+                                "url": "https://example.com/posts",
+                                "post_id": null,
+                                "summary": "The week's lead story, from the magazine."
+                            }
+                        },
+                        {
+                            "type": "story",
+                            "data": {
+                                "title": "From the community",
+                                "url": "https://example.com/community",
+                                "post_id": null,
+                                "summary": "What readers built, asked and shared."
+                            }
+                        },
+                        {
+                            "type": "sponsor",
+                            "data": {
+                                "name": "Anvil Cloud",
+                                "url": "https://example.com/anvil-cloud",
+                                "blurb": "Hosting for teams who ship on Fridays.",
+                                "logo": null
+                            }
+                        }
+                    ],
+                    "track_opens": true,
+                    "status": "draft",
+                    "send_at": null
+                }
+            },
+            "response": {
+                "status": 303,
+                "redirect": "/admin/forge/issues/6/edit"
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/issues/6/edit"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": {
+                    "record": {
+                        "id": 6,
+                        "subject": "The year in review, part one",
+                        "$etc": true
+                    },
                     "$etc": true
                 }
             }
@@ -97,6 +175,84 @@
             },
             "response": {
                 "status": 404
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/issues",
+                "inertia": true,
+                "from": "/admin/forge/issues/create",
+                "json": {
+                    "number": 6,
+                    "subject": "The year in review, part one",
+                    "preheader": {
+                        "en": "Our best stories of the year"
+                    },
+                    "lead_type": null,
+                    "lead_id": null,
+                    "intro": "<p>Hi <span data-type=\"mergeTag\" data-id=\"first_name\">{{ First name }}</span>,</p><p>A draft of the year's last issue.</p>",
+                    "sections": [
+                        {
+                            "type": "heading",
+                            "data": {
+                                "content": "The year in review"
+                            }
+                        },
+                        {
+                            "type": "story",
+                            "data": {
+                                "title": "The year in review: the full story",
+                                "url": "https://example.com/posts",
+                                "post_id": null,
+                                "summary": "The week's lead story, from the magazine."
+                            }
+                        },
+                        {
+                            "type": "story",
+                            "data": {
+                                "title": "From the community",
+                                "url": "https://example.com/community",
+                                "post_id": null,
+                                "summary": "What readers built, asked and shared."
+                            }
+                        },
+                        {
+                            "type": "sponsor",
+                            "data": {
+                                "name": "Anvil Cloud",
+                                "url": "https://example.com/anvil-cloud",
+                                "blurb": "Hosting for teams who ship on Fridays.",
+                                "logo": null
+                            }
+                        }
+                    ],
+                    "track_opens": true,
+                    "status": "draft",
+                    "send_at": null
+                }
+            },
+            "response": {
+                "status": 302,
+                "redirect": "/admin/forge/issues/9/edit"
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/issues/9/edit"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": {
+                    "record": {
+                        "number": 6,
+                        "subject": "The year in review, part one",
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
             }
         }
     ]

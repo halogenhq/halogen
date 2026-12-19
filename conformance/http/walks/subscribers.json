@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "A moderator, who manages the readers, walks them through their list, the create page, a reader's edit page and the reader's delete, whose edit page is then a 404; an author and a viewer, for whom readers' addresses are private, are refused the list.",
+    "description": "A moderator, who manages the readers, walks them through their list, the create page and a reader's edit page, adds the reader's last name there, which the page then shows, deletes the reader, whose edit page is then a 404, and adds them again, which their new edit page shows; an author and a viewer, for whom readers' addresses are private, are refused the list.",
     "persona": "moderator",
     "steps": [
         {
@@ -38,6 +38,48 @@
                 "status": 200,
                 "component": "Halogen/Resources/Edit",
                 "props": {
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/subscribers/1",
+                "inertia": true,
+                "from": "/admin/forge/subscribers/1/edit",
+                "json": {
+                    "email": "anh.nguyen@example.net",
+                    "first_name": "Anh",
+                    "last_name": "Nguyen",
+                    "status": "subscribed",
+                    "locale": "en",
+                    "interests": [
+                        "weekly"
+                    ],
+                    "source": "import",
+                    "send_confirmation": false
+                }
+            },
+            "response": {
+                "status": 303,
+                "redirect": "/admin/forge/subscribers/1/edit"
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/subscribers/1/edit"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": {
+                    "record": {
+                        "id": 1,
+                        "last_name": "Nguyen",
+                        "$etc": true
+                    },
                     "$etc": true
                 }
             }
@@ -82,6 +124,48 @@
             },
             "response": {
                 "status": 404
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/subscribers",
+                "inertia": true,
+                "from": "/admin/forge/subscribers/create",
+                "json": {
+                    "email": "anh.nguyen@example.net",
+                    "first_name": "Anh",
+                    "last_name": "Nguyen",
+                    "status": "subscribed",
+                    "locale": "en",
+                    "interests": [
+                        "weekly"
+                    ],
+                    "source": "import",
+                    "send_confirmation": false
+                }
+            },
+            "response": {
+                "status": 302,
+                "redirect": "/admin/forge/subscribers"
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/subscribers/561/edit"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": {
+                    "record": {
+                        "email": "anh.nguyen@example.net",
+                        "last_name": "Nguyen",
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
             }
         }
     ]
