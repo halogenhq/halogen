@@ -12,6 +12,13 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
+// NavigationTarget is a resource, a page or a cluster of a panel, as a
+// navigation item names it.
+type NavigationTarget struct {
+	// Member is the panel's own value of it.
+	Member any
+}
+
 // NavigationItem is an item of the sidebar, as package navigation binds it.
 type NavigationItem struct {
 	Label string

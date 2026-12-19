@@ -386,11 +386,23 @@ func (pg *Page[D, U]) SubmitFor[A ~func() auth.Ability[U]](ability A) *Page[D, U
 type PanelPage[U auth.Authenticatable] interface {
 	hostDeclared
 	panelPage(*Panel[U]) *schemaPage
+	BindPageItem() bind.NavigationTarget
+	BindParentItem() bind.NavigationTarget
 }
 
 func (pg *Page[D, U]) panelPage(*Panel[U]) *schemaPage { return pg.engine }
 
 func (pg *Page[D, U]) declared() any { return pg.engine }
+
+// BindPageItem returns the page as a navigation item names it.
+func (pg *Page[D, U]) BindPageItem() bind.NavigationTarget {
+	return bind.NavigationTarget{Member: pg.engine}
+}
+
+// BindParentItem returns the page as a navigation item's parent names it.
+func (pg *Page[D, U]) BindParentItem() bind.NavigationTarget {
+	return bind.NavigationTarget{Member: pg.engine}
+}
 
 func (pg *schemaPage) path() string {
 	if pg.in != nil {

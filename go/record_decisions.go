@@ -64,7 +64,7 @@ func (pg *resourcePages) authorize(r *web.Request, ability schema.RecordAbility,
 }
 
 func (pg *resourcePages) authorizeViewPage(r *web.Request, record any) error {
-	if pg.resource.withoutView {
+	if pg.resource.pages.withoutView {
 		return pg.resource.authorizeViewPage(r, record)
 	}
 

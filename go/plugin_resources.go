@@ -259,7 +259,7 @@ func (p *panel) bindAddition(resource *resource, additions *resourceAdditions) (
 		if slices.Contains(ownFilters, filter.name) || filters[filter.name] {
 			problems = append(problems, fmt.Errorf("it adds the %s filter, whose name the resource's own filters or another addition use: give it another", filter.name))
 		}
-		if resource.records != nil {
+		if resource.isStored() {
 			problems = append(problems, fmt.Errorf("it adds the %s filter to a resource over a record store, which lists its records itself: a filter that the panel adds narrows a model's query", filter.name))
 		}
 		filters[filter.name] = true
