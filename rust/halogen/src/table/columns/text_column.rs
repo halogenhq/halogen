@@ -154,7 +154,7 @@ impl<M, V> TextColumn<M, V> {
     /// # Panics
     ///
     /// When the column summarizes its values twice the same way, as with two `Sum`s, or counts its
-    /// icons, which only an [`IconColumn`](super::IconColumn) draws, so that the panel fails to boot.
+    /// icons, which only an [`IconColumn`](crate::table::IconColumn) draws, so that the panel fails to boot.
     #[track_caller]
     pub fn summarize(mut self, summaries: impl IntoSummarizers<V>) -> Self {
         for summary in summaries.into_summaries() {
