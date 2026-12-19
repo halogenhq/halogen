@@ -270,13 +270,13 @@ func actionNames(refs []bind.ActionRef) []string {
 
 func (r *resource) developmentPages() []string {
 	pages := []string{"index"}
-	if !r.simple && !r.withoutCreate {
+	if !r.simple && !r.pages.withoutCreate {
 		pages = append(pages, "create")
 	}
-	if !r.simple && !r.withoutEdit {
+	if !r.simple && !r.pages.withoutEdit {
 		pages = append(pages, "edit")
 	}
-	if !r.withoutView {
+	if !r.pages.withoutView {
 		pages = append(pages, "view")
 	}
 

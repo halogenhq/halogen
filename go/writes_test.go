@@ -72,7 +72,7 @@ func stories(t *testing.T, configure func(inputs map[string]*bind.Input)) *resou
 	}
 	configure(byColumn)
 
-	return &resource{model: rows.ModelOf[story](), users: users.Of[storyUser](), inputs: inputs, labels: labelsOf("Story")}
+	return &resource{model: rows.ModelOf[story](), records: tableRecords{}, users: users.Of[storyUser](), inputs: inputs, labels: labelsOf("Story")}
 }
 
 func submit(method, body string) *web.Request {

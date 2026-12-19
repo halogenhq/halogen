@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "A moderator, who organises the meetups, walks them through their list, the create page and a meetup's edit page; a viewer, who reads them, is refused the create page and a meetup's delete.",
+    "description": "A moderator, who organises the meetups, walks them through their list, the create page and a meetup's edit page, and retitles the meetup there, which its edit page then shows; a viewer, who reads them, is refused the create page and a meetup's delete.",
     "persona": "moderator",
     "steps": [
         {
@@ -38,6 +38,148 @@
                 "status": 200,
                 "component": "Halogen/Resources/Edit",
                 "props": {
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/meetups/6",
+                "inertia": true,
+                "from": "/admin/forge/meetups/6/edit",
+                "json": {
+                    "title": "WebAssembly beyond the browser, live",
+                    "kind": "talk",
+                    "level": "intermediate",
+                    "starts_at": "2026-12-25T11:00:00Z",
+                    "ends_at": "2026-12-25T14:00:00Z",
+                    "registration_closes_at": "2026-12-24T11:00:00Z",
+                    "online": false,
+                    "venue_id": 1,
+                    "stream_url": null,
+                    "stream_key": null,
+                    "capacity": 80,
+                    "reserved_seats": 8,
+                    "paid": false,
+                    "price": null,
+                    "topics": [
+                        {
+                            "id": 1,
+                            "name": "Rust"
+                        },
+                        {
+                            "id": 5,
+                            "name": "WebAssembly"
+                        }
+                    ],
+                    "hashtags": [
+                        "webassembly",
+                        "rust"
+                    ],
+                    "keywords": [
+                        "webassembly",
+                        "wasi",
+                        "rust"
+                    ],
+                    "languages": [
+                        "vi",
+                        "en"
+                    ],
+                    "audiences": [
+                        "experts",
+                        "teams"
+                    ],
+                    "description": {
+                        "type": "doc",
+                        "content": [
+                            {
+                                "type": "paragraph",
+                                "content": [
+                                    {
+                                        "type": "text",
+                                        "text": "Components, WASI and the server side of WebAssembly."
+                                    }
+                                ]
+                            }
+                        ]
+                    },
+                    "slides": [],
+                    "slide_names": {},
+                    "photos": [],
+                    "speakers": [
+                        {
+                            "name": "Bao Le",
+                            "email": "contributor@example.com",
+                            "github": "baole",
+                            "topic": "Components in practice",
+                            "minutes": 30,
+                            "keynote": true,
+                            "headshot": null
+                        },
+                        {
+                            "name": "Hana Sato",
+                            "email": null,
+                            "github": "hanasato",
+                            "topic": "WASI for the rest of us",
+                            "minutes": 30,
+                            "keynote": false,
+                            "headshot": null
+                        }
+                    ],
+                    "agenda_items": [
+                        {
+                            "id": 17,
+                            "title": "Doors open",
+                            "starts_at": "18:00:00",
+                            "minutes": 30
+                        },
+                        {
+                            "id": 18,
+                            "title": "Components in practice",
+                            "starts_at": "18:30:00",
+                            "minutes": 30
+                        },
+                        {
+                            "id": 19,
+                            "title": "WASI for the rest of us",
+                            "starts_at": "19:00:00",
+                            "minutes": 30
+                        },
+                        {
+                            "id": 20,
+                            "title": "Panel",
+                            "starts_at": "19:30:00",
+                            "minutes": 30
+                        },
+                        {
+                            "id": 21,
+                            "title": "Drinks",
+                            "starts_at": "20:00:00",
+                            "minutes": 60
+                        }
+                    ]
+                }
+            },
+            "response": {
+                "status": 303,
+                "redirect": "/admin/forge/meetups/6/edit"
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/meetups/6/edit"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": {
+                    "record": {
+                        "id": 6,
+                        "title": "WebAssembly beyond the browser, live",
+                        "$etc": true
+                    },
                     "$etc": true
                 }
             }

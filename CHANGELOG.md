@@ -275,6 +275,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Go: a provider that `AI_PROVIDER` names without its key or model, or a name of no provider, keeps the assistant off, and `halogen:doctor` reports it, as in Rust. It stopped the boot.
 - The assistant's instructions are `conformance/assistant/instructions.json` in both editions: a change happens only through its tool call, and a count comes from `list-records`' `count`, with `per_page` 1.
 - Rust: a panel's request in a debug build reaches its handler about 200 KiB less deep in the stack. The account gates, the request's context and the page's response each run as one middleware, and the gates let the user in themselves where the panel has no `auth_middleware`. The order of the checks stays.
+- In Go, `navigation.NewResourceItem`, `NewPageItem`, `NewClusterItem` and `Item.ParentItem` take a panel's resource, page or cluster through the interfaces `navigation.Resource`, `Page`, `Cluster` and `Parent`, in place of `any`, so a value of another type fails to compile.
 
 ### Fixed
 
@@ -365,6 +366,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - A link whose address doesn't parse, which a model may copy from a record, shows its text in an answer, a screen's text and a suggested value, rather than stopping the drawing. `isPanelUrl` answers false for it.
 - In Rust, the assistant's heartbeat lets a tool that holds a database connection go on while it writes the answer's row. An approved write that took over a second could wait on its own connection and fail the run, as on a pool of one connection.
 - In Go, a screen that the assistant refused, or never got to show, can't be saved, and none of its parts answer, as in Rust. A screen past its whole bounds, such as one of thirteen valid parts, answered each part's data, and saved as an empty page.
+- In Go, the page links of a list that another page embeds, a relation manager's or a dashboard's table widget, name its page under the list's namespace, as `posts[page]=2`, on the page that embeds it, with that page's query. They named `page=2`, which left the list's query and the page.
 
 ## [0.4.1] - 2026-12-17
 

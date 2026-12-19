@@ -99,31 +99,53 @@ func NewItem[T i18n.Words](label T) *Item {
 	return item
 }
 
+// Resource is a resource of a panel, a *halogen.Resource or a
+// *halogen.StoreResource, as NewResourceItem takes it.
+type Resource interface {
+	BindResourceItem() bind.NavigationTarget
+}
+
+// Page is a page of a panel, a *halogen.Page, a *halogen.CustomPage or a
+// *halogen.Dashboard, as NewPageItem takes it.
+type Page interface {
+	BindPageItem() bind.NavigationTarget
+}
+
+// Cluster is a *halogen.Cluster, as NewClusterItem takes it.
+type Cluster interface {
+	BindClusterItem() bind.NavigationTarget
+}
+
+// Parent is a resource or a page of a panel, whose item ParentItem nests
+// another under.
+type Parent interface {
+	BindParentItem() bind.NavigationTarget
+}
+
 // NewResourceItem returns the item of resource, a resource that the panel
 // registers, which leads to its list: with its navigation label, icon,
 // group, sort and badge unless the item sets its own, and shown only to the
 // users whom its policy's ViewAny allows. It shows in place of the item that
 // the panel adds for the resource, even one that WithoutNavigation leaves
 // out.
-func NewResourceItem(resource any) *Item {
-	return &Item{bound: bind.NavigationItem{Target: resource}}
+func NewResourceItem(resource Resource) *Item {
+	return &Item{bound: bind.NavigationItem{Target: resource.BindResourceItem().Member}}
 }
 
 // NewPageItem returns the item of page, a schema page, a custom page or a
 // dashboard that the panel registers: with its navigation label, icon, group
 // and sort unless the item sets its own, and shown only to the users who may
 // open it. A page that WithoutNavigation leaves out has no item to show.
-func NewPageItem(page any) *Item {
-	return &Item{bound: bind.NavigationItem{Target: page}}
+func NewPageItem(page Page) *Item {
+	return &Item{bound: bind.NavigationItem{Target: page.BindPageItem().Member}}
 }
 
-// NewClusterItem returns the item of cluster, a *halogen.Cluster that the
-// panel's resources or pages join, which leads to the first member that the
-// user may open: with the cluster's navigation label, icon, group and sort
-// unless the item sets its own, and shown only to the users who may open one
-// of its members.
-func NewClusterItem(cluster any) *Item {
-	return &Item{bound: bind.NavigationItem{Target: cluster}}
+// NewClusterItem returns the item of cluster, which the panel's resources or
+// pages join, and which leads to the first member that the user may open:
+// with the cluster's navigation label, icon, group and sort unless the item
+// sets its own, and shown only to the users who may open one of its members.
+func NewClusterItem(cluster Cluster) *Item {
+	return &Item{bound: bind.NavigationItem{Target: cluster.BindClusterItem().Member}}
 }
 
 // URL sets where the item leads, such as another site.
@@ -175,8 +197,8 @@ func (i *Item) Group[T i18n.Words](label T) *Item {
 // whose children always show. Both items are in the same group, and a child
 // has no children of its own. A user who doesn't see the parent sees the
 // item in its place.
-func (i *Item) ParentItem(parent any) *Item {
-	i.bound.Parent = parent
+func (i *Item) ParentItem(parent Parent) *Item {
+	i.bound.Parent = parent.BindParentItem().Member
 
 	return i
 }

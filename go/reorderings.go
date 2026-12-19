@@ -26,7 +26,7 @@ type reorderHooks struct {
 // name them all, inside the reorder's transaction. An error halts the
 // reorder, and nothing is written.
 func (r *Resource[M, U]) BeforeReorder(hook func(ctx context.Context, records []*M) error) *Resource[M, U] {
-	r.engine.reorderHooks.before = listHookOver(hook)
+	r.engine.lifecycle.reorderHooks.before = listHookOver(hook)
 
 	return r
 }
@@ -35,7 +35,7 @@ func (r *Resource[M, U]) BeforeReorder(hook func(ctx context.Context, records []
 // and dispatched each change, with the records in their new order, inside
 // the reorder's transaction. An error rolls the reorder back.
 func (r *Resource[M, U]) AfterReorder(hook func(ctx context.Context, records []*M) error) *Resource[M, U] {
-	r.engine.reorderHooks.after = listHookOver(hook)
+	r.engine.lifecycle.reorderHooks.after = listHookOver(hook)
 
 	return r
 }
@@ -99,7 +99,7 @@ func (r *resource) reorder(req *web.Request) (bool, error) {
 			}
 			ordered[index] = record
 		}
-		if before := r.reorderHooks.before; before != nil {
+		if before := r.lifecycle.reorderHooks.before; before != nil {
 			if err := before(ctx, ordered); err != nil {
 				return err
 			}
@@ -109,7 +109,7 @@ func (r *resource) reorder(req *web.Request) (bool, error) {
 				return err
 			}
 		}
-		if after := r.reorderHooks.after; after != nil {
+		if after := r.lifecycle.reorderHooks.after; after != nil {
 			return after(ctx, ordered)
 		}
 		return nil
