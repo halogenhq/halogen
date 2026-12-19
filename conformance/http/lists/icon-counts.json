@@ -1,0 +1,31 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "The meetups' Where column counts the meetups that stream and those held in a room alone, each value of the boolean column with its own count beside the total: with the upcoming filter off, one of the eight seeded meetups streams.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/meetups", "query": { "filter[upcoming]": "0" } },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "resource": { "table": { "columns": { "$contains": [{ "name": "online", "summarizers": [{ "kind": "count", "icons": true }], "$etc": true }] }, "$etc": true }, "$etc": true },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/meetups",
+                "query": { "filter[upcoming]": "0" },
+                "partial": { "component": "Halogen/Resources/Index", "only": ["allSummaries"] }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": { "allSummaries": { "online": { "count": 8, "icons": [{ "value": true, "count": 1 }, { "value": false, "count": 7 }] } } }
+            }
+        }
+    ]
+}

@@ -144,6 +144,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - The assistant says that the model returned no answer where a finished answer holds no text and no call, and words a provider's `413` as a request too large for the model. A test scripts the refusal with `Reply::refusal` in Rust and `RefusalReply` in Go, and asserts it with `assert_failed` and `AssertFailed`.
 - Rust: `Assistant::widget_with::<W>(configure)` offers a widget to the assistant's screens with a dashboard's options, such as `visible_for`, as an item of Go's `Widgets` takes `VisibleFor`.
 - Go: `assistant.EnvironmentProvider(ctx)` gives a `ProviderFunc` the provider that `AI_PROVIDER` names, or nil, to prefer it to one of its own.
+- A list grouped by the day of a moment sums up each day, over every matching record from the day's first moment to its last in the request's time zone, a table widget sums up its records in its footer, and a list's cards on a narrow screen show the summaries under each group's cards and the list's, in both editions.
+- An `IconColumn` counts its records, and with `Count::icons` (`Icons` in Go) the records of each value that it draws an icon for, each icon beside its count in the footer and under each group, in both editions.
 
 ### Changed
 

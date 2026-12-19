@@ -332,6 +332,9 @@ type IconColumn struct {
 	OpenURLInNewTab *bool `json:"openUrlInNewTab,omitzero"`
 	// Size is the size of each icon. It defaults to large.
 	Size IconSize `json:"size,omitzero"`
+	// Summarizers is the summaries of the column that the table's footer and its group rows show, in
+	// order: a `count`, which may count each icon apart.
+	Summarizers []Summarizer `json:"summarizers,omitzero"`
 	// TrueColor is the color of `true`. It defaults to success.
 	TrueColor Color `json:"trueColor,omitzero"`
 	// TrueIcon is the icon of `true`. It defaults to a check.

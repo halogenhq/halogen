@@ -1,0 +1,360 @@
+{
+    "description": "IconColumn::summarize(Count::new().icons()): a count of each value that an icon column draws, each icon beside its count, in the table's footer and under each group's records.",
+    "cases": [
+        {
+            "name": "a footer that counts the live posts and the others, each beside its icon",
+            "resource": {
+                "v": 1,
+                "slug": "posts",
+                "modelLabel": "post",
+                "pluralModelLabel": "posts",
+                "navigationLabel": "Posts",
+                "recordRouteKeyName": "id",
+                "recordTitleAttribute": "title",
+                "form": {
+                    "columns": {},
+                    "components": []
+                },
+                "table": {
+                    "columns": [
+                        {
+                            "component": "TextColumn",
+                            "name": "title",
+                            "label": "Title",
+                            "sortable": false,
+                            "searchable": false,
+                            "toggleable": false,
+                            "card": "title"
+                        },
+                        {
+                            "component": "IconColumn",
+                            "name": "published",
+                            "label": "Published",
+                            "sortable": false,
+                            "searchable": false,
+                            "toggleable": false,
+                            "boolean": true,
+                            "labels": [
+                                {
+                                    "value": true,
+                                    "label": "Live"
+                                },
+                                {
+                                    "value": false,
+                                    "label": "Not live"
+                                }
+                            ],
+                            "summarizers": [
+                                {
+                                    "kind": "count",
+                                    "icons": true
+                                }
+                            ],
+                            "card": "meta"
+                        }
+                    ],
+                    "filters": [],
+                    "recordActions": [],
+                    "toolbarActions": [],
+                    "headerActions": [],
+                    "createAnother": true,
+                    "paginationPageOptions": [
+                        10,
+                        25,
+                        50,
+                        100
+                    ],
+                    "defaultPaginationPageOption": 10,
+                    "maxSelectableRecords": 1000,
+                    "filtersLayout": "dropdown",
+                    "filtersFormColumns": {
+                        "default": 1,
+                        "md": 2,
+                        "2xl": 3,
+                        "4xl": 4
+                    },
+                    "filtersFormWidth": "sm"
+                }
+            },
+            "records": [
+                {
+                    "id": 1,
+                    "title": "Rust in production",
+                    "status": "published",
+                    "published": true,
+                    "featured": true,
+                    "published_at": "2026-11-02T09:30:00Z",
+                    "created_at": "2026-10-30T12:00:00Z",
+                    "embargo_on": "2026-11-01",
+                    "reading_time": 7,
+                    "fee": 1250.5,
+                    "tags": [
+                        "rust",
+                        "ops"
+                    ],
+                    "excerpt": "What a year of Rust services taught us.",
+                    "cover": "/storage/covers/rust.jpg",
+                    "author_id": 3
+                },
+                {
+                    "id": 2,
+                    "title": "Draft: async traits",
+                    "status": "draft",
+                    "published": false,
+                    "featured": false,
+                    "published_at": null,
+                    "created_at": "2026-11-20T08:00:00Z",
+                    "embargo_on": null,
+                    "reading_time": null,
+                    "fee": null,
+                    "tags": [],
+                    "excerpt": null,
+                    "cover": null,
+                    "author_id": 4
+                }
+            ],
+            "expect": [
+                {
+                    "role": "rowheader",
+                    "name": {
+                        "message": "table.summary.all",
+                        "replace": {
+                            "label": "posts"
+                        }
+                    }
+                },
+                {
+                    "role": "img",
+                    "name": "Live"
+                },
+                {
+                    "role": "img",
+                    "name": "Not live"
+                }
+            ],
+            "props": {
+                "allSummaries": {
+                    "published": {
+                        "count": 2,
+                        "icons": [
+                            {
+                                "value": true,
+                                "count": 1
+                            },
+                            {
+                                "value": false,
+                                "count": 1
+                            }
+                        ]
+                    }
+                }
+            }
+        },
+        {
+            "name": "a group's row that counts its posts by the icon of their status, under its label",
+            "resource": {
+                "v": 1,
+                "slug": "posts",
+                "modelLabel": "post",
+                "pluralModelLabel": "posts",
+                "navigationLabel": "Posts",
+                "recordRouteKeyName": "id",
+                "recordTitleAttribute": "title",
+                "form": {
+                    "columns": {},
+                    "components": []
+                },
+                "table": {
+                    "columns": [
+                        {
+                            "component": "TextColumn",
+                            "name": "title",
+                            "label": "Title",
+                            "sortable": false,
+                            "searchable": false,
+                            "toggleable": false,
+                            "card": "title"
+                        },
+                        {
+                            "component": "IconColumn",
+                            "name": "status",
+                            "label": "Status",
+                            "sortable": false,
+                            "searchable": false,
+                            "toggleable": false,
+                            "icons": [
+                                {
+                                    "value": "draft",
+                                    "icon": "pencil"
+                                },
+                                {
+                                    "value": "published",
+                                    "icon": "check"
+                                }
+                            ],
+                            "labels": [
+                                {
+                                    "value": "draft",
+                                    "label": "Draft"
+                                },
+                                {
+                                    "value": "published",
+                                    "label": "Published"
+                                }
+                            ],
+                            "iconOnly": true,
+                            "summarizers": [
+                                {
+                                    "kind": "count",
+                                    "icons": true,
+                                    "label": "Posts"
+                                }
+                            ],
+                            "card": "meta"
+                        }
+                    ],
+                    "filters": [],
+                    "recordActions": [],
+                    "toolbarActions": [],
+                    "headerActions": [],
+                    "createAnother": true,
+                    "groups": [
+                        {
+                            "name": "status",
+                            "label": "Status"
+                        }
+                    ],
+                    "paginationPageOptions": [
+                        10,
+                        25,
+                        50,
+                        100
+                    ],
+                    "defaultPaginationPageOption": 10,
+                    "maxSelectableRecords": 1000,
+                    "filtersLayout": "dropdown",
+                    "filtersFormColumns": {
+                        "default": 1,
+                        "md": 2,
+                        "2xl": 3,
+                        "4xl": 4
+                    },
+                    "filtersFormWidth": "sm"
+                }
+            },
+            "records": [
+                {
+                    "id": 1,
+                    "title": "Rust in production",
+                    "status": "published",
+                    "published": true,
+                    "featured": true,
+                    "published_at": "2026-11-02T09:30:00Z",
+                    "created_at": "2026-10-30T12:00:00Z",
+                    "embargo_on": "2026-11-01",
+                    "reading_time": 7,
+                    "fee": 1250.5,
+                    "tags": [
+                        "rust",
+                        "ops"
+                    ],
+                    "excerpt": "What a year of Rust services taught us.",
+                    "cover": "/storage/covers/rust.jpg",
+                    "author_id": 3
+                },
+                {
+                    "id": 2,
+                    "title": "Draft: async traits",
+                    "status": "draft",
+                    "published": false,
+                    "featured": false,
+                    "published_at": null,
+                    "created_at": "2026-11-20T08:00:00Z",
+                    "embargo_on": null,
+                    "reading_time": null,
+                    "fee": null,
+                    "tags": [],
+                    "excerpt": null,
+                    "cover": null,
+                    "author_id": 4
+                }
+            ],
+            "expect": [
+                {
+                    "role": "rowheader",
+                    "name": "Published"
+                },
+                {
+                    "text": "Posts"
+                }
+            ],
+            "props": {
+                "query": {
+                    "group": {
+                        "name": "status",
+                        "descending": true
+                    }
+                },
+                "groups": [
+                    {
+                        "key": "published",
+                        "title": "Published",
+                        "start": 0,
+                        "count": 1,
+                        "summaries": {
+                            "status": {
+                                "count": 1,
+                                "icons": [
+                                    {
+                                        "value": "draft",
+                                        "count": 0
+                                    },
+                                    {
+                                        "value": "published",
+                                        "count": 1
+                                    }
+                                ]
+                            }
+                        }
+                    },
+                    {
+                        "key": "draft",
+                        "title": "Draft",
+                        "start": 1,
+                        "count": 1,
+                        "summaries": {
+                            "status": {
+                                "count": 1,
+                                "icons": [
+                                    {
+                                        "value": "draft",
+                                        "count": 1
+                                    },
+                                    {
+                                        "value": "published",
+                                        "count": 0
+                                    }
+                                ]
+                            }
+                        }
+                    }
+                ],
+                "allSummaries": {
+                    "status": {
+                        "count": 2,
+                        "icons": [
+                            {
+                                "value": "draft",
+                                "count": 1
+                            },
+                            {
+                                "value": "published",
+                                "count": 1
+                            }
+                        ]
+                    }
+                }
+            }
+        }
+    ]
+}

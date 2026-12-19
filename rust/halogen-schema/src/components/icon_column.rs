@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use super::{ColumnBase, ValueColor, ValueLabel, is_false};
+use super::{ColumnBase, Summarizer, ValueColor, ValueLabel, is_false};
 use crate::{Color, Icon};
 
 /// A column that shows its value as an icon: a check or a cross for a `bool`, or the icon that
@@ -45,6 +45,10 @@ pub struct IconColumn {
     /// Whether the URL that a row carries for the cell opens in a new tab.
     #[serde(default, skip_serializing_if = "is_false")]
     pub open_url_in_new_tab: bool,
+    /// The summaries of the column that the table's footer and its group rows show, in order: a
+    /// `count`, which may count each icon apart.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub summarizers: Vec<Summarizer>,
 }
 
 builtin_column!(IconColumn);

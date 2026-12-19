@@ -10,8 +10,8 @@ use halogen::entries::{Infolist, TextEntry};
 use halogen::form::{Form, MarkdownEditor, MarkdownEditorTool, Select, TextInput};
 use halogen::i18n::Catalog;
 use halogen::table::{
-    DateFilter, Group, RecordActionsPosition, RecordClick, SelectColumn, SelectFilter, SortDirection, Tab, Table,
-    TableDensity, TextColumn, TrashedFilter,
+    Count, DateFilter, Group, RecordActionsPosition, RecordClick, SelectColumn, SelectFilter, SortDirection, Tab,
+    Table, TableDensity, TextColumn, TrashedFilter,
 };
 use halogen::widgets::ListUrl;
 use halogen::{Badge, Color, Icon, ability};
@@ -136,7 +136,8 @@ impl halogen::ResourceHooks for CommentResource {
                     .since()
                     .date_time_tooltip()
                     .sortable()
-                    .card_meta(),
+                    .card_meta()
+                    .summarize(Count::new().label(Newsroom::CommentCount)),
             ))
             .record_actions_position(RecordActionsPosition::BeforeColumns)
             .filters((
@@ -169,7 +170,8 @@ impl halogen::ResourceHooks for CommentResource {
                     .badge_color(Color::Danger),
             ])
             .default_sort(Comment::created_at, SortDirection::Desc)
-            // The queue by the day each comment arrived, the newest day first.
+            // The queue by the day each comment arrived, the newest day first, each day with how many of its comments the
+            // tab holds, those that the moderator hasn't reached yet too.
             .default_group(
                 Group::date(Comment::created_at)
                     .label(Newsroom::CommentReceived)

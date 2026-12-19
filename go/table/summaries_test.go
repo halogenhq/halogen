@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 )
 
@@ -53,6 +54,54 @@ func TestASummaryTakesOnlyTheValuesItComputes(t *testing.T) {
 		},
 		"the locale of the count summary": func(l *ledger) *table.TextColumn {
 			return table.NewTextColumn(&l.Rating).Summarize(table.NewCount().Locale("vi_VN"))
+		},
+	} {
+		probe, l := bindProbe[ledger]()
+		if _, err := table.New(build(l)).BindTable(probe, ""); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("the table binds with %v, not a problem that says %q", err, want)
+		}
+	}
+}
+
+func TestACountOfIconsCountsEachValueThatTheColumnDraws(t *testing.T) {
+	probe, l := bindProbe[ledger]()
+	bound, err := table.New(
+		table.NewIconColumn(&l.Approved).Boolean().Summarize(table.NewCount().Icons()),
+		table.NewIconColumn(&l.Title).Icons(table.ValueIcon("Draft", "pencil"), table.ValueIcon("Live", "eye")).Summarize(table.NewCount()),
+	).BindTable(probe, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	encoded, err := json.Marshal(bound.Schema.Columns)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := `"summarizers":[{"icons":true,"kind":"count"}]`; !strings.Contains(string(encoded), want) {
+		t.Errorf("the columns %s hold no %s", encoded, want)
+	}
+	approved := bound.Summaries["approved"]
+	if len(approved) != 1 || len(approved[0].Icons) != 2 || approved[0].Icons[0].Value != true || string(approved[0].Icons[1].JSON) != "false" {
+		t.Errorf("the list counts the approvals as %+v", approved)
+	}
+	if title := bound.Summaries["title"]; len(title) != 1 || title[0].Icons != nil {
+		t.Errorf("a count that counts no icon counts %+v", title)
+	}
+}
+
+func TestACountOfIconsTakesTheIconsOfTheValues(t *testing.T) {
+	for want, build := range map[string]func(l *ledger) table.Column{
+		"counts its icons, which only an IconColumn draws": func(l *ledger) table.Column {
+			return table.NewTextColumn(&l.Title).Summarize(table.NewCount().Icons())
+		},
+		"counts its icons, which IconFunc gives each record": func(l *ledger) table.Column {
+			return table.NewIconColumn(&l.Approved).Boolean().Summarize(table.NewCount().Icons()).
+				IconFunc(func(*ledger) schema.Icon { return schema.IconEye })
+		},
+		"holds a list, whose items a count can't tell apart": func(l *ledger) table.Column {
+			return table.NewIconColumn(&l.Tags).Icons(table.ValueIcon("rust", "cog")).Summarize(table.NewCount().Icons())
+		},
+		"with two count summaries: keep one": func(l *ledger) table.Column {
+			return table.NewIconColumn(&l.Approved).Boolean().Summarize(table.NewCount()).Summarize(table.NewCount().Icons())
 		},
 	} {
 		probe, l := bindProbe[ledger]()

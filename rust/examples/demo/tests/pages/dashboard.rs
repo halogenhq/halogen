@@ -353,7 +353,12 @@ async fn the_pending_comments_page_under_their_own_name(app: Application) -> lar
     .equals("widget:pending-comments.records.prev_cursor", Value::Null)
     .has_count("widget:pending-comments.records.data", 10)
     .equals("widget:pending-comments.resource.table.toolbarActions", json!([]))
-    .equals("widget:pending-comments.paginated", true);
+    .equals("widget:pending-comments.paginated", true)
+    // Its footer counts the comment past its first page too, and a page that scrolls on has no sum of its own.
+    .equals(
+        "widget:pending-comments.summaries",
+        json!({ "all": { "created_at": { "count": 11 } } }),
+    );
     let next = page
         .prop("widget:pending-comments.records.next_cursor")
         .and_then(Value::as_str)

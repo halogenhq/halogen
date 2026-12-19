@@ -171,6 +171,7 @@
     "comments.empty_description": "Bình luận hiện ở đây khi có độc giả viết.",
     "comments.comment": "Bình luận",
     "comments.pending": "Chờ duyệt",
+    "comments.count": "Số bình luận",
     "meetups.none_planned": "Chưa có buổi gặp mặt nào được lên lịch.",
     "meetups.in_person": "Trực tiếp",
     "meetups.online": "Trực tuyến",

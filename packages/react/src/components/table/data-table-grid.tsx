@@ -167,8 +167,14 @@ export function DataTableGrid({
     );
     const { cellStyle, pinnedProps, pinnedClassName, cellClassName, fixedWidth } = cellStyles(cellLayout);
 
-    // A row of summaries keeps each column's alignment and pinned place, on the footer's surface.
-    const summaryCells = columns.map((column) => ({
+    // A row of summaries keeps each column's alignment and pinned place, on the footer's surface, in the order of the
+    // rows' cells, which put the pinned columns, as the record actions before the columns, at their edges.
+    const pinnedOrder = [
+        ...table.getStartVisibleLeafColumns(),
+        ...table.getCenterVisibleLeafColumns(),
+        ...table.getEndVisibleLeafColumns(),
+    ];
+    const summaryCells = pinnedOrder.map((column) => ({
         id: column.id,
         props: {
             ...pinnedProps(column),
