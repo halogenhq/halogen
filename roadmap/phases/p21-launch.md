@@ -22,7 +22,7 @@
 | T21.2 | **The release candidate on CI.** See the notes below. | `roadmap/phases/p21-launch.md` (the runs), the fixes in the phases that own them | todo |
 | T21.3 | **Security, performance and accessibility audits.** See the notes below. | `roadmap/research/release-audit-<date>.md` (created), the fixes in the phases that own them | todo |
 | T21.4 | **The Rust edition's docs, complete.** See the notes below. | `docs/rust/**`, `docs/shared/**`, `README.md`, the crates' and packages' READMEs, `rust/examples/shop/**` | todo |
-| T21.5 | **0.3.0 through the release workflow.** See the notes below. | `CHANGELOG.md`, `docs/rust/upgrade/0-3.md`, `roadmap/README.md` (Releases) | todo |
+| T21.5 | **0.3.0 through the release workflow.** See the notes below. | `CHANGELOG.md`, `docs/rust/upgrade/0-3.md`, `roadmap/README.md` (Releases) | done: `v0.3.0` |
 | T21.6 | **The changelog, the upgrade guide and the support terms for 1.0.** See the notes below. | `CHANGELOG.md`, `docs/rust/upgrade/{index,1-0}.md` and their `meta.json`, the docs skill's `outline.md`, `docs/shared/support-policy.md`, `SECURITY.md` | todo |
 | T21.7 | **The 1.0 release.** See the notes below. | the release workflow's run, `.craft.yml` (the Go target when P70 is done), `roadmap/README.md` (Releases, the milestones, P21's row) | todo |
 | T21.8 | **The website and the demo at 1.0.** See the notes below. | `halogenhq/website` (its own repository), the demo's deploy in `rust/examples/demo/deploy/cloudflare` | todo |

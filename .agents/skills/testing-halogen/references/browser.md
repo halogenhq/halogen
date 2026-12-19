@@ -37,7 +37,7 @@ Each renderer has its own, named after its ID:
 - A scenario about one renderer's internals carries its tag, `@react`. Everything else holds for every renderer.
 - `trace.spec.ts` has a config and a run of its own ([the trace](#the-trace)).
 
-CI runs both Forges on PostgreSQL, since nothing that a browser adds depends on the engine, in four shards each. The `e2e` label runs Chromium's projects and the trace, and `full.yml` adds WebKit's, whose screenshots it takes of the Rust Forge alone. A failed shard uploads its traces, and `playwright-report` merges every shard.
+CI runs both Forges on PostgreSQL, since nothing that a browser adds depends on the engine, in four shards each. The `e2e` label runs Chromium's projects, WebKit's screenshots and the trace, and `full.yml` adds WebKit's other projects. WebKit's screenshots are of the Rust Forge alone. A failed shard uploads its traces, and `playwright-report` merges every shard.
 
 ## Write a scenario
 
@@ -89,9 +89,9 @@ The assistant's provider in the browser suite is The Forge's script, `conformanc
 `visual.spec.ts` shoots each kind of page and overlay at 390 pixels with touch and 1440 with a mouse. Chromium covers both themes and the compact density at 1440, WebKit the light theme.
 
 - **Baselines** are in `__screenshots__/react/` and `__screenshots__/react-webkit/`, shared by both backends.
-- **They come from CI alone.** Look at the expected, the actual and the diff first. When the change is meant, add the `update snapshots` label, and Halogen Bot commits the baselines to the branch. Review each image. A refactor changes none.
+- **They come from CI alone.** Look at the expected, the actual and the diff first. When the change is meant, add the `update snapshots` label, and Halogen Bot commits the baselines to the branch. Review each image: the run on the bot's commit compares every baseline it took, WebKit's too, and fails on one that it took wrong. A refactor changes none.
 - **What follows the calendar or the clock** is hidden with its geometry kept. `dated()` masks each `<time>`, the audience chart and the month's writer fees. `visual.css` gives a `<time>` one width, and hides a chart's date labels through `data-halogen-chart-labels`, a date field's text, a list's date groups, a compared stat and the posts' weekly chart.
-- `settle` waits for the deferred props and the parts that load on scroll before a shot.
+- `settle` waits for the deferred props, the parts that load on scroll and the parts whose code is on its way, each of which shows a busy placeholder of its size, before a shot.
 
 ## Layout and accessibility
 

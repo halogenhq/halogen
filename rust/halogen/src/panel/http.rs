@@ -21,7 +21,8 @@ pub(crate) struct Http {
     pub(crate) routes: Vec<BoxRoutes>,
     pub(crate) authenticated_routes: Vec<BoxRoutes>,
     pub(crate) middleware: MiddlewareGroup,
-    pub(crate) auth_middleware: MiddlewareGroup,
+    // None until a host or a plugin adds one, so that the account gates take the user in themselves.
+    pub(crate) auth_middleware: Option<MiddlewareGroup>,
     pub(crate) content_security_policy: Arc<ContentSecurityPolicy>,
     pub(crate) session_lock: Option<BlockSession>,
     pub(crate) has_readiness_route: bool,
@@ -35,7 +36,7 @@ impl Default for Http {
             routes: Vec::new(),
             authenticated_routes: Vec::new(),
             middleware: MiddlewareGroup::new(),
-            auth_middleware: MiddlewareGroup::new(),
+            auth_middleware: None,
             content_security_policy: Arc::default(),
             session_lock: Some(BlockSession::default()),
             has_readiness_route: false,
@@ -240,7 +241,10 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
     /// in. One that writes the session asks
     /// [`is_session_read_only`](crate::is_session_read_only) first.
     pub fn auth_middleware(mut self, middleware: impl IntoMiddleware) -> Self {
-        self.http.auth_middleware.append(middleware);
+        self.http
+            .auth_middleware
+            .get_or_insert_with(MiddlewareGroup::new)
+            .append(middleware);
         self
     }
 

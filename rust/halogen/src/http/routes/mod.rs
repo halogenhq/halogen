@@ -29,11 +29,10 @@ use crate::http::handlers::{
     resource_action_runs, resources, saved_views, select_tables, tenant_menu_actions, undo, uploads, user_menu_actions,
 };
 use crate::http::middleware::{
-    AllowGuests, AllowRequiredSetUp, Authenticate, COOKIE, EnsureMultiFactorAuthenticationIsEnabled, HandleAppearance,
-    HandleInertiaRequests, IdentifyTenant, PageExpired, PreventRequestsDuringMaintenance, ReadSession,
-    RecordRememberedLogin, RedirectIfAuthenticated, RenderMaintenance, ReportMaintenance, RequireMultiFactorChallenge,
-    RequirePasswordConfirmation, RequireRecentConfirmation, RequireTenantSubscription, RequireVerifiedEmail,
-    SCHEME_COOKIE, SET_UP_PATH, SessionEnded, SessionLoaded, SetLocale, ShareNavigation, WriteSession, compression,
+    AccountGates, AllowGuests, AllowRequiredSetUp, Authenticate, COOKIE, HandleInertiaRequests, IdentifyTenant,
+    PageResponse, PreventRequestsDuringMaintenance, ReadSession, RedirectIfAuthenticated, ReportMaintenance,
+    RequestContext, RequireRecentConfirmation, RequireTenantSubscription, SCHEME_COOKIE, SET_UP_PATH, SessionEnded,
+    SessionLoaded, WriteSession, compression,
 };
 use crate::http::precognition::{self, HandlePrecognitiveRequests};
 use crate::import::{Importer, MAX_BYTES};
@@ -218,6 +217,35 @@ pub(crate) fn routes<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel
     }
 }
 
+// The panel lets the user, or a guest, in, then its `auth_middleware` and `gates` run. Without `auth_middleware`
+// between them, the gates let the user in themselves, which saves a middleware's stack.
+fn admitted<U: PanelUser, I: PanelId>(
+    panel: &Panel<U, I>,
+    gates: Option<AccountGates<U, I>>,
+    guests: bool,
+) -> MiddlewareGroup {
+    let middleware = panel.http.auth_middleware.clone();
+    match (gates, middleware) {
+        (Some(gates), None) if guests => MiddlewareGroup::new().with(gates.admitting_guests()),
+        (Some(gates), None) => MiddlewareGroup::new().with(gates.admitting_members()),
+        (gates, middleware) => {
+            let group = if guests {
+                MiddlewareGroup::new().with(AllowGuests(Authenticate(panel.clone())))
+            } else {
+                MiddlewareGroup::new().with(Authenticate(panel.clone()))
+            };
+            let group = match middleware {
+                Some(middleware) => group.with(middleware),
+                None => group,
+            };
+            match gates {
+                Some(gates) => group.with(gates),
+                None => group,
+            }
+        }
+    }
+}
+
 fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
     // Outside every middleware that answers on its own, so that the maintenance page, a 419 and a 423 carry it too.
     let csp = csp::SendContentSecurityPolicy(Arc::clone(&panel.http.content_security_policy), panel.path.clone());
@@ -233,13 +261,9 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
         .with(StartSession)
         .with(SessionLoaded::<U>::new())
         .with(SessionEnded::<U>::new())
-        .with(SetLocale(panel.clone()))
-        .with(RecordRememberedLogin(panel.clone()))
-        .with(HandleAppearance(panel.branding.theme))
+        .with(RequestContext(panel.clone()))
         .with(inertia::middleware(HandleInertiaRequests::new(panel.clone())))
-        .with(ShareNavigation(panel.clone()))
-        .with(RenderMaintenance(panel.clone()))
-        .with(PageExpired(panel.clone()))
+        .with(PageResponse(panel.clone()))
         .with(panel.http.middleware.clone())
         // Only the uploads and the imports take a file, and each route sets its own limit, so that a multipart body
         // elsewhere is no larger than the text that `LimitBody` allows.
@@ -250,9 +274,7 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
         .robots([Robots::NoIndex, Robots::NoFollow]);
     let (login, authenticate, guest) = (
         panel.auth.login,
-        MiddlewareGroup::new()
-            .with(Authenticate(panel.clone()))
-            .with(panel.http.auth_middleware.clone()),
+        admitted(panel, None, false),
         RedirectIfAuthenticated(panel.clone()),
     );
     let pages = panel.pages.clone();
@@ -299,11 +321,7 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
     // A session that logged in elsewhere meets the challenge before the panel's pages, and a user whom the panel
     // requires a second factor of sets one up first. The challenge, the set-up and the logout are exempt from the
     // gates that lead to them, so that no user is sent in a loop.
-    let challenged = authenticate
-        .clone()
-        .with(RequireVerifiedEmail(panel.clone()))
-        .with(RequireMultiFactorChallenge(panel.clone()))
-        .with(RequirePasswordConfirmation(panel.clone()));
+    let challenged = admitted(panel, Some(AccountGates::without_set_up(panel.clone())), false);
     // Every change of a user's second factors asks for a recent confirmation.
     let required_set_up = MiddlewareGroup::new().with(AllowRequiredSetUp(panel.clone()));
     let confirmed = required_set_up.clone().with(RequireRecentConfirmation(panel.clone()));
@@ -311,20 +329,11 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
         confirmed,
         required_set_up,
     };
-    let gates = MiddlewareGroup::new()
-        .with(RequireVerifiedEmail(panel.clone()))
-        .with(RequireMultiFactorChallenge(panel.clone()))
-        .with(EnsureMultiFactorAuthenticationIsEnabled(panel.clone()))
-        .with(RequirePasswordConfirmation(panel.clone()));
-    let panel_routes = authenticate.clone().with(gates.clone());
+    let panel_routes = admitted(panel, Some(AccountGates::new(panel.clone())), false);
     // A panel with guest access opens its resources' lists and View pages to guests, whom the gates let
     // through, and whom each page authorizes under the resource's policy.
-    let guest_routes = (panel.auth.guest_access && !panel.tenancy.is_enabled()).then(|| {
-        MiddlewareGroup::new()
-            .with(AllowGuests(Authenticate(panel.clone())))
-            .with(panel.http.auth_middleware.clone())
-            .with(gates)
-    });
+    let guest_routes = (panel.auth.guest_access && !panel.tenancy.is_enabled())
+        .then(|| admitted(panel, Some(AccountGates::new(panel.clone())), true));
     let tenancy = panel.tenancy.is_enabled().then(|| TenantRoutes {
         path: panel.tenancy.route_path(),
         domain: panel.tenancy.domain.as_deref().map(str::to_owned),

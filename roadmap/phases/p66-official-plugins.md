@@ -1,6 +1,6 @@
 # P66: Official plugins
 
-- **Status:** todo
+- **Status:** in progress
 - **Effort:** about 30 d (estimate): Health 2, Media library 7, Roles and permissions 5, Settings 4, Translatable 5, Backup 2, Tags 2, Operations 3
 - **Source:** the maintainer's ecosystem review of 2026-12-09 (Filament's live plugin directory and Packagist downloads, and the Laravel for Rust crates on crates.io); D60, D61; laravel/rust-framework#689's closing comment (U10, U11)
 

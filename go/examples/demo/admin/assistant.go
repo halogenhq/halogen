@@ -134,7 +134,9 @@ func (s *Scripted) StreamStep(ctx context.Context, request assistant.StepRequest
 // Live is a model, whose step the script answers once the model refuses it
 // as rate-limited, out of credits, overloaded or unreachable, as
 // assistant.IsFailoverable reads it, and as the Rust edition's SDK fails over.
-// The turn's first such step opens with a line that says so.
+// The turn's first such step opens with a line that says so. A turn whose
+// steps the model had begun ends there instead, with a line that asks for the
+// question again in a minute.
 type Live struct {
 	model  assistant.TextProvider
 	script *Scripted
@@ -168,7 +170,8 @@ func (l *Live) StreamStep(ctx context.Context, request assistant.StepRequest) it
 
 // busy yields the script's step in the model's place: the turn read from the
 // script's own steps once it answers the turn, or else from its question,
-// under the line that says that the model is busy.
+// under the line that says that the model is busy. A turn whose steps the
+// model had begun gets that line and a request to ask again in a minute.
 func (l *Live) busy(ctx context.Context, request assistant.StepRequest, yield func(assistant.StepEvent, error) bool) {
 	note := newsroom.Words.Message(ctx, "assistant.busy")
 	if scripted, ok := scriptedSince(request.Messages, note); ok {
@@ -180,7 +183,15 @@ func (l *Live) busy(ctx context.Context, request assistant.StepRequest, yield fu
 		}
 		return
 	}
-	request.Messages = turnOf(request.Messages)
+	asked := turnOf(request.Messages)
+	if len(asked) < len(request.Messages) {
+		text := note + "\n\n" + newsroom.Words.Message(ctx, "assistant.busy_retry")
+		if yield(assistant.TextDelta{Delta: text}, nil) {
+			yield(assistant.StepResponse{Text: text, FinishReason: assistant.FinishReasonStop}, nil)
+		}
+		return
+	}
+	request.Messages = asked
 	l.noted(ctx, request, note, yield)
 }
 

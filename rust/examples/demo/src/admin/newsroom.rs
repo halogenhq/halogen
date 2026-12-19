@@ -334,6 +334,8 @@ pub enum Newsroom {
     AssistantDeclinedSome,
     #[key("assistant.busy")]
     AssistantBusy,
+    #[key("assistant.busy_retry")]
+    AssistantBusyRetry,
     #[key("comments.post")]
     CommentPost,
     #[key("comments.author")]

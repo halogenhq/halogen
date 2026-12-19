@@ -161,6 +161,7 @@
     "assistant.declined": "Không có gì được chạy, vì bạn đã từ chối.",
     "assistant.declined_some": "Tôi đã chạy những gì bạn đồng ý, và không chạy những gì bạn từ chối.",
     "assistant.busy": "Mô hình thật đang bận, nên kịch bản của bản demo trả lời câu này.",
+    "assistant.busy_retry": "Mô hình đã bắt đầu trả lời câu này, nên hãy hỏi lại sau một phút để có câu trả lời đầy đủ.",
     "comments.post": "Bài viết",
     "comments.author": "Người bình luận",
     "comments.ip_address": "Địa chỉ IP",
