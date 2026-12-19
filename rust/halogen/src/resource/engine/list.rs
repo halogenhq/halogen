@@ -94,13 +94,15 @@ async fn paginate(
     let matching = listing.matching;
     let (mut groups, sampled) = record_groups(engine, table, &query, &records)?;
     let rows = rows.read(&records).await?;
-    let mut page_summaries = None;
+    let (mut page_summaries, mut all_summaries) = (None, None);
     if narrowing.should_summarize() && table.has_summaries() {
         if page.is_one_of_several() {
             let on_page = with_keys(model, matching.clone(), rows.can.keys());
             page_summaries = Some(table.summarize(model, on_page).await?);
         }
-        if let Some(groups) = &mut groups {
+        if narrowing.is_of_widget() {
+            all_summaries = Some(table.summarize(model, matching).await?);
+        } else if let Some(groups) = &mut groups {
             summarize_groups(model, table, &query, matching, groups, &sampled).await?;
         }
     }
@@ -125,6 +127,7 @@ async fn paginate(
         record_versions: rows.record_versions,
         groups,
         page_summaries,
+        all_summaries,
         lazy_states: (narrowing.lazy_states() == LazyStates::Loaded && table.has_lazy_columns())
             .then_some(rows.lazy_states),
         filter_indicators: table.filter_indicators(&query.filters),

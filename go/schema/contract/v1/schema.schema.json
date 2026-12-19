@@ -9690,7 +9690,7 @@
         },
         "TableWidgetData": {
             "additionalProperties": false,
-            "description": "The data of a `TableWidget`: its resource's schema and a page of its records, as a relation\nmanager's tab receives them, with the record actions that the widget offers, and whether the\ntable has a pager.",
+            "description": "The data of a `TableWidget`: its resource's schema and a page of its records, as a relation\nmanager's tab receives them, with the record actions that the widget offers, whether the table\nhas a pager, and its columns' summaries.",
             "properties": {
                 "can": {
                     "$ref": "./records.schema.json#/$defs/RecordAbilities",
@@ -9719,6 +9719,10 @@
                 "resource": {
                     "$ref": "#/$defs/Resource",
                     "description": "The resource, as the user may see it, with the columns that the widget shows."
+                },
+                "summaries": {
+                    "$ref": "./records.schema.json#/$defs/TableSummaries",
+                    "description": "The summaries of the columns that summarize their values, when any of those that the widget\nshows does: over the records that the widget's query, search, filters and tab keep, and over\nthe page's when they take several pages."
                 }
             },
             "required": [

@@ -40,13 +40,61 @@ func (r *resource) pageSummaries(ctx context.Context, query schema.TableQuery, l
 	if err != nil || len(table.list.Summaries) == 0 {
 		return nil, err
 	}
-	list := table.list
-	matching, err := r.summaryRows(ctx, list, query)
+	matching, err := r.summaryRows(ctx, r.listScope(ctx, query), table.list, query)
 	if err != nil {
 		return nil, err
 	}
+
+	return r.summarizePage(ctx, matching, table.list, listing)
+}
+
+func (r *resource) allSummaries(ctx context.Context, query schema.TableQuery) (schema.ColumnSummaries, error) {
+	table, err := r.tableFor(ctx)
+	if err != nil || len(table.list.Summaries) == 0 {
+		return nil, err
+	}
+	list := table.list
+	matching, err := r.summaryRows(ctx, r.listScope(ctx, query), list, query)
+	if err != nil {
+		return nil, err
+	}
+	names := slices.Sorted(maps.Keys(list.Summaries))
+
+	return summarize(ctx, matching.Reorder().Select(names...), list.Summaries)
+}
+
+// The summaries of a table widget's columns, over the records of scoped,
+// its query's, that its search, filters and tab keep, and over its page's
+// when they take several pages.
+func (r *resource) widgetSummaries(ctx context.Context, scoped rows.Rows, query schema.TableQuery, listing recordList) (*schema.TableSummaries, error) {
+	table, err := r.tableFor(ctx)
+	if err != nil || len(table.list.Summaries) == 0 {
+		return nil, err
+	}
+	list := table.list
+	matching, err := r.summaryRows(ctx, scoped, list, query)
+	if err != nil {
+		return nil, err
+	}
+	names := slices.Sorted(maps.Keys(list.Summaries))
+	all, err := summarize(ctx, matching.Reorder().Select(names...), list.Summaries)
+	if err != nil {
+		return nil, err
+	}
+	summaries := &schema.TableSummaries{All: all}
+	if isPaged(listing.Records) {
+		if summaries.Page, err = r.summarizePage(ctx, matching, list, listing); err != nil {
+			return nil, err
+		}
+	}
+
+	return summaries, nil
+}
+
+func (r *resource) summarizePage(ctx context.Context, matching rows.Rows, list *bind.Table, listing recordList) (schema.ColumnSummaries, error) {
 	keys := make([]any, len(listing.Rows))
 	for i, row := range listing.Rows {
+		var err error
 		if keys[i], err = r.recordKeyOf(row); err != nil {
 			return nil, err
 		}
@@ -56,23 +104,8 @@ func (r *resource) pageSummaries(ctx context.Context, query schema.TableQuery, l
 	return summarize(ctx, matching.WhereIn(r.keyColumn, keys).Reorder().Select(names...), list.Summaries)
 }
 
-func (r *resource) allSummaries(ctx context.Context, query schema.TableQuery) (schema.ColumnSummaries, error) {
-	table, err := r.tableFor(ctx)
-	if err != nil || len(table.list.Summaries) == 0 {
-		return nil, err
-	}
-	list := table.list
-	matching, err := r.summaryRows(ctx, list, query)
-	if err != nil {
-		return nil, err
-	}
-	names := slices.Sorted(maps.Keys(list.Summaries))
-
-	return summarize(ctx, matching.Reorder().Select(names...), list.Summaries)
-}
-
-func (r *resource) summaryRows(ctx context.Context, list *bind.Table, query schema.TableQuery) (rows.Rows, error) {
-	matched, _, err := bind.Searches(ctx, r.listScope(ctx, query), list, query)
+func (r *resource) summaryRows(ctx context.Context, scoped rows.Rows, list *bind.Table, query schema.TableQuery) (rows.Rows, error) {
+	matched, _, err := bind.Searches(ctx, scoped, list, query)
 	if err != nil {
 		return nil, err
 	}
@@ -81,7 +114,7 @@ func (r *resource) summaryRows(ctx context.Context, list *bind.Table, query sche
 
 func (r *resource) summarizeGroups(ctx context.Context, list *bind.Table, query schema.TableQuery, group bind.Group, rows []any, groups []schema.RecordGroup) error {
 	column := group.Column
-	matching, err := r.summaryRows(ctx, list, query)
+	matching, err := r.summaryRows(ctx, r.listScope(ctx, query), list, query)
 	if err != nil {
 		return err
 	}
@@ -110,7 +143,7 @@ func (r *resource) summarizeGroups(ctx context.Context, list *bind.Table, query 
 // of group's column: of the records within the group's day in the request's
 // time zone, or without a value for the group of the records without one.
 func (r *resource) summarizeDays(ctx context.Context, list *bind.Table, query schema.TableQuery, group bind.Group, _ []any, groups []schema.RecordGroup) error {
-	matching, err := r.summaryRows(ctx, list, query)
+	matching, err := r.summaryRows(ctx, r.listScope(ctx, query), list, query)
 	if err != nil {
 		return err
 	}

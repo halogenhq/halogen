@@ -1722,8 +1722,8 @@ type TableTab struct {
 }
 
 // TableWidgetData is the data of a `TableWidget`: its resource's schema and a page of its records,
-// as a relation manager's tab receives them, with the record actions that the widget offers, and
-// whether the table has a pager.
+// as a relation manager's tab receives them, with the record actions that the widget offers,
+// whether the table has a pager, and its columns' summaries.
 type TableWidgetData struct {
 	// Can is what the user may do to each record of the page.
 	Can RecordAbilities `json:"can"`
@@ -1741,6 +1741,10 @@ type TableWidgetData struct {
 	Records Records `json:"records"`
 	// Resource is the resource, as the user may see it, with the columns that the widget shows.
 	Resource Resource `json:"resource"`
+	// Summaries is the summaries of the columns that summarize their values, when any of those that the
+	// widget shows does: over the records that the widget's query, search, filters and tab keep, and over
+	// the page's when they take several pages.
+	Summaries *TableSummaries `json:"summaries,omitzero"`
 }
 
 // TextColumn is a column that shows its value as text, or as a badge, a number in the viewer's

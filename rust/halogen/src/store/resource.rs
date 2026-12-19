@@ -764,6 +764,7 @@ impl<R: StoreResource> StoreParts<R> {
             record_versions: BTreeMap::new(),
             groups: None,
             page_summaries: None,
+            all_summaries: None,
             lazy_states: None,
             filter_indicators: table.filter_indicators(&query.filters),
             scroll: None,

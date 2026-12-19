@@ -14264,8 +14264,8 @@ export interface StatsOverview {
 }
 /**
  * The data of a `TableWidget`: its resource's schema and a page of its records, as a relation
- * manager's tab receives them, with the record actions that the widget offers, and whether the
- * table has a pager.
+ * manager's tab receives them, with the record actions that the widget offers, whether the table
+ * has a pager, and its columns' summaries.
  *
  * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
  * via the `definition` "TableWidgetData".
@@ -14300,6 +14300,12 @@ export interface TableWidgetData {
      * The resource, as the user may see it, with the columns that the widget shows.
      */
     resource: Resource;
+    /**
+     * The summaries of the columns that summarize their values, when any of those that the widget
+     * shows does: over the records that the widget's query, search, filters and tab keep, and over
+     * the page's when they take several pages.
+     */
+    summaries?: TableSummaries;
 }
 /**
  * What a figure computes over the records that its query matches.
