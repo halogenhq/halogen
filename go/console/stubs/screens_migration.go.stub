@@ -11,7 +11,7 @@ func createScreensTable(ctx context.Context) error {
 		table.ULID("id").Primary()
 		table.String("panel")
 		table.{{.UserKey}}("user_id").Constrained().CascadeOnDelete()
-		table.String("title").Length(120)
+		table.Text("title")
 		table.LongText("screen")
 		table.Boolean("shared").Default(false)
 		table.Boolean("pinned").Default(false)

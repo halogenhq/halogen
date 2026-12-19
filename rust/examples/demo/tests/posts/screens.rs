@@ -11,6 +11,7 @@ use halogen::testing::prelude::*;
 use halogen::testing::{FakesAssistant, Reply, SentStep};
 use halogen::widgets::{Partition, Stat};
 use laravel::ai::ContentPart;
+use laravel::db;
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
 
@@ -428,6 +429,35 @@ async fn a_screen_of_an_earlier_answer_still_shows_and_saves(app: Application) -
         .acting_as_past_challenge(&editor)
         .await
         .assert_redirect();
+    Ok(())
+}
+
+// A screen comes out of a conversation, whose rows are encrypted, and its words may name what the conversation read.
+#[laravel::test]
+async fn a_saved_screen_keeps_its_title_and_queries_encrypted(app: Application) -> laravel::Result<()> {
+    let editor = staff(Role::Editor).await?;
+    let parts = json!([{ "type": "table", "resource": "posts", "search": "Rust in production" }]);
+    let screen = saved(&app, &editor, parts).await;
+    let id = screen.rsplit('/').next().expect("the screen's ID");
+
+    for column in ["title", "screen"] {
+        let stored: Option<String> = db::table("halogen_screens")
+            .filter(db::col("id").eq(id))
+            .value(column)
+            .await?;
+        let stored = stored.unwrap_or_default();
+        assert!(!stored.is_empty());
+        assert!(
+            !stored.contains("Publishing") && !stored.contains("Rust in production"),
+            "{column}: {stored}"
+        );
+    }
+    let page = app
+        .get(&screen)
+        .acting_as_past_challenge(&editor)
+        .await
+        .assert_halogen();
+    assert_eq!(page.prop("saved.title"), Some(&json!("Publishing this quarter")));
     Ok(())
 }
 

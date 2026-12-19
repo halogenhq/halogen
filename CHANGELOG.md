@@ -17,6 +17,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - The assistant keeps apart the conversations and saved screens of two panels that share a path on two hosts, in both editions. A user of each with the same ID read the other's conversations, and each panel's team saw the other's shared screens.
 - A saved screen that the team sees changes only for an owner who may still share screens, in both editions. An owner who lost the ability could rename, replace or pin for the team a screen that they had shared. Withdrawing it, and changing a private screen, take no ability.
 - An earlier answer's results are emptied in the conversation's rows once a later run starts, as the model reads them, so a call's details no longer show what an earlier answer read, in both editions. Go emptied them in what a step sent alone, and Rust left those of a step that a stop cut short. Go words an emptied result as Rust does.
+- The application's key encrypts a saved screen's title and queries, as it encrypts a conversation's messages, in both editions, since a screen comes out of a conversation and may name what it read. `halogen:install --assistant` writes the title as text, and in Rust the model's `title` as `Encrypted<String>` and `screen` as `Encrypted<serde_json::Value>`. A place's screens sort by title once read.
 
 ### Added
 
