@@ -17,10 +17,10 @@ func (pg *resourcePages) guestForm(r *web.Request, record any, page *pages.Resou
 		if err != nil {
 			return schemaChanges{}, err
 		}
-		form.Access, err = pg.resource.onRecord(r, form.Access, record)
+		form.Access, err = pg.resource.accessOn(r, pageReader, record)
 		return schemaChanges{Form: &form}, err
 	})
-	attributes, err := pg.resource.attributes(r, record)
+	attributes, err := pg.resource.attributes(r, pageReader, record)
 	if err != nil {
 		return err
 	}

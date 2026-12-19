@@ -29,7 +29,7 @@ pub(super) struct Caller<U> {
 
 pub(super) struct McpServer<U> {
     info: ServerConfig,
-    // rmcp's tasks lack the request's context, so each call runs in it.
+    // rmcp's tasks lack the request's context, so each call runs in it, with the panel's catalog translations.
     context: Option<Context>,
     panel: Arc<AnyPanel<U>>,
     caller: Caller<U>,
@@ -66,6 +66,7 @@ impl<U: PanelUser> McpServer<U> {
     }
 
     async fn scoped<T>(&self, call: impl Future<Output = T>) -> T {
+        let call = self.panel.translating(call);
         match self.context.clone() {
             Some(context) => context.scope(call).await,
             None => call.await,

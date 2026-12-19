@@ -17,7 +17,7 @@ import {
     ZapIcon,
 } from 'lucide-react';
 import { useMemo, useRef } from 'react';
-import { toggleAssistant } from '@/components/assistant/assistant-button';
+import { reachAssistant } from '@/components/assistant/assistant-button';
 import { GlobalSearchResults, RECORD_VALUE } from '@/components/global-search-results';
 import { AliasedIcon, Icon } from '@/components/icon';
 import {
@@ -237,7 +237,7 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: Props) {
                             <CommandItem
                                 value="assistant"
                                 label={t('assistant.ask')}
-                                onSelect={() => select(toggleAssistant)}
+                                onSelect={() => select(reachAssistant)}
                             >
                                 <MessageSquareTextIcon />
                                 <Title>{t('assistant.ask')}</Title>

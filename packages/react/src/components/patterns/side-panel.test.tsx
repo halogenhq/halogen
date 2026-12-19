@@ -187,13 +187,15 @@ describe('the side panel', () => {
         vi.restoreAllMocks();
     });
 
-    it("lies over a tablet's page as a sheet of the panel's width, beside the page", async () => {
+    it("lies over a tablet's page as a sheet of the panel's width, beside the page, down to the on-screen keyboard", async () => {
         localStorage.clear();
         renderPage(768);
         fireEvent.click(screen.getByRole('button', { name: 'Open Notes' }));
         const sheet = await screen.findByRole('dialog', { name: 'Notes' });
         expect(sheet.style.getPropertyValue('--side-panel-width')).toBe('448px');
         expect(sheet.className).toContain('sm:w-(--side-panel-width)');
+        // UI SDK's dialog measures what the keyboard covers, which would hide the composer at the sheet's foot.
+        expect(sheet.className).toContain('bottom-(--keyboard-inset)');
         expect(screen.getByRole('button', { name: 'Open Assistant' })).toBeTruthy();
     });
 

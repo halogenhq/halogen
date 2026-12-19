@@ -294,7 +294,7 @@ func (r *resource) cardDescription(ctx context.Context) (string, error) {
 		if related || computed || strings.Contains(name, ".") {
 			return "", nil
 		}
-		access, err := r.hidingAccess(ctx)
+		access, err := r.readerAccess(ctx, programReader)
 		if err != nil || access.IsHidden(name) {
 			return "", err
 		}

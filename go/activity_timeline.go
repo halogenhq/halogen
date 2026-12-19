@@ -285,26 +285,9 @@ func (r *resource) openPages(ctx context.Context, record any) (openPages, error)
 }
 
 func (r *resource) activitySchema(ctx context.Context) (schema.Resource, func(schema.ResourceRecord), error) {
-	access, err := r.hidingAccess(ctx)
+	access, err := r.readerAccess(ctx, logReader)
 	if err != nil {
 		return schema.Resource{}, nil, err
-	}
-	// The timeline has no related record to ask its policy about.
-	for _, input := range r.resolved.inputs {
-		if !editsRelated(input) {
-			continue
-		}
-		related, err := childResource(ctx, input.Children)
-		if err != nil {
-			return schema.Resource{}, nil, err
-		}
-		lists, err := isAllowed(related.authorizeViewAny(ctx))
-		if err != nil {
-			return schema.Resource{}, nil, err
-		}
-		if !lists {
-			access = access.Without(input.Field.Column)
-		}
 	}
 	declared := r.resolved.declared
 	if declared.Table.RecordActions, err = actionSchema(ctx, r.resolved.actions.bound[placeRecord]); err != nil {

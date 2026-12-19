@@ -1,7 +1,8 @@
 import type { ConversationMessage } from '@halogenhq/core';
+import { answerText } from '@halogenhq/core/markdown';
 import { announce } from '@ui-sdk/core';
 import { ArrowRightIcon, LoaderCircleIcon } from 'lucide-react';
-import { useCallback, useEffect, useLayoutEffect, useRef, type ReactNode, type UIEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, type ReactNode, type RefCallback, type UIEvent } from 'react';
 import { Composer } from '@/components/assistant/composer';
 import { Message } from '@/components/assistant/message';
 import { useConversation } from '@/components/assistant/use-conversation';
@@ -10,18 +11,34 @@ import { useTranslator } from '@/lib/i18n';
 import { usePanel } from '@/lib/panel-context';
 
 // A conversation with the assistant, in the side panel. The newest text stays in view while the user is at the end, and
-// what the user sends or answers brings it back there. A run, a finished answer and a proposal that waits are announced
-// once, never each word. While the run works, a row at the answer's place says so, until the answer shows its own
-// progress. New conversation sits in the side panel's header, through `tools`.
-export function Assistant({ tools }: { tools: (content: ReactNode) => ReactNode }) {
+// what the user sends or answers brings it back there. A run and its finished answer are announced once, never each
+// word, and the composer's state line says that a proposal waits. While the run works, a row at the answer's place says
+// so, until the answer shows its own progress. New conversation sits in the side panel's header, through `tools`. A
+// button that sends, or that clears the conversation, leaves the page as it acts, so the composer takes the focus.
+export function Assistant({
+    tools,
+    composer: given,
+}: {
+    tools: (content: ReactNode) => ReactNode;
+    composer?: RefCallback<HTMLTextAreaElement>;
+}) {
     const t = useTranslator();
-    const { assistant } = usePanel();
+    const { assistant, path } = usePanel();
     const conversation = useConversation(assistant!.conversationsUrl);
     const { messages, reading, session } = conversation;
     const last = messages.at(-1);
     const status = last?.role === 'assistant' ? last.metadata.status : undefined;
     const working = reading || status === 'running';
-    useAnnouncements(last, working);
+    useAnnouncements(last, working, path);
+    const box = useRef<HTMLTextAreaElement | null>(null);
+    const composer = useCallback(
+        (element: HTMLTextAreaElement | null) => {
+            box.current = element;
+            given?.(element);
+        },
+        [given],
+    );
+    const focusComposer = () => box.current?.focus();
 
     const end = useFollowEnd(messages);
 
@@ -29,7 +46,15 @@ export function Assistant({ tools }: { tools: (content: ReactNode) => ReactNode 
         <div className="flex min-h-0 flex-1 flex-col" data-halogen-assistant="">
             {messages.length > 0 &&
                 tools(
-                    <Button variant="ghost" size="sm" onClick={conversation.restart} disabled={reading}>
+                    <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => {
+                            focusComposer();
+                            conversation.restart();
+                        }}
+                        disabled={reading}
+                    >
                         {t('assistant.new')}
                     </Button>,
                 )}
@@ -39,6 +64,7 @@ export function Assistant({ tools }: { tools: (content: ReactNode) => ReactNode 
                         !conversation.opening && (
                             <Empty
                                 onAsk={(text) => {
+                                    focusComposer();
                                     end.follow();
                                     void session.send(text);
                                 }}
@@ -71,6 +97,7 @@ export function Assistant({ tools }: { tools: (content: ReactNode) => ReactNode 
                 </div>
             </div>
             <Composer
+                ref={composer}
                 status={status}
                 reading={reading}
                 error={conversation.error}
@@ -84,6 +111,7 @@ export function Assistant({ tools }: { tools: (content: ReactNode) => ReactNode 
                 onRetry={() => {
                     const text = [...messages].reverse().find((message) => message.role === 'user');
                     const part = text?.parts.find((each) => each.type === 'text');
+                    focusComposer();
                     end.follow();
                     if (part?.type === 'text') void session.send(part.text);
                 }}
@@ -167,19 +195,23 @@ function showsProgress(message: ConversationMessage | undefined): boolean {
     );
 }
 
-// Once per run: that it works. Once per answer: that it ended, or that it asks before it changes anything.
-function useAnnouncements(last: ConversationMessage | undefined, working: boolean) {
+// Once per run: that it works. Once per answer that the user saw at work: its words, as it ends. A conversation that
+// opens again says nothing of the answers that it holds.
+function useAnnouncements(last: ConversationMessage | undefined, working: boolean, path: string) {
     const t = useTranslator();
-    const told = useRef<string | null>(null);
+    const watched = useRef<string | null>(null);
     const status = last?.role === 'assistant' ? last.metadata.status : undefined;
     useEffect(() => {
         if (working) announce(t('assistant.state.working'));
     }, [working, t]);
     useEffect(() => {
-        if (!last || (status !== 'completed' && status !== 'awaitingApproval')) return;
-        const key = `${last.id}:${status}`;
-        if (told.current === key) return;
-        told.current = key;
-        announce(t(status === 'completed' ? 'assistant.answered' : 'assistant.asks'));
-    }, [last, status, t]);
+        if (last?.role !== 'assistant') return;
+        if (working) watched.current = last.id;
+        if (working || watched.current !== last.id || status === 'awaitingApproval') return;
+        watched.current = null;
+        if (status !== 'completed') return;
+        const words = last.parts.flatMap((part) => (part.type === 'text' ? [answerText(part.text, path)] : []));
+        const answer = words.join(' ').trim();
+        announce(answer ? t('assistant.answer', { answer }) : t('assistant.answered'));
+    }, [last, working, status, path, t]);
 }
