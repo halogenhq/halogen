@@ -68,8 +68,10 @@ pub struct ViewedRecords {
     pub is_complete: bool,
 }
 
-/// The record of the edit or View page, which [`ResourceReads::edit_record`](super::ResourceReads::edit_record) and
-/// [`ResourceReads::view_record`](super::ResourceReads::view_record) return.
+/// The record of the edit or View page as the typed resource reads it, whole, of which
+/// [`ResourceReads::edit_record`](super::ResourceReads::edit_record) and
+/// [`ResourceReads::view_record`](super::ResourceReads::view_record) make the [`Seen`](super::Seen) record that the page
+/// shows.
 #[derive(Debug, Clone)]
 pub struct FormRecord {
     /// The record that `record` projects, with what the policies said of it as it was read, which the

@@ -9,8 +9,8 @@ use super::DiscussionChanged;
 use super::store::ContextRef;
 use crate::page::AnyPage;
 use crate::panel::AnyPanel;
-use crate::resource::decisions::ReadRecord;
 use crate::resource::key_segment;
+use crate::resource::{PageReader, Seen};
 use crate::{PanelUser, Resource, broadcast, schema};
 
 const POLLING_INTERVAL: u32 = 10;
@@ -173,12 +173,13 @@ pub(crate) async fn record_props<U: PanelUser>(
     panel: &Arc<AnyPanel<U>>,
     user: &U,
     resource: &dyn Resource<U>,
-    owner: &ReadRecord,
+    owner: &Seen<PageReader>,
     props: Props,
 ) -> laravel::Result<Props> {
     let (Some(_), Some(discussions)) = (&panel.features.discussions, resource.discussions()) else {
         return Ok(props);
     };
+    let owner = owner.read();
     let reachable = discussions.discussion_of(user, owner.record());
     let Some(record) = owner.reading(Some(user), reachable).await? else {
         return Ok(props);
