@@ -1,5 +1,6 @@
 use halogen::action::{Actions, DeleteAction};
 use halogen::form::{Form, MarkdownEditor, TextInput};
+use halogen::relation_manager::HeaderActions;
 use halogen::table::{SelectFilter, Table, TextColumn};
 use halogen::{HasColor, HasOptions, Icon};
 
@@ -10,7 +11,8 @@ use crate::models::{Comment, CommentStatus, Post};
 /// A post's comments, on the post's Comments page: the moderators work through one post's thread
 /// there, approving or marking each comment as spam, as the comment queue does across every post.
 /// The page is the post's, which every member of staff may view, and `CommentPolicy` decides who
-/// moderates.
+/// moderates. A moderator files a comment from the post's View page, on the comments' create page,
+/// which asks for the reader's email, so the thread's header creates none.
 #[halogen::relation_manager(
     relationship = Post::comments,
     title = Newsroom::PostComments,
@@ -49,6 +51,10 @@ impl halogen::RelationManagerHooks for CommentsRelationManager {
                     .sortable(),
             ))
             .filters((SelectFilter::new(Comment::status).options(CommentStatus::options()),))
+    }
+
+    fn header_actions(actions: HeaderActions<Self>) -> HeaderActions<Self> {
+        actions
     }
 
     fn record_actions(actions: Actions<Self>) -> Actions<Self> {

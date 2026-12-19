@@ -456,6 +456,22 @@ async fn a_customer_whom_the_user_may_not_view_is_left_out(
     Ok(())
 }
 
+#[laravel::test(app = orders_of_unseen_customers)]
+async fn a_customer_whom_the_user_may_not_view_leaves_the_view_page_too(
+    app: Application,
+) -> laravel::Result<()> {
+    let staff = User::factory().staff().create().await?;
+    let order = Order::factory().create().await?;
+    app.halogen()
+        .show::<OrderResource>(&order.number)
+        .acting_as(&staff)
+        .await
+        .assert_halogen()
+        .equals("record.number", order.number.as_str())
+        .missing("record.customer");
+    Ok(())
+}
+
 #[laravel::test(app = orders)]
 async fn a_save_over_a_customer_whom_the_order_no_longer_has_writes_neither(
     app: Application,

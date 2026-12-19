@@ -92,13 +92,19 @@ fn value_labels(entries: &[Value]) -> Map<String, Value> {
 }
 
 pub(super) fn shaped(
-    attributes: Map<String, Value>,
+    mut attributes: Map<String, Value>,
     kept_out: &Unseen,
     labels: &Map<String, Value>,
 ) -> Map<String, Value> {
+    kept_out.leave_out_of(&mut attributes);
+    labelled(attributes, labels)
+}
+
+// Without the members that the pages keep for themselves, such as `$title`, and with a value's label where it has one.
+pub(super) fn labelled(attributes: Map<String, Value>, labels: &Map<String, Value>) -> Map<String, Value> {
     attributes
         .into_iter()
-        .filter(|(name, _)| !name.starts_with('$') && !kept_out.holds(name))
+        .filter(|(name, _)| !name.starts_with('$'))
         .map(|(name, value)| {
             let label = labels
                 .get(&name)
