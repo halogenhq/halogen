@@ -161,7 +161,7 @@ func (r *resource) summarizeDays(ctx context.Context, list *bind.Table, query sc
 		}
 		// The index is the engine's own number, never the request's.
 		summed := db.TableSub(within.Reorder().Select(names...), rowsAlias).
-			SelectRaw(strconv.Itoa(i) + " as " + groupKey + ", " + strings.Join(totals.selections, ", "))
+			SelectRaw(strconv.Itoa(i)+" as "+groupKey+", "+strings.Join(totals.selections, ", "), totals.args...)
 		if days == nil {
 			days = summed
 		} else {
@@ -212,7 +212,7 @@ const (
 func summarize(ctx context.Context, rows *db.Query, summaries map[string][]bind.Summary) (schema.ColumnSummaries, error) {
 	totals := newTotals(db.From(ctx).Dialect(), summaries)
 	row := reflect.New(reflect.StructOf(totals.fields)).Elem()
-	err := db.TableSub(rows, rowsAlias).SelectRaw(strings.Join(totals.selections, ", ")).FirstInto(ctx, row.Addr().Interface())
+	err := db.TableSub(rows, rowsAlias).SelectRaw(strings.Join(totals.selections, ", "), totals.args...).FirstInto(ctx, row.Addr().Interface())
 	if err != nil {
 		return nil, err
 	}
@@ -248,7 +248,7 @@ func (g groupedRows) summarize(ctx context.Context, summaries map[string][]bind.
 	}
 	totals := newTotals(db.From(ctx).Dialect(), summaries)
 	selected := func(joined *db.Query) *db.Query {
-		return joined.Select(groupsAlias + "." + groupKey).SelectRaw(strings.Join(totals.selections, ", ")).GroupBy(groupsAlias + "." + groupKey)
+		return joined.Select(groupsAlias+"."+groupKey).SelectRaw(strings.Join(totals.selections, ", "), totals.args...).GroupBy(groupsAlias + "." + groupKey)
 	}
 	ofValues := selected(db.TableSub(g.rows, rowsAlias).
 		JoinSub(g.samples.WhereIn(g.keyColumn, valued), groupsAlias, groupsAlias+"."+groupValue, "=", rowsAlias+"."+g.column))
@@ -296,12 +296,13 @@ func setGroupSummaries(group *schema.RecordGroup, totals totals, row reflect.Val
 	return nil
 }
 
-// What a query selects for a list's summaries, and the fields of a row of it
-// in the same order.
+// What a query selects for a list's summaries, with the values that its
+// selections bind, and the fields of a row of it in the same order.
 type totals struct {
 	names      []string
 	summaries  map[string][]bind.Summary
 	selections []string
+	args       []any
 	fields     []reflect.StructField
 }
 
@@ -314,6 +315,10 @@ func newTotals(dialect db.Dialect, summaries map[string][]bind.Summary) totals {
 			switch summary.Kind {
 			case schema.SummaryKindCount:
 				t.add("count("+value+")", alias, reflect.TypeFor[*int64]())
+				for position, icon := range summary.Icons {
+					t.add(fmt.Sprintf("count(case when %s = ? then 1 end)", value), fmt.Sprintf("%s_icon_%d", alias, position), reflect.TypeFor[*int64]())
+					t.args = append(t.args, icon.Value)
+				}
 			case schema.SummaryKindSum:
 				t.add("sum("+value+")", alias, reflect.TypeFor[*string]())
 			case schema.SummaryKindAverage:
@@ -353,6 +358,13 @@ func (t totals) read(row reflect.Value) (schema.ColumnSummaries, error) {
 				column.Count = new(int64(0))
 				if counted := next(); !counted.IsNil() {
 					*column.Count = counted.Elem().Int()
+				}
+				for _, icon := range summary.Icons {
+					counted := schema.SummaryIcon{Value: icon.JSON}
+					if each := next(); !each.IsNil() {
+						counted.Count = each.Elem().Int()
+					}
+					column.Icons = append(column.Icons, counted)
 				}
 			case schema.SummaryKindSum:
 				// SQL's sum of no rows is null, where the list's is 0.

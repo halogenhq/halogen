@@ -36,9 +36,9 @@ use halogen::schema::{
     SelectPosition,
 };
 use halogen::table::{
-    Average, CheckboxColumn, CollapsiblePanel, ColorColumn, ColumnGroup, ColumnManagerLayout, DateFilter, DateStyle,
-    FiltersGrid, FiltersSection, FontFamily, FontWeight, IconColumn, IconSize, ImageColumn, QueryBuilder, QueryFilter,
-    Range, RecordActionsPosition, RecordClick, RelationKey, RelationValue, SelectColumn, SelectConstraint,
+    Average, CheckboxColumn, CollapsiblePanel, ColorColumn, ColumnGroup, ColumnManagerLayout, Count, DateFilter,
+    DateStyle, FiltersGrid, FiltersSection, FontFamily, FontWeight, IconColumn, IconSize, ImageColumn, QueryBuilder,
+    QueryFilter, Range, RecordActionsPosition, RecordClick, RelationKey, RelationValue, SelectColumn, SelectConstraint,
     SelectFilter, Split, Stack, Sum, Table, TableDensity, TernaryFilter, TextColumn, TextConstraint, TextInputColumn,
     TextSize, ToggleColumn, TrashedFilter,
 };
@@ -2658,6 +2658,33 @@ fn summaries() -> Vec<Built> {
     vec![Built::table(footer), Built::table(grouped)]
 }
 
+fn icon_counts() -> Vec<Built> {
+    let footer = Table::<Post>::new()
+        .columns((
+            TextColumn::new(Post::title),
+            IconColumn::new(Post::published)
+                .boolean()
+                .labels([(true, "Live"), (false, "Not live")])
+                .summarize(Count::new().icons()),
+        ))
+        .to_schema();
+    let grouped = Table::<Post>::new()
+        .columns((
+            TextColumn::new(Post::title),
+            IconColumn::new(Post::status)
+                .icons([
+                    ("draft".to_owned(), Icon::Pencil),
+                    ("published".to_owned(), Icon::Check),
+                ])
+                .labels([("draft".to_owned(), "Draft"), ("published".to_owned(), "Published")])
+                .icon_only()
+                .summarize(Count::new().icons().label("Posts")),
+        ))
+        .groups([halogen::table::Group::new(Post::status).label("Status")])
+        .to_schema();
+    vec![Built::table(footer), Built::table(grouped)]
+}
+
 fn table_query() -> Vec<Built> {
     let grouped = Table::<Post>::new()
         .columns((
@@ -3228,6 +3255,7 @@ pub fn declarations() -> Vec<Declaration> {
         ("table-cards", table_cards),
         ("table-query", table_query),
         ("summaries", summaries),
+        ("icon-counts", icon_counts),
         ("lazy-column-state", lazy_column_state),
         ("table-options", table_options),
         ("relation-manager-actions", relation_manager_actions),

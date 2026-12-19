@@ -287,7 +287,8 @@ func meetupTable(m *models.Meetup) *table.Table {
 			Color(schema.ColorInfo),
 		table.NewRelationshipTextColumn(&m.Venue, "name").Label(newsroom.Words.Label("search.venue")).Icon(schema.IconMapPin).Sortable().Searchable(),
 		// An organiser checks a streamed meetup's stream from the list,
-		// beside the open page.
+		// beside the open page, and sees how many of the meetups they plan
+		// stream and how many fill a room alone.
 		table.NewIconColumn(&m.Online).
 			Label(newsroom.Words.Label("meetups.where")).
 			TrueIcon(schema.IconVideo).
@@ -303,6 +304,7 @@ func meetupTable(m *models.Meetup) *table.Table {
 				return *m.StreamURL
 			}).
 			OpenURLInNewTab().
+			Summarize(table.NewCount().Icons()).
 			ToggleableHiddenByDefault(),
 		table.NewTextColumn(&m.StartsAt).
 			DateTime().

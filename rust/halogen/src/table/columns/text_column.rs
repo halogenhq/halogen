@@ -153,11 +153,16 @@ impl<M, V> TextColumn<M, V> {
     ///
     /// # Panics
     ///
-    /// When the column summarizes its values twice the same way, as with two `Sum`s, so that the
-    /// panel fails to boot.
+    /// When the column summarizes its values twice the same way, as with two `Sum`s, or counts its
+    /// icons, which only an [`IconColumn`](super::IconColumn) draws, so that the panel fails to boot.
     #[track_caller]
     pub fn summarize(mut self, summaries: impl IntoSummarizers<V>) -> Self {
         for summary in summaries.into_summaries() {
+            assert!(
+                !summary.counts_icons(),
+                "the `{}` column counts its icons, which only an `IconColumn` draws: drop `Count::icons`",
+                self.spec.column.name()
+            );
             if self.spec.summaries.iter().any(|known| known.kind() == summary.kind()) {
                 panic!(
                     "the `{}` column summarizes its values with two {} summaries",
@@ -1221,6 +1226,12 @@ mod tests {
         );
         assert_eq!(created["summarizers"], json!([{ "kind": "range", "locale": "vi-VN" }]));
         assert_eq!(schema(TextColumn::new(Post::TITLE)).get("summarizers"), None);
+    }
+
+    #[test]
+    #[should_panic(expected = "the `title` column counts its icons, which only an `IconColumn` draws")]
+    fn a_text_column_counts_no_icons() {
+        let _ = TextColumn::new(Post::TITLE).summarize(crate::table::Count::new().icons());
     }
 
     #[test]

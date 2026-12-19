@@ -5594,6 +5594,13 @@
                             "$ref": "#/$defs/IconSize",
                             "description": "The size of each icon. It defaults to large."
                         },
+                        "summarizers": {
+                            "description": "The summaries of the column that the table's footer and its group rows show, in order: a\n`count`, which may count each icon apart.",
+                            "items": {
+                                "$ref": "#/$defs/Summarizer"
+                            },
+                            "type": "array"
+                        },
                         "trueColor": {
                             "$ref": "#/$defs/Color",
                             "description": "The color of `true`. It defaults to success."
@@ -9187,9 +9194,13 @@
             ]
         },
         "Summarizer": {
-            "description": "A summary of a `TextColumn`'s values, whose value a list's summaries carry under its `kind`,\nfor the page, for all the matching records and for each group.",
+            "description": "A summary of a `TextColumn`'s or an `IconColumn`'s values, whose value a list's summaries carry\nunder its `kind`, for the page, for all the matching records and for each group.",
             "type": "object",
             "properties": {
+                "icons": {
+                    "description": "Whether a `count` of an `IconColumn` counts the records of each value that the column draws an\nicon for, which the summary's `icons` carries.",
+                    "type": "boolean"
+                },
                 "kind": {
                     "$ref": "#/$defs/SummaryKind",
                     "description": "What the summary computes, which also names its value."

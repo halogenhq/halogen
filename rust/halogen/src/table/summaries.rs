@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use laravel::db::{self, Builder, Condition, Expr, Row, Selection, col};
+use laravel::db::{self, AssertSqlSafe, Builder, Condition, Expr, Row, Selection, col, raw};
 use laravel::numeric::Decimal;
 use laravel::time::{Timestamp, civil};
 use serde_json::{Value, json};
@@ -8,6 +8,7 @@ use serde_json::{Value, json};
 use super::{GroupSpec, TableSpec};
 use crate::form::to_wire;
 use crate::i18n::{Label, tag_problem};
+use crate::model_database::quote_column;
 use crate::resource::TableQuery;
 use crate::resource::engine::conditions::condition;
 use crate::resource::engine::model::ModelFacts;
@@ -83,6 +84,7 @@ pub struct Summary {
     values: Values,
     label: Option<Label>,
     locale: Option<String>,
+    icons: bool,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -98,9 +100,15 @@ impl Summary {
         self.kind
     }
 
+    /// Whether the summary counts each icon of an [`IconColumn`](super::IconColumn) apart.
+    pub fn counts_icons(&self) -> bool {
+        self.icons
+    }
+
     pub(crate) fn to_schema(&self) -> schema::Summarizer {
         schema::Summarizer {
             kind: self.kind,
+            icons: self.icons,
             label: self.label.as_ref().map(Label::text),
             locale: self.locale.clone(),
         }
@@ -114,6 +122,7 @@ macro_rules! summarizer {
         pub struct $name {
             label: Option<Label>,
             locale: Option<String>,
+            icons: bool,
         }
 
         impl $name {
@@ -150,6 +159,7 @@ macro_rules! summarizer {
                     values,
                     label: self.label,
                     locale: self.locale,
+                    icons: self.icons,
                 }
             }
         }
@@ -169,6 +179,21 @@ summarizer!(
     /// How many records have a value of the column.
     Count
 );
+
+impl Count {
+    /// Counts the records of each value that an [`IconColumn`](super::IconColumn) draws an icon for,
+    /// beside their total, and shows each icon with its count: `true` and `false` for a
+    /// [`boolean`](super::IconColumn::boolean) column, else the values that its
+    /// [`icons`](super::IconColumn::icons) name.
+    pub fn icons(mut self) -> Self {
+        self.icons = true;
+        self
+    }
+
+    pub(crate) fn into_summary(self) -> Summary {
+        self.summary(SummaryKind::Count, Values::Count)
+    }
+}
 summarizer!(
     /// The smallest and the largest value of a column of numbers, text, dates or moments.
     Range
@@ -203,7 +228,7 @@ impl<V: Summable> Summarizer<V> for Average {
 
 impl<V> Summarizer<V> for Count {
     fn into_summary(self) -> Summary {
-        self.summary(SummaryKind::Count, Values::Count)
+        Count::into_summary(self)
     }
 }
 
@@ -267,7 +292,7 @@ impl TableSpec {
     // in one query. A column that `visible_for` withholds from the user isn't summarized for them.
     pub(crate) async fn summarize(&self, model: &ModelFacts, records: ModelQuery) -> laravel::Result<ColumnSummaries> {
         let columns = self.summarized_columns();
-        let selections = selections(model.table, &columns);
+        let selections = selections(model, &columns)?;
         if selections.is_empty() {
             return Ok(ColumnSummaries::new());
         }
@@ -296,6 +321,7 @@ impl TableSpec {
         groups: &[(Value, bool)],
     ) -> laravel::Result<Vec<ColumnSummaries>> {
         let columns = self.summarized_columns();
+        let selections = selections(model, &columns)?;
         let connection = model.connection()?;
         let column = model.column(column);
         let (key, value) = (
@@ -315,7 +341,7 @@ impl TableSpec {
                 .table(model.table)
                 .select((model.key_column().alias(GROUP_KEY), column.clone().alias(GROUP_VALUE)))
                 .filter(model.key_column().is_in(keys));
-            let mut selected = selections(model.table, &columns);
+            let mut selected = selections.clone();
             selected.push(key.clone().alias(GROUP_KEY));
             Some(
                 records
@@ -358,6 +384,7 @@ impl TableSpec {
         groups: &[RecordGroup],
     ) -> laravel::Result<Vec<ColumnSummaries>> {
         let columns = self.summarized_columns();
+        let selections = selections(model, &columns)?;
         let queries: Vec<Builder> = groups
             .iter()
             .enumerate()
@@ -366,7 +393,7 @@ impl TableSpec {
                     Some(day) => condition(model, group.day(day)?)?,
                     None => model.column(group.name()).is_null(),
                 };
-                let mut selected = selections(model.table, &columns);
+                let mut selected = selections.clone();
                 selected.push(db::expr(index as i64).alias(GROUP_KEY));
                 Some(
                     records
@@ -391,10 +418,14 @@ impl TableSpec {
         Ok(summaries)
     }
 
-    fn summarized_columns(&self) -> Vec<(&str, &[Summary])> {
+    fn summarized_columns(&self) -> Vec<Summarized<'_>> {
         self.shown_columns()
             .filter(|column| !column.summaries().is_empty())
-            .map(|column| (column.column().name(), column.summaries()))
+            .map(|column| Summarized {
+                name: column.column().name(),
+                summaries: column.summaries(),
+                icons: column.icon_values(),
+            })
             .collect()
     }
 
@@ -411,24 +442,60 @@ const GROUPS: &str = "halogen_groups";
 const GROUP_KEY: &str = "halogen_group_key";
 const GROUP_VALUE: &str = "halogen_group_value";
 
-fn selections(table: &str, columns: &[(&str, &[Summary])]) -> Vec<Selection> {
-    let mut selections = Vec::new();
-    for (index, (name, summaries)) in columns.iter().enumerate() {
-        let column = col(format!("{table}.{name}"));
-        for summary in summaries.iter() {
-            selections.extend(selections_of(&column, summary, &alias(index, summary.kind)));
-        }
-    }
-    selections
+// A shown column's summaries, with the values whose icons a count of them counts.
+struct Summarized<'a> {
+    name: &'a str,
+    summaries: &'a [Summary],
+    icons: Vec<Value>,
 }
 
-fn values(row: &Row, columns: &[(&str, &[Summary])]) -> laravel::Result<ColumnSummaries> {
+fn selections(model: &ModelFacts, columns: &[Summarized<'_>]) -> laravel::Result<Vec<Selection>> {
+    let connection = model.connection()?;
+    let mut selections = Vec::new();
+    for (index, column) in columns.iter().enumerate() {
+        let qualified = format!("{}.{}", model.table, column.name);
+        for summary in column.summaries {
+            let alias = alias(index, summary.kind);
+            selections.extend(selections_of(&col(&qualified), summary, &alias));
+            if summary.icons {
+                let quoted = quote_column(connection.driver(), &qualified);
+                for (position, value) in column.icons.iter().enumerate() {
+                    // The values are the column's own, which the host declares, written as the connection's literals.
+                    let value = match value {
+                        Value::Bool(value) => connection.escape(*value)?,
+                        Value::String(value) => connection.escape(value.as_str())?,
+                        Value::Number(value) => match value.as_i64() {
+                            Some(value) => connection.escape(value)?,
+                            None => connection.escape(value.as_f64().unwrap_or_default())?,
+                        },
+                        _ => continue,
+                    };
+                    let counted = format!("count(case when {quoted} = {} then 1 end)", value.as_str());
+                    selections.push(Expr::from(raw!(AssertSqlSafe(counted))).alias(format!("{alias}_icon_{position}")));
+                }
+            }
+        }
+    }
+    Ok(selections)
+}
+
+fn values(row: &Row, columns: &[Summarized<'_>]) -> laravel::Result<ColumnSummaries> {
     let mut values = ColumnSummaries::new();
-    for (index, (name, summaries)) in columns.iter().enumerate() {
-        let column = values.entry((*name).to_owned()).or_default();
-        for summary in summaries.iter() {
-            let value = read(row, summary, &alias(index, summary.kind))?;
-            column.insert(summary.kind.as_str().to_owned(), value);
+    for (index, column) in columns.iter().enumerate() {
+        let summaries = values.entry(column.name.to_owned()).or_default();
+        for summary in column.summaries {
+            let alias = alias(index, summary.kind);
+            summaries.insert(summary.kind.as_str().to_owned(), read(row, summary, &alias)?);
+            if summary.icons {
+                let mut counts = Vec::with_capacity(column.icons.len());
+                for (position, value) in column.icons.iter().enumerate() {
+                    let count = row
+                        .try_get::<Option<i64>>(format!("{alias}_icon_{position}"))?
+                        .unwrap_or_default();
+                    counts.push(json!({ "value": value, "count": count }));
+                }
+                summaries.insert("icons".to_owned(), Value::Array(counts));
+            }
         }
     }
     Ok(values)

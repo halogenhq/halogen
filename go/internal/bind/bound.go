@@ -1046,6 +1046,16 @@ type Summary struct {
 	// Label, when set, returns the label that a catalog gives the summary for
 	// the request on ctx.
 	Label func(ctx context.Context) string
+	// Icons, for a count of an icon column's icons, is the values whose
+	// records it counts, in the column's order.
+	Icons []CountedIcon
+}
+
+// CountedIcon is a value whose records a count of an icon column's icons
+// counts: as the column holds it, and as the records carry it.
+type CountedIcon struct {
+	Value any
+	JSON  jsontext.Value
 }
 
 // ClickAction is the record action of type Type that a click on the cell of

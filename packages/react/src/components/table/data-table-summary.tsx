@@ -1,6 +1,7 @@
-import type { Column, ColumnSummaries } from '@halogenhq/core';
-import { summarizers, summaryTexts } from '@halogenhq/core/table';
-import type { ComponentProps } from 'react';
+import type { Column, ColumnSummaries, IconColumn } from '@halogenhq/core';
+import { summarizers, summaryTexts, type SummaryText } from '@halogenhq/core/table';
+import type { ComponentProps, ReactNode } from 'react';
+import { IconValue } from '@/components/columns/icon-column';
 import { Skeleton } from '@/components/ui/skeleton';
 import { TableCell, TableFooter, TableHead, TableRow } from '@/components/ui/table';
 import { useFormattingLocale, useTimeZone } from '@/lib/format';
@@ -40,13 +41,18 @@ export function DataTableSummaryRow({ cells, schemaColumns, heading, values }: R
             )}
             {cells.slice(span).map(({ id, props }, index) => {
                 const column = schemaColumns.get(id);
-                const texts = column ? summaryTexts(column, values?.[id], t, { locale, timeZone }) : [];
-                const content = texts.map(({ kind, label, value }) => (
-                    <div key={kind} className="flex flex-col">
-                        <span className="text-xs font-normal text-muted-foreground">{label}</span>
+                const texts = column
+                    ? summaryTexts(column, values?.[id], t, { locale, timeZone }).map((text) => ({
+                          ...text,
+                          shown: summaryValue(column, text),
+                      }))
+                    : [];
+                const content = texts.map((text) => (
+                    <div key={text.kind} className="flex flex-col">
+                        <span className="text-xs font-normal text-muted-foreground">{text.label}</span>
                         <span className="tabular-nums">
                             {values ? (
-                                value
+                                text.shown
                             ) : (
                                 <Skeleton
                                     aria-hidden
@@ -102,11 +108,11 @@ export function CardsSummary({ columns, heading, values }: CardsSummaryProps) {
     const locale = useFormattingLocale();
     const timeZone = useTimeZone();
     const items = columns.flatMap((column) =>
-        summaryTexts(column, values?.[column.name], t, { locale, timeZone }).map(({ kind, label, value, named }) => ({
-            key: `${column.name}.${kind}`,
+        summaryTexts(column, values?.[column.name], t, { locale, timeZone }).map((text) => ({
+            key: `${column.name}.${text.kind}`,
             column: column.name,
-            term: named ? label : t('table.summary.column', { column: column.label, summary: label }),
-            value,
+            term: text.named ? text.label : t('table.summary.column', { column: column.label, summary: text.label }),
+            value: summaryValue(column, text),
         })),
     );
     if (items.length === 0) return null;
@@ -150,5 +156,21 @@ export function CardsFooterSummary({
             )}
             <CardsSummary columns={columns} heading={t('table.summary.all', { label })} values={summaries.all} />
         </>
+    );
+}
+
+// A count of an icon column's icons shows each value's icon beside its count, each icon named by its value's label.
+function summaryValue(column: Column, { value, icons }: SummaryText): ReactNode {
+    if (!icons) return value;
+    const format = { ...(column as IconColumn), size: 'sm' as const, iconOnly: true };
+    return (
+        <span className="inline-flex flex-wrap items-center gap-x-3 gap-y-1">
+            {icons.map((icon, index) => (
+                <span key={index} className="inline-flex items-center gap-1">
+                    <IconValue format={format} value={icon.value} />
+                    <span>{icon.count}</span>
+                </span>
+            ))}
+        </span>
     );
 }

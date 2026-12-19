@@ -16,7 +16,7 @@ const fee = {
 } as Column;
 
 describe('table summaries', () => {
-    it("are a text column's alone", () => {
+    it("are a text column's and an icon column's alone", () => {
         const title = { ...base, component: 'TextColumn', name: 'title' } as Column;
         const icon = {
             ...base,
@@ -24,9 +24,40 @@ describe('table summaries', () => {
             name: 'published',
             summarizers: [{ kind: 'count' }],
         } as Column;
+        const color = { ...base, component: 'ColorColumn', name: 'tint', summarizers: [{ kind: 'count' }] } as Column;
         expect(summarizers(fee)).toHaveLength(4);
         expect(summarizers(title)).toEqual([]);
-        expect(summarizers(icon)).toEqual([]);
+        expect(summarizers(icon)).toEqual([{ kind: 'count' }]);
+        expect(summarizers(color)).toEqual([]);
+    });
+
+    it("count an icon column's records of each value, in its order", () => {
+        const published = {
+            ...base,
+            component: 'IconColumn',
+            name: 'published',
+            boolean: true,
+            summarizers: [{ kind: 'count', icons: true }],
+        } as Column;
+        const values = {
+            count: 1200,
+            icons: [
+                { value: true, count: 1000 },
+                { value: false, count: 200 },
+            ],
+        };
+        expect(summaryTexts(published, values, t, { locale: 'en' })).toEqual([
+            {
+                kind: 'count',
+                label: 'table.summary.count',
+                value: '1,200',
+                named: false,
+                icons: [
+                    { value: true, count: '1,000' },
+                    { value: false, count: '200' },
+                ],
+            },
+        ]);
     });
 
     it('write each value as the column writes its values, under its own label or its kind', () => {

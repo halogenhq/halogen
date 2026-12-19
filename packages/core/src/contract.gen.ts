@@ -6648,7 +6648,8 @@ export interface RecordVersions {
 /**
  * The values of a table's summaries, by column name and then by the summarizer's kind: a sum, an
  * average or a count as a number, or as text for a `Decimal` or a whole number past what a
- * JavaScript number holds, and a range as its `min` and `max`. A summary of no values is `null`.
+ * JavaScript number holds, and a range as its `min` and `max`. A summary of no values is `null`. A
+ * count of an `IconColumn`'s icons carries each value's count under `icons` beside its own.
  *
  * This interface was referenced by `HalogenContractV1Records`'s JSON-Schema
  * via the `definition` "ColumnSummaries".
@@ -6663,6 +6664,17 @@ export interface ColumnSummaries {
          * How many records have a value.
          */
         count?: number;
+        /**
+         * For a count of its icons, how many records have each value that the column draws an icon for,
+         * in the column's order: `true` then `false` for a `boolean` column, else its `icons`' values.
+         */
+        icons?: {
+            count: number;
+            /**
+             * The value, as the records carry it.
+             */
+            value: unknown;
+        }[];
         /**
          * The smallest and the largest value, as the records carry them.
          */
@@ -7185,6 +7197,11 @@ export type IconColumn = ColumnBase & {
      * The size of each icon. It defaults to large.
      */
     size?: IconSize;
+    /**
+     * The summaries of the column that the table's footer and its group rows show, in order: a
+     * `count`, which may count each icon apart.
+     */
+    summarizers?: Summarizer[];
     /**
      * The color of `true`. It defaults to success.
      */
@@ -12468,13 +12485,18 @@ export interface ColumnBase {
     wrapHeader?: boolean;
 }
 /**
- * A summary of a `TextColumn`'s values, whose value a list's summaries carry under its `kind`,
- * for the page, for all the matching records and for each group.
+ * A summary of a `TextColumn`'s or an `IconColumn`'s values, whose value a list's summaries carry
+ * under its `kind`, for the page, for all the matching records and for each group.
  *
  * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
  * via the `definition` "Summarizer".
  */
 export interface Summarizer {
+    /**
+     * Whether a `count` of an `IconColumn` counts the records of each value that the column draws an
+     * icon for, which the summary's `icons` carries.
+     */
+    icons?: boolean;
     /**
      * What the summary computes, which also names its value.
      */

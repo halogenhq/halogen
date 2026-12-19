@@ -142,3 +142,53 @@ describe('CardsSummary', () => {
         expect(within(all).getByText('Total fees')).toBeTruthy();
     });
 });
+
+describe("an icon column's count", () => {
+    const published = {
+        ...base,
+        component: 'IconColumn',
+        name: 'published',
+        label: 'Published',
+        boolean: true,
+        labels: [
+            { value: true, label: 'Live' },
+            { value: false, label: 'Not live' },
+        ],
+        summarizers: [{ kind: 'count', icons: true }],
+    } as Column;
+    const values = {
+        published: {
+            count: 3,
+            icons: [
+                { value: true, count: 2 },
+                { value: false, count: 1 },
+            ],
+        },
+    };
+
+    it('shows each icon beside its count, named by its value', () => {
+        render(
+            <Table>
+                <TableBody>
+                    <DataTableSummaryRow
+                        cells={[{ id: 'published', props: {} }]}
+                        schemaColumns={new Map([['published', published]])}
+                        heading="All posts"
+                        values={values}
+                    />
+                </TableBody>
+            </Table>,
+        );
+        const live = screen.getByRole('img', { name: 'Live' }).closest('.gap-1') as HTMLElement;
+        expect(within(live).getByText('2')).toBeTruthy();
+        expect(screen.getByRole('img', { name: 'Not live' })).toBeTruthy();
+        expect(screen.queryByText('3')).toBeNull();
+    });
+
+    it('shows them on the cards too', () => {
+        render(<CardsSummary columns={[published]} heading="All posts" values={values} />);
+        const summary = screen.getByRole('region', { name: 'All posts' });
+        expect(within(summary).getByRole('term').textContent).toBe('Published (Count)');
+        expect(within(summary).getByRole('img', { name: 'Not live' })).toBeTruthy();
+    });
+});
