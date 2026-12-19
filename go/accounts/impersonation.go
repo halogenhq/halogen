@@ -2,7 +2,6 @@ package accounts
 
 import (
 	"context"
-	"encoding/json/jsontext"
 	"errors"
 	"net/url"
 	"reflect"
@@ -50,7 +49,6 @@ func (*ImpersonateAction) bindAction(target bind.ActionTarget) (bind.ActionItem,
 		return bind.ActionItem{}, errors.New("halogen: ImpersonateAction belongs on the panel's user resource")
 	}
 	action := &bind.Action{Type: reflect.TypeFor[ImpersonateAction](), Impersonates: true, Kind: bind.ActionRecord, Schema: schema.Action{Name: "impersonate", Label: "Impersonate", Icon: schema.IconVenetianMask}}
-	action.Prepare = func(context.Context, map[string]jsontext.Value) (any, error) { return nil, nil }
 	action.Authorize = func(ctx context.Context, record any) error {
 		scope := accountsession.From(ctx)
 		if scope == nil || !auth.Check(ctx) {

@@ -171,6 +171,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- The React renderer draws its charts with Chart.js on a canvas hidden from assistive technology, in place of Recharts (D18), and its chart code is 64 kB of Brotli in place of 119 kB. Chart.js loads in a chunk of its own beside the chart's. The server renders a chart's canvas, legend and table, the legend is a list named after the chart, the table behind **Show the data** is how assistive technology and the keyboard reach the values, and a pie starts at the top. `data-halogen-chart-labels` marks an element in the canvas for each category label, whose `color`, font and `visibility` the drawing takes, which starts version 2 of the theme contract: a theme declares it with `const CONTRACT: u32 = 2` in Rust and `halogen.NewTheme(id, 2, files)` in Go.
 - In Rust, `UrlAction::new`, `ResourceUrlAction::new` and `NotificationAction::new` take words or a catalog's key, which read in the request's locale, or a notification reader's, and an action is named by its `en` words. An export column's `prefix` and `suffix` take them too, in the export's locale.
 - In Go, `action.NewURLAction`, `action.NewResourceURLAction`, `halogen.NewNotificationAction`, `table.NewIndicator`, `widgets.NewStat`, `widgets.NewDataset`, `NewPointsDataset` and `NewBubblesDataset`, a chart's `Trend` and `Partition`, and an export column's `Prefix` and `Suffix` take words or a catalog's label, read in the request's locale.
 - In Rust, a resource registered twice gives each registration its own table and list header, as Go's `Clone` does: `configured_table` builds a registration's table on `table`, and `index_header_actions` takes the registration's configuration after the actions, `&()` without one. Another registration than the default may leave out the import and the export.
@@ -285,6 +286,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - The assistant's instructions are `conformance/assistant/instructions.json` in both editions: a change happens only through its tool call, and a count comes from `list-records`' `count`, with `per_page` 1.
 - Rust: a panel's request in a debug build reaches its handler about 200 KiB less deep in the stack. The account gates, the request's context and the page's response each run as one middleware, and the gates let the user in themselves where the panel has no `auth_middleware`. The order of the checks stays.
 - In Go, `navigation.NewResourceItem`, `NewPageItem`, `NewClusterItem` and `Item.ParentItem` take a panel's resource, page or cluster through the interfaces `navigation.Resource`, `Page`, `Cluster` and `Parent`, in place of `any`, so a value of another type fails to compile.
+- In Go, a write and an action's run carry their Precognition check as a value, which only a handler reads from the request. Every form validates through `validate.Check`, the panel validates an action's modal into the input type that its builder declares, and pages, programs, queued jobs and download links run an action through one function.
 
 ### Fixed
 
@@ -378,6 +380,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - In Go, a screen that the assistant refused, or never got to show, can't be saved, and none of its parts answer, as in Rust. A screen past its whole bounds, such as one of thirteen valid parts, answered each part's data, and saved as an empty page.
 - In Go, the page links of a list that another page embeds, a relation manager's or a dashboard's table widget, name its page under the list's namespace, as `posts[page]=2`, on the page that embeds it, with that page's query. They named `page=2`, which left the list's query and the page.
 - `halogen:prune` deletes the idle conversations of a panel and of its tenants alone, in both editions. A panel at a path under another's, as `/admin/desk` under `/admin`, lost its conversations when the outer panel, with tenants, pruned its own. `ConversationStore::prune` in Rust and Go's `Prune` take the places of the panels nested under the one that prunes. In Go, the prune matches a place whose path holds `_` or `%` as written, rather than as a pattern.
+- A part that loads once it shows, such as a chart widget, a relation manager or a record's activity, reads the last of the changes that the browser reports at once, as a busy page reports a layout that moved it out of view and back. It read the first, so a phone's dashboard could keep a chart's skeleton in view and never ask for its data. A form's action bar takes its line from the last one too.
+- In Safari, a part that switches with the window, such as a list's header widgets behind a button on a phone, follows the window when the panel's code runs before the theme's stylesheet has loaded, which Safari doesn't wait for. It drew as on a wide window until the window's width changed.
 
 ## [0.4.1] - 2026-12-17
 
