@@ -9,14 +9,14 @@ related:
   - shared/element-contract
 ---
 
-`@halogenhq/core` holds the [contract](schema.md)'s types and the browser rules that Halogen's renderers share.
+Use `@halogenhq/core` for the [contract types](schema.md) and browser functions shared by Halogen's renderers. Import the entry that owns each feature.
 
 | Import from | When you need |
 |---|---|
 | `@halogenhq/core` | Wire types, component props, requests, formatting, storage and the renderer's shared functions |
 | [`@halogenhq/core/registry`](#registry-entry) | To register or look up components in an [asset module](asset-module-contract.md) |
 | [Feature entries](#feature-entries) | The logic of one page or control |
-| [CSS and catalog entries](#css-and-catalog-entries) | Styles, fonts and English messages |
+| [CSS and catalog entries](#css-and-catalog-entries) | Styles, fonts, English and Vietnamese messages |
 
 ## Contract and component types
 
@@ -197,7 +197,7 @@ A renderer loads the [asset modules](asset-module-contract.md#loading-and-versio
 
 ### The page's messages
 
-`translator(props)` returns a page's `t`. It reads `props.panel`, whose `locale` picks the plurals and whose `catalogUrl` names the [module of messages](catalog.md#the-catalogs-module). In React, `useTranslator()` gives the same function.
+Call `translator(props)` to read the page's merged [messages](catalog.md#the-catalogs-module). The function uses `panel.locale` for plurals and `panel.catalogUrl` for the active catalog, including application overrides. In React, `useTranslator()` returns the same function.
 
 ```ts {title="resources/js/halogen/confirm-sale.ts"}
 import { translator, type SharedProps } from '@halogenhq/core';
@@ -332,7 +332,8 @@ For example, `uploadFile` takes an object with `panelPath`, the contract's [`Upl
 | `@halogenhq/core/preset.css` | Tailwind's mappings, variants and the patterns' CSS |
 | `@halogenhq/core/fonts.css` | The fonts' stylesheets |
 | `@halogenhq/core/plugin.css` | A plugin's utilities and patterns, without preflight or token values |
-| `@halogenhq/core/lang/en.json` | The English messages |
+| `@halogenhq/core/lang/en.json` | English interface messages and fallback text |
+| `@halogenhq/core/lang/vi.json` | Vietnamese interface messages |
 
 The preset's `rich-content` utility styles the HTML of a rich editor or of rendered Markdown: its headings, lists, quotes, code, links, images, tables and columns. Sanitize the HTML before you show it.
 

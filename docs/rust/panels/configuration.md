@@ -12,7 +12,7 @@ prerequisites:
 filament: Panel configuration
 ---
 
-A [panel](index.md) registers a Laravel for Rust service provider. In `Panel<U, P>`, `U` is the user model and `P` identifies the panel.
+A [panel](index.md) registers a Laravel for Rust service provider. Its type `Panel<U, P>` names the user model `U` and panel identity `P`.
 
 ## Registration
 
@@ -145,7 +145,7 @@ Rust checks user model bounds for each feature. Multi-factor authentication requ
 | `locale`, `locale_with` | `en`, browser choice when available | [Interface language](languages.md) and request resolver |
 | `locales`, `on_locale_changed` | No menu choice or callback | Offer languages and save preferences |
 | `preferred_locale_with` | The request's or the job's locale | A user's locale for the [notifications](../notifications/database.md#send-a-notification-to-a-user) sent to them |
-| `translations`, `catalog` | English interface, no application catalogs | Override messages and register typed labels |
+| `translations`, `catalog` | English and Vietnamese interface messages, no application catalogs | Override messages and register typed labels |
 | `content_locale` | None | A [content locale](../forms/translatable-fields.md#name-the-panels-content-locales) of translatable fields, with its label |
 | `translation_driver` | None | The [driver](../forms/translatable-fields.md#write-a-driver) that reads and writes translatable values |
 | `timezone`, `timezone_with` | UTC, no user override | [IANA zone](time-zones.md) and user resolver |
