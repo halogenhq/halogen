@@ -261,7 +261,7 @@ pub(crate) fn generate(args: Args, block: ItemImpl, manager: Option<Manager>) ->
     let relations = relations(&relation_columns, &exchange.export_relations);
     let saving = Saving::of(declaration, &columns, &preceding(&has_many), &lifecycle, &version)?;
     let filters = relation_filters(declaration, tables, &table_filters, &relationships);
-    let links = links(&many);
+    let links = links(&many, form);
     if let (Some(_), Some(repeater)) = (&manager, has_many.first()) {
         return Err(syn::Error::new_spanned(
             &repeater.relation,

@@ -60,6 +60,8 @@ The items of a repeater or a builder can't hold a `MorphToSelect`, and neither c
 | [Search columns](#type-search) | `MorphToSelectType.SearchableColumns` | Column names of the type's model | Searches those columns. |
 | [Option contents](#type-options) | `MorphToSelectType.OptionLabelFunc`, `OptionDescriptionFunc`, `OptionImageFunc` | `func(ctx context.Context, record *R) string`, and `func(record *R) string` for the image | Formats each option. |
 | [Records per load](#type-limit) | `MorphToSelectType.OptionsLimit` | `int` | Sets the page size. |
+| [Selection from a table](#type-table-select) | `MorphToSelectType.TableSelect` | Nothing | Opens the type's table. |
+| [Creating and editing a record](#type-option-forms) | `MorphToSelectType.CreateOptionForm`, `EditOptionForm` | Nothing | Creates or edits a record of the type. |
 
 [Field basics](field-basics.md) explains the settings that the fields share.
 
@@ -105,7 +107,7 @@ The pair takes one place in its [grid](../layouts/compose.md), where the record'
 
 ## Each type
 
-A type has its own label, query and options. This one offers the active products, searched by name or SKU, with the SKU under each name:
+A type has its own label, query, options and modals. This one offers the active products, searched by name or SKU, with the SKU under each name:
 
 ::include[../../../go/examples/shop/docs/forms/morph-to-select/admin/banners.go#forms/morph-to-select/active-products]{meta='title="admin/banners.go"'}
 
@@ -139,9 +141,27 @@ A type loads 50 records at a time, ordered by title. `OptionsLimit` changes that
 
 [`MorphToSelectType.OptionsLimit` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#MorphToSelectType.OptionsLimit)
 
+### Selection from a table [#type-table-select]
+
+`TableSelect` adds a button that opens the type's resource's table in a dialog, while the type is chosen. Here the products open in their table, and a category is created or edited in place:
+
+::include[../../../go/examples/shop/docs/forms/morph-to-select/admin/banners.go#forms/morph-to-select/type-modals]{meta='title="admin/banners.go"'}
+
+The rows are the records that the type offers, under its resource's policy and scope and the type's `QueryFunc`. The dialog works as a [relationship select's](relationship-select.md#table_select) does: **Choose** writes the record to the field. The button shows to users who may list the type's records and change the field, and the table's route answers `403` for a type without it.
+
+[`MorphToSelectType.TableSelect` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#MorphToSelectType.TableSelect)
+
+### Creating and editing a record [#type-option-forms]
+
+`CreateOptionForm` adds a button that opens the type's resource's create form, for users whom its policy lets create, and saving it chooses the new record. `EditOptionForm` opens the chosen record in the same resource's form, for users whom its policy lets update that record. Both save through the type's resource, with its validation, hooks and events, and the select labels the record as the type's search does.
+
+A type opens these modals in a resource's form. The boot refuses them in the form of a page, among a dashboard's filters and in an action's modal, and refuses `CreateOptionForm` and `EditOptionForm` in a relation manager's form, as it does [a relationship select's](relationship-select.md#creating-and-editing-the-related-record).
+
+[`MorphToSelectType.CreateOptionForm` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#MorphToSelectType.CreateOptionForm)
+
 ## Testing
 
-Submit both columns in a [form test](../testing/forms.md), with the type as `model.MorphName[models.Product]()`. Send a product's key with the category type too, and expect an error on `target_id`. To test the search, request the field's options route with the type's morph name as `parent`: `/admin/banners/fields/target_id/options?parent=product&search=desk`.
+Submit both columns in a [form test](../testing/forms.md), with the type as `model.MorphName[models.Product]()`. Send a product's key with the category type too, and expect an error on `target_id`. To test the search, request the field's options route with the type's morph name as `parent`: `/admin/banners/fields/target_id/options?parent=product&search=desk`. The table and the option forms take `parent` too: `/admin/banners/fields/target_id/table?parent=product` and `/admin/banners/fields/target_id/option-form?parent=category`.
 
 ## See also
 

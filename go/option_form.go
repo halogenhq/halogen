@@ -32,8 +32,9 @@ type selectModals struct {
 	records *bind.Records
 }
 
-// modalsKey is the key of the modals of the select field that r names, of the type that its parent names for a
-// polymorphic relationship's record select.
+// modalsKey is the key of the modals of the select field that r names, or
+// of the type that its parent names for a polymorphic relationship's record
+// select.
 func modalsKey(r *web.Request) string {
 	field := r.PathValue("field")
 	if kind := strings.TrimSpace(r.URL.Query().Get("parent")); kind != "" {
@@ -144,8 +145,8 @@ func (r *resource) selectModals(ctx context.Context) (map[string]selectModals, e
 	return modals, nil
 }
 
-// grantSelectModals grants the modals of input, a relationship select or a type of field's polymorphic one, as its
-// related resource allows them.
+// grantSelectModals grants the modals of input, a relationship select or a
+// type of field's polymorphic one, as its related resource allows them.
 func (r *resource) grantSelectModals(ctx context.Context, panel *panel, field, input bind.Input, modals map[string]selectModals) error {
 	offered, column := input.Modals, input.Field.Column
 	if !offered.Any() || input.Related == nil {
