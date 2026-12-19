@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "The product form's tags select writes each tag that it links with the product's join row values, `curated`, which each edition's docs sample reads back from `product_tag`: an admin creates a tag and a product with it, and the edit page holds the tag.",
+    "description": "The product form's tags select writes each tag that it links with the product's join row values, `curated`, which each edition's docs sample reads back from `product_tag`: an admin creates a tag, finds it among the select's options by its key, which another test's tags on the same database may have moved, creates a product with it, and the edit page holds the one tag.",
     "persona": "admin",
     "steps": [
         {
@@ -15,6 +15,15 @@
         },
         {
             "request": {
+                "method": "GET",
+                "path": "/admin/products/fields/tags/options",
+                "query": { "search": "Gift" },
+                "headers": { "Accept": "application/json" }
+            },
+            "response": { "status": 200, "json": [{ "value": { "$capture": "tag" }, "label": "Gift" }] }
+        },
+        {
+            "request": {
                 "method": "POST",
                 "path": "/admin/products",
                 "inertia": true,
@@ -25,7 +34,7 @@
                     "sku": "KIT-2004",
                     "price": "35.00",
                     "category_id": 8,
-                    "tags": ["1"]
+                    "tags": ["{tag}"]
                 }
             },
             "response": { "status": 302, "redirect": "/admin/products/bamboo-cutting-board/edit" }
@@ -36,7 +45,7 @@
                 "status": 200,
                 "component": "Halogen/Resources/Edit",
                 "props": {
-                    "record": { "slug": "bamboo-cutting-board", "tags": ["1"], "$etc": true },
+                    "record": { "slug": "bamboo-cutting-board", "tags": ["$any"], "$etc": true },
                     "$etc": true
                 }
             }
