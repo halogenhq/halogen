@@ -29,7 +29,11 @@ impl<U: PanelUser> ResourceReads<U> for DeclaredResource<'_, U> {
         query: TableQuery,
         narrowing: Narrowing,
     ) -> BoxFuture<'a, IndexRecords> {
-        index(self.engine(user), query, narrowing)
+        Box::pin(async move {
+            let mut index = index(self.engine(user), query, narrowing).await?;
+            self.add_to_index(user, &mut index).await?;
+            Ok(index)
+        })
     }
 
     fn tab_counts<'a>(&'a self, user: Option<&'a U>, tabs: Vec<String>) -> BoxFuture<'a, BTreeMap<String, u64>> {
@@ -71,7 +75,13 @@ impl<U: PanelUser> ResourceReads<U> for DeclaredResource<'_, U> {
         key: &'a str,
         related: &'a [(&'a str, &'a dyn Resource<U>)],
     ) -> BoxFuture<'a, FormRecord> {
-        self.typed.view_record(self, user, key, related)
+        Box::pin(async move {
+            let mut record = self.typed.view_record(self, user, key, related).await?;
+            if let Some(user) = user {
+                self.add_to_record_header(user, &mut record).await?;
+            }
+            Ok(record)
+        })
     }
 
     fn viewed_records<'a>(
@@ -104,7 +114,11 @@ impl<U: PanelUser> ResourceReads<U> for DeclaredResource<'_, U> {
     }
 
     fn edit_record<'a>(&'a self, user: &'a U, key: &'a str) -> BoxFuture<'a, FormRecord> {
-        self.typed.edit_record(self, user, key)
+        Box::pin(async move {
+            let mut record = self.typed.edit_record(self, user, key).await?;
+            self.add_to_record_header(user, &mut record).await?;
+            Ok(record)
+        })
     }
 
     fn lazy_entries<'a>(
