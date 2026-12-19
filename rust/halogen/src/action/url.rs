@@ -61,14 +61,15 @@ impl<M> std::fmt::Debug for UrlAction<M> {
 }
 
 impl<M: 'static> UrlAction<M> {
-    /// An action labelled `label` that opens the record's URL, which `url_with` sets.
-    pub fn new(label: impl Into<String>) -> Self {
-        let label = label.into();
+    /// An action labelled `label`, words or a catalog's key, which reads in the request's locale, that
+    /// opens the record's URL, which `url_with` sets.
+    pub fn new(label: impl Into<Label>) -> Self {
+        let label: Label = label.into();
         Self {
             spec: UrlActionSpec {
-                name: names::kebab(&label),
+                name: names::kebab(&label.text_in(crate::i18n::FALLBACK)),
                 trigger: Trigger {
-                    label: Some(label.into()),
+                    label: Some(label),
                     ..Trigger::default()
                 },
                 url: None,
@@ -284,13 +285,14 @@ pub(super) struct ResourceUrlParts<U> {
 }
 
 impl<R: ModelResource> ResourceUrlAction<R> {
-    /// An action labelled `label` that opens the URL that `url_with` gives the user.
-    pub fn new(label: impl Into<String>) -> Self {
-        let label = label.into();
+    /// An action labelled `label`, words or a catalog's key, which reads in the request's locale, that
+    /// opens the URL that `url_with` gives the user.
+    pub fn new(label: impl Into<Label>) -> Self {
+        let label: Label = label.into();
         Self {
-            name: names::kebab(&label),
+            name: names::kebab(&label.text_in(crate::i18n::FALLBACK)),
             trigger: Trigger {
-                label: Some(label.into()),
+                label: Some(label),
                 ..Trigger::default()
             },
             url: None,
@@ -407,6 +409,10 @@ mod tests {
 
     #[test]
     fn the_name_is_the_label_in_kebab_case() {
+        assert_eq!(
+            UrlAction::<Post>::new(crate::i18n::TestCatalog::Calendar).name(),
+            "calendar"
+        );
         assert_eq!(UrlAction::<Post>::new("View on blog").name(), "view-on-blog");
         assert_eq!(UrlAction::<Post>::new("  Préview — draft ").name(), "préview-draft");
         assert_eq!(UrlAction::<Post>::new("Open on GitHub").name(), "open-on-git-hub");

@@ -279,11 +279,14 @@ type NotificationAction struct {
 	tooltipKey *i18n.Label
 }
 
-// NewNotificationAction returns an action labelled label, named by the
-// naming rule from it, which URL points somewhere or RunURL runs on the
-// server.
-func NewNotificationAction(label string) *NotificationAction {
-	return &NotificationAction{action: schema.Action{Name: names.Kebab(label), Label: label}}
+// NewNotificationAction returns an action labelled label, words or a
+// catalog's label, which reads in the locale of the notification's reader,
+// named by the naming rule from its en words, which URL points somewhere or
+// RunURL runs on the server.
+func NewNotificationAction[T i18n.Words](label T) *NotificationAction {
+	words, key := messages.WordsOf(label)
+
+	return &NotificationAction{action: schema.Action{Name: names.Kebab(words), Label: words}, labelKey: key}
 }
 
 // Label sets the action's label in place of the one that named it, which

@@ -55,7 +55,7 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
             } else {
                 #user::query().find_many(others).await?
             };
-            ::core::result::Result::Ok(screens
+            screens
                 .into_iter()
                 .map(|screen| {
                     let is_own = screen.user_id == key;
@@ -63,18 +63,18 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
                         .iter()
                         .find(|owner| !is_own && *<#user as ::laravel::model::Model>::META.key.get(owner) == screen.user_id)
                         .cloned();
-                    ::halogen::store::StoredScreen {
+                    ::core::result::Result::Ok(::halogen::store::StoredScreen {
                         id: ::std::string::ToString::to_string(&screen.id),
-                        title: screen.title,
-                        screen: screen.screen.0,
+                        title: screen.title.into_inner(),
+                        screen: ::halogen::json::from_value(screen.screen.into_inner())?,
                         shared: screen.shared,
                         pinned: screen.pinned,
                         updated_at: screen.updated_at,
                         is_own,
                         owner,
-                    }
+                    })
                 })
-                .collect())
+                .collect()
         }
     };
 
@@ -87,12 +87,14 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
                 let key: #user_key = #key;
                 let screens = #place
                     .filter(#ident::user_id.eq(::core::clone::Clone::clone(&key)) | #ident::shared.eq(true))
-                    .order_by(#ident::title.asc())
-                    .order_by(#ident::id.asc())
                     .get()
                     .await?;
                 let mut screens = (#stored)(screens, key).await?;
-                screens.sort_by_key(|screen| !screen.is_own);
+                // The titles are encrypted, so they sort once read: a place's own and shared screens are few, each
+                // saved by hand.
+                screens.sort_by(|left, right| {
+                    (!left.is_own, &left.title, &left.id).cmp(&(!right.is_own, &right.title, &right.id))
+                });
                 ::core::result::Result::Ok(screens)
             }
 
@@ -121,7 +123,7 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
                     user_id,
                     panel: ::std::borrow::ToOwned::to_owned(place),
                     title: screen.title,
-                    screen: ::laravel::db::Json(screen.screen),
+                    screen: ::halogen::json::to_value(screen.screen)?,
                     shared: screen.shared,
                     pinned: screen.pinned,
                 })
@@ -144,7 +146,7 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
                     update = update.title(title);
                 }
                 if let ::core::option::Option::Some(screen) = changes.screen {
-                    update = update.screen(::laravel::db::Json(screen));
+                    update = update.screen(::halogen::json::to_value(screen)?);
                 }
                 if let ::core::option::Option::Some(shared) = changes.shared {
                     update = update.shared(shared);
@@ -184,8 +186,9 @@ fn user_key_type(model: &ItemStruct) -> syn::Result<&Type> {
             &model.ident,
             format!(
                 "the screens' model has no `{missing}`: it needs `id: Ulid`, `user_id` of the user's key type, \
-                 `panel: String`, `title: String`, `screen: Json<Screen>`, `shared: bool`, `pinned: bool`, \
-                 `created_at: Timestamp` and `updated_at: Timestamp`, as `halogen:install --assistant` writes them"
+                 `panel: String`, `title: Encrypted<String>`, `screen: Encrypted<serde_json::Value>`, \
+                 `shared: bool`, `pinned: bool`, `created_at: Timestamp` and `updated_at: Timestamp`, as \
+                 `halogen:install --assistant` writes them"
             ),
         ));
     }
@@ -206,8 +209,10 @@ mod tests {
                 pub id: Ulid,
                 pub user_id: i64,
                 pub panel: String,
-                pub title: String,
-                pub screen: Json<halogen::schema::Screen>,
+                #[serde(skip)]
+                pub title: Encrypted<String>,
+                #[serde(skip)]
+                pub screen: Encrypted<serde_json::Value>,
                 pub shared: bool,
                 pub pinned: bool,
                 pub created_at: Timestamp,

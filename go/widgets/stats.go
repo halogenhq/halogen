@@ -15,6 +15,7 @@ import (
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/icons"
 	"halogenhq.dev/halogen/internal/localize"
+	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -42,6 +43,10 @@ func (s *StatsOverview) Schema(ctx context.Context) schema.StatsOverview {
 	overview := schema.StatsOverview{Stats: make([]schema.Stat, 0, len(s.stats))}
 	for _, stat := range s.stats {
 		shown := stat.stat
+		// An aggregate's stat reads its label as it reads its value.
+		if label := stat.label.Message(ctx); label != "" {
+			shown.Label = label
+		}
 		shown.Description = messageOrNil(ctx, stat.description)
 		overview.Stats = append(overview.Stats, shown)
 	}
@@ -89,19 +94,25 @@ func (s *StatsOverview) data(ctx context.Context, _ bind.WidgetRun) (any, error)
 // fails the widget's data.
 type Stat struct {
 	stat        schema.Stat
+	label       i18n.Label
 	description i18n.Label
 	problems    []error
 }
 
-// NewStat returns the stat labelled label, whose value is a number or a
+// NewStat returns the stat labelled label, words or a catalog's label,
+// which reads in the request's locale, whose value is a number or a
 // Formatted value, which the browser writes in the user's locale and a
 // moment in their time zone, or a text, shown as it is.
-func NewStat[V Number | ~string | Formatted](label string, value V) *Stat {
+func NewStat[V Number | ~string | Formatted, T i18n.Words](label T, value V) *Stat {
+	words, _ := messages.WordsOf(label)
+	stat := &Stat{stat: schema.Stat{Label: words}, label: i18n.LabelOf(label)}
 	if formatted, ok := any(value).(Formatted); ok {
-		return &Stat{stat: schema.Stat{Label: label, Value: formatted.value.Value, ValueFormat: &formatted.value.Format}}
+		stat.stat.Value, stat.stat.ValueFormat = formatted.value.Value, &formatted.value.Format
+	} else {
+		stat.stat.Value = wire(value)
 	}
 
-	return &Stat{stat: schema.Stat{Label: label, Value: wire(value)}}
+	return stat
 }
 
 // Formatted is a value that the browser writes in the user's locale, and a

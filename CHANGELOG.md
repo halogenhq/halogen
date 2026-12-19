@@ -22,6 +22,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - The assistant runs an approved write once. An approval read before its answer went on to other proposals is a `409`, rather than running the first round's writes again, in both editions. In Rust, a message sent while an approval resumes the answer is a `409` too, rather than a second run beside the first.
 - An approved `delete-record` runs at the version that its card found, also when the call sent `null` or an empty version, so a record saved since is `stale`, in both editions.
 - An approved bulk action that its card narrows to one record runs as the bulk action, never as a record action of the same name, in both editions.
+- The assistant keeps apart the conversations and saved screens of two panels that share a path on two hosts, in both editions. A user of each with the same ID read the other's conversations, and each panel's team saw the other's shared screens.
+- A saved screen that the team sees changes only for an owner who may still share screens, in both editions. An owner who lost the ability could rename, replace or pin for the team a screen that they had shared. Withdrawing it, and changing a private screen, take no ability.
+- An earlier answer's results are emptied in the conversation's rows once a later run starts, as the model reads them, so a call's details no longer show what an earlier answer read, in both editions. Go emptied them in what a step sent alone, and Rust left those of a step that a stop cut short. Go words an emptied result as Rust does.
+- The application's key encrypts a saved screen's title and queries, as it encrypts a conversation's messages, in both editions, since a screen comes out of a conversation and may name what it read. `halogen:install --assistant` writes the title as text, and in Rust the model's `title` as `Encrypted<String>` and `screen` as `Encrypted<serde_json::Value>`. A place's screens sort by title once read.
 
 ### Added
 
@@ -161,6 +165,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- In Rust, `UrlAction::new`, `ResourceUrlAction::new` and `NotificationAction::new` take words or a catalog's key, which read in the request's locale, or a notification reader's, and an action is named by its `en` words. An export column's `prefix` and `suffix` take them too, in the export's locale.
+- In Go, `action.NewURLAction`, `action.NewResourceURLAction`, `halogen.NewNotificationAction`, `table.NewIndicator`, `widgets.NewStat`, `widgets.NewDataset`, `NewPointsDataset` and `NewBubblesDataset`, a chart's `Trend` and `Partition`, and an export column's `Prefix` and `Suffix` take words or a catalog's label, read in the request's locale.
 - In Rust, a resource registered twice gives each registration its own table and list header, as Go's `Clone` does: `configured_table` builds a registration's table on `table`, and `index_header_actions` takes the registration's configuration after the actions, `&()` without one. Another registration than the default may leave out the import and the export.
 - A checkbox list's disabled options are the request's: `disabled_options_with` takes the option's value and an `Offer`, which gives the request's user and locale, in Rust, and `DisabledOptionsFunc` takes the request's `ctx` before the value in Go. The panel asks it for each request's schema and save, so the schema of a list that has one carries no `disabledOptions` until a request's do. Write `|value, _| ..` in place of `|value| ..`, and `func(_ context.Context, value string) bool` in Go.
 - In Rust, `PolicyAbility` names its ability with `owner`, `method` and `name`, which replace `policy`, and a schema page's access is `Page::ability()`, which replaces `Page::ABILITY`.
@@ -358,6 +364,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - A record's edit and View pages hold their relation managers' place with the first one's table loading while the managers' code arrives, rather than nothing, so the page doesn't grow under the reader.
 - A link whose address doesn't parse, which a model may copy from a record, shows its text in an answer, a screen's text and a suggested value, rather than stopping the drawing. `isPanelUrl` answers false for it.
 - In Rust, the assistant's heartbeat lets a tool that holds a database connection go on while it writes the answer's row. An approved write that took over a second could wait on its own connection and fail the run, as on a pool of one connection.
+- In Go, a screen that the assistant refused, or never got to show, can't be saved, and none of its parts answer, as in Rust. A screen past its whole bounds, such as one of thirteen valid parts, answered each part's data, and saved as an empty page.
 
 ## [0.4.1] - 2026-12-17
 

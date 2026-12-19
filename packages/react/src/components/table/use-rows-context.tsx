@@ -33,7 +33,7 @@ import {
     type RowsContextValue,
     type RowState,
 } from '@/components/table/data-table-cells';
-import type { EmbeddedTable } from '@/components/table/data-table';
+import type { EmbeddedTable } from '@/components/table/data-table-props';
 import type { RowRules } from '@/components/table/use-row-target';
 import type { useRowExpansion } from '@/components/table/use-row-expansion';
 import { useRowKeyBindings } from '@/hooks/use-key-bindings';

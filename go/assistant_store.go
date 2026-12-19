@@ -11,8 +11,9 @@ import (
 // ConversationStore keeps the users' conversations with the panel's
 // assistant, in tables of the application's database that halogen:install
 // --assistant writes, such as assistant.NewConversations. A place is the
-// panel's path, followed by the tenant's key in a panel with tenants, and
-// every query of a user's conversations filters by the user and the place.
+// panel's path after its domain when it has one, followed by the tenant's key
+// in a panel with tenants, and every query of a user's conversations filters
+// by the user and the place.
 type ConversationStore interface {
 	// HasTable reports whether the database has the store's tables.
 	HasTable(ctx context.Context) (bool, error)
@@ -32,9 +33,10 @@ type ConversationStore interface {
 	// Delete removes the user's conversation id in the place with its
 	// messages, and reports whether they had it.
 	Delete(ctx context.Context, user, place, id string) (bool, error)
-	// Prune deletes the conversations of the panel at path whose last
-	// message is older than before, with their messages, and returns how
-	// many. With tenants, each tenant's place of the panel goes too.
+	// Prune deletes the conversations of the panel at path, after its domain
+	// when it has one, whose last message is older than before, with their
+	// messages, and returns how many. With tenants, each tenant's place of the
+	// panel goes too.
 	Prune(ctx context.Context, path string, tenants bool, before time.Time) (int64, error)
 	// Open starts the user's conversation in the place, titled title, with
 	// the user's message of parts and the answer that runs.
@@ -49,6 +51,9 @@ type ConversationStore interface {
 	// Write keeps what the answer id has written while it runs, and reports
 	// false when it no longer runs.
 	Write(ctx context.Context, id string, written assistant.Written) (bool, error)
+	// ReplaceSteps keeps steps as the answer id's, on the condition that its
+	// status is still status, as when a later run empties what it read.
+	ReplaceSteps(ctx context.Context, id, status string, steps jsontext.Value) error
 	// Touch marks the answer id as alive while its run waits, and reports
 	// false when it no longer runs.
 	Touch(ctx context.Context, id string) (bool, error)

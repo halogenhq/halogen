@@ -50,6 +50,22 @@ func TestAURLActionShowsToTheUsersWhomItsAbilityAllows(t *testing.T) {
 	}
 }
 
+func TestAURLActionsCatalogLabelReadsInTheRequestsLocale(t *testing.T) {
+	words := i18n.NewCatalog("clips", "open").
+		Messages("en", []byte(`{"open": "Open clip"}`)).
+		Messages("vi", []byte(`{"open": "Mở đoạn phim"}`))
+	item, err := NewURLAction[clip](words.Label("open")).
+		URLFunc(func(_ context.Context, c *clip) (string, error) { return c.URL, nil }).
+		BindAction(bind.ActionTarget{Model: reflect.TypeFor[clip]()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	action := item.Action
+	if action.Schema.Name != "open-clip" || action.Schema.Label != "Open clip" || action.LabelFunc(i18n.WithLocale(t.Context(), "vi")) != "Mở đoạn phim" {
+		t.Errorf("the action is %+v", action.Schema)
+	}
+}
+
 func TestAResourcesURLActionReadsItsURLAndBadgeForTheUser(t *testing.T) {
 	item, err := NewResourceURLAction("Pending").Badge().
 		URLFunc(func(_ context.Context, user *editor) (string, error) {

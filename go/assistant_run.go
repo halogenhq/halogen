@@ -74,6 +74,8 @@ type runSteps struct {
 	// hold across its approvals.
 	Stepped int `json:"stepped,omitzero"`
 	Called  int `json:"called,omitzero"`
+	// Emptied says that a later run emptied the results of the answer's calls.
+	Emptied bool `json:"emptied,omitzero"`
 	// ProviderIDs are the provider's own IDs of the calls that the panel
 	// names otherwise, by the panel's name.
 	ProviderIDs map[string]string `json:"providerIds,omitzero"`
@@ -341,6 +343,9 @@ func (p *panel) storeMessage(r *web.Request) *web.Response {
 	if refused != nil {
 		return refused
 	}
+	if err := p.emptyEarlier(r, conversation.ID); err != nil {
+		return web.Fail(err)
+	}
 	opened, admitted, err := p.ai.conversations.Continue(r, conversation.ID, userParts(message), declineWaiting)
 	switch {
 	case err != nil:
@@ -380,7 +385,6 @@ func (p *panel) startRun(r *web.Request, opened assistant.Opened, shared []schem
 // history is the conversation before the answer that runs, as a step sends
 // it: the turns of its last messages, from a user's, with a result for each
 // call that a stopped or failed run left without one, as a provider requires.
-// The results of every run but the last are emptied.
 func (p *panel) history(r *web.Request, conversation, running string) ([]assistant.Message, error) {
 	stored, err := p.ai.conversations.Messages(r, conversation, sentMessages+1)
 	if err != nil {
@@ -393,12 +397,6 @@ func (p *panel) history(r *web.Request, conversation, running string) ([]assista
 func sentHistory(stored []assistant.StoredMessage, running string) ([]assistant.Message, error) {
 	stored = slices.DeleteFunc(stored, func(message assistant.StoredMessage) bool { return message.ID == running })
 	stored = stored[max(0, len(stored)-sentMessages):]
-	lastRun := ""
-	for _, message := range stored {
-		if message.Role == "assistant" {
-			lastRun = message.ID
-		}
-	}
 	var history []assistant.Message
 	add := func(message assistant.Message) {
 		if len(history) == 0 && message.Role != assistant.RoleUser {
@@ -426,7 +424,9 @@ func sentHistory(stored []assistant.StoredMessage, running string) ([]assistant.
 				continue
 			}
 			for _, sent := range steps.sent() {
-				add(withoutResults(sent, message.ID == lastRun))
+				// A replay block lasts a run.
+				sent.ReplayBlocks = nil
+				add(sent)
 			}
 		}
 	}
@@ -456,24 +456,43 @@ func answerOpenCalls(history []assistant.Message, nextIsResults bool) []assistan
 	return append(history, assistant.Message{Role: assistant.RoleTool, Content: results})
 }
 
-// withoutResults empties a message's tool results, unless kept, and leaves
-// no replay block, which lasts a run.
-func withoutResults(message assistant.Message, kept bool) assistant.Message {
-	message.ReplayBlocks = nil
-	if kept || message.Role != assistant.RoleTool {
-		return message
-	}
-	parts := make([]assistant.ContentPart, len(message.Content))
-	for i, part := range message.Content {
-		if result, ok := part.(assistant.ToolResult); ok {
-			result.Output = "This result is no longer kept: call the tool again to read it."
-			part = result
-		}
-		parts[i] = part
-	}
-	message.Content = parts
+// emptiedResult is what an earlier answer's call returned once a later run started, which the model reads as a reason
+// to call it again.
+const emptiedResult = `{"error":"emptied","message":"This result belongs to an earlier answer and was emptied. Call the tool again to read it."}`
 
-	return message
+// emptyEarlier empties, in their rows, the results of every answer of the conversation but its last, as a message
+// starts another run: the model calls a tool again for what it needs, and the conversation keeps few copies of
+// records. An answer keeps its calls, and whether each failed, which its screen asks.
+func (p *panel) emptyEarlier(ctx context.Context, conversation string) error {
+	stored, err := p.ai.conversations.Messages(ctx, conversation, sentMessages)
+	if err != nil {
+		return err
+	}
+	stored = slices.DeleteFunc(stored, func(message assistant.StoredMessage) bool { return message.Role != "assistant" })
+	for _, answer := range stored[:max(0, len(stored)-1)] {
+		var steps runSteps
+		if len(answer.Steps) == 0 || json.Unmarshal(answer.Steps, &steps) != nil || steps.Emptied {
+			continue
+		}
+		steps.Emptied = true
+		for _, message := range steps.Messages {
+			for i, part := range message.Content {
+				if result, ok := part.(assistant.ToolResult); ok {
+					result.Output = emptiedResult
+					message.Content[i] = result
+				}
+			}
+		}
+		encoded, err := json.Marshal(steps)
+		if err != nil {
+			return err
+		}
+		if err := p.ai.conversations.ReplaceSteps(ctx, answer.ID, answer.Status, encoded); err != nil {
+			return err
+		}
+	}
+
+	return nil
 }
 
 func (x *run) begin() {
@@ -493,13 +512,18 @@ func (x *run) finish() {
 // emit tells the stream and the row an event, and writes the row once a
 // second, which stops the run once the user stopped it.
 func (x *run) emit(event runEvent) {
+	x.keep(event)
+	x.live.publish(event, false)
+}
+
+// keep adds an event to the answer, which the row's next write holds, before the stream tells it.
+func (x *run) keep(event runEvent) {
 	if n := len(x.steps.Events); event.Event == "text" && n > 0 && x.steps.Events[n-1].Event == "text" && x.steps.Events[n-1].ID == event.ID {
 		x.steps.Events[n-1].Delta += event.Delta
 	} else {
 		x.steps.Events = append(x.steps.Events, event)
 	}
 	_ = x.built.apply(event)
-	x.live.publish(event, false)
 }
 
 func (x *run) heartbeat(ctx context.Context) {
