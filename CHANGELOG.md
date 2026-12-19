@@ -14,6 +14,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - In Go, a record action, a bulk run and a delete run on the record read again with its row locked, and check the action's visibility and authorization on it, as in Rust. Two runs at once could both pass the checks. A save that runs in a transaction without a version does the same.
 - The failed-login limits count by network, an IPv4 address or an IPv6 `/64`, as Laravel's own limits count, in both editions. A host with a `/64` of its own had a limit for each of its addresses.
 - The second factor's `required_for` and a table's `read_only_for` (`RequiredFor` and `ReadOnlyFor` in Go) are their policy's alone, named or not: the grant hooks don't answer them and the panel's abilities don't list them, so a hook that denies what a role lacks can't lift them.
+- The assistant runs an approved write once. An approval read before its answer went on to other proposals is a `409`, rather than running the first round's writes again, in both editions. In Rust, a message sent while an approval resumes the answer is a `409` too, rather than a second run beside the first.
+- An approved `delete-record` runs at the version that its card found, also when the call sent `null` or an empty version, so a record saved since is `stale`, in both editions.
+- An approved bulk action that its card narrows to one record runs as the bulk action, never as a record action of the same name, in both editions.
 
 ### Added
 
@@ -348,6 +351,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - A screen's parts load as each of its calls returns, while the answer streams, in both editions.
 - After the assistant's approved write, the page reloads its other props as well, such as a list's tab counts and the sidebar's badges. It reloaded a list's rows alone, since Inertia reloads only the props that a reload resets.
 - A record's edit and View pages hold their relation managers' place with the first one's table loading while the managers' code arrives, rather than nothing, so the page doesn't grow under the reader.
+- In Rust, the assistant's heartbeat lets a tool that holds a database connection go on while it writes the answer's row. An approved write that took over a second could wait on its own connection and fail the run, as on a pool of one connection.
 
 ## [0.4.1] - 2026-12-17
 

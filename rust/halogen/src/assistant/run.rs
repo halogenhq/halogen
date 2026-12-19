@@ -96,19 +96,38 @@ impl<U> Beat<U> {
     }
 }
 
-// Runs `work`, and `touch` once every `every` while it runs. `work` pauses while `touch` writes, so that no write is cut
-// short by its end.
+// Runs `work`, and `touch` once every `every` while it runs. The work goes on while `touch` writes, since it may hold the
+// connection that the write waits for, and a write that the work's end finds going finishes first. A beat that fails is
+// reported: the run's own next write says whether the row still runs.
 async fn beating<T, F: Future<Output = laravel::Result<()>>>(
     every: Duration,
     mut touch: impl FnMut() -> F,
     work: impl Future<Output = T>,
-) -> laravel::Result<T> {
+) -> T {
     let mut work = std::pin::pin!(work);
     loop {
         task::select! {
-            output = &mut work => return Ok(output),
-            () = task::sleep(every) => touch().await?,
+            output = &mut work => return output,
+            () = task::sleep(every) => {}
         }
+        let mut beat = std::pin::pin!(touch());
+        let ended = task::select! {
+            output = &mut work => Some(output),
+            beaten = &mut beat => {
+                reported(beaten);
+                None
+            }
+        };
+        if let Some(output) = ended {
+            reported(beat.await);
+            return output;
+        }
+    }
+}
+
+fn reported(beaten: laravel::Result<()>) {
+    if let Err(error) = beaten {
+        laravel::report(error);
     }
 }
 
@@ -388,7 +407,7 @@ impl<U: PanelUser> Working<U> {
             self.time_left(),
             providers::stream_step(&self.run.provider, request, &waits),
         );
-        let mut events = match beating(HEARTBEAT, || beat.touch(), answering).await? {
+        let mut events = match beating(HEARTBEAT, || beat.touch(), answering).await {
             Ok(Ok(events)) => events,
             Ok(Err(error)) => return Ok(Streamed::Failed(error)),
             Err(_) => return Ok(Streamed::TimedOut),
@@ -502,7 +521,7 @@ impl<U: PanelUser> Working<U> {
                 })
                 .buffered(CONCURRENT_CALLS)
                 .collect();
-            beating(HEARTBEAT, || beat.touch(), made).await?
+            beating(HEARTBEAT, || beat.touch(), made).await
         };
         let mut waits = false;
         for (call, outcome) in called {
@@ -607,7 +626,7 @@ impl<U: PanelUser> Working<U> {
             } else {
                 let beat = self.beat();
                 let calls = self.calls();
-                beating(HEARTBEAT, || beat.touch(), pinned(|| calls.call(&call, true))).await?
+                beating(HEARTBEAT, || beat.touch(), pinned(|| calls.call(&call, true))).await
             };
             match outcome {
                 Called::Ran { result, output } => {
@@ -801,14 +820,44 @@ mod tests {
             beats.fetch_add(1, Ordering::Relaxed);
             std::future::ready(Ok(()))
         };
-        let waited = beating(
+        beating(
             Duration::from_secs(1),
             touch,
             tokio::time::sleep(Duration::from_millis(3_500)),
         )
         .await;
-        assert!(waited.is_ok());
         assert_eq!(beats.load(Ordering::Relaxed), 3);
+    }
+
+    // A test's pool holds one connection, which an approved action keeps for its transaction while the beat asks for it.
+    #[tokio::test(start_paused = true)]
+    async fn a_beat_that_waits_for_the_work_s_connection_lets_the_work_end() {
+        let connection = tokio::sync::Semaphore::new(1);
+        let work = async {
+            let _held = connection.acquire().await.expect("the pool is open");
+            tokio::time::sleep(Duration::from_millis(1_500)).await;
+            "ran"
+        };
+        let touch = || async {
+            let _waited = connection.acquire().await.expect("the pool is open");
+            Ok(())
+        };
+        let ran = tokio::time::timeout(Duration::from_secs(60), beating(Duration::from_secs(1), touch, work)).await;
+        assert_eq!(ran, Ok("ran"));
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_beat_that_fails_leaves_the_work_to_end() {
+        let ran = beating(
+            Duration::from_secs(1),
+            || std::future::ready(Err(laravel::Error::msg("the database is gone"))),
+            async {
+                tokio::time::sleep(Duration::from_millis(2_500)).await;
+                "ran"
+            },
+        )
+        .await;
+        assert_eq!(ran, "ran");
     }
 
     #[test]
