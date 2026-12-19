@@ -524,8 +524,9 @@ impl halogen::ResourceHooks for MeetupResource {
                         }
                     })
                     .description_with(|meetup: &Meetup| {
-                        (meetup.capacity.is_some() && meetup.reserved_seats > 0)
-                            .then(|| format!("{} for sponsors", meetup.reserved_seats))
+                        (meetup.capacity.is_some() && meetup.reserved_seats > 0).then(|| {
+                            Newsroom::MeetupsReservedForSponsors.message_with(&[("count", &meetup.reserved_seats)])
+                        })
                     }),
                 TextColumn::new(Meetup::price)
                     .label(Newsroom::MeetupsPrice)
@@ -601,7 +602,14 @@ impl halogen::ResourceHooks for MeetupResource {
                     .query_with(near)
                     .indicators_with(|near: &Near| {
                         let Location { lat, lng } = near.place;
-                        vec![Indicator::new(format!("Within {} km of {lat}, {lng}", near.km)).removable()]
+                        vec![
+                            Indicator::new(Newsroom::MeetupsWithinKm.message_with(&[
+                                ("km", &near.km),
+                                ("lat", &lat),
+                                ("lng", &lng),
+                            ]))
+                            .removable(),
+                        ]
                     }),
                 topics().filter::<User>("topics").label(Newsroom::MeetupsTopics),
             ))

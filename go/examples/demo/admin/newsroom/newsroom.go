@@ -127,4 +127,5 @@ var Words = i18n.NewCatalog[Key]("newsroom",
 	"publications.tagline_help", "publications.accent", "publications.accent_help", "publications.saved",
 	"publications.register", "publications.profile", "publications.name", "publications.slug",
 	"publications.tagline", "publications.logo", "publications.slug_reserved",
+	"meetups.reserved_for_sponsors", "meetups.within_km",
 ).Messages("en", resources.NewsroomEn).Messages("vi", resources.NewsroomVi)

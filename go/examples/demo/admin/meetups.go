@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"math"
+	"strconv"
 	"time"
 
 	"go.laravel.com/db"
@@ -345,11 +346,11 @@ func meetupTable(m *models.Meetup) *table.Table {
 			Numeric(0).
 			Placeholder(newsroom.Words.Label("meetups.unlimited")).
 			ColorFunc(seatsColor).
-			DescriptionFunc(func(_ context.Context, m *models.Meetup) string {
+			DescriptionFunc(func(ctx context.Context, m *models.Meetup) string {
 				if m.Capacity == nil || m.ReservedSeats == 0 {
 					return ""
 				}
-				return fmt.Sprintf("%d for sponsors", m.ReservedSeats)
+				return newsroom.Words.MessageWith(ctx, "meetups.reserved_for_sponsors", map[string]string{"count": strconv.Itoa(int(m.ReservedSeats))})
 			}),
 		table.NewTextColumn(&m.Price).Label(newsroom.Words.Label("meetups.price")).Money("VND").Placeholder(newsroom.Words.Label("meetups.free")).ToggleableHiddenByDefault(),
 		table.NewTextColumn(&m.Languages).Label(newsroom.Words.Label("meetups.languages")).List().LimitList(2).ToggleableHiddenByDefault(),
@@ -382,8 +383,11 @@ func meetupTable(m *models.Meetup) *table.Table {
 		table.NewFormQueryFilter("near", nearForm).
 			Label(newsroom.Words.Label("meetups.near")).
 			QueryFunc(near).
-			IndicatorsFunc(func(_ context.Context, n *Near) []*table.Indicator {
-				return []*table.Indicator{table.NewIndicator(fmt.Sprintf("Within %d km of %v, %v", n.Km, n.Place.Lat, n.Place.Lng)).Removable()}
+			IndicatorsFunc(func(ctx context.Context, n *Near) []*table.Indicator {
+				within := newsroom.Words.MessageWith(ctx, "meetups.within_km", map[string]string{
+					"km": strconv.Itoa(int(n.Km)), "lat": fmt.Sprint(n.Place.Lat), "lng": fmt.Sprint(n.Place.Lng),
+				})
+				return []*table.Indicator{table.NewIndicator(within).Removable()}
 			}),
 		topics().Filter[models.User]("topics").Label(newsroom.Words.Label("meetups.topics")),
 	).

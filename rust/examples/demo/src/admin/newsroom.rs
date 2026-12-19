@@ -780,4 +780,8 @@ pub enum Newsroom {
     PublicationsLogo,
     #[key("publications.slug_reserved")]
     PublicationsSlugReserved,
+    #[key("meetups.reserved_for_sponsors")]
+    MeetupsReservedForSponsors,
+    #[key("meetups.within_km")]
+    MeetupsWithinKm,
 }

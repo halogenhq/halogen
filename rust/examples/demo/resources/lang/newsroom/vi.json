@@ -383,5 +383,7 @@
     "publications.slug": "Đường dẫn",
     "publications.tagline": "Khẩu hiệu",
     "publications.logo": "Logo",
-    "publications.slug_reserved": "Bảng điều khiển dùng địa chỉ này cho một trang riêng."
+    "publications.slug_reserved": "Bảng điều khiển dùng địa chỉ này cho một trang riêng.",
+    "meetups.reserved_for_sponsors": ":count chỗ dành cho nhà tài trợ",
+    "meetups.within_km": "Trong vòng :km km quanh :lat, :lng"
 }

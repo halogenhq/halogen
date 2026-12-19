@@ -386,5 +386,7 @@
     "publications.slug": "Slug",
     "publications.tagline": "Tagline",
     "publications.logo": "Logo",
-    "publications.slug_reserved": "The panel uses this address for a page of its own."
+    "publications.slug_reserved": "The panel uses this address for a page of its own.",
+    "meetups.reserved_for_sponsors": ":count for sponsors",
+    "meetups.within_km": "Within :km km of :lat, :lng"
 }

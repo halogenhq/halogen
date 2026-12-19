@@ -45,7 +45,7 @@
                         "$etc": true
                     },
                     "filterIndicators": {
-                        "near": [{ "label": "Within 50 km of 21.0245, 105.8532", "removable": true }]
+                        "near": [{ "label": "Trong vòng 50 km quanh 21.0245, 105.8532", "removable": true }]
                     },
                     "$etc": true
                 }
