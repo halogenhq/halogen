@@ -273,6 +273,7 @@ fn checked() -> Vec<Checked> {
         OneTimeCodeInput,
         OptionForm,
         OptionGroup,
+        OptionModals,
         Page,
         PageHeading,
         Panel,
