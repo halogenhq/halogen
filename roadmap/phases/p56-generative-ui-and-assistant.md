@@ -1,6 +1,6 @@
 # P56: The assistant and its screens
 
-- **Status:** done, apart from T56.16: the last review, with each provider live on a real model, the security table read by someone who wrote none of it, and a screen reader
+- **Status:** done, apart from T56.16's VoiceOver pass, which its pull request lists for a person to run. The security table was read against the code (#878, #880, #881, #882), axe checks each of the assistant's states in the browser suite, and CI measures the budgets. No provider ran live on a real model, by the maintainer's decision of 2026-12-19: there are no paid keys for Anthropic and OpenAI, and no local model host for Ollama
 - **Size:** 17 tasks: seven large, nine medium and one small
 - **Source:** D46, D47, D49 to D51, D53, D55, D60, D62, D68, D75 and D80; `roadmap/research/ai-and-mcp-2026-12-05.md`, section 3.8 of `roadmap/research/filament-spec-2026-12-05.md`, and the sources that the [design notes](#design-notes) cite, read on 2026-12-17
 - **Milestone:** M6, wave Y6, before P66 and P71 (D80)
@@ -216,8 +216,8 @@ type TextProvider interface {
 | A step that ends before its response | The SDK reports a step's tokens at its end alone and offers no count of a request's tokens. So a step that the provider answered and that the user stopped, or whose stream broke, counts a token for each byte that it sent and wrote: more than any tokenizer counts, with no request of its own, and stopping each answer spares nothing |
 | Chat Completions' deltas without an index, or two calls under one index | The SDK joins them into one call ([laravel/rust-framework#1304](https://github.com/laravel/rust-framework/issues/1304)) |
 | A call without an ID | The SDK names it `call_{index}`, which goes back to the provider. The run names its calls itself, so nothing reads it |
-| A stream that breaks after its first event: an error chunk at Chat Completions, or an end before `message_stop` at Anthropic | The SDK ends the step with `stop`, so a cut answer reads as a whole one, where Go's wires fail the step |
-| A refusal, at the Responses API and Chat Completions | The SDK drops its text and ends the step with `stop`, so the user reads nothing of it, where Go's wires show the text and end with `content_filter` |
+| A stream that breaks after its first event: an error chunk at Chat Completions, or an end before `message_stop` at Anthropic | The SDK ends the step with `stop`, so a cut answer reads as a whole one, where Go's wires fail the step ([laravel/rust-framework#1339](https://github.com/laravel/rust-framework/issues/1339)) |
+| A refusal, at the Responses API and Chat Completions | The SDK drops its text and ends the step with `stop`, so the user reads an empty answer, where Go's wires show the text and end with `content_filter`. [laravel/rust-framework#1339](https://github.com/laravel/rust-framework/issues/1339) reports Chat Completions' |
 | An error that quotes a key | The SDK's error quotes what the provider said ([laravel/rust-framework#1320](https://github.com/laravel/rust-framework/issues/1320)). The adapter replaces the key of the settings that a host passed, and the environment's, with `[redacted]`; a key inside a `ProviderTarget` or a host's `TextProvider` stays unknown to it |
 
 **What Halogen keeps** over the SDK: the run, the approvals, the stream, the storage and the tools. The SDK asks for an approval through a synchronous predicate over the arguments, sends one tool output to the model and the browser alike, ends the provider's request when the browser disconnects, and keeps conversations in two tables of its own. The assistant checks a write against the database before it asks, shows the browser less than the model reads, survives a lost connection, and keeps its rows by panel and tenant.
@@ -577,7 +577,7 @@ later  T56.17 on Laravel's AI SDK
 | T56.13 | **Suggestions in a form:** the server's check behind `suggest-edits` in both editions, the form's offer, and its Accept and Dismiss | M | `rust/halogen/src/records/mod.rs`, `go/assistant_suggestions.go`, `packages/core/src/{assistant-context,form-store,form-session,form-item,form-merge}.ts`, `packages/react/src/components/form/**` | T56.10 | done |
 | T56.14 | **The Forge:** the script whole, the seed, the coverage map, the feature tests and the browser suite, in both editions | M | `rust/examples/demo/**`, `go/examples/demo/**`, `conformance/browser/{assistant,screens}.spec.ts` | T56.6 to T56.13 | done |
 | T56.15 | **Docs, Shop and skills** | M | `docs/**`, both Shops, `.agents/skills/**` | T56.6 to T56.13 | done |
-| T56.16 | **The last review:** each provider live, the security table read against the code by someone who wrote none of it, axe and a screen reader, the budgets | M | Fixes in the tasks' files | T56.14, T56.15 | todo |
+| T56.16 | **The last review:** the security table read against the code by someone who wrote none of it, axe over each of the assistant's states, a screen reader, the budgets. No live run on a real model, by the decision of 2026-12-19: no paid keys for Anthropic and OpenAI, and no local model host for Ollama | M | Fixes in the tasks' files | T56.14, T56.15 | done, apart from the VoiceOver pass |
 | T56.17 | **On Laravel's AI SDK in Rust:** one adapter over `laravel::ai`, the three wires deleted, and Laravel's `0.x` in both editions (D75). Go keeps its wires until laravel/go-framework#741 | S | `rust/halogen/src/assistant/providers/**`, `rust/halogen/src/testing/assistant.rs`, The Forge's script, `docs/rust/integrations/providers.md` | U41 | done |
 
 **Done when:**
@@ -594,7 +594,7 @@ later  T56.17 on Laravel's AI SDK
 - **T56.13** a field edited after the suggestion keeps the edit, an item of a repeater takes a suggestion, a hidden field can't, and a save after **Accept** passes the version check.
 - **T56.14** the table of The Forge runs in the browser suite against both backends, on a phone's width too.
 - **T56.15** the docs' checks pass, and both editions' pages compile their samples.
-- **T56.16** Anthropic, OpenAI and Ollama each finish The Forge's questions with a real model, and no finding is open.
+- **T56.16** no finding of the security review, of axe or of the budgets is open, and a VoiceOver pass over opening, asking, the answer, an approval, a decline and closing finds none. The providers stand on the recorded cases of `conformance/assistant/providers`: on 2026-12-19 the maintainer dropped the live runs, since there are no paid keys for Anthropic and OpenAI and no local model host for Ollama.
 - **T56.17** Rust runs each provider fixture's answers and events over `laravel::ai`, and lists the cases that the SDK doesn't meet with their upstream issue; a host's `.env` is unchanged in both editions.
 
 ## Left out
@@ -632,4 +632,4 @@ D50 and D51 are written as the first two recommend.
 
 1. **Screens inside Claude and ChatGPT.** You chose both places on 2026-12-05. This phase builds the panel's. *Recommendation:* a phase of its own after P56, when people ask for it from a panel that has the assistant.
 2. **The assistant in a record's discussion.** Filament's specification asks for it, so v1 keeps it. *Recommendation:* its own small phase after P56. It needs to mark a message as the assistant's, a column in a host's table, so that phase lands in a minor.
-3. **Keys for the last review.** T56.16 tries each provider with a real model, which costs a few dollars at Anthropic and OpenAI. Ollama costs nothing. *Recommendation:* you lend two keys with a spending limit for that day. Without them, the two ship as tested on recordings alone, and the docs say so.
+3. **Keys for the last review.** Decided on 2026-12-19: no live run. There are no paid keys for Anthropic and OpenAI, and no local model host for Ollama, so the three ship as tested on the recorded cases of `conformance/assistant/providers`.

@@ -4,18 +4,27 @@ import { offerContext } from '@halogenhq/core/assistant-context';
 import { http, router, usePage } from '@inertiajs/react';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import axe from 'axe-core';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Assistant } from '@/components/assistant/assistant';
-import { AssistantButton } from '@/components/assistant/assistant-button';
+import { AssistantButton, AssistantOwner, reachAssistant } from '@/components/assistant/assistant-button';
 import { Composer } from '@/components/assistant/composer';
 import { Message } from '@/components/assistant/message';
 import { ProposalCard } from '@/components/assistant/proposal-card';
+import { SidePanelDock, SidePanelProvider } from '@/components/patterns/side-panel';
+import { SidebarProvider } from '@/components/ui/sidebar';
 import { english } from '@/test/catalog';
+
+const announce = vi.hoisted(() => vi.fn());
 
 vi.mock('@inertiajs/react', async (original) => ({
     ...(await original<typeof import('@inertiajs/react')>()),
     usePage: vi.fn(),
+}));
+
+vi.mock('@ui-sdk/core', async (original) => ({
+    ...(await original<typeof import('@ui-sdk/core')>()),
+    announce,
 }));
 
 beforeEach(() => {
@@ -26,7 +35,10 @@ beforeEach(() => {
     } as unknown as ReturnType<typeof usePage>);
 });
 
-afterEach(cleanup);
+afterEach(() => {
+    cleanup();
+    announce.mockClear();
+});
 
 function composer(props: Partial<Parameters<typeof Composer>[0]> = {}) {
     const handlers = { onSend: vi.fn(), onStop: vi.fn(), onRetry: vi.fn() };
@@ -76,6 +88,20 @@ describe('the composer', () => {
         withdraw.forEach((stop) => stop());
     });
 
+    it('marks a shared chip with a check, which tells it apart by more than its fill', () => {
+        const withdraw = offerContext({
+            type: 'list',
+            label: 'Posts',
+            read: () => ({ type: 'list', resource: 'posts', query: '' }),
+        });
+        composer();
+        const chip = screen.getByRole('button', { name: 'Posts' });
+        expect(chip.querySelector('.lucide-check')?.getAttribute('aria-hidden')).toBe('true');
+        fireEvent.click(chip);
+        expect(chip.querySelector('.lucide-check')).toBeNull();
+        withdraw();
+    });
+
     it('keeps a form off for the next form that a visit shows, though the first was on', () => {
         const form = (key: string) => ({
             type: 'form' as const,
@@ -100,6 +126,29 @@ describe('the composer', () => {
         act(next);
     });
 
+    it('keeps its state line in the accessibility tree while it is empty, so that a state that comes is read', () => {
+        composer();
+        const line = screen.getByRole('status');
+        expect(line.textContent).toBe('');
+        expect(line.classList).toContain('empty:sr-only');
+        expect(line.classList).not.toContain('empty:hidden');
+    });
+
+    it('keeps the focus on its button as Stop turns into Send at the end of the answer', () => {
+        const handlers = { onSend: vi.fn(), onStop: vi.fn(), onRetry: vi.fn() };
+        const { rerender } = render(<Composer status="running" reading {...handlers} />);
+        const stop = screen.getByRole('button', { name: 'Stop' });
+        stop.focus();
+        rerender(<Composer status="stopped" reading={false} {...handlers} />);
+        const send = screen.getByRole('button', { name: 'Send' });
+        expect(document.activeElement).toBe(send);
+        expect(send.getAttribute('aria-disabled')).toBe('true');
+        // Its native attribute stays off, so its look follows UI SDK's state.
+        expect(send.hasAttribute('data-disabled') && send.classList.contains('data-disabled:opacity-50')).toBe(true);
+        fireEvent.click(send);
+        expect(handlers.onSend).not.toHaveBeenCalled();
+    });
+
     it('offers Stop while the answer comes, and says when a refused message may go again', () => {
         const working = composer({ reading: true, status: 'running' });
         fireEvent.click(screen.getByRole('button', { name: 'Stop' }));
@@ -116,8 +165,8 @@ describe('the composer', () => {
     it('sends nothing past the length that the server takes, and says by how much', () => {
         const { onSend, box } = composer();
         fireEvent.change(box, { target: { value: 'x'.repeat(10_002) } });
-        expect(screen.getByRole('button', { name: 'Send' }).hasAttribute('disabled')).toBe(true);
-        expect(screen.getByText('2 characters too many')).toBeTruthy();
+        expect(screen.getByRole('button', { name: 'Send' }).getAttribute('aria-disabled')).toBe('true');
+        expect(screen.getByRole('textbox', { name: 'Message', description: '2 characters too many' })).toBe(box);
         fireEvent.keyDown(box, { key: 'Enter' });
         expect(onSend).not.toHaveBeenCalled();
     });
@@ -138,6 +187,19 @@ describe('the composer', () => {
         fireEvent.keyDown(box, { key: 'Escape' });
         expect(document.activeElement).toBe(heading);
         heading.remove();
+    });
+
+    it('leaves Escape to the dialog that it lies in over the page, which closes', () => {
+        const handlers = { onSend: vi.fn(), onStop: vi.fn(), onRetry: vi.fn() };
+        render(
+            <div role="dialog" aria-label="Assistant">
+                <Composer status={undefined} reading={false} {...handlers} />
+            </div>,
+        );
+        const box = screen.getByRole('textbox', { name: 'Message' });
+        box.focus();
+        expect(fireEvent.keyDown(box, { key: 'Escape' }), 'the dialog hears Escape').toBe(true);
+        expect(document.activeElement).toBe(box);
     });
 });
 
@@ -170,6 +232,11 @@ describe('a proposal', () => {
         );
         const card = screen.getByRole('region', { name: 'Waiting for your answer' });
         expect(screen.getByText('Publish “Rust in production”').tagName).toBe('P');
+        // Each proposal's buttons share their names, so its line describes them.
+        expect(screen.getByRole('button', { name: 'Approve', description: 'Publish “Go 1.27”' })).toBeTruthy();
+        expect(
+            screen.getByRole('button', { name: 'Decline', description: 'Publish “Rust in production”' }),
+        ).toBeTruthy();
         expect(card.textContent).toContain('ready → published');
         fireEvent.click(screen.getByRole('button', { name: 'Approve all' }));
         expect(onAnswer).toHaveBeenCalledExactlyOnceWith([
@@ -279,6 +346,46 @@ describe('a proposal', () => {
 });
 
 describe('a message', () => {
+    it("gives the focus to the line that takes the card's place once the user answers it", () => {
+        const waiting: ConversationMessage = {
+            id: 'm4',
+            role: 'assistant',
+            metadata: { conversationId: 'c1', createdAt: '2026-12-17T08:00:00Z', status: 'awaitingApproval' },
+            parts: [proposal('a1', 'Rust in production')],
+        };
+        function Answering() {
+            const [message, setMessage] = useState(waiting);
+            return (
+                <Message
+                    message={message}
+                    conversation="c1"
+                    conversationsUrl="/c"
+                    onAnswer={([{ approved }]) =>
+                        setMessage({
+                            ...waiting,
+                            metadata: { ...waiting.metadata, status: 'running' },
+                            parts: waiting.parts.map((part) =>
+                                part.type === 'dynamic-tool'
+                                    ? {
+                                          ...part,
+                                          state: 'approval-responded',
+                                          approval: { ...part.approval!, approved },
+                                      }
+                                    : part,
+                            ),
+                        })
+                    }
+                />
+            );
+        }
+        render(<Answering />);
+        const decline = screen.getByRole('button', { name: 'Decline' });
+        decline.focus();
+        fireEvent.click(decline);
+        expect(screen.queryByRole('region', { name: 'Waiting for your answer' })).toBeNull();
+        expect(document.activeElement?.textContent).toBe('You declined: Publish “Rust in production”');
+    });
+
     it("draws the assistant's Markdown with links within the panel alone, and a line for each call", () => {
         const message: ConversationMessage = {
             id: 'm1',
@@ -484,9 +591,14 @@ describe('a message', () => {
         // The links stack, so each takes a whole line of a target's height.
         expect(screen.getByRole('link', { name: 'Great read' }).classList).toContain('min-h-(--hit)');
         expect(screen.getByText('Thanks').tagName).toBe('LI');
-        fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+        const undo = screen.getByRole('button', { name: 'Undo' });
+        undo.focus();
+        fireEvent.click(undo);
         expect(post).toHaveBeenCalledWith('/admin/undo/u1', {}, expect.anything());
         expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
+        expect(document.activeElement, 'the step takes the focus that Undo had').toBe(
+            screen.getByRole('button', { name: /Approved 2 comments/ }),
+        );
         post.mockRestore();
     });
 });
@@ -522,7 +634,11 @@ describe('the assistant', () => {
         const rows = within(screen.getByRole('list', { name: 'Questions to start with' })).getAllByRole('button');
         expect(rows.map((row) => row.textContent)).toEqual(['What waits for a review?', 'Publish the ready ones']);
         expect(rows[0].firstElementChild?.getAttribute('aria-hidden')).toBe('true');
+        rows[1].focus();
         fireEvent.click(rows[1]);
+        expect(document.activeElement, 'the composer takes the focus from the question that left').toBe(
+            screen.getByRole('textbox', { name: 'Message' }),
+        );
         expect(fetch).toHaveBeenCalledWith(
             '/admin/assistant/conversations',
             expect.objectContaining({ method: 'POST', body: JSON.stringify({ text: 'Publish the ready ones' }) }),
@@ -535,9 +651,11 @@ describe('the assistant', () => {
     it("holds the answer's place while the run works, until its text comes", async () => {
         withAssistant();
         let write: (chunk: object) => void = () => {};
+        let end = () => {};
         const body = new ReadableStream<Uint8Array>({
             start: (controller) => {
                 write = (chunk) => controller.enqueue(new TextEncoder().encode(`data: ${JSON.stringify(chunk)}\n\n`));
+                end = () => controller.close();
             },
         });
         const fetch = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(body, { status: 200 }));
@@ -564,6 +682,20 @@ describe('the assistant', () => {
         });
         expect(screen.getByText('Two posts wait.')).toBeTruthy();
         expect(screen.queryByText('Working…')).toBeNull();
+
+        // The run is announced as it starts, and its answer once, as it ends, never each word.
+        await act(async () => {
+            write({ type: 'text-delta', id: 'x1', delta: ' Both are **ready**.' });
+            write({ type: 'text-end', id: 'x1' });
+            write({ type: 'finish-step' });
+            write({ type: 'finish', messageMetadata: { ...metadata, status: 'completed' } });
+            end();
+            await new Promise((resolve) => setTimeout(resolve, 10));
+        });
+        expect(announce.mock.calls).toEqual([
+            ['Working…'],
+            ['The assistant answered: Two posts wait. Both are ready.'],
+        ]);
         fetch.mockRestore();
         localStorage.clear();
     });
@@ -576,7 +708,7 @@ describe('the assistant', () => {
             () => new Promise((resolve) => (respond = (data) => resolve({ data: JSON.stringify(data) }))),
         );
         const client = vi.spyOn(http, 'getClient').mockReturnValue({ request } as never);
-        render(<Assistant tools={() => null} />);
+        render(<Assistant tools={(content) => content} />);
         expect(request).toHaveBeenCalledWith(expect.objectContaining({ url: '/admin/assistant/conversations/c1' }));
         expect(screen.queryByRole('list', { name: 'Questions to start with' })).toBeNull();
 
@@ -598,6 +730,13 @@ describe('the assistant', () => {
         expect(screen.getByText('Which posts wait?')).toBeTruthy();
         expect(screen.getByText('Two posts wait.')).toBeTruthy();
         expect(screen.queryByRole('list', { name: 'Questions to start with' })).toBeNull();
+        expect(announce, 'an answer that the user saw before is not read again').not.toHaveBeenCalled();
+
+        const restart = screen.getByRole('button', { name: 'New conversation' });
+        restart.focus();
+        fireEvent.click(restart);
+        expect(screen.getByRole('list', { name: 'Questions to start with' })).toBeTruthy();
+        expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Message' }));
         client.mockRestore();
         localStorage.clear();
     });
@@ -663,6 +802,53 @@ describe('the assistant', () => {
         fetch.mockRestore();
         vi.unstubAllGlobals();
         localStorage.clear();
+    });
+});
+
+describe("the assistant's place", () => {
+    it('opens from its shortcut, gives its composer the focus from the page, and closes from inside', async () => {
+        withAssistant();
+        window.innerWidth = 1440;
+        render(
+            <SidebarProvider>
+                <SidePanelProvider>
+                    <SidePanelDock>
+                        <button type="button">On the page</button>
+                        <AssistantButton />
+                    </SidePanelDock>
+                    <AssistantOwner />
+                </SidePanelProvider>
+            </SidebarProvider>,
+        );
+        const onPage = screen.getByRole('button', { name: 'On the page' });
+        onPage.focus();
+        act(reachAssistant);
+        await screen.findByRole('region', { name: 'Assistant' });
+        expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Assistant' }));
+
+        // Pressed again before the assistant's code has come, the composer takes the focus as it shows.
+        onPage.focus();
+        act(reachAssistant);
+        expect(screen.queryByRole('textbox', { name: 'Message' })).toBeNull();
+        await act(() => vi.dynamicImportSettled());
+        expect(document.activeElement, 'the shortcut brings the focus back').toBe(
+            screen.getByRole('textbox', { name: 'Message' }),
+        );
+        onPage.focus();
+        act(reachAssistant);
+        expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Message' }));
+        act(reachAssistant);
+        expect(screen.queryByRole('region', { name: 'Assistant' })).toBeNull();
+        expect(document.activeElement).toBe(onPage);
+
+        // The top bar's button opens and closes it, wherever the focus is.
+        const button = screen.getByRole('button', { name: 'Open the assistant' });
+        fireEvent.click(button);
+        await screen.findByRole('region', { name: 'Assistant' });
+        expect(button.getAttribute('aria-expanded')).toBe('true');
+        fireEvent.click(button);
+        expect(screen.queryByRole('region', { name: 'Assistant' })).toBeNull();
+        window.innerWidth = 1024;
     });
 });
 

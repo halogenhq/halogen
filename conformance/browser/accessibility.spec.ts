@@ -1,11 +1,33 @@
 // The accessibility baseline (WCAG 2.2 AA), in Chromium: axe, in light and dark mode, finds no violation on every
-// kind of page and overlay; every field's, select's, box's and switch's boundary and every focus ring stand out at
+// kind of page and overlay, nor in each state of the assistant, which The Forge's script answers: open, while it
+// answers, an answer with a screen and a step opened, a proposal that waits, declined and approved, a saved screen, and
+// on a phone; the admin's approval of the pending comments is undone from its step, which leaves the seed as it was;
+// every field's, select's, box's and switch's boundary and every focus ring stand out at
 // 3:1 (WCAG 1.4.11), which axe has no rule for; every control is a target of 24 px, and of 44 px on a phone's coarse
 // pointer (WCAG 2.5.8); and under reduced motion popups neither slide nor zoom and nothing moves on the dashboard.
 // `focus-and-announcements.spec.ts` holds the focus, and `reflow.spec.ts` the targets on every page, in WebKit too.
 import type { Locator, Page } from '@playwright/test';
 
-import { audit, cards, expect, records, signIn, smallTargets, test, toast } from './support';
+import { fill, words } from './backend';
+import {
+    answers,
+    ask,
+    audit,
+    cards,
+    closingPattern,
+    expect,
+    hold,
+    openAssistant,
+    records,
+    script,
+    signIn,
+    smallTargets,
+    test,
+    toast,
+} from './support';
+
+const en = words('en');
+const APPROVE = script.questions.find((each) => each.ask.startsWith('Approve the pending comments'))!.ask;
 
 /** The href of the first record's first link in `resource`'s table or cards, which leads to the record's edit page. */
 const editLink = async (page: Page, resource: string) =>
@@ -147,6 +169,73 @@ for (const colorScheme of ['light', 'dark'] as const) {
             await page.getByRole('button', { name: 'Copy Slug' }).click();
             await toast(page, 'Copied to the clipboard').waitFor();
             await audit(page, 'a toast');
+        });
+
+        test("axe finds no violation in the assistant's states", async ({ page }) => {
+            await signIn(page, 'admin');
+            await page.goto('/admin/forge');
+            const panel = await openAssistant(page, en);
+            await audit(page, 'the assistant, open');
+
+            // While it answers: the request waits, so the question and the working row stay.
+            const release = await hold(page, '**/admin/forge/assistant/conversations');
+            const composer = panel.getByRole('textbox', { name: en['assistant.composer.label'], exact: true });
+            const stop = panel.getByRole('button', { name: en['assistant.stop'], exact: true });
+            await composer.fill('What waits for a review?');
+            await composer.press('Enter');
+            await expect(stop).toBeVisible();
+            await audit(page, 'the assistant while it answers');
+            release();
+            await expect(stop).toHaveCount(0);
+            const desk = answers(panel, en).last();
+            await expect(records(desk.getByRole('table')).first()).toBeVisible();
+            await audit(page, 'an answer with a screen');
+            const step = desk.getByRole('button', { name: en['assistant.did.showed'], exact: true });
+            await step.click();
+            await expect(desk.getByText(en['assistant.step.sent'], { exact: true })).toBeVisible();
+            await audit(page, 'a step, open');
+            await step.click();
+
+            const publish = await ask(panel, en, 'Publish the ready ones');
+            const card = publish.getByRole('region', { name: en['assistant.proposal.heading'], exact: true });
+            await audit(page, 'a proposal that waits');
+            await card.getByRole('button', { name: en['assistant.proposal.decline'], exact: true }).click();
+            await expect(card).toHaveCount(0);
+            await expect(publish).toContainText(fill(en['assistant.proposal.declined'], { proposal: '' }).trim());
+            await expect(stop).toHaveCount(0);
+            await audit(page, 'a declined proposal');
+
+            const approval = await ask(panel, en, APPROVE);
+            await approval
+                .getByRole('region', { name: en['assistant.proposal.heading'], exact: true })
+                .getByRole('button', { name: en['assistant.proposal.approve'], exact: true })
+                .click();
+            await expect(approval).toContainText(closingPattern(APPROVE, 'en'));
+            await audit(page, 'an approved proposal');
+            await approval.getByRole('button', { name: en['actions.undo.label'], exact: true }).click();
+            await toast(page, en['actions.undo.undone']).waitFor();
+
+            await page.goto('/admin/forge/screens');
+            await page.getByRole('link', { name: 'Publishing this quarter', exact: true }).first().click();
+            await expect(page.getByRole('heading', { level: 1, name: 'Publishing this quarter' })).toBeVisible();
+            await audit(page, 'a saved screen');
+        });
+
+        test('axe finds no violation in the assistant on a phone', async ({ browser }) => {
+            const context = await browser.newContext({
+                colorScheme,
+                viewport: { width: 390, height: 844 },
+                isMobile: true,
+                hasTouch: true,
+            });
+            const page = await context.newPage();
+            await signIn(page, 'admin');
+            await page.goto('/admin/forge');
+            const panel = await openAssistant(page, en, 'dialog');
+            await audit(page, 'the assistant on a phone');
+            await ask(panel, en, 'What waits for a review?');
+            await audit(page, 'an answer on a phone');
+            await context.close();
         });
 
         test("axe finds no violation in a phone's View sheet", async ({ browser }) => {
