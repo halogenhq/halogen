@@ -366,6 +366,18 @@ pub enum Newsroom {
     OpenMap,
     #[key("places.none")]
     NoLocation,
+    #[key("places.map")]
+    PickerMap,
+    #[key("places.latitude")]
+    PickerLatitude,
+    #[key("places.lat")]
+    PickerLat,
+    #[key("places.longitude")]
+    PickerLongitude,
+    #[key("places.lng")]
+    PickerLng,
+    #[key("places.use_center")]
+    PickerUseCenter,
     #[key("posts.not_ready")]
     NotReady,
     #[key("assistant.review_screen")]
@@ -672,6 +684,10 @@ pub enum Newsroom {
     StaffCoveringSince,
     #[key("staff.not_recorded")]
     StaffNotRecorded,
+    #[key("staff.invitation_subject")]
+    InvitationSubject,
+    #[key("staff.invitation_text")]
+    InvitationText,
     #[key("staff.beats_help")]
     StaffBeatsHelp,
     #[key("staff.posts")]
@@ -684,10 +700,6 @@ pub enum Newsroom {
     StaffAverageReadingTime,
     #[key("staff.reading_time_help")]
     StaffReadingTimeHelp,
-    #[key("staff.invitation_subject")]
-    InvitationSubject,
-    #[key("staff.invitation_text")]
-    InvitationText,
     #[key("staff.posts_this_quarter")]
     StaffPostsThisQuarter,
     #[key("staff.fees_this_quarter")]

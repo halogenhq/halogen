@@ -418,7 +418,7 @@ type Near struct {
 func nearForm(n *Near) *form.Form {
 	return form.New(
 		form.NewCustomField(&n.Place, "MapPicker").
-			Props(MapPickerProps{Center: [2]float64{21.0285, 105.8542}, Zoom: 10}).
+			Props(MapPickerAt([2]float64{21.0285, 105.8542}, 10)).
 			Required(),
 		form.NewTextInput(&n.Km).
 			Label(newsroom.Words.Label("meetups.within")).

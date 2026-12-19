@@ -521,14 +521,7 @@ impl halogen::ResourceHooks for MeetupResource {
                     .label(Newsroom::MeetupsNear)
                     .schema(|form: Form<Near>| {
                         form.components((
-                            MapPicker::new(
-                                Near::place,
-                                MapPickerProps {
-                                    center: [21.0285, 105.8542],
-                                    zoom: 10,
-                                },
-                            )
-                            .required(),
+                            MapPicker::new(Near::place, MapPickerProps::at([21.0285, 105.8542], 10)).required(),
                             TextInput::new(Near::km)
                                 .label(Newsroom::MeetupsWithin)
                                 .required()

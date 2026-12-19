@@ -117,14 +117,7 @@ impl halogen::ResourceHooks for VenueResource {
                 .panel_layout(PanelLayout::Grid)
                 .append_files()
                 .column_span_full(),
-            MapPicker::new(
-                Venue::location,
-                MapPickerProps {
-                    center: [21.0285, 105.8542],
-                    zoom: 12,
-                },
-            )
-            .column_span_full(),
+            MapPicker::new(Venue::location, MapPickerProps::at([21.0285, 105.8542], 12)).column_span_full(),
         ))
     }
 

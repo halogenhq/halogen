@@ -234,7 +234,7 @@ func venueForm(v *models.Venue) *form.Form {
 		// Hanoi, where most of the venues are, until the organiser drops a
 		// pin.
 		form.NewCustomField(&v.Location, "MapPicker").
-			Props(MapPickerProps{Center: [2]float64{21.0285, 105.8542}, Zoom: 12}).
+			Props(MapPickerAt([2]float64{21.0285, 105.8542}, 12)).
 			ColumnSpanFull(),
 	).Columns(2)
 }
