@@ -33,7 +33,7 @@ async fn of_field<U: PanelUser>(
         return Err(laravel::abort(403));
     }
     let related = panel
-        .related(user, resource, field)
+        .related(Some(user), resource, field)
         .await?
         .ok_or_else(|| laravel::abort(403))?;
     let mut options = resource

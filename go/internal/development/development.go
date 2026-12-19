@@ -6,7 +6,7 @@ package development
 import (
 	"context"
 
-	"halogenhq.dev/halogen/doctor"
+	"halogenhq.dev/halogen/internal/doctor"
 	"halogenhq.dev/halogen/schema"
 )
 

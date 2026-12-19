@@ -310,6 +310,19 @@ impl<U: PanelUser> ResourceSchema<U> for DeclaredResource<'_, U> {
         Box::pin(async move { record_form_access(self, &self.edit_form(), user, record).await })
     }
 
+    fn guest_form_access(&self) -> BoxFuture<'_, FieldAccess> {
+        Box::pin(async move {
+            let mut access = self.parts.form.guest_access().await?;
+            let panel = crate::panel::current::<U>().await?;
+            for layout in self.parts.form.fields().filter(|field| field.edits_related_record()) {
+                if panel.related(None, self, layout.name()).await?.is_none() {
+                    access.hide(layout.name());
+                }
+            }
+            Ok(access)
+        })
+    }
+
     fn create_form_access<'a>(&'a self, user: &'a U, fill: Map<String, Value>) -> BoxFuture<'a, FieldAccess> {
         Box::pin(async move {
             let access = fill_access(self, &self.parts.form, user, fill, self.parts.facts.decode).await?;
