@@ -1,9 +1,10 @@
-import type { Column, RecordGroup, Resource, ResourceRecord } from '@halogenhq/core';
-import { groupId, type GroupedRows } from '@halogenhq/core/table';
+import type { Column, ColumnSummaries, RecordGroup, Resource, ResourceRecord } from '@halogenhq/core';
+import { groupId, summarizers, type GroupedRows } from '@halogenhq/core/table';
 import type { Row } from '@tanstack/react-table';
-import { Fragment, type ReactNode } from 'react';
+import { Fragment, use, type ReactNode } from 'react';
 import { Suspense } from '@/components/suspense';
 import { SKELETON_ROWS } from '@/components/table/data-table-grid';
+import { SummariesContext } from '@/components/table/late-props';
 import type { RowStateOf } from '@/components/table/use-rows-context';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useTranslator } from '@/lib/i18n';
@@ -17,6 +18,9 @@ const DataTableGroupHeading = lazyExport(
     () => import('@/components/table/data-table-group-row'),
     'DataTableGroupHeading',
 );
+// As the table's rows of summaries do, with the first list whose columns summarize their values.
+const CardsSummary = lazyExport(() => import('@/components/table/data-table-summary'), 'CardsSummary');
+const CardsFooterSummary = lazyExport(() => import('@/components/table/data-table-summary'), 'CardsFooterSummary');
 
 type Props = {
     resource: Resource;
@@ -52,8 +56,20 @@ export function ListCards({
     empty,
 }: Props) {
     const t = useTranslator();
+    const summaries = use(SummariesContext);
     const placeholder = <CardsLoading label={t('table.loading', { label: resource.pluralModelLabel })} />;
     if (isEmpty) return loading ? placeholder : <div className="rounded-xl border bg-card">{empty}</div>;
+    const summarizes = columns.some((column) => summarizers(column).length > 0);
+    const groupSummaries = (group: RecordGroup) =>
+        summarizes && group.summaries && Object.keys(group.summaries).length > 0 && !isCollapsed(group) ? (
+            <Suspense>
+                <CardsSummary
+                    columns={columns}
+                    heading={groupProps(group).title}
+                    values={group.summaries as ColumnSummaries}
+                />
+            </Suspense>
+        ) : null;
     return (
         <Suspense fallback={placeholder}>
             {selectable && <SelectCardsPage />}
@@ -76,8 +92,14 @@ export function ListCards({
                             loading={loading}
                         />
                     )}
+                    {run.group && groupSummaries(run.group)}
                 </Fragment>
             ))}
+            {summarizes && summaries && (
+                <Suspense>
+                    <CardsFooterSummary columns={columns} label={resource.pluralModelLabel} summaries={summaries} />
+                </Suspense>
+            )}
         </Suspense>
     );
 }

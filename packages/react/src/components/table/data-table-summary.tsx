@@ -4,6 +4,7 @@ import type { ComponentProps } from 'react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { TableCell, TableFooter, TableHead, TableRow } from '@/components/ui/table';
 import { useFormattingLocale, useTimeZone } from '@/lib/format';
+import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
 // The props keep the column's alignment and its pinned place.
@@ -84,5 +85,70 @@ export function DataTableSummary({
             )}
             <DataTableSummaryRow {...row} heading={t('table.summary.all', { label })} values={summaries.all} />
         </TableFooter>
+    );
+}
+
+type CardsSummaryProps = {
+    columns: Column[];
+    // What it sums up: the page's records, all the records, or a group's.
+    heading: string;
+    values: ColumnSummaries | undefined;
+};
+
+// Under a list's cards, or a group's, as a table's row of summaries is under its rows. No header names a value's column
+// there, so a summary that its kind's word heads takes its column's label too.
+export function CardsSummary({ columns, heading, values }: CardsSummaryProps) {
+    const t = useTranslator();
+    const locale = useFormattingLocale();
+    const timeZone = useTimeZone();
+    const items = columns.flatMap((column) =>
+        summaryTexts(column, values?.[column.name], t, { locale, timeZone }).map(({ kind, label, value, named }) => ({
+            key: `${column.name}.${kind}`,
+            column: column.name,
+            term: named ? label : t('table.summary.column', { column: column.label, summary: label }),
+            value,
+        })),
+    );
+    if (items.length === 0) return null;
+    return (
+        <section
+            aria-label={heading}
+            aria-busy={values ? undefined : true}
+            className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 rounded-md bg-inset px-3 py-2 text-sm"
+        >
+            <span aria-hidden="true" className="text-muted-foreground">
+                {heading}
+            </span>
+            <dl className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-0.5">
+                {items.map(({ key, column, term, value }) => (
+                    <div key={key} className="flex min-w-0 items-baseline gap-1">
+                        <dt className="shrink-0 text-muted-foreground">{term}</dt>
+                        <dd data-column={column} className={cn('font-medium tabular-nums', !values && 'flex')}>
+                            {values ? value : <Skeleton aria-hidden className="h-4 w-16 motion-reduce:animate-none" />}
+                        </dd>
+                    </div>
+                ))}
+            </dl>
+        </section>
+    );
+}
+
+export function CardsFooterSummary({
+    summaries,
+    label,
+    columns,
+}: {
+    summaries: FooterSummaries;
+    label: string;
+    columns: Column[];
+}) {
+    const t = useTranslator();
+    return (
+        <>
+            {summaries.page && (
+                <CardsSummary columns={columns} heading={t('table.summary.page')} values={summaries.page} />
+            )}
+            <CardsSummary columns={columns} heading={t('table.summary.all', { label })} values={summaries.all} />
+        </>
     );
 }

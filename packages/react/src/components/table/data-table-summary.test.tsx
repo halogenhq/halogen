@@ -2,7 +2,12 @@
 import type { Column } from '@halogenhq/core';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { DataTableSummary, DataTableSummaryRow } from '@/components/table/data-table-summary';
+import {
+    CardsFooterSummary,
+    CardsSummary,
+    DataTableSummary,
+    DataTableSummaryRow,
+} from '@/components/table/data-table-summary';
 import { Table, TableBody } from '@/components/ui/table';
 
 afterEach(cleanup);
@@ -97,5 +102,43 @@ describe('DataTableSummary', () => {
         );
         const row = screen.getByRole('rowheader', { name: 'Published' }).closest('tr') as HTMLElement;
         expect(within(row).getAllByText('$1,250.50')).toHaveLength(2);
+    });
+});
+
+describe('CardsSummary', () => {
+    const columns = [...schemaColumns.values()];
+
+    it("names each value by its own label, or by its column's beside its kind, under what it sums up", () => {
+        render(
+            <CardsSummary columns={columns} heading="Published" values={{ fee: { sum: 1250.5, average: 625.25 } }} />,
+        );
+        const summary = screen.getByRole('region', { name: 'Published' });
+        const terms = within(summary)
+            .getAllByRole('term')
+            .map((term) => term.textContent);
+        expect(terms).toEqual(['Total fees', 'Fee (Average)']);
+        expect(within(summary).getByText('$1,250.50')).toBeTruthy();
+        expect(within(summary).getByText('$625.25')).toBeTruthy();
+    });
+
+    it('shows nothing for columns that summarize no value', () => {
+        const { container } = render(
+            <CardsSummary columns={[schemaColumns.get('title')!]} heading="Published" values={{}} />,
+        );
+        expect(container.innerHTML).toBe('');
+    });
+
+    it("sums up the page's cards and all the records', which wait under their terms until they come", () => {
+        render(
+            <CardsFooterSummary
+                columns={columns}
+                label="posts"
+                summaries={{ page: { fee: { sum: 10, average: 5 } } }}
+            />,
+        );
+        expect(screen.getByRole('region', { name: 'This page' }).getAttribute('aria-busy')).toBeNull();
+        const all = screen.getByRole('region', { name: 'All posts' });
+        expect(all.getAttribute('aria-busy')).toBe('true');
+        expect(within(all).getByText('Total fees')).toBeTruthy();
     });
 });

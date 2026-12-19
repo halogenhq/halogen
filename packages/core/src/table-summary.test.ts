@@ -29,13 +29,13 @@ describe('table summaries', () => {
         expect(summarizers(icon)).toEqual([]);
     });
 
-    it('write each value as the column writes its values, under its label or its kind', () => {
+    it('write each value as the column writes its values, under its own label or its kind', () => {
         const values = { sum: '3750.50', average: 1875.25, count: 2, range: { min: '1250.50', max: '2500.00' } };
         expect(summaryTexts(fee, values, t, { locale: 'en' })).toEqual([
-            { kind: 'sum', label: 'Total fees', value: '€3,750.50' },
-            { kind: 'average', label: 'table.summary.average', value: '€1,875.25' },
-            { kind: 'count', label: 'table.summary.count', value: '2' },
-            { kind: 'range', label: 'table.summary.range', value: 'table.summary.between' },
+            { kind: 'sum', label: 'Total fees', value: '€3,750.50', named: true },
+            { kind: 'average', label: 'table.summary.average', value: '€1,875.25', named: false },
+            { kind: 'count', label: 'table.summary.count', value: '2', named: false },
+            { kind: 'range', label: 'table.summary.range', value: 'table.summary.between', named: false },
         ]);
     });
 
@@ -48,8 +48,8 @@ describe('table summaries', () => {
             summarizers: [{ kind: 'average', locale: 'de' }, { kind: 'sum' }],
         } as Column;
         expect(summaryTexts(pinned, { average: 7.5, sum: null }, t, { locale: 'en' })).toEqual([
-            { kind: 'average', label: 'table.summary.average', value: '7,5 min' },
-            { kind: 'sum', label: 'table.summary.sum', value: 'table.summary.none' },
+            { kind: 'average', label: 'table.summary.average', value: '7,5 min', named: false },
+            { kind: 'sum', label: 'table.summary.sum', value: 'table.summary.none', named: false },
         ]);
     });
 

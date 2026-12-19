@@ -3,7 +3,9 @@ import { formatNumber } from './format';
 import { formatDate } from './formatted-date';
 import type { MessageKey, Translator } from './i18n';
 
-export type SummaryText = { kind: SummaryKind; label: string; value: string };
+// `named` is whether the summarizer names itself, rather than by its kind's word, which away from its column's header
+// needs the column's label beside it.
+export type SummaryText = { kind: SummaryKind; label: string; value: string; named: boolean };
 
 // `timeZone` is the one that a summary's moments are written in.
 export type SummaryOptions = { locale: string; timeZone?: string };
@@ -48,7 +50,12 @@ export function summaryTexts(
         } else {
             written = write(value);
         }
-        return { kind: summarizer.kind, label: summarizer.label ?? t(KINDS[summarizer.kind]), value: written };
+        return {
+            kind: summarizer.kind,
+            label: summarizer.label ?? t(KINDS[summarizer.kind]),
+            value: written,
+            named: summarizer.label !== undefined,
+        };
     });
 }
 
