@@ -411,7 +411,7 @@ func (b *toolbox) getRecord(r *web.Request, asked getArguments) (toolReply, erro
 // relations are the relationships of the resource's model that a program may learn the related record's key from, each
 // with the resource that shows the related records to it.
 func (b *toolbox) relations(r *web.Request, e exposed) (map[string]relatedResource, error) {
-	access, err := e.resource.hidingAccess(r)
+	access, err := e.resource.readerAccess(r, programReader)
 	if err != nil {
 		return nil, err
 	}
@@ -438,7 +438,7 @@ type relatedResource struct {
 // addMorphs adds the polymorphic relationships of the resource's form to relations, each with the resource of the type
 // that the record holds.
 func (b *toolbox) addMorphs(r *web.Request, e exposed, record any, relations map[string]relatedResource) error {
-	access, err := e.resource.hidingAccess(r)
+	access, err := e.resource.readerAccess(r, programReader)
 	if err != nil {
 		return err
 	}
