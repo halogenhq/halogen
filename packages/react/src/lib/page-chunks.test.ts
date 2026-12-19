@@ -48,6 +48,7 @@ describe("a page's chunks", () => {
         expect(start('Halogen/Dashboard', { dashboard })).toEqual([
             'DateTimePicker',
             'chart',
+            'chartDrawing',
             'dashboardFilters',
             'headerActions',
             'statsOverview',
@@ -66,6 +67,7 @@ describe("a page's chunks", () => {
         expect(start('Halogen/Pages/Show', { ...frame, page, table: {} })).toEqual(['tableWidget']);
         expect(start('Halogen/Pages/Show', { ...frame, page, footerWidgets: [{ component: 'ChartWidget' }] })).toEqual([
             'chart',
+            'chartDrawing',
         ]);
     });
 

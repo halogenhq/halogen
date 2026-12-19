@@ -101,10 +101,12 @@ A field has the `invalid` state while it displays an error from its rules or a f
 |---|---|---|
 | `data-halogen-widget` | Widget including its heading | Widget name |
 | `data-halogen-stat` | One stat in a stats overview | Empty |
-| `data-halogen-chart-labels` | Each label on a chart's category axis | Empty |
+| `data-halogen-chart-labels` | Each label on a chart's category axis, inside the chart's canvas | Empty |
 | `data-halogen-toast` | Toast notification | `success`, `warning`, `danger` or `info`, according to its status |
 
-A trend chart can show different dates each day. To compare the plotted marks across screenshots, hide the category labels in the screenshot stylesheet.
+A chart draws on a canvas, which CSS doesn't reach. The canvas holds an element for each label of its category axis, and the drawing writes each label in its element's color, font and visibility. A rule for this hook restyles the labels that the chart draws.
+
+A trend chart can show different dates each day. To compare the plotted marks across screenshots, hide the category labels in the screenshot stylesheet. The chart leaves them out of the drawing and keeps their room.
 
 ```css {title="e2e/screenshots.css"}
 [data-halogen-chart-labels] {
@@ -112,7 +114,7 @@ A trend chart can show different dates each day. To compare the plotted marks ac
 }
 ```
 
-Keep that rule out of the panel theme. Readers need the labels to interpret the chart, and assistive technology needs access to its table.
+Keep that rule out of the panel theme. Readers need the labels to interpret the chart, and assistive technology reads the chart's table of values.
 
 ## Density scopes
 
@@ -133,7 +135,7 @@ Select `data-halogen-state` alongside the part's hook. Every renderer uses the s
 
 ## The stability rule
 
-The [support policy](support-policy.md#what-plugins-and-themes-rely-on) covers hook names, values and states. The hooks on this page belong to [version 1 of the theme contract](support-policy.md#the-theme-contracts-version), which a minor release can extend. Renaming or removing one starts the next version, and a panel refuses a packaged theme for a version that it doesn't draw.
+The [support policy](support-policy.md#what-plugins-and-themes-rely-on) covers hook names, values and states. The hooks on this page belong to [version 2 of the theme contract](support-policy.md#the-theme-contracts-version), which a minor release can extend. Renaming or removing one starts the next version, and a panel refuses a packaged theme for a version that it doesn't draw.
 
 **Before 1.0**, a minor release can start a version, without overlap or alias. Check the release's [upgrade guide](../rust/upgrade/index.md) for replacements before you update your selectors.
 

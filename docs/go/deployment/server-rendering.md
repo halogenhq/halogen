@@ -130,7 +130,8 @@ Name the SSR build's output `app.js` with Vite's `output.entryFileNames`, and ru
 Some of a panel comes as it does without `SSR`:
 
 - The login and the other account pages, the error page and your [custom pages](../pages/custom-pages.md), each after its shell.
-- Components of your own or of a plugin, whether from an asset module or a custom element, with the charts and the rich, Markdown and code editors. A placeholder keeps their room.
+- Components of your own or of a plugin, whether from an asset module or a custom element, with the rich, Markdown and code editors. A placeholder keeps their room.
+- The drawing of a chart, on the canvas that the server's page holds beside the chart's legend and its table of values. Chart.js draws it.
 - Whatever loads after the page in any case, such as a deferred widget's data.
 
 The browser keeps some state for its user, and applies it as it takes the page over: folded navigation groups, the last tab, a paused poll, the query of a list and a draft. On a phone, a list's table becomes cards at that moment.

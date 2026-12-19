@@ -61,8 +61,6 @@ it.each(Object.entries(scenes))('draws %s with no unknown component and no error
     const errors = vi.spyOn(console, 'error');
     vi.spyOn(http, 'getClient').mockReturnValue(previewClient(scene));
     Object.assign(page, scenePage(scene));
-    // jsdom lays nothing out, so a chart measured through the setup's ResizeObserver would be drawn at no size.
-    if (isScene(scene, 'widgets')) vi.stubGlobal('ResizeObserver', undefined);
     const { unmount } = await act(async () => render(<SceneView scene={scene} />));
     // Let lazy components finish importing before checking the content, especially the first chart.
     await act(() => vi.dynamicImportSettled());
