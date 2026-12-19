@@ -319,7 +319,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Go: a form action's label, tooltip and modal texts from a catalog read in the request's locale wherever the form shows the action: beside a field, in a section's header or footer, in a callout, in a row of actions and on a repeater's items. They read in English.
 - Go refuses a `MaxSteps` outside 1 to 50 and a `DailyTokenBudget` of 0 at boot, and Rust refuses `share_screens_for` without `screens`, as each edition refuses the other.
 - Go shows a conversation's last 1,000 messages, as Rust does.
-- Rust: a saved screen's title takes 1 to 120 characters, as the contract's `SavedScreenWrite` says and Go checks.
+- A saved screen's title takes 1 to 120 characters, not blank, as the contract's `SavedScreenWrite` says, in both editions. Rust took 255, and Go took a blank title as no change.
 - A chart over a date takes its `interval` and its `last` from the model, in both editions, with no default for either.
 - A stream's invalid message or approval answers a JSON `422`, whatever its `Accept`, in both editions.
 - A screen's parts load as each of its calls returns, while the answer streams, in both editions.
