@@ -1085,7 +1085,7 @@ async fn can_choose<U: Sync + 'static>(
     }
     let found = resource
         .reads()
-        .record_options_for(user, options, std::slice::from_ref(key))
+        .record_options_for(Some(user), options, std::slice::from_ref(key))
         .await?;
     Ok(found.iter().all(Option::is_some))
 }
@@ -1138,7 +1138,7 @@ pub(crate) async fn check_relationships<U: Sync + 'static>(
                     || (resource.authorization().can_view_any(Some(user)).await?
                         && resource
                             .reads()
-                            .record_options_for(user, &options, std::slice::from_ref(value))
+                            .record_options_for(Some(user), &options, std::slice::from_ref(value))
                             .await?
                             .iter()
                             .all(Option::is_some)

@@ -52,7 +52,7 @@ pub(crate) async fn index<U: PanelUser, I: PanelId>(
     ) else {
         return Err(laravel::abort(404));
     };
-    let Some(related) = panel.related(&user, &**resource, key).await? else {
+    let Some(related) = panel.related(Some(&user), &**resource, key).await? else {
         return Err(laravel::abort(403));
     };
     let title = interned(title);
@@ -67,7 +67,7 @@ pub(crate) async fn index<U: PanelUser, I: PanelId>(
         ));
     }
     let keys: Vec<Value> = values.into_iter().map(Value::String).collect();
-    let labels = related.reads().record_options_for(&user, &options, &keys).await?;
+    let labels = related.reads().record_options_for(Some(&user), &options, &keys).await?;
     Ok(Json(labels.into_iter().flatten().collect()))
 }
 

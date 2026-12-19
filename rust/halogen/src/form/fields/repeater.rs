@@ -878,7 +878,7 @@ impl Items {
     pub(crate) async fn access(
         &self,
         field: &Field,
-        user: &(dyn Any + Send + Sync),
+        user: Option<&(dyn Any + Send + Sync)>,
         access: &mut FieldAccess,
     ) -> laravel::Result<()> {
         let mut restricted = false;

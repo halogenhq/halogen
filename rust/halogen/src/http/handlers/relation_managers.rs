@@ -314,7 +314,7 @@ pub(crate) async fn edit<U: PanelUser, I: PanelId>(
     };
     let access = manager.schema().form_access(&user).await?;
     hide_fields(&access, &mut record);
-    let option_labels = option_labels(&panel, &user, &*manager, &record, operation).await?;
+    let option_labels = option_labels(&panel, Some(&user), &*manager, &record, operation).await?;
     let mut modal = serde_json::json!({ "record": record, "optionLabels": option_labels });
     if let Some((form, _)) = locked {
         modal["lockedForm"] = serde_json::to_value(form)?;
@@ -685,7 +685,7 @@ pub(crate) mod field_options {
         if access.is_read_only(&field) {
             return Err(laravel::abort(403));
         }
-        let Some(related) = panel.related(&user, &*manager, &field).await? else {
+        let Some(related) = panel.related(Some(&user), &*manager, &field).await? else {
             return Err(laravel::abort(403));
         };
         let (search, record) = (query_value(&request, "search"), query_value(&request, "record"));
