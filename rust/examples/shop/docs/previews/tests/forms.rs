@@ -22,6 +22,10 @@ fn scenes() -> Vec<(&'static str, Scene)> {
             form_scene(forms_fields::checkbox::usage::form(Form::new())),
         ),
         (
+            "forms/checkbox/3",
+            form_scene(forms_fields::checkbox::default::form(Form::new())),
+        ),
+        (
             "forms/checkbox-list/1",
             form_scene(forms_fields::checkbox_list::usage::form(Form::new())),
         ),
@@ -64,6 +68,10 @@ fn scenes() -> Vec<(&'static str, Scene)> {
         (
             "forms/color-picker/1",
             form_scene(forms_fields::color_picker::usage::form(Form::new())),
+        ),
+        (
+            "forms/color-picker/5",
+            form_scene(forms_fields::color_picker::default::form(Form::new())),
         ),
         (
             "forms/date-range-picker/1",
@@ -608,6 +616,10 @@ fn scenes() -> Vec<(&'static str, Scene)> {
         (
             "forms/toggle/1",
             form_scene(forms_fields::toggle::usage::form(Form::new())),
+        ),
+        (
+            "forms/toggle/3",
+            form_scene(forms_fields::toggle::default::form(Form::new())),
         ),
         (
             "forms/toggle/5",

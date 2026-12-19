@@ -1,3 +1,40 @@
+error[E0277]: `Draft` isn't a model
+  --> tests/ui/model_that_is_not_a_model.rs:11:29
+   |
+11 | #[halogen::resource(model = Draft, policy = PostPolicy, user = User)]
+   |                             ^^^^^ not a `#[model]` struct
+   |
+help: the trait `laravel::model::Model` is not implemented for `Draft`
+  --> tests/ui/model_that_is_not_a_model.rs:7:1
+   |
+ 7 | pub struct Draft {
+   | ^^^^^^^^^^^^^^^^
+   = note: write `#[model]` on `Draft`, or name a model of the application
+   = note: `Draft` implements similarly named trait `_::Model`, but not `laravel::model::Model`
+help: the following other types implement trait `laravel::model::Model`
+  --> tests/ui/support/mod.rs
+   |
+   | #[model]
+   | ^^^^^^^^ `support::User`
+...
+   | #[model]
+   | ^^^^^^^^ `Post`
+...
+   | #[model(route_key = "slug")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `support::Category`
+   |
+  ::: $WORKSPACE/halogen/src/testing/fixture_notification.rs
+   |
+   | #[model(table = "halogen_fixture_notifications")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `FixtureNotification`
+   = note: required for `Draft` to implement `halogen::macro_support::IsModel`
+note: required by a bound in `_::Model`
+  --> tests/ui/model_that_is_not_a_model.rs:11:29
+   |
+11 | #[halogen::resource(model = Draft, policy = PostPolicy, user = User)]
+   |                             ^^^^^ required by this bound in `Model`
+   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+
 error[E0277]: the trait bound `Draft: laravel::model::Model` is not satisfied
   --> tests/ui/model_that_is_not_a_model.rs:11:1
    |
@@ -9,6 +46,7 @@ help: the trait `laravel::model::Model` is not implemented for `Draft`
    |
  7 | pub struct Draft {
    | ^^^^^^^^^^^^^^^^
+   = note: `Draft` implements similarly named trait `_::Model`, but not `laravel::model::Model`
 help: the following other types implement trait `laravel::model::Model`
   --> tests/ui/support/mod.rs
    |
@@ -38,6 +76,7 @@ help: the trait `laravel::model::Model` is not implemented for `Draft`
    |
  7 | pub struct Draft {
    | ^^^^^^^^^^^^^^^^
+   = note: `Draft` implements similarly named trait `_::Model`, but not `laravel::model::Model`
 help: the following other types implement trait `laravel::model::Model`
   --> tests/ui/support/mod.rs
    |
@@ -134,40 +173,6 @@ note: `PolicyFallback` defines an item `update`, perhaps you need to implement i
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
    = note: this error originates in the attribute macro `halogen::resource` (in Nightly builds, run with -Z macro-backtrace for more info)
 
-error[E0277]: the trait bound `Draft: laravel::model::Model` is not satisfied
-  --> tests/ui/model_that_is_not_a_model.rs:11:29
-   |
-11 | #[halogen::resource(model = Draft, policy = PostPolicy, user = User)]
-   |                             ^^^^^ unsatisfied trait bound
-   |
-help: the trait `laravel::model::Model` is not implemented for `Draft`
-  --> tests/ui/model_that_is_not_a_model.rs:7:1
-   |
- 7 | pub struct Draft {
-   | ^^^^^^^^^^^^^^^^
-help: the following other types implement trait `laravel::model::Model`
-  --> tests/ui/support/mod.rs
-   |
-   | #[model]
-   | ^^^^^^^^ `support::User`
-...
-   | #[model]
-   | ^^^^^^^^ `Post`
-...
-   | #[model(route_key = "slug")]
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `support::Category`
-   |
-  ::: $WORKSPACE/halogen/src/testing/fixture_notification.rs
-   |
-   | #[model(table = "halogen_fixture_notifications")]
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `FixtureNotification`
-note: required by a bound in `is_model`
-  --> tests/ui/model_that_is_not_a_model.rs:11:29
-   |
-11 | #[halogen::resource(model = Draft, policy = PostPolicy, user = User)]
-   |                             ^^^^^ required by this bound in `is_model`
-   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
-
 error[E0599]: no associated function or constant named `query` found for type `_` in the current scope
   --> tests/ui/model_that_is_not_a_model.rs:11:1
    |
@@ -199,6 +204,7 @@ help: the trait `laravel::model::Model` is not implemented for `Draft`
    |
  7 | pub struct Draft {
    | ^^^^^^^^^^^^^^^^
+   = note: `Draft` implements similarly named trait `_::Model`, but not `laravel::model::Model`
 help: the following other types implement trait `laravel::model::Model`
   --> tests/ui/support/mod.rs
    |
@@ -228,6 +234,7 @@ help: the trait `laravel::model::Model` is not implemented for `Draft`
    |
  7 | pub struct Draft {
    | ^^^^^^^^^^^^^^^^
+   = note: `Draft` implements similarly named trait `_::Model`, but not `laravel::model::Model`
 help: the following other types implement trait `laravel::model::Model`
   --> tests/ui/support/mod.rs
    |

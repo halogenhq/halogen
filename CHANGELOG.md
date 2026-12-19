@@ -150,6 +150,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Go: `assistant.EnvironmentProvider(ctx)` gives a `ProviderFunc` the provider that `AI_PROVIDER` names, or nil, to prefer it to one of its own.
 - Rust: `AiAccess::relation_manager::<M>()` opens a relation manager to the assistant and MCP clients. `run-action` takes `relationship` and `record`, and attaches, associates, detaches or dissociates the records in `keys`, a detach once the user confirms it. `describe-resources` lists each relation with its actions and its join row's input.
 - Rust: `AiAccess::action_with::<A>(|tool| tool.description(..).input::<T>())` gives an action a tool of its own for AI: its description, and an input that converts into the modal's and passes its rules.
+- The [Go configuration reference](https://halogenhq.dev/go/docs/main/reference/configuration) lists assistant providers, required settings, model defaults and enterprise identity settings. The [coding agents guide](https://halogenhq.dev/go/docs/main/getting-started/coding-agents) shows how to inspect a local panel with `halogen:mcp`.
+- The [catalog tutorial](https://halogenhq.dev/rust/docs/main/tutorial/products) shares one `HasOptions` enum across the form, badges and filter. The [plugin guide](https://halogenhq.dev/rust/docs/main/plugins/build) covers the generated provider and Vite build. Both editions' production checklists distinguish doctor findings from proxy, cookie, worker and storage checks.
+- Both editions preview the starting values of **Gift wrap**, **Featured** and the category color on Create, alongside the saved values on Edit.
 
 ### Changed
 
@@ -158,6 +161,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - In Rust, `PolicyAbility` names its ability with `owner`, `method` and `name`, which replace `policy`, and a schema page's access is `Page::ability()`, which replaces `Page::ABILITY`.
 - In Go, `Panel.Abilities` takes the request's context, for the labels' locale, and `PanelAbility` says what it guards with `Subject`, `Slug` and `Label`, which replace `Page`. Multi-factor authentication's `RequiredFor` takes an ability, as the other `For` setters do.
 - In Go, `halogen.Policy` takes `Owner`, the name of its methods' policy, `<Model>Policy` by default.
+- In Rust, a resource whose `model` isn't a `#[model]`, and a relation manager whose owner isn't one, fail to compile with "`Draft` isn't a model" first, at the model's name, before the errors of the code that uses it.
+- In Rust, `EnterpriseIdentityStore` is `halogen::store::EnterpriseIdentityStore` alone, beside `OauthStore`: `halogen::ai::oauth::enterprise` no longer exports it.
 - An action's key binding may not take `mod+j`, which opens the assistant, or `mod+b`, which shows or hides the sidebar, in either edition: the boot names them as it names `mod+k` and `?`.
 - A denial without a reason of its own, the frameworks' "This action is unauthorized.", reads as the catalog's `errors.descriptions.forbidden` on the error page and in a refused write's toast, which says "You don't have access to this page. Ask an admin if you need it." A policy's own message still shows.
 - A list's toolbar with nothing to show, no search, filters, sort or actions, takes no room above the table, where it left a gap of its height.

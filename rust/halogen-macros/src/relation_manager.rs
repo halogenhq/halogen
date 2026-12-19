@@ -890,9 +890,12 @@ pub(crate) fn kind(args: &Args, context: &Context, manager: &Manager) -> syn::Re
         None => quote!(true),
     };
     let owner_checks = quote_spanned!(relation.span()=>
+        const _: () = {
+            #[allow(dead_code)]
+            trait Model: ::halogen::macro_support::IsModel {}
+            impl Model for #owner {}
+        };
         const _: fn() = || {
-            fn is_model<T: ::laravel::model::Model>() {}
-            is_model::<#owner>();
             fn related<M: ::laravel::model::Model, N, R: ::laravel::model::Relation<M, Related = N>>(_: R) {}
             related::<OwnerModel, ResourceModel, _>(OwnerModel::#relation);
         };
