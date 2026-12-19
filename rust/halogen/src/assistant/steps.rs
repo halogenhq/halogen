@@ -73,19 +73,21 @@ impl Steps {
         serde_json::to_value(self).unwrap_or_default()
     }
 
-    /// Empties the results of the calls, which a later answer no longer needs. Says whether it
-    /// emptied any.
+    /// Empties the results of the calls, which a later answer no longer needs: those that went back to
+    /// the model, and those of a step that a stop cut short. Each keeps whether it failed, which a call's
+    /// screen asks. Says whether it emptied any.
     pub(crate) fn empty(&mut self) -> bool {
         if self.emptied {
             return false;
         }
         self.emptied = true;
-        for message in &mut self.messages {
-            for part in &mut message.content {
-                if let ContentPart::ToolResult(result) = part {
-                    EMPTIED.clone_into(&mut result.output);
-                }
-            }
+        let sent = self.messages.iter_mut().flat_map(|message| &mut message.content);
+        let sent = sent.filter_map(|part| match part {
+            ContentPart::ToolResult(result) => Some(result),
+            _ => None,
+        });
+        for result in sent.chain(&mut self.results) {
+            EMPTIED.clone_into(&mut result.output);
         }
         true
     }
@@ -241,18 +243,22 @@ mod tests {
                     replay_blocks: Vec::new(),
                 },
             ],
+            // A step that a stop cut short, whose result never went back to the model.
+            results: vec![ToolResult {
+                id: "call-2".to_owned(),
+                name: "get-record".to_owned(),
+                output: "{\"title\":\"Rust in production\"}".to_owned(),
+                failed: false,
+                denied: false,
+            }],
             ..Steps::default()
         };
         assert!(steps.empty());
         assert!(!steps.empty());
         assert_eq!(steps.messages[0].tool_calls().count(), 1);
-        assert!(
-            steps.messages[1]
-                .tool_results()
-                .next()
-                .unwrap()
-                .output
-                .contains("emptied")
-        );
+        let result = steps.messages[1].tool_results().next().unwrap();
+        assert_eq!(result.output, EMPTIED);
+        assert_eq!(steps.results[0].output, EMPTIED);
+        assert!(!steps.results[0].failed);
     }
 }

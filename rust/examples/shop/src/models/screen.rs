@@ -1,5 +1,5 @@
 //#region integrations/screens/model
-use laravel::db::Json;
+use laravel::crypt::Encrypted;
 use laravel::model::model;
 use laravel::str::Ulid;
 use laravel::time::Timestamp;
@@ -12,8 +12,10 @@ pub struct Screen {
     pub id: Ulid,
     pub user_id: i64,
     pub panel: String,
-    pub title: String,
-    pub screen: Json<halogen::schema::Screen>,
+    #[serde(skip)]
+    pub title: Encrypted<String>,
+    #[serde(skip)]
+    pub screen: Encrypted<serde_json::Value>,
     pub shared: bool,
     pub pinned: bool,
     pub created_at: Timestamp,

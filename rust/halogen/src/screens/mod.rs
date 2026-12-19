@@ -15,11 +15,13 @@ pub(crate) use self::view::{UNAVAILABLE, view};
 use crate::PanelUser;
 use crate::panel::AnyPanel;
 
-// The panel's path, and the tenant's key in a panel with tenants, since a screen names a tenant's own records.
+// Where the assistant keeps a user's conversations and screens: the panel's domain and path, since two panels on two
+// hosts may share a path, and the tenant's key in a panel with tenants, since a screen names a tenant's own records.
 pub(crate) fn place<U: PanelUser>(panel: &AnyPanel<U>) -> String {
+    let panel_place = panel.channel_path();
     match crate::tenancy::current_key().filter(|_| panel.tenancy.is_enabled()) {
-        Some(key) => format!("{}/{key}", panel.path),
-        None => panel.path.to_string(),
+        Some(key) => format!("{panel_place}/{key}"),
+        None => panel_place,
     }
 }
 

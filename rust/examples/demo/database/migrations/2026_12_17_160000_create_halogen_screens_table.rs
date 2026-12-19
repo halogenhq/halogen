@@ -6,7 +6,7 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.ulid("id").primary();
             table.foreign_id("user_id").constrained().cascade_on_delete();
             table.string("panel");
-            table.string("title");
+            table.text("title");
             table.medium_text("screen");
             table.boolean("shared").default(false);
             table.boolean("pinned").default(false);
