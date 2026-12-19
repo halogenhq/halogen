@@ -27,7 +27,7 @@ import { AliasedIcon } from '@/components/icon';
 import { RenderHook } from '@/components/render-hook';
 import { Suspense } from '@/components/suspense';
 import type { ActionRunner } from '@/components/actions/action-runner';
-import type { EmbeddedTable } from '@/components/table/data-table';
+import type { EmbeddedTable } from '@/components/table/data-table-props';
 import { ReorderToggle } from '@/components/table/reorder-controls';
 import { ViewPopover } from '@/components/table/view-popover';
 import { Input } from '@/components/ui/input';
