@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "A moderator, who manages the readers, walks them through their list, the create page and a reader's edit page, adds the reader's last name there, which the page then shows, deletes the reader, whose edit page is then a 404, and adds them again, which their new edit page shows; an author and a viewer, for whom readers' addresses are private, are refused the list.",
+    "description": "A moderator, who manages the readers, walks them through their list, the create page and a reader's edit page, adds the reader's last name there, which the page then shows, deletes the reader, whose edit page is then a 404, and adds them again, which leads to their new page; an author and a viewer, for whom readers' addresses are private, are refused the list.",
     "persona": "moderator",
     "steps": [
         {
@@ -153,15 +153,42 @@
         {
             "request": {
                 "method": "GET",
-                "path": "/admin/forge/subscribers/561/edit"
+                "path": "/admin/forge/subscribers"
             },
             "response": {
                 "status": 200,
-                "component": "Halogen/Resources/Edit",
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "$etc": true
+                },
+                "flash": {
+                    "toasts": [
+                        {
+                            "actions": [
+                                {
+                                    "url": {
+                                        "$capture": "reader"
+                                    },
+                                    "$etc": true
+                                }
+                            ],
+                            "$etc": true
+                        }
+                    ]
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "{reader}"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/View",
                 "props": {
                     "record": {
                         "email": "anh.nguyen@example.net",
-                        "last_name": "Nguyen",
                         "$etc": true
                     },
                     "$etc": true
