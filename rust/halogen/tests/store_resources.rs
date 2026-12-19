@@ -20,6 +20,7 @@ use halogen::auth::HasImpersonation;
 use halogen::entries::{Infolist, TextEntry};
 use halogen::events::RecordUpdated;
 use halogen::form::{FileUpload, Form, Select, TextInput};
+use halogen::records::{ListQuery, RecordList, ResourceError};
 use halogen::store::{Capability, RecordStore, Stored};
 use halogen::table::{SourcePage, SourceQuery, Table, TableSource, TextColumn};
 use halogen::testing::prelude::*;
@@ -918,6 +919,38 @@ async fn the_list_pages_the_stores_records_with_what_each_user_may_do(app: Appli
         .equals("records.data.0.name", "saigon")
         .missing("records.data.0.size")
         .equals("can.saigon", json!([]));
+}
+
+// One context checks, saves and reads through the door as often as it likes, each call with its own values.
+#[laravel::test(app = create)]
+async fn a_contexts_checks_saves_and_reads_keep_to_their_own_values(app: Application) -> laravel::Result<()> {
+    hold(&app, &["saigon", "cover", "hanoi"]).await;
+    let names = |list: &RecordList| -> Vec<String> { list.records.iter().map(|record| record.key.clone()).collect() };
+    app.halogen::<User>()
+        .scope(async || {
+            let panel = halogen::panel::<User>().await?;
+            let editor = EDITOR;
+            let media = panel.records(&editor, "media").await?;
+            let named = |name: &str| json!({ "name": name }).as_object().cloned().unwrap();
+
+            let blank = media.check_update("cover", None, named("")).await;
+            assert!(matches!(blank, Err(ResourceError::Invalid(_))), "{blank:?}");
+            media.check_update("cover", None, named("cover.jpg")).await?;
+            assert_eq!(media.read("cover").await?.key, "cover", "a check renames nothing");
+            media.update("cover", None, named("cover.jpg")).await?;
+            assert!(matches!(media.read("cover").await, Err(ResourceError::NotFound)));
+
+            let first = media.list(ListQuery::default()).await?;
+            let next = ListQuery {
+                cursor: first.next.clone(),
+                ..ListQuery::default()
+            };
+            let second = media.list(next).await?;
+            assert_eq!(names(&first), ["cover.jpg", "hanoi"]);
+            assert_eq!(names(&second), ["saigon"]);
+            Ok(())
+        })
+        .await
 }
 
 #[laravel::test(app = create)]
