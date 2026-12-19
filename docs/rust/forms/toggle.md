@@ -1,9 +1,9 @@
 ---
 title: Toggle
-description: Toggle writes a boolean through an on/off switch.
+description: Edit a boolean with a switch, set its starting state and give each position a color and icon.
 type: reference
 related:
-  - forms/form-state
+  - forms/checkbox
   - forms/field-basics
   - forms/validation
   - testing/forms
@@ -12,17 +12,15 @@ prerequisites:
 filament: Toggle
 ---
 
-`Toggle` lets the user switch a boolean value on or off.
+Use `Toggle` to switch a setting on or off. Shop uses **Featured** to decide which products appear on its home page.
 
 ## Usage
 
-`ProductResource` places the switch after the category tree. Its helper text tells users that featured products appear on the store's home page.
+Place the switch after the [category tree](tree-selects.md) and explain where a featured product appears. On Edit, the switch shows the saved flag.
 
-::include[../../../rust/examples/shop/docs/forms-fields/src/toggle.rs#forms/toggle/1]{meta='title="src/admin/resources/products.rs" preview="A product’s form with its name, slug, SKU, price and category, and the Featured toggle switched on under its helper text."'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/toggle.rs#forms/toggle/1]{meta='title="src/admin/resources/products.rs" preview="The product form shows the Aria Wireless Headphones with Featured switched on."'}
 
-**Binds to:** a `bool` value.
-
-**Compiles only on:** columns implementing `Boolean`. For a choice that also allows an empty value, consider a [select](select.md).
+**Binds to** a `bool` column or input member. The compiler requires `Boolean`. If the user also needs to leave the answer empty, use a [select](select.md).
 
 <details>
 <summary>Compiler rejection</summary>
@@ -44,105 +42,85 @@ error[E0277]: a boolean component can't show a column of type `String`
 
 ## Options
 
-| Option | Method | Takes | Does |
+| Option | Method | Takes | Effect |
 |---|---|---|---|
-| [Initial value](#default) | `default` | `bool` | Set the starting position. |
-| [Initial value from the user](#default_with) | `default_with` | `Fn(&User) -> V`, with a compatible return type | Choose a position for this user. |
-| [Active icon](#on_icon) | `on_icon` | `Icon` | Draw the on icon. |
-| [Inactive icon](#off_icon) | `off_icon` | `Icon` | Draw the off icon. |
-| [Active color](#on_color) | `on_color` | `Color` | Colour the on state. |
-| [Inactive color](#off_color) | `off_color` | `Color` | Colour the off state. |
-| [Label above the switch](#without_inline) | `without_inline` | None | Stack the label and switch. |
-| [Required agreement](#accepted) | `accepted` | None | Require on. |
-| [Required refusal](#declined) | `declined` | None | Require off. |
-
-[Field basics](field-basics.md) covers shared options. [Validation rules](validation-rules.md) lists the errors.
+| [Initial value](#default) | [`default`](https://docs.rs/halogen/latest/halogen/form/struct.Toggle.html#method.default) | `bool` | Choose the starting position on Create. |
+| [Initial value from the user](#default_with) | [`default_with`](https://docs.rs/halogen/latest/halogen/form/struct.Toggle.html#method.default_with) | `Fn(&User) -> bool` | Choose the position for each user. |
+| [Active icon](#on_icon) | [`on_icon`](https://docs.rs/halogen/latest/halogen/form/struct.Toggle.html#method.on_icon) | `Icon` | Show an icon when on. |
+| [Inactive icon](#off_icon) | [`off_icon`](https://docs.rs/halogen/latest/halogen/form/struct.Toggle.html#method.off_icon) | `Icon` | Show an icon when off. |
+| [Active color](#on_color) | [`on_color`](https://docs.rs/halogen/latest/halogen/form/struct.Toggle.html#method.on_color) | `Color` | Color the on state. |
+| [Inactive color](#off_color) | [`off_color`](https://docs.rs/halogen/latest/halogen/form/struct.Toggle.html#method.off_color) | `Color` | Color the off state. |
+| [Label above the switch](#without_inline) | [`without_inline`](https://docs.rs/halogen/latest/halogen/form/struct.Toggle.html#method.without_inline) | None | Stack the label and switch. |
+| [Required agreement](#accepted) | [`accepted`](https://docs.rs/halogen/latest/halogen/form/struct.Toggle.html#method.accepted) | None | Require the on state. |
+| [Required refusal](#declined) | [`declined`](https://docs.rs/halogen/latest/halogen/form/struct.Toggle.html#method.declined) | None | Require the off state. |
 
 ## Values
 
-Create starts off and writes `false` for an omitted writable switch unless you supply a default. Edit reads the stored flag.
+Create starts with `false` unless you provide a default. The server uses the default for an omitted writable field. An explicit `false` keeps the product off the home page.
 
 ### Initial value [#default]
 
-Replace the featured toggle with this declaration to start every product on the home page.
+Start **Featured** on when the team usually promotes products as it adds them. The preview uses the Create form, so the switch takes its value from `default(true)`.
 
-::include[../../../rust/examples/shop/docs/forms-fields/src/toggle.rs#forms/toggle/3]{meta='title="src/admin/resources/products.rs"'}
-
-[`default` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Toggle.html#method.default)
+::include[../../../rust/examples/shop/docs/forms-fields/src/toggle.rs#forms/toggle/3]{meta='title="src/admin/resources/products.rs" preview="The Featured switch starts on when creating a product."'}
 
 ### Initial value from the user [#default_with]
 
-Import `User` from `crate::models`. This callback starts the switch on for admins only.
+To feature products by default only for admins, import `crate::models::User` and pass the signed-in user to the check. A default leaves the choice editable. Use [field access](field-authorization.md) to restrict changes.
 
 ::include[../../../rust/examples/shop/docs/forms-fields/src/toggle.rs#forms/toggle/4]{meta='title="src/admin/resources/products.rs"'}
 
-[`default_with` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Toggle.html#method.default_with)
-
 ## Look
 
-Set the two appearances independently. The form still submits a boolean.
+Icons, colors and label placement leave the submitted boolean unchanged.
 
 ### Active icon [#on_icon]
 
-`Toggle::on_icon` draws an icon inside the active switch. Import `Icon` from `halogen`.
-
-[`on_icon` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Toggle.html#method.on_icon)
+Import `halogen::Icon`. Use `Toggle::on_icon` to put a star in the thumb when a product is featured.
 
 ### Inactive icon [#off_icon]
 
-Pair `Icon::Star` with `Icon::StarOff` so the symbol changes when the user turns **Featured** off.
+Pair the star with `Icon::StarOff` so the thumb indicates the state even when you can't distinguish the colors.
 
-::include[../../../rust/examples/shop/docs/forms-fields/src/toggle.rs#forms/toggle/5]{meta='preview="A Featured toggle switched on with a star icon in its thumb, for the Aria Wireless Headphones."'}
-
-[`off_icon` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Toggle.html#method.off_icon)
+::include[../../../rust/examples/shop/docs/forms-fields/src/toggle.rs#forms/toggle/5]{meta='preview="Featured is on with a star inside the switch."'}
 
 ### Active color [#on_color]
 
-`on_color` replaces the active switch's `Color::Primary`. Import `halogen::Color` for the colour choices.
-
-[`on_color` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Toggle.html#method.on_color)
+The active switch uses `Color::Primary` unless you choose another `halogen::Color` with `on_color`.
 
 ### Inactive color [#off_color]
 
-The inactive colour defaults to `Color::Gray`. This pair uses success for on and danger for off.
+The inactive switch uses `Color::Gray`. This pair uses `Success` when on and `Danger` when off.
 
-::include[../../../rust/examples/shop/docs/forms-fields/src/toggle.rs#forms/toggle/6]{meta='preview="A Featured toggle switched on in green, for the Aria Wireless Headphones."'}
-
-[`off_color` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Toggle.html#method.off_color)
+::include[../../../rust/examples/shop/docs/forms-fields/src/toggle.rs#forms/toggle/6]{meta='preview="The Featured switch is on in green."'}
 
 ### Label above the switch [#without_inline]
 
-By default the label sits beside the switch. This `Form<Product>` puts it above **Featured**.
+Use `without_inline` to move the label from beside the switch to the line above it.
 
 ::include[../../../rust/examples/shop/docs/forms-fields/src/toggle.rs#forms/toggle/7]{meta='preview="A Featured label above a switch that is on."'}
 
-[`without_inline` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Toggle.html#method.without_inline)
-
 ## Rules
 
-Choose one rule. Applying both stops boot.
+The server enforces the rule on direct submissions too. Setting both rules stops boot.
 
 ### Required agreement [#accepted]
 
-`accepted` marks the field required and accepts only `true` on save.
-
-[`accepted` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Toggle.html#method.accepted)
+`accepted` marks the switch as required. Saving succeeds only with `true` for this field.
 
 ### Required refusal [#declined]
 
-`declined` requires `false`, including on a direct submission.
-
-[`declined` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Toggle.html#method.declined)
+`declined` rejects `true`. Use it when the switch must stay off to proceed.
 
 ## Testing
 
-The [test](../testing/forms.md) updates a product by slug as an admin. After the redirect, it reloads by ID and checks that `featured` is true.
+This [form test](../testing/forms.md) signs in an admin and updates the product by slug. After checking the redirect, it reloads the row by ID to verify the saved flag.
 
 ::include[../../../rust/examples/shop/docs/forms-fields/tests/samples/toggle.rs#forms/toggle/8]{meta='title="tests/products.rs"'}
 
 ## See also
 
-- How-to: [Validate input](validation.md)
-- Reference: [Field basics](field-basics.md)
-- Explanation: [Form values and their lifecycle](form-state.md)
-- Testing: [Test forms](../testing/forms.md)
+- [Field basics](field-basics.md) covers labels and help text.
+- [Form values and their lifecycle](form-state.md) explains initial values.
+- [Validation rules](validation-rules.md) lists the messages for both rules.
+- [Checkbox](checkbox.md) shows how to confirm an action.

@@ -1,49 +1,55 @@
 ---
 title: Server reference
-description: Find the package, database setting or declaration behind a panel's behavior and diagnose type and registration errors.
+description: Find a Go package, command, environment variable or diagnostic and trace a panel setting from registration to the request.
 type: explanation
 related:
-  - reference/optional-features
-  - reference/databases
+  - reference/server-api
+  - reference/configuration
+  - reference/boot-errors
   - reference/compile-errors
-  - concepts/type-safety
 prerequisites:
   - concepts/schema-and-renderers
 ---
 
-Start with the symptom. If a product field won't compile, check the builder's argument type. If the application won't start, read the panel's registration error. If a search finds different products on two machines, compare the connections and their search rules.
+When a panel behaves differently on two machines, start with [configuration and environment](configuration.md). When a declaration fails, use the stage that reported it to find the relevant check.
 
 ## Reference boundaries
 
-Use the component reference for a setting such as [`TextInput.MaxLength`](../forms/text-input.md). To see the exact signature in the module your application uses, run `go doc halogenhq.dev/halogen/form.TextInput` in the application directory, or read the [package documentation](https://pkg.go.dev/halogenhq.dev/halogen).
+The [package map](server-api.md) identifies the Go type behind a declaration. For a method's effect, open its component page, such as [TextInput](../forms/text-input.md). For the signature your application builds against, run `go doc halogenhq.dev/halogen/form.TextInput` in its module or consult the [package documentation](https://pkg.go.dev/halogenhq.dev/halogen).
 
-The [shared schema](../../shared/schema.md) describes what crosses the wire. [Page components and shared props](../../shared/pages.md) lists what the renderer receives on each visit. For the values a list sends back, see [query strings and saved-view state](../../shared/query.md).
+Follow a value across the network in the [schema](../../shared/schema.md), [page props](../../shared/pages.md) and [list query](../../shared/query.md) references.
 
 ## Why it works this way
 
-The compiler knows a field's type. At boot, the panel also knows which resource owns the field and which related resources supply its options. At request time, the panel knows the user and can check access to a particular record.
+Go checks the type of a field pointer. When the panel registers, it can resolve that pointer to a column and check the resources that supply relationship options. When a request arrives, the policy can decide what its user may see and change.
 
-That distinction helps when you trace a missing field. If the panel starts and only one role lacks the field, check the policy and the response that role receives. [Test forms](../testing/forms.md) shows how to inspect field states directly.
+For a field missing only for staff, compare the responses for staff and an admin. [Test forms](../testing/forms.md) shows how to inspect the field state for each user.
 
 ## Guides
 
-- [Develop and check this edition](contributing.md) locates the Go module, both example applications and their checks.
+[Develop and check this edition](contributing.md) locates the Go module, the example applications and the checks for each.
 
 ## Reference
 
-- [Server API and package map](server-api.md) lists the packages and what each one declares.
-- [Console commands](commands.md) covers the generators and the panel's commands.
-- [Optional capabilities](optional-features.md) lists the packages and registrations behind commands, transfers, tests and database connections.
-- [Database compatibility and behavior](databases.md) covers driver selection, search indexes, text ordering and concurrent saves.
-- [Server events](events.md) gives the write, account and security events and their fields.
-- [Route registration and typed URLs](routes.md) names the panel's routes and the helpers that build their URLs.
+| To find | Read |
+|---|---|
+| The package that owns a builder | [Server API and package map](server-api.md) |
+| Generator arguments and inspection flags | [Console commands](commands.md) |
+| Deployment settings, assistant credentials and plugin settings | [Configuration and environment](configuration.md) |
+| Drivers, packages and build tags to include | [Optional capabilities](optional-features.md) |
+| Search indexes, text ordering and concurrent saves | [Database compatibility and behavior](databases.md) |
+| What a write or account change dispatches | [Server events](events.md) |
+| Route names and URL helpers | [Route registration and typed URLs](routes.md) |
+| The equivalent of a Filament declaration | [Filament map](filament-map.md) |
 
 ## Diagnostics
 
-Start with [Diagnose a failed boot](boot-errors.md). Then choose [panel configuration](boot-configuration.md), [resources and tenants](boot-resources.md), [forms](boot-forms.md), [tables and sources](boot-tables.md), [actions](boot-actions.md) or [compiler diagnostics](compile-errors.md), which pairs Go's type errors with their fixes, such as a [mismatched field type](compile-errors.md#a-component-that-doesnt-fit-the-column) or a [missing policy ability](compile-errors.md#a-policy-without-a-method).
+For a compiler error, look up the [field type](compile-errors.md#a-component-that-doesnt-fit-the-column) or [policy ability](compile-errors.md#a-policy-without-a-method) in the diagnostic.
+
+If `laravel.New` returns a registration error, [diagnose the boot failure](boot-errors.md) by area. Check [panel settings](boot-configuration.md), [resources and tenants](boot-resources.md), [forms](boot-forms.md), [tables](boot-tables.md) or [actions](boot-actions.md).
 
 ## See also
 
-- Explanation: [Types, boot checks and request checks](../concepts/type-safety.md)
-- How-to: [Run and develop a panel](../getting-started/development.md)
-- Reference: [Flash data, validation and errors](../../shared/flash-and-errors.md)
+- [Types, boot checks and request checks](../concepts/type-safety.md) explains when Halogen can detect a problem.
+- [Run and develop a panel](../getting-started/development.md) covers the local workflow.
+- [Flash data, validation and errors](../../shared/flash-and-errors.md) describes the response to a failed request.
