@@ -10,11 +10,11 @@ prerequisites:
   - concepts/schema-and-renderers
 ---
 
-A change to the Go edition lands with its place in the domain example, its tests and its documentation. Before you edit, read the repository's `AGENTS.md` and the `writing-halogen-go-packages` skill. The project's workflow is in the [shared contribution guide](../../shared/contributing.md).
+Read `AGENTS.md`, the `writing-halogen-go-packages` skill and the [shared contribution guide](../../shared/contributing.md). A Go change includes its tests, a use in The Forge where the magazine needs it and documentation with samples in Shop.
 
 ## Find the code you need
 
-Go runs in `go/` and in each example app's directory, a module of its own, and npm runs at the repository's root. The neutral contract and the conformance data sit beside both toolchains. Code that names a UI framework belongs to the renderer, and the logic every renderer shares belongs to core.
+Run Go in each module’s directory and npm at the repository root. Start a change to the wire in `contract/v1`. Shared browser logic belongs in core and framework-specific code in the renderer.
 
 | Path | Responsibility |
 |---|---|
@@ -28,7 +28,7 @@ Go runs in `go/` and in each example app's directory, a module of its own, and n
 | `go` | The module `halogenhq.dev/halogen`. Its root package, `halogen`, holds the generic glue: the panel with its stack, routes, login and tenants, the resource and the store resource, which the panel reads through the sealed `PanelResource`, where actions are placed and how they run, toasts, events, the interfaces of the optional stores, and the panel's root view in `views/` |
 | `go/form`, `go/table`, `go/entries` | The builders of a resource's form, table and infolist |
 | `go/action`, `go/widgets` | The actions as types, with the built-in View, Edit and Delete, groups and URL and client actions, and the widgets of dashboards and resource pages. Like the builders, they never import the root package |
-| `go/internal` | The engines that the panel and its builders share, one package each, among them the naming rule and reserved segments (`names`), the probe that resolves a builder's field to its column and the pages of a list (`bind`), the Content-Security-Policy (`csp`), the colors' shades (`palette`), the renderer's bundle and the asset modules (`bundle`, `assets`), the `en` catalog, CI's copy of core's (`lang`), the root view's first paint (`layout`), uploads (`upload`), the discussions' deliveries and the collaborative drafts (`discussion`, `drafts`), and what `halogentest` reads of a panel and its resources (`testhook`) |
+| `go/internal` | Shared services for field binding, naming, security headers, colours, bundles, asset modules, the embedded English fallback (`lang`), layout, uploads, discussions, drafts and test hooks |
 | `go/schema` | The contract's types and enums, such as `schema.OperationEdit`, with a constant for each built-in icon, tested against the copy of the contract that the package embeds |
 | `go/react` | The React renderer's package, `react.New()`, and its copy of the bundle in `dist/`, which CI builds and commits |
 | `go/console` | `halogen:install`, `halogen:doctor`, `halogen:stubs`, `halogen:prune` and the `make:halogen-*` generators, with their stubs |
@@ -36,7 +36,7 @@ Go runs in `go/` and in each example app's directory, a module of its own, and n
 | `go/examples/demo` | The Forge in Go: its domain and seed, the HTTP cases' runner with its `known-missing.json`, and the Redirects plugin, a module of its own in `plugins/redirects` |
 | `go/examples/shop` | Go Shop: the documentation's samples as regions of its files, its factories, the smoke cases' runner and the scene test, which compares each previewed sample with `conformance/previews` |
 | `go/tools` | The tools module: golangci-lint and govulncheck at pinned versions |
-| `packages/core` | Framework-free types, logic, registry, custom-element contracts, styles and the English catalog, `lang/en.json` |
+| `packages/core` | Shared types, logic, registry, styles, custom elements and interface keys for English and Vietnamese |
 | `packages/react` | Renderer components, pages, layouts and hooks, built into its `dist/panel` |
 | `packages/conformance` | Renderer suites over the schema corpus and the custom-element fixtures |
 | `docs` | User documentation |
@@ -85,13 +85,28 @@ npm test
 
 ## Leave the build output to CI
 
-Build locally to test a frontend change. `npm run copies` builds the workspaces and copies `packages/react/dist/panel` into `go/react/dist` as real files, since a Go module's zip drops symbolic links, `packages/core/lang/en.json` into `go/internal/lang`, the generators' stubs into `go/react/stubs`, the docs that `halogen:mcp` searches into `go/internal/devmcp/resources` and The Forge's catalogs into the Go Forge, beside the Rust edition's copies. The build workflow commits them after the merge, so put the committed ones back before you commit.
+Core and every official plugin maintain complete [English and Vietnamese catalogs](../panels/languages.md). Change both translations together. Core's `packages/core/lang/en.json` defines the message keys. The Forge loads the Vietnamese interface messages from `resources/lang/halogen/vi.json` alongside its own column names. Edit the source under `rust/examples/demo` and let CI copy it to Go.
+
+The coverage test in `go/examples/demo/tests/panel/languages_test.go` checks Vietnamese against the English keys. Vietnamese uses `.other` for every count. The panel's boot check covers every locale in each registered plugin catalog, including those the panel doesn't offer.
+
+A backend package can embed files only within its directory. Use `npm run copies` to build local copies when you need them.
+
+| Source | CI copies |
+|---|---|
+| `packages/react/dist/panel` | `rust/halogen-react/dist` and `go/react/dist` |
+| `packages/react/stubs` | `rust/halogen-react/stubs` and `go/react/stubs` |
+| `packages/core/lang/en.json` | The fallback in `rust/halogen/resources/lang/en.json` and `go/internal/lang/en.json` |
+| `rust/examples/demo/resources/lang` | The Go Forge's interface and application catalogs under `go/examples/demo/resources/lang` |
+| `docs` | The `docs.json` files for `halogen:mcp` in `rust/halogen/resources/dev-mcp` and `go/internal/devmcp/resources` |
+| The Forge's theme and components | Its stylesheet and asset module in `rust/examples/demo/public/build` |
+
+Edit the source of each copy. Check for unrelated edits before restoring the committed build output.
 
 ```shell
 npm run copies:restore
 ```
 
-The contract works the other way: a change to it commits its copy under `go/schema/contract/v1` in the same change, made with `rm -rf go/schema/contract/v1 && cp -R contract/v1 go/schema/contract/v1`. A change to `conformance/dev-mcp/server.json` commits its copy in `go/internal/devmcp/resources` too. `npm run copies:check`, which CI runs, fails on any difference.
+Include both backend copies of `contract/v1` and `conformance/dev-mcp/server.json` when changing their sources. The contract copies live in `rust/halogen-schema/contract/v1` and `go/schema/contract/v1`. CI runs `npm run copies:check` to compare each copy with its source.
 
 ## Review generated files
 

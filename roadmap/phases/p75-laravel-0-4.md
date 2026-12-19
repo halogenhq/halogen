@@ -1,6 +1,6 @@
 # P75: Laravel 0.4
 
-- **Status:** in progress
+- **Status:** done
 - **Effort:** 15 tasks in four waves: three large, nine medium and three small.
 - **Source:** the maintainer's request of 2026-12-16 to study what Laravel 0.4 changes and to let Laravel, Rust and Go do what Halogen does by hand (D75). The [research](../research/laravel-0.4-2026-12-16.md) holds the evidence, with each finding's files and lines, and the choices that it left open.
 - **Milestone:** M6, waves L0 to L3, released as 0.4.0
@@ -35,8 +35,8 @@
 | T75.11 | **Queued work tells once and can be tried again.** `RecordsChanged` with `keys`, a failed import resumed from the panel, a prune that runs once, and one export per click. See the notes | L | L2 | done |
 | T75.12 | **Ties round away from zero,** as Laravel and the databases do, in both editions' averages | S | L2 | done |
 | T75.13 | **The Forge and Shop in Laravel 0.4's own words:** `model.Model` in every Go model, inferred relations, `client.Find`, `throttle` on the site's login, one listener for both logins, a plugin with its provider, meetups by distance (U48) | M | L3 | done |
-| T75.14 | **Docs and skills.** The 0.4 upgrade guide of each edition, compatibility, the support policy, Laravel Cloud, the pages that each task names, and the frameworks' own skills from their skeletons | L | L3 | todo |
-| T75.15 | **0.4.0.** The full matrix on the tags, one changelog section, and the release that the maintainer approves | S | L3 | todo |
+| T75.14 | **Docs and skills.** The 0.4 upgrade guide of each edition, compatibility, the support policy, Laravel Cloud, the pages that each task names, and the frameworks' own skills from their skeletons | L | L3 | done: both editions' 0.4 upgrade guides and the pages that 0.4.0 shipped with |
+| T75.15 | **0.4.0.** The full matrix on the tags, one changelog section, and the release that the maintainer approves | S | L3 | done: `v0.4.0`, then the security patch `v0.4.1` |
 
 ## Notes
 

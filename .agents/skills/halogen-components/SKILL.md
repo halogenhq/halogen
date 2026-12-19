@@ -5,7 +5,7 @@ description: Adds or changes a Halogen form field, layout, table column, filter,
 
 # Building a Halogen component
 
-This skill follows one feature from its declaration to the page that a user sees. The Go builders are in `writing-halogen-go-packages`. Both editions share the words, the contract, the corpus and the HTTP cases.
+Start with the declaration and follow the feature through both backends to the page. Use `writing-halogen-go-packages` for Go builders. The vocabulary, contract, corpus, HTTP cases and official locales are common to both editions.
 
 The path, in order, in one change:
 
@@ -93,12 +93,12 @@ Give each bound a `#[diagnostic::on_unimplemented]` that says what to write inst
 
 ### Labels are worded per request
 
-A label, a placeholder or a title takes `impl Into<Label>`: words, or a variant of the host's `#[derive(halogen::Catalog)]` enum. Resolve it when the request's schema is built, never at boot, since one panel answers in several locales.
+Keep the label until the request builds the schema. A panel can serve several languages. Resolving a field's label at boot would give every reader the same words.
 
-- A host component's `Props` may hold a `Label`, so they serialize as the schema is built. Go encodes an `i18n.Label` in them with the request's locale.
-- An action keeps its `Label` beside its schema, for the toast and the queued run.
-- The application's catalog needs every locale of the panel. A catalog that a plugin registers from its `register` needs `en` alone, and reads in `en` where it lacks a locale or a key.
-- Halogen's own text is a key of `packages/core/lang/en.json`.
+- Accept `impl Into<Label>` for a label, placeholder or title. A caller can pass text or a variant of an enum that derives `halogen::i18n::Catalog`.
+- A host component's `Props` can hold a `Label`. In Go, use `i18n.Label`. Both serialize in the request's locale. An action keeps its label beside the schema for the toast and the queued run.
+- Core and every official plugin maintain complete English (`en`) and Vietnamese (`vi`) messages (D82). Define core keys in `packages/core/lang/en.json` and supply both translations in the same change.
+- Hosts add interface locales through their own catalogs. An application's labels must cover every panel locale. A third-party plugin must supply English and can fall back to it for locales it omits. The boot check covers every key in every locale a catalog supplies (#821).
 
 What only the model reads, as the assistant's `instructions` and a resource's AI `description`, is a `String`: the user never sees it.
 
@@ -311,7 +311,7 @@ The map has one row per feature: its place, why it belongs there, and its docs p
 - A misuse fails to compile or to boot, with a message that says what to write.
 - The denied user, the other tenant and the stale version are tested, and what a user may not see is absent from the props and from the tools' answers.
 - What every panel answers the same is an HTTP case. What depends on the engine is tested on each.
-- The control works by keyboard, has its name from the catalog, and its placeholder has its size.
+- The control works by keyboard, reserves space while loading and has an accessible name in both official locales.
 - The Forge uses it, and the coverage map says where.
 - The docs page and any skill that it touches are written again whole, and the upgrade guide has what breaks.
 - You ran the formatter, the linter or the one test of what you changed. The suites and the builds are CI's (D72), and no build output is in the commit.

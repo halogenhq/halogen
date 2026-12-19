@@ -937,6 +937,10 @@ impl<U: Send + Sync + 'static> ResourceSchema<U> for Added<U> {
         self.inner.schema().record_form_access(user, record)
     }
 
+    fn guest_form_access(&self) -> BoxFuture<'_, FieldAccess> {
+        self.inner.schema().guest_form_access()
+    }
+
     fn create_form_access<'a>(&'a self, user: &'a U, fill: Map<String, Value>) -> BoxFuture<'a, FieldAccess> {
         self.inner.schema().create_form_access(user, fill)
     }
@@ -1234,7 +1238,7 @@ impl<U: Send + Sync + 'static> ResourceReads<U> for Added<U> {
 
     fn relationship_options_for<'a>(
         &'a self,
-        user: &'a U,
+        user: Option<&'a U>,
         field: &'a str,
         related: &'a dyn Resource<U>,
         values: &'a [Value],
@@ -1288,7 +1292,7 @@ impl<U: Send + Sync + 'static> ResourceReads<U> for Added<U> {
 
     fn record_options_for<'a>(
         &'a self,
-        user: &'a U,
+        user: Option<&'a U>,
         options: &'a RecordOptions,
         keys: &'a [Value],
     ) -> BoxFuture<'a, Vec<Option<schema::SelectOption>>> {

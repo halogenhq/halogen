@@ -14,8 +14,8 @@ import (
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/databasenotifications"
-	"halogenhq.dev/halogen/doctor"
 	"halogenhq.dev/halogen/halogentest"
+	"halogenhq.dev/halogen/internal/doctor"
 	"halogenhq.dev/halogen/savedviews"
 	"halogenhq.dev/halogen/schema"
 )
