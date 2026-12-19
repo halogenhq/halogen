@@ -15,6 +15,7 @@ import (
 	"halogenhq.dev/halogen/assistant"
 	"halogenhq.dev/halogen/internal/accountsession"
 	"halogenhq.dev/halogen/internal/providers"
+	"halogenhq.dev/halogen/internal/registry"
 	"halogenhq.dev/halogen/internal/validate"
 	"halogenhq.dev/halogen/schema"
 )
@@ -171,10 +172,24 @@ func (p *panel) pruneConversations(ctx context.Context) error {
 	if p.ai.assistant == nil || p.ai.conversations == nil {
 		return nil
 	}
-	if _, err := p.ai.conversations.Prune(ctx, p.channelPath(), p.tenancy != nil, date.Now(ctx).Add(-p.ai.assistant.Retention)); err != nil {
+	if _, err := p.ai.conversations.Prune(ctx, p.channelPath(), p.tenancy != nil, p.nestedPlaces(ctx), date.Now(ctx).Add(-p.ai.assistant.Retention)); err != nil {
 		return err
 	}
 
 	// A day's budget reads a day at most, in any time zone.
 	return p.ai.conversations.PruneSpent(ctx, date.Now(ctx).Add(-48*time.Hour))
+}
+
+// nestedPlaces are the places of the application's panels at a path under the panel's, as /admin/desk is under
+// /admin, which keep their users' rows apart from its tenants'.
+func (p *panel) nestedPlaces(ctx context.Context) []string {
+	under := p.channelPath() + "/"
+	var nested []string
+	for _, other := range registry.From(ctx).All() {
+		if registered, ok := other.(*panel); ok && strings.HasPrefix(registered.channelPath(), under) {
+			nested = append(nested, registered.channelPath())
+		}
+	}
+
+	return nested
 }

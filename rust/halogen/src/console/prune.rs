@@ -31,6 +31,9 @@ pub(crate) struct PanelFiles {
     /// panel's.
     domain: Option<String>,
     path: String,
+    /// Where the panel keeps its users' rows, such as their conversations with the assistant: its path, after its
+    /// domain when it has one.
+    place: String,
     /// The panel's files disk, where the uploads wait for a save.
     uploads: Option<String>,
     /// The disks of the exports' and imports' files: the panel's, and those that their `file_disk`
@@ -48,9 +51,9 @@ pub(crate) struct PanelFiles {
     discussions: Option<PruneDiscussions>,
     /// The collaborative fields' drafts, whose idle ones go, with their panel's path and how long they stay.
     collaboration_drafts: Option<(String, ZonedDateTimeArithmetic, Arc<dyn PanelDrafts>)>,
-    /// The assistant's conversations, whose idle ones go, with their panel's path, whether its tenants keep theirs
-    /// under it, and how long they stay.
-    conversations: Option<(String, bool, ZonedDateTimeArithmetic, Arc<dyn PruneConversations>)>,
+    /// The assistant's conversations, whose idle ones go, with whether the panel's tenants keep theirs under its place,
+    /// and how long they stay.
+    conversations: Option<(bool, ZonedDateTimeArithmetic, Arc<dyn PruneConversations>)>,
     /// The users' personal access tokens, whose expired and revoked ones go a day later.
     access_tokens: Option<Arc<dyn PruneAccessTokens>>,
     /// The OAuth server's codes and tokens, whose expired and revoked ones go a day later.
@@ -64,12 +67,12 @@ trait PruneAccessTokens: Send + Sync {
 
 /// A panel's conversations, for any panel's user.
 trait PruneConversations: Send + Sync {
-    fn prune<'a>(&'a self, panel: &'a str, tenants: bool, before: &'a str) -> BoxFuture<'a, u64>;
+    fn prune<'a>(&'a self, panel: &'a str, tenants: bool, nested: &'a [String], before: &'a str) -> BoxFuture<'a, u64>;
 }
 
 impl<U: 'static> PruneConversations for Conversations<U> {
-    fn prune<'a>(&'a self, panel: &'a str, tenants: bool, before: &'a str) -> BoxFuture<'a, u64> {
-        (**self).prune(panel, tenants, before)
+    fn prune<'a>(&'a self, panel: &'a str, tenants: bool, nested: &'a [String], before: &'a str) -> BoxFuture<'a, u64> {
+        (**self).prune(panel, tenants, nested, before)
     }
 }
 
@@ -168,6 +171,7 @@ impl PanelFiles {
         Self {
             domain: panel.domain.as_deref().map(str::to_ascii_lowercase),
             path: panel.path.trim_end_matches('/').to_owned(),
+            place: panel.channel_path(),
             uploads: panel.files.disk.clone(),
             files,
             retention: panel.files.exports_retention,
@@ -177,7 +181,6 @@ impl PanelFiles {
             collaboration_drafts,
             conversations: match (&panel.ai.assistant, &panel.ai.conversations) {
                 (Some(assistant), Some(store)) => Some((
-                    panel.channel_path(),
                     panel.tenancy.is_enabled(),
                     assistant.retention,
                     Arc::new(Arc::clone(store)) as Arc<dyn PruneConversations>,
@@ -241,7 +244,7 @@ impl Prune {
             // Panels may share a disk, and each has a retention of its own. A panel that the application no longer
             // has leaves its files to the others.
             let is_own = |path: &str| writer(&panels, path).is_none_or(|writer| writer == index);
-            failed |= prune_panel(files, &is_own, console).await;
+            failed |= prune_panel(files, &is_own, &nested(&panels, &files.place), console).await;
         }
         Ok(u8::from(failed))
     }
@@ -262,8 +265,25 @@ fn writer(panels: &[PanelFiles], path: &str) -> Option<usize> {
     at(Some(&host)).or_else(|| at(None))
 }
 
-/// Prunes one panel's files and old activity, and says whether a part of it failed.
-async fn prune_panel(files: &PanelFiles, is_own: &(dyn Fn(&str) -> bool + Sync), console: &mut Console) -> bool {
+/// The places of the panels at a path under `place`, as `/admin/desk` is under `/admin`, whose rows stay when the panel
+/// at `place` prunes its own and its tenants'.
+fn nested(panels: &[PanelFiles], place: &str) -> Vec<String> {
+    let under = format!("{place}/");
+    panels
+        .iter()
+        .filter(|panel| panel.place.starts_with(&under))
+        .map(|panel| panel.place.clone())
+        .collect()
+}
+
+/// Prunes one panel's files and old activity, and says whether a part of it failed. `nested` are the places of the
+/// panels under it.
+async fn prune_panel(
+    files: &PanelFiles,
+    is_own: &(dyn Fn(&str) -> bool + Sync),
+    nested: &[String],
+    console: &mut Console,
+) -> bool {
     let mut pruned = Pruned::default();
     match all_files(files.uploads.as_deref(), TEMPORARY_DIRECTORY).await {
         Ok((disk, paths)) => prune_files(&disk, &paths, UPLOAD_LIFETIME_HOURS * 3600, &mut pruned).await,
@@ -354,10 +374,10 @@ async fn prune_panel(files: &PanelFiles, is_own: &(dyn Fn(&str) -> bool + Sync),
             }
         }
     }
-    if let Some((panel, tenants, retention, store)) = &files.conversations {
+    if let Some((tenants, retention, store)) = &files.conversations {
         let pruned = match retained_since(laravel::now(), *retention, "the conversations' retention") {
             Ok(since) => {
-                let deleted = store.prune(panel, *tenants, &since).await;
+                let deleted = store.prune(&files.place, *tenants, nested, &since).await;
                 deleted.map(|deleted| (deleted, since))
             }
             Err(error) => Err(error),
@@ -451,6 +471,7 @@ mod tests {
         PanelFiles {
             domain: domain.map(str::to_owned),
             path: path.to_owned(),
+            place: format!("{}{path}", domain.unwrap_or_default()),
             uploads: None,
             files: vec![None],
             retention: 3600,
@@ -470,6 +491,20 @@ mod tests {
             .map(|byte| format!("{byte:02x}"))
             .collect();
         format!("{DIRECTORY}/31/{workplace}/706f737473/01arz3ndektsv4rrffq69g5fav/000000.json")
+    }
+
+    #[test]
+    fn a_panel_prunes_none_of_the_rows_of_a_panel_at_a_path_under_it() {
+        let panels = [
+            panel(None, "/admin"),
+            panel(None, "/admin/desk"),
+            panel(None, "/admin/desk/night"),
+            panel(None, "/administration"),
+            panel(Some("write.example.com"), "/admin/desk"),
+        ];
+        assert_eq!(nested(&panels, "/admin"), ["/admin/desk", "/admin/desk/night"]);
+        assert_eq!(nested(&panels, "/admin/desk"), ["/admin/desk/night"]);
+        assert!(nested(&panels, "write.example.com/admin/desk").is_empty());
     }
 
     #[test]

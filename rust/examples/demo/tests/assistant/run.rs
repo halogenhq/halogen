@@ -1,13 +1,16 @@
 use std::time::Duration;
 
-use app::models::{ConversationMessage, Post, Role};
+use app::models::{Conversation, ConversationMessage, Post, Role, User};
 use halogen::ai::Tool;
 use halogen::schema::{ConversationPart, MessageStatus};
+use halogen::store::{ConversationStore, NewConversation};
 use halogen::testing::prelude::*;
 use halogen::testing::{AssistantAnswer, Reply};
 use laravel::ai::ContentPart;
 use laravel::http::Method;
+use laravel::str::ulid;
 use laravel::testing::prelude::*;
+use laravel::time::ToSpan;
 use serde_json::json;
 
 use crate::support::{draft, forge, staff};
@@ -431,5 +434,35 @@ async fn a_wait_for_the_provider_shows_in_the_stream(app: Application) -> larave
         .await
         .assert_waited(1)
         .assert_text("The desk is clear.");
+    Ok(())
+}
+
+// Two panels at nested paths may keep their conversations in one table: the outer one prunes its own and its
+// tenants', and none of the inner one's.
+#[laravel::test]
+async fn a_prune_leaves_the_conversations_of_a_panel_at_a_path_under_its_own(_app: Application) -> laravel::Result<()> {
+    let editor = staff(Role::Editor).await?;
+    let mut opened = Vec::new();
+    for place in ["/admin", "/admin/1", "/admin/desk", "/admin/desk/1", "/administration"] {
+        let id = ulid();
+        let conversation = NewConversation {
+            id: id.to_string(),
+            title: "Hello".to_owned(),
+            running_message_id: ulid().to_string(),
+        };
+        <Conversation as ConversationStore<User>>::create(&editor, place, conversation).await?;
+        opened.push(id);
+    }
+    let later = laravel::now().checked_add(1.days())?.timestamp().to_string();
+
+    let nested = ["/admin/desk".to_owned()];
+    <Conversation as ConversationStore<User>>::prune("/admin", true, &nested, &later).await?;
+
+    let mut left = Conversation::query()
+        .filter(Conversation::id.is_in(opened))
+        .pluck(Conversation::panel)
+        .await?;
+    left.sort();
+    assert_eq!(left, ["/admin/desk", "/admin/desk/1", "/administration"]);
     Ok(())
 }

@@ -36,8 +36,9 @@ type ConversationStore interface {
 	// Prune deletes the conversations of the panel at path, after its domain
 	// when it has one, whose last message is older than before, with their
 	// messages, and returns how many. With tenants, each tenant's place of the
-	// panel goes too.
-	Prune(ctx context.Context, path string, tenants bool, before time.Time) (int64, error)
+	// panel goes too, and nested are the places of the panels at a path under
+	// it, whose conversations stay.
+	Prune(ctx context.Context, path string, tenants bool, nested []string, before time.Time) (int64, error)
 	// Open starts the user's conversation in the place, titled title, with
 	// the user's message of parts and the answer that runs.
 	Open(ctx context.Context, user, place, title string, parts jsontext.Value) (assistant.Opened, error)
