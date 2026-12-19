@@ -39,10 +39,10 @@ func RegisterPublication() *halogen.Page[NewPublication, models.User] {
 		SubmitLabel(newsroom.Words.Label("publications.register")).
 		Form(func(p *NewPublication) *form.Form {
 			return form.New(
-				form.NewTextInput(&p.Name).Label(newsroom.Words.Label("publications.name")).Required().MaxLength(255),
-				form.NewTextInput(&p.Slug).Label(newsroom.Words.Label("publications.slug")).Required().Rules(rule.AlphaDash).MaxLength(255).
+				form.NewTextInput(&p.Name).Required().MaxLength(255),
+				form.NewTextInput(&p.Slug).Required().Rules(rule.AlphaDash).MaxLength(255).
 					UniqueIn(func(t *models.Publication) *string { return &t.Slug }),
-				form.NewTextInput(&p.Tagline).Label(newsroom.Words.Label("publications.tagline")).MaxLength(255).
+				form.NewTextInput(&p.Tagline).MaxLength(255).
 					HelperText(newsroom.Words.Label("publications.tagline_help")),
 			)
 		}).
@@ -84,10 +84,10 @@ func EditPublicationProfile() *halogen.Page[PublicationProfile, models.User] {
 		Slug("publication").
 		Form(func(p *PublicationProfile) *form.Form {
 			return form.New(
-				form.NewTextInput(&p.Name).Label(newsroom.Words.Label("publications.name")).Required().MaxLength(255),
-				form.NewTextInput(&p.Tagline).Label(newsroom.Words.Label("publications.tagline")).MaxLength(255).
+				form.NewTextInput(&p.Name).Required().MaxLength(255),
+				form.NewTextInput(&p.Tagline).MaxLength(255).
 					HelperText(newsroom.Words.Label("publications.tagline_help")),
-				form.NewFileUpload(&p.Logo).Label(newsroom.Words.Label("publications.logo")).Image().Disk("public").Directory("publications").
+				form.NewFileUpload(&p.Logo).Image().Disk("public").Directory("publications").
 					Visibility(schema.FileVisibilityPublic).MaxSize(512),
 				form.NewColorPicker(&p.Color).Label(newsroom.Words.Label("publications.accent")).
 					HelperText(newsroom.Words.Label("publications.accent_help")),

@@ -26,18 +26,13 @@ pub struct NewPublication {
 impl halogen::Page for RegisterPublicationPage {
     fn components(form: Form<NewPublication>) -> Form<NewPublication> {
         form.components((
-            TextInput::new(NewPublication::name)
-                .label(Newsroom::PublicationsName)
-                .required()
-                .max_length(255),
+            TextInput::new(NewPublication::name).required().max_length(255),
             TextInput::new(NewPublication::slug)
-                .label(Newsroom::PublicationsSlug)
                 .required()
                 .alpha_dash()
                 .max_length(255)
                 .unique_in(Publication::slug),
             TextInput::new(NewPublication::tagline)
-                .label(Newsroom::PublicationsTagline)
                 .max_length(255)
                 .helper_text(Newsroom::PublicationsTaglineHelp),
         ))

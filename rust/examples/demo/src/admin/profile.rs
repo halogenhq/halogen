@@ -42,7 +42,6 @@ impl halogen::Page for ProfilePage {
                 TextInput::new(Profile::name).required().max_length(255),
                 TextInput::new(Profile::email).email().required().max_length(255),
                 TextInput::new(Profile::current_password)
-                    .label(Newsroom::ProfileCurrentPassword)
                     .password()
                     .current_password()
                     .hint(Newsroom::ProfileCurrentPasswordHint),

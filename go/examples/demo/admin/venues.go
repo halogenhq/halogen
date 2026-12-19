@@ -45,12 +45,11 @@ func Venues(meetups *Resource[models.Meetup]) *Resource[models.Venue] {
 			// The address beside the capacity, and the city beside the
 			// phone: an entry spans both columns unless it takes one.
 			return entries.New(
-				entries.NewTextEntry(&v.Address).Label(newsroom.Words.Label("venues.address")).InlineLabel().Icon(schema.IconMapPin).ColumnSpan(1),
-				entries.NewTextEntry(&v.Capacity).Label(newsroom.Words.Label("venues.capacity")).InlineLabel().Numeric(0).Suffix(newsroom.Words.Label("venues.seats_suffix")).Alignment(schema.AlignmentEnd).ColumnSpan(1),
-				entries.NewTextEntry(&v.City).Label(newsroom.Words.Label("venues.city")).ColumnSpan(1),
-				entries.NewTextEntry(&v.Phone).Label(newsroom.Words.Label("venues.phone")).Placeholder(newsroom.Words.Label("venues.no_phone")).ColumnSpan(1),
+				entries.NewTextEntry(&v.Address).InlineLabel().Icon(schema.IconMapPin).ColumnSpan(1),
+				entries.NewTextEntry(&v.Capacity).InlineLabel().Numeric(0).Suffix(newsroom.Words.Label("venues.seats_suffix")).Alignment(schema.AlignmentEnd).ColumnSpan(1),
+				entries.NewTextEntry(&v.City).ColumnSpan(1),
+				entries.NewTextEntry(&v.Phone).Placeholder(newsroom.Words.Label("venues.no_phone")).ColumnSpan(1),
 				entries.NewImageEntry(&v.Photos).
-					Label(newsroom.Words.Label("venues.photos")).
 					Alt(newsroom.Words.Label("venues.photo")).
 					Disk("public").
 					Stacked().
@@ -59,14 +58,12 @@ func Venues(meetups *Resource[models.Meetup]) *Resource[models.Venue] {
 					Placeholder(newsroom.Words.Label("venues.no_photos")).
 					ColumnSpanFull(),
 				entries.NewKeyValueEntry(&v.Details).
-					Label(newsroom.Words.Label("venues.details")).
 					VisibleFor(policies.ViewVenueDetails).
 					KeyLabel(newsroom.Words.Label("venues.detail")).
 					ValueLabel(newsroom.Words.Label("venues.value")).
 					ColumnSpanFull(),
 				entries.NewCustomEntry(&v.Location, "LocationEntry").
 					Props(LocationAt(16)).
-					Label(newsroom.Words.Label("venues.location")).
 					ColumnSpanFull(),
 				// How busy a venue is, counted by the query that finds it.
 				entries.NewCountTextEntry(&v.Meetups).Label(newsroom.Words.Label("venues.meetups_booked")).Numeric(0).ColumnSpan(1),
@@ -93,7 +90,6 @@ func Venues(meetups *Resource[models.Meetup]) *Resource[models.Venue] {
 			return table.New().
 				ColumnsLayout(
 					table.NewImageColumn(&v.Photos).
-						Label(newsroom.Words.Label("venues.photos")).
 						Decorative().
 						Disk("public").
 						Visibility(schema.FileVisibilityPublic).
@@ -101,12 +97,12 @@ func Venues(meetups *Resource[models.Meetup]) *Resource[models.Venue] {
 						Limit(3),
 					table.NewSplit(
 						table.NewStack(
-							table.NewTextColumn(&v.Name).Label(newsroom.Words.Label("venues.name")).Weight(schema.FontWeightSemibold).Sortable().Searchable(),
-							table.NewTextColumn(&v.City).Label(newsroom.Words.Label("venues.city")).Sortable().Searchable(),
+							table.NewTextColumn(&v.Name).Weight(schema.FontWeightSemibold).Sortable().Searchable(),
+							table.NewTextColumn(&v.City).Sortable().Searchable(),
 						),
-						table.NewTextColumn(&v.Capacity).Label(newsroom.Words.Label("venues.capacity")).Numeric(0).Suffix(newsroom.Words.Label("venues.seats_suffix")).Sortable(),
+						table.NewTextColumn(&v.Capacity).Numeric(0).Suffix(newsroom.Words.Label("venues.seats_suffix")).Sortable(),
 					).From(schema.ContainerSizeXS),
-					table.NewPanel(table.NewCustomColumn(&v.Location, "LocationColumn").Props(LocationAt(15)).Label(newsroom.Words.Label("venues.location"))).Collapsed(),
+					table.NewPanel(table.NewCustomColumn(&v.Location, "LocationColumn").Props(LocationAt(15))).Collapsed(),
 				).
 				ResponsiveContentGrid(schema.Responsive[int]{Default: new(1), At: map[schema.ContainerSize]int{schema.ContainerSize3XL: 2, schema.ContainerSize5XL: 3}}).
 				ClientSide()
@@ -147,10 +143,10 @@ func meetupsNearby(meetups *Resource[models.Meetup]) *action.URLAction[models.Ve
 // wait for the venue's own page.
 func bookingForm(v *models.Venue) *form.Form {
 	return form.New(
-		form.NewTextInput(&v.Name).Label(newsroom.Words.Label("venues.name")).Required().MaxLength(255),
-		form.NewTextInput(&v.Capacity).Label(newsroom.Words.Label("venues.capacity")).Required().MinValue(1).Suffix(newsroom.Words.Label("venues.seats")),
-		form.NewTextInput(&v.Address).Label(newsroom.Words.Label("venues.address")).Required().MaxLength(255).ColumnSpanFull(),
-		form.NewTextInput(&v.City).Label(newsroom.Words.Label("venues.city")).Required().MaxLength(100),
+		form.NewTextInput(&v.Name).Required().MaxLength(255),
+		form.NewTextInput(&v.Capacity).Required().MinValue(1).Suffix(newsroom.Words.Label("venues.seats")),
+		form.NewTextInput(&v.Address).Required().MaxLength(255).ColumnSpanFull(),
+		form.NewTextInput(&v.City).Required().MaxLength(100),
 		form.NewTextInput(&v.CountryCode).Label(newsroom.Words.Label("venues.country")).Required().Alpha().Length(2).OneOf("VN", "SG", "TH"),
 	).Columns(2)
 }
@@ -164,8 +160,8 @@ func venueForm(v *models.Venue) *form.Form {
 	}
 
 	return form.New(
-		form.NewTextInput(&v.Name).Label(newsroom.Words.Label("venues.name")).Required().MaxLength(255),
-		form.NewTextInput(&v.Capacity).Label(newsroom.Words.Label("venues.capacity")).Required().MinValue(1).Suffix(newsroom.Words.Label("venues.seats")),
+		form.NewTextInput(&v.Name).Required().MaxLength(255),
+		form.NewTextInput(&v.Capacity).Required().MinValue(1).Suffix(newsroom.Words.Label("venues.seats")),
 		// A heading over the address rather than a second box in the form's card.
 		form.NewFieldset(newsroom.Words.Label("venues.address")).WithoutBorder().Columns(2).ColumnSpanFull().Schema(
 			form.NewTextInput(&v.Address).Label(newsroom.Words.Label("venues.street")).Required().MaxLength(255).ColumnSpanFull(),
@@ -176,7 +172,6 @@ func venueForm(v *models.Venue) *form.Form {
 				// Thai ones five. The token lets the browser's contact
 				// AutoFill fill the postcode itself.
 				form.NewTextInput(&v.PostalCode).
-					Label(newsroom.Words.Label("venues.postal_code")).
 					Integer().
 					MinLength(5).
 					MaxLength(6).
@@ -184,7 +179,6 @@ func venueForm(v *models.Venue) *form.Form {
 				// The cities that already host meetups come first, written
 				// as the website writes them.
 				form.NewTextInput(&v.City).
-					Label(newsroom.Words.Label("venues.city")).
 					Required().
 					MaxLength(100).
 					Datalist("Hà Nội", "Hồ Chí Minh City", "Đà Nẵng", "Singapore", "Bangkok").
@@ -205,12 +199,11 @@ func venueForm(v *models.Venue) *form.Form {
 			form.NewActions(action.NewFormAction(LocateOnMap{})),
 		),
 		// Organisers paste the venue's number into their phones on the night.
-		form.NewTextInput(&v.Phone).Label(newsroom.Words.Label("venues.phone")).Tel().MaxLength(30).Copyable(),
-		form.NewTextInput(&v.Website).Label(newsroom.Words.Label("venues.website")).URL().PrefixIcon(schema.IconGlobe).MaxLength(255),
+		form.NewTextInput(&v.Phone).Tel().MaxLength(30).Copyable(),
+		form.NewTextInput(&v.Website).URL().PrefixIcon(schema.IconGlobe).MaxLength(255),
 		// The organisers know the amenities by their icons, and each one
 		// names itself on hover.
 		form.NewToggleButtons(&v.Amenities).
-			Label(newsroom.Words.Label("venues.amenities")).
 			EnumOptions(models.Amenities...).
 			Icons(icons).
 			Tooltips(names).
@@ -220,7 +213,6 @@ func venueForm(v *models.Venue) *form.Form {
 		// The door code and the Wi-Fi are the community team's, who open the
 		// venue on the night.
 		form.NewKeyValue(&v.Details).
-			Label(newsroom.Words.Label("venues.details")).
 			VisibleFor(policies.ViewVenueDetails).
 			KeyLabel(newsroom.Words.Label("venues.detail")).
 			ValueLabel(newsroom.Words.Label("venues.value")).
@@ -231,7 +223,6 @@ func venueForm(v *models.Venue) *form.Form {
 		// The first photo leads on the website, whose gallery shows ten at
 		// most.
 		form.NewFileUpload(&v.Photos).
-			Label(newsroom.Words.Label("venues.photos")).
 			Image().
 			Disk("public").
 			Directory("venues").
@@ -244,7 +235,6 @@ func venueForm(v *models.Venue) *form.Form {
 		// pin.
 		form.NewCustomField(&v.Location, "MapPicker").
 			Props(MapPickerProps{Center: [2]float64{21.0285, 105.8542}, Zoom: 12}).
-			Label(newsroom.Words.Label("venues.location")).
 			ColumnSpanFull(),
 	).Columns(2)
 }
@@ -258,14 +248,14 @@ func venueMeetups() *halogen.RelationManager[models.Venue, models.Meetup, models
 		RecordTitleAttribute(func(m *models.Meetup) *string { return &m.Title }).
 		Form(func(m *models.Meetup) *form.Form {
 			return form.New(
-				form.NewTextInput(&m.Title).Label(newsroom.Words.Label("meetups.title")).Required().MaxLength(255),
-				form.NewSelect(&m.Kind).Label(newsroom.Words.Label("meetups.kind")).EnumOptions(models.MeetupKinds...).Required(),
-				form.NewDateTimePicker(&m.StartsAt).Label(newsroom.Words.Label("meetups.starts_at")).Required().Timezone(meetupZone),
+				form.NewTextInput(&m.Title).Required().MaxLength(255),
+				form.NewSelect(&m.Kind).EnumOptions(models.MeetupKinds...).Required(),
+				form.NewDateTimePicker(&m.StartsAt).Required().Timezone(meetupZone),
 			)
 		}).
 		Table(func(m *models.Meetup) *table.Table {
 			return table.New(
-				table.NewIconColumn(&m.Kind).Label(newsroom.Words.Label("venues.kind")).
+				table.NewIconColumn(&m.Kind).
 					Icons(
 						table.ValueIcon(models.MeetupKindTalk, schema.IconPresentation),
 						table.ValueIcon(models.MeetupKindWorkshop, schema.IconHammer),
@@ -276,8 +266,8 @@ func venueMeetups() *halogen.RelationManager[models.Venue, models.Meetup, models
 						table.ValueColor(models.MeetupKindWorkshop, schema.ColorWarning),
 						table.ValueColor(models.MeetupKindSocial, schema.ColorSuccess),
 					),
-				table.NewTextColumn(&m.Title).Label(newsroom.Words.Label("meetups.title")).Searchable(),
-				table.NewTextColumn(&m.StartsAt).Label(newsroom.Words.Label("meetups.starts_at")).DateTime().Sortable(),
+				table.NewTextColumn(&m.Title).Searchable(),
+				table.NewTextColumn(&m.StartsAt).DateTime().Sortable(),
 				table.NewTextColumn(&m.ReservedSeats).Label(newsroom.Words.Label("venues.reserved")).Numeric(0),
 			).DefaultSort(&m.StartsAt, table.SortDirectionDesc)
 		}).

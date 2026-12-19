@@ -68,13 +68,8 @@ impl halogen::ResourceHooks for DraftResource {
     fn form(form: Form<Post>) -> Form<Post> {
         form.components((
             Hidden::fill_on_create(Post::user_id, |user: &User| user.id),
-            TextInput::new(Post::title)
-                .label(Portal::Title)
-                .required()
-                .max_length(255)
-                .autofocus(),
+            TextInput::new(Post::title).required().max_length(255).autofocus(),
             ToggleButtons::new(Post::stage)
-                .label(Portal::Stage)
                 .options(Stage::options().into_iter().filter(|(stage, _)| STARTS.contains(stage)))
                 .colors(STARTS.map(|stage| (stage, stage.color())))
                 .icons(STARTS.map(|stage| (stage, stage.icon())))
@@ -88,7 +83,6 @@ impl halogen::ResourceHooks for DraftResource {
                 .max_length(500),
             // The article's images stay on the private disk beside those that the editors attach in `/admin`.
             RichEditor::new(Post::content)
-                .label(Portal::Content)
                 .file_attachments_disk("local")
                 .file_attachments_directory("posts"),
         ))
@@ -98,13 +92,11 @@ impl halogen::ResourceHooks for DraftResource {
         table
             .columns((
                 TextColumn::new(Post::title)
-                    .label(Portal::Title)
                     .description(Post::excerpt)
                     .searchable()
                     .sortable()
                     .card_title(),
                 TextColumn::new(Post::stage)
-                    .label(Portal::Stage)
                     .badge()
                     .labels(Stage::options())
                     .colors(Stage::colors())

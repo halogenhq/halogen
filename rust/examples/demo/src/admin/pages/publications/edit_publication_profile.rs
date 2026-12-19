@@ -27,16 +27,11 @@ pub struct PublicationProfile {
 impl halogen::Page for EditPublicationProfilePage {
     fn components(form: Form<PublicationProfile>) -> Form<PublicationProfile> {
         form.components((
-            TextInput::new(PublicationProfile::name)
-                .label(Newsroom::PublicationsName)
-                .required()
-                .max_length(255),
+            TextInput::new(PublicationProfile::name).required().max_length(255),
             TextInput::new(PublicationProfile::tagline)
-                .label(Newsroom::PublicationsTagline)
                 .max_length(255)
                 .helper_text(Newsroom::PublicationsTaglineHelp),
             FileUpload::new(PublicationProfile::logo)
-                .label(Newsroom::PublicationsLogo)
                 .image()
                 .disk("public")
                 .directory("publications")

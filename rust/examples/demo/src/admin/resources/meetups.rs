@@ -117,12 +117,10 @@ impl halogen::ResourceHooks for MeetupResource {
         form.columns(2)
             .components((
                 TextInput::new(Meetup::title)
-                    .label(Newsroom::MeetupsTitle)
                     .required()
                     .max_length(255)
                     .column_span_full(),
                 ToggleButtons::new(Meetup::kind)
-                    .label(Newsroom::MeetupsKind)
                     .options(MeetupKind::options())
                     .colors(MeetupKind::colors())
                     .icons(MeetupKind::icons())
@@ -130,7 +128,6 @@ impl halogen::ResourceHooks for MeetupResource {
                     .grouped(),
                 // Masterclasses are by invitation: the form shows the level but can't choose it.
                 Select::new(Meetup::level)
-                    .label(Newsroom::MeetupsLevel)
                     .options(levels([Level::Open]))
                     .option_groups([
                         (Records::HandsOn, levels([Level::Beginner, Level::Intermediate])),
@@ -147,13 +144,12 @@ impl halogen::ResourceHooks for MeetupResource {
                         .minutes_step(15)
                         .column_span_full(),
                     DateTimePicker::new(Meetup::registration_closes_at)
-                        .label(Newsroom::MeetupsRegistrationClosesAt)
                         .timezone(TIMEZONE)
                         .minutes_step(15)
                         .before_or_equal(Meetup::starts_at)
                         .helper_text(Newsroom::MeetupsRegistrationClosesHelp),
                 )),
-                Toggle::new(Meetup::online).label(Newsroom::MeetupOnline).default(false),
+                Toggle::new(Meetup::online).default(false),
                 Select::relationship(Meetup::venue_id, Venue::name)
                     .label(Newsroom::Venue)
                     .preload()
@@ -183,19 +179,16 @@ impl halogen::ResourceHooks for MeetupResource {
                     )),
                 // The RTMP key is written, never sent back to the browser, and masked in write events.
                 TextInput::new(Meetup::stream_key)
-                    .label(Newsroom::MeetupsStreamKey)
                     .password()
                     .revealable()
                     .max_length(255)
                     .visible_when(field(Meetup::online).is_true().and(field(Meetup::stream_url).filled()))
                     .column_span_full(),
                 TextInput::new(Meetup::capacity)
-                    .label(Newsroom::MeetupsCapacity)
                     .min_value(1)
                     .placeholder(Newsroom::MeetupsUnlimited),
                 // Sponsors' seats come out of the room's capacity, which an unlimited meetup lacks.
                 TextInput::new(Meetup::reserved_seats)
-                    .label(Newsroom::MeetupsReservedSeats)
                     .min_value(0)
                     .lte(Meetup::capacity)
                     .visible_when(field(Meetup::capacity).filled()),
@@ -210,7 +203,6 @@ impl halogen::ResourceHooks for MeetupResource {
                     .label(Newsroom::MeetupsPaid)
                     .default(false),
                 TextInput::new(Meetup::price)
-                    .label(Newsroom::MeetupsPrice)
                     .money("VND")
                     .min_value(10_000)
                     .multiple_of(1_000)
@@ -224,19 +216,15 @@ impl halogen::ResourceHooks for MeetupResource {
                     topics().input("topics").label(Newsroom::MeetupsTopics),
                     // The announcements' hashtags: one word each, split as they're typed.
                     TagsInput::new(Meetup::hashtags)
-                        .label(Newsroom::MeetupsHashtags)
                         .suggestions(["rust", "laravel", "react", "postgres", "ai"])
                         .tag_prefix("#")
                         .split_keys([SplitKey::Space, SplitKey::Comma])
                         .color(Color::Info)
                         .max_items(6)
                         .tag_rules([Rule::alpha_dash(), Rule::max_length(30)]),
-                    TagsInput::separated(Meetup::keywords, ",")
-                        .label(Newsroom::MeetupsKeywords)
-                        .helper_text(Newsroom::MeetupsKeywordsHelp),
+                    TagsInput::separated(Meetup::keywords, ",").helper_text(Newsroom::MeetupsKeywordsHelp),
                 )),
                 Select::new(Meetup::languages)
-                    .label(Newsroom::MeetupsLanguages)
                     .options(LANGUAGES)
                     .multiple()
                     .searchable()
@@ -246,7 +234,6 @@ impl halogen::ResourceHooks for MeetupResource {
                     .reorderable()
                     .default(["vi"]),
                 CheckboxList::new(Meetup::audiences)
-                    .label(Newsroom::MeetupsAudiences)
                     .enum_options()
                     .descriptions(Audience::descriptions())
                     .columns(2)
@@ -254,7 +241,6 @@ impl halogen::ResourceHooks for MeetupResource {
                 // The website shows the blurb, so its images keep their public URLs, and it links the chapter's
                 // calendar feed for subscribers' calendar apps.
                 RichEditor::new(Meetup::description)
-                    .label(Newsroom::MeetupsDescription)
                     .toolbar_buttons(&[
                         &[RichEditorTool::Bold, RichEditorTool::Italic, RichEditorTool::Link],
                         &[RichEditorTool::BulletList],
@@ -267,7 +253,6 @@ impl halogen::ResourceHooks for MeetupResource {
                     .column_span_full(),
                 // The event page offers each deck under the name its speaker gave it.
                 FileUpload::new(Meetup::slides)
-                    .label(Newsroom::MeetupsSlides)
                     .disk("public")
                     .directory("slides")
                     .accepted_file_types(["application/pdf"])
@@ -288,19 +273,9 @@ impl halogen::ResourceHooks for MeetupResource {
                 Repeater::new(Meetup::speakers)
                     .schema(|speaker: Form<Speaker>| {
                         speaker.columns(2).components((
-                            TextInput::new(Speaker::name)
-                                .label(Newsroom::MeetupsSpeakerName)
-                                .required()
-                                .max_length(100),
-                            TextInput::new(Speaker::topic)
-                                .label(Newsroom::MeetupsSpeakerTopic)
-                                .required()
-                                .max_length(255),
-                            TextInput::new(Speaker::minutes)
-                                .label(Newsroom::MeetupsMinutes)
-                                .required()
-                                .min_value(5)
-                                .max_value(120),
+                            TextInput::new(Speaker::name).required().max_length(100),
+                            TextInput::new(Speaker::topic).required().max_length(255),
+                            TextInput::new(Speaker::minutes).required().min_value(5).max_value(120),
                             TextInput::new(Speaker::github)
                                 .label("GitHub")
                                 .validation_attribute(Newsroom::MeetupsGithubAccount)
@@ -308,12 +283,11 @@ impl halogen::ResourceHooks for MeetupResource {
                                 .max_length(39)
                                 .prefix("github.com/")
                                 .distinct(),
-                            Toggle::new(Speaker::keynote).label(Newsroom::MeetupsKeynote),
+                            Toggle::new(Speaker::keynote),
                             TextInput::new(Speaker::email)
                                 .email()
                                 .required_if_accepted(Speaker::keynote),
                             FileUpload::new(Speaker::headshot)
-                                .label(Newsroom::MeetupsHeadshot)
                                 .avatar()
                                 .disk("public")
                                 .directory("speakers")
@@ -336,18 +310,9 @@ impl halogen::ResourceHooks for MeetupResource {
                 Repeater::has_many(Meetup::agenda_items)
                     .schema(|slot: Form<AgendaItem>| {
                         slot.components((
-                            TextInput::new(AgendaItem::title)
-                                .label(Newsroom::MeetupsTitle)
-                                .required()
-                                .max_length(255),
-                            TimePicker::new(AgendaItem::starts_at)
-                                .label(Newsroom::MeetupsStartsAt)
-                                .required()
-                                .minutes_step(5),
-                            TextInput::new(AgendaItem::minutes)
-                                .label(Newsroom::MeetupsMinutes)
-                                .min_value(5)
-                                .max_value(240),
+                            TextInput::new(AgendaItem::title).required().max_length(255),
+                            TimePicker::new(AgendaItem::starts_at).required().minutes_step(5),
+                            TextInput::new(AgendaItem::minutes).min_value(5).max_value(240),
                         ))
                     })
                     .table([
@@ -378,13 +343,10 @@ impl halogen::ResourceHooks for MeetupResource {
                 .weight(FontWeight::SemiBold)
                 .column_span_full(),
             TextEntry::new(Meetup::kind)
-                .label(Newsroom::MeetupsKind)
                 .badge()
                 .labels(MeetupKind::options())
                 .colors(MeetupKind::colors()),
-            TextEntry::new(Meetup::level)
-                .label(Newsroom::MeetupsLevel)
-                .labels(Level::options()),
+            TextEntry::new(Meetup::level).labels(Level::options()),
             TextEntry::new(Meetup::starts_at)
                 .label(Newsroom::MeetupsStarts)
                 .date_time()
@@ -399,23 +361,18 @@ impl halogen::ResourceHooks for MeetupResource {
                 .label(Newsroom::Venue)
                 .icon(Icon::MapPin)
                 .placeholder(Newsroom::MeetupsOnlineOnly),
-            IconEntry::new(Meetup::online)
-                .label(Newsroom::MeetupOnline)
-                .boolean()
-                .labels([
-                    (true, Newsroom::MeetupsStreamed),
-                    (false, Newsroom::MeetupsInTheRoomOnly),
-                ]),
+            IconEntry::new(Meetup::online).boolean().labels([
+                (true, Newsroom::MeetupsStreamed),
+                (false, Newsroom::MeetupsInTheRoomOnly),
+            ]),
             topics()
                 .entry("topic_names")
                 .label(Newsroom::MeetupsTopics)
                 .placeholder(Newsroom::MeetupsNoTopics),
             TextEntry::new(Meetup::hashtags)
-                .label(Newsroom::MeetupsHashtags)
                 .badge()
                 .placeholder(Newsroom::MeetupsNoHashtags),
             TextEntry::new(Meetup::keywords)
-                .label(Newsroom::MeetupsKeywords)
                 .separator(",")
                 .badge()
                 .color(Color::Gray)
@@ -424,18 +381,12 @@ impl halogen::ResourceHooks for MeetupResource {
                 .label(Newsroom::MeetupsPhotos)
                 .column_span_full(),
             RepeatableEntry::new(Meetup::speakers)
-                .label(Newsroom::MeetupsSpeakers)
                 .placeholder(Newsroom::MeetupsNoSpeakers)
                 .schema((
-                    TextEntry::new(Speaker::name)
-                        .label(Newsroom::MeetupsSpeakerName)
-                        .weight(FontWeight::Medium),
-                    TextEntry::new(Speaker::topic).label(Newsroom::MeetupsSpeakerTopic),
-                    TextEntry::new(Speaker::minutes)
-                        .label(Newsroom::MeetupsMinutes)
-                        .suffix(Newsroom::MeetupsMinutesSuffix),
+                    TextEntry::new(Speaker::name).weight(FontWeight::Medium),
+                    TextEntry::new(Speaker::topic),
+                    TextEntry::new(Speaker::minutes).suffix(Newsroom::MeetupsMinutesSuffix),
                     IconEntry::new(Speaker::keynote)
-                        .label(Newsroom::MeetupsKeynote)
                         .boolean()
                         .labels([(true, Newsroom::MeetupsKeynote), (false, Newsroom::MeetupsTalk)])
                         .icon_only(),
@@ -467,12 +418,8 @@ impl halogen::ResourceHooks for MeetupResource {
                 MediaThumbnails::column("thumbnails", thumbnails())
                     .label(Newsroom::MeetupsPhotos)
                     .toggleable(),
-                TextColumn::new(Meetup::title)
-                    .label(Newsroom::MeetupsTitle)
-                    .sortable()
-                    .searchable(),
+                TextColumn::new(Meetup::title).sortable().searchable(),
                 TextColumn::new(Meetup::kind)
-                    .label(Newsroom::MeetupsKind)
                     .badge()
                     .labels(MeetupKind::options())
                     .colors([
@@ -501,7 +448,6 @@ impl halogen::ResourceHooks for MeetupResource {
                     .open_url_in_new_tab()
                     .toggleable_hidden_by_default(),
                 TextColumn::new(Meetup::starts_at)
-                    .label(Newsroom::MeetupsStartsAt)
                     .date_time()
                     .sortable()
                     .color_with(|meetup: &Meetup| meetup.cancelled_at.map(|_| Color::Danger))
@@ -512,7 +458,6 @@ impl halogen::ResourceHooks for MeetupResource {
                     .time()
                     .toggleable_hidden_by_default(),
                 TextColumn::new(Meetup::capacity)
-                    .label(Newsroom::MeetupsCapacity)
                     .numeric(0)
                     .placeholder(Newsroom::MeetupsUnlimited)
                     .color_with(|meetup: &Meetup| {
@@ -529,12 +474,10 @@ impl halogen::ResourceHooks for MeetupResource {
                         })
                     }),
                 TextColumn::new(Meetup::price)
-                    .label(Newsroom::MeetupsPrice)
                     .money("VND")
                     .placeholder(Newsroom::MeetupsFree)
                     .toggleable_hidden_by_default(),
                 TextColumn::new(Meetup::languages)
-                    .label(Newsroom::MeetupsLanguages)
                     .list()
                     .limit_list(2)
                     .toggleable_hidden_by_default(),
@@ -542,7 +485,6 @@ impl halogen::ResourceHooks for MeetupResource {
             ))
             .columns((
                 IconColumn::list(Meetup::audiences)
-                    .label(Newsroom::MeetupsAudiences)
                     .icons([
                         (Audience::Beginners, Icon::Sprout),
                         (Audience::Experts, Icon::Award),
@@ -556,13 +498,11 @@ impl halogen::ResourceHooks for MeetupResource {
                     .label(Newsroom::MeetupsTopics)
                     .toggleable(),
                 TextColumn::new(Meetup::hashtags)
-                    .label(Newsroom::MeetupsHashtags)
                     .bulleted()
                     .limit_list(2)
                     .expandable_limited_list()
                     .toggleable_hidden_by_default(),
                 TextColumn::new(Meetup::keywords)
-                    .label(Newsroom::MeetupsKeywords)
                     .separator(",")
                     .badge()
                     .toggleable_hidden_by_default(),

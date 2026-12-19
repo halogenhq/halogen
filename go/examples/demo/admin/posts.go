@@ -663,7 +663,6 @@ func (SchedulePost) Definition(d *action.Definition[models.Post, SchedulePostInp
 		Schema(func(in *SchedulePostInput) []form.Component {
 			return []form.Component{
 				form.NewDateTimePicker(&in.PublishOn).
-					Label(newsroom.Words.Label("posts.publish_on")).
 					Required().
 					AfterDate(form.RelativeDateNow).
 					HelperText(newsroom.Words.Label("posts.publish_on_help")),

@@ -260,8 +260,6 @@ pub enum Newsroom {
     Unfeatured,
     #[key("posts.schedule_instead")]
     ScheduleInstead,
-    #[key("posts.publish_on")]
-    PublishOn,
     #[key("posts.publish_on_help")]
     PublishOnHelp,
     #[key("posts.schedule_heading")]
@@ -338,14 +336,6 @@ pub enum Newsroom {
     CommentPost,
     #[key("comments.author")]
     CommentAuthor,
-    #[key("comments.author_name")]
-    CommentAuthorName,
-    #[key("comments.author_email")]
-    CommentAuthorEmail,
-    #[key("comments.body")]
-    CommentBody,
-    #[key("comments.status")]
-    CommentStatusLabel,
     #[key("comments.ip_address")]
     CommentIpAddress,
     #[key("comments.received")]
@@ -390,16 +380,10 @@ pub enum Newsroom {
     QuarterLatest,
     #[key("meetups.title")]
     MeetupsTitle,
-    #[key("meetups.kind")]
-    MeetupsKind,
-    #[key("meetups.level")]
-    MeetupsLevel,
     #[key("meetups.starts_at")]
     MeetupsStartsAt,
     #[key("meetups.ends_at")]
     MeetupsEndsAt,
-    #[key("meetups.registration_closes_at")]
-    MeetupsRegistrationClosesAt,
     #[key("meetups.registration_closes_help")]
     MeetupsRegistrationClosesHelp,
     #[key("meetups.recorded")]
@@ -410,42 +394,20 @@ pub enum Newsroom {
     MeetupsStreamUrl,
     #[key("meetups.stream_address")]
     MeetupsStreamAddress,
-    #[key("meetups.stream_key")]
-    MeetupsStreamKey,
-    #[key("meetups.capacity")]
-    MeetupsCapacity,
     #[key("meetups.unlimited")]
     MeetupsUnlimited,
-    #[key("meetups.reserved_seats")]
-    MeetupsReservedSeats,
     #[key("meetups.sponsors_hold_all")]
     MeetupsSponsorsHoldAll,
     #[key("meetups.sponsors_hold_all_description")]
     MeetupsSponsorsHoldAllDescription,
     #[key("meetups.paid")]
     MeetupsPaid,
-    #[key("meetups.price")]
-    MeetupsPrice,
     #[key("meetups.topics")]
     MeetupsTopics,
-    #[key("meetups.keywords")]
-    MeetupsKeywords,
     #[key("meetups.keywords_help")]
     MeetupsKeywordsHelp,
-    #[key("meetups.languages")]
-    MeetupsLanguages,
-    #[key("meetups.audiences")]
-    MeetupsAudiences,
-    #[key("meetups.description")]
-    MeetupsDescription,
-    #[key("meetups.slides")]
-    MeetupsSlides,
     #[key("meetups.slides_help")]
     MeetupsSlidesHelp,
-    #[key("meetups.speakers")]
-    MeetupsSpeakers,
-    #[key("meetups.speaker_name")]
-    MeetupsSpeakerName,
     #[key("meetups.speaker_topic")]
     MeetupsSpeakerTopic,
     #[key("meetups.minutes")]
@@ -454,8 +416,6 @@ pub enum Newsroom {
     MeetupsGithubAccount,
     #[key("meetups.keynote")]
     MeetupsKeynote,
-    #[key("meetups.headshot")]
-    MeetupsHeadshot,
     #[key("meetups.copy_email")]
     MeetupsCopyEmail,
     #[key("meetups.add_speaker")]
@@ -508,28 +468,18 @@ pub enum Newsroom {
     AgendaModel,
     #[key("agenda.plural")]
     AgendaPlural,
-    #[key("agenda.confirmed")]
-    AgendaConfirmed,
     #[key("agenda.confirmed_help")]
     AgendaConfirmedHelp,
     #[key("settings.title")]
     SettingsTitle,
     #[key("settings.publication_description")]
     SettingsPublicationDescription,
-    #[key("settings.site_name")]
-    SettingsSiteName,
-    #[key("settings.tagline")]
-    SettingsTagline,
-    #[key("settings.contact_email")]
-    SettingsContactEmail,
     #[key("settings.contact_email_help")]
     SettingsContactEmailHelp,
     #[key("settings.comments_enabled")]
     SettingsCommentsEnabled,
     #[key("settings.search_engines_description")]
     SettingsSearchEnginesDescription,
-    #[key("settings.structured_data")]
-    SettingsStructuredData,
     #[key("settings.tools")]
     SettingsTools,
     #[key("settings.send_test_email")]
@@ -562,8 +512,6 @@ pub enum Newsroom {
     MeetupsAddSpeakers,
     #[key("meetups.upload_slides")]
     MeetupsUploadSlides,
-    #[key("meetups.hashtags")]
-    MeetupsHashtags,
     #[key("meetups.no_hashtags")]
     MeetupsNoHashtags,
     #[key("meetups.photos")]
@@ -586,8 +534,6 @@ pub enum Newsroom {
     VenuesDoorCode,
     #[key("venues.details_help")]
     VenuesDetailsHelp,
-    #[key("venues.location")]
-    VenuesLocation,
     #[key("venues.no_phone")]
     VenuesNoPhone,
     #[key("venues.photo")]
@@ -612,8 +558,6 @@ pub enum Newsroom {
     VenuesFree,
     #[key("venues.meetups_nearby")]
     VenuesMeetupsNearby,
-    #[key("venues.kind")]
-    VenuesKind,
     #[key("venues.reserved")]
     VenuesReserved,
     #[key("subscribers.language")]
@@ -676,10 +620,6 @@ pub enum Newsroom {
     IssuesHanoiTime,
     #[key("issues.hanoi_time_help")]
     IssuesHanoiTimeHelp,
-    #[key("issues.track_opens")]
-    IssuesTrackOpens,
-    #[key("issues.send_at")]
-    IssuesSendAt,
     #[key("issues.no_preheader")]
     IssuesNoPreheader,
     #[key("issues.sends")]
@@ -744,8 +684,6 @@ pub enum Newsroom {
     StaffNoPostsThisQuarter,
     #[key("profile.account")]
     ProfileAccount,
-    #[key("profile.current_password")]
-    ProfileCurrentPassword,
     #[key("profile.current_password_hint")]
     ProfileCurrentPasswordHint,
     #[key("profile.about_you")]
@@ -770,42 +708,16 @@ pub enum Newsroom {
     PublicationsRegister,
     #[key("publications.profile")]
     PublicationsProfile,
-    #[key("publications.name")]
-    PublicationsName,
-    #[key("publications.slug")]
-    PublicationsSlug,
-    #[key("publications.tagline")]
-    PublicationsTagline,
-    #[key("publications.logo")]
-    PublicationsLogo,
     #[key("publications.slug_reserved")]
     PublicationsSlugReserved,
     #[key("meetups.reserved_for_sponsors")]
     MeetupsReservedForSponsors,
     #[key("meetups.within_km")]
     MeetupsWithinKm,
-    #[key("venues.name")]
-    VenuesName,
-    #[key("venues.capacity")]
-    VenuesCapacity,
     #[key("venues.seats")]
     VenuesSeats,
     #[key("venues.seats_suffix")]
     VenuesSeatsSuffix,
-    #[key("venues.city")]
-    VenuesCity,
-    #[key("venues.postal_code")]
-    VenuesPostalCode,
-    #[key("venues.phone")]
-    VenuesPhone,
-    #[key("venues.website")]
-    VenuesWebsite,
-    #[key("venues.amenities")]
-    VenuesAmenities,
-    #[key("venues.details")]
-    VenuesDetails,
-    #[key("venues.photos")]
-    VenuesPhotos,
     #[key("venues.locate_on_map")]
     VenuesLocateOnMap,
     #[key("venues.address_first")]
@@ -820,28 +732,14 @@ pub enum Newsroom {
     SubscribersEmail,
     #[key("subscribers.first_name")]
     SubscribersFirstName,
-    #[key("subscribers.last_name")]
-    SubscribersLastName,
     #[key("subscribers.name")]
     SubscribersName,
-    #[key("subscribers.status")]
-    SubscribersStatus,
     #[key("subscribers.send_the_confirmation_help")]
     SubscribersSendTheConfirmationHelp,
-    #[key("issues.number")]
-    IssuesNumber,
-    #[key("issues.subject")]
-    IssuesSubject,
-    #[key("issues.preheader")]
-    IssuesPreheader,
     #[key("issues.preheader_help")]
     IssuesPreheaderHelp,
-    #[key("issues.lead")]
-    IssuesLead,
     #[key("issues.meetup")]
     IssuesMeetup,
-    #[key("issues.status")]
-    IssuesStatus,
     #[key("issues.check_test")]
     IssuesCheckTest,
     #[key("issues.check_links")]
@@ -852,18 +750,8 @@ pub enum Newsroom {
     IssuesHeading,
     #[key("issues.story")]
     IssuesStory,
-    #[key("issues.story_title")]
-    IssuesStoryTitle,
-    #[key("issues.summary")]
-    IssuesSummary,
     #[key("issues.sponsor")]
     IssuesSponsor,
-    #[key("issues.sponsor_name")]
-    IssuesSponsorName,
-    #[key("issues.blurb")]
-    IssuesBlurb,
-    #[key("issues.logo")]
-    IssuesLogo,
     #[key("issues.locked")]
     IssuesLocked,
 }

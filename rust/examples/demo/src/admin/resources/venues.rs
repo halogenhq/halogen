@@ -39,12 +39,8 @@ use crate::models::{Amenity, Meetup, User, Venue, VenuePolicy};
 impl halogen::ResourceHooks for VenueResource {
     fn form(form: Form<Venue>) -> Form<Venue> {
         form.columns(2).components((
-            TextInput::new(Venue::name)
-                .label(Newsroom::VenuesName)
-                .required()
-                .max_length(255),
+            TextInput::new(Venue::name).required().max_length(255),
             TextInput::new(Venue::capacity)
-                .label(Newsroom::VenuesCapacity)
                 .required()
                 .min_value(1)
                 .suffix(Newsroom::VenuesSeats),
@@ -64,14 +60,12 @@ impl halogen::ResourceHooks for VenueResource {
                         // Vietnamese and Singaporean postcodes are six digits, and Thai ones five. The token lets
                         // the browser's contact AutoFill fill the postcode itself.
                         TextInput::new(Venue::postal_code)
-                            .label(Newsroom::VenuesPostalCode)
                             .integer()
                             .min_length(5)
                             .max_length(6)
                             .autocomplete(Autocomplete::PostalCode),
                         // The cities that already host meetups come first, written as the website writes them.
                         TextInput::new(Venue::city)
-                            .label(Newsroom::VenuesCity)
                             .required()
                             .max_length(100)
                             .datalist(["Hà Nội", "Hồ Chí Minh City", "Đà Nẵng", "Singapore", "Bangkok"])
@@ -91,19 +85,13 @@ impl halogen::ResourceHooks for VenueResource {
                     FormActions::new().add::<LocateOnMap>(),
                 )),
             // Organisers paste the venue's number into their phones on the night.
-            TextInput::new(Venue::phone)
-                .label(Newsroom::VenuesPhone)
-                .tel()
-                .max_length(30)
-                .copyable(),
+            TextInput::new(Venue::phone).tel().max_length(30).copyable(),
             TextInput::new(Venue::website)
-                .label(Newsroom::VenuesWebsite)
                 .url()
                 .prefix_icon(Icon::Globe)
                 .max_length(255),
             // The organisers know the amenities by their icons, and each one names itself on hover.
             ToggleButtons::new(Venue::amenities)
-                .label(Newsroom::VenuesAmenities)
                 .options(Amenity::options())
                 .icons(Amenity::icons())
                 .tooltips(Amenity::options())
@@ -112,7 +100,6 @@ impl halogen::ResourceHooks for VenueResource {
                 .column_span_full(),
             // The door code and the Wi-Fi are the community team's, who open the venue on the night.
             KeyValue::new(Venue::details)
-                .label(Newsroom::VenuesDetails)
                 .visible_for(ability!(VenuePolicy::view_details))
                 .key_label(Newsroom::VenuesDetail)
                 .value_label(Newsroom::VenuesValue)
@@ -122,7 +109,6 @@ impl halogen::ResourceHooks for VenueResource {
                 .column_span_full(),
             // The first photo leads on the website, whose gallery shows ten at most.
             FileUpload::new(Venue::photos)
-                .label(Newsroom::VenuesPhotos)
                 .image()
                 .disk("public")
                 .directory("venues")
@@ -138,7 +124,6 @@ impl halogen::ResourceHooks for VenueResource {
                     zoom: 12,
                 },
             )
-            .label(Newsroom::VenuesLocation)
             .column_span_full(),
         ))
     }
@@ -148,24 +133,20 @@ impl halogen::ResourceHooks for VenueResource {
         // unless it takes one.
         infolist.columns(2).components((
             TextEntry::new(Venue::address)
-                .label(Newsroom::VenuesAddress)
                 .inline_label()
                 .icon(Icon::MapPin)
                 .column_span(1),
             TextEntry::new(Venue::capacity)
-                .label(Newsroom::VenuesCapacity)
                 .inline_label()
                 .numeric(0)
                 .suffix(Newsroom::VenuesSeatsSuffix)
                 .alignment(Alignment::End)
                 .column_span(1),
-            TextEntry::new(Venue::city).label(Newsroom::VenuesCity).column_span(1),
+            TextEntry::new(Venue::city).column_span(1),
             TextEntry::new(Venue::phone)
-                .label(Newsroom::VenuesPhone)
                 .placeholder(Newsroom::VenuesNoPhone)
                 .column_span(1),
             ImageEntry::new(Venue::photos)
-                .label(Newsroom::VenuesPhotos)
                 .alt(Newsroom::VenuesPhoto)
                 .disk("public")
                 .stacked()
@@ -174,14 +155,11 @@ impl halogen::ResourceHooks for VenueResource {
                 .placeholder(Newsroom::VenuesNoPhotos)
                 .column_span_full(),
             KeyValueEntry::new(Venue::details)
-                .label(Newsroom::VenuesDetails)
                 .visible_for(ability!(VenuePolicy::view_details))
                 .key_label(Newsroom::VenuesDetail)
                 .value_label(Newsroom::VenuesValue)
                 .column_span_full(),
-            LocationEntry::new(Venue::location, LocationProps::at(16))
-                .label(Newsroom::VenuesLocation)
-                .column_span_full(),
+            LocationEntry::new(Venue::location, LocationProps::at(16)).column_span_full(),
             TextEntry::count(Venue::meetups)
                 .label(Newsroom::VenuesMeetupsBooked)
                 .numeric(0)
@@ -212,7 +190,6 @@ impl halogen::ResourceHooks for VenueResource {
         table
             .columns_layout((
                 ImageColumn::new(Venue::photos)
-                    .label(Newsroom::VenuesPhotos)
                     .decorative()
                     .disk("public")
                     .visibility(FileVisibility::Public)
@@ -221,26 +198,18 @@ impl halogen::ResourceHooks for VenueResource {
                 Split::new((
                     Stack::new((
                         TextColumn::new(Venue::name)
-                            .label(Newsroom::VenuesName)
                             .weight(FontWeight::SemiBold)
                             .sortable()
                             .searchable(),
-                        TextColumn::new(Venue::city)
-                            .label(Newsroom::VenuesCity)
-                            .sortable()
-                            .searchable(),
+                        TextColumn::new(Venue::city).sortable().searchable(),
                     )),
                     TextColumn::new(Venue::capacity)
-                        .label(Newsroom::VenuesCapacity)
                         .numeric(0)
                         .suffix(Newsroom::VenuesSeatsSuffix)
                         .sortable(),
                 ))
                 .from(ContainerSize::Xs),
-                CollapsiblePanel::new((
-                    LocationColumn::new(Venue::location, LocationProps::at(15)).label(Newsroom::VenuesLocation),
-                ))
-                .collapsed(),
+                CollapsiblePanel::new((LocationColumn::new(Venue::location, LocationProps::at(15)),)).collapsed(),
             ))
             .content_grid(
                 Responsive::new(1)
@@ -275,24 +244,16 @@ impl halogen::ResourceHooks for VenueResource {
 /// and address. Its photos, amenities and door code wait for the venue's own page.
 pub(super) fn booking_form(form: Form<Venue>) -> Form<Venue> {
     form.columns(2).components((
-        TextInput::new(Venue::name)
-            .label(Newsroom::VenuesName)
-            .required()
-            .max_length(255),
+        TextInput::new(Venue::name).required().max_length(255),
         TextInput::new(Venue::capacity)
-            .label(Newsroom::VenuesCapacity)
             .required()
             .min_value(1)
             .suffix(Newsroom::VenuesSeats),
         TextInput::new(Venue::address)
-            .label(Newsroom::VenuesAddress)
             .required()
             .max_length(255)
             .column_span_full(),
-        TextInput::new(Venue::city)
-            .label(Newsroom::VenuesCity)
-            .required()
-            .max_length(100),
+        TextInput::new(Venue::city).required().max_length(100),
         TextInput::new(Venue::country_code)
             .label(Newsroom::VenuesCountry)
             .required()

@@ -1,0 +1,68 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A venue's name and seats set no label, so they read what the panel's Vietnamese translations call their columns: a moderator who reads Vietnamese finds Tên and Sức chứa in the form, and tên in the message that refuses an empty name. An administrator reads the columns' names in English.",
+    "persona": "moderator",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/venues/create" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Create",
+                "props": {
+                    "resource": {
+                        "form": {
+                            "components": {
+                                "$contains": [
+                                    { "name": "name", "label": "Tên", "$etc": true },
+                                    { "name": "capacity", "label": "Sức chứa", "$etc": true }
+                                ]
+                            },
+                            "$etc": true
+                        },
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/venues",
+                "json": {
+                    "name": "",
+                    "address": "12 Hang Bai, Hoan Kiem",
+                    "city": "Hà Nội",
+                    "country_code": "VN",
+                    "capacity": 80
+                }
+            },
+            "response": {
+                "status": 422,
+                "json": { "errors": { "name": ["Trường tên là bắt buộc."], "$etc": true }, "$etc": true }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/venues/create", "persona": "admin" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Create",
+                "props": {
+                    "resource": {
+                        "form": {
+                            "components": {
+                                "$contains": [
+                                    { "name": "name", "label": "Name", "$etc": true },
+                                    { "name": "capacity", "label": "Capacity", "$etc": true }
+                                ]
+                            },
+                            "$etc": true
+                        },
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        }
+    ]
+}

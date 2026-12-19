@@ -101,17 +101,12 @@ impl halogen::ResourceHooks for IssueResource {
                     .icon(Icon::PenLine)
                     .schema((
                         TextInput::new(Issue::number)
-                            .label(Newsroom::IssuesNumber)
                             .required()
                             .min_value(1)
                             .unique()
                             .disabled_on(Operation::Edit),
-                        TextInput::new(Issue::subject)
-                            .label(Newsroom::IssuesSubject)
-                            .required()
-                            .max_length(150),
+                        TextInput::new(Issue::subject).required().max_length(150),
                         TextInput::new(Issue::preheader)
-                            .label(Newsroom::IssuesPreheader)
                             .translatable()
                             .max_length(150)
                             .helper_text(Newsroom::IssuesPreheaderHelp),
@@ -126,8 +121,7 @@ impl halogen::ResourceHooks for IssueResource {
                                     .query_with(|meetups, _: &User| meetups.filter(Meetup::cancelled_at.is_null()))
                                     .option_description_with(meetup_time),
                             ),
-                        )
-                        .label(Newsroom::IssuesLead),
+                        ),
                         // The note greets each reader by name, which the send fills in. Email clients
                         // mangle tables, so its toolbar has none.
                         RichEditor::new(Issue::intro)
@@ -171,15 +165,8 @@ impl halogen::ResourceHooks for IssueResource {
                                         .label(Newsroom::IssuesPost)
                                         .helper_text(Newsroom::IssuesPostHelp)
                                         .after_state_updated(fill_story),
-                                    TextInput::new(StoryBlock::title)
-                                        .label(Newsroom::IssuesStoryTitle)
-                                        .required()
-                                        .max_length(150),
-                                    Textarea::new(StoryBlock::summary)
-                                        .label(Newsroom::IssuesSummary)
-                                        .required()
-                                        .rows(3)
-                                        .max_length(500),
+                                    TextInput::new(StoryBlock::title).required().max_length(150),
+                                    Textarea::new(StoryBlock::summary).required().rows(3).max_length(500),
                                     TextInput::new(StoryBlock::url)
                                         .label(Newsroom::IssuesUrl)
                                         .required()
@@ -194,21 +181,16 @@ impl halogen::ResourceHooks for IssueResource {
                                 .max_items(1),
                             |sponsor| {
                                 sponsor.columns(2).components((
-                                    TextInput::new(SponsorBlock::name)
-                                        .label(Newsroom::IssuesSponsorName)
-                                        .required()
-                                        .max_length(100),
+                                    TextInput::new(SponsorBlock::name).required().max_length(100),
                                     TextInput::new(SponsorBlock::url)
                                         .label(Newsroom::IssuesUrl)
                                         .required()
                                         .url(),
                                     Textarea::new(SponsorBlock::blurb)
-                                        .label(Newsroom::IssuesBlurb)
                                         .required()
                                         .max_length(300)
                                         .column_span_full(),
                                     FileUpload::new(SponsorBlock::logo)
-                                        .label(Newsroom::IssuesLogo)
                                         .image()
                                         .disk("public")
                                         .directory("sponsors")
@@ -241,13 +223,11 @@ impl halogen::ResourceHooks for IssueResource {
                         ]),
                         ToggleButtons::new(Issue::track_opens)
                             .boolean()
-                            .label(Newsroom::IssuesTrackOpens)
                             .required()
                             .default(false),
                         // An issue is sent by the mailing, never by hand: the editor sees where the
                         // issue ends up, but can't choose it.
                         Radio::new(Issue::status)
-                            .label(Newsroom::IssuesStatus)
                             .enum_options()
                             .disabled_options_with(|status| status == "sent")
                             .inline()
@@ -255,7 +235,6 @@ impl halogen::ResourceHooks for IssueResource {
                             .default(IssueStatus::Draft),
                         // The newsletter goes out on Monday mornings.
                         DateTimePicker::new(Issue::send_at)
-                            .label(Newsroom::IssuesSendAt)
                             .timezone(SEND_ZONE)
                             .default_with(|_: &User| next_monday_morning())
                             .after_date(Date::Now)
@@ -273,22 +252,14 @@ impl halogen::ResourceHooks for IssueResource {
     fn table(table: Table<Issue>) -> Table<Issue> {
         table
             .columns((
-                TextColumn::new(Issue::number)
-                    .label(Newsroom::IssuesNumber)
-                    .prefix("#")
-                    .sortable(),
-                TextColumn::new(Issue::subject)
-                    .label(Newsroom::IssuesSubject)
-                    .searchable()
-                    .limit(60),
+                TextColumn::new(Issue::number).prefix("#").sortable(),
+                TextColumn::new(Issue::subject).searchable().limit(60),
                 TextColumn::new(Issue::preheader)
-                    .label(Newsroom::IssuesPreheader)
                     .translatable()
                     .limit(60)
                     .placeholder(Newsroom::IssuesNoPreheader)
                     .toggleable_hidden_by_default(),
                 TextColumn::new(Issue::status)
-                    .label(Newsroom::IssuesStatus)
                     .badge()
                     .labels(IssueStatus::options())
                     .colors([

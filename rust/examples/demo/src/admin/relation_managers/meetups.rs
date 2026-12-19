@@ -14,16 +14,9 @@ use crate::models::{Meetup, MeetupKind, Venue};
 impl halogen::RelationManagerHooks for MeetupsRelationManager {
     fn form(form: Form<Meetup>) -> Form<Meetup> {
         form.components((
-            TextInput::new(Meetup::title)
-                .label(Newsroom::MeetupsTitle)
-                .required()
-                .max_length(255),
-            Select::new(Meetup::kind)
-                .label(Newsroom::MeetupsKind)
-                .enum_options()
-                .required(),
+            TextInput::new(Meetup::title).required().max_length(255),
+            Select::new(Meetup::kind).enum_options().required(),
             DateTimePicker::new(Meetup::starts_at)
-                .label(Newsroom::MeetupsStartsAt)
                 .required()
                 .timezone("Asia/Ho_Chi_Minh"),
         ))
@@ -33,7 +26,6 @@ impl halogen::RelationManagerHooks for MeetupsRelationManager {
         table
             .columns((
                 IconColumn::new(Meetup::kind)
-                    .label(Newsroom::VenuesKind)
                     .icons([
                         (MeetupKind::Talk, Icon::Presentation),
                         (MeetupKind::Workshop, Icon::Hammer),
@@ -44,13 +36,8 @@ impl halogen::RelationManagerHooks for MeetupsRelationManager {
                         (MeetupKind::Workshop, Color::Warning),
                         (MeetupKind::Social, Color::Success),
                     ]),
-                TextColumn::new(Meetup::title)
-                    .label(Newsroom::MeetupsTitle)
-                    .searchable(),
-                TextColumn::new(Meetup::starts_at)
-                    .label(Newsroom::MeetupsStartsAt)
-                    .date_time()
-                    .sortable(),
+                TextColumn::new(Meetup::title).searchable(),
+                TextColumn::new(Meetup::starts_at).date_time().sortable(),
                 TextColumn::new(Meetup::reserved_seats)
                     .label(Newsroom::VenuesReserved)
                     .numeric(0),

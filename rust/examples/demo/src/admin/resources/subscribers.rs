@@ -94,7 +94,6 @@ impl halogen::ResourceHooks for SubscriberResource {
             // Addresses are stored lowercased, so that a reader can't subscribe twice in two cases. The
             // field trims them, as every text field does.
             TextInput::new(Subscriber::email)
-                .label(Newsroom::SubscribersEmail)
                 .email()
                 .required()
                 .max_length(255)
@@ -106,15 +105,9 @@ impl halogen::ResourceHooks for SubscriberResource {
                     other => other,
                 })
                 .column_span_full(),
-            TextInput::new(Subscriber::first_name)
-                .label(Newsroom::SubscribersFirstName)
-                .required()
-                .max_length(100),
-            TextInput::new(Subscriber::last_name)
-                .label(Newsroom::SubscribersLastName)
-                .max_length(100),
+            TextInput::new(Subscriber::first_name).required().max_length(100),
+            TextInput::new(Subscriber::last_name).max_length(100),
             Select::new(Subscriber::status)
-                .label(Newsroom::SubscribersStatus)
                 .enum_options()
                 .required()
                 .default(SubscriberStatus::Pending),
@@ -164,12 +157,10 @@ impl halogen::ResourceHooks for SubscriberResource {
     fn infolist(infolist: Infolist<Subscriber>) -> Infolist<Subscriber> {
         infolist.components((
             TextEntry::new(Subscriber::email)
-                .label(Newsroom::SubscribersEmail)
                 .icon(Icon::Mail)
                 .inline_label()
                 .copyable(),
             TextEntry::new(Subscriber::status)
-                .label(Newsroom::SubscribersStatus)
                 .badge()
                 .labels(SubscriberStatus::options())
                 .colors(status_colors()),
@@ -211,10 +202,7 @@ impl halogen::ResourceHooks for SubscriberResource {
             .columns((
                 // A bounced address or a reader who wrote in is looked up by the address alone, and by
                 // name apart from it.
-                TextColumn::new(Subscriber::email)
-                    .label(Newsroom::SubscribersEmail)
-                    .sortable()
-                    .searchable_individually(),
+                TextColumn::new(Subscriber::email).sortable().searchable_individually(),
                 TextColumn::computed("name", |subscriber: &Subscriber| match &subscriber.last_name {
                     Some(last_name) => format!("{} {last_name}", subscriber.first_name),
                     None => subscriber.first_name.clone(),
@@ -225,7 +213,6 @@ impl halogen::ResourceHooks for SubscriberResource {
                 .searchable_by([Subscriber::last_name])
                 .searchable_individually(),
                 TextColumn::new(Subscriber::status)
-                    .label(Newsroom::SubscribersStatus)
                     .badge()
                     .labels(SubscriberStatus::options())
                     .colors(status_colors()),
@@ -236,7 +223,6 @@ impl halogen::ResourceHooks for SubscriberResource {
             ))
             .filters((
                 SelectFilter::new(Subscriber::status)
-                    .label(Newsroom::SubscribersStatus)
                     .options(SubscriberStatus::options())
                     .default(SubscriberStatus::Subscribed)
                     .always_visible(),
@@ -249,12 +235,10 @@ impl halogen::ResourceHooks for SubscriberResource {
                     .label(Newsroom::SubscribersRules)
                     .always_visible()
                     .constraints((
-                        TextConstraint::new(Subscriber::email).label(Newsroom::SubscribersEmail),
-                        TextConstraint::new(Subscriber::first_name).label(Newsroom::SubscribersFirstName),
-                        TextConstraint::new(Subscriber::last_name).label(Newsroom::SubscribersLastName),
-                        SelectConstraint::new(Subscriber::status)
-                            .label(Newsroom::SubscribersStatus)
-                            .options(SubscriberStatus::options()),
+                        TextConstraint::new(Subscriber::email),
+                        TextConstraint::new(Subscriber::first_name),
+                        TextConstraint::new(Subscriber::last_name),
+                        SelectConstraint::new(Subscriber::status).options(SubscriberStatus::options()),
                         SelectConstraint::new(Subscriber::locale)
                             .label(Newsroom::SubscribersLanguage)
                             .options(LOCALES),
@@ -301,15 +285,15 @@ impl halogen::ResourceHooks for SubscriberResource {
     fn export(action: ExportAction<Subscriber>) -> ExportAction<Subscriber> {
         action
             .formats((Xlsx, Csv))
-            .columns((ExportColumn::new(Subscriber::email)
-                .label(Newsroom::SubscribersEmail)
-                .state_with_options(|subscriber: &Subscriber, options: &SubscriberExportOptions| {
+            .columns((ExportColumn::new(Subscriber::email).state_with_options(
+                |subscriber: &Subscriber, options: &SubscriberExportOptions| {
                     if options.mask_addresses {
                         masked(&subscriber.email)
                     } else {
                         subscriber.email.clone()
                     }
-                }),))
+                },
+            ),))
             .options::<SubscriberExportOptions>((Toggle::new(SubscriberExportOptions::mask_addresses)
                 .label(Newsroom::SubscribersMask)
                 .helper_text(Newsroom::SubscribersMaskHelp),))
@@ -324,17 +308,14 @@ impl halogen::ResourceHooks for SubscriberResource {
         action
             .columns([
                 ImportColumn::new(Subscriber::email)
-                    .label(Newsroom::SubscribersEmail)
                     .required_mapping()
                     .guess(["E-mail", "Email address"])
                     .example("ann@example.com"),
                 ImportColumn::new(Subscriber::first_name)
-                    .label(Newsroom::SubscribersFirstName)
                     .required_mapping()
                     .guess(["First name"])
                     .example("Ann"),
                 ImportColumn::new(Subscriber::last_name)
-                    .label(Newsroom::SubscribersLastName)
                     .ignore_blank_state()
                     .guess(["Last name"])
                     .example("Lee"),
