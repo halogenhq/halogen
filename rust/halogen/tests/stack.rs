@@ -1,5 +1,8 @@
-//! A panel's action request on the 2 MiB stack of a test thread and of a server's worker, in a debug build: its
-//! middlewares build their futures in calls of their own, which keep them off the stack, and so does the action's run.
+//! A panel's action request in a debug build, on 1,152 KiB of stack, well within the 2 MiB of a test thread and of a
+//! server's worker: its middlewares build their futures in calls of their own, which keep them off the stack, and so
+//! does the action's run. The parts of the panel's stack that no route leaves out run as one middleware each, since
+//! each middleware takes about 30 KiB in the framework's own frames. The request reaches the action about 970 KiB
+//! deep on macOS arm64, where it took 1,176 KiB with each part a middleware of its own.
 
 use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -83,15 +86,15 @@ async fn an_action_runs_through_the_panels_middleware(app: Application) {
         .acting_as(&EDITOR)
         .await
         .assert_redirect();
-    // The run on a 2 MiB thread sends one too, at the same time.
+    // The run on the smaller thread sends one too, at the same time.
     assert!(SENT.load(Ordering::SeqCst) > before);
 }
 
-// `RUST_MIN_STACK` may raise a test thread's stack, so the run takes a thread of a worker's 2 MiB.
+// `RUST_MIN_STACK` may raise a test thread's stack, so the run takes a thread of its own.
 #[test]
-fn an_action_runs_through_the_panels_middleware_on_a_two_mib_stack() {
+fn an_action_runs_through_the_panels_middleware_on_1152_kib_of_stack() {
     std::thread::Builder::new()
-        .stack_size(2 * 1024 * 1024)
+        .stack_size(1152 * 1024)
         .spawn(an_action_runs_through_the_panels_middleware)
         .expect("a thread")
         .join()
