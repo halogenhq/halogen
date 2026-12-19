@@ -5,6 +5,7 @@ use halogen::table::{IconColumn, Table, TextColumn};
 use halogen::{Badge, HasColor, HasOptions, Icon, ability};
 
 use crate::admin::actions::Publish;
+use crate::admin::newsroom::Newsroom;
 use crate::models::{Category, Post, PostPolicy, Stage, Tag, User};
 
 /// A writer's work, under their staff record, whose modal files and tags a post, and whose rows
@@ -27,7 +28,7 @@ impl halogen::RelationManagerHooks for PostsRelationManager {
         form.components((
             TextInput::new(Post::title).required().max_length(255),
             Select::new(Post::stage).enum_options().default(Stage::Pitch),
-            Select::relationship(Post::category_id, Category::name).label("Category"),
+            Select::relationship(Post::category_id, Category::name).label(Newsroom::Category),
             Select::belongs_to_many(Post::tags, Tag::name),
         ))
     }

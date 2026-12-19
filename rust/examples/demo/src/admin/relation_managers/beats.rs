@@ -4,6 +4,7 @@ use halogen::form::{DatePicker, Form, TextInput, Toggle};
 use halogen::relation_manager::HeaderActions;
 use halogen::table::{IconColumn, Table, TextColumn};
 
+use crate::admin::newsroom::Newsroom;
 use crate::models::{Beat, Category, User};
 
 /// A staff member's beats: the sections they cover, each with whether they lead its editors and since
@@ -13,7 +14,7 @@ use crate::models::{Beat, Category, User};
 #[halogen::relation_manager(
     relationship = User::categories,
     record_title_attribute = Category::name,
-    title = "Beats",
+    title = Newsroom::StaffBeats,
     icon = Icon::Folder
 )]
 impl halogen::RelationManagerHooks for BeatsRelationManager {
@@ -27,15 +28,17 @@ impl halogen::RelationManagerHooks for BeatsRelationManager {
     fn table(table: Table<Category>) -> Table<Category> {
         table.columns((
             TextColumn::new(Category::name).sortable().searchable(),
-            IconColumn::join_row(Beat::lead_editor).boolean().label("Lead editor"),
-            TextColumn::join_row(Beat::since).date().placeholder("Not recorded"),
+            IconColumn::join_row(Beat::lead_editor).boolean(),
+            TextColumn::join_row(Beat::since)
+                .date()
+                .placeholder(Newsroom::StaffNotRecorded),
         ))
     }
 
     fn join_row_form(form: Form<Beat>) -> Form<Beat> {
         form.components((
-            Toggle::new(Beat::lead_editor).label("Lead editor"),
-            DatePicker::new(Beat::since).label("Covering since"),
+            Toggle::new(Beat::lead_editor),
+            DatePicker::new(Beat::since).label(Newsroom::StaffCoveringSince),
         ))
     }
 

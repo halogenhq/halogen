@@ -305,7 +305,7 @@ func StaffPosts(posts *Resource[models.Post]) *halogen.RelationManager[models.Us
 			return form.New(
 				form.NewTextInput(&p.Title).Required().MaxLength(255),
 				form.NewSelect(&p.Stage).EnumOptions(workflow...).Default(models.StagePitch),
-				form.NewSelect(&p.CategoryID).Relationship(&p.Category, "name").Label("Category"),
+				form.NewSelect(&p.CategoryID).Relationship(&p.Category, "name").Label(newsroom.Words.Label("search.category")),
 				form.NewBelongsToManySelect(&p.Tags, "name"),
 			)
 		}).
@@ -331,7 +331,7 @@ func StaffPosts(posts *Resource[models.Post]) *halogen.RelationManager[models.Us
 // tab counts the drafts that still await their review.
 func Reviews() *halogen.RelationManager[models.User, models.Post, models.User] {
 	return panels.NewRelationManager(func(u *models.User) *[]models.Post { return &u.ReviewedPosts }).
-		Title("Reviews").
+		Title(newsroom.Words.Label("staff.reviews")).
 		Icon(schema.IconClipboardCheck).
 		RecordTitleAttribute(func(p *models.Post) *string { return &p.Title }).
 		BadgeFunc(func(ctx context.Context, owner *models.User) (*schema.NavigationBadge, error) {
@@ -339,7 +339,7 @@ func Reviews() *halogen.RelationManager[models.User, models.Post, models.User] {
 			if err != nil || awaiting == 0 {
 				return nil, err
 			}
-			return &schema.NavigationBadge{Label: strconv.Itoa(awaiting), Color: schema.ColorWarning, Tooltip: new("Awaiting review")}, nil
+			return &schema.NavigationBadge{Label: strconv.Itoa(awaiting), Color: schema.ColorWarning, Tooltip: new(newsroom.Words.Message(ctx, "staff.awaiting_review"))}, nil
 		}).
 		Form(func(p *models.Post) *form.Form {
 			return form.New(
@@ -351,7 +351,7 @@ func Reviews() *halogen.RelationManager[models.User, models.Post, models.User] {
 			return table.New(
 				table.NewTextColumn(&p.Title).Searchable(),
 				// A reviewer takes a writer's drafts together, so the queue sorts by its author, through its cursor too.
-				table.NewRelationshipTextColumn(&p.User, "name").Label("Author").URLToRelated().Sortable(),
+				table.NewRelationshipTextColumn(&p.User, "name").Label(newsroom.Words.Label("search.author")).URLToRelated().Sortable(),
 			).CursorPaginate()
 		}).
 		// A published post awaits no review. An editor narrows the drafts by
@@ -383,14 +383,14 @@ func Beats() *halogen.RelationManager[models.User, models.Category, models.User]
 		Table(func(c *models.Category) *table.Table {
 			return table.New(
 				table.NewTextColumn(&c.Name).Sortable().Searchable(),
-				table.NewJoinRowIconColumn(func(b *models.Beat) *bool { return &b.LeadEditor }).Boolean().Label("Lead editor"),
-				table.NewJoinRowTextColumn(func(b *models.Beat) **date.Date { return &b.Since }).Date().Placeholder("Not recorded"),
+				table.NewJoinRowIconColumn(func(b *models.Beat) *bool { return &b.LeadEditor }).Boolean(),
+				table.NewJoinRowTextColumn(func(b *models.Beat) **date.Date { return &b.Since }).Date().Placeholder(newsroom.Words.Label("staff.not_recorded")),
 			)
 		}).
 		JoinRowForm(func(b *models.Beat) *form.Form {
 			return form.New(
-				form.NewToggle(&b.LeadEditor).Label("Lead editor"),
-				form.NewDatePicker(&b.Since).Label("Covering since"),
+				form.NewToggle(&b.LeadEditor),
+				form.NewDatePicker(&b.Since).Label(newsroom.Words.Label("staff.covering_since")),
 			)
 		}).
 		// A title runs a few dozen sections, which the picker lists as it

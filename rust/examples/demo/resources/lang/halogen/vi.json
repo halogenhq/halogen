@@ -1388,6 +1388,7 @@
     "validation.attributes.sent_at": "đã gửi lúc",
     "validation.attributes.seo_title": "tiêu đề SEO",
     "validation.attributes.site_name": "tên trang",
+    "validation.attributes.since": "phụ trách từ",
     "validation.attributes.size": "kích thước",
     "validation.attributes.slides": "slide trình bày",
     "validation.attributes.slug": "đường dẫn",

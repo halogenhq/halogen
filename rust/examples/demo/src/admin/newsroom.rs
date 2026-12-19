@@ -664,6 +664,14 @@ pub enum Newsroom {
     StaffSecondFactor,
     #[key("staff.beats")]
     StaffBeats,
+    #[key("staff.reviews")]
+    StaffReviews,
+    #[key("staff.awaiting_review")]
+    StaffAwaitingReview,
+    #[key("staff.covering_since")]
+    StaffCoveringSince,
+    #[key("staff.not_recorded")]
+    StaffNotRecorded,
     #[key("staff.beats_help")]
     StaffBeatsHelp,
     #[key("staff.posts")]
