@@ -23,6 +23,17 @@
 - **D33 already says how:** Inertia's lazy, optional and `once` props exist so a partial reload computes one prop. Halogen used them for widgets and managers, but not for the page's own props.
 - **Numbers to beat** are in the audit's section 6.1, and P38 T38.2 turns them into a gate: at 1M posts, a bell reload on the list costs 119 ms today and the Comments list's filter preload 239 ms.
 
+**T47.2 measured.** Bench run 50510753178 on #887, PostgreSQL 19 on GitHub's runner, 2026-12-19. The posts list's first page, 10 posts with their authors, read two ways. `posts: page of whole rows` reads them as the models that a list hydrates from every column. `posts: page of shown columns` reads the columns that the list shows, with the authors' key and name:
+
+| Posts | Whole rows | Shown columns | Bytes saved |
+|---|---|---|---|
+| 10,000 | p50 0.2 ms, p99 0.6 ms, 10.9 KB read, 36 KB peak heap | p50 0.1 ms, p99 0.5 ms, 2.0 KB read, 9 KB peak heap | 82% |
+| 1,000,000 | p50 0.2 ms, p99 0.6 ms, 11.1 KB read, 36 KB peak heap | p50 0.1 ms, p99 0.6 ms, 2.1 KB read, 9 KB peak heap | 81% |
+
+- The bench seeds each post with about 400 bytes of content, so a magazine's real articles widen the gap in bytes.
+- The whole `posts: list` visit takes 5.7 ms at 10,000 posts and 24.1 ms at 1,000,000. Reading whole rows costs about 0.1 ms of it, which the bench's 0.1 ms resolution can't measure more finely.
+- The maintainer's rule keeps T47.2 open when a projection saves 25% of a page's time or 50% of its bytes at either size. The bytes saved, 81% and 82%, keep it open, blocked on U43 or built by Halogen.
+
 **Acceptance**
 - A partial reload of `unreadDatabaseNotificationsCount` on the posts list runs only the count query (query listener).
 - No list query selects `users.password` or `posts.content` unless a shown column needs it (query listener).
