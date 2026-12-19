@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json/jsontext"
 	"errors"
+	"slices"
 	"strings"
 	"time"
 
@@ -236,20 +237,31 @@ func (c *Conversations) Delete(ctx context.Context, user, place, id string) (boo
 // Prune deletes the conversations of the panel at path, after its domain when
 // it has one, whose last message is older than before, with their messages,
 // and returns how many. With tenants, the conversations of each of the
-// panel's tenants go too.
-func (c *Conversations) Prune(ctx context.Context, path string, tenants bool, before time.Time) (int64, error) {
+// panel's tenants go too. nested are the places of the panels at a path under
+// it, as /admin/desk is under /admin, whose conversations and their tenants'
+// stay.
+func (c *Conversations) Prune(ctx context.Context, path string, tenants bool, nested []string, before time.Time) (int64, error) {
 	var pruned int64
 	err := db.Transaction(ctx, func(ctx context.Context) error {
-		old := db.Table(c.conversations).Where("last_message_at", "<", before).WhereGroup(func(q *db.Query) *db.Query {
+		// A LIKE pattern reads a place's _ and % as wildcards, so the rows that it finds are matched again exactly.
+		rows, err := db.Table(c.conversations).Where("last_message_at", "<", before).WhereGroup(func(q *db.Query) *db.Query {
 			q = q.WhereEq("panel", path)
 			if tenants {
 				q = q.OrWhere("panel", "like", path+"/%")
 			}
 			return q
-		})
-		ids, err := old.Pluck[string](ctx, "id")
-		if err != nil || len(ids) == 0 {
+		}).Get[placedRow](ctx)
+		if err != nil {
 			return err
+		}
+		var ids []string
+		for _, row := range rows {
+			if isPlaceOf(row.Panel, path, tenants, nested) {
+				ids = append(ids, row.ID)
+			}
+		}
+		if len(ids) == 0 {
+			return nil
 		}
 		if _, err := db.Table(c.messages).WhereIn("conversation_id", ids).Delete(ctx); err != nil {
 			return err
@@ -260,6 +272,23 @@ func (c *Conversations) Prune(ctx context.Context, path string, tenants bool, be
 	})
 
 	return pruned, err
+}
+
+type placedRow struct {
+	ID, Panel string
+}
+
+// isPlaceOf reports whether place is the panel's at path, or with tenants one of its tenants', and no place of a
+// panel nested under it.
+func isPlaceOf(place, path string, tenants bool, nested []string) bool {
+	if place == path {
+		return true
+	}
+	if !tenants || !strings.HasPrefix(place, path+"/") {
+		return false
+	}
+
+	return !slices.ContainsFunc(nested, func(other string) bool { return place == other || strings.HasPrefix(place, other+"/") })
 }
 
 func (r conversationRow) conversation() Conversation {

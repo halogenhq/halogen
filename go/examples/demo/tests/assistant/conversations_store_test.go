@@ -2,6 +2,8 @@ package assistant_test
 
 import (
 	"encoding/json/jsontext"
+	"maps"
+	"slices"
 	"strconv"
 	"testing"
 	"time"
@@ -40,8 +42,10 @@ func TestAPruneDeletesItsOwnPanelsOldConversationsAlone(t *testing.T) {
 	editor := strconv.FormatInt(tests.Staff(t, ctx, models.RoleEditor).ID, 10)
 	parts := jsontext.Value(`[{"type":"text","text":"Hello","state":"done"}]`)
 	old := time.Now().Add(-48 * time.Hour)
+	// A panel at /admin/desk keeps its conversations, and its tenants', in the table of the one at /admin.
+	places := []string{"/admin", "/admin/1", "/admin/desk", "/admin/desk/1", "/desk"}
 	opened := map[string]string{}
-	for _, place := range []string{"/admin", "/admin/1", "/desk"} {
+	for _, place := range places {
 		conversation, err := admin.Conversations.Open(ctx, editor, place, "Hello", parts)
 		if err != nil {
 			t.Fatal(err)
@@ -49,17 +53,18 @@ func TestAPruneDeletesItsOwnPanelsOldConversationsAlone(t *testing.T) {
 		if _, err := db.Table("halogen_conversations").WhereEq("id", conversation.ConversationID).Update(ctx, db.Values{"last_message_at": old}); err != nil {
 			t.Fatal(err)
 		}
-		opened[place] = conversation.ConversationID
+		opened[conversation.ConversationID] = place
 	}
 
-	pruned, err := admin.Conversations.Prune(ctx, "/admin", true, time.Now().Add(-24*time.Hour))
+	pruned, err := admin.Conversations.Prune(ctx, "/admin", true, []string{"/admin/desk"}, time.Now().Add(-24*time.Hour))
 	if err != nil || pruned < 2 {
 		t.Fatalf("the prune deleted %d conversations: %v", pruned, err)
 	}
 
-	left, err := db.Table("halogen_conversations").WhereIn("id", []string{opened["/admin"], opened["/admin/1"], opened["/desk"]}).Pluck[string](ctx, "id")
-	if err != nil || len(left) != 1 || left[0] != opened["/desk"] {
-		t.Errorf("the prune left %v of another panel's and its own: %v", left, err)
+	left, err := db.Table("halogen_conversations").WhereIn("id", slices.Collect(maps.Keys(opened))).Pluck[string](ctx, "panel")
+	slices.Sort(left)
+	if want := []string{"/admin/desk", "/admin/desk/1", "/desk"}; err != nil || !slices.Equal(left, want) {
+		t.Errorf("the prune left %v, not the conversations of the other panels %v: %v", left, want, err)
 	}
 }
 
