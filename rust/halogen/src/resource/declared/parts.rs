@@ -87,7 +87,8 @@ pub struct ResourceParts<U> {
 
 impl<U: Send + Sync + 'static> ResourceParts<U> {
     /// Lists in `list` what its parts check beside its policy: its record pages' `policy`, its actions' own
-    /// `authorize`, and the abilities of its form, table, infolist, lenses, modals, widgets and relation managers.
+    /// `authorize`, and the abilities of its form, table, infolist, lenses, modals, widgets and relation managers, each
+    /// manager's export and import among them.
     pub fn list_abilities<'p>(&'p self, list: &mut AbilityList<'p, U>) {
         self.form.list_abilities(list);
         self.table.list_abilities(list);
@@ -118,7 +119,7 @@ impl<U: Send + Sync + 'static> ResourceParts<U> {
             page.list_abilities(list);
         }
         for manager in &self.relation_managers {
-            manager.manager().list_abilities(list);
+            list.relation_manager(manager.manager());
         }
     }
 

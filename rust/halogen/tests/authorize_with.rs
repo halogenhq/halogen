@@ -1,13 +1,20 @@
 //! `Panel::authorize_with`, which no page of the reference app uses until a roles plugin does: its
 //! hooks answer before the panel's policy checks and a custom page's `authorize`, a denial wins over
-//! a policy that allows, and a hook that lets the policy decide changes nothing.
+//! a policy that allows, and a hook that lets the policy decide changes nothing. A relation manager's
+//! export and import are its related resource's policy's, listed under the manager's resource.
 
 use halogen::custom::CustomPage;
-use halogen::form::Form;
+use halogen::export::ExportAction;
+use halogen::form::{Form, TextInput};
 use halogen::i18n::Label;
+use halogen::import::{ImportAction, ImportColumn};
+use halogen::relation_manager::RelationManagers;
+use halogen::table::{Table, TextColumn};
+use halogen::testing::FixtureNotification;
 use halogen::testing::prelude::*;
 use halogen::{AbilitySubject, AssetModule, Page, Panel, PanelPage, PolicyAbility, any_user};
 use laravel::auth::{Access, policy};
+use laravel::model::{HasMany, model};
 use laravel::testing::prelude::*;
 
 pub mod support;
@@ -137,4 +144,155 @@ async fn the_panel_lists_the_pages_ability(_app: Application) {
         panel.allows(&DECIDED_BY_POLICY, &abilities[1]).await.unwrap(),
         Some(true)
     );
+}
+
+#[model]
+pub struct Venue {
+    pub id: i64,
+    pub name: String,
+    #[has_many]
+    pub meetups: HasMany<Meetup>,
+}
+
+#[model]
+pub struct Meetup {
+    pub id: i64,
+    pub venue_id: i64,
+    pub title: String,
+}
+
+pub struct VenuePolicy;
+
+impl VenuePolicy {
+    pub fn view_any(_user: &User) -> bool {
+        true
+    }
+
+    pub fn create(_user: &User) -> bool {
+        true
+    }
+
+    pub fn update(_user: &User, _venue: &Venue) -> bool {
+        true
+    }
+
+    pub fn delete(_user: &User, _venue: &Venue) -> bool {
+        true
+    }
+}
+
+/// A policy without `export` and `import`, which `view_any` and `create` stand for.
+pub struct MeetupPolicy;
+
+impl MeetupPolicy {
+    pub fn view_any(_user: &User) -> bool {
+        true
+    }
+
+    pub fn create(_user: &User) -> bool {
+        true
+    }
+
+    pub fn update(_user: &User, _meetup: &Meetup) -> bool {
+        true
+    }
+
+    pub fn delete(_user: &User, _meetup: &Meetup) -> bool {
+        true
+    }
+}
+
+#[halogen::resource(model = Venue, policy = VenuePolicy, user = User)]
+impl halogen::ResourceHooks for VenueResource {
+    fn form(form: Form<Venue>) -> Form<Venue> {
+        form.components((TextInput::new(Venue::name).required(),))
+    }
+
+    fn table(table: Table<Venue>) -> Table<Venue> {
+        table.columns((TextColumn::new(Venue::name),))
+    }
+
+    fn relation_managers(managers: RelationManagers<Self>) -> RelationManagers<Self> {
+        managers.add::<MeetupsRelationManager>()
+    }
+}
+
+/// The meetups' own resource, which neither exports nor imports.
+#[halogen::resource(model = Meetup, policy = MeetupPolicy, user = User)]
+impl halogen::ResourceHooks for MeetupResource {
+    fn form(form: Form<Meetup>) -> Form<Meetup> {
+        form.components((TextInput::new(Meetup::title).required(),))
+    }
+
+    fn table(table: Table<Meetup>) -> Table<Meetup> {
+        table.columns((TextColumn::new(Meetup::title),))
+    }
+}
+
+#[halogen::relation_manager(relationship = Venue::meetups, user = User)]
+impl halogen::RelationManagerHooks for MeetupsRelationManager {
+    fn form(form: Form<Meetup>) -> Form<Meetup> {
+        form.components((TextInput::new(Meetup::title).required(),))
+    }
+
+    fn table(table: Table<Meetup>) -> Table<Meetup> {
+        table.columns((TextColumn::new(Meetup::title),))
+    }
+
+    fn export(action: ExportAction<Meetup>) -> ExportAction<Meetup> {
+        action
+    }
+
+    fn import(action: ImportAction<Meetup>) -> ImportAction<Meetup> {
+        action.columns([ImportColumn::new(Meetup::title).required_mapping()])
+    }
+}
+
+/// Denies the user 7 the meetups' export and import, and lets the policy decide the rest.
+async fn denies_the_meetups_exchange(user: &User, ability: PolicyAbility) -> laravel::Result<Option<bool>> {
+    let is_denied = ability == PolicyAbility::new("MeetupPolicy", "export")
+        || ability == PolicyAbility::new("MeetupPolicy", "import");
+    Ok((is_denied && user.id == DENIED.id).then_some(false))
+}
+
+fn with_venues() -> Application {
+    support::create(
+        Panel::new(any_user::<User>)
+            .renderer::<Fixture>()
+            .database_notifications::<FixtureNotification>()
+            .resource::<VenueResource>()
+            .resource::<MeetupResource>()
+            .authorize_with(denies_the_meetups_exchange),
+    )
+}
+
+#[laravel::test(app = with_venues)]
+async fn a_relation_managers_export_and_import_are_listed_under_its_resource(_app: Application) {
+    let panel = laravel::resolve::<Panel<User>>().await.unwrap();
+    let abilities = panel.abilities();
+    let listed = |slug: &str| -> Vec<String> {
+        abilities
+            .iter()
+            .filter(|ability| ability.subject() == &AbilitySubject::Resource(slug.to_owned()))
+            .map(|ability| ability.ability().name())
+            .collect()
+    };
+    let policy = |owner: &str| ["view_any", "create", "update", "delete"].map(|method| format!("{owner}::{method}"));
+    assert_eq!(listed("meetups"), policy("MeetupPolicy"));
+    let mut venues = policy("VenuePolicy").to_vec();
+    venues.extend(["MeetupPolicy::export".to_owned(), "MeetupPolicy::import".to_owned()]);
+    assert_eq!(listed("venues"), venues);
+
+    for method in ["export", "import"] {
+        let ability = abilities
+            .iter()
+            .find(|ability| ability.ability() == PolicyAbility::new("MeetupPolicy", method))
+            .expect("the venues list the meetups' exchange");
+        assert_eq!(panel.allows(&DENIED, ability).await.unwrap(), Some(false), "{method}");
+        assert_eq!(
+            panel.allows(&DECIDED_BY_POLICY, ability).await.unwrap(),
+            Some(true),
+            "{method}"
+        );
+    }
 }

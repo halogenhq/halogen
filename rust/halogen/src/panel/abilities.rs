@@ -12,8 +12,10 @@ use crate::PanelUser;
 use crate::console::doctor::is_any_user;
 use crate::form::field::FieldAbility;
 use crate::http::user_decisions::decided_by;
+use crate::import::Importer;
 use crate::panel_id::PanelId;
-use crate::resource::{BoxAbility, BoxFuture, ResourceAbility};
+use crate::resource::engine::managers::ManagesRelation;
+use crate::resource::{BoxAbility, BoxFuture, Resource, ResourceAbility};
 use crate::schema::names;
 
 pub(crate) struct Access<U> {
@@ -273,6 +275,8 @@ pub struct AbilityList<'p, U> {
     // Each subject with its label, which only the list's reader words.
     subjects: Vec<(AbilitySubject, Label<'p>)>,
     listed: Vec<Listed<'p, U>>,
+    // The panel's resources, whose policies decide their relation managers' exports and imports.
+    resources: &'p [Arc<dyn Resource<U>>],
 }
 
 impl<U> std::fmt::Debug for AbilityList<'_, U> {
@@ -289,6 +293,7 @@ impl<'p, U: Send + Sync + 'static> AbilityList<'p, U> {
         Self {
             subjects: vec![(AbilitySubject::Panel, Box::new(label))],
             listed: Vec::new(),
+            resources: &[],
         }
     }
 
@@ -337,6 +342,32 @@ impl<'p, U: Send + Sync + 'static> AbilityList<'p, U> {
             self.user(ability.ability(), ability.decider(), move |user| {
                 Box::pin(ability.allows(Some(user as &(dyn Any + Send + Sync))))
             });
+        }
+    }
+
+    /// Lists what `manager`'s parts check, then its export and its import, which the policy of the panel's resource
+    /// of its related model decides by that policy's names.
+    pub(crate) fn relation_manager(&mut self, manager: &'p dyn ManagesRelation<U>) {
+        manager.list_abilities(self);
+        let resources = self.resources;
+        let Some(related) = resources
+            .iter()
+            .find(|resource| resource.identity().model() == manager.related_model())
+        else {
+            return;
+        };
+        let authorization = related.authorization();
+        let decider = authorization.policy_type().map(Decider::Type);
+        let is_update_only = manager.importer().is_some_and(Importer::is_update_only);
+        for (ability, is_offered) in [
+            (ResourceAbility::Export, manager.has_export()),
+            (ResourceAbility::Import, manager.importer().is_some()),
+        ] {
+            if is_offered {
+                self.user(authorization.policy_ability(ability), decider, move |user| {
+                    authorization.policy_allows(user, ability, is_update_only)
+                });
+            }
         }
     }
 
@@ -473,7 +504,8 @@ impl<U: PanelUser> AnyPanel<U> {
     /// `update`, `delete`, and `restore` and `force_delete` for one that soft-deletes its records,
     /// then those of the features it has, as `export`, and the optional methods that its policy
     /// declares, as `share_views`; then its record pages' policies, its actions' own `authorize`
-    /// and the abilities of its form, table, infolist, widgets and relation managers. A page lists
+    /// and the abilities of its form, table, infolist, widgets and relation managers, each manager's
+    /// export and import among them, by the names of its related resource's policy. A page lists
     /// the method that lets a user open it, its actions' and its form's. A permissions editor lists
     /// them, grouped by their [`label`](PanelAbility::label), and
     /// [`authorize_with`](Panel::authorize_with) answers for them.
@@ -506,6 +538,7 @@ impl<U: PanelUser> AnyPanel<U> {
 
     fn listed(&self) -> AbilityList<'_, U> {
         let mut list = AbilityList::new(|| self.brand().to_owned());
+        list.resources = &self.resources;
         list.ability(Some(&self.access.rule));
         if let Some(log) = &self.features.activity_log {
             list.ability(log.page.as_ref());
