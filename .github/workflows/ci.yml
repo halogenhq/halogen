@@ -411,6 +411,8 @@ jobs:
         with:
           cache: tests
           save: false
+      - run: cp ../packages/core/lang/{en,vi}.json halogen/resources/lang/
+        working-directory: rust
       - run: cargo test -p halogen-shop --test docs_pages --profile ci --locked
         working-directory: rust
 
