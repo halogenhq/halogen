@@ -81,7 +81,11 @@ The save synchronizes the join table in its transaction, so only the chosen tags
 
 ### Join-row values [#pivot_data]
 
-A join table can hold more than the two keys, such as whether a tag is pinned to the product. Pass a struct of its columns, as a relation manager's `JoinRowForm` lays out, to `PivotData`: `PivotData(models.ProductTag{Pinned: false})`. The save writes each of its columns into the join row of each tag that it attaches and of each that stays attached, as `model.SyncWith` does.
+A join table can hold more than the two keys. Shop's `product_tag` has a `curated` column, and `models.ProductTag` is a struct of it, as a relation manager's `JoinRowForm` lays out. The product form marks each tag that the team picks as curated:
+
+::include[../../../go/examples/shop/admin/products.go#forms/relationship-select/pivot-data]{meta='title="admin/products.go"'}
+
+The save writes each column of the struct into the join row of each tag that it attaches and of each that stays attached, as `model.SyncWith` does.
 
 A row that isn't a struct with a column, or `PivotData` on a select that links no records, stops the boot:
 

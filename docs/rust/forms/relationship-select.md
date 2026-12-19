@@ -87,7 +87,11 @@ The field takes the relation's name. The save synchronizes the join table in its
 
 ### Join-row values [#pivot_data]
 
-A join table can hold more than the two keys, such as whether a tag is pinned to the product. Describe its columns in a [join row](https://laravel.com/rust/docs/0.x/model-relationships#defining-join-row-models), declare the relation as `BelongsToMany<Tag, ProductTag>`, and pass the values to `pivot_data` as `joined!` builds them: `pivot_data(joined!(ProductTag { pinned: false }))`. The save writes them into the join row of each tag that it attaches and of each that stays attached, as the relation's `sync` does.
+A join table can hold more than the two keys. Shop's `product_tag` has a `curated` column, which its [join row](https://laravel.com/rust/docs/0.x/model-relationships#defining-join-row-models) `ProductTag` describes, and `Product::tags` is a `BelongsToMany<Tag, ProductTag>`. The product form marks each tag that the team picks as curated, with the values that `joined!` builds:
+
+::include[../../../rust/examples/shop/src/admin/resources/products.rs#forms/relationship-select/pivot-data]{meta='title="src/admin/resources/products.rs"'}
+
+The save writes the values into the join row of each tag that it attaches and of each that stays attached, as the relation's `sync` does.
 
 Values of another join row, or of a relation without one, stop the boot:
 
