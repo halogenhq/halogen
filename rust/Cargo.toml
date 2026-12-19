@@ -42,7 +42,10 @@ spatie-laravel-tags = "spatie_tags"
 features = ["database-sqlite"]
 
 # Halogen 0.5.0-dev.0 is a commit between two releases, which crates.io doesn't have: the crate builds it from
-# its repository until it requires a release.
+# its repository until it requires a release, with the commit of laravel-rust's 0.x that it builds on until Laravel
+# 0.5.0.
 [patch.crates-io]
-halogen = { git = "https://github.com/halogenhq/halogen", rev = "b37325f98af4b5bfa073bf09c9f7b769296ae9f7" }
-halogen-react = { git = "https://github.com/halogenhq/halogen", rev = "b37325f98af4b5bfa073bf09c9f7b769296ae9f7" }
+halogen = { git = "https://github.com/halogenhq/halogen", rev = "93639c4284cdce03d5430ff60b9c2781a2c19232" }
+halogen-react = { git = "https://github.com/halogenhq/halogen", rev = "93639c4284cdce03d5430ff60b9c2781a2c19232" }
+laravel-rust = { git = "https://github.com/laravel/rust-framework", rev = "93222d0fd750dd8ee8f70b216fc0e07d583c8ac7" }
+laravel-rust-database-macros = { git = "https://github.com/laravel/rust-framework", rev = "93222d0fd750dd8ee8f70b216fc0e07d583c8ac7" }

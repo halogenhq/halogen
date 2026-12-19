@@ -51,7 +51,7 @@ use spatie_tags::HasTags;
 
 pub use self::page::{RenameTag, RenameTagInput, TagPolicy, TagResource, TagsPage};
 pub use self::tags::{SpatieTagsInput, SpatieTagsInputLabels, SpatieTagsInputProps, TagChoice, Tags};
-pub(crate) use self::text::TagsText;
+pub use self::text::TagsText;
 use self::types::SharedTypes;
 
 laravel::db::migrations!(fn migrations = "database/migrations");
