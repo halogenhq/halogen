@@ -51,7 +51,7 @@ test('an editor’s clients publish posts in review once he confirms each', asyn
     const titles = [`Review in a form ${run}`, `Review in the panel ${run}`];
     for (const title of titles) {
         await panel.goto('/admin/forge/posts/create');
-        await panel.getByLabel('Tiêu đề', { exact: true }).fill(title);
+        await panel.getByRole('textbox', { name: 'Tiêu đề', exact: true }).fill(title);
         await panel.getByRole('button', { name: 'Đang duyệt', exact: true }).click();
         await panel.getByRole('button', { name: catalog('vi')['resources.form.create'], exact: true }).click();
         await panel.waitForURL(/\/admin\/forge\/posts\/\d+\/edit(\?|$)/);

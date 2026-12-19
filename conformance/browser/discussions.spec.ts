@@ -25,7 +25,7 @@ async function openDiscussion(page: Page) {
 test("a writer's message reaches his editor's open sheet without a reload", async ({ browser, run }) => {
     const bao = await staffPage(browser, 'contributor');
     await bao.goto('/admin/forge/posts/create');
-    await bao.getByLabel('Tiêu đề', { exact: true }).fill(`Review thread ${run}`);
+    await bao.getByRole('textbox', { name: 'Tiêu đề', exact: true }).fill(`Review thread ${run}`);
     await bao.getByRole('button', { name: 'Tạo', exact: true }).click();
     await bao.waitForURL(/\/admin\/forge\/posts\/\d+\/edit(\?|$)/);
     const edit = bao.url().split('?')[0];
@@ -68,7 +68,7 @@ test("a writer's message reaches his editor's open sheet without a reload", asyn
 test("a message's script shows as text, and its javascript: link is dropped", async ({ browser, run }) => {
     const bao = await staffPage(browser, 'contributor');
     await bao.goto('/admin/forge/posts/create');
-    await bao.getByLabel('Tiêu đề', { exact: true }).fill(`Hostile thread ${run}`);
+    await bao.getByRole('textbox', { name: 'Tiêu đề', exact: true }).fill(`Hostile thread ${run}`);
     await bao.getByRole('button', { name: 'Tạo', exact: true }).click();
     await bao.waitForURL(/\/admin\/forge\/posts\/\d+\/edit(\?|$)/);
 

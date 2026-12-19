@@ -17,7 +17,7 @@ test('the drawer fills a phone and breaks a long title', async ({ browser, run }
     const writing = await writer.newPage();
     await signIn(writing, 'contributor');
     await writing.goto('/admin/forge/posts/create');
-    await writing.getByLabel('Tiêu đề', { exact: true }).fill(title);
+    await writing.getByRole('textbox', { name: 'Tiêu đề', exact: true }).fill(title);
     await writing.getByRole('button', { name: vi['resources.form.create'], exact: true }).click();
     await writing.waitForURL(/\/admin\/forge\/posts\/\d+\/edit(\?|$)/);
     await writer.close();

@@ -20,7 +20,7 @@ const content = (page: Page) => page.getByRole('textbox', { name: 'Nội dung' }
 async function coWritten(browser: Browser, title: string) {
     const bao = await staffPage(browser, 'contributor');
     await bao.goto('/admin/forge/posts/create');
-    await bao.getByLabel('Tiêu đề', { exact: true }).fill(title);
+    await bao.getByRole('textbox', { name: 'Tiêu đề', exact: true }).fill(title);
     await content(bao).click();
     await content(bao).pressSequentially('Begin small.');
     // Both read the panel in Vietnamese.
