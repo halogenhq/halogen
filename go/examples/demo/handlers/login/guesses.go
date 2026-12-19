@@ -12,6 +12,7 @@ import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/schema"
 
+	"demo/admin/newsroom"
 	"demo/models"
 )
 
@@ -47,8 +48,8 @@ func (j WarnOfGuesses) Handle(ctx context.Context) error {
 		return err
 	}
 
-	return halogen.NewNotification("Your login was held off").
-		Body("Too many wrong passwords came from "+j.IP+". If that wasn't you, change your password.").
+	return halogen.NewNotification(newsroom.Words.Label("login.held_off")).
+		Body(newsroom.Words.LabelWith("login.held_off_body", map[string]string{"ip": j.IP})).
 		Status(schema.StatusWarning).Icon(schema.IconKeyRound).
 		SendToDatabase(ctx, user)
 }

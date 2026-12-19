@@ -103,6 +103,7 @@
     "refusals.style_guide_writers": "Cẩm nang văn phong dành cho người viết.",
     "refusals.admins_choose_role": "Chỉ quản trị viên mới chọn vai trò.",
     "refusals.admins_see_access": "Chỉ quản trị viên mới xem được quyền của một vai trò.",
+    "refusals.editor_changes_published": "Sau khi bài viết đã xuất bản, chỉ biên tập viên mới được sửa.",
     "subscribers.statuses.pending": "Chờ xác nhận",
     "subscribers.statuses.subscribed": "Đã đăng ký",
     "subscribers.statuses.unsubscribed": "Đã hủy đăng ký",

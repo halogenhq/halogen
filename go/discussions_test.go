@@ -11,7 +11,7 @@ import (
 )
 
 func TestTheEmailLeadsToThePageTheUserReachesTheDiscussionThrough(t *testing.T) {
-	toast := NewNotification("Ann mentioned you").Actions(NewNotificationAction("Open").URL("/admin/posts/1/edit")).Toast()
+	toast := NewNotification("Ann mentioned you").Actions(NewNotificationAction("Open").URL("/admin/posts/1/edit")).Toast(t.Context())
 	email := discussionEmail("halogen-admin", toast)
 	if email.Title != "Ann mentioned you" || email.Action != "Open" || email.URL != "/admin/posts/1/edit" {
 		t.Errorf("the email reads %+v", email)

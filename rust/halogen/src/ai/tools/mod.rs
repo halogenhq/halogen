@@ -7,6 +7,7 @@ mod describe;
 mod get;
 mod links;
 mod list;
+mod relationships;
 mod run_action;
 mod search;
 mod update;
@@ -382,7 +383,11 @@ impl<U: PanelUser> Toolbox<'_, U> {
                     None => {
                         let actions = run_action::reached(self, resource).await?;
                         is_destructive |= actions.iter().any(|action| action.needs_confirmation());
-                        !actions.is_empty()
+                        let relations = relationships::reached(self, resource).await?;
+                        is_destructive |= relations
+                            .iter()
+                            .any(|(_, actions)| actions.iter().any(|action| relationships::unlinks(action)));
+                        !actions.is_empty() || !relations.is_empty()
                     }
                 };
                 if reaches {

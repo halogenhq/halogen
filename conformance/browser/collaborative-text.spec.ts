@@ -4,6 +4,7 @@
 // through the version check like any other and shows in Bao's form. The scenario writes a draft for the run.
 import type { Browser, Page } from '@playwright/test';
 
+import { newsroom } from './backend';
 import { expect, openDashboard, type Role, sessionFile, test, toast } from './support';
 
 /** A browser of its own, with the session of the seeded staff member who has `role`. */
@@ -72,7 +73,7 @@ test("Minh's save goes through the version check and shows in Bao's form", async
     );
     await minh.getByRole('button', { name: 'Lưu thay đổi', exact: true }).click();
     await landed;
-    await expect(toast(minh, 'Post saved', 'Thông báo').first()).toBeVisible();
+    await expect(toast(minh, newsroom('vi')['posts.saved'], 'Thông báo').first()).toBeVisible();
     await expect(bao.getByRole('button', { name: 'Xem thay đổi' }), 'the save conflicts with nothing').toHaveCount(0);
     await expect(content(bao)).toContainText('Begin small. Then ship.');
     await expect(await savedArticle(browser, edit)).toContainText('Begin small. Then ship.');
@@ -82,7 +83,7 @@ test("Minh's save goes through the version check and shows in Bao's form", async
     await bao.keyboard.press('End');
     await bao.keyboard.type(' Measure twice.');
     await bao.getByRole('button', { name: 'Lưu thay đổi', exact: true }).click();
-    await expect(toast(bao, 'Post saved', 'Thông báo').first()).toBeVisible();
+    await expect(toast(bao, newsroom('vi')['posts.saved'], 'Thông báo').first()).toBeVisible();
     await expect(bao.getByRole('button', { name: 'Xem thay đổi' })).toHaveCount(0);
     await expect(content(minh)).toContainText('Begin small. Then ship. Measure twice.');
 });

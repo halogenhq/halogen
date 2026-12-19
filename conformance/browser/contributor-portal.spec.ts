@@ -63,7 +63,7 @@ test("a writer finds the month's meetups on the portal's Calendar", async ({ pag
 
     await page.getByRole('link', { name: 'Gặp mặt' }).first().click();
     await page.waitForURL('/write/forge/calendar');
-    await expect(page.getByRole('navigation', { name: 'Months' })).toBeVisible();
+    await expect(page.getByRole('navigation', { name: 'Các tháng' })).toBeVisible();
 });
 
 test('a new freelance writer signs up, verifies their address and waits for an editor', async ({

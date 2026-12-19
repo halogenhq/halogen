@@ -53,9 +53,9 @@ pub use store::{
 };
 
 use self::client_metadata::ClientMetadataError;
-use self::enterprise::{EnterpriseIdentities, EnterpriseIdentityStore};
+use self::enterprise::EnterpriseIdentities;
 use self::servers::ServerUrls;
-use self::store::{OauthStore, Store, UserOauthStore};
+use self::store::{EnterpriseIdentityStore, OauthStore, Store, UserOauthStore};
 use super::Grant;
 use crate::events::{self, AiClientAuthorized, AiClientRevoked, AiScopeElevated};
 use crate::hash::sha256_hex;

@@ -20,8 +20,10 @@ import (
 type Chart struct {
 	chart        schema.Chart
 	filterLabels []i18n.Label
-	emptyState   *EmptyState
-	problems     []error
+	// datasetLabels are the label of each of chart.Datasets.
+	datasetLabels []i18n.Label
+	emptyState    *EmptyState
+	problems      []error
 }
 
 // NewChart returns an empty chart of type chartType.
@@ -66,14 +68,15 @@ func (c *Chart) Labels(labels ...string) *Chart {
 // Dataset adds dataset to the chart.
 func (c *Chart) Dataset(dataset *Dataset) *Chart {
 	c.chart.Datasets = append(c.chart.Datasets, dataset.dataset)
+	c.datasetLabels = append(c.datasetLabels, dataset.label)
 
 	return c
 }
 
-// Trend adds trend's values as the dataset labelled label, over its
-// buckets' labels, with its interval and whether its last bucket is still
-// in progress.
-func (c *Chart) Trend(label string, trend []TrendValue) *Chart {
+// Trend adds trend's values as the dataset labelled label, words or a
+// catalog's label, over its buckets' labels, with its interval and whether
+// its last bucket is still in progress.
+func (c *Chart) Trend[T i18n.Words](label T, trend []TrendValue) *Chart {
 	labels := make([]string, len(trend))
 	data := make([]float64, len(trend))
 	for i, value := range trend {
@@ -87,9 +90,9 @@ func (c *Chart) Trend(label string, trend []TrendValue) *Chart {
 	return c.Labels(labels...).Dataset(NewDataset(label, data...))
 }
 
-// Partition adds partition's values as the dataset labelled label, over
-// its groups' labels.
-func (c *Chart) Partition(label string, partition []PartitionValue) *Chart {
+// Partition adds partition's values as the dataset labelled label, words or
+// a catalog's label, over its groups' labels.
+func (c *Chart) Partition[T i18n.Words](label T, partition []PartitionValue) *Chart {
 	labels := make([]string, len(partition))
 	data := make([]float64, len(partition))
 	for i, value := range partition {
@@ -192,6 +195,11 @@ func (c *Chart) Schema(ctx context.Context) schema.Chart {
 	}
 	if chart.Datasets == nil {
 		chart.Datasets = []schema.ChartDataset{}
+	} else {
+		chart.Datasets = slices.Clone(chart.Datasets)
+		for i, label := range c.datasetLabels {
+			chart.Datasets[i].Label = label.Message(ctx)
+		}
 	}
 	if c.emptyState != nil {
 		chart.EmptyState = new(c.emptyState.schema(ctx))
@@ -218,18 +226,20 @@ func (c *Chart) data(ctx context.Context, _ bind.WidgetRun) (any, error) {
 // Dataset is a series of a chart's values.
 type Dataset struct {
 	dataset schema.ChartDataset
+	label   i18n.Label
 }
 
-// NewDataset returns the dataset labelled label of data, a value for each
-// of the chart's labels.
-func NewDataset(label string, data ...float64) *Dataset {
-	return &Dataset{dataset: schema.ChartDataset{Label: label, Data: data}}
+// NewDataset returns the dataset labelled label, words or a catalog's
+// label, which reads in the request's locale, of data, a value for each of
+// the chart's labels.
+func NewDataset[T i18n.Words](label T, data ...float64) *Dataset {
+	return &Dataset{dataset: schema.ChartDataset{Data: data}, label: i18n.LabelOf(label)}
 }
 
-// NewPointsDataset returns the dataset labelled label of a scatter chart's
-// points, each x and y.
-func NewPointsDataset(label string, points ...[2]float64) *Dataset {
-	dataset := &Dataset{dataset: schema.ChartDataset{Label: label, Points: make([]schema.ChartPoint, 0, len(points))}}
+// NewPointsDataset returns the dataset labelled label, words or a catalog's
+// label, of a scatter chart's points, each x and y.
+func NewPointsDataset[T i18n.Words](label T, points ...[2]float64) *Dataset {
+	dataset := &Dataset{dataset: schema.ChartDataset{Points: make([]schema.ChartPoint, 0, len(points))}, label: i18n.LabelOf(label)}
 	for _, point := range points {
 		dataset.dataset.Points = append(dataset.dataset.Points, schema.ChartPoint{X: point[0], Y: point[1]})
 	}
@@ -237,10 +247,10 @@ func NewPointsDataset(label string, points ...[2]float64) *Dataset {
 	return dataset
 }
 
-// NewBubblesDataset returns the dataset labelled label of a bubble chart's
-// bubbles, each x, y and radius.
-func NewBubblesDataset(label string, bubbles ...[3]float64) *Dataset {
-	dataset := &Dataset{dataset: schema.ChartDataset{Label: label, Points: make([]schema.ChartPoint, 0, len(bubbles))}}
+// NewBubblesDataset returns the dataset labelled label, words or a catalog's
+// label, of a bubble chart's bubbles, each x, y and radius.
+func NewBubblesDataset[T i18n.Words](label T, bubbles ...[3]float64) *Dataset {
+	dataset := &Dataset{dataset: schema.ChartDataset{Points: make([]schema.ChartPoint, 0, len(bubbles))}, label: i18n.LabelOf(label)}
 	for _, bubble := range bubbles {
 		dataset.dataset.Points = append(dataset.dataset.Points, schema.ChartPoint{X: bubble[0], Y: bubble[1], R: new(bubble[2])})
 	}

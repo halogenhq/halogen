@@ -102,7 +102,7 @@ impl<U: PanelUser> ResourceParts<U> {
             model_label: self.labels.model_label.text(),
             plural_model_label: self.labels.plural_model_label.text(),
             navigation_label: self.labels.navigation_label.text(),
-            record_route_key_name: self.model.route_key.into(),
+            record_route_key_name: self.model.record().route_key.into(),
             record_title_attribute: self.facts.title_attribute.map(String::from),
             max_content_width: self.facts.max_content_width,
             form_actions_are_sticky: self.facts.form_actions_are_sticky,

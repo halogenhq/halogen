@@ -1,9 +1,15 @@
+use laravel::view::Html;
+use serde::{Deserialize, Serialize};
 use serde_json::json;
 
 use super::sanitize::{DEFAULT_RULES, attachment_ids, sanitize};
 use super::*;
+use crate::action::Input;
+use crate::form::Form;
 use crate::form::FormComponentSpec;
+use crate::i18n::Label;
 use crate::model_column::fixtures::Post;
+use crate::rich_content::CustomBlock;
 use crate::rich_content::tests::Quote;
 
 fn schema<V: 'static>(field: RichEditor<Post, V>) -> Value {
@@ -528,4 +534,51 @@ fn an_editor_describes_its_blocks_mentions_and_merge_tags() {
         json!([{ "name": "first_name", "label": "First name" }])
     );
     assert!(schema(RichEditor::new(Post::BODY)).get("mentions").is_none());
+}
+
+#[derive(Serialize, Deserialize)]
+struct Agenda {
+    day: String,
+}
+
+impl Input for Agenda {}
+
+impl CustomBlock for Agenda {
+    const ID: &'static str = "agenda";
+
+    fn label() -> Label {
+        crate::i18n::TestCatalog::Calendar.into()
+    }
+
+    async fn form(form: Form<Self>) -> laravel::Result<Form<Self>> {
+        Ok(form)
+    }
+
+    async fn render(&self) -> laravel::Result<Html> {
+        Ok(Html::raw(escape(&self.day)))
+    }
+}
+
+fn application() -> laravel::Application {
+    laravel::Application::configure()
+        .for_testing(env!("CARGO_MANIFEST_DIR"))
+        .create()
+}
+
+#[laravel::test(app = application)]
+fn a_custom_blocks_label_from_a_catalog_reads_in_the_requests_locale(_app: laravel::Application) {
+    let editor = || {
+        RichEditor::new(Post::BODY)
+            .custom_block::<Agenda>()
+            .custom_block::<Quote>()
+    };
+    assert_eq!(
+        schema(editor())["customBlocks"],
+        json!([{ "id": "agenda", "label": "Calendar" }, { "id": "quote", "label": "Quote" }])
+    );
+    crate::i18n::set_locale("vi");
+    assert_eq!(
+        schema(editor())["customBlocks"],
+        json!([{ "id": "agenda", "label": "Lịch" }, { "id": "quote", "label": "Quote" }])
+    );
 }

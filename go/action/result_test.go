@@ -51,7 +51,7 @@ func TestAPartialResultKeepsItsStepsInOrder(t *testing.T) {
 	if !result.IsPartial() || Success("Sent.").IsPartial() || None().IsPartial() {
 		t.Error("IsPartial doesn't tell a partial run from a whole one")
 	}
-	bound := result.bound()
+	bound := result.bound(t.Context())
 	want := &bind.Partial{
 		Completed:  []bind.Step{{Label: i18n.LabelOf("Emailed the readers")}},
 		Incomplete: []bind.Step{{Label: i18n.LabelOf("Posted to the partner feed"), Reason: i18n.LabelOf("The feed is down")}},
@@ -74,7 +74,7 @@ func TestAResultLeadsWhereItsRedirectSays(t *testing.T) {
 		// With no redirect, the page stays: there is no URL to open.
 		{Success("Done.").OpenInNewTab(), "", bind.LeadsVisit},
 	} {
-		if bound := run.result.bound(); bound.Redirect != run.url || bound.Leads != run.leads {
+		if bound := run.result.bound(t.Context()); bound.Redirect != run.url || bound.Leads != run.leads {
 			t.Errorf("the result leads to %q as %d, not %q as %d", bound.Redirect, bound.Leads, run.url, run.leads)
 		}
 	}
@@ -82,7 +82,7 @@ func TestAResultLeadsWhereItsRedirectSays(t *testing.T) {
 
 func TestAResultCarriesItsDataAsJSON(t *testing.T) {
 	result := Success("Published.").Data(map[string]string{"published_at": "2026-12-12T09:00:00Z"})
-	bound := result.bound()
+	bound := result.bound(t.Context())
 	if string(bound.Data) != `{"published_at":"2026-12-12T09:00:00Z"}` || bound.DataErr != nil {
 		t.Errorf("the data is %s, %v", bound.Data, bound.DataErr)
 	}
@@ -93,7 +93,7 @@ func TestAResultCarriesItsDataAsJSON(t *testing.T) {
 		t.Errorf("a result without data reads %s, %v", value, err)
 	}
 	broken := None().Data(func() {})
-	if bound := broken.bound(); bound.DataErr == nil || bound.Data != nil {
+	if bound := broken.bound(t.Context()); bound.DataErr == nil || bound.Data != nil {
 		t.Errorf("a function's data encodes as %s", bound.Data)
 	}
 	if value, err := broken.DataValue(); value != nil || err == nil {
@@ -103,16 +103,34 @@ func TestAResultCarriesItsDataAsJSON(t *testing.T) {
 
 type toast struct{ title string }
 
-func (t *toast) Toast() schema.Notification { return schema.Notification{Title: t.title} }
+func (t *toast) Toast(context.Context) schema.Notification {
+	return schema.Notification{Title: t.title}
+}
 
 func TestANilNotificationShowsNoToast(t *testing.T) {
 	var unset *toast
 	for name, result := range map[string]*Result{"nil": Notify(nil), "a nil pointer": Notify(unset), "None": None()} {
-		if bound := result.bound(); bound.Notification != nil {
+		if bound := result.bound(t.Context()); bound.Notification != nil {
 			t.Errorf("%s shows the toast %+v", name, bound.Notification)
 		}
 	}
-	if bound := Notify(&toast{title: "Published."}).bound(); bound.Notification == nil || bound.Notification.Title != "Published." {
+	if bound := Notify(&toast{title: "Published."}).bound(t.Context()); bound.Notification == nil || bound.Notification.Title != "Published." {
 		t.Errorf("a notification shows %+v", bound.Notification)
+	}
+}
+
+type worded map[string]string
+
+func (w worded) Toast(ctx context.Context) schema.Notification {
+	return schema.Notification{Title: w[i18n.Locale(ctx)]}
+}
+
+func TestANotificationReadsInTheLocaleOfTheRunsRequest(t *testing.T) {
+	published := Notify(worded{"en": "Published.", "vi": "Đã xuất bản."})
+	if bound := published.bound(i18n.WithLocale(t.Context(), "vi")); bound.Notification == nil || bound.Notification.Title != "Đã xuất bản." {
+		t.Errorf("a run in vi shows %+v", bound.Notification)
+	}
+	if bound := published.bound(t.Context()); bound.Notification == nil || bound.Notification.Title != "Published." {
+		t.Errorf("a run in en shows %+v", bound.Notification)
 	}
 }

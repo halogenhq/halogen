@@ -1,0 +1,23 @@
+{
+    "form": {
+        "columns": {
+            "default": 1,
+            "md": 2
+        },
+        "components": [
+            {
+                "component": "Checkbox",
+                "default": true,
+                "name": "gift_wrap",
+                "label": "Gift wrap",
+                "required": false
+            }
+        ]
+    },
+    "operation": "create",
+    "record": {},
+    "props": {
+        "optionLabels": {}
+    },
+    "options": {}
+}

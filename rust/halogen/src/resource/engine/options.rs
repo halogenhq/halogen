@@ -23,7 +23,7 @@ pub fn record_options<'a>(
     options: &'a RecordOptions,
 ) -> BoxFuture<'a, Paginator<SelectOption>> {
     Box::pin(async move {
-        let model = engine.model();
+        let model = engine.query()?.model();
         // The key after the title keeps the pages apart when two records share a title.
         let (records, page) = searched(model, offered(&*engine, options)?, options)?
             .order_by(model.column(options.title()).order(Direction::Asc))
@@ -47,8 +47,9 @@ pub fn record_options_for<'a>(
     keys: &'a [Value],
 ) -> BoxFuture<'a, Vec<Option<SelectOption>>> {
     Box::pin(async move {
-        let (model, slug) = (engine.model(), engine.slug());
-        let asked: Vec<_> = keys.iter().map(|key| model.key_text(key)).collect();
+        let (model, slug) = (engine.query()?.model(), engine.slug());
+        let facts = model.record();
+        let asked: Vec<_> = keys.iter().map(|key| facts.key_text(key)).collect();
         let wanted: HashMap<&str, _> = asked
             .iter()
             .zip(keys)
@@ -61,9 +62,9 @@ pub fn record_options_for<'a>(
                 .get()
                 .await?;
             for record in records.iter(slug) {
-                let json = model.json(&record)?;
-                if let Some(key) = model.key_text(&json[model.key]) {
-                    found.insert(key, options.option(&record, &json, model.key));
+                let json = facts.json(&record)?;
+                if let Some(key) = facts.key_text(&json[facts.key]) {
+                    found.insert(key, options.option(&record, &json, facts.key));
                 }
             }
         }
@@ -79,7 +80,7 @@ pub fn can_choose<'a>(
     keys: &'a [String],
 ) -> BoxFuture<'a, bool> {
     Box::pin(async move {
-        let model = engine.model();
+        let model = engine.query()?.model();
         let offered = offered(&*engine, options)?;
         let Some(keys) = model.parse_keys(keys) else {
             return Ok(false);
@@ -102,7 +103,7 @@ pub fn linkable(
     related: Option<ModelQuery>,
     options: &RecordOptions,
 ) -> laravel::Result<ModelQuery> {
-    let key = engine.model().key_column();
+    let key = engine.query()?.model().key_column();
     let records = match related {
         Some(related) => records.filter(!key.clone().is_in(related.select_column(key))),
         None => records,
@@ -117,7 +118,7 @@ pub fn link_options<'a>(
     options: &'a RecordOptions,
 ) -> BoxFuture<'a, Vec<SelectOption>> {
     Box::pin(async move {
-        let model = engine.model();
+        let model = engine.query()?.model();
         let records = searched(model, records, options)?
             .order_by(model.column(options.title()).order(Direction::Asc))
             .limit(options.limit())
@@ -165,7 +166,7 @@ pub(super) fn choosable(
     matching: ModelQuery,
     choices: &Choices,
 ) -> laravel::Result<ModelQuery> {
-    let (model, options) = (engine.model(), &choices.options);
+    let (model, options) = (engine.query()?.model(), &choices.options);
     let offered = match &choices.linkable {
         Some(linkable) => linkable.clone(),
         None if options.modifies_query() => offered(engine, options)?,
@@ -178,7 +179,8 @@ pub(super) fn choosable(
 // The records of the viewer's scope that a relationship offers: as its `modify_query` narrows them, without the record
 // being edited when it ignores it.
 fn offered(engine: &dyn ResourceEngine, options: &RecordOptions) -> laravel::Result<ModelQuery> {
-    narrowed(engine, selectable(engine.model(), engine.scoped(), options), options)
+    let query = engine.query()?;
+    narrowed(engine, selectable(query.model(), query.scoped(), options), options)
 }
 
 fn selectable(model: &ModelFacts, records: ModelQuery, options: &RecordOptions) -> ModelQuery {
@@ -213,9 +215,9 @@ pub(super) fn labelled(
     records: &Records,
     options: &RecordOptions,
 ) -> laravel::Result<Vec<SelectOption>> {
-    let model = engine.model();
+    let facts = engine.source().record();
     records
         .iter(engine.slug())
-        .map(|record| Ok(options.option(&record, &model.json(&record)?, model.key)))
+        .map(|record| Ok(options.option(&record, &facts.json(&record)?, facts.key)))
         .collect()
 }
