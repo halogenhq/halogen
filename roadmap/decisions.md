@@ -124,7 +124,7 @@ Why: the specification is the yardstick against which users will measure any adm
 
 Amends:
 - **D16:** the must-v1 set adds the specification's parity, about 56 lane-days by the estimates of the tasks and phases it added.
-- **D17:** Halogen still ships English only, but its layouts support right-to-left languages (P35 T35.7) and its numbers, money, dates and times follow a configurable locale (P35 T35.6), as the specification's localization requires.
+- **D17:** Halogen maintains English and Vietnamese (D82). Its layouts support right-to-left languages (P35 T35.7) and its numbers, money, dates and times follow a configurable locale (P35 T35.6), as the specification's localization requires.
 - **D46:** "complete" means full Filament 6.x parity and the specification's contract.
 
 ### D33: Inertia 3 primitives before hand-rolled code
@@ -583,7 +583,7 @@ Why one version: a renderer's bundle and a backend must agree on the contract ex
 
 ### D16: Must-v1 set
 
-Every phase in the roadmap's table gates v1 (D8) apart from P21, the launch itself, and P70, Go parity. 1.0 is the Rust edition's, built on the multi-language foundation (P69, D62); the Go edition reaches parity in P70, which runs beside the 1.0 gate without holding it, held to the same conformance suites. v1 ships complete and production ready rather than as a minimum: full Filament 6.x parity (5.x where 6.x changed), the cross-language specification whole, its agent and API interfaces included (D55), what Nova, React-Admin and Refine do better, a design system of Halogen's own (P44, P64), a renderer-neutral core with React, Vue and Svelte renderers (P63, P71), the plugin platform (P65) and the official plugins (P66), the multi-language foundation (P69), AI in core (P54–P57, D53) and the HTTP API (P59), and Postgres, MySQL, MariaDB and SQLite as production targets, in English only (D17). Only the Go edition's assistant provider layer can ship experimental (D60). No hacks, workarounds or quick wins. The Backlog holds only gaps that no phase owns; a gap found later becomes a task in the phase that owns it.
+Every phase in the roadmap's table gates v1 (D8) apart from P21, the launch itself, and P70, Go parity. 1.0 is the Rust edition's, built on the multi-language foundation (P69, D62); the Go edition reaches parity in P70, which runs beside the 1.0 gate without holding it, held to the same conformance suites. v1 ships complete and production ready rather than as a minimum: full Filament 6.x parity (5.x where 6.x changed), the cross-language specification whole, its agent and API interfaces included (D55), what Nova, React-Admin and Refine do better, a design system of Halogen's own (P44, P64), a renderer-neutral core with React, Vue and Svelte renderers (P63, P71), the plugin platform (P65) and the official plugins (P66), the multi-language foundation (P69), AI in core (P54–P57, D53) and the HTTP API (P59), and Postgres, MySQL, MariaDB and SQLite as production targets. Core and every official plugin ship complete English and Vietnamese catalogs (D17, D82). Only the Go edition's assistant provider layer can ship experimental (D60). No hacks, workarounds or quick wins. The Backlog holds only gaps that no phase owns; a gap found later becomes a task in the phase that owns it.
 
 How the set came to be:
 - **2026-12-04:** the maintainer made v1 complete and production ready: the former should-v1 phases (P12, P15, P16, P26, P37–P42) moved into it (P20 was dropped the same day, D43), with the v1 audit's additions (`roadmap/research/v1-audit-2026-12-04.md`), about 380 lane-days by its estimate. MariaDB joined the production targets the same day (the audit's open decision 11), as a driver of its own in laravel-rust (`LR/docs/queries.md:36`) and in the CI matrix (P45). The parity research and the Rust-first research had defined and amended the first set.
@@ -995,7 +995,19 @@ The maintainer set this rule for both editions on 2026-12-11 (D62), and limited 
 
 ### D17: Localization
 
-Halogen owns a message-key contract: one `en` catalog, `packages/core/lang/en.json`, which core ships and each backend embeds byte for byte (P69 T69.2), host overrides, and a locale resolved per request. The catalog's shape is the contract's (D1). The browser gets a locale's merged messages as one ES module at `{panel}/lang/{locale}.js`, immutable at its content's hash, which `panel.catalogUrl` names, the document preloads and the renderer awaits before it draws the page (P74 T74.9). As a prop, the catalog was 54 kB of each first document. Halogen ships English only (the maintainer's decision of 2026-12-04): it bundles no other catalog. Its layouts support right-to-left languages, and its numbers, money, dates and times follow a configurable locale, as Filament's cross-language specification requires (D55, P35 T35.6–T35.7). Hosts translate Halogen's messages through overrides and their own labels through catalogs of their own (P35 T35.4). Neither edition has a translation module: Taylor Otwell's prototype for laravel-rust is open upstream (#309, U7), and Laravel for Go closed #462 and #475. Halogen's catalogs are its own in both (D38), with a host API kept close to #309's.
+Halogen owns the message keys and resolves the locale per request. Core maintains English and Vietnamese (D82). Both backends embed the same English fallback, `packages/core/lang/en.json` (P69 T69.2). The catalog's shape is the contract's (D1). The browser gets a locale's merged messages as one ES module at `{panel}/lang/{locale}.js`, immutable at its content's hash, which `panel.catalogUrl` names, the document preloads and the renderer awaits before it draws the page (P74 T74.9). As a prop, the catalog was 54 kB of each first document. Halogen's layouts support right-to-left languages, and its numbers, money, dates and times follow a configurable locale, as Filament's cross-language specification requires (D55, P35 T35.6–T35.7). Hosts add locales and override messages through their own catalogs (P35 T35.4). Neither edition has a translation module: Taylor Otwell's prototype for laravel-rust is open upstream (#309, U7), and Laravel for Go closed #462 and #475. Halogen's catalogs are its own in both (D38), with a host API kept close to #309's.
+
+### D82: English and Vietnamese are Halogen's official locales
+
+On 2026-12-19 the maintainer decided:
+- **Halogen maintains English (`en`) and Vietnamese (`vi`).** Core and every official plugin ship complete catalogs in both locales. A change to a message includes both translations.
+- **The boot check and CI keep both complete.** At boot Halogen checks every key in every locale a registered catalog supplies, even one the panel doesn't use (#821). CI boots the plugins and checks Vietnamese against core's English keys, allowing each language its own plural forms.
+
+Why: the maintainer made Vietnamese a supported locale for every host. The translations already cover core's messages, including validation (#816), and the official plugins (#826). The Forge uses them alongside its own Vietnamese labels and messages (#842, #850).
+
+Amends:
+- **D16:** the v1 scope expands from English to English and Vietnamese.
+- **D17:** English remains the fallback. Hosts add other locales through their own catalogs.
 
 ### D19: Soft deletes
 
