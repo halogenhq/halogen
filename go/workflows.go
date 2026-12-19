@@ -42,8 +42,8 @@ var runStatusTexts = map[RunStatus]text{
 	RunStatusCompleted: textRunsCompleted, RunStatusFailed: textRunsFailed, RunStatusCancelled: textRunsCancelled,
 }
 
-// Label returns the status's name.
-func (s RunStatus) Label() string { return word(runStatusTexts[s]) }
+// Label returns the status's name, which reads in the request's locale.
+func (s RunStatus) Label() i18n.Label { return Catalog.Label(runStatusTexts[s]) }
 
 var (
 	runStatuses     = []RunStatus{RunStatusPending, RunStatusRunning, RunStatusWaiting, RunStatusCompleted, RunStatusFailed, RunStatusCancelled}
@@ -70,7 +70,7 @@ func runStatusOf(status workflow.Status) RunStatus {
 func runStatusLabels() []i18n.ValueLabel {
 	labels := make([]i18n.ValueLabel, len(runStatuses))
 	for i, status := range runStatuses {
-		labels[i] = table.ValueLabel(status, Catalog.Label(runStatusTexts[status]))
+		labels[i] = table.ValueLabel(status, status.Label())
 	}
 
 	return labels

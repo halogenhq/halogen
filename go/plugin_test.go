@@ -435,6 +435,17 @@ func TestAFailedRunShowsItsStepAndIsRetried(t *testing.T) {
 	halogentest.AssertNotified(t, ran, schema.StatusSuccess, "The run goes on.")
 }
 
+func TestAPanelInVietnameseFiltersTheRunsByTheirStatusesInVietnamese(t *testing.T) {
+	inVietnamese := laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
+		options.Packages[0].(*halogen.Panel[user]).Translations("vi", []byte("{}")).Locale("vi")
+	})
+	client := newApp(t, inVietnamese)
+
+	client.ActingAs(&viewer).Get("/admin/workflow-runs").AssertOK().
+		AssertProp("resource.table.filters.0.options.pending", "Đang chờ").
+		AssertProp("resource.table.filters.0.options.failed", "Thất bại")
+}
+
 func TestARunThatGoesOnIsCancelledUnlessItIsAPanelsImport(t *testing.T) {
 	client := newApp(t)
 	ctx := client.Context()

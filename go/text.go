@@ -1,7 +1,6 @@
 package operations
 
 import (
-	"context"
 	_ "embed"
 
 	"halogenhq.dev/halogen/i18n"
@@ -154,8 +153,3 @@ var Catalog = i18n.NewCatalog("operations",
 	textScheduleNextDue, textScheduleSync, textScheduleHealthy, textScheduleRunning, textScheduleFailed,
 	textScheduleLate, textScheduleNotSynced, textScheduleEmptyHeading, textScheduleEmptyDescription,
 ).Messages("en", english).Messages("vi", vietnamese)
-
-// The words of a value that a table or an entry labels when it's built, with
-// no request to read the locale of, until Halogen takes a catalog's label for
-// a value.
-func word(key text) string { return Catalog.Message(context.Background(), key) }
