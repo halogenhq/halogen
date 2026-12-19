@@ -1,1 +1,0 @@
-import{i as e}from"./react-DYH7eKx9.js";var t={name:`grid-lines-horizontal`,size:24,node:[[`path`,{d:`M3 9h18`,key:`1pudct`}],[`path`,{d:`M3 15h18`,key:`5xshup`}]]};t.node;var n=e(t);export{t as __iconData,n as default};

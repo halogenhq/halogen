@@ -73,12 +73,7 @@ func sentWrite(r *web.Request, kind writeKind) (write, error) {
 	if err != nil {
 		return write{}, err
 	}
-	sent := write{kind: kind, values: values, version: version, session: upload.SessionOf(r)}
-	if asked, ok := validate.PrecognitionOf(r); ok {
-		sent.check = &asked
-	}
-
-	return sent, nil
+	return write{kind: kind, values: values, version: version, check: precognitionOf(r), session: upload.SessionOf(r)}, nil
 }
 
 // versionIn returns the version that a page sends beside its fields, as it showed it, and whether it sends one.

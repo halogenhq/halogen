@@ -1240,7 +1240,7 @@ mod tests {
 
     impl crate::Theme for Soft {
         const ID: &'static str = "soft-theme";
-        const CONTRACT: u32 = 1;
+        const CONTRACT: u32 = 2;
         const ASSETS: laravel::embed::Embedded = laravel::embed!("tests/support/themes/soft");
     }
 
@@ -1251,7 +1251,7 @@ mod tests {
             .theme_preset::<Soft>();
         assert_eq!(
             serde_json::to_value(themes(&panel)).expect("the report is JSON"),
-            serde_json::json!([{ "id": "soft-theme", "contract": 1 }])
+            serde_json::json!([{ "id": "soft-theme", "contract": 2 }])
         );
     }
 

@@ -19,14 +19,15 @@ type Precognition struct {
 
 type precognitionKey struct{}
 
-// WithPrecognition returns ctx, under which [Fill] and [Input] validate what
-// asked asks alone.
+// WithPrecognition returns ctx, the request's, holding what its Precognition
+// headers ask, for its handler to read into the write or the run that it
+// makes of the request. [Check] reads [Form.Asked] alone.
 func WithPrecognition(ctx context.Context, asked Precognition) context.Context {
 	return context.WithValue(ctx, precognitionKey{}, asked)
 }
 
 // PrecognitionOf returns what the Precognition request on ctx asks, and
-// false for any other request.
+// false for any other request. A handler reads it, never what validates.
 func PrecognitionOf(ctx context.Context) (Precognition, bool) {
 	asked, ok := ctx.Value(precognitionKey{}).(Precognition)
 

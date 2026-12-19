@@ -18,7 +18,7 @@ struct Soft;
 
 impl Theme for Soft {
     const ID: &'static str = "soft-theme";
-    const CONTRACT: u32 = 1;
+    const CONTRACT: u32 = 2;
     const ASSETS: Embedded = laravel::embed!("tests/support/themes/soft");
     const DENSITY: Option<Density> = Some(Density::Compact);
 
@@ -32,7 +32,7 @@ struct Twin;
 
 impl Theme for Twin {
     const ID: &'static str = "soft-theme";
-    const CONTRACT: u32 = 1;
+    const CONTRACT: u32 = 2;
     const ASSETS: Embedded = Soft::ASSETS;
 }
 
@@ -41,7 +41,7 @@ struct Broken;
 
 impl Theme for Broken {
     const ID: &'static str = "broken-theme";
-    const CONTRACT: u32 = 1;
+    const CONTRACT: u32 = 2;
     const ASSETS: Embedded = laravel::embed!("tests/support/themes/broken");
 }
 
@@ -50,7 +50,7 @@ struct Ahead;
 
 impl Theme for Ahead {
     const ID: &'static str = "ahead-theme";
-    const CONTRACT: u32 = 2;
+    const CONTRACT: u32 = 3;
     const ASSETS: Embedded = Soft::ASSETS;
 }
 
@@ -159,8 +159,8 @@ fn a_theme_for_another_version_of_the_theme_contract_fails_the_boot() {
     let report = boot_report(&panel().theme_preset::<Ahead>());
     assert!(
         report.contains(
-            "- the theme `Ahead`: it targets version 2 of the theme contract, but this Halogen draws version 1: update \
-             Halogen to a release that draws version 2, or take the theme's release for version 1"
+            "- the theme `Ahead`: it targets version 3 of the theme contract, but this Halogen draws version 2: update \
+             Halogen to a release that draws version 3, or take the theme's release for version 2"
         ),
         "{report}"
     );

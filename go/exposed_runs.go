@@ -409,7 +409,9 @@ func (e exposed) readyOnRecord(r *web.Request, pg *resourcePages, action *bind.A
 		var result *bind.Result
 		var err error
 		if action.Builtin == bind.BuiltinNone {
-			result, err = pg.runAction(running, asked, key, record)
+			var ran runAnswer
+			ran, err = pg.run(running, asked.onRecord(key, record))
+			result = ran.result
 		} else {
 			err = db.Transaction(running, func(ctx context.Context) error {
 				current, err := e.resource.lockRecord(ctx, record)
@@ -470,11 +472,11 @@ func (pg *resourcePages) readyAlone(r *web.Request, run actionRun, place runPlac
 			label, batch, err := pg.enqueue(r, run, place.queued, nil, place.page)
 			return ranAction{batch: batch, label: label}, err
 		}
-		result, err := pg.runAlone(r, run, place)
+		ran, err := pg.run(r, run.at(place))
 		if err != nil {
 			return ranAction{}, under("input", err)
 		}
-		return ranWith(nil, result)
+		return ranWith(nil, ran.result)
 	}}
 }
 
@@ -516,7 +518,8 @@ func (e exposed) readyOnRecords(r *web.Request, pg *resourcePages, action *bind.
 		if run.offersUndo {
 			running = pg.collectUndo(running, action)
 		}
-		outcomes, result, err := pg.runOnKeys(running, asked, keys)
+		answer, err := pg.run(running, asked.onKeys(keys))
+		outcomes, result := answer.outcomes, answer.result
 		if err != nil {
 			return ranAction{}, under("input", err)
 		}
