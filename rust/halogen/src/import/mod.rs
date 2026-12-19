@@ -798,7 +798,7 @@ impl QueuedImport {
         let lines = first..first + rows.len() as u64;
         let written = imports.imported_lines(&self.id, lines.clone()).await?;
         let mut failures = Vec::new();
-        gathered(Box::pin(async {
+        gathered(Box::pin(panel.translating(async {
             for (line, row) in lines.clone().zip(rows) {
                 if written.contains(&line) {
                     continue;
@@ -821,7 +821,7 @@ impl QueuedImport {
                     });
                 }
             }
-        }))
+        })))
         .await;
         disk.put(&self.failures_path(chunk), serde_json::to_vec(&failures)?)
             .await?;
