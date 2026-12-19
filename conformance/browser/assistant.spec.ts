@@ -226,7 +226,7 @@ test('a viewer is offered the question that shows a refusal, and one that the sc
     ]);
 
     const refused = await ask(panel, en, offered);
-    await expect(refused).toContainText('Only moderators and editors moderate comments.');
+    await expect(refused).toContainText(newsroom('en')[script.failed.forbidden]);
     await expect(refused.getByRole('region', { name: en['assistant.proposal.heading'] })).toHaveCount(0);
 
     // The script's answer to any other question lists the one that the viewer is offered alone.

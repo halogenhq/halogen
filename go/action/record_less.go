@@ -155,7 +155,7 @@ func bindRecordLess[U, I any](target bind.ActionTarget, action recordLess[U, I],
 	bound.Authorizes(false, func(ctx context.Context, user *U, _ any) error { return action.Authorize(ctx, user) })
 	bound.Handle = func(ctx context.Context, _ any, input any) (*bind.Result, error) {
 		result, err := action.Handle(ctx, auth.User[U](ctx), input.(I))
-		return result.bound(), err
+		return result.bound(ctx), err
 	}
 
 	return bound, definition.inputs, nil

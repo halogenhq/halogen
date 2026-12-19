@@ -3,7 +3,7 @@ use std::fmt;
 
 use crate::resource::ErasedRecord;
 
-/// The records that a [`ModelQuery`](super::ModelQuery) reads, with their type erased.
+/// The records that a [`RecordSource`](super::source::RecordSource) reads, with their type erased.
 pub struct Records(Box<dyn RecordList>);
 
 trait RecordList: Send + Sync {

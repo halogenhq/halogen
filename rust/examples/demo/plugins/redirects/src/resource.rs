@@ -27,7 +27,7 @@ impl<U: RedirectsUser> halogen::ResourceHooks for RedirectResource<U> {
             TextInput::new(Redirect::from_path)
                 .label(RedirectsText::OldLink)
                 .prefix_icon(Icon::Link)
-                .placeholder("/posts/an-old-headline")
+                .placeholder(RedirectsText::OldLinkPlaceholder)
                 .required()
                 .max_length(512)
                 .unique()
@@ -37,7 +37,7 @@ impl<U: RedirectsUser> halogen::ResourceHooks for RedirectResource<U> {
                 }),
             TextInput::new(Redirect::to_path)
                 .label(RedirectsText::LeadsTo)
-                .placeholder("/posts/the-new-headline")
+                .placeholder(RedirectsText::LeadsToPlaceholder)
                 .required()
                 .max_length(512)
                 .starts_with(["/"]),

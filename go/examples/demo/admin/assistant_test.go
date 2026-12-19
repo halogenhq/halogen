@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 
+	"halogenhq.dev/halogen/assistant"
+
 	"demo/admin/newsroom"
 	"demo/models"
 )
@@ -52,5 +54,28 @@ func TestTheWordsTakeThePluralFormOfACount(t *testing.T) {
 		if got := stepWords(t.Context(), "assistant.publish_ready_done", "{0/count}", outputs); got != want {
 			t.Errorf("%s posts read %q, not %q", count, got, want)
 		}
+	}
+}
+
+func TestAFailedCallIsAnsweredByItsCodeAndNotItsMessage(t *testing.T) {
+	scripted := NewScripted()
+	for output, want := range map[string]string{
+		`{"error":"forbidden","message":"The user may not do this."}`:   "I couldn't do that: you may not.",
+		`{"error":"failed","message":"The call failed on the server."}`: "I couldn't do that.",
+		`not JSON`: "I couldn't do that.",
+	} {
+		if got := newsroom.Words.Message(t.Context(), scripted.failure(codeOf(output))); got != want {
+			t.Errorf("%s reads %q, not %q", output, got, want)
+		}
+	}
+}
+
+func TestAQuestionThatTheRoleMayNotAskRunsNothing(t *testing.T) {
+	asked := []assistant.Message{{Role: assistant.RoleUser, Content: []assistant.ContentPart{assistant.TextPart{Text: "Publish the ready ones"}}}}
+	if read := NewScripted().For(&models.User{Role: models.RoleModerator}).read(t.Context(), asked); read.asked != -1 {
+		t.Errorf("a moderator runs the question %d", read.asked)
+	}
+	if read := NewScripted().For(&models.User{Role: models.RoleEditor}).read(t.Context(), asked); read.asked < 0 {
+		t.Error("an editor runs no question")
 	}
 }

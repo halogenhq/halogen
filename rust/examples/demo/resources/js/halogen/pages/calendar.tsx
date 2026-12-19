@@ -14,13 +14,21 @@ import {
 import { HttpResponseError } from '@inertiajs/core';
 import { Link, router, useHttp } from '@inertiajs/react';
 import { useState } from 'react';
-import type { CalendarDay, CalendarEvent, CalendarProps, MovedMeetup, MoveMeetupInput } from '../calendar.schema';
+import type {
+    CalendarDay,
+    CalendarEvent,
+    CalendarProps,
+    CalendarWords,
+    MovedMeetup,
+    MoveMeetupInput,
+} from '../calendar.schema';
 
 // The section lays the month out by its own width: a grid, Monday first, once it holds seven readable days, and below
 // that the list of the days that have events. The demo's theme (`Panel::theme`) compiles its own utilities, such as the
 // grid's fixed layout and its days' height.
 export default function Calendar({ props }: CustomPageProps<CalendarProps>) {
-    const move = useMove(props.moveUrl);
+    const { words } = props;
+    const move = useMove(props.moveUrl, words.stays);
     const locale = useFormattingLocale();
     const today = todayIn(useTimeZone());
     const name = monthName(props.month, locale);
@@ -29,14 +37,14 @@ export default function Calendar({ props }: CustomPageProps<CalendarProps>) {
         <Section
             title={name}
             actions={
-                <nav aria-label="Months" className="flex items-center gap-2">
+                <nav aria-label={words.months} className="flex items-center gap-2">
                     <MonthLink month={props.previousMonth} rel="prev" locale={locale} />
                     <MonthLink month={props.nextMonth} rel="next" locale={locale} />
                 </nav>
             }
         >
             <table className="hidden w-full table-fixed text-sm @2xl:table" data-calendar={props.month}>
-                <caption className="sr-only">Posts and meetups in {name}</caption>
+                <caption className="sr-only">{inMonth(words.eventsIn, name)}</caption>
                 <thead>
                     <tr>
                         {props.weeks[0].map((day) => (
@@ -50,7 +58,7 @@ export default function Calendar({ props }: CustomPageProps<CalendarProps>) {
                     {props.weeks.map((week) => (
                         <tr key={week[0].date}>
                             {week.map((day) => (
-                                <Day key={day.date} day={day} isToday={day.date === today} move={move} />
+                                <Day key={day.date} day={day} isToday={day.date === today} move={move} words={words} />
                             ))}
                         </tr>
                     ))}
@@ -58,13 +66,13 @@ export default function Calendar({ props }: CustomPageProps<CalendarProps>) {
             </table>
             <div className="@2xl:hidden">
                 {days.length > 0 ? (
-                    <ol aria-label={`Posts and meetups in ${name}`} className="flex flex-col divide-y">
+                    <ol aria-label={inMonth(words.eventsIn, name)} className="flex flex-col divide-y">
                         {days.map((day) => (
-                            <Agenda key={day.date} day={day} isToday={day.date === today} />
+                            <Agenda key={day.date} day={day} isToday={day.date === today} words={words} />
                         ))}
                     </ol>
                 ) : (
-                    <EmptyState title="Nothing this month" description={`No post or meetup falls in ${name}.`} />
+                    <EmptyState title={words.empty} description={inMonth(words.emptyDescription, name)} />
                 )}
             </div>
         </Section>
@@ -101,7 +109,7 @@ type Move = { dragged: number | null; drag: (meetup: number | null) => void; dro
 // The move of a dragged meetup to the day it is dropped on: a request to `url` through Inertia's client, then the
 // server's message in a toast and the month reloaded. A meetup drags only while the panel writes nothing, so that the
 // move never overlaps a save.
-function useMove(url: string | null): Move {
+function useMove(url: string | null, stays: string): Move {
     const [dragged, drag] = useState<number | null>(null);
     const writing = useIsWriting();
     const http = useHttp<MoveMeetupInput, MovedMeetup>({ meetup: 0, day: '' });
@@ -119,14 +127,14 @@ function useMove(url: string | null): Move {
                     void toast({ status: 'success', title: message });
                     router.reload({ only: ['props'] });
                 },
-                (error: unknown) => void toast({ status: 'danger', title: refusal(error) }),
+                (error: unknown) => void toast({ status: 'danger', title: refusal(error, stays) }),
             );
         },
     };
 }
 
 // The server's message, such as its policy's, or else that the meetup stays where it was.
-function refusal(error: unknown): string {
+function refusal(error: unknown, stays: string): string {
     if (error instanceof HttpResponseError) {
         try {
             const { message } = JSON.parse(error.response.data) as { message?: unknown };
@@ -135,14 +143,28 @@ function refusal(error: unknown): string {
             // Not JSON, such as a proxy's error page.
         }
     }
-    return 'The meetup stays on its day.';
+    return stays;
+}
+
+function inMonth(words: string, month: string): string {
+    return words.replace(':month', month);
 }
 
 const TODAY = 'bg-primary-subtle font-medium text-primary-text';
 
 // Days of the months around it are dimmed. Each day's number keeps its chip's inset outside the cell's padding, so it
 // lines up with its weekday's name, today's chip filled or not.
-function Day({ day, isToday, move }: { day: CalendarDay; isToday: boolean; move: Move }) {
+function Day({
+    day,
+    isToday,
+    move,
+    words,
+}: {
+    day: CalendarDay;
+    isToday: boolean;
+    move: Move;
+    words: CalendarWords;
+}) {
     const date = formatDate(day.date, { format: 'date', locale: useFormattingLocale() });
     const [over, setOver] = useState(false);
     const isTarget = move?.dragged != null;
@@ -182,7 +204,7 @@ function Day({ day, isToday, move }: { day: CalendarDay; isToday: boolean; move:
                             }}
                             onDragEnd={() => move?.drag(null)}
                         >
-                            <Event event={event} />
+                            <Event event={event} words={words} />
                         </li>
                     ))}
                 </ul>
@@ -191,7 +213,7 @@ function Day({ day, isToday, move }: { day: CalendarDay; isToday: boolean; move:
     );
 }
 
-function Agenda({ day, isToday }: { day: CalendarDay; isToday: boolean }) {
+function Agenda({ day, isToday, words }: { day: CalendarDay; isToday: boolean; words: CalendarWords }) {
     const locale = useFormattingLocale();
     const date = formatDate(day.date, { format: 'date', locale });
     return (
@@ -202,7 +224,7 @@ function Agenda({ day, isToday }: { day: CalendarDay; isToday: boolean }) {
             <ul className="flex flex-col gap-2 text-sm">
                 {day.events.map((event, index) => (
                     <li key={index}>
-                        <Event event={event} />
+                        <Event event={event} words={words} />
                     </li>
                 ))}
             </ul>
@@ -211,12 +233,12 @@ function Agenda({ day, isToday }: { day: CalendarDay; isToday: boolean }) {
 }
 
 // The title links to the record when the user may open it.
-function Event({ event }: { event: CalendarEvent }) {
+function Event({ event, words }: { event: CalendarEvent; words: CalendarWords }) {
     const time = formatDate(event.at, { format: 'time', locale: useFormattingLocale(), timeZone: useTimeZone() });
     const content = (
         <>
             <StatusBadge color={event.kind === 'meetup' ? 'info' : 'gray'} className="me-1">
-                {event.kind === 'meetup' ? 'Meetup' : 'Post'}
+                {event.kind === 'meetup' ? words.meetup : words.post}
             </StatusBadge>
             {time && (
                 <time dateTime={time.machine} title={time.full} className="tabular-nums">

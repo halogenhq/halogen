@@ -37,6 +37,7 @@ export interface CalendarProps {
      * Where a meetup that the user drops on another day moves, for those who organise meetups.
      */
     moveUrl: string | null;
+    words: CalendarWords;
 }
 /**
  * A day of the grid, with what happens on it in the panel's time zone, the user's own or the newsroom's.
@@ -79,6 +80,42 @@ export interface CalendarEvent {
      * The meetup's key, when the user may move it to another day: a JSON number.
      */
     meetup: number | null;
+}
+/**
+ * The page's words in the user's language. `:month` stands for the month's name, which the browser writes.
+ *
+ * This interface was referenced by `CalendarProps`'s JSON-Schema
+ * via the `definition` "CalendarWords".
+ */
+export interface CalendarWords {
+    /**
+     * The links to the months around it.
+     */
+    months: string;
+    /**
+     * The month's grid and list, as `Posts and meetups in :month`.
+     */
+    eventsIn: string;
+    /**
+     * The heading of a month without posts or meetups.
+     */
+    empty: string;
+    /**
+     * Its description, as `No post or meetup falls in :month.`
+     */
+    emptyDescription: string;
+    /**
+     * What a move that fails without a message of its own says.
+     */
+    stays: string;
+    /**
+     * The badge of a post.
+     */
+    post: string;
+    /**
+     * The badge of a meetup.
+     */
+    meetup: string;
 }
 /**
  * The meetup that an organiser drops on another day of the calendar, and that day.

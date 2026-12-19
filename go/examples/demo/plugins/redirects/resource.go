@@ -34,7 +34,7 @@ func redirectResource[U User](policy policy[U]) *halogen.Resource[Redirect, U] {
 				form.NewTextInput(&r.FromPath).
 					Label(Text.Label("redirects.old_link")).
 					PrefixIcon(schema.IconLink).
-					Placeholder("/posts/an-old-headline").
+					Placeholder(Text.Label("redirects.old_link_placeholder")).
 					Required().
 					MaxLength(512).
 					Unique().
@@ -46,7 +46,7 @@ func redirectResource[U User](policy policy[U]) *halogen.Resource[Redirect, U] {
 					}),
 				form.NewTextInput(&r.ToPath).
 					Label(Text.Label("redirects.leads_to")).
-					Placeholder("/posts/the-new-headline").
+					Placeholder(Text.Label("redirects.leads_to_placeholder")).
 					Required().
 					MaxLength(512).
 					StartsWith("/"),

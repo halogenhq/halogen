@@ -84,7 +84,7 @@ func (a *RecordAction[M, U, I]) BindAction(target bind.ActionTarget) (bind.Actio
 	})
 	bound.Handle = func(ctx context.Context, record any, input any) (*bind.Result, error) {
 		result, err := a.action.Handle(ctx, rows.As[M](record), auth.User[U](ctx), input.(I))
-		return result.bound(), err
+		return result.bound(ctx), err
 	}
 	if err := a.bindFooters(bound, target); err != nil {
 		return bind.ActionItem{}, err
@@ -236,7 +236,7 @@ func (a *FormAction[M, U]) BindFormAction(probe *bind.Probe) (bind.FormAction, e
 				return err
 			})
 
-			return patch, result.bound(), err
+			return patch, result.bound(ctx), err
 		},
 	}, nil
 }

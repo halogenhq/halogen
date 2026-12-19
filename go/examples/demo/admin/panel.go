@@ -164,7 +164,7 @@ func Panel() *halogen.Panel[models.User] {
 		UserMenuItems(userMenuActions()...).
 		// Writers attach photos straight from their cameras, which a save
 		// over the server's 16 MB refuses.
-		ErrorNotification(http.StatusRequestEntityTooLarge, "Too large to save", "Images must be under 16 MB: export a smaller one and try again.").
+		ErrorNotification(http.StatusRequestEntityTooLarge, newsroom.Words.Label("uploads.too_large"), newsroom.Words.Label("uploads.too_large_body")).
 		// The newsroom's log shows what the strict policy refused, as when a
 		// plugin's update injects a style. The venues' maps draw
 		// OpenStreetMap's tiles.

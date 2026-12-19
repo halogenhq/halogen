@@ -9,6 +9,7 @@ use halogen::form::{
     CheckboxList, FileUpload, FileVisibility, Form, FormData, Operation, Section, Select, Tab, Tabs, TextInput,
     Textarea,
 };
+use halogen::i18n::Catalog;
 use halogen::relation_manager::RelationManagers;
 use halogen::table::{FiltersLayout, ImageColumn, SelectFilter, Sort, SortDirection, Table, TernaryFilter, TextColumn};
 use halogen::{Color, HasOptions, Icon, Lens, SubNavigation, ability};
@@ -122,10 +123,7 @@ impl halogen::ResourceHooks for StaffResource {
         if posts > 0 {
             return Err(laravel::abort_with(
                 409,
-                format!(
-                    "{} still writes {posts} posts. Hand them over before deleting them.",
-                    member.name
-                ),
+                Newsroom::StaffStillWrites.message_with(&[("name", &member.name), ("count", &posts)]),
             ));
         }
         Ok(())
@@ -216,7 +214,9 @@ impl halogen::ResourceHooks for StaffResource {
                                 .max_length(255)
                                 .helper_text(Newsroom::StaffApiTokenHelp)
                                 .suffix_action::<RegenerateApiToken>()
-                                .suffix_client_action(ClientAction::copy("Copy", User::api_token).icon(Icon::Copy)),)),
+                                .suffix_client_action(
+                                    ClientAction::copy(Newsroom::StaffCopyToken, User::api_token).icon(Icon::Copy),
+                                ),)),
                         // Each staff member sets their second factors up on their profile, and a colleague reads
                         // here whether they have. An admin resets them for someone who lost their phone, from the
                         // record's actions.
@@ -230,7 +230,7 @@ impl halogen::ResourceHooks for StaffResource {
                             )
                             .label(Newsroom::StaffSecondFactor)
                             .badge()
-                            .labels([(true, "Set up"), (false, "Not set up")])
+                            .labels([(true, Newsroom::StaffMfaSetUp), (false, Newsroom::StaffMfaNotSetUp)])
                             .colors([(true, Color::Success), (false, Color::Warning)]),)),
                     )),
             )
@@ -275,7 +275,7 @@ impl halogen::ResourceHooks for StaffResource {
                     .label(Newsroom::StaffAverageReadingTime)
                     .wrap_header()
                     .numeric(1)
-                    .suffix(" min")
+                    .suffix(Newsroom::MinutesAfter)
                     .tooltip(Newsroom::StaffReadingTimeHelp)
                     .toggleable(),
             ))
@@ -353,6 +353,7 @@ impl halogen::ResourceHooks for StaffResource {
         actions
             .add_url(
                 UrlAction::new("Activity")
+                    .label(Newsroom::ActivityTitle)
                     .url_with(|member: &User| ActivityUrl::new().actor(member).url().ok())
                     .visible_for(ability!(AdminPolicy::view_activity)),
             )

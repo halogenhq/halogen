@@ -72,16 +72,16 @@ impl Listing<'_> {
 pub(super) async fn by_keys(model: &ModelFacts, query: ModelQuery, keys: &[Value]) -> laravel::Result<Records> {
     let wanted: Vec<Expr> = keys.iter().filter_map(|key| model.decode_key(key)).collect();
     if wanted.is_empty() {
-        return Ok(model.no_records());
+        return Ok(model.record().no_records());
     }
     let found = query.filter(model.key_column().is_in(wanted)).get().await?;
     let mut indexes = HashMap::with_capacity(found.len());
     for (index, record) in found.iter("").enumerate() {
-        indexes.insert(model.key_text(&model.key_of(&record)?), index);
+        indexes.insert(model.record().key_text(&model.record().key_of(&record)?), index);
     }
     let order: Vec<usize> = keys
         .iter()
-        .filter_map(|key| indexes.remove(&model.key_text(key)))
+        .filter_map(|key| indexes.remove(&model.record().key_text(key)))
         .collect();
     Ok(found.arranged(&order))
 }
@@ -184,7 +184,7 @@ async fn window(
             records.reverse();
             records
         }
-        None if total == 0 => listing.model.no_records(),
+        None if total == 0 => listing.model.record().no_records(),
         None => listing.read(sort, offset, per_page).await?,
     };
     Ok(numbered(records, total, per_page, page))
