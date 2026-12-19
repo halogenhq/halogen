@@ -133,15 +133,13 @@ Panel routes register through `routing().routes()`, never `web()`. Under the hos
 | `StartSession` | Before Inertia, which reads the session |
 | `SessionLoaded` | Reads the user, hands a request that only reads over to `ReadSession`, and keeps a prefetch from the flash |
 | `SessionEnded` | Answers a write or a request that only reads the session with a `401` when nobody is logged in. Outside Inertia, whose error page would replace an unsaved form, and before the CSRF check, which an ended session fails |
-| `SetLocale` | The panel, the locale, the formatting locale and the time zone, in the hidden context |
-| `RecordRememberedLogin` | Dispatches `LoggedIn` for a user whom a remember cookie brought back. Outside Inertia and the CSRF check, which may answer the one request that tells |
-| `HandleAppearance` | The first page's light or dark class, from the cookies |
+| `RequestContext` | The panel, the locale, the formatting locale and the time zone in the hidden context (`set_locale.rs`), then `LoggedIn` for a user whom a remember cookie brought back, before Inertia and the CSRF check, which may answer the one request that tells (`record_remembered_login.rs`), then the first page's light or dark class, from the cookies (`handle_appearance.rs`) |
 | `inertia::middleware(HandleInertiaRequests)` | The root view, the version and the shared props |
-| `RenderMaintenance` | A held request's `503` page, inside Inertia and before the CSRF check |
-| `PageExpired` | Wraps `PreventRequestForgery` and turns its `TokenMismatch` into a toast |
+| `PageResponse` | The navigation, shared once the route has answered (`share_navigation.rs`), then a held request's `503` page in place of the route (`maintenance.rs`), then `PreventRequestForgery`, whose `TokenMismatch` a visit gets as a toast (`page_expired.rs`) |
 | `panel.http.middleware` | The host's `Panel::middleware` |
 
 - **Order is a decision.** A middleware that answers on its own goes inside `SendContentSecurityPolicy`. The framework's `Next::run` returns a later error already rendered, so whatever wraps it sees the response.
+- **One middleware where the order allows.** Each middleware costs a debug build about 30 KiB of the request's stack in the framework's `Erased` and `Next`, so the parts that run side by side, and that no route leaves out on its own, are functions of one middleware: `RequestContext`, `PageResponse` and `AccountGates`. A folded part's error becomes its response (`authenticate::rendered`) before the part around it reads the response, as between two middlewares. What a route leaves out with `without_middleware`, such as `WriteSession`, `SessionEnded` and `LimitUploads`, stays a middleware of its own. `tests/stack.rs` holds an action's request to 1,152 KiB.
 - **Who writes the session** (`http/middleware/read_session.rs`) is decided by the route and the request before the handler runs, since `StartSession` writes the whole session back after every request (U19, U61).
   - A route that only reads leaves `WriteSession` out, with `.without_middleware::<WriteSession>()`: a read that answers JSON, an upload, a channel's authorization. Do so for each such route that you add.
   - On any other route, a partial reload without `X-Halogen-Save-Session` and a Precognition request read. The renderer sends the header with a write and with a visit that the user starts on the page, such as a filter's. A whole page writes, since it ages the flash.
@@ -151,10 +149,10 @@ Panel routes register through `routing().routes()`, never `web()`. Under the hos
 - **The session's lock** (`http/middleware/block_session.rs`) is Laravel's `Route::block()` for the requests that write.
   - It is a `cache::lock` named by the session ID's SHA-256, for `Panel::session_lock` and waited for `Panel::session_lock_wait`, 10 seconds each. The `cookie` driver takes none.
   - Past the wait it answers `423` with `Retry-After: 1`, a response rather than an error, which the renderer words in a toast.
-- **Maintenance** (`http/middleware/maintenance.rs`) takes two middleware, because Inertia's runs `share` first, and `share` loads the user whose table a migration may be changing.
+- **Maintenance** (`http/middleware/maintenance.rs`) takes two places in the stack, because Inertia's middleware runs `share` first, and `share` loads the user whose table a migration may be changing.
   - `PreventRequestsDuringMaintenance` marks the request as held. `GET {panel}/{secret}` sets a 12-hour bypass cookie instead, which a later secret stops.
-  - A held request reads no user. Code that runs before `RenderMaintenance` reads the user through `request_user`, never `request.user`.
-  - `RenderMaintenance` answers with `Halogen/Error`, or JSON, with the `Retry-After` and `Refresh` that the command was given.
+  - A held request reads no user. Code that runs before `PageResponse` reads the user through `request_user`, never `request.user`.
+  - `PageResponse` answers it with `Halogen/Error`, or JSON, with the `Retry-After` and `Refresh` that the command was given.
 - **The head** is `exact_title(brand)`, the template `%s · Brand`, and `noindex, nofollow`, through the group's `with_head`.
 
 ## Routes
@@ -180,8 +178,8 @@ The MCP endpoint, OAuth's `POST`s, the API and the probe run `ReportMaintenance`
 2. The guest pages and social login behind `RedirectIfAuthenticated`, and the email change's revert link.
 3. The logout, the verification prompt and impersonation's stop behind `Authenticate` alone.
 4. The multi-factor challenge without a group of its own, since it reads the pending login from the session, and the factors' management behind the challenge and a recent confirmation, for which a login stands in the set-up that the panel requires.
-5. With `guest_access()`, the resources' readable routes behind `AllowGuests`.
-6. Everything else behind `Authenticate` and the gates: `RequireVerifiedEmail`, `RequireMultiFactorChallenge`, `EnsureMultiFactorAuthenticationIsEnabled`, `RequirePasswordConfirmation`. The challenge, the set-up and the logout are exempt from the gates that lead to them.
+5. With `guest_access()`, the resources' readable routes behind `AllowGuests` and the gates.
+6. Everything else behind `Authenticate` and the gates, `AccountGates` (`account_gates.rs`): a verified email address, the second factor's challenge, the second factor that the panel requires and a recent password confirmation, in that order. The challenge, the set-up and the logout are exempt from the gates that lead to them, and the factors' management takes `AccountGates::without_set_up`. Where the panel has no `auth_middleware`, `AccountGates` lets the user in itself, through `Authenticate::admit` or `AllowGuests::admit` (`admitted` in `http/routes/mod.rs`).
 
 The sixth group holds the home, the password confirmation, OAuth's consent, the broadcasts' authorization and `authenticated_routes`, then the panel's pages: the account's routes, the assistant's conversations and the saved screens ([below](#the-toolbox-the-assistant-and-its-screens)), the activity page, the global search, each page's own routes (`AnyPage::routes`), the resources, the signed links, and the clusters' prefixes. In a panel with tenants the pages move under the tenant ([references/tenants.md](references/tenants.md)). Its fallback keeps an unknown path from the host's.
 

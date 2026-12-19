@@ -34,19 +34,23 @@ Import `Application` and `ApplicationBuilder` in `src/app.rs`, and add `crate::a
 
 The provider mounts its routes through `routing().routes()`. Keep the application's `web()` group on the application's own routes. That group around the panel adds a second Inertia middleware, and the two disagree on the asset version, which answers every Inertia visit with a `409`.
 
+Every page of the panel runs these layers, outermost first:
+
 | Layer | Responsibility |
 |---|---|
 | Compression | Negotiate Brotli or gzip. |
+| Content security policy | Send the panel's [policy](../deployment/csp.md) on every response, a refusal and the maintenance page included. |
 | `EncryptCookies` | Encrypt every cookie but the browser's theme, colour scheme and sidebar settings. |
+| Maintenance | Hold the request while `halogen:down` is on, unless the browser has the bypass cookie. |
 | The session's lock | Run [one write of a session at a time](../deployment/deployment.md#run-one-write-of-a-session-at-a-time), and answer `423` with `Retry-After` when the lock stays taken. |
 | `StartSession` | Open the session, and save it after a request that writes it. |
-| `SetLocale` | Apply `Panel::locale` or `locale_with`. |
-| `HandleAppearance` | Choose the light, dark or system appearance. |
+| The ended session | Answer a write with `401` once nobody is logged in, so that the page keeps its form. |
+| The request's context | Apply `Panel::locale` or `locale_with` and the time zone, record a login that a remember cookie brought back, and choose the light, dark or system appearance. |
 | `HandleInertiaRequests` | Supply the shared props, the asset version and `noindex, nofollow`. |
-| `PageExpired` | Show a toast for an expired CSRF token. |
+| The page's response | Share the navigation, show the maintenance page for a held request, and check the CSRF token, whose failure a visit shows as a toast. |
 | `Panel::middleware` | Run your [panel middleware](../panels/middleware.md). |
 
-The stack also sets the panel's context and its content security policy. Protected routes add authentication, the panel's access check and the tenant's checks.
+A protected route then lets the user in, through the panel's access check, and runs `Panel::auth_middleware`. The account's checks follow in one order: a verified email address, the second factor's challenge, the second factor that the panel requires, and a recent password confirmation for a page or an action that asks for one. A tenant's routes add the tenant's checks.
 
 ## Assets and probes
 
