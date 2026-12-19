@@ -8,6 +8,7 @@
     "columns.global": "Whole application",
     "form.name": "Name",
     "form.abilities": "Abilities",
+    "form.abilities_helper": "A role's abilities are what the policies may allow its holders, not what they will: each check still meets its policy, such as a record's owner or state.",
     "form.no_longer_checked": "No longer checked",
     "abilities.view_any": "List",
     "abilities.view": "View",

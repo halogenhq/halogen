@@ -20,6 +20,7 @@ const (
 	textColumnGlobal         text = "columns.global"
 	textFormName             text = "form.name"
 	textFormAbilities        text = "form.abilities"
+	textFormAbilitiesHelper  text = "form.abilities_helper"
 	textNoLongerChecked      text = "form.no_longer_checked"
 	textAbilityViewAny       text = "abilities.view_any"
 	textAbilityView          text = "abilities.view"
@@ -36,15 +37,12 @@ const (
 	textAssignLabel          text = "assign.label"
 	textAssignHeading        text = "assign.heading"
 	textAssignDescription    text = "assign.description"
-	textAssignRoles          text = "assign.roles"
 	textAssignGive           text = "assign.give"
 	textAssignTake           text = "assign.take"
 	textAssignSaved          text = "assign.saved"
 	textUsersColumn          text = "users.column"
 	textUsersFilter          text = "users.filter"
 	textChangesRoles         text = "changes.roles"
-	textChangesAbilities     text = "changes.abilities"
-	textLacksAbility         text = "denied.lacks_ability"
 	textLacksRole            text = "denied.lacks_role"
 	textSuperAdminOnly       text = "denied.super_admin"
 	textRenameSuperAdmin     text = "denied.rename_super_admin"
@@ -62,7 +60,7 @@ var english []byte
 // halogen.Panel.CatalogTranslations, key for key of lang/en.json.
 var Catalog = i18n.NewCatalog("permissions",
 	textRole, textRoles, textNavigation, textColumnName, textColumnAbilities, textColumnUsers, textColumnGlobal,
-	textFormName, textFormAbilities, textNoLongerChecked,
+	textFormName, textFormAbilities, textFormAbilitiesHelper, textNoLongerChecked,
 	textAbilityViewAny, textAbilityView, textAbilityCreate, textAbilityUpdate, textAbilityDelete, textAbilityRestore,
 	textAbilityForceDelete, textAbilityExport, textAbilityImport, textAbilityReorder, textAbilityShareViews,
 	textAbilityAuthorizeSave, textAssignLabel, textAssignHeading, textAssignDescription,

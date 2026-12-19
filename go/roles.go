@@ -54,7 +54,8 @@ func (p *Plugin[U]) roles() *halogen.Resource[Role, U] {
 		Form(func(r *Role) *form.Form {
 			return form.New(
 				form.NewTextInput(&r.Name).Label(Catalog.Label(textFormName)).Required().MaxLength(191),
-				form.NewRelatedCheckboxList[Role](&r.Abilities, abilities[U]{p}).Label(Catalog.Label(textFormAbilities)),
+				form.NewRelatedCheckboxList[Role](&r.Abilities, abilities[U]{p}).Label(Catalog.Label(textFormAbilities)).
+					HelperText(Catalog.Label(textFormAbilitiesHelper)).Searchable().BulkToggleable().Columns(2),
 			)
 		}).
 		RulesFunc(func(r *Role) *string { return &r.Name }, p.nameRules).
