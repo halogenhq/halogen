@@ -261,3 +261,16 @@ func TestAPanelWithTenantsBootsTheMediaPageOnceTheHostLetsItCrossThem(t *testing
 		t.Errorf("the host lets the Media page cross the tenants, and its boot fails: %v", err)
 	}
 }
+
+// The application calls the library "Files", as it keeps the words in
+// lang/vendor/media-library/en.json.
+func TestTheApplicationRewordsThePluginsCatalog(t *testing.T) {
+	reworded := panel(medialibrary.New[user]()).CatalogTranslations(medialibrary.Catalog, "en", []byte(`{"navigationLabel": "Files"}`))
+	client := laraveltest.New(t, laravel.Options{
+		Drivers:    []db.Driver{sqlite.Driver, postgres.Driver, mysql.Driver},
+		Packages:   []laravel.Package{library(), reworded},
+		Migrations: []db.Migration{{Name: "2026_12_17_000001_create_meetups_table", Run: createMeetups}},
+	}, database, laraveltest.RefreshDatabase)
+
+	browser(client, &bao).Get("/admin/media-library").AssertOK().AssertProp("resource.navigationLabel", "Files")
+}

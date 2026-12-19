@@ -37,7 +37,7 @@ func Manage[U MediaUser]() auth.Ability[U] {
 func ability[U MediaUser](allowed func(user U) bool, denial text) auth.Ability[U] {
 	return func(ctx context.Context, user *U) error {
 		if !allowed(*user) {
-			return auth.Deny(catalog.Message(ctx, denial))
+			return auth.Deny(Catalog.Message(ctx, denial))
 		}
 
 		return nil

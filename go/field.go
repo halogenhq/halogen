@@ -52,10 +52,10 @@ func NewMediaUpload[M any](field *[]MediaItem, collection *MediaCollection[M]) *
 // together.
 func holdsAtMost(limit int) i18n.Label {
 	if limit == 1 {
-		return catalog.Label(textHoldsAtMostOne)
+		return Catalog.Label(textHoldsAtMostOne)
 	}
 
-	return catalog.LabelWith(textHoldsAtMost, map[string]string{"count": strconv.Itoa(limit)})
+	return Catalog.LabelWith(textHoldsAtMost, map[string]string{"count": strconv.Itoa(limit)})
 }
 
 // MediaUploadProps is what the MediaUpload element receives as props, which
@@ -124,32 +124,32 @@ func mediaUploadLabels(single bool) MediaUploadLabels {
 	}
 
 	return MediaUploadLabels{
-		Drop:        catalog.Label(drop),
-		MaxSize:     catalog.Label(textMaxSize),
-		Rename:      catalog.Label(textRename),
-		Uploading:   catalog.Label(textUploading),
-		Remove:      catalog.Label(textRemove),
-		MoveUp:      catalog.Label(textMoveUp),
-		MoveDown:    catalog.Label(textMoveDown),
-		Crop:        catalog.Label(textCrop),
-		Cropped:     catalog.Label(textCropped),
-		CropHelp:    catalog.Label(textCropHelp),
-		CropLeft:    catalog.Label(textCropLeft),
-		CropTop:     catalog.Label(textCropTop),
-		CropWidth:   catalog.Label(textCropWidth),
-		CropHeight:  catalog.Label(textCropHeight),
-		CropApply:   catalog.Label(textCropApply),
-		CropRemove:  catalog.Label(textCropRemove),
-		CropCancel:  catalog.Label(textCropCancel),
-		CropLoading: catalog.Label(textCropLoading),
-		CropFailed:  catalog.Label(textCropFailed),
-		TooLarge:    catalog.Label(textTooLarge),
-		WrongType:   catalog.Label(textWrongType),
-		TooMany:     catalog.Label(textTooMany),
-		Failed:      catalog.Label(textFailed),
-		Uploaded:    catalog.Label(textUploaded),
-		Removed:     catalog.Label(textRemoved),
-		Moved:       catalog.Label(textMoved),
+		Drop:        Catalog.Label(drop),
+		MaxSize:     Catalog.Label(textMaxSize),
+		Rename:      Catalog.Label(textRename),
+		Uploading:   Catalog.Label(textUploading),
+		Remove:      Catalog.Label(textRemove),
+		MoveUp:      Catalog.Label(textMoveUp),
+		MoveDown:    Catalog.Label(textMoveDown),
+		Crop:        Catalog.Label(textCrop),
+		Cropped:     Catalog.Label(textCropped),
+		CropHelp:    Catalog.Label(textCropHelp),
+		CropLeft:    Catalog.Label(textCropLeft),
+		CropTop:     Catalog.Label(textCropTop),
+		CropWidth:   Catalog.Label(textCropWidth),
+		CropHeight:  Catalog.Label(textCropHeight),
+		CropApply:   Catalog.Label(textCropApply),
+		CropRemove:  Catalog.Label(textCropRemove),
+		CropCancel:  Catalog.Label(textCropCancel),
+		CropLoading: Catalog.Label(textCropLoading),
+		CropFailed:  Catalog.Label(textCropFailed),
+		TooLarge:    Catalog.Label(textTooLarge),
+		WrongType:   Catalog.Label(textWrongType),
+		TooMany:     Catalog.Label(textTooMany),
+		Failed:      Catalog.Label(textFailed),
+		Uploaded:    Catalog.Label(textUploaded),
+		Removed:     Catalog.Label(textRemoved),
+		Moved:       Catalog.Label(textMoved),
 	}
 }
 
@@ -311,13 +311,13 @@ func (c *MediaCollection[M]) Check(ctx context.Context, record *M, items []Media
 				return err
 			}
 			if upload == nil {
-				invalid.Add(at, catalog.Message(ctx, textNoUpload))
+				invalid.Add(at, Catalog.Message(ctx, textNoUpload))
 			}
 			continue
 		}
 		id := canonical(item.UUID)
 		if !owned[id] || kept[id] {
-			invalid.Add(at, catalog.Message(ctx, textNotThisRecords))
+			invalid.Add(at, Catalog.Message(ctx, textNotThisRecords))
 			continue
 		}
 		kept[id] = true
@@ -482,11 +482,11 @@ func itemProblem(ctx context.Context, item MediaItem) string {
 	name := strings.TrimSpace(item.Name)
 	switch {
 	case name == "":
-		return catalog.Message(ctx, textNameMissing)
+		return Catalog.Message(ctx, textNameMissing)
 	case utf8.RuneCountInString(name) > longestName:
-		return catalog.MessageWith(ctx, textNameTooLong, map[string]string{"count": strconv.Itoa(longestName)})
+		return Catalog.MessageWith(ctx, textNameTooLong, map[string]string{"count": strconv.Itoa(longestName)})
 	case item.Crop != nil && (item.Crop.Width == 0 || item.Crop.Height == 0):
-		return catalog.Message(ctx, textCropEmpty)
+		return Catalog.Message(ctx, textCropEmpty)
 	}
 
 	return ""
@@ -517,7 +517,7 @@ func keptMedia(ctx context.Context, field string, items []MediaItem, existing []
 		id := canonical(item.UUID)
 		m, ok := stored[id]
 		if _, twice := kept[id]; !ok || twice {
-			invalid.Add(fmt.Sprintf("%s.%d", field, place), catalog.Message(ctx, textNotThisRecords))
+			invalid.Add(fmt.Sprintf("%s.%d", field, place), Catalog.Message(ctx, textNotThisRecords))
 			continue
 		}
 		kept[id] = m
@@ -570,11 +570,11 @@ func refused(ctx context.Context, at string, err error) error {
 	case err == nil:
 		return nil
 	case errors.Is(err, spatie.ErrRejected):
-		message = catalog.Message(ctx, textWrongType)
+		message = Catalog.Message(ctx, textWrongType)
 	case errors.Is(err, spatie.ErrTooLarge):
-		message = catalog.Message(ctx, textTooLargeForLibrary)
+		message = Catalog.Message(ctx, textTooLargeForLibrary)
 	case errors.Is(err, spatie.ErrFileName):
-		message = catalog.Message(ctx, textInvalidName)
+		message = Catalog.Message(ctx, textInvalidName)
 	default:
 		return err
 	}

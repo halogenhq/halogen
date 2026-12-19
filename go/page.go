@@ -46,16 +46,16 @@ var documents = []string{"application/pdf", "text/", "application/msword", "appl
 func (k MediaKind) Label() i18n.Label {
 	switch k {
 	case MediaKindImage:
-		return catalog.Label(textKindImage)
+		return Catalog.Label(textKindImage)
 	case MediaKindVideo:
-		return catalog.Label(textKindVideo)
+		return Catalog.Label(textKindVideo)
 	case MediaKindAudio:
-		return catalog.Label(textKindAudio)
+		return Catalog.Label(textKindAudio)
 	case MediaKindDocument:
-		return catalog.Label(textKindDocument)
+		return Catalog.Label(textKindDocument)
 	}
 
-	return catalog.Label(textKindOther)
+	return Catalog.Label(textKindOther)
 }
 
 func (k MediaKind) color() schema.Color {
@@ -288,7 +288,7 @@ type DownloadMedia[U MediaUser] struct{}
 
 // Definition labels the action.
 func (DownloadMedia[U]) Definition(d *action.Definition[MediaFile, struct{}]) *action.Definition[MediaFile, struct{}] {
-	return d.Label(catalog.Label(textDownload)).Icon(schema.IconDownload).Downloads()
+	return d.Label(Catalog.Label(textDownload)).Icon(schema.IconDownload).Downloads()
 }
 
 // Authorize lets the users who see the media library download an original.
@@ -326,10 +326,10 @@ type RenameMedia[U MediaUser] struct{}
 
 // Definition labels the action and asks for the name.
 func (RenameMedia[U]) Definition(d *action.Definition[MediaFile, RenameInput]) *action.Definition[MediaFile, RenameInput] {
-	return d.Label(catalog.Label(textRenameMedia)).
+	return d.Label(Catalog.Label(textRenameMedia)).
 		Icon(schema.IconPencil).
 		Schema(func(in *RenameInput) []form.Component {
-			return []form.Component{form.NewTextInput(&in.Name).Label(catalog.Label(textName)).Required().MaxLength(longestName)}
+			return []form.Component{form.NewTextInput(&in.Name).Label(Catalog.Label(textName)).Required().MaxLength(longestName)}
 		}).
 		FillFunc(func(_ context.Context, file *MediaFile) (RenameInput, error) {
 			return RenameInput{Name: file.Name}, nil
@@ -354,7 +354,7 @@ func (RenameMedia[U]) Handle(ctx context.Context, file *MediaFile, _ *U, input R
 	}
 	file.Name = m.Name
 
-	return action.Success(catalog.Message(ctx, textRenamed)), nil
+	return action.Success(Catalog.Message(ctx, textRenamed)), nil
 }
 
 // RegenerateConversions queues a media's conversions on Spatie's queue,
@@ -364,10 +364,10 @@ type RegenerateConversions[U MediaUser] struct{}
 // Definition labels the action, asks for a confirmation and lets a user run
 // it three times an hour on a media.
 func (RegenerateConversions[U]) Definition(d *action.Definition[MediaFile, struct{}]) *action.Definition[MediaFile, struct{}] {
-	return d.Label(catalog.Label(textRegenerate)).
+	return d.Label(Catalog.Label(textRegenerate)).
 		Icon(schema.IconRefreshCw).
 		RequiresConfirmation().
-		ModalDescription(catalog.Label(textRegenerateDescription)).
+		ModalDescription(Catalog.Label(textRegenerateDescription)).
 		// The same definitions give the same conversions, so three runs an hour leave room to retry a failed one.
 		RateLimit(rate.PerHour(3))
 }
@@ -384,7 +384,7 @@ func (RegenerateConversions[U]) Handle(ctx context.Context, file *MediaFile, _ *
 		return nil, err
 	}
 
-	return action.Success(catalog.Message(ctx, textRegenerating)), nil
+	return action.Success(Catalog.Message(ctx, textRegenerating)), nil
 }
 
 // mediaResource is the Media page, at media-library since an application
@@ -392,15 +392,15 @@ func (RegenerateConversions[U]) Handle(ctx context.Context, file *MediaFile, _ *
 // deletes a media at a time, with no bulk action, since a media belongs to
 // its record's form, whose collection may need it.
 func mediaResource[U MediaUser](p *Plugin[U]) *halogen.StoreResource[MediaFile, U] {
-	label := catalog.Label(textNavigationLabel)
+	label := Catalog.Label(textNavigationLabel)
 	if p.label != nil {
 		label = *p.label
 	}
 	media := halogen.NewStoreResource(MediaFiles[U]{}, func(f *MediaFile) *int64 { return &f.ID }).
 		Slug("media-library").
 		Policy(policy[U]()).
-		ModelLabel(catalog.Label(textModelLabel)).
-		PluralModelLabel(catalog.Label(textPluralModelLabel)).
+		ModelLabel(Catalog.Label(textModelLabel)).
+		PluralModelLabel(Catalog.Label(textPluralModelLabel)).
 		NavigationLabel(label).
 		NavigationIcon(schema.IconImages).
 		RecordTitleAttribute(func(f *MediaFile) *string { return &f.Name }).
@@ -434,22 +434,22 @@ func mediaTable[U MediaUser](f *MediaFile) *table.Table {
 
 	return table.New(
 		table.NewImageColumn(&f.Preview).Decorative().Square().ImageSize(40),
-		table.NewTextColumn(&f.Name).Label(catalog.Label(textName)).Description(&f.FileName).Searchable().Sortable(),
-		table.NewTextColumn(&f.OwnerType).Label(catalog.Label(textOwner)).Description(&f.OwnerID),
-		table.NewTextColumn(&f.Collection).Label(catalog.Label(textCollection)).Badge(),
-		table.NewTextColumn(&f.Kind).Label(catalog.Label(textType)).Badge().Labels(labels...).Colors(colors...),
-		table.NewTextColumn(&f.Size).Label(catalog.Label(textSize)).DivideBy(1024).Numeric(0).Suffix(catalog.Label(textKilobytes)),
-		table.NewTextColumn(&f.Conversions).Label(catalog.Label(textConversions)).Badge().Placeholder(catalog.Label(textNoConversions)),
-		table.NewTextColumn(&f.CreatedAt).Label(catalog.Label(textAdded)).Since(),
+		table.NewTextColumn(&f.Name).Label(Catalog.Label(textName)).Description(&f.FileName).Searchable().Sortable(),
+		table.NewTextColumn(&f.OwnerType).Label(Catalog.Label(textOwner)).Description(&f.OwnerID),
+		table.NewTextColumn(&f.Collection).Label(Catalog.Label(textCollection)).Badge(),
+		table.NewTextColumn(&f.Kind).Label(Catalog.Label(textType)).Badge().Labels(labels...).Colors(colors...),
+		table.NewTextColumn(&f.Size).Label(Catalog.Label(textSize)).DivideBy(1024).Numeric(0).Suffix(Catalog.Label(textKilobytes)),
+		table.NewTextColumn(&f.Conversions).Label(Catalog.Label(textConversions)).Badge().Placeholder(Catalog.Label(textNoConversions)),
+		table.NewTextColumn(&f.CreatedAt).Label(Catalog.Label(textAdded)).Since(),
 	).
 		Filters(
-			table.NewSelectFilter(&f.OwnerType).Label(catalog.Label(textOwner)).OptionsFunc[U](distinctOf[U]("owner_type")),
-			table.NewSelectFilter(&f.Collection).Label(catalog.Label(textCollection)).OptionsFunc[U](distinctOf[U]("collection_name")),
-			table.NewSelectFilter(&f.Kind).Label(catalog.Label(textType)).EnumOptions(mediaKinds...),
+			table.NewSelectFilter(&f.OwnerType).Label(Catalog.Label(textOwner)).OptionsFunc[U](distinctOf[U]("owner_type")),
+			table.NewSelectFilter(&f.Collection).Label(Catalog.Label(textCollection)).OptionsFunc[U](distinctOf[U]("collection_name")),
+			table.NewSelectFilter(&f.Kind).Label(Catalog.Label(textType)).EnumOptions(mediaKinds...),
 		).
 		DefaultSort(&f.ID, table.SortDirectionDesc).
-		EmptyStateHeading(catalog.Label(textEmptyHeading)).
-		EmptyStateDescription(catalog.Label(textEmptyDescription)).
+		EmptyStateHeading(Catalog.Label(textEmptyHeading)).
+		EmptyStateDescription(Catalog.Label(textEmptyDescription)).
 		EmptyStateIcon(schema.IconImages).
 		Paginated(25, 50, 100)
 }

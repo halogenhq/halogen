@@ -134,7 +134,7 @@ func (p *Plugin[U]) Register(panel *halogen.Panel[U]) {
 		Components(mediaUploadComponent, mediaThumbnailsComponent).
 		Stylesheets("media-library.css").
 		Schema(1)
-	panel.AssetModules(module).Catalog(catalog).Resources(mediaResource[U](p))
+	panel.AssetModules(module).Catalog(Catalog).Resources(mediaResource[U](p))
 }
 
 // Boot refuses the Media page in a panel with tenants unless AcrossTenants
