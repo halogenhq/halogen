@@ -687,7 +687,13 @@ func TestALayoutShownByTheRecordHidesItsEntriesOnTheOthers(t *testing.T) {
 			t.Errorf("the %s entry shows on a post without a cover", entry.Name)
 		}
 	}
-	if len(bound.Adjustments) != 1 || bound.Adjustments[0].VisibleOn == nil {
+	var shown []bind.Adjustment
+	for _, adjustment := range bound.Adjustments {
+		if adjustment.VisibleOn != nil {
+			shown = append(shown, adjustment)
+		}
+	}
+	if len(shown) != 1 {
 		t.Errorf("the section's adjustments are %+v", bound.Adjustments)
 	}
 

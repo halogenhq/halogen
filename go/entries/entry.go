@@ -13,8 +13,6 @@ import (
 	"maps"
 	"reflect"
 	"slices"
-	"strings"
-	"unicode/utf8"
 
 	"go.laravel.com/auth"
 
@@ -23,6 +21,7 @@ import (
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/grid"
+	"halogenhq.dev/halogen/internal/localize"
 	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/internal/optional"
 	"halogenhq.dev/halogen/internal/rows"
@@ -64,8 +63,11 @@ type entry[C any] struct {
 	// Reads a loaded entry's value of the record from another service.
 	load func(ctx context.Context, record any) (any, error)
 
-	label        string
-	labelKey     *i18n.Label
+	label    string
+	labelKey *i18n.Label
+	// The name that labels an entry that sets no label, which the panel's
+	// attribute map may word, as the entry binds it.
+	attribute    string
 	hiddenLabel  bool
 	inlineLabel  bool
 	hiddenOn     []schema.Operation
@@ -462,8 +464,9 @@ func (e *entry[C]) bind(probe *bind.Probe, place bind.EntryPlace) (bound, error)
 		ColumnStart:     e.columnStart,
 		ColumnOrder:     e.columnOrder,
 	}
+	e.attribute = ""
 	if b.base.Label == "" {
-		b.base.Label = labelFor(name)
+		b.base.Label, e.attribute = localize.ColumnWords(name), name
 	}
 
 	return b, errors.Join(problems...)
@@ -471,8 +474,11 @@ func (e *entry[C]) bind(probe *bind.Probe, place bind.EntryPlace) (bound, error)
 
 func (e *entry[C]) props() func(ctx context.Context) (map[string]any, error) {
 	labels := map[string]i18n.Label{}
-	if e.labelKey != nil {
+	switch {
+	case e.labelKey != nil:
 		labels["label"] = *e.labelKey
+	case e.attribute != "":
+		labels["label"] = i18n.AttributeLabel(e.attribute)
 	}
 	for prop, label := range e.texts {
 		if label != nil {
@@ -576,16 +582,6 @@ func textOf(state any) (string, bool) {
 	}
 
 	return "", false
-}
-
-func labelFor(name string) string {
-	words := strings.Join(strings.FieldsFunc(name, func(c rune) bool { return c == '_' }), " ")
-	if words == "" {
-		return ""
-	}
-	first, size := utf8.DecodeRuneInString(words)
-
-	return strings.ToUpper(string(first)) + words[size:]
 }
 
 func joinProps(props ...func(ctx context.Context) (map[string]any, error)) func(ctx context.Context) (map[string]any, error) {

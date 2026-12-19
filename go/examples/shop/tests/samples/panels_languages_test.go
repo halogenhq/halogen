@@ -9,10 +9,12 @@ import (
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/react"
 
+	"shop/admin"
 	"shop/database/factories"
 	arabic "shop/docs/panels/languages/arabic"
 	catalog "shop/docs/panels/languages/catalog"
 	choice "shop/docs/panels/languages/choice"
+	columns "shop/docs/panels/languages/columns"
 	english "shop/docs/panels/languages/english"
 	request "shop/docs/panels/languages/request"
 	spanish "shop/docs/panels/languages/spanish"
@@ -21,9 +23,22 @@ import (
 )
 
 func TestTheLanguagePanelsBoot(t *testing.T) {
-	for _, panel := range []*halogen.Panel[models.User]{spanish.Panel(), arabic.Panel(), english.Panel(), request.Panel(), choice.Panel()} {
+	for _, panel := range []*halogen.Panel[models.User]{spanish.Panel(), arabic.Panel(), english.Panel(), request.Panel(), choice.Panel(), columns.Panel()} {
 		halogentest.AssertPanelBoots(t, panel)
 	}
+}
+
+func TestTheColumnsReadTheirSpanishNames(t *testing.T) {
+	c := client(t, admin.ForProducts(columns.Panel()).Resources(admin.Products(), admin.Categories(), admin.Tags()))
+	staff := c.Create(factories.User)
+	form := halogentest.ReadFormPage(t, c.ActingAs(&staff).Get("/admin/products/create").AssertOK())
+	// The map's names, with their first letter in upper case, and a column that it leaves out in English.
+	for name, want := range map[string]string{"name": "Nombre", "price": "Precio", "stock": "Existencias", "slug": "Slug"} {
+		if label := form.Field(name)["label"]; label != want {
+			t.Errorf("the %s field reads %v, not %q", name, label, want)
+		}
+	}
+	c.ActingAs(&staff).PostJSON("/admin/products", map[string]any{"name": ""}).AssertUnprocessable().AssertInvalidMessage("name", "nombre")
 }
 
 func TestTheRequestTakesTheBrowsersLanguage(t *testing.T) {

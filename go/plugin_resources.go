@@ -147,7 +147,7 @@ func (c *panelColumn) schema(ctx context.Context) (schema.Column, error) {
 		label = c.labelKey.Message(ctx)
 	}
 	if label == "" {
-		label = bind.Field{Column: c.name}.Label()
+		label = i18n.AttributeLabel(c.name).Message(ctx)
 	}
 	column := schema.TextColumn{ColumnBase: schema.ColumnBase{Name: c.name, Label: label, Toggleable: c.toggleable}}
 	if c.placeholder != nil {

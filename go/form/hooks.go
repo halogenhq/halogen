@@ -98,7 +98,7 @@ func (f *field[F]) MutateDehydratedStateFunc[V any](hook func(value V) V) F {
 // The field's state hooks run around its type's own.
 func (f *field[F]) finish(component *schema.Component, input *bind.Input, outer visibility) error {
 	problems := f.hook(input)
-	input.LabelKey = f.labelKey
+	input.LabelKey = f.shownLabel()
 	props, err := f.requestProps(component)
 	if err != nil {
 		problems = append(problems, fmt.Errorf("the %s field's options: %w", input.Field.Column, err))
@@ -109,12 +109,22 @@ func (f *field[F]) finish(component *schema.Component, input *bind.Input, outer 
 	switch {
 	case f.attribute != nil:
 		input.AttributeFunc = f.attribute.Message
-	case f.labelKey != nil:
-		label := *f.labelKey
+	case f.shownLabel() != nil:
+		label := *f.shownLabel()
 		input.AttributeFunc = func(ctx context.Context) string { return attributeOf(label.Message(ctx)) }
 	}
 
 	return errors.Join(problems...)
+}
+
+// The label that the request words: the field's own catalog label, or the
+// one that its column's name gives.
+func (f *field[F]) shownLabel() *i18n.Label {
+	if f.labelKey != nil {
+		return f.labelKey
+	}
+
+	return f.attributeLabel
 }
 
 func (f *field[F]) hook(input *bind.Input) []error {
@@ -234,7 +244,7 @@ func (f *field[F]) requestProps(component *schema.Component) (func(ctx context.C
 	}
 	texts := map[string]i18n.Label{}
 	labels := map[string]*i18n.Label{
-		"label":           f.labelKey,
+		"label":           f.shownLabel(),
 		"placeholder":     f.placeholderKey,
 		"helperText":      f.helperTextKey,
 		"hint":            f.hintKey,

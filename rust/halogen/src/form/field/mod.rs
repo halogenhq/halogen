@@ -28,7 +28,7 @@ use crate::action::form_action::FormActionEntry;
 #[cfg(feature = "dev-mcp")]
 use crate::dev_mcp::Decides;
 use crate::i18n::Label;
-use crate::model_column::{HasUniqueInRule, ModelColumn, label_for};
+use crate::model_column::{HasUniqueInRule, ModelColumn};
 use crate::resource::engine::related_values::RelatedValue;
 use crate::resource::{BoxFuture, RecordOptions};
 use crate::schema::{Color, ColumnSpan, Derive, DeriveFrom, Expr, FieldBase, Icon, LiveField, Responsive, Visibility};
@@ -222,13 +222,13 @@ impl Field {
         self.name
     }
 
-    /// The label, which defaults to the column's name in sentence case.
+    /// The label, which defaults to what the panel's catalog calls the column, or else its name in sentence case.
     pub fn label(&self) -> String {
-        self.label.as_ref().map_or_else(|| label_for(self.name), Label::text)
+        self.label_spec().text()
     }
 
     pub(crate) fn label_spec(&self) -> Label {
-        self.label.clone().unwrap_or_else(|| Label::from(label_for(self.name)))
+        self.label.clone().unwrap_or_else(|| Label::attribute(self.name))
     }
 
     /// Whether both the create and the edit page require a value.
