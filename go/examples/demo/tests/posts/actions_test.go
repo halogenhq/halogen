@@ -130,7 +130,7 @@ func TestAnEditorSyncsThePartnerFeedFromTheListsHeader(t *testing.T) {
 	halogentest.AssertActionHasLabel(t, list, "sync-partner-feed", "Đồng bộ nguồn tin đối tác")
 	halogentest.CallResourceAction(editor.From("/admin/forge/posts"), "/admin/forge/posts", "sync-partner-feed", nil).
 		AssertRedirect("/admin/forge/posts").
-		AssertFlash("toasts.0.title", "Synced the partner feed: 1 new, 1 updated.")
+		AssertFlash("toasts.0.title", "Đã đồng bộ nguồn tin đối tác: 1 bài mới, 1 bài cập nhật.")
 	feed.AssertSentCount(1)
 
 	retitled := client.Find[models.Post](syndicated.ID)
@@ -197,7 +197,7 @@ func TestAPartnerFeedThatDoesntAnswerFilesNothingAndSaysSo(t *testing.T) {
 
 	halogentest.CallResourceAction(editor.From("/admin/forge/posts"), "/admin/forge/posts", "sync-partner-feed", nil).
 		AssertRedirect("/admin/forge/posts").
-		AssertFlash("toasts.0.title", "The partners' feed doesn't answer. Try again later.").
+		AssertFlash("toasts.0.title", "Nguồn tin đối tác không phản hồi. Hãy thử lại sau.").
 		AssertFlash("toasts.0.status", "danger")
 	if after, err := model.Query[models.Post]().Count(client.Context()); err != nil || after != before {
 		t.Errorf("the title has %d posts, not %d: %v", after, before, err)

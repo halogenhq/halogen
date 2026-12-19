@@ -27,13 +27,13 @@ impl halogen::RecordPage for ContactDetailsPage {
                 .required()
                 .max_length(255)
                 .unique_in(User::email)
-                .validation_message(RuleKind::Unique, "A colleague already has this address."),
+                .validation_message(RuleKind::Unique, Newsroom::StaffAddressTaken),
             Select::new(Contact::timezone)
-                .label("Time zone")
+                .label(Newsroom::StaffTimeZone)
                 .search_results_with(time_zones_matching)
                 .option_label_with(time_zone_label)
-                .placeholder("Hanoi, the newsroom's")
-                .helper_text("The panel shows them times in this zone."),
+                .placeholder(Newsroom::StaffHanoi)
+                .helper_text(Newsroom::StaffTimeZoneHelp),
         ))
     }
 

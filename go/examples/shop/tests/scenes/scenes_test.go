@@ -720,7 +720,7 @@ func TestEachPreviewedNotificationDrawsItsPreviewsToast(t *testing.T) {
 				Toasts any `json:"toasts"`
 			}
 			read(t, filepath.Join(previews, id+".json"), &scene)
-			compare(t, "toasts", []schema.Notification{build().Toast()}, scene.Toasts)
+			compare(t, "toasts", []schema.Notification{build().Toast(t.Context())}, scene.Toasts)
 		})
 	}
 }

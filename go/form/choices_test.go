@@ -541,6 +541,36 @@ func TestMergeTagsFromACatalogReadInEachRequest(t *testing.T) {
 	}
 }
 
+type note struct {
+	Text string `json:"text"`
+}
+
+func TestCustomBlocksFromACatalogReadInEachRequest(t *testing.T) {
+	notes := func(context.Context, *note) ([]form.Component, error) { return nil, nil }
+	bound := mustBindIssue(t, func(i *issue) *form.Form {
+		return form.New(form.NewRichEditor(&i.Slug).
+			CustomBlock(form.NewCustomBlock("email", channels.Label(channelEmail), notes)).
+			CustomBlock(form.NewCustomBlock("note", "Note", notes)))
+	})
+	blocks := func(components []schema.Component) []schema.RichEditorBlock {
+		var blocks []schema.RichEditorBlock
+		if err := json.Unmarshal(components[0].Props["customBlocks"], &blocks); err != nil {
+			t.Fatal(err)
+		}
+		return blocks
+	}
+	if got, want := blocks(bound.Schema.Components), []schema.RichEditorBlock{{ID: "email", Label: "Email"}, {ID: "note", Label: "Note"}}; !slices.Equal(got, want) {
+		t.Errorf("the custom blocks at boot are %+v, not %+v", got, want)
+	}
+	adjusted, err := bind.Adjust(i18n.WithLocale(context.Background(), "vi"), bound.Adjustments, bound.Schema)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := blocks(adjusted.Components), []schema.RichEditorBlock{{ID: "email", Label: "Thư điện tử"}, {ID: "note", Label: "Note"}}; !slices.Equal(got, want) {
+		t.Errorf("the custom blocks in vi are %+v, not %+v", got, want)
+	}
+}
+
 func TestAnOptionGroupsHeadingAndEnumOptionsFromACatalogReadInEachRequest(t *testing.T) {
 	bound := mustBindIssue(t, func(i *issue) *form.Form {
 		return form.New(

@@ -508,7 +508,7 @@ type Question = { key: string; ask: string; steps: { key?: string; count?: strin
  */
 export const script = JSON.parse(
     readFileSync(fileURLToPath(new URL('../assistant/script.json', import.meta.url)), 'utf8'),
-) as { questions: Question[]; otherwise: string; otherwiseNone: string; failed: string };
+) as { questions: Question[]; otherwise: string; otherwiseNone: string; failed: Record<string, string> };
 
 /** The closing words of the script's `question` in `locale`, with each `{n/pointer}` filled from `values`. */
 export function closing(question: string, locale: string, values: Record<string, string | number> = {}) {

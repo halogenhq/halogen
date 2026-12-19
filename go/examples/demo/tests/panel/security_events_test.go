@@ -138,9 +138,11 @@ func TestStaffHearOnceOfAPasswordGuessedAtEitherLogin(t *testing.T) {
 		}
 	}
 
-	for member, ip := range map[*models.User]string{author: "203.0.113.7", moderator: "203.0.113.8"} {
+	// Each reads the warning in their own language: the moderator in Vietnamese.
+	warned := map[*models.User][2]string{author: {"203.0.113.7", "Your login was held off"}, moderator: {"203.0.113.8", "Đăng nhập của bạn đã bị tạm chặn"}}
+	for member, warning := range warned {
 		halogentest.AssertDatabaseNotificationSent[*halogen.Notification](t, notifications, member, func(n schema.Notification) bool {
-			return n.Title == "Your login was held off" && n.Body != nil && strings.Contains(*n.Body, ip)
+			return n.Title == warning[1] && n.Body != nil && strings.Contains(*n.Body, warning[0])
 		})
 	}
 	notifications.AssertSentTimes[*halogen.Notification](2)

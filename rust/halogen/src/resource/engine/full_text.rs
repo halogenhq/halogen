@@ -46,7 +46,7 @@ pub(crate) fn full_text_match(
     }
     let fts = quote_column(driver, &fts_table(model.table));
     let words = connection.escape(words.as_str())?;
-    let key = quote_column(driver, &model.qualified(model.key));
+    let key = quote_column(driver, &model.qualified(model.record().key));
     let matches = raw!(AssertSqlSafe(format!(
         "{key} in (select rowid from {fts} where {fts} match {})",
         words.as_str(),
@@ -194,7 +194,7 @@ pub(crate) async fn found(
     let connection = model.connection()?;
     let keys = Keys {
         table: model.table,
-        key: model.key,
+        key: model.record().key,
         read: (connection.driver() == Driver::Postgres).then_some(connection),
     };
     found_in(&keys, full_text, terms).await

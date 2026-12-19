@@ -66,7 +66,7 @@ func TestHandingAPostToTheWriterWhoHasItHalts(t *testing.T) {
 
 	page := halogentest.CallAction(editor.From("/admin/forge/posts"), "/admin/forge/posts/"+strconv.FormatInt(post.ID, 10), "change-author", map[string]any{"user_id": author.ID})
 	halogentest.AssertActionHalted(t, page)
-	halogentest.AssertNotified(t, page, schema.StatusDanger, "An Pham already writes this post.")
+	halogentest.AssertNotified(t, page, schema.StatusDanger, "An Pham đã là tác giả của bài này.")
 	events.AssertNotDispatched[halogen.ActionRan]()
 }
 

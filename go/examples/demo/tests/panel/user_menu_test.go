@@ -173,7 +173,7 @@ func TestAVisitorPutsThePublicDemoBackToItsSeed(t *testing.T) {
 			}
 		}
 	}
-	if reset == nil || reset.Label != "Reset the demo" || reset.Color != schema.ColorDanger {
+	if reset == nil || reset.Label != "Đặt lại bản demo" || reset.Color != schema.ColorDanger {
 		t.Fatalf("the user menu offers %+v", reset)
 	}
 

@@ -29,7 +29,7 @@ func apiAccess(u *models.User) form.Component {
 				MaxLength(255).
 				HelperText(newsroom.Words.Label("staff.api_token_help")).
 				SuffixAction(action.NewFormAction(RegenerateAPIToken{})).
-				SuffixAction(action.NewCopyClientAction("Copy", &u.APIToken).Icon(schema.IconCopy)),
+				SuffixAction(action.NewCopyClientAction(newsroom.Words.Label("staff.copy_token"), &u.APIToken).Icon(schema.IconCopy)),
 		)
 }
 
@@ -41,12 +41,12 @@ type RegenerateAPIToken struct{}
 // Definition asks the admin to confirm, since the current token stops
 // working.
 func (RegenerateAPIToken) Definition(d *action.Definition[models.User, struct{}]) *action.Definition[models.User, struct{}] {
-	return d.Label("Regenerate").
+	return d.Label(newsroom.Words.Label("staff.regenerate_token")).
 		Icon(schema.IconRefreshCw).
 		IconButton().
 		RequiresConfirmation().
-		ModalHeading("Regenerate the API token").
-		ModalDescription("Apps that use the current token stop working once you save.")
+		ModalHeading(newsroom.Words.Label("staff.regenerate_token_heading")).
+		ModalDescription(newsroom.Words.Label("staff.regenerate_token_description"))
 }
 
 // Authorize lets the admins alone replace a token.

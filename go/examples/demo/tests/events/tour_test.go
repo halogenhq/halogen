@@ -41,8 +41,8 @@ func TestATouringSpeakerJoinsEverySelectedMeetupOrNone(t *testing.T) {
 	halogentest.CallBulkAction(organiser.WithoutRedirects(), "/admin/forge/meetups", "add-speakers-to-selected", keys, tour).AssertFound()
 	page := organiser.Get("/admin/forge/meetups").AssertOK()
 	// The moderator reads the panel in Vietnamese.
-	reason := full.Title + "'s lineup is full."
-	halogentest.AssertNotification(t, page, halogen.NewNotification("Not every meetup got the speakers").
+	reason := "Danh sách diễn giả của " + full.Title + " đã đủ."
+	halogentest.AssertNotification(t, page, halogen.NewNotification("Không phải buổi gặp mặt nào cũng nhận được diễn giả").
 		Body("Chưa thử "+open.Title+": "+reason+" "+full.Title+" không thành công: "+reason).
 		Status(schema.StatusDanger))
 	reread := client.Find[models.Meetup](open.ID)

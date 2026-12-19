@@ -185,13 +185,13 @@ help: the following traits which provide `query` are implemented but not in scop
    |
  1 + use halogen::ResourceHooks;
    |
+ 1 + use halogen::resource::engine::ResourceEngine;
+   |
+ 1 + use halogen::resource::engine::source::RecordSource;
+   |
  1 + use laravel::model::AnyRelation;
    |
- 1 + use laravel::model::MorphRelation;
-   |
- 1 + use laravel::model::Relation;
-   |
-   = and 1 other candidate
+   = and 3 other candidates
 
 error[E0277]: the trait bound `Draft: laravel::model::Model` is not satisfied
   --> tests/ui/model_that_is_not_a_model.rs:11:1

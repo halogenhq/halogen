@@ -1,6 +1,5 @@
 use std::collections::BTreeMap;
 
-use laravel::db::Direction;
 use laravel::inertia::{ProvidesScrollMetadata, ScrollMetadata};
 use laravel::pagination::{CursorPaginator, Paginator, SimplePaginator};
 use serde_json::{Map, Value};
@@ -10,15 +9,16 @@ use super::finders::find;
 use super::model::ModelFacts;
 use super::options::{choosable, labelled};
 use super::order::{RelatedTrash, Sort};
-use super::pages::{Listing, NumberedPage, counts};
+use super::pages::{Listing, NumberedPage};
 use super::query::ModelQuery;
 use super::records::Records;
-use super::search::{filtered, trashed_scope, with_keys, without_keys};
+use super::search::{filtered, trashed_scope, with_keys};
+use super::source::ModelSource;
 use crate::form::translatable;
 use crate::macro_support::validate_filters;
 use crate::resource::{Abilities, BoxFuture, ErasedRecord, IndexRecords, Narrowing, TableQuery};
 use crate::schema::props::{ColumnSummaries, RecordGroup};
-use crate::schema::{self, CELL_STATES};
+use crate::schema::{self, CELL_STATES, SelectOption};
 use crate::table::columns::image_column::resolve_image_urls;
 use crate::table::{Column, Constraint, LazyStates, PaginationMode, RecordUrl, TableSpec};
 use crate::trace::Trace;
@@ -44,11 +44,73 @@ async fn paginate(
     query: TableQuery,
     narrowing: &Narrowing,
 ) -> laravel::Result<IndexRecords> {
-    let (model, viewer) = (engine.model(), engine.viewer());
+    let (source, viewer) = (engine.source(), engine.viewer());
     let table = viewer.table(engine.table()).await?;
     let table = table.without(narrowing.withheld());
     let table = &*table;
     let query = client_query(table, query);
+    let listed = source.list(engine, table, &query, narrowing).await?;
+    let rows = RowsOf {
+        engine,
+        table,
+        lazy_states: narrowing.lazy_states(),
+        attributes: engine
+            .index_attributes()
+            .map(|names| row_attributes(source.record().route_key, engine.title_attribute(), table, names)),
+        shown: table.iter_columns().map(Column::name).collect(),
+    };
+    let rows = rows.read(&listed.records).await?;
+    let scroll = listed.page.scroll();
+    let mut row_attributes = rows.rows;
+    if let Some(model) = source.query().map(ModelSource::model) {
+        link_related_cells(engine, model, table, &listed.records, &mut row_attributes).await?;
+    }
+    let mut records = listed.page.fill(row_attributes)?;
+    resolve_image_urls(table, &mut records, source.record().route_key, &rows.can).await?;
+    viewer.label_related_cells(table, &mut records).await?;
+    table.render_values(&mut records);
+    Ok(IndexRecords {
+        record_icon_nodes: table.record_icon_nodes(&records, &rows.record_actions),
+        records,
+        can: rows.can,
+        record_urls: rows.record_urls,
+        record_actions: rows.record_actions,
+        bulk_actions: rows.bulk_actions,
+        record_versions: rows.record_versions,
+        groups: listed.groups,
+        page_summaries: listed.page_summaries,
+        lazy_states: (narrowing.lazy_states() == LazyStates::Loaded && table.has_lazy_columns())
+            .then_some(rows.lazy_states),
+        filter_indicators: table.filter_indicators(&query.filters),
+        scroll,
+        search_capped: listed.search_capped,
+        options: listed.options,
+    })
+}
+
+/// A page of records that a source read for a list, with what its query tells of them beside it.
+#[derive(Debug)]
+pub struct Listed {
+    pub(crate) records: Records,
+    pub(crate) page: Page,
+    // Whether the search engine found more records than the list reads of it.
+    pub(crate) search_capped: bool,
+    pub(crate) groups: Option<Vec<RecordGroup>>,
+    pub(crate) page_summaries: Option<ColumnSummaries>,
+    // The option of each record, for a relationship select's table.
+    pub(crate) options: Vec<SelectOption>,
+}
+
+// The page of a model's records that the table's search, filters, sort and page select within `narrowing`, with its
+// groups, the summaries of its columns and the options of a relationship select's table.
+pub(super) async fn model_page(
+    engine: &dyn ResourceEngine,
+    source: &ModelSource<'_>,
+    table: &TableSpec,
+    query: &TableQuery,
+    narrowing: &Narrowing,
+) -> laravel::Result<Listed> {
+    let model = source.model();
     let (matching, search_capped) = match narrowing.keys() {
         // Within the query scope and the trash filter's choice alone, so that a cell's write reloads its row even once
         // the write moved its record out of the search, the other filters and the tab.
@@ -60,76 +122,54 @@ async fn paginate(
                     Constraint::Trashed(which) => Some(which),
                     _ => None,
                 });
-            let kept = trashed_scope(model, engine.scoped(), trashed);
+            let kept = trashed_scope(model, source.scoped(), trashed);
             (with_keys(model, kept, keys), false)
         }
-        None => filtered(engine, table, &query).await?,
+        None => filtered(engine, table, query).await?,
     };
     let matching = match narrowing.choices() {
         Some(choices) => choosable(engine, matching, choices)?,
         None => matching,
     };
-    let rows = RowsOf {
-        engine,
-        table,
-        lazy_states: narrowing.lazy_states(),
-        attributes: engine
-            .index_attributes()
-            .map(|names| row_attributes(model.route_key, engine.title_attribute(), table, names)),
-        shown: table.iter_columns().map(Column::name).collect(),
-    };
-    let mut loaded = rows.shown.clone();
+    let mut loaded: Vec<&str> = table.iter_columns().map(Column::name).collect();
     // A group by a related record titles its groups from the related records.
-    if let Some(group) = table.group_order(&query).filter(|group| group.relation.is_some()) {
+    if let Some(group) = table.group_order(query).filter(|group| group.relation.is_some()) {
         loaded.push(group.column);
     }
-    let trash = RelatedTrash::read(model, viewer).await?;
+    let trash = RelatedTrash::read(model, engine.viewer()).await?;
     let listing = Listing {
         model,
         matching: model.with_relations(narrowing.narrow(matching), &loaded, &trash),
-        reachable: model.with_relations(engine.scoped(), &loaded, &trash),
-        sort: Sort::of(model, table, &query, trash)?,
+        reachable: model.with_relations(source.scoped(), &loaded, &trash),
+        sort: Sort::of(model, table, query, trash)?,
     };
-    let (records, page) = read_page(table, &query, narrowing, &listing).await?;
+    let (records, page) = read_page(table, query, narrowing, &listing).await?;
     let matching = listing.matching;
-    let (mut groups, sampled) = record_groups(engine, table, &query, &records)?;
-    let rows = rows.read(&records).await?;
+    let (mut groups, sampled) = record_groups(engine.slug(), model, table, query, &records)?;
     let mut page_summaries = None;
     if narrowing.should_summarize() && table.has_summaries() {
         if page.is_one_of_several() {
-            let on_page = with_keys(model, matching.clone(), rows.can.keys());
+            let keys = records
+                .iter(engine.slug())
+                .map(|record| model.record().route_key_of(&record))
+                .collect::<laravel::Result<Vec<_>>>()?;
+            let on_page = with_keys(model, matching.clone(), &keys);
             page_summaries = Some(table.summarize(model, on_page).await?);
         }
         if let Some(groups) = &mut groups {
-            summarize_groups(model, table, &query, matching, groups, &sampled).await?;
+            summarize_groups(model, table, query, matching, groups, &sampled).await?;
         }
     }
     let options = match narrowing.choices() {
         Some(choices) => labelled(engine, &records, &choices.options)?,
         None => Vec::new(),
     };
-    let scroll = page.scroll();
-    let mut row_attributes = rows.rows;
-    link_related_cells(engine, table, &records, &mut row_attributes).await?;
-    let mut records = page.fill(row_attributes)?;
-    resolve_image_urls(table, &mut records, model.route_key, &rows.can).await?;
-    viewer.label_related_cells(table, &mut records).await?;
-    table.render_values(&mut records);
-    Ok(IndexRecords {
-        record_icon_nodes: table.record_icon_nodes(&records, &rows.record_actions),
+    Ok(Listed {
         records,
-        can: rows.can,
-        record_urls: rows.record_urls,
-        record_actions: rows.record_actions,
-        bulk_actions: rows.bulk_actions,
-        record_versions: rows.record_versions,
+        page,
+        search_capped,
         groups,
         page_summaries,
-        lazy_states: (narrowing.lazy_states() == LazyStates::Loaded && table.has_lazy_columns())
-            .then_some(rows.lazy_states),
-        filter_indicators: table.filter_indicators(&query.filters),
-        scroll,
-        search_capped,
         options,
     })
 }
@@ -138,11 +178,11 @@ async fn paginate(
 // through the related model's resource.
 async fn link_related_cells(
     engine: &dyn ResourceEngine,
+    model: &ModelFacts,
     table: &TableSpec,
     records: &Records,
     rows: &mut [Value],
 ) -> laravel::Result<()> {
-    let model = engine.model();
     for column in table.iter_columns().filter(|column| column.links_related()) {
         let name = column.name();
         let Some((_, relation, _)) = model.related_column(name) else {
@@ -222,7 +262,8 @@ async fn read_page(
 }
 
 // The paginator of a page whose records the rows replace.
-enum Page {
+#[derive(Debug)]
+pub(crate) enum Page {
     // The first records alone, which no page follows.
     Limited(SimplePaginator<()>),
     Numbered(Paginator<()>),
@@ -330,7 +371,7 @@ impl RowsOf<'_> {
             if let (Some((driver, locale)), Value::Object(values)) = (&shown, &mut row) {
                 translatable::translate(values, &record, &translated, &**driver, locale)?;
             }
-            let key = engine.model().route_key_in(&row)?;
+            let key = engine.source().record().route_key_in(&row)?;
             match table.record_url_of(&record) {
                 RecordUrl::Page => {}
                 RecordUrl::Url(url) => {
@@ -372,12 +413,16 @@ impl RowsOf<'_> {
     }
 
     fn row(&self, record: &ErasedRecord<'_>) -> laravel::Result<Value> {
-        let model = self.engine.model();
-        let relations = model.relation_values(record, &self.shown)?;
+        let source = self.engine.source();
+        let relations = match source.query().map(ModelSource::model) {
+            Some(model) => model.relation_values(record, &self.shown)?,
+            None => Map::new(),
+        };
+        let facts = source.record();
         let mut row = match &self.attributes {
-            Some(names) => Value::Object(model.attributes(record, names, relations)?),
+            Some(names) => Value::Object(facts.attributes(record, names, relations)?),
             None => {
-                let mut row = model.json(record)?;
+                let mut row = facts.json(record)?;
                 if let Value::Object(attributes) = &mut row {
                     attributes.extend(relations);
                 }
@@ -412,12 +457,12 @@ type PageGroups = (Option<Vec<RecordGroup>>, Vec<(Value, bool)>);
 // or for a group by a related record, of its foreign key. With each comes the key of its first record, and whether it is
 // the group of the records without a value.
 fn record_groups(
-    engine: &dyn ResourceEngine,
+    slug: &str,
+    model: &ModelFacts,
     table: &TableSpec,
     query: &TableQuery,
     records: &Records,
 ) -> laravel::Result<PageGroups> {
-    let (model, slug) = (engine.model(), engine.slug());
     let Some(group) = table.group_order(query) else {
         return Ok((None, Vec::new()));
     };
@@ -427,10 +472,13 @@ fn record_groups(
         .map(|record| match foreign {
             Some(foreign) => {
                 let title = model.relation_values(&record, &[group.column])?.remove(group.column);
-                Ok((model.attribute(&record, foreign.name)?, title.unwrap_or(Value::Null)))
+                Ok((
+                    model.record().attribute(&record, foreign.name)?,
+                    title.unwrap_or(Value::Null),
+                ))
             }
             None => {
-                let value = model.attribute(&record, group.column)?;
+                let value = model.record().attribute(&record, group.column)?;
                 Ok((value.clone(), value))
             }
         })
@@ -441,7 +489,7 @@ fn record_groups(
         .flatten()
         .map(|group| {
             let first = records.get(slug, group.start as usize);
-            Ok((model.key_of(&first)?, group.key.is_none()))
+            Ok((model.record().key_of(&first)?, group.key.is_none()))
         })
         .collect::<laravel::Result<_>>()?;
     Ok((groups, sampled))
@@ -483,15 +531,15 @@ pub fn tab_counts<'a>(engine: Box<dyn ResourceEngine + 'a>, tabs: Vec<String>) -
         let trace = Trace::new(engine.slug(), "index");
         engine.authorize_view_any(trace).await?;
         let table = engine.viewer().table(engine.table()).await?;
-        let mut kept = Vec::with_capacity(tabs.len());
-        for tab in &tabs {
-            let query = TableQuery {
+        let queries: Vec<TableQuery> = tabs
+            .iter()
+            .map(|tab| TableQuery {
                 tab: Some(tab.clone()),
                 ..TableQuery::default()
-            };
-            kept.push(filtered(&*engine, &table, &query).await?.0);
-        }
-        let counts = trace.query(counts(engine.model(), kept, table.counts_up_to())).await?;
+            })
+            .collect();
+        let counted = engine.source().counts(&*engine, &table, &queries, table.counts_up_to());
+        let counts = trace.query(counted).await?;
         Ok(tabs.into_iter().zip(counts).collect())
     })
 }
@@ -512,8 +560,9 @@ pub fn summaries<'a>(
             return Ok(None);
         }
         let query = validate_filters(engine.table(), query).await?;
+        let model = engine.query()?.model();
         let (matching, _) = filtered(&*engine, &table, &client_query(&table, query)).await?;
-        Ok(Some(trace.query(table.summarize(engine.model(), matching)).await?))
+        Ok(Some(trace.query(table.summarize(model, matching)).await?))
     })
 }
 
@@ -525,16 +574,12 @@ pub fn matching_keys<'a>(
     limit: u64,
 ) -> BoxFuture<'a, Vec<String>> {
     Box::pin(async move {
-        let model = engine.model();
         let trace = Trace::new(engine.slug(), "index");
         engine.authorize_view_any(trace).await?;
         let table = engine.viewer().table(engine.table()).await?;
         let query = client_query(&table, validate_filters(&table, query).await?);
-        let (matching, _) = filtered(&*engine, &table, &query).await?;
-        let keys = without_keys(model, matching, &except, table.selection_limit())
-            .order_by(model.key_column().order(Direction::Asc))
-            .limit(limit);
-        trace.query(model.route_keys_of(keys)).await
+        let keys = engine.source().keys(&*engine, &table, &query, &except, limit);
+        trace.query(keys).await
     })
 }
 
@@ -546,7 +591,7 @@ pub fn expansion<'a>(engine: Box<dyn ResourceEngine + 'a>, key: &'a str) -> BoxF
         engine.authorize_view_any(trace).await?;
         let table = engine.viewer().table(engine.table()).await?;
         let record = trace.query(find(&*engine, key)).await?;
-        let Value::Object(attributes) = engine.model().json(&record)? else {
+        let Value::Object(attributes) = engine.source().record().json(&record)? else {
             return Ok(None);
         };
         engine.viewer().expansion_states(&table, &record, &attributes).await

@@ -273,7 +273,7 @@ func TestAnOrganiserDropsAMeetupOnAnotherDay(t *testing.T) {
 
 	organiser.PostJSON(moveURL, map[string]any{"meetup": meetup.ID, "day": "2030-03-12"}).
 		AssertOK().
-		AssertJSONPath("message", "Rust Hanoi moves to Tuesday 12 March.")
+		AssertJSONPath("message", "Rust Hanoi được dời sang ngày 12/3.")
 	moved := client.Find[models.Meetup](meetup.ID)
 	week := 8 * 24 * time.Hour
 	if !moved.StartsAt.Equal(startsAt.Add(week)) || !moved.EndsAt.Equal(endsAt.Add(week)) || !moved.RegistrationClosesAt.Equal(closesAt.Add(week)) {

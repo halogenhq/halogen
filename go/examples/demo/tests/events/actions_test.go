@@ -42,7 +42,7 @@ func TestARecordActionsItemsAreValidatedAndKeepOnlyTheirFields(t *testing.T) {
 	// An email and a keynote, which the modal's item form doesn't hold.
 	linh := map[string]any{"name": "Linh", "topic": "Rust", "minutes": 30, "email": "linh@example.com", "keynote": true}
 	halogentest.CallAction(moderator.WithoutRedirects(), meetupURL(meetup), "add-speakers", adding(linh)).AssertFound()
-	halogentest.AssertNotified(t, moderator.Get("/admin/forge/meetups").AssertOK(), schema.StatusSuccess, "Speakers added.")
+	halogentest.AssertNotified(t, moderator.Get("/admin/forge/meetups").AssertOK(), schema.StatusSuccess, "Đã thêm diễn giả.")
 	want := []models.Speaker{minh, {Name: "Linh", Topic: "Rust", Minutes: 30}}
 	if got := client.Find[models.Meetup](meetup.ID).Speakers.V; !reflect.DeepEqual(got, want) {
 		t.Errorf("the lineup is %+v, not %+v", got, want)

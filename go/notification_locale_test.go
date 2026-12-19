@@ -18,7 +18,10 @@ func TestANotificationReadsInTheLocaleOfTheRequestThatSendsIt(t *testing.T) {
 	if *toast.Body != "Còn 5 trong kho" || toast.Actions[0].Label != "Nhập thêm" || toast.Actions[0].Name != "restock" {
 		t.Errorf("the notification reads %q with %+v in vi", *toast.Body, toast.Actions[0])
 	}
-	if toast := low.Toast(); *toast.Body != "5 left in stock" || toast.Actions[0].Label != "Restock" {
-		t.Errorf("sending it in vi leaves %q with %+v", *toast.Body, toast.Actions[0])
+	if toast := low.Toast(i18n.WithLocale(t.Context(), "vi")); *toast.Body != "Còn 5 trong kho" || toast.Actions[0].Label != "Nhập thêm" {
+		t.Errorf("its toast reads %q with %+v in vi", *toast.Body, toast.Actions[0])
+	}
+	if toast := low.Toast(t.Context()); *toast.Body != "5 left in stock" || toast.Actions[0].Label != "Restock" {
+		t.Errorf("its toast reads %q with %+v in en", *toast.Body, toast.Actions[0])
 	}
 }

@@ -4,7 +4,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
-use super::{Answer, Approval, Key, Proposal, Refusal, Reply, ToolError, Toolbox, Writes, links};
+use super::{Answer, Approval, Key, Proposal, Refusal, Reply, ToolError, Toolbox, Writes, links, relationships};
 use crate::action::undo;
 use crate::ai::{Operation, ResourceScope, Scope};
 use crate::http::handlers::bulk_action_runs;
@@ -41,6 +41,11 @@ pub(super) struct Arguments {
     /// Record versions by key.
     #[serde(default)]
     versions: BTreeMap<String, Value>,
+    /// A relationship from describe-resources, whose related records in keys the action links to the record or
+    /// unlinks from it: attach, associate, detach or dissociate.
+    relationship: Option<String>,
+    /// With relationship, the key of the resource's record whose relation changes.
+    record: Option<Key>,
 }
 
 #[derive(Deserialize, JsonSchema)]
@@ -87,10 +92,57 @@ pub(super) async fn call<U: PanelUser>(
     arguments: Arguments,
     approval: &dyn Approval,
 ) -> Result<Reply, Refusal> {
+    if arguments.relationship.is_some() {
+        return relationship_action(toolbox, arguments, approval).await;
+    }
+    if arguments.record.is_some() {
+        return Err(invalid(
+            "`record` names the record whose `relationship` changes: send both, or neither.",
+        ));
+    }
     match arguments.resource.clone() {
         Some(slug) => resource_action(toolbox, slug, arguments, approval).await,
         None => panel_action(toolbox, arguments, approval).await,
     }
+}
+
+async fn relationship_action<U: PanelUser>(
+    toolbox: &Toolbox<'_, U>,
+    arguments: Arguments,
+    approval: &dyn Approval,
+) -> Result<Reply, Refusal> {
+    let Arguments {
+        resource,
+        parent,
+        action,
+        keys,
+        selection,
+        input,
+        version,
+        versions,
+        relationship,
+        record,
+    } = arguments;
+    let (Some(slug), Some(relation), Some(record)) = (resource, relationship, record) else {
+        return Err(invalid(
+            "a relationship's action names its `resource`, the `relationship` and the `record` whose relation changes.",
+        ));
+    };
+    if selection.is_some() || version.is_some() || !versions.is_empty() {
+        return Err(invalid(
+            "a relationship's action takes the related records in `keys`, without `selection` or versions.",
+        ));
+    }
+    let change = relationships::Change {
+        slug,
+        parent,
+        relation,
+        record,
+        action,
+        keys: keys.into_iter().map(Key::into_text).collect(),
+        input,
+    };
+    relationships::call(toolbox, change, approval).await
 }
 
 async fn resource_action<U: PanelUser>(
@@ -131,6 +183,14 @@ async fn resource_action<U: PanelUser>(
         _ => Operation::Action(&name),
     };
     let resource = toolbox.resource(&slug, parent, operation).await?;
+    // An action with a tool of its own takes the tool's input, which turns into its modal's.
+    let input = match (&operation, Interface::Ai.exposure(&*resource).action_tool(&name)) {
+        (Operation::Action(_), Some(tool)) => match &tool.input {
+            Some(mapping) => mapping.decode(input)?,
+            None => input,
+        },
+        _ => input,
+    };
     let records = toolbox.records(&*resource);
     let action = records.action(&name, &run).await.map_err(|error| match error {
         ResourceError::NotFound => unknown_action(&slug, &name, &run),

@@ -4,7 +4,7 @@ use serde_json::{Map, Value, json};
 
 use super::{Answer, Refusal, Toolbox, allowed, run_action, unknown_resource};
 use crate::ai::{Operation, Tool};
-use crate::records::Interface;
+use crate::records::{ActionTarget, Interface};
 use crate::schema::TableGroup;
 use crate::{PanelUser, Resource};
 
@@ -124,12 +124,16 @@ async fn describe<U: PanelUser>(toolbox: &Toolbox<'_, U>, resource: &dyn Resourc
         }
         let reaches = match tool.operation() {
             Some(operation) => toolbox.can(resource, operation).await?.is_allowed(),
-            None => !run_action::reached(toolbox, resource).await?.is_empty(),
+            None => {
+                !run_action::reached(toolbox, resource).await?.is_empty()
+                    || !super::relationships::reached(toolbox, resource).await?.is_empty()
+            }
         };
         if reaches {
             tools.push(tool.name());
         }
     }
+    let relationships = relationships(toolbox, resource).await?;
     let parent = toolbox
         .panel
         .parent_of(resource)
@@ -156,15 +160,23 @@ async fn describe<U: PanelUser>(toolbox: &Toolbox<'_, U>, resource: &dyn Resourc
         .actions
         .iter()
         .map(|action| {
+            let tool = exposure
+                .action_tool(&action.name)
+                .filter(|_| action.target != ActionTarget::Records);
+            let input = match tool.and_then(|tool| tool.input.as_ref()) {
+                Some(mapping) => Some(mapping.schema()),
+                None => action.input.clone(),
+            };
             json!({
                 "name": action.name,
                 "label": action.label,
+                "description": tool.and_then(|tool| tool.description.as_deref()),
                 "runsOn": action.target.as_str(),
                 "destructive": action.is_destructive,
                 "confirms": action.needs_confirmation(),
                 "queued": action.is_queued,
                 "requiresVersion": action.requires_version,
-                "input": action.input,
+                "input": input,
             })
         })
         .collect();
@@ -204,8 +216,41 @@ async fn describe<U: PanelUser>(toolbox: &Toolbox<'_, U>, resource: &dyn Resourc
         "create": create,
         "update": update,
         "actions": actions,
+        "relationships": relationships,
         "tools": tools,
     }))
+}
+
+// The relations whose records run-action links and unlinks, with the actions that their managers offer and the join
+// row's values that an attach takes.
+async fn relationships<U: PanelUser>(
+    toolbox: &Toolbox<'_, U>,
+    resource: &dyn Resource<U>,
+) -> Result<Vec<Value>, Refusal> {
+    let mut relationships = Vec::new();
+    for registered in resource.schema().relation_managers() {
+        let manager = registered.manager();
+        let relation = manager.relationship();
+        if !toolbox
+            .can(resource, Operation::Relationship(relation))
+            .await?
+            .is_allowed()
+        {
+            continue;
+        }
+        let related = toolbox
+            .panel
+            .resource_of(manager.related_model())
+            .map(|related| related.identity().slug());
+        relationships.push(json!({
+            "name": relation,
+            "label": manager.title(),
+            "relatedResource": related,
+            "actions": manager.link_actions(),
+            "input": manager.join_row_schema(),
+        }));
+    }
+    Ok(relationships)
 }
 
 fn groups(groups: &[TableGroup]) -> Vec<Value> {
