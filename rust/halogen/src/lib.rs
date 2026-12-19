@@ -3,10 +3,10 @@
 //!
 //! # Quick start
 //!
-//! 1. Run `cargo add halogen halogen-react` in the application. Keep its database driver enabled.
-//! 2. Add `halogen::HalogenServiceProvider::<halogen_react::React>::new()` to the providers in
+//! 1. Run `cargo add halogen` with a renderer's crate in the application. Keep its database driver enabled.
+//! 2. Add `halogen::HalogenServiceProvider::<R>::new()`, with the renderer's type as `R`, to the providers in
 //!    `src/app.rs` and run `laravel halogen:install`. Replace the installer provider with `admin::panel()`.
-//! 3. Set the admission policy passed to [`Panel::new`]. Keep `.renderer::<halogen_react::React>()` on the panel.
+//! 3. Set the admission policy passed to [`Panel::new`]. Keep `.renderer::<R>()` on the panel.
 //! 4. Declare the model and policy with `#[halogen::resource]` on an implementation of [`ResourceHooks`].
 //!    Bind [`form::TextInput`] and [`table::TextColumn`] to the same model column, such as `Product::name`.
 //! 5. Register the resource with `.resource::<ProductResource>()`. Run the generated panel boot test
