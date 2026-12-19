@@ -19,7 +19,8 @@ export function WhenShown({ prop, eager = false, wait = false, fallback, childre
 
     useEffect(() => {
         if (loaded || eager || !ref.current) return;
-        const observer = new IntersectionObserver(([entry]) => setShown(entry.isIntersecting));
+        // A busy page can report several changes at once, oldest first, as its layout moves before the observer runs.
+        const observer = new IntersectionObserver((entries) => setShown(entries.at(-1)!.isIntersecting));
         observer.observe(ref.current);
         return () => observer.disconnect();
     }, [loaded, eager]);
