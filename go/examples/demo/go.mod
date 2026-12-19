@@ -7,6 +7,7 @@ require (
 	github.com/halogenhq/halogen-health/go v0.0.0-20261218224314-c09816cbe582
 	github.com/halogenhq/halogen-media-library/go v0.0.0-20261218224325-6920e9616e42
 	github.com/halogenhq/halogen-operations/go v0.0.0-20261218224319-6ba40831ca68
+	github.com/halogenhq/halogen-permissions/go v0.0.0-20261219012720-3747c7ba7166
 	github.com/halogenhq/halogen-settings/go v0.0.0-20261217112739-eb0042538df8
 	github.com/halogenhq/halogen-tags/go v0.0.0-20261218164538-dde4b9824acc
 	github.com/halogenhq/halogen-translatable/go v0.0.0-20261218030916-75a110872a16
@@ -15,6 +16,7 @@ require (
 	github.com/spatie/laravel-backup-go v0.1.3
 	github.com/spatie/laravel-health-go v0.1.2
 	github.com/spatie/laravel-medialibrary-go v0.1.4
+	github.com/spatie/laravel-permission-go v0.1.4
 	github.com/spatie/laravel-schedule-monitor-go v0.1.2
 	github.com/spatie/laravel-tags-go v0.1.2
 	github.com/spatie/laravel-translatable-go v0.1.3

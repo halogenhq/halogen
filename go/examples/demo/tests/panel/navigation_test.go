@@ -73,14 +73,15 @@ func TestTheSidebarGathersTheResourcesAndItemsAtTheirDesks(t *testing.T) {
 	if archive := newsroom.Items[1]; archive.Icon != schema.IconArchive {
 		t.Errorf("the archive's item is %+v", archive)
 	}
-	// The Website cluster holds the settings and the Redirects plugin's pages,
-	// and the Operations cluster the queue's. The panel's own items and the
-	// plugin's link to Search Console close the desk.
+	// The Roles page follows the staff and the backups. The Website cluster
+	// holds the settings and the Redirects plugin's pages, and the Operations
+	// cluster the queue's. The panel's own items and the plugin's link to
+	// Search Console close the desk.
 	administration := admin["Administration"]
-	if administration.Collapsed == nil || !*administration.Collapsed || !slices.Equal(urls(administration.Items), []string{"/admin/forge/staff", "/admin/forge/backups", "/admin/forge/website", "/admin/forge/health", "/admin/forge/operations", "https://analytics.google.com/", "http://example.com/admin/forge/activity", "https://search.google.com/search-console/index?resource_id=https://theforge.example/"}) {
+	if administration.Collapsed == nil || !*administration.Collapsed || !slices.Equal(urls(administration.Items), []string{"/admin/forge/staff", "/admin/forge/backups", "/admin/forge/roles", "/admin/forge/website", "/admin/forge/health", "/admin/forge/operations", "https://analytics.google.com/", "http://example.com/admin/forge/activity", "https://search.google.com/search-console/index?resource_id=https://theforge.example/"}) {
 		t.Errorf("Administration is %+v", administration)
 	}
-	if analytics := administration.Items[5]; analytics.OpenURLInNewTab == nil || analytics.ActivePattern != analytics.URL {
+	if analytics := administration.Items[6]; analytics.OpenURLInNewTab == nil || analytics.ActivePattern != analytics.URL {
 		t.Errorf("the analytics are %+v", analytics)
 	}
 	if got := urls(admin["Events"].Items); !slices.Equal(got, []string{"/admin/forge/meetups", "/admin/forge/venues", "/admin/forge/calendar", "/admin/forge/topics", "/admin/forge/media-library"}) {

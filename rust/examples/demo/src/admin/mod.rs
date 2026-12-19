@@ -10,6 +10,7 @@ pub mod navigation;
 pub mod newsroom;
 pub mod operations;
 pub mod pages;
+pub mod permissions;
 pub mod photos;
 pub mod profile;
 pub mod redirects;
@@ -293,6 +294,8 @@ pub fn panel() -> Panel<User> {
         // The queue that sends the issues and the exports, the jobs that failed for good and the schedule's tasks, for
         // the editors and the admins, in the Operations cluster.
         .plugin_with(operations::operations())
+        // The editor-in-chief narrows what each persona's role may do on the Roles page, beside Staff.
+        .plugin_with(permissions::permissions())
         // The meetups' topics in English and Vietnamese, which the editors keep on a page of the Events desk.
         .plugin_with(topics::plugin())
         // The meetups' photos, which the community team adds to a meetup and the editors keep on a page of the Events

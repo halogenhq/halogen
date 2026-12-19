@@ -64,7 +64,7 @@ async fn the_quarter_s_writers_are_listed_from_the_most_posts_down(app: Applicat
         .iter()
         .filter_map(|column| column["name"].as_str())
         .collect();
-    assert_eq!(columns, ["avatar", "name", "role", "posts_this_quarter_count"]);
+    assert_eq!(columns, ["avatar", "name", "role", "posts_this_quarter_count", "roles"]);
 
     // The list and the lens link to each other.
     page.equals(

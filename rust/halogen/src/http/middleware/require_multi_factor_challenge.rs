@@ -11,22 +11,24 @@ use crate::{Admin, Panel, PanelId, PanelUser};
 pub(crate) struct RequireMultiFactorChallenge<U, P: PanelId = Admin>(pub Panel<U, P>);
 
 impl<U: PanelUser, P: PanelId> Middleware for RequireMultiFactorChallenge<U, P> {
-    async fn handle(&self, request: Request, next: Next) -> laravel::Result<Response> {
-        let Some(multi_factor_authentication) = &self.0.auth.multi_factor_authentication else {
-            return Ok(next.run(request).await);
-        };
-        let Some(user) = request_user::<U>(&request).await? else {
-            return Ok(next.run(request).await);
-        };
-        if !multi_factor_authentication.is_enabled(&user) || mfa::has_passed(request.session()?, &user)? {
-            return Ok(next.run(request).await);
-        }
-        if request.expects_json() {
-            return Err(laravel::abort_with(
-                403,
-                self.0.trans("auth.multi_factor.challenge.required", &[]),
-            ));
-        }
-        detour(&request, Redirect::to(self.0.url(PATH)).into_response())
+    fn handle(&self, request: Request, next: Next) -> impl Future<Output = laravel::Result<Response>> + Send {
+        crate::macro_support::boxed(move || async move {
+            let Some(multi_factor_authentication) = &self.0.auth.multi_factor_authentication else {
+                return Ok(next.run(request).await);
+            };
+            let Some(user) = request_user::<U>(&request).await? else {
+                return Ok(next.run(request).await);
+            };
+            if !multi_factor_authentication.is_enabled(&user) || mfa::has_passed(request.session()?, &user)? {
+                return Ok(next.run(request).await);
+            }
+            if request.expects_json() {
+                return Err(laravel::abort_with(
+                    403,
+                    self.0.trans("auth.multi_factor.challenge.required", &[]),
+                ));
+            }
+            detour(&request, Redirect::to(self.0.url(PATH)).into_response())
+        })
     }
 }

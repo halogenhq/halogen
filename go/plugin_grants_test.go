@@ -16,8 +16,11 @@ import (
 	"halogenhq.dev/halogen/ability"
 	"halogenhq.dev/halogen/accounts"
 	"halogenhq.dev/halogen/action"
+	"halogenhq.dev/halogen/databasenotifications"
+	"halogenhq.dev/halogen/export"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/halogentest"
+	"halogenhq.dev/halogen/imports"
 	"halogenhq.dev/halogen/navigation"
 	"halogenhq.dev/halogen/table"
 )
@@ -232,6 +235,94 @@ func TestOneOwnerSharesAPolicysNameOnPurpose(t *testing.T) {
 	}
 	if want := []string{"the panel", "posts", "drafts"}; !slices.Equal(listed, want) {
 		t.Errorf("PostPolicy::create is listed for %v, want %v", listed, want)
+	}
+}
+
+// A plugin's second factor, codes by text message, which a user turns off.
+type textedCodes struct {
+	*halogentest.FakeMultiFactorAuthenticationProvider[staffer]
+}
+
+func (textedCodes) Actions() []accounts.PanelAction {
+	return []accounts.PanelAction{action.NewPanelAction(turnOffTexts{})}
+}
+
+type turnOffTexts struct{}
+
+func (turnOffTexts) Definition(d *action.Definition[struct{}, struct{}]) *action.Definition[struct{}, struct{}] {
+	return d.Label("Turn off")
+}
+
+func (turnOffTexts) Authorize(context.Context, *staffer) error { return nil }
+
+func (turnOffTexts) Handle(context.Context, *staffer, struct{}) (*action.Result, error) {
+	return nil, nil
+}
+
+func TestThePanelListsItsSecondFactorsActions(t *testing.T) {
+	profile := halogen.NewPage[address]("Profile", viewStaff).
+		Form(func(p *address) *form.Form { return form.New(form.NewTextInput(&p.Email)) }).
+		MountFunc(func(context.Context, *staffer) (*address, error) { return &address{}, nil }).
+		SubmitFunc(func(context.Context, *staffer, address) (*halogen.Notification, error) { return nil, nil })
+	panel := halogen.NewPanel("admin", viewStaff).Renderer(halogentest.NewFixtureRenderer()).Profile(profile).
+		MultiFactorAuthenticationProvider(textedCodes{halogentest.NewFakeMultiFactorAuthenticationProvider[staffer]("sms")})
+	halogentest.AssertPanelBoots(t, panel)
+
+	abilities := panel.Abilities(t.Context())
+	if len(abilities) < 2 || abilities[1].Name != "TurnOffTexts::authorize" || abilities[1].Subject != halogen.AbilitySubjectPanel {
+		t.Errorf("the inventory lists %+v, want the second factor's action after the panel's access", abilities)
+	}
+}
+
+// A relation manager's export and import are its records' policy's, listed under the manager's resource, whose
+// own resource here neither exports nor imports.
+func TestThePanelListsARelationManagersExportAndImport(t *testing.T) {
+	bookshelf := panels.NewRelationManager(func(s *shelf) *[]book { return &s.Books }).
+		Form(func(b *book) *form.Form { return form.New(form.NewTextInput(&b.Title).Required()) }).
+		Table(func(b *book) *table.Table { return table.New(table.NewTextColumn(&b.Title)) }).
+		Export(func(*book) *export.Exporter { return export.New() }).
+		Import(func(b *book) *imports.Importer { return imports.New(imports.NewColumn(&b.Title).RequiredMapping()) })
+	panel := halogen.NewPanel("admin", everyone).Renderer(halogentest.NewFixtureRenderer()).
+		DatabaseNotifications(databasenotifications.New("notifications")).
+		Resources(shelves(bookshelf), books()).
+		AuthorizeFunc(func(_ context.Context, user *user, ability halogen.PolicyAbility) (*bool, error) {
+			if user.ID != 7 || (ability.Name != "BookPolicy::export" && ability.Name != "BookPolicy::import") {
+				return nil, nil
+			}
+			return new(false), nil
+		})
+	halogentest.AssertPanelBoots(t, panel)
+
+	abilities := panel.Abilities(t.Context())
+	listed := func(slug string) []string {
+		var names []string
+		for _, ability := range abilities {
+			if ability.Subject == halogen.AbilitySubjectResource && ability.Slug == slug {
+				names = append(names, ability.Name)
+			}
+		}
+		return names
+	}
+	policy := func(owner string) []string {
+		return []string{owner + "::view_any", owner + "::create", owner + "::update", owner + "::delete"}
+	}
+	if got, want := listed("books"), policy("BookPolicy"); !slices.Equal(got, want) {
+		t.Errorf("the books list %v, want %v", got, want)
+	}
+	if got, want := listed("shelves"), append(policy("ShelfPolicy"), "BookPolicy::export", "BookPolicy::import"); !slices.Equal(got, want) {
+		t.Errorf("the shelves list %v, want %v", got, want)
+	}
+	for _, name := range []string{"BookPolicy::export", "BookPolicy::import"} {
+		at := slices.IndexFunc(abilities, func(ability halogen.PanelAbility) bool { return ability.Slug == "shelves" && ability.Name == name })
+		if at < 0 {
+			t.Fatalf("the shelves don't list %s", name)
+		}
+		for id, want := range map[int64]bool{7: false, 8: true} {
+			allowed, err := panel.Allows(context.Background(), &user{ID: id}, abilities[at])
+			if err != nil || allowed == nil || *allowed != want {
+				t.Errorf("Allows answers %v, %v for %s and user %d, want %v", allowed, err, name, id, want)
+			}
+		}
 	}
 }
 

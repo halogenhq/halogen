@@ -20,14 +20,16 @@ impl<U> SessionEnded<U> {
 }
 
 impl<U: PanelUser> Middleware for SessionEnded<U> {
-    async fn handle(&self, request: Request, next: Next) -> laravel::Result<Response> {
-        let is_write = !matches!(*request.method(), Method::GET | Method::HEAD);
-        let is_visit = request.header("x-inertia").is_some();
-        let keeps_page = request.expects_json() || (is_visit && (is_write || is_session_read_only(&request)));
-        if !keeps_page || is_held(&request) || request_user::<U>(&request).await?.is_some() {
-            return Ok(next.run(request).await);
-        }
-        Ok(unauthenticated(&request))
+    fn handle(&self, request: Request, next: Next) -> impl Future<Output = laravel::Result<Response>> + Send {
+        crate::macro_support::boxed(move || async move {
+            let is_write = !matches!(*request.method(), Method::GET | Method::HEAD);
+            let is_visit = request.header("x-inertia").is_some();
+            let keeps_page = request.expects_json() || (is_visit && (is_write || is_session_read_only(&request)));
+            if !keeps_page || is_held(&request) || request_user::<U>(&request).await?.is_some() {
+                return Ok(next.run(request).await);
+            }
+            Ok(unauthenticated(&request))
+        })
     }
 }
 

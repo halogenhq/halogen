@@ -24,55 +24,58 @@ pub(crate) const METADATA_PATH: &str = "/.well-known/oauth-protected-resource";
 pub(crate) struct AuthenticateApi<U, P: PanelId = Admin>(pub Panel<U, P>);
 
 impl<U: PanelUser, P: PanelId> Middleware for AuthenticateApi<U, P> {
-    async fn handle(&self, mut request: Request, next: Next) -> laravel::Result<Response> {
-        let panel = &self.0;
-        let resource = resource_url(panel, &request);
-        let Some(bearer) = request.bearer_token() else {
-            return Err(unauthorized(&resource, None));
-        };
-        let audience = Server::Api.called_url(panel, &request);
-        let Some(caller) = resource_server::caller(panel, bearer, &[audience.as_str()]).await? else {
-            return Err(unauthorized(&resource, Some("invalid_token")));
-        };
-        let (method, path) = (request.method().clone(), request.uri().path().to_owned());
-        let actor = serde_json::to_value(caller.user.auth_id())?;
-        let denied = || AuthorizationDenied {
-            panel: panel.path.to_string(),
-            actor: actor.clone(),
-            origin: Origin::current(),
-            method: method.to_string(),
-            path: path.clone(),
-        };
-        origin(&caller.credential).enter();
-        user_decisions::enter(&method).await;
-        if let Err(error) = panel_access(panel, &caller.user).await?.authorize() {
-            dispatch_security(denied()).await;
-            return Err(error);
-        }
-        laravel::context::add_hidden(ACTOR, caller.user.auth_id());
-        laravel::context::add_hidden(PANEL, panel.path.clone());
-        panel.enter_as(&request, &caller.user);
-        panel.share_forms(&request).await;
-        if let Err(error) = resource_server::enter_tenant(panel, &caller, &mut request).await {
-            if error.status() == StatusCode::FORBIDDEN {
+    fn handle(&self, request: Request, next: Next) -> impl Future<Output = laravel::Result<Response>> + Send {
+        crate::macro_support::boxed(move || async move {
+            let mut request = request;
+            let panel = &self.0;
+            let resource = resource_url(panel, &request);
+            let Some(bearer) = request.bearer_token() else {
+                return Err(unauthorized(&resource, None));
+            };
+            let audience = Server::Api.called_url(panel, &request);
+            let Some(caller) = resource_server::caller(panel, bearer, &[audience.as_str()]).await? else {
+                return Err(unauthorized(&resource, Some("invalid_token")));
+            };
+            let (method, path) = (request.method().clone(), request.uri().path().to_owned());
+            let actor = serde_json::to_value(caller.user.auth_id())?;
+            let denied = || AuthorizationDenied {
+                panel: panel.path.to_string(),
+                actor: actor.clone(),
+                origin: Origin::current(),
+                method: method.to_string(),
+                path: path.clone(),
+            };
+            origin(&caller.credential).enter();
+            user_decisions::enter(&method).await;
+            if let Err(error) = panel_access(panel, &caller.user).await?.authorize() {
+                dispatch_security(denied()).await;
+                return Err(error);
+            }
+            laravel::context::add_hidden(ACTOR, caller.user.auth_id());
+            laravel::context::add_hidden(PANEL, panel.path.clone());
+            panel.enter_as(&request, &caller.user);
+            panel.share_forms(&request).await;
+            if let Err(error) = resource_server::enter_tenant(panel, &caller, &mut request).await {
+                if error.status() == StatusCode::FORBIDDEN {
+                    dispatch_security(denied()).await;
+                }
+                return Err(error);
+            }
+            if let Some(api) = &panel.ai.api {
+                let writes = !matches!(method, Method::GET | Method::HEAD | Method::OPTIONS);
+                let limits = Limits {
+                    calls: api.rate_limit,
+                    writes: api.write_rate_limit,
+                };
+                admission::admit(panel, &caller, writes, limits, "halogen.api").await??;
+            }
+            request.extensions_mut().insert(Arc::new(caller));
+            let response = next.run(request).await;
+            if response.status() == StatusCode::FORBIDDEN {
                 dispatch_security(denied()).await;
             }
-            return Err(error);
-        }
-        if let Some(api) = &panel.ai.api {
-            let writes = !matches!(method, Method::GET | Method::HEAD | Method::OPTIONS);
-            let limits = Limits {
-                calls: api.rate_limit,
-                writes: api.write_rate_limit,
-            };
-            admission::admit(panel, &caller, writes, limits, "halogen.api").await??;
-        }
-        request.extensions_mut().insert(Arc::new(caller));
-        let response = next.run(request).await;
-        if response.status() == StatusCode::FORBIDDEN {
-            dispatch_security(denied()).await;
-        }
-        Ok(response)
+            Ok(response)
+        })
     }
 }
 

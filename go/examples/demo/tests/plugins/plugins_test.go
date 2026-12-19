@@ -186,6 +186,7 @@ func (s turnOffSms) Handle(ctx context.Context, user *models.User, _ struct{}) (
 func TestAPluginsSecondFactorTurnsOffOnceItsUserConfirms(t *testing.T) {
 	sms := halogentest.NewFakeMultiFactorAuthenticationProvider[models.User]("sms")
 	client, _ := forge(t, func(panel *halogen.Panel[models.User]) { panel.MultiFactorAuthenticationProvider(smsCodes{sms}) })
+	tests.Grant(t, client.Context(), "TurnOffSms::authorize")
 	client.Freeze()
 	author := tests.Staff(t, client.Context(), models.RoleAuthor)
 	sms.Enable(author)

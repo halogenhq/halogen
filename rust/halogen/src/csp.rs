@@ -233,20 +233,22 @@ fn assert_source(source: &str, name: &str) {
 pub(crate) struct SendContentSecurityPolicy(pub(crate) Arc<ContentSecurityPolicy>, pub(crate) Cow<'static, str>);
 
 impl Middleware for SendContentSecurityPolicy {
-    async fn handle(&self, request: Request, next: Next) -> laravel::Result<Response> {
-        let nonce = laravel::str::random(32);
-        laravel::view::use_csp_nonce(&nonce);
-        let mut response = next.run(request).await;
-        let report_url = self.0.report_url(&self.1);
-        let policy = HeaderValue::from_str(&self.0.header(&nonce, report_url.as_deref()))?;
-        let headers = response.headers_mut();
-        // Appended, so that a page that forbids more, as the consent page forbids every frame, keeps its own policy.
-        headers.append(self.0.header_name(), policy);
-        if let Some(url) = report_url {
-            let endpoints = HeaderValue::from_str(&format!("{REPORT_GROUP}=\"{url}\""))?;
-            headers.insert(HeaderName::from_static("reporting-endpoints"), endpoints);
-        }
-        Ok(response)
+    fn handle(&self, request: Request, next: Next) -> impl Future<Output = laravel::Result<Response>> + Send {
+        crate::macro_support::boxed(move || async move {
+            let nonce = laravel::str::random(32);
+            laravel::view::use_csp_nonce(&nonce);
+            let mut response = next.run(request).await;
+            let report_url = self.0.report_url(&self.1);
+            let policy = HeaderValue::from_str(&self.0.header(&nonce, report_url.as_deref()))?;
+            let headers = response.headers_mut();
+            // Appended, so that a page that forbids more, as the consent page forbids every frame, keeps its own policy.
+            headers.append(self.0.header_name(), policy);
+            if let Some(url) = report_url {
+                let endpoints = HeaderValue::from_str(&format!("{REPORT_GROUP}=\"{url}\""))?;
+                headers.insert(HeaderName::from_static("reporting-endpoints"), endpoints);
+            }
+            Ok(response)
+        })
     }
 }
 

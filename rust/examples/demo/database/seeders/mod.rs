@@ -8,6 +8,7 @@ mod health;
 mod newsroom;
 mod operations;
 mod publications;
+mod roles;
 mod staff;
 
 use laravel::db::seeder;
@@ -20,12 +21,14 @@ pub use health::health;
 pub use newsroom::newsroom;
 pub use operations::operations;
 pub use publications::publications;
+pub use roles::roles;
 pub use staff::staff;
 
 #[seeder(default, without_events)]
 pub async fn database() -> laravel::Result<()> {
     staff().await?;
     publications().await?;
+    roles().await?;
     newsroom().await?;
     events().await?;
     audience().await?;

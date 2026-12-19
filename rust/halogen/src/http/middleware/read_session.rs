@@ -32,15 +32,18 @@ pub(crate) struct WriteSession(pub(crate) Option<BlockSession>);
 struct Writes;
 
 impl Middleware for WriteSession {
-    async fn handle(&self, mut request: Request, next: Next) -> laravel::Result<Response> {
-        if is_reload(&request) || request.is_attempting_precognition() {
-            return Ok(next.run(request).await);
-        }
-        request.extensions_mut().insert(Writes);
-        match &self.0 {
-            Some(lock) => boxed(|| lock.handle(request, next)).await,
-            None => Ok(next.run(request).await),
-        }
+    fn handle(&self, request: Request, next: Next) -> impl Future<Output = laravel::Result<Response>> + Send {
+        crate::macro_support::boxed(move || async move {
+            let mut request = request;
+            if is_reload(&request) || request.is_attempting_precognition() {
+                return Ok(next.run(request).await);
+            }
+            request.extensions_mut().insert(Writes);
+            match &self.0 {
+                Some(lock) => boxed(|| lock.handle(request, next)).await,
+                None => Ok(next.run(request).await),
+            }
+        })
     }
 }
 
@@ -78,23 +81,26 @@ pub fn is_session_read_only(request: &Request) -> bool {
 }
 
 impl Middleware for ReadSession {
-    async fn handle(&self, mut request: Request, next: Next) -> laravel::Result<Response> {
-        if request.extension::<Writes>().is_some() {
-            return Ok(next.run(request).await);
-        }
-        request.extensions_mut().insert(ReadOnly);
-        // A browser without a session gets one, which no other request holds yet.
-        if request.cookie(&laravel::config().session.cookie).is_none() {
-            return Ok(next.run(request).await);
-        }
-        match load(request, next).await {
-            ControlFlow::Break(response) => Ok(response),
-            ControlFlow::Continue((request, next)) => {
-                let mut response = boxed(|| read(request, next)).await?;
-                forget_csrf_cookie(&mut response);
-                Ok(response)
+    fn handle(&self, request: Request, next: Next) -> impl Future<Output = laravel::Result<Response>> + Send {
+        crate::macro_support::boxed(move || async move {
+            let mut request = request;
+            if request.extension::<Writes>().is_some() {
+                return Ok(next.run(request).await);
             }
-        }
+            request.extensions_mut().insert(ReadOnly);
+            // A browser without a session gets one, which no other request holds yet.
+            if request.cookie(&laravel::config().session.cookie).is_none() {
+                return Ok(next.run(request).await);
+            }
+            match load(request, next).await {
+                ControlFlow::Break(response) => Ok(response),
+                ControlFlow::Continue((request, next)) => {
+                    let mut response = boxed(|| read(request, next)).await?;
+                    forget_csrf_cookie(&mut response);
+                    Ok(response)
+                }
+            }
+        })
     }
 }
 
@@ -161,36 +167,39 @@ impl<U> SessionLoaded<U> {
 }
 
 impl<U: PanelUser> Middleware for SessionLoaded<U> {
-    async fn handle(&self, mut request: Request, next: Next) -> laravel::Result<Response> {
-        let session = request.session()?.clone();
-        if is_session_read_only(&request) {
-            let loaded = request.extensions_mut().remove::<Loaded>();
-            let before = contents(&session);
-            request_user::<U>(&request).await?;
-            // The guard logged a remembered user in again, or out since their password changed, which is saved.
-            if contents(&session) != before {
-                request.extensions_mut().remove::<ReadOnly>();
+    fn handle(&self, request: Request, next: Next) -> impl Future<Output = laravel::Result<Response>> + Send {
+        crate::macro_support::boxed(move || async move {
+            let mut request = request;
+            let session = request.session()?.clone();
+            if is_session_read_only(&request) {
+                let loaded = request.extensions_mut().remove::<Loaded>();
+                let before = contents(&session);
+                request_user::<U>(&request).await?;
+                // The guard logged a remembered user in again, or out since their password changed, which is saved.
+                if contents(&session) != before {
+                    request.extensions_mut().remove::<ReadOnly>();
+                    return Ok(next.run(request).await);
+                }
+                let Some(loaded) = loaded else {
+                    return boxed(|| read(request, next)).await;
+                };
+                loaded.put((request, next));
+                return pending().await;
+            }
+            if !request.prefetch() {
                 return Ok(next.run(request).await);
             }
-            let Some(loaded) = loaded else {
-                return boxed(|| read(request, next)).await;
-            };
-            loaded.put((request, next));
-            return pending().await;
-        }
-        if !request.prefetch() {
-            return Ok(next.run(request).await);
-        }
-        // A prefetched page may never show, so what it would flash waits for the next visit.
-        let flashed = FLASHED.map(|key| (key, session.pull::<Value>(key)));
-        let response = next.run(request).await;
-        for (key, value) in flashed {
-            if let Some(value) = value {
-                session.put(key, value);
+            // A prefetched page may never show, so what it would flash waits for the next visit.
+            let flashed = FLASHED.map(|key| (key, session.pull::<Value>(key)));
+            let response = next.run(request).await;
+            for (key, value) in flashed {
+                if let Some(value) = value {
+                    session.put(key, value);
+                }
             }
-        }
-        session.reflash();
-        Ok(response)
+            session.reflash();
+            Ok(response)
+        })
     }
 }
 

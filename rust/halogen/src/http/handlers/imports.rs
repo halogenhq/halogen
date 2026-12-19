@@ -62,28 +62,30 @@ impl<U, I> AuthorizeImport<U, I> {
 }
 
 impl<U: PanelUser, I: PanelId> Middleware for AuthorizeImport<U, I> {
-    async fn handle(&self, request: Request, next: Next) -> laravel::Result<Response> {
-        let panel = laravel::resolve::<Panel<U, I>>().await?;
-        let user = request_user::<U>(&request).await?.ok_or_else(|| laravel::abort(403))?;
-        let (slug, manager) = match request.current_route().and_then(|route| route.param("relation")) {
-            Some(_) => {
-                let Segments((slug, key, relation)) = Segments::<(String, String, String)>::of(&request)?;
-                (slug, Some(Managed::new(&key, &relation)))
-            }
-            None => (Segments::<String>::of(&request)?.0, None),
-        };
-        crate::macro_support::boxed(|| async {
-            let resource = reach(&panel, &user, &slug, manager.as_ref()).await?;
-            if resource.imports().and_then(|imports| imports.importer()).is_none() {
-                return Err(laravel::abort(404));
-            }
-            if !resource.authorization().can(&user, ResourceAbility::Import).await? {
-                return Err(laravel::abort(403));
-            }
-            throttle(&panel, &format!("halogen.imports:{}", owner(&user)), START_LIMIT).await
+    fn handle(&self, request: Request, next: Next) -> impl Future<Output = laravel::Result<Response>> + Send {
+        crate::macro_support::boxed(move || async move {
+            let panel = laravel::resolve::<Panel<U, I>>().await?;
+            let user = request_user::<U>(&request).await?.ok_or_else(|| laravel::abort(403))?;
+            let (slug, manager) = match request.current_route().and_then(|route| route.param("relation")) {
+                Some(_) => {
+                    let Segments((slug, key, relation)) = Segments::<(String, String, String)>::of(&request)?;
+                    (slug, Some(Managed::new(&key, &relation)))
+                }
+                None => (Segments::<String>::of(&request)?.0, None),
+            };
+            crate::macro_support::boxed(|| async {
+                let resource = reach(&panel, &user, &slug, manager.as_ref()).await?;
+                if resource.imports().and_then(|imports| imports.importer()).is_none() {
+                    return Err(laravel::abort(404));
+                }
+                if !resource.authorization().can(&user, ResourceAbility::Import).await? {
+                    return Err(laravel::abort(403));
+                }
+                throttle(&panel, &format!("halogen.imports:{}", owner(&user)), START_LIMIT).await
+            })
+            .await?;
+            Ok(next.run(request).await)
         })
-        .await?;
-        Ok(next.run(request).await)
     }
 }
 

@@ -29,9 +29,12 @@ import (
 
 // Options returns The Forge's application: PostgreSQL, MySQL, MariaDB or
 // SQLite, as DATABASE_URL says, Halogen's commands, the admin panel at /admin
-// and the contributors' portal at /write, the magazine's login page, the page
-// that verification links open, and the disk that the backups go to.
+// with the roles of its staff's personas, the contributors' portal at /write,
+// the magazine's login page, the page that verification links open, and the
+// disk that the backups go to.
 func Options() laravel.Options {
+	panel := admin.Panel()
+
 	return laravel.Options{
 		Routes: laravel.Routes{Web: routes.Web, Health: "/up"},
 		Middleware: func(m *laravel.Middleware, _ *config.Config) {
@@ -46,7 +49,7 @@ func Options() laravel.Options {
 		Seeders:    seeders.All,
 		Views:      resources.Views,
 		Services:   laravel.BuildServices(services.New),
-		Packages:   []laravel.Package{console.New[models.User](), admin.MediaLibrary(), admin.Panel(), write.Panel()},
+		Packages:   []laravel.Package{console.New[models.User](), admin.MediaLibrary(), panel, admin.NewPersonas(panel), write.Panel()},
 		Schedule:   tasks,
 		Listeners:  append(admin.Listeners(), laravel.Listen(login.WatchForGuesses)),
 		Jobs:       []any{admin.ReindexPost{}, admin.SendIssueEmail{}, login.WarnOfGuesses{}},

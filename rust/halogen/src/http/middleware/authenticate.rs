@@ -33,57 +33,63 @@ pub(crate) fn panel_access<'a, U: PanelUser>(panel: &'a AnyPanel<U>, user: &'a U
 }
 
 impl<U: PanelUser, P: PanelId> Middleware for Authenticate<U, P> {
-    async fn handle(&self, request: Request, next: Next) -> laravel::Result<Response> {
-        let Some(user) = request_user::<U>(&request).await? else {
-            // The application's login page is no Inertia page: an Inertia visit, such as the sign-up's
-            // link to the login, loads the page in full, which the application then takes there.
-            if self.0.auth.login.is_none() && *request.method() == Method::GET && request.header("x-inertia").is_some()
-            {
-                return Ok(laravel::inertia::location(request.full_url())?.into_response());
+    fn handle(&self, request: Request, next: Next) -> impl Future<Output = laravel::Result<Response>> + Send {
+        crate::macro_support::boxed(move || async move {
+            let Some(user) = request_user::<U>(&request).await? else {
+                // The application's login page is no Inertia page: an Inertia visit, such as the sign-up's
+                // link to the login, loads the page in full, which the application then takes there.
+                if self.0.auth.login.is_none()
+                    && *request.method() == Method::GET
+                    && request.header("x-inertia").is_some()
+                {
+                    return Ok(laravel::inertia::location(request.full_url())?.into_response());
+                }
+                if self.0.auth.login.is_none() || request.expects_json() {
+                    return boxed(|| laravel::auth::Authenticate.handle(request, next)).await;
+                }
+                let login = self.0.redirect_to_own_page(self.0.login_url(), StatusCode::FOUND)?;
+                return detour(&request, login);
+            };
+            let denied = |method: &Method, path: &str| -> laravel::Result<AuthorizationDenied> {
+                Ok(AuthorizationDenied {
+                    panel: self.0.path.to_string(),
+                    actor: serde_json::to_value(user.auth_id())?,
+                    origin: Origin::current(),
+                    method: method.to_string(),
+                    path: path.to_owned(),
+                })
+            };
+            let (method, path) = (request.method().clone(), request.uri().path().to_owned());
+            if let Err(error) = panel_access(&self.0, &user).await?.authorize() {
+                dispatch_security(denied(&method, &path)?).await;
+                return Err(error);
             }
-            if self.0.auth.login.is_none() || request.expects_json() {
-                return boxed(|| laravel::auth::Authenticate.handle(request, next)).await;
+            laravel::context::add_hidden(ACTOR, user.auth_id());
+            laravel::context::add_hidden(PANEL, self.0.path.clone());
+            self.0.share_forms(&request).await;
+            let response = next.run(request).await;
+            let denied_otherwise = laravel::context::get_hidden::<bool>(DENIED).unwrap_or_default();
+            if response.status() == StatusCode::FORBIDDEN || denied_otherwise {
+                dispatch_security(denied(&method, &path)?).await;
             }
-            let login = self.0.redirect_to_own_page(self.0.login_url(), StatusCode::FOUND)?;
-            return detour(&request, login);
-        };
-        let denied = |method: &Method, path: &str| -> laravel::Result<AuthorizationDenied> {
-            Ok(AuthorizationDenied {
-                panel: self.0.path.to_string(),
-                actor: serde_json::to_value(user.auth_id())?,
-                origin: Origin::current(),
-                method: method.to_string(),
-                path: path.to_owned(),
-            })
-        };
-        let (method, path) = (request.method().clone(), request.uri().path().to_owned());
-        if let Err(error) = panel_access(&self.0, &user).await?.authorize() {
-            dispatch_security(denied(&method, &path)?).await;
-            return Err(error);
-        }
-        laravel::context::add_hidden(ACTOR, user.auth_id());
-        laravel::context::add_hidden(PANEL, self.0.path.clone());
-        self.0.share_forms(&request).await;
-        let response = next.run(request).await;
-        let denied_otherwise = laravel::context::get_hidden::<bool>(DENIED).unwrap_or_default();
-        if response.status() == StatusCode::FORBIDDEN || denied_otherwise {
-            dispatch_security(denied(&method, &path)?).await;
-        }
-        Ok(response)
+            Ok(response)
+        })
     }
 }
 
 pub(crate) struct AllowGuests<U, P: PanelId = Admin>(pub Authenticate<U, P>);
 
 impl<U: PanelUser, P: PanelId> Middleware for AllowGuests<U, P> {
-    async fn handle(&self, request: Request, next: Next) -> laravel::Result<Response> {
-        if request_user::<U>(&request).await?.is_some() {
-            return self.0.handle(request, next).await;
-        }
-        let panel = &self.0.0;
-        laravel::context::add_hidden(PANEL, panel.path.clone());
-        panel.share_forms(&request).await;
-        Ok(next.run(request).await)
+    fn handle(&self, request: Request, next: Next) -> impl Future<Output = laravel::Result<Response>> + Send {
+        crate::macro_support::boxed(move || async move {
+            if request_user::<U>(&request).await?.is_some() {
+                return self.0.handle(request, next).await;
+            }
+            let panel = &self.0.0;
+            laravel::context::add_hidden(PANEL, panel.path.clone());
+            panel.share_forms(&request).await;
+            Ok(next.run(request).await)
+        })
     }
 }
 

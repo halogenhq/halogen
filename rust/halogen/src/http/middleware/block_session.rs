@@ -35,42 +35,44 @@ impl Default for BlockSession {
 }
 
 impl Middleware for BlockSession {
-    async fn handle(&self, request: Request, next: Next) -> laravel::Result<Response> {
-        let config = laravel::config();
-        let id = match config.session.driver {
-            Driver::Cookie => None,
-            _ => request.cookie(&config.session.cookie),
-        };
-        let Some(id) = id else {
-            return Ok(next.run(request).await);
-        };
-        let lock = cache::lock(&key(&id), self.lock)?.between_attempts(BETWEEN_ATTEMPTS);
-        let deadline = Instant::now() + self.wait;
-        let mut pending = Some((request, next));
-        loop {
-            let result = lock
-                .block(deadline.saturating_duration_since(Instant::now()))
-                .get(async || {
-                    let (request, next) = pending.take().expect("the request runs once");
-                    Ok(next.run(request).await)
-                })
-                .await;
-            match result {
-                // A response rather than the error, which the framework would report and draw as its debug page.
-                Err(error) if error.is::<LockTimeout>() => {
-                    return Ok((
-                        StatusCode::LOCKED,
-                        [(RETRY_AFTER, RETRY_AFTER_SECONDS)],
-                        error.to_string(),
-                    )
-                        .into_response());
+    fn handle(&self, request: Request, next: Next) -> impl Future<Output = laravel::Result<Response>> + Send {
+        crate::macro_support::boxed(move || async move {
+            let config = laravel::config();
+            let id = match config.session.driver {
+                Driver::Cookie => None,
+                _ => request.cookie(&config.session.cookie),
+            };
+            let Some(id) = id else {
+                return Ok(next.run(request).await);
+            };
+            let lock = cache::lock(&key(&id), self.lock)?.between_attempts(BETWEEN_ATTEMPTS);
+            let deadline = Instant::now() + self.wait;
+            let mut pending = Some((request, next));
+            loop {
+                let result = lock
+                    .block(deadline.saturating_duration_since(Instant::now()))
+                    .get(async || {
+                        let (request, next) = pending.take().expect("the request runs once");
+                        Ok(next.run(request).await)
+                    })
+                    .await;
+                match result {
+                    // A response rather than the error, which the framework would report and draw as its debug page.
+                    Err(error) if error.is::<LockTimeout>() => {
+                        return Ok((
+                            StatusCode::LOCKED,
+                            [(RETRY_AFTER, RETRY_AFTER_SECONDS)],
+                            error.to_string(),
+                        )
+                            .into_response());
+                    }
+                    // MySQL can refuse the lock's insert with a deadlock while another request of the session releases
+                    // it, before the request ran: the lock isn't taken yet, so the wait goes on (U67).
+                    Err(error) if pending.is_some() && deadlocked(&error) && Instant::now() < deadline => {}
+                    result => return result,
                 }
-                // MySQL can refuse the lock's insert with a deadlock while another request of the session releases
-                // it, before the request ran: the lock isn't taken yet, so the wait goes on (U67).
-                Err(error) if pending.is_some() && deadlocked(&error) && Instant::now() < deadline => {}
-                result => return result,
             }
-        }
+        })
     }
 }
 

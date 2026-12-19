@@ -17,30 +17,32 @@ const APPEARANCE: &str = "halogen.appearance";
 pub(crate) struct HandleAppearance(pub Theme);
 
 impl Middleware for HandleAppearance {
-    async fn handle(&self, request: Request, next: Next) -> laravel::Result<Response> {
-        let (choice, dark) = resolve(
-            self.0,
-            request.cookie(COOKIE).as_deref(),
-            request.header(HINT),
-            request.cookie(SCHEME_COOKIE).as_deref(),
-        );
-        laravel::context::add_hidden(DARK, dark);
-        laravel::context::add_hidden(APPEARANCE, mode_name(choice));
-        let mut response = next.run(request).await;
-        let headers = response.headers_mut();
-        headers.insert("accept-ch", HeaderValue::from_static(HINT));
-        // One `Vary` header, which caches and the framework's test assertions read whole, after Inertia's own.
-        let vary = headers
-            .get_all(VARY)
-            .iter()
-            .filter_map(|value| value.to_str().ok())
-            .chain([HINT])
-            .collect::<Vec<_>>()
-            .join(", ");
-        if let Ok(vary) = HeaderValue::from_str(&vary) {
-            headers.insert(VARY, vary);
-        }
-        Ok(response)
+    fn handle(&self, request: Request, next: Next) -> impl Future<Output = laravel::Result<Response>> + Send {
+        crate::macro_support::boxed(move || async move {
+            let (choice, dark) = resolve(
+                self.0,
+                request.cookie(COOKIE).as_deref(),
+                request.header(HINT),
+                request.cookie(SCHEME_COOKIE).as_deref(),
+            );
+            laravel::context::add_hidden(DARK, dark);
+            laravel::context::add_hidden(APPEARANCE, mode_name(choice));
+            let mut response = next.run(request).await;
+            let headers = response.headers_mut();
+            headers.insert("accept-ch", HeaderValue::from_static(HINT));
+            // One `Vary` header, which caches and the framework's test assertions read whole, after Inertia's own.
+            let vary = headers
+                .get_all(VARY)
+                .iter()
+                .filter_map(|value| value.to_str().ok())
+                .chain([HINT])
+                .collect::<Vec<_>>()
+                .join(", ");
+            if let Ok(vary) = HeaderValue::from_str(&vary) {
+                headers.insert(VARY, vary);
+            }
+            Ok(response)
+        })
     }
 }
 

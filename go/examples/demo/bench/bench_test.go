@@ -150,8 +150,9 @@ func open(b *testing.B, rows int, isFresh bool) *suite {
 		"APP_ENV":       "production",
 		"APP_DEBUG":     "false",
 		// The host of httptest's requests, since production answers APP_URL's alone.
-		"APP_URL": "http://example.com",
-		"APP_KEY": key,
+		"APP_URL":          "http://example.com",
+		"APP_KEY":          key,
+		"PERMISSION_TEAMS": "true",
 	}))
 	if isFresh {
 		client.Command("migrate:fresh --seed --force").AssertSuccessful()

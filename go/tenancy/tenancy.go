@@ -93,10 +93,12 @@ func Key[K any](ctx context.Context) (K, bool) {
 // model's name and the tenant's key, as Publication:3, by which a
 // credential's grant names it. A plugin that doesn't know the application's
 // tenant model keeps its own rows apart by it, such as a type of tags for
-// each tenant. It reports false outside a panel's request under a tenant.
+// each tenant. It reports false outside a panel's request under a tenant,
+// and under a tenant that the request names and hasn't found yet, as the
+// shared props have it.
 func ID(ctx context.Context) (string, bool) {
 	current, ok := tenant.Of(ctx)
-	if !ok {
+	if !ok || current.Key == nil {
 		return "", false
 	}
 

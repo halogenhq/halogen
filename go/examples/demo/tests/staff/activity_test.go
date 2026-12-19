@@ -56,17 +56,20 @@ func TestTheTimelineLoadsOnDemandAndWithholdsTheFee(t *testing.T) {
 
 func TestAPageShowsItsSavesToWhoMayOpenIt(t *testing.T) {
 	c := tests.New(t)
-	tests.As(t, c, models.RoleEditor).WithoutRedirects().PatchJSON("/admin/forge/website/settings", map[string]any{
+	editor := tests.As(t, c, models.RoleEditor).WithoutRedirects()
+	editor.PatchJSON("/admin/forge/website/settings", map[string]any{
 		"site_name": "The Forge Weekly", "tagline": nil, "contact_email": "newsroom@example.com",
 		"comments_enabled_by_default": true, "structured_data": nil,
 	}).AssertFound()
-	chief, viewer := tests.As(t, c, models.RoleAdmin), tests.As(t, c, models.RoleViewer)
-	profile := chief.Get("/admin/forge/profile").AssertOK().Prop[map[string]any]("record")
-	profile["bio"] = "Edits the magazine."
-	chief.WithoutRedirects().PatchJSON("/admin/forge/profile", profile).AssertFound()
+	chief := tests.As(t, c, models.RoleAdmin)
+	for _, writer := range []*webtest.Client{editor, chief.WithoutRedirects()} {
+		profile := writer.Get("/admin/forge/profile").AssertOK().Prop[map[string]any]("record")
+		profile["bio"] = "Edits the magazine."
+		writer.PatchJSON("/admin/forge/profile", profile).AssertFound()
+	}
 
-	changed := func(reader *webtest.Client, page string) []string {
-		row := reader.Get("/admin/forge/activity?filter[resource][]=" + url.QueryEscape(page) + "&filter[event][]=page_saved").AssertOK()
+	changed := func(page, actor string) []string {
+		row := chief.Get("/admin/forge/activity?filter[resource][]=" + url.QueryEscape(page) + "&filter[event][]=page_saved&filter[user_id][]=" + actor).AssertOK()
 		row.AssertProp("records.data.0.resource", page).AssertProp("records.data.0.label", "Saved")
 		var fields []string
 		for _, change := range row.Prop[schema.ActivityEntry]("records.data.0.entry").Changes {
@@ -74,19 +77,21 @@ func TestAPageShowsItsSavesToWhoMayOpenIt(t *testing.T) {
 		}
 		return fields
 	}
-	if fields := changed(viewer, "website/settings"); !slices.Contains(fields, "site_name") {
-		t.Errorf("the board sees the settings change %q", fields)
+	if fields := changed("website/settings", "2"); !slices.Contains(fields, "site_name") {
+		t.Errorf("the editor-in-chief sees the settings change %q", fields)
 	}
 	// A colleague's profile tells that it changed, and only to its owner what.
-	if fields := changed(viewer, "profile"); len(fields) != 0 {
-		t.Errorf("the board sees the admin's profile change %q", fields)
+	if fields := changed("profile", "2"); len(fields) != 0 {
+		t.Errorf("the editor-in-chief sees the editor's profile change %q", fields)
 	}
-	if fields := changed(chief, "profile"); !slices.Contains(fields, "bio") {
+	if fields := changed("profile", "1"); !slices.Contains(fields, "bio") {
 		t.Errorf("the admin sees their own profile change %q", fields)
 	}
 	if rows := chief.Get("/admin/anvil/activity?filter[event][]=page_saved").AssertOK().Prop[[]map[string]any]("records.data"); len(rows) != 0 {
 		t.Errorf("another title shows %d of its saves", len(rows))
 	}
+	// The editor-in-chief took the Activity page from the viewers' role.
+	tests.As(t, c, models.RoleViewer).Get("/admin/forge/activity").AssertForbidden()
 }
 
 func TestAnActivityFilterAndPruneKeepOnlyTheMatchingEntries(t *testing.T) {
@@ -180,13 +185,15 @@ func TestActivityFollowsLiveSharedRecordsAcrossTitles(t *testing.T) {
 		AssertPropMissing("records.data.0.entry.recordUrl")
 }
 
+// The viewers' role holds no Activity page, which the editor-in-chief took
+// from it.
 func TestTheStaffHeaderOpensTheActorsHistory(t *testing.T) {
 	c := tests.New(t)
-	for _, role := range []models.Role{models.RoleAdmin, models.RoleViewer} {
-		page := tests.As(t, c, role).Get("/admin/forge/staff/2").AssertOK()
-		halogentest.AssertRecordActionHasURL(t, page, "activity", "http://example.com/admin/forge/activity?filter[user_id][]=2")
+	page := tests.As(t, c, models.RoleAdmin).Get("/admin/forge/staff/2").AssertOK()
+	halogentest.AssertRecordActionHasURL(t, page, "activity", "http://example.com/admin/forge/activity?filter[user_id][]=2")
+	for _, role := range []models.Role{models.RoleEditor, models.RoleViewer} {
+		halogentest.AssertHeaderActionHidden(t, tests.As(t, c, role).Get("/admin/forge/staff/2").AssertOK(), "activity")
 	}
-	halogentest.AssertHeaderActionHidden(t, tests.As(t, c, models.RoleEditor).Get("/admin/forge/staff/2").AssertOK(), "activity")
 }
 
 func TestARefusedSaveLeavesNoHistoryOrIndexingJob(t *testing.T) {
