@@ -159,7 +159,7 @@ impl<U> SubNavigationPage<U> {
                 list.record(page.submit_ability(), Some(Decider::Type(page.page_type())));
                 page.form().list_abilities(list);
             }
-            SubPage::Relation(manager) => manager.manager().list_abilities(list),
+            SubPage::Relation(manager) => list.relation_manager(manager.manager()),
             SubPage::View | SubPage::Edit | SubPage::Nested { .. } => {}
         }
     }

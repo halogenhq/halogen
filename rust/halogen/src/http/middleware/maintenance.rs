@@ -88,27 +88,30 @@ struct Bypass {
 pub(crate) struct PreventRequestsDuringMaintenance<U, P: PanelId = Admin>(pub Panel<U, P>);
 
 impl<U: PanelUser, P: PanelId> Middleware for PreventRequestsDuringMaintenance<U, P> {
-    async fn handle(&self, mut request: Request, next: Next) -> laravel::Result<Response> {
-        let Some(maintenance) = Maintenance::current().await? else {
-            return Ok(next.run(request).await);
-        };
-        let secret = request
-            .uri()
-            .path()
-            .strip_prefix(self.0.path.trim_end_matches('/'))
-            .and_then(|rest| rest.strip_prefix('/'));
-        if *request.method() == Method::GET
-            && let Some(secret) = secret
-            && maintenance.is_secret(secret)
-            && let Some(bypass) = maintenance.bypass()
-        {
-            let cookie = Cookie::new(COOKIE, bypass).max_age(BYPASS_HOURS.hours());
-            return Ok(Redirect::to(self.0.root_url("")).with_cookie(cookie).into_response());
-        }
-        if !maintenance.is_bypassed(request.cookie(COOKIE).as_deref()) {
-            request.extensions_mut().insert(Held(maintenance));
-        }
-        Ok(next.run(request).await)
+    fn handle(&self, request: Request, next: Next) -> impl Future<Output = laravel::Result<Response>> + Send {
+        crate::macro_support::boxed(move || async move {
+            let mut request = request;
+            let Some(maintenance) = Maintenance::current().await? else {
+                return Ok(next.run(request).await);
+            };
+            let secret = request
+                .uri()
+                .path()
+                .strip_prefix(self.0.path.trim_end_matches('/'))
+                .and_then(|rest| rest.strip_prefix('/'));
+            if *request.method() == Method::GET
+                && let Some(secret) = secret
+                && maintenance.is_secret(secret)
+                && let Some(bypass) = maintenance.bypass()
+            {
+                let cookie = Cookie::new(COOKIE, bypass).max_age(BYPASS_HOURS.hours());
+                return Ok(Redirect::to(self.0.root_url("")).with_cookie(cookie).into_response());
+            }
+            if !maintenance.is_bypassed(request.cookie(COOKIE).as_deref()) {
+                request.extensions_mut().insert(Held(maintenance));
+            }
+            Ok(next.run(request).await)
+        })
     }
 }
 
@@ -135,32 +138,34 @@ pub(crate) fn request_user<U: Authenticatable>(request: &Request) -> BoxFuture<'
 pub(crate) struct RenderMaintenance<U, P: PanelId = Admin>(pub Panel<U, P>);
 
 impl<U: PanelUser, P: PanelId> Middleware for RenderMaintenance<U, P> {
-    async fn handle(&self, request: Request, next: Next) -> laravel::Result<Response> {
-        let Some(Held(maintenance)) = request.extension::<Held>().cloned() else {
-            return Ok(next.run(request).await);
-        };
-        let response = if request.header("x-inertia").is_some() || !request.expects_json() {
-            inertia::render(
-                PageComponent::Error,
-                Props::new().with(
-                    "error",
-                    PageError {
-                        status: 503,
-                        message: String::new(),
-                    },
-                ),
-            )
-            .with_status(503)
-            .without_ssr()
-            .into_response()
-        } else {
-            (
-                StatusCode::SERVICE_UNAVAILABLE,
-                Json(serde_json::json!({ "message": self.0.trans("errors.service_unavailable", &[]) })),
-            )
+    fn handle(&self, request: Request, next: Next) -> impl Future<Output = laravel::Result<Response>> + Send {
+        crate::macro_support::boxed(move || async move {
+            let Some(Held(maintenance)) = request.extension::<Held>().cloned() else {
+                return Ok(next.run(request).await);
+            };
+            let response = if request.header("x-inertia").is_some() || !request.expects_json() {
+                inertia::render(
+                    PageComponent::Error,
+                    Props::new().with(
+                        "error",
+                        PageError {
+                            status: 503,
+                            message: String::new(),
+                        },
+                    ),
+                )
+                .with_status(503)
+                .without_ssr()
                 .into_response()
-        };
-        Ok(maintenance.headers(response))
+            } else {
+                (
+                    StatusCode::SERVICE_UNAVAILABLE,
+                    Json(serde_json::json!({ "message": self.0.trans("errors.service_unavailable", &[]) })),
+                )
+                    .into_response()
+            };
+            Ok(maintenance.headers(response))
+        })
     }
 }
 
@@ -169,11 +174,13 @@ impl<U: PanelUser, P: PanelId> Middleware for RenderMaintenance<U, P> {
 pub(crate) struct ReportMaintenance;
 
 impl Middleware for ReportMaintenance {
-    async fn handle(&self, request: Request, next: Next) -> laravel::Result<Response> {
-        match Maintenance::current().await? {
-            Some(maintenance) => Ok(maintenance.headers(StatusCode::SERVICE_UNAVAILABLE.into_response())),
-            None => Ok(next.run(request).await),
-        }
+    fn handle(&self, request: Request, next: Next) -> impl Future<Output = laravel::Result<Response>> + Send {
+        crate::macro_support::boxed(move || async move {
+            match Maintenance::current().await? {
+                Some(maintenance) => Ok(maintenance.headers(StatusCode::SERVICE_UNAVAILABLE.into_response())),
+                None => Ok(next.run(request).await),
+            }
+        })
     }
 }
 

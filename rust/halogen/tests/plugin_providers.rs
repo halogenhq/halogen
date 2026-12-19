@@ -1,6 +1,6 @@
 //! The provider contracts that a host or a plugin fills, which the reference app places when its
 //! plugins land (P66): a second factor of its own, set up and turned off from the profile through the
-//! actions that its provider adds, and a global search provider, whose results the palette shows as a
+//! actions that its provider adds, which the panel lists among its abilities, and a global search provider, whose results the palette shows as a
 //! group of their own. A plugin's export format, which needs a resource over a database, is tested
 //! where the export is written (`halogen::export`).
 
@@ -14,7 +14,9 @@ use halogen::custom::BoxFuture;
 use halogen::form::{Form, OneTimeCodeInput};
 use halogen::testing::prelude::*;
 use halogen::testing::{FakeGlobalSearchProvider, PassesMultiFactorChallenges};
-use halogen::{Action, ActionDefinition, ActionResult, Input, Page, Panel, PanelPage, any_user, schema};
+use halogen::{
+    AbilitySubject, Action, ActionDefinition, ActionResult, Input, Page, Panel, PanelPage, any_user, schema,
+};
 use laravel::auth::Access;
 use laravel::testing::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -256,6 +258,18 @@ async fn a_hosts_second_factor_is_set_up_and_turned_off_from_the_profile(app: Ap
         .acting_as(&user)
         .await
         .assert_not_found();
+}
+
+#[laravel::test(app = create)]
+async fn the_panel_lists_its_second_factors_actions(_app: Application) {
+    let panel = laravel::resolve::<Panel<User>>().await.unwrap();
+    let names: Vec<String> = panel
+        .abilities()
+        .iter()
+        .filter(|listed| listed.subject() == &AbilitySubject::Panel)
+        .map(|listed| listed.ability().name())
+        .collect();
+    assert_eq!(names, ["SetUpSms::authorize", "DisableSms::authorize"]);
 }
 
 #[laravel::test(app = create)]

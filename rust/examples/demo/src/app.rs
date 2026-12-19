@@ -31,7 +31,10 @@ pub fn configure() -> ApplicationBuilder {
             providers.add(admin::panel());
             providers.add(write::panel());
         })
-        .with_config(|config, _| admin::backup::configure(config))
+        .with_config(|config, _| {
+            admin::backup::configure(config);
+            admin::permissions::configure(config);
+        })
         .with_services(admin::photos::register)
 }
 

@@ -14,24 +14,26 @@ use crate::{Admin, Panel, PanelId, PanelUser};
 pub(crate) struct RecordRememberedLogin<U, P: PanelId = Admin>(pub Panel<U, P>);
 
 impl<U: PanelUser, P: PanelId> Middleware for RecordRememberedLogin<U, P> {
-    async fn handle(&self, request: Request, next: Next) -> laravel::Result<Response> {
-        if is_held(&request) {
-            return Ok(next.run(request).await);
-        }
-        let (mut parts, body) = request.into_http().into_parts();
-        let auth = Auth::<U>::from_request_parts(&mut parts, &()).await?;
-        let request = Request::from_http(http::Request::from_parts(parts, body));
-        // A user who can't be read fails the request further in, where the panel draws the error.
-        if let Ok(Some(user)) = remembered(&self.0, &auth).await {
-            dispatch_security(LoggedIn {
-                panel: self.0.path.to_string(),
-                actor: serde_json::to_value(user.auth_id())?,
-                ip: request.ip().to_string(),
-                remembered: true,
-            })
-            .await;
-        }
-        Ok(next.run(request).await)
+    fn handle(&self, request: Request, next: Next) -> impl Future<Output = laravel::Result<Response>> + Send {
+        crate::macro_support::boxed(move || async move {
+            if is_held(&request) {
+                return Ok(next.run(request).await);
+            }
+            let (mut parts, body) = request.into_http().into_parts();
+            let auth = Auth::<U>::from_request_parts(&mut parts, &()).await?;
+            let request = Request::from_http(http::Request::from_parts(parts, body));
+            // A user who can't be read fails the request further in, where the panel draws the error.
+            if let Ok(Some(user)) = remembered(&self.0, &auth).await {
+                dispatch_security(LoggedIn {
+                    panel: self.0.path.to_string(),
+                    actor: serde_json::to_value(user.auth_id())?,
+                    ip: request.ip().to_string(),
+                    remembered: true,
+                })
+                .await;
+            }
+            Ok(next.run(request).await)
+        })
     }
 }
 

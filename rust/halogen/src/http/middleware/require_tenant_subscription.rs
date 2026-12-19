@@ -32,46 +32,48 @@ impl<U, P: PanelId> RequireTenantSubscription<U, P> {
 }
 
 impl<U: PanelUser, P: PanelId> Middleware for RequireTenantSubscription<U, P> {
-    async fn handle(&self, request: Request, next: Next) -> laravel::Result<Response> {
-        let panel = &self.panel;
-        let (Some(billing), Some(billing_path)) = (&panel.tenancy.billing, panel.tenancy.billing_path()) else {
-            return Ok(next.run(request).await);
-        };
-        if self.is_resource {
-            let param = |name: &str| {
-                request
-                    .current_route()
-                    .and_then(|route| route.param(name))
-                    .map(str::to_owned)
+    fn handle(&self, request: Request, next: Next) -> impl Future<Output = laravel::Result<Response>> + Send {
+        crate::macro_support::boxed(move || async move {
+            let panel = &self.panel;
+            let (Some(billing), Some(billing_path)) = (&panel.tenancy.billing, panel.tenancy.billing_path()) else {
+                return Ok(next.run(request).await);
             };
-            let requires = panel.tenancy.requires_subscription;
-            let required = reached(panel, param).map_or(requires, |reached| {
-                reached.iter().any(|resource| {
-                    resource
-                        .tenancy()
-                        .and_then(|tenancy| tenancy.requires_tenant_subscription())
-                        .unwrap_or(requires)
-                })
-            });
-            if !required {
+            if self.is_resource {
+                let param = |name: &str| {
+                    request
+                        .current_route()
+                        .and_then(|route| route.param(name))
+                        .map(str::to_owned)
+                };
+                let requires = panel.tenancy.requires_subscription;
+                let required = reached(panel, param).map_or(requires, |reached| {
+                    reached.iter().any(|resource| {
+                        resource
+                            .tenancy()
+                            .and_then(|tenancy| tenancy.requires_tenant_subscription())
+                            .unwrap_or(requires)
+                    })
+                });
+                if !required {
+                    return Ok(next.run(request).await);
+                }
+            }
+            if billing.is_subscribed(&request).await? {
                 return Ok(next.run(request).await);
             }
-        }
-        if billing.is_subscribed(&request).await? {
-            return Ok(next.run(request).await);
-        }
-        let tenant = crate::tenancy::current()
-            .map(|current| current.name)
-            .unwrap_or_default();
-        let message = panel.trans("tenancy.billing.unsubscribed", &[("tenant", &tenant)]);
-        if let Some(page) = whole_page(&request) {
-            return Ok(laravel::inertia::location(page)?.into_response());
-        }
-        if request.expects_json() || is_session_read_only(&request) {
-            return Err(laravel::abort_with(402, message));
-        }
-        Notification::new(message).status(Status::Warning).send()?;
-        Ok(Redirect::to(panel.url(&billing_path)).status(303).into_response())
+            let tenant = crate::tenancy::current()
+                .map(|current| current.name)
+                .unwrap_or_default();
+            let message = panel.trans("tenancy.billing.unsubscribed", &[("tenant", &tenant)]);
+            if let Some(page) = whole_page(&request) {
+                return Ok(laravel::inertia::location(page)?.into_response());
+            }
+            if request.expects_json() || is_session_read_only(&request) {
+                return Err(laravel::abort_with(402, message));
+            }
+            Notification::new(message).status(Status::Warning).send()?;
+            Ok(Redirect::to(panel.url(&billing_path)).status(303).into_response())
+        })
     }
 }
 

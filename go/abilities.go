@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"maps"
+	"reflect"
 	"slices"
 	"strings"
 
@@ -17,9 +18,10 @@ type AbilitySubject int
 
 // The subjects of a panel's abilities.
 const (
-	// AbilitySubjectPanel is the panel itself: its access, its navigation,
-	// its user menu, its render hooks, the widgets that it adds to its home
-	// dashboard, its Activity page and its assistant.
+	// AbilitySubjectPanel is the panel itself: its access, its second
+	// factors' actions, its navigation, its user menu, its render hooks, the
+	// widgets that it adds to its home dashboard, its Activity page and its
+	// assistant.
 	AbilitySubjectPanel AbilitySubject = iota
 	// AbilitySubjectResource is a resource: its policy, its record pages,
 	// its actions, the abilities of its form, table, infolist and widgets,
@@ -54,11 +56,12 @@ type PanelAbility struct {
 // soft-deletes its records, those of the features it has, as export, and
 // the optional ones that its policy sets, as ShareViews; then its record
 // pages' VisibleFor and SubmitFor, its actions' own Authorize and the
-// abilities of its form, table, infolist, widgets and relation managers. A
-// page lists the ability that lets a user open it, and its actions' and
-// its form's. A permissions editor lists them, grouped by their Label, and
-// AuthorizeFunc answers for them. A plain function, which package ability
-// doesn't declare, has no name, and isn't listed.
+// abilities of its form, table, infolist, widgets and relation managers,
+// each manager's export and import among them, by the names of its related
+// resource's policy. A page lists the ability that lets a user open it, and
+// its actions' and its form's. A permissions editor lists them, grouped by
+// their Label, and AuthorizeFunc answers for them. A plain function, which
+// package ability doesn't declare, has no name, and isn't listed.
 func (p *Panel[U]) Abilities(ctx context.Context) []PanelAbility {
 	listed := p.engine.abilityChecks()
 	abilities := make([]PanelAbility, len(listed))
@@ -117,6 +120,8 @@ type abilityList struct {
 	problems []error
 	reported map[*ability.Declaration]bool
 	policies []policyName
+	// The panel's resource of a model, whose policy decides the export and the import of a relation manager of it.
+	resourceOf func(model reflect.Type) (*resource, bool)
 }
 
 // A name that a resource's policy goes by, from its Owner or else its model's, which two different policies share
@@ -295,9 +300,16 @@ func (p *panel) abilityProblems() []error {
 func (p *panel) listAbilities() *abilityList {
 	list := &abilityList{
 		subject: AbilitySubjectPanel, label: func(context.Context) string { return p.brandName },
-		declared: map[string]*ability.Declaration{}, reported: map[*ability.Declaration]bool{},
+		declared: map[string]*ability.Declaration{}, reported: map[*ability.Declaration]bool{}, resourceOf: p.resourceOf,
 	}
 	list.add(p.access, p.activity.page)
+	if p.factors != nil {
+		for _, provider := range p.factors.Providers() {
+			for _, action := range p.factorActions[provider.ID()] {
+				list.action(action)
+			}
+		}
+	}
 	for _, item := range p.shell.items {
 		list.add(item.Visible)
 	}
@@ -358,10 +370,29 @@ func (r *resource) listAbilities(list *abilityList) {
 	r.listComponents(list)
 	// A relation page of the sub-navigation is a manager too.
 	for _, managed := range r.relationManagers() {
-		list.actions(managed.manager.headerSet)
-		for _, related := range slices.SortedFunc(maps.Keys(managed.manager.bound), func(a, b *resource) int { return strings.Compare(a.labels.Slug, b.labels.Slug) }) {
-			managed.manager.bound[related].listComponents(list)
-		}
+		list.relationManager(managed.manager)
+	}
+}
+
+// A manager's export and import ask the policy of the panel's resource of its records, by that policy's names.
+func (l *abilityList) relationManager(m *relationManager) {
+	l.actions(m.headerSet)
+	for _, related := range slices.SortedFunc(maps.Keys(m.bound), func(a, b *resource) int { return strings.Compare(a.labels.Slug, b.labels.Slug) }) {
+		m.bound[related].listComponents(l)
+	}
+	related, ok := l.resourceOf(m.relatedModel())
+	if !ok {
+		return
+	}
+	inner := m.unbound(related)
+	if inner == nil {
+		return
+	}
+	if inner.export != nil {
+		l.add(users.NamedCheck(inner.abilityName("export"), inner.authorizeExport))
+	}
+	if inner.imports != nil {
+		l.add(users.NamedCheck(inner.abilityName("import"), inner.authorizeImport))
 	}
 }
 
