@@ -1,6 +1,7 @@
 package assistant
 
 import (
+	"bytes"
 	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
@@ -9,6 +10,7 @@ import (
 	"io"
 	"iter"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 
@@ -479,7 +481,12 @@ func (w wire) failure(err error) error {
 	lost := unreached && !errors.Is(err, context.Canceled)
 	failed := &providerError{provider: w.provider, message: err.Error(), lost: lost}
 	if status, ok := errors.AsType[*httpclient.StatusError](err); ok {
-		failed.status, failed.message = status.Response.Status, errorMessage(status.Response.Body)
+		// The key goes before the body is cut, which could leave a part of it.
+		body := status.Response.Body
+		if w.key != "" {
+			body = bytes.ReplaceAll(body, []byte(w.key), []byte("[redacted]"))
+		}
+		failed.status, failed.message = status.Response.Status, errorMessage(body)
 	}
 	if w.key != "" {
 		failed.message = strings.ReplaceAll(failed.message, w.key, "[redacted]")
@@ -520,8 +527,15 @@ func streamError(message, fallback string) error {
 // errUnended is a stream that stops before the step ends.
 var errUnended = errors.New("the stream ended before the step did")
 
-// withoutKey is a provider as a log or a format shows it: its wire, its base URL
-// and its model, never its key.
+// withoutKey is a provider as a log, a span or a format shows it: its wire, its
+// base URL and its model, never its key, nor a gateway's credentials that the
+// URL's user, query or fragment may hold.
 func withoutKey(wire, baseURL, model string) string {
-	return fmt.Sprintf("%s(%s, %s)", wire, baseURL, model)
+	address, err := url.Parse(baseURL)
+	if err != nil {
+		return fmt.Sprintf("%s(%s)", wire, model)
+	}
+	address.User, address.RawQuery, address.Fragment = nil, "", ""
+
+	return fmt.Sprintf("%s(%s, %s)", wire, address, model)
 }

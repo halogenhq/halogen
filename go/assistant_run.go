@@ -695,8 +695,18 @@ func (x *run) fail(ctx context.Context, err error) error {
 // whether the model called nothing, and whether a write waits for the user.
 func (x *run) step(ctx context.Context, tools []assistant.ToolDefinition) (done, proposed bool, err error) {
 	x.steps.Stepped++
+	request := assistant.StepRequest{Instructions: x.instructions(), Messages: append(slices.Clone(x.history), x.steps.sent()...), Tools: tools}
+	reached, finished, written := false, false, int64(0)
 	defer func() {
-		// A step that failed, or that the user stopped, spent what its provider reported so far.
+		// A step that failed, or that the user stopped, spent what its provider counted so far, and once the provider
+		// answered, no less than a token of each byte that it sent and wrote, which no tokenizer's count exceeds: a
+		// provider may count a step's tokens at its end alone, so that stopping each answer would spare the budget.
+		if reached && !finished {
+			sent, _ := json.Marshal(request)
+			if estimate := int64(len(sent)) + written; estimate > x.going.InputTokens+x.going.OutputTokens {
+				x.going = assistant.Usage{InputTokens: int64(len(sent)), OutputTokens: written}
+			}
+		}
 		if tokens := x.going.InputTokens + x.going.OutputTokens; tokens > 0 {
 			err = cmp.Or(err, x.panel.ai.conversations.Spend(context.WithoutCancel(ctx), auth.ID(x.r), tokens))
 		}
@@ -706,7 +716,7 @@ func (x *run) step(ctx context.Context, tools []assistant.ToolDefinition) (done,
 	defer func() {
 		names := make([]string, len(response.ToolCalls))
 		for i, call := range response.ToolCalls {
-			names[i] = call.Name
+			names[i] = spannedTool(call.Name)
 		}
 		span.SetAttributes(attribute.String("halogen.finish_reason", string(response.FinishReason)), attribute.StringSlice("halogen.tools", names),
 			attribute.Int64("halogen.input_tokens", response.Usage.InputTokens), attribute.Int64("halogen.output_tokens", response.Usage.OutputTokens))
@@ -721,14 +731,15 @@ func (x *run) step(ctx context.Context, tools []assistant.ToolDefinition) (done,
 		}
 	}
 	text := "text-" + strconv.Itoa(texts)
-	for event, err := range x.provider.StreamStep(ctx, assistant.StepRequest{
-		Instructions: x.instructions(), Messages: append(slices.Clone(x.history), x.steps.sent()...), Tools: tools,
-	}) {
+	for event, err := range x.provider.StreamStep(ctx, request) {
 		if err != nil {
 			return false, false, &providerFailure{err}
 		}
+		_, waits := event.(assistant.Wait)
+		reached = reached || !waits
 		switch event := event.(type) {
 		case assistant.TextDelta:
+			written += int64(len(event.Delta))
 			x.emit(runEvent{Event: "text", ID: text, Delta: event.Delta})
 		case assistant.Wait:
 			// The browser hears of the wait, which no message keeps.
@@ -736,7 +747,7 @@ func (x *run) step(ctx context.Context, tools []assistant.ToolDefinition) (done,
 		case assistant.Usage:
 			x.going = event
 		case assistant.StepResponse:
-			response = event
+			response, finished = event, true
 			x.spent.InputTokens += event.Usage.InputTokens
 			x.spent.OutputTokens += event.Usage.OutputTokens
 			x.going = assistant.Usage{}
@@ -1028,11 +1039,7 @@ func frozenArguments(arguments jsontext.Value, asked proposal) jsontext.Value {
 // replied tells the stream and the model a tool's answer or its error.
 func (x *run) replied(call assistant.ToolCall, reply toolReply, err error) assistant.ContentPart {
 	if err != nil {
-		refusal, ok := toolErrorOf(x.r, err)
-		if !ok {
-			refusal = newToolError("failed", "The tool failed.")
-		}
-		return x.refused(call, refusal)
+		return x.refused(call, x.refusal(err))
 	}
 	summary := schema.ToolSummary{Summary: x.panel.callSummary(x.r, call.Name, call.Arguments, reply.value), Notification: reply.notification}
 	records, err := x.panel.calledRecords(x.r, reply.value)
@@ -1046,19 +1053,37 @@ func (x *run) replied(call assistant.ToolCall, reply toolReply, err error) assis
 	return assistant.ToolResult{ID: call.ID, Name: call.Name, Output: string(reply.value)}
 }
 
+// refusal is what the user and the model read of a call's error: a refusal's own words, or else that the tool failed,
+// which the log reports, since a host's function or the database may word an error with what nobody should read.
+func (x *run) refusal(err error) *toolError {
+	if refusal, ok := toolErrorOf(x.r, err); ok {
+		return refusal
+	}
+	x.r.Report(err)
+
+	return newToolError("failed", "The tool failed.")
+}
+
 // refused tells the stream and the model a call's error. A policy's refusal is a security event, with the assistant's
 // origin.
 func (x *run) refused(call assistant.ToolCall, refusal *toolError) assistant.ContentPart {
-	if refusal.code == "forbidden" {
-		dispatch(x.r, AuthorizationDenied{
-			Panel: x.panel.path, Actor: x.panel.users.Current(x.r).AuthIdentifier(), Origin: OriginOf(x.r),
-			Method: http.MethodPost, Path: x.panel.basePath() + "/assistant/conversations/" + x.conversation,
-		})
-	}
+	x.logRefusal(refusal)
 	x.emit(runEvent{Event: "failure", ToolCallID: call.ID, ErrorText: refusal.message})
 	encoded, _ := refusal.json()
 
 	return assistant.ToolResult{ID: call.ID, Name: call.Name, Output: string(encoded), Failed: true}
+}
+
+// logRefusal dispatches a policy's refusal of the run's call, or of a read within one, as a security event with the
+// assistant's origin, as the panel's pages log one.
+func (x *run) logRefusal(refusal *toolError) {
+	if refusal.code != "forbidden" {
+		return
+	}
+	dispatch(x.r, AuthorizationDenied{
+		Panel: x.panel.path, Actor: x.panel.users.Current(x.r).AuthIdentifier(), Origin: OriginOf(x.r),
+		Method: http.MethodPost, Path: x.panel.basePath() + "/assistant/conversations/" + x.conversation,
+	})
 }
 
 // withinBudget refuses a step past the user's day's budget.
@@ -1098,7 +1123,7 @@ func refusedInput(field, message string) error {
 // callSpan is a tool call's span, with the tool and the resource that it
 // names, and the request that the call runs under it.
 func (x *run) callSpan(call assistant.ToolCall) (*web.Request, tracing.Span) {
-	about := []any{"halogen.tool", call.Name}
+	about := []any{"halogen.tool", spannedTool(call.Name)}
 	var asked struct {
 		Resource string `json:"resource"`
 	}
@@ -1108,6 +1133,16 @@ func (x *run) callSpan(call assistant.ToolCall) (*web.Request, tracing.Span) {
 	ctx, span := tracing.Start(x.r.Context(), "halogen.assistant.call", about...)
 
 	return x.r.WithContext(ctx), span
+}
+
+// spannedTool is a call's tool as a span names it: one of the panel's, or "unknown" for a name that the model made up,
+// which may hold any text.
+func spannedTool(name string) string {
+	if _, found := assistantTool(name); found || name == showScreen || name == getSharedContext || name == suggestEdits {
+		return name
+	}
+
+	return "unknown"
 }
 
 // providerName names a provider in a span: Halogen's own by their wire, URL

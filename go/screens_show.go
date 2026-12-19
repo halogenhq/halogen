@@ -174,11 +174,7 @@ func (x *run) showScreen(call assistant.ToolCall) assistant.ContentPart {
 			answer.Parts[i], err = shown(answer.Parts[i].Path, part.view.Type, data)
 		}
 		if err != nil {
-			refusal, ok := toolErrorOf(x.r, err)
-			if !ok {
-				refusal = newToolError("failed", "The tool failed.")
-			}
-			return x.refused(call, refusal)
+			return x.refused(call, x.refusal(err))
 		}
 	}
 	output, _ := json.Marshal(schema.ToolOutput{Screen: &schema.ScreenOutput{Screen: view}})
