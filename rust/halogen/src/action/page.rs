@@ -9,7 +9,7 @@ use serde_json::{Map, Value};
 
 use super::badges::ActionBadges;
 use super::record_less::{RecordLessAction, Runner};
-use super::run::ran_on_page;
+use super::run::{RunInput, ran_on_page};
 use super::trigger::{Trigger, trigger_methods, trigger_style_methods};
 use super::{
     ActionDefinition, ActionName, ActionResult, Input, assert_not_builtin, assert_same_panel, overlaps, shows_in,
@@ -213,13 +213,15 @@ impl<P: PanelPage> PageActions<P> {
         user: &P::User,
         path: &str,
         name: &str,
-        input: Map<String, Value>,
+        input: RunInput,
         transactions: bool,
     ) -> laravel::Result<ActionResult> {
         let action = self.find(name)?;
         let run = async {
             action.authorize(user).await?;
-            action.throttle(user, &format!("page:{}", P::SLUG)).await?;
+            action
+                .throttle(user, &format!("page:{}", P::SLUG), input.check.as_ref())
+                .await?;
             let uploads = UploadTarget::PageAction(path.to_owned(), name.to_owned());
             let result = action.run(user, input, Some(&uploads)).await?;
             if !result.is_pending_queue() {

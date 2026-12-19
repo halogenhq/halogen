@@ -3,6 +3,7 @@ use serde_json::{Map, Value};
 
 use crate::PanelId;
 use crate::action::AnyPanelAction;
+use crate::action::run::RunInput;
 use crate::http::precognition::{self, Precognition};
 use crate::panel::AnyPanel;
 use crate::tenancy::Segments;
@@ -30,8 +31,10 @@ pub(crate) async fn run<U: PanelUser>(
     user: &U,
     input: Map<String, Value>,
 ) -> laravel::Result<Response> {
+    let input = RunInput::sent(input, Precognition::current());
+    let checks = input.is_check();
     let ran = menu_action.run_in(panel, user, input).await;
-    if Precognition::current().is_some() {
+    if checks {
         return precognition::respond(ran);
     }
     match ran {

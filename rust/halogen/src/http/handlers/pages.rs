@@ -21,6 +21,7 @@ use crate::page::{
     transaction,
 };
 use crate::panel::AnyPanel;
+use crate::resource::{Write, WriteKind};
 use crate::schema::{self, PageComponent, Status};
 use crate::tenancy::Segments;
 use crate::widgets::{Location, props};
@@ -226,7 +227,8 @@ async fn submit<P: Page>(
         (Some(data), None) => Some(object(serde_json::to_value(&data)?)?),
         (None, _) => None,
     };
-    let (data, files) = page.validate(panel, user, input, mounted.clone()).await?;
+    let write = Write::sent(WriteKind::Form, input, Precognition::current());
+    let (data, files) = page.validate(panel, user, write, mounted.clone()).await?;
     *stored = files;
     let changes = match serde_json::to_value(&data)? {
         Value::Object(submitted) => changes(page.form(), mounted.as_ref(), &submitted),

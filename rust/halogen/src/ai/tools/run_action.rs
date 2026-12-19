@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
 use super::{Answer, Approval, Key, Proposal, Refusal, Reply, ToolError, Toolbox, Writes, links, relationships};
+use crate::action::run::RunInput;
 use crate::action::undo;
 use crate::ai::{Operation, ResourceScope, Scope};
 use crate::http::handlers::bulk_action_runs;
@@ -372,7 +373,8 @@ async fn panel_action<U: PanelUser>(
         .into());
     }
     if (action.needs_confirmation() || approval.asks_every_write()) && !approval.is_given().await? {
-        precognition::check(open.run(panel, user, &name, arguments.input.clone())).await?;
+        let checking = RunInput::checking(arguments.input.clone());
+        precognition::check(open.run(panel, user, &name, checking)).await?;
         return Ok(Reply::Proposal(Proposal {
             message: panel.trans("ai.proposals.run", &[("action", &action.label)]),
             deep_link: links::of_page(panel, &open, &name),

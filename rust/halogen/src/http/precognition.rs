@@ -150,12 +150,10 @@ fn is_at_or_under(path: &str, parent: &str) -> bool {
         .is_some_and(|rest| rest.is_empty() || rest.starts_with('.'))
 }
 
-// For a caller that checks a run before it asks the user to confirm it, as the MCP server does.
+// What a run that checks answers, for a caller that checks a run before it asks the user to confirm it, as the MCP
+// server does: the `204` that stops it is its success.
 pub(crate) async fn check<T>(run: impl Future<Output = laravel::Result<T>>) -> laravel::Result<()> {
-    laravel::context::add_hidden(KEY, Precognition::whole());
-    let result = run.await;
-    laravel::context::forget_hidden(KEY);
-    match result {
+    match run.await {
         Err(error) if error.status() == StatusCode::NO_CONTENT => Ok(()),
         result => result.map(drop),
     }

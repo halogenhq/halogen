@@ -20,6 +20,7 @@ use crate::relation_manager::related_for;
 use crate::relation_manager::{RelationManager, RelationManagerTab, prop_name, scoped_query};
 use crate::render_hook::{self, HookPage};
 use crate::resource::decisions::reading_erased;
+use crate::resource::{Write, WriteKind};
 use crate::schema::{IconNodes, PageComponent, Status, SubNavigationItem};
 use crate::tenancy::Segments;
 use crate::{ErasedRecord, Notification, Panel, RecordAbility, Resource, ResourcePage};
@@ -79,8 +80,10 @@ pub(crate) async fn update<U: PanelUser, I: PanelId>(
 ) -> laravel::Result<Response> {
     let resource = panel.resource_at(&user, &slug).await?;
     let record_page = find_record_page(&*resource, &page)?;
-    let submitted = record_page.update(&panel, &user, &*resource, &key, input).await?;
-    if Precognition::current().is_some() {
+    let write = Write::sent(WriteKind::Form, input, Precognition::current());
+    let checks = write.check.is_some();
+    let submitted = record_page.update(&panel, &user, &*resource, &key, write).await?;
+    if checks {
         return precognition::respond(submitted);
     }
     match submitted {

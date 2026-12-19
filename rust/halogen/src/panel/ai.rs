@@ -8,6 +8,7 @@ use serde_json::{Map, Value};
 use super::pages::PageActionRunner;
 use super::{AnyPanel, Panel};
 use crate::PanelUser;
+use crate::action::run::RunInput;
 use crate::action::{ActionResult, AnyPanelAction, PanelAction, QueuedRun};
 use crate::ai::oauth::enterprise::EnterpriseAuthorization;
 use crate::ai::{AccessTokens, Mcp, Oauth};
@@ -242,7 +243,7 @@ impl<U: PanelUser> OpenAction<'_, U> {
         panel: &AnyPanel<U>,
         user: &U,
         name: &str,
-        input: Map<String, Value>,
+        input: RunInput,
     ) -> laravel::Result<ActionResult> {
         match self {
             Self::OfPage(runner) => (runner.run)(panel, user, name, input).await,
@@ -258,7 +259,7 @@ impl<U: PanelUser> OpenAction<'_, U> {
         name: &str,
         input: Map<String, Value>,
     ) -> laravel::Result<OpenRun> {
-        let mut result = self.run(panel, user, name, input).await?;
+        let mut result = self.run(panel, user, name, RunInput::new(input)).await?;
         let (Some(page), Some(pending)) = (self.page(panel), result.take_pending_queue()) else {
             return Ok(OpenRun::Ran(Box::new(result)));
         };
