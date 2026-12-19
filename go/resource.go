@@ -1449,7 +1449,11 @@ func (r *resource) index(req *web.Request, scoped rows.Rows, query schema.TableQ
 	if err != nil {
 		return recordList{}, err
 	}
-	page := req.Page(int(*query.PerPage))
+	param := "page"
+	if r.list.Cursor {
+		param = "cursor"
+	}
+	page := listPage(req, int(*query.PerPage), param)
 	var paginator json.Marshaler
 	var items []any
 	var scroll pagination.ScrollMetadata
