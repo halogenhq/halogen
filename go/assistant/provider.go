@@ -427,6 +427,8 @@ type providerError struct {
 	provider string
 	status   int
 	message  string
+	// lost says that the provider couldn't be reached.
+	lost bool
 }
 
 func (e *providerError) Error() string {
@@ -440,11 +442,36 @@ func (e *providerError) Error() string {
 // Status is the HTTP status that the provider answered, or 0.
 func (e *providerError) Status() int { return e.status }
 
+// IsFailoverable reports whether err, a provider's failure of a step, leaves
+// the step to another provider, as Laravel's AI SDK fails over: a rate limit,
+// credits or a quota run out, a server that is overloaded, failing or timed
+// out, or a provider that couldn't be reached. A host's provider, such as one
+// that falls back to another, asks it of what its own provider returned.
+func IsFailoverable(err error) bool {
+	failed, ok := errors.AsType[*providerError](err)
+	if !ok {
+		return false
+	}
+	said := strings.ToLower(failed.message)
+	outOfCredits := strings.Contains(said, "credit balance is too low") ||
+		strings.Contains(said, "insufficient_quota") || strings.Contains(said, "insufficient credits")
+	switch {
+	case failed.lost, outOfCredits, strings.Contains(said, "overloaded"):
+		return true
+	default:
+		return failed.status == http.StatusPaymentRequired || failed.status == http.StatusRequestTimeout ||
+			failed.status == http.StatusTooManyRequests || failed.status >= http.StatusInternalServerError
+	}
+}
+
 // failure is err as a step's error. The client's own errors show the
 // answer's body, so a status's message is read from it again, and every
 // message loses the key.
 func (w wire) failure(err error) error {
-	failed := &providerError{provider: w.provider, message: err.Error()}
+	// A run that its user stopped cancels the request, which no other provider should take up.
+	_, unreached := errors.AsType[*httpclient.ConnectionError](err)
+	lost := unreached && !errors.Is(err, context.Canceled)
+	failed := &providerError{provider: w.provider, message: err.Error(), lost: lost}
 	if status, ok := errors.AsType[*httpclient.StatusError](err); ok {
 		failed.status, failed.message = status.Response.Status, errorMessage(status.Response.Body)
 	}
