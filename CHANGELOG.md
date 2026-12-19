@@ -6,6 +6,7 @@ All notable changes to `halogen-tags` are documented in this file. The format is
 
 ### Added
 
+- In Rust, the Tags pages list the application's own tag model: `TagsPlugin::default().tag_model::<Label>()` over a model that implements `TagsModel` beside laravel-tags' `TagModel`. `TagResource` takes the model after the user, `TagResource<U, T>`.
 - `TagsText`, the plugin's catalog, is public, so an application rewords its messages or gives it another locale with the panel's `catalog_translations::<TagsText>(locale, json)`.
 - Vietnamese, beside English, in both editions: the plugin's catalog has `lang/vi.json`, key for key of `lang/en.json`.
 - A field that writes the tags of one type, with a column and an entry of their names, in both editions. It refuses a tag of another type, and a new tag from a user whom it doesn't let create one, as the user types.

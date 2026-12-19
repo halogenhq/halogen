@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, HashMap};
 
 use halogen::action::{Actions, BulkActionGroup, BulkActions, DeleteAction, DeleteBulkAction};
 use halogen::cluster::ClusterInfo;
-use halogen::form::{Form, KeyValue};
+use halogen::form::{Form, FormData, KeyValue};
 use halogen::i18n::{Catalog, Label};
 use halogen::table::{SortDirection, Table, TextColumn};
 use halogen::{Action, ActionDefinition, ActionResult, Cluster, Icon, Input, Placement, ResourceConfiguration};
@@ -13,9 +13,9 @@ use laravel::str::Str;
 use laravel::validation::InvalidInput;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use spatie_tags::{Config, Tag, TagModel};
+use spatie_tags::{Config, TagModel};
 
-use crate::{TagsText, TagsUser, types};
+use crate::{TagsModel, TagsText, TagsUser, types};
 
 /// The page of one type's tags, which [`TagsPlugin::page`](crate::TagsPlugin::page) adds to the panel: the tags with
 /// how many records carry them, in the order that Spatie keeps, where the users whom [`TagsUser::can_manage_tags`]
@@ -161,11 +161,11 @@ impl TagPolicy {
         Access::deny(TagsText::CantWrite.message())
     }
 
-    pub fn update<U: TagsUser>(_user: &U, _tag: &Tag) -> Access {
+    pub fn update<U: TagsUser, T>(_user: &U, _tag: &T) -> Access {
         Access::deny(TagsText::CantWrite.message())
     }
 
-    pub fn delete<U: TagsUser>(user: &U, _tag: &Tag) -> Access {
+    pub fn delete<U: TagsUser, T>(user: &U, _tag: &T) -> Access {
         manages(user)
     }
 
@@ -173,7 +173,7 @@ impl TagPolicy {
         manages(user)
     }
 
-    pub fn rename<U: TagsUser>(user: &U, _tag: &Tag) -> Access {
+    pub fn rename<U: TagsUser, T>(user: &U, _tag: &T) -> Access {
         manages(user)
     }
 }
@@ -186,45 +186,47 @@ fn manages<U: TagsUser>(user: &U) -> Access {
     }
 }
 
-/// A type's tags, with how many records carry each, in their order.
+/// A type's tags, with how many records carry each, in their order, of Spatie's `Tag` or the application's own tag
+/// model.
 #[halogen::resource(
-    model = Tag,
+    model = T,
     policy = TagPolicy,
     without_tenant_scope,
     navigation_icon = Icon::Tags,
     configuration = TagsPage
 )]
-impl<U: TagsUser> halogen::ResourceHooks for TagResource<U> {
+impl<U: TagsUser, T: TagsModel> halogen::ResourceHooks for TagResource<U, T> {
     /// The type's tags alone: the request's tenant's own, unless the type is shared.
-    fn query(query: Builder<Tag>, _user: Option<&U>, page: &TagsPage) -> Builder<Tag> {
-        query.filter(Tag::r#type.eq(page.stored_type()))
+    fn query(query: Builder<T>, _user: Option<&U>, page: &TagsPage) -> Builder<T> {
+        query.filter(T::TYPE.eq(page.stored_type()))
     }
 
     /// A tag goes by its name in the reader's language, in a delete's confirmation and its toast.
-    fn record_title(tag: &Tag) -> String {
+    fn record_title(tag: &T) -> String {
         name_of(tag, &halogen::i18n::locale())
     }
 
-    fn form(form: Form<Tag>) -> Form<Tag> {
+    fn form(form: Form<T>) -> Form<T> {
         form
     }
 
     /// Every tag on one page, in Spatie's order, which a drag changes. A search looks in the names of the reader's
     /// locale.
-    fn table(table: Table<Tag>) -> Table<Tag> {
+    fn table(table: Table<T>) -> Table<T> {
         table
             .columns((
-                TextColumn::computed("name", |tag: &Tag| name_of(tag, &halogen::i18n::locale()))
+                TextColumn::computed("name", |tag: &T| name_of(tag, &halogen::i18n::locale()))
                     .label(TagsText::NameColumn),
-                TextColumn::loaded("records", |tag: &Tag| tag.id, carried).label(TagsText::RecordsColumn),
+                TextColumn::loaded("records", |tag: &T| *<T as Model>::META.key.get(tag), carried)
+                    .label(TagsText::RecordsColumn),
             ))
-            .search_with(|query: Builder<Tag>, _user: &U, search: &str| {
-                let name = format!("{}->{}", <Tag as TagModel>::NAME.name(), halogen::i18n::locale());
+            .search_with(|query: Builder<T>, _user: &U, search: &str| {
+                let name = format!("{}->{}", T::NAME.name(), halogen::i18n::locale());
                 query.filter(col(name).contains(search))
             })
             .without_pagination()
-            .default_sort(Tag::order_column, SortDirection::Asc)
-            .reorderable(Tag::order_column)
+            .default_sort(T::ORDER, SortDirection::Asc)
+            .reorderable(T::ORDER)
     }
 
     fn record_actions(actions: Actions<Self>) -> Actions<Self> {
@@ -234,11 +236,21 @@ impl<U: TagsUser> halogen::ResourceHooks for TagResource<U> {
     fn toolbar_actions(actions: BulkActions<Self>) -> BulkActions<Self> {
         actions.group(BulkActionGroup::new().add::<DeleteBulkAction>())
     }
+
+    // A field creates the tags, and the policy lets nobody create one here.
+    async fn create_record(_data: FormData<T>, _user: &U) -> laravel::Result<T> {
+        Err(laravel::abort(403))
+    }
+
+    // The form has no field, and `RenameTag` renames a tag.
+    async fn save_record(tag: T, _data: FormData<T>, _user: &U) -> laravel::Result<T> {
+        Ok(tag)
+    }
 }
 
 /// The tag's name for a reader in `locale`, or in the first locale that has one.
-pub(crate) fn name_of(tag: &Tag, locale: &str) -> String {
-    let names = &tag.name.0;
+pub(crate) fn name_of<T: TagModel>(tag: &T, locale: &str) -> String {
+    let names = &T::NAME.get(tag).0;
     names
         .get(locale)
         .or_else(|| names.as_object().and_then(|names| names.values().next()))
@@ -271,10 +283,10 @@ pub struct RenameTagInput {
     pub names: Json<BTreeMap<String, String>>,
 }
 
-impl<U: TagsUser> Action<TagResource<U>> for RenameTag {
+impl<U: TagsUser, T: TagsModel> Action<TagResource<U, T>> for RenameTag {
     type Input = RenameTagInput;
 
-    fn definition(definition: ActionDefinition<Tag, RenameTagInput>) -> ActionDefinition<Tag, RenameTagInput> {
+    fn definition(definition: ActionDefinition<T, RenameTagInput>) -> ActionDefinition<T, RenameTagInput> {
         definition
             .label(TagsText::Rename)
             .icon(Icon::Languages)
@@ -285,9 +297,9 @@ impl<U: TagsUser> Action<TagResource<U>> for RenameTag {
                 .key_placeholder(TagsText::LanguagePlaceholder)
                 .without_deleting()
                 .without_editing_keys(),))
-            .fill_with(|tag: &Tag, _: &U| {
-                let mut names: BTreeMap<String, String> = tag
-                    .name
+            .fill_with(|tag: &T, _: &U| {
+                let mut names: BTreeMap<String, String> = T::NAME
+                    .get(tag)
                     .0
                     .as_object()
                     .into_iter()
@@ -302,28 +314,30 @@ impl<U: TagsUser> Action<TagResource<U>> for RenameTag {
             .modal_submit_action_label(TagsText::Rename)
     }
 
-    async fn authorize(user: &U, tag: &Tag) -> laravel::Result<Access> {
+    async fn authorize(user: &U, tag: &T) -> laravel::Result<Access> {
         Ok(TagPolicy::rename(user, tag))
     }
 
-    async fn handle(tag: &mut Tag, _user: &U, input: RenameTagInput) -> laravel::Result<ActionResult> {
+    async fn handle(tag: &mut T, _user: &U, input: RenameTagInput) -> laravel::Result<ActionResult> {
         let renamed: Vec<(String, String)> = input
             .names
             .0
             .into_iter()
             .map(|(locale, name)| (locale, name.trim().to_owned()))
-            .filter(|(locale, name)| !name.is_empty() && tag.name.0.get(locale).and_then(Value::as_str) != Some(name))
+            .filter(|(locale, name)| {
+                !name.is_empty() && T::NAME.get(tag).0.get(locale).and_then(Value::as_str) != Some(name)
+            })
             .collect();
         let mut errors = InvalidInput::new();
-        let key = <Tag as Model>::META.key;
+        let key = <T as Model>::META.key;
         for (locale, name) in &renamed {
             if !is_locale(locale) {
                 errors.add("names", TagsText::NotALanguage.message_with(&[("language", locale)]));
                 continue;
             }
-            let taken = spatie_tags::Tags::new(locale.as_str())?
-                .matching(name, tag.r#type.as_deref())
-                .filter(col(key.name()).ne(tag.id))
+            let taken = spatie_tags::Tags::for_model::<T>(locale.as_str())?
+                .matching(name, T::TYPE.get(tag).as_deref())
+                .filter(col(key.name()).ne(*key.get(tag)))
                 .exists()
                 .await?;
             if taken {
@@ -337,7 +351,7 @@ impl<U: TagsUser> Action<TagResource<U>> for RenameTag {
             return Err(errors.into());
         }
         for (locale, name) in renamed {
-            spatie_tags::Tags::new(locale)?.rename(tag, &name).await?;
+            spatie_tags::Tags::for_model::<T>(locale)?.rename(tag, &name).await?;
         }
         Ok(ActionResult::success(TagsText::Renamed.message()))
     }

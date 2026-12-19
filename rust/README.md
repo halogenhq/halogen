@@ -101,6 +101,22 @@ TagsPlugin::default()
 
 `owner::<Meetup>()` registers laravel-tags' listener of `Meetup`'s `Deleted` event, which takes a deleted meetup's tags off it. Name each model whose tags a field writes. A delete of a query bypasses it, as it does every model event.
 
+## Your own tag model
+
+An application that keeps its tags in a model of its own, as laravel-tags' custom models do, implements `TagsModel` for it beside laravel-tags' `TagModel`, with the model's own `delete`, and names it with `tag_model`. The Tags pages then list, rename, order and delete its tags:
+
+```rust
+impl TagsModel for Label {
+    fn delete(self) -> impl Future<Output = laravel::Result<()>> + Send {
+        Label::delete(self)
+    }
+}
+
+TagsPlugin::default()
+    .tag_model::<Label>()
+    .page(TagsPage::of_type("topic"))
+```
+
 ## Languages
 
 The plugin speaks English and Vietnamese, from `lang/en.json` and `lang/vi.json`. An application can't give it another language yet, which waits on [laravel/rust-framework#1293](https://github.com/laravel/rust-framework/issues/1293).

@@ -45,7 +45,7 @@ features = ["database-sqlite"]
 # its repository until it requires a release, with the commit of laravel-rust's 0.x that it builds on until Laravel
 # 0.5.0.
 [patch.crates-io]
-halogen = { git = "https://github.com/halogenhq/halogen", rev = "93639c4284cdce03d5430ff60b9c2781a2c19232" }
-halogen-react = { git = "https://github.com/halogenhq/halogen", rev = "93639c4284cdce03d5430ff60b9c2781a2c19232" }
+halogen = { git = "https://github.com/halogenhq/halogen", rev = "4480f5187989c36ec19ad6a4cfb8e7ec976a2954" }
+halogen-react = { git = "https://github.com/halogenhq/halogen", rev = "4480f5187989c36ec19ad6a4cfb8e7ec976a2954" }
 laravel-rust = { git = "https://github.com/laravel/rust-framework", rev = "93222d0fd750dd8ee8f70b216fc0e07d583c8ac7" }
 laravel-rust-database-macros = { git = "https://github.com/laravel/rust-framework", rev = "93222d0fd750dd8ee8f70b216fc0e07d583c8ac7" }
