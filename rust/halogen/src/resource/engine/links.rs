@@ -243,7 +243,10 @@ where
 }
 
 #[cfg(test)]
-#[expect(dead_code, reason = "the join rows' column constants, whose columns the tests write and never query")]
+#[expect(
+    dead_code,
+    reason = "the join rows' column constants, whose columns the tests write and never query"
+)]
 mod tests {
     use laravel::model::{BelongsToMany, join_row, joined, model};
 
