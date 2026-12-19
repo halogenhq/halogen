@@ -28,6 +28,20 @@ type selectModals struct {
 	// creates is the related resource as a create option form saves
 	// through it, with the select's own form when it has one.
 	creates *resource
+	// records are those that the select offers.
+	records *bind.Records
+}
+
+// modalsKey is the key of the modals of the select field that r names, or
+// of the type that its parent names for a polymorphic relationship's record
+// select.
+func modalsKey(r *web.Request) string {
+	field := r.PathValue("field")
+	if kind := strings.TrimSpace(r.URL.Query().Get("parent")); kind != "" {
+		return bind.TypeModalsKey(field, kind)
+	}
+
+	return field
 }
 
 func (p *panel) createFormProblems(booted map[*resource]bool) []error {
@@ -117,34 +131,53 @@ func (r *resource) selectModals(ctx context.Context) (map[string]selectModals, e
 	if !ok {
 		return modals, nil
 	}
-	for _, input := range r.resolved.inputs {
-		offered, column := input.Modals, input.Field.Column
-		if !offered.Any() || input.Related == nil || access.IsLocked(column) {
+	for _, field := range r.resolved.inputs {
+		if access.IsLocked(field.Field.Column) {
 			continue
 		}
-		related, ok := panel.resourceOf(input.Related)
-		if !ok {
-			continue
-		}
-		canList, err := isAllowed(related.authorizeViewAny(ctx))
-		if err != nil {
-			return nil, err
-		}
-		if !canList {
-			continue
-		}
-		grant := offered
-		if offered.CreateOptionForm {
-			if grant.CreateOptionForm, err = isAllowed(related.authorizeCreate(ctx)); err != nil {
+		for _, input := range field.Selects() {
+			if err := r.grantSelectModals(ctx, panel, field, input, modals); err != nil {
 				return nil, err
 			}
-		}
-		if grant.Any() {
-			modals[column] = selectModals{grant: grant, related: related, creates: cmp.Or(r.resolved.createForms[column], related)}
 		}
 	}
 
 	return modals, nil
+}
+
+// grantSelectModals grants the modals of input, a relationship select or a
+// type of field's polymorphic one, as its related resource allows them.
+func (r *resource) grantSelectModals(ctx context.Context, panel *panel, field, input bind.Input, modals map[string]selectModals) error {
+	offered, column := input.Modals, input.Field.Column
+	if !offered.Any() || input.Related == nil {
+		return nil
+	}
+	if field.Morph != nil {
+		for _, of := range field.Morph.Types {
+			if of.Related == input.Related {
+				column = bind.TypeModalsKey(column, of.Name)
+			}
+		}
+	}
+	related, ok := panel.resourceOf(input.Related)
+	if !ok {
+		return nil
+	}
+	canList, err := isAllowed(related.authorizeViewAny(ctx))
+	if err != nil || !canList {
+		return err
+	}
+	grant := offered
+	if offered.CreateOptionForm {
+		if grant.CreateOptionForm, err = isAllowed(related.authorizeCreate(ctx)); err != nil {
+			return err
+		}
+	}
+	if grant.Any() {
+		modals[column] = selectModals{grant: grant, related: related, creates: cmp.Or(r.resolved.createForms[column], related), records: input.Records}
+	}
+
+	return nil
 }
 
 func (r *resource) findKey(ctx context.Context, key string) (any, error) {
@@ -171,7 +204,7 @@ func (pg *resourcePages) optionFormOf(r *web.Request, creating bool) (*resourceP
 	if err != nil {
 		return nil, err
 	}
-	form, ok := offered[r.PathValue("field")]
+	form, ok := offered[modalsKey(r)]
 	related := form.related
 	if creating {
 		ok, related = ok && form.grant.CreateOptionForm, form.creates
@@ -337,7 +370,7 @@ func (pg *resourcePages) chooseOption(r *web.Request, related *resourcePages, re
 		return web.Fail(err)
 	}
 	option := schema.SelectOption{Value: key, Label: cmp.Or(title, key)}
-	found, err := pg.resource.fieldOptionLabels(r, r.PathValue("field"), []string{key})
+	found, err := pg.resource.fieldOptionLabels(r, r.PathValue("field"), r.URL.Query().Get("parent"), []string{key})
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -349,10 +382,12 @@ func (pg *resourcePages) chooseOption(r *web.Request, related *resourcePages, re
 	return web.Back()
 }
 
-func (r *resource) fieldOptionLabels(ctx context.Context, field string, keys []string) ([]schema.SelectOption, error) {
+// fieldOptionLabels labels keys as the select field does, or as its type
+// kind does for a polymorphic relationship's.
+func (r *resource) fieldOptionLabels(ctx context.Context, field, kind string, keys []string) ([]schema.SelectOption, error) {
 	for _, input := range r.resolved.inputs {
 		if input.Field.Column == field {
-			return optionsOf(ctx, input, keys)
+			return optionsOf(ctx, input.OfMorph(kind), keys)
 		}
 	}
 

@@ -6888,6 +6888,25 @@
             "description": "The labels of the records that a record's relationship fields have chosen, by field, or for a\nselect in a list's items, by its path, as `sections.story.post_id`, which the edit and View pages\npreload.",
             "type": "object"
         },
+        "OptionModals": {
+            "additionalProperties": false,
+            "description": "The modals that a select opens for one type of a polymorphic relation, as `Select`'s own\n`createOptionForm`, `editOptionForm` and `tableSelect` do for its one related model.",
+            "properties": {
+                "createOptionForm": {
+                    "description": "Whether the user may create a record of the type in a modal, through its resource's form,\nand choose it.",
+                    "type": "boolean"
+                },
+                "editOptionForm": {
+                    "description": "Whether the user may edit the chosen record of the type in a modal, through its resource's\nform.",
+                    "type": "boolean"
+                },
+                "tableSelect": {
+                    "description": "Whether the user may choose from the type's resource's table in a modal.",
+                    "type": "boolean"
+                }
+            },
+            "type": "object"
+        },
         "OptionsFrom": {
             "anyOf": [
                 {
@@ -8713,6 +8732,13 @@
                         "tableSelect": {
                             "description": "Whether the user may choose from the related resource's table in a modal, with its search, sort,\nfilters and tabs, which the field's table endpoint serves.",
                             "type": "boolean"
+                        },
+                        "typeModals": {
+                            "additionalProperties": {
+                                "$ref": "#/$defs/OptionModals"
+                            },
+                            "description": "The modals that the record select of a polymorphic relation opens for each of its types, by\nthe morph name that the type field holds: the select offers the chosen type's alone, and its\noption-form and table endpoints take the type as `parent`. A type that offers the user none is\nleft out.",
+                            "type": "object"
                         },
                         "withoutOptionLabelWrapping": {
                             "description": "Whether an option's label that is wider than the list is cut short rather than wrapped.",

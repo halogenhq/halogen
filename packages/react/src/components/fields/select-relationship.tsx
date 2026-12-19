@@ -26,7 +26,15 @@ export type Related = {
 };
 
 // `titleAttribute` is the related model's column that labels its records, which a created record takes from the search.
-type OptionFormTarget = { url: string; create: boolean; edit: boolean; label: string; titleAttribute?: string };
+// `query` follows each of the modal's URLs, as the type of a polymorphic relation's record select.
+type OptionFormTarget = {
+    url: string;
+    query: string;
+    create: boolean;
+    edit: boolean;
+    label: string;
+    titleAttribute?: string;
+};
 
 type TableTarget = { url: string; show: boolean; label: string };
 
@@ -250,7 +258,7 @@ function useOptionForms(target: OptionFormTarget, onSaved: (option: SelectOption
             <ComboboxCreate
                 onCreate={(query) =>
                     setOpen({
-                        url: target.url,
+                        url: `${target.url}${target.query}`,
                         title: created,
                         draft: target.titleAttribute ? { [target.titleAttribute]: query } : undefined,
                     })
@@ -273,7 +281,9 @@ function useOptionForms(target: OptionFormTarget, onSaved: (option: SelectOption
                     size="icon-xs"
                     variant="ghost"
                     aria-label={change}
-                    onClick={() => setOpen({ url: `${target.url}/${encodeURIComponent(chosen)}`, title: change })}
+                    onClick={() =>
+                        setOpen({ url: `${target.url}/${encodeURIComponent(chosen)}${target.query}`, title: change })
+                    }
                 >
                     <PencilIcon />
                 </InputGroupButton>

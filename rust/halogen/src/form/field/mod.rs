@@ -1163,6 +1163,15 @@ impl Field {
         self.morph.as_ref()
     }
 
+    /// The records that the field offers: its relationship's, or those of each of a polymorphic relation's types.
+    pub(crate) fn record_options(&self) -> impl Iterator<Item = &RecordOptions> {
+        let types = self
+            .morph
+            .iter()
+            .flat_map(|morph| morph.types.iter().map(|(_, options)| options));
+        self.relationship.iter().chain(types)
+    }
+
     pub(crate) fn set_morph(&mut self, options: MorphOptions) {
         self.morph = Some(options);
     }

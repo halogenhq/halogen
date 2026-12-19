@@ -296,3 +296,45 @@ func TestALensWithholdsWhatItsResourcesTableWithholdsUnlessItHasTheColumn(t *tes
 		t.Errorf("the lens offers the filters %+v", seen.Filters)
 	}
 }
+
+func TestAPolymorphicRecordSelectShowsTheModalsGrantedForEachOfItsTypes(t *testing.T) {
+	var form schema.Form
+	if err := json.Unmarshal([]byte(`{"components":[{"component":"FusedGroup","children":[
+		{"component":"Select","name":"lead_type"},
+		{"component":"Select","name":"lead_id"}
+	]}]}`), &form); err != nil {
+		t.Fatal(err)
+	}
+	got, err := json.Marshal(bind.GrantSelectModals(form, map[string]bind.SelectModals{
+		bind.TypeModalsKey("lead_id", "post"):    {TableSelect: true},
+		bind.TypeModalsKey("lead_id", "meetup"):  {CreateOptionForm: true, EditOptionForm: true},
+		bind.TypeModalsKey("lead_id", "venue"):   {},
+		bind.TypeModalsKey("lead_type", "post"):  {},
+		bind.TypeModalsKey("speaker_id", "post"): {TableSelect: true},
+	}).Components)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := `[{"component":"FusedGroup","children":[{"component":"Select","name":"lead_type"},{"component":"Select","name":"lead_id",` +
+		`"typeModals":{"meetup":{"createOptionForm":true,"editOptionForm":true},"post":{"tableSelect":true}}}]}]`
+	var a, b any
+	if json.Unmarshal(got, &a) != nil || json.Unmarshal([]byte(want), &b) != nil || !equal(a, b) {
+		t.Errorf("the form is\n%s\nnot\n%s", got, want)
+	}
+}
+
+func TestAPolymorphicRecordSelectOpensNoModalOfAnyTypeOutsideAResourcesForm(t *testing.T) {
+	lead := bind.Input{Field: bind.Field{Column: "lead_id"}, Morph: &bind.Morph{Types: []bind.MorphType{
+		{Name: "meetup"},
+		{Name: "post", Modals: bind.SelectModals{TableSelect: true}},
+	}}}
+	problems := bind.ModalProblems([]bind.Input{lead}, "its form")
+	want := "its form can't open a modal from the lead_id select, which only a resource's form does: drop CreateOptionForm, CreateOptionFormWith, EditOptionForm and TableSelect"
+	if len(problems) != 1 || problems[0].Error() != want {
+		t.Errorf("the problems are %v", problems)
+	}
+	lead.Morph.Types[1].Modals = bind.SelectModals{}
+	if problems := bind.ModalProblems([]bind.Input{lead}, "its form"); len(problems) != 0 {
+		t.Errorf("a select of no modal has the problems %v", problems)
+	}
+}

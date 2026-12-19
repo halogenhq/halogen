@@ -41,3 +41,14 @@ func ActiveProductsForm(b *models.Banner) *form.Form {
 		//#endregion forms/morph-to-select/active-products
 	))
 }
+
+// TypeModalsForm picks a product from the products' table, and creates or
+// edits a category in place.
+func TypeModalsForm(b *models.Banner) *form.Form {
+	return form.New(form.NewMorphToSelect(&b.Target,
+		//#region forms/morph-to-select/type-modals
+		form.NewMorphToSelectType[models.Product]("name").TableSelect(),
+		form.NewMorphToSelectType[models.Category]("name").CreateOptionForm().EditOptionForm(),
+		//#endregion forms/morph-to-select/type-modals
+	))
+}

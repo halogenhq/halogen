@@ -7850,6 +7850,15 @@ export type Select = FieldBase & {
      */
     tableSelect?: boolean;
     /**
+     * The modals that the record select of a polymorphic relation opens for each of its types, by
+     * the morph name that the type field holds: the select offers the chosen type's alone, and its
+     * option-form and table endpoints take the type as `parent`. A type that offers the user none is
+     * left out.
+     */
+    typeModals?: {
+        [k: string]: OptionModals;
+    };
+    /**
      * Whether an option's label that is wider than the list is cut short rather than wrapped.
      */
     withoutOptionLabelWrapping?: boolean;
@@ -11564,6 +11573,29 @@ export interface Relationship {
      * The related model's column that labels each option.
      */
     titleAttribute: string;
+}
+/**
+ * The modals that a select opens for one type of a polymorphic relation, as `Select`'s own
+ * `createOptionForm`, `editOptionForm` and `tableSelect` do for its one related model.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "OptionModals".
+ */
+export interface OptionModals {
+    /**
+     * Whether the user may create a record of the type in a modal, through its resource's form,
+     * and choose it.
+     */
+    createOptionForm?: boolean;
+    /**
+     * Whether the user may edit the chosen record of the type in a modal, through its resource's
+     * form.
+     */
+    editOptionForm?: boolean;
+    /**
+     * Whether the user may choose from the type's resource's table in a modal.
+     */
+    tableSelect?: boolean;
 }
 /**
  * The props every built-in entry has. An entry shows a value of the record and writes nothing: the

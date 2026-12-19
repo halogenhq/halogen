@@ -78,3 +78,25 @@ pub mod active_products {
         ),))
     }
 }
+
+pub mod type_modals {
+    use halogen::form::{Form, MorphToSelect, MorphToSelectType};
+
+    use super::banner_model::Banner;
+    use crate::models::{Category, Product};
+
+    pub fn form(form: Form<Banner>) -> Form<Banner> {
+        form.components((MorphToSelect::new(
+            Banner::target_type,
+            Banner::target_id,
+            (
+                //#region forms/morph-to-select/type-modals
+                MorphToSelectType::new(Product::name).table_select(),
+                MorphToSelectType::new(Category::name)
+                    .create_option_form()
+                    .edit_option_form(),
+                //#endregion forms/morph-to-select/type-modals
+            ),
+        ),))
+    }
+}

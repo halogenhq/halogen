@@ -306,6 +306,9 @@ type MorphType struct {
 	// NarrowsFor is the user type that its function over the model's query
 	// takes, if any.
 	NarrowsFor reflect.Type
+	// Modals are the modals that the record select opens while the type is
+	// chosen.
+	Modals SelectModals
 }
 
 // OfMorph returns the key of a polymorphic relationship as a relationship
@@ -319,7 +322,8 @@ func (i Input) OfMorph(name string) Input {
 	for _, of := range i.Morph.Types {
 		if of.Name == name {
 			i.Related, i.Options, i.OptionLabels = of.Related, of.Records.Options, of.Records.Labels
-			i.Holds, i.NarrowsFor, i.Morph = of.Records.Holds, of.NarrowsFor, nil
+			i.Holds, i.NarrowsFor, i.Morph, i.Modals = of.Records.Holds, of.NarrowsFor, nil, of.Modals
+			i.Records = &of.Records
 			return i
 		}
 	}

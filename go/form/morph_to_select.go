@@ -244,6 +244,7 @@ type MorphToSelectType struct {
 	related     rows.Model
 	// How its records are offered, which a relationship select's setters build.
 	options Select
+	modals  bind.SelectModals
 }
 
 // NewMorphToSelectType returns the type of the records of R, each shown by
@@ -308,6 +309,33 @@ func (t *MorphToSelectType) OptionsLimit(limit int) *MorphToSelectType {
 	return t
 }
 
+// CreateOptionForm lets the user create a record of the type in a modal
+// while the type is chosen, through its resource's form, which the resource's
+// policy authorizes and its writes save, and choose it, as
+// [Select.CreateOptionForm] does.
+func (t *MorphToSelectType) CreateOptionForm() *MorphToSelectType {
+	t.modals.CreateOptionForm = true
+
+	return t
+}
+
+// EditOptionForm lets the user edit the chosen record of the type in a
+// modal, as [Select.EditOptionForm] does.
+func (t *MorphToSelectType) EditOptionForm() *MorphToSelectType {
+	t.modals.EditOptionForm = true
+
+	return t
+}
+
+// TableSelect lets the user choose a record of the type from its resource's
+// table in a modal, with its search, sort, filters and tabs, as
+// [Select.TableSelect] does.
+func (t *MorphToSelectType) TableSelect() *MorphToSelectType {
+	t.modals.TableSelect = true
+
+	return t
+}
+
 func (t *MorphToSelectType) bind(probe *bind.Probe, relation bind.Relation, key bind.Field) (bind.MorphType, error) {
 	if err := errors.Join(t.options.problems...); err != nil {
 		return bind.MorphType{}, err
@@ -331,7 +359,7 @@ func (t *MorphToSelectType) bind(probe *bind.Probe, relation bind.Relation, key 
 	if err != nil {
 		return bind.MorphType{}, err
 	}
-	bound := bind.MorphType{Name: t.name, Related: of, Records: records}
+	bound := bind.MorphType{Name: t.name, Related: of, Records: records, Modals: t.modals}
 	if t.options.narrow != nil {
 		bound.NarrowsFor = t.options.narrow.user
 	}
