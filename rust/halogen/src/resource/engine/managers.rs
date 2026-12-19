@@ -123,6 +123,13 @@ pub trait ManagesRelation<U>: Send + Sync + 'static {
         false
     }
 
+    /// Whether the manager lists a resource nested under the owner's
+    /// ([`RelationManagers::resource`](crate::relation_manager::RelationManagers::resource)), which the panel's
+    /// resource of the related model must then be. False by default.
+    fn lists_nested_resource(&self) -> bool {
+        false
+    }
+
     /// The manager of `owner`'s related records, which `related`, the related model's resource,
     /// scopes and authorizes. `owner` is the owner's record, which its resource found and authorized
     /// (see [`ResourceAuthorization::owner`](crate::resource::ResourceAuthorization::owner)), and which the

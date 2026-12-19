@@ -139,11 +139,36 @@ func (r *resource) nestUnder(ctx context.Context, base, key string) (*resource, 
 	if err := parent.authorize(ctx, schema.RecordAbilityView, record); err != nil {
 		return nil, err
 	}
-	owner, err := r.nested.owner(record, r.nested.ownerKey)
+	title, err := r.nested.title(ctx, record)
 	if err != nil {
 		return nil, err
 	}
-	title, err := r.nested.title(ctx, record)
+	bound, err := r.boundUnder(record)
+	if err != nil {
+		return nil, err
+	}
+	labels := parent.Labels().In(ctx)
+	path := labels.Slug + "/" + url.PathEscape(bound.nested.key)
+	bound.resolved.declared.Breadcrumbs = []schema.Breadcrumb{{Title: labels.NavigationLabel, URL: new(base + "/" + labels.Slug)}}
+	if title != "" {
+		bound.resolved.declared.Breadcrumbs = append(bound.resolved.declared.Breadcrumbs, parent.recordCrumb(title, base+"/"+path))
+	}
+	if c := clusterOf(parent); c != nil {
+		bound.resolved.declared.Breadcrumbs = append([]schema.Breadcrumb{c.crumb(ctx, base)}, bound.resolved.declared.Breadcrumbs...)
+	}
+
+	return bound, nil
+}
+
+// boundUnder is the resource under record, a parent record that its caller found and authorized: its records are
+// record's alone, a create sets its foreign key, and its slug is its path under record, as meetups/6/agenda-items.
+func (r *resource) boundUnder(record any) (*resource, error) {
+	parent := r.nested.parent
+	key, err := parent.routeKeyOf(record)
+	if err != nil {
+		return nil, err
+	}
+	owner, err := r.nested.owner(record, r.nested.ownerKey)
 	if err != nil {
 		return nil, err
 	}
@@ -158,17 +183,8 @@ func (r *resource) nestUnder(ctx context.Context, base, key string) (*resource, 
 			return setField(reflect.ValueOf(record).Elem().FieldByIndex(field), owner)
 		},
 	}
-	labels := parent.Labels().In(ctx)
-	path := labels.Slug + "/" + url.PathEscape(key)
-	bound.labels.Slug = path + "/" + r.labels.Slug
+	bound.labels.Slug = parent.Labels().Slug + "/" + url.PathEscape(key) + "/" + r.labels.Slug
 	bound.resolved.declared.Slug = bound.labels.Slug
-	bound.resolved.declared.Breadcrumbs = []schema.Breadcrumb{{Title: labels.NavigationLabel, URL: new(base + "/" + labels.Slug)}}
-	if title != "" {
-		bound.resolved.declared.Breadcrumbs = append(bound.resolved.declared.Breadcrumbs, parent.recordCrumb(title, base+"/"+path))
-	}
-	if c := clusterOf(parent); c != nil {
-		bound.resolved.declared.Breadcrumbs = append([]schema.Breadcrumb{c.crumb(ctx, base)}, bound.resolved.declared.Breadcrumbs...)
-	}
 
 	return &bound, nil
 }

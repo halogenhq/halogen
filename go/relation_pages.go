@@ -98,6 +98,9 @@ func (pg *resourcePages) bindManagerNamed(r *web.Request, name string, page owne
 	if pg.relationPage(name) != nil {
 		page = recordView
 	}
+	if !manager.isShownOn(page) {
+		return nil, web.Errorf(http.StatusNotFound, "Not Found")
+	}
 	owner, err := pg.owner(r, r.PathValue("record"), page)
 	if err != nil {
 		return nil, err
@@ -130,7 +133,7 @@ func (pg *resourcePages) managerProps(r *web.Request, record any, page ownerPage
 	var badged []*relationManager
 	for _, entry := range pg.registeredManagers() {
 		manager := entry.manager
-		if pg.relationPage(manager.name()) != nil {
+		if pg.relationPage(manager.name()) != nil || !manager.isShownOn(page) {
 			continue
 		}
 		related, ok := pg.panel.resourceOf(manager.relatedModel())

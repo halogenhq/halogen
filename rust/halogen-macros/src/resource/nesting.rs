@@ -1,3 +1,4 @@
+use halogen_schema::names;
 use proc_macro2::TokenStream;
 use quote::{quote, quote_spanned};
 use syn::spanned::Spanned;
@@ -23,6 +24,7 @@ pub(super) fn nesting(args: &Args, context: &Context) -> Nesting {
         model,
         user,
         labels,
+        navigation_icon,
         ..
     } = *context;
     let (model_field, model_value) = &context.model_marker;
@@ -171,6 +173,15 @@ pub(super) fn nesting(args: &Args, context: &Context) -> Nesting {
         };
     };
     let parent_model = quote_spanned!(parent.span()=> <#parent as ::halogen::ModelResource>::Model);
+    // A nested resource joins no cluster and takes no configuration, so its slug is the one it declares.
+    let slug = match &args.slug {
+        Some(slug) => slug.value(),
+        None => {
+            let model_name = &context.model.segments.last().expect("a path has a segment").ident;
+            names::plural(&names::kebab(&model_name.to_string()))
+        }
+    };
+    let manager = slug.replace('-', "_");
     Nesting {
         scope_items: quote! {
             type ParentModel = #parent_model;
@@ -178,6 +189,15 @@ pub(super) fn nesting(args: &Args, context: &Context) -> Nesting {
 
             impl ::halogen::NestedResource for #resource {
                 type Parent = #parent;
+                const RELATION: &'static str = #manager;
+
+                fn tab_label() -> ::halogen::i18n::Label {
+                    (#labels).navigation_label
+                }
+
+                fn tab_icon() -> ::core::option::Option<::halogen::Icon> {
+                    #navigation_icon
+                }
             }
 
             /// A nested resource reaches the records of its `query` that belong to the parent record

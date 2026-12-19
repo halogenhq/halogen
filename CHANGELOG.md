@@ -168,6 +168,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Core ships Vietnamese alongside English. Rust and Go panels can select `vi` without a host catalog and override individual messages.
 - A list grouped by the day of a moment sums up each day, over every matching record from the day's first moment to its last in the request's time zone, a table widget sums up its records in its footer, and a list's cards on a narrow screen show the summaries under each group's cards and the list's, in both editions.
 - An `IconColumn` counts its records, and with `Count::icons` (`Icons` in Go) the records of each value that it draws an icon for, each icon beside its count in the footer and under each group, in both editions.
+- A relation manager lists a resource nested under its owner's, with the nested list's table, actions and policy under the owner record: `RelationManagers::resource::<AgendaItemResource>()` in Rust and `halogen.NewResourceRelationManager(agenda)` in Go. A manager leaves one of the record's pages out with `hidden_on(Operation::Edit)` in Rust and `HiddenOn(schema.OperationEdit)` in Go, and its endpoints answer that page with a `404`.
 
 ### Changed
 
