@@ -7,6 +7,7 @@ All notable changes to `halogen-media-library` are documented in this file. The 
 ### Added
 
 - `MediaLibraryText`, the plugin's catalog, is public, so an application rewords its messages or gives it another locale with the panel's `catalog_translations::<MediaLibraryText>(locale, json)`.
+- In Go, `Catalog`, the plugin's catalog, is exported, for the panel's `CatalogTranslations(medialibrary.Catalog, locale, json)`.
 - Vietnamese, beside English, in both editions: the plugin's catalog has `lang/vi.json`, key for key of `lang/en.json`.
 - The `MediaUpload` field, of one collection of a record's media: it uploads files through the panel's upload route and hands each to Spatie's media library as a stream, and reorders, renames, crops and deletes the media. A crop is the media's manipulation, so the original stays whole. The field refuses another record's media as the user types, leaves no file behind when its save rolls back, copies its media to a replicated record, and keeps its signed links out of the edit page's version. Its words come from the plugin's catalog.
 - The `MediaThumbnails` column, which reads a page's media with one query, and entry.
