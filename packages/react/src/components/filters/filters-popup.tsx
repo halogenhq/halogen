@@ -1,4 +1,4 @@
-import type { FilterValue, Width } from '@halogenhq/core';
+import { modalWidth, type FilterValue, type Width } from '@halogenhq/core';
 import { defersFilters } from '@halogenhq/core/filters';
 import { useId, useState, type ReactNode } from 'react';
 import { FiltersForm, type FiltersProps } from '@/components/filters/table-filters';
@@ -10,7 +10,6 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { SheetContent } from '@/components/patterns/sheet';
 import { Sheet, SheetTitle } from '@/components/ui/sheet';
 import { cn } from '@/lib/cn';
-import { modalWidth } from '@/lib/modal-width';
 import { useTranslator } from '@/lib/i18n';
 
 const DROPDOWN_WIDTHS: Record<Width, string> = {

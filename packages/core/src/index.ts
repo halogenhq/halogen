@@ -117,6 +117,7 @@ export {
     backCrumb,
 } from './navigation';
 export { listUrl, recordKey, recordUrl, breadcrumbItems, recordTitle, cellState } from './record';
+export { managerProp } from './relation-managers';
 export { formDraftKey, restoreDraft, rememberDraft } from './remember';
 export { type Place, placeOf, renderHooksAt } from './render-hooks';
 export { foldSearch, startsWords } from './search-fold';
@@ -150,7 +151,7 @@ export {
 export { CSS_HOOKS, HOOK_STATE, CHART_LABELS_HOOK, type CssHook } from './css-hooks';
 export { UNDO_ACTION, undoUrl, forgetUndo } from './undo';
 export { endSession, followSession, holdUnsavedForm } from './session-ended';
-export { MAX_WIDTHS, fieldWidth } from './width';
+export { MAX_WIDTHS, fieldWidth, modalWidth } from './width';
 export {
     visitOptions,
     trackVisits,

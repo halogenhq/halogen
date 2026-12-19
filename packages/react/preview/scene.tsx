@@ -1,4 +1,5 @@
 import {
+    managerProp,
     recordTitle,
     recordUrl,
     registerCatalog,
@@ -40,7 +41,6 @@ import { FormRenderer } from '@/components/form/form-renderer';
 import { HostElement } from '@/components/host-element';
 import { InfolistRenderer } from '@/components/infolist-renderer';
 import { NavUser } from '@/components/shell/nav-user';
-import { managerProp } from '@/components/relation-managers/manager-prop';
 import { RelationManagerTable } from '@/components/relation-managers/relation-manager-table';
 import { RenderHook } from '@/components/render-hook';
 import { TenantMenu } from '@/components/shell/tenant-menu';

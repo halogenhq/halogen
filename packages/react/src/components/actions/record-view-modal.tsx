@@ -1,4 +1,4 @@
-import { recordTitle, type RecordView as View } from '@halogenhq/core';
+import { modalWidth, recordTitle, type RecordView as View } from '@halogenhq/core';
 import { LoaderCircleIcon } from 'lucide-react';
 import type { ViewModalProps } from '@/components/actions/view-modal';
 import { DIALOG_BODY, ResponsiveDialog, ResponsiveDialogContent } from '@/components/patterns/responsive-dialog';
@@ -6,7 +6,6 @@ import { RecordView } from '@/components/record-view';
 import { DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
-import { modalWidth } from '@/lib/modal-width';
 
 // Without it, the record is still loading.
 type Props = Omit<ViewModalProps, 'resourceUrl' | 'recordKey'> & { view?: View };

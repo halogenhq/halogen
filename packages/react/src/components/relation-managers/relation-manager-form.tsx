@@ -1,5 +1,6 @@
 import {
     failed,
+    modalWidth,
     recordKey,
     recordTitle,
     recordUrl,
@@ -36,7 +37,6 @@ import { useFormSelector, useFormStore } from '@/hooks/use-form-store';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 import { lazyExport } from '@/lib/lazy';
-import { modalWidth } from '@/lib/modal-width';
 
 // Loaded with the first save that another overtook.
 const ConflictDialog = lazyExport(() => import('@/components/form/conflict-dialog'), 'ConflictDialog');

@@ -1,4 +1,4 @@
-import { colorClass } from '@halogenhq/core';
+import { colorClass, modalWidth } from '@halogenhq/core';
 import { postRun } from '@halogenhq/core/action-run';
 import { useRef, useState } from 'react';
 import { succeeded, type ModalProps } from '@/components/actions/action-modal';
@@ -17,7 +17,6 @@ import {
 } from '@/components/ui/alert-dialog';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
-import { modalWidth } from '@/lib/modal-width';
 import { toast } from '@/lib/toast';
 
 // The focus starts on the heading of a danger action, so that Enter never deletes what the user hasn't read yet. It

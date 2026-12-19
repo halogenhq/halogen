@@ -1,4 +1,4 @@
-import { colorClass, recordKey, type SelectOption, type SelectTable } from '@halogenhq/core';
+import { colorClass, modalWidth, recordKey, type SelectOption, type SelectTable } from '@halogenhq/core';
 import type { ListParams } from '@halogenhq/core/table';
 import { useEffect, useMemo, useState } from 'react';
 import { controlSurface } from '@/components/fields/control-state';
@@ -11,7 +11,6 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/cn';
 import { getJson } from '@/lib/http';
 import { useTranslator } from '@/lib/i18n';
-import { modalWidth } from '@/lib/modal-width';
 
 type Props = {
     // The select's endpoint, whose query string takes the table's state, as a list's does.

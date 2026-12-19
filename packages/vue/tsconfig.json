@@ -1,0 +1,25 @@
+// `vue-tsc` checks the templates on TypeScript 6's API, which TypeScript 7 doesn't ship: the package pins TypeScript 6
+// until `vue-tsc` runs on 7.
+{
+    "compilerOptions": {
+        "target": "ES2022",
+        "lib": ["ES2022", "ES2023.Intl", "ES2025.Intl", "DOM", "DOM.Iterable", "DOM.AsyncIterable"],
+        "module": "ESNext",
+        "moduleResolution": "bundler",
+        "customConditions": ["@halogenhq/source"],
+        "strict": true,
+        "resolveJsonModule": true,
+        "noEmit": true,
+        "skipLibCheck": true,
+        "paths": {
+            "@/*": ["./src/*"]
+        },
+        "types": ["vite/client"]
+    },
+    "vueCompilerOptions": {
+        "strictTemplates": true,
+        "fallthroughAttributes": true,
+        "dataAttributes": ["data-*"]
+    },
+    "include": ["src"]
+}

@@ -1,5 +1,6 @@
 import {
     colorClass,
+    managerProp,
     type NavigationBadge,
     type RelationManagerTab,
     type Resource,
@@ -8,7 +9,6 @@ import {
 import { usePage } from '@inertiajs/react';
 import { useId, useState, type ReactNode } from 'react';
 import { Icon } from '@/components/icon';
-import { managerProp } from '@/components/relation-managers/manager-prop';
 import { Suspense } from '@/components/suspense';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';

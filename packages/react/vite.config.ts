@@ -132,19 +132,16 @@ const groups = [
             '/core/src/record-modal\\.ts$',
             '/react/src/components/patterns/responsive-dialog\\.tsx$',
             '/react/src/components/ui/(alert-dialog|badge|dialog)\\.tsx$',
-            '/react/src/lib/modal-width\\.ts$',
         ),
     },
-    // What a resource's pages share: their header actions, the cells of a column or an entry, a table's rows, the
-    // form's width, which the relation managers under it take, and their managers' prop name, which would be a chunk of
-    // its own between the managers' tabs and their table. A discussion, which a page opens on intent, stays out of every
-    // group, in a chunk of its own.
+    // What a resource's pages share: their header actions, the cells of a column or an entry, a table's rows and the
+    // form's width, which the relation managers under it take. A discussion, which a page opens on intent, stays out of
+    // every group, in a chunk of its own.
     {
         name: 'records',
         test: modules(
             '/core/src/(heading|rows|table-pagination)\\.ts$',
             '/react/src/components/(create-link|actions/header-actions)\\.tsx$',
-            '/react/src/components/relation-managers/manager-prop\\.ts$',
             '/react/src/components/columns/(color|icon|image|text)-column\\.tsx$',
             '/react/src/components/ui/table\\.tsx$',
             '/react/src/hooks/use-row-navigation\\.ts$',

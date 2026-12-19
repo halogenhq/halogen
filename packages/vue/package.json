@@ -18,6 +18,42 @@
         "directory": "packages/vue"
     },
     "type": "module",
+    "scripts": {
+        "types:check": "vue-tsc --noEmit",
+        "lint": "oxlint --deny-warnings && eslint",
+        "format": "oxfmt",
+        "cn:tables": "cn build --full --css ../core/css/preset.css --config cn.config.mjs --out src/lib/cn-tables.gen.ts --quiet",
+        "check": "oxfmt --check && oxlint --deny-warnings && eslint && npm run cn:tables && git diff --exit-code -- src/lib/cn-tables.gen.ts"
+    },
+    "dependencies": {
+        "@halogenhq/core": "0.5.0-dev.0",
+        "@lucide/vue": "1.89.0",
+        "@ui-sdk/core": "0.1.0-beta.25",
+        "@ui-sdk/vue": "0.1.0-beta.25",
+        "class-variance-authority": "^0.7.1",
+        "cn": "^0.5.2"
+    },
+    "devDependencies": {
+        "@inertiajs/core": "^3.11.0",
+        "@inertiajs/vue3": "^3.11.0",
+        "@typescript-eslint/parser": "^8.75.0",
+        "eslint": "^10.17.0",
+        "eslint-plugin-better-tailwindcss": "^4.12.0",
+        "eslint-plugin-oxlint": "^1.97.0",
+        "eslint-plugin-vue": "^10.13.0",
+        "oxfmt": "^0.82.0",
+        "oxlint": "^1.97.0",
+        "typescript": "^6.0.3",
+        "vite": "^8.4.2",
+        "vue": "^3.5.47",
+        "vue-eslint-parser": "^10.5.1",
+        "vue-tsc": "^3.4.1"
+    },
+    "peerDependencies": {
+        "@inertiajs/core": "^3.11.0",
+        "@inertiajs/vue3": "^3.11.0",
+        "vue": "^3.5.47"
+    },
     "engines": {
         "node": ">=26"
     }
