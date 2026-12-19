@@ -168,7 +168,7 @@ func (c *CustomColumn) bind(probe *bind.Probe) (bound, error) {
 	cell, err := c.cells.state(probe, shown.field.Column)
 	problems = append(problems, err)
 
-	return bound{base: &custom.ColumnBase, label: c.labelKey, source: shown, custom: custom, hostProps: requestProps, cell: cell}, errors.Join(problems...)
+	return bound{base: &custom.ColumnBase, label: c.shownLabel(), source: shown, custom: custom, hostProps: requestProps, cell: cell}, errors.Join(problems...)
 }
 
 func (b bound) schema() (schema.Column, error) {

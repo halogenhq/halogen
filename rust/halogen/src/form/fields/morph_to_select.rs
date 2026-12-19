@@ -15,7 +15,7 @@ use crate::form::{
     tuples,
 };
 use crate::i18n::Label;
-use crate::model_column::{KeyOf, Marker, ModelColumn, MorphColumn, Searchable, label_for};
+use crate::model_column::{KeyOf, Marker, ModelColumn, MorphColumn, Searchable};
 use crate::resource::RecordOptions;
 use crate::schema::{self, ColumnSpan, Columns, Responsive, Visibility};
 use crate::table::option_text;
@@ -80,7 +80,7 @@ where
         let types = types.into_types();
         let choices: Vec<_> = types
             .iter()
-            .map(|of| (of.morph, of.label.clone().unwrap_or_else(|| label_for(of.morph).into())))
+            .map(|of| (of.morph, of.label.clone().unwrap_or_else(|| Label::attribute(of.morph))))
             .collect();
         let kind = Select::<M, T>::new(kind).options(choices);
         let options = MorphOptions {
@@ -91,7 +91,7 @@ where
         let name = kind.field.name();
         record
             .field
-            .set_label(label_for(name.strip_suffix("_type").unwrap_or(name)).into());
+            .set_label(Label::attribute(name.strip_suffix("_type").unwrap_or(name)));
         record.field.set_column_span(2.into());
         if T::NULLABLE && K::NULLABLE {
             let names = [kind.field.name(), record.field.name()];

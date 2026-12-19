@@ -16,6 +16,7 @@ impl<U: PanelUser, P: PanelId> Middleware for SetLocale<U, P> {
         }
         let locale = self.0.resolve_locale(&request).await?;
         i18n::set_locale(locale);
+        i18n::share_attributes(&self.0.localization.translator, locale);
         i18n::set_formatting_locale(&self.0.resolve_formatting_locale(&request, locale).await?);
         i18n::set_timezone(&self.0.resolve_timezone(&request).await?);
         Ok(next.run(request).await)

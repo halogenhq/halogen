@@ -19,6 +19,11 @@
 //! The application's own messages, such as its labels, are a [`Catalog`] of its own, whose keys are
 //! an enum's variants, which [`Panel::catalog`](crate::Panel::catalog) registers.
 //!
+//! A field, a column, an entry or a filter that sets no label takes its column's name from the
+//! panel's catalog, under `validation.attributes.<column>` as Laravel's attribute map names it, with
+//! its first letter in upper case, and its validation messages name it as the label does. A column
+//! that the catalog doesn't name reads as its name in words, as `first_name` reads "First name".
+//!
 //! The request's [`timezone`] comes from [`Panel::timezone`](crate::Panel::timezone) or
 //! [`Panel::timezone_with`](crate::Panel::timezone_with), and its [`formatting_locale`], which
 //! writes its numbers, amounts of money and dates, is the request's locale unless
@@ -54,6 +59,9 @@ pub(crate) const FALLBACK: &str = "en";
 const LOCALE: &str = "halogen.locale";
 
 pub(crate) const LOCALE_COOKIE: &str = "halogen_locale";
+
+// Laravel's attribute map: what a host calls each column, by its name, which the request also carries under it.
+const ATTRIBUTES: &str = "validation.attributes.";
 
 const PLURAL_CATEGORIES: [&str; 6] = ["zero", "one", "two", "few", "many", "other"];
 
@@ -142,7 +150,7 @@ impl Translator {
         if let Some(fallback) = self.catalogs.get(FALLBACK) {
             let unknown: Vec<_> = messages
                 .keys()
-                .filter(|key| !is_known(fallback, key))
+                .filter(|key| !is_known(fallback, key) && !key.starts_with(ATTRIBUTES))
                 .map(|key| format!("`{key}`"))
                 .collect();
             if !unknown.is_empty() {
@@ -227,10 +235,24 @@ impl Translator {
     }
 
     pub(crate) fn message<'a>(&'a self, locale: &str, key: &'a str) -> &'a str {
+        self.lookup(locale, key).unwrap_or(key)
+    }
+
+    /// What the catalog of `locale` calls each column in Laravel's attribute map, by the column's name.
+    pub(crate) fn attributes(&self, locale: &str) -> impl Iterator<Item = (&str, &str)> {
+        self.find(locale)
+            .and_then(|tag| self.catalogs.get(tag))
+            .into_iter()
+            .flatten()
+            .filter_map(|(key, attribute)| Some((key.strip_prefix(ATTRIBUTES)?, attribute.as_str())))
+    }
+
+    /// `key`'s message in `locale`, or else in the fallback locale, if either has one.
+    pub(crate) fn lookup(&self, locale: &str, key: &str) -> Option<&str> {
         [locale, FALLBACK]
             .into_iter()
             .find_map(|locale| self.catalogs.get(locale)?.get(key))
-            .map_or(key, String::as_str)
+            .map(String::as_str)
     }
 
     pub(crate) fn plural_message<'a>(&'a self, locale: &str, key: &'a str, count: u64) -> &'a str {
@@ -313,6 +335,27 @@ pub(crate) fn forget_locale() {
     laravel::context::forget_hidden(LOCALE);
 }
 
+/// Gives the current request the panel's attribute map in `locale` and in the fallback locale, as hidden values,
+/// which [`attribute_label`] reads and the jobs that the request dispatches inherit.
+pub(crate) fn share_attributes(translator: &Translator, locale: &str) {
+    for tag in [locale, FALLBACK] {
+        for (name, attribute) in translator.attributes(tag) {
+            laravel::context::add_hidden(&format!("{ATTRIBUTES}{tag}.{name}"), attribute);
+        }
+    }
+}
+
+/// What the panel's catalog calls the column `name` in `locale`, or else in the fallback locale, Laravel's
+/// `validation.attributes.<name>`, with its first letter in upper case, if it calls it anything.
+pub(crate) fn attribute_label(locale: &str, name: &str) -> Option<String> {
+    let attribute = [locale, FALLBACK]
+        .into_iter()
+        .find_map(|tag| hidden(&format!("{ATTRIBUTES}{tag}.{name}")))?;
+    let mut chars = attribute.chars();
+    let first = chars.next()?;
+    Some(first.to_uppercase().chain(chars).collect())
+}
+
 /// Runs `build` in the fallback locale, for what every request shares whichever request builds it, such as the API's
 /// document.
 pub(crate) fn in_fallback_locale<T>(build: impl FnOnce() -> T) -> T {
@@ -330,6 +373,43 @@ pub(crate) fn in_fallback_locale<T>(build: impl FnOnce() -> T) -> T {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::form::Field;
+
+    fn application() -> laravel::Application {
+        laravel::Application::configure()
+            .for_testing(env!("CARGO_MANIFEST_DIR"))
+            .create()
+    }
+
+    #[laravel::test(app = application)]
+    fn a_label_that_nothing_sets_reads_the_panels_attribute_map(_app: laravel::Application) {
+        let mut translator = Translator::default();
+        translator
+            .add("vi", r#"{ "validation.attributes.first_name": "tên" }"#)
+            .expect("the attribute map is a panel's message");
+        share_attributes(&translator, "vi");
+        let first_name = Field::new("first_name", false);
+        assert_eq!(
+            first_name.label(),
+            "First name",
+            "the column's words where the locale has no entry"
+        );
+        set_locale("vi");
+        assert_eq!(first_name.label(), "Tên");
+        assert_eq!(
+            first_name.field_rules().attribute(&first_name.label()),
+            "tên",
+            "the messages name the field as the map writes it"
+        );
+        assert_eq!(
+            Field::new("last_name", false).label(),
+            "Last name",
+            "a column that the map leaves out"
+        );
+        let mut labelled = Field::new("first_name", false);
+        labelled.set_label("Given name".into());
+        assert_eq!(labelled.label(), "Given name", "a label of the field's own wins");
+    }
 
     fn translator() -> Translator {
         let mut translator = Translator::default();

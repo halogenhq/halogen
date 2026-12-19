@@ -2,6 +2,7 @@ package bind
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
@@ -226,12 +227,17 @@ func (s Sheet) InLocales(translatable []string, locales []schema.ContentLocale) 
 // Sheet is the columns that an export may write for a user, in order.
 type Sheet []SheetColumn
 
-// Labels returns the headers that a catalog or the export gives its own
-// columns, in the locale of ctx, "" for a column that keeps the table's.
+// Labels returns the headers of the export's own columns in the locale of
+// ctx: what a catalog or the export calls each, or else what the panel's
+// attribute map calls its column, which a column of the table's name keeps
+// the table's header over.
 func (e *Exporter) Labels(ctx context.Context) []string {
 	labels := make([]string, len(e.Columns))
 	for i, column := range e.Columns {
 		labels[i] = column.Label.Message(ctx)
+		if column.Label.Key() == "" {
+			labels[i] = i18n.AttributeLabel(column.Name).Message(ctx)
+		}
 	}
 
 	return labels
@@ -280,10 +286,10 @@ func (e *Exporter) Sheet(columns []schema.Column, labels, withheld []string) She
 			if slices.Contains(withheld, column.Name) {
 				continue
 			}
-			sheet = append(sheet, SheetColumn{Name: column.Name, Label: Field{Column: column.Name}.Label(), Selected: selected})
+			sheet = append(sheet, SheetColumn{Name: column.Name, Label: cmp.Or(labels[i], Field{Column: column.Name}.Label()), Selected: selected})
 			at = len(sheet) - 1
 		}
-		if labels[i] != "" {
+		if column.Label.Key() != "" && labels[i] != "" {
 			sheet[at].Label = labels[i]
 		}
 		sheet[at].Protected, sheet[at].own = !column.Unprotected, column

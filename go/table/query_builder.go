@@ -143,6 +143,8 @@ func (b *QueryBuilder) bind(probe *bind.Probe) (schema.Filter, bind.Filter, erro
 		bound = append(bound, constraint)
 		if label := bind.MessageOf(declared.requestLabel()); label != nil {
 			labels[constraint.name] = label
+		} else if !declared.labelled() {
+			labels[constraint.name] = i18n.AttributeLabel(constraint.name).Message
 		}
 		if keys := declared.requestOptions().Messages(); keys != nil {
 			options[constraint.name] = keys
@@ -305,6 +307,8 @@ func invert(constraint bind.Constraint) bind.Constraint {
 type Constraint interface {
 	bindConstraint(probe *bind.Probe) (schema.QueryConstraint, boundConstraint, error)
 	requestLabel() *i18n.Label
+	// labelled reports whether the constraint sets a label of its own.
+	labelled() bool
 	requestOptions() messages.Labels
 }
 
@@ -326,6 +330,8 @@ type constraintBase struct {
 }
 
 func (c *constraintBase) requestLabel() *i18n.Label { return c.labelKey }
+
+func (c *constraintBase) labelled() bool { return c.label != "" }
 
 func (c *constraintBase) requestOptions() messages.Labels { return nil }
 
@@ -667,6 +673,8 @@ type RelationshipConstraint struct {
 }
 
 func (c *RelationshipConstraint) requestLabel() *i18n.Label { return c.labelKey }
+
+func (c *RelationshipConstraint) labelled() bool { return c.label != "" }
 
 func (c *RelationshipConstraint) requestOptions() messages.Labels { return nil }
 

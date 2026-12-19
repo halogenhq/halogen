@@ -73,5 +73,5 @@ func (c *ColorColumn) bind(probe *bind.Probe) (bound, error) {
 		color.Wrap = new(true)
 	}
 
-	return bound{base: &color.ColumnBase, label: c.labelKey, source: shown, builtin: schema.BuiltinColumn{ColorColumn: color}}, errors.Join(problems...)
+	return bound{base: &color.ColumnBase, label: c.shownLabel(), source: shown, builtin: schema.BuiltinColumn{ColorColumn: color}}, errors.Join(problems...)
 }

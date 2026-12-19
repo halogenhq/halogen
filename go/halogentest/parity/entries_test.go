@@ -105,6 +105,10 @@ func infolistSectionActions(t testing.TB) []conformance.Parts {
 	}
 	var adjustments []bind.Adjustment
 	for _, adjustment := range bound.Adjustments {
+		// The section's header alone, which the corpus holds as a request answers it.
+		if len(adjustment.Header) == 0 {
+			continue
+		}
 		var header []schema.SectionHeaderAction
 		for _, item := range adjustment.Header {
 			if item.Named != reflect.TypeFor[Feature]() && item.URL == nil {

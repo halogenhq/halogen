@@ -627,7 +627,7 @@ func (t *Table) BindTable(probe *bind.Probe, title string) (bind.Table, error) {
 				table.SearchRelated = append(table.SearchRelated, column)
 			}
 			if name := column.Relation + "__" + column.Column; !slices.Contains(named, name) {
-				unshown = append(unshown, bind.Field{Column: name}.Label())
+				unshown = append(unshown, name)
 			}
 			continue
 		}
@@ -641,7 +641,7 @@ func (t *Table) BindTable(probe *bind.Probe, title string) (bind.Table, error) {
 		}
 		table.SearchIn(field.Column, "")
 		if !slices.Contains(named, field.Column) {
-			unshown = append(unshown, field.Label())
+			unshown = append(unshown, field.Column)
 		}
 	}
 	placeOnCards(columns, title)
