@@ -1,6 +1,6 @@
 # P17: Import and export
 
-- **Status:** in progress
+- **Status:** review
 - **Reopened:** on 2026-12-04 by the v1 audit (`roadmap/research/v1-audit-2026-12-04.md`); its additions are T17.5–T17.8, and the earlier tasks stay done.
 - **Effort:** about 6 d (estimate) (+9 d for the v1 audit additions)
 - **Source:** `roadmap/research/filament-parity-2026-12-02.md` (section 5, P17); `roadmap/research/rust-first-differentiators-2026-12-02.md` (streamed export)
