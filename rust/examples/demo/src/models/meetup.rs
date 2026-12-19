@@ -78,13 +78,17 @@ pub enum Level {
 )]
 #[serde(rename_all = "snake_case")]
 pub enum Audience {
-    #[description("New to the meetup's stack.")]
+    #[label(Records::AudienceBeginners)]
+    #[description(Records::AudienceBeginnersDescription)]
     Beginners,
-    #[description("Shipping it in production.")]
+    #[label(Records::AudienceExperts)]
+    #[description(Records::AudienceExpertsDescription)]
     Experts,
-    #[description("At university or a bootcamp.")]
+    #[label(Records::AudienceStudents)]
+    #[description(Records::AudienceStudentsDescription)]
     Students,
-    #[description("Companies that send a group.")]
+    #[label(Records::AudienceTeams)]
+    #[description(Records::AudienceTeamsDescription)]
     Teams,
 }
 

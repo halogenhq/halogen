@@ -1,6 +1,6 @@
-/// The words of the magazine's records that the staff read in their language: the kinds, levels and languages of
-/// meetups, the headings that group the levels, where readers subscribed, the line above the current publication, the
-/// comments' statuses and the policies' refusals. Its English messages are the catalog's fallback.
+/// The words of the magazine's records that the staff read in their language: the kinds, levels, languages and
+/// audiences of meetups, the headings that group the levels, where readers subscribed, the line above the current
+/// publication, the comments' statuses and the policies' refusals. Its English messages are the catalog's fallback.
 #[derive(Clone, Copy, halogen::i18n::Catalog)]
 #[catalog(
     en = include_str!("../../resources/lang/records/en.json"),
@@ -39,6 +39,22 @@ pub enum Records {
     Korean,
     #[key("meetups.languages.fr")]
     French,
+    #[key("meetups.audiences.beginners")]
+    AudienceBeginners,
+    #[key("meetups.audiences.experts")]
+    AudienceExperts,
+    #[key("meetups.audiences.students")]
+    AudienceStudents,
+    #[key("meetups.audiences.teams")]
+    AudienceTeams,
+    #[key("meetups.audience_descriptions.beginners")]
+    AudienceBeginnersDescription,
+    #[key("meetups.audience_descriptions.experts")]
+    AudienceExpertsDescription,
+    #[key("meetups.audience_descriptions.students")]
+    AudienceStudentsDescription,
+    #[key("meetups.audience_descriptions.teams")]
+    AudienceTeamsDescription,
     #[key("subscribers.sources.website")]
     Website,
     #[key("subscribers.sources.panel")]

@@ -99,36 +99,15 @@ const (
 // Audiences are the audiences in the order the meetup form offers them.
 var Audiences = []Audience{AudienceBeginners, AudienceExperts, AudienceStudents, AudienceTeams}
 
-// Label is how the meetup form names the audience.
-func (a Audience) Label() string {
-	switch a {
-	case AudienceBeginners:
-		return "Beginners"
-	case AudienceExperts:
-		return "Experts"
-	case AudienceStudents:
-		return "Students"
-	case AudienceTeams:
-		return "Teams"
-	}
-
-	return string(a)
+// Label names the audience in the staff member's language.
+func (a Audience) Label() i18n.Label {
+	return Records.Label("meetups.audiences." + string(a))
 }
 
-// Description says whom the audience means, under its checkbox.
-func (a Audience) Description() string {
-	switch a {
-	case AudienceBeginners:
-		return "New to the meetup's stack."
-	case AudienceExperts:
-		return "Shipping it in production."
-	case AudienceStudents:
-		return "At university or a bootcamp."
-	case AudienceTeams:
-		return "Companies that send a group."
-	}
-
-	return ""
+// Description says whom the audience means, under its checkbox, in the
+// staff member's language.
+func (a Audience) Description() i18n.Label {
+	return Records.Label("meetups.audience_descriptions." + string(a))
 }
 
 // Speaker is a guest speaker at a meetup, who has no account.
