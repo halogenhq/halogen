@@ -1,350 +1,323 @@
 ---
 name: writing-laravel-rust-packages
-description: Writes Laravel for Rust package code for Halogen's crates, on laravel-rust 0.4.x. Covers the panel as a ServiceProvider (register, boot checks, panels as types, plugins), the Renderer trait and the halogen-react crate, the panel's own middleware stack and routes, the MCP, API and probe routes outside it, the toolbox that programs act through, the assistant with its runs, stream and conversations, its screens, tenants and billing, the request's hidden context and queued work's Workplace, Inertia from a package (root view, shared props, typed pages, once and lazy props, toasts), what a request answers once (a resource's schema and its key, the policy's answers about a record), request validation, the guest pages, embedded assets, themes and asset modules, Cargo features, console commands, generators and their stubs. Use when editing rust/halogen outside its form, table, entry and widget builders, when editing rust/halogen-react, when adding a package-level feature such as a route, a middleware, a command or a shared prop, or when a framework API behaves unexpectedly.
+description: Use when working on Halogen's Rust packages, especially the panel provider, plugins, resource engine, record access, middleware, routes, Inertia props, accounts, jobs, API, MCP, assistant or screens. Covers the renderer crate, embedded assets, catalogs, tenants, billing, commands and generators. Use halogen-components for builders and features that cross the wire.
 ---
 
-# Building Halogen's packages on Laravel for Rust
+# Writing Halogen's packages for Laravel for Rust
 
-A host registers a service provider for each panel. The provider binds the panel, checks it with its plugins and resources, and mounts its routes and assets. A renderer crate such as `halogen-react` embeds the bundle that draws it.
+Start with the host's registration. A panel is a Laravel service provider. It collects the declarations of the host and its plugins, checks them together and mounts the routes. A request selects one panel, one user or guest and, where applicable, one tenant. Follow those choices all the way to the values that leave the server.
 
-The crates live in the Cargo workspace `rust/`: `halogen`, `halogen-macros`, `halogen-schema` and `halogen-react`. A bare path below, such as `panel/provider.rs`, is relative to `rust/halogen/src/`.
+Work in the Cargo workspace under `rust/`. Paths such as `panel/provider.rs` start at `rust/halogen/src/`. The other crates are `halogen-macros` for code generated in the host, `halogen-schema` for the wire and `halogen-react` for the renderer.
 
-| Area | Where |
-|---|---|
-| Tenants, tenant domains, billing | [references/tenants.md](references/tenants.md) |
-| The bundle's route, themes, asset modules, the import map | [references/assets.md](references/assets.md) |
-| Config, Cargo features, commands, generators, stubs, migrations | [references/console.md](references/console.md) |
-| A resource, field, column, action or page from its builder to its docs | `halogen-components` |
-| The npm packages, the bundle's build and CI's copies | `halogen-frontend` |
-| Tests, fixtures and the commands that reproduce a CI job | `testing-halogen` |
-| The Go edition's package side | `writing-halogen-go-packages` |
+| For this work                                                | Read                             |
+| ------------------------------------------------------------ | -------------------------------- |
+| Tenant ownership, domains, membership and billing            | [Tenants](references/tenants.md) |
+| Serving the bundle, themes, asset modules and the import map | [Assets](references/assets.md)   |
+| Cargo features, config, commands, stubs and migrations       | [Console](references/console.md) |
+| Builder names, resources, pages and their rendering          | `halogen-components`             |
+| The npm workspace, bundle and copies                         | `halogen-frontend`               |
+| Fixtures, assertions and CI jobs                             | `testing-halogen`                |
+| The same package feature in Go                               | `writing-halogen-go-packages`    |
 
-Read the framework's guides before its source: `packages.md`, `routing.md`, `middleware.md`, `requests.md`, `inertia.md`, `events.md`, `context.md`, `queues.md` and `container.md`. The `docs-path.mjs` script of the `writing-laravel-rust-apps` skill, run in `rust/`, prints their directory. Where they are silent, read the source under `~/.cargo/registry/src/index.crates.io-*/laravel-rust*-<version>/` and cite the `file:line` you rely on. Routing, middleware and Inertia are in `laravel-rust-http`.
+## Package boundaries
 
-## Rules for package code
+Use the framework revision in `rust/Cargo.lock`. The workspace declares `laravel-rust` 0.4.0 and patches it from the framework's `0.x` branch. From `rust/`, run `node .agents/skills/writing-laravel-rust-apps/scripts/docs-path.mjs` to locate the resolved guides. Start with `packages.md` and `container.md`. For a request read `routing.md`, `middleware.md`, `requests.md` and `inertia.md`. For work outside a handler read `events.md`, `context.md` and `queues.md`. Check details against the source beside the guides and cite the file and line.
 
-`AGENTS.md` (Rules) sets them. In these crates they mean:
-
-- **No internals.**
-  - Never use a `#[doc(hidden)]` or `__`-prefixed item, or anything private to the framework's crates.
-  - Halogen writes the `"url.intended"` session key itself, reads a renderer's files from `Renderer::DIST` in debug (U47), and reads a model's key from its JSON under `HasKey::KEY_COLUMN` (`model_column.rs`).
-- **No driver.**
-  - `halogen` enables laravel-rust's `database` feature alone. The host's driver feature completes it.
-  - A command on the crate alone takes a driver: `--features laravel-rust/database-postgres`.
-  - `rust/deny.toml` bans the driver crates and `halogen-react` from `halogen`'s graph.
-- **No UI framework.** `halogen` reaches a renderer only through the `Renderer` trait. The root `npm run neutrality:check` greps its code, comments, stubs and tests for a framework's name.
-- **The dependency is named `laravel`.** `laravel::embed!` expands to `::laravel::…`.
-
-Database code splits by what it depends on:
-
-- **Every model:** generic over `laravel::model::Model` in `halogen`.
-  - `model_column.rs` implements `ModelColumn`, `HasRelation`, `HasKey`, `HasQuery` and `StoredRecords` for every `#[model]`, so a host's model needs nothing beside it.
-  - `model_database.rs` holds the model's connection, a write's transaction, the settling of its stored files and a text search's condition, worded for each engine from the connection's driver.
-- **One resource:** generated in the host crate by `#[halogen::resource]`, whose emitters are in `rust/halogen-macros/src/resource/` (`tenancy.rs`, `list.rs`, `query.rs`, `search.rs`, `saving.rs`, `writes.rs`, `transactions.rs`, `doctor.rs`). The generated code reaches the shared helpers through `halogen::macro_support`.
+- Use Laravel's public API. Leave `#[doc(hidden)]` and double-underscore names alone. The library path is `laravel`, which expansions such as `laravel::embed!` expect. Look at how Halogen stores `url.intended` or reads a model's key under `HasKey::KEY_COLUMN` before reaching into framework code.
+- The normal dependency of `halogen` enables `ai` and `database`. The host selects a database driver. A CI job that needs one for the crate alone can supply `--features laravel-rust/database-postgres`. Check feature changes against `rust/deny.toml` and [Console](references/console.md).
+- Keep UI framework names inside renderer crates and the places that `AGENTS.md` exempts. The neutrality check covers comments, tests and stubs too. Code in `halogen` deals with the `Renderer` trait.
+- Put shared model operations in the package. `model_column.rs` connects a Laravel model's columns, relations and keys to Halogen. `model_database.rs` obtains its connection, runs transactions and selects SQL for text and JSON by driver. Generate only the part that needs a concrete host type. The emitters for `#[halogen::resource]` live in `rust/halogen-macros/src/resource/`, including `engine.rs`, `query.rs`, `saving.rs`, `writes.rs` and `tenancy.rs`. Generated code calls the package through `halogen::macro_support`.
 
 ## The panel's provider
 
-`Panel<U, P>` is the service provider. `U: PanelUser` is its user, which every `Authenticatable + Serialize` type is (`panel_user.rs`), and `P: PanelId` names the panel.
+`Panel<U, P>` implements `ServiceProvider`. An `Authenticatable + Serialize` user implements `PanelUser`. The panel ID is a type implementing `PanelId`. The default is `Admin` with ID `admin`. Change it with `.id::<Write>()` immediately after construction. A page, login page, plugin or boot callback already bound to the other panel will cause a boot problem.
 
-`panel/` holds the builder by concern. `mod.rs` has `Panel` and the fields of `AnyPanel`. `auth.rs`, `assets.rs`, `branding/`, `features.rs`, `files.rs`, `http.rs`, `identity.rs`, `layout.rs`, `locale.rs`, `navigation.rs`, `notifications.rs`, `pages.rs`, `tenants.rs`, `ai.rs` and `abilities.rs` each hold their setters and their state. A new setting goes in the file of its concern. `ai.rs` holds the MCP server's, the API's, the assistant's, its conversations' and its screens'.
+Handlers take `Inject<Panel<U, P>>`. Keep the ID parameter through routes and middleware so that panels using the same user model can register distinct handlers. Code that only needs settings can borrow `AnyPanel<U>` through the panel's `Deref`. Share the underlying `Arc<AnyPanel<U>>` with lazy props and relation tabs. Cloning a panel handle shares the settings until a builder mutates them.
 
-`panel/provider.rs` implements the provider. In short:
+Use `panel/mod.rs` to find the state and `panel/any_panel.rs` for operations on the shared panel. Put a setter beside its concern, for example `panel/auth.rs`, `panel/http.rs`, `panel/pages.rs`, `panel/locale.rs` or `panel/ai.rs`. Follow the setting through these stages in `panel/provider.rs`.
 
-```rust
-fn providers(&self, providers: &mut Providers) {
-    providers.add(SharedServiceProvider);                                    // what the panels share, once
-    self.plugins_providers(providers);                                       // each plugin's `providers`
-}
+1. **Collect providers.** `providers` adds `SharedServiceProvider` and calls `plugins_providers`. Laravel registers a shared child provider once. It discovers config, commands and listeners, adds `Prune`, registers the `halogen` view namespace and binds the panel registry and the assistant's `Answering`. An application can register `HalogenServiceProvider<R>` before it has a panel so that the installer and generators have a renderer.
+2. **Configure the panel.** `register` records providers in `app.builder::<PluginProviders>()`, applies `with_plugins(Some(app.config()))` and fills a missing brand from the application name. It binds the renderer when present, the configured panel and the password check. It registers the selected notification store and the listeners for broadcasts and activity.
+3. **Mount routes only for a valid declaration.** If `check()` fails, return from registration. A route collision would obscure the report at boot. Otherwise install the API error responder where applicable, register assets and public files, add the configured WebSocket origin to the routed panel's policy and use `app.routing().routes(...)`. Track routed namespaces and URLs with `app.builder::<RoutedFiles>()`. Application state in a static would leak across applications in a test process.
+4. **Check the final configuration.** `boot` resolves the registered panel, attempts to mount it in `Panels` and calls `check_with_plugins`. `check_with` in `boot.rs` combines the builders' problems with each concern's checks, including disks and public files. Report the setting, its owner and a fix. Once the checks and mount succeed, run each plugin's async `boot` followed by the host's `on_boot` callbacks. Propagate errors.
 
-fn register(&self, app: &mut Registrar) {
-    app.builder::<PluginProviders>().add(self);                              // which the boot check compares
-    let mut panel = self.with_plugins(Some(app.config()));                   // each plugin with its config section
-    app.instance(panel.clone());                                             // handlers take Inject<Panel<U, P>>
-    // … the renderer, the notifications' store, the broadcasts' and the activity log's listeners
-    if panel.check().is_err() {
-        return;                                                              // `boot` reports it; its routes could collide
-    }
-    // … the API's error responses, the bundle's route, the embedded modules' and themes' files
-    app.routing().routes(move |route| crate::http::routes::routes::<U, I>(route, &routed));
-}
-```
+### Panel identity and registration
 
-- **What registers once.** Laravel registers a child provider of one type once, whichever parent adds it.
-  - `SharedServiceProvider` holds what the panels share: Halogen's config, its `#[command]` and `#[listener]` functions, the view `halogen::app` and `Panels`. `HalogenServiceProvider<R>` adds it too.
-  - What several panels build up is an `app.builder::<T>()`, which belongs to the application: `PluginProviders`, and `RoutedFiles`, the bundles and public files that have a route. Never use a `static` for it, since a process can hold several applications, as a test binary does.
-- **Panels as types.**
-  - `Panel::new(access)` is `Panel<U, Admin>`, whose ID is `admin`, and `.id::<Write>()` makes it `Panel<U, Write>`.
-  - Every handler, middleware and route function is generic over the panel. A handler that a URL names serves one route alone, so each panel registers its own instantiations.
-  - `Panel<U, P>` dereferences to `AnyPanel<U>`, which code that doesn't know `P` reads.
-  - `.id` comes right after `Panel::new`. Pages, login pages, plugins and boot callbacks are bound to the panel they are added to, and the boot names what came before it.
-- **The registry.**
-  - `boot` mounts each panel into `Panels` (`panel/mounted.rs`), which refuses two panels of one user type with one ID, two on one domain and path, and two that keep their users' notifications in different models.
-  - `panel::current::<U>()` finds the panel of the request, or of the request that queued the job, by the name in the hidden context. Without one it is the first panel of `U`. `halogen::is_panel::<W>()` compares that name with `W`'s.
-  - `halogen:doctor`, `halogen:prune`, `halogen:openapi` and a discussion's delivery read `Panels`, so each panel's work runs under its own configuration.
-- **Discovery.** `app.discover` finds Halogen's `#[command]` and `#[listener]` functions alike (`events.md`, Discovering tagged listeners). The undo's listeners are `#[listener(at_dispatch)]`, so they hear a run's events inside its transaction (`action/undo.rs`).
-- **Pages and resources.**
-  - `configured_resource(value)` takes a resource value, so one type may stand in the panel several times, each with its own slug. `resource::<R>()` is `configured_resource(R::default())`.
-  - `page_with` and `custom_page_with` register a page with this panel's `PageOptions` (`page/options.rs`).
-  - The first resource or page that names a cluster adds the cluster's page (`join_cluster`), so a cluster has no registration of its own.
-- **Plugins** (`plugin.rs`).
-  - `Plugin<U, P>` has a `Config` section, `providers` (the crate's own `ServiceProvider`, as any package's), `register` (any of the panel's setters) and an async `boot`.
-  - The providers are collected before any configuration, from a panel whose plugins registered with their sections' defaults. A plugin that another adds under a setting fails the boot unless its provider is added whatever the setting says (`PluginProviders::problems`).
-  - `BootChecks::sets` (`boot.rs`) reports a plugin that sets a setting of one value which the host or another plugin set.
-- **The boot check** is `AnyPanel::check_with` (`boot.rs`). It joins the problems that the builders recorded with those of each concern's `problems` function and reports them all at once. `register` runs it without a configuration, `boot` with the final one, which locates the files disks and the public files. Add a check to its concern's `problems`.
-- **After the check**, each plugin's `boot` runs, then the host's `Panel::on_boot` callbacks. An error from either stops the startup.
-- **Commands before a panel.** `HalogenServiceProvider::<R>::new()` registers the commands with the renderer `R`, so `halogen:install` and the generators run in an application without a panel.
-- **Auth.** A package can't register guards, so Halogen uses the host's session guard through `Auth<U>`, `Authenticated<U>` and `request.user::<U>()`. The session is global: a login to one panel is a login to the host and its other panels.
+`panel/mounted.rs` checks IDs per user type and paths per domain. Two panels that persist notifications must agree on the notification model. The registry also lets `halogen:doctor`, `halogen:prune`, `halogen:openapi` and discussion delivery find the configuration that owns the work.
+
+The hidden context identifies the current panel. Inside the package use `panel::current::<U>()`. A host can use `halogen::panel::<U>()` and `halogen::is_panel::<Write>()`. Without a panel name the lookup falls back to the first panel for that user type. Make the identity explicit when passing work between panels or dispatching a job.
+
+- `resource::<R>()` registers the default value. Use `configured_resource(value)` for a declaration registered under several slugs. Look up a registration by its slug, since its type alone cannot distinguish them.
+- `page_with` and `custom_page_with` take panel-specific `PageOptions`. The first member of a cluster brings in its page through `join_cluster`.
+- The panel uses the host's session guard. A user authenticated through one panel has a session in the application and the other panels. Check admission to each panel separately.
+- Discovery finds tagged listeners as well as commands. When a listener must see an event inside the transaction, follow the undo listeners in `action/undo.rs` that use `#[listener(at_dispatch)]`.
+
+### Plugins and resource additions
+
+`Plugin<U, P>` in `plugin.rs` names its `Config` and can supply providers, register panel settings and perform work at boot. Provider discovery runs with the sections' defaults. Registration runs with the resolved sections. If one plugin conditionally installs another, make sure any required provider is present during discovery. `PluginProviders::problems` compares the two passes. Use `BootChecks::sets` for a setting that only one plugin or the host may supply.
+
+In `panel/http.rs`, `with_plugins` drains the queue of plugins, including those that plugins register. Only then does it apply `Panel::resources_with` callbacks to the complete set of resources. Each callback receives the identity and the accumulated `ResourceAdditions`. Return the additions unchanged for a resource you skip.
+
+Follow `resource/additions.rs` into `ResourceCapabilities::add`. A `DeclaredResource` holds its own `added` actions and columns beside the `filtered` tables. Nested registrations and lenses carry both. Check `resource/declared/added.rs` when a change touches a schema answer, a list's row states, a page header, a modal or a bulk check. A panel action added this way runs by key through `ResourceIdentity`. Keep its dispatch distinct from a typed record action. A store accepts added actions and columns. An added `PanelFilter` on a store is a boot problem. See `rust/halogen/tests/resources_with.rs`.
+
+## The resource engine
+
+Start at the caller. A host asks `Resource::identity()` for metadata. To work on records it opens `panel.records(&user, slug).await?` and calls `list`, `read`, `create`, `update`, `delete` or `run` on `UserRecords`. The HTTP API and AI tools use the same operations. Keep internal capabilities out of host examples.
+
+`resource/mod.rs` declares modules, re-exports their items and defines `BoxFuture`. Find a change by what it affects.
+
+| Concern                                              | Files under `resource/`                                                                                                                                 |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Identity, capabilities and their implementations     | `capabilities.rs`, `declared/identity.rs`, `declared/access.rs`, `declared/schema.rs`, `declared/reads.rs`, `declared/writes.rs`, `declared/actions.rs` |
+| Typed declarations and model abilities               | `declared/parts.rs`, `declared/typed.rs`, `declared/policy.rs`, `model_resource.rs`, `box_ability.rs`                                                   |
+| Registration, labels, headers, parent and route keys | `configuration.rs`, `labels.rs`, `headers.rs`, `parent.rs`, `keys.rs`                                                                                   |
+| Table input, scope restrictions and choices          | `table_query.rs`, `narrowing.rs`, `options.rs`, `lens.rs`                                                                                               |
+| Attributes, read results and visibility              | `projection.rs`, `results.rs`, `seen.rs`, `unseen.rs`                                                                                                   |
+| Write requests and replacements                      | `write.rs`, `replaced.rs`, `engine/writes.rs`, `engine/deletes.rs`                                                                                      |
+
+Both a model and a record store supply a `DeclaredResource`. Its `ResourceParts` describe the resource, its `TypedResource` connects concrete types, and the engine works through `ResourceEngine` and `RecordSource`. Use `RecordFacts` for what every record supplies. Require `ModelFacts` only for a model operation such as a foreign key lookup, soft delete, translation or touch. Check an optional capability before calling it.
+
+### A resource over a record store
+
+Trace `StoreParts::with` in `store/declaration.rs` for the defaults, actions and boot checks. `StoreTyped<R>` in `store/typed.rs` implements the typed side. The store's generated policy denies guests. Keep common behavior in the engine and the following differences in the store.
+
+- `StoreEngine` and `StoreSource` in `store/engine.rs` serve individual keys, batches, pages with or without totals, matching keys and counts. There is no database connection. Use the source for selections too. A store aggregate returns 422. Reject an atomic bulk run or a write preview that needs a transaction the source cannot supply.
+- `StoreSave` and `StoreDelete` run the declared `StoreHooks` around the store's operations. A save supports Precognition. A simple resource can use `EditAction::save_with` in its modal. Reject that replacement at boot if the action opens the edit page.
+- Ask `RecordVersions` for a version. A store uses `RecordStore::version`. Pass the version to `RecordSave::update` and handle `Stored::Stale` as `Saved::Stale`. Report the conflict and discard files staged for the losing write. The create, update and delete events carry changes to the form's fields. See `rust/halogen/tests/store_resource_hooks.rs`.
+
+### A record as its reader sees it
+
+The engine returns a `Seen<R>` for one of two sealed readers. It holds a `ReadRecord`, the values visible to that reader and the reader's extra parts. A handler consumes the result. **Never hide fields in the handler.** If a denied value escapes, fix the access decision or its application in the engine.
+
+1. **Describe what must be left out.** `resource/unseen.rs` defines `Unseen`. A field can disappear whole or lose only fields of its items, one block type or a related record. Combining restrictions keeps the stronger one. `leave_out_of` also covers names derived from an excluded attribute or relation, such as `meta.seo`, `user__name` and `comments_count`. `FieldAccess::unseen` includes nested items. `EditForm::related_access` supplies the related policies' restrictions for `narrow`. Table access keeps column positions for the schema key.
+2. **Read a page.** `ResourceReads::view_record` and `edit_record` return `Seen<PageReader>`. In `resource/declared/reads.rs`, a View page with an infolist gets its projected values, infolist access and lazy section keys. Otherwise a record's own form takes precedence, for example when locked or narrowed by related access. Fall back to the resource's form access for the member or guest. `Seen::page` applies the form exclusions to form values. If the page also needs the resource form for its schema, resolve it for that purpose alone.
+3. **Use the same page read everywhere.** Follow `http/handlers/resources.rs` through Edit, View, the View JSON response and a simple resource's modal. Relation manager modals, the option edit form and collaboration's open check also consume the page read. Give the heading, sub-navigation, relation managers, timeline, discussion and AI access props the same owner. Use `values()` or `take_values()` for the visible data. Serializing the underlying model would bypass the reader.
+4. **Answer a program.** In `records/mod.rs`, the ordinary read starts with what View showed. When the exposure excludes fields, `uncomputed` protects against computed values that might reveal them. A host representation instead goes through `Unseen::of` and the record's form access. `Seen::program` applies `Unseen::excluding` for the exposure. The internal `answer` accepts only `Seen<ProgramReader>`. Public `UserRecords::read` returns `RecordValues` with the key, title, attributes, version and related records. `rust/halogen/tests/ui/record_of_another_reader.rs` rejects substitutions in both directions.
+
+Keep list rows as `IndexRecords`. The engine applies the user's table and the columns withheld by `Narrowing`. The activity log shows stored changes. It uses `Unseen` directly because there may be no current record. For values outside a page projection, `Unseen::of` compares the form, tables including lenses, expansions and infolist with what the viewer sees. Showing a masked value in one place cannot restore a name hidden elsewhere.
 
 ## Renderers
 
-A renderer is an npm package that builds a bundle and a crate that embeds it and implements `halogen::Renderer` (`renderer.rs`). `halogen-react`'s `React` declares:
+A host selects a renderer with `.renderer::<React>()`. `renderer.rs` captures the implementation of `halogen::Renderer` in a `PanelRenderer`. A panel with a UI needs a renderer, a valid ID and a complete bundle built for the panel's schema version. Check the constants against `rust/halogen-react/src/lib.rs` when changing the renderer contract.
 
-| Constant | `React`'s value | Who reads it |
-|---|---|---|
-| `ID` | `react` | Boot errors, asset modules' targets, the namespace `halogen-react` |
-| `PATH` | `halogen_react::React` | `halogen:install` and `make:halogen-panel`, which write `.renderer::<..>()` |
-| `PACKAGE`, `STYLESHEET` | `@halogenhq/react`, `@halogenhq/react/app.css` | The generators' install lines and `make:halogen-theme`'s import |
-| `ASSETS`, `DIST` | `laravel::embed!("dist")` and the directory's path | The bundle's route, which reads `DIST` from disk with `APP_DEBUG` |
-| `SHARED_MODULES` | Each specifier with its `runtime/*.js` entry | The import map |
-| `EXTENSION` | `tsx` | The generators, and the manifest's keys of the pages |
-| `PAGES` | `src/pages` | The preloads and prefetches: `Halogen/Resources/Index` is the manifest's `src/pages/Resources/Index.tsx` |
-| `STUBS` | Each of the contract's names with its file in `stubs/` | The generators ([references/console.md](references/console.md)) |
+| Constants               | How Halogen uses them                                                                                                            |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `ID`, `PATH`            | The ID `react` identifies asset targets and the `halogen-react` namespace. Generators emit the Rust path `halogen_react::React`. |
+| `PACKAGE`, `STYLESHEET` | The installer names `@halogenhq/react`. A generated theme imports `@halogenhq/react/app.css`.                                    |
+| `ASSETS`, `DIST`        | The crate embeds `dist` with `laravel::embed!`. In debug mode the route can read the directory directly.                         |
+| `SHARED_MODULES`        | Map each shared specifier to a runtime entry for the import map. Host modules must use the same instances as the panel.          |
+| `PAGES`, `EXTENSION`    | Resolve `Halogen/Resources/Index` to the Vite manifest entry `src/pages/Resources/Index.tsx`.                                    |
+| `STUBS`                 | Pair each generator's stub name with its embedded source. Keep the names in sync with the generator contract.                    |
 
-- **The bundle's contract** is `app.js`, `app.css`, `fonts.css`, `manifest.json` and `version.json`, beside every shared module's entry. `version.json` is `{"schema": N}`, the schema version that the build wrote.
-- **Choosing one.** `Panel::renderer::<R>()` erases `R` into `PanelRenderer`. The boot refuses a panel with no renderer, an ID that isn't a plain name, a bundle built for another schema version, a malformed `version.json`, and a bundle that lacks a file.
-- **The route.** The first panel of a renderer registers its bundle's route. Two panels of one renderer share it.
-- **The pages' chunks.** `PanelRenderer::chunks(component)` reads both lists of the root view from Vite's manifest, static imports alone. `preloads` has the chunks that `app.js` imports, then the first page's chunk and those it imports. `Halogen/Error` and a host's page add no chunk of their own. `prefetches` has what the panel's other pages import beyond them, without a guest's, the OAuth consent's or the error page. The manifest is read once, or on every call with `APP_DEBUG`.
-- **The crate** depends on `halogen` with `default-features = false`. Its `dist` and `stubs` are CI's copies of what `packages/react` holds, and no pull request changes them.
-- **Conformance.** `rust/halogen-react/tests/conforms.rs` runs `halogen::testing::assert_renderer_conforms::<React>()`: the boot's problems, a manifest entry for every page of `PageComponent::ALL` and every shared module, every stub, and `STYLESHEET` as a file of `PACKAGE`. It also compares the stubs with `packages/react/stubs`.
-- **The fixture renderer.** `halogen`'s own tests boot panels with the static bundle in `rust/halogen/tests/support/renderer/`, which proves that the crate assumes no framework.
+The browser bundle contains `app.js`, `app.css`, `fonts.css`, `manifest.json`, `version.json` and the shared entries. The `schema` member of `version.json` must match the wire version. Check server rendering separately against `ssr.js`. Panels using a common renderer share the bundle route.
+
+Follow `PanelRenderer::chunks` when a request loads too much. The manifest supplies static imports. Preload the application dependencies and the first page with its dependencies. A host page and `Halogen/Error` add no page chunk. Prefetch the remaining panel page chunks, excluding guest pages, consent and the error page. Read the manifest again in debug mode so that rebuilding assets locally takes effect.
+
+Keep `halogen-react` on `halogen` with default features disabled. CI copies the bundle and stubs from `packages/react` into the crate. Change the sources only. `rust/halogen-react/tests/conforms.rs` exercises `assert_renderer_conforms::<React>()` and checks the stub copies. The conformance assertion checks boot, page and shared module entries, stubs and the package stylesheet. Use the fixture renderer in `rust/halogen/tests/support/renderer/` for package tests.
 
 ## The middleware stack
 
-Panel routes register through `routing().routes()`, never `web()`. Under the host's web group, its Inertia middleware and the panel's disagree on the asset version and answer every visit with a 409. `mount` in `http/routes/mod.rs` builds the stack, outermost first:
+Mount the panel with `routing().routes()`. The host's web group can bring a second Inertia middleware with a different asset version. That combination returns 409 on every visit. Read `mount` in `http/routes/mod.rs` from the outside in. Middleware implementations live in `http/middleware/` unless indicated.
 
-| Middleware | Why it is there |
-|---|---|
-| `compression()` | tower-http's layer through `laravel::http::layer`, without `text/csv`, so that a streamed export leaves as it is written, and without `font/`, whose files are compressed already |
-| `SendContentSecurityPolicy` (`csp.rs`) | The request's nonce, and the policy on every response, a `419`, a `423` and the maintenance page included |
-| `EncryptCookies::except([..])` | The theme's and the sidebar's cookies, which the browser writes in plain text |
-| `PreventRequestsDuringMaintenance` | Reads `halogen:down`'s marker before the session and the user |
-| `WriteSession` | Marks a request that writes the session, and runs one of a session at a time through `BlockSession`, unless `without_session_lock` |
-| `ReadSession` | Takes a request without that mark out of `StartSession` once the session has loaded, so that nothing is written back |
-| `StartSession` | Before Inertia, which reads the session |
-| `SessionLoaded` | Reads the user, hands a request that only reads over to `ReadSession`, and keeps a prefetch from the flash |
-| `SessionEnded` | Answers a write or a request that only reads the session with a `401` when nobody is logged in. Outside Inertia, whose error page would replace an unsaved form, and before the CSRF check, which an ended session fails |
-| `RequestContext` (`request_context.rs`) | The panel, the locale, the formatting locale and the time zone in the hidden context (`set_locale.rs`), then `LoggedIn` for a user whom a remember cookie brought back, before Inertia and the CSRF check, which may answer the one request that tells (`record_remembered_login.rs`), then the first page's light or dark class, from the cookies (`handle_appearance.rs`) |
-| `inertia::middleware(HandleInertiaRequests)` | The root view, the version and the shared props |
-| `PageResponse` (`page_response.rs`) | The navigation, shared once the route has answered (`share_navigation.rs`), then a held request's `503` page in place of the route (`maintenance.rs`), then `PreventRequestForgery`, whose `TokenMismatch` a visit gets as a toast (`page_expired.rs`) |
-| `panel.http.middleware` | The host's `Panel::middleware` |
-| `LimitUploads::megabytes(2)` | A multipart body outside the uploads and the imports, which set their own limits |
+| Order                                         | Responsibility                                                                                                                                             |
+| --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `compression()`                               | Wrap the response with the HTTP compression layer. Exclude streamed CSV and compressed fonts.                                                              |
+| `SendContentSecurityPolicy` in `csp.rs`       | Create the request nonce and put the policy on responses including maintenance, 419 and 423.                                                               |
+| `EncryptCookies::except`                      | Leave the theme, scheme and sidebar cookies readable by the browser.                                                                                       |
+| `PreventRequestsDuringMaintenance`            | Decide whether to hold the request before anything loads the user.                                                                                         |
+| `WriteSession`, `ReadSession`, `StartSession` | Decide whether to lock and write back, then let Laravel load the session.                                                                                  |
+| `SessionLoaded`, `SessionEnded`               | Resolve the user, hand a read back to `ReadSession`, protect the flash on prefetch and catch an expired login before Inertia or CSRF can replace the page. |
+| `RequestContext`                              | Set the panel and locale, record a remembered login and choose the first paint's appearance.                                                               |
+| `inertia::middleware(HandleInertiaRequests)`  | Set the root view, version and shared props.                                                                                                               |
+| `PageResponse`                                | Handle maintenance and request forgery and share navigation on the return path.                                                                            |
+| `Panel::middleware`                           | Run the host's middleware inside the panel's protections.                                                                                                  |
+| `LimitUploads::megabytes(2)`                  | Bound ordinary multipart requests. Uploads and imports have route-specific limits.                                                                         |
 
-- **Order is a decision.** A middleware that answers on its own goes inside `SendContentSecurityPolicy`, so its response carries the policy. The framework's `Next::run` returns a later error already rendered, so whatever wraps it sees the response.
-- **One middleware where the order allows.** Each middleware costs a debug build about 30 KiB of the request's stack in the framework's `Erased` and `Next`, whatever its own future, so parts that run side by side, and that no route leaves out on its own, are functions of one middleware: `RequestContext`, `PageResponse` and `AccountGates` ([Routes](#routes)). A part's error becomes its response (`authenticate::rendered`) before the part around it reads the response, as between two middlewares. What a route leaves out with `without_middleware`, such as `WriteSession`, `SessionEnded` and `LimitUploads`, stays a middleware of its own, and so does each middleware's future, built in a call of its own with `macro_support::boxed`. `tests/stack.rs` holds an action's request to 1,152 KiB, and the Backlog's row tells what of the depth is the framework's.
-- **Who writes the session** (`http/middleware/read_session.rs`) is decided by the route and the request before the handler runs, since `StartSession` writes the whole session back after every request (U19, U61).
-  - A route that only reads leaves `WriteSession` out, with `.without_middleware::<WriteSession>()`: a read that answers JSON, an upload, a channel's authorization. Do so for each such route that you add.
-  - On any other route, a partial reload without `X-Halogen-Save-Session` and a Precognition request read. The renderer sends the header with a write and with a visit that the user starts on the page, such as a filter's. A whole page writes, since it ages the flash.
-  - A request that only reads never sees the flash or the errors, sends no session or `XSRF-TOKEN` cookie and doesn't extend the session. A handler that writes the session there fails the request in tests and under `APP_DEBUG`. Code that may run in both asks `halogen::is_session_read_only`.
-  - A gate that would remember the intended URL or flash a toast answers a partial reload with a `409` to the page's own URL instead (`intended.rs`).
-- **A guest's route leaves `SessionEnded` out**, in the group with `.without_middleware::<SessionEnded<U>>()`: the login, the password reset, the sign-up, the second factor's challenge, the language, the host's `Panel::routes`, the lists that `guest_access` opens. Anywhere else a guest's write gets the `401`, which the renderer answers with a link to the login.
-- **The session's lock** (`http/middleware/block_session.rs`) is Laravel's `Route::block()` for the requests that write.
-  - It is a `cache::lock` named by the session ID's SHA-256, for `Panel::session_lock` and waited for `Panel::session_lock_wait`, 10 seconds each. The `cookie` driver takes none.
-  - Past the wait it answers `423` with `Retry-After: 1`, a response rather than an error, which the renderer words in a toast.
-- **Maintenance** (`http/middleware/maintenance.rs`) takes two places in the stack, because Inertia's middleware runs `share` first, and `share` loads the user whose table a migration may be changing.
-  - `PreventRequestsDuringMaintenance` marks the request as held. `GET {panel}/{secret}` sets a 12-hour bypass cookie instead, which a later secret stops.
-  - A held request reads no user. Code that runs before `PageResponse` reads the user through `request_user`, never `request.user`.
-  - `PageResponse` answers it with `Halogen/Error`, or JSON, with the `Retry-After` and `Refresh` that the command was given.
-- **The head** is `exact_title(brand)`, the template `%s · Brand`, and `noindex, nofollow`, through the group's `with_head`.
+Keep a middleware that can answer early inside the policy layer. Laravel's `Next::run` gives its caller a rendered response even on a downstream error. Preserve that behavior with `authenticate::rendered` when composing several checks inside one middleware.
+
+Each layer costs stack space in a debug build. Group checks with the same position and exemptions, as in `RequestContext`, `PageResponse` and `AccountGates`. Construct their futures in separate calls with `macro_support::boxed`. Keep an independently removable layer such as `WriteSession` separate. See `rust/halogen/tests/stack.rs` for the action request's stack budget.
+
+### Session writes and concurrent requests
+
+Decide before entering the handler whether a route can write the session. Laravel writes back the whole session. An overlapping read that writes an old snapshot could undo a user's change and keep an idle tab signed in.
+
+- Mark read-only routes with `.without_middleware::<WriteSession>()`. Examples include JSON lookups, upload staging and broadcast authorization. In `read_session.rs`, a Precognition request and an Inertia partial GET without `X-Halogen-Save-Session` also bypass the write. The renderer requests a save for user-driven visits such as changing a filter. A full page normally writes so that the flash ages.
+- A read-only request gets neither flash nor errors and sends back neither a session cookie nor `XSRF-TOKEN`. It cannot extend the session. Writing to it fails in tests and debug mode. Use `halogen::is_session_read_only` in code shared by both paths.
+- `BlockSession` in `block_session.rs` serializes writers using a cache lock keyed by the hash of the session ID. The cookie driver skips the lock. `session_lock` and `session_lock_wait` each default to ten seconds. `without_session_lock` opts out. A timeout answers 423 with `Retry-After: 1` so that the renderer can explain the retry.
+- For a missing user, `SessionEnded` answers 401 on JSON requests and on Inertia writes or read-only visits. The renderer can keep unsaved input on screen. Remove this middleware on routes that a guest must use. For a gate that needs to remember a URL or flash a toast on a read-only Inertia visit, follow `intended.rs`. An Inertia location response asks for the whole page so the gate can write there.
+
+### Maintenance
+
+`maintenance.rs` splits the decision from the response. `halogen:down` sets the marker. The early middleware recognizes a bypass at `GET {panel}/{secret}` and issues a twelve-hour cookie. Changing the secret invalidates that bypass. For a held request use `request_user` before `PageResponse`. A direct user lookup could hit a table during a migration, including from Inertia's `share`.
+
+The later check can render `Halogen/Error` with status 503 or return JSON and set the configured `Retry-After` and `Refresh` headers. The program endpoints and readiness probe use `ReportMaintenance` without a browser bypass.
 
 ## Routes
 
-`http/routes/mod.rs` registers every route of the panel. Read it before you add one: the order is what lets a fixed segment win over a parameter beside it.
+Start in `http/routes/mod.rs`. Choose a route group by who may reach the handler, which state it consumes and whether it can run without the UI. Register fixed paths ahead of parameters. Reserve a fixed segment in `PANEL_SEGMENTS`, `RECORD_SEGMENTS` or `TENANT_ROOT_SEGMENTS` as appropriate.
 
-**Outside the stack**, each with its own throttle, and a body limit where it takes a body:
+### Outside the browser stack
 
-| Route | With |
-|---|---|
-| `GET /.well-known/oauth-protected-resource{panel}/mcp`, `POST {panel}/mcp` and a tenant's `/mcp` | `Panel::mcp` |
-| `GET /.well-known/oauth-authorization-server{panel}`, `POST {panel}/oauth/{token,revoke,register}` | `Panel::oauth` |
-| The HTTP API with its OpenAPI document (`api/routes.rs`), under each tenant in a panel with tenants | `Panel::api` |
-| `GET {panel}/lang/{locale}.js`, on a tenant domain too | Always: a locale's messages ([references/assets.md](references/assets.md)) |
-| `GET {panel}/ready` | `Panel::readiness_route` |
-| `POST {panel}/csp-reports` | `content_security_policy_report_to_panel` |
+| Registration                              | Endpoints                                                                                                                                |
+| ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `Panel::mcp`                              | Protected resource metadata under `/.well-known/oauth-protected-resource`, the panel's MCP POST and the tenant endpoint where applicable |
+| `Panel::oauth`                            | Authorization server metadata, token exchange, revocation and optional client registration                                               |
+| `Panel::api`                              | HTTP API and OpenAPI document in `api/routes.rs`, including tenant paths                                                                 |
+| `Panel::readiness_route`                  | `GET {panel}/ready` for the availability probe                                                                                           |
+| UI messages                               | `GET {panel}/lang/{locale}.js` with a content hash in the query, also on a tenant domain                                                 |
+| `content_security_policy_report_to_panel` | `POST {panel}/csp-reports` without session cookies or a CSRF token                                                                       |
 
-The MCP endpoint, OAuth's `POST`s, the API and the probe run `ReportMaintenance`, since no bypass cookie reaches them. A panel with `without_ui()` registers these alone, but the messages and the CSP reports.
+Apply the endpoint's own throttle and body limits where needed. `without_ui()` returns after the program routes and probe, before registering messages, reports and browser routes. OAuth consent needs the signed-in browser group.
 
-**Inside the stack**, in this order:
+### Inside the browser stack
 
-1. The web app manifest, `PUT /locale`, and the host's and the plugins' `Panel::routes`, which a guest reaches.
-2. The guest pages and social login behind `RedirectIfAuthenticated`, and the email change's revert link.
-3. The logout, the verification prompt and impersonation's stop behind `Authenticate` and `auth_middleware` alone.
-4. The multi-factor challenge without a group of its own, since it reads the pending login from the session, and the factors' management behind the gates but the required set-up, `AccountGates::without_set_up`, with a recent confirmation, for which a login stands in the set-up that the panel requires.
-5. With `guest_access()`, the resources' readable routes behind `AllowGuests` and the gates.
-6. Everything else behind `Authenticate`, `auth_middleware` and the gates.
+The group's head uses the brand, the title template `%s · Brand` and `noindex, nofollow`. Choose the smallest group that gives the handler its required checks.
 
-**The gates** are one middleware, `AccountGates` (`http/middleware/account_gates.rs`): a verified email address, the second factor's challenge, the second factor that the panel requires and a recent password confirmation, in that order, the first three in the order that Go checks them. The challenge, the set-up and the logout are exempt from the gates that lead to them. Where the panel has no `auth_middleware`, `Http::auth_middleware` is `None` and `AccountGates` lets the user in itself, through `Authenticate::admit` or `AllowGuests::admit`, which hand the admitted request to the gates in place of the rest of the stack (`admitted` in `http/routes/mod.rs`).
+1. Guests can reach the web app manifest, locale switch and `Panel::routes`. The host's routes keep the application's upload limit. Login, registration, password reset and social login use `RedirectIfAuthenticated`. The old email address's revert link works regardless of login. The multi-factor challenge can read a pending login.
+2. Logout, verification and stopping impersonation require admission but must remain reachable before the gates they resolve. Logout also leaves out `SessionEnded`.
+3. Password confirmation and factor management have their own group. `AccountGates::without_set_up` lets the user set up a required factor. Check recent confirmation on sensitive changes.
+4. With `guest_access()`, readable resource routes use `AllowGuests` and the applicable gates. Preserve the guest policy and cluster prefix.
+5. The remaining routes require admission and account checks. This group includes the home, OAuth consent, broadcast authorization, `authenticated_routes`, account pages, assistant, screens, activity, global search, pages and resources. Put tenant-owned pages inside tenant identification and the applicable subscription check. Keep the panel fallback inside the panel.
 
-The sixth group holds the home, the password confirmation, OAuth's consent, the broadcasts' authorization and `authenticated_routes`, then the panel's pages: the account's routes, the assistant's conversations and the saved screens ([below](#the-toolbox-the-assistant-and-its-screens)), the activity page, the global search, each page's own routes (`AnyPage::routes`), the resources, the signed links, and the clusters' prefixes. In a panel with tenants the pages move under the tenant ([references/tenants.md](references/tenants.md)). Its fallback keeps an unknown path from the host's.
+`admitted` places `auth_middleware` between authentication and the gates when configured. Otherwise `AccountGates` can admit the request itself through `Authenticate::admit` or `AllowGuests::admit`. The gates check verification, the second-factor challenge, required setup and recent password confirmation in that order. A redirect target must be reachable by a user who failed its check.
 
-- **Reserved segments.** `PANEL_SEGMENTS`, `RECORD_SEGMENTS` and `TENANT_ROOT_SEGMENTS` list what no resource, record page or tenant slug may take, such as `assistant` and `screens`. A route that adds a fixed segment adds it there.
-- **Resources** answer at `/{resource}`, which `AnyPanel::find` resolves by slug. `collection_routes`, `record_routes` and `record_page_routes` register once for the resources and once under `/{parent}/{parent_key}` for a nested one.
-  - `Segments` joins a nested route's parameters into the slug `{parent}/{key}/{resource}`, so one handler serves both.
-  - The parent is found in its resource's scope and checked under its policy, then kept in the hidden context (`resource::bind_parent`), from which `nested_parent(slug)` builds the URLs.
-- **JSON of one record.** `GET …/{key}/expansion`, `…/{key}/record-view` and `…/{key}/action-modal` answer an expanded row, a View modal and an action's modal as uncached JSON rather than as Inertia props.
-- **Clusters.** The resource routes register again under each cluster's prefix with `InCluster(slug)` (`cluster.rs`). `AnyPanel::find` reads it back, so a cluster's resource answers under its prefix alone.
-- **Signed links.** An export's stream and an action's download sit behind `ValidateSignature` at `/{resource}/…/{token}`, with a cluster's whole slug in that one segment.
-- **Precognition.** A save or an action that validates as the user types adds `HandlePrecognitiveRequests` (`http/precognition.rs`), and never Laravel's `.precognitive()`, which answers before the write path that validates. It takes the `Precognition` header out, since Laravel refuses one on an unmarked route with a `400`. A middleware outside it asks `request.is_attempting_precognition()`, and code inside it `Precognition::current()`. A live field's `form-state` shares its throttle through `precognition::throttle()`.
-- **Pages.**
-  - A schema page registers its `GET` and its header actions, its `PATCH` with form actions, form state and options when it has a submit, and its discussion when it has one.
-  - A custom page registers its `GET`, its header actions and one `POST {page}/{handler}`, whose `custom::handle` finds the page's `PageHandler` by name (`custom/handler.rs`) and runs it in the panel's transaction.
-  - A dashboard registers its `GET` at its slug, the empty slug being the home, with its filters' options and its header actions.
+### Resource and page paths
 
-**Handlers** are named functions, never closures, so they show in `route:list` and work with `route!()` and `Redirect::intended`. One handler may serve several paths, but `url::route(handler, ..)` then fails. Every handler that a panel's page reaches takes `Params<Segments<T>>`, which drops the route's `tenant`.
+Use named functions for handlers so `route:list` can identify them. A handler used for URL generation must identify a unique route. Specialize it by panel. For page route parameters use `Params<Segments<T>>` so the tenant segment stays out of the page's input.
 
-## The request's context
+- `AnyPanel::find` resolves the slug. `collection_routes`, `record_routes` and `record_page_routes` also register under a parent and key. Where the path has a record page's shape, share the router's parameter names. See `store_nested`. `Segments` reconstructs the nested slug. Resolve the parent in scope, authorize it and use `bind_parent` and `nested_parent` in `resource/parent.rs` to preserve it in generated links.
+- Register a cluster's paths under its prefix with `InCluster`. A resource in that cluster must resolve only there. Keep export streams and action downloads behind `ValidateSignature`.
+- An expanded row, View modal and action modal fetch uncached JSON from `expansion`, `record-view` and `action-modal` under the record. They still need the same access checks as the pages.
+- A schema page registers its GET and header actions. A submit adds the PATCH and form endpoints. A custom page dispatches a named POST to a `PageHandler` after authorization, in the panel transaction. A dashboard registers filters and actions at its slug. The empty slug identifies the home.
+- Put `HandlePrecognitiveRequests` on a save or action that validates as the user types. Laravel's route-level `.precognitive()` can answer before the write path performs its checks. `http/precognition.rs` consumes the header. Ask `request.is_attempting_precognition()` outside the middleware and `Precognition::current()` inside it. Share `precognition::throttle()` with live form state.
 
-State that the code after a middleware reads goes in the hidden context (`laravel::context::add_hidden`), which a job inherits and no response shows: the panel and its URL, the locale, the formatting locale and the zone, the tenant, the toasts sent so far, the cluster, a nested resource's parent, the write's origin and an undoable run's changes. State that only the same request may read goes in the request's extensions, as the tenant's record and maintenance's hold do.
+## Request context and jobs
 
-- **Reading it.** Halogen reads `i18n::locale()`, `i18n::timezone()`, `panel::current`, `is_panel` and `tenancy::current`. Host code reads `halogen::i18n::timezone()` and `halogen::tenancy::key`. Never read the machine's zone or the browser's.
-- **The catalogs' translations** that `Panel::catalog_translations` gives stay out of the hidden context, which a job's payload would copy. `AnyPanel::translating` runs work in a `tokio::task_local!` scope that `Label::text` and `Catalog::message` read: `RequestContext`, the API's middleware, each MCP call and each queued run enter it, and work in a task or a body stream of its own takes the caller's with `i18n::carrying_translations` or `carrying_translations_through`.
-- **Outside a request** no panel is current, the zone is UTC and no tenant is identified. A reader checks `laravel::context::Context::current()` first.
-- **Queued work** carries its `Workplace` (`workplace.rs`): the panel, its URL, the tenant and the origin of the writes.
-  - `Workplace::current()` goes in the job's payload, and the job starts with `enter()`, or with `authorize(&user)`, which checks the panel's access and the tenant's membership again.
-  - The framework hands a job its dispatcher's context, but a test runs one in a context of its own. Any queued work that Halogen adds carries a `Workplace`.
-  - `scope(..)` puts the caller's context back, for work that shares it.
-- **Between requests**, state goes in the framework's cache with an expiry, beside the user it belongs to, and is taken once: an undo goes on only when its `cache::forget` removed the entry.
+Choose storage by lifetime. Put data needed only by this request in request extensions. A maintenance hold and a loaded tenant record belong there. Use `laravel::context::add_hidden` for values that downstream work needs, including the panel and URL, current tenant, locale, time zone, cluster, parent, write origin and the changes captured for undo. Laravel can propagate hidden context into jobs. Keep large objects and request-only handles out of it.
+
+`RequestContext` calls the locale, remembered-login and appearance helpers before Inertia. A remember cookie may restore a user on a request that later fails CSRF. Record `LoggedIn` while that information is available. Read time through `i18n::timezone()` and the formatting locale through `i18n::formatting_locale()`. Check `Context::current()` in code that can run outside a request. Without a context there is no identified tenant and the default zone is UTC.
+
+### Catalogs
+
+Core ships English and Vietnamese. Change `packages/core/lang/en.json` and `packages/core/lang/vi.json` together, including accessible names and interpolation variables. CI copies both into `rust/halogen/resources/lang/` and `go/internal/lang/`. Rust embeds them in `i18n/mod.rs`. A panel can offer `vi` without providing a catalog. `Panel::translations` can override individual interface messages. The Forge keeps its overrides in `rust/examples/demo/resources/lang/overrides/`.
+
+Keep an application's labels in its typed catalog. Register one with `Panel::catalog` and provide panel-specific messages with `catalog_translations`. The host covers every panel locale. A plugin supplies English and may fall back to it for an omitted locale. Check every supplied locale for missing keys at boot. Official plugins ship both complete catalogs.
+
+Preserve a `Label` until the request resolves it. `AnyPanel::translating` scopes the panel's catalog translations to the task so `Label::text` and `Catalog::message` see them without putting catalogs in job payloads. Enter that scope for browser requests, the API, MCP calls and queued work. When spawning a task or returning a stream, use `i18n::carrying_translations` or `carrying_translations_through` to retain the caller's overrides.
+
+### Crossing a queue
+
+Capture `Workplace::current()` in a job payload. In `workplace.rs` it carries the panel name and URL, routing, tenant, origin and locale. A job executed by a test can start with a context of its own even when the production queue propagates the dispatcher's. Restore the workplace with `enter()` or use `authorize(&user)` to check admission and membership again. When borrowing a caller's context, `scope` restores it afterwards.
+
+Keep short-lived data shared across requests in Laravel's cache, bound to the user and an expiry. Make a single-use operation depend on winning the removal. For example, the undo path proceeds only for the request whose `cache::forget` removed the entry.
 
 ## Inertia from a package
 
-`HandleInertiaRequests` (`http/middleware/handle_inertia_requests.rs`) is the panel's own `inertia::Middleware`:
+`HandleInertiaRequests` in `http/middleware/handle_inertia_requests.rs` implements the panel's `inertia::Middleware`. Check all five responsibilities when adding a page or a shared prop.
 
-- **`root_view`** renders `resources/views/app.html`. Its head holds, in this order, the import map and the asset modules' preloads, `fonts.css`, the page's stylesheets, the branding's nonced `<style>`, the shell's first paint, the preload of the page's messages, the first page's preloads, `app.js` and the other pages' prefetches. The shell draws the navigation's icons from the `iconNodes` of its groups, and leaves a place where only the renderer or the host's module has the drawing. A page that the server rendered, as `RootPage::ssr()` tells, has its own markup and no shell.
-- **`version`** is `AnyPanel::asset_version`, which folds the content hashes of `app.js`, `fonts.css`, the stylesheet or the host's theme, the asset modules, the theme presets and the extra stylesheets. Never leave it `None`, whose default is the host's Vite hash.
-- **`share`** runs on every request, partial reloads included, ahead of the route's own middleware. What depends on the route's tenant or handler is a closure that resolves as the page renders.
-  - `panel` is the typed `schema::Panel` and `auth.user` the typed `schema::PanelUser`, never the model as it serializes. `panel.catalog_url` names the messages of the request's locale.
-  - Only a user whom the panel admits gets the user's data. `panel_access` runs the access rule once per request, for `share` and `Authenticate` alike.
-- **`configure`** encrypts the history unless `without_history_encryption()`, and the logout clears it. It also turns the framework's SSR gateway off for a panel without `Panel::ssr`, so that `INERTIA_SSR`, which is the application's, sends only the panels that ask for it.
-- **`error_page`** is `Halogen/Error`.
+| Method       | What to preserve                                                                                                                                                                                                                                       |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `root_view`  | Render `rust/halogen/resources/views/app.html`. Put the import map and module preloads ahead of consumers, then fonts, stylesheets and nonced branding. Preload messages and the initial chunks before the app entry. Prefetch other pages afterwards. |
+| `version`    | Use `AnyPanel::asset_version`. It folds the application, fonts, selected stylesheet or theme, loaded modules, presets and extra stylesheets into one hash. Falling back to the host's Vite hash would version the wrong assets.                        |
+| `share`      | Runs before the route's own middleware, including on partial reloads. Delay tenant and handler-dependent work until the prop resolves.                                                                                                                 |
+| `configure`  | Encrypt history unless the panel opts out with `without_history_encryption()`. Logout clears history. Disable the application's SSR gateway for panels that omit `Panel::ssr`.                                                                         |
+| `error_page` | Use `Halogen/Error` for the panel's error response.                                                                                                                                                                                                    |
 
-### Typed pages
+The initial shell reads navigation drawings from `iconNodes` and reserves space where the renderer supplies a drawing. The login shell can submit without waiting for the bundle. Omit the shell when `RootPage::ssr()` reports server markup. Call `.without_ssr()` on pages that must stay client-rendered, including guest, custom and error pages.
 
-Every handler renders a `halogen_schema::PageComponent` with a type of `halogen_schema::props`, which `contract/v1/pages.schema.json` describes. A new page brings its variant, its props type, its definition in the contract and the renderer's file under `PAGES`. Every page goes to the SSR server of a panel with `Panel::ssr`, so call `.without_ssr()` on a page that the server never renders: a guest page, the error page and a custom page.
+### Typed pages and props
 
-- **Headings.** A resource's page sends `heading`, the parts that the resource's hooks word for the user. A record's title travels with it under `schema::RECORD_TITLE`, `$title`.
-- **Icons.** A prop that names icons carries their drawings, as `contract/README.md` says. `icon_nodes::of(&value)` (`icon_nodes.rs`) finds a value's by the contract's names of properties, and `icon_nodes::prop(..)` makes the page's `iconNodes`, which a partial reload that leaves it out never collects. A prop that loads by itself fills a map of its own. `recordIconNodes` reads only the columns whose closures may name an icon and the states of the record actions.
-- **Breadcrumbs.** A record page and a relation page send theirs. A crumb that the user may not open has no URL.
-- **Sub-navigation.** An entry shows only when the user can open it, and the handler checks again. `subNavigationBadges` loads after the page.
+Name the page in `halogen_schema::PageComponent`, describe its props in `halogen_schema::props` and `contract/v1/pages.schema.json` and add the renderer file under its declared `PAGES`. Preserve the typed shape of `panel` and `auth.user`. Send only the approved user fields through `schema::PanelUser`. `panel_access` shares the admission decision with authentication. The browser loads interface messages from `panel.catalogUrl`.
 
-### Props on demand
+- Resource hooks supply the parts of `heading`. A record's title travels under `schema::RECORD_TITLE` (`$title`). Send breadcrumbs for record and relation pages. A crumb can keep its title when the user cannot open the URL.
+- Include only reachable sub-navigation entries. Authorize again on the target route. Load `subNavigationBadges` separately after the page.
+- Follow `contract/README.md` for icon-bearing props. `icon_nodes::of` extracts the named drawings and `icon_nodes::prop` defers their collection until requested. A prop loaded separately carries its own map. Limit `recordIconNodes` to the relevant dynamic columns and record action states.
 
-A visit computes the props it asks for and no others (D33):
+### Compute only the requested props
 
-- **Closures.** A prop that reads more than the panel and the user is `inertia::lazy`, `optional` or `defer`. What authorizes the page still runs in the handler, so a partial reload of a page that the user may not see fails too.
-- **A prop that the URL asks for** is lazy when the URL opens it and optional otherwise, as a simple resource's `recordModal` under `?create=1` or `?edit={key}` (`record_modal_prop` in `http/handlers/resources.rs`).
-- **One value for several props** goes through `http::memo::once`, on the framework's `laravel::once_for`.
-- **`once` props** hold what the browser keeps between visits: the navigation, the user menu and a resource's schema, each under a hash (`hash.rs`), never a value of the process, so that every instance of a deploy agrees on the key. Records never go in one.
-  - The navigation's are built to be hashed, in `PageResponse`, which shares them once the route has answered, inside the tenant's and the access checks, and leaves a partial reload alone (`navigation/props.rs`).
-  - A schema is hashed before it is built, by what decides it (below).
+Authorize the page in the handler on every request. Put expensive data behind `inertia::lazy`, `optional` or `defer` so a reload that asks for a notification count can skip the list and schema. In `record_modal_prop`, a simple resource uses a lazy prop when `?create=1` or `?edit={key}` opens the modal and an optional prop otherwise. Use the same pattern when a URL controls whether a prop belongs on the first response.
 
-### What a request answers once
+Distinguish reuse within one request from reuse by the browser.
 
-A resource's schema depends on its declaration and on what the request may see of it. `ResourceSchema` (`resource/capabilities.rs`) keeps the two apart, so that a reload of the bell builds no schema and no policy is asked twice:
+- When several closures need the same result, use `http::memo::once` over `laravel::once_for`. Include everything that distinguishes results in the key. `once_borrowed` handles borrowed computation and leaves a failed lookup available for retry.
+- Inertia once props let the browser retain navigation, the user menu and resource schemas between visits. Use a stable content hash across application instances. Keep records out of those props. `PageResponse` shares navigation after the route has established access and tenancy. Skip that work on a partial visit that leaves navigation alone.
 
-1. **The answer.** `table_answer` and `schema_answer` ask the policies and run each closure that reads the user or the request. What they find is data: `TableAnswer` and `SchemaAnswer` in `resource/answer.rs`. The request keeps it, so the list, its counts, its exports, its actions, the HTTP API and MCP read one answer. A reader of the table's rows takes the `UserTable` and never asks for a column's access itself.
-2. **The schema.** `table_schema_for`, `schema_for` and `form_schema_for` build from an answer and the declaration. They take no user and read nothing of the request but its panel and locale.
+### Schema answers and policy decisions
 
-A page's `PageAnswer` adds the form's access, what the record hides of the infolist and whether the list is live. `schema_prop` (`http/handlers/resources.rs`) sends the schema under `PageAnswer::key`, a hash of the resource's `revision` (the declared schema), the panel, the locale, the form's defaults and the answer, and builds it only for a browser that lacks the key.
+A schema must be reproducible from its declaration and answer. Resolve a request-dependent closure when collecting the answer. Running it while rendering the schema could send two different schemas under the same key.
 
-**Whatever shapes the schema is in the declaration or in the answer.** A closure that `schema_for` ran would show one user's schema to another under the same key. When an input has no value that names it, put its output in the answer. `rust/examples/demo/tests/panel/schema_keys.rs` proves the rule over The Forge's personas and locales.
+1. In `ResourceSchema`, `table_answer` and `schema_answer` evaluate user and request decisions. `resource/answer.rs` defines `TableAnswer`, `SchemaAnswer` and `UserTable`. Share the resulting table across the list, counts, exports, actions and programs. Avoid a second column policy check when reading rows.
+2. Build from those answers with `table_schema_for` and `schema_for`. Use `form_schema_for` with the resolved field access. If an input cannot be represented in the key, include the output it determines in the answer.
+3. `PageAnswer` incorporates the page's form, infolist access and live settings. `PageAnswer::key` hashes the revision, the answer and the surroundings, including panel, locale, form defaults and content locales. `schema_prop` in `http/handlers/resources.rs` defers construction until the browser needs that key. Check two users and two locales as in `rust/examples/demo/tests/panel/schema_keys.rs`.
 
-A `GET` or `HEAD` asks what a policy or a page says of the user alone once: `decided_once` (`http/user_decisions.rs`) keeps the answer in the request's memos by user, tenant, panel, resource or page, and ability. `user_decisions::enter` marks the request, for the panel's pages and the HTTP API. A write has no mark and asks each time, since a policy may count what the write changed. A check that skips `Policy`, `page::authorize` or `dashboard::authorize` asks again.
+For decisions about a user alone, `http/user_decisions.rs` marks GET and HEAD with `user_decisions::enter`. `decided_once` distinguishes user, tenant, panel, resource or page and ability. Go through the policy or page authorization helper to share the result. A write can change a policy's answer during the request, so it asks each time.
 
-A record is read once too:
-
-- **`reading(user, &record, future)`** (`resource/decisions.rs`) keeps what the policy says of that record to that user while `future` runs. `decided` is the check that looks there first, and the generated `allows` goes through it.
-- **`ReadRecord`** is the record that a page read, with those answers. The page's `Seen<PageReader>` hands it to the page's other props, the relation managers, the sub-navigation, the heading, the timeline and the discussion. None finds the record again, and one that asks the policy does so inside `ReadRecord::reading`.
-- **`Seen<R>`** (`resource/seen.rs`) is a record as its reader sees it, which only the engine makes. `view_record` and `edit_record` return a `Seen<PageReader>`, whose values the record's own form access or its infolist has narrowed already, and `UserRecords` reads a `Seen<ProgramReader>`, without what the exposure keeps out. A handler hides no field itself, and a page's record never reaches a program's answer: `tests/ui/record_of_another_reader.rs` proves it.
-- **`Unseen`** (`resource/unseen.rs`) is what a reader doesn't see of a record, whatever leaves it out: a form's access, an infolist's, an exposure's excluded fields, the related records' policies, or what any part of the panel hides, which a program's own values and the timeline start from.
-- **A write asks again.** It finds its record under the lock, outside any reading, since the record may have changed.
+For decisions about one record, see `resource/decisions.rs`. The generated check uses `decided` inside `reading(user, &record, future)`. The page's `Seen<PageReader>` retains the resulting `ReadRecord`. Pass that handle to other props and use `ReadRecord::reading` around their checks so they reuse decisions for that user and record. A write must find its own record and authorize it again under the applicable lock or version check.
 
 ### Toasts
 
-`Notification::send()` (`notification/mod.rs`) keeps the request's toasts in the hidden context and flashes all of them again under `toasts`. Without Inertia's middleware, as in an import's job, it does nothing. Never flash a toast under another key.
+Use `Notification::send()` for page feedback. In `notification/mod.rs` it accumulates toasts in hidden context and flashes the complete `toasts` array in order. Two hooks and a save can all contribute without overwriting each other. A background job has no Inertia flash. Use the appropriate delivery channel there.
 
-- `NotificationAction` (`notification/action.rs`) is a toast's action. An undoable run's is named `undo` in every language and posts to the run's undo.
-- The other flash keys are `schema::Flash`'s fields, such as `conflict`, a save that another overtook.
+A `NotificationAction` carries the toast's action. Keep the undo action's identifier `undo` across locales. Check `schema::Flash` for other response state, including `conflict` for an overtaken save.
 
 ## Requests and validation
 
-- **Bodies.** `Request`, `Valid<T>`, `ValidRequest<T>` and `Json<T>` read the body, so each is the handler's last argument. Only a middleware sees the body unread, until it calls `load_input`.
-- **Authorize, then validate.** A handler whose checks come first takes `Request` and calls `request.validate::<T>()` once they pass, so a user whom the policy refuses gets a `403` whatever the input.
-- **Passwords.** Parse a struct with `Password` fields first, which scrubs them from the old input that an error flashes back.
-- **Shapes known at run time.** Validate a map with `Rules::new().field(name, [Rule::…]).validate(&map).await?`, adding `.sometimes(name)` for a partial update. Read a raw query with `form_urlencoded::parse`. Raise an error of your own with `InvalidInput::new().with(field, message)`.
-- **Parameters.** A middleware reads `request.current_route()?.param(name)`, which covers a domain's too. `request.model::<M>(name)` finds a record by the route's field.
-- **`laravel::db::Value::from(x)`** fails with E0275. Write `let value: Value<'static> = x.into();`.
-- **Policies** are functions that implement `laravel::auth::Ability`, sync or async. A check is `.check(..).await?`, then `.authorize()?` for a `403` with the policy's message, or `.allowed()`.
-- **A refusal** answers a request that `expects_json()` with a status, and any other with a redirect to the page that resolves it, after a toast where the user needs to know why.
-- **Errors.** An `InvalidInput` raised with `?` sends an Inertia visit back with the error bag, and answers JSON with `422 { message, errors }`.
+Choose extraction by when authorization must run. A body consumer such as `Request`, `Valid<T>`, `ValidRequest<T>` or `Json<T>` goes last. Middleware that needs parsed input calls `load_input`. A handler that must refuse an unauthorized user before reporting invalid data takes `Request`, checks access and then calls `request.validate::<T>()`. Parse a credentials type with `Password` fields early so that failed validation cannot flash the password as old input.
 
-## The toolbox, the assistant and its screens
+- Use a Laravel `Ability` for synchronous or asynchronous policy functions. Await `check` and use `authorize()` to propagate the policy's message as a refusal or `allowed()` for a decision.
+- Build dynamic `Rules` with `field` and use `sometimes` for a partial update. Validate the input map and attach additional failures to the appropriate field with `InvalidInput`. Propagate validation errors so an Inertia visit gets the error bag and JSON gets a 422 with `message` and `errors`.
+- A middleware can get a path or domain parameter from `request.current_route()?.param(name)`. Use `form_urlencoded::parse` when the handler needs the raw query. For a database value give the target type explicitly, as in `let value: Value<'static> = x.into();`.
+- A browser gate can send the user to a page that resolves the problem. Preserve the intended destination when appropriate. A JSON client needs the status and error body. Keep API problem responses in the API responder so router and middleware failures follow the same format.
 
-A program acts as a user of the panel, never as a service account (D48). The MCP server and the assistant reach the panel through one toolbox, and the screens resolve through its reads.
+## The toolbox, assistant and screens
 
-### The toolbox
+Programs act as panel users. Keep each operation behind the resource's scope, policy and field access, even when a message or a saved screen supplies the arguments. The common protocols live in `docs/shared/ai-tools.md` and `docs/shared/assistant-protocol.md`.
 
-`ai/tools/` holds the tools, `Toolbox { panel, user, grant, actions }` for one user within a credential's `Grant`. Each tool is a door into the panel's own reads, writes and actions, as the pages run them, and holds no query or write of its own.
+### Toolbox
 
-- **One access check.** `ai::can` (`ai/access.rs`) asks the resource's `fn ai`, its `AiAccess`, then the grant, then the policy method that the panel calls for the same operation. A closed resource and a record outside the user's scope answer "not found" alike, so neither shows.
-- **The caller confirms.** A write asks its caller's `Approval` past the resource's gates, so a call that the user refuses spends nothing. The MCP server's `Confirmation` (`mcp/confirmation.rs`) asks before what can't be undone. The assistant's `Answered` asks before every write and offers the undo of an action's toast.
-- **The wire.** The tools' names, schemas and errors are `docs/shared/ai-tools.md`'s, the same in Go. A refusal that the model can correct is a `ToolError`, with the fields that it names.
+`ai/tools/` builds a `Toolbox` for the panel, user, credential grant and actions. Add a tool by describing its inputs and results, then call the panel operation through the existing reads, writes or actions. A tool-specific query could miss the resource scope, tenant or exposure.
 
-### The assistant
+`ai::can` in `ai/access.rs` checks the operation opened by `ResourceHooks::ai`, the grant and the applicable policy. Preserve the distinction between a correctable `ToolError` and information the caller must never discover. A closed resource and a record outside scope both look missing. Keep field paths on errors the caller can correct.
 
-`Panel::assistant(Assistant::new())` turns it on, from the host alone, and `Panel::conversations::<C>()` keeps its conversations in the host's tables, `#[derive(halogen::ConversationStore)]` over two models. `assistant/` holds it:
+Ask for `Approval` after checking the operation. MCP uses `Confirmation` for irreversible work. The assistant uses `Answered` for every write and can offer an action's undo. A caller declining approval must leave the resource untouched.
 
-| File | Holds |
-|---|---|
-| `mod.rs` | `Assistant`, its setters and limits: who may open it, the rate, the day's tokens, the steps, the retention, the instructions, the actions on no record |
-| `settings.rs`, `provider.rs`, `providers/` | The config section that `AI_PROVIDER` names, as a `ProviderTarget` of Laravel's AI SDK; a step as the run and its stored steps hold it; and the adapter that asks `laravel::ai` for one step, with the tools as client tools, two retries before the first event and the idle timeout. A host's own provider is the SDK's `TextProvider`, under `custom_provider` |
-| `conversation.rs` | `Assisted`, one user's conversations: their reads, a message's checks and its run's start, following and stopping one |
-| `store.rs` | `ConversationStore`, what the derive implements, and the rows |
-| `run.rs`, `steps.rs`, `calls.rs` | A run's steps, what each step sends the model, and its calls through the toolbox and the assistant's own tools |
-| `stream.rs`, `transcript.rs` | The AI SDK's UI message stream, and the chunks that rebuild a message from its row |
+### Assistant runs
 
-- **A run outlives its request.** `Run::start` hands the run to `laravel::task::background` under `Origin::Assistant`, so every write that it makes names its conversation. The answer's row is its log: the run writes it as each part ends and once a second, each time on the condition that it is still running. The request that started it reads its chunks over a channel, and any other request on any server follows the row once a second (`stream::follow`). A stop turns the row stopped from any server, which ends the run at its next write.
-- **One run at a time.** A message while a run goes on is a `409`, and one sent while proposals wait declines them. A row that stays silent for 30 seconds reads as interrupted.
-- **Every write is a proposal.** The step ends on a write and keeps its `ProposalRecord` for 60 minutes. The user's answers at `/approvals` run each approved call through the toolbox, whose checks run again.
-- **The tools of a step** come in a fixed order, so a provider's prompt cache holds them: the toolbox's that the user reaches, then `show-screen`, then `get-shared-context` when the message shares something, and `suggest-edits` when it shares a form. Halogen's instructions come first, then the host's.
-- **What the browser reads.** `panel.assistant` is shared only with a user whom the assistant admits, under a tenant in a panel with tenants and never under impersonation (`handle_inertia_requests.rs`). The conversations' routes (`http/routes/assistant.rs`) leave `WriteSession` out, since a run's stream lasts, but for a call's screen, a whole page that ages the flash. `docs/shared/assistant-protocol.md` is their wire, and `conformance/assistant/streams` the runs that both editions stream the same.
+Only the host enables `Panel::assistant`. Register the host's conversation models through `conversations::<C>()` and the `ConversationStore` derive. Share `panel.assistant` only where the user is admitted, within a tenant on a tenant panel and outside impersonation.
+
+| Files under `assistant/`                   | Where to make a change                                                                                     |
+| ------------------------------------------ | ---------------------------------------------------------------------------------------------------------- |
+| `mod.rs`                                   | Admission, rate, daily token budget, step limit, retention, instructions and panel actions                 |
+| `settings.rs`, `provider.rs`, `providers/` | `AI_PROVIDER`, provider selection, the step types and the adapter to Laravel's AI SDK                      |
+| `conversation.rs`, `store.rs`              | The user's `Assisted` session, message checks, row persistence, sending, approving, following and stopping |
+| `run.rs`, `steps.rs`, `calls.rs`           | Run lifecycle, history sent to the model, tool calls, proposals and approved work                          |
+| `stream.rs`, `transcript.rs`               | UI message stream chunks and replay from the stored answer                                                 |
+
+Keep the host's instructions after Halogen's. Build a stable tool list, starting with the reachable toolbox and screen composition. Offer `get-shared-context` only for shared context and `suggest-edits` for a shared form. The provider adapter can retry a transient failure before the first event, up to three attempts total. A retry after emitting output could duplicate a step.
+
+`Run::start` dispatches background work under `Origin::Assistant`. The answer row records progress and a one-second heartbeat. Conditional writes stop a run that another server has stopped. The initiating request streams over a channel. A follower can reconnect on another server through `stream::follow`. A running answer silent for thirty seconds reads as interrupted. A concurrent message during a run gets 409.
+
+A proposed write ends the step. Keep the frozen call, records and versions for the sixty-minute approval window. The approvals endpoint sends accepted calls through the toolbox again. A message sent while proposals wait declines them. See `http/routes/assistant.rs` for the session boundary. Conversation streams run without `WriteSession`, while a call's screen page ages the flash as a normal visit.
 
 ### Screens
 
-`show-screen` composes a screen of tables, figures, charts, records, widgets and text, and `Panel::screens::<S>()` keeps the saved ones, `#[derive(halogen::ScreenStore)]`. `screens/` holds it:
+`show-screen` composes tables, figures, charts, records, widgets and text. Persist the query with `screens::<S>()` and `ScreenStore`. Resolve it as the current viewer on each visit. Saving the author's results could expose records to a different viewer.
 
-- **A screen is a query, never data.** `resolve.rs` reads each part as its viewer through the toolbox's reads, as `list-records` passes them, so a shared screen never shows what the viewer may not read. Its `Faults` carry each part's path, which the model reads as `invalid`. A saved screen's part that its viewer can't read shows `screens.part.unavailable`.
-- **Its limits** are the contract's and `resolve.rs`'s constants: 12 parts, 1 to 6 figures a stats part, a chart's groups past 49 joined as Other, and a table's page clamped to its list's sizes.
-- **Only its owner changes it** (`http/handlers/screens.rs`). A save copies a call's screen or a screen that the user may open as their own, private and unpinned. `screen_calls.rs` answers a conversation's screen, and `screen_parts.rs` a saved part's data.
-- **The sidebar** has one Screens item with the pinned screens under it (`navigation/build.rs`).
-- **Tests.** `halogen::testing`'s `resolve_screen` resolves one with no conversation and no provider, as Go's `halogentest.ResolveScreen`.
+Use `screens/resolve.rs` for part queries, limits and `Faults` with paths the model can correct. Respect the contract's bounds on parts and figures, combine chart groups beyond the first 49 into Other and keep a table within its allowed page sizes. When the viewer of a saved screen lacks access to a part, show its unavailable state.
 
-## The guest pages
+`http/handlers/screens.rs` checks ownership for edits. A copy starts private and unpinned. `screen_calls.rs` serves a screen from a conversation and `screen_parts.rs` serves saved part data. Keep pinned items under the Screens navigation entry. Use the test kit's `resolve_screen` for a query that needs neither a conversation nor a provider.
 
-The login and the password reset are typed pages (`auth/pages.rs`), and so is the sign-up (`auth/registration.rs`).
+## Guest pages
 
-- **Types.** `Login`, `RequestPasswordReset` and `ResetPassword` each have a `Data: Input`, a `form` built from the panel's fields, and an `authenticate` that checks the request first. `PanelLogin<U>` and its siblings are the panel's own. `without_login()` leaves the login to the application.
-- **Routes.** The panel holds each kind's `AuthRoutes`, a `fn(&mut Router, &AuthSlugs)` generic over the page type, such as `routes::<Q, P>` in `http/handlers/auth.rs`. The slugs come from `Panel::login_route_slug` and its siblings.
-- **Validation** goes through `auth::validate`. A guest's form has no table, so a `unique` field names its column with `unique_in`.
-- **The login** counts each failure against the login from that address and against the address, whose attempts take turns under a lock. `auth::login_key` folds case and accents in every key made of a login, as Laravel's throttle does. The login checks the panel's access before it logs in, begins the multi-factor challenge when the user has a factor, and goes `Redirect::intended(dashboard::show::<U, P>, ())`.
-- **The reset** takes an email address whatever `LOGIN_FIELD` is, as Laravel's `Passwords` does. A user whom the panel denies ends the link's callback with an error, so that Laravel forgets the token and dispatches no `PasswordResetLinkSent`.
-- **Laravel's events** fire beside Halogen's, each once. The guard dispatches those of its own calls, and `auth::Attempt` and the sign-up the rest: `AttemptingLogin`, `LoginFailed`, `LoginThrottled` and `Registered`.
-- **A check that can be wrong** counts before it runs, with `rate_limit::attempt`, or takes turns under a `cache::lock` when only a wrong answer counts. A check, then a hit, lets requests sent at once outrun the limit.
-- **Throttling** answers with `throttled(..)`, an `InvalidInput` on the login's or the email's field, so the page keeps its form.
-- **Equal answers.** The login and the reset wait out `Panel::timebox`, and a reset link that failed to queue is reported and answered as sent, so the reply never tells who has an account.
-- **A guest without a login page** goes to `laravel::auth::Authenticate`, which sends them to the application's. That page isn't Inertia's, so an Inertia `GET` gets `inertia::location` first.
+Start with `auth/pages.rs` for `Login`, `RequestPasswordReset` and `ResetPassword`, and `auth/registration.rs` for `Registration`. Each declares typed input and builds a form from the supplied fields. Login and reset can check the request through `authenticate`. Registration supplies `register`. The panel retains routes specialized by page and panel, with paths drawn from `AuthSlugs`. Keep guest validation in `auth::validate`. A uniqueness rule on a form without a model table needs an explicit column through `unique_in`.
+
+- In `http/handlers/auth.rs`, the login checks the credentials and panel admission before logging in. An enabled factor starts a pending challenge. Otherwise record the login, dispatch the security event and redirect to the intended destination with the dashboard as fallback.
+- Count failures for both the normalized login on a network and the network as a whole. `auth::login_key` folds case and accents. A cache lock serializes the check, validation and failure count per network. For limits that charge every attempt, use `rate_limit::attempt`. Return throttling as a field error so the form stays usable.
+- The password broker uses the email address even if the login uses another `LOGIN_FIELD`. In `http/handlers/password_resets.rs`, refuse a denied user inside the link callback so the broker can forget the token. Report delivery failures and keep the public reply uniform. Observe `Panel::timebox` for login and reset link requests.
+- Check the events Laravel's guard already dispatches. Preserve exactly one attempt, failure, throttle or registration event as applicable. With `without_login()` the host handles login. Send an Inertia visit through a location response when leaving the panel for the host's page.
 
 ## Before you finish
 
-- A route, middleware or shared prop that the browser sees has an HTTP case or a feature test in The Forge (`testing-halogen`). An assistant's run is scripted with `app.fake_assistant()`, never a provider.
-- A change to what the panel emits changes `contract/v1` in the same commit.
-- A setting that can be wrong has a boot problem that names the setting and the fix.
-- A public item has a doc comment, since the crates warn on `missing_docs`.
+- Check the host declaration, boot failure and request path together. Give each public item a doc comment and each invalid setting a useful diagnostic.
+- Cover shared behavior in `conformance/http/` and Rust-specific behavior in The Forge or a package fixture. For record access, compare page, JSON, program and timeline results in `rust/examples/demo/tests/events/hidden_fields.rs`. Script assistant runs with `app.fake_assistant()`.
+- Change the contract with any wire change. Keep generated artifacts owned by CI out of the diff. Follow `testing-halogen` and the maintainer's local limits for checks.

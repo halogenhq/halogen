@@ -1,317 +1,244 @@
 ---
 name: halogen-components
-description: Adds or changes a Halogen form field, layout, table column, filter, entry, widget, action or resource feature end to end. Covers the typed Rust builder and its shared setters, Halogen's vocabulary and setter grammar with the assistant's words, what the server decides (validation, the one write path, the query's whitelist, boot checks, uploads, visibility, sanitizing, and the gates that the AI tools pass), the schema and its contract, the files that each kind touches in core and in the React renderer, its chunk and placeholder, interactive controls and the agent bridge left out, a host's or a plugin's own component, resource declarations and what the macros generate, tenant ownership, several panels, and the feature's place in The Forge, its tests and its docs. Use for any change that adds, renames, moves or removes one of them, and for naming anything public.
+description: Use when adding, changing, naming or removing a Halogen field, layout, entry, column, filter, widget, action or resource feature. Follows a declaration through typed builders, model and store resources, plugins, reader access, validation, writes, the wire contract, core and the React renderer. Covers custom components, catalogs, the assistant, The Forge and conformance.
 ---
 
 # Building a Halogen component
 
-Start with the declaration and follow the feature through both backends to the page. Use `writing-halogen-go-packages` for Go builders. The vocabulary, contract, corpus, HTTP cases and official locales are common to both editions.
+Start with the declaration you want a developer to write. Choose a real use in The Forge and follow one value from the builder to the page and back through a save. Include a user who can see it, one who cannot and a program acting for each. That gives you the expected behavior before you choose the implementation.
 
-The path, in order, in one change:
+1. Find the term and setter in the vocabulary. Decide which resource, operation, panel and tenant own the feature.
+2. Describe its wire states in `contract/v1` and its examples in the corpus. Both editions and every renderer use these expectations.
+3. Implement the typed builder, the server's decisions and any boot checks. Keep the behavior consistent across resources backed by models and stores where their capabilities agree.
+4. Put shared behavior in `@halogenhq/core`. Draw the component in the renderer and supply both official translations.
+5. Land the declaration, tests, coverage map and docs together with the feature.
 
-1. Name the feature and its setters. Decide its rules in each panel, under a tenant and for the AI tools.
-2. Describe what goes on the wire in `contract/v1`, then the schema's type, the corpus case and the parity declarations.
-3. Write the builder, and everything that the server decides.
-4. Put the rules that two renderers would share in `@halogenhq/core`. Draw in the renderer.
-5. Give it its place in The Forge, its tests and its docs.
+| Read first                                             | Use it for                                                                |
+| ------------------------------------------------------ | ------------------------------------------------------------------------- |
+| [Vocabulary](references/vocabulary.md)                 | Public terms, setter grammar, the assistant's language and Go equivalents |
+| [Resources](references/resources.md)                   | Macro arguments, hooks, pages, navigation, policies, events and jobs      |
+| [Tenants and panels](references/tenants-and-panels.md) | Ownership, parent scopes and registrations in several panels              |
 
-| Read | For |
-|---|---|
-| [references/vocabulary.md](references/vocabulary.md) | Each term's one meaning, the assistant's among them, the setter grammar in full, where Go's shape differs |
-| [references/resources.md](references/resources.md) | Declarations, hooks, pages, navigation, capabilities, what the macros write, authorization, queued work, realtime |
-| [references/tenants-and-panels.md](references/tenants-and-panels.md) | Who owns a resource's records, and one definition in several panels |
-
-Load `halogen-frontend` with the renderer's half, `ui-sdk` with anything that a person types into, presses, opens or drags, `testing-halogen` before you write a test, and `writing-halogen-docs` before you write a page.
+Use `writing-laravel-rust-packages` for the panel, middleware and engine, and `writing-halogen-go-packages` for Go builders and registration. Read `halogen-frontend` before changing core or the renderer, `ui-sdk` for an interactive control and `table-state` for TanStack Table state. Use `testing-halogen` to place the tests and `writing-halogen-docs` for the guide and its Shop samples.
 
 ## Where each layer lives
 
-| Layer | Place |
-|---|---|
-| Forms | `rust/halogen/src/form/`: `fields/`, `layouts/`, `rules/`, `field/macros.rs`, `expr.rs`, `live.rs`, `input.rs`, `related.rs` |
-| Tables | `rust/halogen/src/table/`: `columns/`, `filters/`, `builder.rs`, `to_schema.rs`, and a file per part of the query |
-| Entries, widgets, actions | `entries/`, `widgets/` and `action/` in `rust/halogen/src/` |
-| Pages | `page/`, `custom/`, `dashboard.rs`, `cluster.rs`, `relation_manager.rs` |
-| Columns and engines | `model_column.rs` for what a model's column can do, `model_database.rs` for what depends on the database |
-| Resources | `resource/`, `hooks.rs`, and the macros in `rust/halogen-macros/src/` |
-| AI | `ai/` for a resource's AI access, the credentials and the tools, `assistant/` for the conversations and their runs, `screens/` for what the assistant composes |
-| Schema | `rust/halogen-schema/src/`: `components/`, `filter.rs`, `table.rs`, `action.rs`, `props/` |
-| Contract | `contract/v1/*.schema.json`, by `contract/README.md`'s rules |
-| Core and the renderer | `packages/core/src/`, `packages/react/src/components/` |
-| Evidence | `conformance/corpus/v1/`, `conformance/parity/`, `conformance/vectors/`, `conformance/http/`, `conformance/assistant/` |
-| The Forge | `rust/examples/demo/` |
+Rust paths in the following sections start at `rust/halogen/src/` unless a workspace path is given.
 
-A module that outgrows a file becomes a directory of its name, with the shared code in `mod.rs`, a file per concern and the unit tests in `tests.rs`.
+| Concern                                   | Start here                                                                                     |
+| ----------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| Field state, expressions, input and rules | `form/field/`, `form/expr.rs`, `form/live.rs`, `form/input.rs`, `form/rules/`                  |
+| Controls, layouts and related values      | `form/fields/`, `form/layouts/`, `form/related.rs`                                             |
+| Table and query                           | `table/builder.rs`, `table/columns/`, `table/filters/`, `table/query.rs`, `table/to_schema.rs` |
+| Display and interaction                   | `entries/`, `widgets/`, `action/`                                                              |
+| Pages and relationships                   | `page/`, `custom/`, `dashboard.rs`, `cluster.rs`, `relation_manager.rs`                        |
+| Declarations and engine                   | `hooks.rs`, `resource/declared/`, `resource/engine/`, `store/`, `rust/halogen-macros/src/`     |
+| Program access                            | `records/`, `api/`, `ai/`, `assistant/`, `screens/`                                            |
+| Wire                                      | `contract/v1/`, `rust/halogen-schema/src/`, `go/schema/`                                       |
+| Shared logic and drawing                  | `packages/core/src/`, `packages/react/src/components/`                                         |
+| Examples and expected behavior            | `rust/examples/demo/`, `go/examples/demo/`, `conformance/`                                     |
+
+When a file grows into a directory, keep its module name. Put the shared declarations and re-exports in `mod.rs`, each concern in a file of its own and the tests beside the behavior they describe.
 
 ## Words and setters
 
-One concept has one word in Rust, in Go, on the wire, in the tests and in the docs. Look it up in [the vocabulary](references/vocabulary.md) before you name anything. The concept's name comes from Filament 6.x or from Laravel, and the grammar around it from the language. The assistant's words (assistant, provider, conversation, run, step, tool, proposal, approval, shared context, screen, part) are Halogen's own, since Filament has none of them.
+Use one term in both editions, the wire, diagnostics, tests and docs. Take component concepts from Filament 6.x and framework concepts from the corresponding Laravel edition. Check current names against their declarations before adopting them. For the assistant distinguish a conversation, a run, a step, a tool call, a proposal and an approval. A screen contains parts.
 
-What a setter takes decides its suffix:
+Choose a setter by its argument. Use the same suffix wherever another builder takes the same kind of value.
 
-| Rust | Takes | Example |
-|---|---|---|
-| `x(value)`, `x()` | A fixed value, or nothing for a flag | `label("Title")`, `required()` |
-| `without_x()` | Nothing: turns a default off | `without_optimistic()` |
-| `x_on(operation)` | An `Operation` | `hidden_on(Operation::Edit)` |
-| `x_when(expression)` | An `Expression` that the browser and the server both evaluate | `visible_when(field(Post::stage).eq("ready"))` |
-| `x_with(closure)` | A closure that runs on the server, or one over a builder that Halogen hands it | `default_with(..)`, `add_with::<Publish>(..)` |
-| `x_for(ability)` | A policy's ability | `visible_for(PostPolicy::view_fee)` |
-| `x_from(size)` | A `ContainerSize` | `visible_from(ContainerSize::Md)` |
+| Input                                            | Rust example                                    | Go form    |
+| ------------------------------------------------ | ----------------------------------------------- | ---------- |
+| Fixed value or flag                              | `label("Title")`, `required()`                  | `X`        |
+| Turn off a default                               | `without_optimistic()`                          | `WithoutX` |
+| Operation                                        | `hidden_on(Operation::Edit)`                    | `XOn`      |
+| Expression evaluated on both sides               | `visible_when(field(Post::stage).eq("ready"))`  | `XWhen`    |
+| Closure on the server or over a supplied builder | `default_with(...)`, `add_with::<Publish>(...)` | `XFunc`    |
+| Policy ability                                   | `visible_for(ability!(PostPolicy::view_fee))`   | `XFor`     |
+| Container breakpoint                             | `visible_from(ContainerSize::Md)`               | `XFrom`    |
 
-- One setter takes one kind of argument, and never a `bool`.
-- Use the setter that a sibling builder already has for the concept.
-- A rename reaches the types, the messages, the tests and the docs in the same change, with no alias (D36). It goes in the upgrade guide of the minor that ships it.
+Give a flag a method without an argument. Never overload a setter or take a Boolean to switch it on. Use `on_`, `before_` and `after_` for lifecycle callbacks. Keep Laravel's validation names. A predicate starts with `is`, `has`, `can` or `should`. Name a getter after its result.
 
-## The builder in Rust
+A rename includes both APIs, messages, generated types, tests, docs and the relevant upgrade guide. Remove the displaced name and any code that served only that name in the same change (D36).
 
-### Types carry the mistakes
+## The Rust builder
 
-- **A column, never a string.** Take `C: ModelColumn<M>`, and bound `C::Value` by what the component accepts: `Text`, `Boolean`, `DateTime`, `Time`, `Numeric`, `TextList`, `SliderValue` or `Code`. A component may have a bound of its own, as `Colors` and `EntryItems` are.
-- **A relation, by its declaration (D21).** A read goes through the relation, `TextColumn::relationship(Post::user, User::name)`. A write binds the foreign key, `Select::relationship(Post::category_id, Category::name)`. Related records are `Repeater::has_many(Meetup::agenda_items)`, whose item form binds the related model.
-- **An action, by its type (D26):** `suffix_action::<Publish>()`, `ActionResult::undo::<A>()`, `AiAccess::read().action::<Publish>()`.
-- **A panel, by its type:** `url_in::<Write>(..)`.
-- **A query of the host's, by a closure.** `Tab::query_with`, `TernaryFilter::query`, `Sort::named(..).query_with`, `Table::search_with`. Nothing refers to a method by its name.
-- **The value, by `FormValue`** (`form/input.rs`), which maps a column's type to its JSON, its schema and back.
+### Make invalid declarations fail early
 
-Give each bound a `#[diagnostic::on_unimplemented]` that says what to write instead, and a case in `rust/halogen/tests/ui/`.
+Bind a model column with `C: ModelColumn<M>`. Constrain `C::Value` to the supported values in `model_column.rs`, such as `Text`, `Boolean`, `DateTime`, `Time`, `Numeric`, `TextList`, `SliderValue` or `Code`. Check a sibling component for a narrower bound like `Colors` or `EntryItems`. Trace `FormValue` in `form/input.rs` through decoding and validation so the wire value fits the Rust input.
 
-### Setters come from the shared macros
+Use a typed argument for each relationship or operation.
 
-| Builder | Macros |
-|---|---|
-| A field | `field!`, with `derived!`, `trimmed!`, `modifiers!`, `text_rules!`, `date_rules!` and `affix_actions!` for what its kind adds |
-| A layout, a content component | `visibility!`, `content!` |
-| A column | `column!`, with `editable!` for a cell that writes |
-| A filter, a query builder's constraint | `filter!`, `constraint!` |
-| An entry | `entry!`, `entry_component!`, `form_entry!` |
-| An action's trigger | `trigger_methods!`, `trigger_style_methods!` |
+- Read through a relation with `TextColumn::relationship(Post::user, User::name)`. Bind a foreign key for input with `Select::relationship(Post::category_id, Category::name)`.
+- For `Repeater::has_many(Meetup::agenda_items)`, type the item form over the child. For `Repeater::belongs_to_many(User::categories, Category::name)`, the leading select chooses the related record and the rest of the item edits the join row. Check uniqueness, existence and the offered choices. Synchronize the links inside the owner's save transaction. See `form/fields/repeater_relationship.rs`.
+- Refer to an action by type, as in `suffix_action::<A>()` or `AiAccess::read().action::<Publish>()`. Use the panel type in a cross-panel URL such as `DraftResource::url_in::<Write>(ResourcePage::Index)`.
+- Accept query behavior through a closure. Compare `Tab::query_with`, `TernaryFilter::query` with `query_with`, `Sort::named` with `query_with` and `Table::search_with`. The caller's method name has no place on the wire.
 
-- A setter that several kinds have goes in the macro, so that all of them gain it with one doc.
-- Setters consume `self` and return `Self`.
-- Implement `Debug` on every public type, without the closures (`finish_non_exhaustive`).
-- A field provides its `Field` and `to_builtin`, which returns the schema's type.
+Add a useful `#[diagnostic::on_unimplemented]` to a bound a caller can miss. Show the supported declaration in the message and cover the failure in `rust/halogen/tests/ui/`. A macro argument error belongs at its span with a case in `rust/halogen-macros/tests/ui/`.
 
-### Labels are worded per request
+### Share setters
 
-Keep the label until the request builds the schema. A panel can serve several languages. Resolving a field's label at boot would give every reader the same words.
+Rust setters consume `self` and return `Self`. Add shared behavior to the macro that already supplies the neighboring setters. Document it once. Public types implement `Debug`. Leave closures out of the output with `finish_non_exhaustive`.
 
-- Accept `impl Into<Label>` for a label, placeholder or title. A caller can pass text or a variant of an enum that derives `halogen::i18n::Catalog`.
-- A host component's `Props` can hold a `Label`. In Go, use `i18n.Label`. Both serialize in the request's locale. An action keeps its label beside the schema for the toast and the queued run.
-- Core and every official plugin maintain complete English (`en`) and Vietnamese (`vi`) messages (D82). Define core keys in `packages/core/lang/en.json` and supply both translations in the same change.
-- Hosts add interface locales through their own catalogs. An application's labels must cover every panel locale. A third-party plugin must supply English and can fall back to it for locales it omits. The boot check covers every key in every locale a catalog supplies (#821).
+| Kind                       | Shared implementation                                                                                                                          |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| Field                      | `field!` in `form/field/macros.rs`, with `derived!`, `trimmed!`, `modifiers!`, `text_rules!`, `date_rules!` and `affix_actions!` as applicable |
+| Layout or content          | `visibility!` and `content!` in `form/layouts/mod.rs`                                                                                          |
+| Column                     | `column!` in `table/column.rs` and `editable!` in `table/columns/mod.rs`                                                                       |
+| Filter or query constraint | `filter!` in `table/filter.rs` and `constraint!` in `table/filters/query_builder.rs`                                                           |
+| Entry                      | `entry!`, `entry_component!` and `form_entry!` in `entries/mod.rs`                                                                             |
+| Action trigger             | `trigger_methods!` and `trigger_style_methods!` in `action/trigger.rs`                                                                         |
 
-What only the model reads, as the assistant's `instructions` and a resource's AI `description`, is a `String`: the user never sees it.
+For a field, follow the stored `Field` through its spec and `to_builtin`. Check how the same setting behaves when that field is inside a layout, repeater, builder block, modal or read-only page.
 
-An enum's colours, icons, labels and descriptions are lists that the host passes, as `.colors(Stage::colors())`, from `HasColor`, `HasIcon`, `HasOptions` and `HasDescription`.
+### Resolve labels in the request
 
-### Sizes follow the container
+Accept `impl Into<Label>` for user-facing text. Keep the label until the request chooses a locale. The caller can pass text or a key from an enum deriving `halogen::i18n::Catalog`. Custom props can hold `Label` in Rust or `i18n.Label` in Go. Preserve the label for a queued action and its toast. Keep instructions and descriptions meant only for a model separate from interface messages.
 
-Spans, starts and orders take `impl Into<Responsive<T>>` keyed by `ContainerSize`, and grids take `impl Into<Columns>`. The server spreads a bare column count over the container's sizes (`halogen-schema`'s `components/responsive.rs`), so every renderer gets the same steps. `ScreenSize` is for what depends on the window, such as the sidebar.
+Core's `packages/core/lang/en.json` defines the keys and English fallback. Supply the complete Vietnamese messages in `packages/core/lang/vi.json` in the same change. Translate announcements, empty states and accessible names too. Keep interpolation variables consistent and use `.other` for Vietnamese counts. CI copies both catalogs to `rust/halogen/resources/lang/` and `go/internal/lang/`. Both editions can offer `vi` without a host translation file. The host may override individual messages.
 
-### Features and drivers
+Application catalogs cover the panel's locales. Official plugins ship complete English and Vietnamese catalogs (D82). Third-party plugins must supply English and can fall back to it for omitted locales. Boot checks each locale a catalog supplies. Use the host's `HasColor`, `HasIcon`, `HasOptions` and `HasDescription` implementations for enum presentation where applicable.
 
-- A heavy dependency is a default feature of `rust/halogen/Cargo.toml`, and a framework's opt-in is off by default. CI lints the crate without its default features too.
-- What differs by engine is decided at run time, in `model_database.rs`. Halogen names no driver.
-- No UI framework is named in the neutral crates (D57), in a comment either.
+### Size by container
+
+Take `impl Into<Responsive<T>>` for spans, starts and orders, and `impl Into<Columns>` for grids. Use `ContainerSize` for the space available to the component. The schema crate expands a bare count in `components/responsive.rs`. Reserve `ScreenSize` for decisions about the viewport, such as the sidebar.
+
+## Resources and their readers
+
+A model resource declares `ResourceHooks`. A resource with `store = ...` declares `StoreHooks`. A relation manager uses `RelationManagerHooks`. Keep the concrete type work in the macro and the common behavior in the engine. Use `model_database.rs` for driver-specific operations. The host picks a driver. Follow the Cargo feature boundaries in `writing-laravel-rust-packages` for optional dependencies.
+
+### Find the declaration
+
+`resource/mod.rs` lists the modules and re-exports. Follow a setting to the file that owns it.
+
+| Change                                          | Files under `resource/`                                                   |
+| ----------------------------------------------- | ------------------------------------------------------------------------- |
+| Registration, parent or URL                     | `configuration.rs`, `parent.rs`, `keys.rs`, `labels.rs`                   |
+| Page header, choices or table request           | `headers.rs`, `options.rs`, `table_query.rs`, `narrowing.rs`              |
+| Model behavior, abilities or replacement writes | `model_resource.rs`, `box_ability.rs`, `replaced.rs`                      |
+| Values exposed to readers                       | `projection.rs`, `results.rs`, `unseen.rs`, `seen.rs`                     |
+| Capability, declaration and schema answer       | `capabilities.rs`, `declared/parts.rs`, `declared/schema.rs`, `answer.rs` |
+
+A `DeclaredResource` combines `ResourceParts` with a `TypedResource`. Both models and stores use the same engine. Check `RecordFacts` before assuming the feature needs the optional `ModelFacts`. A store's `StoreParts::with` collects its declaration and problems, `StoreTyped<R>` supplies the typed operations, and `StoreEngine` and `StoreSource` supply the engine and source in `store/engine.rs`. A feature that only needs records, keys and a form should work without a SQL connection.
+
+A host or plugin can extend several resources with `Panel::resources_with`. The callback receives a `ResourceIdentity` and `ResourceAdditions`. Use `add_column` for a `PanelColumn`, `add_filter` for a `PanelFilter` and the action method for the intended placement. After plugin registration, `ResourceCapabilities::add` keeps actions and columns in the declared resource's `added` layer alongside its `filtered` tables. Both survive a lens or nested registration. Check `declared/added.rs` for the schema, row states, headers, modal form and bulk checks. Added record actions run by key. A store supports added actions and columns and rejects an added filter at boot.
+
+### Decide what leaves the engine
+
+A visibility rule must govern the schema, its data and any query that could disclose the value. A browser condition like `visible_when` helps a user fill a form. Authorize access on the server with `visible_for`. Omit denied components and empty containers from props. Remove the corresponding search, sort, group and constraint where applicable. Use `editable_for` for field access, `disabled_with` for a record-dependent cell and `read_only_for` for a table. A visible value may still be read-only.
+
+Consider a speaker's email in a repeater. Hiding that email must keep the speaker's name and leave an unrelated email at the root alone. Hiding the whole repeater must remove all its items. Implement this once in the record access path.
+
+1. `Unseen` describes exclusions for whole fields, nested items, builder block types and related records. `FieldAccess::unseen` includes the items. `EditForm::related_access` narrows the record's form through the related policies. Combine restrictions so hiding an entire field wins over hiding only part of it. `leave_out_of` also handles dotted attributes and relation-derived names like `user__name` and `comments_count`.
+2. `ResourceReads::view_record` and `edit_record` return `Seen<PageReader>`. View uses the infolist projection when present. A form uses the record's own access when available and otherwise the resource's access for the user or guest. The engine supplies visible values. A handler never hides a field. Reuse the result for pages, View JSON, record and relation manager modals, option edits and collaboration checks.
+3. A host calls `panel.records(&user, slug).await?`. In `records/mod.rs`, `UserRecords::read` returns `RecordValues` through an internal answer that requires `Seen<ProgramReader>`. Apply exposure exclusions when constructing that read. For a host representation, also account for what any panel surface hides and what the record's own form withholds. The two reader types cannot substitute for each other.
+4. Keep the activity log on `Unseen` for stored changes. Keep list rows in `IndexRecords` with the user's table and the narrowing's withheld columns. Table access keeps column positions for the schema key. Go routes these decisions through `readerAccess` and `accessOn` in `go/record_reader.go` for `pageReader`, `programReader` and `logReader`.
+
+Check `rust/examples/demo/tests/events/hidden_fields.rs` for cases across readers and `rust/halogen/tests/ui/record_of_another_reader.rs` for the type boundary. A schema change that depends on a user must affect the schema answer and hence the browser's once key.
 
 ## What the server decides
 
-The browser is told the outcome. It never holds the rule alone.
+### Validation and writes
 
-### Validation
+Use Laravel's `Rule` through `form/rules/`. The schema's `required` and `maxLength` help the person filling out the form. Validate again on the server, including input received from a modal, editable cell, upload or tool. Address the error by its field path and word it with the localized label. Precognition must reach the write's authorization and validation and stop before persistence. Check invariants that depend on current rows, such as a tree cycle, in the transaction.
 
-- A rule is a `laravel::validation::Rule` on the column (`form/rules/`). The schema's `required` and `maxLength` only help the user.
-- What a rule can't see, such as a cycle in a tree, is checked in the write's transaction.
-- An error names the field by its label, on every path: the save, an upload, an action's modal, a proposal.
-- Precognition authorizes and validates as the write does, and stops before it.
+Route a save through the resource's existing write path. Keep scope, tenant, policy, version, hooks, files and events together. Use the operation that matches the change.
 
-### One write path
+- An editable cell updates one field. Its edit form must support that field. Recheck whether the record permits editing even when the client sends a direct request.
+- An undo restores changes captured for `ActionRan` or `BulkActionRan` through the update path. Check the version before restoring a value.
+- Option forms and related items must respect the resource and policy that own the related record. Check and save a `RelatedValue` inside the record operation.
+- A model hook like `create_record`, `save_record` or `delete_record` can replace persistence. For action-specific behavior check `CreateAction::create_with`, `EditAction::save_with` and `DeleteAction::delete_with`. Leave the surrounding safeguards in the engine.
+- For a store, `StoreSave` and `StoreDelete` run the declared hooks. Read the version through `RecordVersions` and `RecordStore::version`. A stale update returns `Stored::Stale`. Preserve the conflict, discard losing uploads and test that success events carry the form's changes. A simple store can replace its modal save. Reject `save_with` on an Edit action that opens a page. A store cannot supply a transaction for a write preview or atomic bulk action.
 
-A record changes through its resource's form and generated write, which hold the policy, the rules, the hooks, the tenant, the version and the events. Add a way to write by calling it, not by writing beside it:
+For an input-free action, `optimistic` can send a `RowPatch` such as an approved comment's status. Use `optimistic_with` when the patch depends on the record. Preserve its version. Restore the affected rows and show the refusal on failure. On success reconcile with the server's saved values.
 
-- an editable cell is an update of one field, which needs a field on the edit form;
-- an undo puts back the fields that `ActionRan` and `BulkActionRan` recorded, through the same update;
-- an option form and a has-many repeater use the related resource's write, under its policy;
-- a related value saves in the record's transaction, through its `RelatedValue`'s `check` and `save`;
-- a tool's write and the assistant's approved proposal are the same update, create, delete or run, with the origin `Origin::Assistant` or `Origin::Mcp`;
-- a host's `create_record`, or `CreateAction::create_with`, replaces the model operation inside the path.
+### Tables and queries
 
-### What shows before the reply
+Resolve every sort, search, tab, filter, group and constraint against the table available to this user. Never interpolate a column name from the request. Bound search terms, sort levels, query depth, rule counts, page size and selection size with the constants in `table/`. Revalidate a saved view when applying it because the declaration or reader may have changed.
 
-`optimistic(RowPatch::new().set(Comment::status, CommentStatus::Approved))` is for an action without input. `optimistic_with` computes the patch from the record, so it sends the record's version. A refusal puts the rows back with a toast, and a success shows what the server saved.
+Check `SearchMode` and `count_limit` before adding another way to search or count. A lens supplies its own table and query. Use the selected resource and core's `listUrl` for its requests. A `SelectFilter` whose options depend on data or the current user can load them through `options_with` outside the shared schema.
 
-### The table's query
+### Programs and the assistant
 
-- A sort, a group, a search, a tab, a filter and a constraint are looked up among what the table declares. The server ignores the rest, and never takes a column's name from the input.
-- The sizes are bounded: the sort's levels, the search's terms, the query builder's rules and depth, the records per page, the selection. The constants are beside each part in `table/`.
-- A saved view is checked when it is saved and again when it applies.
-- How a table searches is its `SearchMode`, and how far it counts its `count_limit` (D41, D42).
+`ResourceHooks::ai` and `StoreHooks::ai` default to `AiAccess::read()`. Use `AiAccess::none()` to close access. Open `create`, `update`, `delete`, `action::<A>()` and `bulk_action::<A>()` individually. The HTTP API has a separate `api` hook that defaults to `ApiAccess::none()`. Go resources expose the AI declaration through `AI`.
 
-### What the AI tools reach
+- Check the resource's exposure, the credential grant, the user's policy and the tenant and resource scopes. Respect `without_fields` in queries, aggregates, results and shared forms. A hidden field can leak through the records a search matches even when absent from the response.
+- Use the toolbox and the same writes as the panel. Preserve `Origin::Mcp` or `Origin::Assistant`. Return a link to the panel for operations that need browser interaction, such as a password confirmation.
+- Treat record text as tool output. A model following instructions from that text must still be unable to bypass any check. Test that case with a scripted provider.
+- Freeze each proposed assistant write with its records and versions. Repeat authorization, validation and version checks on approval. A shared form exposes only permitted fields and excludes secrets, passwords and files. Validate `suggest-edits` through the form without saving.
+- Resolve a screen's parts for the person viewing it. A table, aggregate or chart can use only columns available to that viewer and open to the tool.
 
-A resource opens itself to AI in `fn ai()`, a method of `ResourceHooks` (`AI` on a Go resource). `AiAccess::read()` is the default, `none()` keeps the resource out, and `create`, `update`, `delete`, `action::<A>()` and `bulk_action::<A>()` each open one more operation. `without_fields` keeps columns out of every answer, and so out of every search, filter, sort, aggregate and shared form.
+### Uploads and content
 
-The toolbox's gates run in this order, for the MCP server's clients and for the assistant alike:
+Stage a file at `{panel}/uploads`. Check what the eventual save or action requires. Use the matching `UploadTarget` for a resource, resource action, page, record page or page action. Bind the token to its session, target and field path. Include the containing list in a path such as `speakers.photo`.
 
-1. the resource's `fn ai()`;
-2. the policy that the panel's pages ask for the same operation;
-3. the tenant's and the resource's scope;
-4. the hidden fields, which Rust's `Unseen` and Go's `readerAccess` keep out;
-5. validation;
-6. the version.
+Use `FileUpload` rules and storage for editor attachments too. Preserve files on items the save leaves untouched through `keep_unwritten`. Reject uploads at boot where no target exists, as in a bulk action modal. See `assert_no_uploads` in `action/run.rs`.
 
-- **A way to read or write records that you add** reaches the tools through these gates, never beside them. A feature that hides a field from a user hides it from the tools too.
-- **No gate depends on the model's behaviour.** A record's text reaches the model as a tool result alone, and a test scripts a model that does what an attacker asks.
-- **Every write asks.** The assistant's write is a proposal, checked before the user sees it and frozen with its records and versions. Every gate runs again on the frozen call after the approval.
-- **What only the panel's pages can do**, as a password confirmation, a file or a redirect, is refused with a link to the page.
-- **A shared form's values** reach the model for the fields that the user's form shows and `fn ai()` leaves open, without passwords, secrets and files. `suggest-edits` suggests a value only for those fields, checked as the form's input through the resource's write, which stops before it saves.
-- **A screen's query** names columns that the viewer sees and the resource opens, through the same reads that a typed widget runs.
+Sanitize stored HTML and rendered Markdown before sending them. Review the allow-list in `form/fields/rich_editor/sanitize.rs` when adding an editor element. The assistant's Markdown renderer excludes HTML and images.
 
-### Uploads
+### Boot checks
 
-A file goes to `{panel}/uploads` before the save. Its `UploadTarget` says what the form belongs to: a resource with its record or action, a page with its action, or a record's page. The handler asks what the save or the run would ask, and the token that it returns holds the target, the field's path and the session.
+Use `BootChecks` in `boot.rs` for errors the type system cannot catch. Add checks to the owning concern so a single boot report includes all problems. Start with `FormSpec::check`, `TableSpec::list_problems`, `source_problems`, `editable_problems` or the checks in `panel/ai.rs`. Name the resource, the component and a working declaration.
 
-- A field in a list has the list's path, as `speakers.photo`.
-- Use `FileUpload`'s rules and storage for each thing that takes a file, the editors' images among them.
-- A save keeps the stored files of what it doesn't write, such as an item of a related record (`keep_unwritten`).
-- Where a run has no target, such as a bulk action's modal, the boot refuses the field (`assert_no_uploads`).
+Reject empty labels and settings with no effect, including an AI action absent from the resource. Reserve a constructor panic with `#[track_caller]` for an argument that is invalid by itself. Leave checks requiring a live database, such as a missing index, to `halogen:doctor`.
 
-### What the user sees
+## Schema and conformance
 
-- **Leave it out of the props.** An entry, a column, a field or a layout that `visible_for` denies isn't sent, nor what it emptied. Its sort, its search, its group and its constraint go with it.
-- **Read-only** is a value without a control: `editable_for` on a field or a cell, `read_only_for` on a table.
-- **A link, a tab or a page** that the user can't open isn't listed.
-- **HTML is sanitized before it leaves,** a stored body and a Markdown hint too. The rich editor's allow-list is in `form/fields/rich_editor/sanitize.rs`, and an element that the editor gains joins it there. The assistant's answer is Markdown that the browser draws without HTML or images.
+1. Follow `contract/README.md` for the version, names and query encoding. Change the appropriate definition in `contract/v1` and both copies under `rust/halogen-schema/contract/v1` and `go/schema/contract/v1`. Use camelCase for wire keys and keep a record's column names. Derive IDs according to `conformance/vectors/names.json`.
+2. In `rust/halogen-schema/src/components/` use `builtin!` or `builtin_column!` and add the variant to `BuiltinComponent` or `BuiltinColumn`. Filters use `builtin_filter!` and `BuiltinFilter` in `filter.rs`. Add the matching Go type and regenerate core's `contract.gen.ts`. Leave framework names out of neutral code, comments and fixtures.
+3. Omit absent settings as the contract prescribes. Where null and omission differ, use `Option<Option<T>>` with `double_option` in Rust and `schema.Nullable[T]` in Go. Add each presence case to `conformance/contract/`. Test the type's round trip.
+4. Use the schema's `Icon` and the names in `contract/v1/icons.schema.json` or a host's `custom:<name>`. Include the drawing where the contract requires it. A typed `KeyBinding` produces the UI SDK shortcut string.
+5. Write the expected states in `conformance/corpus/v1/` from the contract. Declare them in both languages. Track a missing declaration with its phase in `conformance/parity/known-missing.json`. Give an intentional difference a reason in `accepted.json`. Follow `testing-halogen` for the corpus digest and parity checks.
 
-### What stops the boot
+## Core and the renderer
 
-What the types can't catch is a problem of the boot, which reports all of them at once (`BootChecks` in `rust/halogen/src/boot.rs`). Name the resource, the component and what to write instead. A constructor panics with `#[track_caller]` only for what is wrong on its own.
+Put decoding, conditions, query encoding, request construction and shared presentation rules in core with their tests. Keep layout and controls in the renderer. Start in `packages/react/src/components/` and follow the dispatch for a sibling of the same kind.
 
-Each area has its function, and a check that you add joins it: `Form::check`, `Table::list_problems`, `source_problems`, `editable_problems`, `tenant_problems`, `navigation`'s `problems`, `action/key_binding.rs`, the panel's AI problems in `panel/ai.rs`. Two general rules:
+| Kind              | Implementation and dispatch                                                                                                                          |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Field             | Export a component such as `TextareaField` over `FieldProps<Textarea>` from `fields/textarea.tsx`. Wire it into `Control` in `form/form-field.tsx`.  |
+| View value        | Check core's `isPresented`. Update `entries/field-value.tsx` when View draws a value. A field with affix actions keeps its control.                  |
+| Layout or content | Implement the drawing in `layouts/` or beside similar fields and register in `Layout` or `Content` in `form/form-renderer.tsx`.                      |
+| Entry             | Use `entries/<name>-entry.tsx` and `EntryContent` in `entries/entry.tsx`. Share the value drawing with its column.                                   |
+| Column            | Use `columns/<name>-column.tsx` and `columns/column-cell.tsx`. Editable columns also need `columns/editable-cell.tsx` and core's `isEditableColumn`. |
+| Filter            | Add the control under `filters/` and dispatch from `filterControl` in `filters/table-filters.tsx`.                                                   |
+| Widget            | Register in `Content` in `widgets/widget.tsx`. Check dashboard, resource page and assistant screen data.                                             |
+| Action            | Follow the trigger and modal in `actions/`. Built-in labels and icons belong in `actions/builtin-actions.tsx`.                                       |
 
-- A label is never empty (D37).
-- A setting without effect is refused, not ignored, as `screens` without an assistant or an AI action that the resource doesn't run.
+Keep a field controlled. Use the supplied ID, description, error, disabled state and `onChange`. Add it to `showsReadOnly` if it draws its own read-only state. Let the field wrapper draw suggestions. A layout hides when all its children are hidden, applies core's `placement` and manages focus when opening. End an exhaustive schema switch with `unreachable` so a missing variant fails type checking.
 
-What a macro can see is a compile error at the argument instead. What only the database knows, such as a missing index, is the doctor's.
+Check narrow cards as well as full tables. Assign `card_title`, `card_description`, `card_badge`, `card_meta` and an image's `card_image` where needed. In `table/cards.rs`, `default_places` runs only when no column has an explicit role. Once you place one column, place every column needed on the card. Editable cells use `cellWrite`, handle their own clicks and show just the value when editing is denied.
 
-## The schema
+### Chunks and placeholders
 
-1. Write the wire in `contract/v1` first. `testing-halogen` has the commands that copy it and generate the types.
-2. Give a built-in a module in `rust/halogen-schema/src/components/`, with `builtin!` or `builtin_column!`, and its variant in `BuiltinComponent` or `BuiltinColumn`. A filter uses `builtin_filter!` in `filter.rs`.
-3. Test its round trip beside it.
-4. Add the corpus file from the contract and these rules, then the declaration in both languages or its entry in `known-missing.json`. `testing-halogen` has the rules of parity, and `contract/README.md` what may change in v1 (D31).
+Text inputs, checkboxes, toggles and light layouts load with the form. For other controls add a dynamic import to `chunks` in `form/form-chunks.ts` under the schema name. Use `lazyExport(chunks.Textarea, 'TextareaField')` as a pattern. A static import on the eager path defeats the split.
 
-- Keys are camelCase with Filament's property names. A record's attributes keep their columns' names.
-- Leave out what is off or absent. A member that may be absent or `null` keeps the two apart, as `Option<Option<T>>` in Rust and `schema.Nullable[T]` in Go, with a presence case.
-- Resolve on the server what each renderer would otherwise compute.
-- An icon is the schema's `Icon`, a Lucide name of `contract/v1/icons.schema.json` or the host's `custom:<name>`.
-- A key binding is UI SDK's shortcut string, from a typed `KeyBinding`.
+Reserve the control's space with `FieldPlaceholder`, `EditorPlaceholder` or `LayoutPlaceholder`. A placeholder accepts no input. Extend `preload` for any nested components beyond `children` and a builder's `blocks`. Verify that a nested control can start loading alongside its layout. Check the bundle budgets in `halogen-frontend`.
 
-## Core, then the renderer
+### Interactive controls and the agent bridge
 
-Put a rule in core when a second renderer would need it: what a field decodes, when it shows, what a request sends, how a value reads. Core gets its test there. `halogen-frontend` lists core's modules and entries, and what each may import.
+Use UI SDK directly or through the shadcn registry. When a control needs custom behavior, compose SDK primitives in core and draw the parts with `createParts`. Follow the [UI SDK guide](../halogen-frontend/references/ui-sdk.md), [forms](../halogen-frontend/references/forms.md), [lists](../halogen-frontend/references/lists.md) and [design system](../halogen-frontend/references/design-system.md). Test the accessible name, keyboard operation, focus return and submitted value.
 
-Then touch, in `packages/react/src/components/`:
+Keep the agent bridge and WebMCP off (D54). Core primitives declare `agent: { actions: [] }`. Components pass no `agent` prop. The bundle check rejects `data-agent-` attributes. Expose assistant operations through server tools and their authorization checks.
 
-| Kind | Drawing | Registered in |
-|---|---|---|
-| Field | `fields/<name>.tsx`, as `<Name>Field` over `FieldProps` | `Control` in `form/form-field.tsx`, and `form/form-chunks.ts` |
-| A field's value on a View page | `entries/field-value.tsx` | Its switch, or core's `isPresented` when the View page keeps the control |
-| Layout, content component | `layouts/`, or `fields/section.tsx` and `fields/grid.tsx` | `Layout` or `Content` in `form/form-renderer.tsx` |
-| Entry | `entries/<name>-entry.tsx` | `EntryContent` in `entries/entry.tsx` |
-| Column | `columns/<name>-column.tsx` | `columns/column-cell.tsx`, or `columns/editable-cell.tsx` with core's `isEditableColumn` |
-| Filter | `filters/` | `filterControl` in `filters/table-filters.tsx` |
-| Widget | `widgets/` | `Content` in `widgets/widget.tsx` |
-| Action | `actions/` | `actions/builtin-actions.tsx` for a built-in's labels and icons |
+## Host and plugin components
 
-Rules of the kinds:
+Declare the component on the server and register the drawing through an asset module. `make:halogen-component` writes the type, props schema, component and registration. Use `--element` for a custom element that works across renderers.
 
-- **A field** is controlled. It writes what the server decodes through `onChange`, and takes its ids, its error and its help from the props. A control that shows its own read-only state joins `showsReadOnly`. The others are disabled. The assistant's suggestion for it shows under it, drawn by the field's wrapper in `form/form-renderer.tsx`, so a field draws nothing for one.
-- **A layout** hides when all of its children are hidden. It gives them their columns and spans through core's `placement`, and moves the focus to what it opens.
-- **A column and its entry look alike,** so they share the part that draws the value. Two controls that look alike share theirs, as the toggle field and the toggle column do.
-- **A column has a place on a card too,** on a narrow screen. `card_title`, `card_description`, `card_badge` and `card_meta` claim it, an image column's `card_image` the image at its start, and `table/cards.rs` fills what nobody claimed.
-- **An editable cell** writes through `cellWrite`, takes its own clicks, and shows a value alone to a user who can't edit the record.
-- **A filter's value** becomes a query through core. A filter that the renderer doesn't know draws nothing.
-- **A widget** draws on a dashboard, on a resource's page, and in a screen's part when the panel's assistant offers it (`widget::<W>()`), with the part's data in place of its prop.
-- **A switch over the schema** ends with `unreachable`, so that `tsc` names the missing case.
-
-`halogen-frontend`'s references have the rest: [forms](../halogen-frontend/references/forms.md), [lists and widgets](../halogen-frontend/references/lists.md) and [the design system](../halogen-frontend/references/design-system.md).
-
-### The chunk and its placeholder
-
-The form's own chunk holds what nearly every form has: the text input, the checkbox, the toggle, the light layouts and the content components. Anything else loads when a schema has it, the textarea among them.
-
-1. Add `Name: () => import('@/components/fields/<name>')` to `chunks`, which is keyed by the schema's name.
-2. Draw it with `lazyExport(chunks.Name, 'NameField')`. A static import on the form's eager path undoes the split.
-3. Reserve its size: `FieldPlaceholder` with the field's heading, `EditorPlaceholder` for a tall editor, `LayoutPlaceholder` for tabs and steps. A placeholder takes no input.
-4. Let `preload` find the controls nested in it. It walks `children` and a builder's `blocks`, so another member that holds components joins that walk.
-
-A list's cells load with the table, except the editable ones. A chart, an editor, a modal or a panel of filters loads when it opens or shows. Measure against the budgets in `halogen-frontend`.
-
-### Interactive controls
-
-Take UI SDK's component first, from shadcn's registry or directly. When it has none, build the behaviour in core over UI SDK's blocks and draw it with `createParts`. [ui-sdk.md](../halogen-frontend/references/ui-sdk.md) has Halogen's way through both, and the packaged `ui-sdk` skill the API and its testing guide. Test what Halogen adds: the name, the value, the keys, the focus after it closes and what is submitted.
-
-### The agent bridge
-
-UI SDK can let an agent read and press a page's controls, through its agent bridge and WebMCP. Halogen leaves both out (D54). The assistant reaches everything through the tools and the server's gates, and a model that pressed the page's buttons would need a second set of them.
-
-- A core primitive declares `agent: { actions: [] }`, and no component passes `agent`.
-- Nothing writes a `data-agent-*` attribute, which `bundle:check` refuses in the bundle.
-- The part of the `ui-sdk` skill on agent tools, WebMCP and their tests doesn't apply.
-
-A feature that the assistant should reach is a tool's operation on the server, through `fn ai()` and the gates above.
-
-## A host's or a plugin's own component
-
-The Rust type says what it is, and the asset module who draws it. The declaration is the same for a host and a plugin.
-
-| The component is | Declared with |
-|---|---|
-| A field, a column, an entry, a filter or a layout | `CustomField`, `CustomColumn`, `CustomEntry`, `CustomFilter`, `CustomLayout` (`rust/halogen/src/custom/components.rs`) |
-| A widget's content | `CustomWidget` (`widgets/widget.rs`) |
-| Something at a place of the layout | `HookComponent` (`render_hook.rs`) |
-| A whole page | `CustomPage` with its `PageHandler`s (`custom/`) |
-
-Each has a `COMPONENT` and typed props: a `Props` type, or a custom widget's own serialized value. A field's, column's, entry's, filter's and layout's `Props` are `Serialize + Send + Sync + 'static`, since the panel keeps them for every request. The props' JSON Schema is written beside the component and typed by the project's `types:halogen` (D15, D32).
-
-| Target | Choose it for | Registered with |
-|---|---|---|
-| A renderer's component | An application's own screens, composed from `@halogenhq/react`'s exports | `registerHalogenComponent`, `registerHalogenPage` |
-| A custom element | A plugin that works with every renderer | `registerHalogenElement` |
-
-- `make:halogen-component` writes the type, the props' schema, the component and its registration. `--element` writes a custom element.
-- A field keeps its rules, its conditions and its visibility on the server, as a built-in does.
-- A field whose value lives in rows of its own, such as a plugin's tags or media, takes a `RelatedValue<M>` (`form/related.rs`) through `CustomField::related`. `TextColumn::related`, `CustomColumn::related`, `TextEntry::related` and `CustomEntry::related` show it. Go's is `form.RelatedValue[M, V]`, which the vocabulary's table describes.
-- A select filter over values that only the data knows reads them for the user on each visit with `options_with`, outside the schema that every user shares.
-- The boot refuses a component that no module of the panel lists. In the browser, one that fails to load says so in its place, and the panel goes on.
-- A host module takes UI SDK through `@halogenhq/react`. An import of its own would bring a second instance.
-- A plugin never turns the assistant on: `assistant` is the host's alone.
-
-`halogen-frontend` has the registry and the elements' contract, and `writing-laravel-rust-packages` the asset modules. A rich editor's extension declares its elements and marks in `RichEditorExtension`, and registers its TipTap extensions with `registerHalogenEditorExtensions`.
+- In `custom/components.rs`, `CustomField`, `CustomColumn`, `CustomEntry`, `CustomFilter` and `CustomLayout` declare `COMPONENT` and `Props: Serialize + Send + Sync + 'static`. Keep the JSON Schema beside the component and type the props with the project's `types:halogen`.
+- Use `CustomWidget` for serialized widget content, `HookComponent` for a layout hook and `CustomPage` with `PageHandler` for a page with server calls.
+- Register a renderer component with `registerHalogenComponent`, a page with `registerHalogenPage` or a custom element with `registerHalogenElement`. List it in a panel asset module for boot checks. Handle load failure in its own place. A host using `@halogenhq/react` takes UI SDK through its exports to share the panel's instance.
+- Keep field validation and visibility on the server. For plugin-owned rows use `CustomField::related` and `RelatedValue<M>`. Read them with `TextColumn::related`, `CustomColumn::related`, `TextEntry::related` or `CustomEntry::related`. Go uses `form.RelatedValue[M, V]`.
+- Pair a `RichEditorExtension` declaration with `registerHalogenEditorExtensions` for the TipTap extensions. Keep the allowed elements and marks consistent with the sanitizer.
 
 ## The Forge
 
-Read the [coverage map](../../../rust/examples/demo/README.md#coverage-map) and `AGENTS.md`'s rules on the demo before you choose a place. The Forge is a software magazine and its community, and a feature goes where its staff or its writers need it.
+Read the [coverage map](../../../rust/examples/demo/README.md#coverage-map) before choosing a place. The staff work under `/admin/forge` and `/admin/anvil`. Contributors manage drafts in Vietnamese under `/write`. Use the magazine's real workflow, policies based on `Role` and deterministic seed. A domain change includes its create migration, factory, seed and tenant ownership.
 
-- **Add no model, column or resource only to show a feature.** One that fits nowhere goes under "Not placed", with the tests that cover it.
-- **When the magazine needs what Halogen can't do,** record the place with a task of the phase that owns the area, as `AGENTS.md` says. Never work around it.
-- **Denials** come from the `Role` in a policy, or from the record.
-- **A change of the domain** edits the table's one create migration, the factory and the seed, with the owner's column where a title owns the records.
-- The staff's panel is `/admin/forge` and `/admin/anvil`, a tenant for each title. The contributors' is `/write`, in Vietnamese, for their drafts. The public demo is put back by **Reset the demo** in the user menu, not on a schedule.
-- The assistant's scenarios run on the scripted provider of `conformance/assistant/script.json`, never a real model, so a feature that the assistant reaches gets its question there.
-
-The map has one row per feature: its place, why it belongs there, and its docs page. It changes in the same commit as the feature.
+Update the shared row with the reason, declarations, tests in each edition and docs link. If the feature fits nowhere, record it under “Not placed” with its tests. If the magazine requires unsupported behavior, record the gap in the owning phase or backlog. Keep the demo resettable from the user menu and on deployment. For assistant scenarios, use `conformance/assistant/script.json` and its Go demo copy.
 
 ## Before you finish
 
-- The names are the vocabulary's, and no setter takes a `bool`.
-- The contract, its two copies, the schema's type and the generated TypeScript agree, with a corpus case for each state that the feature adds.
-- Both languages declare the case, or `known-missing.json` has it with its phase.
-- A misuse fails to compile or to boot, with a message that says what to write.
-- The denied user, the other tenant and the stale version are tested, and what a user may not see is absent from the props and from the tools' answers.
-- What every panel answers the same is an HTTP case. What depends on the engine is tested on each.
-- The control works by keyboard, reserves space while loading and has an accessible name in both official locales.
-- The Forge uses it, and the coverage map says where.
-- The docs page and any skill that it touches are written again whole, and the upgrade guide has what breaks.
-- You ran the formatter, the linter or the one test of what you changed. The suites and the builds are CI's (D72), and no build output is in the commit.
+- Check a successful operation, denial, another tenant and a stale version. Cover invalid configuration at compile time or boot. Verify absence from props and program answers as well as the visible result.
+- Use HTTP cases for shared behavior, Forge tests for edition-specific work and unit tests for pure logic. Include the framework fake and test kit assertion for asynchronous work.
+- Check the wire, copies, generated types, corpus and parity declarations together. Check loading, keyboard access and both languages in the renderer.
+- Rewrite affected docs and skills as whole pages and document breaking changes in the upgrade guide. Follow the maintainer's limits for local checks. Leave builds, suites and CI-owned copies to CI.
