@@ -18,8 +18,8 @@ import (
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
 
-	"halogenhq.dev/halogen/doctor"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/doctor"
 	"halogenhq.dev/halogen/internal/files"
 	"halogenhq.dev/halogen/internal/inspection"
 )
@@ -72,10 +72,6 @@ func (p *panel) ready(r *web.Request) *web.Response {
 // of its abilities, and the panel against the defaults that are unsafe
 // outside local development: what halogen:doctor reports and the readiness
 // route answers with.
-func (p *Panel[U]) Checkup(ctx context.Context) (doctor.Report, error) {
-	return p.engine.Checkup(ctx)
-}
-
 func (p *panel) Checkup(ctx context.Context) (doctor.Report, error) {
 	findings, err := p.doctorFindings(ctx)
 	if err != nil {

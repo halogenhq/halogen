@@ -7,6 +7,22 @@ import (
 	"halogenhq.dev/halogen/internal/bind"
 )
 
+// Limits are what a file that an import reads holds at most: its rows,
+// a row's cells and a cell's bytes, and the bytes that a workbook's files
+// unpack to.
+type Limits struct {
+	Rows, Columns, CellBytes int
+	Unpacked                 int64
+}
+
+// WorkbookReader reads the first sheet of an Excel workbook into its rows of
+// text, without its blank rows, and refuses it at the first of limits that
+// it breaks. Package imports/xlsx implements it, and a panel's
+// WorkbookImports takes it.
+type WorkbookReader interface {
+	ReadWorkbook(data []byte, limits Limits) ([][]string, error)
+}
+
 // An Excel workbook is a ZIP archive, so the file's bytes rather than its name tell it from a CSV file.
 var workbookSignature = []byte("PK\x03\x04")
 

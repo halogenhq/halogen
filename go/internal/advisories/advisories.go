@@ -11,7 +11,7 @@ import (
 	"go.laravel.com/httpclient"
 	"golang.org/x/mod/semver"
 
-	"halogenhq.dev/halogen/doctor"
+	"halogenhq.dev/halogen/internal/doctor"
 )
 
 // URL is the directory's file on its index's default branch, where an

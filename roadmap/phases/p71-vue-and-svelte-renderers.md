@@ -1,6 +1,6 @@
 # P71: The Vue and Svelte renderers
 
-- **Status:** todo
+- **Status:** on hold by the maintainer, 2026-12-19. T71.1 is done, and T71.12, React on Chart.js, still lands; the Vue and Svelte work waits for the maintainer
 - **Effort:** about 45 d (estimate): T71.1 1.5 d, T71.12 1.5 d, T71.2 5 d, T71.3 5 d, T71.4 7 d, T71.5 4.5 d, T71.6 4.5 d, T71.7 6 d, T71.8 2 d, T71.9 2 d, T71.10 4 d, T71.11 2 d
 - **Source:** `roadmap/research/renderer-neutral-2026-12-06.md` (sections 4 and 6); D57, D60, D54, D18, D17, D36; the roadmap's Backlog row for the Vue and Svelte renderers, which this phase replaces; npm on 2026-12-12: `@inertiajs/vue3` and `@inertiajs/svelte` 3.11.0, `@ui-sdk/vue` and `@ui-sdk/svelte` 0.1.0-beta.25, `@tanstack/vue-table` 9.3.1, `@tanstack/svelte-table` 9.3.2, `@tiptap/vue-3` and `@tiptap/core` 3.35.2, `@lucide/vue` and `@lucide/svelte` 1.91.0, `@testing-library/vue` 8.1.0, `@testing-library/svelte` 5.4.2, Vue 3.5.47, Svelte 5.60.2
 

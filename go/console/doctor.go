@@ -11,8 +11,8 @@ import (
 
 	"go.laravel.com/console"
 
-	"halogenhq.dev/halogen/doctor"
 	"halogenhq.dev/halogen/internal/advisories"
+	"halogenhq.dev/halogen/internal/doctor"
 )
 
 // doctorCommand is halogen:doctor, which checks each of the application's panels:
