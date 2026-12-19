@@ -21,7 +21,7 @@ use super::store::{Conversations, MessageRow};
 use super::transcript::{self, Transcript};
 use crate::PanelUser;
 use crate::ai::Grant;
-use crate::events::{AuthorizationDenied, Origin, dispatch_security};
+use crate::events::Origin;
 use crate::macro_support::pinned;
 use crate::panel::AnyPanel;
 use crate::schema::{ApprovalAnswer, ConversationPart, MessageChunk, SharedContext, ToolApproval, ToolMessagePart};
@@ -658,23 +658,9 @@ impl<U: PanelUser> Working<U> {
     async fn refused(&self, result: &ToolResult) {
         let forbidden = serde_json::from_str::<serde_json::Value>(&result.output)
             .is_ok_and(|output| output.get("error").and_then(serde_json::Value::as_str) == Some("forbidden"));
-        if !forbidden {
-            return;
+        if forbidden {
+            super::calls::denied(&self.run.panel, &self.run.user).await;
         }
-        dispatch_security(AuthorizationDenied {
-            panel: self.run.panel.path.to_string(),
-            actor: serde_json::to_value(self.run.user.auth_id()).unwrap_or_default(),
-            origin: Origin::Assistant {
-                conversation: self.run.conversation.clone(),
-            },
-            method: "POST".to_owned(),
-            path: format!(
-                "{}/assistant/conversations/{}",
-                self.run.panel.base_path().trim_end_matches('/'),
-                self.run.conversation
-            ),
-        })
-        .await;
     }
 
     async fn spent(&self) -> laravel::Result<u64> {

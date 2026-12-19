@@ -1026,16 +1026,23 @@ func (x *run) refusal(err error) *toolError {
 // refused tells the stream and the model a call's error. A policy's refusal is a security event, with the assistant's
 // origin.
 func (x *run) refused(call assistant.ToolCall, refusal *toolError) assistant.ContentPart {
-	if refusal.code == "forbidden" {
-		dispatch(x.r, AuthorizationDenied{
-			Panel: x.panel.path, Actor: x.panel.users.Current(x.r).AuthIdentifier(), Origin: OriginOf(x.r),
-			Method: http.MethodPost, Path: x.panel.basePath() + "/assistant/conversations/" + x.conversation,
-		})
-	}
+	x.logRefusal(refusal)
 	x.emit(runEvent{Event: "failure", ToolCallID: call.ID, ErrorText: refusal.message})
 	encoded, _ := refusal.json()
 
 	return assistant.ToolResult{ID: call.ID, Name: call.Name, Output: string(encoded), Failed: true}
+}
+
+// logRefusal dispatches a policy's refusal of the run's call, or of a read within one, as a security event with the
+// assistant's origin, as the panel's pages log one.
+func (x *run) logRefusal(refusal *toolError) {
+	if refusal.code != "forbidden" {
+		return
+	}
+	dispatch(x.r, AuthorizationDenied{
+		Panel: x.panel.path, Actor: x.panel.users.Current(x.r).AuthIdentifier(), Origin: OriginOf(x.r),
+		Method: http.MethodPost, Path: x.panel.basePath() + "/assistant/conversations/" + x.conversation,
+	})
 }
 
 // withinBudget refuses a step past the user's day's budget.

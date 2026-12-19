@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 use std::fmt::Debug;
 use std::sync::{Arc, Mutex};
 
-use app::models::{Comment, CommentStatus, Post, Role, User, Venue};
+use app::models::{Comment, CommentStatus, Issue, Post, Role, User, Venue};
 use halogen::ai::Tool;
 use halogen::assistant::Assistant;
 use halogen::events::{AuthorizationDenied, Origin};
@@ -375,6 +375,39 @@ async fn a_refused_call_is_logged_with_the_assistant_as_its_origin(app: Applicat
             }
     });
     assert_eq!(Comment::find_or_fail(comment.id).await?.status, CommentStatus::Pending);
+    Ok(())
+}
+
+// The shared context's read succeeds whole, with the issue's refusal inside it, which the log still hears of.
+#[laravel::test]
+async fn a_shared_selection_s_record_that_the_policy_refuses_is_logged_with_the_assistant_as_its_origin(
+    app: Application,
+) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let author = staff(Role::Author).await?;
+    let issue = create!(Issue::factory() { subject: "Boards of the month" })
+        .recycle(&forge)
+        .await?;
+    let events = event::fake();
+    let provider = app.fake_assistant().script([
+        Reply::call("get-shared-context", json!({})),
+        Reply::text("I may not read it."),
+    ]);
+    let assistant = app.halogen().tenant(&forge).assistant(&author);
+    assistant
+        .share_selection::<app::admin::resources::IssueResource>([issue.id])
+        .send("What do these issues say?")
+        .await
+        .assert_status(MessageStatus::Completed);
+
+    provider.assert_not_prompted("Boards of the month");
+    let conversation = assistant.conversation().unwrap();
+    assert_security_event::<AuthorizationDenied>(&events, |denied| {
+        denied.origin
+            == Origin::Assistant {
+                conversation: conversation.clone(),
+            }
+    });
     Ok(())
 }
 

@@ -11,6 +11,7 @@ use super::provider::{ToolCall, ToolDefinition, ToolResult};
 use super::steps::Frozen;
 use crate::ai::tools::{Answer, Approval, Proposal, Refusal, Reply, Tool, ToolError, Toolbox};
 use crate::ai::{Grant, Scope};
+use crate::events::{AuthorizationDenied, Origin, dispatch_security};
 use crate::macro_support::pinned;
 use crate::panel::AnyPanel;
 use laravel::time::ToSpan;
@@ -608,7 +609,12 @@ impl<U: PanelUser> Calls<'_, U> {
                 },
                 SharedContext::Form(form) => match self.toolbox().shared_form(form).await {
                     Ok(values) => values,
-                    Err(Refusal::Tool(error)) => error.into_value(),
+                    Err(Refusal::Tool(error)) => {
+                        if error.code == "forbidden" {
+                            denied(self.panel, self.user).await;
+                        }
+                        error.into_value()
+                    }
                     Err(Refusal::StepUp(_)) => ToolError::new("forbidden", "The user may not read this.").into_value(),
                     Err(Refusal::Internal(error)) => {
                         laravel::report(error);
@@ -624,14 +630,20 @@ impl<U: PanelUser> Calls<'_, U> {
         json!({ "shared": read })
     }
 
-    // A read for the shared context: its answer, or its error, as the model reads either.
+    // A read for the shared context: its answer, or its error, as the model reads either. A policy's refusal is logged as
+    // a call's is, since the read succeeds whole.
     async fn read(&self, tool: Tool, arguments: Map<String, Value>) -> Value {
         let answered = Answered(false);
         let toolbox = self.toolbox();
         match pinned(|| toolbox.call(tool, arguments, &answered)).await {
             Ok(Reply::Answer(answer) | Reply::Queued { answer, .. } | Reply::Ran { answer, .. }) => answer.value,
             Ok(Reply::Proposal(_)) => ToolError::new("unsupported", "Nothing to read.").into_value(),
-            Err(Refusal::Tool(error)) => error.into_value(),
+            Err(Refusal::Tool(error)) => {
+                if error.code == "forbidden" {
+                    denied(self.panel, self.user).await;
+                }
+                error.into_value()
+            }
             Err(Refusal::StepUp(_)) => ToolError::new("forbidden", "The user may not read this.").into_value(),
             Err(Refusal::Internal(error)) => {
                 laravel::report(error);
@@ -639,6 +651,27 @@ impl<U: PanelUser> Calls<'_, U> {
             }
         }
     }
+}
+
+/// Logs a policy's refusal of a call of the run that goes on, as the panel's pages log one: `AuthorizationDenied`, with
+/// the assistant's origin, which names its conversation.
+pub(crate) async fn denied<U: PanelUser>(panel: &AnyPanel<U>, user: &U) {
+    let origin = Origin::current();
+    let Origin::Assistant { conversation } = &origin else {
+        return;
+    };
+    let path = format!(
+        "{}/assistant/conversations/{conversation}",
+        panel.base_path().trim_end_matches('/')
+    );
+    dispatch_security(AuthorizationDenied {
+        panel: panel.path.to_string(),
+        actor: serde_json::to_value(user.auth_id()).unwrap_or_default(),
+        origin,
+        method: "POST".to_owned(),
+        path,
+    })
+    .await;
 }
 
 // What names a shared reference, which the answer repeats beside what reading it gave: a form's values stay out, since

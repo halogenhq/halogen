@@ -184,6 +184,8 @@ func (x *run) read(name string, arguments map[string]any) jsontext.Value {
 		x.r.Report(err)
 		refusal = newToolError("failed", "The record couldn't be read.")
 	}
+	// The shared context's read succeeds whole, with this refusal inside it, which the log still hears of.
+	x.logRefusal(refusal)
 	value, _ := refusal.json()
 
 	return value
@@ -270,6 +272,7 @@ func (x *run) readForm(form *schema.SharedForm) jsontext.Value {
 			x.r.Report(err)
 			refusal = newToolError("failed", "The form couldn't be read.")
 		}
+		x.logRefusal(refusal)
 		value, _ := refusal.json()
 
 		return value

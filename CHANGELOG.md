@@ -15,6 +15,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - The failed-login limits count by network, an IPv4 address or an IPv6 `/64`, as Laravel's own limits count, in both editions. A host with a `/64` of its own had a limit for each of its addresses.
 - The second factor's `required_for` and a table's `read_only_for` (`RequiredFor` and `ReadOnlyFor` in Go) are their policy's alone, named or not: the grant hooks don't answer them and the panel's abilities don't list them, so a hook that denies what a role lacks can't lift them.
 - In Go, an application error that the assistant's tools meet, such as the database's or a host function's, reaches neither the user nor the model, as in Rust. The call fails with "The tool failed.", a screen's part with "This part couldn't be read.", and the log reports the error. Suggested edits and a screen's figures and records repeated its words.
+- A policy's refusal of a record that a message shares is `AuthorizationDenied` with the assistant's origin, as a call's refusal is, in both editions. The shared context's read succeeds whole, with the refusal inside it, so the log missed it.
 
 ### Added
 
