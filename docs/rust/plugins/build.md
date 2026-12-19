@@ -115,7 +115,7 @@ Register `StockAlertsNotice` in `stock-alerts.js`. In `stock-alerts-notice.js`, 
 
 ## Give the elements words in each locale
 
-Derive [`Catalog`](../panels/languages.md#label-your-own-fields-from-a-catalog) on the plugin's message enum. Supply `en` and the other JSON catalogs in `#[catalog(..)]` and call `panel.catalog::<StockAlertsText>()` in `register`. An absent English catalog, a missing key in a supplied locale or an undeclared key stops boot. Other panel locales fall back to English.
+Derive [`Catalog`](../panels/languages.md#label-your-own-fields-from-a-catalog) on the plugin's message enum and export it. Supply `en` and the other JSON catalogs in `#[catalog(..)]` and call `panel.catalog::<StockAlertsText>()` in `register`. An absent English catalog, a missing key in a supplied locale or an undeclared key stops boot. Other panel locales fall back to English. List the plugin's locales in your README. An application adds another, or rewords a message, with the panel's [`catalog_translations`](../panels/languages.md#translate-a-plugins-catalog).
 
 Pass [labels as props](../extending/custom-components.md#give-the-component-words) and declare them as strings. Use `props_with` for the request's locale. Fixed hook props serialize once in English. Let the element fill placeholders such as `:count`.
 

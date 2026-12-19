@@ -555,9 +555,9 @@ async fn a_save_conflicts_with_a_record_added_or_deleted_since_the_page_opened(
 /// The meetup's own version, which a row of the list carries for its cells and an undoable run keeps.
 async fn version_in_list(meetup: &Meetup) -> laravel::Result<Value> {
     let meetup = Meetup::find_or_fail(meetup.id).await?;
-    let version = MeetupResource::new()
-        .reads()
-        .record_version(&ErasedRecord::new("meetups", &meetup))?;
+    let resource = MeetupResource::new();
+    let record = ErasedRecord::new("meetups", &meetup);
+    let version = resource.reads().record_version(&record).await?;
     Ok(version.expect("a meetup's saves check its version"))
 }
 

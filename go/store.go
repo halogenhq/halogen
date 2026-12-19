@@ -470,7 +470,7 @@ func (r *resource) storedConflict(ctx context.Context, current any) error {
 	if err != nil {
 		return err
 	}
-	access, err := bind.ResolveAccess(ctx, r.resolved.inputs)
+	access, err := r.accessOn(ctx, pageReader, current)
 	if err != nil {
 		return err
 	}

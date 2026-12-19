@@ -56,8 +56,6 @@ trait TypedModel: Send + Sync {
 
     fn route_key(&self, text: &str) -> Option<Expr>;
 
-    fn decode_route_key(&self, value: &Value) -> Option<Expr>;
-
     fn parse_key(&self, text: &str) -> Option<Expr>;
 
     fn key(&self, value: &Value) -> Option<Expr>;
@@ -134,10 +132,6 @@ impl<M: Model + Serialize + RouteModel<Key: IntoExpr + Decode + Serialize>> Type
 
     fn route_key(&self, text: &str) -> Option<Expr> {
         parse_key::<<M as RouteModel>::Key>(text).ok().map(db::expr)
-    }
-
-    fn decode_route_key(&self, value: &Value) -> Option<Expr> {
-        decode_key::<<M as RouteModel>::Key>(value).map(db::expr)
     }
 
     fn parse_key(&self, text: &str) -> Option<Expr> {
@@ -434,11 +428,6 @@ impl ModelFacts {
     // `None` for a text that isn't a route key of the model's.
     pub(crate) fn parse_route_key(&self, text: &str) -> Option<Expr> {
         self.queries.route_key(text)
-    }
-
-    // `None` for a JSON value that isn't a route key of the model's.
-    pub(crate) fn decode_route_key(&self, value: &Value) -> Option<Expr> {
-        self.queries.decode_route_key(value)
     }
 
     pub(crate) fn parse_route_keys<'k>(&self, texts: impl IntoIterator<Item = &'k String>) -> Vec<Expr> {

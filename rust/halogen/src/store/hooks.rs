@@ -1,4 +1,4 @@
-use super::resource::StoreResource;
+use super::declaration::StoreResource;
 use crate::action::Actions;
 use crate::cluster::ClusterInfo;
 use crate::form::{FormData, Operation};
@@ -31,8 +31,8 @@ pub type RedirectHook<R> = for<'a> fn(&'a Record<R>) -> ResourcePage<'a, Record<
 pub type NotificationHook<R> = fn(&Record<R>) -> Option<Notification>;
 
 /// The hooks that the `impl` of [`StoreHooks`](crate::StoreHooks) writes, beside what its
-/// [`StoreDeclaration`](super::resource::StoreDeclaration) builds, which
-/// [`StoreResource::hooks`](super::resource::StoreResource::hooks) gives. A hook that the `impl` leaves out is
+/// [`StoreDeclaration`](super::declaration::StoreDeclaration) builds, which
+/// [`StoreResource::hooks`](super::declaration::StoreResource::hooks) gives. A hook that the `impl` leaves out is
 /// `None`, and the panel does without it.
 #[expect(
     missing_docs,
@@ -90,8 +90,8 @@ impl<R: StoreResource> std::fmt::Debug for WrittenHooks<R> {
     }
 }
 
-/// What a store-backed resource builds beside its [`StoreDeclaration`](super::resource::StoreDeclaration),
-/// which [`StoreParts::with`](super::resource::StoreParts::with) takes.
+/// What a store-backed resource builds beside its [`StoreDeclaration`](super::declaration::StoreDeclaration),
+/// which [`StoreParts::with`](super::declaration::StoreParts::with) takes.
 pub struct StoreAdditions<R: StoreResource> {
     /// The actions in the list's header: none by default.
     pub index_header_actions: Option<Actions<R>>,

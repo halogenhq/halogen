@@ -16,7 +16,7 @@
                     },
                     "subNavigation": [
                         { "label": "Cài đặt", "icon": "settings", "url": "/admin/forge/website/settings" },
-                        { "label": "Chuyển hướng", "icon": "arrow-right-left", "url": "/admin/forge/website/redirects", "isActive": true },
+                        { "label": "Liên kết chuyển hướng", "icon": "arrow-right-left", "url": "/admin/forge/website/redirects", "isActive": true },
                         { "label": "Kiểm tra liên kết", "icon": "search", "url": "/admin/forge/website/check-link" }
                     ],
                     "iconNodes": {
@@ -42,7 +42,7 @@
                     },
                     "subNavigation": [
                         { "label": "Cài đặt", "icon": "settings", "url": "/admin/forge/website/settings" },
-                        { "label": "Chuyển hướng", "icon": "arrow-right-left", "url": "/admin/forge/website/redirects", "isActive": true },
+                        { "label": "Liên kết chuyển hướng", "icon": "arrow-right-left", "url": "/admin/forge/website/redirects", "isActive": true },
                         { "label": "Kiểm tra liên kết", "icon": "search", "url": "/admin/forge/website/check-link" }
                     ],
                     "$etc": true
