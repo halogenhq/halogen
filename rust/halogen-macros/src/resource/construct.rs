@@ -100,6 +100,14 @@ pub(super) fn constructor(parts: Constructor) -> TokenStream {
     let hooks = declaration.hooks();
     let write_checks = &saving.write_checks;
     let (is_manager, is_simple) = (declaration.manager.is_some(), args.simple);
+    // A relation manager's table is its own, and a resource's that of its registration.
+    let (table, registration) = match declaration.manager {
+        Some(_) => (quote!(<Self as #hooks>::table), TokenStream::new()),
+        None => {
+            let configuration = declaration.configuration_argument();
+            (quote!(<Self as #hooks>::configured_table), quote!(, #configuration))
+        }
+    };
     // A configurable resource builds each registration with its configuration, and `new` the one of
     // the configuration's `Default`.
     let (new, build) = match &args.configuration {
@@ -214,7 +222,7 @@ pub(super) fn constructor(parts: Constructor) -> TokenStream {
                     problems.push(::std::format!("{}: {error}", ::core::stringify!(#resource)));
                 }
                 let mut table = ::halogen::macro_support::TableSpec::from(
-                    <Self as #hooks>::table(::halogen::table::Table::with_relation_keys([#(#relation_keys),*])),
+                    #table(::halogen::table::Table::with_relation_keys([#(#relation_keys),*])#registration),
                 );
                 ::halogen::macro_support::read_model(&mut table, model_facts());
                 let lenses = #lenses;

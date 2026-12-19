@@ -206,7 +206,7 @@ impl halogen::ResourceHooks for CommentResource {
 
     /// A moderator who opened the list on another tab, or searched it, gets back to the queue with its
     /// count from the header.
-    fn index_header_actions(actions: Actions<Self>) -> Actions<Self> {
+    fn index_header_actions(actions: Actions<Self>, _: &()) -> Actions<Self> {
         actions.add_resource_url(
             ResourceUrlAction::new("Pending")
                 .label(Newsroom::PendingQueue)

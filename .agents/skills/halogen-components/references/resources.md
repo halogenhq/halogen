@@ -33,7 +33,7 @@ The panel registers each by type: `.resource::<PostResource>()`, `.page::<P>()`,
 - **`simple`** creates and edits in a modal of the list, without pages of their own.
 - **`parent` with `parent_relationship`** nests the resource one level under a parent's records. It has no sidebar item, and it excludes `simple`, `cluster`, `configuration` and `soft_deletes`.
 - **`soft_deletes`** takes an `Option<Timestamp>` column, and asks the policy for `restore` and `force_delete`.
-- **`configuration = Shelf`** lets the panel register the resource again under another slug, with `PostResource::with_configuration(..)` and `.configured_resource(..)`. `query` then takes the configuration last.
+- **`configuration = Shelf`** lets the panel register the resource again under another slug, with `PostResource::with_configuration(..)` and `.configured_resource(..)`. `query`, `configured_table`, `index_header_actions` and the headings then take the configuration last, and another registration than the default may leave out the import and the export.
 - **`version`** names the column that versions a record, and `without_version_check` turns the check off.
 - **`input`** is a struct for what the form sends beside its model's columns.
 - **`database_transactions = false`** takes the resource's writes out of the panel's transaction.
@@ -48,7 +48,7 @@ An argument that you add gets its field, its exclusions with a message that says
 
 - A hook has one signature. It is `async` when it may do I/O, and a create, save or delete hook runs inside the write's transaction, where an error stops the write.
 - `query` receives an `Option` of the user, since a panel may have guests. Every read and write starts from it.
-- `form`, `table`, `lenses`, `infolist`, `export` and `rules` are read by the macro for the columns and relations that they name. A column that another function adds can't be seen there: name it in the hook, or the boot refuses it.
+- `form`, `table`, `configured_table`, `lenses`, `infolist`, `export` and `rules` are read by the macro for the columns and relations that they name. A column that another function adds can't be seen there: name it in the hook, or the boot refuses it.
 - **`page_heading`** heads a page without a record, and **`record_heading`** one with a record.
 - **`lenses`** gives the resource other lists (`resource/lens.rs`, Go's `resource_lenses.go`). Each is the resource again with a table, a query and a schema key of its own, so a handler of the list takes it from `ResourceCapabilities::lens(name)` and reads it as any resource. What a list asks for goes under the lens's path: a request that you add to the list registers there too, and the renderer builds its URL from core's `listUrl`.
 - **`ai`** and **`api`** open the resource beyond the panel's pages, as [Authorization](#authorization) says.

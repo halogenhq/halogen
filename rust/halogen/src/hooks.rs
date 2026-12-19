@@ -44,8 +44,9 @@ use crate::{ModelResource, ResourcePage, SubNavigation};
 ///
 /// The attribute declares the associated types from its arguments: `Input` from `input = ..`,
 /// `Configuration` from `configuration = ..` and `Parent` from a nested resource's `parent = ..`, each
-/// `()` without it. It reads `form`, `table`, `lenses`, `infolist`, `export` and `rules` for the
-/// columns and relations they name. Any method that isn't a hook belongs in an `impl` of its own.
+/// `()` without it. It reads `form`, `table`, `configured_table`, `lenses`, `infolist`, `export` and
+/// `rules` for the columns and relations they name. Any method that isn't a hook belongs in an `impl`
+/// of its own.
 ///
 /// Each create and save hook runs inside the write's transaction, when the write has one, and its
 /// error halts the write. Read the [resource guide](https://halogenhq.dev/rust/docs/0.x/resources/lifecycle-hooks)
@@ -62,7 +63,8 @@ pub trait ResourceHooks: ModelResource + Sized {
     type Input: Input;
 
     /// The configuration of each registration of the resource, as `configuration = Shelf` declares
-    /// it, which `query` and the headings take. `()` without one.
+    /// it, which `query`, `configured_table`, `index_header_actions` and the headings take. `()`
+    /// without one.
     type Configuration: ResourceConfiguration;
 
     /// The parent resource's model of a nested resource, as `parent = MeetupResource` declares it,
@@ -74,6 +76,13 @@ pub trait ResourceHooks: ModelResource + Sized {
 
     /// The list's table, built on `table`.
     fn table(table: Table<Self::Model>) -> Table<Self::Model>;
+
+    /// The list's table of the registration that `configuration` configures, built on `table`, as an
+    /// archive leaves out the tabs of the whole shelf. The resource's `table` by default.
+    fn configured_table(table: Table<Self::Model>, configuration: &Self::Configuration) -> Table<Self::Model> {
+        let _ = configuration;
+        Self::table(table)
+    }
 
     /// Other lists of the records, each with a table and a query of its own and a page at
     /// `{resource}/lenses/{name}`. None by default. A nested resource has none.
@@ -128,9 +137,11 @@ pub trait ResourceHooks: ModelResource + Sized {
         actions
     }
 
-    /// The actions in the list's header. Without it, the header shows the import and the export
-    /// that the resource configures, unless the toolbar shows them.
-    fn index_header_actions(actions: Actions<Self>) -> Actions<Self> {
+    /// The actions in the list's header, in the registration that `configuration` configures. Without
+    /// it, the header shows the import and the export that the resource configures, unless the toolbar
+    /// shows them.
+    fn index_header_actions(actions: Actions<Self>, configuration: &Self::Configuration) -> Actions<Self> {
+        let _ = configuration;
         actions
     }
 
