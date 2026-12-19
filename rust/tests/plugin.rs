@@ -2,7 +2,8 @@
 //! Spatie's tags of the type `topic`: a field writes that type alone and creates a tag for a user whom it lets, a
 //! filter keeps the meetups with any or all of the chosen topics, the Topics page finds, renames, orders and deletes
 //! them for whom it lets, each publication keeps its own topics and shares the languages, and a deleted meetup leaves
-//! no assignment behind. The tests run on SQLite, or on the database that `DATABASE_URL` names.
+//! no assignment behind. An application that keeps its tags in a model of its own gets the same page over it. The tests
+//! run on SQLite, or on the database that `DATABASE_URL` names.
 
 use halogen::entries::Infolist;
 use halogen::form::{Form, TextInput};
@@ -13,16 +14,17 @@ use halogen::testing::{assert_custom_props, assert_plugin_conforms, plugin_app};
 use halogen::{Cluster, HasTenants, Panel, PanelUser, Tenant, any_user};
 use halogen_react::React;
 use halogen_tags::TagsText;
-use halogen_tags::{CheckUser, Tags, TagsPage, TagsPlugin, TagsUser};
+use halogen_tags::{CheckUser, Tags, TagsModel, TagsPage, TagsPlugin, TagsUser};
 use laravel::Application;
 use laravel::auth::Authenticatable;
-use laravel::db::{self, col};
+use laravel::db::{self, Builder, Json, col};
 use laravel::hash::PasswordHash;
-use laravel::model::model;
+use laravel::model::{Changes, Column, Draft, Hooks, model};
 use laravel::testing::prelude::*;
 use serde::Serialize;
-use serde_json::json;
-use spatie_tags::{HasTags, Tag};
+use serde_json::{Value, json};
+use spatie_tags::spatie_translatable::{self, HasTranslations};
+use spatie_tags::{HasTags, Tag, TagModel};
 
 laravel::db::migrations!(fn tables = "tests/migrations");
 
@@ -34,6 +36,63 @@ pub struct Meetup {
 
 impl HasTags for Meetup {
     type Tag = spatie_tags::Tag;
+}
+
+/// The application's own tag model, in its `labels` table, as Spatie's custom tag models are.
+#[model(table = "labels", hooks)]
+pub struct Label {
+    pub id: i64,
+    pub name: Json<Value>,
+    pub slug: Json<Value>,
+    pub r#type: Option<String>,
+    pub order_column: Option<i32>,
+}
+
+impl TagModel for Label {
+    const NAME: Column<Self, Json<Value>> = Self::name;
+    const SLUG: Column<Self, Json<Value>> = Self::slug;
+    const TYPE: Column<Self, Option<String>> = Self::r#type;
+    const ORDER: Column<Self, Option<i32>> = Self::order_column;
+
+    fn query() -> Builder<Self> {
+        Self::query()
+    }
+}
+
+impl TagsModel for Label {
+    fn delete(self) -> impl Future<Output = laravel::Result<()>> + Send {
+        Label::delete(self)
+    }
+}
+
+impl Hooks for Label {
+    async fn creating(draft: &mut Draft<Self>) -> laravel::Result<()> {
+        spatie_tags::model::creating(draft).await
+    }
+
+    async fn updating(&mut self, changes: &Changes<Self>) -> laravel::Result<()> {
+        spatie_tags::model::updating(self, changes).await
+    }
+}
+
+impl HasTranslations for Label {
+    const TRANSLATABLE: &'static [&'static str] = &["name", "slug"];
+
+    fn translation_attribute(&self, column: &str) -> Option<&Value> {
+        match column {
+            "name" => Some(&self.name.0),
+            "slug" => Some(&self.slug.0),
+            _ => None,
+        }
+    }
+
+    fn translation_attribute_mut(&mut self, column: &str) -> spatie_translatable::Result<&mut Value> {
+        match column {
+            "name" => Ok(&mut self.name.0),
+            "slug" => Ok(&mut self.slug.0),
+            _ => Err(spatie_translatable::Error::UnknownColumn(column.into())),
+        }
+    }
 }
 
 /// An organizer of the meetups: Ada names new topics and keeps the topics' list, and Bao chooses among the topics that
@@ -172,6 +231,17 @@ fn create() -> Application {
             .renderer::<React>()
             .plugin_with(plugin())
             .resource::<MeetupResource<Organizer>>(),
+    )
+}
+
+/// The topics' page over the application's own tag model.
+fn with_labels() -> Application {
+    application(
+        Panel::new(any_user::<Organizer>).renderer::<React>().plugin_with(
+            TagsPlugin::default()
+                .tag_model::<Label>()
+                .page(TagsPage::of_type("topic").slug("labels")),
+        ),
     )
 }
 
@@ -428,6 +498,52 @@ async fn the_topics_page_renames_orders_and_deletes_the_types_tags(app: Applicat
         .assert_redirect();
     assert!(find(rust.id).await?.is_none());
     assert!(meetup.taggable().tags().get().await?.is_empty());
+    Ok(())
+}
+
+#[laravel::test(app = with_labels)]
+async fn the_page_lists_renames_orders_and_deletes_the_applications_own_tags(app: Application) -> laravel::Result<()> {
+    let labels = spatie_tags::Tags::for_model::<Label>("en")?;
+    let rust = labels.create(json!({ "en": "Rust" }), Some("topic")).await?;
+    let go = labels.create(json!({ "en": "Go" }), Some("topic")).await?;
+    labels.create(json!({ "en": "Vietnamese" }), Some("language")).await?;
+    let find = async |id: i64| Label::query().filter(Label::id.eq(id)).first().await;
+
+    app.get("/admin/labels")
+        .acting_as(&ada())
+        .await
+        .assert_ok()
+        .assert_halogen()
+        .assert_count_table_records(2)
+        .equals("records.data.0.id", rust.id)
+        .equals("records.data.1.id", go.id);
+
+    app.post(format!("/admin/labels/{}/actions/rename-tag", rust.id))
+        .json(json!({ "names": { "en": "Rust lang" } }))
+        .acting_as(&ada())
+        .await
+        .assert_redirect();
+    assert_eq!(
+        find(rust.id).await?.expect("the label stays").name.0,
+        json!({ "en": "Rust lang" })
+    );
+
+    app.post("/admin/labels/reorderings")
+        .json(json!({ "keys": [go.id.to_string(), rust.id.to_string()] }))
+        .acting_as(&ada())
+        .await
+        .assert_redirect();
+    assert_eq!(find(go.id).await?.expect("Go stays").order_column, Some(1));
+    assert_eq!(find(rust.id).await?.expect("Rust stays").order_column, Some(2));
+
+    app.post(format!("/admin/labels/{}/actions/delete", rust.id))
+        .json(json!({}))
+        .acting_as(&ada())
+        .await
+        .assert_redirect();
+    assert!(find(rust.id).await?.is_none());
+    assert_eq!(Tag::query().count().await?, 0);
+    app.get("/admin/labels").acting_as(&bao()).await.assert_status(403);
     Ok(())
 }
 
