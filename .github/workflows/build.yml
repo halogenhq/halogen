@@ -1,7 +1,7 @@
 name: build
 
 # The copies that the repository keeps, so that a clone builds with no Node and the crates and the Go module carry what
-# they embed (`npm run copies`): the renderer's bundle, the catalog, the icons' drawings, the generators' stubs, The
+# they embed (`npm run copies`): the renderer's bundle, the catalogs, the icons' drawings, the generators' stubs, The
 # Forge's catalogs and its theme and asset module, and the docs that `halogen:mcp` answers from. Pull requests leave
 # them out. After a push to main that changes what they are built from, this workflow builds them
 # from main's latest commit and commits them as Halogen Bot, with `[skip ci]`. A push that races a merge fails, and the
@@ -57,10 +57,12 @@ jobs:
       - run: npm run copies
       - run: npm run copies:check
       - run: |
-          copies=(rust/halogen-react/dist rust/halogen-react/stubs rust/halogen/resources/lang/en.json rust/halogen/resources/icon-nodes.json
-            rust/halogen/resources/dev-mcp/docs.json
-            rust/examples/demo/public/build go/react/dist go/react/stubs go/internal/lang/en.json go/internal/icons/icon-nodes.json
-            go/internal/devmcp/resources/docs.json
+          copies=(rust/halogen-react/dist rust/halogen-react/stubs
+            rust/halogen/resources/lang/en.json rust/halogen/resources/lang/vi.json
+            rust/halogen/resources/icon-nodes.json rust/halogen/resources/dev-mcp/docs.json
+            rust/examples/demo/public/build go/react/dist go/react/stubs
+            go/internal/lang/en.json go/internal/lang/vi.json
+            go/internal/icons/icon-nodes.json go/internal/devmcp/resources/docs.json
             go/examples/demo/resources/lang)
           git add --all -- "${copies[@]}"
           if git diff --cached --quiet; then

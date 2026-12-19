@@ -9,7 +9,7 @@ Start with the package that owns the change (D57).
 
 | Package | Responsibility |
 |---|---|
-| `packages/core` (`@halogenhq/core`) | The wire types, shared rules, stores, sessions, registry, custom element contract, colours, tokens, pattern styles and the English catalog, which P35 T35.10 joins with Vietnamese (D82) |
+| `packages/core` (`@halogenhq/core`) | The wire types, shared rules, stores, sessions, registry, custom element contract, colours, tokens, pattern styles and the English and Vietnamese catalogs (D82) |
 | `packages/react` (`@halogenhq/react`) | Pages, layouts, components and hooks over core |
 | `packages/conformance` (`@halogenhq/conformance`) | The suites every renderer passes |
 
@@ -335,7 +335,7 @@ Edit the source. CI commits these files after a merge so a backend can serve a p
 | The demo's theme and asset module | `rust/examples/demo/public/build` |
 | `docs`, which `scripts/docs.mjs` writes as Markdown with their samples | `rust/halogen/resources/dev-mcp/docs.json`, `go/internal/devmcp/resources/docs.json` |
 
-The Vietnamese interface messages are in `rust/examples/demo/resources/lang/halogen/vi.json` alongside the newsroom's column names. CI copies that directory to Go. Keep application labels out of core's keys.
+Core's `lang/en.json` and `lang/vi.json` hold Halogen's messages, and CI copies both into each backend. The Forge's own column names and reworded messages are in `rust/examples/demo/resources/lang/overrides`, which CI copies to Go with the rest of that directory. Keep application labels out of core's keys.
 
 Use `npm run copies` to build the files, `npm run copies:check` to compare them and `npm run copies:restore` to restore the committed output. The contract, `conformance/dev-mcp/server.json` and the plugin repository stubs have copies you commit with their sources. Leave build output to Halogen Bot in `.github/workflows/build.yml`. The demo deploy follows that workflow.
 

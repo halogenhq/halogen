@@ -4,7 +4,9 @@
 /go/react/dist/** binary linguist-generated
 /rust/examples/demo/public/build/** binary linguist-generated
 /rust/halogen/resources/lang/en.json linguist-generated
+/rust/halogen/resources/lang/vi.json linguist-generated
 /go/internal/lang/en.json linguist-generated
+/go/internal/lang/vi.json linguist-generated
 /rust/halogen/resources/icon-nodes.json linguist-generated
 /go/internal/icons/icon-nodes.json linguist-generated
 /rust/halogen/resources/dev-mcp/*.json linguist-generated

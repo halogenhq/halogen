@@ -10,13 +10,15 @@
 // which the renderer picks with Intl.PluralRules and the server with the
 // same rules, and which falls back to its other form.
 //
-// Halogen ships the en catalog, which every other locale falls back to key by
-// key. A panel adds a locale, or rewords some of Halogen's messages, with
+// Halogen ships en and vi. Every locale falls back to en key by key.
+// A panel adds a locale, or rewords some of Halogen's messages, with
 // Panel.Translations, and the request's locale comes from Panel.Locale or
 // Panel.LocaleFunc. Laravel for Go has no translation package, so Halogen
 // keeps its own.
 package i18n
 
-// English is the locale of the catalog that Halogen ships, which every other
-// falls back to.
+// English is the default locale and the fallback for every other locale.
 const English = "en"
+
+// Vietnamese is the locale of Halogen's Vietnamese catalog.
+const Vietnamese = "vi"

@@ -1,7 +1,6 @@
 // Approve then Undo: a moderator approves the pending comments that they selected in the Comments queue, whose rows show
 // them approved at once, and puts them back in the queue from the "Undo" under the run's toast. The seeded moderator
-// works in Vietnamese, so the panel's own words are the demo's `vi` catalog's. It files two pending comments from
-// readers named for the run.
+// works in Vietnamese. The test files two pending comments from readers named for the run.
 import type { Page } from '@playwright/test';
 
 import { expect, records, signIn, test, toast } from './support';
@@ -47,7 +46,10 @@ test('a moderator approves the selected comments, then undoes it from the toast'
     release();
     const approved = toast(page, 'Duyệt: đã xong 2.', 'Thông báo');
     await approved.waitFor();
-    await expect(page.getByText('Không có bình luận nào khớp'), 'the approved comments leave the Pending tab').toBeVisible();
+    await expect(
+        page.getByText('Không có bình luận nào khớp'),
+        'the approved comments leave the Pending tab',
+    ).toBeVisible();
 
     await approved.getByRole('button', { name: 'Hoàn tác', exact: true }).click();
     await toast(page, 'Đã hoàn tác.', 'Thông báo').waitFor();
