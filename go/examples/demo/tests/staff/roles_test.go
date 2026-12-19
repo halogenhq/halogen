@@ -228,7 +228,11 @@ func TestTheRolesFollowTheStaffAndTheTitles(t *testing.T) {
 	if err := model.Delete(ctx, hired); err != nil {
 		t.Fatal(err)
 	}
-	if left, err := db.Table("model_has_roles").WhereEq("model_id", hired.AuthIdentifier()).Count(ctx); err != nil || left != 0 {
-		t.Errorf("%d of the departed member's roles are left, %v", left, err)
+	held, err := spatie.From(ctx).For(hired, "admin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if left, err := held.TeamIDs(ctx); err != nil || len(left) != 0 {
+		t.Errorf("the departed member holds roles in %v, %v", left, err)
 	}
 }

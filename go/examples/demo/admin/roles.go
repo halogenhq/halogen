@@ -2,8 +2,8 @@ package admin
 
 import (
 	"context"
-	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -11,7 +11,6 @@ import (
 	permissions "github.com/halogenhq/halogen-permissions/go"
 	spatie "github.com/spatie/laravel-permission-go"
 	laravel "go.laravel.com"
-	"go.laravel.com/db"
 	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen"
@@ -72,30 +71,12 @@ func (p *Personas) Register(app *laravel.Registrar) error {
 
 // Give gives member their persona's role in every title.
 func (p *Personas) Give(ctx context.Context, member *models.User) error {
-	roles, err := p.roleKeys(ctx)
-	if err != nil {
-		return err
-	}
-	teams, err := titles(ctx)
-	if err != nil {
-		return err
-	}
-
-	return p.assign(ctx, roles[string(member.Role)], member.ID, teams)
+	return p.assign(ctx, member, string(member.Role))
 }
 
 // Appoint makes member the editor-in-chief in every title.
 func (p *Personas) Appoint(ctx context.Context, member *models.User) error {
-	roles, err := p.roleKeys(ctx)
-	if err != nil {
-		return err
-	}
-	teams, err := titles(ctx)
-	if err != nil {
-		return err
-	}
-
-	return p.assign(ctx, roles[EditorInChief], member.ID, teams)
+	return p.assign(ctx, member, EditorInChief)
 }
 
 // Narrow takes abilities, by their names, from role's persona, as the
@@ -113,6 +94,28 @@ func (p *Personas) Narrow(ctx context.Context, role models.Role, abilities ...st
 	return spatie.From(ctx).RevokePermissionFromRole(ctx, spatie.ID(roles[string(role)]), p.panel.ID(), taken...)
 }
 
+func (p *Personas) assign(ctx context.Context, member *models.User, role string) error {
+	roles, err := p.roleKeys(ctx)
+	if err != nil {
+		return err
+	}
+	held, err := spatie.From(ctx).For(member, p.panel.ID())
+	if err != nil {
+		return err
+	}
+	teams, err := titles(ctx)
+	if err != nil {
+		return err
+	}
+	for _, team := range teams {
+		if err := held.AssignRole(spatie.WithTeam(ctx, team), spatie.ID(roles[role])); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
 func (p *Personas) reassign(ctx context.Context, e model.Updated[models.User]) error {
 	change, ok := e.Changed("role")
 	if !ok {
@@ -122,24 +125,37 @@ func (p *Personas) reassign(ctx context.Context, e model.Updated[models.User]) e
 	if err != nil {
 		return err
 	}
-	if _, err := p.assignments(ctx).
-		WhereEq("model_id", strconv.FormatInt(e.Model.ID, 10)).
-		WhereEq("role_id", roles[fmt.Sprint(change.Old)]).
-		Delete(ctx); err != nil {
+	held, err := spatie.From(ctx).For(&e.Model, p.panel.ID())
+	if err != nil {
 		return err
+	}
+	teams, err := titles(ctx)
+	if err != nil {
+		return err
+	}
+	for _, team := range teams {
+		if err := held.RemoveRole(spatie.WithTeam(ctx, team), spatie.ID(roles[fmt.Sprint(change.Old)])); err != nil {
+			return err
+		}
 	}
 
 	return p.Give(ctx, &e.Model)
 }
 
 func (p *Personas) forget(ctx context.Context, member *models.User) error {
-	id := strconv.FormatInt(member.ID, 10)
-	for _, table := range []string{"model_has_roles", "model_has_permissions"} {
-		if _, err := db.Table(table).
-			WhereEq("model_type", model.MorphName[models.User]()).
-			WhereEq("model_id", id).
-			WhereEq("guard_name", p.panel.ID()).
-			Delete(ctx); err != nil {
+	held, err := spatie.From(ctx).For(member, p.panel.ID())
+	if err != nil {
+		return err
+	}
+	teams, err := held.TeamIDs(ctx)
+	if err != nil {
+		return err
+	}
+	for _, team := range teams {
+		if err := held.SyncRoles(spatie.WithTeam(ctx, team)); err != nil {
+			return err
+		}
+		if err := held.SyncPermissions(spatie.WithTeam(ctx, team)); err != nil {
 			return err
 		}
 	}
@@ -152,26 +168,33 @@ func (p *Personas) launch(ctx context.Context, e model.Created[models.Publicatio
 	if err != nil {
 		return err
 	}
-	team := []string{strconv.FormatInt(e.Model.ID, 10)}
+	registrar, guard, users := spatie.From(ctx), p.panel.ID(), model.MorphName[models.User]()
+	launched := spatie.WithTeam(ctx, strconv.FormatInt(e.Model.ID, 10))
 	staff, err := model.Query[models.User]().OrderBy("id").Get(ctx)
 	if err != nil {
 		return err
 	}
+	personas := map[string][]string{}
 	for _, member := range staff {
-		if err := p.assign(ctx, roles[string(member.Role)], member.ID, team); err != nil {
-			return err
-		}
+		personas[string(member.Role)] = append(personas[string(member.Role)], member.AuthIdentifier())
 	}
-	editors, err := p.assignments(ctx).WhereEq("role_id", roles[EditorInChief]).Distinct().Pluck[string](ctx, "model_id")
+	teams, err := titles(ctx)
 	if err != nil {
 		return err
 	}
-	for _, editor := range editors {
-		id, err := strconv.ParseInt(editor, 10, 64)
+	for _, team := range teams {
+		editors, err := registrar.AssignedToRole(spatie.WithTeam(ctx, team), spatie.ID(roles[EditorInChief]), guard, users)
 		if err != nil {
 			return err
 		}
-		if err := p.assign(ctx, roles[EditorInChief], id, team); err != nil {
+		for _, editor := range editors {
+			if !slices.Contains(personas[EditorInChief], editor.ID) {
+				personas[EditorInChief] = append(personas[EditorInChief], editor.ID)
+			}
+		}
+	}
+	for _, role := range slices.Sorted(maps.Keys(personas)) {
+		if err := registrar.AssignRoleToModels(launched, spatie.ID(roles[role]), guard, users, personas[role]...); err != nil {
 			return err
 		}
 	}
@@ -240,34 +263,4 @@ func titles(ctx context.Context) ([]string, error) {
 	}
 
 	return teams, err
-}
-
-// Spatie's team is the request's tenant, so a role given in every title from
-// a title's page is written to its table.
-func (p *Personas) assign(ctx context.Context, role, member int64, teams []string) error {
-	if role == 0 {
-		return errors.New("the Forge has no role for this persona")
-	}
-	if len(teams) == 0 {
-		return nil
-	}
-	rows := make([]db.Values, len(teams))
-	for i, team := range teams {
-		rows[i] = db.Values{
-			"role_id":    role,
-			"model_type": model.MorphName[models.User](),
-			"model_id":   strconv.FormatInt(member, 10),
-			"guard_name": p.panel.ID(),
-			"team_id":    team,
-		}
-	}
-	_, err := db.Table("model_has_roles").InsertOrIgnore(ctx, rows...)
-
-	return err
-}
-
-func (p *Personas) assignments(ctx context.Context) *db.Query {
-	return db.Table("model_has_roles").
-		WhereEq("model_type", model.MorphName[models.User]()).
-		WhereEq("guard_name", p.panel.ID())
 }
