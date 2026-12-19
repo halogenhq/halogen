@@ -281,7 +281,7 @@ func itemOptionLabels(ctx context.Context, inputs []bind.Input, record schema.Re
 	return labels, nil
 }
 
-// Records of two types may share a key, so each option names its type as its parent.
+// Records of two types may share a key, so each option names its type as its parent, the types in order.
 func itemMorphOptions(ctx context.Context, input bind.Input, items []schema.ResourceRecord) ([]schema.SelectOption, error) {
 	var kinds []string
 	keys := map[string][]string{}
@@ -295,6 +295,7 @@ func itemMorphOptions(ctx context.Context, input bind.Input, items []schema.Reso
 		}
 		keys[kind] = append(keys[kind], key)
 	}
+	slices.Sort(kinds)
 	var found []schema.SelectOption
 	for _, kind := range kinds {
 		of := input.OfMorph(kind)
