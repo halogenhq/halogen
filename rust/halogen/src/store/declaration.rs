@@ -1,6 +1,8 @@
 // The store is resolved from the container on each call, so a store that holds a client or a disk registers once, as a
 // `#[singleton]`.
 
+use std::sync::Arc;
+
 use laravel::validation::Rules;
 
 use super::hooks::{StoreAdditions, WrittenHooks};
@@ -23,8 +25,8 @@ use crate::resource::ResourceDevelopment;
 use crate::resource::engine::facts::RecordFacts;
 use crate::resource::engine::writes::{WriteFacts, field_changes};
 use crate::resource::{
-    DeclaredResource, ErasedRecord, Exposure, Labels, NavigationFacts, Policy, RecordPages, ResourceFacts,
-    ResourceParts, edit_attributes, registration_slug,
+    DeclaredResource, ErasedRecord, Exposure, Labels, NavigationFacts, Policy, RecordPages, ResourceAdditions,
+    ResourceFacts, ResourceParts, edit_attributes, registration_slug,
 };
 use crate::resource::{
     Resource, ResourceActions, ResourceActivityLog, ResourceAuthorization, ResourceCapabilities, ResourceIdentity,
@@ -629,6 +631,10 @@ impl<R: StoreResource> ResourceCapabilities<R::User> for R {
     #[cfg(feature = "dev-mcp")]
     fn development(&self) -> Option<&dyn ResourceDevelopment<R::User>> {
         ResourceCapabilities::development(self.parts().resource())
+    }
+
+    fn add(&self, additions: ResourceAdditions<R::User>) -> Option<Arc<dyn Resource<R::User>>> {
+        Some(Arc::new(self.parts().resource().add(additions)?))
     }
 }
 

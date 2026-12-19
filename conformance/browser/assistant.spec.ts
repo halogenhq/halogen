@@ -3,7 +3,8 @@
 // they returned. Minh Nguyen, an editor, finds the posts in review in a table of the answer that sorts in place, and
 // opens it as a page with the assistant beside it; his publish of the ready posts is `assistant-publish.spec.ts`, which
 // runs last. He also shares a draft's form, whose excerpt takes the assistant's suggestion as he accepts it, while the
-// title that he typed stays. On a phone the assistant covers the page and the table stacks as cards. Chi Vo, a
+// title that he typed stays. On a phone the assistant covers the page, over everything else, and the table stacks as
+// cards; Escape closes it, and the sidebar closes as its link opens the screens, which show uncovered. Chi Vo, a
 // moderator, approves the pending comments that she filed for the run and undoes it from the step. Dung Hoang, a
 // viewer, is refused with who may, and a question that the script doesn't know says that it is a script. An answer
 // that a poisoned record would lead to, with an image and links out of the panel, makes no request out of it. Minh and
@@ -31,6 +32,20 @@ const vi = words('vi');
 const REVIEW_DESK = newsroom('vi')['assistant.review_screen'];
 const en = words('en');
 const PHONE = { width: 390, height: 800 };
+
+/** The points of `element`'s box, 40 px apart, where something outside it lies on top. */
+const coveredIn = (element: Locator) =>
+    element.evaluate((box) => {
+        const { left, top, right, bottom } = box.getBoundingClientRect();
+        const covered: string[] = [];
+        for (let y = top + 4; y < bottom; y += 40) {
+            for (let x = left + 4; x < right; x += 40) {
+                const shown = document.elementFromPoint(x, y);
+                if (!shown || !box.contains(shown)) covered.push(`${Math.round(x)},${Math.round(y)}`);
+            }
+        }
+        return covered;
+    });
 
 /** Files a reader's pending comment from `name` on a seeded post. */
 async function pendingComment(page: Page, name: string) {
@@ -109,6 +124,7 @@ test('the assistant covers a phone, and its table stacks as cards', async ({ bro
     const panel = await openAssistant(page, vi, 'dialog');
     const box = await panel.boundingBox();
     expect(box?.width, 'the assistant takes the whole width').toBe(PHONE.width);
+    expect(await coveredIn(panel), 'nothing lies over the assistant').toEqual([]);
 
     const desk = await ask(panel, vi, 'What waits for a review?');
     const cards = desk.getByRole('list', { name: 'Bài viết', exact: true }).getByRole('listitem');
@@ -116,6 +132,23 @@ test('the assistant covers a phone, and its table stacks as cards', async ({ bro
     await audit(page, 'the assistant on a phone');
     await page.getByRole('button', { name: vi['layout.close'], exact: true }).click();
     await expect(panel).toHaveCount(0);
+
+    // Escape closes it over the page, rather than sending the focus to the page that it covers.
+    const opener = page.getByRole('button', { name: vi['assistant.open'], exact: true });
+    await openAssistant(page, vi, 'dialog');
+    await panel.getByRole('textbox', { name: vi['assistant.composer.label'], exact: true }).focus();
+    await page.keyboard.press('Escape');
+    await expect(panel).toHaveCount(0);
+    await expect(opener).toBeFocused();
+
+    // The sidebar over the page closes as its link visits the assistant's screens, which then show uncovered.
+    await page.getByRole('main').getByRole('button', { name: vi['layout.sidebar.toggle'], exact: true }).click();
+    const sidebar = page.getByRole('dialog', { name: vi['layout.sidebar.heading'], exact: true });
+    await sidebar.getByRole('link', { name: vi['screens.title'], exact: true }).click();
+    await page.waitForURL(/\/admin\/forge\/screens$/);
+    await expect(sidebar).toHaveCount(0);
+    const heading = page.getByRole('heading', { level: 1, name: vi['screens.title'], exact: true });
+    expect(await coveredIn(heading), 'nothing lies over the screens').toEqual([]);
 });
 
 test('a moderator approves the pending comments through the assistant, then undoes it from the step', async ({

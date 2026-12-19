@@ -19,7 +19,7 @@ use crate::page::SubPage;
 use crate::panel::AnyPanel;
 use crate::resource::ErasedRecord;
 use crate::resource::decisions::ReadRecord;
-use crate::resource::withheld::Withheld;
+use crate::resource::unseen::Unseen;
 use crate::schema::{self, ActivityKind, ActivityOrigin, ActivityOriginKind};
 use crate::{PanelUser, Resource};
 
@@ -132,7 +132,7 @@ pub(crate) struct Narrowing {
     model_label: String,
     fields: Vec<Shown>,
     access: Arc<FieldAccess>,
-    withheld: Withheld,
+    unseen: Unseen,
     actions: BTreeMap<String, String>,
     // The fields that a record page alone shows, each with the page's slug and the viewer's access to its form.
     page_fields: Vec<(String, Arc<FieldAccess>, Shown)>,
@@ -189,7 +189,7 @@ impl Narrowing {
         .map(|action| (action.name.clone(), action.label.clone()))
         .chain(form_action_labels(resource.schema().form_actions()))
         .collect();
-        let mut withheld = Withheld::of(panel, resource, user).await?;
+        let mut unseen = Unseen::of(panel, resource, user).await?;
         // A field that one of the record's pages hides from the viewer stays out, whichever shows it.
         let mut page_fields: Vec<(String, Arc<FieldAccess>, Shown)> = Vec::new();
         for page in resource.navigation().sub_navigation() {
@@ -197,7 +197,7 @@ impl Narrowing {
                 continue;
             };
             let (shown, page_access) = page.form().schema_for(user).await?;
-            withheld.add(Withheld::between(&page.form().to_schema(), &shown)?);
+            unseen.add(Unseen::between(&page.form().to_schema(), &shown)?);
             let page_access = Arc::new(page_access);
             let mut own = Vec::new();
             for component in &shown.components {
@@ -215,7 +215,7 @@ impl Narrowing {
             model_label: schema.model_label,
             fields,
             access,
-            withheld,
+            unseen,
             actions,
             page_fields,
             locales: content_locales(),
@@ -235,7 +235,7 @@ impl Narrowing {
         }
         Ok(Self {
             fields,
-            withheld: Withheld::between(&form.to_schema(), &shown)?,
+            unseen: Unseen::between(&form.to_schema(), &shown)?,
             access: Arc::new(access),
             ..Self::of_actions(title, actions)
         })
@@ -246,7 +246,7 @@ impl Narrowing {
         Self {
             model_label: title,
             fields: Vec::new(),
-            withheld: Withheld::default(),
+            unseen: Unseen::default(),
             access: Arc::default(),
             actions: actions.into_iter().collect(),
             page_fields: Vec::new(),
@@ -260,11 +260,11 @@ impl Narrowing {
             .page_fields
             .iter()
             .filter(|(page, ..)| opened.contains(page))
-            .filter(|(_, _, shown)| !self.withheld.holds(&shown.name))
+            .filter(|(_, _, shown)| !self.unseen.holds(&shown.name))
             .flat_map(|(_, access, shown)| self.field_changes(shown, access, changes));
         self.fields
             .iter()
-            .filter(|shown| !self.withheld.holds(&shown.name))
+            .filter(|shown| !self.unseen.holds(&shown.name))
             .flat_map(|shown| match &shown.related {
                 Some(fields) => self.related_changes(shown, fields, changes),
                 None => self.field_changes(shown, &self.access, changes),
@@ -336,8 +336,8 @@ impl Narrowing {
     }
 
     fn shown_value(&self, access: &FieldAccess, field: &str, value: &Value) -> Value {
-        let value = access.shown_value(field, value.clone());
-        self.withheld.left_out_of_field(field, value)
+        let value = access.unseen().left_out_of_field(field, value.clone());
+        self.unseen.left_out_of_field(field, value)
     }
 
     fn change(&self, shown: &Shown, access: &FieldAccess, changes: &[FieldChange]) -> Option<schema::ActivityChange> {
@@ -571,7 +571,7 @@ mod tests {
             model_label: "post".into(),
             fields,
             access: Arc::default(),
-            withheld: Withheld::default(),
+            unseen: Unseen::default(),
             actions: BTreeMap::new(),
             page_fields: Vec::new(),
             locales: Vec::new(),
@@ -709,7 +709,7 @@ mod tests {
     fn a_change_to_a_field_that_another_part_of_the_panel_hides_stays_out() {
         let entries = |names: &[&str]| -> Value { names.iter().map(|name| json!({ "name": name })).collect() };
         let narrowing = Narrowing {
-            withheld: Withheld::between(&entries(&["title", "password"]), &entries(&["password"])).unwrap(),
+            unseen: Unseen::between(&entries(&["title", "password"]), &entries(&["password"])).unwrap(),
             ..narrowing()
         };
         let changes = narrowing.changes(
@@ -750,7 +750,7 @@ mod tests {
                 &["members", "sections.sponsor"],
                 &["email", "fee"],
             )),
-            withheld: Withheld::default(),
+            unseen: Unseen::default(),
             actions: BTreeMap::new(),
             page_fields: Vec::new(),
             locales: Vec::new(),

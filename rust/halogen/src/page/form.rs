@@ -82,7 +82,7 @@ pub(crate) async fn mounted_record<D: Input + Sync>(
         .collect();
     let mut record = object(form.format_states(Value::Object(shown))?)?;
     record.extend(entries.values);
-    access.hide_in(&mut record);
+    access.unseen().leave_out_of(&mut record);
     let shown = Value::Object(record.clone());
     Ok(MountedRecord {
         file_urls: file_urls(form.fields(), &shown, true).await?,

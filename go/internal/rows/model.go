@@ -40,6 +40,9 @@ type Model interface {
 	UpdateJoinRow(ctx context.Context, record any, relation string, key any, values db.Values) error
 	// Sync reports whether it changed the links.
 	Sync(ctx context.Context, record any, relation string, keys []any) (bool, error)
+	// SyncWith links record to the keys of links alone, each with the values
+	// of its join row's columns, and reports whether it changed the links.
+	SyncWith(ctx context.Context, record any, relation string, links map[any]db.Values) (bool, error)
 	DetachFrom(ctx context.Context, record any, relation string, key any) error
 
 	// Scoped narrows q by the model's method named scope, if any.
@@ -145,6 +148,12 @@ func (modelOf[M]) UpdateJoinRow(ctx context.Context, record any, relation string
 
 func (modelOf[M]) Sync(ctx context.Context, record any, relation string, keys []any) (bool, error) {
 	synced, err := model.Sync(ctx, As[M](record), relation, keys)
+
+	return len(synced.Attached) > 0 || len(synced.Detached) > 0, err
+}
+
+func (modelOf[M]) SyncWith(ctx context.Context, record any, relation string, links map[any]db.Values) (bool, error) {
+	synced, err := model.SyncWith(ctx, As[M](record), relation, links)
 
 	return len(synced.Attached) > 0 || len(synced.Detached) > 0, err
 }

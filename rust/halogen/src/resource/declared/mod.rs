@@ -4,6 +4,7 @@
 mod access;
 mod actions;
 mod activity;
+mod added;
 mod identity;
 mod parts;
 mod policy;
@@ -22,6 +23,7 @@ pub use parts::{NavigationFacts, RecordPages, ResourceFacts, ResourceParts};
 pub use policy::{Missing, OptionalMethod, OptionalMethods, Policy, RecordMethod, UserMethod};
 pub use typed::{Declared, Related, TypedResource};
 
+use self::added::Additions;
 #[cfg(feature = "dev-mcp")]
 use super::capabilities::ResourceDevelopment;
 use super::capabilities::Sealed;
@@ -32,7 +34,7 @@ use super::capabilities::{
 };
 use super::engine::ResourceEngine;
 use super::engine::writes::EditForm;
-use super::{LensSpec, PanelFilters, ParentRecord, Resource, Revisions};
+use super::{LensSpec, ParentRecord, Resource, ResourceAdditions, Revisions};
 use crate::PanelUser;
 use crate::schema::Breadcrumb;
 use crate::table::TableSpec;
@@ -44,6 +46,7 @@ pub struct DeclaredResource<'a, U> {
     typed: Arc<dyn TypedResource<U> + 'a>,
     place: Place<'a, U>,
     filtered: Option<Arc<Filtered>>,
+    added: Option<Arc<Additions<U>>>,
 }
 
 // The list's table and its lenses' with the filters that the panel adds, in place of the parts', each with the
@@ -75,6 +78,7 @@ impl<'a, U: PanelUser> DeclaredResource<'a, U> {
             typed: Arc::new(typed),
             place: Place::Own,
             filtered: None,
+            added: None,
         }
     }
 
@@ -89,6 +93,7 @@ impl<'a, U: PanelUser> DeclaredResource<'a, U> {
             typed,
             place: Place::Related(related),
             filtered: None,
+            added: None,
         }
     }
 
@@ -159,6 +164,7 @@ impl<'a, U: PanelUser> DeclaredResource<'a, U> {
                 breadcrumbs: parent.breadcrumbs,
             },
             filtered: self.filtered.clone(),
+            added: self.added.clone(),
         }))
     }
 
@@ -213,31 +219,48 @@ impl<U: PanelUser> DeclaredResource<'static, U> {
             typed: Arc::clone(&self.typed),
             place: Place::Lens(index),
             filtered: self.filtered.clone(),
+            added: self.added.clone(),
         }))
     }
 
-    /// The resource with `filters` after its list's own and each of its lenses'. None but for a resource of its own.
-    pub fn add_filters(&self, filters: PanelFilters) -> Option<Self> {
+    /// The resource with what the panel adds to it: its filters after its list's own and each of its lenses', its
+    /// actions and its columns. None but for a resource of its own, and for one that a filter can't narrow, as a
+    /// store's isn't.
+    pub fn add(&self, additions: ResourceAdditions<U>) -> Option<Self> {
         if !matches!(self.place, Place::Own) {
             return None;
         }
-        let filtered = |table: &TableSpec| {
-            let mut table = table.clone();
-            table.add_filters(&filters.0);
-            table
-        };
-        let lenses = self.parts.lenses.iter();
-        Some(DeclaredResource {
-            parts: Arc::clone(&self.parts),
-            typed: Arc::clone(&self.typed),
-            place: Place::Own,
-            filtered: Some(Arc::new(Filtered {
+        let ResourceAdditions {
+            actions,
+            columns,
+            filters,
+        } = additions;
+        let filtered = if filters.0.is_empty() {
+            self.filtered.clone()
+        } else if self.parts.model.is_none() {
+            return None;
+        } else {
+            let filtered = |table: &TableSpec| {
+                let mut table = table.clone();
+                table.add_filters(&filters.0);
+                table
+            };
+            let lenses = self.parts.lenses.iter();
+            Some(Arc::new(Filtered {
                 table: filtered(&self.parts.table),
                 revisions: Revisions::default(),
                 lenses: lenses
                     .map(|lens| (filtered(lens.table()), Revisions::default()))
                     .collect(),
-            })),
+            }))
+        };
+        let added = (!actions.is_empty() || !columns.is_empty()).then(|| Arc::new(Additions { actions, columns }));
+        Some(DeclaredResource {
+            parts: Arc::clone(&self.parts),
+            typed: Arc::clone(&self.typed),
+            place: Place::Own,
+            filtered,
+            added,
         })
     }
 }

@@ -1130,7 +1130,7 @@
     "assistant.suggestions": "Questions to start with",
     "assistant.you": "You",
     "assistant.answered": "The assistant answered.",
-    "assistant.asks": "The assistant asks before it changes anything.",
+    "assistant.answer": "The assistant answered: :answer",
     "assistant.composer.label": "Message",
     "assistant.composer.placeholder": "Ask the assistant",
     "assistant.send": "Send",

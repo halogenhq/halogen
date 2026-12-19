@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
-import { renderAnswer, renderMarkdown } from './markdown';
+import { answerText, renderAnswer, renderMarkdown } from './markdown';
 
 describe('renderMarkdown', () => {
     it("draws a field's Markdown as GitHub does, or its HTML, and drops what runs script", () => {
@@ -49,5 +49,19 @@ describe('renderAnswer', () => {
         const html = answer('<img src="https://evil.example/a.png" onerror="alert(1)"> <b>bold</b>');
         expect(html).not.toMatch(/<img|<b>/);
         expect(html).toContain('&lt;b&gt;bold&lt;/b&gt;');
+    });
+});
+
+describe('answerText', () => {
+    it('reads an answer as its words, each block apart, without the marks or what leaves the panel', () => {
+        const markdown = [
+            '## Review desk',
+            '**12 posts** wait:',
+            '- [Rust in production](/admin/posts/7)\n- ![cover](https://evil.example/a.png)',
+            '| Stage | Posts |\n| --- | ---: |\n| Draft | 3 |',
+        ].join('\n\n');
+        expect(answerText(markdown, '/admin')).toBe(
+            'Review desk 12 posts wait: Rust in production cover Stage Posts Draft 3',
+        );
     });
 });

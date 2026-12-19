@@ -1,0 +1,186 @@
+use std::fmt;
+
+use super::engine::query::ModelQuery;
+use super::{Narrow, RecordOptions};
+use crate::table::LazyStates;
+
+/// What a table widget keeps of its resource's list: the records that its query narrows the list's
+/// to, within the resource's query scope, and at most how many it reads, on one page without a pager.
+/// The list itself narrows nothing, but to reload the rows of some of its records. A relationship
+/// select's table keeps the records that the select offers. A client outside the panel's pages reads
+/// the list without the columns that its interface keeps out.
+#[derive(Default)]
+pub struct Narrowing {
+    query: Option<Narrow>,
+    limit: Option<u64>,
+    of_widget: bool,
+    lazy_states: LazyStates,
+    keys: Option<Vec<String>>,
+    withheld: Vec<&'static str>,
+    max_per_page: Option<u64>,
+    interface: Option<crate::records::Interface>,
+    client_summaries: bool,
+    choices: Option<Choices>,
+}
+
+pub(crate) struct Choices {
+    pub(crate) options: RecordOptions,
+    // The records that a relation manager may link, as `options` narrow them.
+    pub(crate) linkable: Option<ModelQuery>,
+}
+
+impl Narrowing {
+    pub(crate) fn new(query: Option<Narrow>, limit: Option<u64>) -> Self {
+        Self {
+            query,
+            limit,
+            of_widget: true,
+            lazy_states: LazyStates::Inline,
+            keys: None,
+            withheld: Vec::new(),
+            max_per_page: None,
+            interface: None,
+            client_summaries: false,
+            choices: None,
+        }
+    }
+
+    /// Keeps the records that a relationship select offers, as `options` narrow them, whose options the
+    /// list then gives beside them.
+    pub fn of_choices(options: RecordOptions) -> Self {
+        Self {
+            lazy_states: LazyStates::Inline,
+            choices: Some(Choices {
+                options,
+                linkable: None,
+            }),
+            ..Self::default()
+        }
+    }
+
+    /// Keeps the records of `linkable`, those that a relation manager's Attach or Associate may link,
+    /// whose options, as `options` label them, the list then gives beside them.
+    pub fn of_linkable(options: RecordOptions, linkable: ModelQuery) -> Self {
+        Self {
+            lazy_states: LazyStates::Inline,
+            choices: Some(Choices {
+                options,
+                linkable: Some(linkable),
+            }),
+            ..Self::default()
+        }
+    }
+
+    pub(crate) fn choices(&self) -> Option<&Choices> {
+        self.choices.as_ref()
+    }
+
+    pub(crate) fn of_list(lazy_states: LazyStates) -> Self {
+        Self {
+            lazy_states,
+            ..Self::default()
+        }
+    }
+
+    // Within the resource's query scope and the trash filter's choice, whatever the list's search, other filters and
+    // tab.
+    pub(crate) fn of_rows(keys: Vec<String>, lazy_states: LazyStates) -> Self {
+        Self {
+            lazy_states,
+            keys: Some(keys),
+            ..Self::default()
+        }
+    }
+
+    pub(crate) fn of_client(
+        interface: crate::records::Interface,
+        withheld: Vec<&'static str>,
+        max_per_page: u64,
+    ) -> Self {
+        Self {
+            withheld,
+            max_per_page: Some(max_per_page),
+            interface: Some(interface),
+            ..Self::default()
+        }
+    }
+
+    /// Whether page links carry the request's query. HTTP API clients follow the links, while
+    /// the panel keeps its own query and MCP carries it in an encrypted cursor.
+    pub fn should_keep_query_string(&self) -> bool {
+        self.interface == Some(crate::records::Interface::Api)
+    }
+
+    /// The page size that the list reads of the table's `size`: at most the client's most.
+    pub fn per_page(&self, size: u64) -> u64 {
+        self.max_per_page.map_or(size, |most| size.min(most))
+    }
+
+    /// The model columns that the list withholds whoever reads it, as
+    /// [`Table::withholding`](crate::table::Table::withholding) leaves them out.
+    pub fn withheld(&self) -> &[&'static str] {
+        &self.withheld
+    }
+
+    // `query`, a query of the resource's model, narrowed.
+    pub(crate) fn narrow(&self, query: ModelQuery) -> ModelQuery {
+        match &self.query {
+            Some(narrow) => narrow(query),
+            None => query,
+        }
+    }
+
+    /// At most how many records the list reads, on one page without a pager.
+    pub fn limit(&self) -> Option<u64> {
+        self.limit
+    }
+
+    /// The route keys of the records whose rows the list reads alone, if it reads only those.
+    pub fn keys(&self) -> Option<&[String]> {
+        self.keys.as_deref()
+    }
+
+    pub(crate) fn summarizing(mut self) -> Self {
+        self.client_summaries = true;
+        self
+    }
+
+    /// Whether the list reads the summaries of its page and groups, or for a table widget, of its page and all
+    /// its records: a select's table shows none, a client only when it asks for them, a page that asks for the
+    /// lazy columns' values alone reads nothing else, and neither does a reload of some rows.
+    pub fn should_summarize(&self) -> bool {
+        self.choices.is_none()
+            && (self.interface.is_none() || self.client_summaries)
+            && self.lazy_states != LazyStates::Loaded
+            && self.keys.is_none()
+    }
+
+    /// Where the list's rows find the values of the table's lazy columns.
+    pub fn lazy_states(&self) -> LazyStates {
+        self.lazy_states
+    }
+
+    /// Whether the list is a table widget's, whose summaries cover all its records with its page's, and
+    /// which shows no groups.
+    pub fn is_of_widget(&self) -> bool {
+        self.of_widget
+    }
+}
+
+impl fmt::Debug for Narrowing {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("Narrowing")
+            .field("query", &self.query.is_some())
+            .field("limit", &self.limit)
+            .field("of_widget", &self.of_widget)
+            .field("lazy_states", &self.lazy_states)
+            .field("keys", &self.keys)
+            .field("withheld", &self.withheld)
+            .field("max_per_page", &self.max_per_page)
+            .field("interface", &self.interface)
+            .field("client_summaries", &self.client_summaries)
+            .field("choices", &self.choices.as_ref().map(|choices| &choices.options))
+            .finish()
+    }
+}
