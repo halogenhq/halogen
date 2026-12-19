@@ -161,6 +161,7 @@ func TestTheUserMenuLinksWritersToTheContributorPortal(t *testing.T) {
 func TestAVisitorPutsThePublicDemoBackToItsSeed(t *testing.T) {
 	t.Setenv("DEMO_RESET_COMMAND", "/app/bin/reset-demo")
 	client := tests.New(t)
+	tests.Grant(t, client.Context(), "ResetDemo::authorize")
 	processes := processtest.New(client)
 	editor := tests.As(t, client, models.RoleEditor)
 

@@ -72,6 +72,8 @@ github.com/halogenhq/halogen-media-library/go v0.0.0-20261219081605-61f331e2b45d
 github.com/halogenhq/halogen-media-library/go v0.0.0-20261219081605-61f331e2b45d/go.mod h1:3ugIdZjSTZA6FlBnRYcn0zhheCkUUw73MH0YXTCGfDg=
 github.com/halogenhq/halogen-operations/go v0.0.0-20261219081612-bd072386b5cc h1:pQkvbwOXC49qESdeg8Di6rEfvvm/P3tjI/PBEz0lEHQ=
 github.com/halogenhq/halogen-operations/go v0.0.0-20261219081612-bd072386b5cc/go.mod h1:F4ZIZKR233KKSBOQgjRvgKGb7O9m+LKYj8B1fFA7IXU=
+github.com/halogenhq/halogen-permissions/go v0.0.0-20261219012720-3747c7ba7166 h1:2AV3cVMrUtkJSx4CHmdxQgA/RA6nVImcV3r0T/XafuI=
+github.com/halogenhq/halogen-permissions/go v0.0.0-20261219012720-3747c7ba7166/go.mod h1:SsIDWfR3t0WP8tRYsHVBy6cH3hbBEDld3J0+79ZzItk=
 github.com/halogenhq/halogen-settings/go v0.0.0-20261217112739-eb0042538df8 h1:ntAhJ+Ore74fgbuYFwhsQMlH2uSRdNdajBy1e5IEQdo=
 github.com/halogenhq/halogen-settings/go v0.0.0-20261217112739-eb0042538df8/go.mod h1:IKlYcc4DIgbSU5JX5Or6eHqFah61kYaHs+3ZVfmcqZ0=
 github.com/halogenhq/halogen-tags/go v0.0.0-20261218164538-dde4b9824acc h1:KK3olOTGbsS7/Yvi3cl3zHBemIkPsl4FKlJsFQMy91Y=
@@ -148,6 +150,8 @@ github.com/spatie/laravel-health-go v0.1.2 h1:IuYLBAD2qbn7VTbUDBgvA/f4nDQQ5EDdOK
 github.com/spatie/laravel-health-go v0.1.2/go.mod h1:Yin4vWMuw9Y6BsCFGKAaHqqSj2EetxP53QclwKhLt94=
 github.com/spatie/laravel-medialibrary-go v0.1.4 h1:oMLK6Rbj837p6srJUpa/zzals5sw24F3xGGdte1X+gI=
 github.com/spatie/laravel-medialibrary-go v0.1.4/go.mod h1:Cn404INRjys1R4k8b13O+52hDETlmupeYKhcH8zCGIk=
+github.com/spatie/laravel-permission-go v0.1.4 h1:t/RdYbbpvRFTnl4yq3FKpBF81z6dP7x4dgPwINHU2dw=
+github.com/spatie/laravel-permission-go v0.1.4/go.mod h1:kIVRTz0Yg7uXvyisK4Vrz0QitrOwSWw7LY1CMPkg6Ts=
 github.com/spatie/laravel-schedule-monitor-go v0.1.2 h1:sM8dvt4oyb6HNnM1rP7zpO65DZw41XnfDWi9kfKvY3c=
 github.com/spatie/laravel-schedule-monitor-go v0.1.2/go.mod h1:4rDsnfxxG0hEKllhGqg4swc5dc1s3H5/iReXMZBSaLM=
 github.com/spatie/laravel-tags-go v0.1.2 h1:xjVGTEY3zCP1io724GkOTaTILmJZ7mOXaY/ZYrsjvOY=

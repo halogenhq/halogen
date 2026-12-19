@@ -147,6 +147,16 @@ impl<U: PanelUser> ResourceAuthorization<U> for DeclaredResource<'_, U> {
         })
     }
 
+    fn policy_ability(&self, ability: ResourceAbility) -> Option<PolicyAbility> {
+        let method = match ability {
+            ResourceAbility::ViewAny => super::UserMethod::ViewAny,
+            ResourceAbility::Create => super::UserMethod::Create,
+            ResourceAbility::Export => super::UserMethod::Export,
+            ResourceAbility::Import => super::UserMethod::Import,
+        };
+        Some(self.parts.policy.as_ref()?.ability(method))
+    }
+
     fn policy_type(&self) -> Option<std::any::TypeId> {
         Some(self.parts.policy.as_ref()?.policy)
     }

@@ -477,9 +477,9 @@ async fn a_new_email_needs_the_current_password_and_waits_for_its_link(app: Appl
 async fn the_old_address_takes_an_email_change_back(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
     let mail = mail::fake();
-    let events = event::fake();
     let ada =
         create!(User::factory().has(User::publications, &forge) { name: "Ada", email: "ada@example.test" }).await?;
+    let events = event::fake();
     let change = |email: &'static str| {
         let input = profile()
             .set(Profile::name, "Ada")

@@ -103,13 +103,82 @@ pub fn screen(title: &str) -> Option<halogen::schema::Screen> {
         .and_then(|input| serde_json::from_value(input).ok())
 }
 
-/// The provider that `AI_PROVIDER` names, or else the script, as `role` asks it.
+/// The provider that `AI_PROVIDER` names, which the SDK fails over to the script for a step that it refuses as busy, or
+/// else the script, as `role` asks it.
 pub async fn provider(role: crate::models::Role) -> laravel::Result<ProviderTarget> {
     let named = laravel::config()
         .section::<Settings>()
         .provider()
         .map_err(laravel::Error::msg)?;
-    Ok(named.unwrap_or_else(|| custom_provider(Scripted(role))))
+    Ok(match named {
+        Some(live) => live.or(custom_provider(Busy(role))),
+        None => custom_provider(Scripted(role)),
+    })
+}
+
+// The script in the model's place, for a step that the model refused as rate-limited, out of credits, overloaded or
+// unreachable, as the SDK's failover reads it. The turn's first such step opens with a line that says so. A turn whose
+// steps the model had begun ends there instead, with a line that asks for the question again in a minute.
+#[derive(Debug, Clone, Copy)]
+struct Busy(crate::models::Role);
+
+impl TextProvider for Busy {
+    fn stream_step(&self, request: &StepRequest) -> impl Future<Output = laravel::Result<StepStream>> + Send {
+        let note = Newsroom::AssistantBusy.message();
+        let asked = turn_of(&request.messages);
+        let events = match scripted_since(&request.messages, &note) {
+            Some(scripted) => answer(&scripted, self.0),
+            None if asked.len() < request.messages.len() => Ok(finish(
+                format!("{note}\n\n{}", Newsroom::AssistantBusyRetry.message()),
+                Vec::new(),
+            )),
+            None => answer(asked, self.0).map(|events| noted(events, &note)),
+        };
+        async move { Ok(laravel::stream::iter(events?.into_iter().map(Ok)).boxed()) }
+    }
+}
+
+// The messages up to the last user message, without the steps that the model took since.
+fn turn_of(messages: &[Message]) -> &[Message] {
+    let asked = messages.iter().rposition(|message| message.role == Role::User);
+    &messages[..asked.map_or(0, |asked| asked + 1)]
+}
+
+// The turn's messages as the script reads them, once it answers the turn: those before the model's steps that it
+// replaced, then its own, whose first opens with `note`. `None` while the model answers the turn.
+fn scripted_since(messages: &[Message], note: &str) -> Option<Vec<Message>> {
+    let asked = messages.iter().rposition(|message| message.role == Role::User)?;
+    let first = messages[asked + 1..]
+        .iter()
+        .position(|message| message.role == Role::Assistant && words(message).starts_with(note))?;
+    Some([&messages[..=asked], &messages[asked + 1 + first..]].concat())
+}
+
+// A step's events under `note`, which opens its text.
+fn noted(mut events: Vec<StepEvent>, note: &str) -> Vec<StepEvent> {
+    for event in &mut events {
+        if let StepEvent::Finish(response) = event {
+            response.text = if response.text.is_empty() {
+                note.to_owned()
+            } else {
+                format!("{note}\n\n{}", response.text)
+            };
+        }
+    }
+    let says_more = events.iter().any(|event| matches!(event, StepEvent::TextDelta { .. }));
+    let delta = if says_more {
+        format!("{note}\n\n")
+    } else {
+        note.to_owned()
+    };
+    events.insert(
+        0,
+        StepEvent::TextDelta {
+            id: "text".to_owned(),
+            delta,
+        },
+    );
+    events
 }
 
 /// The script, as a provider, for a user of the role that it holds.

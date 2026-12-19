@@ -17,6 +17,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- Go: `assistant.IsFailoverable(err)` reports whether a provider's failure leaves the step to another provider: a rate limit, credits or a quota run out, an overloaded or failing server, or a lost connection, the failures after which Laravel's AI SDK fails over in Rust.
 - Markdown text takes a catalog's label, which renders in the request's locale and is sanitized as the host's own Markdown is, for a field's helper text, hint and text slot: `Text::markdown` takes an `impl Into<Label>` in Rust, and `form.Markdown` words or an `i18n.Label` in Go.
 - A field, a column, an entry, a filter, a query builder's rule or a group that sets no label reads what the panel's translations call its column under `validation.attributes.<column>`, as Laravel's attribute map names it, with its first letter in upper case, in the request's locale, in both editions. Its validation messages name the field as the map writes it, and a label of its own wins. Go's `i18n.AttributeLabel` gives the same label.
 - An unordered list's items take a catalog's label in both editions, and so do Go's toggle buttons' tooltips.
@@ -247,9 +248,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - A plugin's asset module loads with the pages that show one of its components or pages, rather than with every page, with its stylesheets. `panel.assetModules` holds an object for each module, its `url` and, for a plugin's, the `components`, `pages` and `stylesheets` that it lists. In `@halogenhq/core/registry`, `loadAssetModules` takes those objects, `modulesOf(page)` gives a page's modules and `moduleLoading(name, modules)` loads the module of a component that a later response brings. The application's own modules load with every page as before.
 - Go: a provider that `AI_PROVIDER` names without its key or model, or a name of no provider, keeps the assistant off, and `halogen:doctor` reports it, as in Rust. It stopped the boot.
 - The assistant's instructions are `conformance/assistant/instructions.json` in both editions: a change happens only through its tool call, and a count comes from `list-records`' `count`, with `per_page` 1.
+- Rust: a panel's request in a debug build reaches its handler about 200 KiB less deep in the stack. The account gates, the request's context and the page's response each run as one middleware, and the gates let the user in themselves where the panel has no `auth_middleware`. The order of the checks stays.
 
 ### Fixed
 
+- The panel's abilities list a second factor provider's actions, under the panel, and a relation manager's export and import, under its resource by the names of its records' policy, such as `MeetupPolicy::import`, in both editions. The grant hooks were asked those names, which a roles plugin that grants only what the list holds denied to everyone.
+- In Go, `tenancy.Key` and `tenancy.ID` report no tenant under the tenant that a request's path names before the panel finds it, as the shared props have it while the panel's access rule runs. They reported a tenant with no key, which a roles plugin read as a team.
+- In Rust, a panel's request builds each middleware's future in a call of its own, which keeps it off a debug build's stack. An action that writes, such as giving a role from a plugin's action, overflowed the 2 MiB of a test thread or a server's worker.
 - A table's sticky header stays above the rows that scroll under it in Safari, opaque, with its pinned cells above the cells beside them. A row's pinned cells and positioned content drew over it, and its unpinned cells let the rows show through.
 - The rich editor keeps the line it types on clear of its sticky toolbar and of the form's action bar, as it scrolls the caret into view, where ProseMirror's 5 px margin left the line under either bar.
 - A select cell opens its options as wide as their labels, from its button's width to the room beside it, where they were as narrow as the button and cut each label. Its search, and a searchable filter's, opens empty with its placeholder, in a field's look, where it held the chosen label on the popup's grey slab.
@@ -329,6 +334,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - A stream's invalid message or approval answers a JSON `422`, whatever its `Accept`, in both editions.
 - A screen's parts load as each of its calls returns, while the answer streams, in both editions.
 - After the assistant's approved write, the page reloads its other props as well, such as a list's tab counts and the sidebar's badges. It reloaded a list's rows alone, since Inertia reloads only the props that a reload resets.
+- A record's edit and View pages hold their relation managers' place with the first one's table loading while the managers' code arrives, rather than nothing, so the page doesn't grow under the reader.
 
 ## [0.4.1] - 2026-12-17
 

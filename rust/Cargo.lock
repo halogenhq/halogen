@@ -2318,6 +2318,7 @@ dependencies = [
  "halogen-health",
  "halogen-media-library",
  "halogen-operations",
+ "halogen-permissions",
  "halogen-react",
  "halogen-redirects",
  "halogen-settings",
@@ -2402,6 +2403,18 @@ dependencies = [
  "serde",
  "serde_json",
  "spatie-laravel-schedule-monitor",
+]
+
+[[package]]
+name = "halogen-permissions"
+version = "0.1.0"
+source = "git+https://github.com/halogenhq/halogen-permissions?branch=main#9197740b69fc977d7f7a354330e31bc6b650dbeb"
+dependencies = [
+ "halogen",
+ "laravel-rust",
+ "serde",
+ "serde_json",
+ "spatie-laravel-permission",
 ]
 
 [[package]]
@@ -6662,6 +6675,18 @@ checksum = "b1139c5727e77cfca9958193f07263cde8f7a099cbda85f345ff2138bbbe3044"
 dependencies = [
  "laravel-rust",
  "laravel-rust-database-macros",
+]
+
+[[package]]
+name = "spatie-laravel-permission"
+version = "0.1.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2b66dba93e7443c8a0901040aa293d7ee1fa6daad667ed881f7a57459f625250"
+dependencies = [
+ "laravel-rust",
+ "serde",
+ "spatie-laravel-package-tools",
+ "thiserror 2.0.21",
 ]
 
 [[package]]

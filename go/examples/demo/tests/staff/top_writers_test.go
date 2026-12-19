@@ -74,7 +74,7 @@ func TestTheQuartersWritersAreListedFromTheMostPostsDown(t *testing.T) {
 	for i, column := range columns {
 		names[i] = column.Name
 	}
-	if !slices.Equal(names, []string{"avatar", "name", "role", "posts_this_quarter_count"}) {
+	if !slices.Equal(names, []string{"avatar", "name", "role", "posts_this_quarter_count", "roles"}) {
 		t.Errorf("an editor's columns are %v", names)
 	}
 	halogentest.ReadList(t, tests.As(t, client, models.RoleAdmin).Get(topWriters).AssertOK()).

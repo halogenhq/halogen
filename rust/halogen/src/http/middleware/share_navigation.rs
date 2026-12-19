@@ -1,11 +1,10 @@
-use laravel::http::{Method, Middleware, Next};
+use laravel::http::Method;
 use laravel::prelude::*;
 
+use crate::PanelUser;
 use crate::http::middleware::{is_held, panel_access, request_user};
 use crate::http::partial;
-use crate::macro_support::boxed;
 use crate::panel::AnyPanel;
-use crate::{Admin, Panel, PanelId, PanelUser, navigation};
 
 /// Whom the panel's sidebar is for: a user that the panel lets in, or a guest of a panel that guests read.
 pub(crate) enum Viewer<U> {
@@ -35,32 +34,8 @@ impl<U: PanelUser> Viewer<U> {
     }
 }
 
-// Inertia's middleware shares its props before `IdentifyTenant` runs, and a once prop's key is read before the prop
-// is computed. So the navigation, whose items and key follow the tenant, is shared once the route has answered.
-pub(crate) struct ShareNavigation<U, P: PanelId = Admin>(pub Panel<U, P>);
-
-impl<U: PanelUser, P: PanelId> Middleware for ShareNavigation<U, P> {
-    async fn handle(&self, request: Request, next: Next) -> laravel::Result<Response> {
-        let viewer = if takes_navigation(&request) {
-            boxed(|| Viewer::of(&self.0, &request)).await?
-        } else {
-            None
-        };
-        let impersonated = request
-            .session()
-            .is_ok_and(crate::auth::impersonation::is_impersonating);
-        let response = next.run(request).await;
-        if let Some(viewer) = viewer
-            && !response.status().is_redirection()
-        {
-            boxed(|| navigation::share_once(&self.0, viewer.member(), impersonated)).await?;
-        }
-        Ok(response)
-    }
-}
-
 // A request for JSON gets no page, and a partial reload that asks for none of the panel computes none of it.
-fn takes_navigation(request: &Request) -> bool {
+pub(super) fn takes_navigation(request: &Request) -> bool {
     if request.header("x-inertia").is_none() {
         return *request.method() == Method::GET && !request.expects_json();
     }

@@ -133,6 +133,142 @@ func (s *Scripted) StreamStep(ctx context.Context, request assistant.StepRequest
 	}
 }
 
+// Live is a model, whose step the script answers once the model refuses it
+// as rate-limited, out of credits, overloaded or unreachable, as
+// assistant.IsFailoverable reads it, and as the Rust edition's SDK fails over.
+// The turn's first such step opens with a line that says so. A turn whose
+// steps the model had begun ends there instead, with a line that asks for the
+// question again in a minute.
+type Live struct {
+	model  assistant.TextProvider
+	script *Scripted
+}
+
+// NewLive returns model, with script in its place while it's busy.
+func NewLive(model assistant.TextProvider, script *Scripted) *Live {
+	return &Live{model: model, script: script}
+}
+
+// StreamStep asks the model, or the script once the model refused the step
+// before it answered anything. A wait that the provider asks for before it
+// tries again is such a refusal too: the script answers at once, as the Rust
+// edition's SDK fails over without the wait.
+func (l *Live) StreamStep(ctx context.Context, request assistant.StepRequest) iter.Seq2[assistant.StepEvent, error] {
+	return func(yield func(assistant.StepEvent, error) bool) {
+		answered := false
+		for event, err := range l.model.StreamStep(ctx, request) {
+			_, waits := event.(assistant.Wait)
+			if !answered && (waits || err != nil && assistant.IsFailoverable(err)) {
+				l.busy(ctx, request, yield)
+				return
+			}
+			answered = true
+			if !yield(event, err) {
+				return
+			}
+		}
+	}
+}
+
+// busy yields the script's step in the model's place: the turn read from the
+// script's own steps once it answers the turn, or else from its question,
+// under the line that says that the model is busy. A turn whose steps the
+// model had begun gets that line and a request to ask again in a minute.
+func (l *Live) busy(ctx context.Context, request assistant.StepRequest, yield func(assistant.StepEvent, error) bool) {
+	note := newsroom.Words.Message(ctx, "assistant.busy")
+	if scripted, ok := scriptedSince(request.Messages, note); ok {
+		request.Messages = scripted
+		for event, err := range l.script.StreamStep(ctx, request) {
+			if !yield(event, err) {
+				return
+			}
+		}
+		return
+	}
+	asked := turnOf(request.Messages)
+	if len(asked) < len(request.Messages) {
+		text := note + "\n\n" + newsroom.Words.Message(ctx, "assistant.busy_retry")
+		if yield(assistant.TextDelta{Delta: text}, nil) {
+			yield(assistant.StepResponse{Text: text, FinishReason: assistant.FinishReasonStop}, nil)
+		}
+		return
+	}
+	request.Messages = asked
+	l.noted(ctx, request, note, yield)
+}
+
+// noted yields the script's step under note, which opens its text.
+func (l *Live) noted(ctx context.Context, request assistant.StepRequest, note string, yield func(assistant.StepEvent, error) bool) {
+	var events []assistant.StepEvent
+	saysMore := false
+	for event, err := range l.script.StreamStep(ctx, request) {
+		if err != nil {
+			yield(nil, err)
+			return
+		}
+		if response, ok := event.(assistant.StepResponse); ok {
+			response.Text = strings.TrimSpace(note + "\n\n" + response.Text)
+			event = response
+		}
+		_, isText := event.(assistant.TextDelta)
+		saysMore = saysMore || isText
+		events = append(events, event)
+	}
+	opening := note
+	if saysMore {
+		opening += "\n\n"
+	}
+	if !yield(assistant.TextDelta{Delta: opening}, nil) {
+		return
+	}
+	for _, event := range events {
+		if !yield(event, nil) {
+			return
+		}
+	}
+}
+
+// turnOf is the messages up to the last user message, without the steps that
+// the model took since.
+func turnOf(messages []assistant.Message) []assistant.Message {
+	for i := len(messages) - 1; i >= 0; i-- {
+		if messages[i].Role == assistant.RoleUser {
+			return messages[:i+1]
+		}
+	}
+
+	return messages
+}
+
+// scriptedSince is the turn's messages as the script reads them once it
+// answers the turn: those before the model's steps that it replaced, then its
+// own, whose first opens with note. It's false while the model answers.
+func scriptedSince(messages []assistant.Message, note string) ([]assistant.Message, bool) {
+	asked := len(turnOf(messages)) - 1
+	if asked < 0 || messages[asked].Role != assistant.RoleUser {
+		return nil, false
+	}
+	for i := asked + 1; i < len(messages); i++ {
+		if messages[i].Role == assistant.RoleAssistant && strings.HasPrefix(textOf(messages[i]), note) {
+			return append(slices.Clone(messages[:asked+1]), messages[i:]...), true
+		}
+	}
+
+	return nil, false
+}
+
+// textOf is the text of a message's text parts.
+func textOf(message assistant.Message) string {
+	var text strings.Builder
+	for _, part := range message.Content {
+		if words, ok := part.(assistant.TextPart); ok {
+			text.WriteString(words.Text)
+		}
+	}
+
+	return text.String()
+}
+
 // asked is what the conversation's messages tell the script: the question of the last user message, the steps that
 // its answer took, the outputs of its calls in order, whether one failed and its error's code, how many calls the last
 // step made and how many of them the user declined, and how many user messages there are.

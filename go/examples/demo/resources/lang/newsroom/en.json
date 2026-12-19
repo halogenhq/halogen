@@ -163,6 +163,8 @@
     "assistant.failed": "I couldn't do that: :error",
     "assistant.declined": "Nothing ran, since you declined it.",
     "assistant.declined_some": "I ran what you approved, and nothing that you declined.",
+    "assistant.busy": "The live model is busy, so the demo's script answers this one.",
+    "assistant.busy_retry": "The model had already started on this question, so ask it again in a minute for its full answer.",
     "comments.post": "Post",
     "comments.author": "Author",
     "comments.ip_address": "IP address",

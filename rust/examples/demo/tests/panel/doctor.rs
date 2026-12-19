@@ -12,6 +12,8 @@ use halogen_backup::Backup;
 use halogen_health::Health;
 use halogen_media_library::MediaLibraryPlugin;
 use halogen_operations::Operations;
+use halogen_permissions::Permissions;
+use halogen_permissions::spatie_permission::TeamRole;
 use halogen_redirects::Redirects;
 use halogen_settings::Settings;
 use halogen_tags::TagsPlugin;
@@ -81,6 +83,14 @@ async fn the_report_lists_each_plugin(app: Application) -> laravel::Result<()> {
                 "id": "operations",
                 "name": "Operations",
                 "version": <Operations as Plugin<User>>::VERSION,
+                "schema": 1,
+                "assetModules": [],
+                "configSection": "none",
+            },
+            {
+                "id": "permissions",
+                "name": "Permissions",
+                "version": <Permissions<TeamRole> as Plugin<User>>::VERSION,
                 "schema": 1,
                 "assetModules": [],
                 "configSection": "none",

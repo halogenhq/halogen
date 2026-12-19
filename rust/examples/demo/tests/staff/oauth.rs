@@ -975,8 +975,8 @@ async fn a_client_asks_for_no_title_s_url_that_the_user_doesn_t_work_for(app: Ap
 #[laravel::test]
 async fn revoking_a_connection_or_a_token_stops_it_at_the_next_call(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
-    let events = event::fake();
     let linh = staff(Role::Admin).await?;
+    let events = event::fake();
     let oauth = Oauth::<User>::of::<OauthClient>();
 
     // Linh revokes Claude from her profile: its consent and its tokens go.
