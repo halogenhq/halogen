@@ -247,6 +247,7 @@ pub mod custom_block_2 {
         fn label() -> Label {
             "Product card".into()
         }
+
         async fn form(form: Form<Self>) -> laravel::Result<Form<Self>> {
             Ok(form)
         }

@@ -139,7 +139,7 @@ func Staff(posts *Resource[models.Post]) *Resource[models.User] {
 					HeaderTooltip(newsroom.Words.Label("staff.fees_help")).
 					VisibleFor(policies.ViewFee),
 				table.NewAvgTextColumn(&u.Posts, "reading_time").Label(newsroom.Words.Label("staff.average_reading_time")).
-					WrapHeader().Numeric(1).Suffix(" min").Tooltip(newsroom.Words.Label("staff.reading_time_help")).Toggleable(),
+					WrapHeader().Numeric(1).Suffix(newsroom.Words.Label("posts.minutes_after")).Tooltip(newsroom.Words.Label("staff.reading_time_help")).Toggleable(),
 			).
 				Filters(
 					table.NewTernaryFilter(&u.EmailVerifiedAt).Name("verified").Label(newsroom.Words.Label("staff.email_verified")),
@@ -226,7 +226,7 @@ type DownloadFeeStatement struct{}
 
 // Definition labels the action and lets it answer with the file.
 func (DownloadFeeStatement) Definition(d *action.Definition[models.User, struct{}]) *action.Definition[models.User, struct{}] {
-	return d.Label("Download fee statement").Icon(schema.IconDownload).Downloads()
+	return d.Label(newsroom.Words.Label("staff.download_fee_statement")).Icon(schema.IconDownload).Downloads()
 }
 
 // Authorize lets the admins, who see the fees, download a statement.
@@ -242,9 +242,16 @@ func (DownloadFeeStatement) Authorize(ctx context.Context, user *models.User, _ 
 func (DownloadFeeStatement) Handle(ctx context.Context, member *models.User, _ *models.User, _ struct{}) (*action.Result, error) {
 	posts := model.Query[models.Post]().Where("user_id", "=", member.ID).WhereNotNull("fee").Latest()
 
-	return action.Download(member.Name+" fee statement.csv", func(w io.Writer) error {
+	header := []string{
+		newsroom.Words.Message(ctx, "staff.fee_statement_title"),
+		newsroom.Words.Message(ctx, "staff.fee_statement_published_at"),
+		newsroom.Words.Message(ctx, "staff.fee_statement_fee"),
+	}
+	file := newsroom.Words.MessageWith(ctx, "staff.fee_statement_file", map[string]string{"name": member.Name}) + ".csv"
+
+	return action.Download(file, func(w io.Writer) error {
 		rows := csv.NewWriter(w)
-		if err := rows.Write([]string{"Title", "Published at", "Fee (VND)"}); err != nil {
+		if err := rows.Write(header); err != nil {
 			return err
 		}
 		for post, err := range posts.Cursor(ctx) {
@@ -272,7 +279,7 @@ func handedOver(ctx context.Context, member *models.User) error {
 		return err
 	}
 	if posts > 0 {
-		return web.Errorf(http.StatusConflict, "%s still writes %d posts. Hand them over before deleting them.", member.Name, posts)
+		return web.Errorf(http.StatusConflict, "%s", newsroom.Words.MessageWith(ctx, "staff.still_writes", map[string]string{"name": member.Name, "count": strconv.Itoa(posts)}))
 	}
 
 	return nil

@@ -150,7 +150,7 @@ The builder writes the duration in milliseconds. The last lifetime setting wins,
 
 ## Testing
 
-`halogentest.AssertNotified` checks a flashed toast's status and title after a request, and `Toast()` returns the message as it reads in English, for a test of its content. Stored delivery goes through Laravel for Go's notification fake, which `halogentest.AssertDatabaseNotificationSent` reads, as [Keep database notifications](database.md#test-recipients-and-content) shows. A preview shows the message without delivering it.
+`halogentest.AssertNotified` checks a flashed toast's status and title after a request, and `Toast(ctx)` returns the message as it reads in the locale of `ctx`, for a test of its content. Stored delivery goes through Laravel for Go's notification fake, which `halogentest.AssertDatabaseNotificationSent` reads, as [Keep database notifications](database.md#test-recipients-and-content) shows. A preview shows the message without delivering it.
 
 ## See also
 

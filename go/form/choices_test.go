@@ -541,37 +541,33 @@ func TestMergeTagsFromACatalogReadInEachRequest(t *testing.T) {
 	}
 }
 
-type card struct {
-	Channel string `json:"channel"`
+type note struct {
+	Text string `json:"text"`
 }
 
-func TestACustomBlocksLabelFromACatalogReadsInEachRequest(t *testing.T) {
-	block := form.NewCustomBlock("channel-card", channels.Label(channelEmail), func(_ context.Context, c *card) ([]form.Component, error) {
-		return []form.Component{form.NewTextInput(&c.Channel)}, nil
-	})
+func TestCustomBlocksFromACatalogReadInEachRequest(t *testing.T) {
+	notes := func(context.Context, *note) ([]form.Component, error) { return nil, nil }
 	bound := mustBindIssue(t, func(i *issue) *form.Form {
-		return form.New(form.NewRichEditor(&i.Slug).CustomBlock(block))
+		return form.New(form.NewRichEditor(&i.Slug).
+			CustomBlock(form.NewCustomBlock("email", channels.Label(channelEmail), notes)).
+			CustomBlock(form.NewCustomBlock("note", "Note", notes)))
 	})
-	labels := func(components []schema.Component) []string {
+	blocks := func(components []schema.Component) []schema.RichEditorBlock {
 		var blocks []schema.RichEditorBlock
 		if err := json.Unmarshal(components[0].Props["customBlocks"], &blocks); err != nil {
 			t.Fatal(err)
 		}
-		var labels []string
-		for _, block := range blocks {
-			labels = append(labels, block.Label)
-		}
-		return labels
+		return blocks
 	}
-	if got := labels(bound.Schema.Components); !slices.Equal(got, []string{"Email"}) {
-		t.Errorf("the blocks at boot are %q", got)
+	if got, want := blocks(bound.Schema.Components), []schema.RichEditorBlock{{ID: "email", Label: "Email"}, {ID: "note", Label: "Note"}}; !slices.Equal(got, want) {
+		t.Errorf("the custom blocks at boot are %+v, not %+v", got, want)
 	}
 	adjusted, err := bind.Adjust(i18n.WithLocale(context.Background(), "vi"), bound.Adjustments, bound.Schema)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := labels(adjusted.Components); !slices.Equal(got, []string{"Thư điện tử"}) {
-		t.Errorf("the blocks in vi are %q", got)
+	if got, want := blocks(adjusted.Components), []schema.RichEditorBlock{{ID: "email", Label: "Thư điện tử"}, {ID: "note", Label: "Note"}}; !slices.Equal(got, want) {
+		t.Errorf("the custom blocks in vi are %+v, not %+v", got, want)
 	}
 }
 

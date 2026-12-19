@@ -35,12 +35,12 @@ type CustomBlock[C any] struct {
 }
 
 // NewCustomBlock returns the block that the content stores as id, labelled
-// label in the custom blocks tool and its modal, words or a catalog's label,
-// which reads in the request's locale, whose form build lays out
-// over a probe of its config for each request, so its options can come from
-// the database. The form takes a form's own fields, which neither upload
-// files, choose a model's records, follow other fields nor have a policy.
-func NewCustomBlock[C any, T i18n.Words](id string, label T, build func(ctx context.Context, config *C) ([]Component, error)) *CustomBlock[C] {
+// label, words or a catalog's label, which reads in the request's locale, in
+// the custom blocks tool and its modal, whose form build lays out over a
+// probe of its config for each request, so its options can come from the
+// database. The form takes a form's own fields, which neither upload files,
+// choose a model's records, follow other fields nor have a policy.
+func NewCustomBlock[C any, L i18n.Words](id string, label L, build func(ctx context.Context, config *C) ([]Component, error)) *CustomBlock[C] {
 	return &CustomBlock[C]{id: id, label: i18n.LabelOf(label), build: build}
 }
 
@@ -73,9 +73,9 @@ func (b *CustomBlock[C]) BlockID() string {
 }
 
 // BlockLabel returns what the custom blocks tool and the block's modal call
-// it, in the locale of ctx.
-func (b *CustomBlock[C]) BlockLabel(ctx context.Context) string {
-	return b.label.Message(ctx)
+// it.
+func (b *CustomBlock[C]) BlockLabel() i18n.Label {
+	return b.label
 }
 
 // BlockIcon returns the icon beside its label in the custom blocks tool.

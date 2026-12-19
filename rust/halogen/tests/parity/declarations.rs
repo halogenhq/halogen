@@ -27,6 +27,7 @@ use halogen::form::{
 use halogen::form::{
     AspectRatio, Autocapitalize, ColorFormat, GridDirection, ImageDimensions, Money, PanelLayout, Pattern, SplitKey,
 };
+use halogen::i18n::Label;
 use halogen::import::{ImportAction, ImportColumn};
 use halogen::macro_support::{ActionsSpec, BulkActionsSpec, FormSpec, InfolistSpec, Labels};
 use halogen::relation_manager::{AssociateAction, AttachAction, CreateAction, HeaderActions};
@@ -144,7 +145,7 @@ pub struct MeetupCard {
 impl CustomBlock for MeetupCard {
     const ID: &'static str = "meetup-card";
 
-    fn label() -> halogen::i18n::Label {
+    fn label() -> Label {
         "Meetup card".into()
     }
 

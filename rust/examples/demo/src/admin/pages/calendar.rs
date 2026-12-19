@@ -32,6 +32,35 @@ pub struct CalendarProps {
     pub weeks: Vec<Vec<CalendarDay>>,
     /// Where a meetup that the user drops on another day moves, for those who organise meetups.
     pub move_url: Option<String>,
+    pub words: CalendarWords,
+}
+
+/// The page's words in the user's language. `:month` stands for the month's name, which the browser
+/// writes.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CalendarWords {
+    pub months: String,
+    pub events_in: String,
+    pub empty: String,
+    pub empty_description: String,
+    pub stays: String,
+    pub post: String,
+    pub meetup: String,
+}
+
+impl CalendarWords {
+    fn new() -> Self {
+        Self {
+            months: Newsroom::CalendarMonths.message(),
+            events_in: Newsroom::CalendarEventsIn.message(),
+            empty: Newsroom::CalendarEmpty.message(),
+            empty_description: Newsroom::CalendarEmptyDescription.message(),
+            stays: Newsroom::CalendarStays.message(),
+            post: Newsroom::CalendarPost.message(),
+            meetup: Newsroom::CalendarMeetup.message(),
+        }
+    }
 }
 
 /// A day of the grid, with what happens on it in the panel's time zone, the user's own or the
@@ -113,7 +142,7 @@ impl CustomPage for CalendarPage {
 
     /// The meetups of the next seven days, which organisers and writers plan around.
     fn navigation_badge(_user: &User) -> Option<impl Future<Output = laravel::Result<Option<Badge>>> + Send> {
-        Some(Self::week_badge("Meetups this week"))
+        Some(Self::week_badge(Newsroom::CalendarThisWeek))
     }
 
     /// The posts are those the user reaches on the posts list, so a writer sees only their own; a
@@ -176,6 +205,7 @@ impl CustomPage for CalendarPage {
             } else {
                 None
             },
+            words: CalendarWords::new(),
         })
     }
 
@@ -268,7 +298,11 @@ impl PageHandler<CalendarPage> for MoveMeetup {
             .registration_closes_at(meetup.registration_closes_at.map(shift).transpose()?)
             .await?;
         Ok(MovedMeetup {
-            message: format!("{title} moves to {}.", day.strftime("%A %-d %B")),
+            message: Newsroom::CalendarMoved.message_with(&[
+                ("title", &title),
+                ("day", &day.strftime("%A %-d %B")),
+                ("date", &day.strftime("%-d/%-m")),
+            ]),
         })
     }
 }

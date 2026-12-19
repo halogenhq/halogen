@@ -1,5 +1,13 @@
 import { registerCatalog, translator } from '@halogenhq/core';
-import { screen, waitFor } from '@testing-library/dom';
+import {
+    mergeDataIntoQueryString,
+    router,
+    type Method,
+    type RequestPayload,
+    type UrlMethodPair,
+    type VisitOptions,
+} from '@inertiajs/core';
+import { fireEvent, screen, waitFor } from '@testing-library/dom';
 import axe from 'axe-core';
 import { afterEach, beforeEach, expect, vi, type MockInstance } from 'vitest';
 import messages from '@halogenhq/core/lang/en.json';
@@ -11,8 +19,81 @@ registerCatalog(catalogUrl, messages);
 const t = translator({ panel: { locale: 'en', catalogUrl } });
 
 // Every scene renders in `en`.
-function message({ message, replace }: Message): string {
+export function message({ message, replace }: Message): string {
     return t(message, replace);
+}
+
+// A request that the panel asked Inertia's router for, which every renderer's adapter shares: the query string that a
+// GET sends, whatever the shape of the data it was given, and the body that any other method sends.
+export type Visit = {
+    method: Method;
+    path: string;
+    query: URLSearchParams;
+    data: RequestPayload | undefined;
+    options: VisitOptions;
+};
+
+type Href = string | URL | UrlMethodPair;
+
+// Registers the hooks that record each test's visits, which a page without a server leaves unsent.
+export function recordVisits(): Visit[] {
+    const visits: Visit[] = [];
+    const spies: MockInstance[] = [];
+    const record = (method: Method, href: Href, data: RequestPayload | undefined, options: VisitOptions = {}) => {
+        const url = typeof href === 'object' && 'url' in href ? href.url : String(href);
+        const [merged] = mergeDataIntoQueryString(method, url, method === 'get' ? (data ?? {}) : {});
+        const { pathname, searchParams } = new URL(merged, location.href);
+        visits.push({ method, path: pathname, query: searchParams, data, options });
+    };
+    beforeEach(() => {
+        visits.length = 0;
+        const helper = (method: 'get' | 'post' | 'put' | 'patch') =>
+            vi
+                .spyOn(router, method)
+                .mockImplementation((href: Href, data?: RequestPayload, options?: VisitOptions) =>
+                    record(method, href, data, options),
+                );
+        spies.push(
+            helper('get'),
+            helper('post'),
+            helper('put'),
+            helper('patch'),
+            vi
+                .spyOn(router, 'delete')
+                .mockImplementation((href: Href, options?: VisitOptions) =>
+                    record('delete', href, options?.data, options),
+                ),
+            vi
+                .spyOn(router, 'visit')
+                .mockImplementation((href: Href, options?: VisitOptions) =>
+                    record(options?.method ?? 'get', href, options?.data, options),
+                ),
+            vi
+                .spyOn(router, 'reload')
+                .mockImplementation((options?: VisitOptions) =>
+                    record(options?.method ?? 'get', location.href, options?.data, options),
+                ),
+            // A client-side visit and a prefetch send no request.
+            vi.spyOn(router, 'replace').mockImplementation(() => {}),
+            vi.spyOn(router, 'prefetch').mockImplementation(() => {}),
+        );
+    });
+    afterEach(() => {
+        for (const spy of spies.splice(0)) spy.mockRestore();
+    });
+    return visits;
+}
+
+// Picks `option` of the select `name`: a native one, or a combobox whose list opens on a click.
+export async function choose(name: Message | string, option: string): Promise<void> {
+    const [select] = await find({ role: 'combobox', name });
+    if (select instanceof HTMLSelectElement) {
+        fireEvent.change(select, { target: { value: option } });
+        return;
+    }
+    fireEvent.click(select);
+    const [item] = await find({ role: 'option', name: option });
+    fireEvent.click(item);
 }
 
 // Waits for the lazy chunks that the elements need, with Testing Library's `find` queries, which a renderer's binding

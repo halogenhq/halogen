@@ -8,6 +8,7 @@ import (
 	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen/ability"
+	"halogenhq.dev/halogen/i18n"
 )
 
 // Status is the HTTP status that the website answers an old link with.
@@ -41,15 +42,15 @@ func (s Status) Code() int {
 }
 
 // Label returns the status as the panel shows it, such as
-// "301 Moved Permanently".
-func (s Status) Label() string {
+// "301 Moved Permanently", in the request's locale.
+func (s Status) Label() i18n.Label {
 	switch s {
 	case StatusPermanentRedirect:
-		return "308 Permanent Redirect"
+		return Text.Label("redirects.status_308")
 	case StatusFound:
-		return "302 Found"
+		return Text.Label("redirects.status_302")
 	default:
-		return "301 Moved Permanently"
+		return Text.Label("redirects.status_301")
 	}
 }
 
@@ -72,8 +73,6 @@ type Redirect struct {
 	UpdatedAt time.Time `json:"updated_at"`
 }
 
-const keptByEditors = "The editors keep the website's links."
-
 // Who reads and keeps the website's links, by the methods of the host's user
 // type U, as RedirectPolicy's abilities. A plugin declares them once, so that
 // each is one ability wherever its panel asks it.
@@ -95,18 +94,18 @@ func newPolicy[U User]() policy[U] {
 
 // The users who read the links list the redirects and check where a reader's
 // link leads.
-func readsLinks[U User](_ context.Context, user *U) error {
+func readsLinks[U User](ctx context.Context, user *U) error {
 	if !(*user).CanReadLinks() {
-		return auth.Deny(keptByEditors)
+		return auth.Deny(Text.Message(ctx, "redirects.kept_by_editors"))
 	}
 	return nil
 }
 
 // The users who keep the links add, change and remove a redirect, download
 // the ones that lead nowhere and open Search Console.
-func keepsLinks[U User](_ context.Context, user *U) error {
+func keepsLinks[U User](ctx context.Context, user *U) error {
 	if !(*user).CanKeepLinks() {
-		return auth.Deny(keptByEditors)
+		return auth.Deny(Text.Message(ctx, "redirects.kept_by_editors"))
 	}
 	return nil
 }

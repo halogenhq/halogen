@@ -32,6 +32,9 @@
                 "null"
             ],
             "description": "Where a meetup that the user drops on another day moves, for those who organise meetups."
+        },
+        "words": {
+            "$ref": "#/$defs/CalendarWords"
         }
     },
     "required": [
@@ -39,10 +42,56 @@
         "previousMonth",
         "nextMonth",
         "weeks",
-        "moveUrl"
+        "moveUrl",
+        "words"
     ],
     "additionalProperties": false,
     "$defs": {
+        "CalendarWords": {
+            "title": "CalendarWords",
+            "description": "The page's words in the user's language. `:month` stands for the month's name, which the browser writes.",
+            "type": "object",
+            "properties": {
+                "months": {
+                    "type": "string",
+                    "description": "The links to the months around it."
+                },
+                "eventsIn": {
+                    "type": "string",
+                    "description": "The month's grid and list, as `Posts and meetups in :month`."
+                },
+                "empty": {
+                    "type": "string",
+                    "description": "The heading of a month without posts or meetups."
+                },
+                "emptyDescription": {
+                    "type": "string",
+                    "description": "Its description, as `No post or meetup falls in :month.`"
+                },
+                "stays": {
+                    "type": "string",
+                    "description": "What a move that fails without a message of its own says."
+                },
+                "post": {
+                    "type": "string",
+                    "description": "The badge of a post."
+                },
+                "meetup": {
+                    "type": "string",
+                    "description": "The badge of a meetup."
+                }
+            },
+            "required": [
+                "months",
+                "eventsIn",
+                "empty",
+                "emptyDescription",
+                "stays",
+                "post",
+                "meetup"
+            ],
+            "additionalProperties": false
+        },
         "CalendarDay": {
             "title": "CalendarDay",
             "description": "A day of the grid, with what happens on it in the panel's time zone, the user's own or the newsroom's.",

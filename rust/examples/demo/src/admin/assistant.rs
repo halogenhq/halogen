@@ -3,6 +3,7 @@
 //! from what the calls returned, and says that it is a script to any other question. `AI_PROVIDER`
 //! replaces it with a model.
 
+use std::collections::BTreeMap;
 use std::future::Future;
 use std::sync::LazyLock;
 
@@ -30,7 +31,8 @@ struct Script {
     otherwise: Words,
     #[serde(rename = "otherwiseNone")]
     otherwise_none: Words,
-    failed: Words,
+    // The answer to a failed call, by the code of its error, or else `default`.
+    failed: BTreeMap<String, Words>,
     declined: Words,
     #[serde(rename = "declinedSome")]
     declined_some: Words,
@@ -203,6 +205,7 @@ fn answer(messages: &[Message], role: crate::models::Role) -> laravel::Result<Ve
     let Some(script) = SCRIPT
         .questions
         .iter()
+        .filter(|known| known.roles.contains(&role))
         .find(|known| asked_for(&known.key.0.message()) || asked_for(&known.ask))
     else {
         let questions: Vec<String> = suggestions(role).into_iter().map(Newsroom::message).collect();
@@ -215,15 +218,16 @@ fn answer(messages: &[Message], role: crate::models::Role) -> laravel::Result<Ve
         return Ok(finish(words, Vec::new()));
     };
     let results: Vec<&ToolResult> = since.iter().flat_map(tool_results).collect();
+    // The error's message is the panel's words for the model, so the answer says what its code means.
     if let Some(failed) = results.iter().find(|result| result.failed && !result.denied) {
-        let said = failed.output.as_text();
-        let output = serde_json::from_str::<Value>(&said).ok();
-        let error = output
-            .as_ref()
-            .and_then(|output| output.get("message"))
-            .and_then(Value::as_str)
-            .map_or_else(|| said.clone(), str::to_owned);
-        return Ok(finish(SCRIPT.failed.0.message_with(&[("error", &error)]), Vec::new()));
+        let code = serde_json::from_str::<Value>(&failed.output.as_text())
+            .ok()
+            .and_then(|output| output.get("error").and_then(Value::as_str).map(str::to_owned));
+        let words = code
+            .and_then(|code| SCRIPT.failed.get(&code))
+            .or_else(|| SCRIPT.failed.get("default"))
+            .expect("script.schema.json requires the failed answers' default");
+        return Ok(finish(words.0.message(), Vec::new()));
     }
     // The last step's results answer its proposals, which the user may decline all or some of.
     let last: Vec<&ToolResult> = since
@@ -536,30 +540,44 @@ mod tests {
     }
 
     #[test]
-    fn a_refused_call_ends_the_script_with_its_words() {
-        let messages = [
-            Message::user("Approve the pending comments that aren't spam"),
-            Message {
-                role: Role::Tool,
-                content: vec![ContentPart::ToolResult(ToolResult {
-                    id: "call_0".to_owned(),
-                    name: "list-records".to_owned(),
-                    arguments: json!({}),
-                    output: json!({ "error": "forbidden", "message": "Only moderators approve comments." })
-                        .to_string()
-                        .into(),
-                    result_id: None,
-                    failed: true,
-                    denied: false,
-                })],
-                replay_blocks: Vec::new(),
-                replay_provider: None,
-            },
-        ];
+    fn a_refused_call_ends_the_script_with_what_its_code_means_and_not_its_message() {
+        let refused = |error: Value| {
+            let messages = [
+                Message::user("Approve the pending comments that aren't spam"),
+                Message {
+                    role: Role::Tool,
+                    content: vec![ContentPart::ToolResult(ToolResult {
+                        id: "call_0".to_owned(),
+                        name: "list-records".to_owned(),
+                        arguments: json!({}),
+                        output: error.to_string().into(),
+                        result_id: None,
+                        failed: true,
+                        denied: false,
+                    })],
+                    replay_blocks: Vec::new(),
+                    replay_provider: None,
+                },
+            ];
+            text_of(&answer(&messages, Staff::Moderator).unwrap())
+        };
         assert_eq!(
-            text_of(&answer(&messages, Staff::Moderator).unwrap()),
-            "I couldn't do that: Only moderators approve comments."
+            refused(json!({ "error": "forbidden", "message": "The user may not do this: it takes `mfa`." })),
+            "I couldn't do that: you may not."
         );
+        assert_eq!(
+            refused(json!({ "error": "failed", "message": "The call failed on the server." })),
+            "I couldn't do that."
+        );
+        assert_eq!(refused(json!("not JSON of an error")), "I couldn't do that.");
+    }
+
+    #[test]
+    fn a_question_that_the_role_may_not_ask_hears_the_questions_that_it_may() {
+        let asked = [Message::user("Publish the ready ones")];
+        let moderator = text_of(&answer(&asked, Staff::Moderator).unwrap());
+        assert!(moderator.starts_with("This assistant runs a script"), "{moderator}");
+        assert!(!moderator.contains("Publish the ready ones"), "{moderator}");
     }
 
     #[test]

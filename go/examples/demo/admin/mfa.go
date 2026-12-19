@@ -32,7 +32,7 @@ func staffForm(u *models.User, in *StaffInput, profile ...form.Component) *form.
 	secondFactor := form.NewSection(newsroom.Words.Label("staff.mfa")).Description(newsroom.Words.Label("staff.mfa_help")).Icon(schema.IconShieldCheck).
 		HiddenOn(schema.OperationCreate).Schema(
 		entries.NewComputedTextEntry("multi_factor_authentication", func(_ context.Context, u *models.User) any { return hasSecondFactor(u) }).
-			Label(newsroom.Words.Label("staff.second_factor")).Badge().Labels(table.ValueLabel(true, "Set up"), table.ValueLabel(false, "Not set up")).
+			Label(newsroom.Words.Label("staff.second_factor")).Badge().Labels(table.ValueLabel(true, newsroom.Words.Label("staff.mfa_set_up")), table.ValueLabel(false, newsroom.Words.Label("staff.mfa_not_set_up"))).
 			Colors(table.ValueColor(true, schema.ColorSuccess), table.ValueColor(false, schema.ColorWarning)),
 	)
 	// A person's settings read down a list of tabs: who they are, how they
@@ -56,8 +56,8 @@ type ResetMultiFactorAuthentication struct{}
 
 // Definition offers the reset only for a colleague who has a second factor.
 func (ResetMultiFactorAuthentication) Definition(d *action.Definition[models.User, struct{}]) *action.Definition[models.User, struct{}] {
-	return d.Label("Reset multi-factor authentication").Icon(schema.IconShieldOff).Color(schema.ColorDanger).
-		RequiresConfirmation().ModalDescription("They set up a second factor as they next log in.").VisibleFunc(hasSecondFactor)
+	return d.Label(newsroom.Words.Label("staff.reset_mfa")).Icon(schema.IconShieldOff).Color(schema.ColorDanger).
+		RequiresConfirmation().ModalDescription(newsroom.Words.Label("staff.reset_mfa_description")).VisibleFunc(hasSecondFactor)
 }
 
 // Authorize requires an admin other than the affected staff member.
@@ -80,5 +80,5 @@ func (ResetMultiFactorAuthentication) Handle(ctx context.Context, member, _ *mod
 	if err != nil {
 		return nil, err
 	}
-	return action.Success(member.Name + "'s multi-factor authentication is off."), nil
+	return action.Success(newsroom.Words.MessageWith(ctx, "staff.mfa_reset", map[string]string{"name": member.Name})), nil
 }

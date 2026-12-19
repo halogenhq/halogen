@@ -56,7 +56,7 @@ pub async fn default_order(
     let driver = connection.driver();
     let query = TableQuery::parse("").apply_defaults(&table.to_schema(), "");
     let (is_nullable, is_text) = (|name: &str| model.is_nullable(name), |name: &str| model.is_text(name));
-    let Some(terms) = terms(table, &query, driver, model.key, is_nullable, is_text) else {
+    let Some(terms) = terms(table, &query, driver, model.record().key, is_nullable, is_text) else {
         return Ok(None);
     };
     if !terms.iter().all(|(column, _)| model.has_column(column)) {
@@ -74,7 +74,7 @@ pub async fn default_order(
     }
     Ok(Some(DefaultOrder {
         driver,
-        key: model.key,
+        key: model.record().key,
         equal,
         null,
         terms: terms.into_iter().map(|(_, part)| part).collect(),

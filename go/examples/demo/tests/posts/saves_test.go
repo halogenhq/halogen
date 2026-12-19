@@ -34,7 +34,7 @@ func TestASaveThatAHookRefusesRollsTheTagSyncBack(t *testing.T) {
 	editor := tests.As(t, client, models.RoleEditor)
 	events := eventtest.New(client)
 	key := tagKeys(t, ctx)
-	refused := `Another post already has the address "taken". Choose another title.`
+	refused := `Một bài khác đã dùng địa chỉ "taken". Hãy chọn tiêu đề khác.`
 	editor.WithoutRedirects().PostJSON("/admin/forge/posts", map[string]any{"title": "Taken"}).AssertFound()
 	editor.WithoutRedirects().PostJSON("/admin/forge/posts", map[string]any{"title": "Kept", "tags": []string{key["Rust"]}}).AssertFound()
 	kept := stored(t, ctx, "Kept")

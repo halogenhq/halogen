@@ -9,6 +9,7 @@ import (
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/form"
 
+	"demo/admin/newsroom"
 	"demo/models"
 	"demo/policies"
 )
@@ -30,10 +31,10 @@ type ScheduleMeetup struct {
 
 // Definition asks in two steps: what the night is, then when it runs.
 func (ScheduleMeetup) Definition(d *action.Definition[models.Venue, ScheduleMeetupInput]) *action.Definition[models.Venue, ScheduleMeetupInput] {
-	return d.Label("Schedule a meetup").
+	return d.Label(newsroom.Words.Label("meetups.schedule")).
 		Schema(func(in *ScheduleMeetupInput) []form.Component {
 			return []form.Component{form.NewWizard().
-				Step(form.NewStep("Event").Schema(
+				Step(form.NewStep(newsroom.Words.Label("meetups.schedule_event")).Schema(
 					form.NewTextInput(&in.Title).Required().MaxLength(255),
 					form.NewToggleButtons(&in.Kind).
 						EnumOptions(models.MeetupKinds...).
@@ -43,13 +44,13 @@ func (ScheduleMeetup) Definition(d *action.Definition[models.Venue, ScheduleMeet
 						Required().
 						Grouped(),
 				)).
-				Step(form.NewStep("Time").Schema(
+				Step(form.NewStep(newsroom.Words.Label("meetups.schedule_time")).Schema(
 					form.NewDateTimePicker(&in.StartsAt).Required().Timezone(meetupZone),
 					form.NewDateTimePicker(&in.EndsAt).Timezone(meetupZone).After(&in.StartsAt),
 				)),
 			}
 		}).
-		ModalSubmitActionLabel("Schedule")
+		ModalSubmitActionLabel(newsroom.Words.Label("meetups.schedule_submit"))
 }
 
 // Authorize admits the staff who organise meetups.
@@ -75,5 +76,5 @@ func (s ScheduleMeetup) Handle(ctx context.Context, venue *models.Venue, _ *mode
 		return nil, err
 	}
 
-	return action.Success("Meetup scheduled.").Redirect(edit), nil
+	return action.Success(newsroom.Words.Message(ctx, "meetups.scheduled")).Redirect(edit), nil
 }

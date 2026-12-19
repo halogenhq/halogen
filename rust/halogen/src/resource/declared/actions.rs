@@ -176,7 +176,7 @@ impl<U: PanelUser> ResourceActions<U> for DeclaredResource<'_, U> {
         Box::pin(async move {
             match record {
                 Some(record) => {
-                    let key = self.parts.model.key_of(record)?;
+                    let key = self.parts.model.record().key_of(record)?;
                     ran_on_record(user, self.slug(), action, key, is_bulk).await
                 }
                 None => ran_on_resource(user, self.slug(), action).await,
@@ -206,7 +206,7 @@ impl<U: PanelUser> ResourceActions<U> for DeclaredResource<'_, U> {
             dispatch_write(RecordUpdated {
                 panel,
                 resource: self.slug().to_owned(),
-                key: self.parts.model.key_of(after)?,
+                key: self.parts.model.record().key_of(after)?,
                 actor,
                 origin,
                 changes,
@@ -244,7 +244,7 @@ impl<U: PanelUser> ResourceActions<U> for DeclaredResource<'_, U> {
     ) -> BoxFuture<'a, schema::ActionModal> {
         Box::pin(async move {
             let (actions, record) = self.actions_on(user, key, action).await?;
-            let attributes = self.parts.model.json(&record)?;
+            let attributes = self.parts.model.record().json(&record)?;
             actions.modal(user, &record, &attributes, action, input).await
         })
     }

@@ -21,13 +21,11 @@ type ListURL[M any] struct {
 	problems []error
 }
 
-type listed[M any] interface {
+// NewListURL returns the URL of resource's list, as it opens by default.
+func NewListURL[M any](resource interface {
 	IndexURL(ctx context.Context) (string, error)
 	EditURL(ctx context.Context, record *M) (string, error)
-}
-
-// NewListURL returns the URL of resource's list, as it opens by default.
-func NewListURL[M any](resource listed[M]) *ListURL[M] {
+}) *ListURL[M] {
 	return &ListURL[M]{index: resource.IndexURL}
 }
 
