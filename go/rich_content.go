@@ -103,7 +103,7 @@ func (pg *resourcePages) fieldForm(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	return web.JSON(schema.RichEditorBlockForm{Heading: block.BlockLabel(), Form: form, IconNodes: icons.Of(form)})
+	return web.JSON(schema.RichEditorBlockForm{Heading: block.BlockLabel().Message(r), Form: form, IconNodes: icons.Of(form)})
 }
 
 func (pg *resourcePages) blockPreview(r *web.Request) *web.Response {

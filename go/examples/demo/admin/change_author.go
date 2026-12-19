@@ -65,7 +65,7 @@ func (c ChangeAuthor) Handle(ctx context.Context, post *models.Post, user *model
 		return nil, err
 	}
 	if post.UserID == author.ID {
-		return nil, web.Errorf(http.StatusConflict, "%s already writes this post.", author.Name)
+		return nil, web.Errorf(http.StatusConflict, "%s", newsroom.Words.MessageWith(ctx, "posts.already_writes", map[string]string{"name": author.Name}))
 	}
 	if err := model.Update(ctx, post, db.Values{"user_id": author.ID}); err != nil {
 		return nil, err

@@ -2,7 +2,6 @@ package admin
 
 import (
 	"context"
-	"fmt"
 
 	"go.laravel.com/db"
 	"go.laravel.com/model"
@@ -73,7 +72,7 @@ func (AddSpeakers) Handle(ctx context.Context, meetup *models.Meetup, _ *models.
 		return nil, err
 	}
 
-	return action.Success("Speakers added."), nil
+	return action.Success(newsroom.Words.Message(ctx, "meetups.speakers_added")), nil
 }
 
 // AddSpeakersToSelected adds the same speakers to each selected meetup, such
@@ -91,7 +90,7 @@ func (AddSpeakersToSelected) Definition(d *action.Definition[models.Meetup, AddS
 		SlideOver().
 		Schema(lineup).
 		Atomic().
-		FailureNotificationTitle("Not every meetup got the speakers")
+		FailureNotificationTitle(newsroom.Words.Label("meetups.speakers_not_added"))
 }
 
 // fillTalk gives a speaker who is in a lineup already the talk of their last
@@ -129,7 +128,7 @@ func (AddSpeakersToSelected) Authorize(ctx context.Context, user *models.User, m
 // they don't fit.
 func (AddSpeakersToSelected) Handle(ctx context.Context, meetup *models.Meetup, _ *models.User, input AddSpeakersInput) error {
 	if len(meetup.Speakers.V)+len(input.Speakers.V) > lineupSize {
-		return action.Fail(fmt.Sprintf("%s's lineup is full", meetup.Title))
+		return action.Fail(newsroom.Words.MessageWith(ctx, "meetups.lineup_full", map[string]string{"title": meetup.Title}))
 	}
 
 	return addSpeakers(ctx, meetup, input.Speakers.V)

@@ -213,16 +213,24 @@ func (e *RichEditor) ToolbarItems(groups ...[]ToolbarItem) *RichEditor {
 	return e
 }
 
-// The toolbar's dropdowns and the merge tags named in the request's locale,
-// where a catalog names some.
+// The toolbar's dropdowns, the merge tags and the custom blocks named in the
+// request's locale, where a catalog names some.
 func (e *RichEditor) requestOwnProps() func(ctx context.Context) (map[string]any, error) {
-	if len(e.toolbarKeys) == 0 && len(e.mergeTagKeys) == 0 {
+	namedBlocks := slices.ContainsFunc(e.blocks, func(block richcontent.Block) bool { return !messages.IsWords(block.BlockLabel()) })
+	if len(e.toolbarKeys) == 0 && len(e.mergeTagKeys) == 0 && !namedBlocks {
 		return nil
 	}
-	toolbar, keys, tags, tagKeys := e.toolbar, e.toolbarKeys, e.mergeTags, e.mergeTagKeys
+	toolbar, keys, tags, tagKeys, blocks := e.toolbar, e.toolbarKeys, e.mergeTags, e.mergeTagKeys, slices.Clone(e.blocks)
 
 	return func(ctx context.Context) (map[string]any, error) {
 		props := map[string]any{}
+		if namedBlocks {
+			named := make([]schema.RichEditorBlock, len(blocks))
+			for i, block := range blocks {
+				named[i] = schema.RichEditorBlock{ID: block.BlockID(), Label: block.BlockLabel().Message(ctx), Icon: block.BlockIcon()}
+			}
+			props["customBlocks"] = named
+		}
 		if len(tagKeys) > 0 {
 			labels, worded := tagKeys.In(ctx), slices.Clone(tags)
 			for i, tag := range worded {
@@ -536,7 +544,8 @@ func (e *RichEditor) bind(probe *bind.Probe) (schema.Component, []bind.Input, er
 		if slices.ContainsFunc(editor.CustomBlocks, func(b schema.RichEditorBlock) bool { return b.ID == block.BlockID() }) {
 			problems = append(problems, fmt.Errorf("the %s editor declares the custom block %s twice", column.Column, block.BlockID()))
 		}
-		editor.CustomBlocks = append(editor.CustomBlocks, schema.RichEditorBlock{ID: block.BlockID(), Label: block.BlockLabel(), Icon: block.BlockIcon()})
+		label := block.BlockLabel().Message(context.Background())
+		editor.CustomBlocks = append(editor.CustomBlocks, schema.RichEditorBlock{ID: block.BlockID(), Label: label, Icon: block.BlockIcon()})
 	}
 	input := resolved.input
 	input.Upload = new(e.upload)
