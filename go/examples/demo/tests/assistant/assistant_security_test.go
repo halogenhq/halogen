@@ -369,6 +369,46 @@ func TestAPolicysRefusalOfTheAssistantsCallIsASecurityEvent(t *testing.T) {
 	})
 }
 
+// A link to the list may carry what isn't the table's, such as an invitation's token.
+func TestASharedListReachesTheProviderAsItsTableAlone(t *testing.T) {
+	client := tests.New(t)
+	moderator := tests.Staff(t, client.Context(), models.RoleModerator)
+	provider := halogentest.FakeAssistant(t, client).Script(
+		halogentest.CallReply("get-shared-context", map[string]any{}),
+		halogentest.TextReply("They wait."),
+	)
+
+	halogentest.NewAssistant(t, client, forgeAssistant, moderator).ShareList("comments", "?tab=pending&invite=7f3a91c2").
+		Send("What waits here?").AssertStatus(schema.MessageStatusCompleted)
+
+	provider.AssertNotPrompted("7f3a91c2")
+}
+
+// The shared context's read succeeds whole, with the issue's refusal inside it, which the log still hears of.
+func TestASharedSelectionsRecordThatThePolicyRefusesIsASecurityEvent(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	events := eventtest.New(client)
+	author := tests.Staff(t, ctx, models.RoleAuthor)
+	issue := models.Issue{PublicationID: tests.Forge(t, ctx).ID, Number: 901, Subject: "Boards of the month"}
+	if err := model.Create(ctx, &issue); err != nil {
+		t.Fatal(err)
+	}
+	provider := halogentest.FakeAssistant(t, client).Script(
+		halogentest.CallReply("get-shared-context", map[string]any{}),
+		halogentest.TextReply("I may not read it."),
+	)
+
+	answer := halogentest.NewAssistant(t, client, forgeAssistant, author).ShareSelection("issues", fmt.Sprint(issue.ID)).
+		Send("What do these issues say?").AssertStatus(schema.MessageStatusCompleted)
+
+	provider.AssertNotPrompted("Boards of the month")
+	conversation := answer.Message.Metadata.ConversationID
+	halogentest.AssertSecurityEvent(t, events, func(e halogen.AuthorizationDenied) bool {
+		return e.Origin.Kind == schema.ActivityOriginKindAssistant && e.Origin.Conversation == conversation
+	})
+}
+
 func TestAMessageSentInsteadOfAnAnswerDeclinesTheProposal(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
