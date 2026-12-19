@@ -1098,7 +1098,7 @@
     "assistant.suggestions": "Câu hỏi để bắt đầu",
     "assistant.you": "Bạn",
     "assistant.answered": "Trợ lý đã trả lời.",
-    "assistant.asks": "Trợ lý hỏi trước khi thay đổi bất cứ điều gì.",
+    "assistant.answer": "Trợ lý đã trả lời: :answer",
     "assistant.composer.label": "Tin nhắn",
     "assistant.composer.placeholder": "Hỏi trợ lý",
     "assistant.send": "Gửi",
