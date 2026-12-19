@@ -468,7 +468,8 @@ fn selections(model: &ModelFacts, columns: &[Summarized<'_>]) -> laravel::Result
                             Some(value) => connection.escape(value)?,
                             None => connection.escape(value.as_f64().unwrap_or_default())?,
                         },
-                        _ => continue,
+                        // A column holds no list or object that one value of its icons could equal.
+                        Value::Null | Value::Array(_) | Value::Object(_) => continue,
                     };
                     let counted = format!("count(case when {quoted} = {} then 1 end)", value.as_str());
                     selections.push(Expr::from(raw!(AssertSqlSafe(counted))).alias(format!("{alias}_icon_{position}")));
@@ -489,9 +490,12 @@ fn values(row: &Row, columns: &[Summarized<'_>]) -> laravel::Result<ColumnSummar
             if summary.icons {
                 let mut counts = Vec::with_capacity(column.icons.len());
                 for (position, value) in column.icons.iter().enumerate() {
-                    let count = row
-                        .try_get::<Option<i64>>(format!("{alias}_icon_{position}"))?
-                        .unwrap_or_default();
+                    let count = match value {
+                        Value::Null | Value::Array(_) | Value::Object(_) => 0,
+                        _ => row
+                            .try_get::<Option<i64>>(format!("{alias}_icon_{position}"))?
+                            .unwrap_or_default(),
+                    };
                     counts.push(json!({ "value": value, "count": count }));
                 }
                 summaries.insert("icons".to_owned(), Value::Array(counts));
