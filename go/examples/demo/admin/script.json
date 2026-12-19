@@ -259,7 +259,14 @@
     ],
     "otherwise": "assistant.otherwise",
     "otherwiseNone": "assistant.otherwise_none",
-    "failed": "assistant.failed",
+    "failed": {
+        "default": "assistant.failed",
+        "forbidden": "assistant.failed_forbidden",
+        "not_found": "assistant.failed_not_found",
+        "stale": "assistant.failed_stale",
+        "invalid": "assistant.failed_invalid",
+        "rate_limited": "assistant.failed_rate_limited"
+    },
     "declined": "assistant.declined",
     "declinedSome": "assistant.declined_some"
 }

@@ -38,6 +38,32 @@ type CalendarProps struct {
 	// MoveURL is where a meetup that the user drops on another day moves,
 	// for those who organise meetups.
 	MoveURL *string `json:"moveUrl"`
+	// Words are the page's words in the user's language.
+	Words CalendarWords `json:"words"`
+}
+
+// CalendarWords are the Calendar's words in the user's language, where
+// :month stands for the month's name, which the browser writes.
+type CalendarWords struct {
+	Months           string `json:"months"`
+	EventsIn         string `json:"eventsIn"`
+	Empty            string `json:"empty"`
+	EmptyDescription string `json:"emptyDescription"`
+	Stays            string `json:"stays"`
+	Post             string `json:"post"`
+	Meetup           string `json:"meetup"`
+}
+
+func calendarWords(ctx context.Context) CalendarWords {
+	return CalendarWords{
+		Months:           newsroom.Words.Message(ctx, "calendar.months"),
+		EventsIn:         newsroom.Words.Message(ctx, "calendar.events_in"),
+		Empty:            newsroom.Words.Message(ctx, "calendar.empty"),
+		EmptyDescription: newsroom.Words.Message(ctx, "calendar.empty_description"),
+		Stays:            newsroom.Words.Message(ctx, "calendar.stays"),
+		Post:             newsroom.Words.Message(ctx, "calendar.post"),
+		Meetup:           newsroom.Words.Message(ctx, "calendar.meetup"),
+	}
 }
 
 // CalendarDay is a day of the grid, with what happens on it in the panel's
@@ -98,7 +124,7 @@ func Calendar(posts *Resource[models.Post], meetups *Resource[models.Meetup]) *h
 		NavigationGroup(deskEvents).
 		NavigationSort(3).
 		MaxContentWidth(schema.WidthFull).
-		NavigationBadgeFunc(WeekBadge("Meetups this week")).
+		NavigationBadgeFunc(WeekBadge(newsroom.Words.Label("calendar.this_week"))).
 		Handler(MoveMeetup{})
 }
 
@@ -183,6 +209,7 @@ func (c CalendarPage) Props(ctx context.Context, user *models.User, query Calend
 		PreviousMonth: first.AddMonths(-1).Format("2006-01"),
 		NextMonth:     first.AddMonths(1).Format("2006-01"),
 		Weeks:         weeks(first, events, zone),
+		Words:         calendarWords(ctx),
 	}
 	if c.meetups != nil && canMoveMeetups(user) {
 		url, err := halogen.HandlerURL(ctx, c, MoveMeetup{})
@@ -341,7 +368,11 @@ func (MoveMeetup) Handle(ctx context.Context, user *models.User, input MoveMeetu
 		return MovedMeetup{}, err
 	}
 
-	return MovedMeetup{Message: fmt.Sprintf("%s moves to %s.", meetup.Title, input.Day.Format("Monday 2 January"))}, nil
+	moved := newsroom.Words.MessageWith(ctx, "calendar.moved", map[string]string{
+		"title": meetup.Title, "day": input.Day.Format("Monday 2 January"), "date": input.Day.Format("2/1"),
+	})
+
+	return MovedMeetup{Message: moved}, nil
 }
 
 func canMoveMeetups(user *models.User) bool {

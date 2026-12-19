@@ -221,7 +221,7 @@ async fn run_on_key(
     // The copy is created as the create page creates a record, from the values of the record's edit page, with the
     // create's own transaction and `RecordCreated`.
     let edit = engine.edit_form();
-    let values = record_object(edit.model, edit.edit_record(&record)?)?;
+    let values = record_object(edit.model.record(), edit.edit_record(&record)?)?;
     let input = replica.input(values, &record);
     let writer = run.writer();
     let write = Write::new(WriteKind::Replica, input, None);
@@ -257,7 +257,7 @@ async fn run_on_related(
         engine.authorize_unlink(name).await?;
         Precognition::stop(Precognition::current().as_ref())?;
     }
-    transaction(engine.model(), database_transactions, async || {
+    transaction(engine.source(), database_transactions, async || {
         let mut record = find_locked(engine, key).await?.ok_or_else(|| laravel::abort(404))?;
         trace.authorize(run.authorize(&record)).await?;
         if deletes {
@@ -266,7 +266,7 @@ async fn run_on_related(
             boxed(|| delete(Deleting::of(engine), written_by, &mut *hooks)).await?;
             return Ok(ActionResult::none());
         }
-        let before = engine.model().copy(&record)?;
+        let before = engine.source().record().copy(&record)?;
         match engine.unlink(name, &mut record) {
             Some(unlink) => unlink.await?,
             None => return Err(laravel::abort(404)),
@@ -305,7 +305,7 @@ async fn run_locked(
         input.insert(field.to_owned(), Value::Array(keys));
     }
     let database_transactions = database_transactions && !run.leaves_transactions();
-    transaction(engine.model(), database_transactions, async || {
+    transaction(engine.source(), database_transactions, async || {
         let mut record = find_locked(engine, key).await?.ok_or_else(|| laravel::abort(404))?;
         authorize(engine, run, trace, &record).await?;
         if run.requires_version() || version.is_some() {
@@ -328,16 +328,17 @@ pub(crate) fn sent_keys(value: Option<Value>, limit: u64) -> laravel::Result<Vec
 
 async fn selected_keys(engine: &dyn ResourceEngine, value: Option<Value>) -> laravel::Result<Vec<Value>> {
     let keys = sent_keys(value, engine.table().selection_limit())?;
-    let model = engine.model();
+    let query = engine.query()?;
+    let (model, facts) = (query.model(), query.model().record());
     let wanted: Vec<_> = keys.iter().filter_map(|key| model.decode_route_key(key)).collect();
-    let records = engine
+    let records = query
         .scoped()
         .filter(model.route_key_column().is_in(wanted))
         .get()
         .await?;
     records
         .iter(engine.slug())
-        .map(|record| model.attribute(&record, model.route_key))
+        .map(|record| facts.attribute(&record, facts.route_key))
         .collect()
 }
 
@@ -349,13 +350,13 @@ fn run_record<'a>(
     input: Map<String, Value>,
 ) -> BoxFuture<'a, ActionResult> {
     Box::pin(changes::collecting(async move {
-        let edit = engine.edit_form();
-        let before = edit.model.copy(record)?;
+        let facts = engine.source().record();
+        let before = facts.copy(record)?;
         let (result, files) = match run.delete_write() {
             Some(write) => {
                 Precognition::stop(Precognition::current().as_ref())?;
                 let deleting = Deleting::of(engine);
-                let mut hooks = engine.delete(edit.model.copy(record)?, Some(write))?;
+                let mut hooks = engine.delete(facts.copy(record)?, Some(write))?;
                 delete(deleting, run.writer().written_by(), &mut *hooks).await?;
                 (run.deleted().await?, StoredFiles::default())
             }
@@ -380,7 +381,7 @@ async fn ran(
     record: &ErasedRecord<'_>,
 ) -> laravel::Result<()> {
     let (panel, actor, origin) = run.writer().written_by()?;
-    let key = engine.model().key_of(record)?;
+    let key = engine.source().record().key_of(record)?;
     keep_version(engine.slug(), &key, || engine.reported_version(record))?;
     dispatch_write(ActionRan {
         panel,
@@ -460,7 +461,7 @@ impl Running<'_> {
     // version that the run left `record` at, inside its transaction, for an undoable run's undo.
     async fn ran(self, action: &str, before: &ErasedRecord<'_>, record: &ErasedRecord<'_>) -> laravel::Result<()> {
         let Self { engine, written_by, .. } = self;
-        let (slug, key) = (engine.slug(), engine.model().key_of(record)?);
+        let (slug, key) = (engine.slug(), engine.source().record().key_of(record)?);
         let (panel, actor, origin) = written_by.clone();
         keep_version(slug, &key, || engine.reported_version(record))?;
         dispatch_write(BulkActionRan {
@@ -512,7 +513,7 @@ impl<U: PanelUser> BulkRun<'_, U> {
             let current = engine.edit_form().version_beside(&record, sent).await?;
             self.check_version(key, current.as_ref()).await?;
         }
-        let before = engine.model().copy(&record)?;
+        let before = engine.source().record().copy(&record)?;
         let unlinked = match engine.unlink(self.name(), &mut record) {
             Some(unlink) => {
                 unlink.await?;
@@ -585,8 +586,8 @@ impl<U: PanelUser> BulkRuns for BulkRun<'_, U> {
             }
             // A run that fails, such as a delete that a foreign key restricts, rolls its record back, so that the
             // outcome still tells what the others did.
-            let model = running.engine.model();
-            let ran = transaction(model, database_transactions, async || self.run_key(running, key).await).await;
+            let source = running.engine.source();
+            let ran = transaction(source, database_transactions, async || self.run_key(running, key).await).await;
             Ok(Attempt::Ran(ran))
         })
     }
@@ -619,7 +620,7 @@ impl<U: PanelUser> BulkRuns for BulkRun<'_, U> {
                         continue;
                     }
                 }
-                before.push(engine.model().copy(&record)?);
+                before.push(engine.source().record().copy(&record)?);
                 records.push(record);
                 ran_on.push(key.clone());
             }
@@ -673,16 +674,11 @@ pub fn check_bulk<'a, U: PanelUser>(
     keys: &'a [String],
 ) -> BoxFuture<'a, BulkCheck> {
     Box::pin(async move {
-        let (slug, model) = (engine.slug(), engine.model());
+        let (slug, source) = (engine.slug(), engine.source());
         let ability = engine.run_ability(action.name());
         let mut accesses = HashMap::new();
         for chunk in keys.chunks(BULK_CHUNK) {
-            let wanted = model.parse_route_keys(chunk);
-            let records = engine
-                .scoped()
-                .filter(model.route_key_column().is_in(wanted))
-                .get()
-                .await?;
+            let records = source.find_all(chunk).await?;
             for record in records.iter(slug) {
                 let mut access = action.record_access(user, &record).await?;
                 if let (Some(granted), Some(ability)) = (&access, ability)
@@ -690,7 +686,7 @@ pub fn check_bulk<'a, U: PanelUser>(
                 {
                     access = Some(engine.allows(&record, ability).await?);
                 }
-                accesses.insert(model.route_key_of(&record)?, access);
+                accesses.insert(source.record().route_key_of(&record)?, access);
             }
         }
         Ok(BulkCheck::new(keys, accesses))
@@ -704,7 +700,7 @@ fn run_on_keys<'a>(
     database_transactions: bool,
 ) -> BoxFuture<'a, BulkOutcome> {
     Box::pin(async move {
-        let (slug, model) = (engine.slug(), engine.model());
+        let (slug, source) = (engine.slug(), engine.source());
         let trace = Trace::new(slug, run.name());
         let mut outcome = run.outcome(keys);
         // An atomic run and a collection's run take the records that the action allows together, in one transaction,
@@ -726,12 +722,9 @@ fn run_on_keys<'a>(
                 }
                 break;
             }
-            let wanted = model.parse_route_keys(chunk);
-            let records = trace
-                .query(engine.scoped().filter(model.route_key_column().is_in(wanted)).get())
-                .await?;
+            let records = trace.query(source.find_all(chunk)).await?;
             for record in records.iter(slug) {
-                let key = model.route_key_of(&record)?;
+                let key = source.record().route_key_of(&record)?;
                 let title = title_of(engine, &record)?;
                 match run
                     .attempt(running, &record, &key, &budget, database_transactions, together)
@@ -759,9 +752,9 @@ fn run_on_keys<'a>(
         // others not attempted. The run promises that, so it takes its transaction even where the resource's writes run
         // without one.
         let mut failed = None;
-        let ran = transaction(model, true, async || {
+        let ran = transaction(source, true, async || {
             for key in &allowed {
-                match transaction(model, true, async || run.run_on(running, key).await).await {
+                match transaction(source, true, async || run.run_on(running, key).await).await {
                     Err(error) if !error.is::<Skip>() => {
                         failed = Some(key.clone());
                         return Err(error);
@@ -786,8 +779,7 @@ async fn run_all(
     database_transactions: bool,
     outcome: &mut BulkOutcome,
 ) {
-    let model = running.engine.model();
-    let ran = transaction(model, database_transactions, async || {
+    let ran = transaction(running.engine.source(), database_transactions, async || {
         run.run_together(running, allowed).await
     })
     .await;
@@ -812,7 +804,7 @@ fn title_of(engine: &dyn ResourceEngine, record: &ErasedRecord<'_>) -> laravel::
     let Some(name) = engine.title_attribute() else {
         return Ok(None);
     };
-    Ok(match engine.model().attribute(record, name)? {
+    Ok(match engine.source().record().attribute(record, name)? {
         Value::Null => None,
         Value::String(title) => Some(title),
         title => Some(title.to_string()),

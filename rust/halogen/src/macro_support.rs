@@ -53,6 +53,7 @@ pub use crate::resource::engine::deletes::{
     DeleteWrite, Deleting, RecordDelete, Trash, delete, deleted_twice, force_delete, restorable, restore, restore_key,
 };
 pub use crate::resource::engine::export::{export, export_chunk, plan_export};
+pub use crate::resource::engine::facts::RecordFacts;
 pub use crate::resource::engine::finders::{
     find_key, first_record, key_value, record_json, required_columns, route_key, route_key_by_key, route_key_of,
     tree_node,
@@ -61,10 +62,11 @@ pub use crate::resource::engine::global_search::global_searched;
 pub use crate::resource::engine::imports::{has_imported_rows_table, import_row, imported_lines, prune_imported_rows};
 pub use crate::resource::engine::join_rows::{JOIN_ROW, JoinRowValue, LoadJoinRow, SaveJoinRow};
 pub use crate::resource::engine::links::LinkFact;
+pub use crate::resource::engine::list::Listed;
 pub use crate::resource::engine::list::{expansion, index, matching_keys, summaries, tab_counts};
 pub use crate::resource::engine::managers::{
-    BoundRelation, LINKED, ManagesRelation, add_join_rows, exchange_actions, join_row_problems, link_problems,
-    needs_update, option_form_problems, page_keys, related_resource, validate_join_row,
+    BoundRelation, LINKED, ManagesRelation, add_join_rows, exchange_actions, join_row_problems, join_row_schema,
+    link_actions, link_problems, needs_update, option_form_problems, page_keys, related_resource, validate_join_row,
 };
 pub use crate::resource::engine::model::ModelFacts;
 pub use crate::resource::engine::options::{
@@ -76,6 +78,7 @@ pub use crate::resource::engine::relations::{
     ReadsRelatedTitle, ReadsTitleAlone, RelatedTitle, RelatesOne, RelatesSeveral, RelationColumn, RelationFact,
     related_links,
 };
+pub use crate::resource::engine::source::{ModelSource, RecordSource};
 pub use crate::resource::engine::viewer::Viewer;
 pub use crate::resource::engine::writer::{ChildAccess, Writer, Writing};
 pub use crate::resource::engine::writes::{
@@ -125,6 +128,17 @@ use crate::resource::engine::related::Withheld;
 use crate::resource::{Asker, ErasedRecord, UserTable};
 use crate::schema;
 use crate::{PanelUser, Resource};
+
+/// A model, as `#[halogen::resource(model = ..)]` and a relation manager's owner name one, which says
+/// so in the first error of a struct that isn't one.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` isn't a model",
+    label = "not a `#[model]` struct",
+    note = "write `#[model]` on `{Self}`, or name a model of the application"
+)]
+pub trait IsModel {}
+
+impl<T: laravel::model::Model> IsModel for T {}
 
 /// The future that `make` returns, built in a call of its own and kept on the heap, since an
 /// unoptimized build keeps room in each poll for every future that it builds.

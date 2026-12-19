@@ -15,6 +15,7 @@ import (
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/schema"
 
+	"demo/admin/newsroom"
 	"demo/models"
 	"demo/policies"
 )
@@ -26,7 +27,7 @@ type TestStream struct{}
 
 // Definition allows ten checks a minute.
 func (TestStream) Definition(d *action.Definition[models.Meetup, struct{}]) *action.Definition[models.Meetup, struct{}] {
-	return d.Label("Test stream").RateLimit(rate.PerMinute(10))
+	return d.Label(newsroom.Words.Label("meetups.test_stream")).RateLimit(rate.PerMinute(10))
 }
 
 // Authorize admits the staff who may create the meetup, or edit it.
@@ -43,12 +44,12 @@ func (TestStream) Authorize(ctx context.Context, user *models.User, meetup *mode
 func (TestStream) Handle(ctx context.Context, state *form.State, m *models.Meetup, _ *models.User) (*action.Result, error) {
 	url, _ := state.Get(&m.StreamURL)
 	if url == nil || !strings.HasPrefix(*url, "https://") {
-		return nil, web.Errorf(http.StatusUnprocessableEntity, "Enter the stream's https:// address first.")
+		return nil, web.Errorf(http.StatusUnprocessableEntity, "%s", newsroom.Words.Message(ctx, "meetups.stream_address_first"))
 	}
 	response, err := httpclient.Timeout(5*time.Second).Head(ctx, *url)
 	if err != nil || !response.Successful() {
-		return action.Notify(halogen.NewNotification("The stream doesn't answer. Check its address, or start the broadcast.").Status(schema.StatusWarning)), nil
+		return action.Notify(halogen.NewNotification(newsroom.Words.Message(ctx, "meetups.stream_silent")).Status(schema.StatusWarning)), nil
 	}
 
-	return action.Notify(halogen.NewNotification("The stream answers.").Status(schema.StatusSuccess)), nil
+	return action.Notify(halogen.NewNotification(newsroom.Words.Message(ctx, "meetups.stream_answers")).Status(schema.StatusSuccess)), nil
 }

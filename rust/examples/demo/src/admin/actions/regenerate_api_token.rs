@@ -3,6 +3,7 @@ use halogen::form::FormState;
 use halogen::{Action, ActionDefinition, ActionResult, Icon};
 use laravel::auth::Access;
 
+use crate::admin::newsroom::Newsroom;
 use crate::models::{User, UserPolicy};
 
 /// Replaces the API token in a staff member's form, such as a departing writer's, after the admin
@@ -15,12 +16,12 @@ impl FormAction<User> for RegenerateApiToken {
 
     fn definition(definition: ActionDefinition<(), ()>) -> ActionDefinition<(), ()> {
         definition
-            .label("Regenerate")
+            .label(Newsroom::StaffRegenerateToken)
             .icon(Icon::RefreshCw)
             .icon_button()
             .requires_confirmation()
-            .modal_heading("Regenerate the API token")
-            .modal_description("Apps that use the current token stop working once you save.")
+            .modal_heading(Newsroom::StaffRegenerateTokenHeading)
+            .modal_description(Newsroom::StaffRegenerateTokenDescription)
     }
 
     async fn authorize(user: &User, _member: Option<&User>) -> laravel::Result<Access> {

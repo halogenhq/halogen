@@ -4,6 +4,7 @@ use std::marker::PhantomData;
 
 use laravel::time::Timestamp;
 
+use super::enterprise::EnterpriseIdentity;
 use super::host_of;
 use crate::ai::Grant;
 use crate::resource::BoxFuture;
@@ -262,6 +263,19 @@ pub trait OauthStore<U>: Send + Sync + 'static {
     /// Deletes the codes and tokens that expired or were revoked before `before`, and returns how
     /// many.
     fn prune(before: Timestamp) -> impl Future<Output = laravel::Result<u64>> + Send;
+}
+
+/// The links between the identity provider's users and the panel's, which `#[derive(halogen::OauthStore)]`
+/// implements on the same host type as [`OauthStore`].
+pub trait EnterpriseIdentityStore<U>: Send + Sync + 'static {
+    /// The user whom `identity` is linked to.
+    fn find(identity: &EnterpriseIdentity) -> impl Future<Output = laravel::Result<Option<U>>> + Send;
+
+    /// The user whose email address is `email` and verified, the first time an identity signs in.
+    fn find_verified(email: &str) -> impl Future<Output = laravel::Result<Option<U>>> + Send;
+
+    /// Links `identity` to `user`, so that its later assertions find the user whatever their email.
+    fn link(identity: &EnterpriseIdentity, user: &U) -> impl Future<Output = laravel::Result<()>> + Send;
 }
 
 pub(crate) trait UserOauthStore<U>: Send + Sync {

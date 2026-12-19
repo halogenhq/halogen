@@ -14,6 +14,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - In Go, a record action, a bulk run and a delete run on the record read again with its row locked, and check the action's visibility and authorization on it, as in Rust. Two runs at once could both pass the checks. A save that runs in a transaction without a version does the same.
 - The failed-login limits count by network, an IPv4 address or an IPv6 `/64`, as Laravel's own limits count, in both editions. A host with a `/64` of its own had a limit for each of its addresses.
 - The second factor's `required_for` and a table's `read_only_for` (`RequiredFor` and `ReadOnlyFor` in Go) are their policy's alone, named or not: the grant hooks don't answer them and the panel's abilities don't list them, so a hook that denies what a role lacks can't lift them.
+- The assistant runs an approved write once. An approval read before its answer went on to other proposals is a `409`, rather than running the first round's writes again, in both editions. In Rust, a message sent while an approval resumes the answer is a `409` too, rather than a second run beside the first.
+- An approved `delete-record` runs at the version that its card found, also when the call sent `null` or an empty version, so a record saved since is `stale`, in both editions.
+- An approved bulk action that its card narrows to one record runs as the bulk action, never as a record action of the same name, in both editions.
 
 ### Added
 
@@ -91,6 +94,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `createListSession` of `@halogenhq/core/table` runs a list's query for a renderer: its visits, the summary that a visit announces, and the query that the browser remembers.
 - `createFilterLabels` of `@halogenhq/core/filters` reads the labels of a list's filter values for a renderer: those of the options that the page carries, and those of the records that a filter searching the server has chosen.
 - `runList` of `@halogenhq/conformance` checks what a renderer's list asks the server for, its sort, search, pages, page size, tab and filters, and what its selection's bulk run sends, against any renderer's binding.
+- `runActions` of `@halogenhq/conformance` checks how a renderer's actions run: at once, after a confirmation, from a modal's form, from a modal that reads its record, and from a link in the page's address, with the focus back on the trigger after Cancel.
 - `createSelection` of `@halogenhq/core/table` runs a list's selection for a renderer: across pages, by range, and over every matching record but those deselected.
 - Go: `halogen:doctor` asks for an index on a `morph_to` relationship's type and key, as in Rust.
 - The panel's OAuth server issues tokens for its HTTP API too, and for each tenant's MCP server and API: a client asks for one URL with `resource` (RFC 8707), and its token works there alone. The consent page names the server, and each tenant's MCP URL has its own protected resource metadata. The API's metadata names the authorization server.
@@ -144,6 +148,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - The assistant says that the model returned no answer where a finished answer holds no text and no call, and words a provider's `413` as a request too large for the model. A test scripts the refusal with `Reply::refusal` in Rust and `RefusalReply` in Go, and asserts it with `assert_failed` and `AssertFailed`.
 - Rust: `Assistant::widget_with::<W>(configure)` offers a widget to the assistant's screens with a dashboard's options, such as `visible_for`, as an item of Go's `Widgets` takes `VisibleFor`.
 - Go: `assistant.EnvironmentProvider(ctx)` gives a `ProviderFunc` the provider that `AI_PROVIDER` names, or nil, to prefer it to one of its own.
+- Rust: `AiAccess::relation_manager::<M>()` opens a relation manager to the assistant and MCP clients. `run-action` takes `relationship` and `record`, and attaches, associates, detaches or dissociates the records in `keys`, a detach once the user confirms it. `describe-resources` lists each relation with its actions and its join row's input.
+- Rust: `AiAccess::action_with::<A>(|tool| tool.description(..).input::<T>())` gives an action a tool of its own for AI: its description, and an input that converts into the modal's and passes its rules.
+- The [Go configuration reference](https://halogenhq.dev/go/docs/main/reference/configuration) lists assistant providers, required settings, model defaults and enterprise identity settings. The [coding agents guide](https://halogenhq.dev/go/docs/main/getting-started/coding-agents) shows how to inspect a local panel with `halogen:mcp`.
+- The [catalog tutorial](https://halogenhq.dev/rust/docs/main/tutorial/products) shares one `HasOptions` enum across the form, badges and filter. The [plugin guide](https://halogenhq.dev/rust/docs/main/plugins/build) covers the generated provider and Vite build. Both editions' production checklists distinguish doctor findings from proxy, cookie, worker and storage checks.
+- Both editions preview the starting values of **Gift wrap**, **Featured** and the category color on Create, alongside the saved values on Edit.
 
 ### Changed
 
@@ -152,6 +161,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - In Rust, `PolicyAbility` names its ability with `owner`, `method` and `name`, which replace `policy`, and a schema page's access is `Page::ability()`, which replaces `Page::ABILITY`.
 - In Go, `Panel.Abilities` takes the request's context, for the labels' locale, and `PanelAbility` says what it guards with `Subject`, `Slug` and `Label`, which replace `Page`. Multi-factor authentication's `RequiredFor` takes an ability, as the other `For` setters do.
 - In Go, `halogen.Policy` takes `Owner`, the name of its methods' policy, `<Model>Policy` by default.
+- In Rust, a resource whose `model` isn't a `#[model]`, and a relation manager whose owner isn't one, fail to compile with "`Draft` isn't a model" first, at the model's name, before the errors of the code that uses it.
+- In Rust, `EnterpriseIdentityStore` is `halogen::store::EnterpriseIdentityStore` alone, beside `OauthStore`: `halogen::ai::oauth::enterprise` no longer exports it.
 - An action's key binding may not take `mod+j`, which opens the assistant, or `mod+b`, which shows or hides the sidebar, in either edition: the boot names them as it names `mod+k` and `?`.
 - A denial without a reason of its own, the frameworks' "This action is unauthorized.", reads as the catalog's `errors.descriptions.forbidden` on the error page and in a refused write's toast, which says "You don't have access to this page. Ask an admin if you need it." A policy's own message still shows.
 - A list's toolbar with nothing to show, no search, filters, sort or actions, takes no room above the table, where it left a gap of its height.
@@ -196,6 +207,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Breaking:** `@halogenhq/core` exports `keepPageOnRefusal` in place of `refusedWriteToasts`.
 - **Breaking:** `@halogenhq/core/table` exports no `listParams`, `querySearches`, `searchParams`, `sameSearches`, `groupParam`, `GROUP`, `sortLevels`, `namespaced`, `withoutNamespace`, `withoutCarriedTotal` or `arrivalQuery`. `createListSession` runs them.
 - **Breaking:** `@halogenhq/core/table` exports no `rangeKeys`, `exceptAfter` or `TableSelection`, and `selectionCount` takes the snapshot of a `createSelection`.
+- **Breaking:** `createActionRun` of `@halogenhq/core/action-run` takes an action's trigger after its endpoint, `run(action, url, trigger, options)`, and gives its modal `finalFocus` and `restoreFocus`, which return the focus to the trigger or to the record that took its place. `createActionModal` takes whether the modal is `open` and whether it `loads` its record, and reads it each time the modal opens once `start()` runs, in place of `load()`.
 - **Breaking:** Go: a panel's `UserNameFunc` takes the request's `ctx` first, so the name that the user menu, a discussion, the activity log and the presence list show reads in the request's locale, as Rust's `user_name_with` does. The 0.5 upgrade guide gives the change.
 - **Breaking:** Go: a widget's `Heading` takes the request's `ctx` first, so a heading reads in the request's locale, as Rust's `heading` does. The boot refuses a `Heading` of another shape, which would show no heading. The 0.5 upgrade guide gives the change.
 - **Breaking:** Go: `tenancy.HasCurrentTenantLabel`'s `CurrentTenantLabel` takes the request's `ctx`, so the line above the tenant's name reads in the request's locale, as Rust's `current_tenant_label` does. The boot refuses a `CurrentTenantLabel` of another shape, which would show no line. The 0.5 upgrade guide gives the change.
@@ -242,6 +254,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `formatDate` comes from `@halogenhq/core/formatted-date`, out of the root, so that it loads with the parts that show a date rather than with every page's first visit, the login's included.
 - In Rust, `time()` and `time_style()` take a column with a time of day, a `Timestamp`, a `civil::DateTime` or a `civil::Time`, through the `TimeOfDay` bound, and a `civil::Date` column fails to compile with them. In Go, `Time` and `TimeStyle` on a `date.Date` field fail the boot.
 - **Breaking:** the translation driver works on the record, so a translations package runs the model's mutator, accessor and fallback and dispatches its events: its reads and writes take the record and the column, in place of the column's map. A save sets only the locales that it changes, after the save hooks, on a copy of the stored record, and a list, the View page and an export read through it. A create sets them on the new record before the insert in Go, and in Rust, which has no unsaved model, inserts empty maps, sets them on the created record and writes them with an update in its transaction, so `Created` sees the empty maps and the `Updated` that follows the translations. `FakeTranslations` follows, and in Rust needs its models to derive `Deserialize`. The 0.5 upgrade guides give the signatures.
+- **Breaking:** a custom block's label, in the custom blocks tool and the block's modal, takes words or a catalog's key, which reads in the request's locale: Rust's `CustomBlock` declares `fn label() -> Label` in place of `const LABEL`, and Go's `form.NewCustomBlock` takes words or an `i18n.Label`, which `richcontent.Block`'s `BlockLabel` returns.
+- **Breaking:** Go: `action.Notification`'s `Toast` takes the request's context, and a `*halogen.Notification` words its catalog's labels in that request's locale there, so the toasts of `action.Notify` and `RateLimitedNotificationFunc` read in the user's language, as Rust's do.
 - In Rust, `exists_in_where`'s scope is an `Fn + Send + Sync + 'static` closure, which runs for each request after the catalog's message in its locale, so a scope's own message still wins. A closure that moves a value in, an `FnOnce`, clones it inside instead.
 - Rust: `HasDescription::description` returns an `Option<Label>`, and `descriptions()` pairs each value with a `Label`, so that `#[description(..)]` takes words or a catalog's key.
 - In Go, a function that gives text that the user reads takes the request's context first, to word the text in the request's language: a column's `TooltipFunc` and `DescriptionFunc`, a select's, a morph type's and a select filter's `OptionLabelFunc` and `OptionDescriptionFunc`, an action's `LabelFunc`, `BadgeFunc`, `ModalHeadingFunc` and `ModalDescriptionFunc`, a page's `HeadingFunc`, `SubheadingFunc` and `SubmitLabelFunc`, a record page's `HeadingFunc`, a filter's `IndicatorsFunc`, and an export column's `StateFunc`, `FormatFunc`, `StateOptionsFunc` and `FormatOptionsFunc`. A function that reads nothing of the request takes `_ context.Context` first.
@@ -253,6 +267,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- Go: an action group's label and tooltip from a catalog read in the request's locale, as Rust's do. They read in English, as the settings' Tools menu showed to a Vietnamese editor.
 - The panel's abilities list a second factor provider's actions, under the panel, and a relation manager's export and import, under its resource by the names of its records' policy, such as `MeetupPolicy::import`, in both editions. The grant hooks were asked those names, which a roles plugin that grants only what the list holds denied to everyone.
 - In Go, `tenancy.Key` and `tenancy.ID` report no tenant under the tenant that a request's path names before the panel finds it, as the shared props have it while the panel's access rule runs. They reported a tenant with no key, which a roles plugin read as a team.
 - In Rust, a panel's request builds each middleware's future in a call of its own, which keeps it off a debug build's stack. An action that writes, such as giving a role from a plugin's action, overflowed the 2 MiB of a test thread or a server's worker.
@@ -336,6 +351,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - A screen's parts load as each of its calls returns, while the answer streams, in both editions.
 - After the assistant's approved write, the page reloads its other props as well, such as a list's tab counts and the sidebar's badges. It reloaded a list's rows alone, since Inertia reloads only the props that a reload resets.
 - A record's edit and View pages hold their relation managers' place with the first one's table loading while the managers' code arrives, rather than nothing, so the page doesn't grow under the reader.
+- In Rust, the assistant's heartbeat lets a tool that holds a database connection go on while it writes the answer's row. An approved write that took over a second could wait on its own connection and fail the run, as on a pool of one connection.
 
 ## [0.4.1] - 2026-12-17
 

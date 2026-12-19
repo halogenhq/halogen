@@ -199,7 +199,7 @@ A block stores typed settings. A mention records a key and label at insertion. A
 
 ### Custom content blocks [#custom_block]
 
-A product card can suggest another item in the catalogue. Derive `halogen::Input` and the serde traits on `ProductCard`. Its `CustomBlock` implementation supplies a stable ID, a label and a package icon.
+A product card can suggest another item in the catalogue. Derive `halogen::Input` and the serde traits on `ProductCard`. Its `CustomBlock` implementation supplies a stable ID, a package icon and the label of the menu and the modal, words or a catalog's key, which reads in the request's locale.
 
 ::include[../../../rust/examples/shop/docs/forms-rich-fields/src/rich_editor.rs#forms/rich-editor/10]{meta='title="src/admin/blocks/product_card.rs"'}
 

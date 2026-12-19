@@ -47,8 +47,8 @@ use crate::admin::resources::TagResource;
 use crate::admin::widgets::PostsPerWeek;
 use crate::jobs::ReindexPost;
 use crate::models::{
-    Category, CategoryPolicy, Comment, Issue, Post, PostPolicy, PostTagPolicy, Publication, Role, Stage, Tag, User,
-    Visibility,
+    Category, CategoryPolicy, Comment, Issue, Post, PostPolicy, PostTagPolicy, Publication, Records, Role, Stage, Tag,
+    User, Visibility,
 };
 
 /// The "Reading time" filter's form: the shortest and the longest read, in minutes, which an editor
@@ -187,7 +187,7 @@ impl halogen::ResourceHooks for PostResource {
         if drafts >= Self::MAX_DRAFTS {
             return Err(laravel::abort_with(
                 409,
-                format!("You have {drafts} drafts. Publish or delete one before starting another."),
+                Newsroom::TooManyDrafts.message_with(&[("count", &drafts)]),
             ));
         }
         Ok(())
@@ -200,10 +200,7 @@ impl halogen::ResourceHooks for PostResource {
     /// Sees the post as it was before the save.
     async fn before_save(post: &Post, _input: &(), user: &User) -> laravel::Result<()> {
         if user.role.is_writer() && post.published {
-            return Err(laravel::abort_with(
-                409,
-                "An editor changes a post once it's published.",
-            ));
+            return Err(laravel::abort_with(409, Records::EditorChangesPublished.message()));
         }
         Ok(())
     }
@@ -244,13 +241,15 @@ impl halogen::ResourceHooks for PostResource {
     /// A save of a live post tells whoever saved it that readers see it at once.
     fn saved_notification(post: &Post) -> Option<Notification> {
         let body = if post.published {
-            format!("{} is live: readers see this version now.", post.title)
+            Newsroom::PostSavedLive.message_with(&[("title", &post.title)])
         } else {
             post.title.clone()
         };
-        let toast = Notification::new("Post saved").status(Status::Success).body(body);
+        let toast = Notification::new(Newsroom::PostSaved.message())
+            .status(Status::Success)
+            .body(body);
         Some(match Self::url(ResourcePage::View(&post.id)) {
-            Ok(view) => toast.actions([NotificationAction::new("View").url(view)]),
+            Ok(view) => toast.actions([NotificationAction::new("View").label(Newsroom::PostSavedView).url(view)]),
             Err(_) => toast,
         })
     }
@@ -880,16 +879,19 @@ impl halogen::ResourceHooks for PostResource {
                     .required_mapping()
                     .example("Async traits land"),
                 ImportColumn::new(Post::canonical_url)
-                    .label("Original URL")
+                    .label(Newsroom::OriginalUrl)
+                    .guess(["Original URL"])
                     .required_mapping()
                     .example("https://partner.example/async-traits"),
                 ImportColumn::new(Post::excerpt).example("What changes for libraries"),
                 ImportColumn::relationship(Post::category_id, Category::name)
-                    .label("Category")
+                    .label(Newsroom::Category)
+                    .guess(["Category"])
                     .fallback("News")
                     .example("Rust"),
                 ImportColumn::new(Post::expires_on)
-                    .label("Licence ends")
+                    .label(Newsroom::LicenceEnds)
+                    .guess(["Licence ends"])
                     .cast_with(day_first)
                     .example("31/12/2026"),
             ])
@@ -955,8 +957,13 @@ impl halogen::ResourceHooks for PostResource {
         AiAccess::read()
             .description("The magazine's articles, from a writer's draft through review to publication.")
             .update()
-            .action::<Publish>()
+            .action_with::<Publish>(|tool| {
+                tool.description(
+                    "Publishes the post for readers: now, or at `published_at` when the editor gives a time.",
+                )
+            })
             .bulk_action::<PublishSelected>()
+            .relation_manager::<TagsRelationManager>()
             .without_fields([Post::fee])
     }
 
@@ -1044,10 +1051,7 @@ async fn unique_slug(post: &Post) -> laravel::Result<()> {
     if taken {
         return Err(laravel::abort_with(
             409,
-            format!(
-                "Another post already has the address \"{}\". Choose another title.",
-                post.slug
-            ),
+            Newsroom::PostSlugTaken.message_with(&[("slug", &post.slug)]),
         ));
     }
     Ok(())
@@ -1084,6 +1088,7 @@ async fn notify_reviewer(reviewer: &Value, key: &Value, actor: &Value) -> larave
     };
     // "Review now" opens Publish's modal on the post, on the list, once the list authorizes it.
     let review = NotificationAction::new("Review now")
+        .label(Newsroom::ReviewNow)
         .url(PostResource::action_url::<Publish>(&post.id)?)
         .mark_as_read();
     // Queued, so that the reviewer hears of the review once the save commits.

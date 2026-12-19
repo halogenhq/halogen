@@ -48,6 +48,7 @@ use laravel::time::{Timestamp, ToSpan};
 use serde::{Deserialize, Serialize};
 
 use super::client_metadata::{self, FetchError};
+use super::store::EnterpriseIdentityStore;
 use crate::ai::{Grant, ResourceScope, Scope};
 use crate::events::{self, AiClientAuthorized, AiGrantRefused};
 use crate::hash::sha256_hex;
@@ -308,19 +309,6 @@ impl fmt::Display for Refusal {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{}: {}", self.error.as_str(), self.reason)
     }
-}
-
-/// The links between the identity provider's users and the panel's, which T54.5's host-generated
-/// OAuth store keeps in the host's table.
-pub trait EnterpriseIdentityStore<U>: Send + Sync + 'static {
-    /// The user whom `identity` is linked to.
-    fn find(identity: &EnterpriseIdentity) -> impl Future<Output = laravel::Result<Option<U>>> + Send;
-
-    /// The user whose email address is `email` and verified, the first time an identity signs in.
-    fn find_verified(email: &str) -> impl Future<Output = laravel::Result<Option<U>>> + Send;
-
-    /// Links `identity` to `user`, so that its later assertions find the user whatever their email.
-    fn link(identity: &EnterpriseIdentity, user: &U) -> impl Future<Output = laravel::Result<()>> + Send;
 }
 
 trait UserIdentities<U>: Send + Sync {

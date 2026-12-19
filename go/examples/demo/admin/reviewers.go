@@ -61,5 +61,5 @@ func notifyReviewer(ctx context.Context, posts *Resource[models.Post], reviewer 
 	}
 
 	// Queued, so that the reviewer hears of the review once the save commits.
-	return notification.Actions(halogen.NewNotificationAction("Review now").URL(review).MarkAsRead()).QueueToDatabase(ctx, &user)
+	return notification.Actions(halogen.NewNotificationAction("Review now").Label(newsroom.Words.Label("posts.notifications.review_now")).URL(review).MarkAsRead()).QueueToDatabase(ctx, &user)
 }

@@ -3,11 +3,11 @@ module demo
 go 1.27
 
 require (
-	github.com/halogenhq/halogen-backup/go v0.0.0-20261218224310-a764a7a82021
-	github.com/halogenhq/halogen-health/go v0.0.0-20261218224314-c09816cbe582
-	github.com/halogenhq/halogen-media-library/go v0.0.0-20261218224325-6920e9616e42
-	github.com/halogenhq/halogen-operations/go v0.0.0-20261218224319-6ba40831ca68
-	github.com/halogenhq/halogen-permissions/go v0.0.0-20261219012720-3747c7ba7166
+	github.com/halogenhq/halogen-backup/go v0.0.0-20261219081621-8d922eadaa6d
+	github.com/halogenhq/halogen-health/go v0.0.0-20261219081617-5ac54952a359
+	github.com/halogenhq/halogen-media-library/go v0.0.0-20261219081605-61f331e2b45d
+	github.com/halogenhq/halogen-operations/go v0.0.0-20261219081612-bd072386b5cc
+	github.com/halogenhq/halogen-permissions/go v0.0.0-20261219103045-ba6e60912b7f
 	github.com/halogenhq/halogen-settings/go v0.0.0-20261217112739-eb0042538df8
 	github.com/halogenhq/halogen-tags/go v0.0.0-20261218164538-dde4b9824acc
 	github.com/halogenhq/halogen-translatable/go v0.0.0-20261218030916-75a110872a16
@@ -21,7 +21,7 @@ require (
 	github.com/spatie/laravel-tags-go v0.1.2
 	github.com/spatie/laravel-translatable-go v0.1.3
 	github.com/xuri/excelize/v2 v2.11.1
-	go.laravel.com v0.4.1-0.20261217164652-b0e5362cfb23
+	go.laravel.com v0.4.1-0.20261218232345-acdf46ef81ee
 	go.opentelemetry.io/otel v1.48.0
 	go.opentelemetry.io/otel/sdk v1.48.0
 	golang.org/x/text v0.45.0

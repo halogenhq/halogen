@@ -52,7 +52,7 @@ func (a *BulkAction[M, U, I]) bindBulkHandler(bound *bind.Action) error {
 				selected[i] = rows.As[M](record)
 			}
 			result, err := collection.Handle(ctx, selected, auth.User[U](ctx), input.(I))
-			return result.bound(), err
+			return result.bound(ctx), err
 		}
 		return nil
 	}

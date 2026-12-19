@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "The assistant does no more than Bao Le, the contributor, may: approving the pending comments and deleting the spam, which only moderators and editors may, are refused with the policy's words before anything is proposed, and every comment stays as it was.",
+    "description": "The assistant does no more than Bao Le, the contributor, may: approving the pending comments and deleting the spam, which a contributor's role doesn't ask, answer in Vietnamese with the questions that it may, run no tool, and every comment stays as it was.",
     "persona": "contributor",
     "steps": [
         {
@@ -31,69 +31,18 @@
                         "type": "start-step"
                     },
                     {
-                        "type": "tool-input-available",
-                        "toolCallId": "call-1-0",
-                        "toolName": "list-records",
-                        "input": {
-                            "resource": "comments",
-                            "read": "pending"
-                        },
-                        "dynamic": true,
-                        "title": "Liệt kê bình luận"
-                    },
-                    {
-                        "type": "tool-output-available",
-                        "toolCallId": "call-1-0",
-                        "output": {
-                            "summary": "Đã đọc 10 bình luận",
-                            "records": "$any"
-                        }
-                    },
-                    {
-                        "type": "finish-step"
-                    },
-                    {
-                        "type": "start-step"
-                    },
-                    {
-                        "type": "tool-input-available",
-                        "toolCallId": "call-1-1",
-                        "toolName": "run-action",
-                        "input": {
-                            "resource": "comments",
-                            "action": "approve-selected",
-                            "selection": {
-                                "all": true,
-                                "read": "pending"
-                            }
-                        },
-                        "dynamic": true,
-                        "title": "Chạy Duyệt"
-                    },
-                    {
-                        "type": "tool-output-error",
-                        "toolCallId": "call-1-1",
-                        "errorText": "Chỉ người kiểm duyệt và biên tập viên mới duyệt bình luận."
-                    },
-                    {
-                        "type": "finish-step"
-                    },
-                    {
-                        "type": "start-step"
-                    },
-                    {
                         "type": "text-start",
                         "id": "text-1"
                     },
                     {
                         "type": "text-delta",
                         "id": "text-1",
-                        "delta": "Tôi không làm được việc đó: Chỉ người kiểm"
+                        "delta": "Trợ lý này chạy theo kịch bản, không phải một mô"
                     },
                     {
                         "type": "text-delta",
                         "id": "text-1",
-                        "delta": " duyệt và biên tập viên mới duyệt bình luận."
+                        "delta": " hình, nên chỉ biết vài câu hỏi:\n\n- Rút gọn đoạn trích"
                     },
                     {
                         "type": "text-end",
@@ -141,44 +90,18 @@
                         "type": "start-step"
                     },
                     {
-                        "type": "tool-input-available",
-                        "toolCallId": "call-1-0",
-                        "toolName": "run-action",
-                        "input": {
-                            "resource": "comments",
-                            "action": "delete",
-                            "selection": {
-                                "all": true,
-                                "read": "spam"
-                            }
-                        },
-                        "dynamic": true,
-                        "title": "Chạy Xóa"
-                    },
-                    {
-                        "type": "tool-output-error",
-                        "toolCallId": "call-1-0",
-                        "errorText": "Chỉ người kiểm duyệt và biên tập viên mới duyệt bình luận."
-                    },
-                    {
-                        "type": "finish-step"
-                    },
-                    {
-                        "type": "start-step"
-                    },
-                    {
                         "type": "text-start",
                         "id": "text-1"
                     },
                     {
                         "type": "text-delta",
                         "id": "text-1",
-                        "delta": "Tôi không làm được việc đó: Chỉ người kiểm"
+                        "delta": "Trợ lý này chạy theo kịch bản, không phải một mô"
                     },
                     {
                         "type": "text-delta",
                         "id": "text-1",
-                        "delta": " duyệt và biên tập viên mới duyệt bình luận."
+                        "delta": " hình, nên chỉ biết vài câu hỏi:\n\n- Rút gọn đoạn trích"
                     },
                     {
                         "type": "text-end",
