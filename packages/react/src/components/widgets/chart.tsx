@@ -168,7 +168,8 @@ function box(data: Chart): CSSProperties {
     return { blockSize: `${Math.min(data.maxHeight ?? height, height)}px` };
 }
 
-// The canvas holds the labels of its category axis as elements, which assistive technology leaves to the picture's name.
+// The canvas holds the labels of its category axis as elements, hidden with it from assistive technology, which reads the
+// values from the table.
 // A theme or a screenshot's stylesheet styles them through `CHART_LABELS_HOOK`, and the drawing writes each in its
 // element's colour, font and visibility.
 function Figure({ data, heading, colorsGroups }: { data: Chart; heading?: string | null; colorsGroups: boolean }) {
@@ -186,7 +187,7 @@ function Figure({ data, heading, colorsGroups }: { data: Chart; heading?: string
     return (
         <div className="relative flex flex-col text-xs" style={box(data)}>
             <div className="relative min-h-0 flex-1">
-                <canvas ref={canvas} role="img" aria-label={name} className="text-muted-foreground">
+                <canvas ref={canvas} role="img" aria-hidden className="text-muted-foreground">
                     {axis &&
                         data.labels.map((label, index) => (
                             <span key={index} {...{ [CHART_LABELS_HOOK]: '' }}>

@@ -36,12 +36,13 @@ function fire(name: 'start' | 'finish', method: string) {
 }
 
 describe('ChartWidget', () => {
-    it('draws a picture named after the chart, or as a chart when it has no heading', () => {
+    it('draws on a canvas hidden from assistive technology, and names its legend after the chart', () => {
         draw(weekly);
-        expect(screen.getByRole('img', { name: 'Posts' }).tagName).toBe('CANVAS');
+        expect(screen.queryByRole('img')).toBeNull();
+        expect(screen.getByRole('img', { hidden: true }).tagName).toBe('CANVAS');
         cleanup();
-        draw(weekly, null);
-        expect(screen.getByRole('img', { name: 'Chart' })).toBeTruthy();
+        draw({ ...weekly, datasets: [...weekly.datasets, { ...weekly.datasets[0]!, label: 'Drafts' }] }, null);
+        expect(screen.getByRole('list', { name: /Chart/ })).toBeTruthy();
     });
 
     it('marks each label of its category axis, as its axis writes it', () => {

@@ -21,7 +21,7 @@ filament: ChartWidget
 
 A chart loads its data and its drawing code as it scrolls into view, unless you [load it eagerly](write-a-widget.md#place-and-load-a-widget). The renderer draws it with [Chart.js](https://www.chartjs.org/docs/latest/) in the panel's colors and fonts, and draws it again when the theme or the color scheme changes. A page that the [server renders](../deployment/server-rendering.md) holds the canvas, the legend and the table, and the browser draws on the canvas once it has taken the page over.
 
-The canvas is an image named by the chart's heading. It takes no keyboard focus, and its tooltip follows the pointer, so **Show the data** is the keyboard's way to the values: it opens a table of every value, which assistive technology reads as well.
+The canvas is hidden from assistive technology, which reads the chart's values from the table that **Show the data** opens. The canvas takes no keyboard focus and its tooltip follows the pointer, so that table is the keyboard's way to the values too.
 
 **Binds to:** labelled datasets of numbers, coordinate points, or aggregates over model columns.
 

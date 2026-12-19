@@ -278,7 +278,7 @@ describe("the server's render of a page", () => {
     it("holds a chart's canvas, its labels and its table, and leaves its drawing to the browser", () => {
         const at = pages.findIndex(([name]) => name.startsWith('chart-widgets.json'));
         document.body.innerHTML = rendered[at]!.body;
-        expect(document.querySelector('canvas[role="img"]')!.getAttribute('aria-label')).toBe('Posts per week');
+        expect(document.querySelector('canvas[role="img"]')!.getAttribute('aria-hidden')).toBe('true');
         expect(document.querySelector('[data-halogen-chart-labels]')!.textContent).toBe('Nov 23');
         expect(document.querySelector('details')!.textContent).toContain('Nov 30, 2026 (so far)');
         const parts = JSON.parse(document.getElementById('halogen-parts')!.textContent!);
