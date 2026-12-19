@@ -378,6 +378,28 @@ async fn a_refused_call_is_logged_with_the_assistant_as_its_origin(app: Applicat
     Ok(())
 }
 
+// A link to the list may carry what isn't the table's, such as an invitation's token.
+#[laravel::test]
+async fn a_shared_list_reaches_the_provider_as_its_table_alone(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let moderator = staff(Role::Moderator).await?;
+    let provider = app
+        .fake_assistant()
+        .script([Reply::call("get-shared-context", json!({})), Reply::text("They wait.")]);
+    app.halogen()
+        .tenant(&forge)
+        .assistant(&moderator)
+        .share_list::<app::admin::resources::CommentResource>("?tab=pending&invite=7f3a91c2")
+        .send("What waits here?")
+        .await
+        .assert_status(MessageStatus::Completed);
+
+    provider.assert_not_prompted("7f3a91c2");
+    // What the shared context's tool returned, as a string in the step's JSON.
+    provider.assert_sent(|step| step.contains(r#"\"read\":\"pending\""#));
+    Ok(())
+}
+
 // The shared context's read succeeds whole, with the issue's refusal inside it, which the log still hears of.
 #[laravel::test]
 async fn a_shared_selection_s_record_that_the_policy_refuses_is_logged_with_the_assistant_as_its_origin(

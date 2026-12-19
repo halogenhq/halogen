@@ -674,8 +674,8 @@ pub(crate) async fn denied<U: PanelUser>(panel: &AnyPanel<U>, user: &U) {
     .await;
 }
 
-// What names a shared reference, which the answer repeats beside what reading it gave: a form's values stay out, since
-// only the read gives what the user may read of them.
+// What names a shared reference, which the answer repeats beside what reading it gave: a list's table as its read took
+// it, and no form's values, since only the read gives what the user may read of them.
 fn identity(shared: &SharedContext) -> Value {
     let mut named = Map::new();
     let mut name = |key: &str, value: Option<Value>| {
@@ -694,7 +694,9 @@ fn identity(shared: &SharedContext) -> Value {
             name("type", Some(json!("list")));
             name("resource", Some(json!(list.resource)));
             name("parent", list.parent.clone());
-            name("query", Some(json!(list.query)));
+            for (key, value) in table_state(&list.query) {
+                name(&key, Some(value));
+            }
         }
         SharedContext::Selection(selection) => {
             name("type", Some(json!("selection")));
@@ -705,7 +707,9 @@ fn identity(shared: &SharedContext) -> Value {
                 schema::props::BulkSelection::All { except, .. } => {
                     name("all", Some(json!(true)));
                     name("except", Some(json!(except)));
-                    name("query", selection.query.clone().map(Value::String));
+                    for (key, value) in table_state(selection.query.as_deref().unwrap_or_default()) {
+                        name(&key, Some(value));
+                    }
                 }
             }
         }
@@ -721,6 +725,14 @@ fn identity(shared: &SharedContext) -> Value {
         }
     }
     Value::Object(named)
+}
+
+// What a list's address says of its table, as `list-records` takes it: never the whole address, which may carry what
+// isn't the table's, such as a link's token.
+fn table_state(query: &str) -> Map<String, Value> {
+    let mut state = list_arguments("", None, query);
+    state.remove("resource");
+    state
 }
 
 // The arguments of `list-records` that read a list as its query string shows it.

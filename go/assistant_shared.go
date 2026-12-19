@@ -126,8 +126,9 @@ func (x *run) readShared() jsontext.Value {
 	return encoded
 }
 
-// sharedIdentity names what a message shared: its type, its resource and its record, list or selection, or its
-// screen. A form's values never travel in it, since only the read of the form's fields that the user fills does.
+// sharedIdentity names what a message shared: its type, its resource and its record, its list's table as its read
+// takes it, its selection, or its screen. Neither a list's whole address, which may carry what isn't the table's, nor
+// a form's values travel in it, since only the read of the form's fields that the user fills does.
 func sharedIdentity(shared schema.SharedContext) map[string]any {
 	identity := map[string]any{}
 	place := func(kind, resource string, parent *schema.RecordKey) {
@@ -142,14 +143,12 @@ func sharedIdentity(shared schema.SharedContext) map[string]any {
 		identity["key"] = shared.Record.Key
 	case shared.List != nil:
 		place("list", shared.List.Resource, shared.List.Parent)
-		identity["query"] = shared.List.Query
+		tableState(identity, shared.List.Query)
 	case shared.Selection != nil:
 		place("selection", shared.Selection.Resource, shared.Selection.Parent)
 		if shared.Selection.Selection.All {
 			identity["all"], identity["except"] = true, shared.Selection.Selection.Except
-			if shared.Selection.Query != nil {
-				identity["query"] = *shared.Selection.Query
-			}
+			tableState(identity, optional.Value(shared.Selection.Query))
 		} else {
 			identity["keys"] = shared.Selection.Selection.Keys
 		}
@@ -198,6 +197,15 @@ func recordArguments(resource string, parent *schema.RecordKey, key schema.Recor
 	}
 
 	return arguments
+}
+
+// tableState puts into identity what a list's address says of its table, as list-records takes it.
+func tableState(identity map[string]any, query string) {
+	for name, value := range listedArguments("", nil, query) {
+		if name != "resource" {
+			identity[name] = value
+		}
+	}
 }
 
 // listedArguments are the arguments of list-records that read a list as its query string shows it: its tab, its

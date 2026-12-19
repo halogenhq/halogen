@@ -16,6 +16,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - The second factor's `required_for` and a table's `read_only_for` (`RequiredFor` and `ReadOnlyFor` in Go) are their policy's alone, named or not: the grant hooks don't answer them and the panel's abilities don't list them, so a hook that denies what a role lacks can't lift them.
 - In Go, an application error that the assistant's tools meet, such as the database's or a host function's, reaches neither the user nor the model, as in Rust. The call fails with "The tool failed.", a screen's part with "This part couldn't be read.", and the log reports the error. Suggested edits and a screen's figures and records repeated its words.
 - A policy's refusal of a record that a message shares is `AuthorizationDenied` with the assistant's origin, as a call's refusal is, in both editions. The shared context's read succeeds whole, with the refusal inside it, so the log missed it.
+- A list or a whole selection that a message shares reaches the model as its table's state, its tab, search, filters, sort and group, as `list-records` takes them, never as its whole address, which may carry what isn't the table's, such as a link's token, in both editions.
 
 ### Added
 

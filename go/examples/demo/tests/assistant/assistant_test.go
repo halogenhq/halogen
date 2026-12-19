@@ -90,7 +90,10 @@ func TestTheAssistantReadsWhatTheMessageSharesAsItsUser(t *testing.T) {
 		return slices.ContainsFunc(step.Tools, func(tool assistant.ToolDefinition) bool { return tool.Name == "get-shared-context" }) &&
 			!slices.ContainsFunc(step.Tools, func(tool assistant.ToolDefinition) bool { return tool.Name == "suggest-edits" })
 	})
-	provider.AssertSent(func(step assistant.StepRequest) bool { return halogentest.StepContains(step, "sort=-published_at") })
+	// The list's sort, as list-records takes it, in the tool's answer that the step's JSON holds as a string.
+	provider.AssertSent(func(step assistant.StepRequest) bool {
+		return halogentest.StepContains(step, `\"sort\":\"-published_at\"`)
+	})
 }
 
 func TestAMessageThatSharesNothingListsNoSharedTool(t *testing.T) {

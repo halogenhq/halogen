@@ -369,6 +369,21 @@ func TestAPolicysRefusalOfTheAssistantsCallIsASecurityEvent(t *testing.T) {
 	})
 }
 
+// A link to the list may carry what isn't the table's, such as an invitation's token.
+func TestASharedListReachesTheProviderAsItsTableAlone(t *testing.T) {
+	client := tests.New(t)
+	moderator := tests.Staff(t, client.Context(), models.RoleModerator)
+	provider := halogentest.FakeAssistant(t, client).Script(
+		halogentest.CallReply("get-shared-context", map[string]any{}),
+		halogentest.TextReply("They wait."),
+	)
+
+	halogentest.NewAssistant(t, client, forgeAssistant, moderator).ShareList("comments", "?tab=pending&invite=7f3a91c2").
+		Send("What waits here?").AssertStatus(schema.MessageStatusCompleted)
+
+	provider.AssertNotPrompted("7f3a91c2")
+}
+
 // The shared context's read succeeds whole, with the issue's refusal inside it, which the log still hears of.
 func TestASharedSelectionsRecordThatThePolicyRefusesIsASecurityEvent(t *testing.T) {
 	client := tests.New(t)
