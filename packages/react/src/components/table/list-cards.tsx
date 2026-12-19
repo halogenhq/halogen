@@ -66,6 +66,7 @@ export function ListCards({
                 <CardsSummary
                     columns={columns}
                     heading={groupProps(group).title}
+                    headingShown={false}
                     values={group.summaries as ColumnSummaries}
                 />
             </Suspense>
