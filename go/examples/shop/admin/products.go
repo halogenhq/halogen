@@ -138,7 +138,9 @@ func Products() *Resource[models.Product] {
 					),
 					form.NewSection("Organization").Schema(
 						form.NewTreeSelect(&p.CategoryID, &p.Category, "name", "parent_id").Label("Category").Required(),
-						form.NewBelongsToManySelect(&p.Tags, "name").Preload(),
+						//#region forms/relationship-select/pivot-data
+						form.NewBelongsToManySelect(&p.Tags, "name").Preload().PivotData(models.ProductTag{Curated: true}),
+						//#endregion forms/relationship-select/pivot-data
 					),
 				),
 			))

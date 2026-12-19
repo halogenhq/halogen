@@ -1,0 +1,45 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "The product form's tags select writes each tag that it links with the product's join row values, `curated`, which each edition's docs sample reads back from `product_tag`: an admin creates a tag and a product with it, and the edit page holds the tag.",
+    "persona": "admin",
+    "steps": [
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/tags",
+                "inertia": true,
+                "from": "/admin/tags",
+                "json": { "name": "Gift", "slug": "gift" }
+            },
+            "response": { "status": 302, "redirect": "/admin/tags" }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/products",
+                "inertia": true,
+                "from": "/admin/products/create",
+                "json": {
+                    "name": "Bamboo Cutting Board",
+                    "slug": "bamboo-cutting-board",
+                    "sku": "KIT-2004",
+                    "price": "35.00",
+                    "category_id": 8,
+                    "tags": ["1"]
+                }
+            },
+            "response": { "status": 302, "redirect": "/admin/products/bamboo-cutting-board/edit" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/products/bamboo-cutting-board/edit" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": {
+                    "record": { "slug": "bamboo-cutting-board", "tags": ["1"], "$etc": true },
+                    "$etc": true
+                }
+            }
+        }
+    ]
+}

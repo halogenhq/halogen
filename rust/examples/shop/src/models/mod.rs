@@ -47,7 +47,7 @@ pub use order::{
     Order, OrderFactory, OrderItem, OrderItemFactory, OrderItemPolicy, OrderPolicy,
     OrderStatus, ShippingMethod,
 };
-pub use product::{Product, ProductFactory, ProductPolicy, ProductStatus};
+pub use product::{Product, ProductFactory, ProductPolicy, ProductStatus, ProductTag};
 pub use screen::Screen;
 pub use setting::Setting;
 pub use store::{Store, StoreFactory, StorePolicy};
