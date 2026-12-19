@@ -844,6 +844,7 @@
     "table.summary.range": "Khoảng",
     "table.summary.between": ":min đến :max",
     "table.summary.none": "Không có",
+    "table.summary.column": ":column (:summary)",
     "table.lazy_value": "Đang tải :label…",
     "table.expand.label": "Mở rộng",
     "table.expand.show": "Xem thêm về :title",

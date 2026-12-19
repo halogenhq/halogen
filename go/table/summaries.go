@@ -1,6 +1,8 @@
 package table
 
 import (
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"reflect"
@@ -15,7 +17,7 @@ import (
 // Summarizer is a summary of a TextColumn's values, which the list shows
 // under the column over the records of its page and over all the records
 // that its search, filters and tab match: a Sum, an Average, a Count or a
-// Range.
+// Range. An IconColumn takes a Count.
 type Summarizer interface {
 	summary() summary
 }
@@ -25,6 +27,7 @@ type summary struct {
 	label    string
 	labelKey *i18n.Label
 	locale   string
+	icons    bool
 	problem  error
 }
 
@@ -90,6 +93,16 @@ func NewCount() *Count {
 	return s
 }
 
+// Icons counts the records of each value that an IconColumn draws an icon
+// for, beside their total, and shows each icon with its count: true and
+// false for a Boolean column, else the values that its Icons name. Only an
+// IconColumn takes it.
+func (s *Count) Icons() *Count {
+	s.s.icons = true
+
+	return s
+}
+
 // Range is the smallest and the largest value of a column of numbers, text
 // or moments.
 type Range struct{ summarizer[*Range] }
@@ -131,6 +144,9 @@ func (c *TextColumn) bindSummaries(field bind.Field) ([]schema.Summarizer, []bin
 	summaries := make([]bind.Summary, 0, len(c.summaries))
 	for _, s := range c.summaries {
 		problems = append(problems, s.problem)
+		if s.icons {
+			problems = append(problems, fmt.Errorf("the %s column counts its icons, which only an IconColumn draws: drop Icons", field.Column))
+		}
 		if seen[s.kind] {
 			problems = append(problems, fmt.Errorf("the %s column summarizes its values with two %s summaries: keep one", field.Column, s.kind))
 		}
@@ -146,15 +162,78 @@ func (c *TextColumn) bindSummaries(field bind.Field) ([]schema.Summarizer, []bin
 				problems = append(problems, fmt.Errorf("the %s column, whose type is %s, holds no number, text or moment, which its range summary needs", field.Column, field.Type))
 			}
 		}
-		summarizer := schema.Summarizer{Kind: s.kind}
-		if s.label != "" {
-			summarizer.Label = new(s.label)
-		}
-		if s.locale != "" {
-			summarizer.Locale = new(s.locale)
-		}
-		summarizers = append(summarizers, summarizer)
+		summarizers = append(summarizers, s.schema())
 		summaries = append(summaries, bind.Summary{Kind: s.kind, Type: held, Integer: isInteger(held), Label: bind.MessageOf(s.labelKey)})
+	}
+
+	return summarizers, summaries, errors.Join(problems...)
+}
+
+func (s summary) schema() schema.Summarizer {
+	summarizer := schema.Summarizer{Kind: s.kind}
+	if s.label != "" {
+		summarizer.Label = new(s.label)
+	}
+	if s.locale != "" {
+		summarizer.Locale = new(s.locale)
+	}
+	if s.icons {
+		summarizer.Icons = new(true)
+	}
+
+	return summarizer
+}
+
+// Summarize counts the records that have a value under the column, over
+// the records of its page and over all the records that its search,
+// filters and tab match, and in each group's row, as a TextColumn's
+// summaries do. With the Count's Icons, it counts the records of each value
+// apart and shows each icon with its count. The panel fails to boot when
+// the column counts twice, or counts its icons while IconFunc gives each
+// record its own.
+func (c *IconColumn) Summarize(count *Count) *IconColumn {
+	c.summaries = append(c.summaries, count.summary())
+
+	return c
+}
+
+func (c *IconColumn) bindSummaries(field bind.Field, values []jsontext.Value) ([]schema.Summarizer, []bind.Summary, error) {
+	if len(c.summaries) == 0 {
+		return nil, nil, nil
+	}
+	var problems []error
+	switch {
+	case c.kind != kindField:
+		problems = append(problems, fmt.Errorf("the %s column counts values that aren't a column of the model: count a column's own values", field.Column))
+	case bind.IsList(field.Type):
+		problems = append(problems, fmt.Errorf("the %s column holds a list, whose items a count can't tell apart", field.Column))
+	case len(c.summaries) > 1:
+		problems = append(problems, fmt.Errorf("the %s column summarizes its values with two count summaries: keep one", field.Column))
+	}
+	held := field.Type
+	if held.Kind() == reflect.Pointer {
+		held = held.Elem()
+	}
+	summarizers := make([]schema.Summarizer, 0, len(c.summaries))
+	summaries := make([]bind.Summary, 0, len(c.summaries))
+	for _, s := range c.summaries {
+		problems = append(problems, s.problem)
+		summary := bind.Summary{Kind: s.kind, Type: held, Label: bind.MessageOf(s.labelKey)}
+		if s.icons {
+			if c.cells.icon != nil {
+				problems = append(problems, fmt.Errorf("the %s column counts its icons, which IconFunc gives each record: name each value's icon with Icons", field.Column))
+			}
+			for _, value := range values {
+				decoded := reflect.New(held)
+				if err := json.Unmarshal(value, decoded.Interface()); err != nil {
+					problems = append(problems, fmt.Errorf("the %s column counts the icon of %s, which isn't a value of its column: %w", field.Column, value, err))
+					continue
+				}
+				summary.Icons = append(summary.Icons, bind.CountedIcon{Value: decoded.Elem().Interface(), JSON: value})
+			}
+		}
+		summarizers = append(summarizers, s.schema())
+		summaries = append(summaries, summary)
 	}
 
 	return summarizers, summaries, errors.Join(problems...)

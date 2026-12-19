@@ -11,7 +11,7 @@ use halogen::form::{
 };
 use halogen::i18n::{Catalog, Label, timezone};
 use halogen::table::{
-    Alignment, DateStyle, FontWeight, IconColumn, IconSize, Indicator, QueryFilter, Sort, SortDirection, Table,
+    Alignment, Count, DateStyle, FontWeight, IconColumn, IconSize, Indicator, QueryFilter, Sort, SortDirection, Table,
     TextColumn, TextSize,
 };
 use halogen::{Color, HasColor, HasDescription, HasIcon, HasLabel, HasOptions, Icon, Status, SubNavigation, Width};
@@ -435,7 +435,8 @@ impl halogen::ResourceHooks for MeetupResource {
                     .icon(Icon::MapPin)
                     .sortable()
                     .searchable(),
-                // An organiser checks a streamed meetup's stream from the list, beside the open page.
+                // An organiser checks a streamed meetup's stream from the list, beside the open page, and
+                // sees how many of the meetups they plan stream and how many fill a room alone.
                 IconColumn::new(Meetup::online)
                     .label(Newsroom::MeetupWhere)
                     .true_icon(Icon::Video)
@@ -449,6 +450,7 @@ impl halogen::ResourceHooks for MeetupResource {
                     .icon_only()
                     .url_with(|meetup: &Meetup| meetup.stream_url.clone().filter(|_| meetup.online))
                     .open_url_in_new_tab()
+                    .summarize(Count::new().icons())
                     .toggleable_hidden_by_default(),
                 TextColumn::new(Meetup::starts_at)
                     .date_time()
