@@ -51,7 +51,7 @@ impl Withheld {
             .into_iter()
             .filter(|field| field.edits_related_record())
         {
-            if panel.related(user, resource, layout.name()).await?.is_none() {
+            if panel.related(Some(user), resource, layout.name()).await?.is_none() {
                 withheld.add_paths(&[vec![layout.name()]]);
             }
         }

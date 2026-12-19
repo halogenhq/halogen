@@ -108,16 +108,43 @@ pub(super) fn form_records(parts: FormRecords) -> TokenStream {
 
         /// The record of a guest's View page: its route key, its title and the states of the
         /// infolist's entries outside lazy sections, with the infolist as a guest may see it on
-        /// the record, and no action, since a guest runs none.
+        /// the record, or without an infolist the form's record, which the page shows read-only
+        /// without the fields that a guest may not see, and no action, since a guest runs none.
         async fn guest_record(
             resource: &::halogen::macro_support::DeclaredResource<'_, #user>,
             read: &::halogen::macro_support::ReadRecord,
         ) -> ::laravel::Result<::halogen::macro_support::FormRecord> {
             let model = read.record().downcast_ref::<ResourceModel>()?;
-            let infolist = resource.infolist.as_ref().ok_or_else(|| ::laravel::abort(403))?;
             let attributes = match to_json(model)? {
                 Value::Object(attributes) => attributes,
                 _ => Map::new(),
+            };
+            let key = attributes
+                .get(<ResourceModel as ::laravel::model::Model>::META.key.name())
+                .cloned()
+                .unwrap_or_default();
+            let ::core::option::Option::Some(infolist) = resource.infolist.as_ref() else {
+                let entries = resource.form.entry_states(::halogen::form::Operation::View, read.record(), &attributes)?;
+                let mut record = resource.edit_form().page_record(read.record()).await?;
+                if let Value::Object(record) = &mut record {
+                    record.extend(entries.values);
+                    if let ::core::option::Option::Some(title) = own_title(model) {
+                        record.insert(::halogen::schema::RECORD_TITLE.into(), Value::String(title));
+                    }
+                }
+                return ::core::result::Result::Ok(::halogen::macro_support::FormRecord {
+                    model: ::core::clone::Clone::clone(read),
+                    key,
+                    record,
+                    entry_urls: entries.urls,
+                    header_actions: ::std::vec::Vec::new(),
+                    action_states: ::std::collections::BTreeMap::new(),
+                    action_badges: ::core::default::Default::default(),
+                    can_view: true,
+                    locked_form: ::core::option::Option::None,
+                    lazy_sections: ::std::vec::Vec::new(),
+                    infolist: ::core::option::Option::None,
+                });
             };
             let access = infolist.access_to(::core::option::Option::None::<&#user>, read.record()).await?;
             let title: ::core::option::Option<::std::string::String> = #record_title_attribute;
@@ -133,10 +160,7 @@ pub(super) fn form_records(parts: FormRecords) -> TokenStream {
             }
             ::core::result::Result::Ok(::halogen::macro_support::FormRecord {
                 model: ::core::clone::Clone::clone(read),
-                key: attributes
-                    .get(<ResourceModel as ::laravel::model::Model>::META.key.name())
-                    .cloned()
-                    .unwrap_or_default(),
+                key,
                 record: Value::Object(record),
                 entry_urls: entries.urls,
                 header_actions: ::std::vec::Vec::new(),
