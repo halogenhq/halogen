@@ -40,22 +40,24 @@ impl<U: PanelUser> Viewer<U> {
 pub(crate) struct ShareNavigation<U, P: PanelId = Admin>(pub Panel<U, P>);
 
 impl<U: PanelUser, P: PanelId> Middleware for ShareNavigation<U, P> {
-    async fn handle(&self, request: Request, next: Next) -> laravel::Result<Response> {
-        let viewer = if takes_navigation(&request) {
-            boxed(|| Viewer::of(&self.0, &request)).await?
-        } else {
-            None
-        };
-        let impersonated = request
-            .session()
-            .is_ok_and(crate::auth::impersonation::is_impersonating);
-        let response = next.run(request).await;
-        if let Some(viewer) = viewer
-            && !response.status().is_redirection()
-        {
-            boxed(|| navigation::share_once(&self.0, viewer.member(), impersonated)).await?;
-        }
-        Ok(response)
+    fn handle(&self, request: Request, next: Next) -> impl Future<Output = laravel::Result<Response>> + Send {
+        crate::macro_support::boxed(move || async move {
+            let viewer = if takes_navigation(&request) {
+                boxed(|| Viewer::of(&self.0, &request)).await?
+            } else {
+                None
+            };
+            let impersonated = request
+                .session()
+                .is_ok_and(crate::auth::impersonation::is_impersonating);
+            let response = next.run(request).await;
+            if let Some(viewer) = viewer
+                && !response.status().is_redirection()
+            {
+                boxed(|| navigation::share_once(&self.0, viewer.member(), impersonated)).await?;
+            }
+            Ok(response)
+        })
     }
 }
 
