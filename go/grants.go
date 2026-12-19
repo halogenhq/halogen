@@ -21,12 +21,17 @@ func tenantKey(ctx context.Context) (any, bool) {
 	return key, ok && key != nil
 }
 
-// team is Spatie's team of ctx: the key of the request's tenant, or else the
-// team that spatie.WithTeam set, as in a seeder.
+// team is Spatie's team of ctx: the team that spatie.WithTeam set, or else
+// the key of the request's tenant. A team that the application sets is its
+// own choice, as a seeder's, or a hook's that writes the roles of a tenant
+// other than the request's, so it wins over the request's tenant.
 func team(ctx context.Context) string {
+	if chosen := spatie.TeamID(ctx); chosen != "" {
+		return chosen
+	}
 	key, ok := tenantKey(ctx)
 	if !ok {
-		return spatie.TeamID(ctx)
+		return ""
 	}
 	switch key := key.(type) {
 	case string:

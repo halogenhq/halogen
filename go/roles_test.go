@@ -8,7 +8,9 @@ import (
 	spatie "github.com/spatie/laravel-permission-go"
 	"go.laravel.com/model"
 
+	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/halogentest"
+	"halogenhq.dev/halogen/react"
 	"halogenhq.dev/halogen/schema"
 
 	permissions "github.com/halogenhq/halogen-permissions/go"
@@ -142,6 +144,46 @@ func TestARoleBelongsToItsTenant(t *testing.T) {
 		AssertCountTableRecords(1).AssertCanNotSeeTableRecords(editor.ID)
 	client.ActingAs(&cam).Get("/admin/forge/posts").AssertOK()
 	client.ActingAs(&cam).Get("/admin/anvil/posts").AssertForbidden()
+}
+
+func TestATeamThatTheApplicationSetsWinsOverTheRequestsTenant(t *testing.T) {
+	var writer spatie.Role
+	var anvil publication
+	// Each post that a publication creates makes its author a writer of The Anvil too.
+	giveAnvilsWriter := func(ctx context.Context, p *post) error {
+		author, err := spatie.From(ctx).User(spatie.Subject{Type: model.MorphName[user](), ID: key(p.UserID), Guard: "admin"})
+		if err != nil {
+			return err
+		}
+		return author.AssignRole(spatie.WithTeam(ctx, key(anvil.ID)), spatie.ID(writer.ID))
+	}
+	client := newApp(t, halogen.NewPanel("admin", enterNewsroom).Renderer(react.New()).
+		Plugins(permissions.New[user]()).
+		Resources(usersResource(), postsResource().AfterCreate(giveAnvilsWriter)).
+		Tenant[publication]())
+	ctx := client.Context()
+	forge := publication{Slug: "forge", Name: "The Forge"}
+	anvil = publication{Slug: "anvil", Name: "The Anvil"}
+	for _, held := range []*publication{&forge, &anvil} {
+		if err := model.Create(ctx, held); err != nil {
+			t.Fatal(err)
+		}
+	}
+	superAdmin, err := spatie.From(ctx).CreateGlobalRole(ctx, "super-admin", "admin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	inForge, inAnvil := spatie.WithTeam(ctx, key(forge.ID)), spatie.WithTeam(ctx, key(anvil.ID))
+	give(t, inForge, "admin", ada, superAdmin)
+	writer = role(t, inAnvil, "admin", "writer", "PostPolicy::view_any")
+
+	client.ActingAs(&ada).WithoutRedirects().PostJSON("/admin/forge/posts", map[string]any{"title": "Launch"}).AssertFound()
+	if roles := rolesOf(t, inAnvil, "admin", ada); !slices.Equal(roles, []string{"writer"}) {
+		t.Errorf("Ada holds %v in The Anvil", roles)
+	}
+	if roles := rolesOf(t, inForge, "admin", ada); !slices.Equal(roles, []string{"super-admin"}) {
+		t.Errorf("Ada holds %v in The Forge", roles)
+	}
 }
 
 func TestAGlobalRoleIsReadOnlyToATenantsAdmin(t *testing.T) {

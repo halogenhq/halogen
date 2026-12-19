@@ -19,7 +19,7 @@ halogen.NewPanel("admin", policies.ViewPanel).
 	Plugins(permissions.New[models.User]().NavigationGroup("Staff"))
 ```
 
-The plugin installs laravel-permission with its commands and its tables, so your application doesn't list `permission.New()` in its packages. Run `laravel migrate` to create the tables. They have the port's table and column names, and the index of each model's assignments has a name of its own, as the PHP package's migration gives it, since MySQL and MariaDB refuse the 66 characters of the name that the port's migration builds from the columns.
+The plugin installs laravel-permission with its commands and its tables, so your application doesn't list `permission.New()` in its packages. Run `laravel migrate` to create the tables. They keep the port's table and column names. The index of each model's assignments has a name of its own, as the PHP package's migration gives it, since MySQL and MariaDB refuse the 66 characters of the name that the port's migration builds from the columns.
 
 ## Give the first super admin a role
 
@@ -83,7 +83,23 @@ halogen.NewPanel("portal", policies.ViewPortal).
 	Plugins(permissions.New[models.User]())
 ```
 
-A role that the roles page creates belongs to the request's tenant. A role without a team, such as the super-admin role, is the application's: it shows on every tenant's page, marked **Whole application**, and only a super admin changes it. **Roles** gives a role under the request's tenant, so a user holds it in each tenant where it was given. Outside a request, the team is the one that `permission.WithTeam` sets, as in a seeder that gives a tenant's roles.
+A role that the roles page creates belongs to the request's tenant. A role without a team, such as the super-admin role, is the application's: it shows on every tenant's page, marked **Whole application**, and only a super admin changes it. **Roles** gives a role under the request's tenant, so a user holds it in each tenant where it was given.
+
+The team that `permission.WithTeam` sets wins over the request's tenant, inside a request and outside one, since it is your application's own choice: a seeder that gives a tenant's roles, or a hook that gives a role in another tenant than the request's, such as a new tenant's or every tenant of a member who changed:
+
+```go
+writer, err := registrar.FindRole(permission.WithTeam(ctx, "3"), permission.Name("writer"), "portal")
+if err != nil {
+	return err
+}
+held, err := registrar.For(&member, "portal")
+if err != nil {
+	return err
+}
+return held.AssignRole(permission.WithTeam(ctx, "3"), permission.FromModel(writer))
+```
+
+Without one, the team is the request's tenant, and outside a tenant the application's.
 
 Every role is given under a tenant, so a check outside one is its policy's alone: the panel's access rule, which runs before the tenant is known, and the pages outside a tenant, such as the one that registers a tenant.
 
