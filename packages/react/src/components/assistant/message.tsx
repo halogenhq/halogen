@@ -52,7 +52,9 @@ export function Message({ message, reading = false, conversation, conversationsU
     const isEmpty =
         !mine &&
         message.metadata.status === 'completed' &&
-        !message.parts.some((part) => part.type === 'dynamic-tool' || (part.type === 'text' && part.text.trim() !== ''));
+        !message.parts.some(
+            (part) => part.type === 'dynamic-tool' || (part.type === 'text' && part.text.trim() !== ''),
+        );
     return (
         <article className="flex flex-col gap-2">
             <h3 className="sr-only">{t(mine ? 'assistant.you' : 'assistant.title')}</h3>
