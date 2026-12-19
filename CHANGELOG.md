@@ -345,6 +345,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - A screen's parts load as each of its calls returns, while the answer streams, in both editions.
 - After the assistant's approved write, the page reloads its other props as well, such as a list's tab counts and the sidebar's badges. It reloaded a list's rows alone, since Inertia reloads only the props that a reload resets.
 - A record's edit and View pages hold their relation managers' place with the first one's table loading while the managers' code arrives, rather than nothing, so the page doesn't grow under the reader.
+- In Go, a screen that the assistant refused, or never got to show, can't be saved, and none of its parts answer, as in Rust. A screen past its whole bounds, such as one of thirteen valid parts, answered each part's data, and saved as an empty page.
 
 ## [0.4.1] - 2026-12-17
 

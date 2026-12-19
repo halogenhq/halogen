@@ -493,13 +493,18 @@ func (x *run) finish() {
 // emit tells the stream and the row an event, and writes the row once a
 // second, which stops the run once the user stopped it.
 func (x *run) emit(event runEvent) {
+	x.keep(event)
+	x.live.publish(event, false)
+}
+
+// keep adds an event to the answer, which the row's next write holds, before the stream tells it.
+func (x *run) keep(event runEvent) {
 	if n := len(x.steps.Events); event.Event == "text" && n > 0 && x.steps.Events[n-1].Event == "text" && x.steps.Events[n-1].ID == event.ID {
 		x.steps.Events[n-1].Delta += event.Delta
 	} else {
 		x.steps.Events = append(x.steps.Events, event)
 	}
 	_ = x.built.apply(event)
-	x.live.publish(event, false)
 }
 
 func (x *run) heartbeat(ctx context.Context) {

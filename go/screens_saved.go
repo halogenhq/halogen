@@ -5,7 +5,6 @@ import (
 	"encoding/json/v2"
 	"net/http"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -155,11 +154,11 @@ func (p *panel) showScreenPart(r *web.Request) *web.Response {
 	if err := json.Unmarshal(saved.Screen, &screen); err != nil {
 		return web.Fail(err)
 	}
-	index, err := strconv.Atoi(r.PathValue("part"))
-	if err != nil || index < 0 || index >= len(screen.Parts) {
+	asked, ok := askedPart(r, screen)
+	if !ok {
 		return web.Abort(http.StatusNotFound)
 	}
-	part := p.screenToolbox(r, "screen:"+saved.ID).resolvePart(r, screen.Parts[index])
+	part := p.screenToolbox(r, "screen:"+saved.ID).resolvePart(r, asked)
 	if len(part.faults) > 0 || part.data == nil {
 		return web.Abort(http.StatusNotFound)
 	}

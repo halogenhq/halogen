@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -14,6 +15,7 @@ import (
 
 	"halogenhq.dev/halogen/assistant"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/contract"
 	"halogenhq.dev/halogen/internal/pages"
 	"halogenhq.dev/halogen/internal/testhook"
 	"halogenhq.dev/halogen/schema"
@@ -180,9 +182,12 @@ func (x *run) showScreen(call assistant.ToolCall) assistant.ContentPart {
 		}
 	}
 	output, _ := json.Marshal(schema.ToolOutput{Screen: &schema.ScreenOutput{Screen: view}})
-	// The row holds the call before the browser reads its output, which asks for the screen's parts from any server.
+	// The row holds the call's output before the browser reads it, since the screen's parts, which the browser asks for
+	// from any server, answer only a call that showed its screen.
+	event := runEvent{Event: "output", ToolCallID: call.ID, Output: output}
+	x.keep(event)
 	x.write(x.r)
-	x.emit(runEvent{Event: "output", ToolCallID: call.ID, Output: output})
+	x.live.publish(event, false)
 	value, _ := json.Marshal(answer)
 
 	return assistant.ToolResult{ID: call.ID, Name: call.Name, Output: string(value)}
@@ -204,8 +209,8 @@ func (p *panel) callScreen(r *web.Request) (schema.Screen, string, error) {
 	return screen, conversation.ID, err
 }
 
-// calledScreen is the screen that the call called of the conversation conversation composed, which the caller found
-// as the user's, or a 404.
+// calledScreen is the screen that the call called of the conversation conversation showed the user, which the caller
+// found as the user's, or a 404: a call that was refused, or that its run never got to, showed none.
 func (p *panel) calledScreen(r *web.Request, conversation, called string) (schema.Screen, error) {
 	messages, err := p.ai.conversations.Messages(r, conversation, shownMessages)
 	if err != nil {
@@ -214,6 +219,9 @@ func (p *panel) calledScreen(r *web.Request, conversation, called string) (schem
 	for _, message := range messages {
 		var steps runSteps
 		if len(message.Steps) == 0 || json.Unmarshal(message.Steps, &steps) != nil {
+			continue
+		}
+		if !slices.ContainsFunc(steps.Events, func(event runEvent) bool { return event.Event == "output" && event.ToolCallID == called }) {
 			continue
 		}
 		for _, step := range steps.Messages {
@@ -227,6 +235,17 @@ func (p *panel) calledScreen(r *web.Request, conversation, called string) (schem
 	}
 
 	return schema.Screen{}, web.Errorf(http.StatusNotFound, "Not Found")
+}
+
+// askedPart is the part of screen that the route's index names, which only a screen within its contract has, as its
+// whole page reads it.
+func askedPart(r *web.Request, screen schema.Screen) (schema.ScreenPart, bool) {
+	index, err := strconv.Atoi(r.PathValue("part"))
+	if err != nil || index < 0 || index >= len(screen.Parts) || len(contractFaults(r, contract.DefinitionScreen, screen, "screen")) > 0 {
+		return schema.ScreenPart{}, false
+	}
+
+	return screen.Parts[index], true
 }
 
 // showCallScreen answers a call's screen as a page, as the user sees it now.
@@ -261,12 +280,12 @@ func (p *panel) showCallScreenPart(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	index, err := strconv.Atoi(r.PathValue("part"))
-	if err != nil || index < 0 || index >= len(screen.Parts) {
+	asked, ok := askedPart(r, screen)
+	if !ok {
 		return web.Abort(http.StatusNotFound)
 	}
 	toolbox := p.screenToolbox(r, "assistant:"+conversation)
-	part := toolbox.resolvePart(r, screen.Parts[index])
+	part := toolbox.resolvePart(r, asked)
 	if len(part.faults) > 0 || part.data == nil {
 		return web.Abort(http.StatusNotFound)
 	}
