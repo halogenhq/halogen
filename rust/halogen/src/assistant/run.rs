@@ -24,9 +24,7 @@ use crate::ai::Grant;
 use crate::events::{AuthorizationDenied, Origin, dispatch_security};
 use crate::macro_support::pinned;
 use crate::panel::AnyPanel;
-use crate::schema::{
-    ApprovalAnswer, ConversationPart, MessageChunk, SharedContext, ToolApproval, ToolMessagePart, Wait, WaitChunk,
-};
+use crate::schema::{ApprovalAnswer, ConversationPart, MessageChunk, SharedContext, ToolApproval, ToolMessagePart};
 
 /// A run's longest time, from its start or from the approval that resumes it.
 const RUN_TIME: Duration = Duration::from_secs(5 * 60);
@@ -383,10 +381,7 @@ impl<U: PanelUser> Working<U> {
         let sink = self.run.sink.clone();
         let waits = move |wait: Duration| {
             if let Some(sink) = &sink {
-                let data = Wait {
-                    seconds: wait.as_secs() + u64::from(wait.subsec_nanos() > 0),
-                };
-                let _ = sink.send(MessageChunk::Wait(WaitChunk { data, transient: true }));
+                let _ = sink.send(transcript::wait(wait));
             }
         };
         let answering = task::timeout(
