@@ -115,16 +115,22 @@ pub async fn provider(role: crate::models::Role) -> laravel::Result<ProviderTarg
 }
 
 // The script in the model's place, for a step that the model refused as rate-limited, out of credits, overloaded or
-// unreachable, as the SDK's failover reads it. The turn's first such step opens with a line that says so.
+// unreachable, as the SDK's failover reads it. The turn's first such step opens with a line that says so. A turn whose
+// steps the model had begun ends there instead, with a line that asks for the question again in a minute.
 #[derive(Debug, Clone, Copy)]
 struct Busy(crate::models::Role);
 
 impl TextProvider for Busy {
     fn stream_step(&self, request: &StepRequest) -> impl Future<Output = laravel::Result<StepStream>> + Send {
         let note = Newsroom::AssistantBusy.message();
+        let asked = turn_of(&request.messages);
         let events = match scripted_since(&request.messages, &note) {
             Some(scripted) => answer(&scripted, self.0),
-            None => answer(turn_of(&request.messages), self.0).map(|events| noted(events, &note)),
+            None if asked.len() < request.messages.len() => Ok(finish(
+                format!("{note}\n\n{}", Newsroom::AssistantBusyRetry.message()),
+                Vec::new(),
+            )),
+            None => answer(asked, self.0).map(|events| noted(events, &note)),
         };
         async move { Ok(laravel::stream::iter(events?.into_iter().map(Ok)).boxed()) }
     }

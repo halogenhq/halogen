@@ -516,3 +516,54 @@ async fn a_busy_model_hands_its_turn_to_the_script(app: Application) -> laravel:
     assert!(http.sent().len() > asked, "the next turn asks the model again");
     Ok(())
 }
+
+// A model that refuses a step after it ran tools of the turn leaves the script nothing that it could carry on: the
+// answer says that the model is busy and asks for the question again in a minute.
+#[laravel::test(app = with_a_busy_model)]
+async fn a_model_busy_partway_through_asks_for_the_question_again(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let editor = staff(Role::Editor).await?;
+    let call = json!({ "resource": "posts" }).to_string();
+    let chunks = [
+        json!({ "choices": [{ "index": 0, "delta": { "role": "assistant", "tool_calls": [
+            { "index": 0, "id": "call_1", "type": "function", "function": { "name": "list-records", "arguments": call } },
+        ] }, "finish_reason": null }] }),
+        json!({ "choices": [{ "index": 0, "delta": {}, "finish_reason": "tool_calls" }] }),
+    ];
+    let stream = chunks
+        .iter()
+        .map(|chunk| format!("data: {chunk}\n\n"))
+        .collect::<String>()
+        + "data: [DONE]\n\n";
+    let http = client::fake().with(
+        "model.example/*",
+        client::sequence()
+            .push(
+                client::response()
+                    .header("content-type", "text/event-stream")
+                    .body(stream),
+            )
+            .when_empty(
+                client::response()
+                    .status(429)
+                    .json(json!({ "error": { "message": "Rate limit reached for tokens per minute" } })),
+            ),
+    );
+
+    let answer = app
+        .halogen()
+        .tenant(&forge)
+        .assistant(&editor)
+        .send("Which posts are waiting for review?")
+        .await;
+    answer
+        .assert_status(MessageStatus::Completed)
+        .assert_tool_called(Tool::ListRecords);
+    assert_eq!(
+        answer.text(),
+        "The live model is busy, so the demo's script answers this one.\n\nThe model had already started on this \
+         question, so ask it again in a minute for its full answer."
+    );
+    assert_eq!(http.sent().len(), 2, "the model was asked for both steps");
+    Ok(())
+}
