@@ -1,10 +1,11 @@
+use halogen::i18n::Catalog;
 use halogen::{Action, ActionDefinition, ActionResult, Icon};
 use laravel::auth::Access;
 use laravel::http::Download;
 use laravel::stream::{self, StreamExt};
 
 use crate::admin::resources::StaffResource;
-use crate::models::{Post, PostPolicy, User};
+use crate::models::{Post, PostPolicy, Records, User};
 
 /// Downloads what the magazine owes a freelance writer: a CSV file of their posts that carry a fee,
 /// newest first, which accounts reconciles with the writer's invoice. The rows stream as they are
@@ -27,7 +28,7 @@ impl Action<StaffResource> for DownloadFeeStatement {
         Ok(if PostPolicy::view_fee(user) {
             Access::allow()
         } else {
-            Access::deny("Only admins see what the magazine pays.")
+            Access::deny(Records::AdminsSeeFees.message())
         })
     }
 

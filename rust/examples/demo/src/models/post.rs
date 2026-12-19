@@ -1,3 +1,4 @@
+use halogen::i18n::Catalog;
 use laravel::auth::{Access, policy};
 use laravel::db::Condition;
 use laravel::model::{
@@ -7,7 +8,7 @@ use laravel::str::Str;
 use laravel::time::{Dates, Timestamp, ToSpan, civil, today};
 use serde::{Deserialize, Serialize};
 
-use crate::models::{Category, Comment, Issue, Publication, Role, Tag, User};
+use crate::models::{Category, Comment, Issue, Publication, Records, Role, Tag, User};
 
 /// Where a post is in the editorial workflow, before it's published. Its label, color and icon are
 /// the same in the form's buttons, the list's badges and the View page's.
@@ -255,7 +256,7 @@ impl PostPolicy {
         if user.role.can_edit() || (user.role.is_writer() && post.user_id == user.id) {
             Access::allow()
         } else {
-            Access::deny("The post's writer and the editors discuss it.")
+            Access::deny(Records::WriterAndEditorsDiscuss.message())
         }
     }
 
@@ -263,7 +264,7 @@ impl PostPolicy {
         if user.role.can_edit() || user.role.is_writer() {
             Access::allow()
         } else {
-            Access::deny("You don't write posts.")
+            Access::deny(Records::NoPosts.message())
         }
     }
 
@@ -271,17 +272,17 @@ impl PostPolicy {
         if user.role.can_edit() || (user.role.is_writer() && post.user_id == user.id) {
             Access::allow()
         } else {
-            Access::deny("You can only edit your own posts.")
+            Access::deny(Records::EditOwnPosts.message())
         }
     }
 
     pub fn delete(user: &User, post: &Post) -> Access {
         if post.published {
-            Access::deny("Unpublish the post before deleting it.")
+            Access::deny(Records::UnpublishFirst.message())
         } else if user.role.can_edit() || (user.role.is_writer() && post.user_id == user.id) {
             Access::allow()
         } else {
-            Access::deny("You can only delete your own posts.")
+            Access::deny(Records::DeleteOwnPosts.message())
         }
     }
 
@@ -296,8 +297,8 @@ impl PostPolicy {
     pub fn publish_posts(user: &User) -> Access {
         match user.role {
             Role::Admin | Role::Editor | Role::Author => Access::allow(),
-            Role::Contributor => Access::deny("An editor publishes your posts."),
-            Role::Moderator | Role::Viewer => Access::deny("You can only publish your own posts."),
+            Role::Contributor => Access::deny(Records::EditorPublishes.message()),
+            Role::Moderator | Role::Viewer => Access::deny(Records::PublishOwnPosts.message()),
         }
     }
 
@@ -306,7 +307,7 @@ impl PostPolicy {
         if user.role.can_edit() {
             Access::allow()
         } else {
-            Access::deny("An editor hands posts over.")
+            Access::deny(Records::EditorHandsOver.message())
         }
     }
 
@@ -315,7 +316,7 @@ impl PostPolicy {
         if user.role.can_edit() {
             Access::allow()
         } else {
-            Access::deny("An editor syncs the partner feed.")
+            Access::deny(Records::EditorSyncsFeed.message())
         }
     }
 
@@ -330,7 +331,7 @@ impl PostPolicy {
         if user.role.can_edit() {
             Access::allow()
         } else {
-            Access::deny("An editor chooses the reviewer.")
+            Access::deny(Records::EditorChoosesReviewer.message())
         }
     }
 
@@ -350,7 +351,7 @@ impl PostPolicy {
 fn publishing(user: &User, author: i64) -> Access {
     let access = PostPolicy::publish_posts(user);
     if access.allowed() && !user.role.can_edit() && author != user.id {
-        return Access::deny("You can only publish your own posts.");
+        return Access::deny(Records::PublishOwnPosts.message());
     }
     access
 }

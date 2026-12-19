@@ -24,6 +24,7 @@ import (
 	"halogenhq.dev/halogen/table"
 	"halogenhq.dev/halogen/tenancy"
 
+	"demo/admin/newsroom"
 	"demo/models"
 	"demo/policies"
 )
@@ -57,9 +58,9 @@ type SubscriberImportOptions struct {
 // since the double opt-in mail that a create sends mustn't wait on one.
 func Subscribers() *Resource[models.Subscriber] {
 	return panels.NewResource[models.Subscriber]().
-		ModelLabel(newsroomCatalog.Label("subscribers.model")).
-		PluralModelLabel(newsroomCatalog.Label("subscribers.plural")).
-		NavigationLabel(newsroomCatalog.Label("subscribers.navigation")).
+		ModelLabel(newsroom.Words.Label("subscribers.model")).
+		PluralModelLabel(newsroom.Words.Label("subscribers.plural")).
+		NavigationLabel(newsroom.Words.Label("subscribers.navigation")).
 		TenantOwnershipRelationship(func(s *models.Subscriber) *int64 { return &s.PublicationID }).
 		WithoutDatabaseTransactions().
 		GloballySearchableAttributes(func(p *models.Subscriber) []any { return []any{&p.Email, &p.FirstName, &p.LastName} }).
@@ -200,7 +201,7 @@ func Subscribers() *Resource[models.Subscriber] {
 		// not how to write to them.
 		Export(func(s *models.Subscriber) *export.Exporter {
 			return export.New(
-				export.NewColumn(&s.Email).StateOptionsFunc(func(s *models.Subscriber, options SubscriberExportOptions) any {
+				export.NewColumn(&s.Email).StateOptionsFunc(func(_ context.Context, s *models.Subscriber, options SubscriberExportOptions) any {
 					if options.MaskAddresses {
 						return masked(s.Email)
 					}
@@ -278,7 +279,7 @@ type RemindPendingReaders struct{}
 
 // Definition queues the reminder on the mail queue, one at a time.
 func (RemindPendingReaders) Definition(d *action.Definition[struct{}, struct{}]) *action.Definition[struct{}, struct{}] {
-	return d.Label(newsroomCatalog.Label("subscribers.remind_pending_readers")).
+	return d.Label(newsroom.Words.Label("subscribers.remind_pending_readers")).
 		Icon(schema.IconMailCheck).
 		RequiresConfirmation().
 		ModalDescription("Each reader who hasn't confirmed their address gets the link again.").

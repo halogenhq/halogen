@@ -19,7 +19,7 @@
                 "persona": "contributor",
                 "headers": { "Accept": "application/json" }
             },
-            "response": { "status": 403, "json": { "message": "An editor hands posts over." } }
+            "response": { "status": 403, "json": { "message": "Biên tập viên chuyển giao bài viết." } }
         },
         {
             "request": {

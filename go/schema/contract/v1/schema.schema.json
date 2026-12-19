@@ -2248,6 +2248,10 @@
                 {
                     "const": "meta",
                     "description": "A short value in the row of facts at the card's foot."
+                },
+                {
+                    "const": "image",
+                    "description": "An image at the card's start, beside its lines: a portrait, a cover or a preview that tells the record\nat a glance."
                 }
             ]
         },

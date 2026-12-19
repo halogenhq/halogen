@@ -22,6 +22,7 @@ import (
 	"demo/database/migrations"
 	"demo/models"
 	"demo/tests"
+	"demo/write"
 	"redirects"
 )
 
@@ -70,8 +71,16 @@ func TestThePluginsBundleIsTheRustCrates(t *testing.T) {
 	}
 }
 
+// The newsroom's, the records' and the portal's catalogs, and those that the
+// plugins register: each locale that a catalog holds has every key's message,
+// and declares each key that it names.
+func TestBothPanelsBootWithEveryCatalogWhole(t *testing.T) {
+	halogentest.AssertPanelBoots(t, admin.Panel())
+	halogentest.AssertPanelBoots(t, write.Panel())
+}
+
 func TestThePluginAddedTwiceFailsTheBootNamingIt(t *testing.T) {
-	err := admin.Panel().Plugins(redirects.New[models.User](admin.Posts(admin.Comments()), nil)).Check()
+	err := admin.Panel().Plugins(redirects.New[models.User](admin.Posts(admin.Comments(), admin.Tags()), nil)).Check()
 	if want := "the redirects plugin (*redirects.Plugin[demo/models.User]) is added twice: add it once"; err == nil || !strings.Contains(err.Error(), want) {
 		t.Errorf("the boot doesn't refuse with %q:\n%v", want, err)
 	}
@@ -95,7 +104,9 @@ func TestWritersReadTheRedirectsBannerOnPostEditPagesAndGuestsGetNone(t *testing
 		t.Errorf("the author's render hooks are %v", hooks)
 	}
 	modules := dashboard.Prop[[]string]("panel.assetModules")
-	if len(modules) != 2 || !strings.HasPrefix(modules[0], "/build/halogen-extensions/extensions.js?id=") || !strings.Contains(modules[1], "/vendor/redirects/redirects.js?id=") {
+	if len(modules) != 4 || !strings.HasPrefix(modules[0], "/build/halogen-extensions/extensions.js?id=") ||
+		!strings.Contains(modules[1], "/vendor/redirects/redirects.js?id=") || !strings.Contains(modules[2], "/vendor/tags/halogen-tags.js?id=") ||
+		!strings.Contains(modules[3], "/vendor/media-library-panel/media-library.js?id=") {
 		t.Errorf("the panel loads the modules %v", modules)
 	}
 	// The banner renders on the pages of posts alone, so the dashboard

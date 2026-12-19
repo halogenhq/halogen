@@ -45,7 +45,7 @@
                         "type": "tool-output-available",
                         "toolCallId": "call-1-0",
                         "output": {
-                            "summary": "Đã đọc 10 bản ghi của bình luận",
+                            "summary": "Đã đọc 10 bình luận",
                             "records": "$any"
                         }
                     },
@@ -68,12 +68,12 @@
                             }
                         },
                         "dynamic": true,
-                        "title": "Chạy Approve"
+                        "title": "Chạy Duyệt"
                     },
                     {
                         "type": "tool-output-error",
                         "toolCallId": "call-1-1",
-                        "errorText": "Only moderators and editors moderate comments."
+                        "errorText": "Chỉ người kiểm duyệt và biên tập viên mới duyệt bình luận."
                     },
                     {
                         "type": "finish-step"
@@ -88,12 +88,12 @@
                     {
                         "type": "text-delta",
                         "id": "text-1",
-                        "delta": "I couldn't do that: Only"
+                        "delta": "Tôi không làm được việc đó: Chỉ người kiểm"
                     },
                     {
                         "type": "text-delta",
                         "id": "text-1",
-                        "delta": " moderators and editors moderate comments."
+                        "delta": " duyệt và biên tập viên mới duyệt bình luận."
                     },
                     {
                         "type": "text-end",
@@ -158,7 +158,7 @@
                     {
                         "type": "tool-output-error",
                         "toolCallId": "call-1-0",
-                        "errorText": "Only moderators and editors moderate comments."
+                        "errorText": "Chỉ người kiểm duyệt và biên tập viên mới duyệt bình luận."
                     },
                     {
                         "type": "finish-step"
@@ -173,12 +173,12 @@
                     {
                         "type": "text-delta",
                         "id": "text-1",
-                        "delta": "I couldn't do that: Only"
+                        "delta": "Tôi không làm được việc đó: Chỉ người kiểm"
                     },
                     {
                         "type": "text-delta",
                         "id": "text-1",
-                        "delta": " moderators and editors moderate comments."
+                        "delta": " duyệt và biên tập viên mới duyệt bình luận."
                     },
                     {
                         "type": "text-end",

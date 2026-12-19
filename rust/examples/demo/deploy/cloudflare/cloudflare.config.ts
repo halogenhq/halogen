@@ -23,10 +23,14 @@ export default defineConfig({
 		observability: { enabled: true },
 		env: {
 			APP_KEY: bindings.secret(),
+			// Groq's key, which the Worker adds to the assistant's requests and never hands to the container.
+			GROQ_API_KEY: bindings.secret(),
 			FORGE: bindings.durableObject({ worker: "halogen-demo", exportName: "Forge" }),
+			VERSION: bindings.versionMetadata(),
 		},
 		exports: {
 			Forge: exports.durableObject({ storage: "sqlite", container: forge }),
+			Groq: exports.worker(),
 		},
 	},
 	containers: [forge],

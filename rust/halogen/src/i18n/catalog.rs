@@ -136,15 +136,17 @@ pub(crate) fn problems<C: Catalog>(locales: &[&str]) -> Vec<String> {
     let keys: Vec<&str> = C::KEYS.iter().map(|key| key.key()).collect();
     let mut problems = Vec::new();
     for locale in locales {
-        let Some(tag) = messages.find(locale) else {
+        if messages.find(locale).is_none() {
             problems.push(format!(
                 "the `{name}` catalog has no `{locale}` messages, a locale of the panel: add them to its `#[catalog(..)]`"
             ));
-            continue;
-        };
+        }
+    }
+    // Each locale that the catalog holds covers its keys, whether or not the panel shows it.
+    for (tag, catalog) in catalogs {
         let missing: Vec<_> = keys
             .iter()
-            .filter(|key| !super::has_message(&catalogs[tag], key))
+            .filter(|key| !super::has_message(catalog, key))
             .map(|key| format!("`{key}`"))
             .collect();
         if !missing.is_empty() {
@@ -222,6 +224,11 @@ impl Label {
 
     /// The label's text in the request's locale.
     pub fn text(&self) -> String {
+        self.text_in(&super::locale())
+    }
+
+    /// The label's text in `locale`.
+    pub(crate) fn text_in(&self, locale: &str) -> String {
         match &self.0 {
             Text::Words(words) => words.clone(),
             Text::Key {
@@ -230,10 +237,9 @@ impl Label {
                 count,
                 values,
             } => {
-                let locale = super::locale();
                 let message = match count {
-                    Some(count) => messages().plural_message(&locale, key, *count),
-                    None => messages().message(&locale, key),
+                    Some(count) => messages().plural_message(locale, key, *count),
+                    None => messages().message(locale, key),
                 };
                 let mut replacements: Vec<(&str, &dyn Display)> = values
                     .iter()
@@ -557,8 +563,19 @@ pub(crate) mod tests {
         assert_eq!(
             problems::<Broken>(&["en", "vi", "fr"]),
             [
-                "the `Broken` catalog's `vi` messages lack `agenda`",
                 "the `Broken` catalog has no `fr` messages, a locale of the panel: add them to its `#[catalog(..)]`",
+                "the `Broken` catalog's `vi` messages lack `agenda`",
+                "the `Broken` catalog's `en` messages name keys that it doesn't declare: `calender`",
+            ]
+        );
+    }
+
+    #[test]
+    fn a_locale_that_the_catalog_holds_covers_its_keys_though_the_panel_doesnt_show_it() {
+        assert_eq!(
+            problems::<Broken>(&["en"]),
+            [
+                "the `Broken` catalog's `vi` messages lack `agenda`",
                 "the `Broken` catalog's `en` messages name keys that it doesn't declare: `calender`",
             ]
         );

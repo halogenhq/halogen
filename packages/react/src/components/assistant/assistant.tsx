@@ -1,18 +1,18 @@
 import type { ConversationMessage } from '@halogenhq/core';
 import { announce } from '@ui-sdk/core';
+import { ArrowRightIcon, LoaderCircleIcon } from 'lucide-react';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { Composer } from '@/components/assistant/composer';
 import { Message } from '@/components/assistant/message';
 import { useConversation } from '@/components/assistant/use-conversation';
-import { controlSurface } from '@/components/fields/control-state';
 import { Button } from '@/components/ui/button';
-import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 import { usePanel } from '@/lib/panel-context';
 
 // A conversation with the assistant, in the side panel. The newest text stays in view while the user is at the end, and
-// a finished answer and a proposal that waits are announced once, never each word. New conversation sits in the side
-// panel's header, through `tools`.
+// a run, a finished answer and a proposal that waits are announced once, never each word. While the run works, a row
+// at the answer's place says so, until the answer shows its own progress. New conversation sits in the side panel's
+// header, through `tools`.
 export function Assistant({ tools }: { tools: (content: ReactNode) => ReactNode }) {
     const t = useTranslator();
     const { assistant } = usePanel();
@@ -20,7 +20,8 @@ export function Assistant({ tools }: { tools: (content: ReactNode) => ReactNode 
     const { messages, reading, session } = conversation;
     const last = messages.at(-1);
     const status = last?.role === 'assistant' ? last.metadata.status : undefined;
-    useAnnouncements(last);
+    const working = reading || status === 'running';
+    useAnnouncements(last, working);
 
     const end = useRef<HTMLDivElement>(null);
     const atEnd = useRef(true);
@@ -46,7 +47,7 @@ export function Assistant({ tools }: { tools: (content: ReactNode) => ReactNode 
                 }}
             >
                 {messages.length === 0 ? (
-                    <Empty onAsk={(text) => void session.send(text)} />
+                    !conversation.opening && <Empty onAsk={(text) => void session.send(text)} />
                 ) : (
                     <ol className="flex flex-col gap-6">
                         {messages.map((message, index) => (
@@ -60,6 +61,12 @@ export function Assistant({ tools }: { tools: (content: ReactNode) => ReactNode 
                                 />
                             </li>
                         ))}
+                        {working && !showsProgress(last) && (
+                            <li className="flex items-center gap-2 text-muted-foreground">
+                                <LoaderCircleIcon aria-hidden="true" className="size-4 motion-safe:animate-spin" />
+                                {t('assistant.state.working')}
+                            </li>
+                        )}
                     </ol>
                 )}
                 <div ref={end} />
@@ -89,17 +96,19 @@ function Empty({ onAsk }: { onAsk: (text: string) => void }) {
         <div className="flex flex-col gap-4 py-6">
             <p className="text-muted-foreground">{assistant?.description ?? t('assistant.empty')}</p>
             {assistant?.suggestions && assistant.suggestions.length > 0 && (
-                <ul className="flex flex-col gap-2" aria-label={t('assistant.suggestions')}>
+                <ul className="-mx-2 flex flex-col" aria-label={t('assistant.suggestions')}>
                     {assistant.suggestions.map((suggestion) => (
                         <li key={suggestion}>
                             <Button
-                                variant="outline"
-                                className={cn(
-                                    'h-auto min-h-control w-full justify-start py-2 text-start whitespace-normal',
-                                    controlSurface,
-                                )}
+                                variant="ghost"
+                                className="h-auto min-h-control w-full justify-start py-1.5 text-start font-normal whitespace-normal"
                                 onClick={() => onAsk(suggestion)}
                             >
+                                <ArrowRightIcon
+                                    data-icon="inline-start"
+                                    aria-hidden="true"
+                                    className="text-muted-foreground rtl:rotate-180"
+                                />
                                 {suggestion}
                             </Button>
                         </li>
@@ -110,11 +119,23 @@ function Empty({ onAsk }: { onAsk: (text: string) => void }) {
     );
 }
 
-// Once per answer: that it ended, or that it asks before it changes anything.
-function useAnnouncements(last: ConversationMessage | undefined) {
+// The newest part of an answer that shows how it goes: its text as it comes, or a call that runs.
+function showsProgress(message: ConversationMessage | undefined): boolean {
+    const part = message?.role === 'assistant' ? message.parts.at(-1) : undefined;
+    return (
+        (part?.type === 'text' && part.state === 'streaming') ||
+        (part?.type === 'dynamic-tool' && (part.state === 'input-available' || part.state === 'approval-responded'))
+    );
+}
+
+// Once per run: that it works. Once per answer: that it ended, or that it asks before it changes anything.
+function useAnnouncements(last: ConversationMessage | undefined, working: boolean) {
     const t = useTranslator();
     const told = useRef<string | null>(null);
     const status = last?.role === 'assistant' ? last.metadata.status : undefined;
+    useEffect(() => {
+        if (working) announce(t('assistant.state.working'));
+    }, [working, t]);
     useEffect(() => {
         if (!last || (status !== 'completed' && status !== 'awaitingApproval')) return;
         const key = `${last.id}:${status}`;

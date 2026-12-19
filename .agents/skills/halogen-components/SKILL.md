@@ -9,7 +9,7 @@ This skill follows one feature from its declaration to the page that a user sees
 
 The path, in order, in one change:
 
-1. Name the feature and its setters. Decide what its rules are in each panel, under a tenant and for the AI tools.
+1. Name the feature and its setters. Decide its rules in each panel, under a tenant and for the AI tools.
 2. Describe what goes on the wire in `contract/v1`, then the schema's type, the corpus case and the parity declarations.
 3. Write the builder, and everything that the server decides.
 4. Put the rules that two renderers would share in `@halogenhq/core`. Draw in the renderer.
@@ -27,7 +27,7 @@ Load `halogen-frontend` with the renderer's half, `ui-sdk` with anything that a 
 
 | Layer | Place |
 |---|---|
-| Forms | `rust/halogen/src/form/`: `fields/`, `layouts/`, `rules/`, `field/macros.rs`, `expr.rs`, `live.rs`, `input.rs` |
+| Forms | `rust/halogen/src/form/`: `fields/`, `layouts/`, `rules/`, `field/macros.rs`, `expr.rs`, `live.rs`, `input.rs`, `related.rs` |
 | Tables | `rust/halogen/src/table/`: `columns/`, `filters/`, `builder.rs`, `to_schema.rs`, and a file per part of the query |
 | Entries, widgets, actions | `entries/`, `widgets/` and `action/` in `rust/halogen/src/` |
 | Pages | `page/`, `custom/`, `dashboard.rs`, `cluster.rs`, `relation_manager.rs` |
@@ -44,7 +44,7 @@ A module that outgrows a file becomes a directory of its name, with the shared c
 
 ## Words and setters
 
-One concept has one word in Rust, in Go, on the wire, in the tests and in the docs. Look it up in [the vocabulary](references/vocabulary.md) before you name anything. The concept's name comes from Filament 6.x or from Laravel, and the grammar around it from the language. The assistant's words (assistant, provider, conversation, run, step, tool, proposal, approval, shared context, screen, part) are Halogen's own, since Filament has none of them yet.
+One concept has one word in Rust, in Go, on the wire, in the tests and in the docs. Look it up in [the vocabulary](references/vocabulary.md) before you name anything. The concept's name comes from Filament 6.x or from Laravel, and the grammar around it from the language. The assistant's words (assistant, provider, conversation, run, step, tool, proposal, approval, shared context, screen, part) are Halogen's own, since Filament has none of them.
 
 What a setter takes decides its suffix:
 
@@ -93,7 +93,12 @@ Give each bound a `#[diagnostic::on_unimplemented]` that says what to write inst
 
 ### Labels are worded per request
 
-A label, a placeholder or a title takes `impl Into<Label>`: words, or a variant of the host's `#[derive(halogen::Catalog)]` enum. Resolve it when the request's schema is built, never at boot, since one panel answers in several locales. A host component's `Props` may hold a `Label` too, so they serialize as the schema is built, and Go encodes an `i18n.Label` in them with the request's locale. An action keeps its `Label` beside its schema, for the toast and the queued run. Halogen's own text is a key of `packages/core/lang/en.json`.
+A label, a placeholder or a title takes `impl Into<Label>`: words, or a variant of the host's `#[derive(halogen::Catalog)]` enum. Resolve it when the request's schema is built, never at boot, since one panel answers in several locales.
+
+- A host component's `Props` may hold a `Label`, so they serialize as the schema is built. Go encodes an `i18n.Label` in them with the request's locale.
+- An action keeps its `Label` beside its schema, for the toast and the queued run.
+- The application's catalog needs every locale of the panel. A catalog that a plugin registers from its `register` needs `en` alone, and reads in `en` where it lacks a locale or a key.
+- Halogen's own text is a key of `packages/core/lang/en.json`.
 
 What only the model reads, as the assistant's `instructions` and a resource's AI `description`, is a `String`: the user never sees it.
 
@@ -101,7 +106,7 @@ An enum's colours, icons, labels and descriptions are lists that the host passes
 
 ### Sizes follow the container
 
-Spans, starts and orders take `impl Into<Responsive<T>>` keyed by `ContainerSize`, and grids take `impl Into<Columns>`. A bare column count is spread over the container's sizes by the server (`halogen-schema`'s `components/responsive.rs`), so every renderer gets the same steps. `ScreenSize` is for what depends on the window, such as the sidebar.
+Spans, starts and orders take `impl Into<Responsive<T>>` keyed by `ContainerSize`, and grids take `impl Into<Columns>`. The server spreads a bare column count over the container's sizes (`halogen-schema`'s `components/responsive.rs`), so every renderer gets the same steps. `ScreenSize` is for what depends on the window, such as the sidebar.
 
 ### Features and drivers
 
@@ -127,6 +132,7 @@ A record changes through its resource's form and generated write, which hold the
 - an editable cell is an update of one field, which needs a field on the edit form;
 - an undo puts back the fields that `ActionRan` and `BulkActionRan` recorded, through the same update;
 - an option form and a has-many repeater use the related resource's write, under its policy;
+- a related value saves in the record's transaction, through its `RelatedValue`'s `check` and `save`;
 - a tool's write and the assistant's approved proposal are the same update, create, delete or run, with the origin `Origin::Assistant` or `Origin::Mcp`;
 - a host's `create_record`, or `CreateAction::create_with`, replaces the model operation inside the path.
 
@@ -154,7 +160,7 @@ The toolbox's gates run in this order, for the MCP server's clients and for the 
 5. validation;
 6. the version.
 
-- **A new way to read or write records** reaches the tools through these gates, never beside them. A feature that hides a field from a user hides it from the tools too.
+- **A way to read or write records that you add** reaches the tools through these gates, never beside them. A feature that hides a field from a user hides it from the tools too.
 - **No gate depends on the model's behaviour.** A record's text reaches the model as a tool result alone, and a test scripts a model that does what an attacker asks.
 - **Every write asks.** The assistant's write is a proposal, checked before the user sees it and frozen with its records and versions. Every gate runs again on the frozen call after the approval.
 - **What only the panel's pages can do**, as a password confirmation, a file or a redirect, is refused with a link to the page.
@@ -181,7 +187,7 @@ A file goes to `{panel}/uploads` before the save. Its `UploadTarget` says what t
 
 What the types can't catch is a problem of the boot, which reports all of them at once (`BootChecks` in `rust/halogen/src/boot.rs`). Name the resource, the component and what to write instead. A constructor panics with `#[track_caller]` only for what is wrong on its own.
 
-Each area has its function, and a new check joins it: `Form::check`, `Table::list_problems`, `source_problems`, `editable_problems`, `tenant_problems`, `navigation`'s `problems`, `action/key_binding.rs`, the panel's AI problems in `panel/ai.rs`. Two general rules:
+Each area has its function, and a check that you add joins it: `Form::check`, `Table::list_problems`, `source_problems`, `editable_problems`, `tenant_problems`, `navigation`'s `problems`, `action/key_binding.rs`, the panel's AI problems in `panel/ai.rs`. Two general rules:
 
 - A label is never empty (D37).
 - A setting without effect is refused, not ignored, as `screens` without an assistant or an AI action that the resource doesn't run.
@@ -223,7 +229,7 @@ Rules of the kinds:
 - **A field** is controlled. It writes what the server decodes through `onChange`, and takes its ids, its error and its help from the props. A control that shows its own read-only state joins `showsReadOnly`. The others are disabled. The assistant's suggestion for it shows under it, drawn by the field's wrapper in `form/form-renderer.tsx`, so a field draws nothing for one.
 - **A layout** hides when all of its children are hidden. It gives them their columns and spans through core's `placement`, and moves the focus to what it opens.
 - **A column and its entry look alike,** so they share the part that draws the value. Two controls that look alike share theirs, as the toggle field and the toggle column do.
-- **A column has a place on a card too,** on a narrow screen. `card_title`, `card_description`, `card_badge` and `card_meta` claim it, and `table/cards.rs` fills what nobody claimed.
+- **A column has a place on a card too,** on a narrow screen. `card_title`, `card_description`, `card_badge` and `card_meta` claim it, an image column's `card_image` the image at its start, and `table/cards.rs` fills what nobody claimed.
 - **An editable cell** writes through `cellWrite`, takes its own clicks, and shows a value alone to a user who can't edit the record.
 - **A filter's value** becomes a query through core. A filter that the renderer doesn't know draws nothing.
 - **A widget** draws on a dashboard, on a resource's page, and in a screen's part when the panel's assistant offers it (`widget::<W>()`), with the part's data in place of its prop.
@@ -258,7 +264,7 @@ A feature that the assistant should reach is a tool's operation on the server, t
 
 ## A host's or a plugin's own component
 
-The Rust type says what it is, and the asset module who draws it. The declaration is the same for both.
+The Rust type says what it is, and the asset module who draws it. The declaration is the same for a host and a plugin.
 
 | The component is | Declared with |
 |---|---|
@@ -267,7 +273,7 @@ The Rust type says what it is, and the asset module who draws it. The declaratio
 | Something at a place of the layout | `HookComponent` (`render_hook.rs`) |
 | A whole page | `CustomPage` with its `PageHandler`s (`custom/`) |
 
-Each has a `COMPONENT` and typed `Props`. The props' JSON Schema is written beside the component and typed by the project's `types:halogen` (D15, D32).
+Each has a `COMPONENT` and typed props: a `Props` type, or a custom widget's own serialized value. A field's, column's, entry's, filter's and layout's `Props` are `Serialize + Send + Sync + 'static`, since the panel keeps them for every request. The props' JSON Schema is written beside the component and typed by the project's `types:halogen` (D15, D32).
 
 | Target | Choose it for | Registered with |
 |---|---|---|
@@ -276,6 +282,8 @@ Each has a `COMPONENT` and typed `Props`. The props' JSON Schema is written besi
 
 - `make:halogen-component` writes the type, the props' schema, the component and its registration. `--element` writes a custom element.
 - A field keeps its rules, its conditions and its visibility on the server, as a built-in does.
+- A field whose value lives in rows of its own, such as a plugin's tags or media, takes a `RelatedValue<M>` (`form/related.rs`) through `CustomField::related`. `TextColumn::related`, `CustomColumn::related`, `TextEntry::related` and `CustomEntry::related` show it. Go's is `form.RelatedValue[M, V]`, which the vocabulary's table describes.
+- A select filter over values that only the data knows reads them for the user on each visit with `options_with`, outside the schema that every user shares.
 - The boot refuses a component that no module of the panel lists. In the browser, one that fails to load says so in its place, and the panel goes on.
 - A host module takes UI SDK through `@halogenhq/react`. An import of its own would bring a second instance.
 - A plugin never turns the assistant on: `assistant` is the host's alone.
@@ -298,7 +306,7 @@ The map has one row per feature: its place, why it belongs there, and its docs p
 ## Before you finish
 
 - The names are the vocabulary's, and no setter takes a `bool`.
-- The contract, its two copies, the schema's type and the generated TypeScript agree, with a corpus case for each new state.
+- The contract, its two copies, the schema's type and the generated TypeScript agree, with a corpus case for each state that the feature adds.
 - Both languages declare the case, or `known-missing.json` has it with its phase.
 - A misuse fails to compile or to boot, with a message that says what to write.
 - The denied user, the other tenant and the stale version are tested, and what a user may not see is absent from the props and from the tools' answers.

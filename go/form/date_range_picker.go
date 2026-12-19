@@ -56,6 +56,21 @@ func (d *DateRangePicker) Label[T i18n.Words](label T) *DateRangePicker {
 	return d
 }
 
+// StartLabel labels the range's first end in place of its column's name:
+// words, or a catalog's label, which reads in the request's locale.
+func (d *DateRangePicker) StartLabel[T i18n.Words](label T) *DateRangePicker {
+	d.start.Label(label)
+
+	return d
+}
+
+// EndLabel labels the range's last end, as StartLabel labels its first.
+func (d *DateRangePicker) EndLabel[T i18n.Words](label T) *DateRangePicker {
+	d.end.Label(label)
+
+	return d
+}
+
 // HelperText sets the text under the inputs: words, or a catalog's label,
 // which reads in the request's locale.
 func (d *DateRangePicker) HelperText[T i18n.Words](text T) *DateRangePicker {
@@ -344,27 +359,38 @@ func (d *DateRangePicker) bindWithin(probe *bind.Probe, outer visibility) (schem
 			return props, nil
 		}})
 	}
-	if err := d.markEnds(&component, outer); err != nil {
+	if err := d.finishEnds(&component, inputs, outer); err != nil {
 		return component, inputs, err
 	}
 
 	return shownWithin(component, inputs, outer)
 }
 
-func (d *DateRangePicker) markEnds(component *schema.Component, outer visibility) error {
-	if !d.start.followsSeconds() {
-		return nil
-	}
+// Each end reads its label from a catalog in the request's locale, and
+// follows the panel's seconds unless the range sets them.
+func (d *DateRangePicker) finishEnds(component *schema.Component, inputs []bind.Input, outer visibility) error {
 	var children []schema.Component
 	if err := json.Unmarshal(component.Props["children"], &children); err != nil {
 		return err
 	}
-	for i := range children {
+	for i, picker := range d.pickers() {
+		label, seconds := picker.labelKey, picker.followsSeconds()
+		if label != nil {
+			inputs[i].LabelKey = label
+			inputs[i].AttributeFunc = func(ctx context.Context) string { return attributeOf(label.Message(ctx)) }
+		}
+		if label == nil && !seconds {
+			continue
+		}
 		outer.adjusting.mark(&children[i], bind.Adjustment{Props: func(ctx context.Context) (map[string]any, error) {
-			if bind.FormDefaultsOf(ctx).WithoutSeconds {
-				return map[string]any{"withoutSeconds": true}, nil
+			props := map[string]any{}
+			if label != nil {
+				props["label"] = label.Message(ctx)
 			}
-			return nil, nil
+			if seconds && bind.FormDefaultsOf(ctx).WithoutSeconds {
+				props["withoutSeconds"] = true
+			}
+			return props, nil
 		}})
 	}
 	encoded, err := json.Marshal(children)
@@ -380,12 +406,12 @@ type requiredWith struct {
 }
 
 // Validate fails on an empty end beside a filled one.
-func (r requiredWith) Validate(_ context.Context, field validation.Field) error {
+func (r requiredWith) Validate(ctx context.Context, field validation.Field) error {
 	if !field.Empty() || field.Other(r.other).Empty() {
 		return nil
 	}
 
-	return &validation.Failure{Rule: string(RuleKindRequired), Message: "The :attribute field is required when :values is present.", Replace: map[string]string{"values": r.label}}
+	return &validation.Failure{Rule: string(RuleKindRequired), Message: messages.Message(ctx, "validation.required_with"), Replace: map[string]string{"values": r.label}}
 }
 
 // Implicit runs the rule on an empty end.
@@ -399,7 +425,7 @@ type endsFromStart struct {
 }
 
 // Validate fails on an end before the start.
-func (r endsFromStart) Validate(_ context.Context, field validation.Field) error {
+func (r endsFromStart) Validate(ctx context.Context, field validation.Field) error {
 	end, ok := momentOf(field.Value, time.UTC)
 	start, started := momentOf(field.Other(r.start).Value, time.UTC)
 	if !ok || !started {
@@ -410,7 +436,7 @@ func (r endsFromStart) Validate(_ context.Context, field validation.Field) error
 		before = end.clock.Before(start.clock)
 	}
 	if before {
-		return &validation.Failure{Rule: "after_or_equal", Message: "The :attribute field must be a date after or equal to :date.", Replace: map[string]string{"date": r.label}}
+		return &validation.Failure{Rule: "after_or_equal", Message: messages.Message(ctx, "validation.after_or_equal"), Replace: map[string]string{"date": r.label}}
 	}
 
 	return nil

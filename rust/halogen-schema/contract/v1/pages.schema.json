@@ -48,18 +48,18 @@
         },
         "ActivityChange": {
             "additionalProperties": false,
-            "description": "A field that an entry changed, as the viewer may see it now.",
+            "description": "A field that an entry changed, as the viewer may see it now, or what an action reported that it changed beyond the record's columns.",
             "properties": {
                 "component": {
                     "$ref": "./schema.schema.json#/$defs/Component",
                     "description": "The form's field, which formats both values as the record's View page would."
                 },
                 "field": {
-                    "description": "The field's name.",
+                    "description": "The field's name, or the name of what an action reported.",
                     "type": "string"
                 },
                 "label": {
-                    "description": "The field's label.",
+                    "description": "The field's label, or the one that the action gave what it reported.",
                     "type": "string"
                 },
                 "masked": {
@@ -98,7 +98,7 @@
                     "maximum": 9007199254740991
                 },
                 "changes": {
-                    "description": "The fields that the write changed and the viewer may see now, in the form's order.",
+                    "description": "The fields that the write changed and the viewer may see now, in the form's order, then what an action reported that it changed beyond them.",
                     "items": {
                         "$ref": "#/$defs/ActivityChange"
                     },

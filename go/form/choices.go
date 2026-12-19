@@ -174,7 +174,7 @@ type itemsCap struct {
 }
 
 // Validate fails on a list of more than max items.
-func (c itemsCap) Validate(_ context.Context, field validation.Field) error {
+func (c itemsCap) Validate(ctx context.Context, field validation.Field) error {
 	value := reflect.ValueOf(field.Value)
 	if value.Kind() == reflect.Pointer {
 		value = value.Elem()
@@ -182,10 +182,46 @@ func (c itemsCap) Validate(_ context.Context, field validation.Field) error {
 	if (value.Kind() == reflect.Slice || value.Kind() == reflect.Map) && value.Len() > c.max {
 		return &validation.Failure{
 			Rule:    "max_items_for_processing",
-			Message: "The :attribute field has more than :max items.",
+			Message: messages.Message(ctx, "validation.too_many_items"),
 			Replace: map[string]string{"max": strconv.Itoa(c.max)},
 		}
 	}
 
 	return nil
+}
+
+// descriptions are the lines under options' labels, by value: words, with
+// the catalog's labels among them, which each request reads in its locale.
+type descriptions struct {
+	words map[string]string
+	keys  messages.Labels
+}
+
+func descriptionsOf[T i18n.Words](given map[string]T) descriptions {
+	d := descriptions{words: make(map[string]string, len(given))}
+	for value, text := range given {
+		d.words[value] = d.keys.Add(value, i18n.LabelOf(text))
+	}
+
+	return d
+}
+
+// in returns the descriptions in the locale of ctx.
+func (d descriptions) in(ctx context.Context) map[string]string {
+	words := maps.Clone(d.words)
+	maps.Copy(words, d.keys.In(ctx))
+
+	return words
+}
+
+// requestOwnProps returns the descriptions in the request's locale, where a
+// catalog gives some.
+func (d descriptions) requestOwnProps() func(ctx context.Context) (map[string]any, error) {
+	if len(d.keys) == 0 {
+		return nil
+	}
+
+	return func(ctx context.Context) (map[string]any, error) {
+		return map[string]any{"descriptions": d.in(ctx)}, nil
+	}
 }

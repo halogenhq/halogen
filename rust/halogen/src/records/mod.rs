@@ -55,7 +55,7 @@ use crate::resource::{
     Exposure, Narrowing, Preview, RecordAbility, RunsOn, SchemaAnswer, TableQuery, Update, Write, WriteKind,
 };
 use crate::schema::props::{ColumnSummaries, RecordGroup, TableSummaries};
-use crate::schema::{EditSuggestion, EditSuggestions, RECORD_TITLE};
+use crate::schema::{CardRole, EditSuggestion, EditSuggestions, RECORD_TITLE};
 use crate::table::PaginationMode;
 use crate::table::spec::TableSpec;
 use crate::{PanelUser, Resource, ResourcePage};
@@ -67,6 +67,9 @@ const CURSOR_LIFETIME_SECONDS: i64 = 3_600;
 
 // The records that a refused run names by title, before it counts the rest.
 const STALE_TITLES: usize = 3;
+
+// The characters of a record's description line, before an ellipsis.
+const DESCRIPTION_CHARACTERS: usize = 160;
 
 /// Who reads and writes through a [`UserRecords`], which decides what the resource opens.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1249,6 +1252,53 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
         Ok(titles)
     }
 
+    // The title of each record of `keys`, with the first line of what the list's card shows under it: a column of the
+    // record's own, which the user sees wherever it shows and the interface doesn't keep out.
+    pub(crate) async fn described_titles(
+        &self,
+        keys: &[String],
+    ) -> Result<Vec<(String, Option<String>)>, ResourceError> {
+        let column = self.card_description().await?;
+        let mut described = Vec::new();
+        for key in keys {
+            let owner = self
+                .resource()
+                .authorization()
+                .owner(self.user, ResourcePage::View(key))
+                .await?;
+            let description = match column.as_deref() {
+                Some(column) => self
+                    .resource()
+                    .reads()
+                    .record_attributes(&owner, &[column])?
+                    .get(column)
+                    .and_then(Value::as_str)
+                    .and_then(first_line),
+                None => None,
+            };
+            described.push((self.title_of(&owner)?, description));
+        }
+        Ok(described)
+    }
+
+    async fn card_description(&self) -> laravel::Result<Option<String>> {
+        let schema = self.resource().schema();
+        let shown = schema.schema_for(&schema.schema_answer(Some(self.user)).await?);
+        let Some(name) = shown
+            .table
+            .columns
+            .into_iter()
+            .find(|column| column.card == Some(CardRole::Description))
+            .map(|column| column.name)
+        else {
+            return Ok(None);
+        };
+        if name.contains('.') || self.kept_out().holds(&name) || self.withheld().await?.holds(&name) {
+            return Ok(None);
+        }
+        Ok(Some(name))
+    }
+
     // What the bulk action would take of the records whose route keys are `keys`, without running it.
     pub(crate) async fn check_bulk(&self, action: &ExposedAction, keys: &[String]) -> Result<BulkCheck, ResourceError> {
         Ok(self
@@ -1323,7 +1373,7 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
                         records: 1,
                     });
                 }
-                Ok(RunResult::Ran(refuse_download(result)?))
+                Ok(RunResult::Ran(result))
             }
             RunTarget::Resource => {
                 let mut result = actions.run_record_less_action(self.user, &action.name, input).await?;
@@ -1338,7 +1388,7 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
                         records: 0,
                     });
                 }
-                Ok(RunResult::Ran(refuse_download(result)?))
+                Ok(RunResult::Ran(result))
             }
             RunTarget::Records { versions, .. } => {
                 // A client's run checks every version before any record runs, where the panel's
@@ -1381,6 +1431,12 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
             return Err(laravel::abort_with(
                 423,
                 "This action asks for the user's password, which only the panel's pages take: run it there.",
+            ));
+        }
+        if action.is_download {
+            return Err(laravel::abort_with(
+                406,
+                "This action answers with a file, which only the panel's pages download: run it there.",
             ));
         }
         let on = match run {
@@ -1459,18 +1515,6 @@ fn version_texts(versions: &BTreeMap<String, Value>) -> BTreeMap<String, String>
         .collect()
 }
 
-// Only a page's link takes a download's file.
-fn refuse_download(result: ActionResult) -> laravel::Result<ActionResult> {
-    if result.is_pending_download() {
-        Err(laravel::abort_with(
-            406,
-            "This action answers with a file, which only the panel's pages download: run it there.",
-        ))
-    } else {
-        Ok(result)
-    }
-}
-
 fn now() -> i64 {
     laravel::now().timestamp().as_second()
 }
@@ -1511,11 +1555,41 @@ fn place(values: &mut Map<String, Value>, path: &str, value: Value) -> bool {
     }
 }
 
+// The first line of `text` that holds more than spaces, cut to `DESCRIPTION_CHARACTERS`.
+fn first_line(text: &str) -> Option<String> {
+    let line = text.lines().map(str::trim).find(|line| !line.is_empty())?;
+    let mut characters = line.chars();
+    let cut: String = characters.by_ref().take(DESCRIPTION_CHARACTERS).collect();
+    Some(if characters.next().is_some() {
+        format!("{cut}…")
+    } else {
+        cut
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use serde_json::json;
 
     use super::*;
+
+    #[test]
+    fn a_description_is_the_first_line_that_holds_words_cut_to_its_length() {
+        assert_eq!(
+            first_line("\n  Great read.  \nThe second line."),
+            Some("Great read.".to_owned())
+        );
+        assert_eq!(first_line(" \n\t"), None);
+        let long = "é".repeat(DESCRIPTION_CHARACTERS + 1);
+        assert_eq!(
+            first_line(&long),
+            Some(format!("{}…", "é".repeat(DESCRIPTION_CHARACTERS)))
+        );
+        assert_eq!(
+            first_line(&long[..long.len() - 2]),
+            Some("é".repeat(DESCRIPTION_CHARACTERS))
+        );
+    }
 
     #[test]
     fn a_suggestion_takes_a_field_or_an_item_that_is_there() {

@@ -224,6 +224,10 @@ impl Field {
         self.label.as_ref().map_or_else(|| label_for(self.name), Label::text)
     }
 
+    pub(crate) fn label_spec(&self) -> Label {
+        self.label.clone().unwrap_or_else(|| Label::from(label_for(self.name)))
+    }
+
     /// Whether both the create and the edit page require a value.
     pub fn is_required(&self) -> bool {
         self.is_required_on(Operation::Create) && self.is_required_on(Operation::Edit)
@@ -642,12 +646,12 @@ impl Field {
     /// it, then the ones its modifiers and `rule` added, in order. `unique` is left to the resource,
     /// which builds it for the model's table.
     pub fn rules(&self) -> Vec<Rule> {
-        self.rules.rules(self.is_required())
+        self.rules.rules(self.is_required(), None)
     }
 
     /// The rules that validate the field's input on `operation`'s page, as [`rules`](Self::rules).
     pub fn rules_on(&self, operation: Operation) -> Vec<Rule> {
-        self.rules.rules(self.is_required_on(operation))
+        self.rules.rules(self.is_required_on(operation), None)
     }
 
     pub(crate) fn base(&self) -> FieldBase {

@@ -12,7 +12,7 @@ import (
 
 const (
 	// The most suggestions that an empty conversation shows.
-	maxSuggestions = 6
+	maxSuggestions = 4
 	// The most steps that MaxSteps allows.
 	mostSteps = 50
 )

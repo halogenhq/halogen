@@ -1,6 +1,6 @@
 ---
 title: Server API and package map
-description: Locate the server crates, modules, public exports, stores and macros.
+description: Find the Rust crates, the modules of halogen, its root exports, the stores and the macros behind a panel.
 type: reference
 related:
   - reference/index
@@ -11,7 +11,7 @@ prerequisites:
 roadmap: [P56]
 ---
 
-This page maps the Rust edition's crates and modules to the parts of a panel that they build. The [API documentation](https://docs.rs/halogen/latest/halogen/) gives each item's signature, bounds and feature gates.
+Find the module by the declaration you want to change: a resource's hooks are in the crate root, a price input in `halogen::form` and a sortable price column in `halogen::table`. The [API documentation](https://docs.rs/halogen/latest/halogen/) gives each item's signature, bounds and feature gates.
 
 ## The crates
 
@@ -20,22 +20,22 @@ Four crates make up the Rust edition, in the Cargo workspace under `rust/`. An a
 | Crate | What it holds | docs.rs |
 |---|---|---|
 | `halogen` | Everything an application writes: panels, resources, forms, tables, actions, widgets, pages, plugins and tests. It re-exports the schema and the macros. | [docs.rs/halogen](https://docs.rs/halogen/latest/halogen/) |
-| `halogen-react` | One type, `React`, the renderer that `.renderer::<React>()` chooses, with the React bundle that it embeds | [docs.rs/halogen-react](https://docs.rs/halogen-react/latest/halogen_react/) |
+| `halogen-react` | One type, `React`, the renderer that `.renderer::<React>()` chooses and `HalogenServiceProvider::<React>` gives the generators, with the React bundle that it embeds | [docs.rs/halogen-react](https://docs.rs/halogen-react/latest/halogen_react/) |
 | `halogen-schema` | The versioned schema that the builders write and a renderer draws, and each page's props. `halogen` re-exports it as `halogen::schema`. | [docs.rs/halogen-schema](https://docs.rs/halogen-schema/latest/halogen_schema/) |
-| `halogen-macros` | The attribute and derive macros, which read their arguments with darling and serde's attributes as serde does. `halogen` re-exports each one, so an application never depends on this crate. | [docs.rs/halogen-macros](https://docs.rs/halogen-macros/latest/halogen_macros/) |
+| `halogen-macros` | The attribute and derive macros, which read their arguments with darling, and serde's attributes as serde does. `halogen` re-exports each one, so an application never depends on this crate. | [docs.rs/halogen-macros](https://docs.rs/halogen-macros/latest/halogen_macros/) |
 
 ## Server modules [#modules-of-halogen]
 
-`halogen`'s modules follow the panel's areas. Each row names what the module holds and the guide that uses it.
+`halogen`'s modules follow the panel's areas.
 
 | Module | What it holds |
 |---|---|
-| `halogen` (root) | The panel, its ID types, resources, pages, dashboards, clusters, plugins, tenants, renderers and the types that the builders share. See [The crate root](#the-crate-root). |
-| `halogen::action` | Actions, bulk actions, page and panel actions, form actions, the built-in actions, `ActionGroup`, `ActionResult` and outcomes. See [Actions](../actions/index.md). |
+| `halogen` (root) | The panel, its ID types, resources, pages, dashboards, clusters, plugins, tenants, renderers, icon sets and the types that the builders share. See [The crate root](#the-crate-root). |
+| `halogen::action` | Record, bulk, page, panel and form actions, the built-in actions, `ActionGroup`, `ActionResult`, outcomes, and `changed`, which reports what a run on one record changed beyond its columns. See [Actions](../actions/index.md). |
 | `halogen::activity_log` | The activity log's entries, queries and pages. See [Keep an activity log](../resources/activity-log.md). |
-| `halogen::ai` | What each resource opens to AI clients, the tools that they call, scopes and grants, personal access tokens and the OAuth server. See [Serve an MCP server](../integrations/mcp-server.md) and [Give AI clients access](../integrations/access.md). |
+| `halogen::ai` | What each resource opens to AI, the tools that the assistant and MCP clients call, scopes and grants, personal access tokens and the OAuth server. See [Choose what each resource opens to AI](../integrations/resource-access.md), [Serve an MCP server](../integrations/mcp-server.md) and [Give AI clients access](../integrations/access.md). |
 | `halogen::api` | The panel's HTTP API and what a resource opens to it. See [Serve an HTTP API](../integrations/http-api.md). |
-| `halogen::assistant` | The in-panel assistant and its provider. See [Add the in-panel assistant](../integrations/assistant.md). |
+| `halogen::assistant` | The in-panel assistant, its providers and the store of its conversations. See [Add the in-panel assistant](../integrations/assistant.md) and [Choose the assistant's provider](../integrations/providers.md). |
 | `halogen::auth` | The login and password-reset pages as types, registration, email change, impersonation, social login and multi-factor authentication. See [Users and access](../users-and-access/index.md). |
 | `halogen::broadcast` | The realtime events and channels of a panel that broadcasts. See [Realtime and collaboration](../realtime/index.md). |
 | `halogen::cluster` | The `Cluster` trait, and `ClusterInfo`, a cluster with its type erased, which a page's `PanelPage::CLUSTER`, a page's registration and a resource's configuration name. See [Group resources in a cluster](../panels/clusters.md). |
@@ -44,7 +44,7 @@ Four crates make up the Rust edition, in the Cargo workspace under `rust/`. An a
 | `halogen::custom` | Custom fields, columns, entries, filters and layouts, whose components are yours, and custom pages with their typed handlers. See [Extending Halogen](../extending/index.md). |
 | `halogen::discussions` | Discussions on records and pages. See [Discuss records and pages](../realtime/discussions.md). |
 | `halogen::entries` | Infolists and their entries. See [Infolists](../infolists/index.md). |
-| `halogen::events` | The write and security events. See [Events](events.md). |
+| `halogen::events` | The write and security events, with `FieldChange`, a form field's change, and `ActionChange`, what an action reports with `action::changed`. See [Events](events.md). |
 | `halogen::export` | Exports, their columns and formats. See [Export records](../resources/exports.md). |
 | `halogen::form` | Forms, fields, layout components, expressions, rules, `FormData` and [`Secret`](../forms/text-input.md#secret). See [Forms](../forms/index.md). |
 | `halogen::global_search` | The panel's global search. See [Make records findable from global search](../resources/global-search.md). |
@@ -52,10 +52,12 @@ Four crates make up the Rust edition, in the Cargo workspace under `rust/`. An a
 | `halogen::import` | Imports and their columns. See [Import records](../resources/imports.md). |
 | `halogen::json` | The JSON types that generated code names, so that your crate needn't depend on `serde` or `serde_json` |
 | `halogen::macro_support` | What the macros' generated code calls. It is hidden from the API documentation, outside the versions' promise, and your code never names it. |
-| `halogen::mail` | The emails that the panel sends, such as the sign-in code |
+| `halogen::mail` | The emails that the panel sends: the sign-in code, an email change's verification and notice, and a discussion's email |
 | `halogen::records` | A resource's records as one user reaches them, for the application's own code. See below. |
 | `halogen::relation_manager` | Relation managers. See [Manage related records](../resources/relation-managers.md). |
 | `halogen::rich_content` | A rich editor's custom blocks, mentions and merge tags, and `render`. See [`RichEditor`](../forms/rich-editor.md). |
+| `halogen::schema` | The `halogen-schema` crate: the wire's types, the page components and the enums that the builders take |
+| `halogen::screens` | The screens that the assistant composes, which a user may save, share and pin, and their store. See [Save and share the assistant's screens](../integrations/screens.md). |
 | `halogen::store` | Every store's trait but a schema page's: record stores, for a resource over data that isn't a model's table (see [Build a resource over other data](../resources/record-stores.md)), and the tables of the panel's features, which their derives implement. See [The stores](#the-stores). |
 | `halogen::table` | Tables, columns, filters, tabs, groups, sorts and `TableSource`. See [Tables](../tables/index.md). |
 | `halogen::tenancy` | Tenants, their ownership and the request's tenant. See [Multi-tenancy](../tenancy/index.md). |
@@ -69,7 +71,7 @@ Four crates make up the Rust edition, in the Cargo workspace under `rust/`. An a
 | `UserRecords` | Does |
 |---|---|
 | `schema()` | Describes the fields, filters, sorts and actions that the user has, with the JSON Schema of each value |
-| `list(ListQuery)` | Reads a page of at most 50 records, with the cursor of the next, which lasts an hour |
+| `list(ListQuery)` | Reads a page of at most 50 records, with the cursor of the next page, which lasts an hour |
 | `read(key)` | Reads a record as its View page shows it, with its version |
 | `create(values)`, `update(key, version, values)` | Saves values by field name. An update leaves the other fields as they are. |
 | `delete(key, version)` | Deletes a record as the `DeleteAction` does |
@@ -94,6 +96,7 @@ The root exports the builders, traits and shared enums that most code uses.
 | `record_route_key_name()`, `record_title_attribute()` | The attributes that hold a record's route key and its title |
 | `record_title(&record)`, `record_key(&record)` | The title and the key of a record |
 | `cluster()`, `is_simple()` | Its place in the panel and its kind |
+| `default_registration_slug()` | The slug of a configurable resource's registration with its configuration's `Default` |
 
 A plugin reads another's resource through its identity. How the panel reads, writes and draws a resource belongs to the code that the macro generates. To reach a resource's records, query its model from [`scoped_query`](../resources/scoping.md), or open them for a user with [`AnyPanel::records`](#modules-of-halogen).
 
@@ -106,27 +109,29 @@ The model-column and relation traits cover every model of the framework, with no
 | Panels | `Panel`, `AnyPanel`, `panel`, `PanelId`, `Admin`, `is_panel`, `PanelUser`, `any_user`, `user_name`, `HalogenServiceProvider`, `is_session_read_only` |
 | Abilities | `PolicyAbility`, `PanelAbility`, `AbilitySubject`, `AuthorizeWith` |
 | Resources | `ResourceHooks`, `RelationManagerHooks`, `StoreHooks`, `ModelResource`, `ResourceConfiguration`, `ResourceAbility`, `RecordAbility`, `ResourcePage`, `RecordLessPage`, `RedirectPage`, `Lens`, `SoftDeletes`, `ModelQuery`, `ReplacedCreate`, `CreateWrite`, `ReplacedSave`, `SaveWrite`, `ReplacedDelete`, `DeleteWrite`, `reaches_nothing` |
-| A panel's additions | `ResourceAdditions`, `PanelColumn`, `ColumnValues` |
+| A panel's additions | `ResourceAdditions`, `PanelColumn`, `ColumnValues`, `PanelFilter` |
 | A resource's identity | `Resource`, `ResourceIdentity`, `ErasedRecord` |
 | Pages | `PanelPage`, `Page`, `PageStore`, `RecordPage`, `NestedResource`, `PageOptions`, `PageTable`, `SubNavigation`, `SubNavigationPage`, `Dashboard`, `Cluster` |
 | Actions | `Action`, `ActionDefinition`, `ActionResult`, `BulkAction`, `BulkCollectionAction`, `Input`, `RowPatch`, `Skip`, `Fail` |
 | Navigation | `NavigationGroup`, `NavigationItem`, `NavigationParent`, `NavigationBuilder`, `MenuItem`, `Badge`, `Sidebar` |
-| Look | `Icon`, `IconAlias`, `Color`, `Colors`, `Font`, `Theme`, `ThemeColor`, `ThemeMode`, `Density`, `Width`, `ScreenSize`, `UserMenuPosition`, `SubNavigationPosition`, `NotificationsPosition`, `DatabaseNotificationsPosition` |
+| Look | `Icon`, `IconAlias`, `IconSet`, `Color`, `Colors`, `Font`, `Theme`, `ThemeColor`, `ThemeMode`, `Density`, `Width`, `ScreenSize`, `UserMenuPosition`, `SubNavigationPosition`, `NotificationsPosition`, `DatabaseNotificationsPosition` |
 | Enums | `HasLabel`, `HasColor`, `HasIcon`, `HasDescription`, `HasOptions`, `EnumColumn` |
 | Keys | `Key`, `KeyBinding` |
 | Notifications | `Notification`, `NotificationAction`, `Status`, `Database`, `DatabaseNotificationPage`, `NotifiableKey` |
 | Saved views and discussions | `NewSavedView`, `SavedViewChanges`, `DiscussionChannel`, `DiscussionReason` |
 | Tenancy | `Tenant`, `HasTenants`, `BillingProvider` |
 | Extending | `Plugin`, `plugin`, `Placement`, `AssetModule`, `ModuleTarget`, `RendererId`, `RenderHook`, `HookComponent`, `HookPage`, `HookRegistration`, `Renderer`, `CustomElements` |
-| Column kinds | `ModelColumn`, `HasRelation`, `Text`, `Numeric`, `Boolean`, `DateTime`, `Time`, `TextList`, `TextMap`, `FilePath`, `FileNames`, `RichContent`, `Code`, `Searchable`, `TextInputValue`, `SliderValue`, `Ternary`, `Position`, `MorphColumn`, `HoldsValue`, `IntoModelColumns` |
+| Column kinds | `ModelColumn`, `HasRelation`, `Text`, `Numeric`, `Boolean`, `DateTime`, `Time`, `TimeOfDay`, `TextList`, `TextMap`, `LocaleMap`, `FilePath`, `FileNames`, `RichContent`, `Code`, `Searchable`, `TextInputValue`, `SliderValue`, `Ternary`, `Position`, `MorphColumn`, `HoldsValue`, `IntoModelColumns` |
 
 `ResourceHooks`, `RelationManagerHooks` and `StoreHooks` are the hooks of a resource, a relation manager and a resource over a store, each a trait whose `impl` the attribute goes on. `ResourceConfiguration` configures one registration of a resource that a panel registers more than once. `Lens` is another list of a resource's records, at `{resource}/lenses/{name}`, which the resource's `lenses` gives.
 
 `ResourcePage` names one page of a resource, with the record of an Edit or View page, which a typed link leads to. A resource's `page_heading` takes a `RecordLessPage` and words the List and Create pages, and its `record_heading` takes the `Operation` and the record of the Edit and View pages. [Labels, URLs and navigation](../resources/labels-and-urls.md#word-the-page-headings) shows both. `reaches_nothing` narrows a query to no record, as a resource's `query` answers a guest it doesn't admit.
 
-`Panel::resources_with` hands its closure each resource's `ResourceIdentity` and a `ResourceAdditions`, on which a plugin adds actions and `PanelColumn`s to every list. `halogen::plugin::<P>().await?` returns the plugin `P` of the request's panel, from a handler or a component's props. A plugin keeps a `Placement` for its resources and pages: the application's cluster, or else a sidebar group. `halogen::user_name(&user).await?` gives the name that the request's panel shows for a user, as its user menu does.
+`Panel::resources_with` hands its closure each resource's `ResourceIdentity` and a `ResourceAdditions`, on which a plugin adds actions, `PanelColumn`s and `PanelFilter`s to every list. A [`PanelFilter`](../resources/list-page.md#add-a-filter) keeps the records whose keys a query of the plugin's own tables selects. `halogen::plugin::<P>().await?` returns the plugin `P` of the request's panel, from a handler or a component's props. A plugin keeps a `Placement` for its resources and pages: the application's cluster, or else a sidebar group. `halogen::user_name(&user).await?` gives the name that the request's panel shows for a user, as its user menu does.
 
 `PanelPage` is what every page of the panel declares the same way: its user, its slug, its cluster, its title, navigation label and navigation group, which are methods that return a `Label`, and its sidebar item's constants. A schema page's comes from `#[halogen::page]`, and a [custom page](../pages/custom-pages.md) and a [dashboard](../widgets/dashboards.md) implement it beside their own trait. `Cluster` takes the same names and types for its title and its navigation item.
+
+An `IconSet` is a crate's drawings of custom icons with the icon that it gives each `IconAlias`, which `Panel::icon_set` adds. See [Icon sets](../panels/icons.md#icon-sets).
 
 ## The stores
 
@@ -141,10 +146,12 @@ The model-column and relation traits cover every model of the framework, with no
 | `DiscussionStore` | `#[derive(halogen::DiscussionStore)]`, with an optional `#[discussion(user = .., search = [User::name])]` | `discussions::<S>()` |
 | `CollaborationDraftStore` | `#[derive(halogen::CollaborationDraftStore)]`, with no attribute | `collaboration_drafts::<S>()` |
 | `SavedViewStore` | `#[derive(halogen::SavedViewStore)]`, with an optional `#[saved_view(user = ..)]` | `saved_views::<S>()` |
+| `ConversationStore` | `#[derive(halogen::ConversationStore)]`, with an optional `#[conversation(user = .., messages = ..)]` | `conversations::<S>()` |
+| `ScreenStore` | `#[derive(halogen::ScreenStore)]`, with an optional `#[screen(user = ..)]` | `screens::<S>()` |
 | `AccessTokenStore` | `#[derive(halogen::AccessTokenStore)]`, with an optional `#[access_token(user = ..)]` | `access_tokens::<S>()` |
 | `OauthStore` and `EnterpriseIdentityStore` | `#[derive(halogen::OauthStore)]` on the clients' model, with an optional `#[oauth(user = .., consents = .., codes = .., tokens = .., identities = ..)]` | `oauth::<S>()` |
 
-`user` names the panel's user model, and defaults to `crate::models::User`, so an application whose users are `User` leaves it out. `OauthStore`'s other arguments name the models of the consents, the authorization codes, the tokens and the linked identities, which default to `OauthConsent`, `OauthAuthorizationCode`, `OauthToken` and `OauthIdentity` in `crate::models`. A test's fake of a store implements the trait by hand on a `#[model]` of its own.
+`user` names the panel's user model and defaults to `crate::models::User`, so an application whose users are `User` leaves it out. `ConversationStore`'s `messages` names the messages' model, `crate::models::ConversationMessage` by default. `OauthStore`'s other arguments name the models of the consents, the authorization codes, the tokens and the linked identities, which default to `OauthConsent`, `OauthAuthorizationCode`, `OauthToken` and `OauthIdentity` in `crate::models`. A test's fake of a store implements the trait by hand on a `#[model]` of its own.
 
 ## The macros
 
@@ -161,9 +168,9 @@ An application invokes every macro through `halogen`. The resource and page macr
 | `#[derive(halogen::Input)]` | The input struct of an action, a filter's form, a dashboard's filters or a repeater's item, whose keys follow serde's names |
 | `#[derive(halogen::Row)]` | A row of a `TableSource`, which holds no [`Secret`](../forms/text-input.md#secret) |
 | `#[derive(halogen::Blocks)]` | The enum of a `Builder`'s blocks, whose tags follow serde's names |
-| `#[derive(HasLabel, HasColor, HasIcon, HasDescription, HasOptions)]` | An enum whose variants a select, a badge or a filter shows. `HasLabel` gives each variant its `Label`, words or a catalog's key, which reads in the request's locale, and turns a variant into a `Label`, which names a navigation group. |
+| `#[derive(HasLabel, HasColor, HasIcon, HasDescription, HasOptions)]` | An enum whose variants a select, a badge or a filter shows. `HasLabel` gives each variant its `Label`, words or a catalog's key, which reads in the request's locale, and turns a variant into a `Label`, which names a navigation group. `HasDescription` gives a variant its description, words or a catalog's key, as `#[description(Newsroom::VisibilityPublic)]`. |
 | `#[derive(halogen::i18n::Catalog)]` | An enum of the application's message keys, each of which is a `Label` |
-| `#[derive(DatabaseNotificationStore)]`, `SavedViewStore`, `ActivityLogStore`, `DiscussionStore`, `CollaborationDraftStore`, `AccessTokenStore`, `OauthStore` | The model that `halogen:install` writes for each store. See [The stores](#the-stores). |
+| `#[derive(DatabaseNotificationStore)]`, `SavedViewStore`, `ActivityLogStore`, `DiscussionStore`, `CollaborationDraftStore`, `ConversationStore`, `ScreenStore`, `AccessTokenStore`, `OauthStore` | The model that `halogen:install` writes for each store. See [The stores](#the-stores). |
 | `#[derive(HasAppAuthentication, HasAppAuthenticationRecovery, HasEmailAuthentication, HasPasskeys)]`, from `halogen::auth` | The user model, for multi-factor authentication |
 
 ## Reading docs.rs
@@ -178,6 +185,7 @@ The guides teach the workflows, and the API documentation states each bound and 
 
 ## See also
 
-- How-to: [Deploy a panel](../deployment/deployment.md)
-- Testing: [Set up tests](../testing/set-up.md)
-- Explanation: [Declarations, the schema and the renderer](../concepts/schema-and-renderers.md)
+- **How-to** [Deploy a panel](../deployment/deployment.md)
+- **Explanation** [Declarations, the schema and the renderer](../concepts/schema-and-renderers.md)
+- **Reference** [Console commands](commands.md)
+- **Testing** [Set up tests](../testing/set-up.md)

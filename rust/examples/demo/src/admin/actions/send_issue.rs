@@ -60,7 +60,7 @@ impl Action<IssueResource> for SendIssue {
 }
 
 /// One reader's copy of a sent issue. Each reader's is a job of its own, so that an address that the
-/// mail server refuses fails that reader's alone, which an admin retries from the Failed Jobs of the
+/// mail server refuses fails that reader's alone, which an admin retries from the Failed jobs of the
 /// Operations plugin.
 #[derive(Clone, Debug, Queueable)]
 pub struct SendIssueEmail {
@@ -81,7 +81,7 @@ impl SendIssueEmail {
         }
         let reader = Subscriber::find_or_fail(self.reader).await?;
         issue.load((Issue::lead, Issue::publication)).await?;
-        let message = email(&issue, |tag| reader.merge_tag(tag)).await?;
+        let message = email(&issue, &reader.locale, |tag| reader.merge_tag(tag)).await?;
         mail::to(reader.email.as_str()).send(message).await?;
         Ok(())
     }

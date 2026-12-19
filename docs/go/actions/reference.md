@@ -46,7 +46,7 @@ In `action.Definition[M, I]`, `M` is the model and `I` the input. An action with
 
 | Methods | Takes | Purpose |
 |---|---|---|
-| `Label`, `LabelFunc` | Words or a catalog label, or a record function | Name the trigger. |
+| `Label`, `LabelFunc` | Words or a catalog label, or a record function that returns either | Name the trigger. |
 | `Icon`, `IconFunc` | `schema.Icon` or a record function | Choose its symbol. |
 | `Color`, `ColorFunc` | `schema.Color` or a record function | Choose its tone. |
 | `Button`, `Link`, `IconButton`, `Badge` | None | Select the presentation. |
@@ -54,7 +54,7 @@ In `action.Definition[M, I]`, `M` is the model and `I` the input. An action with
 | `Size`, `IconPosition` | `schema.ActionSize`, `schema.IconPosition` | Set dimensions and position the icon. |
 | `LabeledFrom` | `schema.ContainerSize` | Show text at this container width. |
 | `CountBadge` | `schema.NavigationBadge` | Show a badge after the label, or on the corner of an icon button. |
-| `BadgeFunc` | `func(record *M) *schema.NavigationBadge` | Read a badge from one row. |
+| `BadgeFunc` | `func(ctx context.Context, record *M) *schema.NavigationBadge` | Read a badge from one row. |
 | `CountBadgeFunc` | `func(ctx context.Context, user *U) (*schema.NavigationBadge, error)` | Read a badge for the user after the page loads. |
 | `Tooltip` | Words or a catalog label | Explain the action on hover or focus. |
 | `VisibleFunc`, `DisabledFunc` | `func(record *M) bool` | Show when the first predicate succeeds or disable when the second succeeds. |
@@ -81,9 +81,9 @@ the import-stock action's CountBadgeFunc takes a models.Customer, but its user i
 | `Schema` | `func(in *I) []form.Component` | Collect values on one screen, or over several in a `form.NewWizard`. |
 | `FillFunc` | `func(ctx context.Context, record *M) (I, error)` | Initialize from the record. |
 | `Content` | `func(p *M) *entries.Infolist` | Show details above the controls. |
-| `ModalHeading`, `ModalHeadingFunc` | Words or a record function | Set the title. |
-| `ModalDescription`, `ModalDescriptionFunc` | Words or a record function | Explain consequences. |
-| `ModalSubmitActionLabel` | Words | Name the operation. |
+| `ModalHeading`, `ModalHeadingFunc` | Words or a catalog label, or a record function that returns either | Set the title. |
+| `ModalDescription`, `ModalDescriptionFunc` | Words or a catalog label, or a record function that returns either | Explain consequences. |
+| `ModalSubmitActionLabel` | Words or a catalog label | Name the operation. |
 | `ModalIcon`, `ModalIconColor` | `schema.Icon`, `schema.Color` | Style the heading icon. |
 | `ModalWidth`, `ModalAlignment` | `schema.Width`, `schema.Alignment` | Size and align the dialog. |
 | `StickyModalHeader`, `StickyModalFooter` | None | Keep controls visible during scrolling. |
@@ -124,7 +124,7 @@ Page headers and resource triggers share these options. The server checks author
 | `DeselectRecordsAfterCompletion` | None | Clear the selection when done. |
 | `AccessSelectedRecords` | `func(in *I) *[]K` | Fill a field with selected keys. |
 | `InModal` | None | Open the page the action leads to over the list. |
-| `ExcludedAttributes` | `func(p *M) []any` | Omit fields from a replica. |
+| `ExcludedAttributes` | `func(p *M) []any` | Omit fields and related values from a replica. |
 | `MutateRecordDataFunc` | `func(data *form.FormData[M], record *M)` | Edit the values to copy. |
 
 The panel fails to boot with a queued action that downloads, patches rows at once or offers an undo. `ExcludedAttributes` and `MutateRecordDataFunc` belong to `NewReplicateAction`.

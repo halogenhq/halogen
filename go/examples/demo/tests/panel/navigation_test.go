@@ -45,11 +45,16 @@ func urls(items []schema.NavigationItem) []string {
 func TestTheSidebarGathersTheResourcesAndItemsAtTheirDesks(t *testing.T) {
 	client := tests.New(t)
 
-	admin := sidebar(t, tests.As(t, client, models.RoleAdmin).Get("/admin/forge/posts").AssertOK())
-	// The saved screens follow the panel's own items, which are all at their desks.
-	leading := slices.DeleteFunc(admin[""].Items, func(item schema.NavigationItem) bool { return item.Label == "Screens" })
-	if got := urls(leading); len(got) != 0 {
-		t.Errorf("tags belong under posts, unexpected leading items %v", got)
+	page := tests.As(t, client, models.RoleAdmin).Get("/admin/forge/posts").AssertOK()
+	admin := sidebar(t, page)
+	// The panel's own items are all at their desks, and the saved screens
+	// follow the desks, in the assistant's group.
+	if leading, ok := admin[""]; ok {
+		t.Errorf("tags belong under posts, unexpected leading items %v", urls(leading.Items))
+	}
+	groups := page.Prop[[]schema.NavigationGroup]("panel.navigation")
+	if last := groups[len(groups)-1]; last.Label == nil || *last.Label != "Assistant" || len(last.Items) != 1 || last.Items[0].Label != "Screens" {
+		t.Errorf("the last group is %+v", last)
 	}
 	newsroom := admin["Newsroom"]
 	if newsroom.Icon != schema.IconNewspaper || newsroom.Collapsible == nil || !*newsroom.Collapsible {
@@ -78,7 +83,7 @@ func TestTheSidebarGathersTheResourcesAndItemsAtTheirDesks(t *testing.T) {
 	if analytics := administration.Items[5]; analytics.OpenURLInNewTab == nil || analytics.ActivePattern != analytics.URL {
 		t.Errorf("the analytics are %+v", analytics)
 	}
-	if got := urls(admin["Events"].Items); !slices.Equal(got, []string{"/admin/forge/meetups", "/admin/forge/venues", "/admin/forge/calendar"}) {
+	if got := urls(admin["Events"].Items); !slices.Equal(got, []string{"/admin/forge/meetups", "/admin/forge/venues", "/admin/forge/calendar", "/admin/forge/topics", "/admin/forge/media-library"}) {
 		t.Errorf("Events holds %v", got)
 	}
 	// The desk's own dashboard leads it.

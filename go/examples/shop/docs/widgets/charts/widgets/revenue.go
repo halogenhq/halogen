@@ -39,7 +39,7 @@ func (p Period) Label() string {
 	return "Last 13 weeks"
 }
 
-func (Revenue) Heading(*widgets.Context[models.User, struct{}]) string {
+func (Revenue) Heading(context.Context, *widgets.Context[models.User, struct{}]) string {
 	return "Revenue"
 }
 

@@ -163,7 +163,7 @@ func TestTwoSpeakersCanNotShareAGitHubAccount(t *testing.T) {
 	if got := errorNames(t, invalid); !slices.Equal(got, []string{"speakers.3.github"}) {
 		t.Errorf("the errors name %v", got)
 	}
-	if got := fieldErrors(t, invalid)["speakers.3.github"]; !slices.Equal(got, []string{"The GitHub account field has a duplicate value."}) {
+	if got := fieldErrors(t, invalid)["speakers.3.github"]; !slices.Equal(got, []string{"Trường GitHub account có giá trị trùng lặp."}) {
 		t.Errorf("the fourth speaker's account fails %v", got)
 	}
 	if meetups(t, ctx) != 0 {
@@ -248,11 +248,11 @@ func TestTheViewPageShowsTheSpeakersAsARunningOrder(t *testing.T) {
 	}
 
 	tests.As(t, client, models.RoleModerator).Get(meetupURL(meetup)).AssertOK().
-		AssertProp("resource.infolist.components.9.component", "RepeatableEntry").
-		AssertProp("resource.infolist.components.9.name", "speakers").
-		AssertProp("resource.infolist.components.9.table.0.label", "Speaker").
-		AssertProp("resource.infolist.components.9.table.3.hiddenHeaderLabel", true).
-		AssertProp("resource.infolist.components.9.children.3.iconOnly", true).
+		AssertProp("resource.infolist.components.11.component", "RepeatableEntry").
+		AssertProp("resource.infolist.components.11.name", "speakers").
+		AssertProp("resource.infolist.components.11.table.0.label", "Speaker").
+		AssertProp("resource.infolist.components.11.table.3.hiddenHeaderLabel", true).
+		AssertProp("resource.infolist.components.11.children.3.iconOnly", true).
 		AssertProp("record.speakers.0.values.name", "Linh").
 		AssertProp("record.speakers.0.values.keynote", true).
 		AssertProp("record.speakers.1.values.name", "Grace").

@@ -4,8 +4,15 @@ import { declarations, stylesheet } from '../test/stylesheet';
 import { CSS_HOOKS, HOOK_STATE } from './css-hooks';
 
 const FONTS = ['--font-sans', '--font-mono', '--font-serif'];
-// The page computes these from the sticky bars it has, and a theme that set them would hide focus under one.
-const COMPUTED = ['--sticky-offset', '--sticky-offset-bottom', '--toast-offset-bottom'];
+// The page computes these from the sticky bars and the docked panel it has, and a theme that set them would hide focus
+// or a toast under one.
+const COMPUTED = [
+    '--sticky-offset',
+    '--sticky-offset-bottom',
+    '--toast-offset-bottom',
+    '--side-panel-inset',
+    '--toast-offset-end',
+];
 
 const css = await stylesheet();
 const declared = [':root', '.dark', "[data-halogen-density='comfortable']", "[data-halogen-density='compact']"]

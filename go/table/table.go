@@ -827,6 +827,9 @@ func (t *Table) BindTable(probe *bind.Probe, title string) (bind.Table, error) {
 	adjust(&table, bind.TableAdjustment{Part: bind.TableSelf, Texts: t.texts.messages()})
 	problems = append(problems, t.clientSideProblems(&table, maxSelectable, names)...)
 	t.present(&table.Schema, names)
+	for i, group := range t.columnGroups {
+		adjust(&table, bind.TableAdjustment{Part: bind.TableColumnGroup, Index: i, Label: bind.MessageOf(group.labelKey)})
+	}
 	for _, column := range columns {
 		label, own, props := column.label, column.texts.messages(), column.hostProps
 		options, labels := column.options.Messages(), column.labels.Messages()
@@ -971,6 +974,12 @@ func placeOnCards(columns []bound, title string) {
 	}
 	if first := slices.IndexFunc(columns, func(column bound) bool { return column.base.Card == "" && column.badge }); first >= 0 {
 		columns[first].base.Card = schema.CardRoleBadge
+	}
+	if first := slices.IndexFunc(columns, func(column bound) bool {
+		hidden := column.base.ToggledHiddenByDefault != nil && *column.base.ToggledHiddenByDefault
+		return column.base.Card == "" && column.image && !hidden
+	}); first >= 0 {
+		columns[first].base.Card = schema.CardRoleImage
 	}
 	// The columns that follow the title say most about it; a key or a date
 	// before it, the least.

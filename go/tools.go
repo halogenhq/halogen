@@ -51,11 +51,12 @@ type toolReply struct {
 }
 
 // proposal is what the user is asked to approve: the question, the URL of the panel's own modal for it, or "", and
-// the write's label with the keys of the records that it writes and whether it destroys them.
+// the write's label with the keys of the records that it writes, whether it destroys them and whether what it writes can
+// be put back, by its step's Undo or from the trash.
 type proposal struct {
-	message, page, label string
-	keys                 []string
-	destructive          bool
+	message, page, label  string
+	keys                  []string
+	destructive, undoable bool
 	// version is the record's that the write takes, which an approval checks.
 	version string
 	input   []schema.ProposalInput

@@ -35,6 +35,29 @@ const KNOWN: &[(&str, &str)] = &[
         "openai-compatible/reused-index.json",
         "the SDK merges two calls that share an index (laravel/rust-framework#1304)",
     ),
+    (
+        "openai-compatible/empty-ids.json",
+        "the SDK names a call that carries no ID `call_{index}`, which goes back to the provider as its ID; the run \
+         names its calls itself",
+    ),
+    (
+        "openai-compatible/error-after-first-event.json",
+        "the SDK ends the step with `stop` on an error chunk after the first event, so a cut answer reads as a whole \
+         one",
+    ),
+    (
+        "anthropic/cut-off.json",
+        "the SDK ends the step with `stop` on a stream that ends before `message_stop`, so a cut answer reads as a \
+         whole one",
+    ),
+    (
+        "openai/refusal.json",
+        "the SDK drops a refusal's text and ends the step with `stop`, so the user reads nothing of it",
+    ),
+    (
+        "openai-compatible/refusal.json",
+        "the SDK drops a refusal's text and ends the step with `stop`, so the user reads nothing of it",
+    ),
 ];
 
 // A case of `conformance/assistant/providers`, which `case.schema.json` describes. The requests are the SDK's own, so

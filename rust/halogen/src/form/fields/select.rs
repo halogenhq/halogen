@@ -13,6 +13,8 @@ use serde::de::DeserializeOwned;
 use serde_json::{Map, Value};
 
 use crate::Icon;
+use crate::form::with_attribute;
+use crate::form::word;
 use crate::form::{
     Field, FieldAccess, FormSpec, FormValue, ItemKeys, List, MAX_ITEMS_FOR_PROCESSING, MorphOptions, Operation,
     RuleKind, SchemaError, field, item_fields, located,
@@ -52,7 +54,7 @@ pub(super) struct SelectSpec {
     option_labels: CatalogLabels<String>,
     // Whether `options`, `enum_options` or `option_groups` gave the options, which a query may leave empty.
     fixed: bool,
-    descriptions: BTreeMap<String, String>,
+    descriptions: BTreeMap<String, Label>,
     icons: BTreeMap<String, Icon>,
     disabled: Option<Arc<DisabledFn>>,
     boolean: bool,
@@ -361,7 +363,7 @@ impl<M, V: FormValue> Select<M, V> {
     ///
     /// When a value doesn't serialize to a string or a number.
     #[track_caller]
-    pub fn descriptions<O: Serialize, D: Into<String>>(
+    pub fn descriptions<O: Serialize, D: Into<Label>>(
         mut self,
         descriptions: impl IntoIterator<Item = (O, D)>,
     ) -> Self {
@@ -762,7 +764,7 @@ impl SelectSpec {
         self.option_labels.relabel_options(&mut options);
         for option in &mut options {
             if let Some(description) = self.descriptions.get(&option.value) {
-                option.description = Some(description.clone());
+                option.description = Some(description.text());
             }
             if let Some(icon) = self.icons.get(&option.value) {
                 option.icon = Some(*icon);
@@ -1140,7 +1142,7 @@ impl FormSpec {
                 .any(|value| labelled.iter().all(|option| option.value != *value))
             {
                 let label = field.field_rules().attribute(&field.label());
-                errors.add(field.name(), format!("The selected {label} is invalid."));
+                errors.add(field.name(), with_attribute(&word("validation.in").await, &label));
             }
         }
         let held = match (operation, record) {
@@ -1171,7 +1173,7 @@ impl FormSpec {
             {
                 let label = field.field_rules().attribute(&field.label());
                 let key = format!("{}.{}", item.item, field.name());
-                errors.add(key, format!("The selected {label} is invalid."));
+                errors.add(key, with_attribute(&word("validation.in").await, &label));
             }
         }
         if errors.is_empty() { Ok(()) } else { Err(errors.into()) }
@@ -1241,7 +1243,7 @@ impl FormSpec {
                 .any(|value| offered.iter().all(|option| option.value != *value))
             {
                 let label = field.field_rules().attribute(&field.label());
-                errors.add(field.name(), format!("The selected {label} is invalid."));
+                errors.add(field.name(), with_attribute(&word("validation.in").await, &label));
             }
         }
         let held = record
@@ -1291,7 +1293,7 @@ impl FormSpec {
             {
                 let label = field.field_rules().attribute(&field.label());
                 let key = format!("{}.{}", item.item, field.name());
-                errors.add(key, format!("The selected {label} is invalid."));
+                errors.add(key, with_attribute(&word("validation.in").await, &label));
             }
         }
         if errors.is_empty() { Ok(()) } else { Err(errors.into()) }

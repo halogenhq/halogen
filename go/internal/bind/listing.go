@@ -346,7 +346,7 @@ func (t *Table) Row(ctx context.Context, writer *wire.Writer, record any, row sc
 	}
 	cells := map[string]*schema.CellState{}
 	for _, cell := range t.Cells {
-		if state := cell.State(record); state != nil {
+		if state := cell.State(ctx, record); state != nil {
 			cells[cell.Name] = state
 		}
 	}

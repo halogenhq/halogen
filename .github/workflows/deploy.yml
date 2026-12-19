@@ -39,8 +39,9 @@ jobs:
       - run: ./container/prepare.sh ../../../../target/release/halogen-demo
         working-directory: rust/examples/demo/deploy/cloudflare
       # A panel can compile and still refuse to boot, or boot on a configuration or a database that its doctor refuses, so
-      # the image has to pass both here before it replaces the live one.
+      # the image has to pass both here before it replaces the live one. The live demo must then serve its bundle's URL.
       - name: Start the image and run its doctor
+        id: check
         working-directory: rust/examples/demo/deploy/cloudflare/container
         run: |
           docker build --tag halogen-demo-check .
@@ -49,6 +50,14 @@ jobs:
           curl --silent --show-error --fail --output /dev/null --retry 90 --retry-delay 1 --retry-all-errors \
             http://127.0.0.1:8080/admin/login || { docker logs check; exit 1; }
           docker exec check ./halogen-demo halogen:doctor --strict
+          # The HTTP client that the assistant's provider sends with won't build without the system's CA store, which
+          # nothing above exercises.
+          docker exec check test -s /etc/ssl/certs/ca-certificates.crt \
+            || { echo '::error::The image has no CA certificates, which its HTTP client needs'; exit 1; }
+          bundle=$(curl --silent --show-error --fail http://127.0.0.1:8080/admin/login \
+            | grep --only-matching 'app\.js?id=[^"]*' | head -n 1)
+          test -n "$bundle"
+          echo "bundle=$bundle" >> "$GITHUB_OUTPUT"
           docker rm --force check
       - uses: ./.github/actions/setup-node
         with:
@@ -56,7 +65,8 @@ jobs:
       - run: npm ci
         working-directory: rust/examples/demo/deploy/cloudflare
       # cf builds the image with the runner's Docker and pushes the layers the registry lacks. The secrets file names
-      # APP_KEY, whose value cf takes from the environment.
+      # APP_KEY and GROQ_API_KEY, whose values cf takes from the environment. The container never gets Groq's key: the
+      # Worker adds it to the assistant's requests.
       - name: Deploy
         working-directory: rust/examples/demo/deploy/cloudflare
         env:
@@ -64,7 +74,28 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           CF_SEND_TELEMETRY: 'false'
           APP_KEY: ${{ secrets.APP_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
         run: |
-          echo 'APP_KEY=' > "$RUNNER_TEMP/demo.env"
+          printf 'APP_KEY=\nGROQ_API_KEY=\n' > "$RUNNER_TEMP/demo.env"
           commit=$(git rev-parse --short=12 HEAD)
           npx cf deploy --secrets-file "$RUNNER_TEMP/demo.env" --tag "$commit" --message "main at $commit"
+      # The running container keeps its image until its Durable Object runs the new version and replaces it, so the run
+      # ends once the demo answers from this commit with the bundle that the check served.
+      - name: Wait for the demo to serve this commit
+        env:
+          BUNDLE: ${{ steps.check.outputs.bundle }}
+        run: |
+          commit=$(git rev-parse --short=12 HEAD)
+          deadline=$((SECONDS + 600))
+          while [ "$SECONDS" -lt "$deadline" ]; do
+            served=$(curl --silent --max-time 120 --dump-header - https://demo.halogenhq.dev/admin/login | tr -d '\r')
+            if grep --quiet --ignore-case --line-regexp "x-forge-version: $commit" <<<"$served" \
+              && grep --quiet --fixed-strings "$BUNDLE" <<<"$served"; then
+              exit 0
+            fi
+            sleep 10
+          done
+          version=$(sed --quiet 's/^x-forge-version: //Ip' <<<"$served")
+          bundle=$(grep --only-matching 'app\.js?id=[^"]*' <<<"$served" | head -n 1)
+          echo "::error::The demo serves ${version:-no version} with ${bundle:-no bundle}, not $commit with $BUNDLE"
+          exit 1

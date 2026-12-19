@@ -30,7 +30,7 @@ func programme(t *testing.T, ctx context.Context, title string, slots ...string)
 	starts := time.Date(2027, time.March, 4, 11, 0, 0, 0, time.UTC)
 	meetup := models.Meetup{
 		Title: title, Kind: models.MeetupKindTalk, Level: models.LevelOpen, StartsAt: starts, EndsAt: new(starts.Add(3 * time.Hour)),
-		Topics: db.JSON[[]string]{V: []string{}}, Languages: db.JSON[[]string]{V: []string{"en"}}, Audiences: db.JSON[[]models.Audience]{V: []models.Audience{}},
+		Hashtags: db.JSON[[]string]{V: []string{}}, Languages: db.JSON[[]string]{V: []string{"en"}}, Audiences: db.JSON[[]models.Audience]{V: []models.Audience{}},
 		Slides: db.JSON[[]string]{V: []string{}}, SlideNames: db.JSON[map[string]string]{V: map[string]string{}}, Speakers: db.JSON[[]models.Speaker]{V: []models.Speaker{}},
 	}
 	if err := model.Create(ctx, &meetup); err != nil {
@@ -171,7 +171,7 @@ func TestASlotStartsOnAFiveMinuteStep(t *testing.T) {
 	if got := errorNames(t, refused); !slices.Equal(got, []string{"agenda_items.0.starts_at"}) {
 		t.Errorf("the errors name %v", got)
 	}
-	if got := fieldErrors(t, refused)["agenda_items.0.starts_at"]; !slices.Equal(got, []string{"The starts at field's minutes must be a multiple of 5."}) {
+	if got := fieldErrors(t, refused)["agenda_items.0.starts_at"]; !slices.Equal(got, []string{"Số phút của trường starts at phải là bội số của 5."}) {
 		t.Errorf("the slot's start fails %v", got)
 	}
 
@@ -198,7 +198,7 @@ func TestASlotThatChangesNothingNeedsNoPolicy(t *testing.T) {
 	// writes nothing.
 	refused := moderator.From(meetupURL(saved)+"/edit").
 		PatchJSON(meetupURL(saved), withAgenda("Renamed again", slot(keys["Doors open"], "Doors", 15)))
-	halogentest.AssertNotified(t, refused, schema.StatusDanger, "The editors set the programme.")
+	halogentest.AssertNotified(t, refused, schema.StatusDanger, "Biên tập viên lên chương trình.")
 	if got := client.Find[models.Meetup](saved.ID).Title; got != "Renamed" {
 		t.Errorf("the refused save titled the meetup %q", got)
 	}
@@ -219,7 +219,7 @@ func TestADeniedSlotRollsBackTheWholeSave(t *testing.T) {
 	}
 	refused := editor.From(meetupURL(saved)+"/edit").
 		PatchJSON(meetupURL(saved), withAgenda("Renamed", slot(keys["Doors open"], "Doors", 30)))
-	halogentest.AssertNotified(t, refused, schema.StatusDanger, "A confirmed slot can't be removed, only rescheduled.")
+	halogentest.AssertNotified(t, refused, schema.StatusDanger, "Không thể xóa tiết mục đã xác nhận, chỉ có thể dời lịch.")
 	if got := client.Find[models.Meetup](saved.ID).Title; got != "Rust Hanoi" {
 		t.Errorf("the refused save titled the meetup %q", got)
 	}
@@ -234,7 +234,7 @@ func TestADeniedSlotRollsBackTheWholeSave(t *testing.T) {
 	// meetup with one.
 	created := tests.As(t, client, models.RoleModerator).From("/admin/forge/meetups/create").
 		PostJSON("/admin/forge/meetups", withAgenda("Denied", slot(0, "Doors open", 15)))
-	halogentest.AssertNotified(t, created, schema.StatusDanger, "The editors set the programme.")
+	halogentest.AssertNotified(t, created, schema.StatusDanger, "Biên tập viên lên chương trình.")
 	if denied, err := model.Query[models.Meetup]().WhereEq("title", "Denied").Exists(ctx); err != nil || denied {
 		t.Errorf("the refused create left its meetup (%v)", err)
 	}

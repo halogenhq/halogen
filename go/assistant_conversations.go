@@ -15,6 +15,7 @@ import (
 	"halogenhq.dev/halogen/assistant"
 	"halogenhq.dev/halogen/internal/accountsession"
 	"halogenhq.dev/halogen/internal/providers"
+	"halogenhq.dev/halogen/internal/validate"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -114,7 +115,7 @@ func (p *panel) updateConversation(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	var input renamedConversation
-	if err := r.ValidateInto(&input, rule.Field(&input.Title, rule.Required, rule.Max(255))); err != nil {
+	if err := r.ValidateInto(&input, validate.Worded(rule.Field(&input.Title, rule.Required, rule.Max(255)))...); err != nil {
 		return web.Fail(err)
 	}
 	// Required refuses a title of spaces alone.

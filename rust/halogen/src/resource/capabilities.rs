@@ -14,8 +14,8 @@ use serde_json::{Map, Value};
 use super::engine::aggregates::{Aggregated, Aggregation};
 use super::{
     BoxFuture, ErasedRecord, Exposure, FormRecord, IndexRecords, LensSpec, ModelQuery, Narrowing, PageHeader,
-    PageHeaders, ParentRecord, Preview, RecordAbility, RecordLessPage, RecordOptions, Reordering, ResourceAbility,
-    SavedRecord, SchemaAnswer, TableActions, TableAnswer, TableQuery, Update, ViewedRecords,
+    PageHeaders, PanelFilters, ParentRecord, Preview, RecordAbility, RecordLessPage, RecordOptions, Reordering,
+    ResourceAbility, SavedRecord, SchemaAnswer, TableActions, TableAnswer, TableQuery, Update, ViewedRecords,
 };
 use crate::NotificationAction;
 use crate::PolicyAbility;
@@ -156,6 +156,14 @@ pub trait ResourceCapabilities<U>: Send + Sync {
     fn nest(self: Arc<Self>, parent: ParentRecord) -> laravel::Result<Arc<dyn Resource<U>>> {
         let _ = parent;
         Err(laravel::abort(404))
+    }
+
+    /// The resource with `filters` after its list's own and each of its lenses', as
+    /// [`Panel::resources_with`](crate::Panel::resources_with) adds them. None for a resource whose records no query
+    /// of a model lists, such as a record store's, which is the default.
+    fn add_filters(&self, filters: PanelFilters) -> Option<Arc<dyn Resource<U>>> {
+        let _ = filters;
+        None
     }
 }
 
@@ -928,6 +936,14 @@ pub trait ResourceWrites<U>: Send + Sync + Sealed {
         Box::pin(async { Ok(Vec::new()) })
     }
 
+    /// Whether the policy's `restore` lets `user` take each record of `keys`, within the user's query
+    /// scope, out of the trash that a delete would put it in. False for a resource that doesn't
+    /// soft-delete its records.
+    fn may_restore<'a>(&'a self, user: &'a U, keys: &'a [String]) -> BoxFuture<'a, bool> {
+        let _ = (user, keys);
+        Box::pin(async { Ok(false) })
+    }
+
     /// Restores the record in the trash whose route key is `key`, as
     /// [`RestoreAction`](crate::action::RestoreAction) does, with the record locked until the
     /// transaction that the caller runs it in ends (see
@@ -1101,8 +1117,8 @@ pub trait ResourceActions<U>: Send + Sync + Sealed {
         page: Vec<FieldChange>,
     ) -> BoxFuture<'a, ()>;
 
-    /// Dispatches the event of a run of `action` whose changes the panel can't compare, an action
-    /// that the panel added to the resource or a form action: an
+    /// Dispatches the event of a run of `action` whose changes the panel can't compare, but those that
+    /// the action reported, an action that the panel added to the resource or a form action: an
     /// [`ActionRan`](crate::events::ActionRan) on `record`, a
     /// [`BulkActionRan`](crate::events::BulkActionRan) on it for a bulk run, or a
     /// [`ResourceActionRan`](crate::events::ResourceActionRan) on none.

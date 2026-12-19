@@ -520,7 +520,7 @@
                     "maximum": 9007199254740991
                 },
                 "destructive": {
-                    "description": "Whether it can't be undone.",
+                    "description": "Whether it destroys or unlinks what it writes, as a delete does.",
                     "type": "boolean"
                 },
                 "expiresAt": {
@@ -544,10 +544,19 @@
                         "$ref": "#/$defs/ProposalRecord"
                     },
                     "type": "array"
+                },
+                "summary": {
+                    "description": "What it writes in one line, such as `Approve 10 comments`, `Save “Rust 1.92 in practice”` or `Create post`, which heads its card and stays in the conversation once the user answers.",
+                    "type": "string"
+                },
+                "undoable": {
+                    "description": "Whether the user can put back what it writes: by the Undo that its step offers, as an undoable action's, or from the trash that a delete moves the records to, when the policy lets them restore each. Absent for a create and a save.",
+                    "type": "boolean"
                 }
             },
             "required": [
                 "label",
+                "summary",
                 "records",
                 "expiresAt"
             ],
@@ -585,6 +594,10 @@
             "additionalProperties": false,
             "description": "A record that a proposal writes.",
             "properties": {
+                "description": {
+                    "description": "The first line of what the list's card shows under its title, such as a comment's first line, when the user sees that column.",
+                    "type": "string"
+                },
                 "title": {
                     "description": "Its title.",
                     "type": "string"

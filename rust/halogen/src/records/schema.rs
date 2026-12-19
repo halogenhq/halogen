@@ -68,8 +68,10 @@ pub struct ExposedAction {
     pub label: String,
     /// What it runs on.
     pub target: ActionTarget,
-    /// Whether it changes what can't be changed back.
+    /// Whether it destroys or unlinks what it runs on.
     pub is_destructive: bool,
+    /// Whether a run offers to put back the fields that it changed.
+    pub is_undoable: bool,
     /// Whether the panel asks the user before it runs.
     pub requires_confirmation: bool,
     /// Whether the panel asks for the user's password before it runs, so that only its pages run it.
@@ -78,6 +80,8 @@ pub struct ExposedAction {
     pub requires_version: bool,
     /// Whether it runs on the queue.
     pub is_queued: bool,
+    /// Whether it answers with a file, which only the panel's pages download, so that only they run it.
+    pub is_download: bool,
     /// The JSON Schema of its input, or none for an action that opens a URL.
     pub input: Option<Value>,
     /// The fields of its modal, in their order, whose labels name the values of its input.
@@ -111,10 +115,12 @@ impl ExposedAction {
             label: definition.label,
             target,
             is_destructive,
+            is_undoable: false,
             requires_confirmation: definition.requires_confirmation,
             requires_password_confirmation: definition.requires_password_confirmation,
             requires_version: definition.requires_version,
             is_queued: definition.queued,
+            is_download: false,
             input,
         }
     }
@@ -290,12 +296,16 @@ async fn exposed_actions<U: Clone + Send + Sync + 'static>(
     for name in opened {
         if let Some(action) = actions.records.iter().find_map(|list| list.find(name).ok()) {
             let input = action.input_json_schema(user).await?.map(schemars::Schema::to_value);
-            exposed.push(ExposedAction::of(
-                action.schema_for(user).await?,
-                ActionTarget::Record,
-                action.is_destructive(),
-                input,
-            ));
+            exposed.push(ExposedAction {
+                is_undoable: action.is_undoable(),
+                is_download: action.is_download(),
+                ..ExposedAction::of(
+                    action.schema_for(user).await?,
+                    ActionTarget::Record,
+                    action.is_destructive(),
+                    input,
+                )
+            });
             if !exposure.is_whole {
                 continue;
             }
@@ -318,12 +328,15 @@ async fn exposed_actions<U: Clone + Send + Sync + 'static>(
     for name in opened_bulk {
         if let Ok(action) = actions.toolbar.find(name) {
             let input = Some(action.input_json_schema(user).await?.to_value());
-            exposed.push(ExposedAction::of(
-                action.schema_for(user).await?,
-                ActionTarget::Records,
-                action.is_destructive(),
-                input,
-            ));
+            exposed.push(ExposedAction {
+                is_undoable: action.is_undoable(),
+                ..ExposedAction::of(
+                    action.schema_for(user).await?,
+                    ActionTarget::Records,
+                    action.is_destructive(),
+                    input,
+                )
+            });
         }
     }
     Ok(exposed)

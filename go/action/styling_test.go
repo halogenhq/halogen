@@ -15,7 +15,7 @@ type feature struct{ runs }
 
 func (feature) Definition(d *Definition[comment, struct{}]) *Definition[comment, struct{}] {
 	return d.
-		LabelFunc(func(c *comment) string {
+		LabelFunc(func(_ context.Context, c *comment) string {
 			if c.Pinned {
 				return "Unpin"
 			}
@@ -23,7 +23,7 @@ func (feature) Definition(d *Definition[comment, struct{}]) *Definition[comment,
 		}).
 		IconFunc(func(c *comment) schema.Icon { return map[bool]schema.Icon{true: "pin-off", false: "pin"}[c.Pinned] }).
 		ColorFunc(func(c *comment) schema.Color { return map[bool]schema.Color{true: "gray", false: "warning"}[c.Pinned] }).
-		BadgeFunc(func(c *comment) *schema.NavigationBadge {
+		BadgeFunc(func(_ context.Context, c *comment) *schema.NavigationBadge {
 			if c.Status != "flagged" {
 				return nil
 			}
@@ -38,7 +38,7 @@ func (feature) Handle(context.Context, *comment, *editor, struct{}) (*Result, er
 type styledSelected struct{ runs }
 
 func (styledSelected) Definition(d *Definition[comment, struct{}]) *Definition[comment, struct{}] {
-	return d.LabelFunc(func(*comment) string { return "Pin" }).
+	return d.LabelFunc(func(context.Context, *comment) string { return "Pin" }).
 		SuccessNotificationTitle("Pinned.").
 		FailureNotificationTitle("Some comments weren't pinned.")
 }
@@ -173,6 +173,47 @@ func TestAnActionsWordsReadInTheRequestsLocale(t *testing.T) {
 	}
 	if _, ok := action.Texts["modalDescription"]; ok {
 		t.Error("words read as they are, in every locale")
+	}
+}
+
+type decided struct{ runs }
+
+func (decided) Definition(d *Definition[comment, struct{}]) *Definition[comment, struct{}] {
+	words := i18n.NewCatalog("decisions", "pin", "unpin", "pin_heading").
+		Messages("en", []byte(`{"pin": "Pin", "unpin": "Unpin", "pin_heading": "Pin :status comment?"}`)).
+		Messages("vi", []byte(`{"pin": "Ghim", "unpin": "Bỏ ghim", "pin_heading": "Ghim bình luận :status?"}`))
+	return d.
+		LabelFunc(func(_ context.Context, c *comment) i18n.Label {
+			return words.Label(map[bool]string{true: "unpin", false: "pin"}[c.Pinned])
+		}).
+		ModalHeadingFunc(func(_ context.Context, c *comment) i18n.Label {
+			return words.LabelWith("pin_heading", map[string]string{"status": c.Status})
+		}).
+		ModalDescriptionFunc(func(_ context.Context, c *comment) string { return c.Status })
+}
+
+func (decided) Handle(context.Context, *comment, *editor, struct{}) (*Result, error) {
+	return nil, nil
+}
+
+func TestAnActionsWordsForEachRecordReadInTheRequestsLocale(t *testing.T) {
+	bound, err := NewRecordAction[comment, editor, struct{}](decided{}).BindAction(bind.ActionTarget{Model: reflect.TypeFor[comment]()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	vi := i18n.WithLocale(t.Context(), "vi")
+	if label := bound.Action.Style(vi, &comment{Pinned: true}).Label; *label != "Bỏ ghim" {
+		t.Errorf("a pinned comment's trigger reads %q in vi", *label)
+	}
+	if label := bound.Action.Style(t.Context(), &comment{}).Label; *label != "Pin" {
+		t.Errorf("a comment's trigger reads %q in en", *label)
+	}
+	modal, err := bound.Action.Modal(vi, &comment{Status: "flagged"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if *modal.Heading != "Ghim bình luận flagged?" || *modal.Description != "flagged" {
+		t.Errorf("the modal reads %q, %q in vi", *modal.Heading, *modal.Description)
 	}
 }
 

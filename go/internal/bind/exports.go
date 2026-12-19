@@ -113,10 +113,10 @@ func (e *Exporter) With(options any) *Exporter {
 	with.Columns = slices.Clone(e.Columns)
 	for i, column := range with.Columns {
 		if state := column.StateOptions; state != nil {
-			with.Columns[i].State = func(record any) any { return state(record, options) }
+			with.Columns[i].State = func(ctx context.Context, record any) any { return state(ctx, record, options) }
 		}
 		if format := column.FormatOptions; format != nil {
-			with.Columns[i].Format = func(value any) string { return format(value, options) }
+			with.Columns[i].Format = func(ctx context.Context, value any) string { return format(ctx, value, options) }
 		}
 	}
 
@@ -129,12 +129,12 @@ type ExportColumn struct {
 	// Label is the column's header, "" for the table's column's own.
 	Label       i18n.Label
 	Unprotected bool
-	State       func(record any) any
-	Format      func(value any) string
+	State       func(ctx context.Context, record any) any
+	Format      func(ctx context.Context, value any) string
 	// StateOptions and FormatOptions are State and Format with the options
 	// that the user chose, which With gives them.
-	StateOptions  func(record, options any) any
-	FormatOptions func(value, options any) string
+	StateOptions  func(ctx context.Context, record, options any) any
+	FormatOptions func(ctx context.Context, value, options any) string
 	Prefix        string
 	Suffix        string
 	Limit         int
@@ -382,8 +382,8 @@ func (s Sheet) Reader(ctx context.Context, table *Table, aggregates []Aggregate,
 // Where a column's values come from: a function of the export's or the table's, a relationship, or the record's own
 // column.
 func (c SheetColumn) source(ctx context.Context, table *Table, aggregates []Aggregate) func(*wire.Writer, any) (jsontext.Value, error) {
-	stateOf := func(state func(record any) any) func(*wire.Writer, any) (jsontext.Value, error) {
-		return func(_ *wire.Writer, record any) (jsontext.Value, error) { return encodedState(state(record)), nil }
+	stateOf := func(state func(ctx context.Context, record any) any) func(*wire.Writer, any) (jsontext.Value, error) {
+		return func(_ *wire.Writer, record any) (jsontext.Value, error) { return encodedState(state(ctx, record)), nil }
 	}
 	if c.own != nil && c.own.State != nil {
 		return stateOf(c.own.State)
@@ -393,7 +393,7 @@ func (c SheetColumn) source(ctx context.Context, table *Table, aggregates []Aggr
 	}
 	for _, computed := range table.Computed {
 		if computed.Name == c.Name {
-			return stateOf(func(record any) any { return computed.State(ctx, record) })
+			return stateOf(computed.State)
 		}
 	}
 	for _, aggregate := range aggregates {
@@ -431,7 +431,7 @@ func (r *SheetReader) Key(record any, column string) (string, error) {
 
 // Cells returns the cells of record: a number that its column writes as it is
 // stays a number, and any other cell is its text.
-func (r *SheetReader) Cells(record any) ([]ExportCell, error) {
+func (r *SheetReader) Cells(ctx context.Context, record any) ([]ExportCell, error) {
 	cells := make([]ExportCell, len(r.columns))
 	for i := range r.columns {
 		column := &r.columns[i]
@@ -442,14 +442,14 @@ func (r *SheetReader) Cells(record any) ([]ExportCell, error) {
 		if len(value) == 0 {
 			value = jsontext.Value("null")
 		}
-		text := column.cellText(value, r.zone)
+		text := column.cellText(ctx, value, r.zone)
 		cells[i] = ExportCell{Text: text, IsNumber: value.Kind() == '0' && text == string(value)}
 	}
 
 	return cells, nil
 }
 
-func (c *cellReader) cellText(value jsontext.Value, zone *time.Location) string {
+func (c *cellReader) cellText(ctx context.Context, value jsontext.Value, zone *time.Location) string {
 	separator := ExportSeparator
 	if c.own != nil && c.own.Separator != nil {
 		separator = *c.own.Separator
@@ -457,7 +457,7 @@ func (c *cellReader) cellText(value jsontext.Value, zone *time.Location) string 
 	var text string
 	switch {
 	case c.own != nil && c.own.Format != nil:
-		text = c.own.Format(decoded(value))
+		text = c.own.Format(ctx, decoded(value))
 	case c.text != nil:
 		text = c.formatted(value, zone, separator)
 	default:

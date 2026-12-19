@@ -383,7 +383,7 @@ func (r *resource) exportRows(ctx context.Context, sheet bind.Sheet, body export
 			for _, record := range records {
 				key, err := reader.Key(record, r.keyColumn)
 				if err == nil {
-					rows[key], err = reader.Cells(record)
+					rows[key], err = reader.Cells(ctx, record)
 				}
 				if err != nil {
 					yield(nil, err)
@@ -523,7 +523,8 @@ func (p *panel) expired(ctx context.Context, id string) *web.Response {
 // as long ago. It deletes the discussions' messages of the records that no
 // longer exist, the collaborative drafts left idle past their retention, and
 // the access tokens and OAuth codes that expired or were revoked more than a
-// day ago, too. The panel runs it every hour on the application's
+// day ago, too. A part that fails leaves the others to run, and the error
+// joins each one's. The panel runs it every hour on the application's
 // schedule, and halogen:prune at once.
 func (p *Panel[U]) Prune(ctx context.Context) (int, error) {
 	return p.engine.Prune(ctx)
@@ -531,9 +532,7 @@ func (p *Panel[U]) Prune(ctx context.Context) (int, error) {
 
 func (p *panel) Prune(ctx context.Context) (int, error) {
 	deleted, err := files.Prune(ctx, p.files())
-	if err != nil {
-		return deleted, err
-	}
+	failed := []error{err}
 	disks := []string{p.filesDisk}
 	for _, resource := range p.resources {
 		for _, disk := range resource.transferDisks() {
@@ -542,49 +541,39 @@ func (p *panel) Prune(ctx context.Context) (int, error) {
 			}
 		}
 	}
-	storages := make([]files.Storage, len(disks))
-	directories := make([][]string, len(disks))
+	var storages []files.Storage
+	var directories [][]string
 	var imports []string
-	for i, disk := range disks {
-		storages[i] = files.Storage{Disk: disk}
-		if directories[i], err = p.transferDirectories(ctx, storages[i]); err != nil {
-			return deleted, err
-		}
-		found, err := importsIn(ctx, storages[i], directories[i])
+	for _, disk := range disks {
+		storage := files.Storage{Disk: disk}
+		owned, err := p.transferDirectories(ctx, storage)
 		if err != nil {
-			return deleted, err
+			failed = append(failed, err)
+			continue
 		}
-		imports = append(imports, found...)
+		found, err := importsIn(ctx, storage, owned)
+		if err != nil {
+			failed = append(failed, err)
+			continue
+		}
+		storages, directories, imports = append(storages, storage), append(directories, owned), append(imports, found...)
 	}
 	// The receipts go first: the work files are how the panel tells its own
-	// imports from another panel's.
+	// imports from another panel's, so they stay while the receipts do.
 	if err := p.pruneImportedRows(ctx, imports); err != nil {
-		return deleted, err
-	}
-	for i, storage := range storages {
-		for _, directory := range directories[i] {
-			pruned, err := files.PruneOlder(ctx, storage, directory, p.retention())
-			deleted += pruned
-			if err != nil {
-				return deleted, err
+		failed = append(failed, err)
+	} else {
+		for i, storage := range storages {
+			for _, directory := range directories[i] {
+				pruned, err := files.PruneOlder(ctx, storage, directory, p.retention())
+				deleted += pruned
+				failed = append(failed, err)
 			}
 		}
 	}
+	failed = append(failed, p.pruneDiscussions(ctx), p.pruneDrafts(ctx), p.pruneCredentials(ctx), p.pruneConversations(ctx), p.pruneActivity(ctx))
 
-	if err := p.pruneDiscussions(ctx); err != nil {
-		return deleted, err
-	}
-	if err := p.pruneDrafts(ctx); err != nil {
-		return deleted, err
-	}
-	if err := p.pruneCredentials(ctx); err != nil {
-		return deleted, err
-	}
-	if err := p.pruneConversations(ctx); err != nil {
-		return deleted, err
-	}
-
-	return deleted, p.pruneActivity(ctx)
+	return deleted, errors.Join(failed...)
 }
 
 // Panels may share the disk, so each reads only its own directories.

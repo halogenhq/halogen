@@ -14,7 +14,7 @@
                 "status": 200,
                 "headers": { "Cache-Control": "no-store" },
                 "json": {
-                    "description": "Readers see “TypeScript 6 in practice” on the website.",
+                    "description": "Độc giả sẽ thấy “TypeScript 6 in practice” trên trang web.",
                     "footerActions": { "schedule-post": {} },
                     "$etc": true
                 }
@@ -28,7 +28,7 @@
                 "query": { "action": "publish" },
                 "headers": { "Accept": "application/json" }
             },
-            "response": { "status": 403, "json": { "message": "An editor publishes your posts." } }
+            "response": { "status": 403, "json": { "message": "Biên tập viên xuất bản bài của bạn." } }
         },
         {
             "request": {
@@ -40,8 +40,8 @@
             "response": {
                 "status": 422,
                 "json": {
-                    "message": "The publish at field must be a valid date.",
-                    "errors": { "published_at": ["The publish at field must be a valid date."] }
+                    "message": "Trường xuất bản lúc phải là ngày hợp lệ.",
+                    "errors": { "published_at": ["Trường xuất bản lúc phải là ngày hợp lệ."] }
                 }
             }
         },

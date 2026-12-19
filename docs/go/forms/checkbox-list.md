@@ -22,7 +22,7 @@ filament: CheckboxList
 
 **Binds to:** a list field, such as a `db.JSON[[]Newsletter]` or a pointer to one for a nullable column, whose items are text, numbers or a type defined over one. [`form.NewBelongsToManyCheckboxList`](#checkboxlistbelongs_to_many) binds to a belongs-to-many relationship instead. The create page starts with no box checked.
 
-**Checked at boot:** a list field, and options from `Options` or `EnumOptions`. The server checks each checked value against the options.
+**Checked at boot:** a list field, a source of options, and option values that are distinct and that the column's items hold. The server checks each checked value against the options.
 
 <details>
 <summary>Boot error</summary>
@@ -39,17 +39,17 @@ laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel'
 
 | Option | Method | Takes | Does |
 |---|---|---|---|
-| [Declared choices](#options-1) | `Options` | `...form.SelectOption`, from `form.Option` | Offers the options in the order given. |
-| [Enum choices](#enum_options) | `EnumOptions` | Values of a type with a `Label` method | Offers each value, labelled by its `Label` method. |
+| [Declared choices](#options-1) | `Options` | `...form.SelectOption`, from `form.Option` | Adds options in the order given. |
+| [Enum choices](#enum_options) | `EnumOptions` | Values of a type with a `Label` method | Adds each value, labelled by its `Label` method. |
 | [Initial value](#default) | `Default` | `...string` | Starts the create page with these boxes checked. |
 | [Initial value from the user](#default_with) | `DefaultFunc` | `func(ctx context.Context) (V, error)` | Works the checked values out for the request. |
-| [Option descriptions](#descriptions) | `Descriptions` | `map[string]string` | Puts a line of text under the labels of those options. |
+| [Option descriptions](#descriptions) | `Descriptions` | A map of words or catalog labels, by value | Puts a line of text under the labels of those options. |
 | [Unavailable choices](#disabled_options_with) | `DisabledOptionsFunc` | `func(value string) bool` | Shows matching options disabled and refuses them. |
 | [Minimum count](#min_items) | `MinItems` | `int` | Requires at least that many checked options when any is checked. |
 | [Maximum count](#max_items) | `MaxItems` | `int` | Refuses more checked options than the count. |
 | [Processing limit](#max_items_for_processing) | `MaxItemsForProcessing` | `int` | Caps how many values a request may carry, 500 by default. |
 | [Unbounded processing](#without_max_items_for_processing) | `WithoutMaxItemsForProcessing` | None | Removes the cap. |
-| [Option columns](#columns) | `Columns`, `ResponsiveColumns` | `int`, or `schema.Responsive[int]` | Lays the options out in columns. |
+| [Option columns](#columns) | `Columns`, `ResponsiveColumns` | `int`, or a `schema.Responsive[int]` | Lays the options out in columns. |
 | [Column filling order](#grid_direction) | `GridDirection` | `schema.GridDirection` | Fills the columns across or down. |
 | [Search input](#searchable) | `Searchable` | None | Filters the options by label. |
 | [Selecting all choices](#bulk_toggleable) | `BulkToggleable` | None | Checks or clears every enabled option. |
@@ -59,21 +59,23 @@ laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel'
 
 ## Options and values
 
-`Options` and `EnumOptions` each add to the list of options. An option's label is what the user reads, and its value is the text that the column's items decode from.
+A checkbox list's options come from `Options` and `EnumOptions`, which each add to the list, or from its [relationship](#checkboxlistbelongs_to_many). An option's label is what the user reads, and its value is the text that the column's items decode from.
+
+A list that names no source of options has no value that a save could check, so the boot stops with `the newsletters checkbox list names no source of options: call Options or EnumOptions`. An `Options` call with no option boots, and a save then checks no value.
 
 ### Declared choices [#options-1]
 
-`Options` takes options from `form.Option(value, label)`, shown in the order given. Two options limit the newsletters to new arrivals and offers, in the shop's own words.
+`Options` takes options from `form.Option(value, label)`, shown in the order given, after the options of an earlier call. A label is words or an `i18n.Label`, which each request reads in its own language. Two options limit the newsletters to `models.NewsletterNewArrivals` and `models.NewsletterOffers`, in the shop's own words.
 
 ::include[../../../go/examples/shop/docs/forms/checkbox-list/admin/customers.go#forms/checkbox-list/3]{meta='title="admin/customers.go"'}
 
-The boot stops on a list that names no source of options, two options with one value and a value that the column's items can't hold, such as text in a list of numbers. An `Options` call with no option boots, and a save then checks no value.
+The boot stops on a value that two options share, in one call or two, and on a value that the column's items can't hold, such as text in a list of numbers.
 
 [`CheckboxList.Options` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#CheckboxList.Options)
 
 ### Enum choices [#enum_options]
 
-`EnumOptions` offers the values it takes, in their order, each labelled by its `Label` method, as `form.Labeled` describes. An option's value is the value's text, as `fmt.Sprint` writes it, so a string type's constants store their own text, such as `back_in_stock`. Shop's `models.Newsletters` lists the type's constants.
+`EnumOptions` adds the values that it takes, in their order, each labelled by its `Label` method, as `form.Labeled` describes. The method returns words or an `i18n.Label`. An option's value is the value's text, as `fmt.Sprint` writes it, so a string type's constants store their own text, such as `back_in_stock`. Shop's `models.Newsletters` lists the type's constants.
 
 ::include[../../../go/examples/shop/docs/forms/checkbox-list/admin/customers.go#forms/checkbox-list/4]{meta='title="admin/customers.go"'}
 
@@ -81,7 +83,7 @@ The boot stops on a list that names no source of options, two options with one v
 
 ### Initial value [#default]
 
-`Default` sets the values that the create page starts checked, and a create that leaves the field out writes them. The edit page shows the stored values. This form starts with new arrivals and stock alerts checked. A value that the column can't hold stops the boot.
+`Default` sets the values that the create page starts checked, and a create that leaves the field out writes them. The edit page shows the stored values. This form starts with `NewsletterNewArrivals` and `NewsletterBackInStock` checked. A value that the column can't hold stops the boot.
 
 ::include[../../../go/examples/shop/docs/forms/checkbox-list/admin/customers.go#forms/checkbox-list/5]{meta='title="admin/customers.go"'}
 
@@ -89,7 +91,7 @@ The boot stops on a list that names no source of options, two options with one v
 
 ### Initial value from the user [#default_with]
 
-`DefaultFunc` works the create page's values out for each request, whose user `auth.User[models.User](ctx)` reads. Its result type, `V`, must be one that the field's column takes, or the boot stops. A field takes a `Default` or a `DefaultFunc`, not both.
+`DefaultFunc` works the create page's values out for each request, whose user `auth.User[models.User](ctx)` reads. A create that leaves the field out writes them too. Its result type, `V`, must be one that the field's column takes, or the boot stops. A field takes a `Default` or a `DefaultFunc`, not both.
 
 [`CheckboxList.DefaultFunc` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#CheckboxList.DefaultFunc)
 
@@ -107,7 +109,7 @@ A description explains an option. A disabled option stays in sight, and the serv
 
 ### Unavailable choices [#disabled_options_with]
 
-`DisabledOptionsFunc` receives each option's value as text and disables the options it reports. Stock alerts stay in sight, since the store sets them up from a customer's wishlist. The server refuses that value too.
+`DisabledOptionsFunc` receives each option's value as text and disables the options that it reports. Stock alerts stay in sight, since the store sets them up from a customer's wishlist. The function checks the value `back_in_stock`, and the server refuses that value too.
 
 ::include[../../../go/examples/shop/docs/forms/checkbox-list/admin/customers.go#forms/checkbox-list/7]{meta='title="admin/customers.go"'}
 
@@ -117,7 +119,7 @@ A description explains an option. A disabled option stays in sight, and the serv
 
 The counts bound what the user checks. The processing limit bounds what the server reads.
 
-The server refuses a value outside the options with **The selected newsletters is invalid.** An empty list passes, so add `Required` when the user must check at least one box.
+The server refuses a value outside the enabled options with **The selected newsletters is invalid.** An empty list passes, so add `Required` when the user must check at least one box.
 
 ### Minimum count [#min_items]
 
@@ -135,7 +137,7 @@ The server refuses a value outside the options with **The selected newsletters i
 
 ### Processing limit [#max_items_for_processing]
 
-`MaxItemsForProcessing` caps how many values a request may carry, 500 by default. A longer list fails validation with **The newsletters field has more than 500 items.**, before the field's other rules read the values.
+`MaxItemsForProcessing` caps how many values a request may carry, 500 by default. A longer list answers `422` with **The newsletters field has more than 500 items.**, before the field's other rules read the values.
 
 [`CheckboxList.MaxItemsForProcessing` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#CheckboxList.MaxItemsForProcessing)
 
@@ -183,13 +185,13 @@ The product form below shows the tags in three columns under a search input.
 
 ::include[../../../go/examples/shop/docs/forms/checkbox-list/admin/products.go#forms/checkbox-list/10]{meta='title="admin/products.go"'}
 
-The search filters the loaded records in the browser. A belongs-to-many select searches the database past those 50. The boot refuses `Options` and `DisabledOptionsFunc` on such a list, a relationship of another kind and a title column that the related model lacks.
+The search filters the loaded records in the browser, while a belongs-to-many select searches the database past those 50. The boot refuses `Options` and `DisabledOptionsFunc` on such a list, a relationship of another kind and a title column that the related model lacks.
 
 [`form.NewBelongsToManyCheckboxList` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#NewBelongsToManyCheckboxList)
 
 ## Testing
 
-This test creates a customer as a staff member, with the offers newsletter checked. The create goes on to the new record's edit page, which `AssertRedirectContains` checks. The test then reads the customer and checks that the list holds that newsletter alone. [Test forms](../testing/forms.md) covers the rest of a form's tests.
+This [test](../testing/forms.md) creates a customer as a staff member, with the offers newsletter checked. The create goes on to the created record's edit page, which `AssertRedirectContains` checks. The test then reads the customer by email and checks that its list holds that newsletter alone.
 
 ::include[../../../go/examples/shop/docs/forms/checkbox-list/tests/customers_test.go#forms/checkbox-list/11]{meta='title="tests/customers_test.go"'}
 

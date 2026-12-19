@@ -7,6 +7,7 @@ use serde_json::{Map, Value};
 use crate::action::{Input, InputField};
 use crate::custom::HostProps;
 use crate::form::{FieldAccess, Form, FormSpec, Operation, SchemaError};
+use crate::i18n::Label;
 use crate::model_column::HasQuery;
 use crate::resource::BoxFuture;
 use crate::schema::{self, Custom};
@@ -29,9 +30,9 @@ pub struct Indicator {
 
 impl Indicator {
     /// A chip that says `label`, which the user can't remove on its own.
-    pub fn new(label: impl Into<String>) -> Self {
+    pub fn new(label: impl Into<Label>) -> Self {
         Self {
-            label: label.into(),
+            label: label.into().text(),
             removable: false,
             field: None,
         }
@@ -130,7 +131,8 @@ impl FilterInput {
                 return Ok((self.accepts)(values));
             };
             let access = FieldAccess::default();
-            let (states, mut values) = match form.resolve(Operation::Create, values, None, &access, &[]) {
+            let wording = crate::form::Wording::current().await;
+            let (states, mut values) = match form.resolve(Operation::Create, values, None, &access, &[], &wording) {
                 Ok(resolved) => resolved,
                 Err(_) => return Ok(false),
             };

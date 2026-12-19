@@ -85,11 +85,11 @@ pub use crate::resource::engine::{ResourceEngine, RowAnswers, VersionedActions};
 pub use crate::resource::writes::database_transactions;
 pub use crate::resource::{
     Abilities, BoxFuture, Declared, DeclaredResource, Exposure, FormRecord, IndexRecords, Labels, LensSpec, Missing,
-    Narrowing, NavigationFacts, OptionalMethod, OptionalMethods, PageHeader, PageHeaders, ParentRecord, Policy,
-    Preview, RecordLessPage, RecordMethod, RecordOptions, Related, Reordering, ResourceActions, ResourceActivityLog,
-    ResourceAuthorization, ResourceCapabilities, ResourceDiscussions, ResourceExports, ResourceFacts,
-    ResourceGlobalSearch, ResourceImports, ResourceNavigation, ResourceParts, ResourcePolicy, ResourceReads,
-    ResourceSchema, ResourceTenancy, ResourceWrites, Revisions, SavedRecord, SchemaAnswer, TableActions,
+    Narrowing, NavigationFacts, OptionalMethod, OptionalMethods, PageHeader, PageHeaders, PanelFilters, ParentRecord,
+    Policy, Preview, RecordLessPage, RecordMethod, RecordOptions, Related, Reordering, ResourceActions,
+    ResourceActivityLog, ResourceAuthorization, ResourceCapabilities, ResourceDiscussions, ResourceExports,
+    ResourceFacts, ResourceGlobalSearch, ResourceImports, ResourceNavigation, ResourceParts, ResourcePolicy,
+    ResourceReads, ResourceSchema, ResourceTenancy, ResourceWrites, Revisions, SavedRecord, SchemaAnswer, TableActions,
     TableActionsAccess, TableAnswer, TableQuery, TypedResource, Update, UserMethod, bound_slug, build_lenses,
     configured_labels, decode_key, edit_attributes, nested_parent, parse_key, registration_slug,
 };
@@ -143,6 +143,11 @@ pub fn keeps_related_value(field: &crate::form::Field) -> bool {
 /// What the related value that `field` keeps can't work with.
 pub fn related_value_problems(field: &crate::form::Field) -> Vec<String> {
     field.related_value().map(|value| value.problems()).unwrap_or_default()
+}
+
+/// The message that refuses a record that a link can't take, in the request's locale.
+pub async fn invalid_record() -> String {
+    crate::form::word("validation.record").await
 }
 
 /// Dispatches `event`, with the listeners' futures on the heap, as [`boxed`] keeps them.

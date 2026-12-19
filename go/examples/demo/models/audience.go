@@ -3,6 +3,7 @@ package models
 import (
 	"time"
 
+	translatable "github.com/spatie/laravel-translatable-go"
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 
@@ -162,10 +163,12 @@ type Issue struct {
 	// Number is the issue's number, which it keeps once created.
 	Number  int32  `json:"number"`
 	Subject string `json:"subject"`
-	// Preheader is the line that email clients show after the subject.
-	Preheader *string `json:"preheader"`
-	LeadType  *string `json:"lead_type"`
-	LeadID    *int64  `json:"lead_id"`
+	// Preheader is the line that email clients show after the subject, in
+	// each language that readers take the newsletter in, as
+	// {"en": "..", "vi": ".."}.
+	Preheader *db.JSON[any] `json:"preheader"`
+	LeadType  *string       `json:"lead_type"`
+	LeadID    *int64        `json:"lead_id"`
 	// Intro is the editor's note that opens the issue, in HTML, which greets
 	// each reader through its merge tags.
 	Intro    *string                 `json:"intro"`
@@ -183,6 +186,32 @@ type Issue struct {
 	Publication *Publication `json:"publication,omitzero" model:"belongs_to"`
 	// Lead is what the issue leads with, nil once it's deleted.
 	Lead Leadable `json:"lead,omitzero" model:"morph_to"`
+}
+
+// TranslatableAttributes returns the columns that Spatie's
+// laravel-translatable-go translates: the preheader.
+func (*Issue) TranslatableAttributes() []string { return []string{"preheader"} }
+
+// TranslationAttribute returns column's map of locales.
+func (i *Issue) TranslationAttribute(column string) (any, error) {
+	if column != "preheader" {
+		return nil, translatable.ErrNotTranslatable
+	}
+	if i.Preheader == nil {
+		return nil, nil
+	}
+
+	return i.Preheader.V, nil
+}
+
+// SetTranslationAttribute sets column's map of locales to value.
+func (i *Issue) SetTranslationAttribute(column string, value any) error {
+	if column != "preheader" {
+		return translatable.ErrNotTranslatable
+	}
+	i.Preheader = new(db.NewJSON(value))
+
+	return nil
 }
 
 // Leadable is what an issue leads with: a *Post, or a *Meetup that comes up.

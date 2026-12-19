@@ -484,7 +484,7 @@ export interface Proposal {
      */
     count?: number;
     /**
-     * Whether it can't be undone.
+     * Whether it destroys or unlinks what it writes, as a delete does.
      */
     destructive?: boolean;
     /**
@@ -503,6 +503,14 @@ export interface Proposal {
      * The records that it writes, up to ten of them by title.
      */
     records: ProposalRecord[];
+    /**
+     * What it writes in one line, such as `Approve 10 comments`, `Save “Rust 1.92 in practice”` or `Create post`, which heads its card and stays in the conversation once the user answers.
+     */
+    summary: string;
+    /**
+     * Whether the user can put back what it writes: by the Undo that its step offers, as an undoable action's, or from the trash that a delete moves the records to, when the policy lets them restore each. Absent for a create and a save.
+     */
+    undoable?: boolean;
 }
 /**
  * A value that an action runs with, as the model wrote it.
@@ -535,6 +543,10 @@ export interface ProposalInput {
  * via the `definition` "ProposalRecord".
  */
 export interface ProposalRecord {
+    /**
+     * The first line of what the list's card shows under its title, such as a comment's first line, when the user sees that column.
+     */
+    description?: string;
     /**
      * Its title.
      */
@@ -5037,7 +5049,7 @@ export interface AiGrantSummary {
     tenants?: string[];
 }
 /**
- * A field that an entry changed, as the viewer may see it now.
+ * A field that an entry changed, as the viewer may see it now, or what an action reported that it changed beyond the record's columns.
  *
  * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
  * via the `definition` "ActivityChange".
@@ -5048,11 +5060,11 @@ export interface ActivityChange {
      */
     component?: Component;
     /**
-     * The field's name.
+     * The field's name, or the name of what an action reported.
      */
     field: string;
     /**
-     * The field's label.
+     * The field's label, or the one that the action gave what it reported.
      */
     label: string;
     /**
@@ -5084,7 +5096,7 @@ export interface ActivityEntry {
      */
     batchSize?: number;
     /**
-     * The fields that the write changed and the viewer may see now, in the form's order.
+     * The fields that the write changed and the viewer may see now, in the form's order, then what an action reported that it changed beyond them.
      */
     changes: ActivityChange[];
     /**
@@ -9810,7 +9822,7 @@ export type DateFilter = FilterBase & {
  * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
  * via the `definition` "CardRole".
  */
-export type CardRole = 'title' | 'description' | 'badge' | 'meta';
+export type CardRole = 'title' | 'description' | 'badge' | 'meta' | 'image';
 /**
  * The kind of a `ChartWidget`'s chart.
  *
@@ -15254,7 +15266,8 @@ export interface NavigationItem {
     activeIcon?: Icon;
     /**
      * The item is active on the pages whose path matches this pattern, in which `*` matches any run of
-     * characters: `/admin/posts*` covers the list and every page under it. A pattern with a query string,
+     * characters, and one that ends the pattern after a segment's name keeps to that segment: `/admin/posts*`
+     * covers the list and every page under it, never `/admin/posts-archive`. A pattern with a query string,
      * such as `/admin/posts?tab=draft`, matches the page's path and query string.
      */
     activePattern: string;

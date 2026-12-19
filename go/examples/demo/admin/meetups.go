@@ -17,6 +17,9 @@ import (
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 
+	medialibrary "github.com/halogenhq/halogen-media-library/go"
+
+	"demo/admin/newsroom"
 	"demo/models"
 	"demo/policies"
 )
@@ -43,9 +46,9 @@ func languageOption(code string) form.SelectOption {
 // online, which every title shares and the community team runs.
 func Meetups() *Resource[models.Meetup] {
 	return panels.NewResource[models.Meetup]().
-		ModelLabel(newsroomCatalog.Label("meetups.model")).
-		PluralModelLabel(newsroomCatalog.Label("meetups.plural")).
-		NavigationLabel(newsroomCatalog.Label("meetups.navigation")).
+		ModelLabel(newsroom.Words.Label("meetups.model")).
+		PluralModelLabel(newsroom.Words.Label("meetups.plural")).
+		NavigationLabel(newsroom.Words.Label("meetups.navigation")).
 		WithoutTenantScope().
 		GloballySearchableAttributes(func(p *models.Meetup) []any { return []any{&p.Title} }).ModifyGlobalSearchQueryFunc(searchMeetups).GlobalSearchResultDetailsFunc(searchMeetupDetails).
 		RecordTitleAttribute(func(m *models.Meetup) *string { return &m.Title }).
@@ -92,7 +95,7 @@ func Meetups() *Resource[models.Meetup] {
 					Relationship(&m.Venue, "name").
 					Label("Venue").
 					Preload().
-					OptionLabelFunc(func(v *models.Venue) string { return v.Name + " (" + v.City + ")" }).
+					OptionLabelFunc(func(_ context.Context, v *models.Venue) string { return v.Name + " (" + v.City + ")" }).
 					// A moderator books a new venue from the meetup with what
 					// the night needs, or fixes one's details.
 					CreateOptionFormWith(bookingForm).
@@ -147,9 +150,12 @@ func Meetups() *Resource[models.Meetup] {
 					DisabledWhen(form.Field(&m.Paid).IsTrue().Not()).
 					ProhibitedUnless(&m.Paid, true),
 				form.NewFieldset("Discovery").WithoutBorder().ColumnSpanFull().Schema(
-					// Topics read as the website's hashtags: one word each,
-					// split as they're typed.
-					form.NewTagsInput(&m.Topics).
+					// The editors' topics in the reader's language, which
+					// the list filters by.
+					topics().Input(&m.Topics).Label("Topics"),
+					// The announcements' hashtags: one word each, split as
+					// they're typed.
+					form.NewTagsInput(&m.Hashtags).
 						Suggestions("rust", "laravel", "react", "postgres", "ai").
 						TagPrefix("#").
 						SplitKeys(schema.SplitKeySpace, schema.SplitKeyComma).
@@ -198,6 +204,9 @@ func Meetups() *Resource[models.Meetup] {
 					HelperText("The speakers' decks, after the meetup.").
 					ColumnSpanFull(),
 				form.NewHidden(&m.SlideNames),
+				// The night's photos, which the event page shows after the
+				// meetup, in the organiser's order.
+				medialibrary.NewMediaUpload(&m.Photos, meetupPhotos()).Label("Photos").ColumnSpanFull(),
 				speakers(m),
 				agenda(m),
 			).Columns(2)
@@ -226,8 +235,10 @@ func meetupInfolist(m *models.Meetup) *entries.Infolist {
 		entries.NewTextEntry(&m.EndsAt).Label("Ends").Time().Timezone(meetupZone).Placeholder("Open end"),
 		entries.NewRelationshipTextEntry(&m.Venue, "name").Label("Venue").Icon(schema.IconMapPin).Placeholder("Online only"),
 		entries.NewIconEntry(&m.Online).Boolean().Labels(table.ValueLabel(true, "Streamed"), table.ValueLabel(false, "In the room only")),
-		entries.NewTextEntry(&m.Topics).Badge().Placeholder("No topics"),
+		topics().Entry("topic_names").Label("Topics").Placeholder("No topics"),
+		entries.NewTextEntry(&m.Hashtags).Badge().Placeholder("No hashtags"),
 		entries.NewTextEntry(&m.Keywords).Separator(",").Badge().Color(schema.ColorGray).Placeholder("No keywords"),
+		medialibrary.NewMediaThumbnailsEntry(&m.Photos).Label("Photos").ColumnSpanFull(),
 		entries.NewRepeatableEntry(&m.Speakers).
 			Label("Speakers").
 			Placeholder("No guest speakers").
@@ -253,10 +264,14 @@ func meetupInfolist(m *models.Meetup) *entries.Infolist {
 // date in red, with the reason on hover. The room's capacity turns amber
 // once sponsors hold half of it, and red once they hold all of it, with how
 // many seats they hold under it. The audiences show as icons, the topics as
-// bullet points that open to the whole list, and the event page's keywords
-// as badges.
+// badges in the reader's language, the hashtags as bullet points that open
+// to the whole list, and the event page's keywords as badges. The list
+// filters by topic.
 func meetupTable(m *models.Meetup) *table.Table {
 	return table.New(
+		// The night's first photos beside its title, as the event page leads
+		// with them.
+		medialibrary.NewMediaThumbnailsColumn("thumbnails", thumbnails()).Label("Photos").Toggleable(),
 		table.NewTextColumn(&m.Title).Sortable().Searchable(),
 		table.NewTextColumn(&m.Kind).
 			Badge().
@@ -297,7 +312,7 @@ func meetupTable(m *models.Meetup) *table.Table {
 				}
 				return schema.IconCalendarX
 			}).
-			TooltipFunc(func(m *models.Meetup) string {
+			TooltipFunc(func(_ context.Context, m *models.Meetup) string {
 				if m.CancellationReason == nil {
 					return ""
 				}
@@ -308,7 +323,7 @@ func meetupTable(m *models.Meetup) *table.Table {
 			Numeric(0).
 			Placeholder("Unlimited").
 			ColorFunc(seatsColor).
-			DescriptionFunc(func(m *models.Meetup) string {
+			DescriptionFunc(func(_ context.Context, m *models.Meetup) string {
 				if m.Capacity == nil || m.ReservedSeats == 0 {
 					return ""
 				}
@@ -327,7 +342,8 @@ func meetupTable(m *models.Meetup) *table.Table {
 			).
 			Size(schema.IconSizeSM).
 			ToggleableHiddenByDefault(),
-		table.NewTextColumn(&m.Topics).Bulleted().LimitList(2).ExpandableLimitedList().ToggleableHiddenByDefault(),
+		topics().Column("topic_names").Label("Topics").Toggleable(),
+		table.NewTextColumn(&m.Hashtags).Bulleted().LimitList(2).ExpandableLimitedList().ToggleableHiddenByDefault(),
 		table.NewTextColumn(&m.Keywords).Separator(",").Badge().ToggleableHiddenByDefault(),
 	).Filters(
 		// On by default: organisers plan ahead.
@@ -343,9 +359,10 @@ func meetupTable(m *models.Meetup) *table.Table {
 		table.NewFormQueryFilter("near", nearForm).
 			Label("Near a place").
 			QueryFunc(near).
-			IndicatorsFunc(func(n *Near) []*table.Indicator {
+			IndicatorsFunc(func(_ context.Context, n *Near) []*table.Indicator {
 				return []*table.Indicator{table.NewIndicator(fmt.Sprintf("Within %d km of %v, %v", n.Km, n.Place.Lat, n.Place.Lng)).Removable()}
 			}),
+		topics().Filter[models.User]("topics").Label("Topics"),
 	).
 		// Organisers look up what is on in a city, which the list shows only
 		// as the venue's name, and the meetup of a talk on its agenda.
@@ -546,8 +563,8 @@ func nextMonth() *action.ReplicateAction {
 
 	return action.NewReplicateAction().
 		Label("Duplicate as next month's meetup").
-		ModalDescription("The copy starts a month later, without this meetup's slides and agenda.").
-		ExcludedAttributes(func(m *models.Meetup) []any { return []any{&m.Slides, &m.SlideNames} }).
+		ModalDescription("The copy starts a month later, without this meetup's slides, photos and agenda.").
+		ExcludedAttributes(func(m *models.Meetup) []any { return []any{&m.Slides, &m.SlideNames, &m.Photos} }).
 		MutateRecordDataFunc(func(data *form.FormData[models.Meetup], meetup *models.Meetup) {
 			copied := data.Record()
 			data.Set(&copied.StartsAt, meetup.StartsAt.AddDate(0, 1, 0))

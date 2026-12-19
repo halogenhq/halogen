@@ -32,7 +32,7 @@ func hosts(t *testing.T, client *laraveltest.Client, venue models.Venue, startsA
 	t.Helper()
 	meetup := models.Meetup{
 		Title: "At " + venue.Name, VenueID: &venue.ID, StartsAt: startsAt, Capacity: new(int32(80)), ReservedSeats: reserved,
-		Topics: db.NewJSON([]string{}), Languages: db.NewJSON([]string{}), Audiences: db.NewJSON([]models.Audience{}),
+		Hashtags: db.NewJSON([]string{}), Languages: db.NewJSON([]string{}), Audiences: db.NewJSON([]models.Audience{}),
 		Slides: db.NewJSON([]string{}), Speakers: db.NewJSON([]models.Speaker{}),
 	}
 	if err := model.Create(client.Context(), &meetup); err != nil {
@@ -77,7 +77,7 @@ func TestAVenueThatHasHeldNoMeetupOffersToPlanOne(t *testing.T) {
 		t.Fatalf("the venue's activity is %+v", empty)
 	}
 	state := *empty.EmptyState
-	if state.Heading != "No meetups held yet" || state.Icon != schema.IconCalendarDays || state.Action == nil || state.Action.Label != "Plan a meetup" {
+	if state.Heading != "Chưa có buổi gặp mặt nào" || state.Icon != schema.IconCalendarDays || state.Action == nil || state.Action.Label != "Lên kế hoạch buổi gặp mặt" {
 		t.Fatalf("the empty state is %+v", state)
 	}
 	if create, err := url.Parse(state.Action.URL); err != nil || !create.IsAbs() || create.Path != "/admin/forge/meetups/create" {

@@ -1,13 +1,15 @@
 // @vitest-environment jsdom
 import type { PendingVisit } from '@inertiajs/core';
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
-import { awaitsAnotherPage, SLOW_VISIT_DELAY, watchSlowVisits } from './slow-visits';
+import { awaitsAnotherPage, isPageVisit, SLOW_VISIT_DELAY, watchSlowVisits } from './slow-visits';
 
 function visit(path: string, options: Partial<PendingVisit> = {}): PendingVisit {
     return {
         method: 'get',
         url: new URL(path, 'http://localhost'),
         only: [],
+        except: [],
+        reset: [],
         async: false,
         prefetch: false,
         component: null,
@@ -18,6 +20,23 @@ function visit(path: string, options: Partial<PendingVisit> = {}): PendingVisit 
 function fire(type: 'start' | 'finish', detail: PendingVisit) {
     document.dispatchEvent(new CustomEvent(`inertia:${type}`, { detail: { visit: detail } }));
 }
+
+describe('isPageVisit', () => {
+    it('holds for a visit that brings a whole page, on another path or the same one', () => {
+        expect(isPageVisit(visit('/admin/comments'))).toBe(true);
+        expect(isPageVisit(visit('/admin/posts?search=rust'))).toBe(true);
+        expect(isPageVisit(visit('/admin/posts/create', { component: 'Halogen/Resources/Create' }))).toBe(true);
+    });
+
+    it('leaves out a write, a prefetch, and a reload that the page sends by itself or for some of its props', () => {
+        expect(isPageVisit(visit('/admin/posts/1', { method: 'post' }))).toBe(false);
+        expect(isPageVisit(visit('/admin/comments', { prefetch: true }))).toBe(false);
+        expect(isPageVisit(visit('/admin/posts', { async: true }))).toBe(false);
+        expect(isPageVisit(visit('/admin/posts', { only: ['records'] }))).toBe(false);
+        expect(isPageVisit(visit('/admin/posts', { except: ['record'] }))).toBe(false);
+        expect(isPageVisit(visit('/admin/posts', { reset: ['records'] }))).toBe(false);
+    });
+});
 
 describe('awaitsAnotherPage', () => {
     const here = { pathname: '/admin/posts' };

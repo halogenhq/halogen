@@ -1,6 +1,8 @@
 use std::time::Duration;
 
-use halogen::action::{ActionGroup, Actions, BulkActions, DeleteAction, DeleteBulkAction, EditAction};
+use halogen::action::{
+    ActionGroup, Actions, BulkActions, DeleteAction, DeleteBulkAction, EditAction, ResourceUrlAction,
+};
 use halogen::ai::AiAccess;
 use halogen::api::ApiAccess;
 use halogen::entries::{IconEntry, ImageEntry, Infolist, InfolistActions, RepeatableEntry, TextEntry};
@@ -20,7 +22,7 @@ use halogen::table::{
     FontFamily, FontWeight, IconColumn, ImageColumn, Indicator, Is, QueryFilter, Responsive, SearchMode, SelectColumn,
     SelectFilter, Sort, Sum, Tab, Table, TernaryFilter, TextColumn, TextInputColumn, TextSize, ToggleColumn,
 };
-use halogen::widgets::{WidgetPage, Widgets};
+use halogen::widgets::{ListUrl, WidgetPage, Widgets};
 use halogen::{
     Color, HasColor, HasDescription, HasIcon, HasOptions, Icon, Notification, NotificationAction, RecordLessPage,
     ResourceConfiguration, ResourcePage, Status, SubNavigation, Width,
@@ -41,10 +43,12 @@ use crate::admin::navigation::Desk;
 use crate::admin::newsroom::Newsroom;
 use crate::admin::pages::SeoPreviewPage;
 use crate::admin::relation_managers::{CommentsRelationManager, TagsRelationManager};
+use crate::admin::resources::TagResource;
 use crate::admin::widgets::PostsPerWeek;
 use crate::jobs::ReindexPost;
 use crate::models::{
-    Category, CategoryPolicy, Comment, Issue, Post, PostPolicy, Publication, Role, Stage, Tag, User, Visibility,
+    Category, CategoryPolicy, Comment, Issue, Post, PostPolicy, Publication, Role, Stage, Tag, TagPolicy, User,
+    Visibility,
 };
 
 /// The "Reading time" filter's form: the shortest and the longest read, in minutes, which an editor
@@ -891,9 +895,18 @@ impl halogen::ResourceHooks for PostResource {
         )
     }
 
-    /// The partners' articles come in from above the list, by their feed or by their spreadsheet.
+    /// The partners' articles come in from above the list, by their feed or by their spreadsheet, beside
+    /// the way to the tags, which the sidebar leaves out: their list is where an editor deletes a tag and
+    /// reads how many posts carry it.
     fn index_header_actions(actions: Actions<Self>) -> Actions<Self> {
-        actions.add_resource_action::<SyncPartnerFeed>().add_import()
+        actions
+            .add_resource_action::<SyncPartnerFeed>()
+            .add_import()
+            .add_resource_url(
+                ResourceUrlAction::new("Tags")
+                    .url_with(|_user: &User| ListUrl::<TagResource>::new().url())
+                    .visible_for(TagPolicy::view_any),
+            )
     }
 
     /// The editor publishes, hands over and opens the original of the post they're reading or
@@ -1051,8 +1064,9 @@ async fn notify_reviewer(reviewer: &Value, key: &Value, actor: &Value) -> larave
     let review = NotificationAction::new("Review now")
         .url(PostResource::action_url::<Publish>(&post.id)?)
         .mark_as_read();
-    PostResource::open_the_post(Notification::new("You review a post"), &post, [review])?
-        .send_to_database(&reviewer)
+    // Queued, so that the reviewer hears of the review once the save commits.
+    PostResource::open_the_post(Notification::new(Newsroom::YouReviewAPost), &post, [review])?
+        .queue_to_database(&[reviewer])
         .await
 }
 
@@ -1080,7 +1094,10 @@ impl PostResource {
         more: impl IntoIterator<Item = NotificationAction>,
     ) -> laravel::Result<Notification> {
         let url = Self::url(ResourcePage::Edit(&post.id))?;
-        let open = NotificationAction::new("Open the post").url(url).mark_as_read();
+        let open = NotificationAction::new("Open the post")
+            .label(Newsroom::OpenThePost)
+            .url(url)
+            .mark_as_read();
         Ok(notification
             .body(post.title.clone())
             .status(Status::Info)

@@ -1,8 +1,9 @@
+use halogen::i18n::Catalog;
 use laravel::auth::{Access, policy};
 use laravel::model::{BelongsTo, Faker, IntoCreate, create, factory, model};
 use laravel::time::{Timestamp, civil};
 
-use crate::models::{Meetup, User};
+use crate::models::{Meetup, Records, User};
 
 /// A slot of a meetup's programme, which the meetup form writes in order.
 #[model]
@@ -47,7 +48,7 @@ impl AgendaItemPolicy {
 
     pub fn delete(user: &User, item: &AgendaItem) -> Access {
         if item.confirmed {
-            Access::deny("A confirmed slot can't be removed, only rescheduled.")
+            Access::deny(Records::ConfirmedSlot.message())
         } else {
             programmes(user)
         }
@@ -58,7 +59,7 @@ fn programmes(user: &User) -> Access {
     if user.role.can_edit() {
         Access::allow()
     } else {
-        Access::deny("The editors set the programme.")
+        Access::deny(Records::EditorsSetProgramme.message())
     }
 }
 

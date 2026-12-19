@@ -11,15 +11,15 @@ const rows = (page: Page) => records(page.getByRole('table', { name: 'Bình lu�
 /** Files a pending comment from `name` on a seeded post, which leads to its edit page. */
 async function filePending(page: Page, name: string) {
     await page.goto('/admin/forge/comments/create');
-    await page.getByRole('combobox', { name: 'Post', exact: true }).fill('React 19 in practice');
+    await page.getByRole('combobox', { name: 'Bài viết', exact: true }).fill('React 19 in practice');
     await page.getByRole('option', { name: 'React 19 in practice', exact: true }).click();
-    await page.getByLabel('Author name', { exact: true }).fill(name);
+    await page.getByLabel('Tên người bình luận', { exact: true }).fill(name);
     await page
-        .getByLabel('Author email', { exact: true })
+        .getByLabel('Email người bình luận', { exact: true })
         .fill(`${name.toLowerCase().replaceAll(' ', '.')}@example.net`);
-    await page.getByLabel('Body', { exact: true }).fill('A fair point about lifetimes.');
-    await page.getByRole('combobox', { name: 'Status', exact: true }).click();
-    await page.getByRole('option', { name: 'Pending', exact: true }).click();
+    await page.getByLabel('Nội dung', { exact: true }).fill('A fair point about lifetimes.');
+    await page.getByRole('combobox', { name: 'Trạng thái', exact: true }).click();
+    await page.getByRole('option', { name: 'Chờ duyệt', exact: true }).click();
     await page.getByRole('button', { name: 'Tạo', exact: true }).click();
     await page.waitForURL(/\/admin\/forge\/comments\/\d+\/edit$/);
 }

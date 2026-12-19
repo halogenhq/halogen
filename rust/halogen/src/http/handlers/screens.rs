@@ -4,12 +4,13 @@
 use laravel::inertia::{self, Page, Props};
 use laravel::prelude::*;
 use laravel::session::Session;
-use laravel::validation::{InvalidInput, Sometimes};
+use laravel::validation::{InvalidInput, Rule, Rules, Sometimes};
 
 use crate::ai::Grant;
 use crate::ai::Scope;
 use crate::ai::tools::Toolbox;
 use crate::auth::impersonation;
+use crate::form::Wording;
 use crate::http::handlers::screen_calls::called;
 use crate::panel::AnyPanel;
 use crate::schema::{PageComponent, SavedScreen, Status};
@@ -18,14 +19,27 @@ use crate::tenancy::Segments;
 use crate::{Notification, Panel, PanelId, PanelUser};
 
 #[laravel::input]
-#[validate(authenticated)]
+#[validate(authenticated, rules = Self::rules)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct StoreScreen {
-    #[validate(max_length(26))]
     copy: Option<String>,
     source: Option<Source>,
-    #[validate(filled, max_length(120))]
     title: Option<String>,
+}
+
+impl StoreScreen {
+    async fn rules(&self, _: &Request, rules: Rules) -> laravel::Result<Rules> {
+        let words = Wording::current().await;
+        Ok(rules
+            .field("copy", [words.rule("validation.max.string", Rule::max_length(26))])
+            .field(
+                "title",
+                [
+                    words.rule("validation.required", Rule::filled()),
+                    words.rule("validation.max.string", Rule::max_length(120)),
+                ],
+            ))
+    }
 }
 
 #[laravel::input]
@@ -38,13 +52,25 @@ pub(crate) struct Source {
 }
 
 #[laravel::input]
-#[validate(authenticated)]
+#[validate(authenticated, rules = Self::rules)]
 pub(crate) struct UpdateScreen {
-    #[validate(required, max_length(120))]
     title: Sometimes<String>,
     shared: Sometimes<bool>,
     pinned: Sometimes<bool>,
     source: Option<Source>,
+}
+
+impl UpdateScreen {
+    async fn rules(&self, _: &Request, rules: Rules) -> laravel::Result<Rules> {
+        let words = Wording::current().await;
+        Ok(rules.field(
+            "title",
+            [
+                words.rule("validation.required", Rule::required()),
+                words.rule("validation.max.string", Rule::max_length(120)),
+            ],
+        ))
+    }
 }
 
 pub(crate) async fn index<U: PanelUser, I: PanelId>(

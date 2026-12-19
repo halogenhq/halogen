@@ -25,6 +25,12 @@ pub(crate) fn default_places(columns: &mut [Column], title: Option<&str>) {
     {
         badge.card = Some(CardRole::Badge);
     }
+    if let Some(image) = columns
+        .iter_mut()
+        .find(|column| column.card.is_none() && column.component == "ImageColumn" && !column.toggled_hidden_by_default)
+    {
+        image.card = Some(CardRole::Image);
+    }
     // The columns that follow the title say most about it; a key or a date before it, the least.
     let after = titled.map_or(0, |index| index + 1);
     let metas: Vec<usize> = (after..columns.len())
@@ -75,7 +81,7 @@ mod tests {
     }
 
     #[test]
-    fn the_record_title_heads_the_card_with_its_first_badge_and_the_two_facts_after_it() {
+    fn the_record_title_heads_the_card_with_its_first_badge_its_first_image_and_the_two_facts_after_it() {
         let mut columns = posts();
         default_places(&mut columns, Some("title"));
         assert_eq!(
@@ -84,7 +90,7 @@ mod tests {
                 ("id", None),
                 ("title", Some(CardRole::Title)),
                 ("stage", Some(CardRole::Badge)),
-                ("cover", None),
+                ("cover", Some(CardRole::Image)),
                 ("published_at", Some(CardRole::Meta)),
                 ("views", Some(CardRole::Meta)),
             ]
@@ -116,11 +122,19 @@ mod tests {
         assert_eq!(
             places(&columns),
             [
-                ("avatar", None),
+                ("avatar", Some(CardRole::Image)),
                 ("role", Some(CardRole::Badge)),
                 ("name", Some(CardRole::Title))
             ]
         );
+    }
+
+    #[test]
+    fn an_image_hidden_at_first_stays_off_the_card() {
+        let mut columns = posts();
+        columns[3].toggled_hidden_by_default = true;
+        default_places(&mut columns, Some("title"));
+        assert_eq!(columns[3].card, None);
     }
 
     #[test]

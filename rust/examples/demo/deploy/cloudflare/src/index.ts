@@ -1,4 +1,4 @@
-import { DurableObject } from "cloudflare:workers";
+import { DurableObject, WorkerEntrypoint } from "cloudflare:workers";
 
 const PORT = 8080;
 // The container sleeps after ten minutes without a request, once its disk is in a snapshot.
@@ -8,10 +8,38 @@ const INACTIVITY_TIMEOUT_MS = 60 * 60 * 1000;
 // Migrating and seeding run before the server listens, so readiness can take a while.
 const READY_ATTEMPTS = 300;
 const FORWARDED_HEADERS = ["forwarded", "x-forwarded-for", "x-forwarded-host", "x-forwarded-port", "x-forwarded-prefix", "x-forwarded-proto"];
+// The assistant's model, on Groq's OpenAI-compatible API, which the container reaches through the Worker alone.
+const GROQ_HOST = "api.groq.com";
+const GROQ_CHAT = "/openai/v1/chat/completions";
+const GROQ_MODEL = "openai/gpt-oss-120b";
 
 interface Env {
 	APP_KEY: string;
+	GROQ_API_KEY: string;
 	FORGE: DurableObjectNamespace<Forge>;
+	VERSION: WorkerVersionMetadata;
+}
+
+// The token that the container's assistant sends in place of Groq's key, new at each start of the container.
+interface GroqProps {
+	token: string;
+}
+
+// The container has no internet. Its assistant posts to Groq over HTTP, which reaches this entrypoint, and the Worker
+// sends the chat on over HTTPS with Groq's key, which the container never holds. Anything else is refused, and so is a
+// request without the token of the container's start, such as one that a visitor points a URL field at.
+export class Groq extends WorkerEntrypoint<Env, GroqProps> {
+	fetch(request: Request): Promise<Response> | Response {
+		const url = new URL(request.url);
+		const isChat = url.hostname === GROQ_HOST && url.pathname === GROQ_CHAT && request.method === "POST";
+		if (!isChat || request.headers.get("authorization") !== `Bearer ${this.ctx.props.token}`) {
+			return new Response("Forbidden", { status: 403 });
+		}
+		url.protocol = "https:";
+		const chat = new Request(url, request);
+		chat.headers.set("authorization", `Bearer ${this.env.GROQ_API_KEY}`);
+		return fetch(chat, { redirect: "manual" });
+	}
 }
 
 // The demo's disk as it fell asleep, which starts only on the image that it was taken from.
@@ -57,7 +85,11 @@ export class Forge extends DurableObject<Env> {
 		forwarded.headers.set("x-forwarded-proto", "https");
 		const visitor = request.headers.get("cf-connecting-ip");
 		if (visitor) forwarded.headers.set("x-forwarded-for", visitor);
-		return this.ctx.container!.getTcpPort(PORT).fetch(forwarded);
+		const response = await this.ctx.container!.getTcpPort(PORT).fetch(forwarded);
+		// The container runs this version's image, so the version's tag, its commit, says what answered.
+		const answer = new Response(response.body, response);
+		answer.headers.set("x-forge-version", this.env.VERSION.tag);
+		return answer;
 	}
 
 	async alarm(): Promise<void> {
@@ -94,6 +126,7 @@ export class Forge extends DurableObject<Env> {
 			await storage.delete("sleep");
 			await storage.put("image", image);
 			await storage.setAlarm(Date.now() + SLEEP_AFTER_MS);
+			const assistant = await this.assistant(container);
 			container.start({
 				...(restored ? { containerSnapshot: restored.snapshot } : { image }),
 				instance: "basic",
@@ -105,6 +138,7 @@ export class Forge extends DurableObject<Env> {
 					TRUSTED_PROXIES: "*",
 					DEMO_LOGIN_EMAIL: "test@example.com",
 					DEMO_LOGIN_PASSWORD: "password",
+					...assistant,
 				},
 			});
 		}
@@ -113,6 +147,20 @@ export class Forge extends DurableObject<Env> {
 
 		await this.waitForPort(container);
 		if (restored) await storage.put<Sleep>("sleep", restored);
+	}
+
+	// The assistant's provider, Groq through the Worker, once the deployment has its key. Without one, The Forge's
+	// script answers.
+	private async assistant(container: Container): Promise<Record<string, string>> {
+		if (!this.env.GROQ_API_KEY) return {};
+		const token = crypto.randomUUID();
+		await container.interceptOutboundHttp(GROQ_HOST, this.ctx.exports.Groq({ props: { token } }));
+		return {
+			AI_PROVIDER: "ollama",
+			OLLAMA_URL: `http://${GROQ_HOST}/openai/v1`,
+			OLLAMA_MODEL: GROQ_MODEL,
+			OLLAMA_API_KEY: token,
+		};
 	}
 
 	private async waitForPort(container: Container): Promise<void> {

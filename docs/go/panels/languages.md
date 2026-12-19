@@ -12,7 +12,7 @@ prerequisites:
 filament: Localization
 ---
 
-Serve a [panel](index.md) in Spanish, with English for the messages you haven't translated. Two kinds of catalog hold the words: Halogen's interface messages, which `Translations` loads, and your application's labels, a catalog of `i18n.NewCatalog`. The boot checks both.
+Serve a [panel](index.md) in Spanish, with English for the messages that you haven't translated. Two kinds of catalog hold its words: Halogen's interface messages, which `Translations` loads, and your application's labels, a catalog of `i18n.NewCatalog`. The boot checks both.
 
 ## Load an interface catalog
 
@@ -20,13 +20,13 @@ Serve a [panel](index.md) in Spanish, with English for the messages you haven't 
 
 ::include[../../../go/examples/shop/docs/panels/languages/spanish/panel.go#panels/languages/1]{meta='title="admin/panel.go"'}
 
-The Go module embeds the English catalog from `packages/core/lang/en.json`. A key that a locale leaves out shows its English message, so you can translate the messages that your staff meet first. Copy the English catalog's values to translate the whole interface.
+The Go module embeds the English catalog of `packages/core/lang/en.json`. A key that a locale leaves out shows its English message, so you can translate first the messages that your staff meet most. Copy the English catalog's values to translate the whole interface. Its `validation.*` keys word the validation messages of the fields and of the panel's own forms, such as the login, a saved view or a discussion's message. Their English is the framework's own, so a translation of them gives those errors in the locale too.
 
 A message names its values as `:name`, which a translation keeps. A counted message has a form for each [CLDR plural category](../../shared/catalog.md#placeholders-and-plurals) of the locale, as `auth.throttled.one` and `auth.throttled.other`. A tag matches whatever its case, and `pt_BR` reads as `pt-BR`.
 
-Each locale's messages reach the browser as [one module](../../shared/catalog.md#the-catalogs-module), which it keeps until they change. A component of yours reads them with [`useTranslator`](../../shared/javascript-react.md#hooks), or with core's `translator`.
+Each locale's messages reach the browser as [one module](../../shared/catalog.md#the-catalogs-module), which the browser keeps until they change. A component of yours reads them with [`useTranslator`](../../shared/javascript-react.md#hooks), or with core's `translator`.
 
-An invalid tag, JSON that isn't an object of strings and a key that Halogen has no message for each fail the boot. A misspelt key reads:
+An invalid tag, JSON that isn't an object of strings, and a key that Halogen has no message for each fail the boot. A misspelt key reads:
 
 ```text
 halogen: the admin panel: the es translations name messages that Halogen doesn't have: "resources.creado"
@@ -34,7 +34,7 @@ halogen: the admin panel: the es translations name messages that Halogen doesn't
 
 ## Set the reading direction
 
-The `layout.direction` message sets the panel's direction, `rtl` for right-to-left text or `ltr` for left-to-right text. This Arabic panel reads right to left, and shows its other messages in English.
+The `layout.direction` message sets the panel's direction: `rtl` for right-to-left text, or `ltr` for left-to-right text. This Arabic panel reads right to left and shows its other messages in English.
 
 ::include[../../../go/examples/shop/docs/panels/languages/arabic/panel.go#panels/languages/3]{meta='title="admin/panel.go"'}
 
@@ -60,9 +60,9 @@ halogen: the admin panel: the panel's locale "es" has no messages: add them with
 
 The function takes the `*web.Request` and the user, `nil` for a guest, and returns a tag or an error. An empty tag, or a locale without messages, gives the panel's own `Locale`. A regional tag takes its language's messages, as `es-MX` reads `es`.
 
-The jobs that a request dispatches keep its locale. Your code reads it with `i18n.Locale(ctx)`, which gives `en` outside a request. Numbers and dates follow the request's locale too, unless the panel [picks another for them](time-zones.md#write-numbers-in-the-readers-locale).
+The jobs that a request dispatches keep its locale. Your code reads it with `i18n.Locale(ctx)`, which gives `en` outside a request. A user's own locale outside their requests comes from `PreferredLocaleFunc`, such as `PreferredLocaleFunc(func(ctx context.Context, user *models.User) string { return user.Locale })`, and a [notification](../notifications/database.md#send-a-notification-to-a-user) sent to them reads in it. Numbers and dates follow the request's locale too, unless the panel [picks another for them](time-zones.md#write-numbers-in-the-readers-locale).
 
-The request's locale is the language of the panel's words. The languages in which a [translatable field](../forms/translatable-fields.md#name-the-panels-content-locales) keeps its values are the panel's content locales, which `ContentLocale` lists apart.
+The request's locale is the language of the panel's words. The languages in which a [translatable field](../forms/translatable-fields.md#name-the-panels-content-locales) keeps its values are the panel's content locales, a separate list. `ContentLocale` adds one with its label for the form's switcher, such as `ContentLocale("vi", "Tiếng Việt")`, so an editor can write Vietnamese in an English panel.
 
 ## Offer a choice of languages
 
@@ -70,7 +70,7 @@ The request's locale is the language of the panel's words. The languages in whic
 
 ::include[../../../go/examples/shop/docs/panels/languages/choice/panel.go#panels/languages/7]{meta='title="admin/panel.go"'}
 
-Choosing Spanish sends `PUT {panel}/locale` with `{"locale": "es"}`. The panel answers with a redirect back, which keeps the page, its scroll position and a form's unsaved input. A locale that the panel doesn't offer is invalid input on `locale`, and saves nothing. An error from `OnLocaleChanged` fails the request, and the browser keeps the choice only once it is saved.
+Choosing Spanish sends `PUT {panel}/locale` with `{"locale": "es"}`. The panel answers with a redirect back, which keeps the page, its scroll position and a form's unsaved input. A locale that the panel doesn't offer is invalid input on `locale`, and saves nothing. An error from `OnLocaleChanged` fails the request, so the browser keeps the choice only once it is saved.
 
 The browser keeps the choice in the `halogen_locale` cookie for 400 days, under the panel's path. A panel without `LocaleFunc` reads that cookie before its own locale. With `LocaleFunc`, you choose the order: the user's saved setting, which follows them to another browser, or the browser's.
 
@@ -83,7 +83,7 @@ halogen: the admin panel: the panel's locales ["en" "fr"] leave out its own loca
 
 ## Declare application labels [#label-your-own-fields-from-a-catalog]
 
-Your own labels are the keys of a catalog: constants of a string type of your own, with each locale's messages added by `Messages`. The catalog's name is their namespace, so they never meet Halogen's keys. The products table labels its stock column with `Text.Label(ShopTextInStock)`.
+Your own labels are the keys of a catalog: constants of a string type of your own, with each locale's messages added by `Messages`. The catalog's name is its namespace, so its keys never meet Halogen's. The products table labels its stock column with `Text.Label(ShopTextInStock)`.
 
 ::include[../../../go/examples/shop/docs/panels/languages/catalog/products.go#panels/languages/9]{meta='title="admin/products.go"'}
 
@@ -110,7 +110,7 @@ A counted message has a form for each of the locale's plural categories, as `low
 
 ::include[../../../go/examples/shop/docs/panels/languages/catalog/low_stock.go#panels/languages/10]{meta='title="admin/widgets/low_stock.go"'}
 
-`LabelCount` and `LabelWith` give the same messages as an `i18n.Label`, for a setter that shows words. They read in the locale of each request that shows them.
+`LabelCount` and `LabelWith` give the same messages as an `i18n.Label`, for a setter that shows words, and read in the locale of each request that shows them.
 
 ## Register every used catalog
 
@@ -118,7 +118,7 @@ Each panel that shows the catalog's labels registers it with `Catalog`, beside t
 
 ::include[../../../go/examples/shop/docs/panels/languages/catalog/panel.go#panels/languages/11]{meta='title="admin/panel.go"'}
 
-The boot checks every declared key in English and in each locale that `Translations` adds, a counted message by its `other` form. It refuses a message whose key the catalog doesn't declare, though the plural forms of a declared key are its own. A missing message names the catalog, the locale and the key:
+The boot checks every declared key in English, in each locale that `Translations` adds and in each locale that the catalog holds, a counted message by its `other` form. It refuses a message whose key the catalog doesn't declare, though the plural forms of a declared key are its own. A missing message names the catalog, the locale and the key:
 
 ```text
 halogen: the admin panel: the shop catalog's es messages lack "low_stock"
@@ -126,11 +126,13 @@ halogen: the admin panel: the shop catalog's es messages lack "low_stock"
 
 You can translate the interface one message at a time, since each falls back to English. The catalog of your own labels needs all of its messages in every language that the panel adds.
 
+A catalog that a [plugin](../plugins/build.md#give-the-elements-words-in-each-locale) registers from its `Register` is checked in `en` alone, since the plugin can't know the locales of the panels that install it. In a locale that the plugin doesn't ship, its keys read in `en`.
+
 #### Translate a plugin's catalog
 
-A plugin ships its catalog's English, and the application gives it another language in the panel that shows it, as Laravel keeps a package's translations in `lang/vendor/<package>/<locale>.json`. Embed that file, and pass it to `CatalogTranslations` with the plugin's catalog and the locale, as `CatalogTranslations(backup.Catalog, "vi", backupVi)`. A translation may also reword some of the catalog's English.
+The application gives a plugin's catalog another language in the panel that shows it, as Laravel keeps a package's translations in `lang/vendor/<package>/<locale>.json`. Embed that file and pass it to `CatalogTranslations` with the plugin's catalog and the locale, as `CatalogTranslations(backup.Catalog, "vi", backupVi)`. A translation may also reword some of the catalog's English.
 
-These messages come before the catalog's own, in its labels, its counted messages and the plugin's own `Message` calls. They hold in that panel's requests and the jobs that those queue, and in no other panel. The boot counts them as the catalog's in the panel's locales. It refuses JSON that isn't an object of messages, a key that the catalog doesn't declare, and a translation of a catalog that the panel doesn't register:
+These messages come before the catalog's own, in its labels, its counted messages and the plugin's own `Message` calls. They hold in that panel's requests and in the jobs that those queue, and in no other panel. The boot checks them with the catalog's messages. It refuses JSON that isn't an object of messages, a key that the catalog doesn't declare, and a translation of a catalog that the panel doesn't register:
 
 ```text
 halogen: the admin panel: the panel's vi translations of the backup catalog name keys that it doesn't declare: "backup_now"

@@ -25,6 +25,13 @@ describe('matches', () => {
         expect(matches('/admin/posts?tab=draft', '/admin/postsXtab=draft')).toBe(false);
     });
 
+    it('keeps a star that ends a path to the segment that it follows', () => {
+        expect(matches('/admin/media*', '/admin/media')).toBe(true);
+        expect(matches('/admin/media*', '/admin/media/4/edit')).toBe(true);
+        expect(matches('/admin/media*', '/admin/media-library')).toBe(false);
+        expect(matches('/admin/*', '/admin/media-library')).toBe(true);
+    });
+
     it('leaves the query out unless the pattern has one', () => {
         expect(matches('/admin', '/admin?range=30d#sales')).toBe(true);
         expect(matches('/admin', '/admin/posts?range=30d')).toBe(false);

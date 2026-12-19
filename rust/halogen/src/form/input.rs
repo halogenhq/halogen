@@ -22,6 +22,9 @@ use super::state::Reach;
 use super::{Field, FormData, FormSpec, Operation, Written};
 use crate::Resource;
 use crate::auth::current_password::CurrentPasswordCheck;
+use crate::form::Wording;
+use crate::form::with_attribute;
+use crate::form::word;
 use crate::http::precognition::Precognition;
 use crate::resource::{ErasedRecord, RecordOptions, Write};
 use crate::schema::FormStatePatch;
@@ -621,7 +624,11 @@ impl<T: List> List for Option<T> {}
 
 impl FormSpec {
     // Before anything reads them, so that a huge list can't hold a worker.
-    pub(crate) fn check_lists_for_processing(&self, input: &Map<String, Value>) -> laravel::Result<()> {
+    pub(crate) fn check_lists_for_processing(
+        &self,
+        input: &Map<String, Value>,
+        wording: &crate::form::Wording,
+    ) -> laravel::Result<()> {
         let mut errors = InvalidInput::new();
         for field in self.fields() {
             let (Some(max), Some(Value::Array(values))) = (field.max_items_for_processing(), input.get(field.name()))
@@ -630,7 +637,11 @@ impl FormSpec {
             };
             if values.len() > max {
                 let label = field.field_rules().attribute(&field.label());
-                errors.add(field.name(), format!("The {label} field has more than {max} items."));
+                let message = wording.message("validation.too_many_items");
+                errors.add(
+                    field.name(),
+                    with_attribute(&message, &label).replace(":max", &max.to_string()),
+                );
             }
         }
         if errors.is_empty() { Ok(()) } else { Err(errors.into()) }
@@ -650,6 +661,8 @@ pub struct FormInput {
     related: Vec<(&'static str, ErasedRecord<'static>)>,
     foreign_keys: Map<String, Value>,
     check: Option<Precognition>,
+    // The message of a value that doesn't decode, in the request's locale.
+    invalid: String,
 }
 
 impl FormInput {
@@ -675,6 +688,7 @@ impl FormInput {
             related: Vec::new(),
             foreign_keys: Map::new(),
             check: None,
+            invalid: Wording::english().message("validation.invalid"),
         }
     }
 
@@ -743,7 +757,8 @@ impl FormInput {
             access.lock_others(form, &[]);
         }
         let keys = ItemKeys::of(form, &input);
-        let (states, mut input) = form.resolve(operation, input, record, &access, &imported)?;
+        let wording = crate::form::Wording::current().await;
+        let (states, mut input) = form.resolve(operation, input, record, &access, &imported, &wording)?;
         let rules = form
             .fields()
             .filter(|field| {
@@ -754,7 +769,7 @@ impl FormInput {
                     && required_on_create.contains(&field.name())
             })
             .fold(rules, |rules, field| {
-                rules.field(field.name(), [field.field_rules().required()])
+                rules.field(field.name(), [field.field_rules().required(Some(&wording))])
             });
         let asked = |result| Precognition::asked(check.as_ref(), result);
         asked(
@@ -782,6 +797,7 @@ impl FormInput {
             .map(|field| field.name())
             .collect();
         let mut input = Self::new(input, &writable, &inputs);
+        input.invalid = wording.message("validation.invalid");
         if let Some(check) = &check {
             input.values.retain(|field, _| check.validates(field));
         }
@@ -846,7 +862,10 @@ impl FormInput {
         let Some(check) = self.check() else {
             return Ok(());
         };
-        let mut copy = Self::of(self.values.clone());
+        let mut copy = Self {
+            invalid: self.invalid.clone(),
+            ..Self::of(self.values.clone())
+        };
         decode(&mut copy);
         Precognition::asked(Some(check), copy.finish())?;
         let patch = match check.only() {
@@ -913,12 +932,16 @@ impl FormInput {
         attached(self.values.get(field)?, record.and_then(|record| record.get(field)))
     }
 
+    pub(crate) fn invalid(&self) -> &str {
+        &self.invalid
+    }
+
     /// The decoded value of `field`. `None` when it wasn't sent, or when it doesn't decode, which
     /// records a field error.
     pub fn take<T: FormValue>(&mut self, field: &str) -> Option<T::Input> {
         let input = T::decode(self.values.remove(field)?);
         if input.is_none() {
-            self.errors.add(field, format!("The {field} field is invalid."));
+            self.errors.add(field, with_attribute(&self.invalid, field));
         }
         input
     }
@@ -1023,8 +1046,7 @@ async fn check_current_passwords<U: Send + Sync + 'static>(
         }
         let check = laravel::resolve::<CurrentPasswordCheck<U>>().await?;
         if !check.check(user, password).await? {
-            // laravel-rust's own wording of its `current_password` rule, until its messages translate (U7).
-            errors.add(field.name(), "The password is incorrect.");
+            errors.add(field.name(), word("validation.current_password").await);
         }
     }
     if errors.is_empty() { Ok(()) } else { Err(errors.into()) }
@@ -1088,7 +1110,7 @@ pub(crate) async fn check_relationships<U: Sync + 'static>(
                 Written::Invalid => false,
             };
             if !allowed {
-                add_invalid_choice(&mut errors, form, name);
+                add_invalid_choice(&mut errors, form, name, &Wording::current().await);
             }
             continue;
         }
@@ -1124,7 +1146,7 @@ pub(crate) async fn check_relationships<U: Sync + 'static>(
             }
         };
         if !allowed {
-            add_invalid_choice(&mut errors, form, name);
+            add_invalid_choice(&mut errors, form, name, &Wording::current().await);
         }
     }
     let held = record
@@ -1149,7 +1171,7 @@ pub(crate) async fn check_relationships<U: Sync + 'static>(
         if !can_choose(related, user, options, value).await? {
             let label = item.field.field_rules().attribute(&item.field.label());
             let key = format!("{}.{name}", item.item);
-            errors.add(key, format!("The selected {label} is invalid."));
+            errors.add(key, with_attribute(&word("validation.in").await, &label));
         }
     }
     Precognition::asked(check, if errors.is_empty() { Ok(()) } else { Err(errors.into()) })

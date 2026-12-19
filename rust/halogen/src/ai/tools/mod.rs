@@ -293,12 +293,16 @@ pub(crate) struct Proposal {
 #[derive(Debug, Default)]
 pub(crate) struct Writes {
     pub(crate) label: String,
+    /// What it writes in one line: the label with the one record by its title, or with how many records.
+    pub(crate) summary: String,
     /// The route keys of the records, which an approval runs on in place of a selection.
     pub(crate) keys: Vec<String>,
     /// Up to [`PROPOSED_RECORDS`] of them, by title, with the page that the user may open.
     pub(crate) records: Vec<ProposalRecord>,
     pub(crate) changes: Vec<ActivityChange>,
     pub(crate) is_destructive: bool,
+    /// Whether what it writes can be put back, by its step's Undo or from the trash. None for a create and a save.
+    pub(crate) is_undoable: Option<bool>,
     /// The record's version as the proposal found it, at which an approval writes it alone.
     pub(crate) version: Option<Value>,
     /// The values that an action runs with, under its modal's fields.
@@ -586,14 +590,29 @@ impl<U: PanelUser> Toolbox<'_, U> {
         changes: &[FieldChange],
     ) -> laravel::Result<Writes> {
         let named = &keys[..keys.len().min(PROPOSED_RECORDS)];
-        let titles = self.records(resource).titles(named, PROPOSED_RECORDS).await?;
+        let titles = self.records(resource).described_titles(named).await?;
         let values: Vec<Value> = named.iter().map(|key| key_value(key)).collect();
         let links = resource.reads().record_links(self.user, &values).await?;
         let records = titles
             .into_iter()
             .zip(links)
-            .map(|(title, url)| ProposalRecord { title, url })
-            .collect();
+            .map(|((title, description), url)| ProposalRecord {
+                title,
+                url,
+                description,
+            })
+            .collect::<Vec<_>>();
+        let summary = match (keys.len(), records.first()) {
+            (1, Some(record)) => self.panel.trans(
+                "assistant.proposal.summary.record",
+                &[("action", &label), ("record", &format!("“{}”", record.title))],
+            ),
+            (0 | 1, _) => label.clone(),
+            (count, _) => crate::i18n::replace(
+                &self.panel.trans_choice("assistant.proposal.summary.records", count),
+                &[("action", &label), ("label", &resource.identity().plural_model_label())],
+            ),
+        };
         let changes = if changes.is_empty() {
             Vec::new()
         } else {
@@ -603,13 +622,23 @@ impl<U: PanelUser> Toolbox<'_, U> {
         };
         Ok(Writes {
             label,
+            summary,
             keys,
             records,
             changes,
             is_destructive: false,
+            is_undoable: None,
             version: None,
             input: Vec::new(),
         })
+    }
+
+    // Whether the user may take the records of `keys` out of the trash that a delete of `resource` puts them in.
+    async fn restores(&self, resource: &dyn Resource<U>, keys: &[String]) -> laravel::Result<bool> {
+        match resource.writes() {
+            Some(writes) if writes.has_soft_deletes() => writes.may_restore(self.user, keys).await,
+            _ => Ok(false),
+        }
     }
 
     fn has_every_action(&self) -> bool {

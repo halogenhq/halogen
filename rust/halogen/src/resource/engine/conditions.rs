@@ -5,7 +5,7 @@ use super::model::ModelFacts;
 use crate::table::Constraint;
 
 // The condition of a filter's `constraint` on the model's columns and relations, or `None` for a value that its column
-// can't take, and for a closure's, which the list applies itself. A query builder's group of rules is `None` when one
+// can't take, and for a closure's or a query's, which the list applies itself. A query builder's group of rules is `None` when one
 // of its rules is.
 pub(crate) fn condition(model: &ModelFacts, constraint: Constraint) -> Option<Condition> {
     let literal = |name, value| model.literal(name, value);
@@ -38,7 +38,9 @@ pub(crate) fn condition(model: &ModelFacts, constraint: Constraint) -> Option<Co
         Constraint::All(constraints) => db::all(all(constraints)?),
         Constraint::Any(constraints) => db::any(all(constraints)?),
         Constraint::Not(constraint) => !condition(model, *constraint)?,
-        Constraint::Query(..) | Constraint::Trashed(..) | Constraint::Untranslated(..) => return None,
+        Constraint::Query(..) | Constraint::Keys(..) | Constraint::Trashed(..) | Constraint::Untranslated(..) => {
+            return None;
+        }
     })
 }
 

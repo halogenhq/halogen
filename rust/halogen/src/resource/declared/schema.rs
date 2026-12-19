@@ -187,8 +187,9 @@ impl<U: PanelUser> ResourceSchema<U> for DeclaredResource<'_, U> {
     }
 
     fn other_tables(&self) -> Vec<&TableSpec> {
-        let tables = self.parts.tables();
-        tables.filter(|table| !ptr::eq(*table, self.table())).collect()
+        let mut tables = self.tables();
+        tables.retain(|table| !ptr::eq(*table, self.table()));
+        tables
     }
 
     fn revision(&self) -> laravel::Result<Arc<str>> {

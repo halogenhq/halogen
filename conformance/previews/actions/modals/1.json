@@ -536,6 +536,7 @@
                     "sortable": false,
                     "searchable": false,
                     "toggleable": false,
+                    "card": "image",
                     "alt": "Product photo",
                     "stacked": true,
                     "limit": 3,

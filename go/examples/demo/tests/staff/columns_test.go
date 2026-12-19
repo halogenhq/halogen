@@ -44,3 +44,14 @@ func TestTheVerifiedFilterKeepsTheStaffWhoConfirmedTheirEmail(t *testing.T) {
 		}
 	}
 }
+
+// No column of the list takes a place on the card, so the portrait takes the
+// image's by default.
+func TestEachMembersCardLeadsWithTheirPortrait(t *testing.T) {
+	client := tests.New(t)
+
+	tests.As(t, client, models.RoleAdmin).Get("/admin/forge/staff").AssertOK().
+		AssertProp("resource.table.columns.0.name", "avatar").
+		AssertProp("resource.table.columns.0.card", "image").
+		AssertProp("resource.table.columns.1.card", "title")
+}

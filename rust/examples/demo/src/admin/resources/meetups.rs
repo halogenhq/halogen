@@ -1,5 +1,6 @@
 use halogen::action::{
-    ActionGroup, Actions, BulkActions, ClientAction, DeleteAction, DeleteBulkAction, EditAction, ReplicateAction,
+    ActionGroup, Actions, Attribute, BulkActions, ClientAction, DeleteAction, DeleteBulkAction, EditAction,
+    ReplicateAction,
 };
 use halogen::custom::CustomField;
 use halogen::entries::{IconEntry, Infolist, RepeatableEntry, TableColumn, TextEntry};
@@ -14,6 +15,7 @@ use halogen::table::{
     TextColumn, TextSize,
 };
 use halogen::{Color, HasColor, HasDescription, HasIcon, HasLabel, HasOptions, Icon, Status, SubNavigation, Width};
+use halogen_media_library::{MediaThumbnails, MediaUpload};
 use laravel::db::{Builder, Direction, expr};
 use laravel::time::{Dates, Timestamp, ToSpan};
 use laravel::validation::Rule;
@@ -23,8 +25,10 @@ use crate::admin::actions::{AddSpeakers, AddSpeakersToSelected, TestStream, Uplo
 use crate::admin::components::{MapPicker, MapPickerProps};
 use crate::admin::navigation::Desk;
 use crate::admin::newsroom::Newsroom;
+use crate::admin::photos::{meetup_photos, thumbnails};
 use crate::admin::resources::AgendaItemResource;
 use crate::admin::resources::venues::booking_form;
+use crate::admin::topics::topics;
 use crate::models::{
     AgendaItem, Audience, Level, Location, Meetup, MeetupKind, MeetupPolicy, Records, Speaker, User, Venue,
 };
@@ -201,8 +205,10 @@ impl halogen::ResourceHooks for MeetupResource {
             ))
             .components((
                 Fieldset::new("Discovery").without_border().column_span_full().schema((
-                    // Topics read as the website's hashtags: one word each, split as they're typed.
-                    TagsInput::new(Meetup::topics)
+                    // The editors' topics in the reader's language, which the list filters by.
+                    topics().input("topics").label("Topics"),
+                    // The announcements' hashtags: one word each, split as they're typed.
+                    TagsInput::new(Meetup::hashtags)
                         .suggestions(["rust", "laravel", "react", "postgres", "ai"])
                         .tag_prefix("#")
                         .split_keys([SplitKey::Space, SplitKey::Comma])
@@ -249,6 +255,10 @@ impl halogen::ResourceHooks for MeetupResource {
                     .helper_text("The speakers' decks, after the meetup.")
                     .column_span_full(),
                 Hidden::new(Meetup::slide_names),
+                // The night's photos, which the event page shows after the meetup, in the organiser's order.
+                MediaUpload::related("photos", meetup_photos())
+                    .label("Photos")
+                    .column_span_full(),
                 // Guest speakers have no account; a keynote speaker leaves an email. No two speakers
                 // share a GitHub account, and the event page shows each one's headshot. The organisers
                 // drag the speakers into the order they take the stage, which their numbers show, and copy a
@@ -343,12 +353,14 @@ impl halogen::ResourceHooks for MeetupResource {
             IconEntry::new(Meetup::online)
                 .boolean()
                 .labels([(true, "Streamed"), (false, "In the room only")]),
-            TextEntry::new(Meetup::topics).badge().placeholder("No topics"),
+            topics().entry("topic_names").label("Topics").placeholder("No topics"),
+            TextEntry::new(Meetup::hashtags).badge().placeholder("No hashtags"),
             TextEntry::new(Meetup::keywords)
                 .separator(",")
                 .badge()
                 .color(Color::Gray)
                 .placeholder("No keywords"),
+            MediaThumbnails::entry("photos").label("Photos").column_span_full(),
             RepeatableEntry::new(Meetup::speakers)
                 .label("Speakers")
                 .placeholder("No guest speakers")
@@ -377,11 +389,15 @@ impl halogen::ResourceHooks for MeetupResource {
     /// The organisers' plan of the coming meetups. A meetup called off shows its date in red, with
     /// the reason on hover; the room's capacity turns amber once sponsors hold half of it, and red
     /// once they hold all of it, with how many seats they hold under it; and the audiences show as
-    /// icons, the topics as bullet points that open to the whole list, and the event page's
-    /// keywords as badges.
+    /// icons, the topics as badges in the reader's language, the hashtags as bullet points that open
+    /// to the whole list, and the event page's keywords as badges. The list filters by topic.
     fn table(table: Table<Meetup>) -> Table<Meetup> {
         table
             .columns((
+                // The night's first photos beside its title, as the event page leads with them.
+                MediaThumbnails::column("thumbnails", thumbnails())
+                    .label("Photos")
+                    .toggleable(),
                 TextColumn::new(Meetup::title).sortable().searchable(),
                 TextColumn::new(Meetup::kind)
                     .badge()
@@ -453,7 +469,8 @@ impl halogen::ResourceHooks for MeetupResource {
                     ])
                     .size(IconSize::Small)
                     .toggleable_hidden_by_default(),
-                TextColumn::new(Meetup::topics)
+                topics().column("topic_names").label("Topics").toggleable(),
+                TextColumn::new(Meetup::hashtags)
                     .bulleted()
                     .limit_list(2)
                     .expandable_limited_list()
@@ -500,6 +517,7 @@ impl halogen::ResourceHooks for MeetupResource {
                         let Location { lat, lng } = near.place;
                         vec![Indicator::new(format!("Within {} km of {lat}, {lng}", near.km)).removable()]
                     }),
+                topics().filter::<User>("topics").label("Topics"),
             ))
             // Organisers look up what is on in a city, which the list shows only as the venue's name, and the
             // meetup of a talk on its agenda.
@@ -524,8 +542,10 @@ impl halogen::ResourceHooks for MeetupResource {
                 .add_with::<ReplicateAction>(|definition| {
                     definition
                         .label("Duplicate as next month's meetup")
-                        .modal_description("The copy starts a month later, without this meetup's slides and agenda.")
-                        .excluded_attributes((Meetup::slides, Meetup::slide_names))
+                        .modal_description(
+                            "The copy starts a month later, without this meetup's slides, photos and agenda.",
+                        )
+                        .excluded_attributes((Meetup::slides, Meetup::slide_names, Attribute::related_value("photos")))
                         .mutate_record_data_with(|data, meetup: &Meetup| {
                             let next_month = |at: Timestamp| at.plus(1.month());
                             data.insert(Meetup::starts_at, next_month(meetup.starts_at));

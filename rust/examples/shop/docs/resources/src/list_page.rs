@@ -278,3 +278,57 @@ pub mod add_actions_columns_every {
     }
     //#endregion resources/list-page/6
 }
+
+pub mod filter_every_list {
+    //#region resources/list-page/tagged-filter
+    use halogen::{Panel, PanelFilter};
+    use halogen_react::React;
+    use laravel::db::{self, Builder};
+
+    use crate::models::{Tag, User};
+    use crate::policies::AdminPolicy;
+
+    pub fn panel() -> Panel<User> {
+        Panel::new(AdminPolicy::view_panel)
+            .renderer::<React>()
+            .resources_with(|resource, additions| match resource.slug() {
+                "products" => additions.add_filter(
+                    PanelFilter::new("tagged", tagged)
+                        .label("Tagged")
+                        .multiple()
+                        .search_results_with(tags_matching)
+                        .option_labels_with(tag_labels),
+                ),
+                _ => additions,
+            })
+    }
+
+    /// The products of the chosen tags, from the `product_tag` join table.
+    fn tagged(_slug: &str, tags: &[String], _user: Option<&User>) -> Builder {
+        db::table("product_tag")
+            .select(["product_id"])
+            .filter(db::col("tag_id").is_in(ids(tags)))
+    }
+
+    /// The first 50 tags whose name holds `search`, by name.
+    async fn tags_matching(search: String) -> laravel::Result<Vec<(i64, String)>> {
+        let tags = Tag::query()
+            .filter(Tag::name.contains(search))
+            .order_by(Tag::name.asc())
+            .limit(50)
+            .get()
+            .await?;
+        Ok(tags.into_iter().map(|tag| (tag.id, tag.name)).collect())
+    }
+
+    /// The chosen tags that still exist.
+    async fn tag_labels(keys: Vec<String>) -> laravel::Result<Vec<(i64, String)>> {
+        let tags = Tag::query().filter(Tag::id.is_in(ids(&keys))).get().await?;
+        Ok(tags.into_iter().map(|tag| (tag.id, tag.name)).collect())
+    }
+
+    fn ids(keys: &[String]) -> Vec<i64> {
+        keys.iter().filter_map(|key| key.parse().ok()).collect()
+    }
+    //#endregion resources/list-page/tagged-filter
+}

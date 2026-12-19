@@ -18,6 +18,7 @@ pub(crate) fn changes(
             let new = filled(field, after.get(name));
             (old != new).then(|| FieldChange {
                 field: name.into(),
+                label: None,
                 old: shown(field, old),
                 new: shown(field, new),
             })
@@ -119,6 +120,7 @@ mod tests {
 
     fn change(field: &str, old: Value, new: Value) -> FieldChange {
         FieldChange {
+            label: None,
             field: field.into(),
             old,
             new,

@@ -390,6 +390,15 @@ fn an_assistant_refuses_limits_that_no_run_fits_and_a_share_of_screens_that_the_
 }
 
 #[test]
+fn an_assistant_offers_four_questions_at_most() {
+    let report = boot_report(&api_only().assistant(Assistant::new().suggestions(["1?", "2?", "3?", "4?", "5?"])));
+    assert!(
+        report.contains("its assistant offers 5 suggestions, and an empty conversation shows 4 at most"),
+        "{report}"
+    );
+}
+
+#[test]
 fn a_panel_s_action_that_relates_to_a_model_without_a_resource_fails_to_boot() {
     let panel = Panel::new(any_user::<User>)
         .without_ui()

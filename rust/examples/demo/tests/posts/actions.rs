@@ -2,14 +2,14 @@
 //! "Feature" and "Change author" in its Editorial section, "Open original", and "Add comment", which
 //! only staff who moderate comments see, the modals that open on the record, Precognition on their
 //! endpoint, their rate limits, and runs that race another write. The fixtures below are a hostile
-//! modal select and a race harness.
+//! modal select, a race harness and a queued atomic run that outlasts its timeout.
 
 use app::admin::actions::{
     ChangeAuthor, ChangeAuthorInput, CopyCategoryInput, CopyCategoryToSelected, Feature, Publish, PublishInput,
     SchedulePost, SchedulePostInput, open_original,
 };
 use app::admin::resources::{CommentResource, PostResource, StaffResource};
-use app::models::{Category, Post, PostPolicy, Role, Stage, User};
+use app::models::{Category, DatabaseNotification, Post, PostPolicy, Role, Stage, User};
 use halogen::action::{Actions, BulkActions, RecordOutcome};
 use halogen::events::{ActionRan, FieldChange};
 use halogen::form::{Form, Select, TextInput};
@@ -18,15 +18,17 @@ use halogen::schema::props::OptionLabel;
 use halogen::table::{Table, TextColumn};
 use halogen::testing::assert_write_event;
 use halogen::testing::prelude::*;
-use halogen::{Action, ActionDefinition, ActionResult, BulkAction, Input, Resource, Status};
+use halogen::{Action, ActionDefinition, ActionResult, BulkAction, Input, Notification, Resource, Status};
 use laravel::auth::Access;
 use laravel::db;
 use laravel::event;
+use laravel::foundation::Providers;
 use laravel::model::create;
 use laravel::rate_limit::TooManyAttempts;
 use laravel::testing::prelude::*;
 use laravel::testing::{TestRequest, TestResponse};
 use laravel::time::{Timestamp, ToSpan};
+use laravel::{notification, queue};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
@@ -68,6 +70,7 @@ async fn publishing_a_draft_writes_it_and_dispatches_action_ran(app: Application
             && event.change("published")
                 == Some(&FieldChange {
                     field: "published".into(),
+                    label: None,
                     old: json!(false),
                     new: json!(true),
                 })
@@ -363,6 +366,7 @@ async fn changing_the_author_writes_it_and_dispatches_action_ran(app: Applicatio
             && event.change("user_id")
                 == Some(&FieldChange {
                     field: "user_id".into(),
+                    label: None,
                     old: json!(editor.id),
                     new: json!(author.id),
                 })
@@ -1011,5 +1015,105 @@ async fn copy_category_to_selected_writes_only_the_selected_posts_within_the_use
         .acting_as_past_challenge(&author)
         .await
         .assert_status(422);
+    Ok(())
+}
+
+// A queued atomic run that outlasts its job's timeout writes nothing: the job stops while the first post waits,
+// its transaction rolls back, and every post fails as out of time.
+
+#[halogen::resource(model = Post, policy = PostPolicy, without_tenant_scope, user = User, slug = "unhurried-posts")]
+impl halogen::ResourceHooks for UnhurriedPostResource {
+    fn form(form: Form<Post>) -> Form<Post> {
+        form.components((TextInput::new(Post::title).required(),))
+    }
+
+    fn table(table: Table<Post>) -> Table<Post> {
+        table.columns((TextColumn::new(Post::title),))
+    }
+
+    fn toolbar_actions(actions: BulkActions<Self>) -> BulkActions<Self> {
+        actions.add::<PublishUnhurried>()
+    }
+}
+
+#[derive(halogen::Action)]
+pub struct PublishUnhurried;
+
+impl BulkAction<UnhurriedPostResource> for PublishUnhurried {
+    type Input = ();
+
+    fn definition(definition: ActionDefinition<Post>) -> ActionDefinition<Post> {
+        definition.label("Publish").atomic().queued().timeout(1.seconds())
+    }
+
+    async fn authorize(_user: &User, _post: &Post) -> laravel::Result<Access> {
+        Ok(Access::allow())
+    }
+
+    async fn handle(post: &mut Post, _user: &User, _input: &()) -> laravel::Result<()> {
+        post.update().published(true).await?;
+        tokio::time::sleep(std::time::Duration::from_secs(2)).await;
+        Ok(())
+    }
+}
+
+// The queue's jobs find their resource in the panels that the application booted with, so the fixture is one of them.
+fn with_unhurried_posts() -> Application {
+    app::testing::configure()
+        .with_providers(|providers| {
+            *providers = Providers::default();
+            providers.add(app::admin::panel().resource::<UnhurriedPostResource>());
+            providers.add(app::write::panel());
+        })
+        .create()
+}
+
+#[laravel::test(app = with_unhurried_posts)]
+async fn a_queued_atomic_run_past_its_timeout_publishes_nothing(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let editor = staff(Role::Editor).await?;
+    let mut posts = Vec::new();
+    for title in ["Ports", "Lifetimes"] {
+        posts.push(
+            create!(Post::factory() { user: &editor, title: title, published: false })
+                .recycle(&forge)
+                .await?,
+        );
+    }
+    let queue = queue::fake();
+    let notifications = notification::fake();
+
+    app.halogen()
+        .tenant(&forge)
+        .call_bulk_action::<UnhurriedPostResource, PublishUnhurried>(posts.iter().map(|post| post.id), ())
+        .acting_as_past_challenge(&editor)
+        .await
+        .assert_redirect();
+    queue.assert_bulk_batch(1);
+    let (jobs, finished) = queue.queued_run::<UnhurriedPostResource, DatabaseNotification, _>();
+    for job in jobs {
+        let ran = app.job(job).await;
+        let error = ran.error().map(|error| format!("{error:#}"));
+        assert!(
+            error
+                .as_deref()
+                .is_some_and(|error| error.contains("ran longer than its timeout")),
+            "the job ended with {error:?}"
+        );
+    }
+    app.callback(finished).failed_jobs(1).finally().await?;
+
+    for post in &posts {
+        assert!(
+            !Post::find_or_fail(post.id).await?.published,
+            "{} stays a draft",
+            post.title
+        );
+    }
+    notifications.assert_database_notification_sent::<Notification>(&editor, |notification| {
+        notification.title == "Publish: done for 0, skipped 2."
+            && notification.body.as_deref() == Some("2 failed: out of time.")
+            && notification.status == Status::Danger
+    });
     Ok(())
 }

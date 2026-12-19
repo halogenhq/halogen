@@ -113,6 +113,7 @@ func (a *URLAction[M]) BindAction(target bind.ActionTarget) (bind.ActionItem, er
 		action.Authorize = func(ctx context.Context, _ any) error { return allows(ctx) }
 	}
 	a.apply(&action.Schema, a.labelText)
+	a.bindLabel(action)
 
 	return bind.ActionItem{Action: action}, nil
 }
@@ -212,6 +213,7 @@ func (a *ResourceURLAction) BindAction(target bind.ActionTarget) (bind.ActionIte
 		action.CountBadge = a.countBadge
 	}
 	a.apply(&action.Schema, a.labelText)
+	a.bindLabel(action)
 
 	return bind.ActionItem{Action: action}, nil
 }

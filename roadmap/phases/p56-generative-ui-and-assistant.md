@@ -96,7 +96,7 @@ AI(func(p *models.Post) *ai.Access {
 | `visible_for` | `VisibleFor` | The ability that opens the assistant and its screens | Every user whom the panel admits |
 | `instructions` | `Instructions` | Words for the model, after Halogen's own | None |
 | `description` | `Description` | A label under the empty conversation's heading | None |
-| `suggestions` | `Suggestions` | Labels of questions to start with, six at most | None |
+| `suggestions` | `Suggestions` | Labels of questions to start with, four at most | None |
 | `action::<A>()` | `Action[A]()` | A panel's or a page's action, as `Mcp::action` does | None |
 | `widget::<W>()` | `Widgets(..)` | A widget that the assistant may show | None |
 | `share_screens_for` | `ShareScreensFor` | The ability that shares a screen and pins it for the team | Nobody shares |
@@ -215,6 +215,9 @@ type TextProvider interface {
 | An event's size | Halogen holds it to no size, as the SDK reads each event whole. The endpoint is one that the host chose, and the run's time and the idle timeout bound a stream. Go's wires hold 1 MiB, since they read the body themselves |
 | A step that ends before its response | The SDK reports a step's tokens at its end alone and offers no count of a request's tokens. So a step that the provider answered and that the user stopped, or whose stream broke, counts a token for each byte that it sent and wrote: more than any tokenizer counts, with no request of its own, and stopping each answer spares nothing |
 | Chat Completions' deltas without an index, or two calls under one index | The SDK joins them into one call ([laravel/rust-framework#1304](https://github.com/laravel/rust-framework/issues/1304)) |
+| A call without an ID | The SDK names it `call_{index}`, which goes back to the provider. The run names its calls itself, so nothing reads it |
+| A stream that breaks after its first event: an error chunk at Chat Completions, or an end before `message_stop` at Anthropic | The SDK ends the step with `stop`, so a cut answer reads as a whole one, where Go's wires fail the step |
+| A refusal, at the Responses API and Chat Completions | The SDK drops its text and ends the step with `stop`, so the user reads nothing of it, where Go's wires show the text and end with `content_filter` |
 | An error that quotes a key | The SDK's error quotes what the provider said ([laravel/rust-framework#1320](https://github.com/laravel/rust-framework/issues/1320)). The adapter replaces the key of the settings that a host passed, and the environment's, with `[redacted]`; a key inside a `ProviderTarget` or a host's `TextProvider` stays unknown to it |
 
 **What Halogen keeps** over the SDK: the run, the approvals, the stream, the storage and the tools. The SDK asks for an approval through a synchronous predicate over the arguments, sends one tool output to the model and the browser alike, ends the provider's request when the browser disconnects, and keeps conversations in two tables of its own. The assistant checks a write against the database before it asks, shows the browser less than the model reads, survives a lost connection, and keeps its rows by panel and tenant.
@@ -432,7 +435,7 @@ A prompt that reaches the model can't be proven harmless ([OWASP LLM01](https://
 - **Screen readers:** the region is named. A finished answer and a waiting proposal are announced once, never each word. Each message has a heading. The focus stays where the user put it.
 - **Motion:** the text appears without animation, and the working mark rests under `prefers-reduced-motion`. The conversation follows the newest text only while the user is at its end.
 - **A phone:** the composer stays above the keyboard, targets keep the design system's size, and tables stack as cards as they do anywhere narrow.
-- **Screens:** **Screens** in the sidebar lists the user's and the team's, with the pinned ones under it. A screen's page has **Refresh**, **Share**, **Pin**, **Rename** and **Delete**.
+- **Screens:** **Screens**, in the sidebar's last group, the assistant's, after the panel's own, lists the user's and the team's, with the pinned ones under it. A screen's page has **Refresh**, **Share**, **Pin**, **Rename** and **Delete**.
 - **Weight:** the top bar's button alone loads with a page. The rest is a chunk of its own, loaded on intent, with a limit in `.size-limit.js` from its first measured build. No page's budget rises for it but by the button.
 
 ## The Forge
@@ -444,6 +447,7 @@ The staff ask the newsroom. `test@example.com` and the rest find the assistant o
 | Minh Nguyen, Editor | "What waits for a review?" | A table in the answer, with no second question to page it |
 | Minh Nguyen | "Publish the ready ones" | One card for the eight ready posts with the version of each, an approval, and "via the assistant" in the log |
 | Chi Vo, Moderator | "Approve the pending comments that aren't spam" | A bulk action with its comments named, and **Undo** |
+| Chi Vo | "Clear the comment queue" | One card of two proposals, the pending comments to approve and the spam to trash, whose answers go together |
 | Linh Tran, Admin | "How did publishing go this quarter?" | Stats, a chart by section and a table, saved as "Publishing this quarter", shared with the newsroom and pinned |
 | Minh Nguyen, on a draft | "Tighten the excerpt" | The shared form, and a suggestion beside the excerpt while he goes on typing the title |
 | Bao Le, Contributor | Opens the shared screen | His own posts alone |

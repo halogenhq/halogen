@@ -10,10 +10,12 @@ pub mod navigation;
 pub mod newsroom;
 pub mod operations;
 pub mod pages;
+pub mod photos;
 pub mod profile;
 pub mod redirects;
 pub mod relation_managers;
 pub mod resources;
+pub mod topics;
 pub mod widgets;
 
 use halogen::ai::Mcp;
@@ -32,6 +34,7 @@ use halogen::{
 use halogen_forge_theme::Forge;
 use halogen_react::React;
 use halogen_redirects::Redirects;
+use halogen_translatable::Translatable;
 use laravel::http::StatusCode;
 use laravel::http::middleware::CacheHeaders;
 use laravel::time::ToSpan;
@@ -44,8 +47,8 @@ use self::pages::{CalendarPage, EditPublicationProfilePage, PurgeCache, Register
 use self::resources::{PostResource, Shelf};
 use self::widgets::{NextMeetupData, PostsPerWeek, WriterFees};
 use crate::models::{
-    AccessToken, ActivityEntry, CollaborationDraft, Conversation, DatabaseNotification, DiscussionMessage, OauthClient,
-    PostPolicy, Publication, Records, SavedView, Screen, User,
+    AccessToken, ActivityEntry, CollaborationDraft, Conversation, DatabaseNotification, DiscussionMessage, Issue,
+    OauthClient, PostPolicy, Publication, Records, SavedView, Screen, User,
 };
 use crate::policies::{AdminPolicy, PortalPolicy};
 use crate::write;
@@ -201,7 +204,8 @@ pub fn panel() -> Panel<User> {
         // apart from the MCP server, and its token works at the one that it asked for.
         .api(Api::new())
         // Staff ask the assistant about the newsroom in their own words, and approve each write it proposes. Without
-        // `AI_PROVIDER`, a script of The Forge's own answers its few questions, so the public demo needs no key.
+        // `AI_PROVIDER`, a script of The Forge's own answers its few questions, so local runs and CI need no key. The
+        // public demo names a model, and its visitors share the staff's accounts, so each spends little a day.
         .conversations::<Conversation>()
         // A screen that someone saves keeps its queries alone, which each viewer's own reads fill.
         .screens::<Screen>()
@@ -216,7 +220,8 @@ pub fn panel() -> Panel<User> {
                      an editor publishes it.",
                 )
                 .suggestions_with(|user: &User| assistant::suggestions(user.role))
-                .provider_with(async |user: &User| assistant::provider(user.role).await),
+                .provider_with(async |user: &User| assistant::provider(user.role).await)
+                .daily_token_budget(50_000),
         )
         // The browser revalidates the panel's pages, and never stores those of a logged-in user, which
         // set their `Cache-Control` first.
@@ -225,9 +230,14 @@ pub fn panel() -> Panel<User> {
         // The newsroom works on Hanoi time, and staff who work away from it on their own.
         .timezone("Asia/Ho_Chi_Minh")
         .timezone_with(|user: &User| user.timezone.clone())
+        // A notification to a staff member reads in their language, whoever sends it.
+        .preferred_locale_with(|user: &User| Some(user.locale.clone()))
         .translations("vi", include_str!("../../resources/lang/halogen/vi.json"))
         .catalog::<newsroom::Newsroom>()
         .catalog::<Records>()
+        // The newsletter goes out in English and in Vietnamese, each reader's in the language they took.
+        .content_locale("en", Records::English)
+        .content_locale("vi", Records::Vietnamese)
         // A Hanoi newsroom: the staff member's language, or else the browser's first, such as `vi-VN`,
         // which Halogen matches to the `vi` messages.
         .locale_with(|request, user: Option<&User>| match user {
@@ -281,8 +291,15 @@ pub fn panel() -> Panel<User> {
         // The queue that sends the issues and the exports, the jobs that failed for good and the schedule's tasks, for
         // the editors and the admins, in the Operations cluster.
         .plugin_with(operations::operations())
+        // The meetups' topics in English and Vietnamese, which the editors keep on a page of the Events desk.
+        .plugin_with(topics::plugin())
+        // The meetups' photos, which the community team adds to a meetup and the editors keep on a page of the Events
+        // desk.
+        .plugin_with(photos::plugin())
         // The publication's settings, which the Settings page edits and the website reads, in the plugin's table.
         .plugin::<halogen_settings::Settings>()
+        // The issues' preheaders go through Spatie's laravel-translatable, as the rest of the newsroom's code reads them.
+        .plugin_with(Translatable::new().model::<Issue>())
         // A writer's covers and content images that wait for a save, so that abandoned drafts can't
         // fill the newsroom's disk.
         .max_pending_upload_bytes(64 * 1024 * 1024)

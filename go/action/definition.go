@@ -49,8 +49,8 @@ type Definition[M, I any] struct {
 	requiresVersion      bool
 	downloads            bool
 	keyBindings          []KeyBinding
-	modalHeading         func(record *M) string
-	modalDescription     func(record *M) string
+	modalHeading         func(ctx context.Context, record *M) string
+	modalDescription     func(ctx context.Context, record *M) string
 	fill                 func(ctx context.Context, record *M) (I, error)
 	content              func(probe *bind.Probe, p *M) (bind.Infolist, error)
 	inputs               []bind.Input
@@ -232,22 +232,26 @@ func (d *Definition[M, I]) KeyBindings(bindings ...KeyBinding) *Definition[M, I]
 }
 
 // ModalHeadingFunc sets the modal's heading to the one that heading gives
-// the record that the modal opens on, which the page loads as it opens.
-func (d *Definition[M, I]) ModalHeadingFunc(heading func(record *M) string) *Definition[M, I] {
-	d.modalHeading = heading
+// the record that the modal opens on, which the page loads as it opens:
+// words, or a catalog's label, which reads in the request's locale.
+func (d *Definition[M, I]) ModalHeadingFunc[L i18n.Words](heading func(ctx context.Context, record *M) L) *Definition[M, I] {
+	d.modalHeading = func(ctx context.Context, record *M) string { return i18n.LabelOf(heading(ctx, record)).Message(ctx) }
 
 	return d
 }
 
 // ModalDescriptionFunc sets the text under the modal's heading to the one
 // that description gives the record that the modal opens on, such as the
-// headline that readers will see:
+// headline that readers will see: words, or a catalog's label, which reads
+// in the request's locale.
 //
-//	d.ModalDescriptionFunc(func(post *models.Post) string {
+//	d.ModalDescriptionFunc(func(_ context.Context, post *models.Post) string {
 //		return "Readers see “" + post.Title + "” on the website."
 //	})
-func (d *Definition[M, I]) ModalDescriptionFunc(description func(record *M) string) *Definition[M, I] {
-	d.modalDescription = description
+func (d *Definition[M, I]) ModalDescriptionFunc[L i18n.Words](description func(ctx context.Context, record *M) L) *Definition[M, I] {
+	d.modalDescription = func(ctx context.Context, record *M) string {
+		return i18n.LabelOf(description(ctx, record)).Message(ctx)
+	}
 
 	return d
 }
@@ -296,10 +300,10 @@ func (d *Definition[M, I]) recordModal(inputs []bind.Input) func(ctx context.Con
 		var modal schema.ActionModal
 		of := rows.As[M](record)
 		if heading != nil {
-			modal.Heading = new(heading(of))
+			modal.Heading = new(heading(ctx, of))
 		}
 		if description != nil {
-			modal.Description = new(description(of))
+			modal.Description = new(description(ctx, of))
 		}
 		if fill == nil {
 			return modal, nil

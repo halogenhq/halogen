@@ -10,9 +10,12 @@ use app::models::User;
 use halogen::Plugin;
 use halogen_backup::Backup;
 use halogen_health::Health;
+use halogen_media_library::MediaLibraryPlugin;
 use halogen_operations::Operations;
 use halogen_redirects::Redirects;
 use halogen_settings::Settings;
+use halogen_tags::TagsPlugin;
+use halogen_translatable::Translatable;
 use laravel::http::client;
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
@@ -83,9 +86,33 @@ async fn the_report_lists_each_plugin(app: Application) -> laravel::Result<()> {
                 "configSection": "none",
             },
             {
+                "id": "tags",
+                "name": "TagsPlugin",
+                "version": <TagsPlugin as Plugin<User>>::VERSION,
+                "schema": 1,
+                "assetModules": [{ "module": "tags/halogen-tags.js", "renderer": null }],
+                "configSection": "none",
+            },
+            {
+                "id": "media-library",
+                "name": "MediaLibraryPlugin",
+                "version": <MediaLibraryPlugin as Plugin<User>>::VERSION,
+                "schema": 1,
+                "assetModules": [{ "module": "media-library-panel/media-library.js", "renderer": null }],
+                "configSection": "none",
+            },
+            {
                 "id": "settings",
                 "name": "Settings",
                 "version": <Settings as Plugin<User>>::VERSION,
+                "schema": 1,
+                "assetModules": [],
+                "configSection": "none",
+            },
+            {
+                "id": "translatable",
+                "name": "Translatable",
+                "version": <Translatable as Plugin<User>>::VERSION,
                 "schema": 1,
                 "assetModules": [],
                 "configSection": "none",

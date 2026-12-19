@@ -13,7 +13,7 @@ prerequisites:
 filament: Custom fields
 ---
 
-Give Shop a stock stepper on the product form and a stock bar on the list and View pages. The same [schema and renderer](../concepts/schema-and-renderers.md) support a range filter and a shelf tag around the price inputs, and a field whose value lives in tables of your own. See [Draw custom components](../../shared/custom-components.md) for the browser code.
+Give Shop a stock stepper on the product form and a stock bar on the list and View pages. The same [schema and renderer](../concepts/schema-and-renderers.md) carry a range filter, a shelf tag around the price inputs, and a field whose value lives in tables of your own. A host's components and a plugin's are declared the same way. [Draw custom components](../../shared/custom-components.md) covers the browser code.
 
 ## Generate the component
 
@@ -23,19 +23,19 @@ Start with the field that edits a product's `Stock`.
 laravel make:halogen-component StockStepper
 ```
 
-The generator writes the Go constructor with its props, the frontend component, the JSON Schema and the asset module registration. The panel's renderer supplies the frontend stubs. The first component also sets up the build and scripts.
+The generator writes the Go constructor with its props, the frontend component, the JSON Schema and the asset module's registration. The panel's renderer supplies the frontend stubs. The first component also sets up the build and its scripts.
 
-Use `--column` or `--entry` for a read-only display. The generated constructor takes a pointer to a field of any type, and the schema starts with a string value. Change both to match your column. Write the filter and layout constructors directly as shown below.
+Use `--column` or `--entry` for a read-only display. The generated constructor takes a pointer to a field of any type, and the schema starts with a string value, so change both to match your column. Write the filter and layout constructors by hand, as the sections below show.
 
 ## Type the props and the value [#type-the-props]
 
-`StockStepper` returns a `form.CustomField`. Its second argument to `form.NewCustomField` names the browser registration. `StockStepperProps` tells the control how many units to add or subtract per press. The `*int` parameter is the type of the stock count it writes.
+`StockStepper` returns a `*form.CustomField`. Its second argument to `form.NewCustomField` names the browser registration. `StockStepperProps` tells the control how many units one press adds or takes away. The `*int` parameter is the type of the stock count that it writes.
 
 ::include[../../../go/examples/shop/docs/extending/custom-components/admin/stock_stepper.go#extending/custom-components/2]{meta='title="admin/stock_stepper.go"'}
 
-Name your own props in camel case with `json` tags. Halogen supplies the standard field props separately. A field's column decodes what the component submits. A display column or entry only reads the value.
+Name your own props in camel case with `json` tags. Halogen supplies the standard field props apart from them. A field's column decodes what the component submits, while a display column or entry only reads the value.
 
-Describe `StockStepperProps` at the root of the schema. Put `StockStepperValue` under `$defs`. Both `step` and the stock value are integers.
+Describe `StockStepperProps` at the root of the schema and `StockStepperValue` under `$defs`. Both `step` and the stock value are integers.
 
 ```json {title="resources/js/halogen/stock-stepper.schema.json"}
 {
@@ -60,7 +60,7 @@ Describe `StockStepperProps` at the root of the schema. Put `StockStepperValue` 
 }
 ```
 
-Generate the TypeScript declarations after each schema change. `--unreachableDefinitions` includes the value type even though the props don't reference it.
+Generate the TypeScript declarations after each schema change. `--unreachableDefinitions` includes the value type, which the props don't reference.
 
 ```shell
 npx json2ts -i 'resources/js/halogen/*.schema.json' -o resources/js/halogen --unreachableDefinitions
@@ -68,9 +68,9 @@ npx json2ts -i 'resources/js/halogen/*.schema.json' -o resources/js/halogen --un
 
 ## Give the component words
 
-The panel draws a field's label, helper text and error. Words that the component shows itself, such as a button's caption, belong in its props, as an [`i18n.Label`](https://pkg.go.dev/halogenhq.dev/halogen/i18n#Label) of your [catalog](../panels/languages.md#label-your-own-fields-from-a-catalog). The panel encodes the props with `encoding/json/v2` each time it builds a request's schema, and a label encodes as its message in that request's locale, in a struct's field, behind a pointer or in a map alike. Its schema describes it as a `string`. Props that hold no label encode once, as the panel binds the component.
+The panel draws a field's label, helper text and error. Words that the component shows itself, such as a button's caption, belong in its props as an [`i18n.Label`](https://pkg.go.dev/halogenhq.dev/halogen/i18n#Label) of your [catalog](../panels/languages.md#label-your-own-fields-from-a-catalog). The panel encodes the props with `encoding/json/v2` each time it builds a request's schema, and a label encodes as its message in that request's locale, in a struct's field, behind a pointer or in a map alike. The component's schema describes it as a `string`. Props that hold no label encode once, as the panel binds the component.
 
-A message keeps its `:name` placeholders, such as `:count of :max units`, which the component fills from what it shows. Register the catalog on each panel that shows the component with `Panel.Catalog`, whose boot check refuses a locale of the panel that lacks one of its keys. A plugin registers its own from `Register`, and needs `en` alone, as [Build a plugin](../plugins/build.md#give-the-elements-words-in-each-locale) shows.
+A message keeps its `:name` placeholders, such as `:count of :max units`, for the component to fill from what it shows. Register the catalog on each panel that shows the component with `Panel.Catalog`, whose boot check refuses a locale of the panel that lacks one of its keys. A plugin registers its own from `Register`, and needs `en` alone, as [Build a plugin](../plugins/build.md#give-the-elements-words-in-each-locale) shows.
 
 The panel encodes the props once as it binds the component too, so props that don't encode keep it from booting, as `the stock field's props: ...`.
 
@@ -80,43 +80,43 @@ Call the constructor with a pointer to the probe's field. This products resource
 
 ::include[../../../go/examples/shop/docs/extending/custom-components/admin/products.go#extending/custom-components/5]{meta='title="admin/products.go"'}
 
-The control sends changes through `onChange`. The resource authorizes and saves stock with the other fields. Input that can't decode as an `int` fails validation with an error on `stock`.
+The control sends changes through `onChange`. The resource authorizes and saves the stock with the other fields. Input that doesn't decode as an `int` fails validation with an error on `stock`.
 
 `LiveOnBlur` sends the value when focus leaves the stepper. The other [field options](../forms/field-basics.md) include `Live`, `LiveDebounced` and `AfterStateUpdated`.
 
-The constructor's parameter decides which columns the stepper takes. `StockStepper(&p.SKU, StockStepperProps{Step: 10})` doesn't compile.
+The constructor's parameter decides which columns the stepper takes. `StockStepper(&p.SKU, StockStepperProps{Step: 10})` doesn't compile:
 
 ```text
 cannot use &p.SKU (value of type *string) as *int value in argument to StockStepper
 ```
 
-`SKU` is a `string`. Use `&p.Stock`, or write a component with a string value. Columns and entries follow the same rule. To take a nullable column too, give the constructor a type parameter, `StockStepper[V int | *int](field *V, props StockStepperProps)`. The component then receives `null` for an empty value.
+`SKU` is a `string`. Use `&p.Stock`, or write a component with a string value. Columns and entries follow the same rule. To take a nullable column too, give the constructor a type parameter, `StockStepper[V int | *int](field *V, props StockStepperProps)`, and the component receives `null` for an empty value.
 
 ## Register the asset module
 
-List each component your entry registers on every panel that uses it. This `Panel` function chooses React and registers one React entry for all five components.
+List each component that your entry registers, on every panel that uses it. This `Panel` function chooses React and registers one React entry for all five components.
 
 ::include[../../../go/examples/shop/docs/extending/custom-components/admin/panel.go#extending/custom-components/7]{meta='title="admin/panel.go"'}
 
-Match the manifest to the name that each constructor passes. The boot check verifies the renderer and names. A browser test checks that each loader resolves.
+Match the list to the name that each constructor passes. The boot check verifies the renderer and the names, and a browser test checks that each loader resolves.
 
-Run `npm run build:halogen` and deploy the entry and all emitted chunks. Keep the [import map dependencies](../../shared/asset-module-contract.md) external.
+Run `npm run build:halogen` and deploy the entry with every chunk that it emits. Keep the [import map's dependencies](../../shared/asset-module-contract.md) external.
 
 ## Add a column
 
-Define both displays in `stock_level.go`. `StockLevel` returns a `table.CustomColumn` and `StockLevelEntry` an `entries.CustomEntry`. They share an `int` value and the thresholds in `levels`. Below 10 units the bar warns the user. At 100 it looks full.
+Define both displays in `stock_level.go`. `StockLevel` returns a `table.CustomColumn` and `StockLevelEntry` an `entries.CustomEntry`. They share an `int` value and the thresholds in `levels`: below 10 units the bar warns, and at 100 it looks full.
 
 ::include[../../../go/examples/shop/docs/extending/custom-components/admin/stock_level.go#extending/custom-components/8]{meta='title="admin/stock_level.go"'}
 
-Give the products resource this table. It aligns the sortable bar at the end of its cell, shows the SKU below it and computes the tooltip from the product.
+Give the products resource this table. The sortable bar aligns at the end of its cell, shows the SKU below it and computes its tooltip from the product.
 
 ::include[../../../go/examples/shop/docs/extending/custom-components/admin/stock_table.go#extending/custom-components/9]{meta='title="admin/products.go"'}
 
-`TooltipFunc` computes text per record on the server. Use `Tooltip` for fixed text. `Description` reads a column and `DescriptionFunc` computes text. Both descriptions appear in smaller, muted type. A custom column takes the [settings that every column shares](https://pkg.go.dev/halogenhq.dev/halogen/table#CustomColumn) too.
+`TooltipFunc` computes text per record on the server, and `Tooltip` takes fixed text. `Description` reads a column and `DescriptionFunc` computes text, both shown in smaller, muted type. A custom column takes the [settings that every column shares](https://pkg.go.dev/halogenhq.dev/halogen/table#CustomColumn) too.
 
 Keep search on the product name. `SearchableIndividually`, `WithoutGlobalSearch` and `WithoutSearchFolding` suit a custom column over text.
 
-The component gets the projected record values and your props. Empty nullable values arrive as `null`. Send only data the user may read, including props the component leaves off screen.
+The component gets the projected record values and your props. An empty nullable value arrives as `null`. Send only data that the user may read, props that the component leaves off screen included.
 
 ## Add an entry
 
@@ -124,17 +124,17 @@ For the View page, pass `StockInfolist` to the resource's `Infolist`. It places 
 
 ::include[../../../go/examples/shop/docs/extending/custom-components/admin/stock_table.go#extending/custom-components/10]{meta='title="admin/products.go"'}
 
-List both display names in the module so the renderer can resolve the cell and entry separately.
+List both display names in the module, so the renderer resolves the cell and the entry apart.
 
 ## Add a filter
 
-Use a [custom filter](../tables/filter-basics.md) to keep products between two stock levels. The slider receives `StockSliderProps` with an upper limit of 100. Its value decodes as a `StockBounds` with both thumb positions, and `QueryFunc` keeps the products whose stock lies between them.
+A [custom filter](../tables/filter-basics.md) keeps the products between two stock levels. The slider receives `StockSliderProps` with an upper limit of 100. Its value decodes as a `StockBounds` with both thumbs' positions, and `QueryFunc` keeps the products whose stock lies between them.
 
 ::include[../../../go/examples/shop/docs/extending/custom-components/admin/stock_slider.go#extending/custom-components/11]{meta='title="admin/products.go"'}
 
-The browser sends a range such as `filter[stock][min]=10&filter[stock][max]=40`. The function takes the request's context, a `*model.Builder[models.Product]`, the user and the decoded `*StockBounds`, and both endpoints count. `IndicatorsFunc` gives the user a removable range indicator. Without it the indicator uses the filter label.
+The browser sends a range such as `filter[stock][min]=10&filter[stock][max]=40`. The function takes the request's context, a `*model.Builder[models.Product]`, the user and the decoded `*StockBounds`, and both ends count. `IndicatorsFunc` gives the user a removable indicator of the range. Without it, the indicator shows the filter's label.
 
-If the input can't decode, for example `filter[stock][min]=ten`, the list omits the stock condition and its indicator. As with a [QueryFilter](../tables/query-filter.md#schema), a custom filter without `QueryFunc` would keep every record, so the panel refuses to boot.
+Input that doesn't decode, such as `filter[stock][min]=ten`, drops the stock condition and its indicator from the list. As with a [QueryFilter](../tables/query-filter.md#schema), a custom filter without `QueryFunc` would keep every record, so the panel refuses to boot:
 
 ```text
 the stock filter has no query: give it one with QueryFunc
@@ -142,35 +142,35 @@ the stock filter has no query: give it one with QueryFunc
 
 ## Add a layout
 
-Return a `form.CustomLayout` to frame the price and sale price as a shelf tag. `ShelfTagProps` supplies the currency. The renderer places each child in a slot and the form retains both values.
+Return a `form.CustomLayout` to frame the price and the sale price as a shelf tag. `ShelfTagProps` supplies the currency. The renderer places each child in a slot, and the form keeps both values.
 
 ::include[../../../go/examples/shop/docs/extending/custom-components/admin/shelf_tag.go#extending/custom-components/13]{meta='title="admin/products.go"'}
 
-The tag takes one grid column and hides on View. Use `ColumnStart` and `ColumnOrder` to position it. The fields inherit `HiddenOn`, `VisibleWhen`, `HiddenWhen` and `VisibleFor`. The resource skips denied fields during validation and writes. A layout can hold entries in an infolist too.
+The tag takes one grid column and hides on View. `ColumnStart` and `ColumnOrder` position it. The fields inherit `HiddenOn`, `VisibleWhen`, `HiddenWhen` and `VisibleFor`, and the resource skips denied fields in validation and writes. A layout holds entries in an infolist too.
 
 ## Keep a related value in your own tables
 
-A field can keep its value in rows outside the record's own, as a plugin's media collection, type of tags or reorder point does. The model needs no column for it. [Keep a product's reorder point](../plugins/build.md#keep-a-products-reorder-point) builds one for Shop's Stock alerts plugin, and lists what the server does with the value.
+A field can keep its value in rows outside the record's own, as a plugin's media collection, type of tags or reorder point does, with no column on the model. [Keep a product's reorder point](../plugins/build.md#keep-a-products-reorder-point) builds one for Shop's Stock alerts plugin.
 
-The model carries the value in a field that no column holds, tagged `db:"-"`, with a json name, as Shop's ``ReorderBelow *int `json:"reorder_below" db:"-"` ``. The json name is the value's key in the form's state, the input and the record's attributes. Implement [`form.RelatedValue[M, V]`](https://pkg.go.dev/halogenhq.dev/halogen/form#RelatedValue) over the resource's model `M` and the field's type `V`:
+The model carries the value in a field that no column holds, tagged `db:"-"`, with a json name, as Shop's ``ReorderBelow *int `json:"reorder_below" db:"-"` ``. The json name is the value's key in the form's state, the input and the record's attributes. Implement [`form.RelatedValue[M, V]`](https://pkg.go.dev/halogenhq.dev/halogen/form#RelatedValue) over the resource's model `M` and the field's type `V`, and any of the interfaces beside it:
 
 | Method | Of | Signature and role |
 |---|---|---|
 | `Load` | `form.RelatedValue[M, V]` | `func(ctx context.Context, records []*M) ([]V, error)`, the value of each record, in their order |
 | `Save` | `form.RelatedValue[M, V]` | `func(ctx context.Context, record *M, value V, save *form.Save) (*form.Change, error)`, which writes the value beside the record and returns its change for the activity log, nil when it didn't change |
 | `Check` | `form.RelatedChecker[M, V]` | `func(ctx context.Context, record *M, value V, check *form.Check) error`, which checks the whole value beside the field's rules and the record that an edit changes, nil on create, before the save writes anything and on a precognitive request too |
-| `Version` | `form.RelatedVersioner[V]` | `func(value V) any`, what of the value versions the record's edit page, which a save compares with what it reads, as it encodes to JSON. A value without it versions the whole value. |
+| `Version` | `form.RelatedVersioner[V]` | `func(value V) any`, what of the value versions the record's edit page, which a save compares with what it reads, as it encodes to JSON. A value without it versions the whole value |
 | `Search` | `form.RelatedSearcher` | `func(ctx context.Context, search string) ([]schema.SelectOption, error)`, the options whose labels match the typed text, a page at a time |
 | `Labels` | `form.RelatedSearcher` | `func(ctx context.Context, keys []string) ([]schema.SelectOption, error)`, the options of the keys that the form holds outside the page that it searched |
 | `Problems` | The value, optionally | `func() []string`, what the value can't work with, such as a model whose key isn't an integer |
-| `Replicate` | `form.RelatedReplicator[M]` | `func(ctx context.Context, source, replica *M, save *form.Save) error`, which gives the copy that a `ReplicateAction` made the source's value, in the copy's save |
+| `Replicate` | `form.RelatedReplicator[M]` | `func(ctx context.Context, source, replica *M, save *form.Save) error`, which gives the copy that a `ReplicateAction` made the source's value, in the copy's save, unless the action's `ExcludedAttributes` names the field |
 | `Import` | `form.RelatedImporter[V]` | `func(ctx context.Context, cell string) (V, error)`, the value that an import's cell writes |
 
 `form.Check` holds `Field`, the field's name, and `Creates`, whether the save creates the record. `form.Save` holds `Field` and `Created`, whether the save created the record, and the context carries the user who saves to both.
 
 An edit's `Check` gets the record that the save writes. The save opens a transaction for the related value and reads the record again there with its row locked, while a precognitive request and an import's row check the record as they first read it. A value that names its rows by their keys can be sent another record's, so `Check` refuses an item that the record doesn't hold, such as another product's photo. A `*web.InputError` from `Check` names an item by its place, such as `photos.1`, as a repeater's errors do, and a precognitive request gets the errors of the fields that it asks about alone.
 
-The edit page's version covers the value, so that a save from a page that another save overtook merges in the form. A save of the value moves the record's version column or `updated_at`, and a model without either versions by a hash of the record's values, which holds what `Version` gives of the value. A value whose `Load` gives what changes on each read, such as a signed URL that expires, versions what changes with its rows alone, such as their keys and their order. Otherwise each read would give another version, and a save a few seconds later would be taken for one that another save overtook.
+The edit page's version covers the value, so that a save from a page that another save overtook merges in the form. A save of the value moves the record's version column or `updated_at`, and a model without either versions by a hash of the record's values, which holds what `Version` gives of the value. A value whose `Load` gives what changes on each read, such as a signed URL that expires, versions what changes with its rows alone, such as their keys and their order. Otherwise each read would give another version, and a save a few seconds later would pass for one that another save overtook.
 
 `save.OnRollback(func(ctx context.Context))` runs once the save's transaction has rolled back, as after a later field's error, so that the value removes what it wrote outside the database, such as a file on its disk. A save without a transaction never runs it. `form.Change` holds `Old` and `New`, what the activity log shows before and after the save, in what a reader recognizes, such as tags' names rather than their keys. An error from `Save` rolls the whole save back, and a `*web.InputError` shows as the field's errors.
 
@@ -178,7 +178,7 @@ The edit page's version covers the value, so that a save from a page that anothe
 
 | Constructor | Takes | Gives |
 |---|---|---|
-| `form.NewRelatedCustomField[M]` | A pointer to the probe's field, the component's name and the related value | A field of the component that loads and saves through the value |
+| `form.NewRelatedCustomField[M]` | A pointer to the probe's field, the component's name and the related value | A field of the component that loads, checks and saves through the value |
 | `table.NewRelatedTextColumn[M, V]` | The column's name and the related value, or any `table.RelatedLoader[M, V]` | A [lazy](../tables/relationship-columns.md#lazy) column that fills a page's cells with one `Load` |
 | `table.NewRelatedCustomColumn[M, V]` | The column's name, the component's name and the related value, or any `table.RelatedLoader[M, V]` | A lazy column of the component, as a media collection's thumbnails, that fills a page's cells with one `Load`. `Props` sets its props. |
 | `entries.NewRelatedTextEntry` | A pointer to the probe's field that the form's field takes | An entry of the value that the View page loads through the field, for a user who sees the field |
@@ -199,18 +199,18 @@ The value may hold an item that the save creates, such as a tag, so the search's
 
 ### Take files
 
-`Uploads` on the field lets it upload files through the panel's upload route, each checked against its [`form.FileRules`](https://pkg.go.dev/halogenhq.dev/halogen/form#FileRules), as a `FileUpload`'s are: `form.NewRelatedCustomField[models.Meetup](&m.Photos, "MediaUpload", photos).Uploads(form.NewFileRules().Image().MaxSize(10240))`. The field's schema carries the rules as `upload`, and its component or custom element gets `upload`, core's `FieldUpload`. `upload(file)` sends the file and resolves to its token, which the value holds in the file's place. A save waits for the uploads that are on their way.
+`Uploads` on the field lets it upload files through the panel's upload route, each checked against its [`form.FileRules`](https://pkg.go.dev/halogenhq.dev/halogen/form#FileRules), as a `FileUpload`'s are: `form.NewRelatedCustomField[models.Meetup](&m.Photos, "MediaUpload", photos).Uploads(form.NewFileRules().Image().MaxSize(10240))`. The field's schema carries the rules as `upload`, and its component or custom element gets `upload`, core's `FieldUpload`. `upload(file)` sends the file and resolves to its token, which the value holds in the file's place. A save waits for the uploads on their way.
 
 The value's code takes the file at the save:
 
-- `check.Upload(ctx, token)` finds the file that the token names, when the user uploaded it for this field of this form, in this session, and it waits still within the field's rules, which the save checks again in case they changed since the upload. It returns nil for a token that names none, which `Check` refuses at the item's place.
+- `check.Upload(ctx, token)` finds the file that the token names, when the user uploaded it for this field of this form, in this session, and it still waits within the field's rules, which the save checks again in case they changed since the upload. It returns nil for a token that names none, which `Check` refuses at the item's place.
 - `save.Upload(ctx, token)` takes it, and refuses a token that names none with a `*web.InputError` on the field. `Upload.Name()` is the file's name on the user's device, and `Upload.Open(ctx)` opens it as a stream with its size and content type, never read into memory whole.
 
 The panel deletes a taken upload once the save commits, and keeps it when the save rolls back, for the user to save again. What the value wrote from it outside the database goes with `OnRollback`. An import, a replicate and a write of the HTTP API or the MCP server have no session, so they take no upload.
 
 ### Copy and import the value
 
-A [`ReplicateAction`](../actions/built-in-actions.md#copy-a-record)'s copy goes without the value, unless it implements `form.RelatedReplicator`, as tags copy their assignments and a media collection copies its files. `Replicate` runs in the copy's save, after the copy's row and its related values.
+A [`ReplicateAction`](../actions/built-in-actions.md#copy-a-record)'s copy goes without the value, unless the value implements `form.RelatedReplicator`, as tags copy their assignments and a media collection copies its files. `Replicate` runs in the copy's save, after the copy's row and its related values.
 
 Implement `form.RelatedImporter` for a value that an [import](../resources/imports.md)'s cell can give, such as tags by their names. `Import` reads the cell, blank ones aside when the column ignores them, and the save checks and writes the value as any other. A `*web.InputError` fails the row with its messages.
 
@@ -242,7 +242,7 @@ its store writes the record alone, not the related value of its reorder_below fi
 
 ## Check props and registration
 
-Run `halogentest.AssertCustomProps` against the schema with a page that holds the component. Boot the panel with `halogentest.AssertPanelBoots` to check the manifests. [Test server extensions](../testing/extensions.md) covers both checks. Use [frontend conformance](../../shared/frontend-conformance.md) for the control, filter and layout in the browser.
+`halogentest.AssertCustomProps(t, "StockStepper", schema, page.Prop[any]("resource"))` checks the props that each field, column or entry of a page gives the component against its schema. Boot the panel with `halogentest.AssertPanelBoots` to check the module's lists. [Test server extensions](../testing/extensions.md) covers both checks. [Frontend conformance](../../shared/frontend-conformance.md) checks the control, the filter and the layout in the browser.
 
 ## See also
 

@@ -1,6 +1,7 @@
 package table
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"reflect"
@@ -165,9 +166,9 @@ func (c *IconColumn) Wrap() *IconColumn {
 
 // TooltipFunc sets each record's tooltip to what tooltip returns for it, or
 // none for "". The list runs it on the server, for each row.
-func (c *IconColumn) TooltipFunc[M any](tooltip func(record *M) string) *IconColumn {
+func (c *IconColumn) TooltipFunc[M any](tooltip func(ctx context.Context, record *M) string) *IconColumn {
 	c.cells.over(reflect.TypeFor[M](), "TooltipFunc")
-	c.cells.tooltip = func(record any) string { return tooltip(rows.As[M](record)) }
+	c.cells.tooltip = func(ctx context.Context, record any) string { return tooltip(ctx, rows.As[M](record)) }
 
 	return c
 }

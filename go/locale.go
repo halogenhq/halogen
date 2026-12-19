@@ -21,6 +21,7 @@ import (
 	"halogenhq.dev/halogen/internal/localize"
 	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/internal/users"
+	"halogenhq.dev/halogen/internal/validate"
 )
 
 // A registeredCatalog is a catalog that the panel registered: plugin is the
@@ -39,6 +40,7 @@ type languages struct {
 	catalogTranslations  []catalogTranslation
 	timezone             string
 	timezoneFunc         func(user auth.Authenticatable) string
+	preferredLocaleFunc  func(ctx context.Context, user auth.Authenticatable) string
 	formattingLocale     string
 	formattingLocaleFunc func(r *web.Request, user auth.Authenticatable) (string, error)
 	locales              []string
@@ -226,6 +228,33 @@ func (p *Panel[U]) TimezoneFunc(zone func(user *U) string) *Panel[U] {
 	p.engine.languages.timezoneFunc = nil
 	if zone != nil {
 		p.engine.languages.timezoneFunc = func(user auth.Authenticatable) string { return zone(users.As[U](user)) }
+	}
+
+	return p
+}
+
+// PreferredLocaleFunc picks the locale of a user whom a notification goes
+// to, outside their own requests, as Laravel's HasLocalePreference:
+// [Notification.SendToDatabase] and [Notification.Broadcast] word a
+// notification in it. A user whose locale is "", or isn't one that the panel
+// has messages for, gets the locale of the request or the job that sends it:
+//
+//	panel.Translations("vi", vi).PreferredLocaleFunc(func(ctx context.Context, user *models.User) string { return user.Locale })
+func (p *Panel[U]) PreferredLocaleFunc(locale func(ctx context.Context, user *U) string) *Panel[U] {
+	p.engine.checks.sets("PreferredLocaleFunc")
+	p.engine.languages.preferredLocaleFunc = nil
+	if locale != nil {
+		p.engine.languages.preferredLocaleFunc = func(ctx context.Context, user auth.Authenticatable) string {
+			// A notification goes to a user as the application found them, a model's value or a pointer to it.
+			switch held := any(user).(type) {
+			case *U:
+				return locale(ctx, held)
+			case U:
+				return locale(ctx, &held)
+			}
+
+			return ""
+		}
 	}
 
 	return p
@@ -422,7 +451,7 @@ func (l *languages) resolve(r *web.Request, user auth.Authenticatable) (context.
 			formatting = requested
 		}
 	}
-	ctx := localize.WithTranslations(i18n.WithTimezone(i18n.WithLocale(r, locale), zone), l.translated)
+	ctx := messages.With(localize.WithTranslations(i18n.WithTimezone(i18n.WithLocale(r, locale), zone), l.translated), l.translator)
 	if formatting != "" {
 		ctx = i18n.WithFormattingLocale(ctx, formatting)
 	}
@@ -435,7 +464,7 @@ func (p *panel) updateLocale(r *web.Request) *web.Response {
 	var input struct {
 		Locale string `json:"locale"`
 	}
-	if err := r.ValidateInto(&input, rule.Field(&input.Locale, rule.Required, rule.Max(35))); err != nil {
+	if err := r.ValidateInto(&input, validate.Worded(rule.Field(&input.Locale, rule.Required, rule.Max(35)))...); err != nil {
 		return web.Fail(err)
 	}
 	locale, ok := p.languages.offeredLocale(input.Locale)

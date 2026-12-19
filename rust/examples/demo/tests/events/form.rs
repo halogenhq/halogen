@@ -62,7 +62,7 @@ async fn each_input_writes_its_column_and_the_edit_page_shows_it_back(app: Appli
     assert_eq!((defaults.kind, defaults.level), (MeetupKind::Talk, Level::Open));
     assert_eq!(defaults.languages.0, ["vi"]);
     assert!(!defaults.online && !defaults.paid);
-    assert!(defaults.topics.0.is_empty() && defaults.audiences.0.is_empty());
+    assert!(defaults.hashtags.0.is_empty() && defaults.audiences.0.is_empty());
     assert_eq!(defaults.keywords, None);
     assert_eq!(defaults.starts_at.to_string(), STARTS_AT);
 
@@ -74,7 +74,7 @@ async fn each_input_writes_its_column_and_the_edit_page_shows_it_back(app: Appli
             json!({
                 "kind": "workshop",
                 "level": "advanced",
-                "topics": ["rust", "async"],
+                "hashtags": ["rust", "async"],
                 "keywords": ["systems", "async rust"],
                 "languages": ["en", "vi"],
                 "audiences": ["experts", "teams"],
@@ -87,7 +87,7 @@ async fn each_input_writes_its_column_and_the_edit_page_shows_it_back(app: Appli
         .assert_redirect_contains("/edit");
     let written = saved("RustConf Hanoi").await?;
     assert_eq!((written.kind, written.level), (MeetupKind::Workshop, Level::Advanced));
-    assert_eq!(written.topics.0, ["rust", "async"]);
+    assert_eq!(written.hashtags.0, ["rust", "async"]);
     assert_eq!(written.keywords.as_deref(), Some("systems,async rust"));
     assert_eq!(written.languages.0, ["en", "vi"]);
     assert_eq!(written.audiences.0, [Audience::Experts, Audience::Teams]);
@@ -103,7 +103,7 @@ async fn each_input_writes_its_column_and_the_edit_page_shows_it_back(app: Appli
         .await
         .assert_halogen()
         .equals("record.kind", "workshop")
-        .equals("record.topics", json!(["rust", "async"]))
+        .equals("record.hashtags", json!(["rust", "async"]))
         .equals("record.keywords", json!(["systems", "async rust"]))
         .equals("record.audiences", json!(["experts", "teams"]))
         .equals("record.starts_at", STARTS_AT);
@@ -117,7 +117,7 @@ async fn each_input_writes_its_column_and_the_edit_page_shows_it_back(app: Appli
     let cleared = Meetup::find_or_fail(written.id).await?;
     assert_eq!(cleared.keywords, None);
     assert_eq!(
-        cleared.topics.0,
+        cleared.hashtags.0,
         ["rust", "async"],
         "an update that leaves a field out keeps it"
     );
@@ -134,7 +134,7 @@ async fn each_input_rejects_what_its_column_doesnt_take(app: Application) -> lar
         (json!({ "kind": "party" }), "kind"),
         (json!({ "kind": null }), "kind"),
         (json!({ "level": "masterclass" }), "level"),
-        (json!({ "topics": "rust" }), "topics"),
+        (json!({ "hashtags": "rust" }), "hashtags"),
         (json!({ "languages": [] }), "languages"),
         (json!({ "languages": ["vi", "en", "fr", "ja"] }), "languages"),
         (json!({ "languages": ["tlh"] }), "languages"),
@@ -371,6 +371,7 @@ async fn the_stream_key_never_reaches_the_browser(app: Application) -> laravel::
     assert_write_event::<RecordUpdated>(&events, |event| {
         event.changes.contains(&FieldChange {
             field: "stream_key".into(),
+            label: None,
             old: json!(MASKED),
             new: json!(MASKED),
         })
