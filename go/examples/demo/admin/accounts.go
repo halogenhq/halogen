@@ -33,7 +33,7 @@ func AvailableAddress(ctx context.Context, email string) error {
 		return err
 	}
 	if taken {
-		return &web.InputError{Fields: validation.Errors{{Field: "email", Messages: []string{"The email has already been taken."}}}}
+		return &web.InputError{Fields: validation.Errors{{Field: "email", Messages: []string{newsroom.Words.Message(ctx, "profile.email_taken")}}}}
 	}
 	return nil
 }
@@ -43,7 +43,7 @@ func requestAddress(ctx context.Context, user *models.User, profile Profile) err
 		return nil
 	}
 	if profile.CurrentPassword == nil || *profile.CurrentPassword == "" {
-		return &web.InputError{Fields: validation.Errors{{Field: "current_password", Messages: []string{"The current password field is required."}}}}
+		return &web.InputError{Fields: validation.Errors{{Field: "current_password", Messages: []string{newsroom.Words.Message(ctx, "profile.current_password_required")}}}}
 	}
 	if err := AvailableAddress(ctx, profile.Email); err != nil {
 		return err
@@ -65,8 +65,8 @@ func (ChangeRole) Definition(d *action.Definition[models.User, RoleChange]) *act
 		return []form.Component{form.NewSelect(&p.Role).EnumOptions(roles...).Required()}
 	}).
 		FillFunc(func(_ context.Context, member *models.User) (RoleChange, error) { return RoleChange{member.Role}, nil }).
-		ModalHeading("Change their role").ModalDescription("Their role decides what they can open and change in the panel.").
-		ModalSubmitActionLabel("Change role").ModalIcon(schema.IconShieldUser).ModalWidth(schema.WidthMD).RequiresPasswordConfirmation()
+		ModalHeading(newsroom.Words.Label("staff.change_role_heading")).ModalDescription(newsroom.Words.Label("staff.change_role_description")).
+		ModalSubmitActionLabel(newsroom.Words.Label("staff.change_role")).ModalIcon(schema.IconShieldUser).ModalWidth(schema.WidthMD).RequiresPasswordConfirmation()
 }
 
 // Authorize keeps admins from changing their own role.
@@ -77,9 +77,9 @@ func (ChangeRole) Authorize(_ context.Context, user, member *models.User) error 
 // Handle saves the role if it changed.
 func (ChangeRole) Handle(ctx context.Context, member, _ *models.User, input RoleChange) (*action.Result, error) {
 	if input.Role == member.Role {
-		return nil, web.Errorf(409, "%s already has this role.", member.Name)
+		return nil, web.Errorf(409, "%s", newsroom.Words.MessageWith(ctx, "staff.already_has_role", map[string]string{"name": member.Name}))
 	}
-	return action.Success("Role changed."), model.Update(ctx, member, db.Values{"role": input.Role})
+	return action.Success(newsroom.Words.Message(ctx, "staff.role_changed")), model.Update(ctx, member, db.Values{"role": input.Role})
 }
 
 // InviteStaff invites a group of colleagues to the current title.
@@ -97,7 +97,7 @@ type invitations struct {
 
 // Definition collects the staff who join this title together.
 func (InviteStaff) Definition(d *action.Definition[struct{}, invitations]) *action.Definition[struct{}, invitations] {
-	return d.Label(newsroom.Words.Label("settings.invite_staff")).Icon(schema.IconUserPlus).SlideOver().ModalSubmitActionLabel("Send invitations").
+	return d.Label(newsroom.Words.Label("settings.invite_staff")).Icon(schema.IconUserPlus).SlideOver().ModalSubmitActionLabel(newsroom.Words.Label("staff.send_invitations")).
 		Schema(func(p *invitations) []form.Component {
 			return []form.Component{form.NewRepeater(&p.Staff).Schema(func(i *invitee) []form.Component {
 				return []form.Component{
@@ -105,7 +105,7 @@ func (InviteStaff) Definition(d *action.Definition[struct{}, invitations]) *acti
 					form.NewTextInput(&i.Email).Email().Required().MaxLength(255),
 					form.NewSelect(&i.Role).EnumOptions(roles...).Required().Default(models.RoleAuthor),
 				}
-			}).Columns(2).ItemLabel(func(i *invitee) *string { return &i.Name }).AddActionLabel("Add a colleague").MinItems(1).MaxItems(10)}
+			}).Columns(2).ItemLabel(func(i *invitee) *string { return &i.Name }).AddActionLabel(newsroom.Words.Label("staff.add_colleague")).MinItems(1).MaxItems(10)}
 		}).RequiresPasswordConfirmation()
 }
 
@@ -129,7 +129,7 @@ func (InviteStaff) Handle(ctx context.Context, _ *models.User, input invitations
 			return nil, err
 		}
 		if seen[address] || exists {
-			invalid.Add(fmt.Sprintf("staff.%d.email", i), "This colleague already has an account.")
+			invalid.Add(fmt.Sprintf("staff.%d.email", i), newsroom.Words.Message(ctx, "staff.already_has_account"))
 		}
 		seen[address] = true
 	}
@@ -141,10 +141,7 @@ func (InviteStaff) Handle(ctx context.Context, _ *models.User, input invitations
 			return nil, err
 		}
 	}
-	if len(input.Staff.V) == 1 {
-		return action.Success("1 colleague invited."), nil
-	}
-	return action.Success(fmt.Sprintf("%d colleagues invited.", len(input.Staff.V))), nil
+	return action.Success(newsroom.Words.MessageCount(ctx, "staff.invited", len(input.Staff.V), nil)), nil
 }
 
 // Nobody knows the password of the new account: the invitee sets their own through the reset link.

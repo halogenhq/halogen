@@ -1,10 +1,8 @@
 // Package newsroom holds the staff panel's own words where its Vietnamese
 // staff read them beside Halogen's messages: the desks of the sidebar, the
-// names of the newsroom's records, the dashboards' filters, widgets and
-// action, the global search's details, the posts' lists, forms and pages,
-// the posts' and the comments' tabs, titles and actions, the lists and forms
-// of the tags, the sections and the images, the calendar's title, the queued
-// tools' labels and the scripted assistant's words.
+// names of the newsroom's records, the words of each dashboard, list, form,
+// page, action, toast and notification of the newsroom, the global search's
+// details, the Calendar's and the scripted assistant's words.
 package newsroom
 
 import (
@@ -148,4 +146,33 @@ var Words = i18n.NewCatalog[Key]("newsroom",
 	"subscribers.email", "subscribers.first_name", "subscribers.name", "subscribers.send_the_confirmation_help",
 	"issues.preheader_help", "issues.meetup", "issues.check_test", "issues.check_links", "issues.check_sponsor",
 	"issues.heading", "issues.story", "issues.sponsor", "issues.locked",
+	"activity.title",
+	"login.held_off", "login.held_off_body",
+	"menu.reset_demo", "menu.reset_demo_description",
+	"uploads.too_large", "uploads.too_large_body",
+	"profile.email_taken", "profile.current_password_required",
+	"staff.change_role_heading", "staff.change_role_description", "staff.change_role", "staff.role_changed",
+	"staff.already_has_role", "staff.send_invitations", "staff.add_colleague", "staff.already_has_account",
+	"staff.invited", "staff.address_taken", "staff.copy_token", "staff.regenerate_token",
+	"staff.regenerate_token_heading", "staff.regenerate_token_description", "staff.mfa_set_up",
+	"staff.mfa_not_set_up", "staff.reset_mfa", "staff.reset_mfa_description", "staff.mfa_reset",
+	"staff.download_fee_statement", "staff.fee_statement_file", "staff.fee_statement_title",
+	"staff.fee_statement_published_at", "staff.fee_statement_fee", "staff.still_writes",
+	"posts.saved", "posts.saved_live", "posts.saved_view", "posts.licence_ends", "posts.slug_taken",
+	"posts.too_many_drafts", "posts.already_writes", "posts.sync_feed_description", "posts.feed_unreachable",
+	"posts.feed_synced", "posts.notifications.review_now", "posts.meetup",
+	"calendar.this_week", "calendar.moved",
+	"topics.model", "topics.plural",
+	"meetups.discovery", "meetups.speakers_added", "meetups.speakers_not_added", "meetups.lineup_full",
+	"meetups.cancel", "meetups.cancel_description", "meetups.cancel_reason_help", "meetups.cancelled",
+	"meetups.slides_uploaded", "meetups.test_stream", "meetups.stream_address_first", "meetups.stream_answers",
+	"meetups.stream_silent", "meetups.schedule", "meetups.schedule_event", "meetups.schedule_time",
+	"meetups.schedule_submit", "meetups.scheduled",
+	"subscribers.confirmation_link", "subscribers.remind_description", "subscribers.reminded",
+	"subscribers.unsubscribe", "subscribers.email_selected", "subscribers.send", "subscribers.emailed",
+	"issues.send_test", "issues.test_sent", "issues.test_subject", "issues.send", "issues.send_description",
+	"issues.sent_to",
+	"settings.publication", "settings.search_engines", "settings.cache_purged", "settings.reindex_description",
+	"settings.reindexed", "settings.test_email_limit", "settings.test_email_wait",
+	"settings.test_email_subject", "settings.test_email_text", "settings.test_email_sent",
 ).Messages("en", resources.NewsroomEn).Messages("vi", resources.NewsroomVi)

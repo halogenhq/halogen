@@ -153,7 +153,7 @@ func Meetups() *Resource[models.Meetup] {
 					RequiredWhen(form.Field(&m.Paid).IsTrue()).
 					DisabledWhen(form.Field(&m.Paid).IsTrue().Not()).
 					ProhibitedUnless(&m.Paid, true),
-				form.NewFieldset("Discovery").WithoutBorder().ColumnSpanFull().Schema(
+				form.NewFieldset(newsroom.Words.Label("meetups.discovery")).WithoutBorder().ColumnSpanFull().Schema(
 					// The editors' topics in the reader's language, which
 					// the list filters by.
 					topics().Input(&m.Topics).Label(newsroom.Words.Label("meetups.topics")),

@@ -196,7 +196,7 @@ func TestARefusedSaveLeavesNoHistoryOrIndexingJob(t *testing.T) {
 	queue := queuetest.New(c)
 	editor.WithoutRedirects().PostJSON("/admin/forge/posts", map[string]any{"title": "Taken"}).AssertFound()
 	editor.From("/admin/forge/posts/2/edit").PatchJSON("/admin/forge/posts/2", map[string]any{"title": "Taken"}).
-		AssertFlash("toasts.0.title", `Another post already has the address "taken". Choose another title.`)
+		AssertFlash("toasts.0.title", `Một bài khác đã dùng địa chỉ "taken". Hãy chọn tiêu đề khác.`)
 	halogentest.AssertActivityNotLogged(t, ctx, admin.Activity, "/admin", "posts", 2)
 	queue.AssertNotPushed[admin.ReindexPost]()
 }

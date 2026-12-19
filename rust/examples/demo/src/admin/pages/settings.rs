@@ -65,7 +65,7 @@ impl halogen::Page for SettingsPage {
     fn components(form: Form<Settings>) -> Form<Settings> {
         form.components((
             // A settings page reads down its headings, each beside the fields it describes.
-            Section::new("Publication")
+            Section::new(Newsroom::SettingsPublication)
                 .description(Newsroom::SettingsPublicationDescription)
                 .aside()
                 .inline_label()
@@ -79,7 +79,7 @@ impl halogen::Page for SettingsPage {
                         .hint_action::<SendTestEmail>(),
                     Toggle::new(Settings::comments_enabled_by_default).label(Newsroom::SettingsCommentsEnabled),
                 )),
-            Section::new("Search engines")
+            Section::new(Newsroom::SettingsSearchEngines)
                 .description(Newsroom::SettingsSearchEnginesDescription)
                 .aside()
                 .schema((CodeEditor::new(Settings::structured_data).language(Language::Json),)),
@@ -132,7 +132,7 @@ impl PageAction<SettingsPage> for PurgeCache {
 
     async fn handle(_user: &User, _input: ()) -> laravel::Result<ActionResult> {
         cache::increment_or_add(PAGE_CACHE_GENERATION, 1, 365.days()).await?;
-        Ok(ActionResult::success("The website's cache was purged."))
+        Ok(ActionResult::success(Newsroom::SettingsCachePurged.message()))
     }
 }
 
@@ -150,7 +150,7 @@ impl PageAction<SettingsPage> for RebuildSearchIndex {
             .label(Newsroom::RebuildSearchIndex)
             .icon(Icon::ScanSearch)
             .requires_confirmation()
-            .modal_description("Every post of the title goes into the website's search again, in the background.")
+            .modal_description(Newsroom::SettingsReindexDescription)
             .queue("search")
             .timeout(30.minutes())
             .without_overlapping()
@@ -169,10 +169,9 @@ impl PageAction<SettingsPage> for RebuildSearchIndex {
         for post in &posts {
             jobs::reindex(*post).await?;
         }
-        Ok(ActionResult::success(match posts.len() {
-            1 => "The search index holds the title's one post.".to_owned(),
-            count => format!("The search index holds the title's {count} posts."),
-        }))
+        Ok(ActionResult::success(
+            Newsroom::SettingsReindexed.message_count(posts.len() as u64, &[]),
+        ))
     }
 }
 
@@ -190,11 +189,11 @@ impl FormAction<Settings> for SendTestEmail {
             .label(Newsroom::SettingsSendTestEmail)
             .rate_limit(Limit::per_hour(5))
             .rate_limited_notification_with(|wait| {
-                Notification::new("Five test emails an hour")
-                    .body(format!(
-                        "Send the next one in {} minutes.",
-                        wait.as_millis().div_ceil(60_000)
-                    ))
+                Notification::new(Newsroom::SettingsTestEmailLimit.message())
+                    .body(
+                        Newsroom::SettingsTestEmailWait
+                            .message_with(&[("minutes", &wait.as_millis().div_ceil(60_000))]),
+                    )
                     .status(Status::Warning)
             })
     }
@@ -216,10 +215,12 @@ impl FormAction<Settings> for SendTestEmail {
         let site_name = state.get(Settings::site_name).unwrap_or_default();
         let message = Message::new()
             .from(from.as_str())
-            .subject(format!("A test email from {site_name}"))
-            .text("The publication's mail settings work.");
+            .subject(Newsroom::SettingsTestEmailSubject.message_with(&[("site", &site_name)]))
+            .text(Newsroom::SettingsTestEmailText.message());
         mail::to(user).send(message).await?;
-        Ok(ActionResult::success(format!("Test email sent to {}.", user.email)))
+        Ok(ActionResult::success(
+            Newsroom::SettingsTestEmailSent.message_with(&[("email", &user.email)]),
+        ))
     }
 }
 
@@ -260,7 +261,7 @@ impl PageAction<SettingsPage> for InviteStaff {
             .label(Newsroom::SettingsInviteStaff)
             .icon(Icon::UserPlus)
             .slide_over()
-            .modal_submit_action_label("Send invitations")
+            .modal_submit_action_label(Newsroom::StaffSendInvitations)
             .schema((Repeater::new(InviteStaffInput::staff)
                 .schema(|invitee: Form<Invitee>| {
                     invitee.columns(2).components((
@@ -273,7 +274,7 @@ impl PageAction<SettingsPage> for InviteStaff {
                     ))
                 })
                 .item_label(Invitee::name)
-                .add_action_label("Add a colleague")
+                .add_action_label(Newsroom::StaffAddColleague)
                 .min_items(1)
                 .max_items(10),))
             .requires_password_confirmation()
@@ -292,7 +293,10 @@ impl PageAction<SettingsPage> for InviteStaff {
                 .iter()
                 .any(|earlier| earlier.email.trim().eq_ignore_ascii_case(&email));
             if repeated || User::query().filter(User::email.eq(email.as_str())).exists().await? {
-                errors.add(format!("staff.{index}.email"), "This colleague already has an account.");
+                errors.add(
+                    format!("staff.{index}.email"),
+                    Newsroom::StaffAlreadyHasAccount.message(),
+                );
             }
         }
         if !errors.is_empty() {
@@ -306,16 +310,8 @@ impl PageAction<SettingsPage> for InviteStaff {
             Ok(())
         })
         .await?;
-        Ok(ActionResult::success(format!(
-            "{} invited.",
-            invitation_count(invitees.len())
-        )))
-    }
-}
-
-fn invitation_count(count: usize) -> String {
-    match count {
-        1 => "1 colleague".to_owned(),
-        count => format!("{count} colleagues"),
+        Ok(ActionResult::success(
+            Newsroom::StaffInvited.message_count(invitees.len() as u64, &[]),
+        ))
     }
 }

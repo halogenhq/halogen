@@ -1,7 +1,9 @@
 use halogen::auth::{HasAppAuthentication, HasAppAuthenticationRecovery, HasEmailAuthentication, HasPasskeys};
+use halogen::i18n::Catalog;
 use halogen::{Action, ActionDefinition, ActionResult, Color, Icon};
 use laravel::auth::Access;
 
+use crate::admin::newsroom::Newsroom;
 use crate::admin::resources::StaffResource;
 use crate::models::{User, UserPolicy};
 
@@ -16,11 +18,11 @@ impl Action<StaffResource> for ResetMultiFactorAuthentication {
 
     fn definition(definition: ActionDefinition<User, ()>) -> ActionDefinition<User, ()> {
         definition
-            .label("Reset multi-factor authentication")
+            .label(Newsroom::StaffResetMfa)
             .icon(Icon::ShieldOff)
             .color(Color::Danger)
             .requires_confirmation()
-            .modal_description("They set up a new second factor as they next log in.")
+            .modal_description(Newsroom::StaffResetMfaDescription)
             .visible_with(User::has_multi_factor_authentication)
     }
 
@@ -39,9 +41,8 @@ impl Action<StaffResource> for ResetMultiFactorAuthentication {
                 had
             })
             .await?;
-        Ok(ActionResult::success(format!(
-            "{}'s multi-factor authentication is off.",
-            member.name
-        )))
+        Ok(ActionResult::success(
+            Newsroom::StaffMfaReset.message_with(&[("name", &member.name)]),
+        ))
     }
 }

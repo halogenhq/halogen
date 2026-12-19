@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"html/template"
+	"strconv"
 	"strings"
 	"time"
 
@@ -179,7 +180,7 @@ type SendTestIssue struct{}
 // The mail server may take seconds to answer, while the desk goes on with
 // the issue, so it runs in no transaction.
 func (SendTestIssue) Definition(d *action.Definition[models.Issue, struct{}]) *action.Definition[models.Issue, struct{}] {
-	return d.Label("Send test").
+	return d.Label(newsroom.Words.Label("issues.send_test")).
 		Button().
 		WithoutDatabaseTransactions().
 		DisabledFunc(func(issue *models.Issue) bool { return len(issue.Sections.V) == 0 })
@@ -207,12 +208,12 @@ func (SendTestIssue) Handle(ctx context.Context, issue *models.Issue, user *mode
 	if err != nil {
 		return nil, err
 	}
-	email.Subject = "[Test] " + issue.Subject
+	email.Subject = newsroom.Words.MessageWith(ctx, "issues.test_subject", map[string]string{"subject": issue.Subject})
 	if err := mail.To(user).Send(ctx, email); err != nil {
 		return nil, err
 	}
 
-	return action.Success(fmt.Sprintf("Test sent to %s.", user.Email)), nil
+	return action.Success(newsroom.Words.MessageWith(ctx, "issues.test_sent", map[string]string{"email": user.Email})), nil
 }
 
 // SendIssue sends an issue to every subscribed reader of its title, from
@@ -225,10 +226,10 @@ type SendIssue struct{}
 // Definition asks the editor to confirm, and keeps an issue without a
 // section, which has nothing to read yet, from going out.
 func (SendIssue) Definition(d *action.Definition[models.Issue, struct{}]) *action.Definition[models.Issue, struct{}] {
-	return d.Label("Send").
+	return d.Label(newsroom.Words.Label("issues.send")).
 		RequiresConfirmation().
-		ModalDescriptionFunc(func(_ context.Context, issue *models.Issue) string {
-			return fmt.Sprintf("Every subscribed reader receives #%d now.", issue.Number)
+		ModalDescriptionFunc(func(ctx context.Context, issue *models.Issue) string {
+			return newsroom.Words.MessageWith(ctx, "issues.send_description", map[string]string{"number": strconv.Itoa(int(issue.Number))})
 		}).
 		VisibleFunc(func(issue *models.Issue) bool { return issue.Status != models.IssueStatusSent }).
 		DisabledFunc(func(issue *models.Issue) bool { return len(issue.Sections.V) == 0 }).
@@ -271,11 +272,7 @@ func (SendIssue) Handle(ctx context.Context, issue *models.Issue, _ *models.User
 			return nil, err
 		}
 	}
-	if len(readers) == 1 {
-		return action.Success("Sent to 1 reader."), nil
-	}
-
-	return action.Success(fmt.Sprintf("Sent to %d readers.", len(readers))), nil
+	return action.Success(newsroom.Words.MessageCount(ctx, "issues.sent_to", len(readers), nil)), nil
 }
 
 // SendIssueEmail is one reader's copy of a sent issue. Each reader's is a

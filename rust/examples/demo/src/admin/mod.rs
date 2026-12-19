@@ -164,8 +164,8 @@ pub fn panel() -> Panel<User> {
         // Writers attach photos straight from their cameras, which a save over the server's 16 MB refuses.
         .error_notification(
             StatusCode::PAYLOAD_TOO_LARGE,
-            "Too large to save",
-            "Images must be under 16 MB: export a smaller one and try again.",
+            newsroom::Newsroom::UploadTooLarge,
+            newsroom::Newsroom::UploadTooLargeBody,
         )
         .database_notifications::<DatabaseNotification>()
         // A post's writer and editors talk it over in its review thread, and the editors plan each newsletter issue in

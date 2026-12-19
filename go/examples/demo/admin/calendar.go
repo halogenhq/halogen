@@ -98,7 +98,7 @@ func Calendar(posts *Resource[models.Post], meetups *Resource[models.Meetup]) *h
 		NavigationGroup(deskEvents).
 		NavigationSort(3).
 		MaxContentWidth(schema.WidthFull).
-		NavigationBadgeFunc(WeekBadge("Meetups this week")).
+		NavigationBadgeFunc(WeekBadge(newsroom.Words.Label("calendar.this_week"))).
 		Handler(MoveMeetup{})
 }
 
@@ -341,7 +341,11 @@ func (MoveMeetup) Handle(ctx context.Context, user *models.User, input MoveMeetu
 		return MovedMeetup{}, err
 	}
 
-	return MovedMeetup{Message: fmt.Sprintf("%s moves to %s.", meetup.Title, input.Day.Format("Monday 2 January"))}, nil
+	moved := newsroom.Words.MessageWith(ctx, "calendar.moved", map[string]string{
+		"title": meetup.Title, "day": input.Day.Format("Monday 2 January"), "date": input.Day.Format("2/1"),
+	})
+
+	return MovedMeetup{Message: moved}, nil
 }
 
 func canMoveMeetups(user *models.User) bool {

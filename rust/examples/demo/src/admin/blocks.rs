@@ -6,6 +6,7 @@ use laravel::time::{Dates, Timestamp};
 use laravel::view::{Html, data, view};
 use serde::{Deserialize, Serialize};
 
+use crate::admin::newsroom::Newsroom;
 use crate::models::{Meetup, Venue};
 
 /// The chapter's city, whose time a meetup card tells.
@@ -34,7 +35,7 @@ impl CustomBlock for MeetupCard {
             .get()
             .await?;
         Ok(form.components((Select::new(MeetupCard::meetup_id)
-            .label("Meetup")
+            .label(Newsroom::PostsMeetup)
             .options(upcoming.into_iter().map(|meetup| (meetup.id, meetup.title)))
             .required(),)))
     }

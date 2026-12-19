@@ -2,8 +2,8 @@ package admin
 
 import (
 	"context"
-	"fmt"
 	"math"
+	"strconv"
 	"time"
 
 	"go.laravel.com/cache"
@@ -66,7 +66,7 @@ func SettingsPage() *halogen.Page[Settings, models.User] {
 			return form.New(
 				// A settings page reads down its headings, each beside the
 				// fields it describes.
-				form.NewSection("Publication").
+				form.NewSection(newsroom.Words.Label("settings.publication")).
 					Description(newsroom.Words.Label("settings.publication_description")).
 					Aside().
 					InlineLabel().
@@ -80,7 +80,7 @@ func SettingsPage() *halogen.Page[Settings, models.User] {
 							HintAction(action.NewFormAction(SendTestEmail{})),
 						form.NewToggle(&s.CommentsEnabledByDefault).Label(newsroom.Words.Label("settings.comments_enabled")),
 					),
-				form.NewSection("Search engines").
+				form.NewSection(newsroom.Words.Label("settings.search_engines")).
 					Description(newsroom.Words.Label("settings.search_engines_description")).
 					Aside().
 					Schema(form.NewCodeEditor(&s.StructuredData).Language(schema.LanguageJSON)),
@@ -127,7 +127,7 @@ func (PurgeCache) Handle(ctx context.Context, _ *models.User, _ struct{}) (*acti
 		return nil, err
 	}
 
-	return action.Success("The website's cache was purged."), nil
+	return action.Success(newsroom.Words.Message(ctx, "settings.cache_purged")), nil
 }
 
 // RebuildSearchIndex puts every post of the title into the website's search
@@ -142,7 +142,7 @@ func (RebuildSearchIndex) Definition(d *action.Definition[struct{}, struct{}]) *
 	return d.Label(newsroom.Words.Label("settings.rebuild_search_index")).
 		Icon(schema.IconScanSearch).
 		RequiresConfirmation().
-		ModalDescription("Every post of the title goes into the website's search again, in the background.").
+		ModalDescription(newsroom.Words.Label("settings.reindex_description")).
 		Queue("search").
 		Timeout(30 * time.Minute).
 		WithoutOverlapping().
@@ -166,11 +166,7 @@ func (RebuildSearchIndex) Handle(ctx context.Context, user *models.User, _ struc
 			return nil, err
 		}
 	}
-	if len(posts) == 1 {
-		return action.Success("The search index holds the title's one post."), nil
-	}
-
-	return action.Success(fmt.Sprintf("The search index holds the title's %d posts.", len(posts))), nil
+	return action.Success(newsroom.Words.MessageCount(ctx, "settings.reindexed", len(posts), nil)), nil
 }
 
 // SendTestEmail sends the editor an email from the contact address as the
@@ -183,8 +179,8 @@ type SendTestEmail struct{}
 func (SendTestEmail) Definition(d *action.Definition[Settings, struct{}]) *action.Definition[Settings, struct{}] {
 	return d.Label(newsroom.Words.Label("settings.send_test_email")).RateLimit(rate.PerHour(5)).
 		RateLimitedNotificationFunc(func(wait time.Duration) action.Notification {
-			return halogen.NewNotification("Five test emails an hour").
-				Body(fmt.Sprintf("Send the next one in %d minutes.", int(math.Ceil(wait.Minutes())))).
+			return halogen.NewNotification(newsroom.Words.Label("settings.test_email_limit")).
+				Body(newsroom.Words.LabelWith("settings.test_email_wait", map[string]string{"minutes": strconv.Itoa(int(math.Ceil(wait.Minutes())))})).
 				Status(schema.StatusWarning)
 		})
 }
@@ -209,24 +205,26 @@ func (SendTestEmail) Handle(ctx context.Context, state *form.State, s *Settings,
 		return nil, &web.InputError{Fields: invalid}
 	}
 	siteName, _ := state.Get(&s.SiteName)
-	if err := mail.To(user).Send(ctx, TestEmail{From: from, SiteName: siteName}); err != nil {
+	test := TestEmail{
+		From:    from,
+		Subject: newsroom.Words.MessageWith(ctx, "settings.test_email_subject", map[string]string{"site": siteName}),
+		Text:    newsroom.Words.Message(ctx, "settings.test_email_text"),
+	}
+	if err := mail.To(user).Send(ctx, test); err != nil {
 		return nil, err
 	}
 
-	return action.Success("Test email sent to " + user.Email + "."), nil
+	return action.Success(newsroom.Words.MessageWith(ctx, "settings.test_email_sent", map[string]string{"email": user.Email})), nil
 }
 
-// TestEmail is the email that SendTestEmail sends from the contact address.
+// TestEmail is the email that SendTestEmail sends from the contact address,
+// worded in the sender's language, since they receive it.
 type TestEmail struct {
-	From     string
-	SiteName string
+	From          string
+	Subject, Text string
 }
 
 // Build returns the test email's message.
 func (m TestEmail) Build() mail.Message {
-	return mail.Message{
-		From:    mail.Addr(m.From),
-		Subject: "A test email from " + m.SiteName,
-		Text:    "The publication's mail settings work.",
-	}
+	return mail.Message{From: mail.Addr(m.From), Subject: m.Subject, Text: m.Text}
 }

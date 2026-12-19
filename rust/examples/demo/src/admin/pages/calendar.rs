@@ -113,7 +113,7 @@ impl CustomPage for CalendarPage {
 
     /// The meetups of the next seven days, which organisers and writers plan around.
     fn navigation_badge(_user: &User) -> Option<impl Future<Output = laravel::Result<Option<Badge>>> + Send> {
-        Some(Self::week_badge("Meetups this week"))
+        Some(Self::week_badge(Newsroom::CalendarThisWeek))
     }
 
     /// The posts are those the user reaches on the posts list, so a writer sees only their own; a
@@ -268,7 +268,11 @@ impl PageHandler<CalendarPage> for MoveMeetup {
             .registration_closes_at(meetup.registration_closes_at.map(shift).transpose()?)
             .await?;
         Ok(MovedMeetup {
-            message: format!("{title} moves to {}.", day.strftime("%A %-d %B")),
+            message: Newsroom::CalendarMoved.message_with(&[
+                ("title", &title),
+                ("day", &day.strftime("%A %-d %B")),
+                ("date", &day.strftime("%-d/%-m")),
+            ]),
         })
     }
 }

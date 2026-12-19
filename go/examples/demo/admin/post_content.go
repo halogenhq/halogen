@@ -30,7 +30,7 @@ var meetupCard = form.NewCustomBlock("meetup-card", "Meetup card", func(ctx cont
 	if err != nil {
 		return nil, err
 	}
-	return []form.Component{form.NewSelect(&c.MeetupID).Label("Meetup").Options(upcoming...).Required()}, nil
+	return []form.Component{form.NewSelect(&c.MeetupID).Label(newsroom.Words.Label("posts.meetup")).Options(upcoming...).Required()}, nil
 }).Icon(schema.IconCalendarDays).RenderFunc(renderMeetupCard)
 
 // A deleted meetup leaves nothing in the article.
