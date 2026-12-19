@@ -602,8 +602,7 @@ impl halogen::ResourceHooks for PostResource {
     }
 
     /// The editors' working list. Its "Publishing" heading gathers whether, from when and until when
-    /// a post is on the website. A viewer reads the list without acting on it, and a list that has
-    /// no posts yet offers the partners' feed.
+    /// a post is on the website. A viewer reads the list without acting on it.
     fn table(table: Table<Post>) -> Table<Post> {
         table
             .columns((
@@ -776,25 +775,6 @@ impl halogen::ResourceHooks for PostResource {
                         chips
                     }),
             ))
-            .tabs([
-                Tab::new("all").label(Newsroom::PostsTabAll).icon(Icon::List),
-                // The editors' queue: posts in review that no editor took on yet.
-                Tab::new("needs_review")
-                    .label(Newsroom::PostsTabNeedsReview)
-                    .icon(Icon::ScanEye)
-                    .filter(Post::stage, Stage::InReview)
-                    .constraint(Post::reviewer_id, Is::Null)
-                    .badge_count()
-                    .badge_color(Color::Warning),
-                // A publication time still to come, which no column's value holds.
-                Tab::new("scheduled")
-                    .label(Newsroom::PostsTabScheduled)
-                    .icon(Icon::Clock)
-                    .query_with(|query: Builder<Post>, _user: &User| {
-                        query.filter(Post::published_at.gt(Timestamp::now()))
-                    })
-                    .badge_count(),
-            ])
             // The editors' weekly plan: every stage's posts together, in the workflow's order, or every
             // section's, when the desk plans the website's front pages.
             .groups((
@@ -844,7 +824,37 @@ impl halogen::ResourceHooks for PostResource {
             .column_manager_layout(ColumnManagerLayout::Modal)
             .column_manager_columns(2)
             .read_only_for(PostPolicy::read_only)
-            .empty_state_action::<SyncPartnerFeed>()
+    }
+
+    /// The whole shelf's list has the editors' queues in tabs, and offers the partners' feed while it
+    /// has no posts. No tab matches a post published 90 days ago, and the feed adds new posts, so the
+    /// archive's list has neither.
+    fn configured_table(table: Table<Post>, shelf: &Shelf) -> Table<Post> {
+        let table = Self::table(table);
+        match shelf {
+            Shelf::All => table
+                .tabs([
+                    Tab::new("all").label(Newsroom::PostsTabAll).icon(Icon::List),
+                    // The editors' queue: posts in review that no editor took on yet.
+                    Tab::new("needs_review")
+                        .label(Newsroom::PostsTabNeedsReview)
+                        .icon(Icon::ScanEye)
+                        .filter(Post::stage, Stage::InReview)
+                        .constraint(Post::reviewer_id, Is::Null)
+                        .badge_count()
+                        .badge_color(Color::Warning),
+                    // A publication time still to come, which no column's value holds.
+                    Tab::new("scheduled")
+                        .label(Newsroom::PostsTabScheduled)
+                        .icon(Icon::Clock)
+                        .query_with(|query: Builder<Post>, _user: &User| {
+                            query.filter(Post::published_at.gt(Timestamp::now()))
+                        })
+                        .badge_count(),
+                ])
+                .empty_state_action::<SyncPartnerFeed>(),
+            Shelf::Archived => table,
+        }
     }
 
     /// The list as a spreadsheet, for the editors' weekly planning and the syndication partners, who
@@ -903,19 +913,22 @@ impl halogen::ResourceHooks for PostResource {
         )
     }
 
-    /// The partners' articles come in from above the list, by their feed or by their spreadsheet, beside
-    /// the way to the tags, which the sidebar leaves out: their list is where an editor deletes a tag and
-    /// reads how many posts carry it.
-    fn index_header_actions(actions: Actions<Self>) -> Actions<Self> {
-        actions
-            .add_resource_action::<SyncPartnerFeed>()
-            .add_import()
-            .add_resource_url(
-                ResourceUrlAction::new("Tags")
-                    .label(Newsroom::PostTags)
-                    .url_with(|_user: &User| ListUrl::<TagResource>::new().url())
-                    .visible_for(ability!(PostTagPolicy::view_any)),
-            )
+    /// The partners' articles come in from above the whole shelf's list, by their feed or by their
+    /// spreadsheet, beside the way to the tags, which the sidebar leaves out: their list is where an
+    /// editor deletes a tag and reads how many posts carry it. The archive takes no new posts.
+    fn index_header_actions(actions: Actions<Self>, shelf: &Shelf) -> Actions<Self> {
+        match shelf {
+            Shelf::All => actions
+                .add_resource_action::<SyncPartnerFeed>()
+                .add_import()
+                .add_resource_url(
+                    ResourceUrlAction::new("Tags")
+                        .label(Newsroom::PostTags)
+                        .url_with(|_user: &User| ListUrl::<TagResource>::new().url())
+                        .visible_for(ability!(PostTagPolicy::view_any)),
+                ),
+            Shelf::Archived => actions,
+        }
     }
 
     /// The editor publishes, hands over and opens the original of the post they're reading or

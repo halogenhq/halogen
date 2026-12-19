@@ -221,10 +221,10 @@ pub mod word_page_headings {
 
 pub mod register_configured_resource {
     //#region resources/labels-and-urls/7
-    use halogen::ResourceConfiguration;
     use halogen::form::{Form, TextInput};
     use halogen::i18n::Label;
-    use halogen::table::{Table, TextColumn};
+    use halogen::table::{SelectFilter, Table, TextColumn};
+    use halogen::{HasOptions, ResourceConfiguration};
     use laravel::db::Builder;
 
     use crate::models::{Order, OrderPolicy, OrderStatus, User};
@@ -291,6 +291,18 @@ pub mod register_configured_resource {
 
         fn table(table: Table<Order>) -> Table<Order> {
             table.columns((TextColumn::new(Order::number).sortable().searchable(),))
+        }
+
+        fn configured_table(table: Table<Order>, list: &OrderList) -> Table<Order> {
+            let table = Self::table(table);
+            match list {
+                OrderList::All => {
+                    table
+                        .filters((SelectFilter::new(Order::status)
+                            .options(OrderStatus::options()),))
+                }
+                OrderList::Packing => table,
+            }
         }
     }
     //#endregion resources/labels-and-urls/7

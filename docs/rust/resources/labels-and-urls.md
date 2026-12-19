@@ -112,13 +112,13 @@ Each method of the configuration replaces one part of the resource for its regis
 | `cluster` | The resource's cluster, whose path and sub-navigation the registration joins |
 | `has_create_page` | `true`. With `false`, the list offers no creation, and Create and Store answer `404` |
 
-`configuration = OrderList` makes `OrderList` the `Configuration` of the resource's `ResourceHooks`, which `query`, `page_heading` and `record_heading` take as their last argument. The panel's module registers the default with `resource`, and the packing queue with `configured_resource` over `OrderResource::with_configuration(OrderList::Packing)`.
+`configuration = OrderList` makes `OrderList` the `Configuration` of the resource's `ResourceHooks`, which `query`, `configured_table`, `index_header_actions`, `page_heading` and `record_heading` take as their last argument. `configured_table` builds each registration's table on `table`: every order's list filters by status, and the packing queue, whose orders all wait for packing, has no filter. The panel's module registers the default with `resource`, and the packing queue with `configured_resource` over `OrderResource::with_configuration(OrderList::Packing)`.
 
 ::include[../../../rust/examples/shop/docs/resources-structure/src/labels_and_urls.rs#resources/labels-and-urls/8]{meta='title="src/admin/mod.rs"'}
 
 `packing_queue` links to that registration's list with `configured_url`, and `configured_url_in::<P>` does the same in another panel. `url` and `scoped_query` use the default configuration.
 
-Each registration has its own routes and navigation item, and a save stays in the registration that it came from. The form, table and infolist are shared. The first registration of the type stands for it wherever the type is named: a navigation item of the resource, a relationship's link and the global search, which shows each record once.
+Each registration has its own routes and navigation item, and a save stays in the registration that it came from. The form and infolist are shared, and so are the table and the list's header actions, apart from what `configured_table` and `index_header_actions` give each registration. The first registration of the type stands for it wherever the type is named: a navigation item of the resource, a relationship's link and the global search, which shows each record once.
 
 ## Choose valid route segments
 

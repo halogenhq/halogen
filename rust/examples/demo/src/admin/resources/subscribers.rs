@@ -346,7 +346,7 @@ impl halogen::ResourceHooks for SubscriberResource {
 
     /// The team reminds the readers who never confirmed their address, beside the sign-up sheets'
     /// import.
-    fn index_header_actions(actions: Actions<Self>) -> Actions<Self> {
+    fn index_header_actions(actions: Actions<Self>, _: &()) -> Actions<Self> {
         actions.add_resource_action::<RemindPendingReaders>().add_import()
     }
 
