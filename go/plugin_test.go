@@ -310,6 +310,21 @@ func TestTheBootRefusesASuperAdminRoleWithoutAName(t *testing.T) {
 	}
 }
 
+func TestSpatiesTablesNameTheirIndexesWithinMySQLsLimit(t *testing.T) {
+	ctx := newApp(t, panel()).Context()
+	for _, table := range []string{"permissions", "roles", "role_has_permissions", "model_has_roles", "model_has_permissions"} {
+		indexes, err := schema.Indexes(ctx, table)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, index := range indexes {
+			if len(index.Name) > 64 {
+				t.Errorf("the %s table's index %s is longer than MySQL's 64 characters", table, index.Name)
+			}
+		}
+	}
+}
+
 // queries counts the queries that read the roles' grants.
 type queries struct {
 	mu    sync.Mutex

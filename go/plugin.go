@@ -17,6 +17,7 @@
 package permissions
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"strconv"
@@ -92,6 +93,7 @@ func (*Plugin[U]) Install(app *laravel.Registrar) error {
 	var wildcards bool
 	err := spatie.New(func(config *spatie.Config) {
 		config.TeamResolver = team
+		config.Migrate = func(ctx context.Context) error { return createTables(ctx, config.Tables, config.Columns) }
 		wildcards = config.Wildcard
 	}).Register(app)
 	if err != nil {
