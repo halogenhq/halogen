@@ -239,6 +239,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- A record's edit and View pages hold their relation managers' place with the first one's table loading while the managers' code arrives, rather than nothing, so the page doesn't grow under the reader.
 - A table's sticky header stays above the rows that scroll under it in Safari, opaque, with its pinned cells above the cells beside them. A row's pinned cells and positioned content drew over it, and its unpinned cells let the rows show through.
 - The rich editor keeps the line it types on clear of its sticky toolbar and of the form's action bar, as it scrolls the caret into view, where ProseMirror's 5 px margin left the line under either bar.
 - A select cell opens its options as wide as their labels, from its button's width to the room beside it, where they were as narrow as the button and cut each label. Its search, and a searchable filter's, opens empty with its placeholder, in a field's look, where it held the chosen label on the popup's grey slab.
