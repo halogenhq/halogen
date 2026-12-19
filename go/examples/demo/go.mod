@@ -3,10 +3,10 @@ module demo
 go 1.27
 
 require (
-	github.com/halogenhq/halogen-backup/go v0.0.0-20261218123452-618b5567963c
-	github.com/halogenhq/halogen-health/go v0.0.0-20261218123447-f7ccef981e4d
-	github.com/halogenhq/halogen-media-library/go v0.0.0-20261218125536-fc5bc39095ca
-	github.com/halogenhq/halogen-operations/go v0.0.0-20261218123459-c9874ecdb749
+	github.com/halogenhq/halogen-backup/go v0.0.0-20261218224310-a764a7a82021
+	github.com/halogenhq/halogen-health/go v0.0.0-20261218224314-c09816cbe582
+	github.com/halogenhq/halogen-media-library/go v0.0.0-20261218224325-6920e9616e42
+	github.com/halogenhq/halogen-operations/go v0.0.0-20261218224319-6ba40831ca68
 	github.com/halogenhq/halogen-settings/go v0.0.0-20261217112739-eb0042538df8
 	github.com/halogenhq/halogen-tags/go v0.0.0-20261218164538-dde4b9824acc
 	github.com/halogenhq/halogen-translatable/go v0.0.0-20261218030916-75a110872a16

@@ -266,11 +266,13 @@ impl<U: PanelUser> AnyPanel<U> {
         }
         let locale = self.locale_of(request, Some(user));
         i18n::set_locale(locale);
+        i18n::share_attributes(&self.localization.translator, locale);
         i18n::set_formatting_locale(&self.formatting_locale_of(request, Some(user), locale));
         i18n::set_timezone(&self.timezone_of(Some(user)));
     }
 
-    // The panel's come last, so that the host's rules win over its plugins'.
+    // What the panel serves and versions; the root view links the panel's own last, so that the host's rules win over its
+    // plugins'.
     pub(crate) fn stylesheets(&self) -> Vec<Stylesheet> {
         self.loaded_modules()
             .flat_map(|module| module.stylesheets.iter().cloned())

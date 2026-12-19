@@ -500,7 +500,7 @@ export function smallTargets(page: Page, min: number) {
     );
 }
 
-type Question = { key: string; ask: string; steps: { key?: string }[] };
+type Question = { key: string; ask: string; steps: { key?: string; count?: string }[] };
 
 /**
  * The Forge's scripted provider: its questions, by their English, and the keys of its words in the newsroom catalog,
@@ -513,9 +513,19 @@ export const script = JSON.parse(
 /** The closing words of the script's `question` in `locale`, with each `{n/pointer}` filled from `values`. */
 export function closing(question: string, locale: string, values: Record<string, string | number> = {}) {
     const asked = script.questions.find((each) => each.ask === question);
-    const key = asked?.steps.findLast((step) => step.key && !('calls' in step))?.key;
-    if (!key) throw new Error(`The script has no closing words for "${question}".`);
-    const words = newsroom(locale)[key];
+    const step = asked?.steps.findLast((each) => each.key && !('calls' in each));
+    if (!step?.key) throw new Error(`The script has no closing words for "${question}".`);
+    const messages = newsroom(locale);
+    let words = messages[step.key];
+    // A counted step's words take the plural form of its count, which stands for `:count` in them.
+    if (step.count) {
+        const count = values[step.count.slice(1, -1)];
+        const form = count === undefined ? 'other' : new Intl.PluralRules(locale).select(Number(count));
+        words = (messages[`${step.key}.${form}`] ?? messages[`${step.key}.other`]).replace(
+            ':count',
+            count === undefined ? step.count : String(count),
+        );
+    }
     return words.replace(/\{(\d+\/[^}]+)\}/g, (place, pointer: string) => String(values[pointer] ?? place));
 }
 

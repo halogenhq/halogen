@@ -114,7 +114,7 @@ pub(crate) mod pages {
     ) -> laravel::Result<Json<FormStatePatch>> {
         let page = panel.find_page::<P>()?;
         P::authorize(&user).await?.authorize()?;
-        P::authorize_submit(&user).await?.authorize()?;
+        crate::page::authorize_submit::<P>(&user).await?.authorize()?;
         let (update, _) = input.into_parts();
         let operation = Registered::<P>::operation(P::mount(&user).await?.is_some(), true);
         update.answer(page.form(), operation, &user).await

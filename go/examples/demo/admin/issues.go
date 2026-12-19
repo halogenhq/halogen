@@ -20,6 +20,7 @@ import (
 	"halogenhq.dev/halogen/ai"
 	"halogenhq.dev/halogen/api"
 	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/richcontent"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
@@ -47,6 +48,7 @@ func Issues() *Resource[models.Issue] {
 		Discussions().
 		RecordTitleAttribute(func(i *models.Issue) *string { return &i.Subject }).
 		Policy(Policy[models.Issue]{
+			Owner:   "IssuePolicy",
 			ViewAny: policies.ViewAnyIssues,
 			Create:  policies.CreateIssue,
 			Update:  policies.UpdateIssue,
@@ -126,7 +128,7 @@ func Issues() *Resource[models.Issue] {
 						// editor sees where the issue ends up, but can't
 						// choose it.
 						form.NewRadio(&i.Status).
-							Options(form.Option("draft", "Draft"), form.Option("scheduled", "Scheduled"), form.Option("sent", "Sent")).
+							Options(issueStatuses...).
 							DisabledOptionsFunc(func(status string) bool { return status == string(models.IssueStatusSent) }).
 							Inline().
 							Required().
@@ -148,7 +150,7 @@ func Issues() *Resource[models.Issue] {
 				table.NewTextColumn(&i.Subject).Searchable().Limit(60),
 				table.NewTextColumn(&i.Preheader).Translatable().Limit(60).Placeholder("No preheader").ToggleableHiddenByDefault(),
 				table.NewTextColumn(&i.Status).Badge().
-					Labels(table.ValueLabel(models.IssueStatusDraft, "Draft"), table.ValueLabel(models.IssueStatusScheduled, "Scheduled"), table.ValueLabel(models.IssueStatusSent, "Sent")).
+					Labels(issueStatusLabels()...).
 					Colors(table.ValueColor(models.IssueStatusScheduled, schema.ColorWarning), table.ValueColor(models.IssueStatusSent, schema.ColorSuccess)),
 				// The issues that no one has scheduled yet come first, either
 				// way. The send time reads in the newsletter's zone, as the
@@ -499,4 +501,20 @@ func nextMondayMorning(context.Context) (*time.Time, error) {
 	days := (int(time.Monday)-int(today.Weekday())+6)%7 + 1
 
 	return new(time.Date(today.Year(), today.Month(), today.Day()+days, 8, 0, 0, 0, zone)), nil
+}
+
+// In the order an issue takes on its way to the readers.
+var issueStatuses = []form.SelectOption{
+	form.Option(string(models.IssueStatusDraft), models.Records.Label("issues.statuses.draft")),
+	form.Option(string(models.IssueStatusScheduled), models.Records.Label("issues.statuses.scheduled")),
+	form.Option(string(models.IssueStatusSent), models.Records.Label("issues.statuses.sent")),
+}
+
+func issueStatusLabels() []i18n.ValueLabel {
+	labels := make([]i18n.ValueLabel, len(issueStatuses))
+	for i, status := range issueStatuses {
+		labels[i] = table.ValueLabel(status.Value, status.Label)
+	}
+
+	return labels
 }

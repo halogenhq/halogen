@@ -73,7 +73,7 @@ pub mod add_user_dependent_validation {
 
 pub mod list_abilities_panel_checks {
     //#region resources/authorization/3
-    use halogen::{AbilitySubject, Panel};
+    use halogen::Panel;
 
     use crate::models::User;
 
@@ -82,24 +82,47 @@ pub mod list_abilities_panel_checks {
         let panel = laravel::resolve::<Panel<User>>().await?;
         let mut lines = Vec::new();
         for ability in panel.abilities() {
-            let subject = match ability.subject() {
-                AbilitySubject::Resource(slug) | AbilitySubject::Page(slug) => slug,
-            };
             let answer = match panel.allows(member, &ability).await? {
                 Some(true) => "allowed",
                 Some(false) => "denied",
                 None => "depends on the record",
             };
-            let method = ability.ability();
             lines.push(format!(
-                "{subject}: {}::{} {answer}",
-                method.policy(),
-                method.name()
+                "{}: {} {answer}",
+                ability.label(),
+                ability.ability().name()
             ));
         }
         Ok(lines)
     }
     //#endregion resources/authorization/3
+}
+
+pub mod name_an_ability {
+    //#region resources/authorization/named-ability
+    use halogen::ability;
+    use halogen::form::{Form, TextInput};
+    use halogen::table::{Table, TextColumn};
+
+    use crate::models::{Product, ProductPolicy};
+
+    #[halogen::resource(model = Product, policy = ProductPolicy)]
+    impl halogen::ResourceHooks for ProductResource {
+        fn form(form: Form<Product>) -> Form<Product> {
+            form.components((
+                TextInput::new(Product::name).required(),
+                TextInput::new(Product::cost)
+                    .prefix("$")
+                    .min_value(0.0)
+                    .visible_for(ability!(ProductPolicy::view_cost)),
+            ))
+        }
+
+        fn table(table: Table<Product>) -> Table<Product> {
+            table.columns((TextColumn::new(Product::name).searchable(),))
+        }
+    }
+    //#endregion resources/authorization/named-ability
 }
 
 pub mod answer_policies {
@@ -121,8 +144,8 @@ pub mod answer_policies {
         user: &User,
         ability: PolicyAbility,
     ) -> laravel::Result<Option<bool>> {
-        let changes_products = ability.policy() == "ProductPolicy"
-            && matches!(ability.name(), "create" | "update" | "delete");
+        let changes_products = ability.owner() == "ProductPolicy"
+            && matches!(ability.method(), "create" | "update" | "delete");
         Ok((changes_products && user.email_verified_at.is_none()).then_some(false))
     }
     //#endregion resources/authorization/4

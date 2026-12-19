@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use laravel::auth::{Ability, Authenticatable};
+use laravel::auth::Authenticatable;
 use laravel::mail::Address;
 use laravel::prelude::*;
 use laravel::session::Session;
@@ -168,13 +168,16 @@ impl<U: Authenticatable> MultiFactorAuthentication<U> {
 
     /// Requires the users that `ability` allows, such as
     /// `AdminPolicy::requires_multi_factor_authentication`, to turn a provider on: one without sees
-    /// the set-up page until they do.
+    /// the set-up page until they do. The method alone decides it, even when
+    /// [`ability!`](crate::ability) names it: the panel's [`authorize_with`](crate::Panel::authorize_with)
+    /// hooks don't answer it and [`abilities`](crate::AnyPanel::abilities) doesn't list it, since a
+    /// hook that denies what a role lacks would lift the requirement.
     pub fn required_for<F, M>(mut self, ability: F) -> Self
     where
-        F: Ability<U, (), M> + 'static,
+        F: crate::IntoAbility<U, (), M>,
         M: 'static,
     {
-        self.required = Some(BoxAbility::new(ability));
+        self.required = Some(BoxAbility::restriction(ability));
         self
     }
 }

@@ -126,3 +126,22 @@ async fn the_meetups_list_keeps_those_of_a_topic(app: Application) -> laravel::R
         .equals(&format!("lazyStates.{}.topic_names", rust_hanoi.id), json!(["Rust"]));
     Ok(())
 }
+
+#[laravel::test]
+async fn the_meetups_form_loads_the_tags_module_and_the_dashboard_doesnt(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let editor = staff(Role::Editor).await?;
+    let saved = meetup("Rust Hanoi").await?;
+    let tags = r#"href="http://localhost/vendor/tags/"#;
+    let dashboard = app.get("/admin/forge").acting_as_past_challenge(&editor).await.text();
+    assert!(
+        !dashboard.contains(tags),
+        "the dashboard, which shows no topics, loads the Tags plugin's module"
+    );
+    assert!(dashboard.contains(r#"<meta name="halogen-module-stylesheets" content="">"#));
+    let edit = app.halogen().tenant(&forge).edit_url::<MeetupResource>(saved.id);
+    let form = app.get(&edit).acting_as_past_challenge(&editor).await.text();
+    assert!(form.contains(r#"<link rel="modulepreload" href="http://localhost/vendor/tags/halogen-tags.js?id="#));
+    assert!(form.contains(r#"<link rel="stylesheet" href="http://localhost/vendor/tags/halogen-tags.css?id="#));
+    Ok(())
+}

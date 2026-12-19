@@ -86,6 +86,7 @@ export function Composer({ status, reading, error, waiting, failure, onSend, onS
                 <Textarea
                     aria-label={t('assistant.composer.label')}
                     placeholder={t('assistant.composer.placeholder')}
+                    enterKeyHint="send"
                     value={text}
                     onChange={(event) => setText(event.target.value)}
                     onKeyDown={keys}

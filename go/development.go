@@ -11,6 +11,7 @@ import (
 
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/development"
+	"halogenhq.dev/halogen/internal/localize"
 	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/internal/registry"
 	"halogenhq.dev/halogen/schema"
@@ -51,7 +52,7 @@ func (p *panel) developmentOrigin() origin {
 }
 
 func (p *panel) developing(ctx context.Context) context.Context {
-	ctx = messages.With(p.developmentOrigin().enter(ctx), p.languages.translator)
+	ctx = messages.With(localize.WithTranslations(p.developmentOrigin().enter(ctx), p.languages.translated), p.languages.translator)
 
 	return context.WithValue(p.forms(ctx, ""), panelKey{}, p)
 }
@@ -377,8 +378,11 @@ func abilitiesOf(component, name, decides string, ability *bind.Ability) []devel
 		return nil
 	}
 	var abilities []development.ComponentAbility
-	for _, function := range ability.Functions {
-		abilities = append(abilities, development.ComponentAbility{Component: component, Name: name, Decides: decides, Method: function})
+	// A plain function has no name to give.
+	for _, check := range ability.Checks {
+		if check.Name != "" {
+			abilities = append(abilities, development.ComponentAbility{Component: component, Name: name, Decides: decides, Method: check.Name})
+		}
 	}
 
 	return abilities

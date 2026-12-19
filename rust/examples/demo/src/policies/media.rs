@@ -7,10 +7,12 @@ use crate::stores::MediaFile;
 /// The Media library, where the editors keep the images of the articles: they rename an image for what
 /// it shows and delete the ones that no article shows any more, and the board browses them. Writers
 /// attach images to their own articles and moderators keep the comments, so neither opens the library.
-pub struct MediaPolicy;
+/// Its abilities' names, such as `ImagePolicy::delete`, stay apart from the Media library plugin's
+/// `MediaPolicy`, which decides the meetups' photos.
+pub struct ImagePolicy;
 
 #[policy]
-impl MediaPolicy {
+impl ImagePolicy {
     pub fn view_any(user: &User) -> Access {
         if user.role.can_edit() || user.role == Role::Viewer {
             Access::allow()

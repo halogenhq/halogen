@@ -6,22 +6,19 @@ export type Counts = { shown: number; usable: number; complete: number; requests
 
 type Budgets = Record<'cold' | 'repeat', Partial<Counts>>;
 
-// The Forge's Backups and Operations badges cost each page two channel authorizations, which P47 T47.6 takes back with
-// one channel for a user's badges. Post edit also loads the record's entries and the textarea apart from its form.
-// The Tags and Media library plugins' asset modules, `halogen-tags.js` and `media-library.js` with their stylesheets,
-// load on every page, two requests each, until a plugin's module loads only on the pages that use it.
+// Post edit loads the record's entries and the textarea apart from its form.
 export const budgets = {
     Dashboard: {
-        cold: { shown: 3, usable: 3, complete: 8, requests: 88, kB: 890 },
-        repeat: { shown: 1, usable: 1, complete: 2, requests: 16, kB: 20 },
+        cold: { shown: 3, usable: 3, complete: 8, requests: 82, kB: 890 },
+        repeat: { shown: 1, usable: 1, complete: 2, requests: 15, kB: 20 },
     },
     'Posts list': {
-        cold: { shown: 3, usable: 3, complete: 7, requests: 73, kB: 900 },
-        repeat: { shown: 1, usable: 1, complete: 2, requests: 14, kB: 24 },
+        cold: { shown: 3, usable: 3, complete: 7, requests: 66, kB: 900 },
+        repeat: { shown: 1, usable: 1, complete: 2, requests: 12, kB: 24 },
     },
     'Post edit': {
-        cold: { shown: 4, usable: 4, complete: 6, requests: 85, kB: 975 },
-        repeat: { shown: 1, usable: 1, complete: 2, requests: 14, kB: 45 },
+        cold: { shown: 4, usable: 4, complete: 6, requests: 79, kB: 970 },
+        repeat: { shown: 1, usable: 1, complete: 2, requests: 12, kB: 45 },
     },
 } satisfies Record<string, Budgets>;
 

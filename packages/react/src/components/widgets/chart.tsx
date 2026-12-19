@@ -111,7 +111,9 @@ function Body({ data, heading, colorsGroups }: { data: Chart; heading?: string |
                 <Drawing data={data} colorsGroups={colorsGroups} />
             </div>
             <details className="text-sm">
-                <summary className="cursor-pointer text-muted-foreground">{t('widgets.chart.data')}</summary>
+                <summary className="relative hit-area cursor-pointer text-muted-foreground">
+                    {t('widgets.chart.data')}
+                </summary>
                 {data.type === 'scatter' || data.type === 'bubble' ? (
                     <PointsTable data={data} caption={heading} />
                 ) : (

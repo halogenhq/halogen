@@ -50,7 +50,7 @@ func TestAPageTakesNoSlugOfAResourceOrOfThePanelsOwn(t *testing.T) {
 func TestAPageNeedsATitleAndAnAbility(t *testing.T) {
 	message := boot(t, halogen.NewPanel("admin", everyone).
 		Renderer(halogentest.NewFixtureRenderer()).
-		Pages(halogen.NewPage[preferences]("", everyone), halogen.NewPage[preferences, user]("Preferences", nil)))
+		Pages(halogen.NewPage[preferences]("", everyone), halogen.NewPage[preferences, user, string, func() auth.Ability[user]]("Preferences", nil)))
 	if !strings.Contains(message, "a schema page has no title") || !strings.Contains(message, "the preferences page has no access ability") {
 		t.Errorf("the boot fails with %s", message)
 	}

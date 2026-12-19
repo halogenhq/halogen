@@ -110,7 +110,7 @@ pub use builder::{Builder, BuilderBlock};
 pub use callout::Callout;
 pub use checkbox::Checkbox;
 pub use checkbox_column::CheckboxColumn;
-pub use checkbox_list::{CheckboxList, GridDirection};
+pub use checkbox_list::{CheckboxList, CheckboxListOptions, GridDirection};
 pub use code_editor::{CodeEditor, Language};
 pub use code_entry::CodeEntry;
 pub use color_column::ColorColumn;

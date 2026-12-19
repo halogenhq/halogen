@@ -1,7 +1,6 @@
 package posts
 
 import (
-	"context"
 	"strings"
 	"sync"
 	"testing"
@@ -10,7 +9,6 @@ import (
 
 	"halogenhq.dev/halogen"
 
-	"demo/bootstrap"
 	"demo/models"
 	"demo/tests"
 )
@@ -19,19 +17,13 @@ import (
 func counting(t *testing.T, count func(ability halogen.PolicyAbility)) *laraveltest.Client {
 	t.Helper()
 	var mu sync.Mutex
-	options := bootstrap.Options()
-	for _, pkg := range options.Packages {
-		if panel, ok := pkg.(*halogen.Panel[models.User]); ok && panel.ID() == "admin" {
-			panel.AuthorizeFunc(func(_ context.Context, _ *models.User, ability halogen.PolicyAbility) (*bool, error) {
-				mu.Lock()
-				defer mu.Unlock()
-				count(ability)
-				return nil, nil
-			})
-		}
-	}
 
-	return tests.NewOf(t, options)
+	return tests.Granting(t, func(_ *models.User, ability halogen.PolicyAbility) *bool {
+		mu.Lock()
+		defer mu.Unlock()
+		count(ability)
+		return nil
+	})
 }
 
 // A post's abilities, its actions' states, the bulk actions that take it, its pages' sub-navigation and its discussion all

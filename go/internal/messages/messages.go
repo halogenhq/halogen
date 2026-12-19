@@ -56,7 +56,7 @@ func (t *Translator) Add(locale string, catalog []byte) error {
 	if english, ok := t.catalogs[i18n.English]; ok {
 		var unknown []string
 		for _, key := range slices.Sorted(maps.Keys(messages)) {
-			if !isKnown(english, key) {
+			if !isKnown(english, key) && !strings.HasPrefix(key, localize.Attributes+".") {
 				unknown = append(unknown, fmt.Sprintf("%q", key))
 			}
 		}
@@ -74,6 +74,25 @@ func (t *Translator) Add(locale string, catalog []byte) error {
 	t.labels.Messages(tag, catalog)
 
 	return nil
+}
+
+// Attributes returns the panel's attribute map, which its translations give
+// under validation.attributes: what each locale calls each column, by the
+// column's name.
+func (t *Translator) Attributes() map[string]map[string]string {
+	attributes := map[string]map[string]string{}
+	for tag, messages := range t.catalogs {
+		for key, message := range messages {
+			if column, ok := strings.CutPrefix(key, localize.Attributes+"."); ok {
+				if attributes[tag] == nil {
+					attributes[tag] = map[string]string{}
+				}
+				attributes[tag][column] = message
+			}
+		}
+	}
+
+	return attributes
 }
 
 func isKnown(english map[string]string, key string) bool {

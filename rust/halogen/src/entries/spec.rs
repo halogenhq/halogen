@@ -1,7 +1,6 @@
 use std::any::{Any, TypeId};
 use std::fmt;
 
-use laravel::auth::Ability;
 use serde_json::{Map, Value};
 
 use super::{EntryRelationSpec, InfolistAccess, InfolistComponentSpec};
@@ -9,7 +8,8 @@ use crate::action::{ActionName, UrlAction, UrlActionSpec};
 use crate::form::field::FieldAbility;
 use crate::form::{Field, FormComponentSpec, OPERATIONS, hide_within, translatable};
 use crate::i18n::Label;
-use crate::model_column::{RelationValue, label_for};
+use crate::model_column::RelationValue;
+use crate::panel::AbilityList;
 use crate::resource::{BoxFuture, ErasedRecord, RecordFn};
 use crate::schema::{self, Alignment, ColumnSpan, Operation, Responsive, Visibility};
 use crate::url::is_safe_url;
@@ -194,6 +194,12 @@ pub enum ShownAction {
 }
 
 impl ShownAction {
+    pub(crate) fn list_abilities<'p, U: Send + Sync + 'static>(&'p self, list: &mut AbilityList<'p, U>) {
+        if let Self::Url(action) = self {
+            action.list_abilities(list);
+        }
+    }
+
     pub(crate) fn name(&self) -> &str {
         match self {
             Self::Named(name) => name,
@@ -335,7 +341,7 @@ impl EntryBase {
     pub(crate) fn set_visible_to<U, A, Mk>(&mut self, ability: A)
     where
         U: Send + Sync + 'static,
-        A: Ability<U, (), Mk> + 'static,
+        A: crate::IntoAbility<U, (), Mk>,
     {
         self.visible_for = Some(FieldAbility::new(ability));
     }
@@ -411,9 +417,12 @@ impl EntryBase {
         }
     }
 
-    #[cfg(feature = "dev-mcp")]
-    pub(crate) fn visible_for_method(&self) -> Option<&'static str> {
-        self.visible_for.as_ref().map(FieldAbility::method)
+    pub(crate) fn visible_ability(&self) -> Option<&FieldAbility> {
+        self.visible_for.as_ref()
+    }
+
+    pub(crate) fn shown_suffix(&self) -> Option<&ShownAction> {
+        self.suffix.as_ref()
     }
 
     pub(crate) fn is_visible_on(&self, record: &ErasedRecord<'_>) -> bool {
@@ -463,7 +472,10 @@ impl EntryBase {
     pub(crate) fn to_schema(&self) -> schema::EntryBase {
         schema::EntryBase {
             name: self.name.into(),
-            label: self.label.as_ref().map_or_else(|| label_for(self.name), Label::text),
+            label: self
+                .label
+                .as_ref()
+                .map_or_else(|| Label::attribute(self.name).text(), Label::text),
             hidden_label: self.hidden_label,
             inline_label: self.inline_label,
             hidden_on: OPERATIONS

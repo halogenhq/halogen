@@ -195,8 +195,8 @@ function Items({
                         fallback={fallbackLocale(context.values, component.name)}
                         renderSuffixAction={context.renderSuffixAction}
                         nested={context.nested}
-                        renderSchema={(children, columns, states) => (
-                            <GridLayout columns={columns}>
+                        renderSchema={(children, columns, states, fits) => (
+                            <GridLayout columns={columns} fits={fits}>
                                 <Items
                                     components={children}
                                     columns={columns}

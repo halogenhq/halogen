@@ -114,12 +114,13 @@ type Plugin[U User] struct {
 	links     PostLinks
 	placement halogen.Placement
 	panel     string
+	policy    policy[U]
 }
 
 // New returns the plugin over posts, the application's resource of the
 // website's posts as the panel registers it, whose links links describes.
 func New[U User](posts halogen.PanelResource[U], links PostLinks) *Plugin[U] {
-	return &Plugin[U]{posts: posts, links: links}
+	return &Plugin[U]{posts: posts, links: links, policy: newPolicy[U]()}
 }
 
 // Cluster files the redirects and Check a link in the application's
@@ -177,20 +178,21 @@ func (p *Plugin[U]) Install(app *laravel.Registrar) error {
 // module that draws them.
 func (p *Plugin[U]) Register(panel *halogen.Panel[U]) {
 	p.panel = panel.ID()
-	resource, page := redirectResource[U](), checkLinkPage[U]()
+	resource, page := redirectResource(p.policy), checkLinkPage(p.policy)
 	searchConsole := navigation.NewItem("Search Console").
 		URLFunc(func(ctx context.Context, _ *U) (string, error) {
 			return "https://search.google.com/search-console/index?resource_id=" + configOf(ctx).SearchConsoleProperty, nil
 		}).
 		OpenURLInNewTab().
 		Icon(schema.IconSearchCheck).
-		VisibleFor(Create[U])
+		VisibleFor(p.policy.create)
 	if group := p.placement.SidebarGroup(); group.Key() != "" {
 		searchConsole.Group(group)
 	}
 	resource.Placement(&p.placement)
 	page.Placement(&p.placement)
 	panel.
+		Catalog(Text).
 		Resources(resource).
 		// Only the application reads its posts' titles, so the list gets
 		// their column here.
@@ -198,7 +200,8 @@ func (p *Plugin[U]) Register(panel *halogen.Panel[U]) {
 			if added != halogen.PanelResource[U](resource) {
 				return additions
 			}
-			return additions.AddColumn(halogen.NewPanelColumn("post", p.postTitles).Label("Post").Placeholder("Added by an editor").ToggleableHiddenByDefault())
+			return additions.AddColumn(halogen.NewPanelColumn("post", p.postTitles).Label(Text.Label("redirects.post")).Placeholder(Text.Label("redirects.added_by_an_editor")).
+				ToggleableHiddenByDefault())
 		}).
 		Pages(page).
 		NavigationItems(searchConsole).
@@ -213,7 +216,7 @@ func (p *Plugin[U]) Register(panel *halogen.Panel[U]) {
 				PropsFunc(func(ctx context.Context, _ *U, _ halogen.HookPage) (any, error) {
 					return p.brokenLinksNotice(ctx)
 				}).
-				VisibleFor(Create[U]),
+				VisibleFor(p.policy.create),
 		).
 		AuthenticatedRoutes(func(route *routing.Router) {
 			route.Get("/redirects/broken-links", p.downloadBrokenLinks).Name(brokenLinksRoute)
@@ -285,11 +288,22 @@ type NoticeProps struct {
 	// OldLinks are the old links of the post whose edit page it heads,
 	// oldest first, which still lead to it.
 	OldLinks []string `json:"oldLinks"`
+	// Kept says that a renamed post keeps its old links, in the user's
+	// language, with :path for PostPath.
+	Kept string `json:"kept"`
+	// OldLinksLead says that the post's old links lead to it, in the user's
+	// language, with :links for OldLinks.
+	OldLinksLead string `json:"oldLinksLead"`
 }
 
 // Read once the page read the post under its policy.
 func (p *Plugin[U]) notice(ctx context.Context, page halogen.HookPage) (NoticeProps, error) {
-	props := NoticeProps{PostPath: configOf(ctx).PostPath, OldLinks: []string{}}
+	props := NoticeProps{
+		PostPath:     configOf(ctx).PostPath,
+		OldLinks:     []string{},
+		Kept:         Text.Message(ctx, "notice.kept"),
+		OldLinksLead: Text.Message(ctx, "notice.old_links_lead"),
+	}
 	postID := keyOf(page.RecordKey)
 	if postID == nil {
 		return props, nil

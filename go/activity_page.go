@@ -55,7 +55,7 @@ type activityListing struct {
 func (p *panel) activityRoute(route *routing.Router) {
 	if p.activity.page != nil {
 		route.Get("/"+activitySlug, func(r *web.Request) *web.Response {
-			if err := p.activity.page(r); err != nil {
+			if err := p.activity.page.Check(r); err != nil {
 				return web.Fail(err)
 			}
 

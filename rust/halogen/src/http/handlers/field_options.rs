@@ -135,6 +135,14 @@ pub(crate) async fn options<U: PanelUser>(
         }
         return Ok(Json(FieldOptions::List(found)));
     }
+    // A related value's options are the record's, so a read-only list shows them too.
+    if let Some(options) = resource
+        .reads()
+        .related_options(user, field, query.record.as_deref())
+        .await?
+    {
+        return Ok(Json(FieldOptions::Record(options)));
+    }
     match resource.reads().dependent_options(field, query.parent).await? {
         Some(options) => Ok(Json(FieldOptions::List(options))),
         None => Err(laravel::abort(404)),

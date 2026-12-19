@@ -34,8 +34,11 @@ type field[F any] struct {
 	// writeOnly takes a column that the record's JSON leaves out, which the field never shows.
 	writeOnly bool
 
-	label               string
-	labelKey            *i18n.Label
+	label    string
+	labelKey *i18n.Label
+	// The label that the column's name gives a field that sets none, which
+	// the panel's attribute map may word, as the field binds it.
+	attributeLabel      *i18n.Label
 	required            bool
 	requiredOn          []schema.Operation
 	disabled            bool
@@ -260,7 +263,7 @@ func (f *field[F]) ReadOnly() F {
 // field and its value out, and the panel neither validates nor writes it:
 //
 //	form.NewTextInput(&p.Fee).VisibleFor(policies.ViewFee)
-func (f *field[F]) VisibleFor[U any](ability func() auth.Ability[U]) F {
+func (f *field[F]) VisibleFor[U any, A ~func() auth.Ability[U]](ability A) F {
 	f.visibleFor = bind.AbilityOf(ability)
 
 	return f.self
@@ -269,7 +272,7 @@ func (f *field[F]) VisibleFor[U any](ability func() auth.Ability[U]) F {
 // EditableFor lets only the users whom ability allows change the field, as
 // VisibleFor lets them see it. Any other user sees it read-only, and the
 // panel neither validates nor writes it.
-func (f *field[F]) EditableFor[U any](ability func() auth.Ability[U]) F {
+func (f *field[F]) EditableFor[U any, A ~func() auth.Ability[U]](ability A) F {
 	f.editableFor = bind.AbilityOf(ability)
 
 	return f.self
@@ -487,8 +490,10 @@ func (f *field[F]) resolve(probe *bind.Probe, own ...validation.Rule) (resolved,
 	}
 	problems := slices.Clone(f.problems)
 	label := f.label
+	f.attributeLabel = nil
 	if label == "" {
 		label = column.Label()
+		f.attributeLabel = new(i18n.AttributeLabel(column.Column))
 	}
 	// No record holds an extra input for the View page to show.
 	if column.Extra {

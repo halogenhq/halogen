@@ -11,7 +11,7 @@ use super::Stat;
 use crate::HasOptions;
 use crate::form::to_wire;
 use crate::i18n::Label;
-use crate::model_column::{DateTime, HasKey, HasQuery, KeyOf, ModelColumn, Text, label_for};
+use crate::model_column::{DateTime, HasKey, HasQuery, KeyOf, ModelColumn, Text};
 use crate::resource::{BoxFuture, Labels};
 use crate::schema::{Interval, StatComparison};
 
@@ -746,7 +746,7 @@ impl<M: Aggregates> StatAggregate<M> {
         C: ModelColumn<M>,
         C::Value: Summable,
     {
-        let label = label_for(column.name());
+        let label = Label::attribute(column.name()).text();
         self.run(Aggregate::of(function, column), label)
     }
 

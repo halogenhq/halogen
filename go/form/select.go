@@ -49,8 +49,8 @@ func shownOptions(options []SelectOption, keys *messages.Labels) []schema.Select
 	return shown
 }
 
-// OptionGroup is a group of a select's options under a heading, which
-// [Select.OptionGroups] takes.
+// OptionGroup is a group of options under a heading, which
+// [Select.OptionGroups] and [CheckboxList.OptionGroups] take.
 type OptionGroup struct {
 	label   i18n.Label
 	options []schema.SelectOption
@@ -123,7 +123,7 @@ type Select struct {
 	optionsFunc        func(ctx context.Context, parents []string) ([]schema.SelectOption, error)
 	searchResults      func(ctx context.Context, search string) ([]schema.SelectOption, error)
 	resultLabels       func(ctx context.Context, values []string) ([]schema.SelectOption, error)
-	descriptions       descriptions
+	descriptions       optionTexts
 	icons              map[string]schema.Icon
 	decorators         []decorator
 	narrow             *narrowing
@@ -448,7 +448,7 @@ func NewBelongsToManySelect[R any](relation *[]R, titleColumn string) *Select {
 // Descriptions shows a line under the labels of the fixed options of their
 // values: words, or a catalog's label, which reads in the request's locale.
 func (s *Select) Descriptions[T i18n.Words](given map[string]T) *Select {
-	s.descriptions = descriptionsOf(given)
+	s.descriptions = optionTextsOf("descriptions", given)
 
 	return s
 }

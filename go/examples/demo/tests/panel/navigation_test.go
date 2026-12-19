@@ -107,10 +107,11 @@ func TestTheStyleGuideIsInTheWritersUserMenu(t *testing.T) {
 	client := tests.New(t)
 
 	// The profile leads every member's user menu, a writer's links their
-	// portal, and ends with their drafts' action in a group of its own.
+	// portal, and ends with their drafts' action in a group of its own, each
+	// in the contributor's Vietnamese.
 	contributor := tests.As(t, client, models.RoleContributor).Get("/admin/forge/posts").AssertOK()
 	links := contributor.Prop[[][]schema.MenuItem]("panel.userMenu.groups")
-	if len(links) != 2 || len(links[0]) != 3 || links[0][0].Label != "Profile" || links[0][1].Label != "Style guide" || *links[0][1].URL != "/style-guide" || links[0][2].Label != "Contributor portal" || len(links[1]) != 1 || links[1][0].Label != "Clear my drafts" {
+	if len(links) != 2 || len(links[0]) != 3 || links[0][0].Label != "Hồ sơ" || links[0][1].Label != "Hướng dẫn văn phong" || *links[0][1].URL != "/style-guide" || links[0][2].Label != "Cổng cộng tác viên" || len(links[1]) != 1 || links[1][0].Label != "Xóa bản nháp của tôi" {
 		t.Errorf("the contributor's user menu holds %+v", links)
 	}
 	if page := client.Get("/style-guide").AssertOK(); !strings.Contains(page.Body, "House style") {

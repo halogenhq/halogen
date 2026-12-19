@@ -4,6 +4,8 @@ import (
 	"encoding/json/jsontext"
 	"testing"
 
+	"go.laravel.com/db"
+
 	"halogenhq.dev/halogen/internal/wire"
 )
 
@@ -27,6 +29,37 @@ func TestAnIntegerPastJavaScriptsExactRangeReachesTheBrowserAsItsText(t *testing
 		}
 		if string(got) != want {
 			t.Errorf("%s reaches the browser as %s, not %s", value, got, want)
+		}
+	}
+}
+
+// A key-value field's column is a db.JSON, whose own MarshalJSON writes the map without the encoder's options.
+func TestAMapsKeysReachTheBrowserInOrder(t *testing.T) {
+	type access struct {
+		Abilities  map[string]string            `json:"abilities"`
+		Granted    db.JSON[map[string]string]   `json:"granted"`
+		ByResource db.JSON[[]map[string]string] `json:"by_resource"`
+	}
+	abilities := map[string]string{}
+	for _, name := range []string{"tags", "posts", "comments", "Archived posts", "categories", "staff", "The Forge"} {
+		abilities[name+" · view_any"] = "Allowed"
+	}
+	const want = `{"Archived posts · view_any":"Allowed","The Forge · view_any":"Allowed","categories · view_any":"Allowed","comments · view_any":"Allowed","posts · view_any":"Allowed","staff · view_any":"Allowed","tags · view_any":"Allowed"}`
+	record := access{abilities, db.JSON[map[string]string]{V: abilities}, db.JSON[[]map[string]string]{V: []map[string]string{abilities}}}
+	for name, want := range map[string]string{"abilities": want, "granted": want, "by_resource": "[" + want + "]"} {
+		attributes, err := wire.Record(record)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := string(attributes[name]); got != want {
+			t.Errorf("the %s keys reach the browser as %s, not %s", name, got, want)
+		}
+		written, err := wire.NewWriter().Attribute(record, name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if string(written) != want {
+			t.Errorf("a list's row writes the %s keys as %s, not %s", name, written, want)
 		}
 	}
 }

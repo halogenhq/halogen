@@ -19,6 +19,7 @@ use super::fields::select::{OptionsFrom, SearchOptions};
 use super::input::FormValue;
 use super::json_schema::{any, nullable};
 use super::layouts::hide_within;
+use super::related::Offer;
 use super::rules::{FieldRules, SchemaError};
 use super::state::StateHook;
 use super::text::{Slot, Text};
@@ -27,7 +28,7 @@ use crate::action::form_action::FormActionEntry;
 #[cfg(feature = "dev-mcp")]
 use crate::dev_mcp::Decides;
 use crate::i18n::Label;
-use crate::model_column::{HasUniqueInRule, ModelColumn, label_for};
+use crate::model_column::{HasUniqueInRule, ModelColumn};
 use crate::resource::engine::related_values::RelatedValue;
 use crate::resource::{BoxFuture, RecordOptions};
 use crate::schema::{Color, ColumnSpan, Derive, DeriveFrom, Expr, FieldBase, Icon, LiveField, Responsive, Visibility};
@@ -115,6 +116,7 @@ pub struct Field {
     locale_map: bool,
     required_locales: Vec<String>,
     option_problem: Option<SchemaError>,
+    disabled_options: Option<DisabledOptions>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -201,6 +203,7 @@ impl Field {
             locale_map: false,
             required_locales: Vec::new(),
             option_problem: None,
+            disabled_options: None,
         }
     }
 
@@ -219,13 +222,13 @@ impl Field {
         self.name
     }
 
-    /// The label, which defaults to the column's name in sentence case.
+    /// The label, which defaults to what the panel's catalog calls the column, or else its name in sentence case.
     pub fn label(&self) -> String {
-        self.label.as_ref().map_or_else(|| label_for(self.name), Label::text)
+        self.label_spec().text()
     }
 
     pub(crate) fn label_spec(&self) -> Label {
-        self.label.clone().unwrap_or_else(|| Label::from(label_for(self.name)))
+        self.label.clone().unwrap_or_else(|| Label::attribute(self.name))
     }
 
     /// Whether both the create and the edit page require a value.
@@ -1051,6 +1054,10 @@ impl Field {
         self.editable_for = Some(ability);
     }
 
+    pub(crate) fn own_abilities(&self) -> impl Iterator<Item = &FieldAbility> {
+        self.visible_for.iter().chain(&self.editable_for)
+    }
+
     #[cfg(feature = "dev-mcp")]
     pub(crate) fn abilities(&self) -> impl Iterator<Item = (Decides, &FieldAbility)> {
         let visible = self.visible_for.iter().map(|ability| (Decides::Visible, ability));
@@ -1073,6 +1080,36 @@ impl Field {
     // reports it whichever came first.
     pub(crate) fn set_option_problem(&mut self, problem: Option<SchemaError>) {
         self.option_problem = problem;
+    }
+
+    // A choice field's options that the request's user may not choose, as `disabled_options_with` decides for them.
+    pub(crate) fn set_disabled_options(&mut self, values: Vec<String>, disabled: Arc<DisabledFn>) {
+        self.disabled_options = Some(DisabledOptions { values, disabled });
+    }
+
+    pub(crate) fn set_disabled_values(&mut self, values: Vec<String>) {
+        if let Some(options) = &mut self.disabled_options {
+            options.values = values;
+        }
+    }
+
+    /// The values of the options that `user` may see but not choose, in the request's locale: none for a field
+    /// whose `disabled_options_with` doesn't decide them for the request.
+    pub(crate) fn disabled_options_for(&self, user: &(dyn Any + Send + Sync)) -> Option<Vec<String>> {
+        let options = self.disabled_options.as_ref()?;
+        let offer = Offer {
+            field: self.name,
+            user,
+            locale: crate::i18n::locale(),
+        };
+        Some(
+            options
+                .values
+                .iter()
+                .filter(|value| (options.disabled)(value, &offer))
+                .cloned()
+                .collect(),
+        )
     }
 
     pub(crate) fn search_options(&self) -> Option<&SearchOptions> {
@@ -1220,6 +1257,22 @@ fn is_blank(value: &Value) -> bool {
     }
 }
 
+pub(crate) type DisabledFn = dyn Fn(&str, &Offer<'_>) -> bool + Send + Sync;
+
+#[derive(Clone)]
+struct DisabledOptions {
+    values: Vec<String>,
+    disabled: Arc<DisabledFn>,
+}
+
+impl fmt::Debug for DisabledOptions {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("DisabledOptions")
+            .field("values", &self.values)
+            .finish_non_exhaustive()
+    }
+}
+
 #[derive(Clone)]
 struct UniqueWhere(Arc<dyn Any + Send + Sync>);
 
@@ -1303,25 +1356,26 @@ impl fmt::Debug for UserDefault {
 type CheckFn = dyn for<'a> Fn(Option<&'a (dyn Any + Send + Sync)>) -> BoxFuture<'a, Access> + Send + Sync;
 
 // A form doesn't name the panel's user type, so the method is boxed over any user: another type than the one it checks
-// is a server error.
+// is a server error. A named method runs after the panel's hooks.
 #[derive(Clone)]
 pub(crate) struct FieldAbility {
     check: Arc<CheckFn>,
-    #[cfg(feature = "dev-mcp")]
-    method: &'static str,
+    named: Option<(crate::PolicyAbility, TypeId)>,
 }
 
 impl FieldAbility {
     pub(crate) fn new<U, A, Mk>(ability: A) -> Self
     where
         U: Send + Sync + 'static,
-        A: Ability<U, (), Mk> + 'static,
+        A: crate::IntoAbility<U, (), Mk>,
     {
+        let (function, named) = ability.into_named();
+        let name = named.map(|(ability, _)| ability);
         Self {
             check: Arc::new(move |user| {
                 Box::pin(async move {
                     let Some(user) = user else {
-                        return ability.check(None, ()).await;
+                        return function.check(None, ()).await;
                     };
                     let Some(user) = user.downcast_ref::<U>() else {
                         return Err(laravel::abort_with(
@@ -1332,17 +1386,20 @@ impl FieldAbility {
                             ),
                         ));
                     };
-                    ability.check(Some(user), ()).await
+                    crate::panel::checked(name, Some(user), function.check(Some(user), ())).await
                 })
             }),
-            #[cfg(feature = "dev-mcp")]
-            method: type_name::<A>(),
+            named,
         }
     }
 
-    #[cfg(feature = "dev-mcp")]
-    pub(crate) fn method(&self) -> &'static str {
-        self.method
+    pub(crate) fn ability(&self) -> Option<crate::PolicyAbility> {
+        self.named.map(|(ability, _)| ability)
+    }
+
+    pub(crate) fn decider(&self) -> Option<crate::panel::Decider> {
+        self.named
+            .map(|(_, function)| crate::panel::Decider::Function(function))
     }
 
     pub(crate) async fn allows(&self, user: Option<&(dyn Any + Send + Sync)>) -> laravel::Result<bool> {

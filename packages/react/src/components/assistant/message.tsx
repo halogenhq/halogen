@@ -9,12 +9,21 @@ import {
 import { argumentRows, toolCall } from '@halogenhq/core/assistant';
 import { renderAnswer } from '@halogenhq/core/markdown';
 import { Link } from '@inertiajs/react';
-import { CheckIcon, ChevronRightIcon, CircleSlashIcon, LoaderCircleIcon, XIcon } from 'lucide-react';
-import { useMemo, useState } from 'react';
-import { ProposalCard, ProposalRecords } from '@/components/assistant/proposal-card';
+import {
+    CheckIcon,
+    ChevronRightIcon,
+    CircleSlashIcon,
+    LoaderCircleIcon,
+    UserRoundCheckIcon,
+    UserRoundXIcon,
+    XIcon,
+} from 'lucide-react';
+import { useId, useMemo, useState } from 'react';
+import { namesItsRecord, ProposalCard, ProposalRecords } from '@/components/assistant/proposal-card';
 import { NotificationActions } from '@/components/notification-actions';
 import { Suspense } from '@/components/suspense';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
+import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 import { lazyExport } from '@/lib/lazy';
 import { usePanel } from '@/lib/panel-context';
@@ -51,6 +60,12 @@ export function Message({ message, reading = false, conversation, conversationsU
                 <Part
                     key={index}
                     part={part}
+                    afterStep={
+                        message.parts
+                            .slice(0, index)
+                            .filter((each) => each.type !== 'step-start')
+                            .at(-1)?.type === 'dynamic-tool'
+                    }
                     mine={mine}
                     reading={reading}
                     conversation={conversation}
@@ -65,12 +80,14 @@ export function Message({ message, reading = false, conversation, conversationsU
 
 function Part({
     part,
+    afterStep,
     mine,
     reading,
     conversation,
     conversationsUrl,
 }: {
     part: ConversationPart;
+    afterStep: boolean;
     mine: boolean;
     reading: boolean;
     conversation: string | undefined;
@@ -81,8 +98,10 @@ function Part({
             if (mine) return <p className="self-end rounded-lg bg-muted px-3 py-2 whitespace-pre-wrap">{part.text}</p>;
             // Drawing Markdown reads the whole text, so drawing it as each word comes costs more the longer the answer
             // grows, and a long one holds the page. The text shows as it comes, and as Markdown once it ends.
-            if (reading && part.state === 'streaming') return <p className="whitespace-pre-wrap">{part.text}</p>;
-            return <Answer text={part.text} />;
+            // The text after the steps starts a block of its own, apart from their lines, whatever its first element.
+            if (reading && part.state === 'streaming')
+                return <p className={cn('whitespace-pre-wrap', afterStep && 'mt-2')}>{part.text}</p>;
+            return <Answer text={part.text} className={cn(afterStep && 'mt-2')} />;
         case 'dynamic-tool':
             if (part.state === 'approval-requested') return null;
             return (
@@ -106,10 +125,10 @@ function Part({
 }
 
 // The model writes Markdown, which core draws without images, HTML or links out of the panel.
-function Answer({ text }: { text: string }) {
+function Answer({ text, className }: { text: string; className?: string }) {
     const { path } = usePanel();
     const html = useMemo(() => renderAnswer(text, path), [text, path]);
-    return <div className="rich-content" dangerouslySetInnerHTML={{ __html: html }} />;
+    return <div className={cn('rich-content', className)} dangerouslySetInnerHTML={{ __html: html }} />;
 }
 
 // The user's answer to a proposal, which stays as one line once its card goes, and opens to the records that it named.
@@ -117,20 +136,39 @@ function Answered({ approval }: { approval: ToolApproval }) {
     const t = useTranslator();
     const proposal = approval.descriptor;
     if (!proposal) return null;
-    const line = t(approval.approved ? 'assistant.proposal.approved' : 'assistant.proposal.declined', {
-        proposal: proposal.summary,
-    });
-    if (proposal.records.length === 0) return <p className="text-muted-foreground">{line}</p>;
+    const Icon = approval.approved ? UserRoundCheckIcon : UserRoundXIcon;
+    // Its icon keeps its text in line with the steps' around it.
+    const line = (
+        <>
+            <Icon aria-hidden="true" className="size-4 shrink-0" />
+            <span className="min-w-0 flex-1">
+                {t(approval.approved ? 'assistant.proposal.approved' : 'assistant.proposal.declined', {
+                    proposal: proposal.summary,
+                })}
+            </span>
+        </>
+    );
+    const opens = proposal.records.length > 0 && (!namesItsRecord(proposal) || !!proposal.records[0].description);
+    if (!opens) return <p className="flex items-center gap-2 text-muted-foreground">{line}</p>;
     return (
         <Collapsible>
-            <CollapsibleTrigger className="flex w-full items-center gap-2 text-start text-muted-foreground">
-                <span className="min-w-0 flex-1">{line}</span>
-                <ChevronRightIcon aria-hidden="true" className="size-4" />
+            <CollapsibleTrigger className="group/step flex w-full items-center gap-2 text-start text-muted-foreground">
+                {line}
+                <Chevron />
             </CollapsibleTrigger>
             <CollapsibleContent className="mt-2 ps-6 text-xs">
                 <ProposalRecords proposal={proposal} />
             </CollapsibleContent>
         </Collapsible>
+    );
+}
+
+function Chevron() {
+    return (
+        <ChevronRightIcon
+            aria-hidden="true"
+            className="size-4 shrink-0 transition-transform rtl:rotate-180 group-data-open/step:rotate-90 rtl:group-data-open/step:rotate-90"
+        />
     );
 }
 
@@ -170,6 +208,7 @@ function Step({
         part.toolName;
     const working = part.state === 'input-available' || part.state === 'approval-responded';
     const rows = argumentRows(part.input);
+    const error = useId();
     return (
         <Collapsible
             onOpenChange={(open) => {
@@ -180,12 +219,20 @@ function Step({
                 );
             }}
         >
-            <CollapsibleTrigger className="flex w-full items-center gap-2 text-start text-muted-foreground">
-                <Icon aria-hidden="true" className={working ? 'size-4 motion-safe:animate-spin' : 'size-4'} />
+            <CollapsibleTrigger
+                className="group/step flex w-full items-center gap-2 text-start text-muted-foreground"
+                aria-describedby={part.state === 'output-error' ? error : undefined}
+            >
+                <Icon aria-hidden="true" className={cn('size-4 shrink-0', working && 'motion-safe:animate-spin')} />
                 <span className="min-w-0 flex-1">{line}</span>
-                {part.state === 'output-error' && <span className="sr-only">{part.errorText}</span>}
-                <ChevronRightIcon aria-hidden="true" className="size-4" />
+                <Chevron />
             </CollapsibleTrigger>
+            {/* The error describes the line rather than running on in its name. */}
+            {part.state === 'output-error' && (
+                <span id={error} className="sr-only">
+                    {part.errorText}
+                </span>
+            )}
             {actions.length > 0 && !undone && (
                 <div className="flex flex-wrap items-center gap-3 ps-6">
                     <NotificationActions
@@ -201,11 +248,15 @@ function Step({
             <CollapsibleContent className="mt-2 flex flex-col gap-2 ps-6 text-xs">
                 {part.errorText && <p>{part.errorText}</p>}
                 {summary?.records && summary.records.length > 0 && (
-                    <ul className="flex flex-col gap-1">
+                    // Each line is a target's height, 44 px on a coarse pointer, since the links stack.
+                    <ul className="flex flex-col">
                         {summary.records.map((record, index) => (
-                            <li key={index}>
+                            <li key={index} className="flex min-h-(--hit) items-center">
                                 {record.url ? (
-                                    <Link className="text-primary-text link-underline" href={record.url}>
+                                    <Link
+                                        className="flex min-h-(--hit) flex-1 items-center text-primary-text link-underline"
+                                        href={record.url}
+                                    >
                                         {record.title}
                                     </Link>
                                 ) : (

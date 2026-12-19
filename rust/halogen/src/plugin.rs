@@ -8,7 +8,7 @@ use laravel::config::app::App;
 use laravel::embed::Embedded;
 use laravel::foundation::Providers;
 use laravel::view::Html;
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 
 use crate::boot::{short, short_name};
 use crate::csp::{ContentSecurityPolicy, Directive};
@@ -524,6 +524,34 @@ impl AssetModule {
         )
     }
 
+    // A plugin's module that lists what it registers loads with the pages that show one of them. A host's, which may
+    // register icons and editor extensions too, and a plugin's that lists nothing load with every page.
+    pub(crate) fn is_on_demand(&self) -> bool {
+        self.plugin.is_some() && (!self.components.is_empty() || !self.pages.is_empty())
+    }
+
+    pub(crate) fn loads_on(&self, shown: &Shown) -> bool {
+        !self.is_on_demand()
+            || self.pages.contains(&shown.page.as_str())
+            || self.components.iter().any(|name| shown.components.contains(*name))
+    }
+
+    pub(crate) fn to_schema(&self) -> crate::schema::AssetModule {
+        let url = self.versioned_url();
+        if !self.is_on_demand() {
+            return crate::schema::AssetModule {
+                url,
+                ..Default::default()
+            };
+        }
+        crate::schema::AssetModule {
+            url,
+            components: self.components.iter().map(|&name| name.to_owned()).collect(),
+            pages: self.pages.iter().map(|&name| name.to_owned()).collect(),
+            stylesheets: self.stylesheets.iter().map(Stylesheet::href).collect(),
+        }
+    }
+
     // The vendor route serves a file as immutable at its own hash only.
     pub(crate) fn versioned_url(&self) -> String {
         match &self.source {
@@ -799,15 +827,81 @@ pub(crate) const SHARED_MODULES: [(&str, &str); 4] = [
     ("@tiptap/core", "runtime/tiptap-core.js"),
 ];
 
-// The import map must precede every module script.
-pub(crate) fn head(modules: &[Versioned], renderer: &PanelRenderer) -> Html {
+/// What a page shows that an asset module registers, as the renderer reads the page (`modulesOf` in core): its
+/// component, every component that its props name, and the components of the render hooks on it. The shared `panel`
+/// names every render hook, so only the hooks that the page shows count.
+pub(crate) struct Shown {
+    page: String,
+    components: HashSet<String>,
+}
+
+impl Shown {
+    pub(crate) fn of(page: &str, props: &Map<String, Value>) -> Self {
+        let mut components = HashSet::new();
+        for (name, value) in props {
+            if name != "panel" {
+                named_components(value, &mut components);
+            }
+        }
+        let resource = props.get("resource").and_then(|resource| resource["slug"].as_str());
+        let hooks = props
+            .get("panel")
+            .and_then(|panel| panel["renderHooks"].as_array())
+            .into_iter()
+            .flatten();
+        let names = |value: &Value| -> Vec<String> {
+            value
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|name| name.as_str().map(str::to_owned))
+                .collect()
+        };
+        for hook in hooks {
+            let (pages, resources) = (names(&hook["pages"]), names(&hook["resources"]));
+            let is_shown = (pages.is_empty() || pages.iter().any(|name| name == page))
+                && (resources.is_empty() || resource.is_some_and(|slug| resources.iter().any(|name| name == slug)));
+            if let (true, Some(component)) = (is_shown, hook["component"].as_str()) {
+                components.insert(component.to_owned());
+            }
+        }
+        Self {
+            page: page.to_owned(),
+            components,
+        }
+    }
+}
+
+// A field's, a column's, a widget's and the others'. A built-in's name is no module's.
+fn named_components(value: &Value, found: &mut HashSet<String>) {
+    match value {
+        Value::Object(object) => {
+            if let Some(Value::String(component)) = object.get("component") {
+                found.insert(component.clone());
+            }
+            for value in object.values() {
+                named_components(value, found);
+            }
+        }
+        Value::Array(values) => {
+            for value in values {
+                named_components(value, found);
+            }
+        }
+        _ => {}
+    }
+}
+
+// The import map must precede every module script, and maps the chunks of every module, since a module that the page
+// doesn't preload may load with a later response. The page preloads the modules that it shows.
+pub(crate) fn head(modules: &[(Versioned, bool)], renderer: &PanelRenderer) -> Html {
     if modules.is_empty() {
         return Html::raw("");
     }
     let shared = renderer
         .shared_modules()
         .map(|(specifier, path)| (specifier.to_owned(), renderer.url(path)));
-    let imported = modules.iter().flat_map(|module| module.imports.iter().cloned());
+    let imported = modules.iter().flat_map(|(module, _)| module.imports.iter().cloned());
     let imports: serde_json::Map<String, Value> = shared
         .chain(imported)
         .map(|(specifier, url)| (specifier, url.into()))
@@ -818,7 +912,7 @@ pub(crate) fn head(modules: &[Versioned], renderer: &PanelRenderer) -> Html {
         .map(|nonce| format!(r#" nonce="{}""#, attribute(&nonce)))
         .unwrap_or_default();
     let mut head = format!(r#"<script type="importmap"{nonce}>{map}</script>"#);
-    for module in modules {
+    for (module, _) in modules.iter().filter(|(_, is_preloaded)| *is_preloaded) {
         for url in std::iter::once(&module.url).chain(&module.preloads) {
             head.push_str(&format!(
                 r#"<link rel="modulepreload" href="{}"{nonce}>"#,

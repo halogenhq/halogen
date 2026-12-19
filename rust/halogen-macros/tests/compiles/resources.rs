@@ -327,7 +327,7 @@ fn resources_declare_what_their_hooks_say() {
             .authorization()
             .abilities()
             .iter()
-            .any(|ability| ability.name() == "reorder")
+            .any(|ability| ability.method() == "reorder")
     );
 
     let posts = PostResource::new();

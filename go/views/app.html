@@ -1,14 +1,21 @@
 {{- $shell := halogenShell .Component .Props .Data.words -}}
+{{- $head := call .Data.head .Component .Props -}}
 <!DOCTYPE html>
 <html lang="{{$shell.Locale}}" dir="{{$shell.Direction}}" class="{{.Data.class}}" data-appearance="{{.Data.appearance}}">
     <head>
         <meta charset="utf-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
         <meta property="csp-nonce" nonce="{{cspNonce}}">
-        {{.Data.modules}}
+        {{$head.Modules}}
         <link rel="stylesheet" href="{{vendorAsset .Data.assets "fonts.css"}}">
         <link rel="stylesheet" href="{{.Data.stylesheet}}">
-        {{- range .Data.stylesheets}}
+        {{- range $head.Stylesheets}}
+        <link rel="stylesheet" href="{{.}}">
+        {{- end}}
+        {{- if $head.MarksModuleStylesheets}}
+        <meta name="halogen-module-stylesheets" content="">
+        {{- end}}
+        {{- range $head.OwnStylesheets}}
         <link rel="stylesheet" href="{{.}}">
         {{- end}}
         {{.Data.branding}}

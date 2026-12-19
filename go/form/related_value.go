@@ -77,6 +77,24 @@ type RelatedSearcher interface {
 	Labels(ctx context.Context, keys []string) ([]schema.SelectOption, error)
 }
 
+// RelatedOptioner is a [RelatedValue] over records of the model M that
+// offers options for each record and request, which
+// [NewRelatedCheckboxList] shows: such as the abilities that a role may
+// hold, grouped by what they guard, and disabled where the user doesn't hold
+// them. The page loads them through the field-options endpoint, and a save
+// checks its value against them before a [RelatedChecker]'s Check: a value
+// that is neither an option nor held by the record, or a disabled option
+// that the record doesn't hold, is the field's error. A value that leaves
+// out a disabled option that the record holds reaches Check and Save as
+// sent.
+type RelatedOptioner[M any] interface {
+	// Options returns the options for record, the record that the page
+	// shows with its value loaded, or nil on create, to the user and in the
+	// locale of ctx, with their labels in words. Groups and options keep the
+	// order given.
+	Options(ctx context.Context, record *M) (schema.CheckboxListOptions, error)
+}
+
 // RelatedReplicator is a [RelatedValue] over records of the model M that the
 // copy of a record that an action.ReplicateAction makes takes too. A value
 // without it stays the source's own, as one whose rows can't be shared, such

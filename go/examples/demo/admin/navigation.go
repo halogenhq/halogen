@@ -63,12 +63,12 @@ func sidebarItems(posts *Resource[models.Post]) []*navigation.Item {
 // The contributors' portal opens as it is, on the staff member's session.
 func userMenuLinks() []*navigation.MenuItem {
 	return []*navigation.MenuItem{
-		navigation.NewMenuItem("Style guide").
+		navigation.NewMenuItem(newsroom.Words.Label("menu.style_guide")).
 			URL("/style-guide").
 			OpenURLInNewTab().
 			Icon(schema.IconBookOpen).
 			VisibleFor(policies.ViewStyleGuide),
-		navigation.NewMenuItem("Contributor portal").
+		navigation.NewMenuItem(newsroom.Words.Label("menu.contributor_portal")).
 			URL("/write").
 			Icon(schema.IconPenLine).
 			VisibleFor(policies.ViewPortal),

@@ -11,9 +11,11 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 
 use super::page::{CustomPage, RegisteredPage, authorize};
+use crate::macro_support::hooked;
+use crate::panel::{AbilityList, Decider};
 use crate::resource::BoxFuture;
 use crate::tenancy::Segments;
-use crate::{Admin, Panel, PanelId};
+use crate::{Admin, Panel, PanelId, PolicyAbility};
 
 /// A typed `POST` handler of the custom page `P`, at `{panel}/{slug}/{NAME}`, such as moving a meetup
 /// to the day that the user drops it on:
@@ -64,6 +66,12 @@ pub trait PageHandler<P: CustomPage>: Send + Sync + 'static {
     /// What the handler answers, as JSON.
     type Output: Serialize + Send;
 
+    /// The handler's type's name, such as `MoveMeetup`, which names its own
+    /// [`authorize`](Self::authorize) for the panel's [`abilities`](crate::AnyPanel::abilities) and
+    /// its [`authorize_with`](crate::Panel::authorize_with) hooks: `MoveMeetup::authorize`. Empty, by
+    /// default, leaves the check unnamed, so that it runs as written.
+    const OWNER: &'static str = "";
+
     /// Whether `user`, who may open the page, may call the handler. Everyone who may open the page
     /// may by default.
     fn authorize(user: &P::User) -> impl Future<Output = laravel::Result<Access>> + Send {
@@ -105,10 +113,21 @@ pub trait PageHandler<P: CustomPage>: Send + Sync + 'static {
 
 pub(super) type Run<U> = for<'a> fn(&'a U, &'a Request, bool) -> BoxFuture<'a, Response>;
 
+type Authorize<U> = for<'a> fn(&'a U) -> BoxFuture<'a, Access>;
+
+struct Handler<U> {
+    name: &'static str,
+    run: Run<U>,
+    // Its own `authorize`, after the panel's hooks.
+    ability: Option<PolicyAbility>,
+    handler: TypeId,
+    authorize: Authorize<U>,
+}
+
 /// The typed `POST` handlers of the custom page `P`, which its
 /// [`handlers`](CustomPage::handlers) lists.
 pub struct PageHandlers<P: CustomPage> {
-    handlers: Vec<(&'static str, Run<P::User>)>,
+    handlers: Vec<Handler<P::User>>,
 }
 
 impl<P: CustomPage> std::fmt::Debug for PageHandlers<P> {
@@ -145,12 +164,28 @@ impl<P: CustomPage> PageHandlers<P> {
             "the handler name `actions` is the page's header actions'"
         );
         assert!(
-            self.handlers.iter().all(|(added, _)| *added != name),
+            self.handlers.iter().all(|added| added.name != name),
             "the handler `{name}` is added twice to the page `{}`",
             P::SLUG,
         );
-        self.handlers.push((name, run::<P, H>));
+        self.handlers.push(Handler {
+            name,
+            run: run::<P, H>,
+            ability: PolicyAbility::authorize(H::OWNER, false),
+            handler: TypeId::of::<H>(),
+            authorize: authorize_handler::<P, H>,
+        });
         self
+    }
+
+    // Each handler's own `authorize`, which takes the user alone.
+    pub(super) fn list_abilities<'p>(&'p self, list: &mut AbilityList<'p, P::User>) {
+        for handler in &self.handlers {
+            let authorize = handler.authorize;
+            list.user(handler.ability, Some(Decider::Type(handler.handler)), move |user| {
+                Box::pin(async move { Ok(authorize(user).await?.allowed()) })
+            });
+        }
     }
 
     pub(super) fn is_empty(&self) -> bool {
@@ -160,8 +195,8 @@ impl<P: CustomPage> PageHandlers<P> {
     pub(super) fn find(&self, name: &str) -> Option<Run<P::User>> {
         self.handlers
             .iter()
-            .find(|(added, _)| *added == name)
-            .map(|(_, run)| *run)
+            .find(|handler| handler.name == name)
+            .map(|handler| handler.run)
     }
 }
 
@@ -171,13 +206,22 @@ impl<P: CustomPage> Default for PageHandlers<P> {
     }
 }
 
+// The handler's own `authorize`, after the panel's hooks.
+fn authorize_handler<P: CustomPage, H: PageHandler<P>>(user: &P::User) -> BoxFuture<'_, Access> {
+    hooked(
+        PolicyAbility::authorize(H::OWNER, false),
+        Some(user),
+        Box::pin(H::authorize(user)),
+    )
+}
+
 fn run<'a, P: CustomPage, H: PageHandler<P>>(
     user: &'a P::User,
     request: &'a Request,
     transactions: bool,
 ) -> BoxFuture<'a, Response> {
     Box::pin(async move {
-        H::authorize(user).await?.authorize()?;
+        authorize_handler::<P, H>(user).await?.authorize()?;
         let input: H::Input = request.validate().await?;
         let output = crate::page::transaction(transactions, Box::pin(H::handle(user, input))).await?;
         Ok(Json(output).into_response())

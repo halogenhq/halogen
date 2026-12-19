@@ -104,7 +104,8 @@ pub(crate) async fn badges<U: PanelUser>(
     Ok(badges)
 }
 
-// The route names the tenant before `IdentifyTenant` runs.
+// The route names the tenant before `IdentifyTenant` runs. Every badge follows the panel's navigation channel, which one
+// authorization opens however many there are, and the host's channels of the resources' lists.
 pub(crate) async fn badges_prop<U: PanelUser>(
     panel: Arc<AnyPanel<U>>,
     user: U,
@@ -117,11 +118,10 @@ pub(crate) async fn badges_prop<U: PanelUser>(
                 && resource.navigation().navigation_badge(&user).is_some()
                 && resource.authorization().can_view_any(Some(&user)).await?
             {
-                listeners.extend(crate::broadcast::resource_listeners(
-                    &panel.channel_path(),
-                    tenant,
-                    &**resource,
-                )?);
+                if listeners.is_empty() {
+                    listeners.push(crate::broadcast::navigation_listener(&panel.channel_path(), tenant));
+                }
+                listeners.extend(crate::broadcast::host_listeners(tenant, &**resource)?);
             }
         }
     }

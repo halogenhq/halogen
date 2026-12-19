@@ -139,6 +139,8 @@ func Panel() *halogen.Panel[models.User] {
 		// An editor opens the posts from a link many times a day, so a
 		// deploy that sets INERTIA_SSR sends the rows with the page.
 		SSR().
+		// A tenant is a publication, in English as in Vietnamese.
+		Translations("en", resources.English).
 		Translations("vi", resources.Vietnamese).
 		Catalog(newsroom.Words).
 		Catalog(models.Records).
@@ -202,7 +204,7 @@ func Panel() *halogen.Panel[models.User] {
 			return script.For(user), nil
 		}).SuggestionsFunc(script.QuestionsFor).ShareScreensFor(policies.ShareScreens).DailyTokenBudget(50_000).
 			Widgets(halogenwidgets.New(widgets.PostsPerWeek{}), halogenwidgets.New(widgets.WriterFees{}).VisibleFor(policies.ViewFee))).
-		ActivityLog(Activity).ActivityLogPage(viewActivity).ActivityLogRetention(365*24*time.Hour).
+		ActivityLog(Activity).ActivityLogPage(policies.ViewActivity).ActivityLogRetention(365*24*time.Hour).
 		Broadcasting().
 		Resources(newsroomResources(posts, comments, tags, meetups, agenda)...).
 		Dashboards(dashboards(comments, meetups)...).
@@ -248,7 +250,7 @@ func Panel() *halogen.Panel[models.User] {
 	if _, _, shared := models.SharedAccount(); !shared {
 		panel.MultiFactorAuthentication(accounts.NewMultiFactorAuthentication().
 			App(accounts.NewAppAuthentication().Recoverable()).Email(accounts.NewEmailAuthentication()).Passkeys(accounts.NewPasskeyAuthentication()).
-			RequiredFor(func(u *models.User) bool { return u.Role.CanEdit() }))
+			RequiredFor(policies.RequiresMultiFactorAuthentication))
 	}
 
 	return panel

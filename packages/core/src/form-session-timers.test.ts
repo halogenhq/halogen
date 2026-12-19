@@ -33,6 +33,7 @@ beforeEach(() => {
 
 afterEach(() => {
     for (const stop of stops) stop();
+    if (vi.isFakeTimers()) vi.runOnlyPendingTimers();
     vi.restoreAllMocks();
     vi.useRealTimers();
 });

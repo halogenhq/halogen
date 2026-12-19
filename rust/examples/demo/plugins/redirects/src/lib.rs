@@ -12,7 +12,7 @@
 //! website serves and what each is titled; then it adds the plugin to its panel:
 //!
 //! ```ignore
-//! Panel::new(AdminPolicy::view_panel)
+//! Panel::new(ability!(AdminPolicy::view_panel))
 //!     .resource::<PostResource>()
 //!     .plugin_with(Redirects::<PostResource>::default().cluster::<WebsiteCluster>())
 //! ```
@@ -27,6 +27,7 @@ mod broken_links;
 mod model;
 mod page;
 mod resource;
+mod text;
 
 use std::any::TypeId;
 use std::collections::{BTreeMap, HashMap};
@@ -34,11 +35,11 @@ use std::marker::PhantomData;
 use std::sync::Arc;
 
 use halogen::events::{RecordCreated, RecordUpdated};
-use halogen::i18n::Label;
+use halogen::i18n::{Catalog, Label};
 use halogen::schema::PageComponent;
 use halogen::{
     AnyPanel, AssetModule, Cluster, CustomElements, HookComponent, HookPage, Icon, NavigationItem, Panel, PanelColumn,
-    PanelId, PanelUser, Placement, Plugin, RenderHook, Resource,
+    PanelId, PanelUser, Placement, Plugin, RenderHook, Resource, ability,
 };
 use laravel::config::{Config, Env, Section};
 use laravel::container::Registrar;
@@ -54,6 +55,7 @@ pub use self::broken_links::{BrokenLinksNotice, BrokenLinksNoticeProps, broken_l
 pub use self::model::{Redirect, RedirectFactory, RedirectPolicy, RedirectStatus};
 pub use self::page::{CheckLinkPage, LinksOverview, path_of};
 pub use self::resource::RedirectResource;
+pub use self::text::RedirectsText;
 
 /// What the plugin needs from the application's user: who keeps the website's links and who reads
 /// them. The application implements it for its user, as `impl RedirectsUser for User`.
@@ -185,13 +187,14 @@ where
             })
             .open_url_in_new_tab()
             .icon(Icon::SearchCheck)
-            .visible_for(RedirectPolicy::create::<U>);
+            .visible_for(ability!(RedirectPolicy::create::<U>));
         let search_console = match self.placement.sidebar_group() {
             Some(group) => search_console.group(group),
             None => search_console,
         };
         let placement = self.placement.clone();
         panel
+            .catalog::<RedirectsText>()
             .configured_resource(RedirectResource::<U>::with_configuration(self.placement.clone()))
             // Only the application reads its posts' titles, so the list gets their column here.
             .resources_with(|resource, additions| {
@@ -200,8 +203,8 @@ where
                 }
                 additions.add_column(
                     PanelColumn::new("post", post_titles::<U, R>)
-                        .label("Post")
-                        .placeholder("Added by an editor")
+                        .label(RedirectsText::Post)
+                        .placeholder(RedirectsText::AddedByAnEditor)
                         .toggled_hidden_by_default(),
                 )
             })
@@ -214,7 +217,7 @@ where
             })
             .render_hook_with::<BrokenLinksNotice>(RenderHook::SidebarNavEnd, |hook| {
                 hook.props_with(|_editor, _page| broken_links::notice::<U, R>())
-                    .visible_for(RedirectPolicy::create::<U>)
+                    .visible_for(ability!(RedirectPolicy::create::<U>))
             })
             .authenticated_routes(|route| {
                 route.get("/redirects/broken-links", download::<U, R>);
@@ -258,6 +261,10 @@ pub struct RedirectsNoticeProps {
     pub post_path: String,
     /// The old links of the post whose edit page it heads, oldest first, which still lead to it.
     pub old_links: Vec<String>,
+    /// That a renamed post keeps its old links, in the user's language, with `:path` for `post_path`.
+    pub kept: String,
+    /// That the post's old links lead to it, in the user's language, with `:links` for `old_links`.
+    pub old_links_lead: String,
 }
 
 /// The banner under the heading of a post's edit page that a renamed post keeps its old link, with
@@ -277,7 +284,12 @@ async fn notice(post_path: String, page: HookPage) -> laravel::Result<RedirectsN
         }
         None => Vec::new(),
     };
-    Ok(RedirectsNoticeProps { post_path, old_links })
+    Ok(RedirectsNoticeProps {
+        post_path,
+        old_links,
+        kept: RedirectsText::KeptLinks.message(),
+        old_links_lead: RedirectsText::OldLinksLead.message(),
+    })
 }
 
 impl HookComponent for RedirectsNotice {

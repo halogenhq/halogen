@@ -38,8 +38,11 @@ type column[C any] struct {
 	joinRow   reflect.Type
 	joinField func() (row, field any)
 
-	label                  string
-	labelKey               *i18n.Label
+	label    string
+	labelKey *i18n.Label
+	// The label that the column's name gives a column that sets none, which
+	// the panel's attribute map may word, as the column binds it.
+	attributeLabel         *i18n.Label
 	sortable               bool
 	searchable             bool
 	individually           bool
@@ -265,7 +268,7 @@ func (c *column[C]) Hidden() C {
 // records the page receives, and its search, sorts and filters:
 //
 //	table.NewTextColumn(&p.Fee).VisibleFor(policies.ViewFee)
-func (c *column[C]) VisibleFor[U any](ability func() auth.Ability[U]) C {
+func (c *column[C]) VisibleFor[U any, A ~func() auth.Ability[U]](ability A) C {
 	c.visibleFor = bind.AbilityOf(ability)
 
 	return c.self
@@ -339,14 +342,26 @@ func (c *column[C]) SortNulls(nulls Nulls) C {
 	return c.self
 }
 
+// The label that the request words: the column's own catalog label, or the
+// one that its column's name gives.
+func (c *column[C]) shownLabel() *i18n.Label {
+	if c.labelKey != nil {
+		return c.labelKey
+	}
+
+	return c.attributeLabel
+}
+
 func (c *column[C]) resolve(probe *bind.Probe) (source, schema.ColumnBase, error) {
 	shown, err := c.source(probe)
 	if err != nil {
 		return source{}, schema.ColumnBase{}, err
 	}
 	label := c.label
+	c.attributeLabel = nil
 	if label == "" {
 		label = shown.field.Label()
+		c.attributeLabel = new(i18n.AttributeLabel(shown.field.Column))
 	}
 	base := schema.ColumnBase{
 		Name:        shown.field.Column,

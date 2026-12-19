@@ -1391,37 +1391,52 @@ clone_replaced!(ReplacedCreate, ReplacedSave, ReplacedDelete);
 type CheckFn<U> = dyn for<'a> Fn(Option<&'a U>) -> BoxFuture<'a, Access> + Send + Sync;
 
 // A method that takes `&User` denies a guest without running, and one that takes `Option<&User>` runs for a guest with
-// `None`, as laravel-rust's `Ability` does.
+// `None`, as laravel-rust's `Ability` does. A named method runs after the panel's hooks.
 pub(crate) struct BoxAbility<U> {
     check: Arc<CheckFn<U>>,
-    #[cfg(feature = "dev-mcp")]
-    method: &'static str,
+    named: Option<(crate::PolicyAbility, TypeId)>,
 }
 
 impl<U: Send + Sync + 'static> BoxAbility<U> {
     pub(crate) fn new<F, M>(ability: F) -> Self
     where
-        F: Ability<U, (), M> + 'static,
-        M: 'static,
+        F: crate::IntoAbility<U, (), M>,
     {
+        let (function, named) = ability.into_named();
         Self {
-            check: Arc::new(move |user| Box::pin(ability.check(user, ()))),
-            #[cfg(feature = "dev-mcp")]
-            method: std::any::type_name::<F>(),
+            check: Arc::new(move |user| Box::pin(function.check(user, ()))),
+            named,
         }
     }
 
-    #[cfg(feature = "dev-mcp")]
-    pub(crate) fn method(&self) -> &'static str {
-        self.method
+    /// `ability`, whose `true` restricts the user, such as a second factor's requirement: its policy's alone, under no
+    /// name, since a hook that denies what a role lacks would lift it.
+    pub(crate) fn restriction<F, M>(ability: F) -> Self
+    where
+        F: crate::IntoAbility<U, (), M>,
+    {
+        let (function, _) = ability.into_named();
+        Self {
+            check: Arc::new(move |user| Box::pin(function.check(user, ()))),
+            named: None,
+        }
+    }
+
+    pub(crate) fn ability(&self) -> Option<crate::PolicyAbility> {
+        self.named.map(|(ability, _)| ability)
+    }
+
+    pub(crate) fn decider(&self) -> Option<crate::panel::Decider> {
+        self.named
+            .map(|(_, function)| crate::panel::Decider::Function(function))
     }
 
     pub(crate) fn check<'a>(&'a self, user: &'a U) -> BoxFuture<'a, Access> {
-        (self.check)(Some(user))
+        self.check_viewer(Some(user))
     }
 
     pub(crate) fn check_viewer<'a>(&'a self, user: Option<&'a U>) -> BoxFuture<'a, Access> {
-        (self.check)(user)
+        Box::pin(crate::panel::checked(self.ability(), user, (self.check)(user)))
     }
 }
 
@@ -1429,8 +1444,7 @@ impl<U> Clone for BoxAbility<U> {
     fn clone(&self) -> Self {
         Self {
             check: Arc::clone(&self.check),
-            #[cfg(feature = "dev-mcp")]
-            method: self.method,
+            named: self.named,
         }
     }
 }

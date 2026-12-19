@@ -72,7 +72,8 @@
                     ]
                 },
                 {
-                    "key": "assistant.publish_ready_done"
+                    "key": "assistant.publish_ready_done",
+                    "count": "{0/count}"
                 }
             ]
         },
@@ -202,7 +203,7 @@
             "key": "assistant.delete_spam",
             "ask": "Delete the spam comments",
             "persona": "viewer",
-            "roles": ["admin", "editor", "moderator"],
+            "roles": ["admin", "editor", "moderator", "viewer"],
             "steps": [
                 {
                     "calls": [
@@ -258,5 +259,7 @@
     ],
     "otherwise": "assistant.otherwise",
     "otherwiseNone": "assistant.otherwise_none",
-    "failed": "assistant.failed"
+    "failed": "assistant.failed",
+    "declined": "assistant.declined",
+    "declinedSome": "assistant.declined_some"
 }

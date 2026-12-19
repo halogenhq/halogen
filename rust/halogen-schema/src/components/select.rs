@@ -125,7 +125,7 @@ pub enum OptionsFrom {
     Fields(Vec<String>),
 }
 
-/// Options of a [`Select`] shown under a heading.
+/// Options of a [`Select`] or a [`CheckboxList`](super::CheckboxList) shown under a heading.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct OptionGroup {
     /// The group's heading in the list of options.

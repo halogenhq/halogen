@@ -1,6 +1,6 @@
 ---
 title: Authorize a resource
-description: Authorize resource operations with policies, list the abilities the panel checks, answer them ahead of the policies, and handle denials.
+description: Authorize resource operations with policies, name and list every ability that the panel checks, answer them before the policies, and handle denials.
 type: how-to
 related:
   - resources/scoping
@@ -12,17 +12,15 @@ prerequisites:
 filament: Resource authorization
 ---
 
-A resource's policy decides which operations each panel user may perform, and its query scope limits the records they can reach. The panel lists every ability that its policies and pages decide, and a hook can answer an ability before its policy does.
-
-Read [Policies and record scopes](../concepts/authorization.md) before attaching the policy to a [resource](index.md).
+Let staff browse the catalog while only admins change it. A [policy](../concepts/authorization.md) decides which operations a user can perform. A [query scope](scoping.md) decides which rows they can reach.
 
 ## Declare operation abilities
 
-Shop lets staff read the catalog while admins maintain it:
+Shop's products policy lets the whole team list the products. The other three functions return `keepsCatalog`, so staff get the same reason for each refusal:
 
 ::include[../../../go/examples/shop/docs/resources/authorization/policies/products.go#resources/authorization/1]{meta='title="policies/products.go"'}
 
-Give the resource a `halogen.Policy` whose fields hold these functions, as `Policy(halogen.Policy[models.Product, models.User]{ViewAny: policies.ViewAnyProducts, ...})`. An ability is Laravel for Go's `auth.Ability[U]`, a function of the request's context and the user that returns `nil` to allow, or an error. `auth.Deny` gives the panel user a reason, and `auth.Allow(bool)` turns a condition into an answer. A policy that leaves out `ViewAny`, `Create`, `Update` or `Delete` stops the boot, so that no operation is open by omission:
+Give the [resource](index.md) a `halogen.Policy` whose fields hold these functions, as `Policy(halogen.Policy[models.Product, models.User]{ViewAny: policies.ViewAnyProducts, ...})`. An ability is Laravel for Go's `auth.Ability[U]`, a function of the request's context and the user that returns `nil` to allow, or an error. `auth.Deny` gives the user a reason, and `auth.Allow(bool)` turns a condition into an answer. A policy that leaves out `ViewAny`, `Create`, `Update` or `Delete` stops the boot, so that no operation is open by omission:
 
 ```text
 laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's products resource: its policy leaves out Delete: set each to the application's ability, such as Delete: policies.DeletePost, or to an ability that returns nil to allow every user whom the panel lets in
@@ -32,27 +30,27 @@ A resource over a [record store](record-stores.md) needs `ViewAny`, and then onl
 
 ## Match abilities to requests
 
-| Policy field | Guards |
+| Policy field | Where Halogen checks it |
 |---|---|
-| `ViewAny()` | The navigation item, the List page and the list's requests. |
-| `Create()` | The create page or modal, and its save. |
-| `Update(record)` | The edit page and its save, and the View page unless `View` is set. |
-| `View(record)` | The View page when it is set. |
-| `Delete(record)` | Deleting one record, and each record of a bulk delete. |
-| `Restore(record)`, `ForceDelete(record)` | Recovering a soft-deleted record and deleting it for good. |
-| `Export()` | Exports, after `ViewAny`; optional. |
-| `Import()` | Imports; without it, `Create`, or `ViewAny` for an import that only updates. |
-| `Reorder()` | Putting the records of a reorderable table in order. |
+| `ViewAny()` | Navigation, the List page and its requests |
+| `Create()` | Opening and submitting Create, modals included |
+| `Update(record)` | Opening and submitting Edit, and View when `View` is unset |
+| `View(record)` | View, when it is set |
+| `Delete(record)` | A single deletion and each record of a bulk deletion |
+| `Restore(record)`, `ForceDelete(record)` | Recovery and permanent deletion, which a resource with soft deletes requires |
+| `Export()` | The export, after `ViewAny`. Every user whom `ViewAny` allows has it when it is unset. |
+| `Import()` | The import. Defaults to `Create`, or to `ViewAny` for an import that only updates records. |
+| `Reorder()` | Putting the records of a reorderable table in order |
 
-A denied ability removes its controls. A denied page opened directly answers `403`. A refused write keeps the input and shows its reason. A record outside the resource's or the tenant's scope answers `404`, and no policy grants access past those bounds.
+Halogen leaves out the controls of denied operations. A direct visit to a denied page answers `403`. A refused write keeps the input and shows the reason. A record outside the query scope or the tenant answers `404`, even when the policy would allow it.
 
 ## Add user-dependent validation
 
-Use `RulesFunc` for values whose validity depends on the acting user or the stored record. It takes a function that returns a pointer to the field of the probe, and a function of the context and the record that returns Laravel for Go's validation rules:
+Use `RulesFunc` when a user may edit an order but can't choose every status. It takes a function that returns a pointer to the field of the probe, and a function of the context and the record that returns Laravel for Go's validation rules. Here staff get a field error when they submit `Cancelled`, and admins get no extra rule:
 
 ::include[../../../go/examples/shop/docs/resources/authorization/admin/orders.go#resources/authorization/2]{meta='title="admin/orders.go"'}
 
-The record is `nil` on Create. The rules run beside the field's own rules and report field errors. Rules for a column that no field of the form writes stop the boot:
+The record is `nil` on Create. The rules run beside the select's own and report field errors. Rules for a column that no field of the form writes stop the boot:
 
 ```text
 laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's products resource: its RulesFunc checks the sku column, which no field of its form writes: add a field of the column to the form, or remove the rules
@@ -62,43 +60,80 @@ Use a `Hidden` field's `FillOnCreateFunc` for a value that the server supplies.
 
 ## Cover related operation paths
 
-Custom actions authorize themselves, and fields use `VisibleFor` and `EditableFor` ([Control who sees and changes a field](../forms/field-authorization.md)). `Table.ReadOnlyFor` removes the actions and the selection for matching users and refuses their action requests. `FormLockedFunc` refuses a form's saves with a reason, beside the page's own authorization.
+Fields check `VisibleFor` and `EditableFor`, as [field authorization](../forms/field-authorization.md) shows. `Table.ReadOnlyFor` removes selection and actions for the users it matches, and refuses their action requests. `FormLockedFunc` stops a form's saves with a reason.
 
-Creating a record through a relationship select checks the related resource's policy, rules and write path. Test these entry points with the same denied persona as the resource page.
+A custom action checks its own `Authorize`, and a [record page](record-pages.md) its `VisibleFor` and `SubmitFor`, beside the resource's `View` and `Update`. A relationship select that creates a record uses the related resource's policy, rules and write path. Test each route with a user who lacks access.
 
 ## List the abilities that the panel checks
 
-`Panel.Abilities` lists every ability that the panel's policies and pages decide, for a screen of what each role may do or an audit of a release. For each resource it lists the abilities that its policy sets among those that the resource's pages, writes and built-in actions call: `view_any`, `create`, `view` when `View` is set, `update`, `delete`, `restore` and `force_delete` for a resource that soft-deletes, `export` and `import` for one that exports or imports, and `reorder` for a reorderable table. A store's resource whose policy leaves out an ability has no entry for it. For each [schema page](../pages/schema-pages.md) it lists its access, named by its title, such as `Settings::authorize`, or by the name that the page's `AccessAbility` gives, and for each [custom page](../pages/custom-pages.md) its own `Authorize`, named by its component, such as `ReportsPage::authorize`. Your plugins' resources and pages are among them.
+Build a role report from `Panel.Abilities(ctx)`. It lists every named ability that the panel checks, once for each part of the panel that it guards: the panel itself, a resource or a page. The panel's own come first, then each resource's, then each page's, plugins' included:
 
-This report lists each ability with what it allows a member of the team:
+| Guards | Abilities |
+|---|---|
+| The panel, `AbilitySubjectPanel` | Its access, `ActivityLogPage`, the `VisibleFor` of its navigation items, user menu items, render hooks, widgets and assistant, with the assistant's `ShareScreensFor`, and its own actions' `Authorize` |
+| A resource, `AbilitySubjectResource` | The policy's abilities that its pages call, its export, import and reorder, and the optional ones that the policy sets, such as `ShareViews` and `RevokeAIAccess`. Then its record pages' `VisibleFor` and `SubmitFor`, each action's own `Authorize`, and the abilities that its fields, layouts, columns, entries, widgets, URL actions and relation managers take with a `For` setter, except a table's `ReadOnlyFor` |
+| A page, `AbilitySubjectPage` | A [schema page](../pages/schema-pages.md)'s access, `SubmitFor` and `ModerateDiscussionFor`, a [custom page](../pages/custom-pages.md)'s `Authorize` and its handlers', a dashboard's `VisibleFor`, and its actions' and fields' abilities |
+
+An ability's name is `Owner::method`, and you declare it once, with the ability:
+
+| Ability | Named by | Name |
+|---|---|---|
+| A resource's policy | The `halogen.Policy`'s `Owner`, or else the model's type name followed by `Policy` | `ProductPolicy::update` |
+| An action's own `Authorize` | Its type's name, without type arguments | `MarkAsShipped::authorize` |
+| A custom page's or a page handler's `Authorize` | Its type's name | `ReportsPage::authorize` |
+| An ability that `NewPanel`, `NewPage` or a `For` setter takes | `ability.New`, or `ability.NewRecord` for one over a record | `ProductPolicy::view_cost` |
+
+A type's name is written as its words in upper camel case, with an initialism as one word, so an `APIKey` model's policy is `ApiKeyPolicy`. `ability.New` takes the owner, the method and the check, a function of the context and the user, and returns a policy function that every setter takes. Here a product's cost shows to the users whom `ViewCost` allows, and a role can grant it:
+
+::include[../../../go/examples/shop/docs/resources/authorization/admin/products.go#resources/authorization/named-ability]{meta='title="admin/products.go"'}
+
+Code calls a declared ability as it calls a policy's function: `auth.Authorize(ctx, ViewCost())`. A policy function passed as it is, such as `VisibleFor(policies.ViewProductCost)`, or a function literal, runs as written but has no name. The report leaves it out, the hooks never see it, and no role can grant it, so a permissions editor shows only named abilities. A schema page's `AccessAbility` names a plain access function in its place, as a plugin does whose access is generic. The built-in actions, such as `NewDeleteAction`, ask the resource's policy and add no name of their own.
+
+The owner is an ASCII letter, then ASCII letters, digits and underscores, and the method is in snake case. One declared ability passed in several places, such as `ViewCost` on a field and a column, is one ability, listed once for each part that it guards. Declare it once, as a package's variable or a plugin's field. The panel refuses to boot over a malformed name, and over two declarations of one name, such as two calls of `ability.New("ProductPolicy", "view_cost", ...)`:
+
+```text
+laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel: its ability "ProductPolicy", "viewCost" names nothing: the method isn't in snake case: declare an owner of an ASCII letter, then ASCII letters, digits and underscores, and a method in snake case, as ability.New("PostPolicy", "view_fee", ..)
+```
+
+To share a policy across resources on purpose, give each resource's `halogen.Policy` the same `Owner`. Its abilities stay one name each, listed under each resource, so a role that holds `ProductPolicy::update` gets it on every one, and a resource's `Clone` shares its policy too. A name that a policy takes from its model is that policy's alone: the boot stops when another resource's policy, or an ability that `ability.New` declares, has it too, such as a plugin's resource over a `Tag` model beside your own, since one role grant would cover both. Set `Owner` on your own policy, which renames its abilities:
+
+```text
+laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel: its tags and labels resources' policies both go by TagPolicy, which the tags resource's takes from its model: give each policy an Owner of its own, or both the same Owner to share their grants
+```
+
+`AccessReport` prints each ability with the label of what it guards:
 
 ::include[../../../go/examples/shop/docs/resources/authorization/admin/access.go#resources/authorization/3]{meta='title="admin/access.go"'}
 
-Each `halogen.PanelAbility` has a `Subject`, the slug that the panel serves the resource or the page at, `Page`, whether it guards a page, and its `PolicyAbility`: a `Name` such as `ProductPolicy::update`, the resource's model followed by `Policy` and the ability, and `TakesRecord`, whether only a record tells what it allows. `Panel.Allows` checks one for a user as the panel's pages check it, the hooks below included. It answers `nil` for an ability that takes a record, such as `update`. Run it on the panel that the application registered, which knows its resources' exports, imports and reorderable tables once it boots.
-
-A resource's abilities are told apart by the model's type name, so two resources of one model in a panel share their abilities' names, as do two models of the same name from two packages.
+Each `halogen.PanelAbility` has a `Subject`, a `Slug`, the one that the panel serves the resource or the page at and empty for the panel and its home dashboard, and a `Label` in the user's language: the panel's brand name, a resource's plural label such as "products", or a page's title. A role editor groups abilities by that label. Its `PolicyAbility` holds the `Name` and `TakesRecord`. `Panel.Allows` answers what the member's role gets of an ability that takes the user alone, as the panel would check it, the hooks below included. An ability that takes a record, such as `update`, answers `nil`, since the report has no record. Run it on the panel that the application registered, which knows its resources' exports, imports and reorderable tables once it boots.
 
 ## Answer before the policies
 
-`Panel.AuthorizeFunc` runs a hook before each check that `Abilities` lists, as Laravel's `Gate::before` does. The hook receives the context, the user and the `PolicyAbility`, and returns a pointer to `true` to allow it, to `false` to deny it, or `nil` to let the policy decide:
+`Panel.AuthorizeFunc` runs a hook before each check that `Abilities` lists, as Laravel's `Gate::before` does. The hook receives the context, the user and the `PolicyAbility`, and returns a pointer to `true` to allow it, to `false` to deny it, or `nil` to let the ability decide:
 
 ::include[../../../go/examples/shop/docs/resources/authorization/admin/panel.go#resources/authorization/4]{meta='title="admin/panel.go"'}
 
-A team member whose address isn't verified loses **New product**, **Edit** and **Delete** on the products, and a request sent anyway answers `403`. Every other check falls through to its policy. The hooks run in the order they were added, yours and your plugins', and the first answer decides. A guest skips them, as Laravel for Go denies a guest before an ability runs.
+An unverified user loses the controls that create, edit and delete products, and their direct requests answer `403`. For every other check the hook returns `nil`, which leaves the decision to the next hook or the ability itself.
 
-A custom page's `Authorize` goes through the hooks as a policy ability does, and so does a schema page's access: a hook that denies `ReportsPage::authorize` refuses the page as its own `Authorize` would.
+Your hooks and plugins' hooks run in the order they were added. The first answer decides. Guests skip the hooks, as Laravel for Go denies a guest before an ability runs. A denial of `ReportsPage::authorize` hides the page and blocks its handlers and header actions too. A request that only reads asks the hooks once about each ability of a user, so a navigation item's `VisibleFor(policies.CreateProduct)`, declared as `ProductPolicy::create`, and the resource's own `Create` get one answer.
 
-A hook answers in its policy's place and nowhere else. The query scope and the tenant still bound every record, so an answer of `true` reaches no record outside them, which stays a `404`. An ability that a store's policy leaves out never reaches the hook, so no answer opens it. An action's own `Authorize` and a setter's ability, such as a field's `VisibleFor`, run as they are written.
+The hooks answer every ability that the report lists, and nothing else. Declare a check with `ability.New` when a role editor should decide it. The hooks can't widen a tenant's or a resource's query scope, and a record outside the scope stays a `404`. An ability that a store's policy leaves out never reaches the hooks, so no answer opens it.
+
+A check that restricts the user, the second factor's [`RequiredFor`](../users-and-access/mfa.md) and a table's `ReadOnlyFor`, is its policy's alone, so no hook or role lifts it, even when `ability.New` declares its function.
 
 ### Grants that a roles table keeps
 
-A roles plugin answers from its own tables through this hook, and relates them to your user by its key, `AuthIdentifier`, never by its type. The plugin's hook names a permission after the ability, such as `ProductPolicy::update`, and its role editor lists `Panel.Abilities`. It adds **Assign roles** to your users resource through [`Panel.ResourcesFunc`](list-page.md#add-actions-and-columns-to-every-resource), whose function receives each of the panel's resources as a `halogen.PanelResource` and picks that resource out by its slug in `resource.Labels().Slug`.
+A role editor can list `Panel.Abilities` and store grants under each ability's `Name`, such as `ProductPolicy::update`. The name is the text that you declared, so it stays the same across releases of Go and Halogen, and the Rust edition gives the same declaration the same name, as [the shared cases](https://github.com/halogenhq/halogen/blob/main/conformance/vectors/ability-names.json) check. Resolve the user's roles by the user's key, `AuthIdentifier`, in the hook, never by its type.
+
+To put **Assign roles** on the users resource alone, add it in [`Panel.ResourcesFunc`](list-page.md#add-actions-and-columns-to-every-resource), whose function receives each of the panel's resources as a `halogen.PanelResource`. Pick that resource out by its slug, in `resource.Labels().Slug`.
 
 ## Troubleshooting
 
-A staff reader denied View may be reaching the default `Update` check; set a separate `View` ability when that suits the resource. A listed record that should be invisible needs a narrower [query scope](scoping.md), because per-record abilities don't filter the List page's rows.
+If staff can list products but can't open one, check whether View falls back to `Update`. Set a separate `View` ability for readers. If staff can list too many rows, narrow the [query scope](scoping.md).
 
-A hook that never denies an ability compares a name that the panel doesn't check. Print `Panel.Abilities` and compare: a resource's ability goes by its model's type name, a schema page by its title or its `AccessAbility`, a custom page by its component, and a check that the list leaves out, such as an action's own `Authorize`, never reaches the hook.
+If a hook misses a check, look for its name in the access report. A check that the report leaves out, such as a policy function passed without `ability.New`, never reaches the hook.
+
+If the panel refuses to boot over two abilities of one name, rename one owner, or declare the ability once and pass the same variable in both places.
 
 ## See also
 

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import type { RenderHookComponent, RenderHookProps } from '@halogenhq/core';
-import { registerHalogenComponent } from '@halogenhq/core/registry';
-import { cleanup, render, screen } from '@testing-library/react';
+import { moduleLoading, registerHalogenComponent } from '@halogenhq/core/registry';
+import { act, cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { RenderHook, renderHooksOn } from '@/components/render-hook';
 import { english } from '@/test/catalog';
@@ -18,6 +18,7 @@ const renderHooks: RenderHookComponent[] = [
         pages: ['Halogen/Resources/Edit'],
     },
     { hook: 'pageHeaderHeadingAfter', component: 'RenderHookNotice', props: { text: 'On tags' }, resources: ['tags'] },
+    { hook: 'contentAfter', component: 'RenderHookLate', props: null },
     {
         hook: 'pageHeaderHeadingAfter',
         component: 'RenderHookNotice',
@@ -26,11 +27,22 @@ const renderHooks: RenderHookComponent[] = [
     },
 ];
 
+// A test stands in for the import of a module that isn't on disk.
+vi.mock(import('@halogenhq/core/registry'), async (original) => ({ ...(await original()), moduleLoading: vi.fn() }));
+
 vi.mock('@inertiajs/react', async (original) => ({
     ...(await original<typeof import('@inertiajs/react')>()),
     usePage: () => ({
         component: 'Halogen/Resources/Edit',
-        props: { panel: { locale: 'en', catalogUrl: english, renderHooks }, resource: { slug: 'posts' } },
+        props: {
+            panel: {
+                locale: 'en',
+                catalogUrl: english,
+                renderHooks,
+                assetModules: [{ url: '/vendor/late/late.js', components: ['RenderHookLate'] }],
+            },
+            resource: { slug: 'posts' },
+        },
     }),
 }));
 
@@ -55,6 +67,26 @@ describe('RenderHook', () => {
         expect(screen.queryByText('On lists')).toBeNull();
     });
 
+    it("waits for the module of a component that the page's modules didn't load, then draws it", async () => {
+        let arrive = () => {};
+        const loading = new Promise<void>((done) => (arrive = done));
+        vi.mocked(moduleLoading).mockImplementation((name) => (name === 'RenderHookLate' ? loading : undefined));
+        await act(async () => {
+            render(<RenderHook hook="contentAfter" />);
+        });
+        expect(screen.queryByRole('alert')).toBeNull();
+
+        registerHalogenComponent('RenderHookLate', () =>
+            Promise.resolve({ default: () => <p>Arrived with its module</p> }),
+        );
+        await act(async () => {
+            arrive();
+            await loading;
+        });
+        expect(await screen.findByText('Arrived with its module')).toBeTruthy();
+        expect(screen.queryByRole('alert')).toBeNull();
+    });
+
     it('renders nothing for a hook without components', () => {
         const { container } = render(<RenderHook hook="loginFormAfter" />);
         expect(container.innerHTML).toBe('');
@@ -67,6 +99,12 @@ describe('renderHooksOn', () => {
             component: 'Halogen/Resources/Edit',
             props: { panel: { renderHooks }, resource: { slug: 'posts' } },
         } as unknown as Parameters<typeof renderHooksOn>[0];
-        expect(renderHooksOn(page)).toEqual([renderHooks[0], renderHooks[1], renderHooks[2], renderHooks[3]]);
+        expect(renderHooksOn(page)).toEqual([
+            renderHooks[0],
+            renderHooks[1],
+            renderHooks[2],
+            renderHooks[3],
+            renderHooks[5],
+        ]);
     });
 });

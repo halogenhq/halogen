@@ -19,6 +19,7 @@ import (
 	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/internal/rows"
+	"halogenhq.dev/halogen/internal/users"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -51,6 +52,8 @@ type recordPage struct {
 	labelKey *i18n.Label
 	// The abilities on the record: without one, its policy's View opens the page, and its Update submits the form.
 	recordAccess, recordSubmitAccess func(ctx context.Context, record any) error
+	// The same as the panel lists them.
+	visibleFor, submitFor *users.Named
 }
 
 // NewRecordPage returns the record page titled title, words or a catalog's
@@ -136,8 +139,8 @@ func (rp *RecordPage[D, M, U]) SubmitFunc(submit func(ctx context.Context, user 
 
 // SubmitFor lets the users whom ability allows on the record submit the
 // form, in place of the resource's policy's Update.
-func (rp *RecordPage[D, M, U]) SubmitFor(ability func(record *M) auth.Ability[U]) *RecordPage[D, M, U] {
-	rp.engine.recordSubmitAccess = onHeldRecord(ability)
+func (rp *RecordPage[D, M, U]) SubmitFor[A ~func(record *M) auth.Ability[U]](ability A) *RecordPage[D, M, U] {
+	rp.engine.recordSubmitAccess, rp.engine.submitFor = onHeldRecord(ability)
 
 	return rp
 }
@@ -146,11 +149,11 @@ func (rp *RecordPage[D, M, U]) SubmitFor(ability func(record *M) auth.Ability[U]
 // only to the users whom ability allows on the record, beside the
 // resource's policy's View, such as a staff member's contact details that
 // their colleagues may view but not open.
-func (rp *RecordPage[D, M, U]) VisibleFor(ability func(record *M) auth.Ability[U]) *RecordPage[D, M, U] {
-	rp.engine.recordAccess = onHeldRecord(ability)
-	rp.page.opensFor(func() auth.Ability[U] {
-		return func(ctx context.Context, user *U) error { return ability(rows.As[M](recordOnPage(ctx)))(ctx, user) }
-	})
+func (rp *RecordPage[D, M, U]) VisibleFor[A ~func(record *M) auth.Ability[U]](ability A) *RecordPage[D, M, U] {
+	rp.engine.recordAccess, rp.engine.visibleFor = onHeldRecord(ability)
+	rp.page.opensFor(users.NamedOf(func() auth.Ability[U] {
+		return func(ctx context.Context, _ *U) error { return rp.engine.recordAccess(ctx, recordOnPage(ctx)) }
+	}))
 
 	return rp
 }
@@ -165,11 +168,20 @@ func (rp *RecordPage[D, M, U]) HeadingFunc(heading func(ctx context.Context, use
 	return rp
 }
 
-// The ability over the request's user and a record that the engine holds.
-func onHeldRecord[M any, U auth.Authenticatable](ability func(record *M) auth.Ability[U]) func(ctx context.Context, record any) error {
-	return func(ctx context.Context, record any) error {
-		return ability(rows.As[M](record))(ctx, auth.User[U](ctx))
+// The ability over the request's user and a record that the engine holds, after the panel's grants under the name that
+// it declares, and the same as the panel lists it.
+func onHeldRecord[M any, U auth.Authenticatable, A ~func(record *M) auth.Ability[U]](ability A) (func(ctx context.Context, record any) error, *users.Named) {
+	declared := users.DeclarationOf(ability)
+	named := users.NamedRecord("", declared)
+	if declared != nil {
+		named.Name = declared.Name
 	}
+
+	return func(ctx context.Context, record any) error {
+		user := auth.User[U](ctx)
+
+		return users.Granted(ctx, users.Held(user), named.Name, true, func() error { return ability(rows.As[M](record))(ctx, user) })
+	}, named
 }
 
 func recordOnPage(ctx context.Context) any {

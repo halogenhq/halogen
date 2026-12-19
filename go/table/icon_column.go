@@ -263,5 +263,5 @@ func (c *IconColumn) bind(probe *bind.Probe) (bound, error) {
 	cell, err := c.cells.state(probe, field.Column)
 	problems = append(problems, err)
 
-	return bound{base: &icon.ColumnBase, label: c.labelKey, source: shown, builtin: schema.BuiltinColumn{IconColumn: icon}, cell: cell, cellIcon: c.cells.icon != nil, labels: c.labelKeys}, errors.Join(problems...)
+	return bound{base: &icon.ColumnBase, label: c.shownLabel(), source: shown, builtin: schema.BuiltinColumn{IconColumn: icon}, cell: cell, cellIcon: c.cells.icon != nil, labels: c.labelKeys}, errors.Join(problems...)
 }

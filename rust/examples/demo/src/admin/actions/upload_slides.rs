@@ -6,6 +6,7 @@ use laravel::auth::Access;
 use laravel::db::Json;
 use serde::{Deserialize, Serialize};
 
+use crate::admin::newsroom::Newsroom;
 use crate::admin::resources::MeetupResource;
 use crate::models::{Meetup, MeetupPolicy, User};
 
@@ -28,7 +29,7 @@ impl Action<MeetupResource> for UploadSlides {
     fn definition(
         definition: ActionDefinition<Meetup, UploadSlidesInput>,
     ) -> ActionDefinition<Meetup, UploadSlidesInput> {
-        definition.schema((
+        definition.label(Newsroom::MeetupsUploadSlides).schema((
             FileUpload::new(UploadSlidesInput::slides)
                 .disk("public")
                 .directory("slides")

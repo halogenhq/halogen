@@ -20,10 +20,10 @@ test("a meetup's callout warns once the reserved seats reach the capacity", asyn
   // The page's clock, which the check that no request follows runs on.
   await page.clock.install();
   await page.goto("/admin/forge/meetups/create");
-  const capacity = page.getByLabel("Capacity", { exact: true });
-  const reserved = page.getByLabel("Reserved seats", { exact: true });
+  const capacity = page.getByLabel("Sức chứa", { exact: true });
+  const reserved = page.getByLabel("Ghế giữ trước", { exact: true });
   // The heading starts with its status, which screen readers read in the moderator's language.
-  const callout = page.getByRole("heading", { name: /Sponsors hold every seat$/ });
+  const callout = page.getByRole("heading", { name: /Nhà tài trợ giữ hết ghế$/ });
   await capacity.waitFor();
   await expect(callout, "an unlimited meetup has no warning").toBeHidden();
 

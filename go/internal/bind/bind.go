@@ -12,10 +12,10 @@ import (
 	"fmt"
 	"reflect"
 	"strings"
-	"unicode/utf8"
 
 	"go.laravel.com/db"
 
+	"halogenhq.dev/halogen/internal/localize"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -51,13 +51,7 @@ type Field struct {
 // name, as Filament derives it: "created_at" is "Created at", and
 // "user__name" "User name".
 func (f Field) Label() string {
-	words := strings.Join(strings.FieldsFunc(f.Column, func(c rune) bool { return c == '_' }), " ")
-	if words == "" {
-		return ""
-	}
-	first, size := utf8.DecodeRuneInString(words)
-
-	return strings.ToUpper(string(first)) + words[size:]
+	return localize.ColumnWords(f.Column)
 }
 
 // In returns the field in record, a pointer to a struct of the model's type,

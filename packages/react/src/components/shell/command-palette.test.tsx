@@ -241,8 +241,11 @@ describe('CommandPalette', () => {
         // The debounce's timeouts alone: UI SDK schedules its own work on the frames that the other fakes would hold.
         beforeEach(() => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }));
 
+        // jsdom's rendering scheduler keeps one timer for every animation frame of the window, which would stay fake and
+        // stop the frames of the tests after this group, so it runs before the real timers come back.
         afterEach(() => {
             cleanup();
+            vi.runOnlyPendingTimers();
             vi.restoreAllMocks();
             vi.useRealTimers();
         });

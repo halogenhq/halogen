@@ -279,11 +279,14 @@ func nextName(decoder *jsontext.Decoder) ([]byte, bool, error) {
 }
 
 func (w *Writer) keep(value jsontext.Value) (jsontext.Value, error) {
-	if !w.numbers {
-		var err error
-		if value, err = Value(value); err != nil {
-			return nil, err
-		}
+	var err error
+	if w.numbers {
+		value, err = ordered(value)
+	} else {
+		value, err = Value(value)
+	}
+	if err != nil {
+		return nil, err
 	}
 
 	return w.hold(value), nil

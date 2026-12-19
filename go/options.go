@@ -331,6 +331,9 @@ func boundQuery(ctx context.Context, query optionsQuery) bind.OptionsQuery {
 // A locked select is a 403: the page's option labels already show its choice, and nothing is searched.
 func (pg *resourcePages) fieldOptions(r *web.Request) *web.Response {
 	field := r.PathValue("field")
+	if input, ok := pg.resource.recordOptionsField(field); ok {
+		return pg.relatedOptions(r, input)
+	}
 	input, ok := pg.resource.optionField(field)
 	if !ok {
 		return web.Abort(http.StatusNotFound)
@@ -381,6 +384,57 @@ func (pg *resourcePages) fieldOptions(r *web.Request) *web.Response {
 	}
 
 	return web.JSON(nonNil(found))
+}
+
+func (r *resource) recordOptionsField(field string) (bind.Input, bool) {
+	for _, input := range r.inputs {
+		if input.Field.Column == field && input.RecordOptions != nil {
+			return input, true
+		}
+	}
+
+	return bind.Input{}, false
+}
+
+// relatedOptions answers the options of a related value's checkbox list for the record that ?record= names, which the
+// user may open, or for a new record without it. A read-only list shows them too.
+func (pg *resourcePages) relatedOptions(r *web.Request, input bind.Input) *web.Response {
+	access, err := pg.resource.fieldAccess(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if access.IsHidden(input.Field.Column) {
+		return web.Abort(http.StatusForbidden)
+	}
+	var record any
+	if key := optionsQueryOf(r).Record; key != "" {
+		if record, err = pg.resource.find(r, key); err != nil {
+			return web.Fail(err)
+		}
+		if err := pg.resource.authorize(r, schema.RecordAbilityView, record); err != nil {
+			if err := pg.resource.authorize(r, schema.RecordAbilityUpdate, record); err != nil {
+				return web.Fail(err)
+			}
+		}
+	} else {
+		canList, err := isAllowed(pg.resource.authorizeViewAny(r))
+		if err != nil {
+			return web.Fail(err)
+		}
+		canCreate, err := isAllowed(pg.resource.authorizeCreate(r))
+		if err != nil {
+			return web.Fail(err)
+		}
+		if !canList && !canCreate {
+			return web.Abort(http.StatusForbidden)
+		}
+	}
+	options, err := input.RecordOptions(r, record)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return web.JSON(options)
 }
 
 // searchedIn returns the key of a polymorphic relationship as a select of the

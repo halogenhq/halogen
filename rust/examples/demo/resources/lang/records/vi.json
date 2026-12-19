@@ -73,5 +73,13 @@
     "refusals.publisher_admins": "Quản trị viên của nhà xuất bản quản lý các ấn phẩm.",
     "refusals.editors_read_analytics": "Chỉ biên tập viên mới xem phân tích.",
     "refusals.style_guide_writers": "Cẩm nang văn phong dành cho người viết.",
-    "refusals.admins_choose_role": "Chỉ quản trị viên mới chọn vai trò."
+    "refusals.admins_choose_role": "Chỉ quản trị viên mới chọn vai trò.",
+    "refusals.admins_see_access": "Chỉ quản trị viên mới xem được quyền của một vai trò.",
+    "subscribers.statuses.pending": "Chờ xác nhận",
+    "subscribers.statuses.subscribed": "Đã đăng ký",
+    "subscribers.statuses.unsubscribed": "Đã hủy đăng ký",
+    "subscribers.statuses.bounced": "Bị trả về",
+    "issues.statuses.draft": "Bản nháp",
+    "issues.statuses.scheduled": "Đã lên lịch",
+    "issues.statuses.sent": "Đã gửi"
 }

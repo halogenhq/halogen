@@ -9,16 +9,16 @@ test.use({ storageState: staff('editor') });
 test("an agenda's slots reorder by keyboard alone, and the new order is announced", async ({ page }) => {
     await page.goto('/admin/forge/meetups/create');
     // The fieldset and the list inside it are both named after the field.
-    const agenda = page.getByRole('group', { name: 'Agenda', exact: true }).first();
-    const titles = agenda.getByRole('textbox', { name: /^Title/ });
+    const agenda = page.getByRole('group', { name: 'Chương trình', exact: true }).first();
+    const titles = agenda.getByRole('textbox', { name: /^Tiêu đề/ });
     const announced = (text: string) => page.getByRole('alert').filter({ hasText: text });
     const order = () => titles.evaluateAll((inputs) => inputs.map((input) => (input as HTMLInputElement).value));
 
     for (const [index, title] of ['Doors open', 'Lightning talks', 'Keynote'].entries()) {
-        await agenda.getByRole('button', { name: 'Add slot' }).click();
+        await agenda.getByRole('button', { name: 'Thêm tiết mục' }).click();
         await titles.nth(index).fill(title);
     }
-    await expect(agenda.getByRole('columnheader', { name: /^Starts at/ })).toBeVisible();
+    await expect(agenda.getByRole('columnheader', { name: /^Bắt đầu lúc/ })).toBeVisible();
 
     // From the keynote's title, Shift+Tab reaches its row's handle.
     await titles.nth(2).focus();

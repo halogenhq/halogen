@@ -1,6 +1,6 @@
 ---
 title: "Translate a panel"
-description: Load translated interface messages and application labels from catalogs, count messages by the locale's plural rules, offer languages and pick each request's locale.
+description: Load translated interface messages and application labels from catalogs, name your columns once, count messages by the locale's plural rules, offer languages and pick each request's locale.
 type: how-to
 related:
   - panels/user-menu
@@ -12,7 +12,7 @@ prerequisites:
 filament: Localization
 ---
 
-Serve a [panel](index.md) in Spanish, with English for the messages that you haven't translated. Two kinds of catalog hold its words: Halogen's interface messages, which `Translations` loads, and your application's labels, a catalog of `i18n.NewCatalog`. The boot checks both.
+Serve a [panel](index.md) in Spanish, with English for the messages that you haven't translated. Two kinds of catalog hold its words: Halogen's interface messages, which `Translations` loads with what you call your columns, and your application's labels, a catalog of `i18n.NewCatalog`. The boot checks both.
 
 ## Load an interface catalog
 
@@ -98,7 +98,7 @@ Every setter whose argument the panel shows takes `i18n.Words`: a `string` or an
 - the labels of a column's, an entry's and a group's values, with `table.ValueLabel`, and the options that `EnumOptions` gives a choice field, a filter or a constraint, from an enum's `Label` method that returns an `i18n.Label`
 - the headings of a select's option groups, from `form.NewOptionGroup`
 
-Helper text, hints and text slots also take Markdown, as `form.Markdown`. A constructor that names its component by its words, such as `form.NewSection("Shipping")` or `form.NewTab("Details")`, takes a `string` alone.
+Helper text, hints and text slots also take Markdown, as `form.Markdown`. A layout's heading or label, such as `form.NewSection(Text.Label(ShopTextShipping))` or `form.NewTab(Text.Label(ShopTextDetails))`, takes an `i18n.Label` too, and a tab's or a step's key in the URL comes from its words in `en`.
 
 Halogen pluralizes and title-cases English words alone. A model label from a catalog needs its `PluralModelLabel`, and a plural from a catalog its `NavigationLabel`, or the boot fails:
 
@@ -111,6 +111,16 @@ A counted message has a form for each of the locale's plural categories, as `low
 ::include[../../../go/examples/shop/docs/panels/languages/catalog/low_stock.go#panels/languages/10]{meta='title="admin/widgets/low_stock.go"'}
 
 `LabelCount` and `LabelWith` give the same messages as an `i18n.Label`, for a setter that shows words, and read in the locale of each request that shows them.
+
+## Name your columns [#name-your-columns]
+
+A field, a column, an entry or a filter that sets no label reads its column's name, as `first_name` reads **First name**. Give the panel's translations a `validation.attributes.<column>` message, as Laravel's attribute map names it, and the label reads that instead, with its first letter in upper case, in the locale of each request. The field's validation messages name it as the map writes it. This Spanish panel names the products' name, price and stock:
+
+::include[../../../go/examples/shop/docs/panels/languages/columns/panel.go#panels/languages/12]{meta='title="admin/panel.go"'}
+
+The products' form shows **Nombre**, **Precio** and **Existencias**, and an empty name reads "The nombre field is required." until the Spanish messages give `validation.required` too. A label of the field's own wins over the map, and a column that the map leaves out keeps its words. The same message names the column in a table's header, an entry, a filter, a query builder's rule, a group, an export's and an import's columns and the search's placeholder, and a job that the request dispatches reads it as the request does.
+
+The boot accepts any `validation.attributes.*` key, since the columns are yours to name. A key that names no column changes nothing.
 
 ## Register every used catalog
 

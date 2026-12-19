@@ -152,9 +152,7 @@ func bindRecordLess[U, I any](target bind.ActionTarget, action recordLess[U, I],
 			*check = func(ctx context.Context, _ any) bool { return holds(ctx, &struct{}{}) }
 		}
 	}
-	bound.Authorize = func(ctx context.Context, _ any) error {
-		return action.Authorize(ctx, auth.User[U](ctx))
-	}
+	bound.Authorizes(false, func(ctx context.Context, user *U, _ any) error { return action.Authorize(ctx, user) })
 	bound.Handle = func(ctx context.Context, _ any, input any) (*bind.Result, error) {
 		result, err := action.Handle(ctx, auth.User[U](ctx), input.(I))
 		return result.bound(), err

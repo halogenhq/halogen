@@ -4,6 +4,7 @@ use halogen::{Action, ActionDefinition, ActionResult, Color, Icon};
 use laravel::auth::Access;
 use laravel::db;
 
+use crate::admin::newsroom::Newsroom;
 use crate::models::{Post, PostPolicy, Publication, Records, User};
 
 /// Deletes the writer's own drafts of the current title at once, after they confirm, as when they start their
@@ -16,11 +17,11 @@ impl PanelAction<User> for ClearMyDrafts {
 
     fn definition(definition: ActionDefinition<(), ()>) -> ActionDefinition<(), ()> {
         definition
-            .label("Clear my drafts")
+            .label(Newsroom::ClearMyDrafts)
             .icon(Icon::Trash)
             .color(Color::Danger)
             .requires_confirmation()
-            .modal_description("Your unpublished posts are deleted. Your published posts stay.")
+            .modal_description(Newsroom::ClearMyDraftsDescription)
     }
 
     async fn authorize(user: &User) -> laravel::Result<Access> {
@@ -51,10 +52,8 @@ impl PanelAction<User> for ClearMyDrafts {
             Ok(count)
         })
         .await?;
-        let message = match count {
-            1 => "Deleted 1 draft.".to_owned(),
-            count => format!("Deleted {count} drafts."),
-        };
-        Ok(ActionResult::success(message))
+        Ok(ActionResult::success(
+            Newsroom::DraftsCleared.message_count(count as u64, &[]),
+        ))
     }
 }

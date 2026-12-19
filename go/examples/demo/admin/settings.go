@@ -56,7 +56,8 @@ func (Settings) Defaults() Settings {
 // The staff who read the settings open it, and only the editors save it. It
 // sits in the Website cluster.
 func SettingsPage() *halogen.Page[Settings, models.User] {
-	return halogen.NewPage[Settings]("Settings", policies.ViewSettings).AccessAbility("AdminPolicy::view_settings").
+	return halogen.NewPage[Settings](newsroom.Words.Label("settings.title"), policies.ViewSettings).
+		Slug("settings").
 		NavigationIcon(schema.IconSettings).
 		// The settings lead the Website cluster's sub-navigation.
 		NavigationSort(1).
@@ -66,29 +67,30 @@ func SettingsPage() *halogen.Page[Settings, models.User] {
 				// A settings page reads down its headings, each beside the
 				// fields it describes.
 				form.NewSection("Publication").
-					Description("The magazine's name, and where readers write to.").
+					Description(newsroom.Words.Label("settings.publication_description")).
 					Aside().
 					InlineLabel().
 					Schema(
-						form.NewTextInput(&s.SiteName).Required().MaxLength(100),
-						form.NewTextInput(&s.Tagline).MaxLength(255),
+						form.NewTextInput(&s.SiteName).Label(newsroom.Words.Label("settings.site_name")).Required().MaxLength(100),
+						form.NewTextInput(&s.Tagline).Label(newsroom.Words.Label("settings.tagline")).MaxLength(255),
 						form.NewTextInput(&s.ContactEmail).
+							Label(newsroom.Words.Label("settings.contact_email")).
 							Email().
 							Required().
-							HelperText("Where readers write to, and the sender of the magazine's mail.").
+							HelperText(newsroom.Words.Label("settings.contact_email_help")).
 							HintAction(action.NewFormAction(SendTestEmail{})),
-						form.NewToggle(&s.CommentsEnabledByDefault).Label("Open new posts for comments"),
+						form.NewToggle(&s.CommentsEnabledByDefault).Label(newsroom.Words.Label("settings.comments_enabled")),
 					),
 				form.NewSection("Search engines").
-					Description("The publisher's JSON-LD, which the website embeds in every page.").
+					Description(newsroom.Words.Label("settings.search_engines_description")).
 					Aside().
-					Schema(form.NewCodeEditor(&s.StructuredData).Label("Structured data").Language(schema.LanguageJSON)),
+					Schema(form.NewCodeEditor(&s.StructuredData).Label(newsroom.Words.Label("settings.structured_data")).Language(schema.LanguageJSON)),
 			)
 		}).
 		// The upkeep of the website, which the settings' editors reach for
 		// less often than the form.
 		HeaderActions(action.NewActionGroup(action.NewPageAction(PurgeCache{}), action.NewPageAction(RebuildSearchIndex{}), action.NewPageAction(InviteStaff{})).
-			Label("Tools").
+			Label(newsroom.Words.Label("settings.tools")).
 			Icon(schema.IconWrench).
 			Button().
 			Outlined()).
@@ -108,10 +110,10 @@ type PurgeCache struct{}
 // Definition warns that the website slows down for a while, and tells a user
 // who may not purge it why.
 func (PurgeCache) Definition(d *action.Definition[struct{}, struct{}]) *action.Definition[struct{}, struct{}] {
-	return d.Label("Purge the website's cache").
+	return d.Label(newsroom.Words.Label("settings.purge_cache")).
 		Icon(schema.IconRefreshCw).
 		RequiresConfirmation().
-		ModalDescription("Every page renders afresh on its next visit, which slows the website for a while.").
+		ModalDescription(newsroom.Words.Label("settings.purge_cache_description")).
 		AuthorizationTooltip()
 }
 
@@ -180,7 +182,7 @@ type SendTestEmail struct{}
 
 // Definition allows five emails an hour and says when the next one may go.
 func (SendTestEmail) Definition(d *action.Definition[Settings, struct{}]) *action.Definition[Settings, struct{}] {
-	return d.Label("Send a test email").RateLimit(rate.PerHour(5)).
+	return d.Label(newsroom.Words.Label("settings.send_test_email")).RateLimit(rate.PerHour(5)).
 		RateLimitedNotificationFunc(func(wait time.Duration) action.Notification {
 			return halogen.NewNotification("Five test emails an hour").
 				Body(fmt.Sprintf("Send the next one in %d minutes.", int(math.Ceil(wait.Minutes())))).

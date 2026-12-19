@@ -762,7 +762,7 @@ func TestTheSearchNamesWhatItLooksInThatNoColumnShows(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if declared := bind.SearchLabels(list.Withheld(hidden).Table(bound.Schema), list.UnshownSearch); declared.Searchable == nil || !slices.Equal(declared.SearchLabels, want) {
+		if declared := bind.SearchLabels(list.Withheld(hidden).Table(bound.Schema), bind.SearchNames(t.Context(), list.UnshownSearch)); declared.Searchable == nil || !slices.Equal(declared.SearchLabels, want) {
 			t.Errorf("admin=%v searches %v, labelled %v", admin, declared.Searchable, declared.SearchLabels)
 		}
 	}

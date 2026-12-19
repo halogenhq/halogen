@@ -1,7 +1,7 @@
 //! How often a page asks a policy: what a user may do to a post, its actions' states, the bulk actions that
 //! take it, its pages' sub-navigation and its discussion all read one answer about each ability, and the
-//! sidebar, the archive, the header's actions and the comments' form that picks a post read one about
-//! whether the user lists and creates posts. The panel's `authorize_with` runs before each of its policy
+//! sidebar's New post item, the archive, the header's actions and the comments' form that picks a post read
+//! one about whether the user lists and creates posts. The panel's `authorize_with` runs before each of its
 //! checks, so it counts them.
 
 use std::collections::BTreeMap;
@@ -24,12 +24,12 @@ static ASKED: Mutex<BTreeMap<&str, usize>> = Mutex::new(BTreeMap::new());
 static ASKED_OF_USER: Mutex<BTreeMap<String, usize>> = Mutex::new(BTreeMap::new());
 
 async fn count(_user: &User, ability: PolicyAbility) -> laravel::Result<Option<bool>> {
-    if ability.policy() == "PostPolicy" && ability.takes_record() {
-        *ASKED.lock().unwrap().entry(ability.name()).or_default() += 1;
+    if ability.owner() == "PostPolicy" && ability.takes_record() {
+        *ASKED.lock().unwrap().entry(ability.method()).or_default() += 1;
     }
-    if ["PostPolicy", "CommentPolicy"].contains(&ability.policy()) && ["view_any", "create"].contains(&ability.name()) {
-        let asked = format!("{}::{}", ability.policy(), ability.name());
-        *ASKED_OF_USER.lock().unwrap().entry(asked).or_default() += 1;
+    if ["PostPolicy", "CommentPolicy"].contains(&ability.owner()) && ["view_any", "create"].contains(&ability.method())
+    {
+        *ASKED_OF_USER.lock().unwrap().entry(ability.name()).or_default() += 1;
     }
     Ok(None)
 }
@@ -93,7 +93,7 @@ async fn a_page_asks_the_policy_once_about_each_post_and_ability(app: Applicatio
         .acting_as_past_challenge(&editor)
         .await
         .assert_halogen();
-    assert_eq!(asked(), BTreeMap::from([("update", 1), ("view", 1)]));
+    assert_eq!(asked(), BTreeMap::from([("discuss", 1), ("update", 1), ("view", 1)]));
     assert_asked_once_of_user();
 
     app.halogen()
@@ -102,7 +102,10 @@ async fn a_page_asks_the_policy_once_about_each_post_and_ability(app: Applicatio
         .acting_as_past_challenge(&editor)
         .await
         .assert_halogen();
-    assert_eq!(asked(), BTreeMap::from([("delete", 1), ("update", 1), ("view", 1)]));
+    assert_eq!(
+        asked(),
+        BTreeMap::from([("delete", 1), ("discuss", 1), ("update", 1), ("view", 1)])
+    );
     assert_asked_once_of_user();
 
     app.halogen()

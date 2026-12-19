@@ -147,6 +147,10 @@ impl<U: PanelUser> ResourceAuthorization<U> for DeclaredResource<'_, U> {
         })
     }
 
+    fn policy_type(&self) -> Option<std::any::TypeId> {
+        Some(self.parts.policy.as_ref()?.policy)
+    }
+
     fn abilities(&self) -> Vec<PolicyAbility> {
         let Some(policy) = &self.parts.policy else {
             return Vec::new();
@@ -161,6 +165,7 @@ impl<U: PanelUser> ResourceAuthorization<U> for DeclaredResource<'_, U> {
         if self.table().is_reorderable() {
             abilities.push(policy.ability(super::UserMethod::Reorder));
         }
+        abilities.extend(policy.declared());
         abilities
     }
 

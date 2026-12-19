@@ -2,6 +2,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
     defineHalogenElement,
+    loadAssetModules,
+    moduleLoading,
+    modulesOf,
     registerHalogenComponent,
     registerHalogenEditorExtensions,
     registerHalogenElement,
@@ -115,5 +118,54 @@ describe('the custom elements', () => {
         expect(await defineHalogenElement('Unregistered')).toBeUndefined();
         expect(error).toHaveBeenCalledTimes(2);
         error.mockRestore();
+    });
+});
+
+describe("a page's asset modules", () => {
+    const host = { url: '/build/extensions.js' };
+    const tags = {
+        url: '/vendor/tags/tags.js?id=1',
+        components: ['SpatieTagsInput'],
+        stylesheets: ['/vendor/tags/tags.css?id=2'],
+    };
+    const redirects = { url: '/vendor/redirects/redirects.js?id=3', components: ['RedirectsNotice'] };
+    const reports = { url: '/vendor/reports/reports.js?id=4', pages: ['ReportsPage'] };
+    const assetModules = [host, tags, redirects, reports];
+    const notice = { component: 'RedirectsNotice', hook: 'pageEnd', props: null, resources: ['posts'] };
+    const page = (component: string, props: object) => ({
+        component,
+        props: { ...props, panel: { assetModules, renderHooks: [notice] } },
+    });
+
+    it("are the host's, which list nothing, on every page", () => {
+        expect(modulesOf(page('Halogen/Dashboard', {}))).toEqual([host]);
+    });
+
+    it("hold a plugin's on a page that shows its component, its render hook or its page", () => {
+        const field = { type: 'custom', custom: 'field', component: 'SpatieTagsInput', props: {} };
+        expect(modulesOf(page('Halogen/Resources/Edit', { schema: { components: [field] } }))).toEqual([host, tags]);
+        expect(modulesOf(page('Halogen/Resources/Index', { resource: { slug: 'posts' } }))).toEqual([host, redirects]);
+        expect(modulesOf(page('ReportsPage', {}))).toEqual([host, reports]);
+    });
+
+    it("hold a plugin's widget, and leave out a render hook that the page doesn't show", () => {
+        const widget = { name: 'redirects', component: 'RedirectsNotice', columnSpan: 1 };
+        expect(modulesOf(page('Halogen/Dashboard', { widgets: [widget] }))).toEqual([host, redirects]);
+        expect(modulesOf(page('Halogen/Resources/Index', { resource: { slug: 'tags' } }))).toEqual([host]);
+    });
+
+    it("link a module's stylesheets before the panel's own, and load each module once", async () => {
+        document.head.innerHTML =
+            '<meta name="halogen-module-stylesheets" content=""><link rel="stylesheet" href="/panel.css">';
+        vi.spyOn(console, 'error').mockImplementation(() => {});
+        const loading = loadAssetModules([tags]);
+        const link = document.head.querySelector<HTMLLinkElement>('link[href="/vendor/tags/tags.css?id=2"]');
+        expect(link?.nextElementSibling?.getAttribute('name')).toBe('halogen-module-stylesheets');
+        link?.dispatchEvent(new Event('load'));
+        await loading;
+
+        expect(moduleLoading('SpatieTagsInput', assetModules)).toBeUndefined();
+        expect(moduleLoading('RedirectsNotice', assetModules)).toBe(moduleLoading('RedirectsNotice', assetModules));
+        expect(document.head.querySelectorAll('link[href="/vendor/tags/tags.css?id=2"]')).toHaveLength(1);
     });
 });

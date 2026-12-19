@@ -20,6 +20,11 @@ type BrokenLinksNoticeProps struct {
 	Count int `json:"count"`
 	// URL is where their list downloads, as a CSV file.
 	URL string `json:"url"`
+	// Lead says how many lead nowhere, in the user's language.
+	Lead string `json:"lead"`
+	// Download is the label of the link to their list, in the user's
+	// language.
+	Download string `json:"download"`
 }
 
 // BrokenLinks returns the redirects that lead to a post's link that none of
@@ -61,12 +66,17 @@ func (p *Plugin[U]) brokenLinksNotice(ctx context.Context) (BrokenLinksNoticePro
 	}
 	url, err := urls.Route(ctx, "halogen."+p.panel+"."+brokenLinksRoute)
 
-	return BrokenLinksNoticeProps{Count: len(broken), URL: url}, err
+	return BrokenLinksNoticeProps{
+		Count:    len(broken),
+		URL:      url,
+		Lead:     Text.MessageCount(ctx, "broken.lead", len(broken), nil),
+		Download: Text.Message(ctx, "broken.download"),
+	}, err
 }
 
 // GET {panel}/redirects/broken-links.
 func (p *Plugin[U]) downloadBrokenLinks(r *web.Request) *web.Response {
-	if err := auth.Authorize(r, Create[U]()); err != nil {
+	if err := auth.Authorize(r, p.policy.create()); err != nil {
 		return web.Fail(err)
 	}
 	broken, err := BrokenLinks(r, p.links)

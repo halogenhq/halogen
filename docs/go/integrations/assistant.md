@@ -11,7 +11,7 @@ prerequisites:
   - integrations
 ---
 
-The assistant answers your team's questions in the side panel beside any page, from the records that each person may read. It acts as the signed-in user through the panel's own reads, writes and actions. Each write waits as a proposal until the user approves it. Each resource's [`AI` function](resource-access.md) decides what the assistant reaches, as it does for the MCP server.
+The assistant answers your team's questions in a side panel beside any page, from the records that each person may read. It acts as the signed-in user, through the panel's own reads, writes and actions, and each write waits as a proposal until the user approves it. Each resource's [`AI` function](resource-access.md) decides what the assistant reaches, as it does for the MCP server.
 
 ## Turn the assistant on
 
@@ -24,7 +24,7 @@ Run `laravel halogen:install --assistant`. It writes the conversations' store in
 | `halogen_conversation_tokens` | The tokens that each step spent, which the [daily budget](#set-its-limits) sums |
 | `halogen_screens` | The screens that users save, which [Save and share the assistant's screens](screens.md) covers |
 
-A conversation's title and messages are encrypted with the application's key, and only their owner reads them. The title is the first message's words, cut at a word within 80 characters, until the user renames it. `assistant.NewConversations` takes the conversations' table and names the other two after it.
+The application's key encrypts a conversation's title and messages, and only their owner reads them. The title is the first message's words, cut at a word within 80 characters, until the user renames the conversation. `assistant.NewConversations` takes the conversations' table and names the other two after it.
 
 ::include[../../../go/examples/shop/admin/conversations.go#integrations/assistant/conversation-model]{meta='title="admin/conversations.go"'}
 
@@ -42,7 +42,19 @@ Only the host turns the assistant on: a plugin that calls `Assistant` fails the 
 
 The assistant stays off until a [provider](providers.md) serves it: `AI_PROVIDER` in the environment with its key, or one that `Provider` or `ProviderFunc` sets in code. A provider that `AI_PROVIDER` names without its key or model keeps the assistant off, and `halogen:doctor` reports it.
 
-With a provider, the top bar shows the assistant's button. `Cmd+J` or `Ctrl+J`, or **Ask the assistant** in the command palette, opens the side panel. From the sidebar's breakpoint up, it docks beside the page and stays open from page to page. Below it, it covers the page and closes as a link brings another page, and opening it again shows the same conversation.
+## Open it from any page
+
+With a provider, the top bar shows the assistant's button. The button, `Cmd+J` or `Ctrl+J`, or **Ask the assistant** in the command palette opens the side panel at the page's end edge. The window's width decides where the panel sits:
+
+| Window | The panel |
+|---|---|
+| From the [sidebar's breakpoint](../panels/layout.md#set-how-the-sidebar-collapses) up | Docks beside the page, which takes the rest of the width, and stays open from page to page |
+| From 640 pixels to the sidebar's breakpoint | Lies over the page as a sheet at its end edge, at most half the window wide, and leaves the page usable beside it |
+| Below 640 pixels | Covers the whole window, with its header and composer clear of a phone's notch and home indicator |
+
+The panel opens 448 pixels wide. The user drags the docked panel's edge, or moves it with the arrow keys, and the browser keeps that width, which the sheet takes too. Over the page, the panel closes as a link brings another page, and opening it again shows the same conversation. A toast sits beside the panel, and on a phone it drops from the top of the window while the panel covers it.
+
+The thread keeps its newest part in view while the user stays at its end, as a table or a chart that loads late grows it. Scrolling up stops that, and the next message, answer to a proposal or retry brings the end back. In the composer, `Enter` sends, `Shift+Enter` breaks the line and `Escape` gives the focus back to the page. A phone's keyboard labels its return key **Send**.
 
 ## Choose who opens it
 
@@ -62,26 +74,26 @@ It has three tools of its own:
 - `suggest-edits` suggests values for a shared form.
 - `show-screen` answers with a screen of tables, figures and charts, which [Save and share the assistant's screens](screens.md) covers.
 
-Each call shows in the conversation as a line that says what it did, such as “Read 12 orders”, with the records that it read or wrote. The line opens to show the call's arguments by name, then as JSON, and what went to the provider.
+Each call shows in the conversation as a line that says what it did, such as “Read 12 orders”. The line opens to the records that the call read or wrote, with a link to each that has a page, then to the call's arguments by name, as JSON, and to what went to the provider. A call that fails shows its error when its line opens, and a screen reader hears the error after the line.
 
 `Action[A]()` lets the assistant propose an action that the panel's `Actions` adds or that a page's header holds, under that page's access check and the action's own. `Register` returns a problem when nothing of the panel runs `A`, or when several places do.
 
 ## Approve its writes
 
-A create, an update, a delete or an action never runs on the model's word. The panel checks the call first, so nobody is asked about what they may not do. The run then waits with a proposal, whose records and values are frozen on the server. The conversation shows it with **Approve** and **Decline**, or **Approve all** and **Decline all** when a step proposes several writes:
+A create, an update, a delete or an action never runs on the model's word. The panel checks the call first, so nobody is asked about what they may not do. The run then waits with a proposal, whose records and values the server freezes. The conversation shows it with **Approve** and **Decline**, or **Approve all** and **Decline all** when a step proposes several writes:
 
-- what it writes in one line, such as “Approve 40 comments”, which heads the proposal;
-- up to five of the records that it writes, with a count of the rest, each by its title and the first line of the list's `CardDescription()` column, such as a comment's first line, when the user sees that column;
-- each change of a create or an update, from its old value to its new one;
-- the values that an action runs with, under its modal's labels and in its modal's order;
-- for an action or a delete, whether it can be undone. An `Undoable()` action can, and so can a delete that the trash keeps for a user whom the policy's `Restore` lets take the records back. Any other action or delete can't.
+- What it writes in one line, which heads the proposal, such as “Mark as shipped 12 orders”, or “Mark as shipped “10263”” for one record.
+- Up to five of the records that it writes, with a count of the rest. Each shows its title, as a link to its page when the user may view it, and the first line of the list's `CardDescription()` column when the user sees that column. A proposal of one record, which its summary names, shows that line alone.
+- Each change of a create or an update, from its old value to its new one.
+- The values that an action runs with, under its modal's labels and in its modal's order.
+- For an action or a delete, whether it can be undone. An `Undoable()` action can, and so can a delete that the trash keeps for a user whom the policy's `Restore` lets take the records back. Any other action or delete can't.
 
 A secret field, such as a password, shows the value that the write puts in it, and keeps the one that it replaces hidden. A bulk action's proposal leaves out each record that the action's policy refuses, that the action hides or disables, or that is gone. A call that leaves none answers the model with the policy's words.
 
 - **Approve** runs the call as the proposal froze it, through every check again: the policies, the action's checks and the record's version of that moment. A bulk action runs on the records that the proposal names, and a delete on the record as the proposal found it. A record that changed since fails the call, which changes nothing.
 - **Decline** tells the model that the user declined, and nothing runs.
 - With several proposals, each one's **Approve** or **Decline** records the user's choice, and every answer goes in one request once the last proposal has one. The step goes on only when each proposal is answered.
-- Once answered, a proposal leaves one line in the conversation, such as “You approved: Approve 40 comments” or “You declined: …”, which opens to its records.
+- Once answered, a proposal leaves one line in the conversation, such as “You approved: Mark as shipped 12 orders” or “You declined: …”. The line opens to the proposal's records, except when its summary names its one record and the list shows no line for it.
 - A proposal lapses after an hour. A message sent in place of an answer declines every proposal that waits.
 
 An approved action whose run offers **Undo** shows it beside the call's line. A write's [activity log](../resources/activity-log.md) entry reads “via the assistant”, with the conversation that made it.

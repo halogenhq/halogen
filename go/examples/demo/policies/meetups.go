@@ -7,67 +7,61 @@ import (
 	"go.laravel.com/model"
 
 	"demo/models"
+
+	"halogenhq.dev/halogen/ability"
 )
 
 // ViewAnyMeetups lets every staff member read the meetups: the newsroom
 // writes them up and invites readers to them.
-func ViewAnyMeetups() auth.Ability[models.User] {
-	return allow
-}
+var ViewAnyMeetups = ability.New("MeetupPolicy", "view_any", allow)
 
 // CreateMeetup lets the community team organise a meetup.
-func CreateMeetup() auth.Ability[models.User] {
-	return organises
-}
+var CreateMeetup = ability.New("MeetupPolicy", "create", organises)
 
 // CreateTopics lets the editors name a new topic, as they keep the posts'
 // taxonomy, and the community team chooses among those that exist.
-func CreateTopics() auth.Ability[models.User] {
-	return func(_ context.Context, user *models.User) error {
-		if user.Role.CanEdit() {
-			return nil
-		}
-		return auth.Deny("The editors name the topics.")
+var CreateTopics = ability.New("MeetupPolicy", "create_topics", func(_ context.Context, user *models.User) error {
+	if user.Role.CanEdit() {
+		return nil
 	}
-}
+	return auth.Deny("The editors name the topics.")
+})
 
 // UpdateMeetup lets the community team run a meetup's logistics.
-func UpdateMeetup(*models.Meetup) auth.Ability[models.User] {
-	return organises
-}
+var UpdateMeetup = ability.NewRecord("MeetupPolicy", "update", func(ctx context.Context, user *models.User, _ *models.Meetup) error {
+	return organises(ctx, user)
+})
 
 // DeleteMeetup lets the community team delete a meetup, with its agenda,
 // which asks what removing each slot asks: the editors set the programme,
 // and a confirmed slot is never removed.
-func DeleteMeetup(meetup *models.Meetup) auth.Ability[models.User] {
-	return func(ctx context.Context, user *models.User) error {
-		if err := organises(ctx, user); err != nil {
-			return err
-		}
-		agenda := func() *model.Builder[models.AgendaItem] {
-			return model.Query[models.AgendaItem]().WhereEq("meetup_id", meetup.ID)
-		}
-		confirmed, err := agenda().WhereEq("confirmed", true).Exists(ctx)
-		if err != nil {
-			return err
-		}
-		if confirmed {
-			return auth.Deny(models.Records.Message(ctx, "refusals.agenda_has_confirmed_slot"))
-		}
-		if user.Role.CanEdit() {
-			return nil
-		}
-		planned, err := agenda().Exists(ctx)
-		if err != nil {
-			return err
-		}
-		if planned {
-			return auth.Deny(models.Records.Message(ctx, "refusals.editors_clear_agenda"))
-		}
-
+var DeleteMeetup = ability.NewRecord("MeetupPolicy", "delete", func(ctx context.Context, user *models.User, meetup *models.Meetup) error {
+	if err := organises(ctx, user); err != nil {
+		return err
+	}
+	agenda := func() *model.Builder[models.AgendaItem] {
+		return model.Query[models.AgendaItem]().WhereEq("meetup_id", meetup.ID)
+	}
+	confirmed, err := agenda().WhereEq("confirmed", true).Exists(ctx)
+	if err != nil {
+		return err
+	}
+	if confirmed {
+		return auth.Deny(models.Records.Message(ctx, "refusals.agenda_has_confirmed_slot"))
+	}
+	if user.Role.CanEdit() {
 		return nil
 	}
-}
+	planned, err := agenda().Exists(ctx)
+	if err != nil {
+		return err
+	}
+	if planned {
+		return auth.Deny(models.Records.Message(ctx, "refusals.editors_clear_agenda"))
+	}
+
+	return nil
+})
 
 func organises(ctx context.Context, user *models.User) error {
 	if user.Role.CanModerate() {
