@@ -1,6 +1,6 @@
 ---
 title: Repeater
-description: Repeater edits a typed list by repeating the same item form, over a JSON column or a has-many relation.
+description: Repeater edits a typed list by repeating the same item form, over a JSON column, a has-many relation or a join table's rows.
 type: reference
 related:
   - forms/form-state
@@ -25,7 +25,7 @@ Derive `halogen::Input`, `Serialize` and `Deserialize` on `Address`. Give member
 
 ::include[../../../rust/examples/shop/docs/forms-rich-fields/src/repeater.rs#forms/repeater/2]{meta='title="src/models/customer.rs"'}
 
-**Binds to:** `Json<Vec<T>>` or its nullable form for typed input items. Use [has_many](#repeaterhas_many) for related records.
+**Binds to:** `Json<Vec<T>>` or its nullable form for typed input items. Use [has_many](#repeaterhas_many) for related records, and [belongs_to_many](#records-of-a-join-table) for the rows of a join table.
 
 **Compiles only on:** a list of inputs whose component types match the item form. A string list needs a field such as [TagsInput](tags-input.md).
 
@@ -97,6 +97,7 @@ error[E0277]: `halogen::form::TagsInput<Customer>` isn't a component of a `Form<
 | [Hooks on related records](#hooks-on-related-records) | `after_save` | `async Fn(&N, &U) -> laravel::Result<()>` | Runs after a change. |
 | [Hooks on related records](#hooks-on-related-records) | `before_delete` | `async Fn(&N, &U) -> laravel::Result<()>` | Runs before removal. |
 | [Hooks on related records](#hooks-on-related-records) | `after_delete` | `async Fn(&N, &U) -> laravel::Result<()>` | Runs after removal. |
+| [Records of a join table](#records-of-a-join-table) | `related_label` | `impl Into<Label>` | Labels the select of each item's record. |
 
 See [Field basics](field-basics.md) for shared settings and [Validation rules](validation-rules.md) for list and field errors.
 
@@ -386,7 +387,17 @@ A wrong record type gives `E0631`. A wrong user type stops boot and names the re
 
 ### Records of a join table
 
-A many-to-many relation doesn't expose its join rows as repeater items. If the join table has a model and key, declare a has-many relation to that model. Use a relationship select for the other side and edit the join columns alongside it. For a keyless join table, attach and detach through a relation manager.
+`Repeater::belongs_to_many` repeats the links of a `#[belongs_to_many]` relation whose join row has columns of its own. A select of the related record heads each item, labelled and searched by the title column, and `schema` lays out the join row's fields over its `#[join_row]` struct. Here each item of a supplier's form is a product and its supply terms.
+
+::include[../../../rust/examples/shop/docs/forms-rich-fields/src/repeater.rs#forms/repeater/join-rows]{meta='title="src/admin/resources/suppliers.rs"'}
+
+The field takes the relation's name, `products`. Each item holds the product's key under the product's key column beside the join row's columns, as `{ "id": 7, "preferred": true, "lead_time_days": 5 }`, and Edit lists the linked products by key. `related_label` names the select, which the related model's name labels by default, and goes before `schema`.
+
+A save writes the supplier, then links it to exactly the chosen products with the relation's `sync` in the same transaction, writing each item's fields into its join row. A product appears once among the items, and each must be one that the select offers from the product resource's scope, or the item's `id` gets a `422`. The supplier's `RecordUpdated` carries one `FieldChange` for the list.
+
+A `schema` that lays out no join column doesn't compile: choose the records with `Select::belongs_to_many` instead. A join table with a model and key of its own takes a has-many relation to that model and [has_many](#repeaterhas_many). For many links, a search or separate saves, use a [relation manager](../resources/relation-managers.md) with its join-row form.
+
+[`Repeater::belongs_to_many` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Repeater.html#method.belongs_to_many)
 
 ## Testing
 
