@@ -59,7 +59,7 @@ type ConversationStore interface {
 	Stop(ctx context.Context, id string) (bool, error)
 	// Resume takes the answer id, which awaits the user's approval, back to
 	// running, once, and reports false when another request took it first.
-	Resume(ctx context.Context, conversation, id string) (bool, error)
+	Resume(ctx context.Context, conversation string, waiting assistant.StoredMessage) (bool, error)
 	// Spend keeps the tokens that a step of the user's read and wrote, which
 	// no deletion of a conversation takes back.
 	Spend(ctx context.Context, user string, tokens int64) error

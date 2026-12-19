@@ -491,6 +491,27 @@ func TestAnApprovedDeleteOfARecordChangedSinceDeletesNothing(t *testing.T) {
 	}
 }
 
+func TestAnApprovedDeleteWhoseCallSentANullVersionRunsAtTheCards(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	editor, comment := tests.Staff(t, ctx, models.RoleEditor), aForgeComment(t, ctx)
+	halogentest.FakeAssistant(t, client).Script(
+		halogentest.CallReply("delete-record", map[string]any{"resource": "comments", "key": comment, "version": nil}),
+		halogentest.TextReply("It changed."),
+	)
+	staff := halogentest.NewAssistant(t, client, forgeAssistant, editor)
+	asked := staff.Send("Delete that comment").AssertStatus(schema.MessageStatusAwaitingApproval)
+	if _, err := db.Table("comments").WhereEq("id", comment).Update(ctx, db.Values{"author_name": "Changed since", "lock_version": db.Raw("lock_version + 1")}); err != nil {
+		t.Fatal(err)
+	}
+
+	staff.Approve(asked).AssertToolError("delete-record", "Someone saved the record")
+
+	if !commentExists(t, ctx, comment) {
+		t.Error("the approved delete deleted a comment that changed since its card")
+	}
+}
+
 func TestAnActionsCardShowsTheInputThatItRunsWith(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()

@@ -1,0 +1,24 @@
+{
+    "form": {
+        "columns": {
+            "default": 1,
+            "md": 2
+        },
+        "components": [
+            {
+                "component": "ColorPicker",
+                "name": "color",
+                "label": "Color",
+                "required": false,
+                "nullable": true,
+                "default": "#1d4ed8"
+            }
+        ]
+    },
+    "operation": "create",
+    "record": {},
+    "props": {
+        "optionLabels": {}
+    },
+    "options": {}
+}

@@ -373,11 +373,11 @@ impl<U: PanelUser> Calls<'_, U> {
         let writes = proposal.writes;
         // An approval runs on the records that the card names: those that the selection matched now, or those of the
         // keys that the action takes now, and on a record at the version that the card found.
-        if tool == Tool::RunAction && (arguments.remove("selection").is_some() || arguments.contains_key("keys")) {
-            arguments.insert("keys".to_owned(), json!(writes.keys));
+        if tool == Tool::RunAction {
+            freeze_targets(&mut arguments, &writes.keys);
         }
         if let Some(version) = &writes.version {
-            arguments.entry("version".to_owned()).or_insert_with(|| version.clone());
+            arguments.insert("version".to_owned(), version.clone());
         }
         let now = laravel::now();
         let expires_at = now
@@ -765,5 +765,68 @@ fn key_text(key: &Value) -> String {
     match key {
         Value::String(key) => key.clone(),
         key => key.to_string(),
+    }
+}
+
+// The records of a frozen run, which the card names. A bulk run stays one when a single record is left, which a record
+// action of the same name would take instead, and a relationship's action takes its related records as keys alone.
+fn freeze_targets(arguments: &mut Map<String, Value>, keys: &[String]) {
+    if arguments.contains_key("relationship") {
+        if arguments.contains_key("keys") {
+            arguments.insert("keys".to_owned(), json!(keys));
+        }
+        return;
+    }
+    let selected = arguments.remove("selection").is_some();
+    let sent = arguments.remove("keys").map(|sent| sent.as_array().map_or(0, Vec::len));
+    match (selected, sent) {
+        (true, _) | (false, Some(2..)) => {
+            arguments.insert("selection".to_owned(), json!({ "keys": keys }));
+        }
+        (false, Some(_)) => {
+            arguments.insert("keys".to_owned(), json!(keys));
+        }
+        (false, None) => {}
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn frozen(sent: Value, keys: &[&str]) -> Value {
+        let mut arguments = sent.as_object().cloned().unwrap_or_default();
+        let keys: Vec<String> = keys.iter().map(|key| (*key).to_owned()).collect();
+        freeze_targets(&mut arguments, &keys);
+        Value::Object(arguments)
+    }
+
+    #[test]
+    fn a_bulk_run_that_the_card_narrows_to_one_record_stays_a_bulk_run() {
+        let sent = json!({ "resource": "comments", "action": "approve", "keys": [1, 2] });
+        assert_eq!(
+            frozen(sent, &["1"]),
+            json!({ "resource": "comments", "action": "approve", "selection": { "keys": ["1"] } })
+        );
+        let sent = json!({ "resource": "comments", "action": "approve", "selection": { "all": true } });
+        assert_eq!(
+            frozen(sent, &["7"]),
+            json!({ "resource": "comments", "action": "approve", "selection": { "keys": ["7"] } })
+        );
+    }
+
+    #[test]
+    fn a_run_on_one_key_and_a_relationship_s_keep_their_keys() {
+        let sent = json!({ "resource": "posts", "action": "publish", "keys": [3] });
+        assert_eq!(
+            frozen(sent, &["3"]),
+            json!({ "resource": "posts", "action": "publish", "keys": ["3"] })
+        );
+        let sent =
+            json!({ "resource": "posts", "action": "attach", "relationship": "tags", "record": 3, "keys": [4, 5] });
+        assert_eq!(
+            frozen(sent, &["4"]),
+            json!({ "resource": "posts", "action": "attach", "relationship": "tags", "record": 3, "keys": ["4"] })
+        );
     }
 }

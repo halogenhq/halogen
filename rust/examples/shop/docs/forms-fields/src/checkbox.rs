@@ -47,7 +47,7 @@ pub mod usage {
 pub mod default {
     use crate::models::Order;
     use halogen::form::{Checkbox, Form};
-    fn form(form: Form<Order>) -> Form<Order> {
+    pub fn form(form: Form<Order>) -> Form<Order> {
         form.components((
             //#region forms/checkbox/3
             Checkbox::new(Order::gift_wrap).default(true),
