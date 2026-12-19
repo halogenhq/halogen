@@ -9,7 +9,6 @@ import (
 
 	"go.laravel.com/laraveltest"
 
-	"halogenhq.dev/halogen/doctor"
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/halogentest/conformance"
 
@@ -31,16 +30,25 @@ func TestTheDoctorToolFindsAWritersPostsWithoutAnIndex(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var reports doctor.Reports
+	var reports struct {
+		Panels []struct {
+			Resources []resourceReport `json:"resources"`
+		} `json:"panels"`
+	}
 	if err := json.Unmarshal(answer, &reports); err != nil {
 		t.Fatal(err)
 	}
-	at := slices.IndexFunc(reports.Panels[0].Resources, func(resource doctor.Resource) bool { return resource.Slug == "posts" })
+	at := slices.IndexFunc(reports.Panels[0].Resources, func(resource resourceReport) bool { return resource.Slug == "posts" })
 	if at < 0 || !slices.ContainsFunc(reports.Panels[0].Resources[at].Findings, func(finding string) bool {
 		return strings.HasPrefix(finding, "`posts.user_id` is a relation's key with no index")
 	}) {
 		t.Errorf("the doctor finds %s", answer)
 	}
+}
+
+type resourceReport struct {
+	Slug     string   `json:"slug"`
+	Findings []string `json:"findings"`
 }
 
 func TestProductionListsNoToolAndAnswersNone(t *testing.T) {
