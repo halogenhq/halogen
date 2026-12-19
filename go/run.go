@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"encoding/json/jsontext"
+	"reflect"
 	"strings"
 
 	"go.laravel.com/auth"
@@ -28,6 +29,8 @@ type actionRun struct {
 	versions map[string]any
 	// The session that uploaded the files whose tokens the values hold.
 	session string
+	// What a Precognition request asks to validate, or nil for a run.
+	check *validate.Precognition
 	// What the events of a selection's records share.
 	batch string
 	// A job has no request that waits for it.
@@ -49,19 +52,38 @@ func sentRun(r *web.Request, action *bind.Action) (actionRun, error) {
 	if err == nil && inputMember(action) != "" {
 		values, err = validate.Members(values[inputMember(action)])
 	}
-
-	return actionRun{action: action, values: values, version: r.URL.Query().Get("version"), session: upload.SessionOf(r)}, err
+	return actionRun{action: action, values: values, version: r.URL.Query().Get("version"), session: upload.SessionOf(r), check: precognitionOf(r)}, err
 }
 
 // prepare validates the run's values into its input.
 func (pg *resourcePages) prepare(ctx context.Context, run actionRun) (actionRun, error) {
-	input, err := run.action.Prepare(ctx, run.values)
+	input, err := modalInput(ctx, run.action, run.values, run.check)
 	if err != nil {
 		return run, err
 	}
 	run.input, err = pg.withSelection(ctx, run, input)
 
 	return run, err
+}
+
+// modalInput validates values, the input of action's modal, as a create of its fields, and returns the action's input
+// that they fill. A Precognition request validates what asked names alone.
+func modalInput(ctx context.Context, action *bind.Action, values map[string]jsontext.Value, asked *validate.Precognition) (any, error) {
+	if action.NewInput == nil {
+		return nil, nil
+	}
+	input := action.NewInput()
+	if len(action.Inputs) > 0 {
+		checked, err := validate.Check(ctx, validate.Form{Inputs: action.Inputs, Operation: schema.OperationCreate, Values: values, Asked: asked})
+		if err != nil {
+			return nil, err
+		}
+		if err := checked.Into(input); err != nil {
+			return nil, err
+		}
+	}
+
+	return reflect.ValueOf(input).Elem().Interface(), nil
 }
 
 // A runPlace is what offers an action that takes no record.

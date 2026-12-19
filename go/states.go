@@ -309,10 +309,8 @@ func modalOptions(run web.Handler) web.Handler {
 }
 
 // Whether the request asks about an action's input alone and runs nothing.
-func asksOnly(ctx context.Context) bool {
-	_, precognitive := validate.PrecognitionOf(ctx)
-
-	return precognitive || modalQuestionOf(ctx) != ""
+func asksOnly(r *web.Request) bool {
+	return precognitionOf(r) != nil || modalQuestionOf(r) != ""
 }
 
 // The answer to a request that asks about the input of action alone, or nil for a run's.
@@ -323,7 +321,7 @@ func (pg *resourcePages) asked(r *web.Request, action *bind.Action) *web.Respons
 	case modalOptionsQuestion:
 		return pg.panel.formOptions(r, action.Inputs)
 	}
-	if _, ok := validate.PrecognitionOf(r); !ok {
+	if precognitionOf(r) == nil {
 		return nil
 	}
 	run, err := sentRun(r, action)
@@ -332,7 +330,7 @@ func (pg *resourcePages) asked(r *web.Request, action *bind.Action) *web.Respons
 	}
 	_, err = pg.prepare(r, run)
 
-	return prepared(r, run.values, action.Inputs, action.StepHooks, schema.OperationCreate, err)
+	return prepared(r, run.values, action.Inputs, action.StepHooks, schema.OperationCreate, *run.check, err)
 }
 
 const formStateSegment = "form-state"

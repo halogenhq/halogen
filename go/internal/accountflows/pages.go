@@ -201,7 +201,11 @@ func (p *Page[I]) Read(r *web.Request) (input *I, authenticate func() error, err
 	if err != nil {
 		return nil, nil, err
 	}
-	if _, err := validate.Fill(r, values, p.form.Inputs, schema.OperationCreate, record.Interface(), nil); err != nil {
+	checked, err := validate.Check(r, validate.Form{Inputs: p.form.Inputs, Operation: schema.OperationCreate, Values: values})
+	if err == nil {
+		err = checked.Into(record.Interface())
+	}
+	if err != nil {
 		return nil, nil, err
 	}
 	data, input := partsOf[I](record)
