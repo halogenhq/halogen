@@ -151,7 +151,7 @@ pub use rich_editor::{
 };
 pub use section::{Section, SectionAction, SectionFooterAction, SectionHeaderAction};
 pub use select::{
-    OptionForm, OptionGroup, OptionsFrom, Relationship, Select, SelectOption, SelectPosition, SelectTable,
+    OptionForm, OptionGroup, OptionModals, OptionsFrom, Relationship, Select, SelectOption, SelectPosition, SelectTable,
 };
 pub use select_column::SelectColumn;
 pub use slider::Slider;

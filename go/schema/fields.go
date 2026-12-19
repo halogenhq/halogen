@@ -633,6 +633,11 @@ type Select struct {
 	// TableSelect is whether the user may choose from the related resource's table in a modal, with its
 	// search, sort, filters and tabs, which the field's table endpoint serves.
 	TableSelect *bool `json:"tableSelect,omitzero"`
+	// TypeModals are the modals that the record select of a polymorphic relation opens for each of its
+	// types, by the morph name that the type field holds: the select offers the chosen type's alone,
+	// and its option-form and table endpoints take the type as `parent`. A type that offers the user
+	// none is left out.
+	TypeModals map[string]OptionModals `json:"typeModals,omitzero"`
 	// WithoutOptionLabelWrapping is whether an option's label that is wider than the list is cut short
 	// rather than wrapped.
 	WithoutOptionLabelWrapping *bool `json:"withoutOptionLabelWrapping,omitzero"`
@@ -840,4 +845,18 @@ type ValueIcon struct {
 	Icon Icon `json:"icon"`
 	// Value is the value, as the record carries it.
 	Value jsontext.Value `json:"value"`
+}
+
+// OptionModals are the modals that a [Select] opens for one type of a
+// polymorphic relation, as its own CreateOptionForm, EditOptionForm and
+// TableSelect do for its one related model.
+type OptionModals struct {
+	// CreateOptionForm is whether the user may create a record of the type in a modal, through its
+	// resource's form, and choose it.
+	CreateOptionForm *bool `json:"createOptionForm,omitzero"`
+	// EditOptionForm is whether the user may edit the chosen record of the type in a modal, through
+	// its resource's form.
+	EditOptionForm *bool `json:"editOptionForm,omitzero"`
+	// TableSelect is whether the user may choose from the type's resource's table in a modal.
+	TableSelect *bool `json:"tableSelect,omitzero"`
 }
