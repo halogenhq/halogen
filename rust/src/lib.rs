@@ -53,7 +53,7 @@ pub use spatie_backup;
 pub use self::archives::{Archive, Archives};
 pub use self::backups::{BackUpNow, BackupResource, DownloadArchive};
 pub use self::policy::{BackupPolicy, BackupUser};
-pub(crate) use self::text::BackupText;
+pub use self::text::BackupText;
 pub use self::widgets::{DestinationCards, LastRun};
 
 /// The application's backups on a page of the panel.
