@@ -47,7 +47,7 @@ impl<U: PermissionsUser, R: PanelRole> PanelRecordAction<U> for AssignRoles<R> {
         key: &str,
         input: AssignRolesInput,
     ) -> laravel::Result<ActionResult> {
-        match assign::<U, R>(user, resource, key, &input).await? {
+        match heap(|| assign::<U, R>(user, resource, key, &input)).await? {
             Ok(()) => Ok(ActionResult::success(PermissionsText::Saved.message())),
             Err(refusal) => Err(laravel::validation::InvalidInput::new()
                 .with(refusal.field, refusal.message)
@@ -69,7 +69,7 @@ impl<U: PermissionsUser, R: PanelRole> PanelBulkAction<U> for AssignRolesInBulk<
         key: &str,
         input: &AssignRolesInput,
     ) -> laravel::Result<bool> {
-        match assign::<U, R>(user, resource, key, input).await? {
+        match heap(|| assign::<U, R>(user, resource, key, input)).await? {
             Ok(()) => Ok(true),
             Err(refusal) => Err(Skip(refusal.message).into()),
         }
@@ -150,32 +150,34 @@ async fn assign<U: PermissionsUser, R: PanelRole>(
         .collect();
     // The super-admin role's row stays locked from the count of its holders to the take, so that two editors can't each
     // take it from one of its last two holders.
-    let kept = Box::pin(db::transaction(async |_| {
-        for role in &taken {
-            if !is_super_admin(*role, &super_admin) || !before.contains(role.grant_name()) {
-                continue;
+    let kept = heap(|| {
+        db::transaction(async |_| {
+            for role in &taken {
+                if !is_super_admin(*role, &super_admin) || !before.contains(role.grant_name()) {
+                    continue;
+                }
+                R::query()
+                    .filter(R::META.key.eq(role.grant_key()))
+                    .lock_for_update()
+                    .first()
+                    .await?;
+                let holders = registrar
+                    .role(role)
+                    .await?
+                    .models(U::META.morph, scope.team().as_deref())
+                    .await?;
+                if holders.len() <= 1 {
+                    return Ok(true);
+                }
             }
-            R::query()
-                .filter(R::META.key.eq(role.grant_key()))
-                .lock_for_update()
-                .first()
-                .await?;
-            let holders = registrar
-                .role(role)
-                .await?
-                .models(U::META.morph, scope.team().as_deref())
-                .await?;
-            if holders.len() <= 1 {
-                return Ok(true);
+            // Spatie's assignments open transactions of their own, nested in this one, whose futures go on the heap.
+            heap(|| user.assign_roles(given.clone())).await?;
+            for role in &taken {
+                heap(|| user.remove_role(role.identifier())).await?;
             }
-        }
-        // Spatie's assignments open transactions of their own, nested in this one, whose futures go on the heap.
-        Box::pin(user.assign_roles(given.clone())).await?;
-        for role in &taken {
-            Box::pin(user.remove_role(role.identifier())).await?;
-        }
-        Ok(false)
-    }))
+            Ok(false)
+        })
+    })
     .await?;
     if kept {
         return Ok(Err(Refusal {
@@ -305,4 +307,11 @@ pub(crate) fn holders<U: PermissionsUser, R: PanelRole>(
             None => query,
         }
     }
+}
+
+// Builds `make`'s future in a call of its own and keeps it on the heap, since an unoptimized build keeps room in each
+// poll for every future that it builds.
+#[inline(never)]
+pub(crate) fn heap<F: Future>(make: impl FnOnce() -> F) -> std::pin::Pin<Box<F>> {
+    Box::pin(make())
 }
