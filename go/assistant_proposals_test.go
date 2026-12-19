@@ -2,8 +2,13 @@ package halogen
 
 import (
 	"encoding/json/jsontext"
+	"errors"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"go.laravel.com/web"
 )
 
 func TestASecretsCardShowsTheValueThatTheCallWritesIntoItsField(t *testing.T) {
@@ -34,6 +39,23 @@ func TestADescriptionIsTheFirstLineThatHoldsWordsCutToItsLength(t *testing.T) {
 	}
 	if line := firstLine(long[:len(long)-2]); line == nil || *line != strings.Repeat("é", descriptionCharacters) {
 		t.Errorf("a line of the length is cut to %v", line)
+	}
+}
+
+func TestAnInternalErrorReachesNeitherTheUserNorTheModel(t *testing.T) {
+	r := web.NewRequest(httptest.NewRequest(http.MethodPost, "/admin/assistant/conversations", nil))
+	failed := errors.New(`duplicate key value violates unique constraint "subscribers_email": (email)=(ann@example.com)`)
+
+	if fault := partFault(r, failed); strings.Contains(fault, "ann@example.com") {
+		t.Errorf("a screen's part says %q", fault)
+	}
+	x := &run{r: r}
+	if refusal := x.refusal(failed); refusal.code != "failed" || strings.Contains(refusal.message, "ann@example.com") {
+		t.Errorf("the call fails with %s: %q", refusal.code, refusal.message)
+	}
+	// A refusal that the model can act on keeps its words.
+	if refusal := x.refusal(web.Errorf(http.StatusForbidden, "Only an editor publishes a post.")); refusal.code != "forbidden" || refusal.message != "Only an editor publishes a post." {
+		t.Errorf("the policy's refusal reads %s: %q", refusal.code, refusal.message)
 	}
 }
 

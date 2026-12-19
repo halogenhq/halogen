@@ -40,7 +40,7 @@ func TestATableWidgetIsForbiddenToAUserWhomItsResourceDoesntLetListItsRecords(t 
 	denied := func() auth.Ability[storyUser] {
 		return func(context.Context, *storyUser) error { return auth.Deny("Only editors list stories.") }
 	}
-	stories := &resource{model: rows.ModelOf[story](), users: users.Of[storyUser](), labels: labelsOf("Story"), policy: policyOf(Policy[story, storyUser]{ViewAny: denied})}
+	stories := &resource{model: rows.ModelOf[story](), records: tableRecords{}, users: users.Of[storyUser](), labels: labelsOf("Story"), policy: policyOf(Policy[story, storyUser]{ViewAny: denied})}
 	panel := &panel{id: "admin", resources: []*resource{stories}}
 
 	_, err := panel.tableData(widgetRequest(""), reflect.TypeFor[story](), bind.TableDefaults{})

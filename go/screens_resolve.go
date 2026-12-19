@@ -199,6 +199,18 @@ func joinPath(at, field string) string {
 	return at + "." + field
 }
 
+// partFault is what a part's fault says of err: a refusal's own words, which the model can act on, or else that the
+// part failed, which the log reports, since a host's function or the database may word an error with what nobody
+// should read.
+func partFault(r *web.Request, err error) string {
+	if refusal, ok := toolErrorOf(r, err); ok {
+		return refusal.message
+	}
+	r.Report(err)
+
+	return "This part couldn't be read."
+}
+
 // prefixed adds faults under at to invalid.
 func prefixed(invalid *validation.Errors, at string, faults validation.Errors) {
 	for _, fault := range faults {
@@ -384,7 +396,7 @@ func (b *toolbox) resolveStats(r *web.Request, part schema.ScreenStats) resolved
 		}
 		compute, faults, err := e.aggregating(r, screenQuery(stat.Read, stat.Search, stat.Filters, nil, nil, nil), asked, b.relatedResource)
 		if err != nil {
-			resolved.faults.Add(at+".resource", err.Error())
+			resolved.faults.Add(at+".resource", partFault(r, err))
 			continue
 		}
 		if len(faults) > 0 {
@@ -449,7 +461,7 @@ func (b *toolbox) resolveChart(r *web.Request, part schema.ScreenChart) resolved
 	}
 	compute, faults, err := e.aggregating(r, screenQuery(part.Read, part.Search, part.Filters, nil, nil, nil), asked, b.relatedResource)
 	if err != nil {
-		resolved.faults.Add("resource", err.Error())
+		resolved.faults.Add("resource", partFault(r, err))
 	}
 	resolved.faults = append(resolved.faults, faults...)
 	if len(resolved.faults) > 0 {
@@ -494,7 +506,7 @@ func (b *toolbox) resolveRecord(r *web.Request, part schema.ScreenRecord) resolv
 	}
 	if _, err := e.read(r, part.Key.String()); err != nil {
 		if status := web.StatusOf(err); status != http.StatusNotFound && status != http.StatusForbidden {
-			resolved.faults.Add("key", err.Error())
+			resolved.faults.Add("key", partFault(r, err))
 		} else {
 			resolved.faults.Add("key", fmt.Sprintf("No record `%s` that you may read.", part.Key))
 		}

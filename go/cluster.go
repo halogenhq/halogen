@@ -12,6 +12,7 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/i18n"
+	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/icons"
 	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/internal/names"
@@ -49,6 +50,11 @@ func NewCluster[T i18n.Words](title T) *Cluster {
 	c.slug = names.Kebab(c.title)
 
 	return c
+}
+
+// BindClusterItem returns the cluster as a navigation item names it.
+func (c *Cluster) BindClusterItem() bind.NavigationTarget {
+	return bind.NavigationTarget{Member: c}
 }
 
 // Slug serves the cluster and its members under slug, in place of its

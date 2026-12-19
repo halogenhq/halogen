@@ -353,6 +353,26 @@ fn no_debug_shows_a_key() {
     }
 }
 
+#[test]
+fn no_debug_shows_a_gateway_s_credentials_that_its_url_holds() {
+    let secret = "gw-secret-7f3a";
+    let settings = crate::assistant::Settings {
+        provider: Some("openai".to_owned()),
+        anthropic_api_key: None,
+        anthropic_model: None,
+        anthropic_base_url: Some(format!("https://team:{secret}@gateway.example/v1")),
+        openai_api_key: None,
+        openai_model: None,
+        openai_base_url: Some(format!("https://gateway.example/v1?api-key={secret}")),
+        ollama_url: Some(format!("http://localhost:11434/v1#{secret}")),
+        ollama_model: None,
+        ollama_api_key: None,
+    };
+    let shown = format!("{settings:?}");
+    assert!(!shown.contains(secret), "{shown} shows a gateway's credentials");
+    assert!(shown.contains("https://gateway.example/v1"), "{shown}");
+}
+
 #[laravel::test(app = application)]
 async fn anthropic_answers_its_cases(_app: Application) {
     run("anthropic").await;

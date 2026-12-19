@@ -221,7 +221,7 @@ func (r *resource) refusedEntries(ctx context.Context, all []bind.Entry, record 
 // listed ones the related records that find loads for the form. It answers which records lack a relationship that the
 // infolist shows: the user may not list the related resource, or the record names one that they don't reach.
 func (r *resource) loadViewed(ctx context.Context, records []any, listed bool) ([]bool, error) {
-	if listed && r.records == nil {
+	if listed && !r.isStored() {
 		if err := r.loadRelatedValues(ctx, records); err != nil {
 			return nil, err
 		}

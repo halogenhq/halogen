@@ -49,7 +49,7 @@ func (r *Resource[M, U]) CreateURLIn(ctx context.Context, panel *Panel[U], fill 
 // EditURLIn returns the URL of record's edit page in panel, which may be
 // another than the request's on ctx.
 func (r *Resource[M, U]) EditURLIn(ctx context.Context, panel *Panel[U], record *M) (string, error) {
-	if r.engine.withoutEdit {
+	if r.engine.pages.withoutEdit {
 		return "", fmt.Errorf("halogen: the %s resource has no edit page, which WithoutEditPage leaves out", r.engine.labels.Slug)
 	}
 	key, err := r.engine.bootedKey(record)

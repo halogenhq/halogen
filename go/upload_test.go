@@ -18,7 +18,7 @@ import (
 )
 
 func TestAListKeepsAMissingImageAsItIsStored(t *testing.T) {
-	r := &resource{model: rows.ModelOf[story](), users: users.Of[storyUser](), routeKey: "id"}
+	r := &resource{model: rows.ModelOf[story](), records: tableRecords{}, users: users.Of[storyUser](), routeKey: "id"}
 	r.list.Images = []bind.ImageColumn{{Name: "cover", Storage: files.Storage{Disk: "public"}}}
 	missing := []string{`null`, `""`, `[]`}
 	var rows []schema.ResourceRecord
@@ -39,7 +39,7 @@ func TestAListKeepsAMissingImageAsItIsStored(t *testing.T) {
 }
 
 func TestAListReadsTheAbilitiesOfARecordWithALargeKey(t *testing.T) {
-	r := &resource{model: rows.ModelOf[story](), users: users.Of[storyUser](), routeKey: "id"}
+	r := &resource{model: rows.ModelOf[story](), records: tableRecords{}, users: users.Of[storyUser](), routeKey: "id"}
 	r.list.Images = []bind.ImageColumn{{Name: "cover", Storage: files.Storage{Disk: "local"}}}
 	row := schema.ResourceRecord{"id": jsontext.Value(`1234567`), "cover": jsontext.Value(`""`)}
 	records := &schema.Records{Simple: &schema.SimplePaginator{Data: []schema.ResourceRecord{row}}}

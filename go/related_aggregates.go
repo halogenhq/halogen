@@ -63,7 +63,7 @@ func (r *resource) scopedRows(ctx context.Context, scope string) (*db.Query, str
 
 // A user whom the related resource doesn't let list its records sees no aggregate of them.
 func (r *resource) entryAggregates(ctx context.Context, records []any, aggregates []bind.Aggregate) error {
-	if len(aggregates) == 0 || len(records) == 0 || r.records != nil {
+	if len(aggregates) == 0 || len(records) == 0 || r.isStored() {
 		return nil
 	}
 	panel, _ := ctx.Value(panelKey{}).(*panel)
