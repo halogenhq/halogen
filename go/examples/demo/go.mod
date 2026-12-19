@@ -21,7 +21,7 @@ require (
 	github.com/spatie/laravel-tags-go v0.1.2
 	github.com/spatie/laravel-translatable-go v0.1.3
 	github.com/xuri/excelize/v2 v2.11.1
-	go.laravel.com v0.4.1-0.20261217164652-b0e5362cfb23
+	go.laravel.com v0.4.1-0.20261218232345-acdf46ef81ee
 	go.opentelemetry.io/otel v1.48.0
 	go.opentelemetry.io/otel/sdk v1.48.0
 	golang.org/x/text v0.45.0
