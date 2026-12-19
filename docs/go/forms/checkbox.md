@@ -1,77 +1,75 @@
 ---
 title: Checkbox
-description: A checkbox records a yes or no answer, such as whether to wrap an order.
+description: Save a boolean, choose how the box starts on Create and require an explicit answer before an action runs.
 type: reference
 related:
-  - forms/form-state
   - forms/field-basics
   - forms/validation
+  - forms/checkbox-list
   - testing/forms
 prerequisites:
   - forms/form-state
 filament: Checkbox
 ---
 
-Use `form.NewCheckbox` for a single choice that the user turns on or off. For several independent options in one list, use [CheckboxList](checkbox-list.md).
+Use `form.NewCheckbox` for one yes or no decision. Use [CheckboxList](checkbox-list.md) when the user can select several options.
 
 ## Usage
 
-Shop asks the packer to leave prices off the packing slip for a gift.
+On an order, **Gift wrap** tells the packer to leave prices off the packing slip. The helper text explains this choice where the team makes it.
 
 ::include[../../../go/examples/shop/docs/forms/checkbox/admin/orders.go#forms/checkbox/1]{meta='title="admin/orders.go"'}
 
-**Binds to** a `bool` on the model or an action input. The constructor takes a `*bool`, so Go rejects `&o.Notes` and nullable booleans at compile time.
+Pass a pointer to a `bool` field on the model or action input. The compiler rejects a pointer to a string or a nullable boolean.
 
 ## Options
 
-| Option | Method | Takes | Does |
+| Option | Method | Takes | Effect |
 |---|---|---|---|
-| [Initial value](#default) | [`Default`](https://pkg.go.dev/halogenhq.dev/halogen/form#Checkbox.Default) | `bool` | Start a create checked or unchecked. |
-| [Initial value from the user](#default_with) | [`DefaultFunc`](https://pkg.go.dev/halogenhq.dev/halogen/form#Checkbox.DefaultFunc) | `func(context.Context) (bool, error)` | Choose a starting value for the request. |
+| [Initial value](#default) | [`Default`](https://pkg.go.dev/halogenhq.dev/halogen/form#Checkbox.Default) | `bool` | Set the starting value on Create. |
+| [Initial value from the user](#default_with) | [`DefaultFunc`](https://pkg.go.dev/halogenhq.dev/halogen/form#Checkbox.DefaultFunc) | `func(context.Context) (bool, error)` | Choose a default for this user. |
 | [Required agreement](#accepted) | [`Accepted`](https://pkg.go.dev/halogenhq.dev/halogen/form#Checkbox.Accepted) | None | Require a checked box. |
-| [Required refusal](#declined) | [`Declined`](https://pkg.go.dev/halogenhq.dev/halogen/form#Checkbox.Declined) | None | Require an unchecked box. |
-
-[Field basics](field-basics.md) covers labels, access and placement, and [Validation rules](validation-rules.md) lists the messages of `Accepted` and `Declined`.
+| [Required refusal](#declined) | [`Declined`](https://pkg.go.dev/halogenhq.dev/halogen/form#Checkbox.Declined) | None | Require a clear box. |
 
 ## Values
 
-An unchecked box sends `false`. On Create, an omitted writable box starts unchecked unless you supply a default. Edit shows the saved value.
+Checking the box sends `true`. Clearing it sends `false`. Edit starts with the saved value. Create starts unchecked unless you set a default.
 
 ### Initial value [#default]
 
-Start with **Gift wrap** checked when most parcels are gifts. The user can still clear the box.
+For a shop that wraps most orders, start **Gift wrap** checked. The preview opens on Create with no stored order. Clear the box to opt out for this parcel.
 
 ::include[../../../go/examples/shop/docs/forms/checkbox/admin/orders.go#forms/checkbox/3]{meta='title="admin/orders.go"'}
 
+If the create request omits a writable checkbox, the server uses its default. Sending `false` explicitly overrides `true`.
+
 ### Initial value from the user [#default_with]
 
-`DefaultFunc` reads the signed-in user from the request's context. Return a `bool` and propagate any error. A field with both `Default` and `DefaultFunc` stops the boot.
+Use `DefaultFunc` to read the signed-in user from the request context. Return the boolean and any error. Registration fails if you also set `Default`. For example, use the team member's packing preference to initialize the field.
 
 ## Rules
 
-Choose the rule that matches the decision. Combining the two stops the boot with `a checkbox can't require both checked and unchecked: keep Accepted or Declined`.
+A default suggests an answer. A [validation rule](validation-rules.md) rejects an answer even in a direct request. Combining the rules stops registration with `a checkbox can't require both checked and unchecked: keep Accepted or Declined`.
 
 ### Required agreement [#accepted]
 
-`Accepted` requires a checked box, for a step that the user must confirm before continuing. The control shows a required mark. The server checks the answer before it calls the handler.
-
-Shop asks the team to confirm the refund before cancelling an order.
+Shop requires the team to confirm a refund before cancelling a pending or processing order. `Accepted` checks the confirmation before the handler runs. The action changes the order status. The team processes the refund separately.
 
 ::include[../../../go/examples/shop/docs/forms/checkbox/admin/cancel_order.go#forms/checkbox/4]{meta='title="admin/cancel_order.go"'}
 
 ### Required refusal [#declined]
 
-`Declined` rejects a checked box on the server. Use it when the statement must be false for the action to proceed.
+Use `Declined` when the action may proceed only if the answer is false. The server rejects a checked box.
 
 ## Testing
 
-Check the saved order after a member of staff selects **Gift wrap**. A successful redirect alone can't tell you which value the order kept. [Test forms](../testing/forms.md) covers the rest of a form's tests.
+This [form test](../testing/forms.md) submits the order's required fields and `gift_wrap` as a staff member. Reload the order after the redirect to check what the application saved.
 
 ::include[../../../go/examples/shop/docs/forms/checkbox/tests/orders_test.go#forms/checkbox/5]{meta='title="tests/orders_test.go"'}
 
 ## See also
 
-- How-to: [Validate input](validation.md)
-- Reference: [Field basics](field-basics.md)
-- Explanation: [Form values and their lifecycle](form-state.md)
-- How-to: [Control who sees and changes a field](field-authorization.md)
+- [Field basics](field-basics.md) covers labels and helper text.
+- [Form values and their lifecycle](form-state.md) explains how defaults reach the form.
+- [Validate input](validation.md) covers server checks.
+- [Control field access](field-authorization.md) covers who can read and edit the value.

@@ -144,6 +144,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - The assistant says that the model returned no answer where a finished answer holds no text and no call, and words a provider's `413` as a request too large for the model. A test scripts the refusal with `Reply::refusal` in Rust and `RefusalReply` in Go, and asserts it with `assert_failed` and `AssertFailed`.
 - Rust: `Assistant::widget_with::<W>(configure)` offers a widget to the assistant's screens with a dashboard's options, such as `visible_for`, as an item of Go's `Widgets` takes `VisibleFor`.
 - Go: `assistant.EnvironmentProvider(ctx)` gives a `ProviderFunc` the provider that `AI_PROVIDER` names, or nil, to prefer it to one of its own.
+- The [Go configuration reference](https://halogenhq.dev/go/docs/main/reference/configuration) lists assistant providers, required settings, model defaults and enterprise identity settings. The [coding agents guide](https://halogenhq.dev/go/docs/main/getting-started/coding-agents) shows how to inspect a local panel with `halogen:mcp`.
+- The [catalog tutorial](https://halogenhq.dev/rust/docs/main/tutorial/products) shares one `HasOptions` enum across the form, badges and filter. The [plugin guide](https://halogenhq.dev/rust/docs/main/plugins/build) covers the generated provider and Vite build. Both editions' production checklists distinguish doctor findings from proxy, cookie, worker and storage checks.
+- Both editions preview the starting values of **Gift wrap**, **Featured** and the category color on Create, alongside the saved values on Edit.
 
 ### Changed
 
