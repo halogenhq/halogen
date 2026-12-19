@@ -22,8 +22,8 @@ type Block interface {
 	// an editor's blocks.
 	BlockID() string
 	// BlockLabel is what the custom blocks tool and the block's modal call
-	// it.
-	BlockLabel() string
+	// it, in the locale of ctx.
+	BlockLabel(ctx context.Context) string
 	// BlockIcon is the icon beside its label in the custom blocks tool.
 	BlockIcon() schema.Icon
 	// Config returns config as the block writes it, or false when it

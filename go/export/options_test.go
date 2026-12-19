@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 )
 
@@ -65,6 +66,28 @@ func TestAColumnReadsTheOptionsThatTheUserChose(t *testing.T) {
 		}
 		if got := [2]string{cells[0].Text, cells[1].Text}; got != want {
 			t.Errorf("under %s the file holds %q, not %q", sent, got, want)
+		}
+	}
+}
+
+func TestAColumnsAffixesReadInTheExportsLocale(t *testing.T) {
+	words := i18n.NewCatalog("articles", "by").
+		Messages("en", []byte(`{"by": "by "}`)).
+		Messages("vi", []byte(`{"by": "của "}`))
+	exporter, err := exporterOf(t, func(a *article) *Exporter {
+		return New(NewColumn(&a.Title).Prefix(words.Label("by")).Suffix("."))
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for locale, want := range map[string]string{"en": "by Hello.", "vi": "của Hello."} {
+		ctx := i18n.WithLocale(t.Context(), locale)
+		cells, err := exporter.Sheet(nil, []string{""}, nil).Reader(ctx, &bind.Table{}, nil, nil).Cells(ctx, &article{Title: "Hello"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if cells[0].Text != want {
+			t.Errorf("the %s file holds %q, not %q", locale, cells[0].Text, want)
 		}
 	}
 }

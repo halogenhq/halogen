@@ -11,9 +11,9 @@ import (
 
 type card struct{}
 
-func (card) BlockID() string        { return "meetup-card" }
-func (card) BlockLabel() string     { return "Meetup card" }
-func (card) BlockIcon() schema.Icon { return "" }
+func (card) BlockID() string                   { return "meetup-card" }
+func (card) BlockLabel(context.Context) string { return "Meetup card" }
+func (card) BlockIcon() schema.Icon            { return "" }
 
 func (card) Config(config jsontext.Value) (jsontext.Value, bool) {
 	var values struct {

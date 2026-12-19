@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/validate"
 	"halogenhq.dev/halogen/schema"
@@ -26,7 +27,7 @@ import (
 // A config that doesn't decode into C is dropped from the content.
 type CustomBlock[C any] struct {
 	id      string
-	label   string
+	label   i18n.Label
 	icon    schema.Icon
 	build   func(ctx context.Context, config *C) ([]Component, error)
 	render  func(ctx context.Context, config *C) (string, error)
@@ -34,12 +35,13 @@ type CustomBlock[C any] struct {
 }
 
 // NewCustomBlock returns the block that the content stores as id, labelled
-// label in the custom blocks tool and its modal, whose form build lays out
+// label in the custom blocks tool and its modal, words or a catalog's label,
+// which reads in the request's locale, whose form build lays out
 // over a probe of its config for each request, so its options can come from
 // the database. The form takes a form's own fields, which neither upload
 // files, choose a model's records, follow other fields nor have a policy.
-func NewCustomBlock[C any](id, label string, build func(ctx context.Context, config *C) ([]Component, error)) *CustomBlock[C] {
-	return &CustomBlock[C]{id: id, label: label, build: build}
+func NewCustomBlock[C any, T i18n.Words](id string, label T, build func(ctx context.Context, config *C) ([]Component, error)) *CustomBlock[C] {
+	return &CustomBlock[C]{id: id, label: i18n.LabelOf(label), build: build}
 }
 
 // Icon shows icon beside the block's label in the custom blocks tool.
@@ -71,9 +73,9 @@ func (b *CustomBlock[C]) BlockID() string {
 }
 
 // BlockLabel returns what the custom blocks tool and the block's modal call
-// it.
-func (b *CustomBlock[C]) BlockLabel() string {
-	return b.label
+// it, in the locale of ctx.
+func (b *CustomBlock[C]) BlockLabel(ctx context.Context) string {
+	return b.label.Message(ctx)
 }
 
 // BlockIcon returns the icon beside its label in the custom blocks tool.

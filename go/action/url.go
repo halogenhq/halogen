@@ -6,7 +6,9 @@ import (
 
 	"go.laravel.com/auth"
 
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/internal/optional"
 	"halogenhq.dev/halogen/internal/rows"
@@ -29,14 +31,16 @@ type URLAction[M any] struct {
 	labelText string
 }
 
-// NewURLAction returns an action labelled label that opens a URL of a
-// record of M, which URLFunc gives:
+// NewURLAction returns an action labelled label, words or a catalog's label,
+// which reads in the request's locale, that opens a URL of a record of M,
+// which URLFunc gives:
 //
 //	action.NewURLAction[models.Post]("Open original").URLFunc(func(_ context.Context, p *models.Post) (string, error) {
 //		return p.CanonicalURL, nil
 //	})
-func NewURLAction[M any](label string) *URLAction[M] {
-	a := &URLAction[M]{labelText: label}
+func NewURLAction[M any, L i18n.Words](label L) *URLAction[M] {
+	a := &URLAction[M]{}
+	a.labelText, a.catalogLabel = messages.WordsOf(label)
 	a.self = a
 
 	return a
@@ -135,9 +139,9 @@ type ResourceURLAction struct {
 	labelText  string
 }
 
-// NewResourceURLAction returns an action labelled label that opens the URL
-// that URLFunc gives for the user, which a resource lists in its
-// IndexHeaderActions or CreateHeaderActions:
+// NewResourceURLAction returns an action labelled label, words or a
+// catalog's label, that opens the URL that URLFunc gives for the user, which
+// a resource lists in its IndexHeaderActions or CreateHeaderActions:
 //
 //	action.NewResourceURLAction("Pending").Badge().
 //		URLFunc(func(ctx context.Context, _ *models.User) (string, error) {
@@ -145,8 +149,9 @@ type ResourceURLAction struct {
 //				Filter(func(c *models.Comment) *models.CommentStatus { return &c.Status }, models.CommentStatusPending).
 //				URL(ctx)
 //		})
-func NewResourceURLAction(label string) *ResourceURLAction {
-	a := &ResourceURLAction{labelText: label}
+func NewResourceURLAction[L i18n.Words](label L) *ResourceURLAction {
+	a := &ResourceURLAction{}
+	a.labelText, a.catalogLabel = messages.WordsOf(label)
 	a.self = a
 
 	return a

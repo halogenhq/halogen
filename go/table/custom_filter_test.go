@@ -22,6 +22,10 @@ type near struct {
 	Km    int   `json:"km"`
 }
 
+var reach = i18n.NewCatalog("venues", "reach").
+	Messages("en", []byte(`{"reach": "Within the venue's reach"}`)).
+	Messages("vi", []byte(`{"reach": "Trong tầm của địa điểm"}`))
+
 func TestACustomFilterNarrowsTheListByTheInputItsComponentWrites(t *testing.T) {
 	var narrowed []near
 	bound, err := bindTable(t, func(*story) *table.Table {
@@ -32,7 +36,7 @@ func TestACustomFilterNarrowsTheListByTheInputItsComponentWrites(t *testing.T) {
 				return query
 			}).
 			IndicatorsFunc(func(_ context.Context, input *near) []*table.Indicator {
-				return []*table.Indicator{table.NewIndicator("Within the venue's reach").Removing(&input.Km)}
+				return []*table.Indicator{table.NewIndicator(reach.Label("reach")).Removing(&input.Km)}
 			}))
 	})
 	if err != nil {
@@ -73,6 +77,10 @@ func TestACustomFilterNarrowsTheListByTheInputItsComponentWrites(t *testing.T) {
 	}
 	if got := mustJSON(t, chips); !equalJSON(t, got, `[{"label":"Within the venue's reach","removable":true,"field":"km"}]`) {
 		t.Errorf("the chips are %s", got)
+	}
+	chips, err = bound.Filters[0].Indicators(i18n.WithLocale(context.Background(), "vi"), near5)
+	if err != nil || chips[0].Label != "Trong tầm của địa điểm" {
+		t.Errorf("the chips in vi are %+v (%v)", chips, err)
 	}
 
 	if _, err := bindTable(t, func(*story) *table.Table {

@@ -541,6 +541,40 @@ func TestMergeTagsFromACatalogReadInEachRequest(t *testing.T) {
 	}
 }
 
+type card struct {
+	Channel string `json:"channel"`
+}
+
+func TestACustomBlocksLabelFromACatalogReadsInEachRequest(t *testing.T) {
+	block := form.NewCustomBlock("channel-card", channels.Label(channelEmail), func(_ context.Context, c *card) ([]form.Component, error) {
+		return []form.Component{form.NewTextInput(&c.Channel)}, nil
+	})
+	bound := mustBindIssue(t, func(i *issue) *form.Form {
+		return form.New(form.NewRichEditor(&i.Slug).CustomBlock(block))
+	})
+	labels := func(components []schema.Component) []string {
+		var blocks []schema.RichEditorBlock
+		if err := json.Unmarshal(components[0].Props["customBlocks"], &blocks); err != nil {
+			t.Fatal(err)
+		}
+		var labels []string
+		for _, block := range blocks {
+			labels = append(labels, block.Label)
+		}
+		return labels
+	}
+	if got := labels(bound.Schema.Components); !slices.Equal(got, []string{"Email"}) {
+		t.Errorf("the blocks at boot are %q", got)
+	}
+	adjusted, err := bind.Adjust(i18n.WithLocale(context.Background(), "vi"), bound.Adjustments, bound.Schema)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := labels(adjusted.Components); !slices.Equal(got, []string{"Thư điện tử"}) {
+		t.Errorf("the blocks in vi are %q", got)
+	}
+}
+
 func TestAnOptionGroupsHeadingAndEnumOptionsFromACatalogReadInEachRequest(t *testing.T) {
 	bound := mustBindIssue(t, func(i *issue) *form.Form {
 		return form.New(
