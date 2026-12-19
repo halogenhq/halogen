@@ -170,11 +170,11 @@ func (m *MorphToSelect) bindWithin(probe *bind.Probe, outer visibility) (schema.
 	if !nullable {
 		m.Required()
 	}
-	label := m.label
+	label, labelKey := m.label, m.labelKey
 	if label == "" {
-		label = bind.Field{Column: relation.Name}.Label()
+		label, labelKey = bind.Field{Column: relation.Name}.Label(), new(i18n.AttributeLabel(relation.Name))
 	}
-	m.record.label, m.record.labelKey = label, m.labelKey
+	m.record.label, m.record.labelKey = label, labelKey
 
 	what := fmt.Sprintf("the %s relationship's select", relation.Name)
 	shown, err := m.visibility(probe, outer, what)
@@ -198,7 +198,7 @@ func (m *MorphToSelect) bindWithin(probe *bind.Probe, outer visibility) (schema.
 		Columns: new(grid.Columns(3)),
 		Label:   label,
 	}})
-	if key := m.labelKey; key != nil {
+	if key := labelKey; key != nil {
 		outer.adjusting.mark(&component, bind.Adjustment{Props: func(ctx context.Context) (map[string]any, error) {
 			return map[string]any{"label": key.Message(ctx)}, nil
 		}})
@@ -225,7 +225,7 @@ func (m *MorphToSelect) morph(probe *bind.Probe, relation bind.Relation, kind, k
 			problems = append(problems, fmt.Errorf("the %s relationship's select has two types named %s", relation.Name, of.Name))
 			continue
 		}
-		option := schema.SelectOption{Value: of.Name, Label: bind.Field{Column: of.Name}.Label()}
+		option := keys.Option(of.Name, i18n.AttributeLabel(of.Name))
 		if t.label != nil {
 			option = keys.Option(of.Name, *t.label)
 		}

@@ -8,7 +8,7 @@ use crate::action::{ActionName, UrlAction, UrlActionSpec};
 use crate::form::field::FieldAbility;
 use crate::form::{Field, FormComponentSpec, OPERATIONS, hide_within, translatable};
 use crate::i18n::Label;
-use crate::model_column::{RelationValue, label_for};
+use crate::model_column::RelationValue;
 use crate::panel::AbilityList;
 use crate::resource::{BoxFuture, ErasedRecord, RecordFn};
 use crate::schema::{self, Alignment, ColumnSpan, Operation, Responsive, Visibility};
@@ -472,7 +472,10 @@ impl EntryBase {
     pub(crate) fn to_schema(&self) -> schema::EntryBase {
         schema::EntryBase {
             name: self.name.into(),
-            label: self.label.as_ref().map_or_else(|| label_for(self.name), Label::text),
+            label: self
+                .label
+                .as_ref()
+                .map_or_else(|| Label::attribute(self.name).text(), Label::text),
             hidden_label: self.hidden_label,
             inline_label: self.inline_label,
             hidden_on: OPERATIONS

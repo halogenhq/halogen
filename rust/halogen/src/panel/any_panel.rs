@@ -266,6 +266,7 @@ impl<U: PanelUser> AnyPanel<U> {
         }
         let locale = self.locale_of(request, Some(user));
         i18n::set_locale(locale);
+        i18n::share_attributes(&self.localization.translator, locale);
         i18n::set_formatting_locale(&self.formatting_locale_of(request, Some(user), locale));
         i18n::set_timezone(&self.timezone_of(Some(user)));
     }

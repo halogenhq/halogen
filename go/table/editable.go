@@ -135,7 +135,7 @@ func (c *ToggleColumn) bind(probe *bind.Probe) (bound, error) {
 		WithoutOptimistic: optimistic,
 	}
 
-	return bound{base: &toggle.ColumnBase, label: c.labelKey, source: shown, cell: cell, editable: &editable, builtin: schema.BuiltinColumn{ToggleColumn: toggle}}, errors.Join(problems...)
+	return bound{base: &toggle.ColumnBase, label: c.shownLabel(), source: shown, cell: cell, editable: &editable, builtin: schema.BuiltinColumn{ToggleColumn: toggle}}, errors.Join(problems...)
 }
 
 // CheckboxColumn is a checkbox in each row that writes the record's boolean
@@ -166,7 +166,7 @@ func (c *CheckboxColumn) bind(probe *bind.Probe) (bound, error) {
 	problems = append(problems, err)
 	checkbox := &schema.CheckboxColumn{ColumnBase: base, WithoutOptimistic: optimistic}
 
-	return bound{base: &checkbox.ColumnBase, label: c.labelKey, source: shown, cell: cell, editable: &editable, builtin: schema.BuiltinColumn{CheckboxColumn: checkbox}}, errors.Join(problems...)
+	return bound{base: &checkbox.ColumnBase, label: c.shownLabel(), source: shown, cell: cell, editable: &editable, builtin: schema.BuiltinColumn{CheckboxColumn: checkbox}}, errors.Join(problems...)
 }
 
 // SelectColumn is a select in each row that writes the record's column as
@@ -305,7 +305,7 @@ func (c *SelectColumn) bind(probe *bind.Probe) (bound, error) {
 		}
 	}
 
-	return bound{base: &selectColumn.ColumnBase, label: c.labelKey, source: shown, cell: cell, editable: &editable, builtin: schema.BuiltinColumn{SelectColumn: selectColumn}, options: c.choiceKeys}, errors.Join(problems...)
+	return bound{base: &selectColumn.ColumnBase, label: c.shownLabel(), source: shown, cell: cell, editable: &editable, builtin: schema.BuiltinColumn{SelectColumn: selectColumn}, options: c.choiceKeys}, errors.Join(problems...)
 }
 
 // TextInputColumn is a single-line input in each row that writes the
@@ -477,7 +477,7 @@ func (c *TextInputColumn) bind(probe *bind.Probe) (bound, error) {
 	problems = append(problems, err)
 	input.WithoutOptimistic = optimistic
 
-	return bound{base: &input.ColumnBase, label: c.labelKey, source: shown, cell: cell, editable: &editable, builtin: schema.BuiltinColumn{TextInputColumn: input}}, errors.Join(problems...)
+	return bound{base: &input.ColumnBase, label: c.shownLabel(), source: shown, cell: cell, editable: &editable, builtin: schema.BuiltinColumn{TextInputColumn: input}}, errors.Join(problems...)
 }
 
 func (c *column[C]) resolveEditable(probe *bind.Probe) (source, schema.ColumnBase, error) {

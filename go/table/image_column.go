@@ -203,5 +203,5 @@ func (c *ImageColumn) bind(probe *bind.Probe) (bound, error) {
 	image := c.builtin
 	image.ColumnBase = base
 
-	return bound{base: &image.ColumnBase, label: c.labelKey, source: shown, image: true, storage: c.storage, builtin: schema.BuiltinColumn{ImageColumn: &image}}, errors.Join(problems...)
+	return bound{base: &image.ColumnBase, label: c.shownLabel(), source: shown, image: true, storage: c.storage, builtin: schema.BuiltinColumn{ImageColumn: &image}}, errors.Join(problems...)
 }

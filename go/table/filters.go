@@ -40,14 +40,22 @@ type filter struct {
 	name     string
 	label    string
 	labelKey *i18n.Label
-	texts    texts
-	alwaysOn bool
+	// The column whose name labels a filter that sets no label, which the
+	// panel's attribute map may word, as the filter binds it.
+	attribute string
+	texts     texts
+	alwaysOn  bool
 }
 
 func (f *filter) key() string { return f.name }
 
 func (f *filter) adjustment() bind.TableAdjustment {
-	return bind.TableAdjustment{Part: bind.TableFilter, Label: bind.MessageOf(f.labelKey), Texts: f.texts.messages()}
+	label := bind.MessageOf(f.labelKey)
+	if label == nil && f.attribute != "" {
+		label = i18n.AttributeLabel(f.attribute).Message
+	}
+
+	return bind.TableAdjustment{Part: bind.TableFilter, Label: label, Texts: f.texts.messages()}
 }
 
 func columnOf(own bool, column string) string {
@@ -59,6 +67,10 @@ func columnOf(own bool, column string) string {
 }
 
 func (f *filter) base(name, label string) schema.FilterBase {
+	f.attribute = ""
+	if f.label == "" {
+		f.attribute = name
+	}
 	base := schema.FilterBase{Name: name, Label: label}
 	if f.alwaysOn {
 		base.AlwaysOn = new(true)

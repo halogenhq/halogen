@@ -13,7 +13,7 @@ use crate::action::Input;
 use crate::dialog_options::{FromOptions, Options, OptionsForm, Setting};
 use crate::form::translatable;
 use crate::i18n::Label;
-use crate::model_column::{HasRelation, Numeric, RelationKey, RelationSource, RelationValue, label_for};
+use crate::model_column::{HasRelation, Numeric, RelationKey, RelationSource, RelationValue};
 use crate::resource::{ErasedRecord, RecordFn};
 use crate::schema::{self, BuiltinColumn, ContentLocale};
 use crate::table::{ColumnSpec, TableSpec};
@@ -396,7 +396,7 @@ impl Sheet {
                     columns.push(SheetColumn {
                         name: column.name,
                         locale: None,
-                        label: label_for(column.name),
+                        label: Label::attribute(column.name).text(),
                         table: Format::Raw,
                         is_protected: true,
                         selected,

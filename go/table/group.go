@@ -28,9 +28,12 @@ type Group struct {
 	date          bool
 	label         string
 	labelKey      *i18n.Label
-	labels        []i18n.ValueLabel
-	collapsible   bool
-	descending    bool
+	// The column whose name labels a group that sets no label, which the
+	// panel's attribute map may word, as the group binds it.
+	attribute   string
+	labels      []i18n.ValueLabel
+	collapsible bool
+	descending  bool
 }
 
 // NewGroup returns a group of the records by the values of field's column,
@@ -153,7 +156,7 @@ func (g *Group) bind(probe *bind.Probe, nullable []string) (schema.TableGroup, b
 				Owner: probe.Table(), ForeignKey: relation.ForeignKey, Column: g.relatedColumn, Text: isText(related.Type),
 			},
 		}
-		label = bind.Field{Column: relation.Name}.Label()
+		label, g.attribute = bind.Field{Column: relation.Name}.Label(), relation.Name
 	} else {
 		field, err := probe.Resolve(g.ptr)
 		if err != nil {
@@ -167,7 +170,7 @@ func (g *Group) bind(probe *bind.Probe, nullable []string) (schema.TableGroup, b
 			return schema.TableGroup{}, bind.Group{}, fmt.Errorf("the table's date group by %s groups a time.Time or a date.Date column, not a %s one", field.Column, field.Type)
 		}
 		bound = bind.Group{Name: field.Column, Column: field.Column, Date: g.date, Nullable: slices.Contains(nullable, field.Column)}
-		label = field.Label()
+		label, g.attribute = field.Label(), field.Column
 	}
 	for _, valued := range g.labels {
 		value := any(nil)
@@ -215,7 +218,11 @@ func (t *Table) bindGroups(probe *bind.Probe, table *bind.Table, hidden []string
 		}
 		table.Groups = append(table.Groups, bound)
 		table.Schema.Groups = append(table.Schema.Groups, group)
-		adjust(table, bind.TableAdjustment{Part: bind.TableGroup, Index: len(table.Schema.Groups) - 1, Label: bind.MessageOf(declared.labelKey)})
+		label := bind.MessageOf(declared.labelKey)
+		if label == nil && declared.label == "" {
+			label = i18n.AttributeLabel(declared.attribute).Message
+		}
+		adjust(table, bind.TableAdjustment{Part: bind.TableGroup, Index: len(table.Schema.Groups) - 1, Label: label})
 		if declared == t.defaultGroup {
 			table.Schema.DefaultGroup = &schema.DefaultSort{Column: bound.Name, Descending: declared.descending}
 		}

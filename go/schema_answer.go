@@ -219,11 +219,13 @@ type schemaAnswer struct {
 	RecordActions  []actionAnswer      `json:"recordActions,omitempty"`
 	ToolbarActions []actionAnswer      `json:"toolbarActions,omitempty"`
 	Added          shownAdditions      `json:"added"`
-	ExportLabels   []string            `json:"exportLabels,omitempty"`
-	ImportLabels   []string            `json:"importLabels,omitempty"`
-	ExportOptions  *actionAnswer       `json:"exportOptions,omitempty"`
-	ImportOptions  *actionAnswer       `json:"importOptions,omitempty"`
-	Form           formAnswer          `json:"form"`
+	// UnshownSearch labels what the search looks in that no column shows.
+	UnshownSearch []string      `json:"unshownSearch,omitempty"`
+	ExportLabels  []string      `json:"exportLabels,omitempty"`
+	ImportLabels  []string      `json:"importLabels,omitempty"`
+	ExportOptions *actionAnswer `json:"exportOptions,omitempty"`
+	ImportOptions *actionAnswer `json:"importOptions,omitempty"`
+	Form          formAnswer    `json:"form"`
 	// The panel's content locales as the request labels them, for a table, an infolist or a filter that names them.
 	Locales *schema.FormLocales `json:"locales,omitzero"`
 
@@ -306,6 +308,7 @@ var schemaAnswers = laravel.OnceFor(func(ctx context.Context, view schemaView) (
 	if locales, ok := bind.ContentLocalesOf(ctx); ok && d.namesLocales() {
 		answer.Locales = &locales
 	}
+	answer.UnshownSearch = bind.SearchNames(ctx, d.unshownSearch)
 	answer.built = sync.OnceValues(func() (schema.Resource, error) { return d.build(answer) })
 	if answer.Table, err = bind.ResolveTable(ctx, d.tableAdjustments); err != nil {
 		return nil, err
@@ -388,7 +391,7 @@ func (d declaration) build(answer *schemaAnswer) (schema.Resource, error) {
 	if table, err = answer.Table.Table(table); err != nil {
 		return schema.Resource{}, err
 	}
-	if declared.Table, err = shownExpansion(bind.SearchLabels(answer.Withheld.Table(table), d.unshownSearch), answer.Expansion); err != nil {
+	if declared.Table, err = shownExpansion(bind.SearchLabels(answer.Withheld.Table(table), answer.UnshownSearch), answer.Expansion); err != nil {
 		return schema.Resource{}, err
 	}
 	if declared.Infolist, err = d.infolistFor(answer.Infolist); err != nil {
