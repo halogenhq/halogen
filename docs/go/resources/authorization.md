@@ -44,6 +44,8 @@ A resource over a [record store](record-stores.md) needs `ViewAny`, then only th
 | `Import()` | The import. Unset, it is `Create`, or `ViewAny` for an import that only updates records. |
 | `Reorder()` | Putting the records of a reorderable table in order |
 
+A [relation manager](relation-managers.md)'s export and import ask the policy of its records' resource, with the same stand-ins. An order's items manager that exports asks `OrderItemPolicy::export`, whether or not the order items resource exports.
+
 Halogen leaves out the controls of a denied operation. A direct visit to a denied page answers `403`, and a refused write keeps the input and shows the reason. A record outside the query scope or the tenant answers `404`, whatever the policy says.
 
 ## Add user-dependent validation
@@ -73,7 +75,7 @@ A custom action checks its own `Authorize`, and a [record page](record-pages.md)
 | Guards | Abilities |
 |---|---|
 | The panel, `AbilitySubjectPanel` | Its access, `ActivityLogPage`, the second factor's `RequiredFor` and its providers' actions' `Authorize`, the `VisibleFor` of its navigation items, user menu items, render hooks, widgets and assistant, the assistant's `ShareScreensFor`, and its own actions' `Authorize` |
-| A resource, `AbilitySubjectResource` | The policy's abilities that its pages call, its export, import and reorder, and the optional ones that the policy sets, such as `ShareViews` and `RevokeAIAccess`. Then its record pages' `VisibleFor` and `SubmitFor`, each action's own `Authorize`, and the abilities that its fields, layouts, columns, entries, widgets, URL actions and relation managers take with a `For` setter |
+| A resource, `AbilitySubjectResource` | The policy's abilities that its pages call, its export, import and reorder, and the optional ones that the policy sets, such as `ShareViews` and `RevokeAIAccess`. Then its record pages' `VisibleFor` and `SubmitFor`, each action's own `Authorize`, the abilities that its fields, layouts, columns, entries, widgets, URL actions and relation managers take with a `For` setter, and its relation managers' export and import, by the names of their records' policy |
 | A page, `AbilitySubjectPage` | A [schema page](../pages/schema-pages.md)'s access, `SubmitFor` and `ModerateDiscussionFor`, a [custom page](../pages/custom-pages.md)'s `Authorize` and its handlers', a dashboard's `VisibleFor`, and its actions' and fields' abilities |
 
 A second factor's providers are those that `Panel.MultiFactorAuthenticationProvider` adds, such as a plugin's codes by text message, whose **Turn off** action is listed in the order that the panel takes its providers and each provider its actions.
@@ -93,7 +95,7 @@ A type's name reads as its words in upper camel case, an initialism as one word,
 
 Your code calls a declared ability as it calls a policy's function: `auth.Authorize(ctx, ViewCost())`. A policy function passed as it is, such as `VisibleFor(policies.ViewProductCost)`, or a function literal, runs as written with no name. The report leaves it out, the hooks never see it and no role grants it, so a permissions editor shows named abilities alone. A schema page's `AccessAbility` names a plain access function in its place, as a plugin whose access is generic does. The built-in actions, such as `NewDeleteAction`, ask the resource's policy and add no name of their own.
 
-The owner is an ASCII letter, then ASCII letters, digits and underscores, and the method is in snake case. One declared ability passed in several places, such as `ViewCost` on a field and a column, is one ability, listed once for each part that it guards. Declare it once, as a package's variable or a plugin's field. The panel refuses to boot over a malformed name, and over two declarations of one name, such as two calls of `ability.New("ProductPolicy", "view_cost", ...)`:
+The owner is an ASCII letter, then ASCII letters, digits and underscores, and the method is in snake case. One declared ability passed in several places, such as `ViewCost` on a field and a column, is one ability, listed once for each part that it guards. Declare it once, as a package's variable or a plugin's field. A relation manager's export is listed the same way: `OrderItemPolicy::export` under the orders resource that holds the manager, and under the order items resource when that resource exports too. The panel refuses to boot over a malformed name, and over two declarations of one name, such as two calls of `ability.New("ProductPolicy", "view_cost", ...)`:
 
 ```text
 laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel: its ability "ProductPolicy", "viewCost" names nothing: the method isn't in snake case: declare an owner of an ASCII letter, then ASCII letters, digits and underscores, and a method in snake case, as ability.New("PostPolicy", "view_fee", ..)
@@ -111,7 +113,7 @@ laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel:
 
 Each `halogen.PanelAbility` has a `Subject`; a `Slug`, the one that the panel serves the resource or the page at, empty for the panel and its home dashboard; and a `Label` in the user's language: the panel's brand name, a resource's plural label such as "products", or a page's title. A role editor groups the abilities by that label. Its `PolicyAbility` holds the `Name` and `TakesRecord`.
 
-`Panel.Allows` answers what a member gets of an ability that takes the user alone, as the panel checks it, the hooks below included. An ability that takes a record, such as `update`, answers `nil`, since the report has no record. Run it on the panel that the application registered, which knows its resources' exports, imports and reorderable tables once it boots.
+`Panel.Allows` answers what a member gets of an ability that takes the user alone, as the panel checks it, the hooks below included. An ability that takes a record, such as `update`, answers `nil`, since the report has no record. Run it on the panel that the application registered, which knows its resources' and relation managers' exports, imports and reorderable tables once it boots.
 
 ## Answer before the policies
 
