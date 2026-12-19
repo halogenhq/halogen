@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"encoding/json/jsontext"
+	"reflect"
 	"strings"
 
 	"go.laravel.com/auth"
@@ -28,10 +29,48 @@ type actionRun struct {
 	versions map[string]any
 	// The session that uploaded the files whose tokens the values hold.
 	session string
+	// What a Precognition request asks to validate, or nil for a run.
+	check *validate.Precognition
 	// What the events of a selection's records share.
 	batch string
 	// A job has no request that waits for it.
 	queued bool
+	// What the run runs on.
+	on runsOn
+}
+
+// runsOn is what a run runs on: no record at a place, one record, or the records of a selection.
+type runsOn struct {
+	place *runPlace
+	// The record as the request found it, which the run reads again.
+	key    string
+	record any
+	keys   []string
+	many   bool
+}
+
+// at returns the run on no record at place.
+func (run actionRun) at(place runPlace) actionRun {
+	run.on = runsOn{place: &place}
+	return run
+}
+
+// onRecord returns the run on record, whose route key is key.
+func (run actionRun) onRecord(key string, record any) actionRun {
+	run.on = runsOn{key: key, record: record}
+	return run
+}
+
+// onKeys returns the run on the records of keys.
+func (run actionRun) onKeys(keys []string) actionRun {
+	run.on = runsOn{keys: keys, many: true}
+	return run
+}
+
+// runAnswer is what a run answers: the action's result, and each record's outcome on a selection.
+type runAnswer struct {
+	result   *bind.Result
+	outcomes []schema.RecordOutcome
 }
 
 // A bulk run's body holds the modal's input beside the selection.
@@ -50,18 +89,38 @@ func sentRun(r *web.Request, action *bind.Action) (actionRun, error) {
 		values, err = validate.Members(values[inputMember(action)])
 	}
 
-	return actionRun{action: action, values: values, version: r.URL.Query().Get("version"), session: upload.SessionOf(r)}, err
+	return actionRun{action: action, values: values, version: r.URL.Query().Get("version"), session: upload.SessionOf(r), check: precognitionOf(r)}, err
 }
 
 // prepare validates the run's values into its input.
 func (pg *resourcePages) prepare(ctx context.Context, run actionRun) (actionRun, error) {
-	input, err := run.action.Prepare(ctx, run.values)
+	input, err := modalInput(ctx, run.action, run.values, run.check)
 	if err != nil {
 		return run, err
 	}
 	run.input, err = pg.withSelection(ctx, run, input)
 
 	return run, err
+}
+
+// modalInput validates values, the input of action's modal, as a create of its fields, and returns the action's input
+// that they fill. A Precognition request validates what asked names alone.
+func modalInput(ctx context.Context, action *bind.Action, values map[string]jsontext.Value, asked *validate.Precognition) (any, error) {
+	if action.NewInput == nil {
+		return nil, nil
+	}
+	input := action.NewInput()
+	if len(action.Inputs) > 0 {
+		checked, err := validate.Check(ctx, validate.Form{Inputs: action.Inputs, Operation: schema.OperationCreate, Values: values, Asked: asked})
+		if err != nil {
+			return nil, err
+		}
+		if err := checked.Into(input); err != nil {
+			return nil, err
+		}
+	}
+
+	return reflect.ValueOf(input).Elem().Interface(), nil
 }
 
 // A runPlace is what offers an action that takes no record.
@@ -104,28 +163,66 @@ func onPanel(scope string) runPlace {
 	}}
 }
 
-// runAlone runs an action that takes no record at place.
-func (pg *resourcePages) runAlone(r *web.Request, run actionRun, place runPlace) (*bind.Result, error) {
-	input, stored, err := storeActionFiles(r, run, place.target)
-	if err != nil {
-		return nil, err
+// run runs the action of run on what it runs on, for a page, a program, a queued job and a download's link alike: on no
+// record at its place, on one record as the last write left it, or on the records of a selection, together, as one or
+// each on its own. The modal's files are stored before the action runs, and settle with its outcome.
+func (pg *resourcePages) run(r *web.Request, run actionRun) (runAnswer, error) {
+	on := run.on
+	if on.many {
+		trace := newTrace(pg.resource, run.action.Schema.Name)
+		switch {
+		case run.action.HandleCollection != nil:
+			outcomes, result, err := pg.collect(r, trace, run, on.keys)
+			return runAnswer{result: result, outcomes: outcomes}, err
+		case run.action.Atomic:
+			return runAnswer{outcomes: pg.runAtomic(r, trace, run, on.keys)}, nil
+		}
+		return runAnswer{outcomes: pg.runEach(r, trace, run, on.keys)}, nil
 	}
+	var target files.Target
+	if on.place != nil {
+		target = on.place.target
+	} else {
+		target = files.ResourceActionTarget(pg.resource.Labels().Slug, run.action.Schema.Name)
+	}
+	input, stored, err := storeActionFiles(r, run, target)
+	if err != nil {
+		return runAnswer{}, err
+	}
+	run.input = input
+	// The action may write the stored files before it fails.
+	hold := func(r *web.Request) { stored.Hold(r) }
+	var result *bind.Result
+	if on.place != nil {
+		result, err = pg.runAlone(r, run, *on.place, hold)
+	} else {
+		result, err = pg.runOnOne(r, run, hold)
+	}
+	stored.Settle(r, err)
+	if err != nil {
+		return runAnswer{}, err
+	}
+
+	return runAnswer{result: result}, nil
+}
+
+// runAlone runs an action that takes no record at place.
+func (pg *resourcePages) runAlone(r *web.Request, run actionRun, place runPlace, hold func(r *web.Request)) (*bind.Result, error) {
 	var result *bind.Result
 	handle := func(r *web.Request) error {
-		// The action may write the stored files before it fails.
-		stored.Hold(r)
+		hold(r)
 		var err error
-		if result, err = run.action.Handle(r, nil, input); err != nil {
+		if result, err = run.action.Handle(r, nil, run.input); err != nil {
 			return err
 		}
 		return dispatchWrite(r, place.ran(panelOf(r), run.action.Schema.Name, auth.ID(r)))
 	}
+	var err error
 	if place.transacts {
 		err = pg.runTransaction(r, run.action, false, handle)
 	} else {
 		err = handle(r)
 	}
-	stored.Settle(r, err)
 
 	return result, err
 }
@@ -151,10 +248,11 @@ func (pg *resourcePages) answerAlone(r *web.Request, action *bind.Action, place 
 	if isQueued(action) && place.queued != "" {
 		return pg.queueAlone(r, run, place)
 	}
-	result, err := pg.runAlone(r, run, place)
+	ran, err := pg.run(r, run.at(place))
 	if err != nil {
 		return pg.actionFailed(r, err)
 	}
+	result := ran.result
 	if page, ok := pg.ownPage(r, place); ok && (result == nil || result.Redirect == "") {
 		if result == nil {
 			result = &bind.Result{}
@@ -198,71 +296,51 @@ func (pg *resourcePages) answerOnRecord(r *web.Request, action *bind.Action, key
 	}
 	r = pg.collectUndo(r, action)
 	running, span := newTrace(pg.resource, action.Schema.Name).start(r, "write")
-	result, err := pg.runAction(running, run, key, record)
+	ran, err := pg.run(running, run.onRecord(key, record))
 	span.End()
 	if err != nil {
 		return pg.actionFailed(r, err)
 	}
 
-	return pg.respondWithUndo(r, action, result, key)
+	return pg.respondWithUndo(r, action, ran.result, key)
 }
 
-// runAction runs the action on record as the last write left it. A download's run holds no transaction, since its file
-// streams once the run has returned.
-func (pg *resourcePages) runAction(r *web.Request, run actionRun, key string, record any) (*bind.Result, error) {
-	input, stored, err := storeActionFiles(r, run, files.ResourceActionTarget(pg.resource.Labels().Slug, run.action.Schema.Name))
-	if err != nil {
-		return nil, err
-	}
+// runOnOne runs the action on its record as the last write left it. A download's run holds no transaction, since its
+// file streams once the run has returned.
+func (pg *resourcePages) runOnOne(r *web.Request, run actionRun, hold func(r *web.Request)) (*bind.Result, error) {
+	key, record := run.on.key, run.on.record
 	var result *bind.Result
 	handle := func(r *web.Request, current any) error {
-		// The action may write the stored files before it fails.
-		stored.Hold(r)
+		hold(r)
 		var err error
 		before := snapshotOf(pg.resource, current)
-		if result, err = run.action.Handle(before.reporting(r), current, input); err != nil {
+		if result, err = run.action.Handle(before.reporting(r), current, run.input); err != nil {
 			return err
 		}
 		return before.dispatch(r, current, pg.resource.Labels().Slug, key, run.action.Schema.Name, "")
 	}
-	if run.action.Downloads {
-		current := record
-		if requiresVersion(run.action) {
-			err = db.Transaction(r, func(ctx context.Context) error {
-				var err error
-				current, err = pg.current(r.WithContext(ctx), run.action, record, run.version)
-				return err
-			})
-		}
-		if err == nil {
-			err = handle(r, current)
-		}
-	} else {
-		err = pg.runTransaction(r, run.action, pg.lockForRun(run.action), func(r *web.Request) error {
+	if !run.action.Downloads {
+		err := pg.runTransaction(r, run.action, pg.lockForRun(run.action), func(r *web.Request) error {
 			current, err := pg.current(r, run.action, record, run.version)
 			if err != nil {
 				return err
 			}
 			return handle(r, current)
 		})
+		return result, err
 	}
-	stored.Settle(r, err)
-	if err != nil {
-		return nil, err
+	current := record
+	if requiresVersion(run.action) {
+		err := db.Transaction(r, func(ctx context.Context) error {
+			var err error
+			current, err = pg.current(r.WithContext(ctx), run.action, record, run.version)
+			return err
+		})
+		if err != nil {
+			return nil, err
+		}
 	}
+	err := handle(r, current)
 
-	return result, nil
-}
-
-// runOnKeys runs a bulk action on the records of keys: together, as one, or each on its own.
-func (pg *resourcePages) runOnKeys(r *web.Request, run actionRun, keys []string) ([]schema.RecordOutcome, *bind.Result, error) {
-	trace := newTrace(pg.resource, run.action.Schema.Name)
-	switch {
-	case run.action.HandleCollection != nil:
-		return pg.collect(r, trace, run, keys)
-	case run.action.Atomic:
-		return pg.runAtomic(r, trace, run, keys), nil, nil
-	}
-
-	return pg.runEach(r, trace, run, keys), nil, nil
+	return result, err
 }

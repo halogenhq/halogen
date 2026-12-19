@@ -741,12 +741,15 @@ func (m *relationManager) readJoinRows(ctx context.Context, owner any, row refle
 // What the attach modal's join-row fields hold, by their columns.
 func (m *relationManager) joinValues(ctx context.Context, sent map[string]jsontext.Value) (db.Values, error) {
 	row := reflect.New(m.joinRow)
-	written, err := validate.Fill(ctx, sent, m.joinFields.Inputs, schema.OperationCreate, row.Interface(), nil)
+	checked, err := validate.Check(ctx, validate.Form{Inputs: m.joinFields.Inputs, Operation: schema.OperationCreate, Values: sent})
+	if err == nil {
+		err = checked.Into(row.Interface())
+	}
 	if err != nil {
 		return nil, err
 	}
 	values := db.Values{}
-	for _, input := range written {
+	for _, input := range checked.Fields() {
 		values[input.Field.Column] = row.Elem().FieldByIndex(input.Field.Index).Interface()
 	}
 

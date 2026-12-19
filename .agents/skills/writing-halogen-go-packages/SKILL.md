@@ -172,11 +172,11 @@ Project a row to the route key, title and attributes the viewer needs. Omit deni
 
 ## Validation and writes
 
-Route every create and update through the resource's `store` or `update`. `write.go` carries input as `map[string]jsontext.Value` to keep every digit, plus the version, upload session and any Precognition check. `sentWrite` reads a page's submission. A program can supply its JSON directly.
+Route every create and update through the resource's `store` or `update`, which take a `write` value. `write.go` carries input as `map[string]jsontext.Value` to keep every digit, plus the version, upload session and any Precognition check. `sentWrite` reads a page's submission, with the check that the middleware lifts from the request's headers onto its context. Only a handler reads that check. The engine reads the write. A program can supply its JSON directly.
 
-Put differences between writers on `writeKind`. A whole form and a replica supply a full set of values. A section, editable cell, program, undo or import row can update just the fields it supplies. Keep these rules out of context keys and synthetic HTTP handlers.
+Put differences between writers on `writeKind`. A whole form and a replica supply a full set of values. A section, editable cell, program, undo or import row can update just the fields it supplies. Keep these rules out of context keys and synthetic HTTP handlers, so that two writes of one request never see each other.
 
-Use `validate.Check` in `internal/validate` for resource forms, action modals, schema pages and guest forms. Clean the input, evaluate abilities and expressions to decide which fields submit, validate those fields over a scratch struct of their types, then check choices. Laravel binds the body of a request, so `requestOf` builds that request inside the validator. Use `validate.Query` for query parameters. Copy only validated fields to the record.
+Every form validates through `validate.Check` in `internal/validate`: a resource's, an action's modal, a dialog's options, a schema page's, a join row's, a rich-content block's and the account pages'. Its `Form` holds the values, the operation and `Asked`, the only Precognition check that it reads. Clean the input, evaluate abilities and expressions to decide which fields submit, validate those fields over a scratch struct of their types, then check choices. `Checked.Into` fills a typed value with the fields that passed. Laravel binds the body of a request, so `requestOf` builds that request inside the validator. Use `validate.Query` for query parameters. Copy only validated fields to the record. The panel's choice rules, `WithChosen` and `WithOffers`, stay on the request's context, since they're the panel's, not the write's.
 
 Follow the order in `writes.go`. An error from a hook stops the write. Precognition stops after validation, before storing files or running write hooks.
 
@@ -205,11 +205,11 @@ Use a private `FilesDisk`. Registration checks the configured disks for uploads,
 
 Keep the host's action separate from its placement. A host implements `action.Record` with `Definition`, `Authorize` and `Handle`. It passes that value to `action.NewRecordAction` and can customize the trigger and modal at that place. The returned builder satisfies `action.Item` through its binding. The host's action alone doesn't.
 
-`actionRun` in `run.go` carries the bound action, modal input, versions the caller saw and the session for uploads. Pages, programs, queued jobs and download links share the execution paths. Put a rule where every caller will encounter it.
+`actionRun` in `run.go` carries the bound action, the modal's values and the input that `prepare` makes of them, the versions the caller saw, the session for uploads, the run's Precognition check and what it runs on. A builder declares its input's type through `bind.Action.NewInput`, and `prepare` validates every modal. Pages, programs, queued jobs and download links run an action through `pg.run` alone, which stores the modal's files and settles them with the run. Put a rule where every caller will encounter it.
 
-- `runAction` handles a record. For `RequiresVersion`, compare against the record read again under a row lock.
-- `runOnKeys` handles a selection. A collection handler receives the records together. Otherwise each record has its own transaction unless `Atomic` puts the whole run in one.
-- `runAlone` handles an action without a record. A resource or page action has no record lock. Give `Handle` a transaction when its writes must succeed together.
+- `onRecord` runs on one record. For `RequiresVersion`, compare against the record read again under a row lock.
+- `onKeys` runs on a selection. A collection handler receives the records together. Otherwise each record has its own transaction unless `Atomic` puts the whole run in one.
+- `at(place)` runs on no record. A resource or page action has no record lock. Give `Handle` a transaction when its writes must succeed together.
 
 For an all-matching selection, `matchingKeys` starts with the scoped list query. Read enough to allow for the excluded keys and one extra record to detect overflow. Respect `MaxSelectableRecords` and the separate queue limit `maxQueuedRecords`. A store takes explicit keys.
 

@@ -216,11 +216,25 @@ impl Saving {
                 create.await
             },
         };
-        let translations = write(quote!(update), quote!(record.update()), columns, &[]);
-        let model_translations = quote! {
-            #translations
-            update.await?;
-            ::core::result::Result::Ok(())
+        // A model that is one of the host's parameters has no setter for each column, so its resource's own
+        // `save_record` writes the translations, as it writes a save.
+        let model_translations = match (declaration.generic_model, replaced_save) {
+            (true, Some(call)) => quote! {
+                let mut form = form;
+                let data = form.take_data::<ResourceModel>();
+                form.finish()?;
+                *record = #call?;
+                ::core::result::Result::Ok(())
+            },
+            _ => {
+                let translations = write(quote!(update), quote!(record.update()), columns, &[]);
+                quote! {
+                    let _ = user;
+                    #translations
+                    update.await?;
+                    ::core::result::Result::Ok(())
+                }
+            }
         };
         let model_update = match &replaced_save {
             Some(call) => quote! {
@@ -253,6 +267,7 @@ impl Saving {
 }
 
 pub(super) struct Facts<'a> {
+    pub(super) generic_model: bool,
     pub(super) declared_transactions: &'a TokenStream,
     pub(super) has_tree: bool,
     pub(super) lifecycle: &'a Lifecycle,
@@ -267,6 +282,7 @@ pub(super) struct Facts<'a> {
 // What the engine knows of the resource's writes.
 pub(super) fn write_facts(facts: Facts) -> TokenStream {
     let Facts {
+        generic_model,
         declared_transactions,
         has_tree,
         lifecycle,
@@ -280,27 +296,32 @@ pub(super) fn write_facts(facts: Facts) -> TokenStream {
     let (has_form_locked, creates_itself) = (lifecycle.has_form_locked, saving.creates_itself);
     let (version_check, version_column) = (version.is_checked, &version.column);
     let (links, children) = (&links.facts, &children.facts);
+    let kept = super::engine::kept_facts(
+        generic_model,
+        quote!(::halogen::macro_support::WriteFacts),
+        quote! {
+            || ::halogen::macro_support::WriteFacts {
+                database_transactions: #declared_transactions,
+                has_tree: #has_tree,
+                has_form_locked: #has_form_locked,
+                creates_itself: #creates_itself,
+                version_check: #version_check,
+                version_column: #version_column,
+                // D25: a write event masks the values of the columns whose type keeps them secret.
+                changed: ::std::vec![#(
+                    (::laravel::model::Column::name(&ResourceModel::#columns), (&Mask(ResourceModel::#columns)).is_masked())
+                ),*],
+                links: ::std::vec![#(#links),*],
+                children: ::std::vec![#(#children),*],
+                trash: #trash,
+            }
+        },
+    );
     quote! {
         fn write_facts() -> &'static ::halogen::macro_support::WriteFacts {
             #[allow(unused_imports)]
             use ::halogen::macro_support::{Mask, PlainColumn as _, SecretColumn as _};
-            static FACTS: ::std::sync::LazyLock<::halogen::macro_support::WriteFacts> =
-                ::std::sync::LazyLock::new(|| ::halogen::macro_support::WriteFacts {
-                    database_transactions: #declared_transactions,
-                    has_tree: #has_tree,
-                    has_form_locked: #has_form_locked,
-                    creates_itself: #creates_itself,
-                    version_check: #version_check,
-                    version_column: #version_column,
-                    // D25: a write event masks the values of the columns whose type keeps them secret.
-                    changed: ::std::vec![#(
-                        (::laravel::model::Column::name(&ResourceModel::#columns), (&Mask(ResourceModel::#columns)).is_masked())
-                    ),*],
-                    links: ::std::vec![#(#links),*],
-                    children: ::std::vec![#(#children),*],
-                    trash: #trash,
-                });
-            &FACTS
+            #kept
         }
     }
 }
@@ -308,6 +329,7 @@ pub(super) fn write_facts(facts: Facts) -> TokenStream {
 // A save of one record, with the resource's hooks and the extra input that it took from the form.
 pub(super) fn save_items(declaration: &Declaration, lifecycle: &Lifecycle, saving: &Saving) -> TokenStream {
     let Declaration { user, .. } = *declaration;
+    let (model_field, _) = declaration.model_marker();
     let Lifecycle {
         input,
         before_create,
@@ -367,6 +389,7 @@ pub(super) fn save_items(declaration: &Declaration, lifecycle: &Lifecycle, savin
             scope: Scope<'a>,
             replaceable: bool,
             input: #input,
+            #model_field
         }
 
         impl ::halogen::macro_support::RecordSave for Save<'_> {
@@ -392,7 +415,7 @@ pub(super) fn save_items(declaration: &Declaration, lifecycle: &Lifecycle, savin
                     let mut record = create_record(form, scope, user, using).await?;
                     if let ::core::option::Option::Some(translations) = translations {
                         let form = translations.input(&::halogen::ErasedRecord::new(self.slug, &record)).await?;
-                        write_translations(&mut record, form).await?;
+                        write_translations(&mut record, form, user).await?;
                     }
                     tenant_created(&record, #creates_itself || using.is_some()).await?;
                     ::core::result::Result::Ok(::halogen::ErasedRecord::owned(self.slug, record))

@@ -132,7 +132,7 @@ A plugin's bundle is prebuilt against its release of `@halogenhq/core`, and the 
 
 ### The theme contract's version
 
-A theme that a package ships declares the version of the [theme contract](themes.md#the-theme-contract) that it targets, an integer apart from the product's version and the schema's. Halogen draws version 1. A panel refuses to start with a theme for any other version, and the message says which package to update.
+A theme that a package ships declares the version of the [theme contract](themes.md#the-theme-contract) that it targets, an integer apart from the product's version and the schema's. Halogen draws version 2. A panel refuses to start with a theme for any other version, and the message says which package to update.
 
 - **A version grows.** A minor release can add tokens, hooks, values and states to it. A theme written before the addition keeps working.
 - **A break starts the next version.** Renaming or removing a token or a hook, or changing what one means, gives the contract its next number. Before 1.0 a minor release can do that, and its upgrade guide maps each old name to its replacement. From 1.0 it waits for a major release.

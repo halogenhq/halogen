@@ -1,6 +1,6 @@
 ---
 title: Package and publish a plugin
-description: Package a plugin as a crate for any application's user and panel, with its assets, tables and tests, then publish and list it.
+description: Package a plugin as a crate for any application's user, models and panel, with its assets, tables and tests, then publish and list it.
 type: how-to
 related:
   - plugins/build
@@ -14,7 +14,7 @@ filament: Plugins
 roadmap: [P65]
 ---
 
-Package a [working plugin](build.md) as a crate that another application installs with one dependency and one registration per panel. The crate carries its browser files, settings and migrations. What it needs from the application's user or resources, it asks for with traits.
+Package a [working plugin](build.md) as a crate that another application installs with one dependency and one registration per panel. The crate carries its browser files, settings and migrations. What it needs from the application's user, models or resources, it asks for with traits.
 
 ## Generate the crate
 
@@ -135,9 +135,11 @@ The banner works in any panel whose user is a `PanelUser`, which every `Authenti
 
 Settings that weaken a panel belong to its host. A plugin that calls `guest_access`, `allow_public_files_disk`, `without_history_encryption`, `without_session_lock` or `content_security_policy_report_only` fails the boot. If yours needs [one of them](reference.md#settings-that-only-the-host-sets), say in the README which call the host adds and what it gives up.
 
-## Make it generic over the application's user
+## Make it generic over the application's types [#make-it-generic-over-the-applications-user]
 
-A plugin that owns a resource may need an ability that only the application's user can answer. Put it on a trait. The Announcements crate defines `AnnouncementsUser`, its own `Announcement` model and a policy of generic methods:
+A plugin that owns a resource may need an ability that only the application's user can answer, or records that only the application's model holds. Put what it needs on a trait, and take the type as a parameter.
+
+The Announcements crate defines `AnnouncementsUser`, its own `Announcement` model and a policy of generic methods:
 
 ::include[../../../rust/examples/shop/docs/plugins/src/publish.rs#plugins/publish/7]{meta='title="rust/src/lib.rs"'}
 
@@ -145,11 +147,22 @@ A plugin that owns a resource may need an ability that only the application's us
 
 The application implements `halogen_announcements::AnnouncementsUser` for its `User` and registers `.plugin::<Announcements>()`. The resource macro carries the bound on `U` into the generated resource and its `Resource<U>` implementation. The same generic form works for a resource over [a record store](../resources/record-stores.md), whose store implements `TableSource<U>` and `RecordStore<U>` for each such `U`, and for `#[halogen::page]` and `#[halogen::relation_manager]`.
 
+A resource can also take the application's model, as Spatie's tags take the application's tag model. The tag manager's trait names the columns that the resource reads as constants, the model's `query` and `delete`, and the writes that the plugin makes. Its resource takes the model as a parameter after the user:
+
+::include[../../../rust/examples/shop/docs/plugins/src/publish.rs#plugins/publish/model-of-the-application]{meta='title="rust/src/lib.rs"'}
+
+`T::NAME` is a column of whichever model the application names, so the form, the table and `record_title_attribute` read it as they read a model's own column. Every read starts from `T::query()`, and a delete calls `T::delete`, which the application points at its model's own `delete`, so the model's hooks and events run. A type parameter has no setter for each column, since laravel-rust keeps those on each model's own builders. The resource writes in `create_record` and `save_record`, which call the trait, and a reorder writes the order column by its name, as an update of the list's rows that runs no model hooks.
+
+The application implements the trait over its model's own API, and registers `.plugin::<TagManager<Tag>>()`:
+
+::include[../../../rust/examples/shop/docs/plugins/src/publish.rs#plugins/publish/application-tag-model]{meta='title="src/admin/tags.rs"'}
+
 A generic declaration has these limits:
 
 - Keep the policy's methods on a plain implementation, since `#[policy]` rejects generic implementations and generic abilities.
 - Leave out the `user` argument, since the declaration takes its user from its parameter.
 - Leave out `export` and `import`, which the macro rejects, since a queue restores a job by its type. A queued action runs on the jobs of the application's notification store, as the application's own do.
+- Over the application's model, write `create_record` and `save_record`, and leave out `version`, `soft_deletes` and `parent`, which the macro rejects. A version's increment and the trash's column are written through the model's own setters, and a nested resource reaches its records through a relation of the model.
 
 For the application's own records, define a trait that the application implements for its resource, and take that resource as a type parameter of the plugin. Redirects reads posts through `PostLinks` and stores their keys in `post_id`.
 

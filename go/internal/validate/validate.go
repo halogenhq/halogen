@@ -60,54 +60,12 @@ func Members(held jsontext.Value) (map[string]jsontext.Value, error) {
 	return values, err
 }
 
-// Input returns the modal input I that values holds, once [Check] passes it
-// as a create of the fields of inputs, whose probe is an I. Each field that it
-// writes reaches I through its wire type and its Dehydrate.
-func Input[I any](ctx context.Context, values map[string]jsontext.Value, inputs []bind.Input) (I, error) {
-	var input I
-	_, err := Fill(ctx, values, inputs, schema.OperationCreate, &input, nil)
-
-	return input, err
-}
-
 // Cleaned returns values, the input of a form of inputs, with each text as
 // its field cleans it.
 func Cleaned(ctx context.Context, values map[string]jsontext.Value, inputs []bind.Input, operation schema.Operation) (map[string]any, error) {
 	_, input, err := Form{Inputs: inputs, Operation: operation, Values: values}.sent(ctx)
 
 	return input, err
-}
-
-// Fill writes values, the input of a form that writes no resource's record,
-// into target, a pointer to it, for operation's page, and returns the inputs
-// that it wrote: those that values holds, and on a create those that took
-// their default. On an edit, as a schema page's form with the data that its
-// mount gave, a field that values leaves out keeps target's value, as does a
-// field that the user may not see or change. stored is that data, nil on a
-// create. A Precognition request validates what it asks alone.
-func Fill(ctx context.Context, values map[string]jsontext.Value, inputs []bind.Input, operation schema.Operation, target any, stored schema.ResourceRecord) ([]bind.Input, error) {
-	form := Form{Inputs: inputs, Operation: operation, Values: values, Stored: stored}
-	if asked, ok := PrecognitionOf(ctx); ok {
-		form.Asked = &asked
-	}
-	checked, err := Check(ctx, form)
-	if err != nil {
-		return nil, err
-	}
-	into := reflect.ValueOf(target).Elem()
-	for _, i := range checked.Written {
-		field, value := inputs[i], checked.Wire.Elem().Field(i)
-		column := into.FieldByIndex(field.Field.Index)
-		if field.Dehydrate == nil {
-			column.Set(value)
-			continue
-		}
-		if err := field.Dehydrate(value, column); err != nil {
-			return nil, fmt.Errorf("halogen: the %s field: %w", field.Field.Column, err)
-		}
-	}
-
-	return form.Fields(checked.Written), nil
 }
 
 // A Form is a form's input to validate, and what the write takes of it.
@@ -147,6 +105,33 @@ type Checked struct {
 	// Validated and Written index the form's inputs: those whose rules ran,
 	// and those that the write takes.
 	Validated, Written []int
+	inputs             []bind.Input
+}
+
+// Into writes the fields that the input writes into target, a pointer to a
+// value of the form's probe, such as an action's modal input or a page's
+// data, through their wire types and their Dehydrate. A field that the input
+// leaves out keeps target's value.
+func (c Checked) Into(target any) error {
+	into := reflect.ValueOf(target).Elem()
+	for _, i := range c.Written {
+		field, value := c.inputs[i], c.Wire.Elem().Field(i)
+		column := into.FieldByIndex(field.Field.Index)
+		if field.Dehydrate == nil {
+			column.Set(value)
+			continue
+		}
+		if err := field.Dehydrate(value, column); err != nil {
+			return fmt.Errorf("halogen: the %s field: %w", field.Field.Column, err)
+		}
+	}
+
+	return nil
+}
+
+// Fields returns the inputs that the input writes.
+func (c Checked) Fields() []bind.Input {
+	return Form{Inputs: c.inputs}.Fields(c.Written)
 }
 
 // Check validates the form's values. Each field cleans its value first. A
@@ -259,7 +244,7 @@ func (f Form) sent(ctx context.Context) (map[string]jsontext.Value, map[string]a
 // bound runs the rules of the fields that states leaves and asked names over body, the JSON of sent, but for those that
 // start with a default.
 func (f Form) bound(ctx context.Context, body any, sent map[string]any, states bind.States, defaults map[int]jsontext.Value, asked Precognition) (Checked, error) {
-	checked := Checked{Sent: sent, Wire: Wire(f.Inputs, f.Operation)}
+	checked := Checked{Sent: sent, Wire: Wire(f.Inputs, f.Operation), inputs: f.Inputs}
 	var rules []validation.FieldRules
 	var translations []translated
 	for i, field := range f.Inputs {

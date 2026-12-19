@@ -52,7 +52,7 @@ Several presets can share a panel, such as one for density over one for color. A
 A theme for another version of the contract stops the boot with the fix:
 
 ```text
-halogen: the admin panel's theme soft-theme: it targets version 2 of the theme contract, but this Halogen draws version 1: update Halogen to a release that draws version 2, or take the theme's release for version 1
+halogen: the admin panel's theme soft-theme: it targets version 3 of the theme contract, but this Halogen draws version 2: update Halogen to a release that draws version 3, or take the theme's release for version 2
 ```
 
 [`halogen:doctor`](../deployment/doctor.md#list-the-panels-plugins) lists each panel's themes with the version they target.

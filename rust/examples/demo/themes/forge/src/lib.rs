@@ -9,6 +9,6 @@ pub struct Forge;
 
 impl Theme for Forge {
     const ID: &'static str = "forge-theme";
-    const CONTRACT: u32 = 1;
+    const CONTRACT: u32 = 2;
     const ASSETS: Embedded = laravel::embed!("dist");
 }

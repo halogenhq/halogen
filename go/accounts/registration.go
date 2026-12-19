@@ -14,6 +14,7 @@ import (
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/users"
 	"halogenhq.dev/halogen/internal/validate"
+	"halogenhq.dev/halogen/schema"
 )
 
 // Registration is a panel's sign-up page, which halogen.Panel.Registration
@@ -41,7 +42,11 @@ func NewRegistration[D any, U auth.Authenticatable](build func(*D) *form.Form, r
 		if err != nil {
 			return nil, err
 		}
-		input, fieldsErr := validate.Input[D](r, values, bound.Inputs)
+		var input D
+		checked, fieldsErr := validate.Check(r, validate.Form{Inputs: bound.Inputs, Operation: schema.OperationCreate, Values: values})
+		if fieldsErr == nil {
+			fieldsErr = checked.Into(&input)
+		}
 		if fieldsErr != nil || passwordErr != nil {
 			var invalid web.InputError
 			for _, err := range []error{fieldsErr, passwordErr} {

@@ -27,6 +27,17 @@ pub(super) fn nesting(args: &Args, context: &Context) -> Nesting {
         navigation_icon,
         ..
     } = *context;
+    let (model_field, model_value) = &context.model_marker;
+    // A resource over a model that is one of the host's parameters holds its type.
+    let (typed_unit, typed_unit_value) = match model_field {
+        Some(field) => (quote!(struct Typed { #field }), quote!(Typed { #model_value })),
+        None => (
+            quote!(
+                struct Typed;
+            ),
+            quote!(Typed),
+        ),
+    };
     let (Some(parent), Some(relation)) = (&args.parent, &args.parent_relationship) else {
         // A simple resource's list opens its create and edit modals.
         let (page_url, simple) = if args.simple {
@@ -45,7 +56,7 @@ pub(super) fn nesting(args: &Args, context: &Context) -> Nesting {
                 #[derive(Clone, Copy, Default)]
                 struct Scope<'a>(::core::marker::PhantomData<&'a ()>);
 
-                struct Typed;
+                #typed_unit
 
                 impl Typed {
                     fn current_scope(&self) -> Scope<'_> {
@@ -78,6 +89,7 @@ pub(super) fn nesting(args: &Args, context: &Context) -> Nesting {
 
                 struct Typed {
                     configuration: #configuration,
+                    #model_field
                 }
 
                 impl Typed {
@@ -150,8 +162,11 @@ pub(super) fn nesting(args: &Args, context: &Context) -> Nesting {
             },
             typed: quote!(Typed),
             typed_value: match &args.configuration {
-                Some(_) => quote!(Typed { configuration }),
-                None => quote!(Typed),
+                Some(_) => quote!(Typed {
+                    configuration,
+                    #model_value
+                }),
+                None => typed_unit_value,
             },
             typed_methods: TokenStream::new(),
             boot_checks: TokenStream::new(),

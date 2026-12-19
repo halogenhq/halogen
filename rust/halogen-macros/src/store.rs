@@ -8,9 +8,10 @@ use crate::resource::labels::Names;
 use crate::resource::{declared_user, generic_self_type, navigation};
 
 pub(crate) fn expand(args: StoreArgs, block: ItemImpl) -> syn::Result<TokenStream> {
-    let (resource, user_parameter) = generic_self_type(&block, "#[halogen::resource]", "StoreHooks", "MediaResource")?;
+    let (resource, parameters) =
+        generic_self_type(&block, "#[halogen::resource]", "StoreHooks", "MediaResource", false)?;
     let resource = resource.clone();
-    let user = &declared_user(args.user.as_ref(), user_parameter.as_ref())?;
+    let user = &declared_user(args.user.as_ref(), parameters.as_ref())?;
     let function = |name: &str| {
         block.items.iter().find_map(|item| match item {
             ImplItem::Fn(function) if function.sig.ident == name => Some(function),
@@ -482,7 +483,7 @@ pub(crate) fn expand(args: StoreArgs, block: ItemImpl) -> syn::Result<TokenStrea
         }
 
     };
-    let (declared, items) = match &user_parameter {
+    let (declared, items) = match &parameters {
         None => (declared, items),
         Some(user) => (
             user.declared_names(user.forward(&[&resource], declared)?),

@@ -584,6 +584,37 @@ func TestASectionsSaveValidatesAndWritesTheFieldsItSendsAlone(t *testing.T) {
 	}
 }
 
+// A write is a value: what one writes, checks or compares travels with it, never on the request that brought it.
+func TestWritesOfOneRequestSeeNothingOfEachOther(t *testing.T) {
+	resource := stories(t, func(inputs map[string]*bind.Input) {
+		inputs["note"].RequiredOn = []schema.Operation{schema.OperationEdit}
+	})
+	record := &story{ID: 5, Title: "TypeScript 6"}
+	// A request that asks about the title alone, as its Precognition headers would.
+	ctx := validate.WithPrecognition(requestContext(), validate.Precognition{Only: []string{"title"}, Named: true})
+
+	if _, err := resource.validate(ctx, schema.OperationEdit, record, asking(`{"title":"TypeScript 6 in practice"}`, "title")); !errors.Is(err, errPrecognitionValid) {
+		t.Errorf("a check of the title answers %v, not that it is valid", err)
+	}
+	section := formWrite(`{"title":"TypeScript 6 in practice"}`)
+	section.kind = writeSection
+	written, err := resource.validate(ctx, schema.OperationEdit, record, section)
+	if err != nil || !slices.Equal(columns(written), []string{"title"}) {
+		t.Errorf("the section writes %v, failing on %v", columns(written), err)
+	}
+	_, err = resource.validate(ctx, schema.OperationEdit, record, formWrite(`{"title":"TypeScript 6 in practice"}`))
+	invalid, ok := errors.AsType[*web.InputError](err)
+	if !ok || invalid.Fields.Messages("note") == nil {
+		t.Errorf("the whole form's save after them answers %v, not the note that it requires", err)
+	}
+	cell := formWrite(`{"published":true}`)
+	cell.kind = writeCell
+	written, err = resource.validate(ctx, schema.OperationEdit, record, cell)
+	if err != nil || !slices.Equal(columns(written), []string{"published"}) {
+		t.Errorf("a cell writes %v, failing on %v", columns(written), err)
+	}
+}
+
 func TestASavedRecordGoesToThePageItsPanelNamesThatTheUserMayOpen(t *testing.T) {
 	for _, test := range []struct {
 		page             RedirectPage

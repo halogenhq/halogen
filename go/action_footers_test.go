@@ -2,7 +2,6 @@ package halogen
 
 import (
 	"context"
-	"encoding/json/jsontext"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -12,8 +11,10 @@ import (
 	laravel "go.laravel.com"
 	"go.laravel.com/cache"
 	"go.laravel.com/laraveltest"
+	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
+	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/schema"
 )
@@ -25,9 +26,12 @@ func TestAFooterModalValidatesItsParentsInputWithTheApplicationsServices(t *test
 		WithContext(client.Context())
 	// The parent's rules, such as a relationship's existence, reach the
 	// application's database and cache.
-	parent := &bind.Action{Prepare: func(ctx context.Context, values map[string]jsontext.Value) (any, error) {
-		return string(values["published_at"]), cache.Put(ctx, "halogen.footer-test", true, time.Minute)
-	}}
+	probe, in := bind.NewProbe[publication]()
+	bound, err := form.New(form.NewTextInput(&in.PublishedAt).Rules(cached{})).BindForm(probe)
+	if err != nil {
+		t.Fatal(err)
+	}
+	parent := &bind.Action{Inputs: bound.Inputs, NewInput: func() any { return new(publication) }}
 	var filled any
 	footer := &bind.Action{Parent: parent, FooterModal: func(_ context.Context, _ any, input any) (schema.ActionModal, error) {
 		filled = input
@@ -37,7 +41,18 @@ func TestAFooterModalValidatesItsParentsInputWithTheApplicationsServices(t *test
 	if _, err := (&resourcePages{}).footerModal(r, footer, nil); err != nil {
 		t.Fatal(err)
 	}
-	if filled != `"2027-01-04T09:00:00Z"` {
+	if filled != (publication{PublishedAt: "2027-01-04T09:00:00Z"}) {
 		t.Errorf("the footer's modal starts from %v", filled)
 	}
+}
+
+type publication struct {
+	PublishedAt string `json:"published_at"`
+}
+
+// cached is a rule that reaches the application's cache.
+type cached struct{}
+
+func (cached) Validate(ctx context.Context, _ validation.Field) error {
+	return cache.Put(ctx, "halogen.footer-test", true, time.Minute)
 }
