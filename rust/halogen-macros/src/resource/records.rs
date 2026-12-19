@@ -107,6 +107,7 @@ pub(super) fn record_writes(parts: RecordWrites) -> TokenStream {
         async fn write_translations(
             record: &mut ResourceModel,
             form: ::halogen::macro_support::FormInput,
+            user: &#user,
         ) -> ::laravel::Result<()> {
             #model_translations
         }

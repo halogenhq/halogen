@@ -13,14 +13,22 @@ pub(crate) struct TypedCode {
 
 pub(super) struct ResourceImpl<'a> {
     pub(super) user: &'a syn::Path,
+    /// The value of the engine's field that holds a model that is one of the host's parameters.
+    pub(super) model_marker: &'a Option<TokenStream>,
     pub(super) typed: &'a TypedCode,
     pub(super) navigation_badge: &'a TokenStream,
     pub(super) page_heading: &'a TokenStream,
     pub(super) capabilities: &'a TokenStream,
 }
 
-/// The `Resource` impl of `target`, which the declared resource that `declared` reaches answers.
-pub(crate) fn delegated(target: &TokenStream, user: &syn::Path, declared: &TokenStream, nests: bool) -> TokenStream {
+/// The `Resource` impl of `target`, which the declared resource that `declared` reaches answers. A resource that nests
+/// and takes a plugin's additions gives the marker that its value holds after the declared resource.
+pub(crate) fn delegated(
+    target: &TokenStream,
+    user: &syn::Path,
+    declared: &TokenStream,
+    nests: Option<&TokenStream>,
+) -> TokenStream {
     let development = cfg!(feature = "dev-mcp").then(|| {
         quote! {
             fn development(&self) -> ::core::option::Option<&dyn ::halogen::macro_support::ResourceDevelopment<#user>> {
@@ -28,7 +36,7 @@ pub(crate) fn delegated(target: &TokenStream, user: &syn::Path, declared: &Token
             }
         }
     });
-    let moved = nests.then(|| {
+    let moved = nests.map(|marker| {
         quote! {
             fn lens(
                 &self,
@@ -48,7 +56,7 @@ pub(crate) fn delegated(target: &TokenStream, user: &syn::Path, declared: &Token
                 &self,
                 additions: ::halogen::ResourceAdditions<#user>,
             ) -> ::core::option::Option<::std::sync::Arc<dyn ::halogen::Resource<#user>>> {
-                ::core::option::Option::Some(::std::sync::Arc::new(Self(self.0.add(additions)?)))
+                ::core::option::Option::Some(::std::sync::Arc::new(Self(self.0.add(additions)? #marker)))
             }
         }
     });
@@ -119,6 +127,7 @@ pub(crate) fn delegated(target: &TokenStream, user: &syn::Path, declared: &Token
 pub(super) fn typed_impl(parts: &ResourceImpl) -> TokenStream {
     let ResourceImpl {
         user,
+        model_marker,
         typed,
         navigation_badge,
         page_heading,
@@ -138,13 +147,14 @@ pub(super) fn typed_impl(parts: &ResourceImpl) -> TokenStream {
                 user: ::core::option::Option<&'a #user>,
             ) -> Box<dyn ::halogen::macro_support::ResourceEngine + 'a> {
                 let (slug, scope) = (resource.slug(), self.current_scope());
-                let scoped = move || ::halogen::ModelQuery::new(scoped(user, scope));
+                let reached = move || ::halogen::ModelQuery::new(scoped(user, scope));
                 ::std::boxed::Box::new(Engine {
                     resource,
                     slug,
                     user,
                     scope,
-                    source: ::halogen::macro_support::ModelSource::new(model_facts(), slug, scoped),
+                    source: ::halogen::macro_support::ModelSource::new(model_facts(), slug, reached),
+                    #model_marker
                 })
             }
 

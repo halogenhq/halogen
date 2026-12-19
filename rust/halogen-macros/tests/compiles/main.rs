@@ -12,6 +12,7 @@ mod models {
 }
 
 mod cluster;
+mod generic_over_the_model;
 mod generic_over_the_user;
 mod imports_of_one_name;
 mod nullable_position;
