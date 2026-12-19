@@ -43,8 +43,8 @@ func TestARequestTooLargeForTheModelSaysSo(t *testing.T) {
 	editor := tests.Staff(t, client.Context(), models.RoleEditor)
 	halogentest.FakeAssistant(t, client).Script(halogentest.RefusalReply(http.StatusRequestEntityTooLarge, "Request too large for the model"))
 
-	// The editor reads Vietnamese, in the Forge's catalog of Halogen's words.
-	catalog, err := os.ReadFile("../../resources/lang/halogen/vi.json")
+	// The editor reads Vietnamese, from Halogen's catalog.
+	catalog, err := os.ReadFile("../../../../../packages/core/lang/vi.json")
 	if err != nil {
 		t.Fatal(err)
 	}

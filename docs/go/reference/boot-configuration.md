@@ -10,7 +10,7 @@ prerequisites:
   - concepts/schema-and-renderers
 ---
 
-Find the message that your panel reports, then correct the setting that it names. The examples use Shop's names, so your report carries your own panel, resources, paths and types. [Types, boot checks and request checks](../concepts/type-safety.md) explains when each check runs.
+Match the message in your boot report to the setting below. Substitute your panel, resource, path and type names for Shop's. [Types, boot checks and request checks](../concepts/type-safety.md) explains when each check runs.
 
 The panel's `Register` returns every problem that `Panel.Check` finds, joined, and `laravel.New` fails with them, naming the package. Shop without its renderer fails to start with:
 
@@ -465,10 +465,10 @@ Set the variable that the message names, such as `STOCK_ALERTS_THRESHOLD=10`. A 
 ### A locale without messages
 
 ```text
-halogen: the admin panel: the panel's locale "vi" has no messages: add them with Translations("vi", ...)
+halogen: the admin panel: the panel's locale "es" has no messages: add them with Translations("es", ...)
 ```
 
-Load the locale's catalog with `Translations("vi", vi)` before choosing it with `Locale`. A locale that `Locales` offers in the user menu fails the same way, as `the user menu's locale "vi" has no messages`.
+Halogen embeds English and Vietnamese. For another [panel language](../panels/languages.md), supply interface messages with `Translations("es", data)`. The same check applies to languages in the user menu.
 
 ### Translations of keys Halogen doesn't have
 
@@ -476,7 +476,7 @@ Load the locale's catalog with `Translations("vi", vi)` before choosing it with 
 halogen: the admin panel: the vi translations name messages that Halogen doesn't have: "resources.craeted"
 ```
 
-Correct the keys against [Halogen's English catalog](https://github.com/halogenhq/halogen/blob/main/packages/core/lang/en.json), and pass a JSON object of string messages.
+Compare the key with the [English catalog](https://github.com/halogenhq/halogen/blob/main/packages/core/lang/en.json). Here the correct spelling is `resources.created`. Supply a flat JSON object of strings.
 
 ### An app catalog that misses a locale or a key
 
@@ -492,7 +492,7 @@ halogen: the admin panel: the shop catalog's vi messages lack "low_stock"
 halogen: the admin panel: the shop catalog's vi messages name keys that it doesn't declare: "low_stok"
 ```
 
-Give a catalog of `i18n.NewCatalog` the messages of every locale of the panel, `en` and each that `Translations` adds, with every key that it declares, and remove the misspelled keys.
+Your application supplies its own labels in English and each language configured with `Locale`, `Locales` or `Translations`. Include every declared key in every language you supply. Correct any misspelt keys.
 
 ### A time zone the database lacks
 

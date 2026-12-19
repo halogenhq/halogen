@@ -1,7 +1,6 @@
 // The comments' trash: an editor deletes a comment from its row with no confirmation, and brings it back from the
 // "Restore" under the delete's toast, which a moderator, who restores nothing, never sees. It files a pending comment
-// from a reader named for the run. The seeded editor and moderator work in Vietnamese, so the panel's own words are the
-// demo's `vi` catalog's.
+// from a reader named for the run. The seeded editor and moderator work in Vietnamese.
 import type { Page } from '@playwright/test';
 
 import { expect, records, signIn, test, toast } from './support';

@@ -144,6 +144,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - The assistant says that the model returned no answer where a finished answer holds no text and no call, and words a provider's `413` as a request too large for the model. A test scripts the refusal with `Reply::refusal` in Rust and `RefusalReply` in Go, and asserts it with `assert_failed` and `AssertFailed`.
 - Rust: `Assistant::widget_with::<W>(configure)` offers a widget to the assistant's screens with a dashboard's options, such as `visible_for`, as an item of Go's `Widgets` takes `VisibleFor`.
 - Go: `assistant.EnvironmentProvider(ctx)` gives a `ProviderFunc` the provider that `AI_PROVIDER` names, or nil, to prefer it to one of its own.
+- Core ships Vietnamese alongside English. Rust and Go panels can select `vi` without a host catalog and override individual messages.
 
 ### Changed
 

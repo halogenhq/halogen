@@ -142,8 +142,8 @@ func Panel() *halogen.Panel[models.User] {
 		// deploy that sets INERTIA_SSR sends the rows with the page.
 		SSR().
 		// A tenant is a publication, in English as in Vietnamese.
-		Translations("en", resources.English).
-		Translations("vi", resources.Vietnamese).
+		Translations("en", resources.OverridesEn).
+		Translations("vi", resources.OverridesVi).
 		Catalog(newsroom.Words).
 		Catalog(models.Records).
 		// The newsletter goes out in English and in Vietnamese, each
