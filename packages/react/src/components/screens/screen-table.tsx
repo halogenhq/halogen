@@ -55,7 +55,14 @@ export function ScreenTable({ data, heading, listUrl, namespace, source, inAnswe
         ),
     };
     return (
-        <DataTable resource={resource} records={data.records} can={data.can} query={data.query} embedded={embedded} />
+        <DataTable
+            resource={resource}
+            records={data.records}
+            can={data.can}
+            query={data.query}
+            summaries={data.summaries}
+            embedded={embedded}
+        />
     );
 }
 

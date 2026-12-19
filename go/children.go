@@ -366,8 +366,8 @@ func (r *resource) createChild(ctx context.Context, children *bind.Children, par
 			return nil, fmt.Errorf("halogen: the %s relationship's foreign key: %w", children.Relation.Name, err)
 		}
 	}
-	if tenant, ok := tenantOf(ctx); ok && r.ownerField != nil {
-		if err := setField(fields.FieldByIndex(r.ownerField.Index), tenant.Key); err != nil {
+	if tenant, ok := tenantOf(ctx); ok && r.resolved.ownerField != nil {
+		if err := setField(fields.FieldByIndex(r.resolved.ownerField.Index), tenant.Key); err != nil {
 			return nil, err
 		}
 	}

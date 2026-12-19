@@ -78,7 +78,7 @@ func (p *panel) apiDescription(ctx context.Context) (map[string]any, error) {
 	tags := []any{}
 	hasActions := false
 	for _, resource := range p.apiResources() {
-		exposure := resource.exposures[bind.InterfaceAPI]
+		exposure := resource.resolved.exposures[bind.InterfaceAPI]
 		hasActions = hasActions || exposure.HasActions()
 		slug := resource.labels.Slug
 		base := "/" + slug

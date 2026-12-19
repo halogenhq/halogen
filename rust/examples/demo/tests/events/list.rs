@@ -131,7 +131,9 @@ async fn the_list_shows_upcoming_meetups_by_start(app: Application) -> laravel::
 }
 
 #[laravel::test]
-async fn a_streamed_meetups_where_cell_opens_its_stream(app: Application) -> laravel::Result<()> {
+async fn a_streamed_meetups_where_cell_opens_its_stream_and_its_footer_counts_them(
+    app: Application,
+) -> laravel::Result<()> {
     let forge = forge().await?;
     let viewer = staff(Role::Viewer).await?;
     create!(Meetup::factory() {
@@ -168,6 +170,12 @@ async fn a_streamed_meetups_where_cell_opens_its_stream(app: Application) -> lar
         .and_then(|columns| columns.iter().find(|column| column["name"] == "online"))
         .expect("the Where column");
     assert_eq!(place["openUrlInNewTab"], json!(true));
+    // The column's footer counts the meetups that stream and those in the room alone.
+    assert_eq!(place["summarizers"], json!([{ "kind": "count", "icons": true }]));
+    index.reload_only(&["allSummaries"]).await.equals(
+        "allSummaries.online",
+        json!({ "count": 2, "icons": [{ "value": true, "count": 1 }, { "value": false, "count": 1 }] }),
+    );
     Ok(())
 }
 

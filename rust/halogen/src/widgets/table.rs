@@ -11,16 +11,18 @@ use super::widget::{Data, DataKind, WidgetContent, sealed};
 use crate::icon_nodes;
 use crate::model_column::{IntoModelColumns, ModelColumn};
 use crate::panel::AnyPanel;
-use crate::resource::pages::offer_related;
+use crate::resource::pages::{offer_related, summarizes};
 use crate::resource::{IndexRecords, ModelQuery, Narrow, Narrowing, TableQuery};
-use crate::schema::props::SortLevel;
+use crate::schema::props::{SortLevel, TableSummaries};
 use crate::schema::{self, ColumnSpan, Responsive};
 use crate::table::{FilterValue, SortDirection};
 use crate::{ModelResource, PanelUser, Resource};
 
 /// A widget of the records of the resource `R`, in `R`'s own table: its columns, search, sort,
-/// filters and pagination, and its records those of `R`'s query scope for the user, whom `R`'s policy
-/// must let list them. The widget shows only to such a user.
+/// filters, pagination and summaries, and its records those of `R`'s query scope for the user, whom
+/// `R`'s policy must let list them. The widget shows only to such a user. A column's summaries cover
+/// every record that the widget keeps, those past its [`limit`](Self::limit) too, and the page's
+/// when it has several.
 ///
 /// The table's state lives in the page's query string under the widget's name, as
 /// `latest-orders[page]=2`, so that it keeps apart from the page's own and other widgets' tables.
@@ -233,6 +235,8 @@ pub(crate) struct TablePage {
     record_icon_nodes: schema::IconNodes,
     query: TableQuery,
     paginated: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    summaries: Option<TableSummaries>,
 }
 
 pub(crate) async fn can_list<U: PanelUser>(panel: &AnyPanel<U>, user: &U, model: TypeId) -> laravel::Result<bool> {
@@ -308,9 +312,17 @@ pub(crate) async fn page<U: PanelUser>(
         can,
         record_actions,
         record_icon_nodes,
+        page_summaries,
+        all_summaries,
         ..
     } = resource.reads().index(Some(user), query.clone(), narrowing).await?;
     schema.icon_nodes = icon_nodes::of(&schema);
+    let summaries = all_summaries
+        .filter(|_| summarizes(&schema.table))
+        .map(|all| TableSummaries {
+            page: page_summaries,
+            all,
+        });
     Ok(TablePage {
         resource: schema,
         records,
@@ -323,6 +335,7 @@ pub(crate) async fn page<U: PanelUser>(
         record_icon_nodes,
         query,
         paginated: defaults.paginated,
+        summaries,
     })
 }
 

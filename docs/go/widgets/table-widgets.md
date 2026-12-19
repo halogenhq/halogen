@@ -58,7 +58,7 @@ The setters of a widget's place, its span, its loading, its refreshes and who se
 
 ### Resource table
 
-`widgets.NewTableWidget[models.Order]()` starts from the resource's columns and controls. Its record actions are off until `RecordActions` offers them.
+`widgets.NewTableWidget[models.Order]()` starts from the resource's columns and controls. Its record actions are off until `RecordActions` offers them. A column's [summaries](../tables/summaries.md#summaries-of-the-page-and-of-all-records) show in the widget's footer, over every record that it keeps.
 
 [Table widget API](https://pkg.go.dev/halogenhq.dev/halogen/widgets#TableWidget).
 

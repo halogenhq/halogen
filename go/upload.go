@@ -82,11 +82,11 @@ func (p *panel) filesDiskProblems(filesystems config.Filesystems) []error {
 
 func (r *resource) transferDisks() [][2]string {
 	var disks [][2]string
-	if r.export != nil && r.export.Disk != "" {
-		disks = append(disks, [2]string{"the " + r.Labels().Slug + " resource's export file disk", r.export.Disk})
+	if r.resolved.export != nil && r.resolved.export.Disk != "" {
+		disks = append(disks, [2]string{"the " + r.Labels().Slug + " resource's export file disk", r.resolved.export.Disk})
 	}
-	if r.imports != nil && r.imports.Disk != "" {
-		disks = append(disks, [2]string{"the " + r.Labels().Slug + " resource's import file disk", r.imports.Disk})
+	if r.resolved.imports != nil && r.resolved.imports.Disk != "" {
+		disks = append(disks, [2]string{"the " + r.Labels().Slug + " resource's import file disk", r.resolved.imports.Disk})
 	}
 	for _, entry := range r.managers {
 		disks = append(disks, entry.manager.transferDisks()...)
@@ -314,11 +314,11 @@ func largestUpload(input bind.Input) int64 {
 }
 
 func (r *resource) uploadInputs() []bind.Input {
-	inputs := slices.Clone(r.inputs)
+	inputs := slices.Clone(r.resolved.inputs)
 	for _, page := range r.recordPages() {
 		inputs = append(inputs, page.uploadInputs()...)
 	}
-	for _, items := range r.actions.bound {
+	for _, items := range r.resolved.actions.bound {
 		for _, action := range bind.Actions(items) {
 			inputs = append(inputs, action.Inputs...)
 		}
@@ -384,7 +384,7 @@ func (p *panel) resourceBySlug(slug string) *resource {
 }
 
 func (r *resource) uploadField(ctx context.Context, path string, operation schema.Operation) (bind.Input, error) {
-	return upload.FieldAt(ctx, r.inputs, path, operation)
+	return upload.FieldAt(ctx, r.resolved.inputs, path, operation)
 }
 
 func (r *resource) storeFiles(ctx context.Context, w write, written *written, record any) (*upload.Stored, error) {
@@ -416,7 +416,7 @@ func (r *resource) storeFiles(ctx context.Context, w write, written *written, re
 
 // A private image has a URL for a user who may read its record. The pages keep what the policy said of each of rows.
 func (pg *resourcePages) imageURLs(r *web.Request, rows []any, records *schema.Records) error {
-	if len(pg.resource.list.Images) == 0 {
+	if len(pg.resource.resolved.list.Images) == 0 {
 		return nil
 	}
 	readable := map[string]bool{}
@@ -435,8 +435,8 @@ func (pg *resourcePages) imageURLs(r *web.Request, rows []any, records *schema.R
 
 func (r *resource) imageURLs(ctx context.Context, records *schema.Records, readable map[string]bool) error {
 	for _, row := range recordRows(*records) {
-		mayRead := readable[keyOf(row[r.routeKey])]
-		for _, image := range r.list.Images {
+		mayRead := readable[keyOf(row[r.resolved.routeKey])]
+		for _, image := range r.resolved.list.Images {
 			value, ok := row[image.Name]
 			if !ok {
 				continue

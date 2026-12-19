@@ -60,7 +60,7 @@ func (r *resource) withHeldItems(ctx context.Context, record any) context.Contex
 			return nil, err
 		}
 
-		return itemOptionValues(r.inputs, held, path), nil
+		return itemOptionValues(r.resolved.inputs, held, path), nil
 	})
 }
 

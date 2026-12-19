@@ -306,6 +306,7 @@ impl<R: StoreResource> RecordSource for StoreSource<'_, R> {
                 search_capped: false,
                 groups: None,
                 page_summaries: None,
+                all_summaries: None,
                 options: Vec::new(),
             })
         })

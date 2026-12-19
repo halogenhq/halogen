@@ -50,7 +50,7 @@ func (r *resource) lazyStates(req *web.Request, query schema.TableQuery, keys []
 	} else {
 		query = table.sorted(query)
 		filtered := r.aggregateQueries(req, list.Aggregates)
-		listing, err := bind.List(req, r.listScope(req, query).WhereIn(r.routeKey, keys), list, query, r.keyColumn, filtered)
+		listing, err := bind.List(req, r.listScope(req, query).WhereIn(r.resolved.routeKey, keys), list, query, r.resolved.keyColumn, filtered)
 		if err != nil {
 			return nil, err
 		}
@@ -130,7 +130,7 @@ var errLazyManager = errors.New("its table can't load its records after its tab:
 
 // A relation manager's tab loads its table as it opens, so its table can't load later still.
 func (r *resource) managedLazyProblem() error {
-	if optional.Value(r.list.Schema.LazyLoaded) {
+	if optional.Value(r.resolved.list.Schema.LazyLoaded) {
 		return errLazyManager
 	}
 

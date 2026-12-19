@@ -418,7 +418,7 @@ func (b *toolbox) target(r *web.Request, slug string, parent *recordKey, kind bi
 	}
 	res := resources[index]
 	operation := through(bind.InterfaceAI, kind, action)
-	if !res.exposures[bind.InterfaceAI].Allows(operation.Operation) {
+	if !res.resolved.exposures[bind.InterfaceAI].Allows(operation.Operation) {
 		return exposed{}, unknownResource(slug)
 	}
 	owner := res.parent()

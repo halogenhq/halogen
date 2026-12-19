@@ -44,7 +44,7 @@ func (r *resource) modelType() reflect.Type {
 }
 
 func (r *resource) holdsAll(ctx context.Context, keys []any) (bool, error) {
-	count, err := r.scoped(ctx).WhereIn(r.keyColumn, keys).Count(ctx)
+	count, err := r.scoped(ctx).WhereIn(r.resolved.keyColumn, keys).Count(ctx)
 
 	return count == len(keys), err
 }
@@ -89,7 +89,7 @@ func optionFields(inputs []bind.Input) iter.Seq2[string, bind.Input] {
 }
 
 func (r *resource) optionField(field string) (bind.Input, bool) {
-	for path, input := range optionFields(r.inputs) {
+	for path, input := range optionFields(r.resolved.inputs) {
 		if path == field {
 			return input, true
 		}
@@ -124,7 +124,7 @@ func (r *resource) filterOptions(ctx context.Context, filter string, query optio
 
 // filterLoader returns the function that reads the options of filter's OptionsFunc for a request, or nil.
 func (r *resource) filterLoader(filter string) func(ctx context.Context) ([]schema.SelectOption, error) {
-	for _, bound := range r.list.Filters {
+	for _, bound := range r.resolved.list.Filters {
 		if bound.Name == filter {
 			return bound.LoadOptions
 		}
@@ -134,11 +134,11 @@ func (r *resource) filterLoader(filter string) func(ctx context.Context) ([]sche
 }
 
 func (r *resource) loadsFilterOptions() bool {
-	return slices.ContainsFunc(r.list.Filters, func(filter bind.Filter) bool { return filter.LoadOptions != nil })
+	return slices.ContainsFunc(r.resolved.list.Filters, func(filter bind.Filter) bool { return filter.LoadOptions != nil })
 }
 
 func (r *resource) filterPreloads(filter string) bool {
-	for _, bound := range r.list.Filters {
+	for _, bound := range r.resolved.list.Filters {
 		if bound.Name == filter {
 			return bound.Options != nil && bound.Preloads
 		}
@@ -148,7 +148,7 @@ func (r *resource) filterPreloads(filter string) bool {
 }
 
 func (r *resource) optionLabels(ctx context.Context, record any) (schema.OptionLabels, error) {
-	access, err := bind.ResolveAccess(ctx, r.inputs)
+	access, err := bind.ResolveAccess(ctx, r.resolved.inputs)
 	if err != nil {
 		return nil, err
 	}
@@ -161,7 +161,7 @@ func (r *resource) optionLabels(ctx context.Context, record any) (schema.OptionL
 	}
 	access.Hide(attributes)
 
-	return formLabels(ctx, recordInputs(r.inputs), attributes)
+	return formLabels(ctx, recordInputs(r.resolved.inputs), attributes)
 }
 
 // The create form starts on fill, from the URL, or else on each field's default.
@@ -170,12 +170,12 @@ func (r *resource) defaultLabels(ctx context.Context, fill map[string]jsontext.V
 	if err != nil {
 		return nil, err
 	}
-	defaults, err := bind.ResolveDefaults(ctx, r.inputs)
+	defaults, err := bind.ResolveDefaults(ctx, r.resolved.inputs)
 	if err != nil {
 		return nil, err
 	}
 	start := schema.ResourceRecord{}
-	for _, input := range recordInputs(r.inputs) {
+	for _, input := range recordInputs(r.resolved.inputs) {
 		column := input.Field.Column
 		if access.IsHidden(column) || slices.Contains(input.HiddenOn, schema.OperationCreate) {
 			continue
@@ -189,7 +189,7 @@ func (r *resource) defaultLabels(ctx context.Context, fill map[string]jsontext.V
 		}
 	}
 
-	return formLabels(ctx, recordInputs(r.inputs), start)
+	return formLabels(ctx, recordInputs(r.resolved.inputs), start)
 }
 
 // formLabels names the choices that values, those of a form of inputs by column, make.
@@ -387,7 +387,7 @@ func (pg *resourcePages) fieldOptions(r *web.Request) *web.Response {
 }
 
 func (r *resource) recordOptionsField(field string) (bind.Input, bool) {
-	for _, input := range r.inputs {
+	for _, input := range r.resolved.inputs {
 		if input.Field.Column == field && input.RecordOptions != nil {
 			return input, true
 		}

@@ -47,7 +47,7 @@ Choose span, loading and visibility through [widget registration](write-a-widget
 
 ### Resource table
 
-Start with `TableWidget::<R>::new()` for the resource's columns and controls. Row actions start disabled. When broadcasting is enabled, resource writes refresh the widget and preserve table state.
+Start with `TableWidget::<R>::new()` for the resource's columns and controls. Row actions start disabled. When broadcasting is enabled, resource writes refresh the widget and preserve table state. A column's [summaries](../tables/summaries.md#summaries-of-the-page-and-of-all-records) show in the widget's footer, over every record that it keeps.
 
 ### Columns
 

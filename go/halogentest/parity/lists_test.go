@@ -25,6 +25,7 @@ func init() {
 		"v1/reordering.json":     reordering,
 		"v1/table-query.json":    tableQuery,
 		"v1/summaries.json":      summaries,
+		"v1/icon-counts.json":    iconCounts,
 	})
 }
 
@@ -234,4 +235,23 @@ func summaries(t testing.TB) []conformance.Parts {
 		footer,
 		grouped,
 	}
+}
+
+func iconCounts(t testing.TB) []conformance.Parts {
+	footer := conformance.Parts{Resource: new(listOf(t, func(p *post) *table.Table {
+		return table.New(table.NewTextColumn(&p.Title),
+			table.NewIconColumn(&p.Published).Boolean().
+				Labels(table.ValueLabel(true, "Live"), table.ValueLabel(false, "Not live")).
+				Summarize(table.NewCount().Icons()))
+	}))}
+	grouped := conformance.Parts{Resource: new(listOf(t, func(p *post) *table.Table {
+		return table.New(table.NewTextColumn(&p.Title),
+			table.NewIconColumn(&p.Status).
+				Icons(table.ValueIcon("draft", "pencil"), table.ValueIcon("published", "check")).
+				Labels(table.ValueLabel("draft", "Draft"), table.ValueLabel("published", "Published")).
+				IconOnly().
+				Summarize(table.NewCount().Icons().Label("Posts"))).
+			Groups(table.NewGroup(&p.Status).Label("Status"))
+	}))}
+	return []conformance.Parts{footer, grouped}
 }

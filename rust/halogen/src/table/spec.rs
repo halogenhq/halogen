@@ -60,6 +60,12 @@ pub trait ColumnSpec: Send + Sync + 'static {
         &[]
     }
 
+    /// The values that a count of the column's icons counts the records of, in the order that it
+    /// shows them.
+    fn icon_values(&self) -> Vec<Value> {
+        Vec::new()
+    }
+
     /// Whether the list computes the column's value apart from its rows, once the table shows.
     fn is_lazy(&self) -> bool {
         false

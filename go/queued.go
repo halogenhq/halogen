@@ -860,7 +860,7 @@ func (p *panel) queuedPageProblems() []error {
 func (r *resource) queuedActions() []string {
 	var names []string
 	for place := range places {
-		for _, action := range bind.Actions(r.actions.bound[place]) {
+		for _, action := range bind.Actions(r.resolved.actions.bound[place]) {
 			if isQueued(action) && !slices.Contains(names, action.Schema.Name) {
 				names = append(names, action.Schema.Name)
 			}
