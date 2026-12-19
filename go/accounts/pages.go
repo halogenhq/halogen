@@ -18,8 +18,13 @@ import (
 // token, or struct{} for nothing, and F is the panel's fields, which Form
 // lays out.
 type Page[D, F any] struct {
+	pageBinding
+
 	page accountsession.Page[F]
 }
+
+// Its own name keeps the binding's type out of the documentation.
+type pageBinding = accountsession.PageBinding
 
 // LoginFields are the panel's fields of the login form. Each may take any
 // other method of its builder.
@@ -81,7 +86,10 @@ func NewResetPassword[D any]() *Page[D, ResetPasswordFields] {
 }
 
 func newPage[D, F any]() *Page[D, F] {
-	return &Page[D, F]{page: accountsession.Page[F]{Data: reflect.TypeFor[D]()}}
+	p := &Page[D, F]{page: accountsession.Page[F]{Data: reflect.TypeFor[D]()}}
+	p.pageBinding = accountsession.PageOf(&p.page)
+
+	return p
 }
 
 // Form lays the form out: layout returns its components, over D's fields and
@@ -116,9 +124,4 @@ func (p *Page[D, F]) AuthenticateFunc(authenticate func(r *web.Request, data D) 
 	}
 
 	return p
-}
-
-// BindPage hands the panel the page's settings.
-func (p *Page[D, F]) BindPage() *accountsession.Page[F] {
-	return &p.page
 }

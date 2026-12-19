@@ -18,8 +18,13 @@ import (
 // MCP is the settings of a panel's MCP server, which Panel.MCP serves at the
 // panel's /mcp.
 type MCP struct {
+	mcpBinding
+
 	settings bind.MCP
 }
+
+// Its own name keeps the binding's type out of the documentation.
+type mcpBinding = bind.MCPBinding
 
 // New returns a server that takes requests from the panel's own origin and
 // from clients outside a browser, 120 calls a minute from a user, of which 30
@@ -27,7 +32,10 @@ type MCP struct {
 //
 //	panel.AccessTokens(ai.NewAccessTokens("halogen_access_tokens")).MCP(mcp.New())
 func New() *MCP {
-	return &MCP{bind.MCP{RateLimit: rate.PerMinute(120), WriteRateLimit: rate.PerMinute(30), Serve: mcpserver.Serve}}
+	m := &MCP{settings: bind.MCP{RateLimit: rate.PerMinute(120), WriteRateLimit: rate.PerMinute(30), Serve: mcpserver.Serve}}
+	m.mcpBinding = m.bindMCP
+
+	return m
 }
 
 // AllowedOrigins lets pages of origins, such as "https://claude.ai", call the
@@ -72,5 +80,4 @@ func (m *MCP) Action[A any]() *MCP {
 	return m
 }
 
-// BindMCP returns the settings as the panel reads them.
-func (m *MCP) BindMCP() bind.MCP { return m.settings }
+func (m *MCP) bindMCP() bind.MCP { return m.settings }

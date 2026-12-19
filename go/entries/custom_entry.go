@@ -28,7 +28,7 @@ type CustomEntry struct {
 //	entries.NewCustomEntry(&p.Rating, "rating-stars").Props(map[string]any{"max": 5})
 func NewCustomEntry[V any](field *V, component string) *CustomEntry {
 	e := &CustomEntry{component: component}
-	e.of(e, e, field)
+	e.of(e, e.bindEntry, field)
 
 	return e
 }
@@ -43,7 +43,7 @@ func NewCustomEntry[V any](field *V, component string) *CustomEntry {
 //	entries.NewRelatedCustomEntry(&m.Photos, "MediaThumbnails")
 func NewRelatedCustomEntry[V any](field *V, component string) *CustomEntry {
 	e := &CustomEntry{component: component}
-	e.ofRelated(e, e, field)
+	e.ofRelated(e, e.bindEntry, field)
 
 	return e
 }
@@ -58,8 +58,7 @@ func (e *CustomEntry) Props(props any) *CustomEntry {
 	return e
 }
 
-// BindEntry binds the entry over probe in place.
-func (e *CustomEntry) BindEntry(probe *bind.Probe, place bind.EntryPlace) (schema.Component, func(ctx context.Context) (map[string]any, error), error) {
+func (e *CustomEntry) bindEntry(probe *bind.Probe, place bind.EntryPlace) (schema.Component, func(ctx context.Context) (map[string]any, error), error) {
 	b, err := e.bind(probe, place)
 	if err != nil && b.entry.Name == "" {
 		return schema.Component{}, nil, err

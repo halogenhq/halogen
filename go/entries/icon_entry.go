@@ -26,7 +26,7 @@ type IconEntry struct {
 //	entries.NewIconEntry(&p.Published).Boolean()
 func NewIconEntry[V any](field *V) *IconEntry {
 	e := &IconEntry{}
-	e.of(e, e, field)
+	e.of(e, e.bindEntry, field)
 
 	return e
 }
@@ -113,8 +113,7 @@ func (e *IconEntry) Wrap() *IconEntry {
 	return e
 }
 
-// BindEntry binds the entry over probe in place.
-func (e *IconEntry) BindEntry(probe *bind.Probe, place bind.EntryPlace) (schema.Component, func(ctx context.Context) (map[string]any, error), error) {
+func (e *IconEntry) bindEntry(probe *bind.Probe, place bind.EntryPlace) (schema.Component, func(ctx context.Context) (map[string]any, error), error) {
 	b, err := e.bind(probe, place)
 	if err != nil && b.entry.Name == "" {
 		return schema.Component{}, nil, err

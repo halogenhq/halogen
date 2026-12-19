@@ -16,10 +16,10 @@ type PanelResource[U auth.Authenticatable] interface {
 	// Labels returns the resource's slug, the segment of its URLs, and its
 	// labels, whose In reads a catalog's in a request's locale.
 	Labels() Labels
-	hostDeclared
+	declared() any
 	panelResource(*Panel[U]) *resource
-	BindResourceItem() bind.NavigationTarget
-	BindParentItem() bind.NavigationTarget
+	resourceItemBinder
+	parentItemBinder
 }
 
 func (r *Resource[M, U]) panelResource(*Panel[U]) *resource {
@@ -28,17 +28,39 @@ func (r *Resource[M, U]) panelResource(*Panel[U]) *resource {
 
 func (r *Resource[M, U]) declared() any { return r.engine }
 
-// BindResourceItem returns the resource as a navigation item names it.
-func (r *Resource[M, U]) BindResourceItem() bind.NavigationTarget {
-	return bind.NavigationTarget{Member: r.engine}
+// What a navigation item names a resource or a page by.
+type (
+	resourceMember struct {
+		resourceItem
+		parentItem
+	}
+	pageMember struct {
+		pageItem
+		parentItem
+	}
+)
+
+func resourceMemberOf(engine *resource) resourceMember {
+	return resourceMember{bind.ResourceItemOf(engine), bind.ParentItemOf(engine)}
 }
 
-// BindParentItem returns the resource as a navigation item's parent names it.
-func (r *Resource[M, U]) BindParentItem() bind.NavigationTarget {
-	return bind.NavigationTarget{Member: r.engine}
+func pageMemberOf(engine any) pageMember {
+	return pageMember{bind.PageItemOf(engine), bind.ParentItemOf(engine)}
 }
 
-// hostDeclared is what a host names a resource or a page by where a setter takes one of any type.
+// Their own names keep the bindings' and the binders' types out of the
+// documentation.
+type (
+	resourceItem       = bind.ResourceItemBinding
+	pageItem           = bind.PageItemBinding
+	parentItem         = bind.ParentItemBinding
+	clusterItem        = bind.ClusterItemBinding
+	resourceItemBinder = bind.ResourceItemBinder
+	pageItemBinder     = bind.PageItemBinder
+	parentItemBinder   = bind.ParentItemBinder
+)
+
+// What a host names a resource or a page by where a setter takes one of any type.
 type hostDeclared interface {
 	declared() any
 }

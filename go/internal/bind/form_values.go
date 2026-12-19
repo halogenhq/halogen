@@ -15,3 +15,27 @@ type FormValues struct {
 	Extra  any
 	Filled []string
 }
+
+// FormData is what a form.FormData holds: a record, a pointer to a model,
+// and the values of a form's write on it.
+type FormData struct {
+	record any
+	values *FormValues
+}
+
+// Hold makes d hold values on record. A probe of record, and of the form's
+// extra input, resolves their fields unless values come with one.
+func (d *FormData) Hold(record any, values *FormValues) {
+	if values.Probe == nil {
+		values.Probe = ProbeOf(record)
+		if values.Extra != nil {
+			values.Probe.WithExtra(ProbeOf(values.Extra))
+		}
+	}
+	d.record, d.values = record, values
+}
+
+// Held returns the record and the values that d holds.
+func (d *FormData) Held() (any, *FormValues) {
+	return d.record, d.values
+}

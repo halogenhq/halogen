@@ -24,7 +24,7 @@ type KeyValueEntry struct {
 //	entries.NewKeyValueEntry(&p.Sources).KeyLabel("Outlet")
 func NewKeyValueEntry[V any](field *V) *KeyValueEntry {
 	e := &KeyValueEntry{}
-	e.of(e, e, field)
+	e.of(e, e.bindEntry, field)
 
 	return e
 }
@@ -49,8 +49,7 @@ func (e *KeyValueEntry) ValueLabel[T i18n.Words](label T) *KeyValueEntry {
 	return e
 }
 
-// BindEntry binds the entry over probe in place.
-func (e *KeyValueEntry) BindEntry(probe *bind.Probe, place bind.EntryPlace) (schema.Component, func(ctx context.Context) (map[string]any, error), error) {
+func (e *KeyValueEntry) bindEntry(probe *bind.Probe, place bind.EntryPlace) (schema.Component, func(ctx context.Context) (map[string]any, error), error) {
 	b, err := e.bind(probe, place)
 	if err != nil && b.entry.Name == "" {
 		return schema.Component{}, nil, err

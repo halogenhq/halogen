@@ -88,13 +88,6 @@ func (e Entry) IsHiddenOn(operation schema.Operation) bool {
 	return false
 }
 
-// EntryBinder is an entry, which binds itself where place says and records
-// itself on the probe with AddEntry. props, when set, returns the props that
-// it takes for each request, such as its label in the request's locale.
-type EntryBinder interface {
-	BindEntry(probe *Probe, place EntryPlace) (component schema.Component, props func(ctx context.Context) (map[string]any, error), err error)
-}
-
 // EntryPlace is where an entry binds: the pages that its layouts leave out,
 // the users whom they show to, the records that they show on, the lazy
 // section that holds it and whether it is an infolist's rather than a

@@ -25,14 +25,20 @@ import (
 // ExportSchema is a resource's export, such as an *export.Exporter, which
 // the resource resolves over its model when the panel registers.
 type ExportSchema interface {
-	BindExport(probe *bind.Probe) (bind.Exporter, error)
+	exportBinder
 }
 
 // ImportSchema is a resource's import, such as an *imports.Importer, which
 // the resource resolves over its model when the panel registers.
 type ImportSchema interface {
-	BindImport(probe *bind.Probe) (bind.Importer, error)
+	importBinder
 }
+
+// Their own names keep the binders' types out of the documentation.
+type (
+	exportBinder = bind.ExportBinder
+	importBinder = bind.ImportBinder
+)
 
 // Export sets the export of the resource's list, which build returns over
 // p, a probe of the model. The policy's Export decides who may run it,

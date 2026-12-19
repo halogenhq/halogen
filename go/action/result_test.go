@@ -41,7 +41,7 @@ func TestOnlyARecordActionDownloads(t *testing.T) {
 	}
 	probe, _ := bind.NewProbe[note]()
 	downloading := clean{func(d *Definition[note, struct{}]) *Definition[note, struct{}] { return d.Downloads() }}
-	if _, err := NewFormAction(downloading).BindFormAction(probe); err == nil || !strings.Contains(err.Error(), "downloads no file") {
+	if _, err := NewFormAction(downloading).BindFormAction(probe, nil); err == nil || !strings.Contains(err.Error(), "downloads no file") {
 		t.Errorf("a form action's download binds with %v", err)
 	}
 }
