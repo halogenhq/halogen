@@ -31,13 +31,11 @@ const VARIANTS = [
 const widget = (root: Page | Locator, heading: string) => root.getByRole('region', { name: heading, exact: true });
 
 /**
- * What shows the day of the run, or follows the calendar or the clock, such as a stat's sparkline of the last days, in
- * `root`, and the photos' thumbnails, which each edition resizes with its own image library, so that one baseline holds
- * both.
+ * What shows the day of the run, or follows the calendar or the clock, in `root`, and the photos' thumbnails, which each
+ * edition resizes with its own image library, so that one baseline holds both.
  */
 const masked = (root: Page | Locator): Locator[] => [
     root.getByRole('time', { includeHidden: true }),
-    root.getByRole('definition').getByRole('img', { includeHidden: true }),
     widget(root, 'Audience growth').getByRole('img', { includeHidden: true }),
     widget(root, 'Writer fees this month').getByRole('definition'),
     root
