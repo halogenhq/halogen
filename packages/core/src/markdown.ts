@@ -44,6 +44,14 @@ export function renderAnswer(markdown: string, panelPath: string): string {
     return DOMPurify.sanitize(marked.parse(markdown.replaceAll('\u202f', '\u00a0'), { async: false }), ANSWER);
 }
 
+// What a screen reader hears of an answer: its words without the Markdown's marks, a block apart from the next.
+export function answerText(markdown: string, panelPath: string): string {
+    const body = new DOMParser().parseFromString(renderAnswer(markdown, panelPath), 'text/html').body;
+    for (const block of body.querySelectorAll('p, li, h1, h2, h3, h4, h5, h6, pre, blockquote, th, td'))
+        block.append(' ');
+    return (body.textContent ?? '').replace(/\s+/g, ' ').trim();
+}
+
 function escape(text: string): string {
     return text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
 }

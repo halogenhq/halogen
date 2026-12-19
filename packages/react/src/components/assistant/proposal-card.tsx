@@ -1,7 +1,7 @@
 import type { ActivityChange, ApprovalsWrite, Proposal, ProposalInput, ToolMessagePart } from '@halogenhq/core';
 import { colorClass } from '@halogenhq/core';
 import { Link } from '@inertiajs/react';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { controlSurface } from '@/components/fields/control-state';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/cn';
@@ -13,7 +13,7 @@ const NAMED_RECORDS = 5;
 // The proposals of a step, which wait in the conversation, not in a modal, so that the page goes on working beside
 // them. Their words are the server's: what each writes in a line, its records with the line that tells each apart, each
 // field from its old value to the proposed one, the values that an action runs with, shown as text, and whether it can
-// be undone.
+// be undone. A proposal's Approve and Decline are described by its line, which tells them from another proposal's.
 export function ProposalCard({
     calls,
     onAnswer,
@@ -22,6 +22,8 @@ export function ProposalCard({
     onAnswer: (answers: ApprovalsWrite['answers']) => void;
 }) {
     const t = useTranslator();
+    const summaries = useId();
+    const summary = (call: ToolMessagePart) => `${summaries}-${calls.indexOf(call)}`;
     // The step goes on once each of its proposals is answered, so a call's own answer waits for the others', and all
     // of them leave in one request.
     const [decided, setDecided] = useState<Record<string, boolean>>({});
@@ -44,7 +46,10 @@ export function ProposalCard({
                 if (!proposal) return null;
                 return (
                     <div key={call.toolCallId} className="flex flex-col gap-2">
-                        <p className={cn('font-medium', proposal.destructive && colorClass('danger', 'text'))}>
+                        <p
+                            id={summary(call)}
+                            className={cn('font-medium', proposal.destructive && colorClass('danger', 'text'))}
+                        >
                             {proposal.summary}
                         </p>
                         <ProposalRecords proposal={proposal} />
@@ -76,6 +81,7 @@ export function ProposalCard({
                                 <Button
                                     size="sm"
                                     aria-pressed={decided[call.approval!.id] === true}
+                                    aria-describedby={summary(call)}
                                     className={cn(
                                         'h-control-sm',
                                         decided[call.approval!.id] === true
@@ -90,6 +96,7 @@ export function ProposalCard({
                                 <Button
                                     size="sm"
                                     aria-pressed={decided[call.approval!.id] === false}
+                                    aria-describedby={summary(call)}
                                     className={cn(
                                         'h-control-sm',
                                         decided[call.approval!.id] === false
@@ -110,6 +117,7 @@ export function ProposalCard({
                 <Button
                     size="sm"
                     className={cn('h-control-sm', colorClass('primary', 'solid'))}
+                    aria-describedby={calls.length === 1 ? summary(calls[0]) : undefined}
                     onClick={() => send(() => true)}
                 >
                     {t(calls.length > 1 ? 'assistant.proposal.approve_all' : 'assistant.proposal.approve')}
@@ -118,6 +126,7 @@ export function ProposalCard({
                     size="sm"
                     variant="outline"
                     className={cn('h-control-sm', controlSurface)}
+                    aria-describedby={calls.length === 1 ? summary(calls[0]) : undefined}
                     onClick={() => send(() => false)}
                 >
                     {t(calls.length > 1 ? 'assistant.proposal.decline_all' : 'assistant.proposal.decline')}

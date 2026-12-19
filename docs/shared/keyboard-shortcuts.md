@@ -18,10 +18,10 @@ Keyboard shortcuts run the same authorized controls as the pointer does. Hints u
 | `Cmd+K` / `Ctrl+K` | Opens the command palette, unless the panel binds other keys |
 | `?` | Opens the keyboard shortcuts sheet |
 | `Cmd+B` / `Ctrl+B` | Collapses or expands the sidebar |
-| `Cmd+J` / `Ctrl+J` | Opens or closes the assistant, for a user whom it admits, unless the panel binds other keys |
+| `Cmd+J` / `Ctrl+J` | Opens the assistant, gives its composer the focus when the focus is elsewhere, and closes it when the focus is in it. It works for a user whom the assistant admits, unless the panel binds other keys |
 | First `Tab` | Reaches **Skip to content** |
 
-The palette lists the pages that the user may open, **Create** where they may create, the page's actions that have key bindings, the records that they opened last and the global search. In a panel with an assistant, it offers **Ask the assistant** too. The panel's `globalSearch.keyBindings` name the keys that open the palette, `mod+k` unless the panel sets others. The shortcut sheet lists the shortcuts that can run at that moment, so it never promises an action that the user can't run.
+The palette lists the pages that the user may open, **Create** where they may create, the page's actions that have key bindings, the records that they opened last and the global search. In a panel with an assistant, it offers **Ask the assistant** too, which opens the assistant or gives its composer the focus. The panel's `globalSearch.keyBindings` name the keys that open the palette, `mod+k` unless the panel sets others. The shortcut sheet lists the shortcuts that can run at that moment, so it never promises an action that the user can't run.
 
 ## Forms and controls
 
@@ -42,9 +42,9 @@ A locked form offers neither **Save** nor its shortcut. Inputs, editors and open
 |---|---|
 | `Enter` | Sends the message, unless an input method is composing |
 | `Shift+Enter` | Starts a new line |
-| `Escape` | Moves the focus from the composer to the page's content, and leaves the conversation open |
+| `Escape` | Beside the page, moves the focus from the composer to the page's content and leaves the conversation open. Over the page, on a tablet or a phone, closes the assistant and gives the focus back to the control that opened it |
 
-The shared `panel.assistant.keyBindings` name the keys that open the assistant, `mod+j` unless the host sets others. [Assistant protocol](assistant-protocol.md) describes the prop.
+The shared `panel.assistant.keyBindings` name the keys that reach the assistant, `mod+j` unless the host sets others. [Assistant protocol](assistant-protocol.md) describes the prop.
 
 ## Reordering
 
