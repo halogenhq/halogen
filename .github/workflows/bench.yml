@@ -34,8 +34,9 @@ on:
 
 permissions: {}
 
+# The build suite measures apart from the panel's, which it doesn't disturb.
 concurrency:
-  group: bench
+  group: bench-${{ inputs.suite || 'panel' }}
 
 jobs:
   copies:
