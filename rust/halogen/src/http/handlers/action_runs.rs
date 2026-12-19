@@ -6,6 +6,7 @@ use laravel::{cache, url};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
+use crate::action::run::RunInput;
 use crate::action::{QueuedRun, undo};
 use crate::export::owner;
 use crate::http::precognition::{self, Precognition};
@@ -54,11 +55,13 @@ async fn run<U: PanelUser, I: PanelId>(
     refuse_read_only(&**resource, user, &action, RunsOn::Record(&key)).await?;
     let related = panel.related_resources(&**resource);
     let version = sent_version(&request);
+    let input = RunInput::sent(input, Precognition::current());
+    let checks = input.is_check();
     let ran = resource
         .actions()
         .run_action(user, &key, &action, input, version.as_deref(), &related)
         .await;
-    if Precognition::current().is_some() {
+    if checks {
         return precognition::respond(ran);
     }
     match ran {
@@ -172,6 +175,7 @@ fn download_key(token: &str) -> String {
 }
 
 pub(crate) mod downloads {
+    use crate::action::run::RunInput;
     use crate::tenancy::Segments;
     use crate::{PanelId, PanelUser};
     use laravel::cache;
@@ -206,7 +210,7 @@ pub(crate) mod downloads {
                 &user,
                 &pending.key,
                 &pending.action,
-                pending.input,
+                RunInput::new(pending.input),
                 pending.version.as_deref(),
                 &related,
             )

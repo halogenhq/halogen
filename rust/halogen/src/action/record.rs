@@ -15,13 +15,14 @@ use super::result::{ActionResult, PendingQueue, is_downloading};
 #[cfg(feature = "dev-mcp")]
 use super::run::declared_input;
 use super::run::{
-    ModalAccess, Runner, Typed, check_modal, input_json_schema, modal_access, modal_with, option_labels, throttle,
-    validated, validated_with_files,
+    ModalAccess, RunInput, Runner, Typed, check_modal, input_json_schema, modal_access, modal_with, option_labels,
+    throttle, validated, validated_with_files,
 };
 use super::url::{UrlAbility, UrlActionSpec, safe_url};
 use super::{Action, Definition, Footer};
 use crate::auth::confirmation;
 use crate::form::{FormSpec, StoredFiles, UploadTarget};
+use crate::http::precognition::Precognition;
 use crate::i18n::Label;
 use crate::icon_nodes;
 use crate::panel::{AbilityList, Decider};
@@ -380,7 +381,7 @@ impl<U: Send + Sync + 'static> RecordAction<U> {
     ) -> laravel::Result<Value> {
         let run = self.running()?;
         let footer = run.footer(name)?;
-        let values = validated(run.form.as_ref(), user, input).await?;
+        let values = validated(run.form.as_ref(), user, RunInput::new(input)).await?;
         (footer.fill)(record, user, values)
     }
 
@@ -537,9 +538,13 @@ impl<U: Send + Sync + 'static> RecordAction<U> {
         &self,
         user: &U,
         record: &mut ErasedRecord<'static>,
-        mut input: Map<String, Value>,
+        input: RunInput,
         uploads: Option<&UploadTarget>,
     ) -> laravel::Result<(ActionResult, StoredFiles)> {
+        let RunInput {
+            values: mut input,
+            check,
+        } = input;
         let Run { runner, form, .. } = self.running()?;
         let form = form.as_ref();
         if self.replica.is_some() {
@@ -553,7 +558,7 @@ impl<U: Send + Sync + 'static> RecordAction<U> {
         });
         let downloads = self.downloads && !is_downloading();
         if downloads || (self.queued && !super::queued::is_running()) {
-            runner.check(validated(form, user, input.clone()).await?)?;
+            runner.check(validated(form, user, RunInput::sent(input.clone(), check)).await?)?;
             if let Some((field, keys)) = selected {
                 input.insert(field.to_owned(), keys);
             }
@@ -571,7 +576,7 @@ impl<U: Send + Sync + 'static> RecordAction<U> {
         if self.undoable {
             super::undo::collect();
         }
-        let (mut values, files) = validated_with_files(form, user, input, uploads).await?;
+        let (mut values, files) = validated_with_files(form, user, RunInput::sent(input, check), uploads).await?;
         if let Some((field, keys)) = selected {
             values.insert(field.to_owned(), keys);
         }
@@ -736,12 +741,24 @@ impl<U: PanelUser> RecordAction<U> {
     /// that checks it, and a queued action the request that queues it, rather than its job. A run that
     /// [requires a password confirmation](ActionDefinition::requires_password_confirmation) the user
     /// hasn't given recently is a `423`.
-    pub async fn throttle(&self, user: &U, slug: &str, key: &str) -> laravel::Result<()> {
-        confirmation::require::<U>(&self.schema, Some((slug, key))).await?;
+    pub(crate) async fn throttle(
+        &self,
+        user: &U,
+        slug: &str,
+        key: &str,
+        check: Option<&Precognition>,
+    ) -> laravel::Result<()> {
+        confirmation::require::<U>(&self.schema, Some((slug, key)), check).await?;
         if (self.downloads && !is_downloading()) || (self.queued && super::queued::is_running()) {
             return Ok(());
         }
-        throttle(self.rate_limit.as_ref(), user, &format!("{slug}|{}|{key}", self.name())).await
+        throttle(
+            self.rate_limit.as_ref(),
+            user,
+            &format!("{slug}|{}|{key}", self.name()),
+            check,
+        )
+        .await
     }
 }
 

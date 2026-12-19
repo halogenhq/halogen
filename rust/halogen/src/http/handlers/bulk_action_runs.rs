@@ -7,6 +7,7 @@ use laravel::validation::{ValidRequest, Validate};
 use serde::Deserialize;
 use serde_json::{Map, Value};
 
+use crate::action::run::RunInput;
 use crate::action::{
     BulkOutcome, BulkReason, MAX_QUEUED_RECORDS, Outcome, QueuedRun, RecordOutcome, Selection, undo, version_text,
 };
@@ -95,10 +96,16 @@ async fn run<U: PanelUser>(
     refuse_read_only(&**resource, user, action, RunsOn::Selection).await?;
     let table = resource.schema().declared().table;
     let (run, request) = input.into_parts();
-    if Precognition::current().is_some() {
+    if let Some(check) = Precognition::current() {
         let validated = resource
             .actions()
-            .run_bulk_action(user, action, &[], BTreeMap::new(), run.input)
+            .run_bulk_action(
+                user,
+                action,
+                &[],
+                BTreeMap::new(),
+                RunInput::sent(run.input, Some(check)),
+            )
             .await;
         return precognition::respond(validated);
     }
@@ -130,7 +137,7 @@ async fn run<U: PanelUser>(
         // queue's jobs then run it on the selected records, which the selection freezes.
         resource
             .actions()
-            .run_bulk_action(user, action, &[], BTreeMap::new(), run.input.clone())
+            .run_bulk_action(user, action, &[], BTreeMap::new(), RunInput::new(run.input.clone()))
             .await?;
         let slug = resource.identity().slug();
         let queued = QueuedRun::bulk(user, (slug, action, &definition.label), keys, versions, run.input);
@@ -138,7 +145,7 @@ async fn run<U: PanelUser>(
         return queued_response(panel, &definition.label, request.header("referer"), queued);
     }
     let actions = resource.actions();
-    let outcome = gathered(actions.run_bulk_action(user, action, &keys, versions, run.input)).await?;
+    let outcome = gathered(actions.run_bulk_action(user, action, &keys, versions, RunInput::new(run.input))).await?;
     let undo = bulk_undo(panel, user, &**resource, action, &succeeded(&outcome)).await?;
     bulk_response(
         panel,
