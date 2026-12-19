@@ -11,7 +11,7 @@ mod lens;
 pub(crate) mod pages;
 mod record;
 pub(crate) mod select_table;
-pub(crate) mod withheld;
+pub(crate) mod unseen;
 mod write;
 pub(crate) mod writes;
 

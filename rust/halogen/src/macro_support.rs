@@ -124,7 +124,6 @@ use crate::form::{Field, FieldAccess, FormData, FormValue, Operation, SelectModa
 use crate::http::memo;
 use crate::http::precognition::Precognition;
 use crate::model_column::ModelColumn;
-use crate::resource::engine::related::Withheld;
 use crate::resource::{Asker, ErasedRecord, UserTable};
 use crate::schema;
 use crate::{PanelUser, Resource};
@@ -335,17 +334,17 @@ pub async fn record_form<U: PanelUser>(
 ) -> laravel::Result<Option<(schema::Form, FieldAccess)>> {
     let form = edit.form;
     let is_locked = operation == Operation::Edit && (reason.is_some() || form.is_disabled_for(attributes));
-    let withheld = withheld(resource, edit, user, Some(record)).await?;
-    if !is_locked && withheld.is_empty() {
+    let related = related_access(resource, edit, user, Some(record)).await?;
+    if !is_locked && related == FieldAccess::default() {
         return Ok(None);
     }
     if is_locked {
         let mut access = form.access(user).await?;
-        access.withhold(&withheld);
+        access.narrow(&related);
         return Ok(Some(locked_by(form, access, reason)));
     }
     let mut access = FieldAccess::clone(&*form_access(resource, form, user).await?);
-    access.withhold(&withheld);
+    access.narrow(&related);
     Ok(Some((form.to_schema_for(&access), access)))
 }
 
@@ -358,22 +357,22 @@ pub(crate) async fn record_form_access<U: PanelUser>(
     record: &ErasedRecord<'_>,
 ) -> laravel::Result<FieldAccess> {
     let mut access = FieldAccess::clone(&*form_access(resource, edit.form, user).await?);
-    access.withhold(&withheld(resource, edit, user, Some(record)).await?);
+    access.narrow(&related_access(resource, edit, user, Some(record)).await?);
     Ok(access)
 }
 
-async fn withheld<U: PanelUser>(
+async fn related_access<U: PanelUser>(
     resource: &dyn Resource<U>,
     edit: &EditForm<'_>,
     user: &U,
     record: Option<&ErasedRecord<'_>>,
-) -> laravel::Result<Vec<(&'static str, Withheld)>> {
+) -> laravel::Result<FieldAccess> {
     if !edit.form.fields().any(Field::edits_related_record) {
-        return Ok(Vec::new());
+        return Ok(FieldAccess::default());
     }
     let panel = crate::panel::current::<U>().await?;
     let related = panel.related_resources(resource);
-    edit.withheld(&Writing::new(user, &related), record).await
+    edit.related_access(&Writing::new(user, &related), record).await
 }
 
 /// `access`, what `user` may do with the fields of a create by `resource`, without the layouts of the
@@ -388,7 +387,7 @@ pub async fn create_access<U: PanelUser>(
     user: &U,
     mut access: FieldAccess,
 ) -> laravel::Result<FieldAccess> {
-    access.withhold(&withheld(resource, edit, user, None).await?);
+    access.narrow(&related_access(resource, edit, user, None).await?);
     Ok(access)
 }
 

@@ -1202,7 +1202,7 @@ fn record_sub_navigation<U: PanelUser>(
 
 pub(super) fn hide_fields(access: &FieldAccess, record: &mut Value) {
     if let Value::Object(record) = record {
-        access.hide_in(record);
+        access.unseen().leave_out_of(record);
     }
 }
 
@@ -1439,7 +1439,7 @@ async fn update_record<U: PanelUser>(
         }
         Ok(Update::Conflict(mut conflict)) => {
             let access = resource.schema().form_access(user).await?;
-            access.hide_in(&mut conflict.theirs);
+            access.unseen().leave_out_of(&mut conflict.theirs);
             inertia::flash("conflict", conflict)?;
             return Ok(Redirect::back().into_response());
         }
