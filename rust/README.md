@@ -11,8 +11,8 @@ The crate has no release yet. It requires Halogen 0.5.0, which is on Halogen's `
 halogen-permissions = { git = "https://github.com/halogenhq/halogen-permissions" }
 
 [patch.crates-io]
-halogen = { git = "https://github.com/halogenhq/halogen", rev = "39d5a48a3c63539e8a2db009ee14210a0ed26c6f" }
-halogen-react = { git = "https://github.com/halogenhq/halogen", rev = "39d5a48a3c63539e8a2db009ee14210a0ed26c6f" }
+halogen = { git = "https://github.com/halogenhq/halogen", rev = "f74fed18f2e6e700a5d286069445fe104204d7e2" }
+halogen-react = { git = "https://github.com/halogenhq/halogen", rev = "f74fed18f2e6e700a5d286069445fe104204d7e2" }
 laravel-rust = { git = "https://github.com/laravel/rust-framework", branch = "0.x" }
 laravel-rust-database-macros = { git = "https://github.com/laravel/rust-framework", branch = "0.x" }
 ```
