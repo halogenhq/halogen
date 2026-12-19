@@ -1,3 +1,5 @@
+// `vue-tsc` checks the templates on TypeScript 6's API, which TypeScript 7 doesn't ship: the package pins TypeScript 6
+// until `vue-tsc` runs on 7.
 {
     "compilerOptions": {
         "target": "ES2022",
