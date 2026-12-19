@@ -1,0 +1,24 @@
+{
+    "name": "@halogenhq/svelte",
+    "version": "0.5.0-dev.0",
+    "private": true,
+    "description": "Svelte renderer for Halogen, open-source admin panels for Laravel Rust and Laravel Go.",
+    "keywords": [
+        "admin-panel",
+        "halogen",
+        "inertia",
+        "laravel",
+        "svelte"
+    ],
+    "homepage": "https://halogenhq.dev",
+    "license": "MIT",
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/halogenhq/halogen.git",
+        "directory": "packages/svelte"
+    },
+    "type": "module",
+    "engines": {
+        "node": ">=26"
+    }
+}
