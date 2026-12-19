@@ -105,6 +105,16 @@ impl MessageState {
     }
 }
 
+/// Whether `now`, an answer's row as a transaction reads it, is the row that a request read before: in the same state,
+/// with the same steps. An answer that went on to other proposals since waits again, but not for the same ones.
+pub(crate) fn is_unchanged(read: &MessageRow, now: &MessageRow) -> bool {
+    is_unchanged_at(read, now, laravel::now().timestamp())
+}
+
+fn is_unchanged_at(read: &MessageRow, now: &MessageRow, at: laravel::time::Timestamp) -> bool {
+    MessageState::at(read, at) == MessageState::at(now, at) && read.steps == now.steps
+}
+
 fn is_silent(updated_at: &str, now: laravel::time::Timestamp) -> bool {
     let Ok(updated_at) = updated_at.parse::<laravel::time::Timestamp>() else {
         return false;
@@ -407,31 +417,27 @@ impl<U: PanelUser> Assisted<U> {
             Some(id) => self.store.message(&row.id, id).await?,
             None => None,
         };
-        let state = running.as_ref().map(MessageState::of);
-        if state == Some(MessageState::Running) {
-            return Err(laravel::abort(409));
-        }
+        let settled = match running.as_ref().map(|running| (MessageState::of(running), running)) {
+            Some((MessageState::Running, _)) => return Err(laravel::abort(409)),
+            Some((MessageState::AwaitingApproval, waiting)) => Some(declined(waiting.clone())?),
+            Some((MessageState::Interrupted, interrupted)) => Some(MessageRow {
+                status: MessageState::Interrupted.stored().to_owned(),
+                ..interrupted.clone()
+            }),
+            _ => None,
+        };
         if !self
             .store
-            .admit(&row.id, row.running_message_id.as_deref(), vec![asked, answer])
+            .admit(
+                &row.id,
+                row.running_message_id.as_deref(),
+                running.as_ref(),
+                settled,
+                vec![asked, answer],
+            )
             .await?
         {
             return Err(laravel::abort(409));
-        }
-        if let (Some(running), Some(state)) = (running, state) {
-            match state {
-                MessageState::AwaitingApproval => self.decline(&row.id, running).await?,
-                MessageState::Interrupted => {
-                    let interrupted = MessageRow {
-                        status: MessageState::Interrupted.stored().to_owned(),
-                        ..running
-                    };
-                    self.store
-                        .save_message(&row.id, MessageState::Running.stored(), &interrupted)
-                        .await?;
-                }
-                _ => {}
-            }
         }
         // The answers before the last read their records again: what they read goes from the rows.
         let answers: Vec<&MessageRow> = rows.iter().filter(|message| message.role == "assistant").collect();
@@ -445,49 +451,6 @@ impl<U: PanelUser> Assisted<U> {
                 self.store.save_message(&row.id, &message.status, &emptied).await?;
             }
         }
-        Ok(())
-    }
-
-    // Declines every proposal of an answer that waited, which the model reads with the next message.
-    async fn decline(&self, conversation: &str, waiting: MessageRow) -> laravel::Result<()> {
-        let mut steps = Steps::read(&waiting.steps);
-        let parts: Vec<ConversationPart> = serde_json::from_value(waiting.parts.clone()).unwrap_or_default();
-        let mut transcript = Transcript::of(parts);
-        let mut results = std::mem::take(&mut steps.results);
-        for frozen in &mut steps.proposals {
-            if frozen.approved.is_some() {
-                continue;
-            }
-            frozen.approved = Some(false);
-            transcript.answer(&frozen.id, false, None);
-            transcript.deny(&frozen.tool_call_id);
-            results.push(super::provider::ToolResult {
-                id: frozen.tool_call_id.clone(),
-                name: frozen.tool.clone(),
-                output: json!({
-                    "error": "declined",
-                    "message": "The user sent a message instead of approving this call, so nothing ran.",
-                })
-                .to_string(),
-                failed: false,
-                denied: true,
-            });
-        }
-        steps.messages.push(Message {
-            role: Role::Tool,
-            content: results.into_iter().map(ContentPart::ToolResult).collect(),
-            replay_blocks: Vec::new(),
-        });
-        steps.settle();
-        let declined = MessageRow {
-            status: MessageState::Completed.stored().to_owned(),
-            parts: serde_json::to_value(&transcript.parts)?,
-            steps: steps.value(),
-            ..waiting
-        };
-        self.store
-            .save_message(conversation, MessageState::AwaitingApproval.stored(), &declined)
-            .await?;
         Ok(())
     }
 
@@ -704,6 +667,45 @@ impl<U: PanelUser> Assisted<U> {
     }
 }
 
+// An answer that waited, with each of its proposals declined, which the model reads with the next message.
+fn declined(waiting: MessageRow) -> laravel::Result<MessageRow> {
+    let mut steps = Steps::read(&waiting.steps);
+    let parts: Vec<ConversationPart> = serde_json::from_value(waiting.parts.clone()).unwrap_or_default();
+    let mut transcript = Transcript::of(parts);
+    let mut results = std::mem::take(&mut steps.results);
+    for frozen in &mut steps.proposals {
+        if frozen.approved.is_some() {
+            continue;
+        }
+        frozen.approved = Some(false);
+        transcript.answer(&frozen.id, false, None);
+        transcript.deny(&frozen.tool_call_id);
+        results.push(super::provider::ToolResult {
+            id: frozen.tool_call_id.clone(),
+            name: frozen.tool.clone(),
+            output: json!({
+                "error": "declined",
+                "message": "The user sent a message instead of approving this call, so nothing ran.",
+            })
+            .to_string(),
+            failed: false,
+            denied: true,
+        });
+    }
+    steps.messages.push(Message {
+        role: Role::Tool,
+        content: results.into_iter().map(ContentPart::ToolResult).collect(),
+        replay_blocks: Vec::new(),
+    });
+    steps.settle();
+    Ok(MessageRow {
+        status: MessageState::Completed.stored().to_owned(),
+        parts: serde_json::to_value(&transcript.parts)?,
+        steps: steps.value(),
+        ..waiting
+    })
+}
+
 // What a message shares, by reference, for the model.
 fn describe(shared: &SharedContext) -> String {
     match shared {
@@ -810,5 +812,39 @@ mod tests {
             MessageState::at(&row("awaiting_approval", "2026-12-17T09:30:00Z"), now),
             MessageState::AwaitingApproval
         );
+    }
+
+    fn waiting_for(proposal: &str) -> MessageRow {
+        MessageRow {
+            steps: json!({ "proposals": [{ "id": proposal, "toolCallId": "call-1-0", "tool": "create-record",
+                "arguments": {}, "expiresAt": "2026-12-17T10:30:00Z" }] }),
+            ..row("awaiting_approval", "2026-12-17T09:30:00Z")
+        }
+    }
+
+    #[test]
+    fn an_answer_that_waits_again_for_other_proposals_isn_t_the_one_that_a_request_read() {
+        let now: laravel::time::Timestamp = "2026-12-17T09:31:00Z".parse().unwrap();
+        let first = waiting_for("01KCV8Y41B7H2C9D3E5F6G8H0K");
+        assert!(is_unchanged_at(&first, &first.clone(), now));
+        // The approval of the first round ran, and the model proposed again.
+        let second = waiting_for("01KCV8Y41B7H2C9D3E5F6G8H0M");
+        assert!(!is_unchanged_at(&first, &second, now));
+        // Another request resumed it, and its run goes on.
+        let resumed = MessageRow {
+            status: "running".to_owned(),
+            updated_at: "2026-12-17T09:30:59Z".to_owned(),
+            ..first.clone()
+        };
+        assert!(!is_unchanged_at(&first, &resumed, now));
+    }
+
+    #[test]
+    fn a_silent_run_that_wrote_since_isn_t_interrupted_anymore() {
+        let now: laravel::time::Timestamp = "2026-12-17T09:31:00Z".parse().unwrap();
+        let silent = row("running", "2026-12-17T09:30:00Z");
+        assert!(is_unchanged_at(&silent, &silent.clone(), now));
+        let beating = row("running", "2026-12-17T09:30:58Z");
+        assert!(!is_unchanged_at(&silent, &beating, now));
     }
 }

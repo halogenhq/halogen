@@ -989,7 +989,8 @@ func (x *run) writeProposal(r *web.Request, call assistant.ToolCall, asked propo
 }
 
 // frozenArguments are a call's arguments with the records that its card named, whether the model sent a selection
-// or keys, and the version of a record that it sent none of, which an approval runs on.
+// or keys, and the version of the record that the card found, which an approval runs on. A bulk run stays one when a
+// single record is left, which a record action of the same name would take instead.
 func frozenArguments(arguments jsontext.Value, asked proposal) jsontext.Value {
 	var members map[string]jsontext.Value
 	if json.Unmarshal(arguments, &members) != nil {
@@ -999,13 +1000,18 @@ func frozenArguments(arguments jsontext.Value, asked proposal) jsontext.Value {
 	if err != nil {
 		return arguments
 	}
+	selected := jsontext.Value(`{"keys":` + string(keys) + `}`)
+	var sent []jsontext.Value
 	switch {
 	case members["selection"] != nil:
-		members["selection"] = jsontext.Value(`{"keys":` + string(keys) + `}`)
+		members["selection"] = selected
+	case members["keys"] != nil && json.Unmarshal(members["keys"], &sent) == nil && len(sent) > 1:
+		delete(members, "keys")
+		members["selection"] = selected
 	case members["keys"] != nil:
 		members["keys"] = keys
 	}
-	if asked.version != "" && members["version"] == nil {
+	if asked.version != "" {
 		members["version"], err = json.Marshal(asked.version)
 		if err != nil {
 			return arguments

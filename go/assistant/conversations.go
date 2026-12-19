@@ -1,8 +1,10 @@
 package assistant
 
 import (
+	"bytes"
 	"context"
 	"encoding/json/jsontext"
+	"errors"
 	"strings"
 	"time"
 
@@ -464,26 +466,44 @@ func (c *Conversations) Stop(ctx context.Context, id string) (bool, error) {
 	})
 }
 
-// Resume takes the answer id, which awaits the user's approval, back to
-// running, once: it reports false when it awaits nothing, or another request
-// took it first, or a run of the conversation goes on.
-func (c *Conversations) Resume(ctx context.Context, conversation, id string) (bool, error) {
-	return db.TransactionValue(ctx, func(ctx context.Context) (bool, error) {
+// Resume takes the answer waiting, which awaits the user's approval, back to
+// running, once, with the steps that the caller read of it: it reports false
+// when it awaits nothing, or another request took it first, or a run of the
+// conversation goes on, or its run went on to other proposals since the
+// caller read it.
+func (c *Conversations) Resume(ctx context.Context, conversation string, waiting StoredMessage) (bool, error) {
+	resumed, err := db.TransactionValue(ctx, func(ctx context.Context) (bool, error) {
 		taken, err := db.Table(c.conversations).WhereEq("id", conversation).WhereNull("running_message_id").
-			Update(ctx, db.Values{"running_message_id": id, "updated_at": now(ctx)})
+			Update(ctx, db.Values{"running_message_id": waiting.ID, "updated_at": now(ctx)})
 		if err != nil || taken == 0 {
 			return false, err
 		}
-		resumed, err := db.Table(c.messages).WhereEq("id", id).WhereEq("status", "awaitingApproval").
-			Update(ctx, db.Values{"status": "running", "updated_at": now(ctx)})
-		if err != nil || resumed > 0 {
-			return resumed > 0, err
+		// The claim holds the conversation's row until the transaction ends, so no other claim changes the answer
+		// meanwhile.
+		rows, err := db.Table(c.messages).WhereEq("conversation_id", conversation).WhereEq("id", waiting.ID).Limit(1).Get[messageRow](ctx)
+		if err != nil {
+			return false, err
 		}
-		_, err = db.Table(c.conversations).WhereEq("id", conversation).WhereEq("running_message_id", id).Update(ctx, db.Values{"running_message_id": nil})
+		if len(rows) == 0 || rows[0].Status != "awaitingApproval" || !bytes.Equal(rows[0].Steps.Value, waiting.Steps) {
+			return false, errUnresumed
+		}
+		resumed, err := db.Table(c.messages).WhereEq("id", waiting.ID).WhereEq("status", "awaitingApproval").
+			Update(ctx, db.Values{"status": "running", "updated_at": now(ctx)})
+		if err == nil && resumed == 0 {
+			err = errUnresumed
+		}
 
-		return false, err
+		return err == nil, err
 	})
+	if errors.Is(err, errUnresumed) {
+		return false, nil
+	}
+
+	return resumed, err
 }
+
+// errUnresumed rolls back the claim of an answer that no longer waits as its caller read it.
+var errUnresumed = errors.New("the answer no longer waits as it was read")
 
 // Spend keeps the tokens that a step of user's read and wrote, which no
 // deletion of a conversation takes back.

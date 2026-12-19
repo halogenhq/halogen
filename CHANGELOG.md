@@ -14,6 +14,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - In Go, a record action, a bulk run and a delete run on the record read again with its row locked, and check the action's visibility and authorization on it, as in Rust. Two runs at once could both pass the checks. A save that runs in a transaction without a version does the same.
 - The failed-login limits count by network, an IPv4 address or an IPv6 `/64`, as Laravel's own limits count, in both editions. A host with a `/64` of its own had a limit for each of its addresses.
 - The second factor's `required_for` and a table's `read_only_for` (`RequiredFor` and `ReadOnlyFor` in Go) are their policy's alone, named or not: the grant hooks don't answer them and the panel's abilities don't list them, so a hook that denies what a role lacks can't lift them.
+- The assistant runs an approved write once. An approval read before its answer went on to other proposals is a `409`, rather than running the first round's writes again, in both editions. In Rust, a message sent while an approval resumes the answer is a `409` too, rather than a second run beside the first.
+- An approved `delete-record` runs at the version that its card found, also when the call sent `null` or an empty version, so a record saved since is `stale`, in both editions.
+- An approved bulk action that its card narrows to one record runs as the bulk action, never as a record action of the same name, in both editions.
 - The assistant keeps apart the conversations and saved screens of two panels that share a path on two hosts, in both editions. A user of each with the same ID read the other's conversations, and each panel's team saw the other's shared screens.
 - A saved screen that the team sees changes only for an owner who may still share screens, in both editions. An owner who lost the ability could rename, replace or pin for the team a screen that they had shared. Withdrawing it, and changing a private screen, take no ability.
 - An earlier answer's results are emptied in the conversation's rows once a later run starts, as the model reads them, so a call's details no longer show what an earlier answer read, in both editions. Go emptied them in what a step sent alone, and Rust left those of a step that a stop cut short. Go words an emptied result as Rust does.
@@ -151,6 +154,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Go: `assistant.EnvironmentProvider(ctx)` gives a `ProviderFunc` the provider that `AI_PROVIDER` names, or nil, to prefer it to one of its own.
 - Rust: `AiAccess::relation_manager::<M>()` opens a relation manager to the assistant and MCP clients. `run-action` takes `relationship` and `record`, and attaches, associates, detaches or dissociates the records in `keys`, a detach once the user confirms it. `describe-resources` lists each relation with its actions and its join row's input.
 - Rust: `AiAccess::action_with::<A>(|tool| tool.description(..).input::<T>())` gives an action a tool of its own for AI: its description, and an input that converts into the modal's and passes its rules.
+- The [Go configuration reference](https://halogenhq.dev/go/docs/main/reference/configuration) lists assistant providers, required settings, model defaults and enterprise identity settings. The [coding agents guide](https://halogenhq.dev/go/docs/main/getting-started/coding-agents) shows how to inspect a local panel with `halogen:mcp`.
+- The [catalog tutorial](https://halogenhq.dev/rust/docs/main/tutorial/products) shares one `HasOptions` enum across the form, badges and filter. The [plugin guide](https://halogenhq.dev/rust/docs/main/plugins/build) covers the generated provider and Vite build. Both editions' production checklists distinguish doctor findings from proxy, cookie, worker and storage checks.
+- Both editions preview the starting values of **Gift wrap**, **Featured** and the category color on Create, alongside the saved values on Edit.
 
 ### Changed
 
@@ -349,6 +355,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - A screen's parts load as each of its calls returns, while the answer streams, in both editions.
 - After the assistant's approved write, the page reloads its other props as well, such as a list's tab counts and the sidebar's badges. It reloaded a list's rows alone, since Inertia reloads only the props that a reload resets.
 - A record's edit and View pages hold their relation managers' place with the first one's table loading while the managers' code arrives, rather than nothing, so the page doesn't grow under the reader.
+- In Rust, the assistant's heartbeat lets a tool that holds a database connection go on while it writes the answer's row. An approved write that took over a second could wait on its own connection and fail the run, as on a pool of one connection.
 - In Go, a screen that the assistant refused, or never got to show, can't be saved, and none of its parts answer, as in Rust. A screen past its whole bounds, such as one of thirteen valid parts, answered each part's data, and saved as an empty page.
 
 ## [0.4.1] - 2026-12-17
