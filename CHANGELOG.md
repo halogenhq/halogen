@@ -15,6 +15,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - The failed-login limits count by network, an IPv4 address or an IPv6 `/64`, as Laravel's own limits count, in both editions. A host with a `/64` of its own had a limit for each of its addresses.
 - The second factor's `required_for` and a table's `read_only_for` (`RequiredFor` and `ReadOnlyFor` in Go) are their policy's alone, named or not: the grant hooks don't answer them and the panel's abilities don't list them, so a hook that denies what a role lacks can't lift them.
 - The assistant runs an approved write once. An approval read before its answer went on to other proposals is a `409`, rather than running the first round's writes again, in both editions. In Rust, a message sent while an approval resumes the answer is a `409` too, rather than a second run beside the first.
+- An approved `delete-record` runs at the version that its card found, also when the call sent `null` or an empty version, so a record saved since is `stale`, in both editions.
+- An approved bulk action that its card narrows to one record runs as the bulk action, never as a record action of the same name, in both editions.
 
 ### Added
 
