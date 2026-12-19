@@ -48,7 +48,7 @@ impl Action<PostResource> for ChangeAuthor {
         if post.user_id == author.id {
             return Err(laravel::abort_with(
                 409,
-                format!("{} already writes this post.", author.name),
+                Newsroom::AlreadyWrites.message_with(&[("name", &author.name)]),
             ));
         }
         post.update().user_id(author.id).await?;

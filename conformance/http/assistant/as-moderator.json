@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "The assistant does no more than Chi Vo, the moderator, may: the pending comments and the spam wait as proposals, while publishing the ready posts, which only editors and their authors may, is refused with the policy's words, and nothing is written.",
+    "description": "The assistant does no more than Chi Vo, the moderator, may: the pending comments and the spam wait as proposals, while publishing the ready posts, which a moderator's role doesn't ask, answers in Vietnamese with the questions that it may, and nothing is written.",
     "persona": "moderator",
     "steps": [
         {
@@ -194,73 +194,18 @@
                         "type": "start-step"
                     },
                     {
-                        "type": "tool-input-available",
-                        "toolCallId": "call-1-0",
-                        "toolName": "list-records",
-                        "input": {
-                            "resource": "posts",
-                            "filters": {
-                                "stage": [
-                                    "ready"
-                                ],
-                                "published": false
-                            },
-                            "per_page": 50
-                        },
-                        "dynamic": true,
-                        "title": "Liệt kê bài viết"
-                    },
-                    {
-                        "type": "tool-output-available",
-                        "toolCallId": "call-1-0",
-                        "output": {
-                            "summary": "Đã đọc 8 bài viết",
-                            "records": "$any"
-                        }
-                    },
-                    {
-                        "type": "finish-step"
-                    },
-                    {
-                        "type": "start-step"
-                    },
-                    {
-                        "type": "tool-input-available",
-                        "toolCallId": "call-1-1",
-                        "toolName": "run-action",
-                        "input": {
-                            "resource": "posts",
-                            "action": "publish-selected",
-                            "keys": "$any",
-                            "versions": "$any"
-                        },
-                        "dynamic": true,
-                        "title": "Chạy Xuất bản bài đã chọn"
-                    },
-                    {
-                        "type": "tool-output-error",
-                        "toolCallId": "call-1-1",
-                        "errorText": "Bạn chỉ có thể xuất bản bài của mình."
-                    },
-                    {
-                        "type": "finish-step"
-                    },
-                    {
-                        "type": "start-step"
-                    },
-                    {
                         "type": "text-start",
                         "id": "text-1"
                     },
                     {
                         "type": "text-delta",
                         "id": "text-1",
-                        "delta": "Tôi không làm được việc đó: Bạn chỉ"
+                        "delta": "Trợ lý này chạy theo kịch bản, không phải một mô hình, nên chỉ biết vài câu hỏi:\n\n- Duyệt các"
                     },
                     {
                         "type": "text-delta",
                         "id": "text-1",
-                        "delta": " có thể xuất bản bài của mình."
+                        "delta": " bình luận đang chờ không phải thư rác\n- Xóa các bình luận thư rác\n- Dọn hàng đợi bình luận"
                     },
                     {
                         "type": "text-end",

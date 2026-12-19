@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "Contact details checks a colleague's address against every staff member except that colleague, including during live validation.",
+    "description": "Contact details checks a colleague's address against every staff member except that colleague, including during live validation, in the editor's Vietnamese.",
     "persona": "editor",
     "steps": [
         {
@@ -17,7 +17,7 @@
                 "headers": { "precognition": "true", "precognition-validate-only": "email" },
                 "json": { "email": "editor@example.com" }
             },
-            "response": { "status": 422, "json": { "errors": { "email": ["A colleague already has this address."] }, "$etc": true } }
+            "response": { "status": 422, "json": { "errors": { "email": ["Một đồng nghiệp đã dùng địa chỉ này."] }, "$etc": true } }
         },
         {
             "request": { "method": "GET", "path": "/admin/forge/staff/3/contact-details" },

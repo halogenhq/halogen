@@ -181,12 +181,12 @@ func TestATestSendMailsTheIssueToTheEditor(t *testing.T) {
 
 	halogentest.CallAction(minh.From(view), view, "send-test-issue", nil).
 		AssertRedirect(view).
-		AssertFlash("toasts.0.title", "Test sent to "+editor.Email+".").
+		AssertFlash("toasts.0.title", "Đã gửi bản thử đến "+editor.Email+".").
 		AssertFlash("toasts.0.status", "success")
 	// The note greets the editor, as it will greet each reader.
 	firstName := strings.Fields(editor.Name)[0]
 	sent.AssertSent(func(_ admin.IssueEmail, email *mail.Email) bool {
-		return email.HasTo(editor.Email) && email.Subject == "[Test] Rust 1.92 lands" &&
+		return email.HasTo(editor.Email) && email.Subject == "[Thử] Rust 1.92 lands" &&
 			strings.Contains(email.HTML, "<p>Hi "+firstName+", the release is here.</p>") &&
 			strings.Contains(email.HTML, "<h2>This week</h2>") &&
 			strings.Contains(email.Text, "Rust 1.92")

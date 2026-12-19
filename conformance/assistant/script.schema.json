@@ -32,8 +32,20 @@
             "description": "The answer to any other message from a user whose role may ask none of the questions."
         },
         "failed": {
-            "$ref": "#/$defs/Key",
-            "description": "The answer, in place of the next step, once a call fails: `:error` is what the call answered."
+            "type": "object",
+            "description": "The answer, in place of the next step, once a call fails, by the code of the error that the call answered, such as `forbidden`, or else `default`. It never quotes the error's message, which the panel writes for the model.",
+            "required": ["default"],
+            "properties": {
+                "default": {
+                    "$ref": "#/$defs/Key"
+                }
+            },
+            "additionalProperties": {
+                "$ref": "#/$defs/Key"
+            },
+            "propertyNames": {
+                "pattern": "^[a-z][a-z_]*$"
+            }
         },
         "declined": {
             "$ref": "#/$defs/Key",

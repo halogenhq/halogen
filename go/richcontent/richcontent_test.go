@@ -6,13 +6,14 @@ import (
 	"encoding/json/v2"
 	"testing"
 
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/schema"
 )
 
 type card struct{}
 
 func (card) BlockID() string        { return "meetup-card" }
-func (card) BlockLabel() string     { return "Meetup card" }
+func (card) BlockLabel() i18n.Label { return i18n.LabelOf("Meetup card") }
 func (card) BlockIcon() schema.Icon { return "" }
 
 func (card) Config(config jsontext.Value) (jsontext.Value, bool) {

@@ -44,7 +44,7 @@ func TestTheSelectedReadersReceiveOneBlindCopyEach(t *testing.T) {
 	halogentest.RunBatchFinally(t, ctx, batch, false)
 	client.Attempt(halogentest.QueuedRunFinish(t, queue, "subscribers")).AssertSucceeded()
 	halogentest.AssertDatabaseNotificationSent[*halogen.Notification](t, notifications, tests.Staff(t, ctx, models.RoleEditor), func(n schema.Notification) bool {
-		return n.Title == "Emailed 2 readers." && n.Status == schema.StatusSuccess
+		return n.Title == "Đã gửi email cho 2 độc giả." && n.Status == schema.StatusSuccess
 	})
 	messages.AssertQueuedTimes[mail.Message](1)
 	messages.AssertQueued(func(_ mail.Message, email mail.QueuedEmail) bool {

@@ -6,6 +6,7 @@ import (
 	medialibrary "github.com/halogenhq/halogen-media-library/go"
 	spatie "github.com/spatie/laravel-medialibrary-go"
 
+	"demo/admin/newsroom"
 	"demo/models"
 )
 
@@ -55,7 +56,7 @@ func thumbnails() *medialibrary.Thumbnails[models.Meetup] {
 func photosPlugin() *medialibrary.Plugin[models.User] {
 	return medialibrary.New[models.User]().
 		NavigationGroup(deskEvents).
-		NavigationLabel("Photos").
+		NavigationLabel(newsroom.Words.Label("meetups.photos")).
 		Preview("thumb").
 		AcrossTenants()
 }

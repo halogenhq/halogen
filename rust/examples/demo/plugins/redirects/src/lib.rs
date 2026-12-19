@@ -383,10 +383,7 @@ async fn claim(post_id: Option<i64>, path: &str) -> laravel::Result<()> {
     if redirect.post_id.is_none() || redirect.post_id != post_id {
         return Err(laravel::abort_with(
             409,
-            format!(
-                "The address \"{path}\" is an old link that leads to {}. Choose another title.",
-                redirect.to_path
-            ),
+            RedirectsText::OldLinkTaken.message_with(&[("path", &path), ("to", &redirect.to_path)]),
         ));
     }
     Redirect::query().filter(Redirect::id.eq(redirect.id)).delete().await?;

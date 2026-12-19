@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"strings"
 
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -22,8 +23,8 @@ type Block interface {
 	// an editor's blocks.
 	BlockID() string
 	// BlockLabel is what the custom blocks tool and the block's modal call
-	// it.
-	BlockLabel() string
+	// it, words or a catalog's label, which reads in the request's locale.
+	BlockLabel() i18n.Label
 	// BlockIcon is the icon beside its label in the custom blocks tool.
 	BlockIcon() schema.Icon
 	// Config returns config as the block writes it, or false when it

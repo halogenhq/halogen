@@ -27,6 +27,9 @@ pub enum Operation<'a> {
     Action(&'a str),
     /// Run the bulk action whose wire name this is on one of the records it runs on.
     BulkAction(&'a str),
+    /// Link records to one of the resource's records, or unlink them, through the manager of the
+    /// relation of this name: its attach, detach, associate and dissociate.
+    Relationship(&'a str),
 }
 
 impl Operation<'_> {
@@ -34,7 +37,7 @@ impl Operation<'_> {
     pub const fn scope(&self) -> Scope {
         match self {
             Self::Describe | Self::List | Self::Read | Self::Search => Scope::Read,
-            Self::Create | Self::Update => Scope::Write,
+            Self::Create | Self::Update | Self::Relationship(_) => Scope::Write,
             Self::Delete => Scope::Delete,
             Self::Action(_) | Self::BulkAction(_) => Scope::Actions,
         }
@@ -99,7 +102,8 @@ pub(crate) async fn can<U: Send + Sync + 'static>(
         Operation::Describe | Operation::List | Operation::Search => None,
         Operation::Create => return Ok(policy(resource.authorization().can_create(user).await?.into())),
         Operation::Read | Operation::Action(_) | Operation::BulkAction(_) => Some(RecordAbility::View),
-        Operation::Update => Some(RecordAbility::Update),
+        // A record's relation changes on its edit page, as the panel's manager changes it.
+        Operation::Update | Operation::Relationship(_) => Some(RecordAbility::Update),
         Operation::Delete => Some(RecordAbility::Delete),
     };
     match ability.zip(record) {

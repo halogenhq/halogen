@@ -12,6 +12,7 @@ import (
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/schema"
 
+	"demo/admin/newsroom"
 	"demo/models"
 	"demo/policies"
 )
@@ -29,23 +30,22 @@ type CancelMeetup struct{}
 // Definition asks for the reason in a slide-over, which keeps the venue's
 // page in view, on the meetups still to come.
 func (CancelMeetup) Definition(d *action.Definition[models.Meetup, CancelMeetupInput]) *action.Definition[models.Meetup, CancelMeetupInput] {
-	return d.Label("Cancel meetup").
+	return d.Label(newsroom.Words.Label("meetups.cancel")).
 		Color(schema.ColorDanger).
 		SlideOver().
-		ModalDescriptionFunc(func(_ context.Context, meetup *models.Meetup) string {
-			return "“" + meetup.Title + "” comes off the calendar."
+		ModalDescriptionFunc(func(ctx context.Context, meetup *models.Meetup) string {
+			return newsroom.Words.MessageWith(ctx, "meetups.cancel_description", map[string]string{"title": meetup.Title})
 		}).
 		Schema(func(in *CancelMeetupInput) []form.Component {
 			return []form.Component{
 				form.NewTextarea(&in.Reason).
-					Label("Reason").
-					HelperText("The event page tells the registrants.").
+					HelperText(newsroom.Words.Label("meetups.cancel_reason_help")).
 					Required().
 					MaxLength(500).
 					Rows(4),
 			}
 		}).
-		ModalSubmitActionLabel("Cancel meetup").
+		ModalSubmitActionLabel(newsroom.Words.Label("meetups.cancel")).
 		VisibleFunc(func(meetup *models.Meetup) bool {
 			return meetup.CancelledAt == nil && meetup.StartsAt.After(time.Now())
 		})
@@ -62,5 +62,5 @@ func (CancelMeetup) Handle(ctx context.Context, meetup *models.Meetup, _ *models
 		return nil, err
 	}
 
-	return action.Notify(halogen.NewNotification("Meetup cancelled.").Body(meetup.Title).Status(schema.StatusSuccess)), nil
+	return action.Notify(halogen.NewNotification(newsroom.Words.Message(ctx, "meetups.cancelled")).Body(meetup.Title).Status(schema.StatusSuccess)), nil
 }
