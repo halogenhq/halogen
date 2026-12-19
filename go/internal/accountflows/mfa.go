@@ -191,12 +191,6 @@ func (m *MultiFactor) IsRequired(ctx context.Context, user auth.Authenticatable)
 	return m.settings.Required.Allows(m.users.With(ctx, user))
 }
 
-// Requirement returns the ability that requires a second factor, nil for
-// none.
-func (m *MultiFactor) Requirement() *users.Named {
-	return m.settings.Required
-}
-
 func (m *MultiFactor) hasEmail(user auth.Authenticatable) bool {
 	return m.settings.Email != nil && reflect.ValueOf(user).Elem().FieldByIndex(m.fields[emailColumn]).Bool()
 }

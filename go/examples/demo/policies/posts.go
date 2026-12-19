@@ -91,9 +91,11 @@ var FeaturePosts = ability.New("PostPolicy", "feature", func(_ context.Context, 
 
 // ReadPostsOnly holds for the board's viewers, who read the posts list
 // without acting on it.
-var ReadPostsOnly = ability.New("PostPolicy", "read_only", func(_ context.Context, user *models.User) error {
-	return auth.Allow(user.Role == models.RoleViewer)
-})
+func ReadPostsOnly() auth.Ability[models.User] {
+	return func(_ context.Context, user *models.User) error {
+		return auth.Allow(user.Role == models.RoleViewer)
+	}
+}
 
 // AssignReviewer lets the editors choose a post's reviewer.
 var AssignReviewer = ability.New("PostPolicy", "assign_reviewer", func(ctx context.Context, user *models.User) error {
