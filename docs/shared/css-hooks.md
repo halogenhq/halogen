@@ -135,7 +135,7 @@ Select `data-halogen-state` alongside the part's hook. Every renderer uses the s
 
 ## The stability rule
 
-The [support policy](support-policy.md#what-plugins-and-themes-rely-on) covers hook names, values and states. The hooks on this page belong to [version 1 of the theme contract](support-policy.md#the-theme-contracts-version), which a minor release can extend. Renaming or removing one starts the next version, and a panel refuses a packaged theme for a version that it doesn't draw.
+The [support policy](support-policy.md#what-plugins-and-themes-rely-on) covers hook names, values and states. The hooks on this page belong to [version 2 of the theme contract](support-policy.md#the-theme-contracts-version), which a minor release can extend. Renaming or removing one starts the next version, and a panel refuses a packaged theme for a version that it doesn't draw.
 
 **Before 1.0**, a minor release can start a version, without overlap or alias. Check the release's [upgrade guide](../rust/upgrade/index.md) for replacements before you update your selectors.
 

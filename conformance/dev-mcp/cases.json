@@ -396,7 +396,7 @@
                             "id": "admin",
                             "findings": [],
                             "plugins": { "$contains": [{ "id": "redirects", "$etc": true }] },
-                            "themes": [{ "id": "forge-theme", "contract": 1 }],
+                            "themes": [{ "id": "forge-theme", "contract": 2 }],
                             "iconSets": [],
                             "resources": {
                                 "$contains": [

@@ -19,7 +19,7 @@ func New() *halogen.Theme {
 	// fs.Sub fails only on a path that isn't valid, which this one is.
 	files, _ := fs.Sub(dist, "dist")
 
-	return halogen.NewTheme("acme-halogen-soft-theme", 1, files).
+	return halogen.NewTheme("acme-halogen-soft-theme", 2, files).
 		Density(schema.DensityCompact).
 		Colors(halogen.NewColors().Primary("#7c3aed"))
 }

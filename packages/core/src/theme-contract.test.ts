@@ -19,7 +19,7 @@ const css = await stylesheet();
 const declared = [':root', '.dark', "[data-halogen-density='comfortable']", "[data-halogen-density='compact']"]
     .flatMap((selector) => [...declarations(css, selector).keys()])
     .filter((name) => name.startsWith('--') && !COMPUTED.includes(name));
-const contract = themeContract['1'];
+const contract = themeContract['2'];
 
 describe('the theme contract', () => {
     it('freezes every token that core declares, and the families that the panel may replace', () => {
