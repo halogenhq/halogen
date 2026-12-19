@@ -207,8 +207,7 @@ func createOAuthTables(ctx context.Context) error {
 func createConversationsTables(ctx context.Context) error {
 	if err := schema.Create(ctx, "halogen_conversations", func(table *schema.Blueprint) {
 		table.ULID("id").Primary()
-		// MySQL and MariaDB index a key of 3072 bytes at most.
-		table.String("panel").Length(64)
+		table.String("panel")
 		table.ForeignID("user_id").Constrained().CascadeOnDelete()
 		table.Text("title")
 		table.ULID("running_message_id").Nullable()
@@ -251,8 +250,7 @@ func createConversationsTables(ctx context.Context) error {
 func createScreensTable(ctx context.Context) error {
 	return schema.Create(ctx, "halogen_screens", func(table *schema.Blueprint) {
 		table.ULID("id").Primary()
-		// MySQL and MariaDB index a key of 3072 bytes at most.
-		table.String("panel").Length(64)
+		table.String("panel")
 		table.ForeignID("user_id").Constrained().CascadeOnDelete()
 		table.String("title").Length(120)
 		table.LongText("screen")
