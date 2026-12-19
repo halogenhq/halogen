@@ -138,8 +138,8 @@ func TestTheSettingsToolsShowAsTheEditorsMayRunThem(t *testing.T) {
 	page := editor.Get("/admin/forge/website/settings")
 	halogentest.ReadFormPage(t, page)
 	page.AssertOK().
-		// The tools share one menu.
-		AssertProp("page.headerActions.0.label", "Tools").
+		// The tools share one menu, named in the editor's Vietnamese.
+		AssertProp("page.headerActions.0.label", "Công cụ").
 		AssertProp("page.headerActions.0.group.0.name", "purge-cache").
 		AssertProp("page.headerActions.0.group.0.requiresConfirmation", true).
 		AssertProp("actionStates.purge-cache", map[string]any{}).
