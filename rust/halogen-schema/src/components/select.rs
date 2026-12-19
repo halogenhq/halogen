@@ -173,7 +173,9 @@ pub struct SelectOption {
     pub icon: Option<Icon>,
     /// The URL of the image before the label, such as a person's avatar.
     pub image: Option<String>,
-    /// The value of the option that this one sits under in a tree, or none at the tree's root.
+    /// The value of the option that this one sits under: in a tree, its parent's, or none at the tree's
+    /// root, and among the option labels of a list's items, the type of a polymorphic relation's record,
+    /// since records of two types may share a key.
     pub parent: Option<String>,
 }
 

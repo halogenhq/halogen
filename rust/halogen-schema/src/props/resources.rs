@@ -818,7 +818,8 @@ impl OptionLabels {
 }
 
 /// What a relationship field has chosen: a record's label, or as options, a `belongs_to_many`
-/// field's records, or the records that a select in a list's items chose across the items.
+/// field's records, or the records that a select in a list's items chose across the items, those of a
+/// polymorphic relation with their type as `parent`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum OptionLabel {

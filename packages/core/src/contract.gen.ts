@@ -10581,7 +10581,8 @@ export type Operand =
 export type Operation = 'create' | 'edit' | 'view';
 /**
  * What a relationship field has chosen: a record's label, or as options, a `belongs_to_many`
- * field's records, or the records that a select in a list's items chose across the items.
+ * field's records, or the records that a select in a list's items chose across the items, those of a
+ * polymorphic relation with their type as `parent`.
  *
  * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
  * via the `definition` "OptionLabel".
@@ -11545,7 +11546,9 @@ export interface SelectOption {
      */
     label: string;
     /**
-     * The value of the option that this one sits under in a tree, or none at the tree's root.
+     * The value of the option that this one sits under: in a tree, its parent's, or none at the tree's root,
+     * and among the option labels of a list's items, the type of a polymorphic relation's record, since
+     * records of two types may share a key.
      */
     parent?: string;
     /**
