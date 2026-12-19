@@ -7,6 +7,7 @@ require (
 	github.com/halogenhq/halogen-health/go v0.0.0-20261218224314-c09816cbe582
 	github.com/halogenhq/halogen-media-library/go v0.0.0-20261218224325-6920e9616e42
 	github.com/halogenhq/halogen-operations/go v0.0.0-20261218224319-6ba40831ca68
+	github.com/halogenhq/halogen-permissions/go v0.0.0-20261219003845-82711f8f108c
 	github.com/halogenhq/halogen-settings/go v0.0.0-20261217112739-eb0042538df8
 	github.com/halogenhq/halogen-tags/go v0.0.0-20261218164538-dde4b9824acc
 	github.com/halogenhq/halogen-translatable/go v0.0.0-20261218030916-75a110872a16
@@ -15,6 +16,7 @@ require (
 	github.com/spatie/laravel-backup-go v0.1.3
 	github.com/spatie/laravel-health-go v0.1.2
 	github.com/spatie/laravel-medialibrary-go v0.1.4
+	github.com/spatie/laravel-permission-go v0.1.4
 	github.com/spatie/laravel-schedule-monitor-go v0.1.2
 	github.com/spatie/laravel-tags-go v0.1.2
 	github.com/spatie/laravel-translatable-go v0.1.3
@@ -54,7 +56,6 @@ require (
 	github.com/google/uuid v1.6.0 // indirect
 	github.com/gorilla/css v1.0.1 // indirect
 	github.com/grpc-ecosystem/grpc-gateway/v2 v2.31.0 // indirect
-	github.com/halogenhq/halogen-permissions/go v0.0.0-20261219000034-5ba7daabf1f6 // indirect
 	github.com/jackc/pgpassfile v1.0.0 // indirect
 	github.com/jackc/pgservicefile v0.0.0-20240606120523-5a60cdf6a761 // indirect
 	github.com/jackc/pgx/v5 v5.12.0 // indirect
@@ -82,7 +83,6 @@ require (
 	github.com/spatie/db-dumper-go v0.1.1 // indirect
 	github.com/spatie/image-go v0.1.1 // indirect
 	github.com/spatie/image-optimizer-go v0.1.0 // indirect
-	github.com/spatie/laravel-permission-go v0.1.4 // indirect
 	github.com/spatie/temporary-directory-go v0.1.0 // indirect
 	github.com/tdewolff/parse/v2 v2.25.0 // indirect
 	github.com/tiendc/go-deepcopy v1.7.2 // indirect
