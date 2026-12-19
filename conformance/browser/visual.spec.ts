@@ -126,21 +126,14 @@ for (const { width, height, touch, density, colorScheme, webkit } of VARIANTS) {
                     .toBe(true);
                 return last;
             };
-            // The taller window can show more, as the comments queue's next page, so the page is measured again in it
-            // until its height holds there too.
-            let full = await held();
-            for (let tries = 0; tries < 3; tries++) {
-                await page.setViewportSize({ width, height: Math.max(height, full) });
-                // The taller viewport exposes the comments queue's next page and its rows resize the columns.
-                if (name === 'comments-selected') {
-                    await expect(page.getByRole('checkbox', { name: 'Select row' }).nth(10)).toBeAttached();
-                    await expect(page.getByRole('status').filter({ hasText: 'Loading more' })).toHaveCount(0);
-                }
-                await settle(page);
-                const again = await held();
-                if (again === full) break;
-                full = again;
+            const full = await held();
+            await page.setViewportSize({ width, height: Math.max(height, full) });
+            // The taller viewport exposes the comments queue's next page and its rows resize the columns.
+            if (name === 'comments-selected') {
+                await expect(page.getByRole('checkbox', { name: 'Select row' }).nth(10)).toBeAttached();
+                await expect(page.getByRole('status').filter({ hasText: 'Loading more' })).toHaveCount(0);
             }
+            await settle(page);
             // The form's action bar rests in a window as tall as the page, and drops its line a frame or more later.
             await expect(page.locator('[data-sticky-action-bar][data-stuck]')).toHaveCount(0);
             await expect.soft(page).toHaveScreenshot(`${name}-${variant}.png`, options(page));
