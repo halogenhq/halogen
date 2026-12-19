@@ -137,6 +137,37 @@ describe('a select that chooses from a table', () => {
         expect(onChange).toHaveBeenLastCalledWith(['1', '3']);
     });
 
+    it("offers the table of the type that a polymorphic relation's type field holds, and asks for it", async () => {
+        const lead = {
+            name: 'lead_id',
+            label: 'Lead',
+            searchable: true,
+            searchResults: true,
+            optionsFrom: 'lead_type',
+            typeModals: { post: { tableSelect: true } },
+        } as unknown as Select;
+        const shown = (kind: string) =>
+            controlled(
+                null,
+                (props) => <SelectField component={lead} optionsUrl={url} parentValue={kind} {...props} />,
+                {
+                    id: 'lead_id',
+                },
+            );
+
+        shown('meetup');
+        expect(screen.queryByRole('button', { name: 'Choose Lead from a table' })).toBeNull();
+        cleanup();
+
+        shown('post');
+        fireEvent.click(screen.getByRole('button', { name: 'Choose Lead from a table' }));
+        await row('Ownership in practice');
+        expect(request.mock.lastCall?.[0]).toMatchObject({
+            url: '/admin/comments/fields/lead_id/table',
+            params: expect.objectContaining({ parent: 'post' }),
+        });
+    });
+
     it('links no cell away from the form, and changes nothing on Cancel', async () => {
         const { onChange } = open('1');
         const shown = await row('Ownership in practice');

@@ -545,6 +545,57 @@ async fn a_test_send_mails_the_issue_to_the_editor(app: Application) -> laravel:
     Ok(())
 }
 
+/// The component of `form` named `name`, wherever its layouts hold it.
+fn component<'a>(form: &'a Value, name: &str) -> Option<&'a Value> {
+    match form {
+        Value::Object(object) if object.get("name").and_then(Value::as_str) == Some(name) => Some(form),
+        Value::Object(object) => object.values().find_map(|value| component(value, name)),
+        Value::Array(items) => items.iter().find_map(|item| component(item, name)),
+        _ => None,
+    }
+}
+
+#[laravel::test]
+async fn the_editor_picks_the_lead_article_from_the_posts_table(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let editor = staff(Role::Editor).await?;
+    let post = create!(Post::factory().published() { title: "Ownership, by the numbers" })
+        .recycle(&forge)
+        .await?;
+    let issue = create!(Issue::factory() { subject: "This week", sections: Json(vec![heading("More")]) })
+        .recycle(&forge)
+        .await?;
+
+    // The lead's record select opens the posts' table while its type is a post, and no table for a meetup.
+    let edit = app
+        .get(format!("/admin/forge/issues/{}/edit", issue.id))
+        .acting_as_past_challenge(&editor)
+        .await
+        .assert_halogen();
+    let form = edit.prop("resource.form").expect("the issue's form");
+    let lead = component(form, "lead_id").expect("the lead's record select");
+    assert_eq!(lead["typeModals"], json!({ "post": { "tableSelect": true } }));
+
+    let table = app
+        .get("/admin/forge/issues/fields/lead_id/table?parent=post&search=Ownership")
+        .header("accept", "application/json")
+        .acting_as_past_challenge(&editor)
+        .await;
+    table.assert_status(200);
+    let table = table.json();
+    assert_eq!(table["resource"]["slug"], "posts");
+    assert_eq!(
+        table["options"],
+        json!([{ "value": post.id.to_string(), "label": "Ownership, by the numbers" }])
+    );
+    app.get("/admin/forge/issues/fields/lead_id/table?parent=meetup")
+        .header("accept", "application/json")
+        .acting_as_past_challenge(&editor)
+        .await
+        .assert_status(403);
+    Ok(())
+}
+
 #[laravel::test]
 async fn an_issue_opens_its_email_with_the_post_or_the_meetup_it_leads_with(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;

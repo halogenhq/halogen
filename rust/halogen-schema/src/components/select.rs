@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
 
 use super::{FieldBase, is_false};
@@ -99,9 +101,32 @@ pub struct Select {
     /// filters and tabs, which the field's table endpoint serves.
     #[serde(default, skip_serializing_if = "is_false")]
     pub table_select: bool,
+    /// The modals that the record select of a polymorphic relation opens for each of its types, by the
+    /// morph name that the type field holds: the select offers the chosen type's alone, and its
+    /// option-form and table endpoints take the type as `parent`. A type that offers the user none is
+    /// left out.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub type_modals: BTreeMap<String, OptionModals>,
 }
 
 builtin!(Select);
+
+/// The modals that a [`Select`] opens for one type of a polymorphic relation, as its own
+/// `create_option_form`, `edit_option_form` and `table_select` do for its one related model.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OptionModals {
+    /// Whether the user may create a record of the type in a modal, through its resource's form, and
+    /// choose it.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub create_option_form: bool,
+    /// Whether the user may edit the chosen record of the type in a modal, through its resource's form.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub edit_option_form: bool,
+    /// Whether the user may choose from the type's resource's table in a modal.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub table_select: bool,
+}
 
 /// The side that the list of a [`Select`] opens on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

@@ -16,17 +16,15 @@ import (
 
 // The user must see the select, be allowed to change it and list the related records, or it is a 403.
 func (pg *resourcePages) fieldTable(r *web.Request) *web.Response {
-	field := r.PathValue("field")
 	offered, err := pg.resource.selectModals(r)
 	if err != nil {
 		return web.Fail(err)
 	}
-	modals := offered[field]
-	if !modals.grant.TableSelect {
+	modals := offered[modalsKey(r)]
+	if !modals.grant.TableSelect || modals.records == nil {
 		return web.Abort(http.StatusForbidden)
 	}
-	at := slices.IndexFunc(pg.resource.resolved.inputs, func(input bind.Input) bool { return input.Field.Column == field })
-	records := pg.resource.resolved.inputs[at].Records
+	records := modals.records
 	base := records.Offered(r, bind.OptionsQuery{
 		Base:   modals.related.scoped(r),
 		Record: strings.TrimSpace(r.URL.Query().Get("record")),

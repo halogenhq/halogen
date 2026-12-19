@@ -265,6 +265,8 @@ pub struct FieldAccess {
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     select_modals: BTreeMap<&'static str, SelectModals>,
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    type_modals: BTreeMap<&'static str, BTreeMap<&'static str, SelectModals>>,
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     items: BTreeMap<String, FieldAccess>,
 }
 
@@ -347,6 +349,45 @@ impl FieldAccess {
 
     pub(crate) fn grant_select_modals(&mut self, field: &'static str, modals: SelectModals) {
         self.select_modals.insert(field, modals);
+    }
+
+    /// The modals that the record select `field` of a polymorphic relation opens for the user while its type is
+    /// `kind`, the type's morph name.
+    pub fn type_modals(&self, field: &str, kind: &str) -> SelectModals {
+        self.type_modals
+            .get(field)
+            .and_then(|types| types.get(kind))
+            .copied()
+            .unwrap_or_default()
+    }
+
+    pub(crate) fn grant_type_modals(&mut self, field: &'static str, kind: &'static str, modals: SelectModals) {
+        self.type_modals.entry(field).or_default().insert(kind, modals);
+    }
+
+    pub(crate) fn show_type_modals(&self, field: &str, props: &mut Map<String, Value>) {
+        let Some(types) = self.type_modals.get(field) else {
+            return;
+        };
+        let mut shown = Map::new();
+        for (kind, modals) in types {
+            let mut granted = Map::new();
+            for (key, open) in [
+                ("createOptionForm", modals.create_option_form),
+                ("editOptionForm", modals.edit_option_form),
+                ("tableSelect", modals.table_select),
+            ] {
+                if open {
+                    granted.insert(key.into(), Value::Bool(true));
+                }
+            }
+            if !granted.is_empty() {
+                shown.insert((*kind).to_owned(), Value::Object(granted));
+            }
+        }
+        if !shown.is_empty() {
+            props.insert("typeModals".into(), Value::Object(shown));
+        }
     }
 
     pub(crate) fn show_select_modals(&self, field: &str, props: &mut Map<String, Value>) {
