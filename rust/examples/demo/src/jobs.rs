@@ -2,11 +2,13 @@ use std::net::IpAddr;
 
 use halogen::activity_log::NewActivity;
 use halogen::events::{ACTOR, Origin, PANEL};
+use halogen::i18n::Label;
 use halogen::store::ActivityLogStore;
 use halogen::{Icon, Notification, Status};
 use laravel::queue::{Queueable, job};
 use serde_json::Value;
 
+use crate::admin::newsroom::Newsroom;
 use crate::models::{ActivityEntry, Publication, User};
 
 /// Updates the website's search index of the post's title with a saved post, and notes in the activity log who
@@ -61,11 +63,9 @@ impl WarnOfGuesses {
         else {
             return Ok(());
         };
-        Notification::new("Your login was held off")
-            .body(format!(
-                "Too many wrong passwords came from {}. If that wasn't you, change your password.",
-                self.ip
-            ))
+        let body = Label::with(Newsroom::LoginHeldOffBody, &[("ip", &self.ip)]);
+        Notification::new(Newsroom::LoginHeldOff)
+            .body(body)
             .status(Status::Warning)
             .icon(Icon::KeyRound)
             .send_to_database(&user)

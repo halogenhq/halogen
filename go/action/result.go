@@ -1,6 +1,7 @@
 package action
 
 import (
+	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"fmt"
@@ -19,6 +20,7 @@ import (
 // downloads.
 type Result struct {
 	notification *schema.Notification
+	notifier     Notification
 	redirect     string
 	leads        bind.Leads
 	download     *web.Response
@@ -42,8 +44,9 @@ func Danger(title string) *Result {
 
 // Notification is a run's toast, such as a *halogen.Notification.
 type Notification interface {
-	// Toast returns the toast as the page receives it.
-	Toast() schema.Notification
+	// Toast returns the toast as the page of the request on ctx receives
+	// it, in that request's locale.
+	Toast(ctx context.Context) schema.Notification
 }
 
 // Notify returns a run's result whose toast is notification, with the
@@ -54,7 +57,7 @@ func Notify(notification Notification) *Result {
 		return None()
 	}
 
-	return &Result{notification: new(notification.Toast())}
+	return &Result{notifier: notification}
 }
 
 // None returns a run's result with no toast of its own: the panel then shows
@@ -177,11 +180,15 @@ func (r *Result) Undo[A any]() *Result {
 	return r
 }
 
-func (r *Result) bound() *bind.Result {
+func (r *Result) bound(ctx context.Context) *bind.Result {
 	if r == nil {
 		return &bind.Result{}
 	}
-	return &bind.Result{Notification: r.notification, Undo: r.undo, Redirect: r.redirect, Leads: r.leads, Download: r.download, Partial: r.partial, Data: r.data, DataErr: r.dataErr}
+	notification := r.notification
+	if r.notifier != nil {
+		notification = new(r.notifier.Toast(ctx))
+	}
+	return &bind.Result{Notification: notification, Undo: r.undo, Redirect: r.redirect, Leads: r.leads, Download: r.download, Partial: r.partial, Data: r.data, DataErr: r.dataErr}
 }
 
 // Skip skips one record of a bulk action's run for reason, which the toast

@@ -385,7 +385,7 @@ func claim(ctx context.Context, postID *int64, path string) error {
 	case err != nil:
 		return err
 	case redirect.PostID == nil || postID == nil || *redirect.PostID != *postID:
-		return web.Errorf(http.StatusConflict, "The address \"%s\" is an old link that leads to %s. Choose another title.", path, redirect.ToPath)
+		return web.Errorf(http.StatusConflict, "%s", Text.MessageWith(ctx, "redirects.old_link_taken", map[string]string{"path": path, "to": redirect.ToPath}))
 	}
 	_, err = model.Query[Redirect]().WhereEq("id", redirect.ID).Delete(ctx)
 

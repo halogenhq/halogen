@@ -211,19 +211,22 @@ impl halogen::ResourceHooks for MeetupResource {
                     .prohibited_unless(Meetup::paid, true),
             ))
             .components((
-                Fieldset::new("Discovery").without_border().column_span_full().schema((
-                    // The editors' topics in the reader's language, which the list filters by.
-                    topics().input("topics").label(Newsroom::MeetupsTopics),
-                    // The announcements' hashtags: one word each, split as they're typed.
-                    TagsInput::new(Meetup::hashtags)
-                        .suggestions(["rust", "laravel", "react", "postgres", "ai"])
-                        .tag_prefix("#")
-                        .split_keys([SplitKey::Space, SplitKey::Comma])
-                        .color(Color::Info)
-                        .max_items(6)
-                        .tag_rules([Rule::alpha_dash(), Rule::max_length(30)]),
-                    TagsInput::separated(Meetup::keywords, ",").helper_text(Newsroom::MeetupsKeywordsHelp),
-                )),
+                Fieldset::new(Newsroom::MeetupsDiscovery)
+                    .without_border()
+                    .column_span_full()
+                    .schema((
+                        // The editors' topics in the reader's language, which the list filters by.
+                        topics().input("topics").label(Newsroom::MeetupsTopics),
+                        // The announcements' hashtags: one word each, split as they're typed.
+                        TagsInput::new(Meetup::hashtags)
+                            .suggestions(["rust", "laravel", "react", "postgres", "ai"])
+                            .tag_prefix("#")
+                            .split_keys([SplitKey::Space, SplitKey::Comma])
+                            .color(Color::Info)
+                            .max_items(6)
+                            .tag_rules([Rule::alpha_dash(), Rule::max_length(30)]),
+                        TagsInput::separated(Meetup::keywords, ",").helper_text(Newsroom::MeetupsKeywordsHelp),
+                    )),
                 Select::new(Meetup::languages)
                     .options(LANGUAGES)
                     .multiple()

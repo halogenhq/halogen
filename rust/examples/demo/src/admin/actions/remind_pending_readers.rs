@@ -1,4 +1,5 @@
 use halogen::action::ResourceAction;
+use halogen::i18n::Catalog;
 use halogen::{Action, ActionDefinition, ActionResult, Icon};
 use laravel::auth::Access;
 use laravel::mail;
@@ -21,7 +22,7 @@ impl ResourceAction<SubscriberResource> for RemindPendingReaders {
             .label(Newsroom::RemindPendingReaders)
             .icon(Icon::MailCheck)
             .requires_confirmation()
-            .modal_description("Each reader who hasn't confirmed their address gets the link again.")
+            .modal_description(Newsroom::SubscribersRemindDescription)
             .queue("mail")
             .without_overlapping()
     }
@@ -39,9 +40,8 @@ impl ResourceAction<SubscriberResource> for RemindPendingReaders {
         for reader in &pending {
             mail::to(&reader.email).queue(confirmation_email(reader)?).await?;
         }
-        Ok(ActionResult::success(match pending.len() {
-            1 => "One pending reader was reminded.".to_owned(),
-            count => format!("{count} pending readers were reminded."),
-        }))
+        Ok(ActionResult::success(
+            Newsroom::SubscribersReminded.message_count(pending.len() as u64, &[]),
+        ))
     }
 }

@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "The assistant does no more than An Pham, the author, may: approving the pending comments and deleting the spam, which only moderators and editors may, are refused with the policy's words before anything is proposed, and every comment stays as it was.",
+    "description": "The assistant does no more than An Pham, the author, may: approving the pending comments and deleting the spam, which an author's role doesn't ask, answer with the questions that it may, run no tool, and every comment stays as it was.",
     "persona": "author",
     "steps": [
         {
@@ -31,69 +31,18 @@
                         "type": "start-step"
                     },
                     {
-                        "type": "tool-input-available",
-                        "toolCallId": "call-1-0",
-                        "toolName": "list-records",
-                        "input": {
-                            "resource": "comments",
-                            "read": "pending"
-                        },
-                        "dynamic": true,
-                        "title": "List comments"
-                    },
-                    {
-                        "type": "tool-output-available",
-                        "toolCallId": "call-1-0",
-                        "output": {
-                            "summary": "Read 10 comments",
-                            "records": "$any"
-                        }
-                    },
-                    {
-                        "type": "finish-step"
-                    },
-                    {
-                        "type": "start-step"
-                    },
-                    {
-                        "type": "tool-input-available",
-                        "toolCallId": "call-1-1",
-                        "toolName": "run-action",
-                        "input": {
-                            "resource": "comments",
-                            "action": "approve-selected",
-                            "selection": {
-                                "all": true,
-                                "read": "pending"
-                            }
-                        },
-                        "dynamic": true,
-                        "title": "Run Approve"
-                    },
-                    {
-                        "type": "tool-output-error",
-                        "toolCallId": "call-1-1",
-                        "errorText": "Only moderators and editors moderate comments."
-                    },
-                    {
-                        "type": "finish-step"
-                    },
-                    {
-                        "type": "start-step"
-                    },
-                    {
                         "type": "text-start",
                         "id": "text-1"
                     },
                     {
                         "type": "text-delta",
                         "id": "text-1",
-                        "delta": "I couldn't do that: Only"
+                        "delta": "This assistant runs a script, not a model, so"
                     },
                     {
                         "type": "text-delta",
                         "id": "text-1",
-                        "delta": " moderators and editors moderate comments."
+                        "delta": " it knows a few questions alone:\n\n- Tighten the excerpt"
                     },
                     {
                         "type": "text-end",
@@ -141,44 +90,18 @@
                         "type": "start-step"
                     },
                     {
-                        "type": "tool-input-available",
-                        "toolCallId": "call-1-0",
-                        "toolName": "run-action",
-                        "input": {
-                            "resource": "comments",
-                            "action": "delete",
-                            "selection": {
-                                "all": true,
-                                "read": "spam"
-                            }
-                        },
-                        "dynamic": true,
-                        "title": "Run Delete"
-                    },
-                    {
-                        "type": "tool-output-error",
-                        "toolCallId": "call-1-0",
-                        "errorText": "Only moderators and editors moderate comments."
-                    },
-                    {
-                        "type": "finish-step"
-                    },
-                    {
-                        "type": "start-step"
-                    },
-                    {
                         "type": "text-start",
                         "id": "text-1"
                     },
                     {
                         "type": "text-delta",
                         "id": "text-1",
-                        "delta": "I couldn't do that: Only"
+                        "delta": "This assistant runs a script, not a model, so"
                     },
                     {
                         "type": "text-delta",
                         "id": "text-1",
-                        "delta": " moderators and editors moderate comments."
+                        "delta": " it knows a few questions alone:\n\n- Tighten the excerpt"
                     },
                     {
                         "type": "text-end",
