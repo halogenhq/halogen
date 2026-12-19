@@ -37,17 +37,18 @@
 //! Each `has_table`, which `halogen:doctor` asks, defaults to the model's table on the model's
 //! connection.
 
+pub(crate) mod declaration;
+mod engine;
 pub(crate) mod hooks;
 mod query;
-pub(crate) mod resource;
+mod typed;
 
 use std::future::Future;
 
 pub use query::{Stored, record_key};
 
 pub use crate::activity_log::store::ActivityLogStore;
-pub use crate::ai::oauth::enterprise::EnterpriseIdentityStore;
-pub use crate::ai::oauth::store::OauthStore;
+pub use crate::ai::oauth::store::{EnterpriseIdentityStore, OauthStore};
 pub use crate::ai::tokens::AccessTokenStore;
 pub use crate::assistant::{
     ConversationCursor, ConversationRow, ConversationStore, MessageRow, NewConversation, NewMessage,

@@ -18,7 +18,7 @@ func TestANilFunctionLeavesItsSettingOut(t *testing.T) {
 	panel := NewPanel("admin", everyone).UserNameFunc(nil).NavigationFunc(nil).HomeURLFunc(nil).engine
 	page := NewPage[story]("Stories", everyone).
 		HeadingFunc(nil).SubheadingFunc(nil).SubmitLabelFunc(nil).MountFunc(nil).SubmitFunc(nil).RedirectFunc(nil).NavigationBadgeFunc(nil).engine
-	account := accounts.NewLogin[story]().AuthenticateFunc(nil).BindPage()
+	account := accounts.NewLogin[story]().AuthenticateFunc(nil).BindPage[accounts.LoginFields]()
 	custom := (&CustomPage[storyUser]{engine: &customPage{}}).NavigationBadgeFunc(nil).engine
 	item := navigation.NewItem("Docs").URLFunc[storyUser](nil).BadgeFunc[storyUser](nil).BindItem()
 	for setter, set := range map[string]bool{

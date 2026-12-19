@@ -233,7 +233,7 @@ func TestAGroupIsMatchedByItsKeyAndHeadedInTheRequestsLocale(t *testing.T) {
 	newsroom := desks.Label(deskNewsroom)
 	headings := func(declared bool) []string {
 		as := sidebar(t, func(panel *halogen.Panel[staffer], preferences halogen.PanelPage[staffer]) *halogen.Panel[staffer] {
-			panel = panel.Locale("vi").Translations("vi", []byte("{}")).Catalog(desks).
+			panel = panel.Locale("vi").Catalog(desks).
 				Resources(lister("articles", anyone).NavigationGroup(newsroom)).Pages(preferences).
 				NavigationItems(navigation.NewItem("Style guide").URL("/style").Group(newsroom))
 			if declared {

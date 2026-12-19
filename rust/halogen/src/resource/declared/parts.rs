@@ -17,6 +17,7 @@ use crate::navigation::NavigationParent;
 use crate::page::SubNavigationPage;
 use crate::panel::AbilityList;
 use crate::relation_manager::RelationManager;
+use crate::resource::engine::facts::RecordFacts;
 use crate::resource::engine::model::ModelFacts;
 use crate::resource::engine::writes::WriteFacts;
 use crate::resource::{Exposure, Labels, LensSpec, Revisions};
@@ -75,8 +76,10 @@ pub struct ResourceParts<U> {
     pub api: Exposure,
     /// The attributes that the edit page reads of a record, or `None` for all of them.
     pub edit_attributes: Option<Vec<&'static str>>,
-    /// Its model.
-    pub model: &'static ModelFacts,
+    /// How its records read, whatever holds them.
+    pub record: RecordFacts,
+    /// Its model, or `None` for records that a store holds.
+    pub model: Option<&'static ModelFacts>,
     /// How its writes go.
     pub writes: &'static WriteFacts,
     /// The resource's policy. A relation manager has none, and asks its related resource.
@@ -203,6 +206,29 @@ pub struct ResourceFacts {
     pub has_development: bool,
     /// Reads the value that the create page's URL fills in a field, as its column's.
     pub decode: fn(&str, Value) -> Option<Value>,
+    /// What a record has beside its row in the list.
+    pub record_pages: RecordPages,
+}
+
+/// What a resource's record has beside its row in the list, which the abilities that a page shows follow. A model's
+/// has them all, and a store's may leave out a page or the delete that the store can't serve.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RecordPages {
+    /// Its View page.
+    pub view: bool,
+    /// Its edit page.
+    pub edit: bool,
+    /// Its delete.
+    pub delete: bool,
+}
+
+impl RecordPages {
+    /// Every page and the delete.
+    pub const ALL: Self = Self {
+        view: true,
+        edit: true,
+        delete: true,
+    };
 }
 
 /// Where the resource stands in the panel's navigation.

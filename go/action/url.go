@@ -6,7 +6,9 @@ import (
 
 	"go.laravel.com/auth"
 
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/internal/optional"
 	"halogenhq.dev/halogen/internal/rows"
@@ -19,6 +21,7 @@ import (
 // label by the naming rule. A record whose URL is empty, or whose scheme is
 // none of http, https, mailto and tel, doesn't show it.
 type URLAction[M any] struct {
+	actionBinding
 	trigger[*URLAction[M]]
 
 	url       func(ctx context.Context, record *M) (string, error)
@@ -29,15 +32,17 @@ type URLAction[M any] struct {
 	labelText string
 }
 
-// NewURLAction returns an action labelled label that opens a URL of a
-// record of M, which URLFunc gives:
+// NewURLAction returns an action labelled label, words or a catalog's label,
+// which reads in the request's locale, that opens a URL of a record of M,
+// which URLFunc gives:
 //
 //	action.NewURLAction[models.Post]("Open original").URLFunc(func(_ context.Context, p *models.Post) (string, error) {
 //		return p.CanonicalURL, nil
 //	})
-func NewURLAction[M any](label string) *URLAction[M] {
-	a := &URLAction[M]{labelText: label}
-	a.self = a
+func NewURLAction[M any, L i18n.Words](label L) *URLAction[M] {
+	a := &URLAction[M]{}
+	a.labelText, a.catalogLabel = messages.WordsOf(label)
+	a.self, a.actionBinding = a, a.bindAction
 
 	return a
 }
@@ -84,8 +89,7 @@ func (a *URLAction[M]) OpenURLInNewTab() *URLAction[M] {
 	return a
 }
 
-// BindAction binds the action over its resource.
-func (a *URLAction[M]) BindAction(target bind.ActionTarget) (bind.ActionItem, error) {
+func (a *URLAction[M]) bindAction(target bind.ActionTarget) (bind.ActionItem, error) {
 	name := names.Kebab(a.labelText)
 	if err := checkTarget[M, any](bind.ActionTarget{Model: target.Model}, name); err != nil {
 		return bind.ActionItem{}, err
@@ -125,6 +129,7 @@ func (a *URLAction[M]) BindAction(target bind.ActionTarget) (bind.ActionItem, er
 // to boot when one of its functions takes another user type than the
 // panel's.
 type ResourceURLAction struct {
+	actionBinding
 	trigger[*ResourceURLAction]
 
 	url        func(ctx context.Context) (string, error)
@@ -135,9 +140,9 @@ type ResourceURLAction struct {
 	labelText  string
 }
 
-// NewResourceURLAction returns an action labelled label that opens the URL
-// that URLFunc gives for the user, which a resource lists in its
-// IndexHeaderActions or CreateHeaderActions:
+// NewResourceURLAction returns an action labelled label, words or a
+// catalog's label, that opens the URL that URLFunc gives for the user, which
+// a resource lists in its IndexHeaderActions or CreateHeaderActions:
 //
 //	action.NewResourceURLAction("Pending").Badge().
 //		URLFunc(func(ctx context.Context, _ *models.User) (string, error) {
@@ -145,9 +150,10 @@ type ResourceURLAction struct {
 //				Filter(func(c *models.Comment) *models.CommentStatus { return &c.Status }, models.CommentStatusPending).
 //				URL(ctx)
 //		})
-func NewResourceURLAction(label string) *ResourceURLAction {
-	a := &ResourceURLAction{labelText: label}
-	a.self = a
+func NewResourceURLAction[L i18n.Words](label L) *ResourceURLAction {
+	a := &ResourceURLAction{}
+	a.labelText, a.catalogLabel = messages.WordsOf(label)
+	a.self, a.actionBinding = a, a.bindAction
 
 	return a
 }
@@ -188,8 +194,7 @@ func (a *ResourceURLAction) OpenURLInNewTab() *ResourceURLAction {
 	return a
 }
 
-// BindAction binds the action over its resource.
-func (a *ResourceURLAction) BindAction(target bind.ActionTarget) (bind.ActionItem, error) {
+func (a *ResourceURLAction) bindAction(target bind.ActionTarget) (bind.ActionItem, error) {
 	name := names.Kebab(a.labelText)
 	if err := a.users.Check(target.User); err != nil {
 		return bind.ActionItem{}, fmt.Errorf("the %s action %w", name, err)

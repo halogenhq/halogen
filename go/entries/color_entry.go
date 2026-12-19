@@ -23,7 +23,7 @@ type ColorEntry struct {
 //	entries.NewColorEntry(&p.AccentColor).Copyable()
 func NewColorEntry[V any](field *V) *ColorEntry {
 	e := &ColorEntry{}
-	e.of(e, e, field)
+	e.of(e, e.bindEntry, field)
 
 	return e
 }
@@ -42,8 +42,7 @@ func (e *ColorEntry) Wrap() *ColorEntry {
 	return e
 }
 
-// BindEntry binds the entry over probe in place.
-func (e *ColorEntry) BindEntry(probe *bind.Probe, place bind.EntryPlace) (schema.Component, func(ctx context.Context) (map[string]any, error), error) {
+func (e *ColorEntry) bindEntry(probe *bind.Probe, place bind.EntryPlace) (schema.Component, func(ctx context.Context) (map[string]any, error), error) {
 	b, err := e.bind(probe, place)
 	if err != nil && b.entry.Name == "" {
 		return schema.Component{}, nil, err

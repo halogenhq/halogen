@@ -36,7 +36,7 @@ func (p *panel) createFormProblems(booted map[*resource]bool) []error {
 		if !booted[r] {
 			continue
 		}
-		for _, input := range r.inputs {
+		for _, input := range r.resolved.inputs {
 			if input.CreateForm == nil {
 				continue
 			}
@@ -51,13 +51,13 @@ func (p *panel) createFormProblems(booted map[*resource]bool) []error {
 			if creates == nil {
 				continue
 			}
-			if r.createForms == nil {
-				r.createForms = map[string]*resource{}
+			if r.resolved.createForms == nil {
+				r.resolved.createForms = map[string]*resource{}
 			}
-			r.createForms[input.Field.Column] = creates
+			r.resolved.createForms[input.Field.Column] = creates
 		}
-		for _, list := range r.lensLists {
-			list.createForms = r.createForms
+		for _, list := range r.resolved.lensLists {
+			list.resolved.createForms = r.resolved.createForms
 		}
 	}
 
@@ -69,14 +69,14 @@ func (p *panel) createFormProblems(booted map[*resource]bool) []error {
 func (r *resource) creatingWith(form bind.Form) (*resource, []error) {
 	var problems []error
 	for _, input := range form.Inputs {
-		if !slices.ContainsFunc(r.inputs, func(own bind.Input) bool { return own.Field.Column == input.Field.Column }) {
+		if !slices.ContainsFunc(r.resolved.inputs, func(own bind.Input) bool { return own.Field.Column == input.Field.Column }) {
 			problems = append(problems, fmt.Errorf("the resource's own form has no field %s, which it could save", input.Field.Column))
 		}
 	}
-	if r.createRecord == nil && r.records == nil {
-		required := requiredColumns(r.model.Type(), r.keyColumn)
+	if r.lifecycle.createRecord == nil && !r.isStored() {
+		required := requiredColumns(r.model.Type(), r.resolved.keyColumn)
 		var missing []string
-		for _, own := range r.inputs {
+		for _, own := range r.resolved.inputs {
 			column := own.Field.Column
 			if slices.Contains(required, column) && own.Writes(schema.OperationCreate) && !slices.Contains(missing, column) &&
 				!slices.ContainsFunc(form.Inputs, func(input bind.Input) bool { return input.Field.Column == column }) {
@@ -95,14 +95,14 @@ func (r *resource) creatingWith(form bind.Form) (*resource, []error) {
 		return nil, problems
 	}
 	creates := *r
-	creates.inputs, creates.adjustments, creates.disabledWhen, creates.stepHooks = form.Inputs, form.Adjustments, nil, form.StepHooks
-	creates.actions.form = form.Actions
-	creates.declared.Form = form.Schema
+	creates.resolved.inputs, creates.resolved.adjustments, creates.resolved.disabledWhen, creates.resolved.stepHooks = form.Inputs, form.Adjustments, nil, form.StepHooks
+	creates.resolved.actions.form = form.Actions
+	creates.resolved.declared.Form = form.Schema
 	revision, err := creates.declaration().revision()
 	if err != nil {
 		return nil, []error{fmt.Errorf("its schema doesn't encode as JSON: %w", err)}
 	}
-	creates.revision = revision
+	creates.resolved.revision = revision
 
 	return &creates, nil
 }
@@ -117,7 +117,7 @@ func (r *resource) selectModals(ctx context.Context) (map[string]selectModals, e
 	if !ok {
 		return modals, nil
 	}
-	for _, input := range r.inputs {
+	for _, input := range r.resolved.inputs {
 		offered, column := input.Modals, input.Field.Column
 		if !offered.Any() || input.Related == nil || access.IsLocked(column) {
 			continue
@@ -140,7 +140,7 @@ func (r *resource) selectModals(ctx context.Context) (map[string]selectModals, e
 			}
 		}
 		if grant.Any() {
-			modals[column] = selectModals{grant: grant, related: related, creates: cmp.Or(r.createForms[column], related)}
+			modals[column] = selectModals{grant: grant, related: related, creates: cmp.Or(r.resolved.createForms[column], related)}
 		}
 	}
 
@@ -148,7 +148,7 @@ func (r *resource) selectModals(ctx context.Context) (map[string]selectModals, e
 }
 
 func (r *resource) findKey(ctx context.Context, key string) (any, error) {
-	record, err := r.scoped(ctx).FromRouteBy(ctx, key, r.keyColumn)
+	record, err := r.scoped(ctx).FromRouteBy(ctx, key, r.resolved.keyColumn)
 	if err != nil {
 		return nil, err
 	}
@@ -157,11 +157,11 @@ func (r *resource) findKey(ctx context.Context, key string) (any, error) {
 }
 
 func (r *resource) optionOf(record any) (key, title string, err error) {
-	value, err := model.RouteKey(record, r.keyColumn)
-	if err != nil || r.titleColumn == "" {
+	value, err := model.RouteKey(record, r.resolved.keyColumn)
+	if err != nil || r.resolved.titleColumn == "" {
 		return fmt.Sprint(value), "", err
 	}
-	named, err := model.RouteKey(record, r.titleColumn)
+	named, err := model.RouteKey(record, r.resolved.titleColumn)
 
 	return fmt.Sprint(value), fmt.Sprint(named), err
 }
@@ -249,7 +249,7 @@ func (pg *resourcePages) optionFormEdit(r *web.Request) *web.Response {
 	if _, err := related.writes(r, record, schema.RecordAbilityUpdate); err != nil {
 		return web.Fail(err)
 	}
-	attributes, err := related.resource.attributes(r, record)
+	attributes, err := related.resource.attributes(r, pageReader, record)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -350,7 +350,7 @@ func (pg *resourcePages) chooseOption(r *web.Request, related *resourcePages, re
 }
 
 func (r *resource) fieldOptionLabels(ctx context.Context, field string, keys []string) ([]schema.SelectOption, error) {
-	for _, input := range r.inputs {
+	for _, input := range r.resolved.inputs {
 		if input.Field.Column == field {
 			return optionsOf(ctx, input, keys)
 		}

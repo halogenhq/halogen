@@ -1,8 +1,7 @@
 // Optimistic approval: a moderator's Approve shows the comment approved on its row at once, before the server answers,
 // and puts the row back with the refusal as a toast when the policy denies the run, here because an admin moved the
 // moderator to the authors' desk while their queue was open. It files a pending comment from a reader named for the
-// run, and gives the seeded moderator their role back as it ends. The moderator works in Vietnamese, so the panel's own
-// words are the demo's `vi` catalog's.
+// run, and gives the seeded moderator their role back as it ends. The moderator works in Vietnamese.
 import type { Browser, Page } from '@playwright/test';
 
 import { catalog } from './backend';
@@ -98,7 +97,9 @@ test("a moderator's approval shows at once, and rolls back with a toast when the
         const title = catalog('vi')['errors.forbidden'];
         await expect(toast(page, title, 'Thông báo').getByText(title, { exact: true })).toBeVisible();
         await expect(row, 'the row rolls back to the comment as the server kept it').toContainText('Chờ duyệt');
-        await expect(page, 'the page stays on the queue rather than the error page').toHaveURL(/\/admin\/forge\/comments\?/);
+        await expect(page, 'the page stays on the queue rather than the error page').toHaveURL(
+            /\/admin\/forge\/comments\?/,
+        );
     } finally {
         await assignModeratorRole(browser, 'Moderator');
     }

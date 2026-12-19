@@ -40,7 +40,7 @@ type resourceEntries struct {
 }
 
 func (r *resource) bootEntries(probe *bind.Probe, form []bind.Entry) []error {
-	r.entries.form = form
+	r.resolved.entries.form = form
 	if r.infolist == nil {
 		return nil
 	}
@@ -50,8 +50,8 @@ func (r *resource) bootEntries(probe *bind.Probe, form []bind.Entry) []error {
 	}
 	var problems []error
 	offered := func(named reflect.Type) bool {
-		_, inRecord := findActionOf(r.actions.bound[placeRecord], named)
-		_, inHeader := findActionOf(r.actions.bound[placeViewHeader], named)
+		_, inRecord := findActionOf(r.resolved.actions.bound[placeRecord], named)
+		_, inHeader := findActionOf(r.resolved.actions.bound[placeViewHeader], named)
 		return inRecord || inHeader
 	}
 	for _, entry := range infolist.Entries {
@@ -66,8 +66,8 @@ func (r *resource) bootEntries(probe *bind.Probe, form []bind.Entry) []error {
 			}
 		}
 	}
-	r.entries.infolist = &infolist
-	r.declared.Infolist = &infolist.Schema
+	r.resolved.entries.infolist = &infolist
+	r.resolved.declared.Infolist = &infolist.Schema
 
 	return problems
 }
@@ -83,9 +83,9 @@ type recordActions func(ctx context.Context, what string, named reflect.Type, ur
 
 func (r *resource) recordEntries(ctx context.Context, record any, operation schema.Operation, suffix recordActions) (recordEntries, error) {
 	shown := recordEntries{values: map[string]jsontext.Value{}, urls: map[string]string{}}
-	all := r.entries.form
-	if operation == schema.OperationView && r.entries.infolist != nil {
-		all = r.entries.infolist.Entries
+	all := r.resolved.entries.form
+	if operation == schema.OperationView && r.resolved.entries.infolist != nil {
+		all = r.resolved.entries.infolist.Entries
 	}
 	hidden, err := r.refusedEntries(ctx, all, record)
 	if err != nil {
@@ -96,10 +96,10 @@ func (r *resource) recordEntries(ctx context.Context, record any, operation sche
 		return shown, err
 	}
 	shown.values, shown.urls = states.Values, states.URLs
-	if operation != schema.OperationView || r.entries.infolist == nil {
+	if operation != schema.OperationView || r.resolved.entries.infolist == nil {
 		return shown, nil
 	}
-	infolist := r.entries.infolist
+	infolist := r.resolved.entries.infolist
 	adjustments, err := recordAdjustments(ctx, infolist.Adjustments, record, suffix)
 	if err != nil {
 		return shown, err
@@ -167,10 +167,10 @@ func recordAdjustments(ctx context.Context, adjustments []bind.Adjustment, recor
 }
 
 func (r *resource) lazyEntries(ctx context.Context, record any, section string) (schema.EntryStates, error) {
-	if r.entries.infolist == nil {
+	if r.resolved.entries.infolist == nil {
 		return schema.EntryStates{Values: map[string]jsontext.Value{}, URLs: map[string]string{}}, nil
 	}
-	all := r.entries.infolist.Entries
+	all := r.resolved.entries.infolist.Entries
 	hidden, err := r.refusedEntries(ctx, all, record)
 	if err != nil {
 		return schema.EntryStates{}, err
@@ -221,19 +221,19 @@ func (r *resource) refusedEntries(ctx context.Context, all []bind.Entry, record 
 // listed ones the related records that find loads for the form. It answers which records lack a relationship that the
 // infolist shows: the user may not list the related resource, or the record names one that they don't reach.
 func (r *resource) loadViewed(ctx context.Context, records []any, listed bool) ([]bool, error) {
-	if listed && r.records == nil {
+	if listed && !r.isStored() {
 		if err := r.loadRelatedValues(ctx, records); err != nil {
 			return nil, err
 		}
-		if err := loadListedChildren(ctx, r.inputs, records); err != nil {
+		if err := loadListedChildren(ctx, r.resolved.inputs, records); err != nil {
 			return nil, err
 		}
 	}
 	lacking := make([]bool, len(records))
-	if r.entries.infolist == nil {
+	if r.resolved.entries.infolist == nil {
 		return lacking, nil
 	}
-	entries := r.entries.infolist.Entries
+	entries := r.resolved.entries.infolist.Entries
 	if err := r.loadEntries(ctx, records, entries); err != nil {
 		return nil, err
 	}
@@ -470,19 +470,19 @@ func keepReached(ctx context.Context, related *resource, fields []reflect.Value)
 func (r *resource) reached(ctx context.Context, records []any) ([]bool, error) {
 	keys := make([]any, len(records))
 	for i, record := range records {
-		key, err := model.RouteKey(record, r.keyColumn)
+		key, err := model.RouteKey(record, r.resolved.keyColumn)
 		if err != nil {
 			return nil, err
 		}
 		keys[i] = key
 	}
-	found, err := r.scoped(ctx).WhereIn(r.keyColumn, keys).Get(ctx)
+	found, err := r.scoped(ctx).WhereIn(r.resolved.keyColumn, keys).Get(ctx)
 	if err != nil {
 		return nil, err
 	}
 	in := make(map[string]bool, len(found))
 	for _, record := range found {
-		key, err := model.RouteKey(record, r.keyColumn)
+		key, err := model.RouteKey(record, r.resolved.keyColumn)
 		if err != nil {
 			return nil, err
 		}
@@ -571,7 +571,7 @@ func (pg *resourcePages) recordView(r *web.Request) *web.Response {
 }
 
 func (pg *resourcePages) recordViewOf(r *web.Request, record any) (schema.RecordView, error) {
-	attributes, err := pg.resource.attributes(r, record)
+	attributes, err := pg.resource.attributes(r, pageReader, record)
 	if err != nil {
 		return schema.RecordView{}, err
 	}

@@ -75,7 +75,7 @@ A published package carries only its own directory, so each backend holds copies
 | `contract/v1` | `rust/halogen-schema/contract/v1`, `go/schema/contract/v1` | You, in the commit that changes the contract |
 | `packages/react/dist/panel` | `rust/halogen-react/dist`, `go/react/dist` | CI |
 | `packages/react/stubs` | `rust/halogen-react/stubs`, `go/react/stubs` | CI |
-| `packages/core/lang/en.json` | `rust/halogen/resources/lang/en.json`, `go/internal/lang/en.json` | CI |
+| `packages/core/lang/en.json`, `packages/core/lang/vi.json` | `rust/halogen/resources/lang/en.json`, `rust/halogen/resources/lang/vi.json`, `go/internal/lang/en.json`, `go/internal/lang/vi.json` | CI |
 | `lucide-static`'s `icon-nodes.json`, at the root's pinned version | `rust/halogen/resources/icon-nodes.json`, `go/internal/icons/icon-nodes.json` | CI |
 | `conformance/dev-mcp/server.json` | `rust/halogen/resources/dev-mcp/server.json`, `go/internal/devmcp/resources/server.json` | You, in the commit that changes it |
 | `conformance/assistant/script.json`, The Forge's questions to its scripted assistant | `go/examples/demo/admin/script.json` | You, in the commit that changes it |

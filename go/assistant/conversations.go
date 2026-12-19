@@ -1,8 +1,11 @@
 package assistant
 
 import (
+	"bytes"
 	"context"
 	"encoding/json/jsontext"
+	"errors"
+	"slices"
 	"strings"
 	"time"
 
@@ -231,22 +234,34 @@ func (c *Conversations) Delete(ctx context.Context, user, place, id string) (boo
 	return deleted > 0, err
 }
 
-// Prune deletes the conversations of the panel at path whose last message is
-// older than before, with their messages, and returns how many. With
-// tenants, the conversations of each of the panel's tenants go too.
-func (c *Conversations) Prune(ctx context.Context, path string, tenants bool, before time.Time) (int64, error) {
+// Prune deletes the conversations of the panel at path, after its domain when
+// it has one, whose last message is older than before, with their messages,
+// and returns how many. With tenants, the conversations of each of the
+// panel's tenants go too. nested are the places of the panels at a path under
+// it, as /admin/desk is under /admin, whose conversations and their tenants'
+// stay.
+func (c *Conversations) Prune(ctx context.Context, path string, tenants bool, nested []string, before time.Time) (int64, error) {
 	var pruned int64
 	err := db.Transaction(ctx, func(ctx context.Context) error {
-		old := db.Table(c.conversations).Where("last_message_at", "<", before).WhereGroup(func(q *db.Query) *db.Query {
+		// A LIKE pattern reads a place's _ and % as wildcards, so the rows that it finds are matched again exactly.
+		rows, err := db.Table(c.conversations).Where("last_message_at", "<", before).WhereGroup(func(q *db.Query) *db.Query {
 			q = q.WhereEq("panel", path)
 			if tenants {
 				q = q.OrWhere("panel", "like", path+"/%")
 			}
 			return q
-		})
-		ids, err := old.Pluck[string](ctx, "id")
-		if err != nil || len(ids) == 0 {
+		}).Get[placedRow](ctx)
+		if err != nil {
 			return err
+		}
+		var ids []string
+		for _, row := range rows {
+			if isPlaceOf(row.Panel, path, tenants, nested) {
+				ids = append(ids, row.ID)
+			}
+		}
+		if len(ids) == 0 {
+			return nil
 		}
 		if _, err := db.Table(c.messages).WhereIn("conversation_id", ids).Delete(ctx); err != nil {
 			return err
@@ -257,6 +272,23 @@ func (c *Conversations) Prune(ctx context.Context, path string, tenants bool, be
 	})
 
 	return pruned, err
+}
+
+type placedRow struct {
+	ID, Panel string
+}
+
+// isPlaceOf reports whether place is the panel's at path, or with tenants one of its tenants', and no place of a
+// panel nested under it.
+func isPlaceOf(place, path string, tenants bool, nested []string) bool {
+	if place == path {
+		return true
+	}
+	if !tenants || !strings.HasPrefix(place, path+"/") {
+		return false
+	}
+
+	return !slices.ContainsFunc(nested, func(other string) bool { return place == other || strings.HasPrefix(place, other+"/") })
 }
 
 func (r conversationRow) conversation() Conversation {
@@ -395,6 +427,14 @@ func (c *Conversations) Message(ctx context.Context, conversation, id string) (S
 	return rows[0].stored(ctx), true, nil
 }
 
+// ReplaceSteps keeps steps as the answer id's, on the condition that its
+// status is still status, as when a later run empties what it read.
+func (c *Conversations) ReplaceSteps(ctx context.Context, id, status string, steps jsontext.Value) error {
+	_, err := db.Table(c.messages).WhereEq("id", id).WhereEq("status", status).Update(ctx, db.Values{"steps": crypt.NewEncrypted(steps), "updated_at": now(ctx)})
+
+	return err
+}
+
 // Written is what a run keeps of its answer.
 type Written struct {
 	Parts, Steps              jsontext.Value
@@ -455,26 +495,44 @@ func (c *Conversations) Stop(ctx context.Context, id string) (bool, error) {
 	})
 }
 
-// Resume takes the answer id, which awaits the user's approval, back to
-// running, once: it reports false when it awaits nothing, or another request
-// took it first, or a run of the conversation goes on.
-func (c *Conversations) Resume(ctx context.Context, conversation, id string) (bool, error) {
-	return db.TransactionValue(ctx, func(ctx context.Context) (bool, error) {
+// Resume takes the answer waiting, which awaits the user's approval, back to
+// running, once, with the steps that the caller read of it: it reports false
+// when it awaits nothing, or another request took it first, or a run of the
+// conversation goes on, or its run went on to other proposals since the
+// caller read it.
+func (c *Conversations) Resume(ctx context.Context, conversation string, waiting StoredMessage) (bool, error) {
+	resumed, err := db.TransactionValue(ctx, func(ctx context.Context) (bool, error) {
 		taken, err := db.Table(c.conversations).WhereEq("id", conversation).WhereNull("running_message_id").
-			Update(ctx, db.Values{"running_message_id": id, "updated_at": now(ctx)})
+			Update(ctx, db.Values{"running_message_id": waiting.ID, "updated_at": now(ctx)})
 		if err != nil || taken == 0 {
 			return false, err
 		}
-		resumed, err := db.Table(c.messages).WhereEq("id", id).WhereEq("status", "awaitingApproval").
-			Update(ctx, db.Values{"status": "running", "updated_at": now(ctx)})
-		if err != nil || resumed > 0 {
-			return resumed > 0, err
+		// The claim holds the conversation's row until the transaction ends, so no other claim changes the answer
+		// meanwhile.
+		rows, err := db.Table(c.messages).WhereEq("conversation_id", conversation).WhereEq("id", waiting.ID).Limit(1).Get[messageRow](ctx)
+		if err != nil {
+			return false, err
 		}
-		_, err = db.Table(c.conversations).WhereEq("id", conversation).WhereEq("running_message_id", id).Update(ctx, db.Values{"running_message_id": nil})
+		if len(rows) == 0 || rows[0].Status != "awaitingApproval" || !bytes.Equal(rows[0].Steps.Value, waiting.Steps) {
+			return false, errUnresumed
+		}
+		resumed, err := db.Table(c.messages).WhereEq("id", waiting.ID).WhereEq("status", "awaitingApproval").
+			Update(ctx, db.Values{"status": "running", "updated_at": now(ctx)})
+		if err == nil && resumed == 0 {
+			err = errUnresumed
+		}
 
-		return false, err
+		return err == nil, err
 	})
+	if errors.Is(err, errUnresumed) {
+		return false, nil
+	}
+
+	return resumed, err
 }
+
+// errUnresumed rolls back the claim of an answer that no longer waits as its caller read it.
+var errUnresumed = errors.New("the answer no longer waits as it was read")
 
 // Spend keeps the tokens that a step of user's read and wrote, which no
 // deletion of a conversation takes back.

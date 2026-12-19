@@ -259,7 +259,7 @@ func (p *panel) bindAddition(resource *resource, additions *resourceAdditions) (
 		if slices.Contains(ownFilters, filter.name) || filters[filter.name] {
 			problems = append(problems, fmt.Errorf("it adds the %s filter, whose name the resource's own filters or another addition use: give it another", filter.name))
 		}
-		if resource.records != nil {
+		if resource.isStored() {
 			problems = append(problems, fmt.Errorf("it adds the %s filter to a resource over a record store, which lists its records itself: a filter that the panel adds narrows a model's query", filter.name))
 		}
 		filters[filter.name] = true
@@ -273,7 +273,7 @@ func (a *boundAdditions) over(list *resource) (*boundAdditions, error) {
 	if len(a.filters) == 0 {
 		return a, nil
 	}
-	table := list.list
+	table := list.resolved.list
 	table.Filters, table.Schema.Filters = slices.Clone(table.Filters), slices.Clone(table.Schema.Filters)
 	for _, filter := range a.filters {
 		shown, bound, err := filter.bind(list)
@@ -296,7 +296,7 @@ func ownNames(resource *resource) (actions, columns, filters []string) {
 	}
 	for _, list := range resource.everyList() {
 		columns = append(columns, list.columnNames()...)
-		for _, filter := range list.list.Filters {
+		for _, filter := range list.resolved.list.Filters {
 			filters = append(filters, filter.Name)
 		}
 	}
@@ -306,7 +306,7 @@ func ownNames(resource *resource) (actions, columns, filters []string) {
 
 func (r *resource) columnNames() []string {
 	var names []string
-	for _, column := range r.list.Schema.Columns {
+	for _, column := range r.resolved.list.Schema.Columns {
 		var name string
 		if json.Unmarshal(column.Props["name"], &name) == nil {
 			names = append(names, name)

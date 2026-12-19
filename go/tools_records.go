@@ -104,7 +104,7 @@ func (b *toolbox) listRecords(r *web.Request, asked listArguments) (toolReply, e
 		answer.Groups = &listed.page.Groups
 	}
 	list, _ := e.listFor(reads)
-	if err := answer.page(listed.page.Page, list.resource.list.CountLimit); err != nil {
+	if err := answer.page(listed.page.Page, list.resource.resolved.list.CountLimit); err != nil {
 		return toolReply{}, err
 	}
 	following, ok, err := followingPage(listed.page.Page, query)
@@ -129,7 +129,7 @@ func (b *toolbox) listRecords(r *web.Request, asked listArguments) (toolReply, e
 	versioned := !e.resource.withoutVersionCheck &&
 		(hasEditableCells(declared.Table) || slices.ContainsFunc(bind.Actions(e.pages().placed(placeToolbar)), requiresVersion))
 	for i, row := range listed.rows {
-		key, _ := textIn(row[e.resource.routeKey])
+		key, _ := textIn(row[e.resource.resolved.routeKey])
 		title := e.rowTitle(row)
 		attributes, err := labels.attributes(e.shaped(row))
 		if err != nil {
@@ -227,7 +227,7 @@ func textIn(value jsontext.Value) (string, bool) {
 
 // rowTitle is the title that a row carries, from no field that the exposure keeps out.
 func (e exposed) rowTitle(row schema.ResourceRecord) *string {
-	kept, column := e.exposure().KeptOut, e.resource.titleColumn
+	kept, column := e.exposure().KeptOut, e.resource.resolved.titleColumn
 	title, ok := textIn(row[schema.RecordTitle])
 	if !ok || kept != nil {
 		if column == "" || kept.Holds(column) {
@@ -249,7 +249,7 @@ func (e exposed) title(ctx context.Context, record any) (string, error) {
 	var err error
 	if kept == nil {
 		title, err = e.resource.recordTitle(ctx, record)
-	} else if !kept.Holds(e.resource.titleColumn) {
+	} else if !kept.Holds(e.resource.resolved.titleColumn) {
 		title, err = e.resource.columnTitle(record)
 	}
 	if err != nil || title != "" {
@@ -411,7 +411,7 @@ func (b *toolbox) getRecord(r *web.Request, asked getArguments) (toolReply, erro
 // relations are the relationships of the resource's model that a program may learn the related record's key from, each
 // with the resource that shows the related records to it.
 func (b *toolbox) relations(r *web.Request, e exposed) (map[string]relatedResource, error) {
-	access, err := e.resource.hidingAccess(r)
+	access, err := e.resource.readerAccess(r, programReader)
 	if err != nil {
 		return nil, err
 	}
@@ -438,11 +438,11 @@ type relatedResource struct {
 // addMorphs adds the polymorphic relationships of the resource's form to relations, each with the resource of the type
 // that the record holds.
 func (b *toolbox) addMorphs(r *web.Request, e exposed, record any, relations map[string]relatedResource) error {
-	access, err := e.resource.hidingAccess(r)
+	access, err := e.resource.readerAccess(r, programReader)
 	if err != nil {
 		return err
 	}
-	for _, input := range e.resource.inputs {
+	for _, input := range e.resource.resolved.inputs {
 		column := input.Field.Column
 		if input.Morph == nil || e.exposure().KeptOut.Holds(column) || access.IsHidden(column) {
 			continue
@@ -456,7 +456,7 @@ func (b *toolbox) addMorphs(r *web.Request, e exposed, record any, relations map
 			continue
 		}
 		if related, ok := b.panel.linkedResourceOf(chosen.Related); ok && slices.Contains(b.reachable(r), related) {
-			relations[column] = relatedResource{related, related.keyColumn}
+			relations[column] = relatedResource{related, related.resolved.keyColumn}
 		}
 	}
 

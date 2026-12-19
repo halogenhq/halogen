@@ -17,7 +17,7 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// Translator is a panel's catalogs, by BCP 47 tag: Halogen's en, and those
+// Translator is a panel's catalogs, by BCP 47 tag: Halogen's en and vi, and those
 // that the panel adds.
 type Translator struct {
 	catalogs map[string]map[string]string
@@ -25,11 +25,22 @@ type Translator struct {
 	labels *i18n.Catalog[string]
 }
 
-// New returns a translator that holds Halogen's en catalog.
+// New returns a translator that holds Halogen's English and Vietnamese catalogs.
 func New() (*Translator, error) {
 	t := &Translator{catalogs: map[string]map[string]string{}, labels: i18n.NewCatalog[string]("halogen")}
 	if err := t.Add(i18n.English, lang.English()); err != nil {
 		return nil, err
+	}
+	if err := t.Add(i18n.Vietnamese, lang.Vietnamese()); err != nil {
+		return nil, err
+	}
+	// Vietnamese uses the other form for every count.
+	vi := t.catalogs[i18n.Vietnamese]
+	for key := range t.catalogs[i18n.English] {
+		base, plural := strings.CutSuffix(key, ".one")
+		if vi[key] == "" && (!plural || vi[base+".other"] == "") {
+			return nil, fmt.Errorf("the vi catalog lacks %q", key)
+		}
 	}
 
 	return t, nil
@@ -37,8 +48,8 @@ func New() (*Translator, error) {
 
 // Add adds locale's messages, or rewords those of the keys that catalog
 // names: a JSON object from the keys of Halogen's en catalog to messages,
-// such as {"resources.created": "Đã tạo."}. A key that catalog leaves out
-// keeps its en message. It fails when locale isn't a language tag, such as
+// such as {"resources.created": "Đã tạo."}. Omitted keys keep their
+// translation or fall back to en. It fails when locale isn't a language tag, such as
 // vi or pt-BR, when catalog isn't an object of strings, or when it names a
 // key that Halogen has no message for, as a misspelt key does.
 func (t *Translator) Add(locale string, catalog []byte) error {
@@ -134,7 +145,7 @@ func (t *Translator) PanelLocale(locale string) (string, error) {
 }
 
 // Locales returns the tags of the locales that the translator has messages
-// for, en among them, in order.
+// for, including en and vi, in order.
 func (t *Translator) Locales() []string {
 	return slices.Sorted(maps.Keys(t.catalogs))
 }

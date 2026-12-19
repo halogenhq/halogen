@@ -12,6 +12,13 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
+// NavigationTarget is a resource, a page or a cluster of a panel, as a
+// navigation item names it.
+type NavigationTarget struct {
+	// Member is the panel's own value of it.
+	Member any
+}
+
 // NavigationItem is an item of the sidebar, as package navigation binds it.
 type NavigationItem struct {
 	Label string
@@ -124,9 +131,7 @@ type MenuItem struct {
 	// Users is what URLFunc and Visible take.
 	Users users.Taken
 	// Action is the action that the item runs, or nil for a link.
-	Action interface {
-		BindPanelAction(target ActionTarget) (*Action, error)
-	}
+	Action PanelActionBinder
 }
 
 // Problem returns what keeps the item from showing, or nil.

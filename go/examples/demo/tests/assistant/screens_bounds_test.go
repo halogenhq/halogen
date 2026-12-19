@@ -1,6 +1,7 @@
 package assistant_test
 
 import (
+	"net/http"
 	"strings"
 	"testing"
 
@@ -63,4 +64,31 @@ func TestTheAssistantShowsNoScreenPastItsBounds(t *testing.T) {
 	halogentest.NewAssistant(t, client, forgeAssistant, editor).Send("Every day since the beginning").
 		AssertToolError("show-screen", "").
 		AssertText("That's too far back.")
+}
+
+// Each of its thirteen parts is valid, so only the whole screen's bounds refuse it.
+func TestAScreenThatTheAssistantRefusedIsNeitherSavedNorRead(t *testing.T) {
+	client := tests.New(t)
+	editor := tests.Staff(t, client.Context(), models.RoleEditor)
+	parts := make([]any, 13)
+	for i := range parts {
+		parts[i] = map[string]any{"type": "stats", "stats": []any{map[string]any{"label": "Posts", "resource": "posts", "aggregate": "count"}}}
+	}
+	halogentest.FakeAssistant(t, client).Script(
+		halogentest.CallReply("show-screen", map[string]any{"title": "Everything", "parts": parts}),
+		halogentest.TextReply("That's too much."),
+	)
+	answer := halogentest.NewAssistant(t, client, forgeAssistant, editor).Send("Everything at once").AssertToolError("show-screen", "")
+	call := ""
+	for _, part := range answer.Message.Parts {
+		if part.Tool != nil && part.Tool.ToolName == "show-screen" {
+			call = part.Tool.ToolCallID
+		}
+	}
+	screen := forgeAssistant + "/assistant/conversations/" + answer.Message.Metadata.ConversationID + "/calls/" + call + "/screen"
+	source := map[string]any{"conversationId": answer.Message.Metadata.ConversationID, "toolCallId": call}
+
+	tests.AsUser(client, editor).Get(screen + "/0").AssertStatus(http.StatusNotFound)
+	tests.AsUser(client, editor).WithoutRedirects().PostJSON(forgeAssistant+"/screens", map[string]any{"source": source}).
+		AssertStatus(http.StatusNotFound)
 }

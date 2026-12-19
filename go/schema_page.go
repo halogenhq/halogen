@@ -51,6 +51,7 @@ import (
 //		SubmitFunc(saveSettings).
 //		SubmitFor(policies.UpdateSettings)
 type Page[D any, U auth.Authenticatable] struct {
+	pageMember
 	engine *schemaPage
 }
 
@@ -132,7 +133,7 @@ func NewPage[D any, U auth.Authenticatable, T i18n.Words, A ~func() auth.Ability
 			return input
 		},
 	}
-	page := &Page[D, U]{engine}
+	page := &Page[D, U]{pageMemberOf(engine), engine}
 	if access != nil {
 		page.opensFor(users.NamedOf(access))
 	}
@@ -384,8 +385,10 @@ func (pg *Page[D, U]) SubmitFor[A ~func() auth.Ability[U]](ability A) *Page[D, U
 // PanelPage is a page that a panel registers beside its resources, such as
 // a *Page.
 type PanelPage[U auth.Authenticatable] interface {
-	hostDeclared
+	declared() any
 	panelPage(*Panel[U]) *schemaPage
+	pageItemBinder
+	parentItemBinder
 }
 
 func (pg *Page[D, U]) panelPage(*Panel[U]) *schemaPage { return pg.engine }

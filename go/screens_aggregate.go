@@ -59,7 +59,7 @@ type aggregated struct {
 func (e exposed) aggregating(r *web.Request, query url.Values, asked aggregation, relate func(r *web.Request, model reflect.Type) (exposed, error)) (func(r *web.Request) (aggregated, error), validation.Errors, error) {
 	list, query := e.listFor(query)
 	res := list.resource
-	if res.records != nil {
+	if res.isStored() {
 		return nil, nil, web.Errorf(http.StatusNotAcceptable, "These records come from a store, which can't add them up.")
 	}
 	seen, err := res.tableFor(e.within(r))
@@ -283,7 +283,7 @@ func (e exposed) viewableTitles(r *web.Request, keys []string) ([]*string, error
 	res := e.resource
 	var keyType reflect.Type
 	for _, field := range db.Fields(res.modelType()) {
-		if field.Column == res.keyColumn {
+		if field.Column == res.resolved.keyColumn {
 			keyType = res.modelType().FieldByIndex(field.Index).Type
 		}
 	}
@@ -296,7 +296,7 @@ func (e exposed) viewableTitles(r *web.Request, keys []string) ([]*string, error
 	if len(typed) == 0 {
 		return titles, nil
 	}
-	records, err := res.scoped(r).WhereIn(res.keyColumn, typed).Get(r)
+	records, err := res.scoped(r).WhereIn(res.resolved.keyColumn, typed).Get(r)
 	if err != nil {
 		return nil, err
 	}
@@ -309,7 +309,7 @@ func (e exposed) viewableTitles(r *web.Request, keys []string) ([]*string, error
 		if !allowed {
 			continue
 		}
-		key, err := columnValue(record, res.keyColumn)
+		key, err := columnValue(record, res.resolved.keyColumn)
 		if err != nil {
 			return nil, err
 		}

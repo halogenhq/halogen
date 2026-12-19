@@ -82,15 +82,15 @@ pub use crate::resource::engine::source::{ModelSource, RecordSource};
 pub use crate::resource::engine::viewer::Viewer;
 pub use crate::resource::engine::writer::{ChildAccess, Writer, Writing};
 pub use crate::resource::engine::writes::{
-    CreatedTranslations, EditForm, Mask, PlainColumn, RecordSave, SavedPage, SecretColumn, WriteFacts, changes, store,
-    update,
+    CreatedTranslations, EditForm, Mask, PlainColumn, RecordSave, RecordVersions, Saved, SavedPage, SecretColumn,
+    WriteFacts, changes, store, update,
 };
 pub use crate::resource::engine::{ResourceEngine, RowAnswers, VersionedActions};
 pub use crate::resource::writes::database_transactions;
 pub use crate::resource::{
     Abilities, BoxFuture, Declared, DeclaredResource, Exposure, FormRecord, IndexRecords, Labels, LensSpec, Missing,
     Narrowing, NavigationFacts, OptionalMethod, OptionalMethods, PageHeader, PageHeaders, PanelFilters, ParentRecord,
-    Policy, Preview, RecordLessPage, RecordMethod, RecordOptions, Related, Reordering, ResourceActions,
+    Policy, Preview, RecordLessPage, RecordMethod, RecordOptions, RecordPages, Related, Reordering, ResourceActions,
     ResourceActivityLog, ResourceAuthorization, ResourceCapabilities, ResourceDiscussions, ResourceExports,
     ResourceFacts, ResourceGlobalSearch, ResourceImports, ResourceNavigation, ResourceParts, ResourcePolicy,
     ResourceReads, ResourceSchema, ResourceTenancy, ResourceWrites, Revisions, SavedRecord, SchemaAnswer, TableActions,
@@ -98,13 +98,13 @@ pub use crate::resource::{
     configured_labels, decode_key, edit_attributes, nested_parent, parse_key, registration_slug,
 };
 pub use crate::resource_url::current_url;
+pub use crate::store::declaration::{
+    StoreDeclaration, StorePages, StoreParts, StoreResource, StoreRules, delete_record as delete_store_record,
+    page_url as store_page_url, row_labels, url as store_url, url_at,
+};
 pub use crate::store::hooks::{
     DataHook, NotificationHook, PageHeadingHook, RecordDataHook, RecordHeadingHook, RecordHook, RedirectHook,
     StoreAdditions, StoreRegistration, UserHook, WrittenHooks,
-};
-pub use crate::store::resource::{
-    StoreDeclaration, StorePages, StoreParts, StoreResource, StoreRules, delete_record as delete_store_record,
-    page_url as store_page_url, row_labels, url as store_url, url_at,
 };
 pub use crate::table::filters::select_filter::option_text;
 pub use crate::table::reorder::check_reorder_keys;
@@ -128,6 +128,17 @@ use crate::resource::engine::related::Withheld;
 use crate::resource::{Asker, ErasedRecord, UserTable};
 use crate::schema;
 use crate::{PanelUser, Resource};
+
+/// A model, as `#[halogen::resource(model = ..)]` and a relation manager's owner name one, which says
+/// so in the first error of a struct that isn't one.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` isn't a model",
+    label = "not a `#[model]` struct",
+    note = "write `#[model]` on `{Self}`, or name a model of the application"
+)]
+pub trait IsModel {}
+
+impl<T: laravel::model::Model> IsModel for T {}
 
 /// The future that `make` returns, built in a call of its own and kept on the heap, since an
 /// unoptimized build keeps room in each poll for every future that it builds.

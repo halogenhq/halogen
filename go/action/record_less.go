@@ -29,6 +29,7 @@ type Resource[U, I any] interface {
 
 // ResourceAction is a resource's action that runs on no record.
 type ResourceAction[U, I any] struct {
+	actionBinding
 	trigger[*ResourceAction[U, I]]
 	modal[*ResourceAction[U, I]]
 
@@ -40,13 +41,12 @@ type ResourceAction[U, I any] struct {
 //	resource.IndexHeaderActions(action.NewResourceAction(SyncPartnerFeed{}))
 func NewResourceAction[U, I any](action Resource[U, I]) *ResourceAction[U, I] {
 	a := &ResourceAction[U, I]{action: action}
-	a.trigger.self, a.modal.self = a, a
+	a.trigger.self, a.modal.self, a.actionBinding = a, a, a.bindAction
 
 	return a
 }
 
-// BindAction binds the action over its resource.
-func (a *ResourceAction[U, I]) BindAction(target bind.ActionTarget) (bind.ActionItem, error) {
+func (a *ResourceAction[U, I]) bindAction(target bind.ActionTarget) (bind.ActionItem, error) {
 	bound, _, err := bindRecordLess[U, I](target, a.action, a.action.Definition)
 	if err != nil {
 		return bind.ActionItem{}, err
@@ -74,6 +74,7 @@ type Page[U, I any] interface {
 
 // PageAction is a custom page's header action.
 type PageAction[U, I any] struct {
+	actionBinding
 	trigger[*PageAction[U, I]]
 	modal[*PageAction[U, I]]
 
@@ -83,14 +84,12 @@ type PageAction[U, I any] struct {
 // NewPageAction returns the page action that action declares.
 func NewPageAction[U, I any](action Page[U, I]) *PageAction[U, I] {
 	a := &PageAction[U, I]{action: action}
-	a.trigger.self, a.modal.self = a, a
+	a.trigger.self, a.modal.self, a.actionBinding = a, a, a.bindAction
 
 	return a
 }
 
-// BindAction binds the action over its page, whose target names its user
-// alone.
-func (a *PageAction[U, I]) BindAction(target bind.ActionTarget) (bind.ActionItem, error) {
+func (a *PageAction[U, I]) bindAction(target bind.ActionTarget) (bind.ActionItem, error) {
 	bound, _, err := bindRecordLess[U, I](target, a.action, a.action.Definition)
 	if err != nil {
 		return bind.ActionItem{}, err

@@ -2,6 +2,7 @@ package table
 
 import (
 	"context"
+	"encoding/json/jsontext"
 	"errors"
 	"fmt"
 	"reflect"
@@ -29,6 +30,7 @@ type IconColumn struct {
 	labelKeys  messages.Labels
 	iconOnly   bool
 	size       schema.IconSize
+	summaries  []summary
 	wrap       bool
 	newTab     bool
 	cells      cells
@@ -262,6 +264,16 @@ func (c *IconColumn) bind(probe *bind.Probe) (bound, error) {
 	}
 	cell, err := c.cells.state(probe, field.Column)
 	problems = append(problems, err)
+	counted := []jsontext.Value{jsontext.Value("true"), jsontext.Value("false")}
+	if !c.boolean {
+		counted = counted[:0]
+		for _, value := range c.icons {
+			counted = append(counted, value.Value)
+		}
+	}
+	summarizers, summaries, err := c.bindSummaries(field, counted)
+	problems = append(problems, err)
+	icon.Summarizers = summarizers
 
-	return bound{base: &icon.ColumnBase, label: c.shownLabel(), source: shown, builtin: schema.BuiltinColumn{IconColumn: icon}, cell: cell, cellIcon: c.cells.icon != nil, labels: c.labelKeys}, errors.Join(problems...)
+	return bound{base: &icon.ColumnBase, label: c.shownLabel(), source: shown, builtin: schema.BuiltinColumn{IconColumn: icon}, cell: cell, cellIcon: c.cells.icon != nil, labels: c.labelKeys, summaries: summaries}, errors.Join(problems...)
 }

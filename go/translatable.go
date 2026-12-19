@@ -193,21 +193,21 @@ type translatedPart struct {
 
 func (r *resource) translated() []translatedPart {
 	var parts []translatedPart
-	for _, input := range r.inputs {
+	for _, input := range r.resolved.inputs {
 		if input.Translatable {
 			parts = append(parts, translatedPart{part: "field", column: input.Field.Column, required: input.RequiredLocales})
 		}
 	}
-	for _, column := range r.list.Translatable {
+	for _, column := range r.resolved.list.Translatable {
 		parts = append(parts, translatedPart{part: "column", column: column})
 	}
-	for _, filter := range r.list.Filters {
+	for _, filter := range r.resolved.list.Filters {
 		if filter.Locales {
 			parts = append(parts, translatedPart{part: "filter", column: filter.Column})
 		}
 	}
-	if r.entries.infolist != nil {
-		for _, entry := range r.entries.infolist.Translatable() {
+	if r.resolved.entries.infolist != nil {
+		for _, entry := range r.resolved.entries.infolist.Translatable() {
 			parts = append(parts, translatedPart{part: "entry", column: entry})
 		}
 	}

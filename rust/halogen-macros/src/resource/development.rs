@@ -1,8 +1,6 @@
 use proc_macro2::TokenStream;
 use quote::quote;
 
-use super::doctor::policy_methods;
-
 /// The typed resource's `find_user`, which the development server signs in as.
 pub(super) fn find_user(user: &syn::Path) -> TokenStream {
     let users = users(user);
@@ -16,15 +14,9 @@ pub(super) fn find_user(user: &syn::Path) -> TokenStream {
     }
 }
 
-pub(crate) fn store_methods(policy: &syn::Path, user: &syn::Path) -> TokenStream {
-    let [view_any, view, create, update, delete] =
-        policy_methods(policy, &quote!(declares_view(::core::marker::PhantomData::<#user>)));
+pub(crate) fn store_methods(user: &syn::Path) -> TokenStream {
     let users = users(user);
     quote! {
-        fn policy_methods() -> ::std::vec::Vec<(&'static str, ::std::string::String)> {
-            ::std::vec![#view_any, #create, #view, #update, #delete]
-        }
-
         fn user_by_key(key: &str) -> ::halogen::macro_support::BoxFuture<'_, ::core::option::Option<#user>> {
             #users
         }

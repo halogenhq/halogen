@@ -20,6 +20,7 @@ use crate::resource::{Abilities, BoxFuture, ErasedRecord, IndexRecords, Narrowin
 use crate::schema::props::{ColumnSummaries, RecordGroup};
 use crate::schema::{self, CELL_STATES, SelectOption};
 use crate::table::columns::image_column::resolve_image_urls;
+use crate::table::source::source_page;
 use crate::table::{Column, Constraint, LazyStates, PaginationMode, RecordUrl, TableSpec};
 use crate::trace::Trace;
 
@@ -79,6 +80,7 @@ async fn paginate(
         record_versions: rows.record_versions,
         groups: listed.groups,
         page_summaries: listed.page_summaries,
+        all_summaries: listed.all_summaries,
         lazy_states: (narrowing.lazy_states() == LazyStates::Loaded && table.has_lazy_columns())
             .then_some(rows.lazy_states),
         filter_indicators: table.filter_indicators(&query.filters),
@@ -97,6 +99,8 @@ pub struct Listed {
     pub(crate) search_capped: bool,
     pub(crate) groups: Option<Vec<RecordGroup>>,
     pub(crate) page_summaries: Option<ColumnSummaries>,
+    // A table widget's summaries of all its records, which a list's page reads after the page instead.
+    pub(crate) all_summaries: Option<ColumnSummaries>,
     // The option of each record, for a relationship select's table.
     pub(crate) options: Vec<SelectOption>,
 }
@@ -146,7 +150,7 @@ pub(super) async fn model_page(
     let (records, page) = read_page(table, query, narrowing, &listing).await?;
     let matching = listing.matching;
     let (mut groups, sampled) = record_groups(engine.slug(), model, table, query, &records)?;
-    let mut page_summaries = None;
+    let (mut page_summaries, mut all_summaries) = (None, None);
     if narrowing.should_summarize() && table.has_summaries() {
         if page.is_one_of_several() {
             let keys = records
@@ -156,7 +160,9 @@ pub(super) async fn model_page(
             let on_page = with_keys(model, matching.clone(), &keys);
             page_summaries = Some(table.summarize(model, on_page).await?);
         }
-        if let Some(groups) = &mut groups {
+        if narrowing.is_of_widget() {
+            all_summaries = Some(table.summarize(model, matching).await?);
+        } else if let Some(groups) = &mut groups {
             summarize_groups(model, table, query, matching, groups, &sampled).await?;
         }
     }
@@ -170,6 +176,7 @@ pub(super) async fn model_page(
         search_capped,
         groups,
         page_summaries,
+        all_summaries,
         options,
     })
 }
@@ -269,6 +276,12 @@ pub(crate) enum Page {
     Numbered(Paginator<()>),
     Simple(SimplePaginator<()>),
     Cursor(CursorPaginator<()>),
+    // A page of a record store's rows, which the store counted, or not.
+    Source {
+        total: Option<u64>,
+        page: u64,
+        per_page: u64,
+    },
 }
 
 impl Page {
@@ -278,6 +291,7 @@ impl Page {
             Self::Numbered(page) => Self::Numbered(page.with_query_string()),
             Self::Simple(page) => Self::Simple(page.with_query_string()),
             Self::Cursor(page) => Self::Cursor(page.with_query_string()),
+            source @ Self::Source { .. } => source,
         }
     }
 
@@ -286,7 +300,7 @@ impl Page {
         match self {
             Self::Numbered(page) => page.previous_page_url().is_some() || page.next_page_url().is_some(),
             Self::Simple(page) => page.previous_page_url().is_some() || page.next_page_url().is_some(),
-            Self::Limited(_) | Self::Cursor(_) => false,
+            Self::Limited(_) | Self::Cursor(_) | Self::Source { .. } => false,
         }
     }
 
@@ -298,12 +312,13 @@ impl Page {
     }
 
     fn fill(self, rows: Vec<Value>) -> laravel::Result<Value> {
-        let mut rows = rows.into_iter();
-        let row = |()| rows.next();
+        let mut filled = rows.into_iter();
+        let row = |()| filled.next();
         Ok(match self {
             Self::Numbered(page) => serde_json::to_value(page.map(row))?,
             Self::Limited(page) | Self::Simple(page) => serde_json::to_value(page.map(row))?,
             Self::Cursor(page) => serde_json::to_value(page.map(row))?,
+            Self::Source { total, page, per_page } => source_page(filled.collect(), total, page, per_page, "page")?,
         })
     }
 }
@@ -314,7 +329,7 @@ fn row_attributes(
     route_key: &str,
     title: Option<&str>,
     table: &TableSpec,
-    names: &'static [&'static str],
+    names: &[&'static str],
 ) -> Vec<&'static str> {
     let is_shown = |name: &str| {
         name == route_key
@@ -495,8 +510,8 @@ fn record_groups(
     Ok((groups, sampled))
 }
 
-// Gives each of `groups` the summaries of its records among the `matching` ones, the groups told apart by `sampled` as
-// `record_groups` gives it.
+// Gives each of `groups` the summaries of its records among the `matching` ones, the groups by a value told apart by
+// `sampled` as `record_groups` gives it.
 async fn summarize_groups(
     model: &ModelFacts,
     table: &TableSpec,
@@ -505,17 +520,22 @@ async fn summarize_groups(
     groups: &mut [RecordGroup],
     sampled: &[(Value, bool)],
 ) -> laravel::Result<()> {
-    // A group by a related record holds the records of one foreign key.
-    let column = table.summarized_group(query).and_then(|column| {
-        match table.group_order(query).and_then(|group| group.relation) {
-            Some(relation) => model.foreign_key(relation).map(|foreign| foreign.name),
-            None => Some(column),
-        }
-    });
-    let Some(column) = column else {
+    let Some(group) = table.summarized_group(query) else {
         return Ok(());
     };
-    let summaries = table.summarize_groups(model, matching, column, sampled).await?;
+    let summaries = if group.is_by_day() {
+        table.summarize_days(model, matching, group, groups).await?
+    } else {
+        // A group by a related record holds the records of one foreign key.
+        let column = match group.relation() {
+            Some(relation) => match model.foreign_key(relation) {
+                Some(foreign) => foreign.name,
+                None => return Ok(()),
+            },
+            None => group.name(),
+        };
+        table.summarize_groups(model, matching, column, sampled).await?
+    };
     for (group, summaries) in groups.iter_mut().zip(summaries) {
         group.summaries = summaries
             .into_iter()

@@ -98,6 +98,7 @@ type PageHandler[U, I, O any] interface {
 //	admin.CustomPages(halogen.NewCustomPage(CalendarPage{}).NavigationGroup("Events"))
 //	portal.CustomPages(halogen.NewCustomPage(CalendarPage{}).Title(portal.Label(PortalCalendar)))
 type CustomPage[U auth.Authenticatable] struct {
+	pageMember
 	engine *customPage
 }
 
@@ -146,7 +147,7 @@ func NewCustomPage[U auth.Authenticatable, P, Q any](page CustomPageDefinition[U
 	}
 	if query := reflect.TypeFor[Q](); query.Kind() != reflect.Struct {
 		engine.problems = append(engine.problems, fmt.Errorf("its query string's parameters, of type %s, aren't a struct: take struct{} for none", query))
-		return &CustomPage[U]{engine}
+		return &CustomPage[U]{pageMemberOf(engine), engine}
 	}
 	engine.props = func(r *web.Request) (any, error) {
 		query, err := r.Query[Q]()
@@ -157,7 +158,7 @@ func NewCustomPage[U auth.Authenticatable, P, Q any](page CustomPageDefinition[U
 		return page.Props(r, auth.User[U](r), query)
 	}
 
-	return &CustomPage[U]{engine}
+	return &CustomPage[U]{pageMemberOf(engine), engine}
 }
 
 // Title sets the page's heading and the title of its browser tab in this

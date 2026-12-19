@@ -241,10 +241,6 @@ func isRecordInDatabase(ctx context.Context) bool {
 	return !ctx.Value(recordFrameKey{}).(recordFrame).resource.isStored()
 }
 
-func (r *resource) isStored() bool {
-	return r.records != nil
-}
-
 func recordVersionOn(ctx context.Context) (schema.RecordVersion, error) {
 	frame := ctx.Value(recordFrameKey{}).(recordFrame)
 
@@ -385,7 +381,7 @@ func (pg *resourcePages) recordPageAt(slug string) *recordPage {
 
 // Without a View page, the crumb of a record has nowhere to lead.
 func (r *resource) recordCrumb(title, viewPage string) schema.Breadcrumb {
-	if r.withoutView {
+	if r.pages.withoutView {
 		return schema.Breadcrumb{Title: title}
 	}
 

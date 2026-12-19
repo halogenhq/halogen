@@ -3,6 +3,7 @@ package action
 import (
 	"fmt"
 
+	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/messages"
@@ -14,6 +15,7 @@ import (
 // state: one that sets a field from another's value, or copies a field's
 // value. Its ID comes from its label by the naming rule.
 type ClientAction struct {
+	formActionBinding
 	trigger[*ClientAction]
 
 	labelText string
@@ -32,7 +34,7 @@ type ClientAction struct {
 func NewSetClientAction[L i18n.Words, V, F any](label L, field *V, from *F, using schema.DeriveTransform) *ClientAction {
 	a := &ClientAction{transform: schema.FormTransformTypeSet, field: field, from: from, using: using}
 	a.labelText, a.labelKey = messages.WordsOf(label)
-	a.self = a
+	a.self, a.formActionBinding = a, a.bindFormAction
 
 	return a
 }
@@ -43,13 +45,12 @@ func NewSetClientAction[L i18n.Words, V, F any](label L, field *V, from *F, usin
 func NewCopyClientAction[L i18n.Words, V any](label L, field *V) *ClientAction {
 	a := &ClientAction{transform: schema.FormTransformTypeCopy, field: field}
 	a.labelText, a.labelKey = messages.WordsOf(label)
-	a.self = a
+	a.self, a.formActionBinding = a, a.bindFormAction
 
 	return a
 }
 
-// BindFormAction binds the action over the form's model.
-func (a *ClientAction) BindFormAction(probe *bind.Probe) (bind.FormAction, error) {
+func (a *ClientAction) bindFormAction(probe *bind.Probe, _ bind.StateRun[*form.State]) (bind.FormAction, error) {
 	name := names.Kebab(a.labelText)
 	field, err := probe.Resolve(a.field)
 	if err != nil {
@@ -78,16 +79,18 @@ func (a *ClientAction) BindFormAction(probe *bind.Probe) (bind.FormAction, error
 // SaveSectionAction is the action of a form section's footer that saves the
 // section's fields alone, on the edit page, through the page's own save, and
 // stays there. The other fields' changes stay in the form, unsaved.
-type SaveSectionAction struct{}
+type SaveSectionAction struct{ formActionBinding }
 
 // NewSaveSectionAction returns the action that saves a section alone:
 //
 //	form.NewSection("Search").FooterActions(action.NewSaveSectionAction())
 func NewSaveSectionAction() *SaveSectionAction {
-	return &SaveSectionAction{}
+	a := &SaveSectionAction{}
+	a.formActionBinding = a.bindFormAction
+
+	return a
 }
 
-// BindFormAction binds the action, which needs nothing of the form.
-func (*SaveSectionAction) BindFormAction(*bind.Probe) (bind.FormAction, error) {
+func (*SaveSectionAction) bindFormAction(*bind.Probe, bind.StateRun[*form.State]) (bind.FormAction, error) {
 	return bind.FormAction{Section: schema.SectionActionSaveSection}, nil
 }

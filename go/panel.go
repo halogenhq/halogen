@@ -711,10 +711,16 @@ func (p *Panel[U]) UserMenuItems(items ...*navigation.MenuItem) *Panel[U] {
 
 // An interface that holds a nil pointer, such as an unset *savedviews.Views, isn't nil.
 func storeOrNone[S any](store S) S {
-	if value := reflect.ValueOf(store); value.Kind() == reflect.Pointer && value.IsNil() {
+	if isNil(store) {
 		var none S
 		return none
 	}
 
 	return store
+}
+
+func isNil[T any](value T) bool {
+	v := reflect.ValueOf(value)
+
+	return v.Kind() == reflect.Pointer && v.IsNil()
 }

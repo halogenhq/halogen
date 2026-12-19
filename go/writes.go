@@ -44,10 +44,11 @@ func (e *conflictError) Error() string {
 // A create that links records, writes related ones or stores files runs in a transaction, with its hooks and its event,
 // so that a write that fails creates nothing and the files end as the record does.
 func (r *resource) store(ctx context.Context, w write) (any, error) {
-	if r.records != nil {
-		return r.createStored(ctx, w)
-	}
-	if w.check != nil || !r.hasRelatedValues() && !hasChildren(r.inputs) && !r.takesFiles(w) && !r.undoesReplaced(ctx, r.createRecord != nil) {
+	return r.records.createRecord(ctx, r, w)
+}
+
+func (tableRecords) createRecord(ctx context.Context, r *resource, w write) (any, error) {
+	if w.check != nil || !r.hasRelatedValues() && !hasChildren(r.resolved.inputs) && !r.takesFiles(w) && !r.undoesReplaced(ctx, r.lifecycle.createRecord != nil) {
 		return r.insert(ctx, w)
 	}
 
@@ -76,9 +77,9 @@ func (r *resource) insert(ctx context.Context, w write) (_ any, err error) {
 		return nil, err
 	}
 	ctx = written.hooked(ctx)
-	if r.mutateBeforeCreate != nil {
+	if r.lifecycle.mutateBeforeCreate != nil {
 		values := r.formValues(&written, schema.OperationCreate)
-		if err := r.mutateBeforeCreate(ctx, written.scratch.Interface(), values, nil); err != nil {
+		if err := r.lifecycle.mutateBeforeCreate(ctx, written.scratch.Interface(), values, nil); err != nil {
 			return nil, err
 		}
 		if values.Err != nil {
@@ -86,14 +87,14 @@ func (r *resource) insert(ctx context.Context, w write) (_ any, err error) {
 		}
 		written.inputs = values.Written
 	}
-	if r.beforeCreate != nil {
-		if err := r.beforeCreate(ctx); err != nil {
+	if r.lifecycle.beforeCreate != nil {
+		if err := r.lifecycle.beforeCreate(ctx); err != nil {
 			return nil, err
 		}
 	}
 	r.apply(record, written)
-	if tenant, ok := tenantOf(ctx); ok && r.ownerField != nil {
-		if err := setField(reflect.ValueOf(record).Elem().FieldByIndex(r.ownerField.Index), tenant.Key); err != nil {
+	if tenant, ok := tenantOf(ctx); ok && r.resolved.ownerField != nil {
+		if err := setField(reflect.ValueOf(record).Elem().FieldByIndex(r.resolved.ownerField.Index), tenant.Key); err != nil {
 			return nil, fmt.Errorf("halogen: the %s resource's tenant's column: %w", r.labels.Slug, err)
 		}
 	}
@@ -115,12 +116,12 @@ func (r *resource) insert(ctx context.Context, w write) (_ any, err error) {
 	if err := r.translate(ctx, record, nil, &written); err != nil {
 		return nil, err
 	}
-	if r.createRecord == nil {
+	if r.lifecycle.createRecord == nil {
 		if err := r.model.Create(ctx, record); err != nil {
 			return nil, err
 		}
 	} else {
-		created, err := r.createRecord(ctx, record)
+		created, err := r.lifecycle.createRecord(ctx, record)
 		if err != nil {
 			return nil, err
 		}
@@ -132,20 +133,20 @@ func (r *resource) insert(ctx context.Context, w write) (_ any, err error) {
 	if err := r.attachTenant(ctx, record); err != nil {
 		return nil, err
 	}
-	if r.createRecord != nil {
+	if r.lifecycle.createRecord != nil {
 		if err := r.keepsTenant(ctx, record); err != nil {
 			return nil, err
 		}
 	}
 	if r.relation != nil && r.relation.created != nil {
-		key, err := model.RouteKey(record, r.keyColumn)
+		key, err := model.RouteKey(record, r.resolved.keyColumn)
 		if err != nil {
 			return nil, err
 		}
 		// A replaced create may return a record that the owner has already.
 		related := false
-		if r.createRecord != nil {
-			if related, err = r.relation.related().Where(r.keyColumn, "=", key).Exists(ctx); err != nil {
+		if r.lifecycle.createRecord != nil {
+			if related, err = r.relation.related().Where(r.resolved.keyColumn, "=", key).Exists(ctx); err != nil {
 				return nil, err
 			}
 		}
@@ -169,8 +170,8 @@ func (r *resource) insert(ctx context.Context, w write) (_ any, err error) {
 			return nil, err
 		}
 	}
-	if r.afterCreate != nil {
-		if err := r.afterCreate(ctx, record); err != nil {
+	if r.lifecycle.afterCreate != nil {
+		if err := r.lifecycle.afterCreate(ctx, record); err != nil {
 			return nil, err
 		}
 	}
@@ -178,7 +179,7 @@ func (r *resource) insert(ctx context.Context, w write) (_ any, err error) {
 	if err != nil {
 		return nil, err
 	}
-	key, err := model.RouteKey(record, r.keyColumn)
+	key, err := model.RouteKey(record, r.resolved.keyColumn)
 	if err != nil {
 		return nil, err
 	}
@@ -195,16 +196,17 @@ func (r *resource) insert(ctx context.Context, w write) (_ any, err error) {
 // A version, a form that may lock, a link, a related record, a file or a tree's check needs the transaction. A save in
 // one, its own or its caller's, reads the record again with its row locked, unless an import has just found it.
 func (r *resource) update(ctx context.Context, record any, w write) error {
-	if r.records != nil {
-		return r.updateStored(ctx, record, w)
-	}
+	return r.records.updateRecord(ctx, r, record, w)
+}
+
+func (tableRecords) updateRecord(ctx context.Context, r *resource, record any, w write) error {
 	if err := r.checkFormLock(ctx, record); err != nil {
 		return err
 	}
 	// Validating isn't saving, so a save since the page opened is no
 	// conflict yet.
 	checked := w.version != "" && !r.withoutVersionCheck && w.check == nil
-	opens := checked || r.formLocked != nil || r.hasRelatedValues() || hasChildren(r.inputs) || r.hasTree() || r.takesFiles(w) || r.undoesReplaced(ctx, r.replacedSave != nil || w.replaced != nil)
+	opens := checked || r.formLocked != nil || r.hasRelatedValues() || hasChildren(r.resolved.inputs) || r.hasTree() || r.takesFiles(w) || r.undoesReplaced(ctx, r.lifecycle.replacedSave != nil || w.replaced != nil)
 	if w.check != nil || !opens && (w.kind == writeImport || !db.InTransaction(ctx)) {
 		return r.saveForm(ctx, record, w)
 	}
@@ -213,11 +215,11 @@ func (r *resource) update(ctx context.Context, record any, w write) error {
 		if w.kind == writeImport && r.formLocked == nil {
 			return r.saveForm(ctx, record, w)
 		}
-		key, err := model.RouteKey(record, r.keyColumn)
+		key, err := model.RouteKey(record, r.resolved.keyColumn)
 		if err != nil {
 			return err
 		}
-		current, err := r.includingTrash(ctx).Where(r.keyColumn, "=", key).LockForUpdate().First(ctx)
+		current, err := r.includingTrash(ctx).Where(r.resolved.keyColumn, "=", key).LockForUpdate().First(ctx)
 		if err != nil {
 			return err
 		}
@@ -226,7 +228,7 @@ func (r *resource) update(ctx context.Context, record any, w write) error {
 		}
 		// No other save changes or deletes the related records that the
 		// version holds before this one writes its items.
-		if err := loadChildren(ctx, r.inputs, current, checked); err != nil {
+		if err := loadChildren(ctx, r.resolved.inputs, current, checked); err != nil {
 			return err
 		}
 		// A save that came first may have taken the record out of the user's
@@ -278,9 +280,9 @@ func (r *resource) saveForm(ctx context.Context, record any, w write) (err error
 	}
 	defer func() { stored.Settle(ctx, err) }()
 	ctx = written.hooked(ctx)
-	if r.mutateBeforeSave != nil {
+	if r.lifecycle.mutateBeforeSave != nil {
 		values := r.formValues(&written, schema.OperationEdit)
-		if err := r.mutateBeforeSave(ctx, written.scratch.Interface(), values, record); err != nil {
+		if err := r.lifecycle.mutateBeforeSave(ctx, written.scratch.Interface(), values, record); err != nil {
 			return err
 		}
 		if values.Err != nil {
@@ -288,8 +290,8 @@ func (r *resource) saveForm(ctx context.Context, record any, w write) (err error
 		}
 		written.inputs = values.Written
 	}
-	if r.beforeSave != nil {
-		if err := r.beforeSave(ctx, record); err != nil {
+	if r.lifecycle.beforeSave != nil {
+		if err := r.lifecycle.beforeSave(ctx, record); err != nil {
 			return err
 		}
 	}
@@ -310,17 +312,17 @@ func (r *resource) saveForm(ctx context.Context, record any, w write) (err error
 		values[input.Field.Column] = written.scratch.Elem().FieldByIndex(input.Field.Index).Interface()
 	}
 	switch {
-	case r.versionField != nil:
-		current := reflect.ValueOf(record).Elem().FieldByIndex(r.versionField.Index)
+	case r.resolved.versionField != nil:
+		current := reflect.ValueOf(record).Elem().FieldByIndex(r.resolved.versionField.Index)
 		next := reflect.New(current.Type()).Elem()
 		next.SetInt(current.Int() + 1)
-		values[r.versionField.Column] = next.Interface()
-	case r.updatedAt != nil && len(linkChanges) > 0:
+		values[r.resolved.versionField.Column] = next.Interface()
+	case r.resolved.updatedAt != nil && len(linkChanges) > 0:
 		// Update touches updated_at only when a column changes, and a save
 		// that changes links alone must still move the version that
 		// updated_at gives, or another save from the same version would
 		// overwrite its links.
-		values[r.updatedAt.Column] = date.Now(ctx).UTC().Truncate(db.From(ctx).TimePrecision())
+		values[r.resolved.updatedAt.Column] = date.Now(ctx).UTC().Truncate(db.From(ctx).TimePrecision())
 	}
 	stored.Hold(ctx)
 	keys, err := r.writePreceding(ctx, record, written)
@@ -335,8 +337,8 @@ func (r *resource) saveForm(ctx context.Context, record any, w write) (err error
 	if err != nil {
 		return err
 	}
-	if r.afterSave != nil {
-		if err := r.afterSave(ctx, record); err != nil {
+	if r.lifecycle.afterSave != nil {
+		if err := r.lifecycle.afterSave(ctx, record); err != nil {
 			return err
 		}
 	}
@@ -348,7 +350,7 @@ func (r *resource) saveForm(ctx context.Context, record any, w write) (err error
 	if len(changes) == 0 {
 		return nil
 	}
-	key, err := model.RouteKey(record, r.keyColumn)
+	key, err := model.RouteKey(record, r.resolved.keyColumn)
 	if err != nil {
 		return err
 	}
@@ -358,7 +360,7 @@ func (r *resource) saveForm(ctx context.Context, record any, w write) (err error
 
 // replaced is the save of the action that writes, if it has its own.
 func (r *resource) save(ctx context.Context, record, before any, values db.Values, replaced func(context.Context, any, db.Values) error) error {
-	write := r.replacedSave
+	write := r.lifecycle.replacedSave
 	if replaced != nil {
 		write = replaced
 	}
@@ -377,35 +379,35 @@ func (r *resource) save(ctx context.Context, record, before any, values db.Value
 
 // A replaced save that leaves the version where it was would let a save from that version overwrite it.
 func (r *resource) advanceVersion(ctx context.Context, record, before any, values db.Values) error {
-	if r.versionField == nil {
+	if r.resolved.versionField == nil {
 		return nil
 	}
-	current := reflect.ValueOf(record).Elem().FieldByIndex(r.versionField.Index)
-	if !current.Equal(reflect.ValueOf(before).Elem().FieldByIndex(r.versionField.Index)) {
+	current := reflect.ValueOf(record).Elem().FieldByIndex(r.resolved.versionField.Index)
+	if !current.Equal(reflect.ValueOf(before).Elem().FieldByIndex(r.resolved.versionField.Index)) {
 		return nil
 	}
 
-	return r.model.Update(ctx, record, db.Values{r.versionField.Column: values[r.versionField.Column]})
+	return r.model.Update(ctx, record, db.Values{r.resolved.versionField.Column: values[r.resolved.versionField.Column]})
 }
 
 // A replaced write that keepsTenant refuses has run already, so a transaction undoes it.
 func (r *resource) undoesReplaced(ctx context.Context, replaced bool) bool {
 	_, ok := tenantOf(ctx)
 
-	return replaced && ok && r.ownedBy != nil
+	return replaced && ok && r.resolved.ownedBy != nil
 }
 
 // A replaced write decides the record's owner, so its record is looked up among the tenant's.
 func (r *resource) keepsTenant(ctx context.Context, record any) error {
 	current, ok := tenantOf(ctx)
-	if !ok || r.ownedBy == nil {
+	if !ok || r.resolved.ownedBy == nil {
 		return nil
 	}
-	key, err := model.RouteKey(record, r.keyColumn)
+	key, err := model.RouteKey(record, r.resolved.keyColumn)
 	if err != nil {
 		return err
 	}
-	owned, err := r.tenantScope(r.model.Query(), current.Key).Where(r.keyColumn, "=", key).Exists(ctx)
+	owned, err := r.tenantScope(r.model.Query(), current.Key).Where(r.resolved.keyColumn, "=", key).Exists(ctx)
 	if err != nil {
 		return err
 	}
@@ -418,8 +420,8 @@ func (r *resource) keepsTenant(ctx context.Context, record any) error {
 
 // replaced is the delete of the action that runs, if it has its own.
 func (r *resource) destroy(ctx context.Context, record any, replaced func(context.Context, any) error) error {
-	if r.beforeDelete != nil {
-		if err := r.beforeDelete(ctx, record); err != nil {
+	if r.lifecycle.beforeDelete != nil {
+		if err := r.lifecycle.beforeDelete(ctx, record); err != nil {
 			return err
 		}
 	}
@@ -434,8 +436,8 @@ func (r *resource) destroy(ctx context.Context, record any, replaced func(contex
 	if err != nil {
 		return err
 	}
-	if r.afterDelete != nil {
-		if err := r.afterDelete(ctx, record); err != nil {
+	if r.lifecycle.afterDelete != nil {
+		if err := r.lifecycle.afterDelete(ctx, record); err != nil {
 			return err
 		}
 	}
@@ -481,17 +483,17 @@ func (r *resource) hasRelatedValues() bool {
 		return true
 	}
 
-	return slices.ContainsFunc(r.inputs, func(input bind.Input) bool { return relatedValueOf(input) != nil })
+	return slices.ContainsFunc(r.resolved.inputs, func(input bind.Input) bool { return relatedValueOf(input) != nil })
 }
 
 // An import's file holds no uploads.
 func (r *resource) takesFiles(w write) bool {
-	return w.kind != writeImport && slices.ContainsFunc(r.inputs, upload.TakesUploads)
+	return w.kind != writeImport && slices.ContainsFunc(r.resolved.inputs, upload.TakesUploads)
 }
 
 // The check reads the tree with its rows locked.
 func (r *resource) hasTree() bool {
-	return slices.ContainsFunc(r.inputs, func(input bind.Input) bool { return input.TreeNode != nil })
+	return slices.ContainsFunc(r.resolved.inputs, func(input bind.Input) bool { return input.TreeNode != nil })
 }
 
 // writeLinks writes the links and the related values that the request sent beside record, and returns a change for each
@@ -527,12 +529,12 @@ func (r *resource) validate(ctx context.Context, operation schema.Operation, rec
 		}
 	}
 	isPart := operation == schema.OperationEdit && w.kind.isPart()
-	values, err := fillTranslations(r.inputs, w.values, stored)
+	values, err := fillTranslations(r.resolved.inputs, w.values, stored)
 	if err != nil {
 		return written{}, err
 	}
 	form := validate.Form{
-		Inputs:    w.inputs(r.inputs),
+		Inputs:    w.inputs(r.resolved.inputs),
 		Operation: operation,
 		Values:    values,
 		Stored:    stored,
@@ -571,7 +573,7 @@ func (r *resource) validate(ctx context.Context, operation schema.Operation, rec
 		return written{}, err
 	}
 	if w.check != nil {
-		return written{}, stepValidation(ctx, r.inputs, r.stepHooks, operation, *w.check, checked.Sent)
+		return written{}, stepValidation(ctx, r.resolved.inputs, r.resolved.stepHooks, operation, *w.check, checked.Sent)
 	}
 	if err := checkCurrentPasswords(ctx, form.Fields(checked.Validated), w.values); err != nil {
 		return written{}, err
@@ -592,7 +594,7 @@ func (r *resource) recordRules(ctx context.Context, field bind.Input, record any
 	if chosen != nil {
 		rules = append(rules, chosen)
 	}
-	for _, extra := range r.columnRules[field.Field.Column] {
+	for _, extra := range r.resolved.columnRules[field.Field.Column] {
 		more, err := extra(ctx, record)
 		if err != nil {
 			return nil, err
@@ -674,7 +676,7 @@ func checkCurrentPasswords(ctx context.Context, fields []bind.Input, values map[
 
 func (r *resource) input(column string, operation schema.Operation) (bind.Input, bool) {
 	found, ok := bind.Input{}, false
-	for _, field := range r.inputs {
+	for _, field := range r.resolved.inputs {
 		if field.Field.Column != column {
 			continue
 		}
@@ -694,9 +696,9 @@ func (r *resource) unique(ctx context.Context, field bind.Input, record any) val
 	unique := r.model.Unique(field.Field.Column, record)
 	if tenant, ok := tenantOf(ctx); ok {
 		switch {
-		case r.ownerField != nil:
-			unique = unique.Where(r.ownerField.Column, tenant.Key)
-		case r.ownedBy != nil && r.ownedBy.by == ownedByPivot:
+		case r.resolved.ownerField != nil:
+			unique = unique.Where(r.resolved.ownerField.Column, tenant.Key)
+		case r.resolved.ownedBy != nil && r.resolved.ownedBy.by == ownedByPivot:
 			unique = unique.WhereGroup(func(q rows.Rows) rows.Rows { return r.tenantScope(q, tenant.Key) })
 		}
 	}
@@ -718,7 +720,7 @@ func (r *resource) chosen(ctx context.Context, field bind.Input, record any) (va
 	}
 	ignored := ""
 	if field.TreeNode != nil || field.IgnoresRecord {
-		key, err := model.RouteKey(record, r.keyColumn)
+		key, err := model.RouteKey(record, r.resolved.keyColumn)
 		if err != nil {
 			return nil, err
 		}
@@ -878,7 +880,7 @@ func keyText(value reflect.Value) string {
 
 // What the request sends for them is ignored.
 func (r *resource) fillOnCreate(ctx context.Context, written *written) error {
-	for _, field := range r.inputs {
+	for _, field := range r.resolved.inputs {
 		if field.FillOnCreate == nil {
 			continue
 		}
@@ -994,7 +996,7 @@ func sameJSON(a, b jsontext.Value) bool {
 func (r *resource) formVersion(ctx context.Context, record any) (schema.RecordVersion, error) {
 	version, err := r.recordVersion(ctx, record)
 	_, joins := r.joinRowInput()
-	if err != nil || !hasChildren(r.inputs) && !joins {
+	if err != nil || !hasChildren(r.resolved.inputs) && !joins {
 		return version, err
 	}
 	attributes, err := r.versionedAttributes(record)
@@ -1011,10 +1013,10 @@ func (r *resource) formVersion(ctx context.Context, record any) (schema.RecordVe
 // A cell of the list and an undo carry the record's own version, since they write no related record.
 func (r *resource) sameVersion(ctx context.Context, record any, w write) (schema.RecordVersion, bool, error) {
 	version, err := r.formVersion(ctx, record)
-	if err != nil || version.String() == w.version || !hasChildren(r.inputs) {
+	if err != nil || version.String() == w.version || !hasChildren(r.resolved.inputs) {
 		return version, version.String() == w.version, err
 	}
-	if writesChildren(r.inputs, w.values) {
+	if writesChildren(r.resolved.inputs, w.values) {
 		return version, false, nil
 	}
 	own, err := r.recordVersion(ctx, record)
@@ -1025,17 +1027,15 @@ func (r *resource) sameVersion(ctx context.Context, record any, w write) (schema
 // The version column, or else updated_at, or else a hash of the record's attributes without its related records.
 // A record is encoded only when neither its store, its version's column nor its updated_at versions it.
 func (r *resource) recordVersion(_ context.Context, record any) (schema.RecordVersion, error) {
-	if r.records != nil {
-		if version, ok := r.storedVersion(record); ok {
-			return version, nil
-		}
+	if version, ok := r.records.versionOf(record); ok {
+		return version, nil
 	}
 	fields := reflect.ValueOf(record).Elem()
-	if r.versionField != nil {
-		return schema.IntVersion(fields.FieldByIndex(r.versionField.Index).Int()), nil
+	if r.resolved.versionField != nil {
+		return schema.IntVersion(fields.FieldByIndex(r.resolved.versionField.Index).Int()), nil
 	}
-	if r.updatedAt != nil {
-		encoded, err := json.Marshal(fields.FieldByIndex(r.updatedAt.Index).Interface())
+	if r.resolved.updatedAt != nil {
+		encoded, err := json.Marshal(fields.FieldByIndex(r.resolved.updatedAt.Index).Interface())
 		if err != nil {
 			return schema.RecordVersion{}, err
 		}
@@ -1048,7 +1048,7 @@ func (r *resource) recordVersion(_ context.Context, record any) (schema.RecordVe
 	if err != nil {
 		return schema.RecordVersion{}, err
 	}
-	for _, input := range r.inputs {
+	for _, input := range r.resolved.inputs {
 		if input.Children != nil {
 			delete(attributes, input.Field.Column)
 		}
@@ -1065,7 +1065,7 @@ func (r *resource) versionedAttributes(record any) (schema.ResourceRecord, error
 		return nil, err
 	}
 	fields := reflect.ValueOf(record).Elem()
-	for _, input := range r.inputs {
+	for _, input := range r.resolved.inputs {
 		if _, held := attributes[input.Field.Column]; !held || input.RelatedValue == nil {
 			continue
 		}

@@ -19,9 +19,9 @@ func (r *resource) previewCreate(ctx context.Context, w write) ([]FieldChange, e
 		return nil, err
 	}
 	ctx = written.hooked(ctx)
-	if r.mutateBeforeCreate != nil {
+	if r.lifecycle.mutateBeforeCreate != nil {
 		values := r.formValues(&written, schema.OperationCreate)
-		if err := r.mutateBeforeCreate(ctx, written.scratch.Interface(), values, nil); err != nil {
+		if err := r.lifecycle.mutateBeforeCreate(ctx, written.scratch.Interface(), values, nil); err != nil {
 			return nil, err
 		}
 		if values.Err != nil {
@@ -46,9 +46,9 @@ func (r *resource) previewUpdate(ctx context.Context, record any, w write) ([]Fi
 		return nil, err
 	}
 	ctx = written.hooked(ctx)
-	if r.mutateBeforeSave != nil {
+	if r.lifecycle.mutateBeforeSave != nil {
 		values := r.formValues(&written, schema.OperationEdit)
-		if err := r.mutateBeforeSave(ctx, written.scratch.Interface(), values, record); err != nil {
+		if err := r.lifecycle.mutateBeforeSave(ctx, written.scratch.Interface(), values, record); err != nil {
 			return nil, err
 		}
 		if values.Err != nil {

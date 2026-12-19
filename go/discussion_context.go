@@ -63,9 +63,9 @@ func (r *resource) hasDiscussions() bool {
 }
 
 func (r *resource) discussion(ctx context.Context, key discussionKey) (*discussedRecord, error) {
-	column, value := r.routeKey, key.Route
+	column, value := r.resolved.routeKey, key.Route
 	if key.Primary != "" {
-		column, value = r.keyColumn, key.Primary
+		column, value = r.resolved.keyColumn, key.Primary
 	}
 	record, err := r.scoped(ctx).FromRouteBy(ctx, value, column)
 	if isPermanent(err) {
@@ -85,7 +85,7 @@ func (r *resource) discussionOn(ctx context.Context, record any, may func(schema
 		return nil, err
 	}
 	// The thread shows on the View page and the edit page, so a reader who can open neither has none.
-	canView = canView && !r.withoutView
+	canView = canView && !r.pages.withoutView
 	if !canView {
 		if canUpdate, err := isAllowed(may(schema.RecordAbilityUpdate)); !canUpdate || err != nil {
 			return nil, err
@@ -132,7 +132,7 @@ func (r *resource) existingKeys(ctx context.Context, keys []string) ([]string, e
 	if len(parsed) == 0 {
 		return nil, nil
 	}
-	found, err := r.model.Query().WhereIn(r.keyColumn, parsed).Pluck(ctx, r.keyColumn)
+	found, err := r.model.Query().WhereIn(r.resolved.keyColumn, parsed).Pluck(ctx, r.resolved.keyColumn)
 	if err != nil {
 		return nil, err
 	}

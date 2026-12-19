@@ -26,7 +26,7 @@ type reorderHooks struct {
 // name them all, inside the reorder's transaction. An error halts the
 // reorder, and nothing is written.
 func (r *Resource[M, U]) BeforeReorder(hook func(ctx context.Context, records []*M) error) *Resource[M, U] {
-	r.engine.reorderHooks.before = listHookOver(hook)
+	r.engine.lifecycle.reorderHooks.before = listHookOver(hook)
 
 	return r
 }
@@ -35,7 +35,7 @@ func (r *Resource[M, U]) BeforeReorder(hook func(ctx context.Context, records []
 // and dispatched each change, with the records in their new order, inside
 // the reorder's transaction. An error rolls the reorder back.
 func (r *Resource[M, U]) AfterReorder(hook func(ctx context.Context, records []*M) error) *Resource[M, U] {
-	r.engine.reorderHooks.after = listHookOver(hook)
+	r.engine.lifecycle.reorderHooks.after = listHookOver(hook)
 
 	return r
 }
@@ -52,21 +52,21 @@ func (r *resource) reorder(req *web.Request) (bool, error) {
 	if readOnly {
 		return false, web.Errorf(http.StatusForbidden, "Forbidden")
 	}
-	order := r.list.Reorder
+	order := r.resolved.list.Reorder
 	if order == nil {
 		return false, auth.DenyAsNotFound()
 	}
 	var input struct {
 		Keys []string `json:"keys"`
 	}
-	limit := r.list.Schema.MaxSelectableRecords
+	limit := r.resolved.list.Schema.MaxSelectableRecords
 	if err := req.ValidateInto(&input, validate.Worded(rule.Field(&input.Keys, rule.Required, rule.Max(limit), rule.Each(rule.Distinct)))...); err != nil {
 		return false, err
 	}
 	keys := input.Keys
 	changed := false
 	err = db.Transaction(req, func(ctx context.Context) error {
-		found, err := r.scoped(ctx).WhereIn(r.routeKey, keys).LockForUpdate().Get(ctx)
+		found, err := r.scoped(ctx).WhereIn(r.resolved.routeKey, keys).LockForUpdate().Get(ctx)
 		if err != nil {
 			return err
 		}
@@ -99,7 +99,7 @@ func (r *resource) reorder(req *web.Request) (bool, error) {
 			}
 			ordered[index] = record
 		}
-		if before := r.reorderHooks.before; before != nil {
+		if before := r.lifecycle.reorderHooks.before; before != nil {
 			if err := before(ctx, ordered); err != nil {
 				return err
 			}
@@ -109,7 +109,7 @@ func (r *resource) reorder(req *web.Request) (bool, error) {
 				return err
 			}
 		}
-		if after := r.reorderHooks.after; after != nil {
+		if after := r.lifecycle.reorderHooks.after; after != nil {
 			return after(ctx, ordered)
 		}
 		return nil
@@ -120,7 +120,7 @@ func (r *resource) reorder(req *web.Request) (bool, error) {
 
 // No model hooks run, as the order is the list's and not an edit of the record.
 func (r *resource) place(ctx context.Context, record any, position int64) error {
-	order := r.list.Reorder
+	order := r.resolved.list.Reorder
 	current := reflect.ValueOf(record).Elem().FieldByIndex(order.Index)
 	held := current
 	if held.Kind() == reflect.Pointer && !held.IsNil() {
@@ -133,7 +133,7 @@ func (r *resource) place(ctx context.Context, record any, position int64) error 
 	if err != nil {
 		return err
 	}
-	if _, err := r.model.Query().Where(r.keyColumn, "=", key).Update(ctx, db.Values{order.Column: position}); err != nil {
+	if _, err := r.model.Query().Where(r.resolved.keyColumn, "=", key).Update(ctx, db.Values{order.Column: position}); err != nil {
 		return err
 	}
 	old, err := json.Marshal(current.Interface())

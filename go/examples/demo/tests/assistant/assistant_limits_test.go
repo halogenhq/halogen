@@ -43,8 +43,8 @@ func TestARequestTooLargeForTheModelSaysSo(t *testing.T) {
 	editor := tests.Staff(t, client.Context(), models.RoleEditor)
 	halogentest.FakeAssistant(t, client).Script(halogentest.RefusalReply(http.StatusRequestEntityTooLarge, "Request too large for the model"))
 
-	// The editor reads Vietnamese, in the Forge's catalog of Halogen's words.
-	catalog, err := os.ReadFile("../../resources/lang/halogen/vi.json")
+	// The editor reads Vietnamese, from Halogen's catalog.
+	catalog, err := os.ReadFile("../../../../../packages/core/lang/vi.json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -128,6 +128,31 @@ func TestAStoppedAnswerStillCountsAgainstTheBudget(t *testing.T) {
 
 	if over := halogentest.NewAssistant(t, client, forgeAssistant, editor).Send("And another thing"); over.HTTPStatus != http.StatusTooManyRequests {
 		t.Errorf("a message past the budget that a stopped answer spent answered %d, not 429", over.HTTPStatus)
+	}
+}
+
+// A provider such as OpenAI counts a step's tokens at its end alone, so a step stopped before it counts what it sent
+// and wrote.
+func TestAStoppedAnswerWhoseProviderCountedNothingYetCountsWhatItSentAndWrote(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	editor := tests.Staff(t, ctx, models.RoleEditor)
+	provider := halogentest.FakeAssistant(t, client)
+	provider.Script(halogentest.TextReply("Let me write it all out").Held())
+	t.Cleanup(provider.Release)
+	staff := halogentest.NewAssistant(t, client, forgeAssistant, editor)
+	answered := make(chan *halogentest.AssistantAnswer, 1)
+	go func() { answered <- staff.Send("Write it all") }()
+	id := runningConversation(t, client, editor)
+	halogentest.NewAssistant(t, client, forgeAssistant, editor).InConversation(id).Stop().AssertNoContent()
+	<-answered
+
+	spent, err := db.Table("halogen_conversation_tokens").WhereEq("user_id", editor.ID).Sum[int64](ctx, "tokens")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if written := int64(len("Let me write it all out")); spent <= written {
+		t.Errorf("the stopped step spent %d tokens, not what it sent beside the %d bytes that it wrote", spent, written)
 	}
 }
 

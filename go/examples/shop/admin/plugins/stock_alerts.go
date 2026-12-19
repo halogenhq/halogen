@@ -69,6 +69,8 @@ func (*StockAlerts) ID() string { return "stock-alerts" }
 // was built for, which its asset module lists too.
 func (*StockAlerts) Schema() int { return 1 }
 
+//#region reference/configuration/1
+
 // Install reads the threshold from STOCK_ALERTS_THRESHOLD, 10 units unless
 // the deployment sets it, and refuses to start with one that no product
 // could run below.
@@ -81,6 +83,8 @@ func (*StockAlerts) Install(app *laravel.Registrar) error {
 
 	return nil
 }
+
+//#endregion reference/configuration/1
 
 // Register adds the notice, its download and the module that draws it.
 func (s *StockAlerts) Register(panel *halogen.Panel[models.User]) {

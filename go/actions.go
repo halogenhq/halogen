@@ -33,11 +33,16 @@ const (
 	places
 )
 
-type resourceActions struct {
+// The actions that a resource's setters place, and whether each place's are set.
+type placedActions struct {
 	declared [places][]action.Item
 	set      [places]bool
-	bound    [places][]bind.ActionItem
-	form     []bind.FormAction
+}
+
+// The actions that its boot binds, by place, and its form's.
+type boundActions struct {
+	bound [places][]bind.ActionItem
+	form  []bind.FormAction
 }
 
 // RecordActions sets the actions of each row of the resource's list, by
@@ -98,7 +103,7 @@ func (r *resource) placeActions(place actionPlace, items []action.Item) {
 func (r *resource) bootActions(probe *bind.Probe, form bind.Form) []error {
 	target := bind.ActionTarget{Probe: probe, Model: r.model.Type(), User: r.users.Type()}
 	defaults := defaultActions()
-	if r.withoutEdit {
+	if r.pages.withoutEdit {
 		// The defaults open no edit page that the resource leaves out.
 		defaults[placeRecord] = []bind.ActionItem{{Action: bind.NewBuiltinAction(bind.BuiltinDelete, bind.ActionRecord)}}
 		defaults[placeEditHeader], defaults[placeViewHeader] = nil, nil
@@ -115,10 +120,10 @@ func (r *resource) bootActions(probe *bind.Probe, form bind.Form) []error {
 	}
 	for place := range places {
 		if !r.actions.set[place] {
-			r.actions.bound[place] = append(defaults[place], r.defaultTransfers(place)...)
+			r.resolved.actions.bound[place] = append(defaults[place], r.defaultTransfers(place)...)
 			continue
 		}
-		r.actions.bound[place] = nil
+		r.resolved.actions.bound[place] = nil
 		for i, item := range r.actions.declared[place] {
 			bound, err := item.BindAction(target)
 			if err != nil {
@@ -131,11 +136,11 @@ func (r *resource) bootActions(probe *bind.Probe, form bind.Form) []error {
 					action.AsksGrants(action.Kind != bind.ActionPage, r.users.Current)
 				}
 			}
-			r.actions.bound[place] = append(r.actions.bound[place], bound)
+			r.resolved.actions.bound[place] = append(r.resolved.actions.bound[place], bound)
 		}
 		seen := map[string]bool{}
-		for _, action := range bind.Actions(r.actions.bound[place]) {
-			if r.withoutEdit && action.Builtin == bind.BuiltinEdit {
+		for _, action := range bind.Actions(r.resolved.actions.bound[place]) {
+			if r.pages.withoutEdit && action.Builtin == bind.BuiltinEdit {
 				problems = append(problems, fmt.Errorf("its %s actions hold EditAction, which opens the edit page that WithoutEditPage leaves out: remove the action, or WithoutEditPage", what[place]))
 			}
 			if problem := placeProblem(place, action); problem != "" {
@@ -162,19 +167,19 @@ func (r *resource) bootActions(probe *bind.Probe, form bind.Form) []error {
 			seen[action.Schema.Name] = true
 		}
 	}
-	for _, click := range r.list.ClickActions {
-		action, ok := findActionOf(r.actions.bound[placeRecord], click.Type)
+	for _, click := range r.resolved.list.ClickActions {
+		action, ok := findActionOf(r.resolved.actions.bound[placeRecord], click.Type)
 		if !ok {
 			problems = append(problems, fmt.Errorf("its table's %s column runs the %s action on a click, which isn't among its RecordActions", click.Column, names.Kebab(bind.TypeName(click.Type))))
 			continue
 		}
-		r.declared.Table.Columns = clicking(r.declared.Table.Columns, click.Column, action.Schema.Name)
+		r.resolved.declared.Table.Columns = clicking(r.resolved.declared.Table.Columns, click.Column, action.Schema.Name)
 	}
 	emptyState, emptyProblems := r.emptyStateActions()
 	problems = append(problems, emptyProblems...)
-	r.declared.Table.EmptyStateActions = emptyState
+	r.resolved.declared.Table.EmptyStateActions = emptyState
 	problems = append(problems, r.keyBindingProblems()...)
-	r.actions.form = form.Actions
+	r.resolved.actions.form = form.Actions
 	names := map[string]bool{}
 	for _, action := range form.Actions {
 		if !action.IsServer() {
@@ -200,13 +205,13 @@ func (r *resource) keyBindingProblems() []error {
 	schemas := func(places ...actionPlace) []schema.Action {
 		var found []schema.Action
 		for _, place := range places {
-			for _, action := range bind.Actions(r.actions.bound[place]) {
+			for _, action := range bind.Actions(r.resolved.actions.bound[place]) {
 				found = append(found, action.Schema)
 			}
 		}
 		return found
 	}
-	problems := keyBindingClashes("list", append(schemas(placeRecord, placeIndexHeader), flatActions(r.declared.Table.HeaderActions)...), nil)
+	problems := keyBindingClashes("list", append(schemas(placeRecord, placeIndexHeader), flatActions(r.resolved.declared.Table.HeaderActions)...), nil)
 	for _, action := range schemas(placeToolbar) {
 		if action.KeyBindings != nil {
 			problems = append(problems, fmt.Errorf("its toolbar's %s action has key bindings, which no shortcut runs: an action of the toolbar runs on the selected records, so remove them", action.Name))
@@ -304,7 +309,7 @@ func uploadProblem(action *bind.Action) string {
 func (r *resource) managedProblems() error {
 	var problems []error
 	for place := range places {
-		for _, action := range bind.Actions(r.actions.bound[place]) {
+		for _, action := range bind.Actions(r.resolved.actions.bound[place]) {
 			if action.Builtin == bind.BuiltinReplicate {
 				problems = append(problems, errors.New("its rows hold the Replicate action, which copies a record through its resource's create: show it on the related resource's own pages"))
 			}
@@ -313,10 +318,10 @@ func (r *resource) managedProblems() error {
 			}
 		}
 	}
-	if problem := bind.FormActionsProblem(r.actions.form, "its form"); problem != nil {
+	if problem := bind.FormActionsProblem(r.resolved.actions.form, "its form"); problem != nil {
 		problems = append(problems, problem)
 	}
-	for _, input := range r.inputs {
+	for _, input := range r.resolved.inputs {
 		if input.Modals.CreateOptionForm || input.Modals.EditOptionForm {
 			problems = append(problems, fmt.Errorf("its form can't open an option form from the %s select, which only a resource's form does: drop CreateOptionForm, CreateOptionFormWith and EditOptionForm", input.Field.Column))
 		}
@@ -324,7 +329,7 @@ func (r *resource) managedProblems() error {
 	if problem := r.managedRelatedProblem(); problem != nil {
 		problems = append(problems, problem)
 	}
-	if r.list.Reorder != nil {
+	if r.resolved.list.Reorder != nil {
 		problems = append(problems, errors.New("its table is Reorderable, which orders every record of the related resource's scope: reorder the related records in their own resource"))
 	}
 
@@ -381,11 +386,11 @@ func defaultActions() [places][]bind.ActionItem {
 }
 
 func (r *resource) boundActions(place actionPlace) []bind.ActionItem {
-	return r.actions.bound[place]
+	return r.resolved.actions.bound[place]
 }
 
 func (r *resource) boundFormActions() []bind.FormAction {
-	return r.actions.form
+	return r.resolved.actions.form
 }
 
 // An actionAnswer is what a request makes of an action's schema, or of a group's: its words in the request's locale,

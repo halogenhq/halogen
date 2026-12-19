@@ -60,7 +60,7 @@ The panel checks the relationship and its column at boot. A relationship whose f
 
 ## Sum up each group
 
-A column's [summaries](summaries.md#summaries-of-each-group) add a row of totals under each group of values or related records, over every matching record and not the page's alone. A count on the order's number tells how many orders have each status. The days of a date group have no totals.
+A column's [summaries](summaries.md#summaries-of-each-group) add a row of totals under each group, over every matching record and not the page's alone. A count on the order's number tells how many orders have each status, or under **Day placed**, how many came in that day, in the request's time zone.
 
 ## Limits
 

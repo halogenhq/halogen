@@ -34,19 +34,15 @@ import (
 )
 
 func (r *resource) lockRecord(ctx context.Context, record any) (any, error) {
-	if r.records != nil {
-		// A store's record has no row to lock: its store reads it again.
-		key, err := r.routeKeyOf(record)
-		if err != nil {
-			return nil, err
-		}
-		return r.find(ctx, key)
-	}
-	key, err := model.RouteKey(record, r.keyColumn)
+	return r.records.lockRecord(ctx, r, record)
+}
+
+func (tableRecords) lockRecord(ctx context.Context, r *resource, record any) (any, error) {
+	key, err := model.RouteKey(record, r.resolved.keyColumn)
 	if err != nil {
 		return nil, err
 	}
-	current, err := r.includingTrash(ctx).Where(r.keyColumn, "=", key).LockForUpdate().First(ctx)
+	current, err := r.includingTrash(ctx).Where(r.resolved.keyColumn, "=", key).LockForUpdate().First(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -55,10 +51,11 @@ func (r *resource) lockRecord(ctx context.Context, record any) (any, error) {
 }
 
 func (r *resource) findLocked(ctx context.Context, key string) (any, error) {
-	if r.records != nil {
-		return r.findStored(ctx, key)
-	}
-	record, err := r.includingTrash(ctx).LockForUpdate().FromRouteBy(ctx, key, r.routeKey)
+	return r.records.findLocked(ctx, r, key)
+}
+
+func (tableRecords) findLocked(ctx context.Context, r *resource, key string) (any, error) {
+	record, err := r.includingTrash(ctx).LockForUpdate().FromRouteBy(ctx, key, r.resolved.routeKey)
 	if err != nil {
 		return nil, err
 	}
@@ -73,7 +70,7 @@ func (r *resource) matchingKeys(ctx context.Context, query schema.TableQuery, ex
 	}
 	// One record more than most past those that except can hold tells
 	// whether the selection fits.
-	records, err := builder.OrderByDirection(r.keyColumn, db.Asc).Limit(most+len(except)+1).Reading(ctx, r.routeKey)
+	records, err := builder.OrderByDirection(r.resolved.keyColumn, db.Asc).Limit(most+len(except)+1).Reading(ctx, r.resolved.routeKey)
 	if err != nil {
 		return nil, false, err
 	}
@@ -1333,7 +1330,7 @@ func (pg *resourcePages) formActionStates(r *web.Request, operation schema.Opera
 }
 
 func (r *resource) formInputs() []bind.Input {
-	return r.inputs
+	return r.resolved.inputs
 }
 
 func stateOf(bound map[string]any) (map[string]jsontext.Value, error) {

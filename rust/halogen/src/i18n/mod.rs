@@ -8,7 +8,7 @@
 //! with `Intl.PluralRules` and the server with the same rules, and which falls back to its `other`
 //! form.
 //!
-//! Halogen ships the `en` catalog, which every other locale falls back to key by key. A host adds a
+//! Halogen ships `en` and `vi`. Every locale falls back to `en` key by key. A host adds a
 //! locale, or rewords some of Halogen's messages, with
 //! [`Panel::translations`](crate::Panel::translations), and the request's locale comes from
 //! [`Panel::locale`](crate::Panel::locale) or [`Panel::locale_with`](crate::Panel::locale_with). A
@@ -17,7 +17,9 @@
 //! laravel-rust has no translation module yet (upstream ask U7), so Halogen keeps its own.
 //!
 //! The application's own messages, such as its labels, are a [`Catalog`] of its own, whose keys are
-//! an enum's variants, which [`Panel::catalog`](crate::Panel::catalog) registers.
+//! an enum's variants, which [`Panel::catalog`](crate::Panel::catalog) registers. A panel gives a
+//! catalog, such as a plugin's, the application's own messages of a locale with
+//! [`Panel::catalog_translations`](crate::Panel::catalog_translations).
 //!
 //! A field, a column, an entry or a filter that sets no label takes its column's name from the
 //! panel's catalog, under `validation.attributes.<column>` as Laravel's attribute map names it, with
@@ -46,7 +48,10 @@ mod timezone;
 #[cfg(test)]
 pub(crate) use catalog::tests::Forge as TestCatalog;
 pub use catalog::{Catalog, Label, Messages};
-pub(crate) use catalog::{CatalogCheck, CatalogLabels, problems as catalog_problems};
+pub(crate) use catalog::{
+    CatalogCheck, CatalogLabels, CatalogTranslations, carrying_translations, carrying_translations_through,
+    problems as catalog_problems, translating,
+};
 pub use format::formatting_locale;
 pub(crate) use format::{is_currency, set_formatting_locale, tag_problem};
 pub use halogen_macros::Catalog;
@@ -131,6 +136,21 @@ impl Default for Translator {
         translator
             .add(FALLBACK, include_str!("../../resources/lang/en.json"))
             .expect("the `en` messages are a catalog");
+        translator
+            .add("vi", include_str!("../../resources/lang/vi.json"))
+            .expect("the `vi` messages are a catalog");
+        let vietnamese = &translator.catalogs["vi"];
+        // Vietnamese uses the other form for every count.
+        let translated = |key: &str| vietnamese.get(key).is_some_and(|message| !message.is_empty());
+        for key in translator.catalogs[FALLBACK].keys() {
+            assert!(
+                translated(key)
+                    || key
+                        .strip_suffix(".one")
+                        .is_some_and(|base| translated(&format!("{base}.other"))),
+                "the `vi` catalog lacks `{key}`"
+            );
+        }
         translator
     }
 }
@@ -411,17 +431,6 @@ mod tests {
         assert_eq!(labelled.label(), "Given name", "a label of the field's own wins");
     }
 
-    fn translator() -> Translator {
-        let mut translator = Translator::default();
-        translator
-            .add(
-                "vi",
-                r#"{ "resources.created": "Đã tạo.", "table.pagination.results.other": ":count" }"#,
-            )
-            .unwrap();
-        translator
-    }
-
     fn messages(translator: &Translator, locale: &str) -> BTreeMap<String, String> {
         let module = &translator.module(locale).expect("a module").plain;
         let messages = module
@@ -519,22 +528,25 @@ mod tests {
 
     #[test]
     fn looks_messages_up_in_the_locale_then_in_english() {
-        let translator = translator();
+        let translator = Translator::default();
         assert_eq!(translator.message("vi", "resources.created"), "Đã tạo.");
-        assert_eq!(translator.message("vi", "resources.saved"), "Saved.");
+        assert_eq!(translator.message("vi", "resources.saved"), "Đã lưu.");
+        assert_eq!(translator.message("es", "resources.saved"), "Saved.");
         assert_eq!(translator.message("en", "resources.created"), "Created.");
         assert_eq!(translator.message("vi", "no.such.key"), "no.such.key");
     }
 
     #[test]
-    fn overrides_english_in_every_locale_and_changes_their_modules() {
-        let mut translator = translator();
+    fn rewording_english_changes_the_modules_that_fall_back_to_it() {
+        let mut translator = Translator::default();
+        translator.add("es", "{}").unwrap();
         let hashes =
-            |translator: &Translator| ["en", "vi"].map(|locale| translator.module(locale).unwrap().hash.clone());
+            |translator: &Translator| ["en", "es"].map(|locale| translator.module(locale).unwrap().hash.clone());
         let before = hashes(&translator);
         translator.add("en", r#"{ "resources.saved": "Kept." }"#).unwrap();
         assert_eq!(translator.message("en", "resources.saved"), "Kept.");
-        assert_eq!(messages(&translator, "vi")["resources.saved"], "Kept.");
+        assert_eq!(messages(&translator, "es")["resources.saved"], "Kept.");
+        assert_eq!(messages(&translator, "vi")["resources.saved"], "Đã lưu.");
         let after = hashes(&translator);
         assert!(
             before[0] != after[0] && before[1] != after[1],
@@ -562,7 +574,7 @@ mod tests {
 
     #[test]
     fn negotiates_a_tag_or_its_language() {
-        let mut translator = translator();
+        let mut translator = Translator::default();
         translator.add("pt_BR", "{}").unwrap();
         assert_eq!(translator.negotiate("vi-VN"), Some("vi"));
         assert_eq!(translator.negotiate("VI"), Some("vi"));
@@ -573,7 +585,7 @@ mod tests {
 
     #[test]
     fn a_panel_locale_without_messages_fails_the_boot() {
-        let translator = translator();
+        let translator = Translator::default();
         assert!(translator.locale_problems("vi-VN").is_empty());
         assert_eq!(
             translator.locale_problems("fr"),
@@ -583,7 +595,7 @@ mod tests {
 
     #[test]
     fn the_user_menu_offers_locales_with_messages_and_the_panels_own() {
-        let mut translator = translator();
+        let mut translator = Translator::default();
         translator.offer(vec!["vi".into(), "en".into()]);
         assert!(translator.locale_problems("vi").is_empty());
         assert_eq!(translator.offered(), ["vi", "en"]);
@@ -605,11 +617,13 @@ mod tests {
     }
 
     #[test]
-    fn a_module_holds_the_locales_messages_over_englishs() {
-        let translator = translator();
+    fn a_host_rewords_one_vietnamese_message_and_keeps_the_rest() {
+        let mut translator = Translator::default();
+        translator.add("vi", r#"{ "resources.created": "Đã thêm." }"#).unwrap();
+        assert_eq!(translator.message("vi", "resources.created"), "Đã thêm.");
         let catalog = messages(&translator, "vi");
-        assert_eq!(catalog["resources.created"], "Đã tạo.");
-        assert_eq!(catalog["resources.saved"], "Saved.");
+        assert_eq!(catalog["resources.created"], "Đã thêm.");
+        assert_eq!(catalog["resources.saved"], "Đã lưu.");
         assert_eq!(catalog["layout.direction"], "ltr");
         assert_eq!(catalog.len(), messages(&translator, "en").len());
         assert!(translator.module("fr").is_none());
@@ -642,6 +656,10 @@ mod tests {
                 r#"{ "imports.completed.body.other": ":count dòng đã được nhập." }"#,
             )
             .unwrap();
+        assert_eq!(
+            translator.plural_message("es", "exports.completed.body", 1),
+            ":count row exported."
+        );
         let key = "imports.completed.body";
         assert_eq!(translator.plural_message(FALLBACK, key, 1), ":count row imported.");
         assert_eq!(translator.plural_message(FALLBACK, key, 2), ":count rows imported.");
@@ -653,7 +671,7 @@ mod tests {
         );
         assert_eq!(
             translator.plural_message("vi", "exports.completed.body", 1),
-            ":count row exported."
+            "Đã xuất :count dòng."
         );
     }
 
@@ -705,13 +723,12 @@ mod tests {
     }
 
     #[test]
-    fn every_english_message_is_a_string_and_ltr() {
+    fn both_catalogs_hold_nonempty_messages_and_read_left_to_right() {
         let translator = Translator::default();
-        assert_eq!(translator.message(FALLBACK, "layout.direction"), "ltr");
-        assert!(
-            messages(&translator, FALLBACK)
-                .values()
-                .all(|message| !message.is_empty())
-        );
+        assert_eq!(translator.locales(), ["en", "vi"]);
+        for locale in translator.locales() {
+            assert_eq!(translator.message(locale, "layout.direction"), "ltr");
+            assert!(translator.catalogs[locale].values().all(|message| !message.is_empty()));
+        }
     }
 }

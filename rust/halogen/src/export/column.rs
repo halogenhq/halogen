@@ -50,8 +50,8 @@ pub(super) struct Column {
     is_protected: bool,
     state: Option<Setting<RecordFn<Value>>>,
     format: Option<Setting<FormatFn>>,
-    prefix: Option<String>,
-    suffix: Option<String>,
+    prefix: Option<Label>,
+    suffix: Option<Label>,
     limit: Option<usize>,
     separator: Option<String>,
 }
@@ -243,14 +243,16 @@ impl<M, V> ExportColumn<M, V> {
         self
     }
 
-    /// Writes `prefix` before each cell's text that isn't empty.
-    pub fn prefix(mut self, prefix: impl Into<String>) -> Self {
+    /// Writes `prefix`, words or a catalog's key, which reads in the export's locale, before each cell's
+    /// text that isn't empty.
+    pub fn prefix(mut self, prefix: impl Into<Label>) -> Self {
         self.column.prefix = Some(prefix.into());
         self
     }
 
-    /// Writes `suffix` after each cell's text that isn't empty.
-    pub fn suffix(mut self, suffix: impl Into<String>) -> Self {
+    /// Writes `suffix`, words or a catalog's key, which reads in the export's locale, after each cell's
+    /// text that isn't empty.
+    pub fn suffix(mut self, suffix: impl Into<Label>) -> Self {
         self.column.suffix = Some(suffix.into());
         self
     }
@@ -425,8 +427,8 @@ impl Sheet {
                 shown.is_protected = column.is_protected;
                 shown.state = column.state.as_ref().and_then(|state| state.of(options));
                 shown.format = column.format.as_ref().and_then(|format| format.of(options));
-                shown.prefix.clone_from(&column.prefix);
-                shown.suffix.clone_from(&column.suffix);
+                shown.prefix = column.prefix.as_ref().map(Label::text);
+                shown.suffix = column.suffix.as_ref().map(Label::text);
                 shown.limit = column.limit;
                 shown.separator.clone_from(&column.separator);
             }

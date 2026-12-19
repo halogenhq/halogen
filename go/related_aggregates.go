@@ -40,7 +40,7 @@ func (r *resource) aggregateOf(ctx context.Context, a bind.Aggregate, rows *db.Q
 		local, remote = rel.ForeignKey, "halogen_related."+rel.OwnerKey
 	case "belongs_to_many":
 		q = q.Join(rel.JoinTable, rel.JoinTable+"."+rel.RelatedColumn, "=", "halogen_related."+key)
-		local, remote = r.keyColumn, rel.JoinTable+"."+rel.ParentColumn
+		local, remote = r.resolved.keyColumn, rel.JoinTable+"."+rel.ParentColumn
 	}
 	q = q.WhereColumn(remote, "=", bind.TableOf(r.model.Type())+"."+local)
 	switch a.Fn {
@@ -58,12 +58,12 @@ func (r *resource) aggregateOf(ctx context.Context, a bind.Aggregate, rows *db.Q
 }
 
 func (r *resource) scopedRows(ctx context.Context, scope string) (*db.Query, string) {
-	return r.model.Scoped(r.scoped(ctx), scope).Select().Reorder(), r.keyColumn
+	return r.model.Scoped(r.scoped(ctx), scope).Select().Reorder(), r.resolved.keyColumn
 }
 
 // A user whom the related resource doesn't let list its records sees no aggregate of them.
 func (r *resource) entryAggregates(ctx context.Context, records []any, aggregates []bind.Aggregate) error {
-	if len(aggregates) == 0 || len(records) == 0 || r.records != nil {
+	if len(aggregates) == 0 || len(records) == 0 || r.isStored() {
 		return nil
 	}
 	panel, _ := ctx.Value(panelKey{}).(*panel)
@@ -103,7 +103,7 @@ func (r *resource) entryAggregates(ctx context.Context, records []any, aggregate
 		}
 		keys[i], byKey[fmt.Sprint(key)] = key, record
 	}
-	loaded, err := bind.WithAggregates(r.model.Query().WhereIn(r.keyColumn, keys), whole, nil).Get(ctx)
+	loaded, err := bind.WithAggregates(r.model.Query().WhereIn(r.resolved.keyColumn, keys), whole, nil).Get(ctx)
 	if err != nil {
 		return err
 	}
@@ -122,7 +122,7 @@ func (r *resource) entryAggregates(ctx context.Context, records []any, aggregate
 }
 
 func (r *resource) aggregateRows(scope string) (*db.Query, string) {
-	return r.untrashed(r.model.Scoped(r.model.Query(), scope)).Select().Reorder(), r.keyColumn
+	return r.untrashed(r.model.Scoped(r.model.Query(), scope)).Select().Reorder(), r.resolved.keyColumn
 }
 
 // One query fills the page's aggregate fields with their declared Go types.
@@ -136,7 +136,7 @@ func (r *resource) loadAggregates(ctx context.Context, items []any, aggregates [
 	}
 	fields := []reflect.StructField{{Name: "Owner", Type: key.Type}}
 	var destinations []bind.Field
-	query := db.Table(bind.TableOf(r.model.Type())).Select(r.keyColumn + " as owner")
+	query := db.Table(bind.TableOf(r.model.Type())).Select(r.resolved.keyColumn + " as owner")
 	for _, a := range aggregates {
 		sub := filtered[a.Field.Column]
 		if sub == nil || slices.ContainsFunc(destinations, func(f bind.Field) bool { return f.Column == a.Field.Column }) {
@@ -161,7 +161,7 @@ func (r *resource) loadAggregates(ctx context.Context, items []any, aggregates [
 			byKey[fmt.Sprint(keys[i])] = record
 		}
 		rows := reflect.New(reflect.SliceOf(rowType))
-		if err := query.WhereIn(r.keyColumn, keys).GetInto(ctx, rows.Interface()); err != nil {
+		if err := query.WhereIn(r.resolved.keyColumn, keys).GetInto(ctx, rows.Interface()); err != nil {
 			return err
 		}
 		for i := range rows.Elem().Len() {

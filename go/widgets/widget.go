@@ -136,11 +136,16 @@ type Option[T i18n.Words] interface {
 // Item is a widget as a page places it: where it shows, who sees it, how it
 // loads and how much of the grid it takes.
 type Item struct {
+	widgetBinding
+
 	bound    bind.Widget
 	user     reflect.Type
 	filters  reflect.Type
 	problems []error
 }
+
+// Its own name keeps the binding's type out of the documentation.
+type widgetBinding = bind.WidgetBinding
 
 // New returns w as a page places it, which its setters configure:
 //
@@ -163,6 +168,7 @@ func New[U, F any, C Content](w Widget[U, F, C]) *Item {
 			Model:       content.model(),
 		},
 	}
+	item.widgetBinding = item.bindWidget
 	if named, ok := w.(interface{ Name() string }); ok {
 		item.bound.Name = named.Name()
 		if !names.IsKebab(item.bound.Name) {
@@ -311,9 +317,7 @@ func (i *Item) ResponsiveColumnSpan(span schema.Responsive[schema.ColumnSpan]) *
 	return i
 }
 
-// BindWidget binds the widget to its page, which refuses a widget for
-// another user type or for other filters than its own.
-func (i *Item) BindWidget(target bind.WidgetTarget) (bind.Widget, error) {
+func (i *Item) bindWidget(target bind.WidgetTarget) (bind.Widget, error) {
 	problems := slices.Clone(i.problems)
 	if target.User != nil && target.User != i.user {
 		problems = append(problems, fmt.Errorf("the %s widget is for %s users, but its page is for %s users", i.bound.Name, i.user.Name(), target.User.Name()))

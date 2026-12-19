@@ -146,9 +146,9 @@ func (r *resource) listPolicy(list *abilityList) {
 		record("restore", r.policy.restore)
 		record("force_delete", r.policy.forceDelete)
 	}
-	user("export", r.export != nil, r.authorizeExport)
-	user("import", r.imports != nil, r.authorizeImport)
-	if r.list.Reorder != nil {
+	user("export", r.resolved.export != nil, r.authorizeExport)
+	user("import", r.resolved.imports != nil, r.authorizeImport)
+	if r.resolved.list.Reorder != nil {
 		asked("reorder", r.policy.reorder)
 	}
 	asked("share_views", r.policy.shareViews)

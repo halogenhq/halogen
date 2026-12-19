@@ -1,9 +1,5 @@
-// Package panel tests The Forge's panel in Go: a Hanoi newsroom's panel,
-// which speaks the staff member's language, or else the browser's, with the
-// demo's Vietnamese messages, and shows times on Hanoi's clock, or on that of
-// a staff member who works away from it (admin/panel.go). It also tests the
-// security trail's events and the Redirects plugin, and holds fixtures of
-// plugins that the magazine places nowhere.
+// Package panel tests the Hanoi newsroom's language and time zone settings,
+// security events and Redirects plugin. It also holds plugin fixtures.
 package panel
 
 import (
@@ -52,8 +48,10 @@ func TestAPageNamesItsLocaleAndTheModuleOfItsMessages(t *testing.T) {
 	// hash.
 	module := client.Get(page.Prop[string]("panel.catalogUrl")).AssertOK().
 		AssertHeader("Cache-Control", "public, max-age=31536000, immutable")
-	if want := `"resources.created":"Đã tạo."`; !strings.Contains(module.Body, want) {
-		t.Errorf("the editor's messages don't hold %s:\n%s", want, module.Body)
+	for _, want := range []string{`"resources.created":"Đã tạo."`, `"tenancy.menu.label":"Chuyển ấn phẩm"`} {
+		if !strings.Contains(module.Body, want) {
+			t.Errorf("the editor's messages don't hold %s", want)
+		}
 	}
 
 	// Linh Tran reads English, in which a tenant is a publication too.
@@ -95,7 +93,7 @@ func TestTheVietnameseCatalogWordsEveryMessageOfHalogens(t *testing.T) {
 		}
 		return messages
 	}
-	english, vietnamese := read("../../../../../packages/core/lang/en.json"), read("../../resources/lang/halogen/vi.json")
+	english, vietnamese := read("../../../../../packages/core/lang/en.json"), read("../../../../../packages/core/lang/vi.json")
 	var missing []string
 	for key := range english {
 		base, plural := strings.CutSuffix(key, ".one")
@@ -103,8 +101,13 @@ func TestTheVietnameseCatalogWordsEveryMessageOfHalogens(t *testing.T) {
 			missing = append(missing, key)
 		}
 	}
+	for key := range vietnamese {
+		if _, ok := english[key]; !ok {
+			t.Errorf("packages/core/lang/vi.json has an unknown key %q", key)
+		}
+	}
 	slices.Sort(missing)
 	if len(missing) > 0 {
-		t.Errorf("resources/lang/halogen/vi.json lacks %q", missing)
+		t.Errorf("packages/core/lang/vi.json lacks %q", missing)
 	}
 }

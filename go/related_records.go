@@ -24,7 +24,7 @@ func editsRelated(input bind.Input) bool {
 // would refuse is read-only, or hidden from a user who may not view its record or has none to view. It fails with the
 // policy's denial of a related record that a new one can't do without.
 func (r *resource) onRecord(ctx context.Context, access bind.Access, record any) (bind.Access, error) {
-	for _, input := range r.inputs {
+	for _, input := range r.resolved.inputs {
 		column := input.Field.Column
 		if !editsRelated(input) || access.IsHidden(column) {
 			continue
@@ -74,14 +74,14 @@ func (r *resource) onRecord(ctx context.Context, access bind.Access, record any)
 
 // needs reports whether a record can't be created without the one of children, whose key its foreign key holds.
 func (r *resource) needs(children *bind.Children) bool {
-	return children.Precedes() && r.createRecord == nil &&
-		slices.Contains(requiredColumns(r.model.Type(), r.keyColumn), children.Local.Column)
+	return children.Precedes() && r.lifecycle.createRecord == nil &&
+		slices.Contains(requiredColumns(r.model.Type(), r.resolved.keyColumn), children.Local.Column)
 }
 
 // recordForm is the form that the page of record shows, or the create page without it, or nil where it is the one that
 // the resource's other pages show.
 func (r *resource) recordForm(ctx context.Context, record any) (*formAnswer, error) {
-	if !slices.ContainsFunc(r.inputs, editsRelated) {
+	if !slices.ContainsFunc(r.resolved.inputs, editsRelated) {
 		return nil, nil
 	}
 	answer, err := r.schemaAnswer(ctx)
@@ -89,7 +89,7 @@ func (r *resource) recordForm(ctx context.Context, record any) (*formAnswer, err
 		return nil, err
 	}
 	form := answer.Form
-	if form.Access, err = r.onRecord(ctx, form.Access, record); err != nil {
+	if form.Access, err = r.accessOn(ctx, pageReader, record); err != nil {
 		return nil, err
 	}
 	if reflect.DeepEqual(form.Access, answer.Form.Access) {
@@ -106,20 +106,20 @@ func (r *resource) formOn(ctx context.Context, record any, declared schema.Form)
 		return declared, err
 	}
 
-	return form.form(r.declared.Form)
+	return form.form(r.resolved.declared.Form)
 }
 
 // withUnique checks the unique fields of the form's layouts against the related model's table, without the record that
 // record has.
 func (r *resource) withUnique(ctx context.Context, record any) context.Context {
 	return validate.WithUnique(ctx, func(ctx context.Context, field bind.Input) (validation.Rule, error) {
-		at := slices.IndexFunc(r.inputs, func(input bind.Input) bool {
+		at := slices.IndexFunc(r.resolved.inputs, func(input bind.Input) bool {
 			return editsRelated(input) && input.Field.Column == validate.ItemsPath(ctx)
 		})
 		if at < 0 {
 			return nil, fmt.Errorf("halogen: no related record of the %s resource's form holds the unique %s field", r.labels.Slug, field.Field.Column)
 		}
-		children := r.inputs[at].Children
+		children := r.resolved.inputs[at].Children
 		related, err := childResource(ctx, children)
 		if err != nil {
 			return nil, err
@@ -222,7 +222,7 @@ func writeRelated(ctx context.Context, list childList, parent any, written writt
 func (r *resource) relatedProblems() []error {
 	var problems []error
 	seen := map[string]bool{}
-	for _, input := range r.inputs {
+	for _, input := range r.resolved.inputs {
 		if !editsRelated(input) {
 			continue
 		}
@@ -234,7 +234,7 @@ func (r *resource) relatedProblems() []error {
 			problems = append(problems, fmt.Errorf("its form edits the %s relationship's record in two layouts: put its fields in one", name))
 		}
 		seen[name] = true
-		if children.Precedes() && slices.ContainsFunc(r.inputs, func(other bind.Input) bool { return other.Field.Column == children.Local.Column }) {
+		if children.Precedes() && slices.ContainsFunc(r.resolved.inputs, func(other bind.Input) bool { return other.Field.Column == children.Local.Column }) {
 			problems = append(problems, fmt.Errorf("its form edits the %s relationship's record and writes its foreign key %s too, which would relate another record: keep the layout or the field", name, children.Local.Column))
 		}
 	}
@@ -250,11 +250,8 @@ func (r *resource) conflict(ctx context.Context, record any, version schema.Reco
 	if err := r.addJoinRow(ctx, theirs, record); err != nil {
 		return err
 	}
-	access, err := bind.ResolveAccess(ctx, r.inputs)
+	access, err := r.accessOn(ctx, pageReader, record)
 	if err != nil {
-		return err
-	}
-	if access, err = r.onRecord(ctx, access, record); err != nil {
 		return err
 	}
 	access.Hide(theirs)
@@ -265,7 +262,7 @@ func (r *resource) conflict(ctx context.Context, record any, version schema.Reco
 // A form that a relation manager's modal shows follows no record's policy.
 func (r *resource) managedRelatedProblem() error {
 	var problems []error
-	for _, input := range r.inputs {
+	for _, input := range r.resolved.inputs {
 		if editsRelated(input) {
 			problems = append(problems, fmt.Errorf("its form edits the %s relationship's record, but a relation manager's one modal can't follow each record's policy: edit it on the create and edit pages of the manager's own resource, or in the record's", input.Children.Relation.Name))
 		}

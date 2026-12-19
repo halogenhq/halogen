@@ -15,7 +15,9 @@ The [assistant](assistant.md) answers a question with a screen: tables, figures,
 
 ## Keep the screens that staff save
 
-Run `laravel halogen:install --assistant`, add the migrations that it prints to `All` in `database/migrations/migrations.go`, and run `migrate`. One of them creates the `halogen_screens` table beside the conversations'. A row holds the screen's ULID, its owner's key, its place, its title, its queries as JSON, and whether it is shared and pinned. The place is the panel and, in a panel with tenants, the tenant.
+Run `laravel halogen:install --assistant`, add the migrations that it prints to `All` in `database/migrations/migrations.go`, and run `migrate`. One of them creates the `halogen_screens` table beside the conversations'. A row holds the screen's ULID, its owner's key, its place, its title, its queries, and whether it is shared and pinned. The application's key encrypts the title and the queries, as it encrypts a conversation's messages, since a screen comes out of a conversation and its words may name what the conversation read.
+
+The place keeps each panel's screens apart: the panel's path, after its domain when the panel has one, and in a panel with tenants the tenant's key after it, as `/admin/1` or `admin.example.com/admin/1`.
 
 The panel keeps them with `Screens(assistant.NewScreens("halogen_screens"))`, beside `Conversations`. `Register` returns a problem when the panel keeps screens and has no assistant, and when `ShareScreensFor` shares screens that the panel doesn't keep.
 
@@ -54,13 +56,13 @@ A part that names something gone, or closed to the viewer, shows "This part isn'
 
 ## Share, pin and copy a screen
 
-A screen in the conversation has **Open as a page** and **Save**. **Save** keeps it as the user's own, private and unpinned, under its title, and opens its page. On the page of a screen that the user saved, a screen of the conversation offers **Replace**, which gives the saved screen its queries. **Refresh** reads the parts again.
+A screen in the conversation has **Open as a page** and **Save**. **Save** keeps it as the user's own, private and unpinned, under its title, and opens its page. On the page of a screen that the user saved, a screen of the conversation offers **Replace**, which gives the saved screen its queries. **Refresh** reads the parts again. Only a screen that the assistant showed saves or replaces: a call that it refused, or that its answer never ran, answers `404`.
 
 - **Share.** A user whom `ShareScreensFor` allows shares a screen with those who may open the assistant in that panel and tenant. Nobody shares one unless the panel sets it.
 - **Pin.** A pinned screen shows in the sidebar under **Screens**: for its owner, and once shared, for the team.
 - **Copy.** **Save a copy** on another user's shared screen keeps the same queries as the viewer's own private screen.
 
-Only a screen's owner renames, shares, pins, replaces or deletes it. Another user's change answers `403`, as does a share by a user whom `ShareScreensFor` doesn't allow. A screen that the user may not open answers `404`.
+Only a screen's owner renames, shares, pins, replaces or deletes it, and another user's change answers `403`. What the team sees takes `ShareScreensFor` too. An owner whom it doesn't allow gets a `403` for a share, and for a new title, new queries or a pin of a screen that they shared before. They can still unshare it, then change it as their own, and delete it. A screen that the user may not open answers `404`.
 
 ## Offer your widgets
 
@@ -83,7 +85,7 @@ Only a screen's owner renames, shares, pins, replaces or deletes it. Another use
 | A `per_page` that the table doesn't offer | The largest page size that it offers below it, or its smallest |
 | 50 groups | A chart by options shows its first 49, and one by a relationship the 49 related records of the most value. The rest count under **Other** |
 
-The server checks a screen against the contract's schema each time it resolves one, for the assistant and for a saved screen. When the assistant shows a screen with a fault, the tool refuses it whole, with every fault and its path, and the model corrects the parts and shows it again. A saved screen past its bounds shows the notice in place of each part.
+The server checks a screen against the contract's schema each time it resolves one, for the assistant, for a saved screen and for each part's data. When the assistant shows a screen with a fault, the tool refuses it whole, with every fault and its path, and the model corrects the parts and shows it again. A saved screen past its bounds shows the notice in place of each part, and none of its parts answers its data.
 
 ## See also
 

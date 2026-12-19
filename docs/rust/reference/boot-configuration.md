@@ -10,7 +10,7 @@ prerequisites:
   - concepts/schema-and-renderers
 ---
 
-Find the message that your panel reports, then correct the setting that it names. The examples use Shop's names, so your report carries your own panel, resources, paths and types. [Types and boot checks](../concepts/type-safety.md) explains when each check runs.
+Match the message in your boot report to the setting below. Substitute your panel, resource, path and type names for Shop's. [Types and boot checks](../concepts/type-safety.md) explains when each check runs.
 
 The panel's provider fails the application's boot with every problem that its checks find, one per line under the panel's path, and `halogen::testing::assert_panel_boots` panics with the same report:
 
@@ -464,10 +464,10 @@ Derive the framework's configuration section for the plugin's config, and discov
 ### A locale without messages
 
 ```text
-the panel's locale `vi` has no messages: add them with `Panel::translations("vi", ..)`
+the panel's locale `es` has no messages: add them with `Panel::translations("es", ..)`
 ```
 
-Load the locale's messages with `translations` before choosing it.
+Halogen embeds English and Vietnamese. For another [panel language](../panels/languages.md), supply interface messages with `translations("es", json)`. The same check applies to languages in the user menu.
 
 ### Translations of keys Halogen doesn't have
 
@@ -475,7 +475,7 @@ Load the locale's messages with `translations` before choosing it.
 the `vi` translations name messages that Halogen doesn't have: `resources.craeted`
 ```
 
-Correct the keys against [Halogen's English catalog](https://github.com/halogenhq/halogen/blob/main/packages/core/lang/en.json), and pass a JSON object of string messages.
+Compare the key with the [English catalog](https://github.com/halogenhq/halogen/blob/main/packages/core/lang/en.json). Here the correct spelling is `resources.created`. Supply a flat JSON object of strings.
 
 ### An app catalog that misses a locale or a key
 
@@ -491,7 +491,7 @@ the `ShopText` catalog's `vi` messages lack `low_stock`
 the `ShopText` catalog's `vi` messages name keys that it doesn't declare: `low_stok`
 ```
 
-Give the catalog the messages of every locale of the panel, with every key that it declares, and remove the misspelled keys.
+Your application supplies its own labels in English and each language configured with `locale`, `locales` or `translations`. Include every declared key in every language you supply. Correct any misspelt keys.
 
 ### A time zone the database lacks
 

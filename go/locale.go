@@ -64,8 +64,8 @@ type translation struct {
 }
 
 // Locale shows the panel in locale, a BCP 47 tag such as vi or pt-BR. It is
-// en unless set, the locale of the messages that Halogen ships; another
-// needs its messages from Translations, or the panel fails to boot.
+// en unless set. Halogen ships en and vi. Other languages need messages
+// from Translations, or the panel fails to boot.
 // <html lang dir> follows the locale, and the catalog's layout.direction
 // message sets the direction, ltr or rtl.
 func (p *Panel[U]) Locale(locale string) *Panel[U] {
@@ -80,7 +80,7 @@ func (p *Panel[U]) Locale(locale string) *Panel[U] {
 // messages, gets the panel's Locale. A tag without messages of its own takes
 // its language's, as vi-VN takes vi's:
 //
-//	panel.Translations("vi", vi).LocaleFunc(func(r *web.Request, user *models.User) (string, error) {
+//	panel.LocaleFunc(func(r *web.Request, user *models.User) (string, error) {
 //		if user != nil {
 //			return user.Locale, nil
 //		}
@@ -107,7 +107,7 @@ func (p *Panel[U]) LocaleFunc(locale func(r *web.Request, user *U) (string, erro
 // [i18n.ChosenLocale], and saves a logged-in user's choice with
 // OnLocaleChanged:
 //
-//	panel.Locale("vi").Locales("vi", "en").Translations("vi", vi)
+//	panel.Locale("vi").Locales("vi", "en")
 //
 // The panel fails to boot when a locale isn't a language tag or has no
 // messages, or when the locales leave out the panel's own.
@@ -139,15 +139,15 @@ func (p *Panel[U]) OnLocaleChanged(save func(ctx context.Context, user *U, local
 
 // Translations adds locale's messages, or rewords some of Halogen's: a JSON
 // object from the keys of Halogen's en catalog to messages, such as
-// {"resources.created": "Đã tạo."}, which an application embeds:
+// {"resources.created": "Creado."}, which an application embeds:
 //
-//	//go:embed lang/halogen/vi.json
-//	var vi []byte
+//	//go:embed lang/es.json
+//	var es []byte
 //
-//	panel.Translations("vi", vi)
+//	panel.Translations("es", es)
 //
-// A key that catalog leaves out keeps its en message. Pass en to reword the
-// English messages. The panel fails to boot when locale isn't a language
+// Omitted keys keep their translation or fall back to English.
+// The panel fails to boot when locale isn't a language
 // tag, or catalog isn't an object of strings, or names a key that Halogen
 // has no message for, as a misspelt key does.
 func (p *Panel[U]) Translations(locale string, catalog []byte) *Panel[U] {
@@ -158,8 +158,8 @@ func (p *Panel[U]) Translations(locale string, catalog []byte) *Panel[U] {
 
 // Catalog registers the application's own catalog, whose messages its code
 // looks up with the catalog's Message in the request's locale. The panel
-// fails to boot when a locale of the panel, en or one that Translations
-// adds, has no messages in the catalog or lacks the message of one of its
+// needs en and each locale set by Locale, Locales or Translations. It fails
+// to boot when the catalog lacks a required locale or the message of one of its
 // keys, and when the catalog's messages name a key that it doesn't declare.
 // A catalog that a plugin registers from its Register needs en alone: in a
 // locale that it lacks, its keys read in en.
@@ -239,7 +239,7 @@ func (p *Panel[U]) TimezoneFunc(zone func(user *U) string) *Panel[U] {
 // notification in it. A user whose locale is "", or isn't one that the panel
 // has messages for, gets the locale of the request or the job that sends it:
 //
-//	panel.Translations("vi", vi).PreferredLocaleFunc(func(ctx context.Context, user *models.User) string { return user.Locale })
+//	panel.PreferredLocaleFunc(func(ctx context.Context, user *models.User) string { return user.Locale })
 func (p *Panel[U]) PreferredLocaleFunc(locale func(ctx context.Context, user *U) string) *Panel[U] {
 	p.engine.checks.sets("PreferredLocaleFunc")
 	p.engine.languages.preferredLocaleFunc = nil
@@ -322,9 +322,13 @@ func (l *languages) boot() []error {
 	if err != nil {
 		return []error{err}
 	}
+	// Application labels cover the panel's configured languages, even when core ships more.
+	locales := []string{i18n.English}
 	for _, translation := range l.translations {
 		if err := translator.Add(translation.locale, translation.catalog); err != nil {
 			problems = append(problems, err)
+		} else if tag, ok := translator.Negotiate(translation.locale); ok {
+			locales = append(locales, tag)
 		}
 	}
 	locale := l.locale
@@ -355,10 +359,16 @@ func (l *languages) boot() []error {
 	if attributes := translator.Attributes(); len(attributes) > 0 {
 		translated[localize.Attributes] = attributes
 	}
+	if panelLocale != "" {
+		locales = append(locales, panelLocale)
+	}
+	locales = append(locales, offered...)
+	slices.Sort(locales)
+	locales = slices.Compact(locales)
 	for _, registered := range l.applicationCatalogs {
 		catalog := registered.catalog
 		if registered.plugin == "" {
-			problems = append(problems, catalog.Problems(translator.Locales(), translated[catalog.Name()])...)
+			problems = append(problems, catalog.Problems(locales, translated[catalog.Name()])...)
 			continue
 		}
 		for _, problem := range catalog.Problems([]string{i18n.English}, translated[catalog.Name()]) {

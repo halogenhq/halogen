@@ -27,21 +27,12 @@ func translator(t *testing.T) *messages.Translator {
 	return translator
 }
 
-func vietnamese(t *testing.T) *messages.Translator {
-	t.Helper()
-	translator := translator(t)
-	if err := translator.Add("vi", []byte(`{"resources.created": "Đã tạo.", "table.pagination.results.other": ":count"}`)); err != nil {
-		t.Fatal(err)
-	}
-
-	return translator
-}
-
 func TestAMessageIsTheLocalesThenEnglishs(t *testing.T) {
-	translator := vietnamese(t)
+	translator := translator(t)
 	for _, c := range []struct{ locale, key, want string }{
 		{"vi", "resources.created", "Đã tạo."},
-		{"vi", "resources.saved", "Saved."},
+		{"vi", "resources.saved", "Đã lưu."},
+		{"es", "resources.saved", "Saved."},
 		{"en", "resources.created", "Created."},
 		{"vi", "no.such.key", "no.such.key"},
 	} {
@@ -52,11 +43,14 @@ func TestAMessageIsTheLocalesThenEnglishs(t *testing.T) {
 }
 
 func TestRewordingEnglishRewordsEveryLocaleThatFallsBackToIt(t *testing.T) {
-	translator := vietnamese(t)
+	translator := translator(t)
+	if err := translator.Add("es", []byte(`{}`)); err != nil {
+		t.Fatal(err)
+	}
 	if err := translator.Add("en", []byte(`{"resources.saved": "Kept."}`)); err != nil {
 		t.Fatal(err)
 	}
-	for _, locale := range []string{"en", "vi"} {
+	for _, locale := range []string{"en", "es"} {
 		if got := translator.Message(locale, "resources.saved"); got != "Kept." {
 			t.Errorf("%s's message is %q", locale, got)
 		}
@@ -64,7 +58,7 @@ func TestRewordingEnglishRewordsEveryLocaleThatFallsBackToIt(t *testing.T) {
 }
 
 func TestATagNegotiatesItsOwnCatalogOrItsLanguages(t *testing.T) {
-	translator := vietnamese(t)
+	translator := translator(t)
 	if err := translator.Add("pt_BR", []byte(`{}`)); err != nil {
 		t.Fatal(err)
 	}
@@ -81,7 +75,7 @@ func TestATagNegotiatesItsOwnCatalogOrItsLanguages(t *testing.T) {
 }
 
 func TestAPanelLocaleWithoutMessagesFails(t *testing.T) {
-	translator := vietnamese(t)
+	translator := translator(t)
 	if tag, err := translator.PanelLocale("vi-VN"); err != nil || tag != "vi" {
 		t.Errorf("vi-VN is %q, %v", tag, err)
 	}
@@ -91,12 +85,26 @@ func TestAPanelLocaleWithoutMessagesFails(t *testing.T) {
 	}
 }
 
-func TestACatalogIsTheLocalesMessagesOverEnglishs(t *testing.T) {
-	catalog := vietnamese(t).Catalog("vi")
-	if catalog["resources.created"] != "Đã tạo." || catalog["resources.saved"] != "Saved." || catalog["layout.direction"] != "ltr" {
+func TestAHostRewordsOneVietnameseMessageAndKeepsTheRest(t *testing.T) {
+	tr := translator(t)
+	if got := tr.Locales(); !slices.Equal(got, []string{"en", "vi"}) {
+		t.Errorf("the built-in catalogs are %v", got)
+	}
+	if err := tr.Add("vi", []byte(`{"resources.created": "Đã thêm."}`)); err != nil {
+		t.Fatal(err)
+	}
+	if got := tr.Message("vi", "resources.created"); got != "Đã thêm." {
+		t.Errorf("the server reads %q", got)
+	}
+	ctx := i18n.WithLocale(context.Background(), "vi")
+	if got := tr.Label("resources.saved").Message(ctx); got != "Đã lưu." {
+		t.Errorf("the label reads %q", got)
+	}
+	catalog := tr.Catalog("vi")
+	if catalog["resources.created"] != "Đã thêm." || catalog["resources.saved"] != "Đã lưu." || catalog["layout.direction"] != "ltr" {
 		t.Errorf("the catalog holds %q, %q and %q", catalog["resources.created"], catalog["resources.saved"], catalog["layout.direction"])
 	}
-	if len(catalog) != len(translator(t).Catalog("en")) {
+	if len(catalog) != len(tr.Catalog("en")) {
 		t.Error("the catalog has keys that en lacks")
 	}
 }
@@ -135,8 +143,11 @@ func TestAPluralMessagesFormFollowsItsCount(t *testing.T) {
 			t.Errorf("%s's %d is %q, not %q", c.locale, c.count, got, c.want)
 		}
 	}
-	if got := translator.Choice("vi", "exports.completed.body", 1); got != ":count row exported." {
-		t.Errorf("a form that vi lacks is %q", got)
+	if got := translator.Choice("vi", "exports.completed.body", 1); got != "Đã xuất :count dòng." {
+		t.Errorf("the Vietnamese form is %q", got)
+	}
+	if got := translator.Choice("es", "exports.completed.body", 1); got != ":count row exported." {
+		t.Errorf("a form that es lacks is %q", got)
 	}
 }
 

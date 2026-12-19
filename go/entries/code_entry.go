@@ -21,7 +21,7 @@ type CodeEntry struct {
 //	entries.NewCodeEntry(&p.SchemaMarkup).Language(schema.LanguageJSON)
 func NewCodeEntry[V any](field *V) *CodeEntry {
 	e := &CodeEntry{}
-	e.of(e, e, field)
+	e.of(e, e.bindEntry, field)
 
 	return e
 }
@@ -40,8 +40,7 @@ func (e *CodeEntry) Copyable() *CodeEntry {
 	return e
 }
 
-// BindEntry binds the entry over probe in place.
-func (e *CodeEntry) BindEntry(probe *bind.Probe, place bind.EntryPlace) (schema.Component, func(ctx context.Context) (map[string]any, error), error) {
+func (e *CodeEntry) bindEntry(probe *bind.Probe, place bind.EntryPlace) (schema.Component, func(ctx context.Context) (map[string]any, error), error) {
 	b, err := e.bind(probe, place)
 	if err != nil && b.entry.Name == "" {
 		return schema.Component{}, nil, err

@@ -47,7 +47,7 @@ use self::deletes::{DeleteWrite, RecordDelete};
 use self::records::Records;
 use self::source::{ModelSource, RecordSource};
 use self::viewer::Viewer;
-use self::writes::{EditForm, RecordSave, SavedPage, changes};
+use self::writes::{EditForm, RecordSave, SavedPage};
 use super::{Abilities, BoxFuture, ErasedRecord};
 use crate::events::FieldChange;
 use crate::form::input::FormInput;
@@ -82,7 +82,7 @@ pub trait ResourceEngine: Send + Sync {
     }
 
     /// The attributes that a row may carry, or `None` for a resource whose rows carry them all.
-    fn index_attributes(&self) -> Option<&'static [&'static str]>;
+    fn index_attributes(&self) -> Option<&[&'static str]>;
 
     /// The attribute that titles a record.
     fn title_attribute(&self) -> Option<&'static str>;
@@ -175,8 +175,8 @@ pub trait ResourceEngine: Send + Sync {
     /// # Errors
     ///
     /// When the record isn't one of the resource's, or doesn't serialize.
-    fn reported_version(&self, record: &ErasedRecord<'_>) -> laravel::Result<Option<Value>> {
-        self.edit_form().current_version(record)
+    fn reported_version<'a>(&'a self, record: &'a ErasedRecord<'a>) -> BoxFuture<'a, Option<Value>> {
+        Box::pin(async move { self.edit_form().current_version(record).await })
     }
 
     /// What a run changed in `record` since `before`, as the events of the resource that it
@@ -190,8 +190,7 @@ pub trait ResourceEngine: Send + Sync {
         before: &ErasedRecord<'_>,
         record: &ErasedRecord<'_>,
     ) -> laravel::Result<Vec<FieldChange>> {
-        let EditForm { model, writes, .. } = self.edit_form();
-        changes(model, writes, Some(before), Some(record))
+        self.edit_form().changes(Some(before), Some(record))
     }
 }
 

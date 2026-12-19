@@ -214,6 +214,7 @@
             "import": "./dist/realtime.js"
         },
         "./lang/en.json": "./lang/en.json",
+        "./lang/vi.json": "./lang/vi.json",
         "./tokens.css": "./css/tokens.css",
         "./preset.css": "./css/preset.css",
         "./fonts.css": "./css/fonts.css",

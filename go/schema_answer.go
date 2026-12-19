@@ -260,7 +260,7 @@ var hidingAccesses = laravel.OnceFor(func(ctx context.Context, view accessView) 
 		return bind.Access{}, err
 	}
 	// The form shows a name that an entry has beside a field as the field's own ability has it.
-	form := slices.DeleteFunc(slices.Clone(view.resource.entries.form), func(entry bind.Entry) bool {
+	form := slices.DeleteFunc(slices.Clone(view.resource.resolved.entries.form), func(entry bind.Entry) bool {
 		return slices.ContainsFunc(view.resource.formInputs(), func(input bind.Input) bool { return input.Field.Column == entry.Name })
 	})
 	parts := [][]bind.Entry{form}
@@ -300,7 +300,7 @@ var schemaAnswers = laravel.OnceFor(func(ctx context.Context, view schemaView) (
 		Guest: view.guest, ReadOnly: table.readOnly, Withheld: table.withheld, Expansion: table.expansion,
 		declaration: d, revision: view.resource.schemaRevision(),
 	}
-	if infolist := view.resource.entries.infolist; infolist != nil {
+	if infolist := view.resource.resolved.entries.infolist; infolist != nil {
 		if answer.Infolist, err = bind.ResolveInfolistAccess(ctx, infolist); err != nil {
 			return nil, err
 		}
@@ -612,18 +612,18 @@ func schemaKey(live *panelBroadcasting, answer *schemaAnswer, changes schemaChan
 
 func (r *resource) declaration() declaration {
 	return declaration{
-		schema: &r.declared, labels: r.labels,
-		recordActions: r.actions.bound[placeRecord], toolbarActions: r.actions.bound[placeToolbar],
-		tableAdjustments: r.list.Adjustments, unshownSearch: r.list.UnshownSearch, adjustments: r.adjustments, inputs: r.inputs,
-		export: r.export, imports: r.imports,
-		translatedColumns: r.list.Translatable, localeFilters: r.list.LocaleFilters(),
-		translatedInfolist: r.entries.infolist != nil && len(r.entries.infolist.Translatable()) > 0,
-		translatedImport:   r.imports != nil && slices.ContainsFunc(r.imports.Columns, func(column bind.ImportColumn) bool { return column.Translatable }),
+		schema: &r.resolved.declared, labels: r.labels,
+		recordActions: r.resolved.actions.bound[placeRecord], toolbarActions: r.resolved.actions.bound[placeToolbar],
+		tableAdjustments: r.resolved.list.Adjustments, unshownSearch: r.resolved.list.UnshownSearch, adjustments: r.resolved.adjustments, inputs: r.resolved.inputs,
+		export: r.resolved.export, imports: r.resolved.imports,
+		translatedColumns: r.resolved.list.Translatable, localeFilters: r.resolved.list.LocaleFilters(),
+		translatedInfolist: r.resolved.entries.infolist != nil && len(r.resolved.entries.infolist.Translatable()) > 0,
+		translatedImport:   r.resolved.imports != nil && slices.ContainsFunc(r.resolved.imports.Columns, func(column bind.ImportColumn) bool { return column.Translatable }),
 	}
 }
 
 func (r *resource) schemaRevision() string {
-	return r.revision
+	return r.resolved.revision
 }
 
 func (r *resource) tableFor(ctx context.Context) (*userTable, error) {
@@ -667,7 +667,7 @@ func (r *resource) declaredFor(ctx context.Context) (schema.Resource, error) {
 }
 
 func (r *resource) isUnordered(ctx context.Context) (bool, error) {
-	if r.list.Reorder == nil {
+	if r.resolved.list.Reorder == nil {
 		return false, nil
 	}
 	allowed, err := isAllowed(r.asks(ctx, "reorder", r.policy.reorder, nil))

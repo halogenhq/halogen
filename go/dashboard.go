@@ -40,6 +40,7 @@ import (
 //
 //	panels.NewDashboard[AudienceFilters]("audience").Title("Audience")
 type Dashboard[U auth.Authenticatable, F any] struct {
+	pageMember
 	engine *dashboard
 }
 
@@ -78,10 +79,12 @@ type dashboard struct {
 // NewDashboard returns the dashboard at slug, "" for the panel's home, of
 // two columns from the md container size.
 func (Typed[U]) NewDashboard[F any](slug string) *Dashboard[U, F] {
-	return &Dashboard[U, F]{&dashboard{
+	engine := &dashboard{
 		user: reflect.TypeFor[U](), slug: slug, columns: grid.Columns(2),
 		filtersType: reflect.TypeFor[F](), newFilters: func() any { return new(F) },
-	}}
+	}
+
+	return &Dashboard[U, F]{pageMemberOf(engine), engine}
 }
 
 // Title sets the dashboard's title, which its page and its sidebar item
@@ -214,8 +217,10 @@ func (d *Dashboard[U, F]) HeaderActions(items ...action.Item) *Dashboard[U, F] {
 
 // DashboardPage is a dashboard of a panel of users U, a *Dashboard[U, F].
 type DashboardPage[U auth.Authenticatable] interface {
-	hostDeclared
+	declared() any
 	panelDashboard(*Panel[U]) *dashboard
+	pageItemBinder
+	parentItemBinder
 }
 
 // Dashboards adds dashboards to the panel: the one at the empty slug is its

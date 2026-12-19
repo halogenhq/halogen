@@ -37,7 +37,7 @@ type exposed struct {
 }
 
 func (e exposed) exposure() bind.Exposure {
-	return e.resource.exposures[e.at]
+	return e.resource.resolved.exposures[e.at]
 }
 
 func (e exposed) pages() *resourcePages {
@@ -109,12 +109,13 @@ func (e exposed) uncomputed(ctx context.Context, record any, values schema.Resou
 	if err != nil {
 		return nil, err
 	}
-	access, err := e.resource.hidingAccess(ctx)
+	// The View page left the related records that a policy refuses out of values already.
+	access, err := e.resource.readerAccess(ctx, programReader)
 	if err != nil {
 		return nil, err
 	}
-	shown := e.resource.entries.form
-	if infolist := e.resource.entries.infolist; infolist != nil {
+	shown := e.resource.resolved.entries.form
+	if infolist := e.resource.resolved.entries.infolist; infolist != nil {
 		shown = infolist.Entries
 	}
 	// What an entry shows of a relationship is the page's own value.
@@ -423,36 +424,36 @@ func (e exposed) represented(r *web.Request, records []any, listed bool) ([]sche
 			return nil, err
 		}
 	}
-	access, err := e.resource.hidingAccess(r)
-	if err != nil {
-		return nil, err
-	}
 	var asked []bind.Entry
-	if infolist := e.resource.entries.infolist; infolist != nil {
+	if infolist := e.resource.resolved.entries.infolist; infolist != nil {
 		asked = infolist.Entries
 	}
+	var lenses bind.Access
 	for _, list := range e.resource.everyList() {
-		expansion := list.list.Expansion
+		expansion := list.resolved.list.Expansion
 		switch {
 		case expansion == nil:
 		case list.lens == nil:
 			asked = slices.Concat(asked, expansion.Entries)
 		default:
 			// Its VisibleFunc may read what the lens's query alone loads.
-			access = access.Hiding(bind.Refusable(expansion.Entries))
+			lenses = lenses.Hiding(bind.Refusable(expansion.Entries))
 		}
 	}
 	// The load below keeps the related records that the user reaches alone, which would hide one that the policy refuses.
 	accesses := make([]bind.Access, len(records))
 	for i, record := range records {
-		if accesses[i], err = e.resource.onRecord(r, access, record); err != nil {
+		access, err := e.resource.accessOn(r, programReader, record)
+		if err != nil {
 			return nil, err
 		}
+		accesses[i] = access.Hiding(lenses)
 	}
 	// The host's function reads the record as the list or the View page loaded it, so what a VisibleFunc reads loads
 	// after it.
 	lacking := make([]bool, len(records))
 	if readRecord(asked) {
+		var err error
 		if lacking, err = e.resource.loadViewed(r, records, listed); err != nil {
 			return nil, err
 		}

@@ -319,7 +319,7 @@ func probeFilesDisk(ctx context.Context, disk files.Storage) error {
 var scannerType = reflect.TypeFor[sql.Scanner]()
 
 func (r *resource) inspect(ctx context.Context) ([]string, []doctor.Policy, error) {
-	if r.records != nil {
+	if !r.records.inDatabase() {
 		return nil, r.policyFunctions(), nil
 	}
 	t := r.model.Type()
@@ -336,14 +336,14 @@ func (r *resource) inspect(ctx context.Context) ([]string, []doctor.Policy, erro
 	own := func(column string) bool { return slices.Contains(inspection.ModelColumns, column) }
 	inspection.RelationKeys = slices.DeleteFunc(bind.BelongsToKeys(t), func(column string) bool { return !own(column) })
 	inspection.MorphKeys = slices.DeleteFunc(bind.MorphToKeys(t), func(key []string) bool { return !own(key[0]) || !own(key[1]) })
-	if r.ownerField != nil {
-		inspection.TenantKey = r.ownerField.Column
+	if r.resolved.ownerField != nil {
+		inspection.TenantKey = r.resolved.ownerField.Column
 	} else if r.nested != nil {
 		// A nested resource's list keeps to its parent record's, as a
 		// tenant-owned one's to its tenant's.
 		inspection.TenantKey = r.nested.foreignKey
 	}
-	for _, input := range r.inputs {
+	for _, input := range r.resolved.inputs {
 		if own(input.Field.Column) && !slices.Contains(inspection.Written, input.Field.Column) {
 			inspection.Written = append(inspection.Written, input.Field.Column)
 		}
@@ -351,20 +351,20 @@ func (r *resource) inspect(ctx context.Context) ([]string, []doctor.Policy, erro
 			inspection.Unique = append(inspection.Unique, input.Field.Column)
 		}
 	}
-	sorted := slices.Clone(r.list.Sortable)
-	if sort := r.list.Schema.DefaultSort; sort != nil {
+	sorted := slices.Clone(r.resolved.list.Sortable)
+	if sort := r.resolved.list.Schema.DefaultSort; sort != nil {
 		sorted = append(sorted, sort.Column)
 	}
 	// A translatable column sorts by a locale's text, which no index on the column holds.
 	for _, column := range sorted {
-		if own(column) && !slices.Contains(r.list.Translatable, column) && !slices.Contains(inspection.Sorted, column) {
+		if own(column) && !slices.Contains(r.resolved.list.Translatable, column) && !slices.Contains(inspection.Sorted, column) {
 			inspection.Sorted = append(inspection.Sorted, column)
 		}
 	}
-	inspection.Searched = slices.DeleteFunc(slices.Clone(r.list.Searchable), func(column string) bool { return !own(column) })
-	inspection.Counted = !r.list.Cursor && !r.list.Simple
+	inspection.Searched = slices.DeleteFunc(slices.Clone(r.resolved.list.Searchable), func(column string) bool { return !own(column) })
+	inspection.Counted = !r.resolved.list.Cursor && !r.resolved.list.Simple
 	inspection.WholeRecords = r.wholeRecords
-	order, err := r.list.DefaultOrder(ctx, r.keyColumn, r.trash.column)
+	order, err := r.resolved.list.DefaultOrder(ctx, r.resolved.keyColumn, r.trash.column)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -398,9 +398,9 @@ func (r *resource) policyFunctions() []doctor.Policy {
 		{"delete", "delete", true},
 		{"restore", "restore", r.hasSoftDeletes()},
 		{"force_delete", "force_delete", r.hasSoftDeletes()},
-		{"export", "export", r.export != nil},
-		{"import", "import", r.imports != nil},
-		{"reorder", "reorder", r.list.Reorder != nil},
+		{"export", "export", r.resolved.export != nil},
+		{"import", "import", r.resolved.imports != nil},
+		{"reorder", "reorder", r.resolved.list.Reorder != nil},
 	}
 	policy := []doctor.Policy{}
 	for _, ability := range abilities {

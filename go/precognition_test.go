@@ -39,7 +39,7 @@ func TestAWizardStepsAfterValidationRunsWhenItsFieldsAloneValidate(t *testing.T)
 	resource := stories(t, func(inputs map[string]*bind.Input) {
 		inputs["published"].EditableFor = deny
 	})
-	resource.stepHooks = []bind.StepHook{{Step: "Draft", Fields: []string{"title"}, Run: func(_ context.Context, _ schema.Operation, values map[string]jsontext.Value) (schema.FormStatePatch, error) {
+	resource.resolved.stepHooks = []bind.StepHook{{Step: "Draft", Fields: []string{"title"}, Run: func(_ context.Context, _ schema.Operation, values map[string]jsontext.Value) (schema.FormStatePatch, error) {
 		read = values
 		return schema.FormStatePatch{State: map[string]jsontext.Value{"note": jsontext.Value(`"Keep it short"`), "published": jsontext.Value(`true`)}}, nil
 	}}}

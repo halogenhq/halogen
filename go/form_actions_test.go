@@ -15,7 +15,7 @@ import (
 func TestADeniedFormActionShowsItsDenialOnlyWhereItSaysSo(t *testing.T) {
 	resource := stories(t, func(map[string]*bind.Input) {})
 	denied := func(context.Context, any) error { return auth.Deny("Only editors fill notes.") }
-	resource.actions.form = []bind.FormAction{
+	resource.resolved.actions.form = []bind.FormAction{
 		{Schema: schema.FormAction{Action: schema.Action{Name: "fill"}}, Handle: nilHandle, Authorize: denied, Denied: bind.DeniedTooltip},
 		{Schema: schema.FormAction{Action: schema.Action{Name: "clear"}}, Handle: nilHandle, Authorize: denied, Denied: bind.DeniedNotification},
 		{Schema: schema.FormAction{Action: schema.Action{Name: "check"}}, Handle: nilHandle, Authorize: denied},

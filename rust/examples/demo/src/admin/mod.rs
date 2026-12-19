@@ -34,7 +34,7 @@ use halogen::{
 };
 use halogen_forge_theme::Forge;
 use halogen_react::React;
-use halogen_redirects::Redirects;
+use halogen_redirects::{Redirects, RedirectsText};
 use halogen_translatable::Translatable;
 use laravel::http::StatusCode;
 use laravel::http::middleware::CacheHeaders;
@@ -234,8 +234,11 @@ pub fn panel() -> Panel<User> {
         // A notification to a staff member reads in their language, whoever sends it.
         .preferred_locale_with(|user: &User| Some(user.locale.clone()))
         // A tenant is a publication, in English as in Vietnamese.
-        .translations("en", include_str!("../../resources/lang/halogen/en.json"))
-        .translations("vi", include_str!("../../resources/lang/halogen/vi.json"))
+        .translations("en", include_str!("../../resources/lang/overrides/en.json"))
+        .translations("vi", include_str!("../../resources/lang/overrides/vi.json"))
+        // The Redirects plugin's list in the newsroom's Vietnamese: "Chuyển hướng" alone reads as a verb in the
+        // sidebar, so the editors say "Liên kết chuyển hướng".
+        .catalog_translations::<RedirectsText>("vi", include_str!("../../resources/lang/vendor/redirects/vi.json"))
         .catalog::<newsroom::Newsroom>()
         .catalog::<Records>()
         // The newsletter goes out in English and in Vietnamese, each reader's in the language they took.

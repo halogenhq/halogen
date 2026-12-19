@@ -3,7 +3,8 @@ import type { ListParams } from '@halogenhq/core/table';
 import { Link } from '@inertiajs/react';
 import { useMemo } from 'react';
 import { controlSurface } from '@/components/fields/control-state';
-import { DataTable, type EmbeddedTable } from '@/components/table/data-table';
+import { DataTable } from '@/components/table/data-table';
+import type { EmbeddedTable } from '@/components/table/data-table-props';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
@@ -54,7 +55,14 @@ export function ScreenTable({ data, heading, listUrl, namespace, source, inAnswe
         ),
     };
     return (
-        <DataTable resource={resource} records={data.records} can={data.can} query={data.query} embedded={embedded} />
+        <DataTable
+            resource={resource}
+            records={data.records}
+            can={data.can}
+            query={data.query}
+            summaries={data.summaries}
+            embedded={embedded}
+        />
     );
 }
 

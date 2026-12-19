@@ -35,7 +35,7 @@ func (r *resource) selectedInput(ctx context.Context, field bind.Field, values m
 		}
 	}
 	sent, ok := held.([]any)
-	if held != nil && (!ok || int64(len(sent)) > r.list.Schema.MaxSelectableRecords) {
+	if held != nil && (!ok || int64(len(sent)) > r.resolved.list.Schema.MaxSelectableRecords) {
 		return nil, web.Errorf(http.StatusUnprocessableEntity, "Invalid selection")
 	}
 	keys := make([]any, 0, len(sent))
@@ -46,11 +46,11 @@ func (r *resource) selectedInput(ctx context.Context, field bind.Field, values m
 	}
 	selected := reflect.MakeSlice(field.Type, 0, len(keys))
 	if len(keys) > 0 {
-		route, err := bind.ColumnOf(r.model.Type(), r.routeKey)
+		route, err := bind.ColumnOf(r.model.Type(), r.resolved.routeKey)
 		if err != nil {
 			return nil, err
 		}
-		records, err := r.scoped(ctx).WhereIn(r.routeKey, keys).Get(ctx)
+		records, err := r.scoped(ctx).WhereIn(r.resolved.routeKey, keys).Get(ctx)
 		if err != nil {
 			return nil, err
 		}
@@ -88,7 +88,7 @@ func selectedKey(t reflect.Type, value any) (any, bool) {
 }
 
 func (r *resource) selection(ctx context.Context, keys []string) (map[string]any, error) {
-	route, err := bind.ColumnOf(r.model.Type(), r.routeKey)
+	route, err := bind.ColumnOf(r.model.Type(), r.resolved.routeKey)
 	if err != nil {
 		return nil, err
 	}
@@ -103,7 +103,7 @@ func (r *resource) selection(ctx context.Context, keys []string) (map[string]any
 		if len(values) == 0 {
 			continue
 		}
-		records, err := r.scoped(ctx).WhereIn(r.routeKey, values).Get(ctx)
+		records, err := r.scoped(ctx).WhereIn(r.resolved.routeKey, values).Get(ctx)
 		if err != nil {
 			return nil, err
 		}

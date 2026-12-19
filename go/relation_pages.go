@@ -13,6 +13,7 @@ import (
 	"go.laravel.com/auth"
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
+	"go.laravel.com/pagination"
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
@@ -203,12 +204,33 @@ func addTab(ctx context.Context, tabs []schema.RelationManagerTab, entry registe
 	return append(tabs, schema.RelationManagerTab{Name: group.name, Label: group.labelIn(ctx), Icon: group.icon, Managers: []schema.RelationManagerTab{tab}})
 }
 
+// A list that another page embeds under a namespace, with that page's URL,
+// which its page links keep.
+type listNamespace struct {
+	name  string
+	outer *url.URL
+}
+
+type listNamespaceKey struct{}
+
 // posts[page]=2 is page=2 under posts, and every other key is left out.
 func namespaced(r *web.Request, namespace string) *web.Request {
-	inner := r.Clone(r.Context())
+	outer, _ := url.Parse(r.FullURL())
+	inner := r.Clone(context.WithValue(r.Context(), listNamespaceKey{}, listNamespace{name: namespace, outer: outer}))
 	inner.URL.RawQuery = namespacedQuery(r.URL.RawQuery, namespace)
 
 	return r.WithHTTP(inner)
+}
+
+// listPage is the page of size that r asks for. Under a namespace, its links
+// name param there, as posts[page], on the page that embeds the list.
+func listPage(r *web.Request, size int, param string) pagination.Page {
+	page := r.Page(size)
+	if namespace, ok := r.Context().Value(listNamespaceKey{}).(listNamespace); ok {
+		page.Name, page.URL = namespace.name+"["+param+"]", namespace.outer
+	}
+
+	return page
 }
 
 func namespacedQuery(query, namespace string) string {
@@ -506,7 +528,7 @@ func (pg *resourcePages) relationEdit(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	attributes, err := mp.resource.attributes(r, record)
+	attributes, err := mp.resource.attributes(r, pageReader, record)
 	if err != nil {
 		return web.Fail(err)
 	}

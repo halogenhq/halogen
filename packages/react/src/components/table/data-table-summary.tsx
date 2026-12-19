@@ -1,9 +1,11 @@
-import type { Column, ColumnSummaries } from '@halogenhq/core';
-import { summarizers, summaryTexts } from '@halogenhq/core/table';
-import type { ComponentProps } from 'react';
+import type { Column, ColumnSummaries, IconColumn } from '@halogenhq/core';
+import { summarizers, summaryTexts, type SummaryText } from '@halogenhq/core/table';
+import type { ComponentProps, ReactNode } from 'react';
+import { IconValue } from '@/components/columns/icon-column';
 import { Skeleton } from '@/components/ui/skeleton';
 import { TableCell, TableFooter, TableHead, TableRow } from '@/components/ui/table';
 import { useFormattingLocale, useTimeZone } from '@/lib/format';
+import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
 // The props keep the column's alignment and its pinned place.
@@ -39,13 +41,18 @@ export function DataTableSummaryRow({ cells, schemaColumns, heading, values }: R
             )}
             {cells.slice(span).map(({ id, props }, index) => {
                 const column = schemaColumns.get(id);
-                const texts = column ? summaryTexts(column, values?.[id], t, { locale, timeZone }) : [];
-                const content = texts.map(({ kind, label, value }) => (
-                    <div key={kind} className="flex flex-col">
-                        <span className="text-xs font-normal text-muted-foreground">{label}</span>
+                const texts = column
+                    ? summaryTexts(column, values?.[id], t, { locale, timeZone }).map((text) => ({
+                          ...text,
+                          shown: summaryValue(column, text),
+                      }))
+                    : [];
+                const content = texts.map((text) => (
+                    <div key={text.kind} className="flex flex-col">
+                        <span className="text-xs font-normal text-muted-foreground">{text.label}</span>
                         <span className="tabular-nums">
                             {values ? (
-                                value
+                                text.shown
                             ) : (
                                 <Skeleton
                                     aria-hidden
@@ -84,5 +91,91 @@ export function DataTableSummary({
             )}
             <DataTableSummaryRow {...row} heading={t('table.summary.all', { label })} values={summaries.all} />
         </TableFooter>
+    );
+}
+
+type CardsSummaryProps = {
+    columns: Column[];
+    // What it sums up: the page's records, all the records, or a group's, which a group's heading above its cards
+    // already shows.
+    heading: string;
+    headingShown?: boolean;
+    values: ColumnSummaries | undefined;
+};
+
+// Under a list's cards, or a group's, as a table's row of summaries is under its rows, on a dashed edge that tells it
+// from a group's heading. No header names a value's column there, so a summary that its kind's word heads takes its
+// column's label too.
+export function CardsSummary({ columns, heading, headingShown = true, values }: CardsSummaryProps) {
+    const t = useTranslator();
+    const locale = useFormattingLocale();
+    const timeZone = useTimeZone();
+    const items = columns.flatMap((column) =>
+        summaryTexts(column, values?.[column.name], t, { locale, timeZone }).map((text) => ({
+            key: `${column.name}.${text.kind}`,
+            column: column.name,
+            term: text.named ? text.label : t('table.summary.column', { column: column.label, summary: text.label }),
+            value: summaryValue(column, text),
+        })),
+    );
+    if (items.length === 0) return null;
+    return (
+        <section
+            aria-label={heading}
+            aria-busy={values ? undefined : true}
+            className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 rounded-md border border-dashed px-3 py-2 text-sm"
+        >
+            {headingShown && (
+                <span aria-hidden="true" className="text-muted-foreground">
+                    {heading}
+                </span>
+            )}
+            <dl className="ms-auto flex min-w-0 flex-wrap items-baseline justify-end gap-x-3 gap-y-0.5">
+                {items.map(({ key, column, term, value }) => (
+                    <div key={key} className="flex min-w-0 items-baseline gap-1">
+                        <dt className="shrink-0 text-muted-foreground">{term}</dt>
+                        <dd data-column={column} className={cn('font-medium tabular-nums', !values && 'flex')}>
+                            {values ? value : <Skeleton aria-hidden className="h-4 w-16 motion-reduce:animate-none" />}
+                        </dd>
+                    </div>
+                ))}
+            </dl>
+        </section>
+    );
+}
+
+export function CardsFooterSummary({
+    summaries,
+    label,
+    columns,
+}: {
+    summaries: FooterSummaries;
+    label: string;
+    columns: Column[];
+}) {
+    const t = useTranslator();
+    return (
+        <>
+            {summaries.page && (
+                <CardsSummary columns={columns} heading={t('table.summary.page')} values={summaries.page} />
+            )}
+            <CardsSummary columns={columns} heading={t('table.summary.all', { label })} values={summaries.all} />
+        </>
+    );
+}
+
+// A count of an icon column's icons shows each value's icon beside its count, each icon named by its value's label.
+function summaryValue(column: Column, { value, icons }: SummaryText): ReactNode {
+    if (!icons) return value;
+    const format = { ...(column as IconColumn), size: 'sm' as const, iconOnly: true };
+    return (
+        <span className="inline-flex flex-wrap items-center gap-x-3 gap-y-1">
+            {icons.map((icon, index) => (
+                <span key={index} className="inline-flex items-center gap-1">
+                    <IconValue format={format} value={icon.value} />
+                    <span>{icon.count}</span>
+                </span>
+            ))}
+        </span>
     );
 }

@@ -67,6 +67,8 @@ type Cell = struct {
 // Exporter is a resource's export: the columns that it adds to its table's,
 // or changes, and the files that it writes.
 type Exporter struct {
+	exportBinding
+
 	columns    []*Column
 	formats    []Format
 	maxRows    int
@@ -81,8 +83,14 @@ type Exporter struct {
 // columns, which add to them or change the table's column of their name,
 // as a CSV file.
 func New(columns ...*Column) *Exporter {
-	return &Exporter{columns: columns, formats: []Format{CSV{}}, maxRows: MaxRows, timeout: Timeout}
+	e := &Exporter{columns: columns, formats: []Format{CSV{}}, maxRows: MaxRows, timeout: Timeout}
+	e.exportBinding = e.bindExport
+
+	return e
 }
+
+// Its own name keeps the binding's type out of the documentation.
+type exportBinding = bind.ExportBinding
 
 // Formats sets the kinds of file that the dialog offers, the first chosen
 // until the user picks another.
@@ -150,9 +158,7 @@ func (e *Exporter) Options[I any](build func(in *I) []form.Component) *Exporter 
 	return e
 }
 
-// BindExport resolves the export's columns over probe, a probe of the
-// resource's model.
-func (e *Exporter) BindExport(probe *bind.Probe) (bind.Exporter, error) {
+func (e *Exporter) bindExport(probe *bind.Probe) (bind.Exporter, error) {
 	bound := bind.Exporter{
 		MaxRows:    e.maxRows,
 		Timeout:    e.timeout,
@@ -228,8 +234,8 @@ type Column struct {
 	stateOptions            func(ctx context.Context, record, options any) any
 	formatOptions           func(ctx context.Context, value, options any) string
 
-	prefix      string
-	suffix      string
+	prefix      i18n.Label
+	suffix      i18n.Label
 	limit       int
 	separator   *string
 	unprotected bool
@@ -323,16 +329,18 @@ func (c *Column) FormatOptionsFunc[I any](format func(ctx context.Context, value
 	return c
 }
 
-// Prefix writes prefix before each cell that has a value.
-func (c *Column) Prefix(prefix string) *Column {
-	c.prefix = prefix
+// Prefix writes prefix, words or a catalog's label, which reads in the
+// export's locale, before each cell that has a value.
+func (c *Column) Prefix[T i18n.Words](prefix T) *Column {
+	c.prefix = i18n.LabelOf(prefix)
 
 	return c
 }
 
-// Suffix writes suffix after each cell that has a value.
-func (c *Column) Suffix(suffix string) *Column {
-	c.suffix = suffix
+// Suffix writes suffix, words or a catalog's label, which reads in the
+// export's locale, after each cell that has a value.
+func (c *Column) Suffix[T i18n.Words](suffix T) *Column {
+	c.suffix = i18n.LabelOf(suffix)
 
 	return c
 }

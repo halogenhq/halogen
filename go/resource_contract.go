@@ -4,6 +4,7 @@ import (
 	"go.laravel.com/auth"
 	"go.laravel.com/pagination"
 
+	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -15,8 +16,10 @@ type PanelResource[U auth.Authenticatable] interface {
 	// Labels returns the resource's slug, the segment of its URLs, and its
 	// labels, whose In reads a catalog's in a request's locale.
 	Labels() Labels
-	hostDeclared
+	declared() any
 	panelResource(*Panel[U]) *resource
+	resourceItemBinder
+	parentItemBinder
 }
 
 func (r *Resource[M, U]) panelResource(*Panel[U]) *resource {
@@ -25,7 +28,39 @@ func (r *Resource[M, U]) panelResource(*Panel[U]) *resource {
 
 func (r *Resource[M, U]) declared() any { return r.engine }
 
-// hostDeclared is what a host names a resource or a page by where a setter takes one of any type.
+// What a navigation item names a resource or a page by.
+type (
+	resourceMember struct {
+		resourceItem
+		parentItem
+	}
+	pageMember struct {
+		pageItem
+		parentItem
+	}
+)
+
+func resourceMemberOf(engine *resource) resourceMember {
+	return resourceMember{bind.ResourceItemOf(engine), bind.ParentItemOf(engine)}
+}
+
+func pageMemberOf(engine any) pageMember {
+	return pageMember{bind.PageItemOf(engine), bind.ParentItemOf(engine)}
+}
+
+// Their own names keep the bindings' and the binders' types out of the
+// documentation.
+type (
+	resourceItem       = bind.ResourceItemBinding
+	pageItem           = bind.PageItemBinding
+	parentItem         = bind.ParentItemBinding
+	clusterItem        = bind.ClusterItemBinding
+	resourceItemBinder = bind.ResourceItemBinder
+	pageItemBinder     = bind.PageItemBinder
+	parentItemBinder   = bind.ParentItemBinder
+)
+
+// What a host names a resource or a page by where a setter takes one of any type.
 type hostDeclared interface {
 	declared() any
 }

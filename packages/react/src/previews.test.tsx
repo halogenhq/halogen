@@ -9,7 +9,7 @@ import { previewClient, type DocsPreview } from '../preview/client';
 import { atRest } from '../preview/rest';
 import { scenePage, SceneView, type ScenePage } from '../preview/scene';
 
-// The scenes of the docs' live previews, which `rust/examples/shop/docs/previews` writes from the pages' samples.
+// Both Shops compare their sample builders with these frozen scenes.
 const scenes = import.meta.glob<DocsPreview>('../../../conformance/previews/**/*.json', {
     eager: true,
     import: 'default',
@@ -77,6 +77,15 @@ it.each(Object.entries(scenes))('draws %s with no unknown component and no error
     }
     expect(errors).not.toHaveBeenCalled();
     act(unmount);
+});
+
+it('starts the gift wrap preview checked without an order', async () => {
+    const scene = scenes['../../../conformance/previews/forms/checkbox/3.json'];
+    Object.assign(page, scenePage(scene));
+    const { unmount } = render(<SceneView scene={scene} />);
+    const checkbox = await screen.findByRole('checkbox', { name: 'Gift wrap' });
+    expect(checkbox.getAttribute('aria-checked')).toBe('true');
+    unmount();
 });
 
 it('opens the restock preview with the footer action its record allows', async () => {

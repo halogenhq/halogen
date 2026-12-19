@@ -1,72 +1,70 @@
 ---
 title: Build a plugin
-description: Build stock alerts for Shop with a sidebar notice that each panel places, an authorized CSV download, each product's reorder point and tests.
+description: Add a stock alert to Shop, protect its download, store reorder points and build a plugin crate with an embedded asset module.
 type: how-to
 related:
   - plugins/reference
   - plugins/publish
   - extending/render-hooks
-  - extending/custom-elements
+  - extending/asset-modules
   - testing/extensions
 prerequisites:
   - extending
 filament: Plugins
 ---
 
-Stock alerts tells Shop's admins in the sidebar how many active products run low, and lets them download that list as CSV. Each panel places the notice in code, and the deployment sets the stock threshold. A product's own reorder point, which the plugin keeps in a table of its own, overrides the threshold. The plugin builds on the [panel's extension points](../extending/index.md) and on Shop's product policy.
+Give Shop's admins a sidebar count of active products running low and a CSV they can use to reorder them. Start with Shop's product resource and policy. Keep the threshold in the deployment, the notice's position on the panel and each product's reorder point in the plugin's table.
 
 ## Generate the plugin
+
+From the application root, generate a plugin with a [custom element](../../shared/custom-elements.md).
 
 ```shell
 laravel make:halogen-plugin StockAlerts --element
 ```
 
-`--element` draws the notice as a custom element, which every renderer hosts. The command writes:
+Check the command's output against these files.
 
-- `src/admin/plugins/stock_alerts.rs`: the plugin, its config section and its notice.
-- `src/admin/plugins/stock_alerts/dist/`: the asset module `stock-alerts.js` and the element `stock-alerts-notice.js`, which the plugin embeds.
-- `resources/js/halogen/stock-alerts-notice.schema.json`: the notice's props schema.
-- `tests/stock_alerts_plugin.rs`: the conformance test.
+| File | What to look for |
+|---|---|
+| `src/admin/plugins/stock_alerts.rs` | The plugin, config section and notice |
+| `src/admin/plugins/stock_alerts/dist/` | The embedded module `stock-alerts.js` and `stock-alerts-notice.js` |
+| `resources/js/halogen/stock-alerts-notice.schema.json` | The notice's props |
+| `tests/stock_alerts_plugin.rs` | The plugin conformance test |
 
-It exports the plugin from `src/admin/plugins/mod.rs` and adds `.plugin::<plugins::StockAlerts>()` to the panel in `src/admin/mod.rs`. When it can't place the call, it prints it for you to add. `--crate` writes a [repository of its own](publish.md) under `packages/` instead.
-
-The generated plugin implements `Plugin<User>` for the default panel ID. `register` renders `StockAlertsNotice` at `SidebarNavEnd` with empty props and loads the module:
+The generator exports the plugin from `src/admin/plugins/mod.rs` and adds `.plugin::<plugins::StockAlerts>()` in `src/admin/mod.rs`. If it can't insert the call, add the line it prints.
 
 ::include[../../../rust/examples/shop/docs/plugins/src/build.rs#plugins/build/2]{meta='title="src/admin/plugins/stock_alerts.rs"'}
 
-`BUNDLE` embeds the module and the files it imports, and the panel serves them at `/vendor/stock-alerts/`. `SCHEMA` and the module's `schema(1)` name the schema version that the browser files were built for. That number has nothing to do with the plugin's own releases.
+`register` places the notice at `SidebarNavEnd`. The panel serves the embedded files under `/vendor/stock-alerts/`. Keep `Plugin::SCHEMA` and the module's `schema(1)` in sync with the schema the browser code expects. The crate version tracks releases separately.
 
 ## Add stock alerts and a download
 
-Replace the generated file with the stock check and its download:
+Replace the generated plugin with this implementation. Both the notice and the download call `low_on_stock` so the CSV lists the products the count includes.
 
 ::include[../../../rust/examples/shop/docs/plugins/src/build.rs#plugins/build/3]{meta='title="src/admin/plugins/stock_alerts.rs"'}
 
-`StockAlertsConfig` reads `STOCK_ALERTS_THRESHOLD`, 10 units by default. `low_on_stock` returns a `Builder<Product>` of the active products with fewer units than the threshold, and the notice and the CSV share it.
+`StockAlertsConfig` reads `STOCK_ALERTS_THRESHOLD`, ten units by default. On each visit, `props_with` counts active products below that threshold and resolves the download URL. The count spans the catalog, so it ignores the [current page and record](../extending/render-hooks.md#read-the-pages-record). In a tenant catalog, scope both queries to the tenant.
 
-On each visit, `props_with` counts those products and resolves the URL of `download`. The count covers Shop's whole catalog, so the closure ignores the [`HookPage`](../extending/render-hooks.md#read-the-pages-record) that names the page's resource and record.
-
-`visible_for(ProductPolicy::create)` shows the notice to admins alone. Hiding it protects no endpoint, so `download` checks the same ability before it reads a product. It sits in `authenticated_routes`, behind the panel's login and access rule, at `GET /admin/stock-alerts/low-stock`. It lists the lowest stock first, and `field` quotes a name or a SKU that holds a comma, a quote or a line break.
-
-A plugin for a catalog with tenants scopes both queries to the tenant. [Keep a product's reorder point](#keep-a-products-reorder-point) refines `low_on_stock` with each product's own point.
+`visible_for(ProductPolicy::create)` hides the notice from staff. A user can still request `GET /admin/stock-alerts/low-stock` directly. Put the route under `authenticated_routes` and check the ability again before reading products. Sort by stock, lowest first, and quote CSV fields containing commas, quotes or line breaks.
 
 ## Let each panel place the notice
 
-The plugin's fields hold what the application decides in code. `StockAlerts::render_hook` records a location, and `register` reads it from `self`. To show the notice above the links, pass such a value to `plugin_with`:
+For a notice above the navigation links, set `StockAlerts::render_hook` and pass the configured value to `plugin_with`.
 
 ::include[../../../rust/examples/shop/docs/plugins/src/build.rs#plugins/build/4]{meta='title="src/admin/mod.rs"'}
 
-`.plugin::<StockAlerts>()` alone shows the notice at the end of the sidebar's navigation. A page or a handler reads the value of the request's panel with `halogen::plugin::<StockAlerts>().await?`, as [the reference](reference.md#reading-the-plugin) shows.
+The default registration puts the notice below the links. A handler can [read the current panel's value](reference.md#reading-the-plugin) with `halogen::plugin::<StockAlerts>().await?`.
 
-A choice that weakens the panel's security stays with the application. The boot refuses a plugin whose `register` calls `guest_access`, `allow_public_files_disk`, `without_history_encryption`, `without_session_lock` or `content_security_policy_report_only`. If your plugin needs one of these [settings](reference.md#settings-that-only-the-host-sets), ask for it in your README.
+Keep [security choices](reference.md#settings-that-only-the-host-sets) with the application. A plugin that calls `guest_access`, `allow_public_files_disk`, `without_history_encryption`, `without_session_lock` or `content_security_policy_report_only` in `register` stops boot.
 
 ## Refuse what the plugin can't run with
 
-The async `boot` method receives `&AnyPanel<User>` and the resolved section once the panel passes its own checks. Stock alerts returns an error for a threshold below one unit, since no product could run below it, and the error stops the application's start. Use the [panel's getters](reference.md#boot) to require something else, such as another plugin or a tenancy setup.
+Once the panel passes its checks, Halogen calls `boot` with `&AnyPanel<User>` and the resolved settings. Refuse a threshold below one unit here. Returning an error stops startup before the team sees a misleading count. Use the [panel's getters](reference.md#boot) to check other dependencies.
 
 ## Describe the notice's props
 
-Commit a JSON Schema of the serialized `StockAlertsNoticeProps`. The count may be zero:
+Match the JSON Schema to the serialized `StockAlertsNoticeProps`. A count of zero means the catalog needs no orders.
 
 ```json {title="resources/js/halogen/stock-alerts-notice.schema.json"}
 {
@@ -101,107 +99,96 @@ Commit a JSON Schema of the serialized `StockAlertsNoticeProps`. The count may b
 }
 ```
 
-Generate the browser's type from it:
+Generate the browser type from the schema.
 
 ```shell
 npx json2ts -i 'resources/js/halogen/*.schema.json' -o resources/js/halogen
 ```
 
-With the `contract-checks` feature, `assert_plugin_conforms` validates the props that the plugin sets once against the matching `<name>.schema.json` under `resources/js/halogen/`. It reads them from the crate that `MANIFEST_DIR` names, or else from the crate that runs the test. A component without a schema skips the check.
-
-The notice computes its props on each visit, so no boot sees them. `assert_render_hook_props` asks the page for `renderHookProps` in a partial reload, at the `propsKey` of the notice's registration, and checks them against the schema.
+With `contract-checks`, `assert_plugin_conforms` checks fixed props against matching schemas under `resources/js/halogen/`. It uses `MANIFEST_DIR` or the test crate's directory and skips components without schemas. For per-visit props, use `assert_render_hook_props`. It requests `renderHookProps` in a partial reload and checks the value under the notice's `propsKey`.
 
 ## Draw the notice in the browser
 
-Register `StockAlertsNotice` in `stock-alerts.js`, and render the count and a **Download the list** link as the [custom element guide](../../shared/custom-elements.md) shows. At zero, leave the notice empty. Keep the module, `stock-alerts-notice.js` and `stock-alerts.css` in the embedded `dist/` directory.
+Register `StockAlertsNotice` in `stock-alerts.js`. In `stock-alerts-notice.js`, show the count and **Download the list** when the count is positive. Leave the element empty at zero.
 
-Compile the stylesheet from `@halogenhq/core/plugin.css`, as [Styling a plugin](../extending/asset-modules.md#styling-a-plugin) shows. Its utilities, such as `bg-inset` and `p-section`, read the panel's tokens, and the panel's and the theme's utilities take priority over them.
-
-To draw the renderer's own controls, write [custom components](../../shared/custom-components.md) instead, and build them as [the last section](#build-react-components-into-the-plugin) describes.
+[Compile the stylesheet](../extending/asset-modules.md#styling-a-plugin) from `@halogenhq/core/plugin.css` into `stock-alerts.css` beside the module. Utilities such as `bg-inset` use panel tokens. Panel and theme utilities take precedence.
 
 ## Give the elements words in each locale
 
-An element that shows words of its own, such as the notice's link, takes them from a catalog that the plugin ships, so they read in each request's locale:
+Derive [`Catalog`](../panels/languages.md#label-your-own-fields-from-a-catalog) on the plugin's message enum and export it. Supply `en` and the other JSON catalogs in `#[catalog(..)]` and call `panel.catalog::<StockAlertsText>()` in `register`. An absent English catalog, a missing key in a supplied locale or an undeclared key stops boot. Other panel locales fall back to English. List the plugin's locales in your README. An application adds another, or rewords a message, with the panel's [`catalog_translations`](../panels/languages.md#translate-a-plugins-catalog).
 
-- Derive [`halogen::i18n::Catalog`](../panels/languages.md#label-your-own-fields-from-a-catalog) on an enum of the plugin's, with the JSON messages of `en` and of each other locale that it ships in `#[catalog(..)]`. Register it from `register` with `panel.catalog::<StockAlertsText>()`.
-- The boot refuses a plugin's catalog that lacks `en`, a locale that it ships and that lacks one of its keys, and a message whose key the catalog doesn't declare. In a locale of the panel that the plugin doesn't ship, its words read in `en`. List the plugin's locales in its README.
-- Put the keys in the props as `Label`s, and describe each as a `string` in the component's schema. A custom field's, column's, entry's, filter's or layout's props serialize as each request's schema is built, and a render hook's `props_with` runs in the request, so their labels read in its locale. A render hook's fixed `props` serialize once, in `en`.
-- Leave a message's `:name` placeholders, as in `:count products run low`, for the element to fill with what it shows.
-
-[Give the component words](../extending/custom-components.md#give-the-component-words) covers the props' side.
+Pass [labels as props](../extending/custom-components.md#give-the-component-words) and declare them as strings. Use `props_with` for the request's locale. Fixed hook props serialize once in English. Let the element fill placeholders such as `:count`.
 
 ## Add it to the panel
 
-Export `StockAlerts` and `StockAlertsConfig` from `crate::admin::plugins`, and check that each panel that needs the notice registers the plugin once. To configure a registration, replace `.plugin::<StockAlerts>()` with `plugin_with` and a value.
-
-Shop discovers the section in its own crate. A plugin in a crate of its own [discovers its section](reference.md#installation) and adds its migrations and listeners from its service provider. [Install and configure a plugin](install.md) covers the application's side.
+Export `StockAlerts` and `StockAlertsConfig` from `crate::admin::plugins`. Register one value per panel. Shop discovers the section in its application crate. A [separate crate](#build-react-components-into-the-plugin) supplies a service provider to discover its own section.
 
 ## Keep a product's reorder point
 
-A product that sells fast needs reordering above ten units, and a slow one below it. Give each product a reorder point of its own, and keep it in a table of the plugin's, so that Shop's `products` table needs no column for it. A field on the product form edits the point as a [related value](../extending/custom-components.md#keep-a-related-value-in-your-own-tables), and the notice and the CSV read it.
+A fast seller may need restocking before it reaches ten units. Add a [related value](../extending/custom-components.md#keep-a-related-value-in-your-own-tables) so an admin can override the threshold per product.
 
 ### Create the plugin's table
 
 ::include[../../../rust/examples/shop/database/migrations/2026_12_17_100000_create_stock_alert_reorder_points_table.rs#plugins/build/reorder-points-table]{meta='title="database/migrations/2026_12_17_100000_create_stock_alert_reorder_points_table.rs"'}
 
-A product has at most one row, keyed by its ID, and deleting the product deletes its row. Shop keeps the migration among its own. A plugin crate adds its migrations from its [service provider](reference.md#installation).
+Key each row by product ID and delete it with the product. Shop runs this migration with its own. A standalone plugin registers migrations through its [provider](reference.md#installation).
 
 ### Load and save the point
 
 ::include[../../../rust/examples/shop/src/admin/plugins/stock_alerts.rs#plugins/build/reorder-points]{meta='title="src/admin/plugins/stock_alerts.rs"'}
 
-`ReorderPoint` names the field's component and its `i32` value. `ReorderPoints` implements `RelatedValue<Product>` over `Option<i32>`, where `None` leaves the product to the deployment's threshold. `load` reads the points of a page's products in one query and returns them in the products' order. `save` writes the point, or deletes the row for `None`. It returns a `Change` for the activity log, or `None` when the point stays the same.
+`ReorderPoints` loads a page's points in one query and returns them in product order. Saving `None` removes the override. Return a `Change` for the activity log only when the value changes.
 
-The component is a custom element of the plugin's module. Register `StockAlertsReorderPoint` in `stock-alerts.js` beside the notice, in `stock-alerts-reorder-point.js`, and list `ReorderPoint::COMPONENT` in the asset module's `components`. The element draws a number input of whole units and writes `null` when it's empty. The panel draws the field's label, helper text and error around it.
+Register `StockAlertsReorderPoint` beside the notice, list `ReorderPoint::COMPONENT` in `components` and draw a whole-number input in `stock-alerts-reorder-point.js`. Send `null` when cleared.
 
 ### Count the products below their point
 
-::include[../../../rust/examples/shop/src/admin/plugins/stock_alerts.rs#plugins/build/reorder-low-on-stock]{meta='title="src/admin/plugins/stock_alerts.rs"'}
+Replace the original query so the notice and CSV use the product's override when present.
 
-This `low_on_stock` replaces the one in [Add stock alerts and a download](#add-stock-alerts-and-a-download). A product runs low below its own point, or below the threshold when it has none. The notice and the CSV call it as before, and the notice's `threshold` prop stays the deployment's.
+::include[../../../rust/examples/shop/src/admin/plugins/stock_alerts.rs#plugins/build/reorder-low-on-stock]{meta='title="src/admin/plugins/stock_alerts.rs"'}
 
 ### Add the field to the product form
 
 ::include[../../../rust/examples/shop/src/admin/resources/products.rs#plugins/build/reorder-point-field]{meta='title="src/admin/resources/products.rs"'}
 
-`ReorderPoint::related` takes the field's name, the component's props and the related value. The name, `reorder_below`, is the point's key in the form's state, the input and the record's attributes. The setters decide as they do on a column's field: `rule(Rule::min_value(1))` refuses a point below one unit, `visible_for(ProductPolicy::create)` shows the field to admins, and `disabled_when` locks it on an archived product.
+`ReorderPoint::related` binds `reorder_below` to the form. The minimum is one unit. Only admins see the field, and archived products keep their value.
 
-The list and the View page show the point too. `TextColumn::related("reorder_below", ReorderPoints)` fills a page's cells with one `load` once the rows show, since the column is [lazy](../tables/relationship-columns.md#lazy). `TextEntry::related::<ReorderPoints>("reorder_below")` shows the point that the View page loads through the field. Shop gives both `visible_for(ProductPolicy::create)`, since the column loads the points apart from the field.
+Use `TextColumn::related("reorder_below", ReorderPoints)` for the [lazy column](../tables/relationship-columns.md#lazy) and `TextEntry::related::<ReorderPoints>("reorder_below")` on View. Apply `visible_for(ProductPolicy::create)` to both. The column loads independently.
 
 ### What the server does with the point
 
-The field's rules, its visibility, `editable_for`, `hidden_on` and its conditions decide what reaches `save`, as they do for a column's field. A save leaves an archived product's point as it was.
+Field access, conditions and validation apply before `save`. Hidden values stay out of pages, the [HTTP API](../integrations/http-api.md) and [MCP](../integrations/mcp-server.md). The related write follows the product write in the same transaction. Failure rolls both back.
 
-- A user who doesn't see the field reads no point on any page, through the [HTTP API](../integrations/http-api.md) or through the [MCP server](../integrations/mcp-server.md).
-- `save` runs after the product's row, inside the save's transaction, on create and edit, in a relation manager's modals and through the HTTP API and MCP. An error rolls the whole save back.
-- The Edit page's [version](../resources/stale-saves.md) covers the point. A save from a version that another save overtook writes nothing, and the conflict flash holds the stored point in `theirs`.
-- The [activity log](../resources/activity-log.md) records the `Change` that `save` returns.
-- The boot refuses an [import](../resources/imports.md) column of the field, and a field named like a column or a relation of `Product`. It reports what the related value's `problems` returns.
+The [edit version](../resources/stale-saves.md) covers the point. A stale save writes nothing and returns the stored point in `theirs`. The [activity log](../resources/activity-log.md) records changes. Boot rejects a name shared with a column or relation, an import column for this field and problems the related value reports.
 
 ## Test the plugin
 
-`stock_alerts_conforms` passes the plugin's value to `assert_plugin_conforms`, which boots it in a React panel and round-trips its resources' and render hooks' schemas. Pass a value with a setter to check another placement. The download test creates products with 3 and 40 units. A guest goes to the login page, and staff get a `403`. An admin gets the CSV of the active products under ten units: the 3-unit product and the seed's studio headphones. The notice test reads the notice's props on the dashboard against their schema.
-
 ::include[../../../rust/examples/shop/tests/stock_alerts_plugin.rs#plugins/build/7]{meta='title="tests/stock_alerts_plugin.rs"'}
 
-`assert_plugin_conforms` runs neither the service providers nor the async `boot`. Each `#[laravel::test]` starts Shop's application, whose start runs `boot`, so the panel's boot test covers it.
+`assert_plugin_conforms` checks registration and the schemas. Use the application tests for providers, async `boot` and requests. A guest should reach login and staff should receive `403`. An admin should download the three-unit product and the seeded studio headphones, without the forty-unit product.
 
-Both Shops answer [`related-value.json`](https://github.com/halogenhq/halogen/blob/main/conformance/http/samples/related-value.json) for the reorder point. An admin creates a product with a point, is refused a point of zero, and edits it. A save from an overtaken version merges, and an archived product keeps its point. Staff read no point on the View page. An MCP client reads the point with the product's version and saves another, and its second save from that version is stale.
+Both Shops run [the reorder point case](https://github.com/halogenhq/halogen/blob/main/conformance/http/samples/related-value.json) for create, validation, stale saves, archived products, staff visibility and MCP writes.
 
 ## Build React components into the plugin
 
-A plugin that targets React builds its [components](../../shared/custom-components.md) with Vite's library mode into `dist/`. Without `--element`, the generator writes an empty module for the panel's renderer, and with `--crate` the Vite configuration that builds it.
+For a reusable [React component](../../shared/custom-components.md), generate a separate crate without `--element`. Use a distinct name so you can try it alongside Stock alerts.
 
-Import the renderer's public primitives. Keep core, its registry, Inertia and the renderer's runtime external, under the specifiers that the [asset module contract](../../shared/asset-module-contract.md) lists, and bundle no runtime of the plugin's own.
+```shell
+laravel make:halogen-plugin MaintenanceBanner --crate
+```
 
-Each module declares its target and its schema version. A module for one renderer names it by ID, as `RendererId("react")`, and `halogen-react` stays a development dependency of the tests, so an application on another renderer never compiles it. A plugin carries a module for each renderer that it supports, and custom elements for the rest. A panel loads the plugin's modules for its renderer, and the custom elements only when the plugin has none for it.
+The generator writes `packages/halogen-maintenance-banner/`. It prints the install, build and registration commands for you to apply.
 
-The notice can then ship as a React component and as a custom element under one name, as [Targets](../extending/asset-modules.md#targets) shows. If two modules that a page loads list the same name, the boot fails.
+1. In `ui/src/maintenance-banner.ts`, register components with `registerHalogenComponent` from `@halogenhq/core/registry`. List the same names in the Rust asset module's `components`.
+2. In `ui/`, run the printed `npm install --save-dev` command for the renderer and build dependencies, then `npm run build`. The generated `vite.config.ts` uses library mode and keeps the [panel's imports](../../shared/asset-module-contract.md) external.
+3. Check `rust/dist/` for `maintenance-banner.js`, `manifest.json` and any imported chunks. The build copies them from `ui/dist/`. Rebuild before compiling the crate after each UI change. Cargo embeds the directory with `laravel::embed!("dist")`.
+4. From the application root, run `cargo add --path packages/halogen-maintenance-banner/rust`. Add `.plugin::<halogen_maintenance_banner::MaintenanceBanner>()` to the panel in `src/admin/mod.rs`.
+5. Keep the generated `Plugin::providers` method. It adds `MaintenanceBannerServiceProvider`, which discovers the crate's config section. The panel brings that provider into the application once. Registering it again in the host would duplicate the setup.
+
+For the custom element path, see The Forge's [Redirects plugin](https://github.com/halogenhq/halogen/blob/main/rust/examples/demo/plugins/redirects/src/lib.rs) and its [embedded module](https://github.com/halogenhq/halogen/blob/main/rust/examples/demo/plugins/redirects/dist/redirects.js). It registers two elements by hand. A panel prefers modules for its renderer and uses the plugin's custom elements as a [fallback](../extending/asset-modules.md#targets). Two loaded modules claiming one component name fail boot.
 
 ## See also
 
-- How-to: [Package and publish a plugin](publish.md)
-- Reference: [Plugin registration and lifecycle](reference.md)
-- How-to: [Keep a related value in your own tables](../extending/custom-components.md#keep-a-related-value-in-your-own-tables)
-- Reference: [Register and serve asset modules](../extending/asset-modules.md)
-- Testing: [Test server extensions](../testing/extensions.md)
+- [Package and publish a plugin](publish.md) covers crate tests and releases.
+- [Plugin registration and lifecycle](reference.md) lists boot checks.
+- [Test server extensions](../testing/extensions.md) covers plugin conformance.

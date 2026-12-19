@@ -45,7 +45,7 @@ func (r *resource) bootTrash(probe *bind.Probe) []error {
 			problems = append(problems, errors.New("a nested resource cannot use SoftDeletes"))
 		}
 	}
-	for _, filter := range r.list.Schema.Filters {
+	for _, filter := range r.resolved.list.Schema.Filters {
 		if filter.Component == "TrashedFilter" {
 			if !r.hasSoftDeletes() {
 				problems = append(problems, errors.New("TrashedFilter needs SoftDeletes on its resource"))
@@ -54,7 +54,7 @@ func (r *resource) bootTrash(probe *bind.Probe) []error {
 		}
 	}
 	for place := range places {
-		for _, a := range bind.Actions(r.actions.bound[place]) {
+		for _, a := range bind.Actions(r.resolved.actions.bound[place]) {
 			switch a.Builtin {
 			case bind.BuiltinDelete:
 				if r.hasSoftDeletes() {
@@ -109,14 +109,15 @@ func (r *resource) listScope(ctx context.Context, query schema.TableQuery) rows.
 }
 
 func (r *resource) deleteRecord(ctx context.Context, record any) error {
-	if r.records != nil {
-		return r.deleteStored(ctx, record)
-	}
+	return r.records.deleteRecord(ctx, r, record)
+}
+
+func (tableRecords) deleteRecord(ctx context.Context, r *resource, record any) error {
 	if r.isTrashed(record) {
 		return auth.Allow(false)
 	}
-	if r.replacedDelete != nil {
-		return r.replacedDelete(ctx, record)
+	if r.lifecycle.replacedDelete != nil {
+		return r.lifecycle.replacedDelete(ctx, record)
 	}
 
 	return r.deleteModel(ctx, record)

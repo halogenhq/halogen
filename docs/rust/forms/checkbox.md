@@ -1,28 +1,26 @@
 ---
 title: Checkbox
-description: Checkbox writes a boolean through a labelled box.
+description: Save a boolean, choose how the box starts on Create and require an explicit answer before an action runs.
 type: reference
 related:
-  - forms/form-state
   - forms/field-basics
   - forms/validation
+  - forms/checkbox-list
   - testing/forms
 prerequisites:
   - forms/form-state
 filament: Checkbox
 ---
 
-`Checkbox` gives a boolean value a labelled box the user can check or clear.
+Use `Checkbox` for one yes or no decision. Use [CheckboxList](checkbox-list.md) when the user can select several options.
 
 ## Usage
 
-`OrderResource::form` puts `Order::gift_wrap` after the order details. Its helper text explains why the packing slip on a gift omits prices.
+On an order, **Gift wrap** tells the packer to leave prices off the packing slip. The helper text explains this choice where the team makes it.
 
-::include[../../../rust/examples/shop/docs/forms-fields/src/checkbox.rs#forms/checkbox/1]{meta='title="src/admin/resources/orders.rs" preview="An order’s form with its number, customer, total, shipping country and placed date, and the Gift wrap checkbox checked under its helper text."'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/checkbox.rs#forms/checkbox/1]{meta='title="src/admin/resources/orders.rs" preview="Order 10263 for Ethan Carter has Gift wrap checked beside the order details."'}
 
-**Binds to:** a `bool` column or input member.
-
-**Compiles only on:** columns implementing `Boolean`. A checked box sends `true` and a cleared box sends `false`. Numbers, strings and `null` fail decoding.
+Bind the field to a `bool` column or action input. The `Boolean` bound catches a mismatch such as passing `Order::notes`, an optional string.
 
 <details>
 <summary>Compiler rejection</summary>
@@ -44,60 +42,52 @@ error[E0277]: a boolean component can't show a column of type `Option<String>`
 
 ## Options
 
-| Option | Method | Takes | Does |
+| Option | Method | Takes | Effect |
 |---|---|---|---|
-| [Initial value](#default) | `default` | `bool` | Start checked or unchecked. |
-| [Initial value from the user](#default_with) | `default_with` | `Fn(&User) -> V`, with a compatible return type | Choose a starting value per user. |
-| [Required agreement](#accepted) | `accepted` | None | Require a checked box. |
-| [Required refusal](#declined) | `declined` | None | Require an unchecked box. |
-
-[Field basics](field-basics.md) covers placement and [Validation rules](validation-rules.md) lists messages.
+| [Initial value](#default) | [`default`](https://docs.rs/halogen/latest/halogen/form/struct.Checkbox.html#method.default) | `bool` | Set the starting value on Create. |
+| [Initial value from the user](#default_with) | [`default_with`](https://docs.rs/halogen/latest/halogen/form/struct.Checkbox.html#method.default_with) | `Fn(&User) -> bool` | Choose a default for this user. |
+| [Required agreement](#accepted) | [`accepted`](https://docs.rs/halogen/latest/halogen/form/struct.Checkbox.html#method.accepted) | None | Require a checked box. |
+| [Required refusal](#declined) | [`declined`](https://docs.rs/halogen/latest/halogen/form/struct.Checkbox.html#method.declined) | None | Require a clear box. |
 
 ## Values
 
-Create starts unchecked unless you supply a default. Edit uses the stored flag.
+Checking the box sends `true`. Clearing it sends `false`. Edit starts with the saved value. Create starts unchecked unless you set a default.
 
 ### Initial value [#default]
 
-Replace the gift wrap checkbox in the order form to start it checked. An omitted writable value also takes this default on Create.
+For a shop that wraps most orders, start **Gift wrap** checked. The preview opens on Create with no stored order. Clear the box to opt out for this parcel.
 
-::include[../../../rust/examples/shop/docs/forms-fields/src/checkbox.rs#forms/checkbox/3]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/checkbox.rs#forms/checkbox/3]{meta='title="src/admin/resources/orders.rs" preview="Gift wrap starts checked on the Create form."'}
 
-[`default` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Checkbox.html#method.default)
+If the create request omits a writable checkbox, the server uses its default. Sending `false` explicitly overrides `true`.
 
 ### Initial value from the user [#default_with]
 
-`Checkbox::default_with` receives the signed-in user. Return a boolean the field can decode. An incompatible value causes a server error.
-
-[`default_with` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Checkbox.html#method.default_with)
+Pass `Checkbox::default_with` a closure that takes the signed-in user and returns a `bool`. For example, use the team member's packing preference to initialize the field.
 
 ## Rules
 
-The server checks direct requests too. Combining `accepted` and `declined` stops boot.
+A default suggests an answer. A [validation rule](validation-rules.md) rejects an answer even in a direct request. Combining `accepted` and `declined` panics when the field is built.
 
 ### Required agreement [#accepted]
 
-`CancelOrder` permits pending and processing orders. Its modal requires the user to confirm the refund through `CancelOrderInput::refunded` before `handle` sets the status to cancelled. The team handles the refund separately.
+Shop requires the team to confirm a refund before cancelling a pending or processing order. `accepted` checks the confirmation before the handler runs. The action changes the order status. The team processes the refund separately.
 
 ::include[../../../rust/examples/shop/docs/forms-fields/src/checkbox.rs#forms/checkbox/4]{meta='title="src/admin/actions/cancel_order.rs"'}
 
-[`accepted` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Checkbox.html#method.accepted)
-
 ### Required refusal [#declined]
 
-`declined` requires `false`. Use it when checking the box should prevent submission.
-
-[`declined` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Checkbox.html#method.declined)
+Use `declined` when the action may proceed only if the answer is false. The server rejects a checked box.
 
 ## Testing
 
-With the checkbox on the registered order form, this [test](../testing/forms.md) submits `true` as staff. It checks the redirect and reloads the order by ID to verify gift wrap.
+This [form test](../testing/forms.md) submits the order's required fields and `gift_wrap` as a staff member. Reload the order after the redirect to check what the application saved.
 
 ::include[../../../rust/examples/shop/docs/forms-fields/tests/samples/checkbox.rs#forms/checkbox/5]{meta='title="tests/orders.rs"'}
 
 ## See also
 
-- How-to: [Validate input](validation.md)
-- Reference: [Field basics](field-basics.md)
-- Explanation: [Form values and their lifecycle](form-state.md)
-- Testing: [Test forms](../testing/forms.md)
+- [Field basics](field-basics.md) covers labels and helper text.
+- [Form values and their lifecycle](form-state.md) explains how defaults reach the form.
+- [Validate input](validation.md) covers server checks.
+- [Control field access](field-authorization.md) covers who can read and edit the value.

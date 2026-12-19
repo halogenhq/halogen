@@ -10,7 +10,7 @@ prerequisites:
   - concepts/schema-and-renderers
 ---
 
-Read `AGENTS.md`, the `writing-laravel-rust-packages` skill and the [shared contribution guide](../../shared/contributing.md). A Rust change includes its tests, a use in The Forge where the magazine needs it and documentation with samples in Shop.
+Read `AGENTS.md`, the `writing-laravel-rust-packages` skill and the [shared contribution guide](../../shared/contributing.md). Include tests with your change. Exercise it where The Forge needs it and use Shop for documentation samples.
 
 ## Find the code you need
 
@@ -74,28 +74,28 @@ The checks cover framework independence, unused code, generated types, formattin
 
 ## Leave the build output to CI
 
-Core and every official plugin maintain complete [English and Vietnamese catalogs](../panels/languages.md). Change both translations together. Core's `packages/core/lang/en.json` defines the message keys. The Forge loads the Vietnamese interface messages from `resources/lang/halogen/vi.json` alongside its own column names. Edit the source under `rust/examples/demo` and let CI copy it to Go.
+Edit both [interface catalogs](../panels/languages.md) when you change a message. English defines the keys and fallback text. Vietnamese uses `.other` for every count. The coverage test in `rust/examples/demo/tests/panel/i18n.rs` compares the two source files. Official plugins also supply both languages. Boot checks cover every language in a registered catalog, even one the panel never offers.
 
-The coverage test in `rust/examples/demo/tests/panel/i18n.rs` checks Vietnamese against the English keys. Vietnamese uses `.other` for every count. The panel's boot check covers every locale in each registered plugin catalog, including those the panel doesn't offer.
+Keep the magazine's publication wording and column names in `rust/examples/demo/resources/lang/overrides`. CI copies those files to the Go Forge along with the newsroom, portal and records catalogs.
 
-A backend package can embed files only within its directory. Use `npm run copies` to build local copies when you need them.
+Run `npm run copies` to put each file inside the package that embeds it. Use `npm run copies:check` to compare the results with their sources.
 
 | Source | CI copies |
 |---|---|
 | `packages/react/dist/panel` | `rust/halogen-react/dist` and `go/react/dist` |
 | `packages/react/stubs` | `rust/halogen-react/stubs` and `go/react/stubs` |
-| `packages/core/lang/en.json` | The fallback in `rust/halogen/resources/lang/en.json` and `go/internal/lang/en.json` |
-| `rust/examples/demo/resources/lang` | The Go Forge's interface and application catalogs under `go/examples/demo/resources/lang` |
+| `packages/core/lang/en.json` and `packages/core/lang/vi.json` | Both files in `rust/halogen/resources/lang` and `go/internal/lang` |
+| `rust/examples/demo/resources/lang` | `go/examples/demo/resources/lang` |
 | `docs` | The `docs.json` files for `halogen:mcp` in `rust/halogen/resources/dev-mcp` and `go/internal/devmcp/resources` |
-| The Forge's theme and components | Its stylesheet and asset module in `rust/examples/demo/public/build` |
+| The Forge's theme and components | Stylesheet and asset module in `rust/examples/demo/public/build` |
 
-Edit the source of each copy. Check for unrelated edits before restoring the committed build output.
+Check for unrelated edits, then restore the committed build output before submitting your change.
 
 ```shell
 npm run copies:restore
 ```
 
-Include both backend copies of `contract/v1` and `conformance/dev-mcp/server.json` when changing their sources. The contract copies live in `rust/halogen-schema/contract/v1` and `go/schema/contract/v1`. CI runs `npm run copies:check` to compare each copy with its source.
+Commit both backend copies of `contract/v1` and `conformance/dev-mcp/server.json` when you change those sources. The contract copies live in `rust/halogen-schema/contract/v1` and `go/schema/contract/v1`.
 
 ## Review generated files
 
@@ -110,7 +110,7 @@ Generated types and role snapshots go in the same commit as their sources. If a 
 
 The corpus, the HTTP cases and the preview scenes are expected data, which no test writes. Derive their values from the contract and the documented rules, and leave released corpus files and checksums as they are.
 
-A new behaviour adds a corpus file with its checksum, and a Rust declaration in `rust/halogen/tests/parity/declarations.rs` under the file's name. Rust's entry leaves `conformance/parity/known-missing.json` in the same change. A difference that Rust keeps on purpose is an entry of `conformance/parity/accepted.json`, with the replaced values and a note.
+A change in behaviour adds a corpus file with its checksum, and a Rust declaration in `rust/halogen/tests/parity/declarations.rs` under the file's name. Rust's entry leaves `conformance/parity/known-missing.json` in the same change. A difference that Rust keeps on purpose is an entry of `conformance/parity/accepted.json`, with the replaced values and a note.
 
 ## Exercise the feature in The Forge
 

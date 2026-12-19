@@ -123,7 +123,7 @@ func (p *panel) pruneDrafts(ctx context.Context) error {
 
 func (r *resource) collaborativeFields() []string {
 	var fields []string
-	for _, input := range r.inputs {
+	for _, input := range r.resolved.inputs {
 		if isCollaborative(input) {
 			fields = append(fields, input.Field.Column)
 		}
@@ -138,12 +138,12 @@ func isCollaborative(input bind.Input) bool {
 
 // The user may join when they could write the field now: the policy, the form's lock and the field's conditions allow it.
 func (r *resource) joinDocument(ctx context.Context, routeKey, field string) (string, error) {
-	at := slices.IndexFunc(r.inputs, func(input bind.Input) bool { return input.Field.Column == field && isCollaborative(input) })
+	at := slices.IndexFunc(r.resolved.inputs, func(input bind.Input) bool { return input.Field.Column == field && isCollaborative(input) })
 	if at < 0 {
 		return "", web.Errorf(http.StatusNotFound, "Not Found")
 	}
 	forbidden := web.Errorf(http.StatusForbidden, "Forbidden")
-	input := r.inputs[at]
+	input := r.resolved.inputs[at]
 	if !input.Writes(schema.OperationEdit) {
 		return "", forbidden
 	}
@@ -157,14 +157,14 @@ func (r *resource) joinDocument(ctx context.Context, routeKey, field string) (st
 	if locked, err := r.lockedForm(ctx, record); err != nil || locked != nil {
 		return "", cmpError(err, forbidden)
 	}
-	access, err := bind.ResolveAccess(ctx, r.inputs)
+	access, err := r.fieldAccess(ctx)
 	if err != nil {
 		return "", err
 	}
 	if access.IsHidden(field) || access.IsLocked(field) {
 		return "", forbidden
 	}
-	attributes, err := r.attributes(ctx, record)
+	attributes, err := r.attributes(ctx, pageReader, record)
 	if err != nil {
 		return "", err
 	}
@@ -176,8 +176,8 @@ func (r *resource) joinDocument(ctx context.Context, routeKey, field string) (st
 		}
 		values[column] = decoded
 	}
-	values = bind.InLocale(r.inputs, values, bind.FirstContentLocale(ctx))
-	states, _, settled := bind.ResolveStates(r.inputs, values, schema.OperationEdit, access)
+	values = bind.InLocale(r.resolved.inputs, values, bind.FirstContentLocale(ctx))
+	states, _, settled := bind.ResolveStates(r.resolved.inputs, values, schema.OperationEdit, access)
 	conditions := input.Conditions
 	hidden := conditions.VisibleWhen != nil && !conditions.VisibleWhen.Evaluate(values) || conditions.HiddenWhen != nil && conditions.HiddenWhen.Evaluate(values)
 	if !settled || states.IsExcluded(field) || hidden {

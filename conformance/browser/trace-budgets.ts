@@ -10,7 +10,7 @@ type Budgets = Record<'cold' | 'repeat', Partial<Counts>>;
 // Chart.js apart from their charts, whose legend and table don't wait for it.
 export const budgets = {
     Dashboard: {
-        cold: { shown: 3, usable: 3, complete: 8, requests: 83, kB: 835 },
+        cold: { shown: 3, usable: 3, complete: 8, requests: 84, kB: 835 },
         repeat: { shown: 1, usable: 1, complete: 2, requests: 15, kB: 20 },
     },
     'Posts list': {

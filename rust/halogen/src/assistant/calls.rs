@@ -11,6 +11,7 @@ use super::provider::{ToolCall, ToolDefinition, ToolResult};
 use super::steps::Frozen;
 use crate::ai::tools::{Answer, Approval, Proposal, Refusal, Reply, Tool, ToolError, Toolbox};
 use crate::ai::{Grant, Scope};
+use crate::events::{AuthorizationDenied, Origin, dispatch_security};
 use crate::macro_support::pinned;
 use crate::panel::AnyPanel;
 use laravel::time::ToSpan;
@@ -372,11 +373,11 @@ impl<U: PanelUser> Calls<'_, U> {
         let writes = proposal.writes;
         // An approval runs on the records that the card names: those that the selection matched now, or those of the
         // keys that the action takes now, and on a record at the version that the card found.
-        if tool == Tool::RunAction && (arguments.remove("selection").is_some() || arguments.contains_key("keys")) {
-            arguments.insert("keys".to_owned(), json!(writes.keys));
+        if tool == Tool::RunAction {
+            freeze_targets(&mut arguments, &writes.keys);
         }
         if let Some(version) = &writes.version {
-            arguments.entry("version".to_owned()).or_insert_with(|| version.clone());
+            arguments.insert("version".to_owned(), version.clone());
         }
         let now = laravel::now();
         let expires_at = now
@@ -608,7 +609,12 @@ impl<U: PanelUser> Calls<'_, U> {
                 },
                 SharedContext::Form(form) => match self.toolbox().shared_form(form).await {
                     Ok(values) => values,
-                    Err(Refusal::Tool(error)) => error.into_value(),
+                    Err(Refusal::Tool(error)) => {
+                        if error.code == "forbidden" {
+                            denied(self.panel, self.user).await;
+                        }
+                        error.into_value()
+                    }
                     Err(Refusal::StepUp(_)) => ToolError::new("forbidden", "The user may not read this.").into_value(),
                     Err(Refusal::Internal(error)) => {
                         laravel::report(error);
@@ -624,14 +630,20 @@ impl<U: PanelUser> Calls<'_, U> {
         json!({ "shared": read })
     }
 
-    // A read for the shared context: its answer, or its error, as the model reads either.
+    // A read for the shared context: its answer, or its error, as the model reads either. A policy's refusal is logged as
+    // a call's is, since the read succeeds whole.
     async fn read(&self, tool: Tool, arguments: Map<String, Value>) -> Value {
         let answered = Answered(false);
         let toolbox = self.toolbox();
         match pinned(|| toolbox.call(tool, arguments, &answered)).await {
             Ok(Reply::Answer(answer) | Reply::Queued { answer, .. } | Reply::Ran { answer, .. }) => answer.value,
             Ok(Reply::Proposal(_)) => ToolError::new("unsupported", "Nothing to read.").into_value(),
-            Err(Refusal::Tool(error)) => error.into_value(),
+            Err(Refusal::Tool(error)) => {
+                if error.code == "forbidden" {
+                    denied(self.panel, self.user).await;
+                }
+                error.into_value()
+            }
             Err(Refusal::StepUp(_)) => ToolError::new("forbidden", "The user may not read this.").into_value(),
             Err(Refusal::Internal(error)) => {
                 laravel::report(error);
@@ -641,8 +653,29 @@ impl<U: PanelUser> Calls<'_, U> {
     }
 }
 
-// What names a shared reference, which the answer repeats beside what reading it gave: a form's values stay out, since
-// only the read gives what the user may read of them.
+/// Logs a policy's refusal of a call of the run that goes on, as the panel's pages log one: `AuthorizationDenied`, with
+/// the assistant's origin, which names its conversation.
+pub(crate) async fn denied<U: PanelUser>(panel: &AnyPanel<U>, user: &U) {
+    let origin = Origin::current();
+    let Origin::Assistant { conversation } = &origin else {
+        return;
+    };
+    let path = format!(
+        "{}/assistant/conversations/{conversation}",
+        panel.base_path().trim_end_matches('/')
+    );
+    dispatch_security(AuthorizationDenied {
+        panel: panel.path.to_string(),
+        actor: serde_json::to_value(user.auth_id()).unwrap_or_default(),
+        origin,
+        method: "POST".to_owned(),
+        path,
+    })
+    .await;
+}
+
+// What names a shared reference, which the answer repeats beside what reading it gave: a list's table as its read took
+// it, and no form's values, since only the read gives what the user may read of them.
 fn identity(shared: &SharedContext) -> Value {
     let mut named = Map::new();
     let mut name = |key: &str, value: Option<Value>| {
@@ -661,7 +694,9 @@ fn identity(shared: &SharedContext) -> Value {
             name("type", Some(json!("list")));
             name("resource", Some(json!(list.resource)));
             name("parent", list.parent.clone());
-            name("query", Some(json!(list.query)));
+            for (key, value) in table_state(&list.query) {
+                name(&key, Some(value));
+            }
         }
         SharedContext::Selection(selection) => {
             name("type", Some(json!("selection")));
@@ -672,7 +707,9 @@ fn identity(shared: &SharedContext) -> Value {
                 schema::props::BulkSelection::All { except, .. } => {
                     name("all", Some(json!(true)));
                     name("except", Some(json!(except)));
-                    name("query", selection.query.clone().map(Value::String));
+                    for (key, value) in table_state(selection.query.as_deref().unwrap_or_default()) {
+                        name(&key, Some(value));
+                    }
                 }
             }
         }
@@ -688,6 +725,14 @@ fn identity(shared: &SharedContext) -> Value {
         }
     }
     Value::Object(named)
+}
+
+// What a list's address says of its table, as `list-records` takes it: never the whole address, which may carry what
+// isn't the table's, such as a link's token.
+fn table_state(query: &str) -> Map<String, Value> {
+    let mut state = list_arguments("", None, query);
+    state.remove("resource");
+    state
 }
 
 // The arguments of `list-records` that read a list as its query string shows it.
@@ -720,5 +765,68 @@ fn key_text(key: &Value) -> String {
     match key {
         Value::String(key) => key.clone(),
         key => key.to_string(),
+    }
+}
+
+// The records of a frozen run, which the card names. A bulk run stays one when a single record is left, which a record
+// action of the same name would take instead, and a relationship's action takes its related records as keys alone.
+fn freeze_targets(arguments: &mut Map<String, Value>, keys: &[String]) {
+    if arguments.contains_key("relationship") {
+        if arguments.contains_key("keys") {
+            arguments.insert("keys".to_owned(), json!(keys));
+        }
+        return;
+    }
+    let selected = arguments.remove("selection").is_some();
+    let sent = arguments.remove("keys").map(|sent| sent.as_array().map_or(0, Vec::len));
+    match (selected, sent) {
+        (true, _) | (false, Some(2..)) => {
+            arguments.insert("selection".to_owned(), json!({ "keys": keys }));
+        }
+        (false, Some(_)) => {
+            arguments.insert("keys".to_owned(), json!(keys));
+        }
+        (false, None) => {}
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn frozen(sent: Value, keys: &[&str]) -> Value {
+        let mut arguments = sent.as_object().cloned().unwrap_or_default();
+        let keys: Vec<String> = keys.iter().map(|key| (*key).to_owned()).collect();
+        freeze_targets(&mut arguments, &keys);
+        Value::Object(arguments)
+    }
+
+    #[test]
+    fn a_bulk_run_that_the_card_narrows_to_one_record_stays_a_bulk_run() {
+        let sent = json!({ "resource": "comments", "action": "approve", "keys": [1, 2] });
+        assert_eq!(
+            frozen(sent, &["1"]),
+            json!({ "resource": "comments", "action": "approve", "selection": { "keys": ["1"] } })
+        );
+        let sent = json!({ "resource": "comments", "action": "approve", "selection": { "all": true } });
+        assert_eq!(
+            frozen(sent, &["7"]),
+            json!({ "resource": "comments", "action": "approve", "selection": { "keys": ["7"] } })
+        );
+    }
+
+    #[test]
+    fn a_run_on_one_key_and_a_relationship_s_keep_their_keys() {
+        let sent = json!({ "resource": "posts", "action": "publish", "keys": [3] });
+        assert_eq!(
+            frozen(sent, &["3"]),
+            json!({ "resource": "posts", "action": "publish", "keys": ["3"] })
+        );
+        let sent =
+            json!({ "resource": "posts", "action": "attach", "relationship": "tags", "record": 3, "keys": [4, 5] });
+        assert_eq!(
+            frozen(sent, &["4"]),
+            json!({ "resource": "posts", "action": "attach", "relationship": "tags", "record": 3, "keys": ["4"] })
+        );
     }
 }
