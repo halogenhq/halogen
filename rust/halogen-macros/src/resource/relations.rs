@@ -86,10 +86,10 @@ pub(super) fn load_entry_relations(user: &syn::Path, entries: &[EntryRelation]) 
                 match related.iter().find(|(relation, _)| *relation == #name) {
                     ::core::option::Option::Some((_, resource)) => {
                         if resource.authorization().can_view_any(user).await? {
-                            let scoped = ::laravel::model::Relation::query(ResourceModel::#relation, |query| {
+                            let visible = ::laravel::model::Relation::query(ResourceModel::#relation, |query| {
                                 resource.authorization().scope(user, ::halogen::ModelQuery::new(query)).downcast()
                             });
-                            ::laravel::model::ModelList::load(&mut *models, scoped).await?;
+                            ::laravel::model::ModelList::load(&mut *models, visible).await?;
                         } else {
                             is_loaded = false;
                             // The resource's own query may have loaded the relation already.

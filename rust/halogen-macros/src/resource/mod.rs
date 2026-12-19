@@ -1,5 +1,5 @@
 use proc_macro2::TokenStream;
-use quote::{quote, quote_spanned};
+use quote::{ToTokens, quote, quote_spanned};
 use syn::spanned::Spanned;
 use syn::{Ident, ImplItem, ImplItemFn, ItemImpl, Type};
 
@@ -59,7 +59,7 @@ use self::engine::{EngineParts, engine, model_facts, named_relations};
 use self::export::Exchange;
 use self::finders::finders;
 use self::form_records::{FormRecords, current_version, form_records};
-use self::generics::UserParameter;
+use self::generics::Parameters;
 pub(crate) use self::generics::declared_user;
 use self::has_many::{has_many_code, has_many_repeaters, preceding};
 use self::infolist::Infolist;
@@ -83,10 +83,22 @@ use self::writes::write_helpers;
 
 pub(crate) fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> {
     let block: ItemImpl = syn::parse2(item)?;
-    match crate::args::Declared::parse(args)? {
-        crate::args::Declared::Store(args) => crate::store::expand(*args, block),
-        crate::args::Declared::Model(args) => generate(*args, block, None),
-    }
+    // A model that is one of the host's parameters is named as the generated items name it, and the errors name it as
+    // the block declares it.
+    let parameters = implemented_type(&block).and_then(|(_, parameters)| parameters);
+    let args = match &parameters {
+        Some(parameters) => parameters.internal_names(args),
+        None => args,
+    };
+    let expanded = match crate::args::Declared::parse(args) {
+        Ok(crate::args::Declared::Store(args)) => crate::store::expand(*args, block),
+        Ok(crate::args::Declared::Model(args)) => generate(*args, block, None),
+        Err(error) => Err(error),
+    };
+    expanded.map_err(|error| match &parameters {
+        Some(parameters) => parameters.declared_error(error),
+        None => error,
+    })
 }
 
 pub(crate) fn generic_self_type<'a>(
@@ -94,16 +106,17 @@ pub(crate) fn generic_self_type<'a>(
     attribute: &str,
     hooks: &str,
     example: &str,
-) -> syn::Result<(&'a Ident, Option<UserParameter>)> {
+    more: bool,
+) -> syn::Result<(&'a Ident, Option<Parameters>)> {
     let ident = type_name(block, attribute, hooks, example)?;
-    let user = UserParameter::of(block, ident, attribute)?;
-    Ok((ident, user))
+    let parameters = Parameters::of(block, ident, attribute, more)?;
+    Ok((ident, parameters))
 }
 
-pub(crate) fn implemented_type(block: &ItemImpl) -> Option<(&Ident, Option<UserParameter>)> {
+pub(crate) fn implemented_type(block: &ItemImpl) -> Option<(&Ident, Option<Parameters>)> {
     let ident = named_type(block)?;
-    let user = UserParameter::of(block, ident, "").ok()?;
-    Some((ident, user))
+    let parameters = Parameters::of(block, ident, "", true).ok()?;
+    Some((ident, parameters))
 }
 
 fn type_name<'a>(block: &'a ItemImpl, attribute: &str, hooks: &str, example: &str) -> syn::Result<&'a Ident> {
@@ -141,7 +154,9 @@ pub(crate) struct Declaration<'a> {
     pub model: &'a syn::Path,
     pub model_name: &'a Ident,
     pub user: &'a syn::Path,
-    pub user_parameter: Option<&'a UserParameter>,
+    pub parameters: Option<&'a Parameters>,
+    /// Whether the model is one of the host's parameters, as a plugin's resource over the application's model is.
+    pub generic_model: bool,
     pub manager: Option<&'a Manager>,
     pub attribute: &'static str,
     pub items: &'a [ImplItem],
@@ -164,13 +179,34 @@ impl<'a> Declaration<'a> {
         }
     }
 
-    /// The call of the resource's `policy()`, which a resource generic over its user names the user in.
+    /// The call of the resource's `policy()`, which a resource generic over its user alone names the user in, and
+    /// which a resource over more parameters takes them through.
     pub(crate) fn policy(&self) -> TokenStream {
         let user = self.user;
-        match self.user_parameter {
-            Some(_) => quote!(policy::<#user>()),
-            None => quote!(policy()),
+        match self.parameters {
+            Some(parameters) if parameters.others().next().is_none() => quote!(policy::<#user>()),
+            _ => quote!(policy()),
         }
+    }
+
+    /// The field of a generated struct, as `Engine` and `Save`, that holds the model's type, which a struct whose impl
+    /// reads a model that is one of the host's parameters needs, and its value.
+    pub(crate) fn model_marker(&self) -> (Option<TokenStream>, Option<TokenStream>) {
+        if self.generic_model {
+            (
+                Some(quote!(model: ::core::marker::PhantomData<fn() -> ResourceModel>,)),
+                Some(quote!(model: ::core::marker::PhantomData,)),
+            )
+        } else {
+            (None, None)
+        }
+    }
+
+    /// The marker of the resource's other parameters, which its value holds after the declared resource.
+    pub(crate) fn marker(&self) -> Option<TokenStream> {
+        self.parameters
+            .is_some_and(|parameters| parameters.others().next().is_some())
+            .then(|| quote!(, ::core::marker::PhantomData))
     }
 
     pub(crate) fn hooks(&self) -> TokenStream {
@@ -208,21 +244,27 @@ pub(crate) fn generate(args: Args, block: ItemImpl, manager: Option<Manager>) ->
         ),
         None => ("#[halogen::resource]", "ResourceHooks", "PostResource"),
     };
-    let (resource, user_parameter) = generic_self_type(&block, attribute, hooks, example)?;
+    let (resource, parameters) = generic_self_type(&block, attribute, hooks, example, manager.is_none())?;
     let resource = &resource.clone();
-    let user = &declared_user(args.user.as_ref(), user_parameter.as_ref())?;
+    let user = &declared_user(args.user.as_ref(), parameters.as_ref())?;
     let model = &args.model;
     let model_name = &model.segments.last().expect("a path has a segment").ident;
+    // The hooks as the generated items read them, with the host's parameters after the user's by their internal names.
+    let hooks: ItemImpl = match &parameters {
+        Some(parameters) => syn::parse2(parameters.internal_names(block.to_token_stream()))?,
+        None => block.clone(),
+    };
     let declaration = &Declaration {
         args: &args,
         resource,
         model,
         model_name,
         user,
-        user_parameter: user_parameter.as_ref(),
+        parameters: parameters.as_ref(),
+        generic_model: parameters.as_ref().is_some_and(|parameters| parameters.is_other(model)),
         manager: manager.as_ref(),
         attribute,
-        items: &block.items,
+        items: &hooks.items,
     };
     generics::check_generic(declaration)?;
     let form = declaration.required("form", "Form")?;
@@ -331,6 +373,8 @@ pub(crate) fn generate(args: Args, block: ItemImpl, manager: Option<Manager>) ->
         navigation_icon: &navigation.icon,
         replaced_delete: lifecycle.replaced_delete.as_ref(),
         reorders: reordering::reorder_column(declaration).is_some(),
+        marker: &declaration.marker().unwrap_or_default(),
+        model_marker: declaration.model_marker(),
     };
     let kind = match &manager {
         None => resource_kind(&args, &context, &narrow),
@@ -391,6 +435,7 @@ pub(crate) fn generate(args: Args, block: ItemImpl, manager: Option<Manager>) ->
     let capabilities = capabilities(declaration, &exchange)?;
     let typed = typed_impl(&ResourceImpl {
         user,
+        model_marker: &declaration.model_marker().1,
         typed: &kind.typed,
         navigation_badge: &navigation.badge,
         page_heading: &page_heading,
@@ -471,6 +516,7 @@ pub(crate) fn generate(args: Args, block: ItemImpl, manager: Option<Manager>) ->
         },
     );
     let write_facts = write_facts(Facts {
+        generic_model: declaration.generic_model,
         declared_transactions: &declared_transactions,
         has_tree,
         lifecycle: &lifecycle,
@@ -491,7 +537,14 @@ pub(crate) fn generate(args: Args, block: ItemImpl, manager: Option<Manager>) ->
         projected_keys,
         capabilities.items,
         write_helpers(&columns),
-        model_facts(&args, &read_columns, &named, &relations.columns, &described),
+        model_facts(
+            declaration.generic_model,
+            &args,
+            &read_columns,
+            &named,
+            &relations.columns,
+            &described,
+        ),
         engine,
         write_facts,
         record_writes,
@@ -555,13 +608,19 @@ fn expansion(declaration: &Declaration, block: &ItemImpl, items: &[TokenStream])
         resource,
         model,
         user,
-        user_parameter,
+        parameters,
+        generic_model,
         manager,
         ..
     } = *declaration;
+    // The host's parameters after the user's, which the resource holds no value of.
+    let others: Vec<&Ident> = parameters
+        .map(|parameters| parameters.others().collect())
+        .unwrap_or_default();
+    let marker = (!others.is_empty()).then(|| quote!(, ::core::marker::PhantomData<fn() -> (#(#others,)*)>));
     let declared = match manager {
         None => quote! {
-            pub struct #resource(::halogen::macro_support::DeclaredResource<'static, #user>);
+            pub struct #resource(::halogen::macro_support::DeclaredResource<'static, #user> #marker);
 
             impl ::core::default::Default for #resource {
                 fn default() -> Self {
@@ -571,28 +630,38 @@ fn expansion(declaration: &Declaration, block: &ItemImpl, items: &[TokenStream])
         },
         Some(manager) => crate::relation_manager::declared(resource, user, manager),
     };
-    let items: TokenStream = items.iter().cloned().collect();
-    let (declared, items) = match user_parameter {
+    // Spanned at the model the user wrote. rustc checks an impl's bounds before any body, so a struct
+    // that isn't a `#[model]` gets this error first, and the errors of each use of it follow. A model
+    // that is one of the host's parameters is one by its bounds.
+    let is_model = (!generic_model).then(|| {
+        quote_spanned!(model.span()=>
+            const _: () = {
+                #[allow(dead_code)]
+                trait Model: ::halogen::macro_support::IsModel {}
+                impl Model for #model {}
+            };
+        )
+    });
+    let record = if generic_model {
+        quote_spanned!(model.span()=> type ResourceModel = #model;)
+    } else {
+        quote_spanned!(model.span()=>
+            type ResourceModel = <
+                <<#model as ::laravel::model::Model>::Create as ::core::future::IntoFuture>::Output as CreateOutput
+            >::Model;
+        )
+    };
+    let route_key = quote!(
+        type RouteKey = <ResourceModel as ::laravel::routing::RouteModel>::Key;
+    );
+    let items: TokenStream = [record, route_key].into_iter().chain(items.iter().cloned()).collect();
+    let (declared, items) = match parameters {
         None => (declared, items),
-        Some(user) => (
-            user.declared_names(user.forward(&[resource], declared)?),
-            user.forward(&[resource], items)?,
+        Some(parameters) => (
+            parameters.declared_names(parameters.forward(&[resource], declared)?),
+            parameters.forward(&[resource], items)?,
         ),
     };
-    // Spanned at the model the user wrote. rustc checks an impl's bounds before any body, so a struct
-    // that isn't a `#[model]` gets this error first, and the errors of each use of it follow.
-    let is_model = quote_spanned!(model.span()=>
-        const _: () = {
-            #[allow(dead_code)]
-            trait Model: ::halogen::macro_support::IsModel {}
-            impl Model for #model {}
-        };
-    );
-    let record = quote_spanned!(model.span()=>
-        type ResourceModel = <
-            <<#model as ::laravel::model::Model>::Create as ::core::future::IntoFuture>::Output as CreateOutput
-        >::Model;
-    );
     Ok(quote! {
         #is_model
 
@@ -613,10 +682,6 @@ fn expansion(declaration: &Declaration, block: &ItemImpl, items: &[TokenStream])
                 type Model = T;
             }
 
-            #record
-
-            type RouteKey = <ResourceModel as ::laravel::routing::RouteModel>::Key;
-
             #items
         };
     })
@@ -634,15 +699,21 @@ pub(crate) struct Context<'a> {
     pub replaced_delete: Option<&'a TokenStream>,
     /// Whether the table reorders its records, which the policy's `reorder` then decides.
     pub reorders: bool,
+    /// What the resource's value holds after its declared resource: the marker of the host's parameters after the
+    /// user's, or nothing.
+    pub marker: &'a TokenStream,
+    /// The field that holds the model's type in a generated struct, and its value, for a model that is one of the
+    /// host's parameters.
+    pub model_marker: (Option<TokenStream>, Option<TokenStream>),
 }
 
 #[cfg(test)]
 pub(crate) fn declared(args: TokenStream, block: TokenStream, test: impl FnOnce(&Declaration)) {
     let args = Args::parse(args).expect("the arguments parse");
     let block: ItemImpl = syn::parse2(block).expect("the block parses");
-    let (resource, user_parameter) =
-        generic_self_type(&block, "#[halogen::resource]", "ResourceHooks", "PostResource").expect("a resource");
-    let user = declared_user(args.user.as_ref(), user_parameter.as_ref()).expect("a user");
+    let (resource, parameters) =
+        generic_self_type(&block, "#[halogen::resource]", "ResourceHooks", "PostResource", true).expect("a resource");
+    let user = declared_user(args.user.as_ref(), parameters.as_ref()).expect("a user");
     let model_name = &args.model.segments.last().expect("a path has a segment").ident;
     test(&Declaration {
         args: &args,
@@ -650,7 +721,8 @@ pub(crate) fn declared(args: TokenStream, block: TokenStream, test: impl FnOnce(
         model: &args.model,
         model_name,
         user: &user,
-        user_parameter: user_parameter.as_ref(),
+        parameters: parameters.as_ref(),
+        generic_model: false,
         manager: None,
         attribute: "#[halogen::resource]",
         items: &block.items,

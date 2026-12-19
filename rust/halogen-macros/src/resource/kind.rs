@@ -140,7 +140,8 @@ pub(super) fn resource_kind(args: &Args, context: &Context, narrow: &TokenStream
     } = nesting(args, context);
     let narrow_items = narrow_items(args, user, narrow);
     let configured_urls = configured_urls(args, context);
-    let delegated = super::resource_impl::delegated(&quote!(#resource), user, &quote!(&self.0), true);
+    let marker = context.marker;
+    let delegated = super::resource_impl::delegated(&quote!(#resource), user, &quote!(&self.0), Some(marker));
     let items = quote! {
         #delegated
 
@@ -358,7 +359,7 @@ pub(super) fn resource_kind(args: &Args, context: &Context, narrow: &TokenStream
                 api,
             },
             policy: quote!(::core::option::Option::Some(#policy_call)),
-            construct: quote!(Self(::halogen::macro_support::DeclaredResource::new(parts, #typed_value))),
+            construct: quote!(Self(::halogen::macro_support::DeclaredResource::new(parts, #typed_value) #marker)),
             boot_checks,
         },
         typed: TypedCode {
