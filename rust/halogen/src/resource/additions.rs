@@ -262,7 +262,7 @@ impl<U: Send + Sync + 'static> PanelFilter<U> {
 }
 
 /// The filters that [`Panel::resources_with`](crate::Panel::resources_with) adds to one resource, as
-/// [`ResourceCapabilities::add_filters`](crate::resource::ResourceCapabilities::add_filters) takes them.
+/// [`ResourceCapabilities::add`](crate::resource::ResourceCapabilities::add) takes them.
 #[derive(Clone)]
 pub struct PanelFilters(pub(crate) Vec<Arc<dyn FilterSpec>>);
 
