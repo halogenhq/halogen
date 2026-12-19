@@ -29,7 +29,7 @@ func TestTheLanguagePanelsBoot(t *testing.T) {
 }
 
 func TestTheColumnsReadTheirSpanishNames(t *testing.T) {
-	c := client(t, admin.ForProducts(columns.Panel()).Resources(admin.Products()))
+	c := client(t, admin.ForProducts(columns.Panel()).Resources(admin.Products(), admin.Categories(), admin.Tags()))
 	staff := c.Create(factories.User)
 	form := halogentest.ReadFormPage(t, c.ActingAs(&staff).Get("/admin/products/create").AssertOK())
 	// The map's names, with their first letter in upper case, and a column that it leaves out in English.
