@@ -938,7 +938,6 @@ Each area's tests use the helpers of the features that it owns. `halogen::testin
 In both editions, each place waits for the task that brings its feature:
 
 - **The history of exports and imports,** with a partner import's failed rows, from the user menu and the notifications (P17 T17.8).
-- **The Redirects plugin's Search Console page,** whose crawl errors each offer "Create redirect" (P34 T34.4).
 - **A post's draft after a reload of its form,** which waits for Inertia to keep remembered state across one (P42 T42.1).
 - **Searches that fold case and accents on SQLite,** in the Rust edition (P45 T45.3, U23).
 - **The posts' list and export without `posts.content`** in their queries, in the Rust edition (P47 T47.2, U43).
@@ -953,6 +952,7 @@ The magazine has no use for these features, in either edition unless an entry na
 - **Siblings of a placed feature, which run its code path:** `gt`, `gte`, `lt`, `before`, `after_or_equal`, `before_date` and `max_date`; `ImageEntry::circular`, `TextEntry::url` and `TextEntry::color`; `TextColumn::exists`; `format_state_with`; `success_notification_title` and `created_notification`; `edit_page_redirect`; a header's `ViewAction`, an action's `link()` and `badge()`; `without_toolbar_buttons`; the Markdown editor's `min_height` and its attachments' disk, types and size; `Mentions::query_with`; `CustomBlock::preview`; and the rich editor's other tools.
 - **Rules that no field of a magazine calls for:** `declined`, `same`, `different`, `prohibited`, `prohibits`, `hex_color`, `uuid`, `ulid`, `ascii`, `mac_address`, `ipv4`, `ipv6`, `not_regex`, `ends_with`, `doesnt_start_with`, `doesnt_end_with`, `required_unless`, `required_with`, `required_without`, `exists_in` and the panel-wide `live_validation`. [Validate input](../../../docs/rust/forms/validation.md).
 - **A fieldset's border, its default:** the magazine's fieldsets sit in a form's card, where a bordered one would draw a card inside the card (D64), so both are `without_border`. [Section, Fieldset and Group](../../../docs/rust/layouts/section-and-fieldset.md).
+- **A belongs-to-many select's values for its join rows:** `pivot_data`. The magazine's one join row with columns, a beat's lead editor and start, is edited in Staff → Beats through the manager's join-row form, so a select over the same rows would be a second way to them. [Select](../../../docs/rust/forms/select.md).
 - **Rules that depend on the user and the record:** a resource's `rules` hook. Every rule of the magazine holds for everyone. [Authorize a resource](../../../docs/rust/resources/authorization.md).
 - **Other transformations of a value:** `strip_characters`, `without_trim`, `Derive::Uppercase`, `Derive::Trim`, `derive_from_template`, `after_state_hydrated`, `mutate_dehydrated_state_with`, `dehydrated_when_hidden` and `Form::disabled_when`. Each field stores what it shows. [Transform values on the way in and out](../../../docs/rust/forms/transforming-values.md).
 - **Expressions beside the seats callout's comparison:** comparisons with values, `blank`, `contains`, `starts_with` and `count_gt`. [Show, hide and disable fields](../../../docs/rust/forms/expressions.md).
