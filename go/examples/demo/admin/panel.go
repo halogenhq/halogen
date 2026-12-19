@@ -193,15 +193,19 @@ func Panel() *halogen.Panel[models.User] {
 		// asks again for the API, apart from the MCP server, and its token
 		// works at the one that it asked for.
 		API(api.New()).
-		// The assistant answers the demo's script, which needs no provider's
-		// key. The public demo's visitors share the staff's accounts, so each
-		// spends little a day.
+		// The assistant answers with the provider that AI_PROVIDER names, else
+		// with the demo's script, which needs no provider's key. The public
+		// demo's visitors share the staff's accounts, so each spends little a
+		// day.
 		Conversations(Conversations).
 		Screens(Screens).
-		Assistant(assistant.New().ProviderFunc(func(_ context.Context, user *models.User) (assistant.TextProvider, error) {
+		Assistant(assistant.New().ProviderFunc(func(ctx context.Context, user *models.User) (assistant.TextProvider, error) {
+			if provider := assistant.EnvironmentProvider(ctx); provider != nil {
+				return provider, nil
+			}
 			return script.For(user), nil
 		}).SuggestionsFunc(script.QuestionsFor).ShareScreensFor(policies.ShareScreens).DailyTokenBudget(50_000).
-			Widgets(halogenwidgets.New(widgets.PostsPerWeek{}))).
+			Widgets(halogenwidgets.New(widgets.PostsPerWeek{}), halogenwidgets.New(widgets.WriterFees{}).VisibleFor(policies.ViewFee))).
 		ActivityLog(Activity).ActivityLogPage(policies.ViewActivity).ActivityLogRetention(365*24*time.Hour).
 		Broadcasting().
 		Resources(newsroomResources(posts, comments, tags, meetups, agenda)...).

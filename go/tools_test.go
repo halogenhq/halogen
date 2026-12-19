@@ -267,3 +267,11 @@ func TestAStoresRecordsAreOutOfReachOnlyOutsideATenant(t *testing.T) {
 		t.Errorf("a tenant has %d of its resources", len(found))
 	}
 }
+
+func TestListRecordsSaysHowToCountWithoutReadingEveryRecord(t *testing.T) {
+	for _, tool := range aiTools {
+		if tool.name == listRecords && !strings.Contains(tool.description, "ask for one with `per_page` 1 and read `count`") {
+			t.Errorf("list-records says nothing of counting: %s", tool.description)
+		}
+	}
+}

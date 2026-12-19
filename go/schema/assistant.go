@@ -536,6 +536,7 @@ type MessageChunk struct {
 	ToolOutputDenied     *ToolOutputDeniedChunk
 	MessageMetadata      *MessageMetadataChunk
 	FinishStep           *FinishStepChunk
+	Wait                 *WaitChunk
 	Error                *ErrorChunk
 	Abort                *AbortChunk
 	Finish               *FinishChunk
@@ -570,6 +571,8 @@ func (m MessageChunk) MarshalJSONTo(enc *jsontext.Encoder) error {
 		return encodeTyped(enc, "message-metadata", m.MessageMetadata)
 	case m.FinishStep != nil:
 		return encodeTyped(enc, "finish-step", m.FinishStep)
+	case m.Wait != nil:
+		return encodeTyped(enc, "data-wait", m.Wait)
 	case m.Error != nil:
 		return encodeTyped(enc, "error", m.Error)
 	case m.Abort != nil:
@@ -627,6 +630,9 @@ func (m *MessageChunk) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 	case "finish-step":
 		*m = MessageChunk{FinishStep: new(FinishStepChunk)}
 		return decodeTagged(value, m.FinishStep)
+	case "data-wait":
+		*m = MessageChunk{Wait: new(WaitChunk)}
+		return decodeTagged(value, m.Wait)
 	case "error":
 		*m = MessageChunk{Error: new(ErrorChunk)}
 		return decodeTagged(value, m.Error)
@@ -737,6 +743,22 @@ type MessageMetadataChunk struct {
 
 // FinishStepChunk is the end of a step.
 type FinishStepChunk struct{}
+
+// WaitChunk is the provider's ask that the run wait before it asks again, as
+// on a rate limit or an overload, in the protocol's transient data part,
+// which no message keeps.
+type WaitChunk struct {
+	// Data is how long the run waits.
+	Data Wait `json:"data"`
+	// Transient is that no message keeps it.
+	Transient bool `json:"transient"`
+}
+
+// Wait is how long the run waits before it asks the provider again.
+type Wait struct {
+	// Seconds is how long, in seconds.
+	Seconds int64 `json:"seconds"`
+}
 
 // ErrorChunk is a failure of the run. `finish` follows.
 type ErrorChunk struct {

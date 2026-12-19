@@ -21,6 +21,8 @@ type Props = {
     reading: boolean;
     // What the run failed with, from its stream.
     error?: string;
+    // The seconds that the run waits for its provider, as on a rate limit.
+    waiting?: number;
     // What the last request failed with.
     failure?: { message: string; retryAfter?: number };
     onSend: (text: string, context: ConversationMessageWrite['context']) => void;
@@ -31,7 +33,7 @@ type Props = {
 // Enter sends, but never while an input method composes a letter, and Shift+Enter breaks the line. Escape gives the
 // focus back to the page. The chips say what goes with the message: the page's own reference, on until the user takes
 // it off, and a selection or a form, off until the user turns it on.
-export function Composer({ status, reading, error, failure, onSend, onStop, onRetry }: Props) {
+export function Composer({ status, reading, error, waiting, failure, onSend, onStop, onRetry }: Props) {
     const t = useTranslator();
     const [text, setText] = useState('');
     const offers = useSyncExternalStore(subscribeToContextOffers, contextOffers, contextOffers);
@@ -58,7 +60,7 @@ export function Composer({ status, reading, error, failure, onSend, onStop, onRe
     return (
         <div className="flex flex-col gap-2 border-t p-4">
             <p role="status" className="text-xs text-muted-foreground empty:hidden">
-                {state(t, status, working, error, failure)}
+                {state(t, status, working, error, failure, waiting)}
                 {(status === 'failed' || status === 'interrupted') && !working && (
                     <Button variant="link" size="sm" className="h-auto px-1" onClick={onRetry}>
                         {t('assistant.try_again')}
@@ -125,6 +127,7 @@ function state(
     working: boolean,
     error: string | undefined,
     failure: Props['failure'],
+    waiting: number | undefined,
 ): string {
     if (failure) {
         return failure.retryAfter
@@ -132,6 +135,7 @@ function state(
             : failure.message;
     }
     if (typeof navigator !== 'undefined' && !navigator.onLine) return t('assistant.offline');
+    if (working && waiting !== undefined) return t('assistant.state.provider_waits', { count: waiting });
     // The thread shows that the run works, at the answer's place.
     if (working) return '';
     switch (status) {

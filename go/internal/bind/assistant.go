@@ -55,3 +55,16 @@ type Assistant struct {
 	// assistant may propose.
 	Actions []ActionRef
 }
+
+type environmentProviderKey struct{}
+
+// WithEnvironmentProvider returns ctx in which a ProviderFunc reads provider,
+// the one that AI_PROVIDER names, or nil.
+func WithEnvironmentProvider(ctx context.Context, provider any) context.Context {
+	return context.WithValue(ctx, environmentProviderKey{}, provider)
+}
+
+// EnvironmentProvider returns what WithEnvironmentProvider put on ctx.
+func EnvironmentProvider(ctx context.Context) any {
+	return ctx.Value(environmentProviderKey{})
+}

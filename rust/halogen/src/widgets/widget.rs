@@ -899,12 +899,17 @@ impl<U: PanelUser, F: Input + Sync> LoneWidget<U> for WidgetConfiguration<U, F> 
     }
 }
 
-/// The widget `W` apart from a page.
-pub(crate) fn lone<W: Widget>() -> Arc<dyn LoneWidget<W::User>>
+/// The widget `W` apart from a page, with the options that `configure` sets.
+pub(crate) fn lone<W: Widget>(
+    configure: impl FnOnce(WidgetOptions<W::User>) -> WidgetOptions<W::User>,
+) -> Arc<dyn LoneWidget<W::User>>
 where
     W::User: PanelUser,
 {
-    let widget = Widgets::<W::User, W::Filters>::new().add::<W>().into_vec().pop();
+    let widget = Widgets::<W::User, W::Filters>::new()
+        .add_with::<W>(configure)
+        .into_vec()
+        .pop();
     Arc::new(widget.expect("`add` adds the widget"))
 }
 

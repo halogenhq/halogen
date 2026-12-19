@@ -214,7 +214,7 @@ async fn differences(wire: &str, case: &Case) -> Vec<String> {
 
     let mut events = Vec::new();
     let mut error = None;
-    match super::stream_step(&provider(wire, &case.provider), &case.request).await {
+    match super::stream_step(&provider(wire, &case.provider), &case.request, &|_| {}).await {
         Ok(mut stream) => {
             while let Some(event) = stream.next().await {
                 match event {

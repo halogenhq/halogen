@@ -132,6 +132,9 @@ func (p *panel) doctorFindings(ctx context.Context) ([]string, error) {
 	if p.savedViews != nil {
 		findings = append(findings, tableFinding(ctx, p.savedViews.HasTable, "saved views", "the lists' Views menus read")...)
 	}
+	if p.ai.providerProblem != nil {
+		findings = append(findings, p.ai.providerProblem.Error()+".")
+	}
 	if p.ai.conversations != nil {
 		findings = append(findings, tableFinding(ctx, p.ai.conversations.HasTable, "conversations", "the assistant keeps each user's messages in")...)
 	}

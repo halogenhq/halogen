@@ -147,7 +147,7 @@ func (p *panel) showCall(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	messages, err := p.ai.conversations.Messages(r, conversation.ID)
+	messages, err := p.ai.conversations.Messages(r, conversation.ID, shownMessages)
 	if err != nil {
 		return web.Fail(err)
 	}

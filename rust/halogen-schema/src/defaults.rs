@@ -133,6 +133,8 @@ fn checked() -> Vec<Checked> {
         ToolOutputErrorChunk,
         ToolOutputDeniedChunk,
         MessageMetadataChunk,
+        WaitChunk,
+        Wait,
         ErrorChunk,
         AbortChunk,
         FinishChunk,

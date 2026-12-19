@@ -136,6 +136,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - A filter that a plugin adds to every list, which keeps the records whose key a query of the plugin's own tables selects for the chosen values, such as the users of the chosen roles: `ResourceAdditions::add_filter` with `PanelFilter` in Rust, and `AddFilter` with `halogen.NewPanelFilter` in Go. It works as the resource's own filters do, in the URL, saved views, the HTTP API, MCP and exports.
 - An action reports what it changed beyond its record's columns, such as roles given through another package's table, and the activity log shows it after the form's fields: `action::changed(ActionChange::new(..))` in Rust and `action.Changed(ctx, action.NewChange(..))` in Go. `ActionRan` and `BulkActionRan` carry it in `action_changes` (`ActionChanges` in Go).
 - A section's heading, a tab's, a wizard step's, a fieldset's and a fused group's label, a text's content, an image's alt, a column group's label, a filters section's heading, a relation group's label, a morph-to-select type's label, an option's description and a client action's label take a catalog's label, which reads in the request's locale, in both editions. In Go a rich editor's toolbar dropdown takes one too, as in Rust. A tab's, a step's and a relation group's key comes from its words in `en`, so a catalog keeps the query strings. In Rust a stat's, a chart series' and a filter indicator's label take one too.
+- The assistant says how long it waits while its provider asks it to retry, from a transient `data-wait` chunk of its stream, the contract's `WaitChunk`. The test kits assert it: `assert_waited` in Rust, `Reply.Waited` and `AssertWaited` in Go.
+- The assistant says that the model returned no answer where a finished answer holds no text and no call, and words a provider's `413` as a request too large for the model. A test scripts the refusal with `Reply::refusal` in Rust and `RefusalReply` in Go, and asserts it with `assert_failed` and `AssertFailed`.
+- Rust: `Assistant::widget_with::<W>(configure)` offers a widget to the assistant's screens with a dashboard's options, such as `visible_for`, as an item of Go's `Widgets` takes `VisibleFor`.
+- Go: `assistant.EnvironmentProvider(ctx)` gives a `ProviderFunc` the provider that `AI_PROVIDER` names, or nil, to prefer it to one of its own.
 
 ### Changed
 
@@ -239,6 +243,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - In Go, a function that gives text that the user reads takes the request's context first, to word the text in the request's language: a column's `TooltipFunc` and `DescriptionFunc`, a select's, a morph type's and a select filter's `OptionLabelFunc` and `OptionDescriptionFunc`, an action's `LabelFunc`, `BadgeFunc`, `ModalHeadingFunc` and `ModalDescriptionFunc`, a page's `HeadingFunc`, `SubheadingFunc` and `SubmitLabelFunc`, a record page's `HeadingFunc`, a filter's `IndicatorsFunc`, and an export column's `StateFunc`, `FormatFunc`, `StateOptionsFunc` and `FormatOptionsFunc`. A function that reads nothing of the request takes `_ context.Context` first.
 - The navigation's badges follow one private channel of the panel's, `halogen-navigation.{panel}`, with `.{tenant}` under a tenant, in place of each badge resource's channel, so a page authorizes one channel however many badges it shows. A write of a resource that has a navigation badge sends `halogen.navigation-badges` there, with an empty payload, once for a whole run. Anyone whom the panel admits may follow it, and each browser counts its badges again under its own user's access. `ResourceNavigation::has_navigation_badge` tells, whoever the user, whether a resource has one.
 - A plugin's asset module loads with the pages that show one of its components or pages, rather than with every page, with its stylesheets. `panel.assetModules` holds an object for each module, its `url` and, for a plugin's, the `components`, `pages` and `stylesheets` that it lists. In `@halogenhq/core/registry`, `loadAssetModules` takes those objects, `modulesOf(page)` gives a page's modules and `moduleLoading(name, modules)` loads the module of a component that a later response brings. The application's own modules load with every page as before.
+- Go: a provider that `AI_PROVIDER` names without its key or model, or a name of no provider, keeps the assistant off, and `halogen:doctor` reports it, as in Rust. It stopped the boot.
+- The assistant's instructions are `conformance/assistant/instructions.json` in both editions: a change happens only through its tool call, and a count comes from `list-records`' `count`, with `per_page` 1.
 
 ### Fixed
 
@@ -317,6 +323,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - A tab row that scrolls opens with its selected tab in view: on a phone, a record's or a cluster's sub-navigation, a list's tabs, a form's tabs and the relation managers' tabs opened at their start after the visit that a tab near their end started.
 - The sidebar marks one item active where one item's path begins another's, as a Media page at `media-library` beside a resource at `media`: a pattern's closing `*` after a segment's name keeps to that segment, as the contract says. It marked both.
 - Go: a form action's label, tooltip and modal texts from a catalog read in the request's locale wherever the form shows the action: beside a field, in a section's header or footer, in a callout, in a row of actions and on a repeater's items. They read in English.
+- Go refuses a `MaxSteps` outside 1 to 50 and a `DailyTokenBudget` of 0 at boot, and Rust refuses `share_screens_for` without `screens`, as each edition refuses the other.
+- Go shows a conversation's last 1,000 messages, as Rust does.
+- A saved screen's title takes 1 to 120 characters, not blank, as the contract's `SavedScreenWrite` says, in both editions. Rust took 255, and Go took a blank title as no change.
+- A chart over a date takes its `interval` and its `last` from the model, in both editions, with no default for either.
+- A stream's invalid message or approval answers a JSON `422`, whatever its `Accept`, in both editions.
+- A screen's parts load as each of its calls returns, while the answer streams, in both editions.
+- After the assistant's approved write, the page reloads its other props as well, such as a list's tab counts and the sidebar's badges. It reloaded a list's rows alone, since Inertia reloads only the props that a reload resets.
 
 ## [0.4.1] - 2026-12-17
 

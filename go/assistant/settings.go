@@ -7,6 +7,7 @@ import (
 
 	"go.laravel.com/rate"
 
+	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/users"
 )
 
@@ -38,6 +39,22 @@ func (a *Assistant) ProviderFunc[U any](provider func(ctx context.Context, user 
 	}
 
 	return a
+}
+
+// EnvironmentProvider returns the provider that AI_PROVIDER names, or nil
+// where it names none or one that can't serve, for a ProviderFunc that
+// answers with it before its own:
+//
+//	ProviderFunc(func(ctx context.Context, user *models.User) (assistant.TextProvider, error) {
+//		if provider := assistant.EnvironmentProvider(ctx); provider != nil {
+//			return provider, nil
+//		}
+//		return script.For(user), nil
+//	})
+func EnvironmentProvider(ctx context.Context) TextProvider {
+	provider, _ := bind.EnvironmentProvider(ctx).(TextProvider)
+
+	return provider
 }
 
 // Instructions sets the host's words for the model, which follow Halogen's
@@ -72,7 +89,8 @@ func (a *Assistant) WithoutDailyTokenBudget() *Assistant {
 	return a
 }
 
-// MaxSteps sets how many times one message calls the model, 10 unless set.
+// MaxSteps sets how many times one message calls the model, from 1 to 50, 10
+// unless set.
 func (a *Assistant) MaxSteps(steps int) *Assistant {
 	a.settings.MaxSteps = steps
 

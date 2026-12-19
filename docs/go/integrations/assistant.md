@@ -40,11 +40,7 @@ Register the store with `Conversations`, then the assistant. `Register` returns 
 
 Only the host turns the assistant on: a plugin that calls `Assistant` fails the boot.
 
-The assistant stays off until a [provider](providers.md) serves it: `AI_PROVIDER` in the environment with its key, or one that `Provider` or `ProviderFunc` sets in code. A provider that `AI_PROVIDER` names without its key or model stops the boot, and `laravel.New` returns the reason:
-
-```text
-halogen: the admin panel's assistant: AI_PROVIDER is anthropic, and ANTHROPIC_API_KEY isn't set
-```
+The assistant stays off until a [provider](providers.md) serves it: `AI_PROVIDER` in the environment with its key, or one that `Provider` or `ProviderFunc` sets in code. A provider that `AI_PROVIDER` names without its key or model keeps the assistant off, and `halogen:doctor` reports it.
 
 ## Open it from any page
 
@@ -125,10 +121,12 @@ The defaults hold each user to 10 messages a minute and 1,000,000 tokens a day, 
 |---|---|---|
 | `RateLimit` | 10 messages a minute, per user and panel | The message answers `429` with `Retry-After` |
 | `DailyTokenBudget` | 1,000,000 tokens a day, per user | A message answers `429` with `Retry-After` until the next day, and a run fails before its next step |
-| `MaxSteps` | 10 steps a run | The run fails, and what it wrote stays |
+| `MaxSteps` | 10 steps a run, from 1 to 50 | The run fails, and what it wrote stays |
 | Tool calls | 8 a step, 20 a run | The calls past them don't run or show, and the model reads why |
 | A run's time | 5 minutes, from its start or its approval | The run fails, and what it wrote stays |
 | `Retention` | 90 days after the last message | `halogen:prune` deletes the conversation |
+
+A `MaxSteps` outside 1 to 50 and a `DailyTokenBudget` of 0 fail the boot.
 
 The budget sums the tokens that the provider reports for each step in `halogen_conversation_tokens`, whatever panel or tenant spent them. A user who deletes a conversation keeps what its steps spent on that day's budget. `halogen:prune` deletes those counts after two days, since no day's budget reads them again. `WithoutDailyTokenBudget` lifts the budget, as a host that bills its provider by other means may.
 

@@ -8,6 +8,15 @@
             "response": { "status": 422, "json": { "errors": { "text": "$any" }, "$etc": true } }
         },
         {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/assistant/conversations",
+                "headers": { "Accept": "text/event-stream" },
+                "json": { "text": "" }
+            },
+            "response": { "status": 422, "json": { "errors": { "text": "$any" }, "$etc": true } }
+        },
+        {
             "request": { "method": "POST", "path": "/admin/forge/assistant/conversations", "json": { "text": "   " } },
             "response": { "status": 422, "json": { "errors": { "text": "$any" }, "$etc": true } }
         },

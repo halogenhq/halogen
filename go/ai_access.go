@@ -24,9 +24,10 @@ type panelAI struct {
 	assistant     *bind.Assistant
 	conversations ConversationStore
 	// provider is the environment's, which serves an assistant that names
-	// none.
-	provider assistant.TextProvider
-	screens  ScreenStore
+	// none, and providerProblem why the environment's can't serve it.
+	provider        assistant.TextProvider
+	providerProblem error
+	screens         ScreenStore
 	// The assistant's widgets, which its screens show.
 	widgets  []bind.Widget
 	tokens   *ai.AccessTokens
@@ -546,12 +547,14 @@ func (p *panel) registerAI(app *laravel.Registrar) error {
 			return err
 		}
 	}
-	if p.ai.assistant != nil && p.ai.assistant.Provider == nil {
-		provider, err := providers.FromEnv(app.Env())
-		if err != nil {
-			return fmt.Errorf("halogen: the %s panel's assistant: %w", p.id, err)
-		}
+	// An environment's provider that can't serve leaves the assistant off, as an unset one does: the doctor names it. A
+	// provider set in code serves in its place, and may read it through assistant.EnvironmentProvider.
+	if p.ai.assistant != nil {
+		provider, problem := providers.FromEnv(app.Env())
 		p.ai.provider = provider
+		if p.ai.assistant.Provider == nil {
+			p.ai.providerProblem = problem
+		}
 	}
 	if p.ai.oauth == nil {
 		return nil

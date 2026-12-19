@@ -31,13 +31,23 @@ export const MESSAGE_LIMIT = 10_000;
 // The tools that write, each after the user's approval.
 const WRITES = new Set(['create-record', 'update-record', 'delete-record', 'run-action']);
 
-// The page shows what an approved write changed, as an action's own run does: its props again, and no prefetched page
-// of the resources that it wrote. An edit page's record stays, since the user may be typing in its form. A list that
-// scrolls infinitely merges its rows on a partial reload, so they start again from its first page in place of the old.
+// The page shows what an approved write changed, as an action's own run does: its props again, such as a list's tab
+// counts and the sidebar's badges, and no prefetched page of the resources that it wrote. An edit page's record stays,
+// since the user may be typing in its form. A list that scrolls infinitely merges its rows on a partial reload, so they
+// start again from its first page in place of the old, in a reload of their own: Inertia reloads only the props that a
+// reload resets.
 function showWrites(resources: Set<string | null>) {
     const invalidateCacheTags = [...resources].flatMap((slug) => (slug === null ? [] : [resourceCacheTag(slug)]));
     void afterWrites().then(() =>
-        router.reload({ except: ['record'], reset: RECORD_PROPS, invalidateCacheTags, preserveErrors: true }),
+        router.reload({
+            except: ['record', ...RECORD_PROPS],
+            invalidateCacheTags,
+            preserveErrors: true,
+            onSuccess: (page) => {
+                if (RECORD_PROPS.some((prop) => prop in page.props))
+                    router.reload({ only: RECORD_PROPS, reset: RECORD_PROPS, preserveErrors: true });
+            },
+        }),
     );
 }
 
@@ -115,6 +125,8 @@ type ConversationSnapshot = {
     reading: boolean;
     // What the last run failed with, from its stream.
     error?: string;
+    // The seconds that the run waits for its provider, as on a rate limit, while it waits.
+    waiting?: number;
     failure?: ConversationFailure;
 };
 
@@ -208,7 +220,7 @@ export function createConversation(initial: ConversationOptions): ConversationSe
                 const conversation = opened
                     ? { id: message.metadata.conversationId, title, lastMessageAt: message.metadata.createdAt }
                     : snapshot.conversation;
-                show({ conversation, messages: place(message), error: reader.error() });
+                show({ conversation, messages: place(message), error: reader.error(), waiting: reader.waiting() });
                 if (opened) options.onOpened?.(conversation!);
             });
         } catch (failure) {
@@ -218,7 +230,7 @@ export function createConversation(initial: ConversationOptions): ConversationSe
         } finally {
             if (reading === controller) {
                 reading = undefined;
-                show({ reading: false });
+                show({ reading: false, waiting: undefined });
             }
             if (wrote.size > 0) showWrites(wrote);
         }
