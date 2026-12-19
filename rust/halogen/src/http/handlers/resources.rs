@@ -628,7 +628,7 @@ fn record_modal_prop<U: PanelUser>(
         hydrate_extra_inputs(&resource.schema().form_fields(), &mut record)?;
         let access = resource.schema().form_access(&user).await?;
         hide_fields(&access, &mut record);
-        let labels = option_labels(&panel, &user, &*resource, &record, Operation::Edit).await?;
+        let labels = option_labels(&panel, Some(&user), &*resource, &record, Operation::Edit).await?;
         let fields = resource.schema().form_fields();
         Ok(schema::props::RecordModal {
             file_urls: file_urls(fields.iter().copied(), &record, can_view).await?,
@@ -799,8 +799,9 @@ async fn guest_record_page<U: PanelUser>(
 ) -> laravel::Result<Response> {
     let related = panel.entry_resources(&**resource);
     let FormRecord {
-        record,
+        mut record,
         entry_urls,
+        can_view,
         infolist,
         lazy_sections,
         ..
@@ -808,11 +809,25 @@ async fn guest_record_page<U: PanelUser>(
         Ok(record) => record,
         Err(denial) => return deny_guest(panel, request, denial),
     };
-    let answer = PageAnswer::of(&**resource, None, None, infolist)
+    let mut props = Props::new();
+    // Without an infolist, the page shows a guest the form read-only, without the fields that a guest may not see.
+    let form = if infolist.is_none() {
+        let access = resource.schema().guest_form_access().await?;
+        hide_fields(&access, &mut record);
+        let labels = option_labels(panel, None, &**resource, &record, Operation::View).await?;
+        let fields = resource.schema().form_fields();
+        props = props
+            .with("optionLabels", labels)
+            .with("fileUrls", file_urls(fields.iter().copied(), &record, can_view).await?)
+            .with("downloadUrls", download_urls(fields, &record, can_view).await?);
+        Some(PageForm::Seen(access))
+    } else {
+        None
+    };
+    let answer = PageAnswer::of(&**resource, None, form, infolist)
         .await?
         .in_panel(panel, &**resource);
     let schema_prop = schema_prop(resource, answer)?;
-    let mut props = Props::new();
     for section in lazy_sections {
         let (panel, resource, key) = (Arc::clone(panel), Arc::clone(resource), key.to_owned());
         let prop = format!("lazyEntries.{section}");
@@ -877,7 +892,7 @@ pub(crate) async fn member_record_view<U: PanelUser>(
         view.lazy_entries = all_lazy_entries(resource, Some(user), key, lazy_sections, &related).await?;
     } else {
         hide_fields(&access, &mut record);
-        let labels = option_labels(panel, user, &**resource, &record, Operation::View).await?;
+        let labels = option_labels(panel, Some(user), &**resource, &record, Operation::View).await?;
         let fields = resource.schema().form_fields();
         view.option_labels = Some(serde_json::from_value(Value::Object(labels))?);
         view.file_urls = Some(file_urls(fields.iter().copied(), &record, can_view).await?);
@@ -903,27 +918,45 @@ async fn record_access<U: PanelUser>(
     Ok((PageForm::Seen(FieldAccess::clone(&access)), access))
 }
 
+// A guest reads the infolist, or else the form read-only, without the fields that a guest may not see.
 async fn guest_record_view<U: PanelUser>(
     panel: &AnyPanel<U>,
     resource: &Arc<dyn Resource<U>>,
     key: &str,
 ) -> laravel::Result<schema::props::RecordView> {
+    if !resource.authorization().has_view_page() {
+        return Err(laravel::abort(404));
+    }
     let related = panel.entry_resources(&**resource);
     let FormRecord {
-        record,
+        mut record,
         entry_urls,
+        can_view,
         infolist,
         lazy_sections,
         ..
     } = resource.reads().view_record(None, key, &related).await?;
-    let answer = PageAnswer::of(&**resource, None, None, infolist).await?;
-    Ok(schema::props::RecordView {
-        resource: drawn_schema(&**resource, &answer),
-        record: serde_json::from_value(record)?,
+    let mut view = schema::props::RecordView {
         entry_urls,
-        lazy_entries: all_lazy_entries(resource, None, key, lazy_sections, &related).await?,
         ..schema::props::RecordView::default()
-    })
+    };
+    let form = if infolist.is_some() {
+        view.lazy_entries = all_lazy_entries(resource, None, key, lazy_sections, &related).await?;
+        None
+    } else {
+        let access = resource.schema().guest_form_access().await?;
+        hide_fields(&access, &mut record);
+        let labels = option_labels(panel, None, &**resource, &record, Operation::View).await?;
+        let fields = resource.schema().form_fields();
+        view.option_labels = Some(serde_json::from_value(Value::Object(labels))?);
+        view.file_urls = Some(file_urls(fields.iter().copied(), &record, can_view).await?);
+        view.download_urls = Some(download_urls(fields, &record, can_view).await?);
+        Some(PageForm::Seen(access))
+    };
+    view.record = serde_json::from_value(record)?;
+    let answer = PageAnswer::of(&**resource, None, form, infolist).await?;
+    view.resource = drawn_schema(&**resource, &answer);
+    Ok(view)
 }
 
 async fn all_lazy_entries<U: PanelUser>(
@@ -1100,7 +1133,7 @@ fn form_props<U: PanelUser>(
     can_view: bool,
 ) -> Props {
     let (panel, user, labelled, shown) = (Arc::clone(panel), user.clone(), Arc::clone(resource), record.clone());
-    let labels = inertia::lazy(async move || option_labels(&panel, &user, &*labelled, &shown, operation).await);
+    let labels = inertia::lazy(async move || option_labels(&panel, Some(&user), &*labelled, &shown, operation).await);
     let (shown_by, shown) = (Arc::clone(resource), record.clone());
     let files = inertia::lazy(async move || file_urls(shown_by.schema().form_fields(), &shown, can_view).await);
     let (shown_by, shown) = (Arc::clone(resource), record.clone());
@@ -1236,7 +1269,7 @@ fn filters_prop<U: PanelUser>(
 
 pub(super) async fn option_labels<U: PanelUser>(
     panel: &AnyPanel<U>,
-    user: &U,
+    user: Option<&U>,
     resource: &dyn Resource<U>,
     record: &Value,
     operation: Operation,
@@ -1328,14 +1361,14 @@ pub(super) async fn option_labels<U: PanelUser>(
 // `None` when the panel lets the user see none of the records' resource.
 async fn chosen_options<U: PanelUser>(
     panel: &AnyPanel<U>,
-    user: &U,
+    user: Option<&U>,
     options: &RecordOptions,
     keys: &[Value],
 ) -> laravel::Result<Option<Vec<schema::SelectOption>>> {
     let Some(related) = options.model().and_then(|model| panel.resource_of(model)) else {
         return Ok(None);
     };
-    if !related.authorization().can_view_any(Some(user)).await? {
+    if !related.authorization().can_view_any(user).await? {
         return Ok(None);
     }
     let found = related.reads().record_options_for(user, options, keys).await?;
@@ -1349,7 +1382,7 @@ pub(super) async fn default_labels<U: PanelUser>(
     access: &FieldAccess,
 ) -> laravel::Result<Map<String, Value>> {
     let defaults = Value::Object(access.defaults());
-    option_labels(panel, user, resource, &defaults, Operation::Create).await
+    option_labels(panel, Some(user), resource, &defaults, Operation::Create).await
 }
 
 #[laravel::query]

@@ -460,6 +460,10 @@ pub trait ResourceSchema<U>: Send + Sync + Sealed {
     /// related records that their resources' policies keep from `user` there.
     fn record_form_access<'a>(&'a self, user: &'a U, record: &'a ErasedRecord<'a>) -> BoxFuture<'a, FieldAccess>;
 
+    /// What a guest may see of the form on a View page without an infolist: the fields whose `visible_for` lets a guest
+    /// see them, without the layouts of related records whose resources refuse guests the list.
+    fn guest_form_access(&self) -> BoxFuture<'_, FieldAccess>;
+
     /// What `user` may do with the fields of the create page's form, as
     /// [`form_access`](Self::form_access) gives it, starting with the values of `fill`, by field, which
     /// the page's URL sets as `?fill[post_id]=12`. A value is kept when it is one of its column's, for
@@ -742,12 +746,12 @@ pub trait ResourceReads<U>: Send + Sync + Sealed {
     ) -> BoxFuture<'a, Vec<schema::SelectOption>>;
 
     /// The options of the records of `related` whose keys are `values`, the values of the relationship
-    /// field `field`, among those that the field offers, which one `in (..)` query reads: for each
-    /// value, in order, its record's option, or none when there is no such record. Each is none when
-    /// `field` isn't a relationship field.
+    /// field `field`, among those that the field offers to `user`, or to a guest, which one `in (..)` query reads: for
+    /// each value, in order, its record's option, or none when there is no such record. Each is none when `field` isn't
+    /// a relationship field.
     fn relationship_options_for<'a>(
         &'a self,
-        user: &'a U,
+        user: Option<&'a U>,
         field: &'a str,
         related: &'a dyn Resource<U>,
         values: &'a [Value],
@@ -814,11 +818,11 @@ pub trait ResourceReads<U>: Send + Sync + Sealed {
     ) -> BoxFuture<'a, Paginator<schema::SelectOption>>;
 
     /// The options of the records whose keys are `keys` among those that `options` finds, without its
-    /// search and its limit, which one `in (..)` query reads: for each key, in order, its record's
+    /// search and its limit, for `user` or a guest, which one `in (..)` query reads: for each key, in order, its record's
     /// option, or none when there is no such record or the key isn't one of the model's.
     fn record_options_for<'a>(
         &'a self,
-        user: &'a U,
+        user: Option<&'a U>,
         options: &'a RecordOptions,
         keys: &'a [Value],
     ) -> BoxFuture<'a, Vec<Option<schema::SelectOption>>>;
