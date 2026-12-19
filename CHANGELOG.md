@@ -377,6 +377,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - In Go, the page links of a list that another page embeds, a relation manager's or a dashboard's table widget, name its page under the list's namespace, as `posts[page]=2`, on the page that embeds it, with that page's query. They named `page=2`, which left the list's query and the page.
 - `halogen:prune` deletes the idle conversations of a panel and of its tenants alone, in both editions. A panel at a path under another's, as `/admin/desk` under `/admin`, lost its conversations when the outer panel, with tenants, pruned its own. `ConversationStore::prune` in Rust and Go's `Prune` take the places of the panels nested under the one that prunes. In Go, the prune matches a place whose path holds `_` or `%` as written, rather than as a pattern.
 - A part that loads once it shows, such as a chart widget, a relation manager or a record's activity, reads the last of the changes that the browser reports at once, as a busy page reports a layout that moved it out of view and back. It read the first, so a phone's dashboard could keep a chart's skeleton in view and never ask for its data. A form's action bar takes its line from the last one too.
+- In Safari, a part that switches with the window, such as a list's header widgets behind a button on a phone, follows the window when the panel's code runs before the theme's stylesheet has loaded, which Safari doesn't wait for. It drew as on a wide window until the window's width changed.
 
 ## [0.4.1] - 2026-12-17
 
