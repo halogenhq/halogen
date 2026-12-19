@@ -61,6 +61,18 @@ pub trait ManagesRelation<U>: Send + Sync + 'static {
         Vec::new()
     }
 
+    /// The actions that link records to the owner or unlink them, among `attach`, `associate`,
+    /// `detach` and `dissociate`, that the manager's header, rows and toolbar offer. None by default.
+    fn link_actions(&self) -> Vec<&'static str> {
+        Vec::new()
+    }
+
+    /// The JSON Schema of the join row's values that an attach writes, its `join_row_form`'s, which a
+    /// client that attaches without the panel's pages fills in. None by default, as without one.
+    fn join_row_schema(&self) -> Option<Value> {
+        None
+    }
+
     /// Lists in `list` what the manager's parts check, which the panel lists under its owner's
     /// resource: its actions' own `authorize` and the abilities of its form, table and modals. None by
     /// default.
@@ -368,6 +380,34 @@ pub fn link_problems<M: ModelResource>(
         )
     })
     .collect()
+}
+
+/// The actions among `attach`, `associate`, `detach` and `dissociate` that a manager offers: attach and associate when
+/// its header has them, and detach and dissociate when its rows or its toolbar do, as `places` list them.
+pub fn link_actions(attaches: bool, associates: bool, places: &[Vec<ActionItem>]) -> Vec<&'static str> {
+    let declared = |name: BuiltinActionName| {
+        places
+            .iter()
+            .flatten()
+            .flat_map(ActionItem::actions)
+            .any(|action| action.name == name.as_str())
+    };
+    [
+        (BuiltinActionName::Attach, attaches),
+        (BuiltinActionName::Associate, associates),
+        (BuiltinActionName::Detach, declared(BuiltinActionName::Detach)),
+        (BuiltinActionName::Dissociate, declared(BuiltinActionName::Dissociate)),
+    ]
+    .into_iter()
+    .filter(|(_, offered)| *offered)
+    .map(|(name, _)| name.as_str())
+    .collect()
+}
+
+/// The JSON Schema of the join row's values that `form`, a manager's `join_row_form`, takes on an attach.
+pub fn join_row_schema(form: &FormSpec) -> Value {
+    form.json_schema(Operation::Create, &crate::form::FieldAccess::default())
+        .to_value()
 }
 
 #[cfg(test)]
