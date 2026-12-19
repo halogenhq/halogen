@@ -359,6 +359,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - A record's edit and View pages hold their relation managers' place with the first one's table loading while the managers' code arrives, rather than nothing, so the page doesn't grow under the reader.
 - In Rust, the assistant's heartbeat lets a tool that holds a database connection go on while it writes the answer's row. An approved write that took over a second could wait on its own connection and fail the run, as on a pool of one connection.
 - In Go, a screen that the assistant refused, or never got to show, can't be saved, and none of its parts answer, as in Rust. A screen past its whole bounds, such as one of thirteen valid parts, answered each part's data, and saved as an empty page.
+- `halogen:prune` deletes the idle conversations of a panel and of its tenants alone, in both editions. A panel at a path under another's, as `/admin/desk` under `/admin`, lost its conversations when the outer panel, with tenants, pruned its own. `ConversationStore::prune` in Rust and Go's `Prune` take the places of the panels nested under the one that prunes. In Go, the prune matches a place whose path holds `_` or `%` as written, rather than as a pattern.
 
 ## [0.4.1] - 2026-12-17
 
