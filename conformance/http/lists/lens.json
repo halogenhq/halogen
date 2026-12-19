@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "The staff's Top writers lens is another list of the same records, at its own path under theirs: a table of its own under the resource's slug, which its breadcrumbs start with. The list and the lens link to each other. Whoever may list the staff opens it, and a lens that the resource doesn't have is a 404. The editor reads the staff's labels in Vietnamese.",
+    "description": "The staff's Top writers lens is another list of the same records, at its own path under theirs: a table of its own under the resource's slug, which its breadcrumbs start with, with the Roles column that the Permissions plugin adds to the staff's list. The list and the lens link to each other. Whoever may list the staff opens it, and a lens that the resource doesn't have is a 404. The editor reads the staff's labels in Vietnamese.",
     "persona": "editor",
     "steps": [
         {
@@ -34,7 +34,8 @@
                                 { "name": "avatar", "$etc": true },
                                 { "name": "name", "$etc": true },
                                 { "name": "role", "$etc": true },
-                                { "name": "posts_this_quarter_count", "label": "Posts this quarter", "$etc": true }
+                                { "name": "posts_this_quarter_count", "label": "Posts this quarter", "$etc": true },
+                                { "name": "roles", "$etc": true }
                             ],
                             "$etc": true
                         },
