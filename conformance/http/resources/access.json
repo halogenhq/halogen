@@ -80,6 +80,7 @@
                             "The Forge · HealthPolicy::view": "Denied",
                             "The Forge · PortalPolicy::view_portal": "Allowed",
                             "The Forge · PostPolicy::create": "Allowed",
+                            "The Forge · PostPolicy::view_fee": "Denied",
                             "The Forge · RedirectPolicy::create": "Denied",
                             "Topics · RenameTag::authorize": "Depends on the record",
                             "Topics · TagPolicy::create": "Denied",
