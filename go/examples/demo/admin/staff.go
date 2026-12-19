@@ -289,6 +289,7 @@ func handedOver(ctx context.Context, member *models.User) error {
 // toasts open.
 func StaffPosts(posts *Resource[models.Post]) *halogen.RelationManager[models.User, models.Post, models.User] {
 	return panels.NewRelationManager(func(u *models.User) *[]models.Post { return &u.Posts }).
+		Title(newsroom.Words.Label("staff.posts")).
 		Icon(schema.IconNewspaper).
 		AfterCreate(uniqueSlug).
 		AfterSave(uniqueSlug).

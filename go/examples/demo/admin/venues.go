@@ -244,6 +244,7 @@ func venueForm(v *models.Venue) *form.Form {
 // through.
 func venueMeetups() *halogen.RelationManager[models.Venue, models.Meetup, models.User] {
 	return panels.NewRelationManager(func(v *models.Venue) *[]models.Meetup { return &v.Meetups }).
+		Title(newsroom.Words.Label("venues.meetups")).
 		Icon(schema.IconCalendarDays).
 		RecordTitleAttribute(func(m *models.Meetup) *string { return &m.Title }).
 		Form(func(m *models.Meetup) *form.Form {

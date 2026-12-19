@@ -10,7 +10,12 @@ use crate::models::{Meetup, MeetupKind, Venue};
 /// The meetups held at a venue, which is what a venue's page is about. Its View page shows them
 /// read-only; its edit page books another meetup there, and calls one off when the venue falls
 /// through.
-#[halogen::relation_manager(relationship = Venue::meetups, record_title_attribute = Meetup::title, icon = Icon::CalendarDays)]
+#[halogen::relation_manager(
+    relationship = Venue::meetups,
+    record_title_attribute = Meetup::title,
+    title = Newsroom::VenuesMeetups,
+    icon = Icon::CalendarDays
+)]
 impl halogen::RelationManagerHooks for MeetupsRelationManager {
     fn form(form: Form<Meetup>) -> Form<Meetup> {
         form.components((

@@ -13,7 +13,12 @@ use crate::models::{Category, Post, PostPolicy, Stage, Tag, User};
 /// once the page shows, and the table pages by previous and next only, without counting them again.
 /// A moderator or a viewer writes nothing, so their record has no Posts tab. An admin exports one
 /// writer's posts, with the fee of each, for their fee review.
-#[halogen::relation_manager(relationship = User::posts, record_title_attribute = Post::title, icon = Icon::Newspaper)]
+#[halogen::relation_manager(
+    relationship = User::posts,
+    record_title_attribute = Post::title,
+    title = Newsroom::StaffPosts,
+    icon = Icon::Newspaper
+)]
 impl halogen::RelationManagerHooks for PostsRelationManager {
     async fn badge(owner: &User) -> laravel::Result<Option<Badge>> {
         let posts = owner.posts().count().await?;
