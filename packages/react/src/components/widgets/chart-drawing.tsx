@@ -1,5 +1,4 @@
 import { CHART_LABELS_HOOK, type Chart as ChartData, type Translator } from '@halogenhq/core';
-import { isPartialBucket } from '@halogenhq/core/chart';
 import {
     ArcElement,
     BarController,
@@ -117,6 +116,7 @@ type ConfigOptions = {
     groups: boolean;
     rtl: boolean;
     format: ChartFormats;
+    partial: (row: number) => boolean;
     look: Look;
     onTooltip?: (tooltip: TooltipModel<ChartType>) => void;
 };
@@ -196,10 +196,12 @@ const curves = { linear: { tension: 0 }, smooth: { cubicInterpolationMode: 'mono
 // Lines, areas and bars over the chart's labels. The value axis sits at the inline start, so a right-to-left page draws
 // its first label on the right. Only the bucket still in progress has a dot, hollow, and a bar of it is paler, as its
 // figure isn't final.
-function cartesian({ data, groups, rtl, format, look }: ConfigOptions, base: ChartOptions): ChartConfiguration {
+function cartesian(
+    { data, groups, rtl, format, partial, look }: ConfigOptions,
+    base: ChartOptions,
+): ChartConfiguration {
     const horizontal = data.type === 'bar' && Boolean(data.horizontal);
     const stacked = Boolean(data.stacked) && data.datasets.length > 1;
-    const partial = (row: number) => isPartialBucket(data, row);
     const datasets = data.datasets.map((dataset, index): ChartDataset => {
         const mark = look.marks[index];
         if (data.type === 'bar') {
@@ -420,10 +422,12 @@ type Props = {
     // The CSS colours of the marks, which the canvas resolves and the tooltip shows as they are.
     marks: string[];
     format: ChartFormats;
+    // The widget says which bucket is still in progress, so that Chart.js's chunk shares no module with the chart's.
+    partial: (row: number) => boolean;
 };
 
 // Draws the chart on its widget's canvas, again when the look changes, and shows the tooltip beside the pointer.
-export function ChartDrawing({ canvas, data, groups, marks, format }: Props) {
+export function ChartDrawing({ canvas, data, groups, marks, format, partial }: Props) {
     const t = useTranslator();
     const rtl = useDirection() === 'rtl';
     const [tip, setTip] = useState<Tip | null>(null);
@@ -453,7 +457,7 @@ export function ChartDrawing({ canvas, data, groups, marks, format }: Props) {
                               })),
                           },
                 );
-            chart = new Chart(element, chartConfig({ data, groups, rtl, format, look, onTooltip }));
+            chart = new Chart(element, chartConfig({ data, groups, rtl, format, partial, look, onTooltip }));
         };
         draw();
         const stop = watchLook(draw);
@@ -461,7 +465,7 @@ export function ChartDrawing({ canvas, data, groups, marks, format }: Props) {
             stop();
             chart?.destroy();
         };
-    }, [canvas, data, groups, marks, rtl, format]);
+    }, [canvas, data, groups, marks, rtl, format, partial]);
     if (!tip) return null;
     return <ChartTooltip tip={tip} {...tooltipContent(data, tip.points, { groups, marks, format, t })} />;
 }

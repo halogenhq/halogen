@@ -1,5 +1,5 @@
 import { formatNumber, translator, type Chart } from '@halogenhq/core';
-import { formatBucket } from '@halogenhq/core/chart';
+import { formatBucket, isPartialBucket } from '@halogenhq/core/chart';
 import type { ScriptableScaleContext } from 'chart.js';
 import { describe, expect, it } from 'vitest';
 import { chartConfig, tooltipContent, type Look } from '@/components/widgets/chart-drawing';
@@ -36,7 +36,8 @@ const look = (marks: string[], labels = [text, text]): Look => ({
 });
 
 function config(data: Chart, { marks = ['#23261e'], groups = false, rtl = false, labels = [text, text] } = {}) {
-    return chartConfig({ data, groups, rtl, format: formats(data), look: look(marks, labels) });
+    const partial = (row: number) => isPartialBucket(data, row);
+    return chartConfig({ data, groups, rtl, format: formats(data), partial, look: look(marks, labels) });
 }
 
 // A scale's scriptable option, read for the tick of the label at `index`.

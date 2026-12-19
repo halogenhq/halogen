@@ -2,7 +2,7 @@ import { afterWrites, CHART_LABELS_HOOK, chartColor, formatNumber, trim, type Ch
 import { formatBucket, isChartEmpty, isPartialBucket } from '@halogenhq/core/chart';
 import { router } from '@inertiajs/react';
 import { ChevronDownIcon } from 'lucide-react';
-import { useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useCallback, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { disclosureToggle, fieldSurface } from '@/components/fields/control-state';
 import { BrowserSuspense } from '@/components/suspense';
 import { Button } from '@/components/ui/button';
@@ -177,6 +177,7 @@ function Figure({ data, heading, colorsGroups }: { data: Chart; heading?: string
     const format = useFormats(data);
     const canvas = useRef<HTMLCanvasElement>(null);
     const { groups, marks } = useMemo(() => chartMarks(data, colorsGroups), [data, colorsGroups]);
+    const partial = useCallback((row: number) => isPartialBucket(data, row), [data]);
     const axis = !isSliced(data) && data.type !== 'scatter' && data.type !== 'bubble';
     const name = heading || t('widgets.chart.unnamed');
     const legend = isSliced(data)
@@ -211,7 +212,14 @@ function Figure({ data, heading, colorsGroups }: { data: Chart; heading?: string
                 </ul>
             )}
             <BrowserSuspense fallback={null}>
-                <ChartDrawing canvas={canvas} data={data} groups={groups} marks={marks} format={format} />
+                <ChartDrawing
+                    canvas={canvas}
+                    data={data}
+                    groups={groups}
+                    marks={marks}
+                    format={format}
+                    partial={partial}
+                />
             </BrowserSuspense>
         </div>
     );
