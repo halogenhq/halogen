@@ -18,6 +18,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - A policy's refusal of a record that a message shares is `AuthorizationDenied` with the assistant's origin, as a call's refusal is, in both editions. The shared context's read succeeds whole, with the refusal inside it, so the log missed it.
 - A list or a whole selection that a message shares reaches the model as its table's state, its tab, search, filters, sort and group, as `list-records` takes them, never as its whole address, which may carry what isn't the table's, such as a link's token, in both editions.
 - A provider's error shows no part of a key that it quotes. Go cut a long answer before it took the key out, so a key across the cut kept its start. A provider's URL shows without the credentials that a gateway's user, query or fragment may hold, in Rust's `Settings` `Debug` and Go's logs and spans, and Go's spans name a tool that the model made up as `unknown`.
+- In Go, a step stopped before its provider counted a token spends a token of each byte that it sent and wrote, as in Rust, on the answer's row and the user's day. OpenAI counts a step at its end alone, so stopping each answer spared the daily budget. Rust's count of what a cut-short step wrote takes the model's calls too.
 
 ### Added
 

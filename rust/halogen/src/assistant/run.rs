@@ -420,14 +420,18 @@ impl<U: PanelUser> Working<U> {
                     )));
                 }
                 Some(Err(error)) => return Ok(Streamed::Failed(error)),
-                Some(Ok(StepEvent::TextDelta { delta })) => {
-                    self.written = self.written.map(|written| written.saturating_add(delta.len() as u64));
-                    let chunks = self.transcript.text(&delta);
-                    self.emit(chunks);
+                Some(Ok(event)) => {
+                    self.written = self.written.map(|written| written.saturating_add(wrote(&event)));
+                    match event {
+                        StepEvent::TextDelta { delta } => {
+                            let chunks = self.transcript.text(&delta);
+                            self.emit(chunks);
+                        }
+                        // A call shows once the step ends, with the calls that run.
+                        StepEvent::ToolCall(_) => {}
+                        StepEvent::Finish(response) => return Ok(Streamed::Answered(response)),
+                    }
                 }
-                // A call shows once the step ends, with the calls that run.
-                Some(Ok(StepEvent::ToolCall(_))) => {}
-                Some(Ok(StepEvent::Finish(response))) => return Ok(Streamed::Answered(response)),
             }
             if !self.save(false).await? {
                 return Ok(Streamed::Halted);
@@ -752,6 +756,15 @@ fn unreported(request: &StepRequest, written: u64) -> Usage {
     }
 }
 
+// The bytes that an event of the model wrote: a text's, and a call's name and arguments.
+fn wrote(event: &StepEvent) -> u64 {
+    match event {
+        StepEvent::TextDelta { delta } => delta.len() as u64,
+        StepEvent::ToolCall(call) => (call.name.len() + call.arguments.to_string().len()) as u64,
+        StepEvent::Finish(_) => 0,
+    }
+}
+
 fn add_tokens(counted: i32, tokens: u64) -> i32 {
     counted.saturating_add(i32::try_from(tokens).unwrap_or(i32::MAX))
 }
@@ -778,6 +791,25 @@ mod tests {
         let usage = unreported(&request, 23);
         assert_eq!(usage.input_tokens, serde_json::to_vec(&request).unwrap().len() as u64);
         assert_eq!(usage.output_tokens, 23);
+    }
+
+    #[test]
+    fn a_call_that_the_model_wrote_counts_its_name_and_arguments() {
+        let call = StepEvent::ToolCall(ToolCall {
+            id: "call_0".to_owned(),
+            name: "list-records".to_owned(),
+            arguments: json!({ "resource": "posts" }),
+        });
+        assert_eq!(
+            wrote(&call),
+            ("list-records".len() + r#"{"resource":"posts"}"#.len()) as u64
+        );
+        assert_eq!(
+            wrote(&StepEvent::TextDelta {
+                delta: "Hello".to_owned()
+            }),
+            5
+        );
     }
 
     #[tokio::test(start_paused = true)]

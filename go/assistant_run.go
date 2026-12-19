@@ -671,8 +671,18 @@ func (x *run) fail(ctx context.Context, err error) error {
 // whether the model called nothing, and whether a write waits for the user.
 func (x *run) step(ctx context.Context, tools []assistant.ToolDefinition) (done, proposed bool, err error) {
 	x.steps.Stepped++
+	request := assistant.StepRequest{Instructions: x.instructions(), Messages: append(slices.Clone(x.history), x.steps.sent()...), Tools: tools}
+	reached, finished, written := false, false, int64(0)
 	defer func() {
-		// A step that failed, or that the user stopped, spent what its provider reported so far.
+		// A step that failed, or that the user stopped, spent what its provider counted so far, and once the provider
+		// answered, no less than a token of each byte that it sent and wrote, which no tokenizer's count exceeds: a
+		// provider may count a step's tokens at its end alone, so that stopping each answer would spare the budget.
+		if reached && !finished {
+			sent, _ := json.Marshal(request)
+			if estimate := int64(len(sent)) + written; estimate > x.going.InputTokens+x.going.OutputTokens {
+				x.going = assistant.Usage{InputTokens: int64(len(sent)), OutputTokens: written}
+			}
+		}
 		if tokens := x.going.InputTokens + x.going.OutputTokens; tokens > 0 {
 			err = cmp.Or(err, x.panel.ai.conversations.Spend(context.WithoutCancel(ctx), auth.ID(x.r), tokens))
 		}
@@ -697,14 +707,15 @@ func (x *run) step(ctx context.Context, tools []assistant.ToolDefinition) (done,
 		}
 	}
 	text := "text-" + strconv.Itoa(texts)
-	for event, err := range x.provider.StreamStep(ctx, assistant.StepRequest{
-		Instructions: x.instructions(), Messages: append(slices.Clone(x.history), x.steps.sent()...), Tools: tools,
-	}) {
+	for event, err := range x.provider.StreamStep(ctx, request) {
 		if err != nil {
 			return false, false, &providerFailure{err}
 		}
+		_, waits := event.(assistant.Wait)
+		reached = reached || !waits
 		switch event := event.(type) {
 		case assistant.TextDelta:
+			written += int64(len(event.Delta))
 			x.emit(runEvent{Event: "text", ID: text, Delta: event.Delta})
 		case assistant.Wait:
 			// The browser hears of the wait, which no message keeps.
@@ -712,7 +723,7 @@ func (x *run) step(ctx context.Context, tools []assistant.ToolDefinition) (done,
 		case assistant.Usage:
 			x.going = event
 		case assistant.StepResponse:
-			response = event
+			response, finished = event, true
 			x.spent.InputTokens += event.Usage.InputTokens
 			x.spent.OutputTokens += event.Usage.OutputTokens
 			x.going = assistant.Usage{}
