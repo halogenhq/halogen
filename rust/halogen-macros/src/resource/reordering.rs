@@ -18,7 +18,12 @@ pub(super) fn reorder_column(declaration: &Declaration) -> Option<Ident> {
 }
 
 pub(super) fn reordering(declaration: &Declaration) -> syn::Result<Reordering> {
-    let Declaration { user, manager, .. } = *declaration;
+    let Declaration {
+        user,
+        manager,
+        generic_model,
+        ..
+    } = *declaration;
     let hooks = ["before_reorder", "after_reorder"].map(|name| declaration.function(name));
     let Some(column) = reorder_column(declaration) else {
         if let Some(hook) = hooks.iter().flatten().next() {
@@ -49,6 +54,45 @@ pub(super) fn reordering(declaration: &Declaration) -> syn::Result<Reordering> {
         None => TokenStream::new(),
     });
     let column_name = quote_spanned!(column.span()=> ::laravel::model::Column::name(&ResourceModel::#column));
+    // A mass update writes the position alone, with no model hooks, as the order is the list's and not an edit of the
+    // record. A model that is one of the host's parameters has no setter or field by its column's name, so its
+    // position is written by the column's name, and `after_reorder` reads the records again in their new order.
+    let (current, write, moved, read_again) = if generic_model {
+        let read_again = (!after.is_empty()).then(|| {
+            quote! {
+                let parsed = keys
+                    .iter()
+                    .map(|key| ::halogen::macro_support::parse_key::<RouteKey>(key))
+                    .collect::<::laravel::Result<::std::vec::Vec<RouteKey>>>()?;
+                let read = ::core::clone::Clone::clone(&matching)
+                    .filter(model_facts().route_key_column().is_in(parsed))
+                    .get();
+                let mut found = trace
+                    .query(read)
+                    .await?
+                    .into_iter()
+                    .map(|record| ::core::result::Result::Ok((route_key_of(&record)?, record)))
+                    .collect::<::laravel::Result<::std::collections::HashMap<::std::string::String, ResourceModel>>>()?;
+                records = keys
+                    .iter()
+                    .map(|key| found.remove(key).ok_or_else(|| ::laravel::abort(404)))
+                    .collect::<::laravel::Result<::std::vec::Vec<ResourceModel>>>()?;
+            }
+        });
+        (
+            quote!(::laravel::model::Column::get(&ResourceModel::#column, record)),
+            quote!(update_values(::laravel::db::Values::new().set(#column_name, position))),
+            TokenStream::new(),
+            read_again,
+        )
+    } else {
+        (
+            quote!(&record.#column),
+            quote!(update().#column(position)),
+            quote!(record.#column = position;),
+            None,
+        )
+    };
     Ok(Reordering {
         items: quote! {
             /// The position, from 1, of the record at `index` among `count`, as the type of `column`.
@@ -115,18 +159,16 @@ pub(super) fn reordering(declaration: &Declaration) -> syn::Result<Reordering> {
                         let key = <ResourceModel as ::laravel::model::Model>::META.key;
                         for (index, record) in records.iter_mut().enumerate() {
                             let position = reorder_position(ResourceModel::#column, &order, index, count)?;
-                            if record.#column == position {
+                            let current = #current;
+                            if *current == position {
                                 continue;
                             }
-                            // A mass update writes the position alone, with no model hooks, as
-                            // the order is the list's and not an edit of the record.
+                            let old = ::halogen::json::to_value(current)?;
                             let write = ResourceModel::query()
                                 .filter(key.eq(::core::clone::Clone::clone(key.get(record))))
-                                .update()
-                                .#column(position);
+                                .#write;
                             trace.write(write).await?;
-                            let old = ::halogen::json::to_value(record.#column)?;
-                            record.#column = position;
+                            #moved
                             ::halogen::macro_support::dispatch_write(::halogen::events::RecordUpdated {
                                 panel: ::core::clone::Clone::clone(&panel),
                                 resource: ::std::string::String::from(resource.slug()),
@@ -142,6 +184,7 @@ pub(super) fn reordering(declaration: &Declaration) -> syn::Result<Reordering> {
                             })
                             .await?;
                         }
+                        #read_again
                         #after
                         ::core::result::Result::Ok(::halogen::macro_support::Reordering::Reordered)
                     })

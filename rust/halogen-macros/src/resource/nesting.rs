@@ -1,3 +1,4 @@
+use halogen_schema::names;
 use proc_macro2::TokenStream;
 use quote::{quote, quote_spanned};
 use syn::spanned::Spanned;
@@ -23,8 +24,20 @@ pub(super) fn nesting(args: &Args, context: &Context) -> Nesting {
         model,
         user,
         labels,
+        navigation_icon,
         ..
     } = *context;
+    let (model_field, model_value) = &context.model_marker;
+    // A resource over a model that is one of the host's parameters holds its type.
+    let (typed_unit, typed_unit_value) = match model_field {
+        Some(field) => (quote!(struct Typed { #field }), quote!(Typed { #model_value })),
+        None => (
+            quote!(
+                struct Typed;
+            ),
+            quote!(Typed),
+        ),
+    };
     let (Some(parent), Some(relation)) = (&args.parent, &args.parent_relationship) else {
         // A simple resource's list opens its create and edit modals.
         let (page_url, simple) = if args.simple {
@@ -43,7 +56,7 @@ pub(super) fn nesting(args: &Args, context: &Context) -> Nesting {
                 #[derive(Clone, Copy, Default)]
                 struct Scope<'a>(::core::marker::PhantomData<&'a ()>);
 
-                struct Typed;
+                #typed_unit
 
                 impl Typed {
                     fn current_scope(&self) -> Scope<'_> {
@@ -76,6 +89,7 @@ pub(super) fn nesting(args: &Args, context: &Context) -> Nesting {
 
                 struct Typed {
                     configuration: #configuration,
+                    #model_field
                 }
 
                 impl Typed {
@@ -148,14 +162,26 @@ pub(super) fn nesting(args: &Args, context: &Context) -> Nesting {
             },
             typed: quote!(Typed),
             typed_value: match &args.configuration {
-                Some(_) => quote!(Typed { configuration }),
-                None => quote!(Typed),
+                Some(_) => quote!(Typed {
+                    configuration,
+                    #model_value
+                }),
+                None => typed_unit_value,
             },
             typed_methods: TokenStream::new(),
             boot_checks: TokenStream::new(),
         };
     };
     let parent_model = quote_spanned!(parent.span()=> <#parent as ::halogen::ModelResource>::Model);
+    // A nested resource joins no cluster and takes no configuration, so its slug is the one it declares.
+    let slug = match &args.slug {
+        Some(slug) => slug.value(),
+        None => {
+            let model_name = &context.model.segments.last().expect("a path has a segment").ident;
+            names::plural(&names::kebab(&model_name.to_string()))
+        }
+    };
+    let manager = slug.replace('-', "_");
     Nesting {
         scope_items: quote! {
             type ParentModel = #parent_model;
@@ -163,6 +189,15 @@ pub(super) fn nesting(args: &Args, context: &Context) -> Nesting {
 
             impl ::halogen::NestedResource for #resource {
                 type Parent = #parent;
+                const RELATION: &'static str = #manager;
+
+                fn tab_label() -> ::halogen::i18n::Label {
+                    (#labels).navigation_label
+                }
+
+                fn tab_icon() -> ::core::option::Option<::halogen::Icon> {
+                    #navigation_icon
+                }
             }
 
             /// A nested resource reaches the records of its `query` that belong to the parent record

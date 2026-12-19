@@ -1,1 +1,0 @@
-import{i as e}from"./react-DYH7eKx9.js";var t={name:`mountain-snow`,size:24,node:[[`path`,{d:`m8 3 4 8 5-5 5 15H2z`,key:`11dvnv`}],[`path`,{d:`M4.14 15.08q3.93-2.355 7.86.42c2.74 1.94 5.49 2 8.23.19`,key:`16syrm`}]]};t.node;var n=e(t);export{t as __iconData,n as default};

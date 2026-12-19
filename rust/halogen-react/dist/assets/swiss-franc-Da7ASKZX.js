@@ -1,1 +1,0 @@
-import{i as e}from"./react-DYH7eKx9.js";var t={name:`swiss-franc`,size:24,node:[[`path`,{d:`M10 10h7`,key:`jlzm20`}],[`path`,{d:`M10 20V5a1 1 0 0 1 1-1h7`,key:`1wbvn8`}],[`path`,{d:`M6 16h9`,key:`2py0wn`}]]};t.node;var n=e(t);export{t as __iconData,n as default};

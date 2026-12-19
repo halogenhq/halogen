@@ -18,7 +18,6 @@ import (
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/rows"
-	"halogenhq.dev/halogen/internal/validate"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -154,13 +153,7 @@ func (a *BulkAction[M, U, I]) bindAction(target bind.ActionTarget) (bind.ActionI
 	a.modal.apply(bound)
 	bound.Kind = bind.ActionBulk
 	bound.Type = bind.TypeOf(a.action)
-	bound.Prepare = func(ctx context.Context, values map[string]jsontext.Value) (any, error) {
-		if len(definition.inputs) == 0 {
-			return *new(I), nil
-		}
-
-		return validate.Input[I](ctx, values, definition.inputs)
-	}
+	bound.NewInput = func() any { return new(I) }
 	bound.Authorizes(true, func(ctx context.Context, user *U, record any) error {
 		return a.action.Authorize(ctx, user, rows.As[M](record))
 	})

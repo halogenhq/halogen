@@ -491,7 +491,8 @@ func (pg *resourcePages) actionDownload(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	result, err := pg.runAction(r, run, pending.Key, record)
+	ran, err := pg.run(r, run.onRecord(pending.Key, record))
+	result := ran.result
 	switch {
 	case err != nil:
 		return pg.actionFailed(r, err)
@@ -817,14 +818,14 @@ func (pg *resourcePages) bulkAction(r *web.Request) *web.Response {
 	ctx, tell := gather(pg.collectUndo(r, action))
 	defer tell()
 	r = r.WithContext(ctx)
-	outcomes, result, err := pg.runOnKeys(r, run, keys)
+	ran, err := pg.run(r, run.onKeys(keys))
 	if err != nil {
 		return web.Fail(err)
 	}
-	if result != nil {
-		return pg.panel.respond(r, result)
+	if ran.result != nil {
+		return pg.panel.respond(r, ran.result)
 	}
-	if err := pg.bulkToast(r, action, outcomes); err != nil {
+	if err := pg.bulkToast(r, action, ran.outcomes); err != nil {
 		return web.Fail(err)
 	}
 

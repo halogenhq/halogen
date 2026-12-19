@@ -56,7 +56,7 @@ pub(super) async fn manager_props<U: PanelUser>(
         .schema()
         .relation_managers()
         .iter()
-        .filter(|registered| !registered.is_page())
+        .filter(|registered| !registered.is_page() && registered.is_shown_on(page))
     {
         let manager = registered.manager();
         let Some(related) = panel.resource_of(manager.related_model()) else {

@@ -167,7 +167,6 @@ func TestAQueuedRunKeepsWhatProductionTellsOfItsError(t *testing.T) {
 				Schema:    schema.Action{Name: "reserve"},
 				Kind:      bind.ActionRecord,
 				Authorize: func(context.Context, any) error { return nil },
-				Prepare:   func(context.Context, map[string]jsontext.Value) (any, error) { return nil, nil },
 				Handle:    func(context.Context, any, any) (*bind.Result, error) { return nil, test.failure },
 			}}}
 			pages := &resourcePages{panel: panel.engine, resource: resource}

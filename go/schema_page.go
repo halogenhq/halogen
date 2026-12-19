@@ -778,9 +778,10 @@ func (pg *schemaPage) update(p *panel, r *web.Request) *web.Response {
 	if err := pg.maySubmit(r); err != nil {
 		return web.Fail(err)
 	}
+	asked := precognitionOf(r)
 	data, err := pg.mounted(r)
 	if err != nil {
-		if _, ok := validate.PrecognitionOf(r); ok {
+		if asked != nil {
 			return web.Fail(err)
 		}
 		return pg.failed(p, r, err)
@@ -797,13 +798,17 @@ func (pg *schemaPage) update(p *panel, r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	filled, err := validate.Fill(r, values, pg.inputs, operation, input, stored)
-	if _, ok := validate.PrecognitionOf(r); ok {
-		return prepared(r, values, pg.inputs, pg.stepHooks, operation, err)
+	checked, err := validate.Check(r, validate.Form{Inputs: pg.inputs, Operation: operation, Values: values, Stored: stored, Asked: asked})
+	if err == nil {
+		err = checked.Into(input)
+	}
+	if asked != nil {
+		return prepared(r, values, pg.inputs, pg.stepHooks, operation, *asked, err)
 	}
 	if err != nil {
 		return web.Fail(err)
 	}
+	filled := checked.Fields()
 	// A record page's save holds its record locked until it ends, and asks
 	// about it again there. A save that carries the version that the page
 	// showed compares it with the current one.

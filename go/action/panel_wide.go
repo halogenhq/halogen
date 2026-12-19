@@ -2,13 +2,11 @@ package action
 
 import (
 	"context"
-	"encoding/json/jsontext"
 	"fmt"
 
 	"go.laravel.com/auth"
 
 	"halogenhq.dev/halogen/internal/bind"
-	"halogenhq.dev/halogen/internal/validate"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -230,14 +228,7 @@ func (a *PanelBulkAction[U, I]) bindAction(target bind.ActionTarget) (bind.Actio
 	bound.Kind = bind.ActionBulk
 	bound.Schema.DeselectRecordsAfterCompletion = new(true)
 	bound.Ability = string(a.ability)
-	inputs := bound.Inputs
-	bound.Prepare = func(ctx context.Context, values map[string]jsontext.Value) (any, error) {
-		if len(inputs) == 0 {
-			return *new(I), nil
-		}
-
-		return validate.Input[I](ctx, values, inputs)
-	}
+	bound.NewInput = func() any { return new(I) }
 	bound.Handle = func(ctx context.Context, record, input any) (*bind.Result, error) {
 		key, err := resource.RouteKey(record)
 		if err != nil {

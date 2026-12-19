@@ -511,7 +511,7 @@ impl<U: PanelUser> AnyPanel<U> {
                 url: Some(self.link(&format!("/{path}"))),
             },
         ]);
-        Arc::clone(nested).nest(crate::resource::ParentRecord {
+        nested.nest(crate::resource::ParentRecord {
             record: owner,
             path,
             breadcrumbs: breadcrumbs.collect(),

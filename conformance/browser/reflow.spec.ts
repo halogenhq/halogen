@@ -504,19 +504,15 @@ test("a chart's legend stays inside its card", async ({ page }) => {
     await page.goto('/admin/forge/subscribers');
     const widget = page.getByRole('region', { name: 'Subscribers by status', exact: true });
     await expect(widget).toBeVisible();
-    const escaping = await widget.evaluate(async (section) => {
-        const card = section.querySelector('[data-halogen-card]')!.getBoundingClientRect();
-        // Recharts lays its legend out once it has measured the drawing.
-        const legend = await new Promise<Element>((resolve) => {
-            const found = () => section.querySelector('.recharts-legend-wrapper');
-            const wait = () => (found()?.firstElementChild ? resolve(found()!) : requestAnimationFrame(wait));
-            wait();
-        });
-        return [...legend.querySelectorAll(':scope > div > div')].flatMap((item) => {
-            const box = item.getBoundingClientRect();
-            return box.left < card.left - 0.5 || box.right > card.right + 0.5 ? [item.textContent] : [];
-        });
-    });
+    const items = widget.getByRole('list', { name: 'Subscribers by status legend' }).getByRole('listitem');
+    await expect(items.first()).toBeVisible();
+    const card = (await widget.locator('[data-halogen-card]').boundingBox())!;
+    const escaping: (string | null)[] = [];
+    for (const item of await items.all()) {
+        const box = (await item.boundingBox())!;
+        const outside = box.x < card.x - 0.5 || box.x + box.width > card.x + card.width + 0.5;
+        if (outside) escaping.push(await item.textContent());
+    }
     expect(escaping, 'every item of the legend is inside the card').toEqual([]);
 });
 
