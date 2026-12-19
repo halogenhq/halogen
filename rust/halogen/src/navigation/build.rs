@@ -300,10 +300,9 @@ async fn screens_group<U: PanelUser>(
     let base = panel.base_path();
     let url = format!("{base}/screens");
     let children = store
-        .screens(user, &crate::screens::place(panel))
+        .pinned(user, &crate::screens::place(panel))
         .await?
         .into_iter()
-        .filter(|screen| screen.pinned)
         .map(|screen| {
             let url = format!("{base}/screens/{}", screen.id);
             schema::NavigationItem {

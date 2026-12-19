@@ -295,6 +295,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- In Rust, the sidebar lists the pinned screens through `ScreenStore::pinned`, which `#[derive(halogen::ScreenStore)]` implements and which reads no owner, as in Go. Each page read the owners of the screens that a teammate shared, which the sidebar never names. A store written by hand implements `pinned` too.
 - In Rust, The Forge's post Comments page, under the posts and the archive, offers no **New comment**, as in Go. Its form leaves out the reader's email, which a comment requires, so each create failed with "Something went wrong". A moderator files a comment from the post's View page.
 - Go: an action group's label and tooltip from a catalog read in the request's locale, as Rust's do. They read in English, as the settings' Tools menu showed to a Vietnamese editor.
 - The panel's abilities list a second factor provider's actions, under the panel, and a relation manager's export and import, under its resource by the names of its records' policy, such as `MeetupPolicy::import`, in both editions. The grant hooks were asked those names, which a roles plugin that grants only what the list holds denied to everyone.

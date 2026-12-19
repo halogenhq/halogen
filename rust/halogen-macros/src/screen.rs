@@ -98,6 +98,33 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
                 ::core::result::Result::Ok(screens)
             }
 
+            async fn pinned(
+                user: &#user,
+                place: &str,
+            ) -> ::laravel::Result<::std::vec::Vec<::halogen::store::PinnedScreen>> {
+                let key: #user_key = #key;
+                let screens = #place
+                    .filter(#ident::pinned.eq(true))
+                    .filter(#ident::user_id.eq(::core::clone::Clone::clone(&key)) | #ident::shared.eq(true))
+                    .get()
+                    .await?;
+                let mut pinned: ::std::vec::Vec<_> = screens
+                    .into_iter()
+                    .map(|screen| (
+                        screen.user_id != key,
+                        screen.title.into_inner(),
+                        ::std::string::ToString::to_string(&screen.id),
+                    ))
+                    .collect();
+                pinned.sort();
+                ::core::result::Result::Ok(
+                    pinned
+                        .into_iter()
+                        .map(|(_, title, id)| ::halogen::store::PinnedScreen { id, title })
+                        .collect(),
+                )
+            }
+
             async fn screen(
                 user: &#user,
                 place: &str,
