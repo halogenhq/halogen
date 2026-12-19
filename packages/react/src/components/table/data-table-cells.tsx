@@ -275,7 +275,7 @@ export function Fixed({ width, children }: { width: number | undefined; children
 function CellLink({ url, newTab, children }: { url: string; newTab: boolean; children: ReactNode }) {
     const rows = use(RowsContext)!;
     const className =
-        'rounded-sm underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
+        'relative hit-area rounded-sm underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
     if (newTab)
         return (
             <a href={url} target="_blank" rel="noopener noreferrer" className={className}>

@@ -16,7 +16,7 @@ async function postTitles(page: Page) {
     const table = page.getByRole('table', { name: 'Bài viết', exact: true });
     const rows = records(table);
     await rows.first().waitFor();
-    const column = await columnIndex(table, 'Title');
+    const column = await columnIndex(table, 'Tiêu đề');
     const cells = await Promise.all((await rows.all()).map((row) => row.getByRole('cell').nth(column).innerText()));
     return cells.map((text) => text.split('\n')[0].trim());
 }

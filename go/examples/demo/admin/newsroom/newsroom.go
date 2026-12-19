@@ -1,9 +1,10 @@
 // Package newsroom holds the staff panel's own words where its Vietnamese
 // staff read them beside Halogen's messages: the desks of the sidebar, the
 // names of the newsroom's records, the dashboards' filters, widgets and
-// action, the global search's details, the posts' and the comments' tabs,
-// titles and actions, the calendar's title, the queued tools' labels and the
-// scripted assistant's words.
+// action, the global search's details, the posts' lists, forms and pages,
+// the posts' and the comments' tabs, titles and actions, the lists and forms
+// of the tags, the sections and the images, the calendar's title, the queued
+// tools' labels and the scripted assistant's words.
 package newsroom
 
 import (
@@ -77,8 +78,28 @@ var Words = i18n.NewCatalog[Key]("newsroom",
 	"meetups.calendar_month",
 	"places.open_map", "places.none",
 	"posts.not_ready",
+	"posts.publishing", "posts.search_engines", "posts.dates_words_comments", "posts.heading_tools", "posts.freelance",
+	"posts.reads_at_least", "posts.reads_at_most", "categories.generate_slug",
 	"assistant.review_screen", "assistant.quarter_screen", "assistant.quarter_published",
 	"assistant.quarter_by_section", "assistant.quarter_latest",
+	"posts.title", "posts.stage", "posts.author", "posts.category", "posts.subcategory", "posts.reviewer",
+	"posts.tags", "posts.excerpt", "posts.excerpt_help", "posts.content", "posts.content_locked", "posts.cover",
+	"posts.cover_licensed", "posts.cover_licensed_help", "posts.reading_time", "posts.minutes",
+	"posts.minutes_after", "posts.fee", "posts.fee_help", "posts.created", "posts.updated", "posts.words",
+	"posts.words_tooltip", "posts.publishing_description", "posts.is_published", "posts.published_at",
+	"posts.expires_on", "posts.expires_on_help", "posts.visibility", "posts.comments", "posts.is_featured",
+	"posts.featured_help", "posts.seo_title", "posts.seo_title_help", "posts.canonical_url",
+	"posts.canonical_url_tooltip", "posts.no_tags", "posts.no_excerpt", "posts.article", "posts.not_written",
+	"posts.no_cover", "posts.seo_title_placeholder", "posts.slug", "posts.written_here",
+	"posts.fee_description", "posts.no_fee", "posts.not_published", "posts.never", "posts.not_timed",
+	"posts.comment_written", "posts.submitted", "posts.comments_open", "posts.with_or_without_cover",
+	"posts.with_cover", "posts.without_cover", "posts.any_stage", "posts.mine", "posts.submitted_for_review",
+	"posts.has_comments", "posts.section", "posts.original_url", "posts.editorial", "posts.open_original",
+	"posts.preview", "posts.add_comment", "posts.seo_preview", "posts.seo_description",
+	"tags.model", "tags.plural", "tags.navigation", "tags.name", "tags.handle", "tags.posts",
+	"categories.name", "categories.slug", "categories.slug_hint", "categories.name_taken", "categories.parent", "categories.color",
+	"categories.color_help", "categories.accent", "categories.posts",
+	"media.file_name", "media.file_name_help", "media.size", "media.uploaded",
 	"meetups.title", "meetups.kind", "meetups.level", "meetups.starts_at", "meetups.ends_at",
 	"meetups.registration_closes_at", "meetups.registration_closes_help", "meetups.recorded",
 	"meetups.recorded_description", "meetups.stream_url", "meetups.stream_address", "meetups.stream_key",

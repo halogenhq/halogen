@@ -227,6 +227,21 @@ describe('FileUploadField', () => {
         expect(screen.getByText('Replace')).toBeTruthy();
     });
 
+    it('drops the file that a single file field refused once another takes its place', async () => {
+        const { request, release } = serve();
+        const { onChange } = controlled(null, (props) => (
+            <FileUploadField component={cover} target={posts} {...props} />
+        ));
+        choose(new File(['x'.repeat(4096)], 'large.png', { type: 'image/png' }));
+        expect((await screen.findByRole('alert')).textContent).toBe('The file is larger than 1 kB.');
+        choose(new File(['png'], 'new.png', { type: 'image/png' }));
+        await waitFor(() => expect(request).toHaveBeenCalledTimes(1));
+        expect(screen.queryByText('large.png')).toBeNull();
+        expect(screen.queryByRole('alert')).toBeNull();
+        await release();
+        await waitFor(() => expect(onChange).toHaveBeenLastCalledWith('t-new.png'));
+    });
+
     it("refuses a file of a type that the field doesn't take, and says which", async () => {
         const request = vi.fn();
         vi.spyOn(http, 'getClient').mockReturnValue({ request } as unknown as ReturnType<typeof http.getClient>);

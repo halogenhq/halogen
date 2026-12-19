@@ -36,7 +36,7 @@ async function logInToThePortal(page: Page, email: string) {
 /** Pitches an idea titled `title` from the writer's posts in the portal, where a new post starts as a pitch. */
 async function pitch(page: Page, title: string) {
     await page.goto('/write/forge/drafts/create');
-    await page.getByLabel('Tiêu đề').fill(title);
+    await page.getByRole('textbox', { name: 'Tiêu đề', exact: true }).fill(title);
     await page.getByRole('button', { name: 'Tạo', exact: true }).click();
     await page.waitForURL((url) => !url.pathname.endsWith('/create'));
 }

@@ -39,17 +39,17 @@ func Media() *halogen.StoreResource[stores.MediaFile, models.User] {
 		WithoutViewPage().
 		Form(func(f *stores.MediaFile) *form.Form {
 			return form.New(form.NewTextInput(&f.Name).
-				Label("File name").
-				HelperText("Name the image for what it shows, keeping its extension, as hanoi-meetup-stage.jpg.").
+				Label(newsroom.Words.Label("media.file_name")).
+				HelperText(newsroom.Words.Label("media.file_name_help")).
 				Required().
 				MaxLength(255))
 		}).
 		Table(func(f *stores.MediaFile) *table.Table {
 			return table.New(
-				table.NewTextColumn(&f.Name).Label("File name").Searchable().Sortable(),
+				table.NewTextColumn(&f.Name).Label(newsroom.Words.Label("media.file_name")).Searchable().Sortable(),
 				// In kilobytes of 1,000 bytes, as a photo is weighed for the web.
-				table.NewTextColumn(&f.Size).DivideBy(1000).Numeric(1).Suffix(" kB").Sortable(),
-				table.NewTextColumn(&f.ModifiedAt).Label("Uploaded").Since().Sortable(),
+				table.NewTextColumn(&f.Size).Label(newsroom.Words.Label("media.size")).DivideBy(1000).Numeric(1).Suffix(" kB").Sortable(),
+				table.NewTextColumn(&f.ModifiedAt).Label(newsroom.Words.Label("media.uploaded")).Since().Sortable(),
 			).DefaultSort(&f.ModifiedAt, table.SortDirectionDesc).Paginated(25, 50)
 		})
 }

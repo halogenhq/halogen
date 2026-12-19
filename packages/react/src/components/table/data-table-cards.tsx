@@ -110,7 +110,7 @@ const RecordCard = memo(
                     )}
                     {image && <CardImage column={image} value={record[image.name]} />}
                     <div className="min-w-0 flex-1 flow-root">
-                        <div className="float-end -my-0.5 ms-2 flex items-center gap-1 empty:hidden">
+                        <div className="float-end -my-0.5 ms-2 flex items-center gap-1 empty:hidden pointer-coarse:gap-2.5">
                             {rows.expands && rows.expandToggle(state, true)}
                             {rows.actions(state, true)}
                         </div>

@@ -6,18 +6,31 @@ use serde::{Deserialize, Serialize};
 
 use crate::models::{Post, Records, User};
 
-/// Where a comment is in the moderation queue.
+/// Where a comment is in the moderation queue, whose badge on a post's comments reads in its color.
 #[derive(
-    Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, laravel::Enum, halogen::HasLabel, halogen::HasOptions,
+    Clone,
+    Copy,
+    Debug,
+    PartialEq,
+    Eq,
+    Serialize,
+    Deserialize,
+    laravel::Enum,
+    halogen::HasLabel,
+    halogen::HasColor,
+    halogen::HasOptions,
 )]
 #[serde(rename_all = "snake_case")]
 pub enum CommentStatus {
     /// Waiting for a moderator; the website doesn't show it yet.
     #[label(Records::CommentPending)]
+    #[color(Warning)]
     Pending,
     #[label(Records::CommentApproved)]
+    #[color(Success)]
     Approved,
     #[label(Records::CommentSpam)]
+    #[color(Danger)]
     Spam,
 }
 

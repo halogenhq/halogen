@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { choiceLayout, fillingSpans, gridColumns, gridItem, tracks } from './grid';
+import { balancedColumns, choiceLayout, fillingSpans, gridColumns, gridItem, tracks } from './grid';
 
 describe('a responsive grid', () => {
     it('takes each size’s columns from the size below it, from one', () => {
@@ -97,5 +97,23 @@ describe('fillingSpans', () => {
     it('keeps the spans of items that a start or an order places', () => {
         const [first, second, third] = fillingSpans(two, [{}, {}, { columnOrder: { default: -1 } }], 1);
         expect([first.md, second.md, third.md]).toEqual([1, 1, 1]);
+    });
+});
+
+describe('balancedColumns', () => {
+    const stages = [91, 103, 117, 102];
+
+    it('splits four buttons that one row lacks the room for two and two, not three and one', () => {
+        expect(balancedColumns(stages, 8, 351)).toBe(2);
+    });
+
+    it('takes the fewest rows whose columns fit, each as wide as its widest button', () => {
+        expect(balancedColumns([60, 60, 60, 60, 60, 60], 8, 200)).toBe(3);
+        expect(balancedColumns([60, 60, 60, 60, 60, 60], 8, 150)).toBe(2);
+        expect(balancedColumns([60, 200, 60, 60], 8, 250)).toBe(1);
+    });
+
+    it('has none where not even one button to a row fits', () => {
+        expect(balancedColumns(stages, 8, 100)).toBeNull();
     });
 });

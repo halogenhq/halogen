@@ -1,5 +1,5 @@
 import { colorClass, errorId, type ActionSize, type FieldProps, type ToggleButtons } from '@halogenhq/core';
-import { choiceLayout, gridColumns } from '@halogenhq/core/grid';
+import { balancedColumns, choiceLayout, gridColumns } from '@halogenhq/core/grid';
 import { useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from 'react';
 import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
 import { toKey } from '@/components/fields/select';
@@ -41,9 +41,10 @@ export function ToggleButtonsField(props: FieldProps<ToggleButtons>) {
     const pressed = multiple ? (Array.isArray(value) ? value.map(String) : []) : chosen === null ? [] : [chosen];
     const layout = columns ? choiceLayout(gridColumns(columns), gridDirection) : null;
     const group = useRef<HTMLDivElement>(null);
-    const parted = useParts(group, !!grouped && !layout);
-    const joined = !!grouped && !layout && !parted;
+    const parts = useParts(group, !!grouped && !layout);
+    const joined = !!grouped && !layout && !parts;
     const spacing = joined ? 0 : 2;
+    const balanced = parts?.columns;
 
     const choose = (next: string[]) => {
         if (multiple) return onChange(next);
@@ -70,9 +71,20 @@ export function ToggleButtonsField(props: FieldProps<ToggleButtons>) {
                 spacing={spacing}
                 aria-labelledby={`${id}-legend`}
                 aria-describedby={ariaDescribedBy}
-                className={cn(!joined && 'flex-wrap', (fullWidth || layout) && 'w-full', layout?.className)}
+                className={cn(
+                    !joined && 'flex-wrap',
+                    balanced && 'grid',
+                    (fullWidth || layout) && 'w-full',
+                    layout?.className,
+                )}
                 // The registry's group sets its gap through a style that one of its own replaces whole.
                 {...(layout && { style: { ...layout.style, '--gap': spacing } as CSSProperties })}
+                {...(balanced && {
+                    style: {
+                        gridTemplateColumns: `repeat(${balanced}, max-content)`,
+                        '--gap': spacing,
+                    } as CSSProperties,
+                })}
             >
                 {options.map((option) => {
                     const icon = icons[option.value];
@@ -122,23 +134,31 @@ export function ToggleButtonsField(props: FieldProps<ToggleButtons>) {
 }
 
 // Wrapped buttons have different padding and borders. Retry the joined layout when the field changes
-// width, since a font or a different set of labels can invalidate the previous measurement.
+// width, since a font or a different set of labels can invalidate the previous measurement. Parted, the buttons then
+// take balanced rows, measured as they wrap, so that none is left alone on the last.
 function useParts(group: RefObject<HTMLDivElement | null>, joins: boolean) {
-    const [parted, setParted] = useState(false);
+    const [parts, setParts] = useState<{ columns: number | null } | null>(null);
     useLayoutEffect(() => {
         const element = group.current;
         const field = element?.parentElement;
         if (!joins || !element || !field) return;
         const width = field.clientWidth;
         const measure = () => {
-            if (!parted) setParted(element.scrollWidth > field.clientWidth);
-            else if (field.clientWidth !== width) setParted(false);
+            if (!parts) {
+                if (element.scrollWidth > field.clientWidth) setParts({ columns: null });
+            } else if (field.clientWidth !== width) setParts(null);
+            else if (parts.columns === null) {
+                const widths = [...element.children].map((button) => button.getBoundingClientRect().width);
+                const gap = parseFloat(getComputedStyle(element).columnGap) || 0;
+                const columns = balancedColumns(widths, gap, field.clientWidth);
+                if (columns) setParts({ columns });
+            }
         };
         measure();
         const observer = new ResizeObserver(measure);
         observer.observe(field);
-        if (!parted) observer.observe(element);
+        if (!parts) observer.observe(element);
         return () => observer.disconnect();
-    }, [group, joins, parted]);
-    return joins && parted;
+    }, [group, joins, parts]);
+    return joins ? parts : null;
 }

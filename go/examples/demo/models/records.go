@@ -9,8 +9,9 @@ import (
 // Records are the words of the magazine's records that the staff read in
 // their language: the kinds, levels and languages of meetups, the headings
 // that group the levels, where readers subscribed, the line above the
-// current publication, the comments' statuses and the policies' refusals.
-// Its English messages are the catalog's fallback.
+// current publication, the comments' statuses, the posts' stages and
+// visibilities and the policies' refusals. Its English messages are the
+// catalog's fallback.
 var Records = i18n.NewCatalog("records",
 	"meetups.kinds.talk", "meetups.kinds.workshop", "meetups.kinds.social", "meetups.levels.open",
 	"meetups.levels.beginner", "meetups.levels.intermediate", "meetups.levels.advanced",
@@ -20,6 +21,10 @@ var Records = i18n.NewCatalog("records",
 	"subscribers.sources.website", "subscribers.sources.panel", "subscribers.sources.import",
 	"publications.current",
 	"comments.statuses.pending", "comments.statuses.approved", "comments.statuses.spam",
+	"posts.stages.pitch", "posts.stages.draft", "posts.stages.in_review", "posts.stages.ready",
+	"posts.visibilities.public", "posts.visibilities.members", "posts.visibilities.private",
+	"posts.visibilities.public_description", "posts.visibilities.members_description",
+	"posts.visibilities.private_description",
 	"refusals.writers_keep_drafts", "refusals.admins_see_fees", "refusals.already_in_review",
 	"refusals.pitch_commissioned", "refusals.already_reviewed", "refusals.community_organises_meetups",
 	"refusals.editors_change_settings", "refusals.confirmed_slot", "refusals.editors_set_programme",

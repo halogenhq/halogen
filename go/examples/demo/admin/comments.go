@@ -146,6 +146,7 @@ func commentTitle(ctx context.Context, comment *models.Comment) string {
 // PostComments moderates a single thread under its post.
 func PostComments() *halogen.RelationManager[models.Post, models.Comment, models.User] {
 	return panels.NewRelationManager(func(p *models.Post) *[]models.Comment { return &p.Comments }).
+		Title(newsroom.Words.Label("posts.comments")).
 		Icon(schema.IconMessageSquare).RecordTitleAttribute(func(c *models.Comment) *string { return &c.AuthorName }).
 		Form(func(c *models.Comment) *form.Form {
 			return form.New(form.NewTextInput(&c.AuthorName).Label(newsroom.Words.Label("comments.author")).Required().MaxLength(255), form.NewMarkdownEditor(&c.Body).Label(newsroom.Words.Label("comments.body")).Required())
@@ -153,10 +154,29 @@ func PostComments() *halogen.RelationManager[models.Post, models.Comment, models
 		Table(func(c *models.Comment) *table.Table {
 			return table.New(
 				table.NewTextColumn(&c.AuthorName).Label(newsroom.Words.Label("comments.author")).Searchable(), table.NewTextColumn(&c.Body).Label(newsroom.Words.Label("comments.body")).Searchable().Markdown().LineClamp(2).Grow(),
-				table.NewTextColumn(&c.Status).Label(newsroom.Words.Label("comments.status")).Badge(), table.NewTextColumn(&c.CreatedAt).Label(newsroom.Words.Label("comments.received")).Since().Sortable(),
+				table.NewTextColumn(&c.Status).Label(newsroom.Words.Label("comments.status")).Badge().Labels(moderationLabels()...).Colors(moderationColors()...),
+				table.NewTextColumn(&c.CreatedAt).Label(newsroom.Words.Label("comments.received")).Since().Sortable(),
 			).Filters(table.NewSelectFilter(&c.Status).Label(newsroom.Words.Label("comments.status")).EnumOptions(moderation...))
 		}).
 		HeaderActions().RecordActions(action.NewRecordAction(Approve{}), action.NewRecordAction(MarkAsSpam{}), action.NewDeleteAction()).ToolbarActions()
+}
+
+func moderationLabels() []i18n.ValueLabel {
+	labels := make([]i18n.ValueLabel, len(moderation))
+	for i, status := range moderation {
+		labels[i] = table.ValueLabel(string(status), status.Label())
+	}
+
+	return labels
+}
+
+func moderationColors() []schema.ValueColor {
+	colors := make([]schema.ValueColor, len(moderation))
+	for i, status := range moderation {
+		colors[i] = table.ValueColor(string(status), status.Color())
+	}
+
+	return colors
 }
 
 type moderate struct{}
