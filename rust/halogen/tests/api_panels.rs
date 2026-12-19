@@ -268,7 +268,6 @@ fn api_only_app() -> Application {
 fn api_in_vietnamese_app() -> Application {
     support::create(
         api_only()
-            .translations("vi", "{}")
             .catalog::<BookWords>()
             .locale_with(|_, _: Option<&User>| Some("vi".to_owned())),
     )

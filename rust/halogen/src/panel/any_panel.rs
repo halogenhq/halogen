@@ -129,7 +129,7 @@ impl<U> AnyPanel<U> {
         &self.localization.locale
     }
 
-    /// The tags of the locales that the panel has messages for, `en` among them.
+    /// The tags of the locales that the panel has messages for, including `en` and `vi`.
     pub fn locales(&self) -> Vec<&str> {
         self.localization.translator.locales()
     }

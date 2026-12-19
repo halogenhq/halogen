@@ -32,6 +32,7 @@ pub(crate) struct Localization<U> {
     pub(crate) locale_changed: Option<BoxLocaleChanged<U>>,
     pub(crate) preferred_locale_resolver: Option<BoxPreferredLocale<U>>,
     pub(crate) translator: Arc<Translator>,
+    translation_locales: Vec<String>,
     pub(crate) catalogs: Vec<RegisteredCatalog>,
     pub(crate) timezone: Cow<'static, str>,
     pub(crate) timezone_resolver: Option<BoxTimezoneResolver<U>>,
@@ -49,6 +50,7 @@ impl<U> Default for Localization<U> {
             locale_changed: None,
             preferred_locale_resolver: None,
             translator: Arc::default(),
+            translation_locales: Vec::new(),
             catalogs: Vec::new(),
             timezone: Cow::Borrowed(i18n::UTC),
             timezone_resolver: None,
@@ -68,6 +70,7 @@ impl<U> Clone for Localization<U> {
             locale_changed: self.locale_changed.clone(),
             preferred_locale_resolver: self.preferred_locale_resolver.clone(),
             translator: Arc::clone(&self.translator),
+            translation_locales: self.translation_locales.clone(),
             catalogs: self.catalogs.clone(),
             timezone: self.timezone.clone(),
             timezone_resolver: self.timezone_resolver.clone(),
@@ -80,8 +83,8 @@ impl<U> Clone for Localization<U> {
 }
 
 impl<U: PanelUser, I: PanelId> Panel<U, I> {
-    /// Shows the panel in `locale`, a BCP 47 tag such as `vi` or `pt-BR`. It defaults to `en`, the
-    /// locale of the messages that Halogen ships; another needs its messages from
+    /// Shows the panel in `locale`, a BCP 47 tag such as `vi` or `pt-BR`. Halogen ships `en` (the
+    /// default) and `vi`. Other languages need messages from
     /// [`translations`](Self::translations), or the panel fails to boot. `<html lang dir>` follows the
     /// locale, and the catalog's `layout.direction` message sets the direction, `ltr` or `rtl`.
     pub fn locale(mut self, locale: impl Into<Cow<'static, str>>) -> Self {
@@ -97,7 +100,6 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
     ///
     /// ```ignore
     /// Panel::new(AdminPolicy::view_panel)
-    ///     .translations("vi", include_str!("../../resources/lang/halogen/vi.json"))
     ///     .locale_with(|_request, user: Option<&User>| user.map(|user| user.locale.clone()))
     /// ```
     pub fn locale_with<F>(mut self, resolve: F) -> Self
@@ -123,7 +125,6 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
     /// Panel::new(PortalPolicy::view_portal)
     ///     .locale("vi")
     ///     .locales(["vi", "en"])
-    ///     .translations("vi", include_str!("../../resources/lang/halogen/vi.json"))
     /// ```
     ///
     /// The panel fails to boot when a locale isn't a language tag or has no messages, or when the
@@ -161,14 +162,16 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
     }
 
     /// Adds `locale`'s messages, or rewords some of Halogen's: a JSON object from the keys of
-    /// Halogen's `en` catalog to messages, such as `{ "resources.created": "Đã tạo." }`. A key
-    /// that the object leaves out keeps its `en` message. Pass `en` to reword the English messages.
+    /// Halogen's `en` catalog to messages, such as `{ "resources.created": "Creado." }`.
+    /// Omitted keys keep their translation in that locale or fall back to English.
     ///
     /// The panel fails to boot when `locale` isn't a language tag, or `json` isn't an object of
     /// strings, or names a key that Halogen has no message for, as a misspelt key does.
     pub fn translations(mut self, locale: &str, json: &str) -> Self {
         if let Err(problem) = Arc::make_mut(&mut self.localization.translator).add(locale, json) {
             self.checks.problem(problem);
+        } else {
+            self.localization.translation_locales.push(locale.to_owned());
         }
         self
     }
@@ -176,8 +179,9 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
     /// Registers the application's catalog `C`, whose keys the builders take as labels, as
     /// `.label(Forge::StartsAt)`, and which `#[derive(halogen::i18n::Catalog)]` implements.
     ///
-    /// The panel fails to boot when a locale of the panel, `en` or one that
-    /// [`translations`](Self::translations) adds, has no messages in the catalog, when a locale that
+    /// The catalog needs `en` and each locale set by [`locale`](Self::locale),
+    /// [`locales`](Self::locales) or [`translations`](Self::translations).
+    /// The panel fails to boot when a required locale is missing, when a locale that
     /// the catalog holds lacks the message of one of its keys, and when the catalog's messages name a
     /// key that it doesn't declare. A catalog that a plugin registers from its
     /// [`register`](crate::Plugin::register) needs `en` alone: in a locale that it lacks, its keys
@@ -242,7 +246,6 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
     ///
     /// ```ignore
     /// Panel::new(AdminPolicy::view_panel)
-    ///     .translations("vi", include_str!("../lang/vi.json"))
     ///     .preferred_locale_with(|user: &User| Some(user.locale.clone()))
     /// ```
     pub fn preferred_locale_with<F>(mut self, resolve: F) -> Self
@@ -352,7 +355,20 @@ pub(crate) fn problems<U>(panel: &AnyPanel<U>) -> Vec<String> {
             .translator
             .locale_problems(&panel.localization.locale),
     );
-    let locales = panel.localization.translator.locales();
+    // Application labels cover the panel's configured languages, even when core ships more.
+    let translator = &panel.localization.translator;
+    let mut locales = vec![i18n::FALLBACK];
+    locales.extend(translator.negotiate(&panel.localization.locale));
+    locales.extend(translator.offered());
+    locales.extend(
+        panel
+            .localization
+            .translation_locales
+            .iter()
+            .filter_map(|tag| translator.negotiate(tag)),
+    );
+    locales.sort_unstable();
+    locales.dedup();
     for registered in &panel.localization.catalogs {
         match registered.plugin {
             None => problems.extend((registered.check)(&locales)),
@@ -489,12 +505,14 @@ mod tests {
     fn a_plugins_catalog_needs_en_alone_and_reads_in_en_where_it_lacks_the_locale(_app: laravel::Application) {
         use crate::renderer::fixture::Fixture;
 
-        let panel = || {
+        let panel = || Panel::new(crate::any_user::<User>).renderer::<Fixture>().locale("vi");
+        assert!(
             Panel::new(crate::any_user::<User>)
                 .renderer::<Fixture>()
-                .translations("vi", "{}")
-                .locale("vi")
-        };
+                .catalog::<Byline>()
+                .check()
+                .is_ok()
+        );
         assert!(panel().plugin::<Bylines>().with_plugins(None).check().is_ok());
         assert_eq!(
             panel()
