@@ -6,6 +6,7 @@ All notable changes to `halogen-backup` are documented in this file. The format 
 
 ### Added
 
+- `BackupText`, the plugin's catalog, is public, so an application rewords its messages or gives it another locale with the panel's `catalog_translations::<BackupText>(locale, json)`.
 - Vietnamese, beside English, in both editions: the plugin's catalog has `lang/vi.json`, key for key of `lang/en.json`.
 - A Backups page with a card for each monitored destination, which says what is wrong with it, how old its newest archive is and how much room its archives take, and the archives of all of them in one list.
 - **Back up now**, which makes a whole backup on the `backups` queue, one at a time and five an hour for each user, which the panel follows and whose database notification says how it went. A run that fails as a whole, scheduled or not, shows on a card until a run succeeds.
