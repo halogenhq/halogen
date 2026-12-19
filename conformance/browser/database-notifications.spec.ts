@@ -216,8 +216,11 @@ test('the bell and its drawer, for a contributor whose drafts an editor publishe
         0,
     );
     await expect(label, 'and the count').toHaveAttribute('aria-label', unread(0));
-    // The list drops the notification at once, and the reload follows the server's removal, not the click.
-    const removed = page.waitForResponse((response) => response.request().method() === 'DELETE' && response.ok());
+    // The list drops the notification at once, and the reload follows the server's removal, not the click: its answer
+    // redirects back, as an Inertia visit's does.
+    const removed = page.waitForResponse(
+        (response) => response.request().method() === 'DELETE' && response.status() < 400,
+    );
     await drawer
         .getByRole('listitem')
         .first()
