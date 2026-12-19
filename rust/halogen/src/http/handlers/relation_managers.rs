@@ -348,7 +348,7 @@ pub(crate) async fn update<U: PanelUser, I: PanelId>(
         Ok(Update::Saved(saved)) => Ok(saved),
         Ok(Update::Conflict(mut conflict)) => {
             let access = manager.schema().form_access(&user).await?;
-            access.hide_in(&mut conflict.theirs);
+            access.unseen().leave_out_of(&mut conflict.theirs);
             inertia::flash("conflict", conflict)?;
             return Ok(Redirect::back().into_response());
         }

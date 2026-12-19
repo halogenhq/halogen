@@ -23,7 +23,7 @@ mod replaced;
 mod results;
 pub(crate) mod select_table;
 mod table_query;
-pub(crate) mod withheld;
+pub(crate) mod unseen;
 mod write;
 pub(crate) mod writes;
 
