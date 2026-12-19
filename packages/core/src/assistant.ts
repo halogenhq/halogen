@@ -31,13 +31,23 @@ export const MESSAGE_LIMIT = 10_000;
 // The tools that write, each after the user's approval.
 const WRITES = new Set(['create-record', 'update-record', 'delete-record', 'run-action']);
 
-// The page shows what an approved write changed, as an action's own run does: its props again, and no prefetched page
-// of the resources that it wrote. An edit page's record stays, since the user may be typing in its form. A list that
-// scrolls infinitely merges its rows on a partial reload, so they start again from its first page in place of the old.
+// The page shows what an approved write changed, as an action's own run does: its props again, such as a list's tab
+// counts and the sidebar's badges, and no prefetched page of the resources that it wrote. An edit page's record stays,
+// since the user may be typing in its form. A list that scrolls infinitely merges its rows on a partial reload, so they
+// start again from its first page in place of the old, in a reload of their own: Inertia reloads only the props that a
+// reload resets.
 function showWrites(resources: Set<string | null>) {
     const invalidateCacheTags = [...resources].flatMap((slug) => (slug === null ? [] : [resourceCacheTag(slug)]));
     void afterWrites().then(() =>
-        router.reload({ except: ['record'], reset: RECORD_PROPS, invalidateCacheTags, preserveErrors: true }),
+        router.reload({
+            except: ['record', ...RECORD_PROPS],
+            invalidateCacheTags,
+            preserveErrors: true,
+            onSuccess: (page) => {
+                if (RECORD_PROPS.some((prop) => prop in page.props))
+                    router.reload({ only: RECORD_PROPS, reset: RECORD_PROPS, preserveErrors: true });
+            },
+        }),
     );
 }
 

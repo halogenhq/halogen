@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { http, router, type HttpRequestConfig } from '@inertiajs/core';
+import { http, router, type HttpRequestConfig, type Page } from '@inertiajs/core';
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 import {
     argumentRows,
@@ -116,13 +116,19 @@ describe('createConversation', () => {
         expect(shown()).toMatchObject({ state: 'output-available', output: { summary: 'Published 2 posts' } });
         await vi.waitFor(() =>
             expect(reload).toHaveBeenCalledExactlyOnceWith({
-                except: ['record'],
-                // A list that scrolls infinitely takes its rows in place of the merged old ones.
-                reset: RECORD_PROPS,
+                except: ['record', ...RECORD_PROPS],
                 invalidateCacheTags: ['halogen:posts'],
                 preserveErrors: true,
+                onSuccess: expect.any(Function),
             }),
         );
+        // A list's rows come again in a reload that resets them, since one that scrolls infinitely would merge them.
+        const { onSuccess } = reload.mock.lastCall![0]!;
+        onSuccess!({ props: { tabCounts: { pending: 1 } } } as unknown as Page);
+        expect(reload).toHaveBeenCalledOnce();
+        onSuccess!({ props: { records: [], tabCounts: { pending: 1 } } } as unknown as Page);
+        expect(reload).toHaveBeenLastCalledWith({ only: RECORD_PROPS, reset: RECORD_PROPS, preserveErrors: true });
+        reload.mockClear();
 
         // The run's replay repeats an output that the page shows already.
         fetch.mockResolvedValueOnce(
@@ -133,7 +139,7 @@ describe('createConversation', () => {
             }),
         );
         await conversation.follow();
-        expect(reload).toHaveBeenCalledOnce();
+        expect(reload).not.toHaveBeenCalled();
     });
 
     it('opens a conversation and follows the run that goes on, again as the network comes back', async () => {
