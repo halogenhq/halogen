@@ -569,5 +569,7 @@
     "settings.test_email_wait": "Send the next one in :minutes minutes.",
     "settings.test_email_subject": "A test email from :site",
     "settings.test_email_text": "The publication's mail settings work.",
-    "settings.test_email_sent": "Test email sent to :email."
+    "settings.test_email_sent": "Test email sent to :email.",
+    "settings.contact_address_required": "The contact address field is required.",
+    "settings.contact_address_invalid": "The contact address field must be a valid email address."
 }

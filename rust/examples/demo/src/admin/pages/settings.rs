@@ -205,8 +205,13 @@ impl FormAction<Settings> for SendTestEmail {
     async fn handle(state: &mut FormState<Settings>, user: &User) -> laravel::Result<ActionResult> {
         let from = state.get(Settings::contact_email).unwrap_or_default();
         Rules::new()
-            .field("contact_email", [Rule::required(), Rule::email()])
-            .label("contact_email", "contact address")
+            .field(
+                "contact_email",
+                [
+                    Rule::required().message(Newsroom::SettingsContactAddressRequired.message()),
+                    Rule::email().message(Newsroom::SettingsContactAddressInvalid.message()),
+                ],
+            )
             .validate(&Map::from_iter([(
                 "contact_email".to_owned(),
                 Value::from(from.as_str()),

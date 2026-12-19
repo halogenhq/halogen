@@ -1135,4 +1135,8 @@ pub enum Newsroom {
     SettingsTestEmailText,
     #[key("settings.test_email_sent")]
     SettingsTestEmailSent,
+    #[key("settings.contact_address_required")]
+    SettingsContactAddressRequired,
+    #[key("settings.contact_address_invalid")]
+    SettingsContactAddressInvalid,
 }

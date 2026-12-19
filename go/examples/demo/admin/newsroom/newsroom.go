@@ -176,4 +176,5 @@ var Words = i18n.NewCatalog[Key]("newsroom",
 	"settings.publication", "settings.search_engines", "settings.cache_purged", "settings.reindex_description",
 	"settings.reindexed", "settings.test_email_limit", "settings.test_email_wait",
 	"settings.test_email_subject", "settings.test_email_text", "settings.test_email_sent",
+	"settings.contact_address_required", "settings.contact_address_invalid",
 ).Messages("en", resources.NewsroomEn).Messages("vi", resources.NewsroomVi)

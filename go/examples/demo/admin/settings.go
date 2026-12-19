@@ -197,7 +197,10 @@ func (SendTestEmail) Handle(ctx context.Context, state *form.State, s *Settings,
 	sender := struct {
 		ContactEmail string `json:"contact_email"`
 	}{from}
-	invalid, err := validation.Validate(ctx, &sender, rule.Field(&sender.ContactEmail, rule.Required, rule.Email).Label("contact address"))
+	invalid, err := validation.Validate(ctx, &sender, rule.Field(&sender.ContactEmail,
+		rule.Required.Message(newsroom.Words.Message(ctx, "settings.contact_address_required")),
+		rule.Email.Message(newsroom.Words.Message(ctx, "settings.contact_address_invalid")),
+	))
 	if err != nil {
 		return nil, err
 	}

@@ -561,5 +561,7 @@
     "settings.test_email_wait": "Hãy gửi email tiếp theo sau :minutes phút.",
     "settings.test_email_subject": "Email thử từ :site",
     "settings.test_email_text": "Cài đặt thư của ấn phẩm hoạt động tốt.",
-    "settings.test_email_sent": "Đã gửi email thử đến :email."
+    "settings.test_email_sent": "Đã gửi email thử đến :email.",
+    "settings.contact_address_required": "Trường địa chỉ liên hệ là bắt buộc.",
+    "settings.contact_address_invalid": "Trường địa chỉ liên hệ phải là địa chỉ email hợp lệ."
 }
