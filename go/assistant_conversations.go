@@ -47,10 +47,11 @@ func (p *panel) assistantServes(r *web.Request) error {
 	return nil
 }
 
-// conversationPlace is where the request's conversations are: the panel's
-// path, and the tenant's key under tenants.
+// conversationPlace is where the request's conversations and screens are:
+// the panel's path after its domain, since two panels on two hosts may share
+// a path, and the tenant's key under tenants.
 func (p *panel) conversationPlace(r *web.Request) string {
-	return viewScope(r, p.path)
+	return viewScope(r, p.channelPath())
 }
 
 func (p *panel) indexConversations(r *web.Request) *web.Response {
@@ -170,7 +171,7 @@ func (p *panel) pruneConversations(ctx context.Context) error {
 	if p.ai.assistant == nil || p.ai.conversations == nil {
 		return nil
 	}
-	if _, err := p.ai.conversations.Prune(ctx, p.path, p.tenancy != nil, date.Now(ctx).Add(-p.ai.assistant.Retention)); err != nil {
+	if _, err := p.ai.conversations.Prune(ctx, p.channelPath(), p.tenancy != nil, date.Now(ctx).Add(-p.ai.assistant.Retention)); err != nil {
 		return err
 	}
 

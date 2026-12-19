@@ -1,4 +1,4 @@
-// What the assistant's routes do for one user in one place, the panel's path with the tenant's key: their
+// What the assistant's routes do for one user in one place, the panel's domain and path with the tenant's key: their
 // conversations, a message and the run that answers it, the answers to its proposals, a stop. Every read filters by
 // the user and the place, so another user's conversation is a `404`, as is the assistant while an admin acts as
 // someone else, for a user that it isn't open to, and without a provider.
@@ -167,10 +167,7 @@ impl<U: PanelUser> Assisted<U> {
             return Err(laravel::abort(404));
         }
         let store = Arc::clone(store);
-        let place = match crate::tenancy::current_key().filter(|_| panel.tenancy.is_enabled()) {
-            Some(key) => format!("{}/{key}", panel.path),
-            None => panel.path.to_string(),
-        };
+        let place = crate::screens::place(&panel);
         Ok(Self {
             panel,
             user,

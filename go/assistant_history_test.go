@@ -3,8 +3,12 @@ package halogen
 import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
+	"net/http"
+	"net/http/httptest"
 	"strconv"
 	"testing"
+
+	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/assistant"
 )
@@ -55,5 +59,18 @@ func TestTheHistoryStartsAtAUsersMessageAndAnswersTheCallsThatARunLeftOpen(t *te
 	}
 	if !answered {
 		t.Error("the stopped run's call has no result before the next message")
+	}
+}
+
+func TestTwoPanelsOnTwoHostsAtOnePathKeepTheirAssistantsApart(t *testing.T) {
+	r := web.NewRequest(httptest.NewRequest(http.MethodGet, "/assistant/conversations", nil))
+	staff, readers := &panel{path: "/"}, &panel{path: "/"}
+	staff.serving.domain, readers.serving.domain = "Admin.Example.com", "readers.example.com"
+	// A user of each may have the same ID, and so would see the other's conversations and screens in one place.
+	if got := staff.conversationPlace(r); got != "admin.example.com/" {
+		t.Errorf("the staff's assistant is at %q", got)
+	}
+	if got := readers.conversationPlace(r); got != "readers.example.com/" {
+		t.Errorf("the readers' assistant is at %q", got)
 	}
 }

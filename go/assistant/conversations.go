@@ -231,9 +231,10 @@ func (c *Conversations) Delete(ctx context.Context, user, place, id string) (boo
 	return deleted > 0, err
 }
 
-// Prune deletes the conversations of the panel at path whose last message is
-// older than before, with their messages, and returns how many. With
-// tenants, the conversations of each of the panel's tenants go too.
+// Prune deletes the conversations of the panel at path, after its domain when
+// it has one, whose last message is older than before, with their messages,
+// and returns how many. With tenants, the conversations of each of the
+// panel's tenants go too.
 func (c *Conversations) Prune(ctx context.Context, path string, tenants bool, before time.Time) (int64, error) {
 	var pruned int64
 	err := db.Transaction(ctx, func(ctx context.Context) error {
