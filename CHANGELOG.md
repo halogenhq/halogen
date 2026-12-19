@@ -284,6 +284,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - The assistant's instructions are `conformance/assistant/instructions.json` in both editions: a change happens only through its tool call, and a count comes from `list-records`' `count`, with `per_page` 1.
 - Rust: a panel's request in a debug build reaches its handler about 200 KiB less deep in the stack. The account gates, the request's context and the page's response each run as one middleware, and the gates let the user in themselves where the panel has no `auth_middleware`. The order of the checks stays.
 - In Go, `navigation.NewResourceItem`, `NewPageItem`, `NewClusterItem` and `Item.ParentItem` take a panel's resource, page or cluster through the interfaces `navigation.Resource`, `Page`, `Cluster` and `Parent`, in place of `any`, so a value of another type fails to compile.
+- In Go, a write and an action's run carry their Precognition check as a value, which only a handler reads from the request. Every form validates through `validate.Check`, the panel validates an action's modal into the input type that its builder declares, and pages, programs, queued jobs and download links run an action through one function.
 
 ### Fixed
 
