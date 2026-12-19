@@ -172,9 +172,32 @@ fn newsroom() -> Panel<Member> {
 }
 
 fn configure(panel: Panel<Member>) -> ApplicationBuilder {
+    on_database(panel, "")
+}
+
+/// The application of `panel` with Spatie's teams, whose migration gives the tables team columns. On a database server
+/// its tests take copies of a database of their own, since `refresh_database` reuses a copy across the tests of one
+/// database, and a copy with team columns fails a test without teams, and the other way round.
+fn configure_with_teams(panel: Panel<Member>) -> ApplicationBuilder {
+    on_database(panel, "_teams").with_env("PERMISSION_TEAMS", "true")
+}
+
+/// The application of `panel` on SQLite in memory, or on the database that `DATABASE_URL` names, with `suffix` after
+/// a server database's name.
+fn on_database(panel: Panel<Member>, suffix: &str) -> ApplicationBuilder {
     let app = plugin_app(env!("CARGO_MANIFEST_DIR"), panel).with_migrations(tables());
     match std::env::var("DATABASE_URL") {
-        Ok(url) => app.with_env("DATABASE_URL", url),
+        Ok(url) if url.starts_with("sqlite") => app.with_env("DATABASE_URL", url),
+        Ok(url) => {
+            let (database, options) = url
+                .split_once('?')
+                .map_or((url.as_str(), None), |(database, options)| (database, Some(options)));
+            let named = match options {
+                Some(options) => format!("{database}{suffix}?{options}"),
+                None => format!("{database}{suffix}"),
+            };
+            app.with_env("DATABASE_URL", named)
+        }
         Err(_) => app,
     }
 }
@@ -206,7 +229,7 @@ fn create_with_tenants() -> Application {
         .plugin::<Permissions<TeamRole>>()
         .resource::<PostResource>()
         .resource::<MemberResource>();
-    configure(panel).with_env("PERMISSION_TEAMS", "true").create()
+    configure_with_teams(panel).create()
 }
 
 fn create_with_wildcards() -> Application {
@@ -222,7 +245,7 @@ fn create_with_team_roles_and_no_tenants() -> Application {
 }
 
 fn create_with_teams_and_no_tenants() -> Application {
-    configure(newsroom()).with_env("PERMISSION_TEAMS", "true").create()
+    configure_with_teams(newsroom()).create()
 }
 
 async fn member(name: &str) -> laravel::Result<Member> {
