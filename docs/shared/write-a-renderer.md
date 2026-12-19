@@ -31,6 +31,7 @@ Core keeps the state that outlives a render in sessions, plain objects of one sh
 | `createListSession` | For each list | Its visits, the summary that a visit announces and the query that the browser remembers. Call `start()` once the list shows, and the function that it returns when it goes. |
 | `createSelection` | For each list | The selected rows across pages, a range, every matching record but those left out, and the versions that the rows showed |
 | `createAllSummaries` | For each list | The summaries of every record that the list matches, asked for again after another search, filter or tab. Call `start()` once the list shows. |
+| `createFilterLabels` | For each list with filters | The labels of the filters' values: those of the options that the page carries, and those of the records that a filter searching the server has chosen, which it asks the filter's options for. Call `start()` once the filters show. |
 | `createActionRun` | For each page that lists actions | A run, the modal that an action opens first, the action that the address names, and an optimistic run with its refusal |
 | `createActionModal` | For each modal of an action | What the modal shows of its record. Call `load()` as it opens, and the function that it returns as it closes. |
 | `createDatabaseNotifications` | For the notifications' drawer | Its list and the changes that show at once. Call `start()` once the drawer shows, and the function that it returns when it closes. |
