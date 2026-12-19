@@ -323,10 +323,10 @@ func Posts(comments *Resource[models.Comment], tags *Resource[models.Tag]) *Reso
 		Import(func(p *models.Post) *imports.Importer {
 			return imports.New(
 				imports.NewColumn(&p.Title).RequiredMapping().Example("Async traits land"),
-				imports.NewColumn(&p.CanonicalURL).Label("Original URL").RequiredMapping().Example("https://partner.example/async-traits"),
+				imports.NewColumn(&p.CanonicalURL).Label(newsroom.Words.Label("posts.original_url")).Guess("Original URL").RequiredMapping().Example("https://partner.example/async-traits"),
 				imports.NewColumn(&p.Excerpt).Example("What changes for libraries"),
-				imports.NewRelationshipColumn(&p.Category, "name").Label("Category").Fallback("News").Example("Rust"),
-				imports.NewColumn(&p.ExpiresOn).Label("Licence ends").CastFunc(dayFirst).Example("31/12/2026"),
+				imports.NewRelationshipColumn(&p.Category, "name").Label(newsroom.Words.Label("posts.category")).Guess("Category").Fallback("News").Example("Rust"),
+				imports.NewColumn(&p.ExpiresOn).Label(newsroom.Words.Label("posts.licence_ends")).Guess("Licence ends").CastFunc(dayFirst).Example("31/12/2026"),
 			).ResolveRecord(&p.CanonicalURL)
 		}).
 		// The export sits with the selection's actions, as it exports what
@@ -472,11 +472,11 @@ func dayFirst(cell string) string {
 func savedPost(ctx context.Context, posts *Resource[models.Post], post *models.Post) *halogen.Notification {
 	body := post.Title
 	if post.Published {
-		body = post.Title + " is live: readers see this version now."
+		body = newsroom.Words.MessageWith(ctx, "posts.saved_live", map[string]string{"title": post.Title})
 	}
-	toast := halogen.NewNotification("Post saved").Status(schema.StatusSuccess).Body(body)
+	toast := halogen.NewNotification(newsroom.Words.Message(ctx, "posts.saved")).Status(schema.StatusSuccess).Body(body)
 	if view, err := posts.ViewURL(ctx, post); err == nil {
-		toast.Actions(halogen.NewNotificationAction("View").URL(view))
+		toast.Actions(halogen.NewNotificationAction("View").Label(newsroom.Words.Message(ctx, "posts.saved_view")).URL(view))
 	}
 
 	return toast
@@ -865,7 +865,7 @@ func uniqueSlug(ctx context.Context, post *models.Post) error {
 		return err
 	}
 
-	return web.Errorf(http.StatusConflict, "Another post already has the address \"%s\". Choose another title.", post.Slug)
+	return web.Errorf(http.StatusConflict, "%s", newsroom.Words.MessageWith(ctx, "posts.slug_taken", map[string]string{"slug": post.Slug}))
 }
 
 // Among the sections of the request's title.
@@ -947,7 +947,7 @@ type feedArticle struct {
 func (SyncPartnerFeed) Definition(d *action.Definition[struct{}, struct{}]) *action.Definition[struct{}, struct{}] {
 	return d.Label(newsroom.Words.Label("posts.sync_feed")).
 		RequiresConfirmation().
-		ModalDescription("New articles become drafts, and those already filed take the feed's title and teaser.")
+		ModalDescription(newsroom.Words.Label("posts.sync_feed_description"))
 }
 
 // Authorize lets the editors sync the feed.
@@ -963,7 +963,7 @@ func (SyncPartnerFeed) Handle(ctx context.Context, user *models.User, _ struct{}
 	articles, err := httpclient.GetJSON[[]feedArticle](ctx, services.From(ctx).PartnerFeedURL)
 	if err != nil {
 		laravel.Report(ctx, err)
-		return action.Danger("The partners' feed doesn't answer. Try again later."), nil
+		return action.Danger(newsroom.Words.Message(ctx, "posts.feed_unreachable")), nil
 	}
 	publication, _ := tenancy.Key[int64](ctx)
 	var filed, updated int
@@ -998,7 +998,9 @@ func (SyncPartnerFeed) Handle(ctx context.Context, user *models.User, _ struct{}
 		return nil, err
 	}
 
-	return action.Success(fmt.Sprintf("Synced the partner feed: %d new, %d updated.", filed, updated)), nil
+	return action.Success(newsroom.Words.MessageWith(ctx, "posts.feed_synced", map[string]string{
+		"filed": strconv.Itoa(filed), "updated": strconv.Itoa(updated),
+	})), nil
 }
 
 // MaxDrafts is how many unpublished posts a writer keeps at once, in /admin
@@ -1016,7 +1018,7 @@ func capDrafts(ctx context.Context) error {
 		return err
 	}
 	if drafts >= MaxDrafts {
-		return web.Errorf(http.StatusConflict, "You have %d drafts. Publish or delete one before starting another.", drafts)
+		return web.Errorf(http.StatusConflict, "%s", newsroom.Words.MessageWith(ctx, "posts.too_many_drafts", map[string]string{"count": strconv.Itoa(drafts)}))
 	}
 
 	return nil

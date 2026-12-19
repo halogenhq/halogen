@@ -285,7 +285,7 @@ func (RemindPendingReaders) Definition(d *action.Definition[struct{}, struct{}])
 	return d.Label(newsroom.Words.Label("subscribers.remind_pending_readers")).
 		Icon(schema.IconMailCheck).
 		RequiresConfirmation().
-		ModalDescription("Each reader who hasn't confirmed their address gets the link again.").
+		ModalDescription(newsroom.Words.Label("subscribers.remind_description")).
 		Queue("mail").
 		WithoutOverlapping()
 }
@@ -310,11 +310,7 @@ func (RemindPendingReaders) Handle(ctx context.Context, _ *models.User, _ struct
 			return nil, err
 		}
 	}
-	if len(pending) == 1 {
-		return action.Success("One pending reader was reminded."), nil
-	}
-
-	return action.Success(fmt.Sprintf("%d pending readers were reminded.", len(pending))), nil
+	return action.Success(newsroom.Words.MessageCount(ctx, "subscribers.reminded", len(pending), nil)), nil
 }
 
 func sendConfirmation(ctx context.Context, subscriber *models.Subscriber) error {
@@ -326,7 +322,7 @@ func sendConfirmation(ctx context.Context, subscriber *models.Subscriber) error 
 	}
 
 	return halogen.NewNotification(newsroom.Words.Label("subscribers.confirmation_sent")).
-		MarkdownBody(fmt.Sprintf("The link in it confirms **%s**.", subscriber.Email)).
+		MarkdownBody(newsroom.Words.MessageWith(ctx, "subscribers.confirmation_link", map[string]string{"email": subscriber.Email})).
 		Status(schema.StatusInfo).
 		Color(schema.ColorInfo).
 		Send(ctx)
@@ -342,7 +338,7 @@ type UnsubscribeSelected struct{}
 // Definition asks the editor to confirm, and offers the readers who still
 // get the newsletter.
 func (UnsubscribeSelected) Definition(d *action.Definition[models.Subscriber, struct{}]) *action.Definition[models.Subscriber, struct{}] {
-	return d.Label("Unsubscribe").
+	return d.Label(newsroom.Words.Label("subscribers.unsubscribe")).
 		RequiresConfirmation().
 		VisibleFunc(func(s *models.Subscriber) bool { return s.Status != models.SubscriberStatusUnsubscribed }).
 		Queued()

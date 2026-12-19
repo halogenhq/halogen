@@ -4,6 +4,7 @@ use laravel::auth::Access;
 use laravel::http::Download;
 use laravel::stream::{self, StreamExt};
 
+use crate::admin::newsroom::Newsroom;
 use crate::admin::resources::StaffResource;
 use crate::models::{Post, PostPolicy, Records, User};
 
@@ -19,7 +20,7 @@ impl Action<StaffResource> for DownloadFeeStatement {
 
     fn definition(definition: ActionDefinition<User>) -> ActionDefinition<User> {
         definition
-            .label("Download fee statement")
+            .label(Newsroom::StaffDownloadFeeStatement)
             .icon(Icon::Download)
             .downloads()
     }
@@ -33,7 +34,11 @@ impl Action<StaffResource> for DownloadFeeStatement {
     }
 
     async fn handle(member: &mut User, _user: &User, _input: ()) -> laravel::Result<ActionResult> {
-        let header = stream::iter([line(["Title", "Published at", "Fee (VND)"])]);
+        let header = stream::iter([line([
+            Newsroom::StaffFeeStatementTitle.message(),
+            Newsroom::StaffFeeStatementPublishedAt.message(),
+            Newsroom::StaffFeeStatementFee.message(),
+        ])]);
         let posts = Post::query()
             .filter(Post::user_id.eq(member.id))
             .filter(Post::fee.is_not_null())
@@ -45,7 +50,10 @@ impl Action<StaffResource> for DownloadFeeStatement {
                 let fee = post.fee.unwrap_or_default().to_string();
                 line([post.title, published_at, fee])
             });
-        let name = format!("{} fee statement.csv", member.name);
+        let name = format!(
+            "{}.csv",
+            Newsroom::StaffFeeStatementFile.message_with(&[("name", &member.name)])
+        );
         Ok(ActionResult::download(Download::try_stream(name, header.chain(posts))))
     }
 }

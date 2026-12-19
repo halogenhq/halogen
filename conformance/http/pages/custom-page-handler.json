@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "An organiser opens the Calendar, a custom page that the host's component renders with its own props, and moves the first meetup by posting to the page's move-meetup handler, which answers the handler's JSON; a writer is refused by the handler's own authorization with its message, and a day that isn't a date is refused with the field's error. The organiser reads the page's title in Vietnamese.",
+    "description": "An organiser opens the Calendar, a custom page that the host's component renders with its own props, and moves the first meetup by posting to the page's move-meetup handler, which answers the handler's JSON; a writer is refused by the handler's own authorization with its message, and a day that isn't a date is refused with the field's error. The organiser reads the page's title and the move's message in Vietnamese.",
     "persona": "moderator",
     "steps": [
         {
@@ -17,7 +17,7 @@
                 "path": "/admin/forge/calendar/move-meetup",
                 "json": { "meetup": 1, "day": "2026-03-10" }
             },
-            "response": { "status": 200, "json": { "message": "Rust in production: the first year moves to Tuesday 10 March." } }
+            "response": { "status": 200, "json": { "message": "Rust in production: the first year được dời sang ngày 10/3." } }
         },
         {
             "request": {

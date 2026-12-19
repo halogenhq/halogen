@@ -3,6 +3,7 @@ package admin
 import (
 	tags "github.com/halogenhq/halogen-tags/go"
 
+	"demo/admin/newsroom"
 	"demo/models"
 	"demo/policies"
 )
@@ -21,8 +22,8 @@ func topicsPlugin() *tags.Plugin[models.User] {
 	return tags.New[models.User]().
 		Page(tags.NewPage("topic").
 			Slug("topics").
-			ModelLabel("topic").
-			PluralModelLabel("Topics").
+			ModelLabel(newsroom.Words.Label("topics.model")).
+			PluralModelLabel(newsroom.Words.Label("topics.plural")).
 			NavigationGroup(deskEvents).
 			NavigationSort(4)).
 		SharedType("topic").

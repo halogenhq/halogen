@@ -58,7 +58,7 @@ func readyIssue(t *testing.T, ctx context.Context, number int32) models.Issue {
 func send(t *testing.T, mcp *halogentest.MCP, issue models.Issue) *halogentest.MCPToolResult {
 	t.Helper()
 	asked := mcp.Tool("run-action", map[string]any{"resource": "issues", "action": "send-issue", "keys": []int64{issue.ID}})
-	if message := asked.AssertInputRequired(); message != "Send “Rust 1.92 lands”?" {
+	if message := asked.AssertInputRequired(); message != "Gửi “Rust 1.92 lands”?" {
 		t.Errorf("the client asks %q", message)
 	}
 
@@ -157,7 +157,7 @@ func TestWithoutTasksTheSendAnswersItsRunAtOnce(t *testing.T) {
 	queued := queuetest.New(client)
 
 	sent := send(t, agentOf(t, client, tests.Staff(t, ctx, models.RoleEditor)), ready).AssertOK().AssertStructured(map[string]any{
-		"resource": "issues", "action": "send-issue", "queued": true, "label": "Send", "records": 1,
+		"resource": "issues", "action": "send-issue", "queued": true, "label": "Gửi", "records": 1,
 	})
 	if sent.Structured[struct {
 		Run string `json:"run"`
