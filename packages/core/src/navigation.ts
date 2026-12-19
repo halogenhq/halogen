@@ -48,9 +48,10 @@ export function mostUrgentBadge(badges: NavigationBadge[]): NavigationBadge | un
     );
 }
 
-// Where a link back to the page above leads, in place of the breadcrumbs: the first crumb that links somewhere, past a
-// cluster's. A cluster opens its first member, so from one of its members it would open that page or a sibling. Its
-// crumb is the one that every tab sits right under, followed by the page itself or by the tab of a member's list.
+// Where a link back to the page above leads, in place of the breadcrumbs: the nearest crumb above the page that links
+// somewhere, so that a record's own pages lead to the record, past a cluster's. A cluster opens its first member, so from
+// one of its members it would open that page or a sibling. Its crumb is the one that every tab sits right under, followed
+// by the page itself or by the tab of a member's list.
 export function backCrumb(
     crumbs: readonly BreadcrumbItem[],
     tabs: readonly Pick<SubNavigationItem, 'url'>[] = [],
@@ -62,5 +63,8 @@ export function backCrumb(
         tabs.every((tab) => tab.url.slice(0, tab.url.lastIndexOf('/')) === href) &&
         (index + 1 === page || isTab(crumbs[index + 1].href));
 
-    return crumbs.slice(0, page).find((crumb, index) => crumb.href && !isCluster(crumb.href, index));
+    return crumbs
+        .slice(0, page)
+        .filter((crumb, index) => crumb.href && !isCluster(crumb.href, index))
+        .at(-1);
 }
