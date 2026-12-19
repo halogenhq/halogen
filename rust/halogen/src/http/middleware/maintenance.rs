@@ -133,40 +133,32 @@ pub(crate) fn request_user<U: Authenticatable>(request: &Request) -> BoxFuture<'
     })
 }
 
-// Inside Inertia's middleware, which draws the page, and before the CSRF check, so that a save gets the page rather
-// than a `419`.
-pub(crate) struct RenderMaintenance<U, P: PanelId = Admin>(pub Panel<U, P>);
-
-impl<U: PanelUser, P: PanelId> Middleware for RenderMaintenance<U, P> {
-    fn handle(&self, request: Request, next: Next) -> impl Future<Output = laravel::Result<Response>> + Send {
-        crate::macro_support::boxed(move || async move {
-            let Some(Held(maintenance)) = request.extension::<Held>().cloned() else {
-                return Ok(next.run(request).await);
-            };
-            let response = if request.header("x-inertia").is_some() || !request.expects_json() {
-                inertia::render(
-                    PageComponent::Error,
-                    Props::new().with(
-                        "error",
-                        PageError {
-                            status: 503,
-                            message: String::new(),
-                        },
-                    ),
-                )
-                .with_status(503)
-                .without_ssr()
-                .into_response()
-            } else {
-                (
-                    StatusCode::SERVICE_UNAVAILABLE,
-                    Json(serde_json::json!({ "message": self.0.trans("errors.service_unavailable", &[]) })),
-                )
-                    .into_response()
-            };
-            Ok(maintenance.headers(response))
-        })
-    }
+// A held request's page, which Inertia's middleware draws, in place of the route's and before the CSRF check, so that
+// a save gets the page rather than a `419`.
+pub(super) fn maintenance_page<U: PanelUser, P: PanelId>(panel: &Panel<U, P>, request: &Request) -> Option<Response> {
+    let Held(maintenance) = request.extension::<Held>().cloned()?;
+    let response = if request.header("x-inertia").is_some() || !request.expects_json() {
+        inertia::render(
+            PageComponent::Error,
+            Props::new().with(
+                "error",
+                PageError {
+                    status: 503,
+                    message: String::new(),
+                },
+            ),
+        )
+        .with_status(503)
+        .without_ssr()
+        .into_response()
+    } else {
+        (
+            StatusCode::SERVICE_UNAVAILABLE,
+            Json(serde_json::json!({ "message": panel.trans("errors.service_unavailable", &[]) })),
+        )
+            .into_response()
+    };
+    Some(maintenance.headers(response))
 }
 
 // For the routes without a session, which no bypass cookie lets through: the readiness probe, MCP calls and their OAuth
