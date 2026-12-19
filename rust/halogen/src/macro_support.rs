@@ -129,6 +129,17 @@ use crate::resource::{Asker, ErasedRecord, UserTable};
 use crate::schema;
 use crate::{PanelUser, Resource};
 
+/// A model, as `#[halogen::resource(model = ..)]` and a relation manager's owner name one, which says
+/// so in the first error of a struct that isn't one.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` isn't a model",
+    label = "not a `#[model]` struct",
+    note = "write `#[model]` on `{Self}`, or name a model of the application"
+)]
+pub trait IsModel {}
+
+impl<T: laravel::model::Model> IsModel for T {}
+
 /// The future that `make` returns, built in a call of its own and kept on the heap, since an
 /// unoptimized build keeps room in each poll for every future that it builds.
 pub fn boxed<'a, T, F>(make: impl FnOnce() -> F) -> BoxFuture<'a, T>
