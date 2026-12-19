@@ -148,11 +148,8 @@ func (r *resource) filterPreloads(filter string) bool {
 }
 
 func (r *resource) optionLabels(ctx context.Context, record any) (schema.OptionLabels, error) {
-	access, err := bind.ResolveAccess(ctx, r.resolved.inputs)
+	access, err := r.accessOn(ctx, pageReader, record)
 	if err != nil {
-		return nil, err
-	}
-	if access, err = r.onRecord(ctx, access, record); err != nil {
 		return nil, err
 	}
 	attributes, err := r.editAttributes(record)
