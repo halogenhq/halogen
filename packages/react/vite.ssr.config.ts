@@ -11,7 +11,7 @@ const browserOnly = [
     'components/fields/(?:code-editor|markdown-editor|rich-editor)',
     'components/shell/(?:command-palette|shortcut-sheet)',
     'components/toaster',
-    'components/widgets/chart',
+    'components/widgets/chart-drawing',
 ];
 
 // `ssr.js`, the panel's pages for Inertia's server-side rendering: one file beside the panel's bundle, with every

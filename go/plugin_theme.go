@@ -30,7 +30,7 @@ const themeStylesheet = "theme.css"
 //
 //	func Soft() *halogen.Theme {
 //		files, _ := fs.Sub(dist, "dist")
-//		return halogen.NewTheme("soft-theme", 1, files).Density(schema.DensityCompact).
+//		return halogen.NewTheme("soft-theme", 2, files).Density(schema.DensityCompact).
 //			Colors(halogen.NewColors().Primary("#7c3aed"))
 //	}
 //

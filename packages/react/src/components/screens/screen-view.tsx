@@ -6,7 +6,7 @@ import { InfoIcon } from 'lucide-react';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { controlSurface } from '@/components/fields/control-state';
 import { HostComponent } from '@/components/host-component';
-import { BrowserSuspense, Suspense } from '@/components/suspense';
+import { Suspense } from '@/components/suspense';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -180,9 +180,9 @@ function Data({
             return <StatsOverviewWidget data={data.stats} />;
         case 'chart':
             return (
-                <BrowserSuspense fallback={fallback}>
+                <Suspense fallback={fallback}>
                     <ChartWidget data={data.chart} name={`part-${index}`} prop="" heading={part.heading} colorsGroups />
-                </BrowserSuspense>
+                </Suspense>
             );
         case 'table':
             return (

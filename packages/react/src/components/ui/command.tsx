@@ -1,3 +1,5 @@
+"use client"
+
 import * as React from "react"
 import * as CommandPrimitive from "@ui-sdk/react/command"
 import { cn } from "cn"
