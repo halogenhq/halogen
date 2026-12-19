@@ -89,7 +89,7 @@ The table of runs reads `health_history`, the table of laravel-health's database
 
 `Health::cluster::<C>()` files the page in a cluster instead of a sidebar group. A home dashboard leaves the card out with `widgets.without::<HealthSummary<User>>()`.
 
-The plugin's texts are in its catalog, in English and Vietnamese: `lang/en.json` and `lang/vi.json`. The catalog names the checks that laravel-health builds in, such as **Disk space used** for `UsedDiskSpaceCheck`, in the request's locale. A check that you name or label, and a check of your own, shows the label that it registers with.
+The plugin's texts are in its catalog, in English and Vietnamese: `lang/en.json` and `lang/vi.json`. The catalog names the checks that laravel-health builds in, such as **Disk space used** for `UsedDiskSpaceCheck`, and words what they find with the numbers that they measured, such as **The disk is almost full (82% used).**, in the request's locale. A check that you label shows its label. A check that you name, and a check of your own, shows the label that it registers with and what it finds in its own words.
 
 ## Compatibility
 
