@@ -164,14 +164,14 @@ impl<'m> Sort<'m> {
                 None => {}
             }
         }
-        if !orders_by_column(&levels, model.key) {
+        if !orders_by_column(&levels, model.record().key) {
             // An engine's scores run in a direction of their own.
             let last = levels
                 .iter()
                 .rfind(|level| !matches!(level.by, By::Relevance(_)))
                 .map_or(Direction::Asc, |level| level.direction);
             levels.push(Level {
-                name: model.key.to_owned(),
+                name: model.record().key.to_owned(),
                 direction: last,
                 ordering: None,
                 by: By::Column,

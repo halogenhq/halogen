@@ -214,20 +214,12 @@ impl<U: PanelUser> ResourceAuthorization<U> for DeclaredResource<'_, U> {
         }
         Box::pin(async move {
             let engine = self.engine(Some(user));
-            let model = engine.model();
-            let wanted = model.parse_route_keys(keys);
-            if wanted.is_empty() {
-                return Ok(Vec::new());
-            }
-            let records = engine
-                .scoped()
-                .filter(model.route_key_column().is_in(wanted))
-                .get()
-                .await?;
+            let source = engine.source();
+            let records = source.find_all(keys).await?;
             let mut viewable = Vec::new();
             for record in records.into_owned(engine.slug()) {
                 if self.allows(Some(user), &record, RecordAbility::View).await?.allowed() {
-                    viewable.push((model.route_key_of(&record)?, record));
+                    viewable.push((source.record().route_key_of(&record)?, record));
                 }
             }
             Ok(viewable)

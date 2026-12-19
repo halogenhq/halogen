@@ -32,14 +32,16 @@ Core keeps the state that outlives a render in sessions, plain objects of one sh
 | `createSelection` | For each list | The selected rows across pages, a range, every matching record but those left out, and the versions that the rows showed |
 | `createAllSummaries` | For each list | The summaries of every record that the list matches, asked for again after another search, filter or tab. Call `start()` once the list shows. |
 | `createFilterLabels` | For each list with filters | The labels of the filters' values: those of the options that the page carries, and those of the records that a filter searching the server has chosen, which it asks the filter's options for. Call `start()` once the filters show. |
-| `createActionRun` | For each page that lists actions | A run, the modal that an action opens first, the action that the address names, and an optimistic run with its refusal |
-| `createActionModal` | For each modal of an action | What the modal shows of its record. Call `load()` as it opens, and the function that it returns as it closes. |
+| `createActionRun` | For each page that lists actions | A run, the modal that an action opens first, the action that the address names, an optimistic run with its refusal, and where the focus goes as the modal closes. Pass `run` the trigger, give the modal `finalFocus`, and call `restoreFocus()` once it has closed. |
+| `createActionModal` | For each modal of an action | What the modal shows of its record, read each time it opens while its options say that it `loads` one, with the record's `key`. Call `start()` once the modal is drawn, and the function that it returns when it goes. |
 | `createDatabaseNotifications` | For the notifications' drawer | Its list and the changes that show at once. Call `start()` once the drawer shows, and the function that it returns when it closes. |
 | `createRealtime` | Once for the document | The connection of a panel that broadcasts. It has no snapshot: call `connect(broadcasting)` once the first page has painted. |
 | `createRecordPresence` | For each record's form | Who else has the record open, and the field that each of them is in |
 | `createLiveRecord` | For each record's form | The saves and the deletes of others |
 
 The [feature entries](javascript-core.md#feature-entries) name the entry of each. Import `@halogenhq/core/realtime` dynamically in the layout, so that a panel that doesn't broadcast never loads it.
+
+Mark each record's row or card in a list with `data-record-row`, whose value is its route key, inside the list's `data-halogen-table`. When a run takes an action's trigger away, the action's session gives the focus to the first control of the record that took its place, or to the list's `caption`.
 
 ## Resolve every page
 
@@ -126,20 +128,21 @@ The Vite template builds the application's asset module in library mode into a d
 `@halogenhq/conformance`, published on npm at the version of `@halogenhq/core`, takes a mount function:
 
 ```ts {title="src/conformance.test.ts"}
-import { runCorpus, runElements, runList } from '@halogenhq/conformance';
+import { runActions, runCorpus, runElements, runList } from '@halogenhq/conformance';
 import pkg from '../package.json' with { type: 'json' };
 import { mount } from './conformance-mount';
 
 runCorpus({ mount, lucide: pkg.dependencies['lucide-react'] });
 runElements({ mount });
 runList({ mount });
+runActions({ mount });
 ```
 
-Use your renderer's own Lucide dependency key: `runCorpus` fails when it isn't the contract's Lucide release. `mount(scene, container)` draws the scene and returns, or resolves to, the function that unmounts it. The adapter draws through the real renderer rather than replacing its controls with test markup. `runList` reads the visits that your list asks Inertia's router for, which the list's and the selection's sessions send. The [frontend testing guide](frontend-conformance.md) covers the suites' setup and what each failure means.
+Use your renderer's own Lucide dependency key: `runCorpus` fails when it isn't the contract's Lucide release. `mount(scene, container)` draws the scene and returns, or resolves to, the function that unmounts it. The adapter draws through the real renderer rather than replacing its controls with test markup. `runList` and `runActions` read the visits that your list and your actions ask Inertia's router for, which core's sessions send. The [frontend testing guide](frontend-conformance.md) covers the suites' setup and what each failure means.
 
 ## Verify the complete panel
 
-Pass the corpus, element and list suites, the template checks, each backend's packaging check and The Forge's browser scenarios for your renderer, with its screenshots under a project of its own. Check loading, an authorization denial, validation, a stale save, keyboard operation and both themes, beyond the static schema.
+Pass the corpus, element, list and action suites, the template checks, each backend's packaging check and The Forge's browser scenarios for your renderer, with its screenshots under a project of its own. Check loading, an authorization denial, validation, a stale save, keyboard operation and both themes, beyond the static schema.
 
 ## See also
 

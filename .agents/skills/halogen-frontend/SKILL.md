@@ -5,15 +5,15 @@ description: Develops Halogen's npm packages. Covers the framework-free core, th
 
 # Developing Halogen's frontend
 
-D57 gives each package one job:
+Start with the package that owns the change (D57).
 
-| Package | Job |
+| Package | Responsibility |
 |---|---|
-| `packages/core` (`@halogenhq/core`) | Everything without a UI framework: the wire's types, the rules, the stores and sessions, the registry, the custom elements' contract, colours, tokens, patterns' CSS and the English catalog |
-| `packages/react` (`@halogenhq/react`) | What draws: pages, layouts, components, and thin hooks over core |
-| `packages/conformance` (`@halogenhq/conformance`) | The suites that say when a renderer is complete |
+| `packages/core` (`@halogenhq/core`) | The wire types, shared rules, stores, sessions, registry, custom element contract, colours, tokens, pattern styles and the English catalog, which P35 T35.10 joins with Vietnamese (D82) |
+| `packages/react` (`@halogenhq/react`) | Pages, layouts, components and hooks over core |
+| `packages/conformance` (`@halogenhq/conformance`) | The suites every renderer passes |
 
-A change starts in the package that owns the concern. `halogen-components` takes a feature from its builder to the demo, `testing-halogen` says which test to write and run, and the Rust and Go package skills cover the assets, the import map and the props on each backend.
+Use `halogen-components` for a feature from builder to demo and `testing-halogen` to choose its tests. The backend package skills cover assets, import maps and page props.
 
 | Read | For |
 |---|---|
@@ -47,7 +47,7 @@ Core may depend on the core packages of Inertia and UI SDK, and on what draws no
 |---|---|
 | Schema, page and shared props, records, flash, errors, query string, uploads, broadcasts, the assistant's stream and screens | `contract/v1`, which `npm run contract:types` writes into `contract.gen.ts` |
 | A host's or a plugin's component props | The `<name>.schema.json` beside the component, typed by its project's `types:halogen` |
-| Every text that a renderer shows | `packages/core/lang/en.json` (D17) |
+| Interface messages | Core's English keys and complete `en` and `vi` translations (D17, D82) |
 | Conditions, values, patches, requests, formats, storage, image and file rules, sanitizing | Core |
 | A keyboard or pointer behaviour that UI SDK lacks | A core primitive over `@ui-sdk/core`, drawn by the renderer |
 | Drawing, icons, charts, editors, the table library | The renderer |
@@ -176,7 +176,7 @@ The panel's AI (P56), on when `Panel.assistant` is in the shared props. Its abse
 - **An answer** is Markdown through `renderAnswer`, which draws no image and no HTML, and links only within the panel. While its stream is read, its text shows as it comes, and as Markdown once it ends: Markdown reads the whole text, so drawing it at each delta costs more as the answer grows, and a long one would hold the page. A call is one line that opens to its arguments and to what the provider received (`toolCall`). An action's summary offers its Undo there, once. Proposals wait in one card in the conversation, never in a modal, and the user answers each or all.
 - **What a message shares** is a chip above the composer for each offer of core's `offerContext`: the page's list, record or screen (`page-offer.ts`), on by default; a list's selection, which the bulk bar offers; a form, which `useFormOffer` in `components/form/suggestions.tsx` offers. A selection and a form are off until the user turns them on. Core keeps the user's choice (`isShared`, `shareContext`) by the offer's type, resource and key while one of them shows, so another form, or the same one after a visit, starts from the default. An offer reads what it shares as the message goes, as a reference: a key, a selection as a bulk action sends it, a form's values without its passwords and files (`sharedFormValues`).
 - **Suggestions** from `suggest-edits` reach the shared form through its offer (`suggestEdits`), into the form store's `suggestions`. A field shows its own with Accept and Dismiss, in `FieldSuggestion`, a chunk that loads with the first suggestion, and the form's banner offers both for all. A suggested Markdown or rich text draws through `renderAnswer` (`AnswerText` of `entries/rich-text.tsx`), never the field's own sanitizer, since the model wrote it. Accepting writes the value as the user would, and a field that the user edited since keeps the edit.
-- **Its words** are `assistant.*` in the catalog, which the Forge's Vietnamese translates too.
+- **Interface messages** use `assistant.*` keys in both official locales.
 
 ### Screens
 
@@ -263,11 +263,13 @@ Inertia's live props run over the Pusher protocol, which Reverb speaks (D28, D33
 
 ## Words and icons
 
-- **Text** is a key of `lang/en.json`, read with `useTranslator()` in a component and `translator(props)` in a layout, plurals included. The label of a host's declaration arrives resolved.
-- **The messages** are an ES module per locale, at the `panel.catalogUrl` of each page, with the host's overrides in it. `resolve` waits for core's `loadCatalog(url)` beside the page, so no render sees a key, and a visit that brings another locale has its words before the swap. Core's store (`catalog.ts`) keeps each module by its URL, which names its hash.
-- A test or a preview gives its messages with `registerCatalog(url, messages)`: `english` and `catalogOf(overrides)` of `src/test/catalog.ts`, and `wordsOf(locale, messages)` in core.
-- `i18next/no-literal-string` refuses an English word in the source. UI SDK's and the registry's own default texts are replaced at the call.
-- The neutral crate's tests check the keys that the backend looks up, and both Forges' tests that the Forge's Vietnamese words every key and no other.
+Core and every official plugin maintain two complete locales, English (`en`) and Vietnamese (`vi`) (D82). Supply both translations when you change a message, including accessible names and announcements. Keep the placeholders. Vietnamese counts use `.other`.
+
+- **Declare** core keys in `packages/core/lang/en.json`, the source of `MessageKey` and the fallback text. Hosts add other languages through their own catalogs. The server resolves host labels before it sends them.
+- **Load** the ES module at `panel.catalogUrl`. It includes the host's overrides. Core caches the module by its hashed URL. In `resolve`, await `loadCatalog(url)` alongside the page so a language change takes effect before the render.
+- **Read** messages through `useTranslator()` in a component and `translator(props)` in a layout. Replace UI SDK and registry defaults at the call site. The lint rule `i18next/no-literal-string` catches literal text.
+- **Test** with `registerCatalog(url, messages)`, using `english` or `catalogOf(overrides)` from `src/test/catalog.ts` and core's `wordsOf(locale, messages)`. Backend tests check the keys they read. Both Forges check Vietnamese coverage against core's English keys. The boot check covers every locale a registered plugin catalog supplies (#821).
+
 - **Icons** are Lucide names, in `contract/v1/icons.schema.json` with the release that they come from. The contract's test compares them with the root's pinned `lucide-static`, and `lucide-react` is of the same release.
 - **An icon's drawing comes with its name**, in the `iconNodes` or `recordIconNodes` beside it, and core's `icon-nodes.ts` keeps it by name for the session. `keepPageIconNodes(props)` reads a page's in `resolve`, and `keepIconNodes(value)` a flash's, a broadcast's and, through `requestJson`, a JSON answer's. A new prop that loads by itself and names icons needs its own map in the contract.
 - `Icon` draws a kept drawing, and a host's `custom:` one, with lucide-react's `<Icon>`. Lucide's `DynamicIcon` and its map load for any other name, such as a host component's. The map on a built-in page means that a prop lacks its drawings. `AliasedIcon` lets the panel replace a built-in's.
@@ -321,7 +323,7 @@ A part that loads on use joins the map of its kind, so that one import serves bo
 
 ## The copies
 
-A backend's package carries real files of the frontend, so that a checkout serves the panel without Node. CI alone commits them, after a merge.
+Edit the source. CI commits these files after a merge so a backend can serve a panel without Node.
 
 | Source | Copies |
 |---|---|
@@ -333,10 +335,9 @@ A backend's package carries real files of the frontend, so that a checkout serve
 | The demo's theme and asset module | `rust/examples/demo/public/build` |
 | `docs`, which `scripts/docs.mjs` writes as Markdown with their samples | `rust/halogen/resources/dev-mcp/docs.json`, `go/internal/devmcp/resources/docs.json` |
 
-- `npm run copies` builds and writes them, `npm run copies:check` compares each with its source and the contract's two copies with `contract/v1`, and `npm run copies:restore` puts back the committed ones.
-- Change the source, never a copy. A pull request contains no build output.
-- The copies of the contract, of `conformance/dev-mcp/server.json` and of the generators' stubs of a plugin's repository are the exception: they are committed with the change to their source. So is the Forge's Vietnamese catalog, whose Go copy its test compares with the Rust one byte for byte.
-- `.github/workflows/build.yml` commits the copies to `main` as Halogen Bot, and the demo's deploy follows it.
+The Vietnamese interface messages are in `rust/examples/demo/resources/lang/halogen/vi.json` alongside the newsroom's column names. CI copies that directory to Go. Keep application labels out of core's keys.
+
+Use `npm run copies` to build the files, `npm run copies:check` to compare them and `npm run copies:restore` to restore the committed output. The contract, `conformance/dev-mcp/server.json` and the plugin repository stubs have copies you commit with their sources. Leave build output to Halogen Bot in `.github/workflows/build.yml`. The demo deploy follows that workflow.
 
 ## Checks
 
