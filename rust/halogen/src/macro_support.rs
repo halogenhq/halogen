@@ -61,7 +61,7 @@ pub use crate::resource::engine::finders::{
 pub use crate::resource::engine::global_search::global_searched;
 pub use crate::resource::engine::imports::{has_imported_rows_table, import_row, imported_lines, prune_imported_rows};
 pub use crate::resource::engine::join_rows::{JOIN_ROW, JoinRowValue, LoadJoinRow, SaveJoinRow};
-pub use crate::resource::engine::links::LinkFact;
+pub use crate::resource::engine::links::{JoinRowValues, LinkFact};
 pub use crate::resource::engine::list::Listed;
 pub use crate::resource::engine::list::{expansion, index, matching_keys, summaries, tab_counts};
 pub use crate::resource::engine::managers::{
