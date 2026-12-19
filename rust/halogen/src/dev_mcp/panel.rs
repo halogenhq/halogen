@@ -257,6 +257,7 @@ impl<U: PanelUser> AnyPanel<U> {
     fn enter(&self) {
         Workplace::of(self, None).enter();
         i18n::set_locale(self.locale());
+        i18n::share_attributes(&self.localization.translator, self.locale());
     }
 
     fn developed(&self, slug: &str) -> Outcome<(&dyn Resource<U>, &dyn ResourceDevelopment<U>)> {
