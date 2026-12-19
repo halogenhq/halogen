@@ -224,7 +224,9 @@ var scenes = map[string]func() resource{
 	"forms/repeater/28": order(repeater.ItemsForm),
 
 	"forms/checkbox/1":         func() resource { return checkbox.Orders() },
+	"forms/checkbox/3":         order(checkbox.WrappedByDefault),
 	"forms/color-picker/1":     func() resource { return colorpicker.Categories() },
+	"forms/color-picker/5":     category(colorpicker.BlueAccent),
 	"forms/textarea/1":         func() resource { return textarea.Orders() },
 	"forms/textarea/3":         order(textarea.FiveLines),
 	"forms/textarea/5":         order(textarea.NarrowNotes),
@@ -335,6 +337,7 @@ var scenes = map[string]func() resource{
 	"forms/text-input/23":           product(textinput.GeneratedSlugForm),
 	"forms/text-input/24":           product(textinput.DollarsForm),
 	"forms/toggle/1":                func() resource { return toggle.Products() },
+	"forms/toggle/3":                product(toggle.FeaturedForm),
 	"forms/toggle/5":                product(toggle.StarredForm),
 	"forms/toggle/6":                product(toggle.ColoredForm),
 	"forms/toggle/7":                product(toggle.LabelAboveForm),
