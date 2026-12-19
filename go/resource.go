@@ -136,35 +136,15 @@ type resource struct {
 	accesses            [bind.Interfaces]func(probe *bind.Probe) (bind.Exposure, error)
 	rules               []columnRules
 	// The pointer to a new extra input of the form, whose fields no column holds.
-	newExtra           func() any
-	formLocked         func(ctx context.Context, record any) (string, error)
-	createRecord       func(ctx context.Context, record any) (any, error)
-	replacedSave       func(ctx context.Context, record any, values db.Values) error
-	replacedDelete     func(ctx context.Context, record any) error
-	mutateBeforeFill   dataHook
-	mutateBeforeCreate dataHook
-	mutateBeforeSave   dataHook
-	beforeCreate       func(ctx context.Context) error
-	afterCreate        func(ctx context.Context, record any) error
-	beforeSave         func(ctx context.Context, record any) error
-	afterSave          func(ctx context.Context, record any) error
-	beforeDelete       func(ctx context.Context, record any) error
-	afterDelete        func(ctx context.Context, record any) error
-	reorderHooks       reorderHooks
-	stepHooks          []bind.StepHook
-	managers           []registeredManager
-	combineManagers    bool
-	lenses             []*lens
+	newExtra        func() any
+	formLocked      func(ctx context.Context, record any) (string, error)
+	lifecycle       resourceLifecycle
+	managers        []registeredManager
+	combineManagers bool
+	lenses          []*lens
 	// Set on the resource as one of its lenses lists it.
-	lens *lens
-	// What a create and a save show and lead to.
-	createRedirect           func(record any) RedirectPage
-	editRedirect             func(record any) RedirectPage
-	createdNotification      func(ctx context.Context, record any) (*Notification, error)
-	savedNotification        func(ctx context.Context, record any) (*Notification, error)
-	maxContentWidth          schema.Width
-	withoutStickyFormActions bool
-	autosave                 *time.Duration
+	lens  *lens
+	pages pageSettings
 	// Set on a relation manager's resource bound to an owner.
 	relation       *relationBinding
 	managed        bool
@@ -172,12 +152,7 @@ type resource struct {
 	in             *Cluster
 	nested         *nesting
 	subNavigation  *subNavigation
-	withoutCreate  bool
-	withoutView    bool
-	withoutEdit    bool
 	records        records
-	heading        func(ctx context.Context, page RecordLessPage) (schema.PageHeading, error)
-	recordHeading  func(ctx context.Context, operation schema.Operation, record any) (schema.PageHeading, error)
 	titleFunc      func(ctx context.Context, record any) string
 	// A catalog's label derives neither the plural nor the navigation label, so the host sets both.
 	pluralSet, navigationSet bool
@@ -215,6 +190,42 @@ type resource struct {
 	lensLists   []*resource
 	// lensOf is the resource that a lens lists, whose own list has none.
 	lensOf *resource
+}
+
+// What a resource's writes run besides its own: the hooks around them and the
+// writes that replace the model's.
+type resourceLifecycle struct {
+	createRecord       func(ctx context.Context, record any) (any, error)
+	replacedSave       func(ctx context.Context, record any, values db.Values) error
+	replacedDelete     func(ctx context.Context, record any) error
+	mutateBeforeFill   dataHook
+	mutateBeforeCreate dataHook
+	mutateBeforeSave   dataHook
+	beforeCreate       func(ctx context.Context) error
+	afterCreate        func(ctx context.Context, record any) error
+	beforeSave         func(ctx context.Context, record any) error
+	afterSave          func(ctx context.Context, record any) error
+	beforeDelete       func(ctx context.Context, record any) error
+	afterDelete        func(ctx context.Context, record any) error
+	reorderHooks       reorderHooks
+	stepHooks          []bind.StepHook
+}
+
+// Which of a resource's pages it has, how they are worded and laid out, and
+// what a create and a save show and lead to.
+type pageSettings struct {
+	withoutCreate            bool
+	withoutView              bool
+	withoutEdit              bool
+	heading                  func(ctx context.Context, page RecordLessPage) (schema.PageHeading, error)
+	recordHeading            func(ctx context.Context, operation schema.Operation, record any) (schema.PageHeading, error)
+	maxContentWidth          schema.Width
+	withoutStickyFormActions bool
+	autosave                 *time.Duration
+	createRedirect           func(record any) RedirectPage
+	editRedirect             func(record any) RedirectPage
+	createdNotification      func(ctx context.Context, record any) (*Notification, error)
+	savedNotification        func(ctx context.Context, record any) (*Notification, error)
 }
 
 type columnRules struct {
@@ -266,7 +277,7 @@ func (r *resource) registered() *resource { return cmp.Or(r.source, r) }
 // WithoutCreatePage keeps the resource from creating records: its list
 // offers no create, and its create page and its store answer a 404.
 func (r *Resource[M, U]) WithoutCreatePage() *Resource[M, U] {
-	r.engine.withoutCreate = true
+	r.engine.pages.withoutCreate = true
 
 	return r
 }
@@ -276,7 +287,7 @@ func (r *Resource[M, U]) WithoutCreatePage() *Resource[M, U] {
 // View still decides who reads a record: its other pages, its nested
 // resources and its private files.
 func (r *Resource[M, U]) WithoutViewPage() *Resource[M, U] {
-	r.engine.withoutView = true
+	r.engine.pages.withoutView = true
 
 	return r
 }
@@ -287,13 +298,13 @@ func (r *Resource[M, U]) WithoutViewPage() *Resource[M, U] {
 // View page, a create goes to the View page or the list, and EditURL fails.
 // A resource that lists EditAction fails to boot.
 func (r *Resource[M, U]) WithoutEditPage() *Resource[M, U] {
-	r.engine.withoutEdit = true
+	r.engine.pages.withoutEdit = true
 
 	return r
 }
 
 func (r *resource) hasEditPage() bool {
-	return !r.withoutEdit
+	return !r.pages.withoutEdit
 }
 
 // ModelLabel sets the name of one record, such as "product": words, or a
@@ -397,9 +408,9 @@ func (r *Resource[M, U]) WithoutDatabaseTransactions() *Resource[M, U] {
 // created, which the page goes to. The form may leave out a column that the
 // model requires, which write then sets.
 func (r *Resource[M, U]) CreateRecordFunc(write func(ctx context.Context, record *M) (*M, error)) *Resource[M, U] {
-	r.engine.createRecord = nil
+	r.engine.lifecycle.createRecord = nil
 	if write != nil {
-		r.engine.createRecord = func(ctx context.Context, record any) (any, error) {
+		r.engine.lifecycle.createRecord = func(ctx context.Context, record any) (any, error) {
 			created, err := write(ctx, rows.As[M](record))
 
 			return rows.Held(created), err
@@ -424,9 +435,9 @@ func (r *Resource[M, U]) CreateRecordFunc(write func(ctx context.Context, record
 // The save still advances the resource's Version column when write doesn't,
 // and fails with a 403 when write leaves the record to another tenant.
 func (r *Resource[M, U]) SaveRecordFunc(write func(ctx context.Context, record *M, values db.Values) error) *Resource[M, U] {
-	r.engine.replacedSave = nil
+	r.engine.lifecycle.replacedSave = nil
 	if write != nil {
-		r.engine.replacedSave = func(ctx context.Context, record any, values db.Values) error {
+		r.engine.lifecycle.replacedSave = func(ctx context.Context, record any, values db.Values) error {
 			return write(ctx, rows.As[M](record), values)
 		}
 	}
@@ -445,7 +456,7 @@ func (r *Resource[M, U]) SaveRecordFunc(write func(ctx context.Context, record *
 //		return model.Update(ctx, customer, db.Values{"name": "Erased customer", "phone": nil})
 //	})
 func (r *Resource[M, U]) DeleteRecordFunc(write func(ctx context.Context, record *M) error) *Resource[M, U] {
-	r.engine.replacedDelete = hookOver(write)
+	r.engine.lifecycle.replacedDelete = hookOver(write)
 
 	return r
 }
@@ -528,7 +539,7 @@ func (r *resource) formLockReason(ctx context.Context, record any) (string, erro
 // stores. The record's version stays the stored record's, and a field that
 // the user may not see stays out of the page.
 func (r *Resource[M, U]) MutateBeforeFill(hook func(ctx context.Context, data *form.FormData[M], record *M) error) *Resource[M, U] {
-	r.engine.mutateBeforeFill = dataHookOver(hook)
+	r.engine.lifecycle.mutateBeforeFill = dataHookOver(hook)
 
 	return r
 }
@@ -537,9 +548,9 @@ func (r *Resource[M, U]) MutateBeforeFill(hook func(ctx context.Context, data *f
 // writes, through data, once the form is valid and before BeforeCreate. An
 // error halts the create.
 func (r *Resource[M, U]) MutateBeforeCreate(hook func(ctx context.Context, data *form.FormData[M]) error) *Resource[M, U] {
-	r.engine.mutateBeforeCreate = nil
+	r.engine.lifecycle.mutateBeforeCreate = nil
 	if hook != nil {
-		r.engine.mutateBeforeCreate = dataHookOver(func(ctx context.Context, data *form.FormData[M], _ *M) error { return hook(ctx, data) })
+		r.engine.lifecycle.mutateBeforeCreate = dataHookOver(func(ctx context.Context, data *form.FormData[M], _ *M) error { return hook(ctx, data) })
 	}
 
 	return r
@@ -549,7 +560,7 @@ func (r *Resource[M, U]) MutateBeforeCreate(hook func(ctx context.Context, data 
 // to record, through data, once the form is valid and before BeforeSave. An
 // error halts the save.
 func (r *Resource[M, U]) MutateBeforeSave(hook func(ctx context.Context, data *form.FormData[M], record *M) error) *Resource[M, U] {
-	r.engine.mutateBeforeSave = dataHookOver(hook)
+	r.engine.lifecycle.mutateBeforeSave = dataHookOver(hook)
 
 	return r
 }
@@ -557,7 +568,7 @@ func (r *Resource[M, U]) MutateBeforeSave(hook func(ctx context.Context, data *f
 // BeforeCreate sets the hook that runs before the resource creates a
 // record, once its form is valid. An error halts the create.
 func (r *Resource[M, U]) BeforeCreate(hook func(ctx context.Context) error) *Resource[M, U] {
-	r.engine.beforeCreate = hook
+	r.engine.lifecycle.beforeCreate = hook
 
 	return r
 }
@@ -567,7 +578,7 @@ func (r *Resource[M, U]) BeforeCreate(hook func(ctx context.Context) error) *Res
 // database transactions, or when the form links records through a
 // belongs-to-many field.
 func (r *Resource[M, U]) AfterCreate(hook func(ctx context.Context, record *M) error) *Resource[M, U] {
-	r.engine.afterCreate = hookOver(hook)
+	r.engine.lifecycle.afterCreate = hookOver(hook)
 
 	return r
 }
@@ -576,7 +587,7 @@ func (r *Resource[M, U]) AfterCreate(hook func(ctx context.Context, record *M) e
 // its form is valid, with the record as it is stored. An error halts the
 // save.
 func (r *Resource[M, U]) BeforeSave(hook func(ctx context.Context, record *M) error) *Resource[M, U] {
-	r.engine.beforeSave = hookOver(hook)
+	r.engine.lifecycle.beforeSave = hookOver(hook)
 
 	return r
 }
@@ -586,7 +597,7 @@ func (r *Resource[M, U]) BeforeSave(hook func(ctx context.Context, record *M) er
 // transactions, or when the save sends the record's version or the form
 // links records through a belongs-to-many field.
 func (r *Resource[M, U]) AfterSave(hook func(ctx context.Context, record *M) error) *Resource[M, U] {
-	r.engine.afterSave = hookOver(hook)
+	r.engine.lifecycle.afterSave = hookOver(hook)
 
 	return r
 }
@@ -594,7 +605,7 @@ func (r *Resource[M, U]) AfterSave(hook func(ctx context.Context, record *M) err
 // BeforeDelete sets the hook that runs before the resource deletes record.
 // An error halts the delete.
 func (r *Resource[M, U]) BeforeDelete(hook func(ctx context.Context, record *M) error) *Resource[M, U] {
-	r.engine.beforeDelete = hookOver(hook)
+	r.engine.lifecycle.beforeDelete = hookOver(hook)
 
 	return r
 }
@@ -603,7 +614,7 @@ func (r *Resource[M, U]) BeforeDelete(hook func(ctx context.Context, record *M) 
 // the record as it was. An error halts the request, and rolls the delete
 // back in a panel with database transactions.
 func (r *Resource[M, U]) AfterDelete(hook func(ctx context.Context, record *M) error) *Resource[M, U] {
-	r.engine.afterDelete = hookOver(hook)
+	r.engine.lifecycle.afterDelete = hookOver(hook)
 
 	return r
 }
@@ -629,7 +640,7 @@ const (
 // ResourceCreatePageRedirect. "Create & create another" still returns to the
 // create page.
 func (r *Resource[M, U]) CreatePageRedirectFunc(redirect func(record *M) RedirectPage) *Resource[M, U] {
-	r.engine.createRedirect = valueOver(redirect)
+	r.engine.pages.createRedirect = valueOver(redirect)
 
 	return r
 }
@@ -638,7 +649,7 @@ func (r *Resource[M, U]) CreatePageRedirectFunc(redirect func(record *M) Redirec
 // page that redirect gives for the record, in place of the panel's
 // ResourceEditPageRedirect. A section's save stays on the edit page.
 func (r *Resource[M, U]) EditPageRedirectFunc(redirect func(record *M) RedirectPage) *Resource[M, U] {
-	r.engine.editRedirect = valueOver(redirect)
+	r.engine.pages.editRedirect = valueOver(redirect)
 
 	return r
 }
@@ -648,7 +659,7 @@ func (r *Resource[M, U]) EditPageRedirectFunc(redirect func(record *M) RedirectP
 // Without it, the toast names the model, with the record's title and a link
 // to its View page. An error fails the request once the record is created.
 func (r *Resource[M, U]) CreatedNotificationFunc(notification func(ctx context.Context, record *M) (*Notification, error)) *Resource[M, U] {
-	r.engine.createdNotification = readOver(notification)
+	r.engine.pages.createdNotification = readOver(notification)
 
 	return r
 }
@@ -663,7 +674,7 @@ func (r *Resource[M, U]) CreatedNotificationFunc(notification func(ctx context.C
 //			Actions(halogen.NewNotificationAction("View").URL(view)), err
 //	})
 func (r *Resource[M, U]) SavedNotificationFunc(notification func(ctx context.Context, record *M) (*Notification, error)) *Resource[M, U] {
-	r.engine.savedNotification = readOver(notification)
+	r.engine.pages.savedNotification = readOver(notification)
 
 	return r
 }
@@ -671,7 +682,7 @@ func (r *Resource[M, U]) SavedNotificationFunc(notification func(ctx context.Con
 // MaxContentWidth sets how wide the content of the resource's pages is at
 // most, in place of the panel's.
 func (r *Resource[M, U]) MaxContentWidth(width schema.Width) *Resource[M, U] {
-	r.engine.maxContentWidth = width
+	r.engine.pages.maxContentWidth = width
 
 	return r
 }
@@ -680,7 +691,7 @@ func (r *Resource[M, U]) MaxContentWidth(width schema.Width) *Resource[M, U] {
 // create and edit pages, rather than in a bar at the bottom of the window
 // that says whether the form has unsaved changes.
 func (r *Resource[M, U]) WithoutStickyFormActions() *Resource[M, U] {
-	r.engine.withoutStickyFormActions = true
+	r.engine.pages.withoutStickyFormActions = true
 
 	return r
 }
@@ -690,15 +701,15 @@ func (r *Resource[M, U]) WithoutStickyFormActions() *Resource[M, U] {
 // the rules, the hooks and the version check of a save by hand, with no
 // toast. A create still waits for the user to submit it.
 func (r *Resource[M, U]) Autosave(delay time.Duration) *Resource[M, U] {
-	r.engine.autosave = &delay
+	r.engine.pages.autosave = &delay
 
 	return r
 }
 
 func (r *resource) savedToast(ctx context.Context, record any, created bool) (*Notification, bool, error) {
-	hook := r.savedNotification
+	hook := r.pages.savedNotification
 	if created {
-		hook = r.createdNotification
+		hook = r.pages.createdNotification
 	}
 	if hook == nil {
 		return nil, false, nil
@@ -709,9 +720,9 @@ func (r *resource) savedToast(ctx context.Context, record any, created bool) (*N
 }
 
 func (r *resource) savedPage(record any, created bool) (RedirectPage, bool) {
-	hook := r.editRedirect
+	hook := r.pages.editRedirect
 	if created {
-		hook = r.createRedirect
+		hook = r.pages.createRedirect
 	}
 	if hook == nil {
 		return RedirectPageEdit, false
@@ -857,7 +868,7 @@ func (r *Resource[M, U]) EditURL(ctx context.Context, record *M) (string, error)
 }
 
 func (r *resource) editURL(ctx context.Context, record any) (string, error) {
-	if r.withoutEdit {
+	if r.pages.withoutEdit {
 		return "", fmt.Errorf("halogen: the %s resource has no edit page, which WithoutEditPage leaves out", r.labels.Slug)
 	}
 	key, err := r.bootedKey(record)
@@ -1098,10 +1109,10 @@ func (r *resource) bootProblems() []error {
 	if table.Reorder != nil && r.policy.reorder == nil {
 		problems = append(problems, fmt.Errorf("its table is reorderable, which its policy's Reorder decides who may do: set Reorder to the application's ability"))
 	}
-	if tableBound && table.Reorder == nil && (r.reorderHooks.before != nil || r.reorderHooks.after != nil) {
+	if tableBound && table.Reorder == nil && (r.lifecycle.reorderHooks.before != nil || r.lifecycle.reorderHooks.after != nil) {
 		problems = append(problems, fmt.Errorf("it has a reorder hook, but its table isn't reorderable: make it Reorderable, or drop BeforeReorder and AfterReorder"))
 	}
-	r.adjustments, r.disabledWhen, r.stepHooks = form.Adjustments, form.DisabledWhen, form.StepHooks
+	r.adjustments, r.disabledWhen, r.lifecycle.stepHooks = form.Adjustments, form.DisabledWhen, form.StepHooks
 	// The default sort's columns are the table's to sort by, as its sortable
 	// columns are.
 	defaultSort := table.Schema.DefaultSortThen
@@ -1121,19 +1132,19 @@ func (r *resource) bootProblems() []error {
 		RecordRouteKeyName: r.routeKey,
 		Form:               form.Schema,
 		Table:              table.Schema,
-		MaxContentWidth:    r.maxContentWidth,
+		MaxContentWidth:    r.pages.maxContentWidth,
 	}
 	if r.lens != nil {
 		r.declared.Lens = r.lens.name
 	}
-	if !r.withoutStickyFormActions {
+	if !r.pages.withoutStickyFormActions {
 		r.declared.FormActionsAreSticky = new(true)
 	}
-	if r.autosave != nil {
-		if *r.autosave < 0 {
-			problems = append(problems, fmt.Errorf("its autosave delay %s is negative: give the edit page a pause to wait for, such as 5 * time.Second", *r.autosave))
+	if r.pages.autosave != nil {
+		if *r.pages.autosave < 0 {
+			problems = append(problems, fmt.Errorf("its autosave delay %s is negative: give the edit page a pause to wait for, such as 5 * time.Second", *r.pages.autosave))
 		}
-		r.declared.Autosave = new(r.autosave.Milliseconds())
+		r.declared.Autosave = new(r.pages.autosave.Milliseconds())
 	}
 	if r.titleColumn != "" {
 		r.declared.RecordTitleAttribute = new(r.titleColumn)
@@ -1650,7 +1661,7 @@ func (r *resource) attributes(ctx context.Context, record any) (schema.ResourceR
 	if err != nil {
 		return nil, err
 	}
-	if r.mutateBeforeFill != nil {
+	if r.lifecycle.mutateBeforeFill != nil {
 		filled := r.model.Copy(record)
 		values := &bind.FormValues{Written: recordInputs(r.inputs)}
 		hooked := ctx
@@ -1658,7 +1669,7 @@ func (r *resource) attributes(ctx context.Context, record any) (schema.ResourceR
 			values.Extra = r.newExtra()
 			hooked = bind.WithExtra(ctx, values.Extra)
 		}
-		if err := r.mutateBeforeFill(hooked, filled, values, record); err != nil {
+		if err := r.lifecycle.mutateBeforeFill(hooked, filled, values, record); err != nil {
 			return nil, err
 		}
 		if values.Err != nil {
@@ -1763,7 +1774,7 @@ func (r *resource) authorizeViewAny(ctx context.Context) error {
 }
 
 func (r *resource) authorizeCreate(ctx context.Context) error {
-	if r.withoutCreate {
+	if r.pages.withoutCreate {
 		return auth.DenyAsNotFound()
 	}
 
@@ -1774,7 +1785,7 @@ func (r *resource) authorizeCreate(ctx context.Context) error {
 // its modal, which a resource may leave out. What else reads the record asks
 // for RecordAbilityView.
 func (r *resource) authorizeViewPage(ctx context.Context, record any) error {
-	if r.withoutView {
+	if r.pages.withoutView {
 		return auth.DenyAsNotFound()
 	}
 

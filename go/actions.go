@@ -98,7 +98,7 @@ func (r *resource) placeActions(place actionPlace, items []action.Item) {
 func (r *resource) bootActions(probe *bind.Probe, form bind.Form) []error {
 	target := bind.ActionTarget{Probe: probe, Model: r.model.Type(), User: r.users.Type()}
 	defaults := defaultActions()
-	if r.withoutEdit {
+	if r.pages.withoutEdit {
 		// The defaults open no edit page that the resource leaves out.
 		defaults[placeRecord] = []bind.ActionItem{{Action: bind.NewBuiltinAction(bind.BuiltinDelete, bind.ActionRecord)}}
 		defaults[placeEditHeader], defaults[placeViewHeader] = nil, nil
@@ -135,7 +135,7 @@ func (r *resource) bootActions(probe *bind.Probe, form bind.Form) []error {
 		}
 		seen := map[string]bool{}
 		for _, action := range bind.Actions(r.actions.bound[place]) {
-			if r.withoutEdit && action.Builtin == bind.BuiltinEdit {
+			if r.pages.withoutEdit && action.Builtin == bind.BuiltinEdit {
 				problems = append(problems, fmt.Errorf("its %s actions hold EditAction, which opens the edit page that WithoutEditPage leaves out: remove the action, or WithoutEditPage", what[place]))
 			}
 			if problem := placeProblem(place, action); problem != "" {

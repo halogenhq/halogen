@@ -73,7 +73,7 @@ func (r *resource) creatingWith(form bind.Form) (*resource, []error) {
 			problems = append(problems, fmt.Errorf("the resource's own form has no field %s, which it could save", input.Field.Column))
 		}
 	}
-	if r.createRecord == nil && !r.isStored() {
+	if r.lifecycle.createRecord == nil && !r.isStored() {
 		required := requiredColumns(r.model.Type(), r.keyColumn)
 		var missing []string
 		for _, own := range r.inputs {
@@ -95,7 +95,7 @@ func (r *resource) creatingWith(form bind.Form) (*resource, []error) {
 		return nil, problems
 	}
 	creates := *r
-	creates.inputs, creates.adjustments, creates.disabledWhen, creates.stepHooks = form.Inputs, form.Adjustments, nil, form.StepHooks
+	creates.inputs, creates.adjustments, creates.disabledWhen, creates.lifecycle.stepHooks = form.Inputs, form.Adjustments, nil, form.StepHooks
 	creates.actions.form = form.Actions
 	creates.declared.Form = form.Schema
 	revision, err := creates.declaration().revision()

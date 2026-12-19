@@ -62,12 +62,12 @@ func leftOut(inputs []bind.Input, required []string) []string {
 
 // The panel checks it as it registers the resource, so that Boot alone still draws a form of a field or two.
 func (r *resource) requiredColumnsProblem() error {
-	if r.withoutCreate || r.isStored() {
+	if r.pages.withoutCreate || r.isStored() {
 		return nil
 	}
 	problems := childColumnProblems(r.inputs)
 	// A replaced create sets what the form leaves out.
-	if fields := leftOut(r.inputs, requiredColumns(r.model.Type(), r.keyColumn)); len(fields) > 0 && r.createRecord == nil {
+	if fields := leftOut(r.inputs, requiredColumns(r.model.Type(), r.keyColumn)); len(fields) > 0 && r.lifecycle.createRecord == nil {
 		problems = append(problems, fmt.Errorf("its form: a create could leave out %s, whose column the model requires: show the field on create, with no expression or policy that hides or locks it, and make it Required or RequiredOn(schema.OperationCreate), give it a Default, set it with a Hidden field's FillOnCreateFunc, or make the column a pointer or tag it db:\",default\"",
 			strings.Join(fields, ", ")))
 	}

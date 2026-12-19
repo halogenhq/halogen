@@ -116,8 +116,8 @@ func (tableRecords) deleteRecord(ctx context.Context, r *resource, record any) e
 	if r.isTrashed(record) {
 		return auth.Allow(false)
 	}
-	if r.replacedDelete != nil {
-		return r.replacedDelete(ctx, record)
+	if r.lifecycle.replacedDelete != nil {
+		return r.lifecycle.replacedDelete(ctx, record)
 	}
 
 	return r.deleteModel(ctx, record)

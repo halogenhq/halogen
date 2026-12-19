@@ -445,7 +445,7 @@ func (r *resource) reach(ctx context.Context, reached map[string]reachedRecord, 
 	if err != nil || !allowed {
 		return err
 	}
-	if r.nested != nil || r.simple || r.withoutView {
+	if r.nested != nil || r.simple || r.pages.withoutView {
 		reached[key] = reachedRecord{record: record}
 		return nil
 	}

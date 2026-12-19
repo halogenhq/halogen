@@ -23,9 +23,9 @@ const (
 // of the resource's list or create page for the user, each part that the
 // returned heading sets. RecordHeadingFunc words a record's pages.
 func (r *Resource[M, U]) PageHeadingFunc(heading func(context.Context, RecordLessPage, *U) (schema.PageHeading, error)) *Resource[M, U] {
-	r.engine.heading = nil
+	r.engine.pages.heading = nil
 	if heading != nil {
-		r.engine.heading = func(ctx context.Context, page RecordLessPage) (schema.PageHeading, error) {
+		r.engine.pages.heading = func(ctx context.Context, page RecordLessPage) (schema.PageHeading, error) {
 			return heading(ctx, page, auth.User[U](ctx))
 		}
 	}
@@ -38,9 +38,9 @@ func (r *Resource[M, U]) PageHeadingFunc(heading func(context.Context, RecordLes
 // heading sets, such as a shipped order's subheading. It runs on every
 // visit to the page.
 func (r *Resource[M, U]) RecordHeadingFunc(heading func(ctx context.Context, operation schema.Operation, user *U, record *M) (schema.PageHeading, error)) *Resource[M, U] {
-	r.engine.recordHeading = nil
+	r.engine.pages.recordHeading = nil
 	if heading != nil {
-		r.engine.recordHeading = func(ctx context.Context, operation schema.Operation, record any) (schema.PageHeading, error) {
+		r.engine.pages.recordHeading = func(ctx context.Context, operation schema.Operation, record any) (schema.PageHeading, error) {
 			return heading(ctx, operation, auth.User[U](ctx), rows.As[M](record))
 		}
 	}
@@ -51,17 +51,17 @@ func (r *resource) pageHeading(ctx context.Context, page RecordLessPage) (*schem
 	if r.lens != nil && page == RecordLessPageIndex {
 		return r.lens.heading(ctx), nil
 	}
-	if r.heading == nil {
+	if r.pages.heading == nil {
 		return nil, nil
 	}
-	return heading(r.heading(ctx, page))
+	return heading(r.pages.heading(ctx, page))
 }
 
 func (r *resource) recordPageHeading(ctx context.Context, operation schema.Operation, record any) (*schema.PageHeading, error) {
-	if r.recordHeading == nil {
+	if r.pages.recordHeading == nil {
 		return nil, nil
 	}
-	return heading(r.recordHeading(ctx, operation, record))
+	return heading(r.pages.recordHeading(ctx, operation, record))
 }
 
 func heading(value schema.PageHeading, err error) (*schema.PageHeading, error) {

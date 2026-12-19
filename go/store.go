@@ -183,10 +183,10 @@ func (r *resource) storeProblems() []error {
 		by, method    string
 		optOut, using string
 	}{
-		{!r.withoutView, store.find != nil, "a View page", "Find", "WithoutViewPage", "StoreFinder"},
-		{!r.withoutCreate, store.create != nil, "a Create page", "Create", "WithoutCreatePage", "StoreCreator"},
-		{!r.withoutEdit, store.find != nil, "an Edit page", "Find", "WithoutEditPage", "StoreFinder"},
-		{!r.withoutEdit, store.update != nil, "an Edit page", "Update", "WithoutEditPage", "StoreUpdater"},
+		{!r.pages.withoutView, store.find != nil, "a View page", "Find", "WithoutViewPage", "StoreFinder"},
+		{!r.pages.withoutCreate, store.create != nil, "a Create page", "Create", "WithoutCreatePage", "StoreCreator"},
+		{!r.pages.withoutEdit, store.find != nil, "an Edit page", "Find", "WithoutEditPage", "StoreFinder"},
+		{!r.pages.withoutEdit, store.update != nil, "an Edit page", "Update", "WithoutEditPage", "StoreUpdater"},
 		{deleting, store.find != nil, "a delete action", "Find", "", "StoreFinder"},
 		{deleting, store.delete != nil, "a delete action", "Delete", "", "StoreDeleter"},
 		{acting, store.find != nil, "a record action", "Find", "", "StoreFinder"},
@@ -212,8 +212,8 @@ func (r *resource) storeProblems() []error {
 			has          bool
 			name, optOut string
 		}{
-			{!r.withoutCreate, "a Create page", "WithoutCreatePage"},
-			{!r.withoutEdit, "an Edit page", "WithoutEditPage"},
+			{!r.pages.withoutCreate, "a Create page", "WithoutCreatePage"},
+			{!r.pages.withoutEdit, "an Edit page", "WithoutEditPage"},
 		} {
 			if page.has {
 				problems = append(problems, fmt.Errorf("it has %s, whose form has no field: give the resource a Form, or leave the page out with %s", page.name, page.optOut))
@@ -237,9 +237,9 @@ func (r *resource) storeProblems() []error {
 	}
 
 	return append(problems, r.missingAbilities(
-		policyNeed{"Create", !r.withoutCreate && r.policy.create == nil},
+		policyNeed{"Create", !r.pages.withoutCreate && r.policy.create == nil},
 		// The View page falls back to Update without View.
-		policyNeed{"Update", (!r.withoutEdit || !r.withoutView && r.policy.view == nil) && r.policy.update == nil},
+		policyNeed{"Update", (!r.pages.withoutEdit || !r.pages.withoutView && r.policy.view == nil) && r.policy.update == nil},
 		policyNeed{"Delete", deleting && r.policy.delete == nil},
 	)...)
 }
@@ -321,16 +321,16 @@ func (s *recordStore) createRecord(ctx context.Context, r *resource, w write) (_
 		return nil, err
 	}
 	data, values := written.scratch.Interface(), r.formValues(&written, schema.OperationCreate)
-	if r.mutateBeforeCreate != nil {
-		if err := r.mutateBeforeCreate(ctx, data, values, nil); err != nil {
+	if r.lifecycle.mutateBeforeCreate != nil {
+		if err := r.lifecycle.mutateBeforeCreate(ctx, data, values, nil); err != nil {
 			return nil, err
 		}
 		if values.Err != nil {
 			return nil, fmt.Errorf("halogen: the %s resource's MutateBeforeCreate: %w", r.labels.Slug, values.Err)
 		}
 	}
-	if r.beforeCreate != nil {
-		if err := r.beforeCreate(ctx); err != nil {
+	if r.lifecycle.beforeCreate != nil {
+		if err := r.lifecycle.beforeCreate(ctx); err != nil {
 			return nil, err
 		}
 	}
@@ -351,8 +351,8 @@ func (s *recordStore) createRecord(ctx context.Context, r *resource, w write) (_
 	// The store holds the files, whatever a hook says from here on.
 	uploads.Hold(ctx)
 	uploads.Settle(ctx, nil)
-	if r.afterCreate != nil {
-		if err := r.afterCreate(ctx, record); err != nil {
+	if r.lifecycle.afterCreate != nil {
+		if err := r.lifecycle.afterCreate(ctx, record); err != nil {
 			return nil, err
 		}
 	}
@@ -395,16 +395,16 @@ func (s *recordStore) updateRecord(ctx context.Context, r *resource, stored any,
 	}
 	defer func() { uploads.Settle(ctx, err) }()
 	data, values := written.scratch.Interface(), r.formValues(&written, schema.OperationEdit)
-	if r.mutateBeforeSave != nil {
-		if err := r.mutateBeforeSave(ctx, data, values, stored); err != nil {
+	if r.lifecycle.mutateBeforeSave != nil {
+		if err := r.lifecycle.mutateBeforeSave(ctx, data, values, stored); err != nil {
 			return err
 		}
 		if values.Err != nil {
 			return fmt.Errorf("halogen: the %s resource's MutateBeforeSave: %w", r.labels.Slug, values.Err)
 		}
 	}
-	if r.beforeSave != nil {
-		if err := r.beforeSave(ctx, stored); err != nil {
+	if r.lifecycle.beforeSave != nil {
+		if err := r.lifecycle.beforeSave(ctx, stored); err != nil {
 			return err
 		}
 	}
@@ -432,8 +432,8 @@ func (s *recordStore) updateRecord(ctx context.Context, r *resource, stored any,
 	uploads.Hold(ctx)
 	uploads.Settle(ctx, nil)
 	r.model.Set(stored, saved)
-	if r.afterSave != nil {
-		if err := r.afterSave(ctx, stored); err != nil {
+	if r.lifecycle.afterSave != nil {
+		if err := r.lifecycle.afterSave(ctx, stored); err != nil {
 			return err
 		}
 	}

@@ -213,7 +213,7 @@ func (r *resource) attachTenant(ctx context.Context, record any) error {
 	}
 
 	// A replaced create may have linked its record to the tenant itself.
-	if r.createRecord != nil {
+	if r.lifecycle.createRecord != nil {
 		return r.model.AttachMissingTo(ctx, record, r.ownedBy.relation.Name, current.Key)
 	}
 
