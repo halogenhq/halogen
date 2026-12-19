@@ -14,8 +14,8 @@ use serde_json::{Map, Value};
 use super::engine::aggregates::{Aggregated, Aggregation};
 use super::{
     BoxFuture, ErasedRecord, Exposure, FormRecord, IndexRecords, LensSpec, ModelQuery, Narrowing, PageHeader,
-    PageHeaders, PanelFilters, ParentRecord, Preview, RecordAbility, RecordLessPage, RecordOptions, Reordering,
-    ResourceAbility, SavedRecord, SchemaAnswer, TableActions, TableAnswer, TableQuery, Update, ViewedRecords,
+    PageHeaders, ParentRecord, Preview, RecordAbility, RecordLessPage, RecordOptions, Reordering, ResourceAbility,
+    ResourceAdditions, SavedRecord, SchemaAnswer, TableActions, TableAnswer, TableQuery, Update, ViewedRecords,
 };
 use crate::NotificationAction;
 use crate::PolicyAbility;
@@ -159,11 +159,11 @@ pub trait ResourceCapabilities<U>: Send + Sync {
         Err(laravel::abort(404))
     }
 
-    /// The resource with `filters` after its list's own and each of its lenses', as
-    /// [`Panel::resources_with`](crate::Panel::resources_with) adds them. None for a resource whose records no query
-    /// of a model lists, such as a record store's, which is the default.
-    fn add_filters(&self, filters: PanelFilters) -> Option<Arc<dyn Resource<U>>> {
-        let _ = filters;
+    /// The resource with what [`Panel::resources_with`](crate::Panel::resources_with) adds to it: its filters after its
+    /// list's own and each of its lenses', its actions and its columns. None for a resource that can't take them, as a
+    /// record store's can't take a filter, which is the default.
+    fn add(&self, additions: ResourceAdditions<U>) -> Option<Arc<dyn Resource<U>>> {
+        let _ = additions;
         None
     }
 }
