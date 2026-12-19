@@ -7,19 +7,25 @@ import (
 )
 
 // Records are the words of the magazine's records that the staff read in
-// their language: the kinds, levels and languages of meetups, the headings
-// that group the levels, where readers subscribed, the line above the
-// current publication, the comments' statuses, the posts' stages and
-// visibilities and the policies' refusals. Its English messages are the
-// catalog's fallback.
+// their language: the kinds, levels, languages and audiences of meetups, the
+// headings that group the levels, the amenities of venues, where readers
+// subscribed, the line above the current publication, the staff's roles, the
+// comments' statuses, the posts' stages and visibilities and the policies'
+// refusals. Its English messages are the catalog's fallback.
 var Records = i18n.NewCatalog("records",
 	"meetups.kinds.talk", "meetups.kinds.workshop", "meetups.kinds.social", "meetups.levels.open",
 	"meetups.levels.beginner", "meetups.levels.intermediate", "meetups.levels.advanced",
 	"meetups.levels.masterclass", "meetups.level_groups.hands_on", "meetups.level_groups.deep_dives",
 	"meetups.languages.vi", "meetups.languages.en", "meetups.languages.zh", "meetups.languages.ja",
 	"meetups.languages.ko", "meetups.languages.fr",
+	"meetups.audiences.beginners", "meetups.audiences.experts", "meetups.audiences.students", "meetups.audiences.teams",
+	"meetups.audience_descriptions.beginners", "meetups.audience_descriptions.experts",
+	"meetups.audience_descriptions.students", "meetups.audience_descriptions.teams",
+	"venues.amenities.wifi", "venues.amenities.step_free_access", "venues.amenities.projector", "venues.amenities.parking",
 	"subscribers.sources.website", "subscribers.sources.panel", "subscribers.sources.import",
 	"publications.current",
+	"staff.roles.admin", "staff.roles.editor", "staff.roles.author", "staff.roles.contributor", "staff.roles.moderator",
+	"staff.roles.viewer",
 	"comments.statuses.pending", "comments.statuses.approved", "comments.statuses.spam",
 	"posts.stages.pitch", "posts.stages.draft", "posts.stages.in_review", "posts.stages.ready",
 	"posts.visibilities.public", "posts.visibilities.members", "posts.visibilities.private",

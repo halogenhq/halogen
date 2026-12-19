@@ -17,11 +17,41 @@
             "type": "integer",
             "minimum": 0,
             "maximum": 255
+        },
+        "map": {
+            "type": "string",
+            "description": "The map's name for a screen reader."
+        },
+        "latitude": {
+            "type": "string",
+            "description": "The latitude's name for a screen reader."
+        },
+        "lat": {
+            "type": "string",
+            "description": "The latitude's short name beside its input."
+        },
+        "longitude": {
+            "type": "string",
+            "description": "The longitude's name for a screen reader."
+        },
+        "lng": {
+            "type": "string",
+            "description": "The longitude's short name beside its input."
+        },
+        "useCenter": {
+            "type": "string",
+            "description": "The button that goes back to the center."
         }
     },
     "required": [
         "center",
-        "zoom"
+        "zoom",
+        "map",
+        "latitude",
+        "lat",
+        "longitude",
+        "lng",
+        "useCenter"
     ],
     "additionalProperties": false,
     "$defs": {

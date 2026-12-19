@@ -78,7 +78,7 @@ async fn a_colleague_added_on_the_create_page_is_invited_and_sets_their_own_pass
         queued.has_to("hoa@example.com")
             && queued
                 .text()
-                .is_some_and(|text| text.contains("/admin/forgot-password") && text.contains("as moderator"))
+                .is_some_and(|text| text.contains("/admin/forgot-password") && text.contains("as Moderator"))
     });
     assert_write_event::<RecordCreated>(&events, |event| event.resource == "staff" && event.key == json!(hoa.id));
     Ok(())

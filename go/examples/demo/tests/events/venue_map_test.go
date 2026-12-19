@@ -33,7 +33,7 @@ func TestAnOrganiserPinsAVenueOnTheMapThatItsViewPageShows(t *testing.T) {
 	organiser := tests.As(t, client, models.RoleModerator)
 	create := organiser.Get("/admin/forge/venues/create").AssertOK()
 	picker := halogentest.ReadFormPage(t, create).Field("location")
-	if picker["component"] != "MapPicker" || picker["custom"] != "field" || picker["label"] != "Location" {
+	if picker["component"] != "MapPicker" || picker["custom"] != "field" || picker["label"] != "Vị trí" {
 		t.Errorf("the location's field is %v", picker)
 	}
 	halogentest.AssertCustomProps(t, "MapPicker", componentSchema(t, "map-picker"), create.Prop[any]("resource"))

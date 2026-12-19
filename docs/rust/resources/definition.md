@@ -80,7 +80,7 @@ An icon is a variant of `Icon`, and the active icon is the resting one unless se
 
 ### Registrations
 
-`configuration` names a type that implements `ResourceConfiguration`, which requires `Default`. Each value may change the registration's slug, labels, cluster, navigation group, icon and sort, and whether it creates records. `Panel::resource` registers the default value, and `Panel::configured_resource` [each other value](labels-and-urls.md#register-a-configured-resource). The hooks that take the configuration, `query`, `page_heading` and `record_heading`, receive the registration's value. A nested resource takes no configuration.
+`configuration` names a type that implements `ResourceConfiguration`, which requires `Default`. Each value may change the registration's slug, labels, cluster, navigation group, icon and sort, and whether it creates records. `Panel::resource` registers the default value, and `Panel::configured_resource` [each other value](labels-and-urls.md#register-a-configured-resource). The hooks that take the configuration, `query`, `configured_table`, `index_header_actions`, `page_heading` and `record_heading`, receive the registration's value. A nested resource takes no configuration.
 
 ### Write behaviour
 
@@ -104,7 +104,7 @@ An icon is a variant of `Icon`, and the active icon is the resting one unless se
 
 Each hook is a method of `ResourceHooks`, and every one but `form` and `table` has a default. The attribute declares the trait's associated types from its arguments: `Input` from `input`, `Configuration` from `configuration` and `Parent`, the parent resource's model, from `parent`, each `()` without it. In the signatures, `M` is the model and `U` the user.
 
-The attribute reads `form`, `table`, `lenses`, `infolist`, `export` and `rules` for the columns and relations they name. The [table's queries](../tables/index.md) that no column holds are closures in `table` itself: a query filter's, a tab's, a search's and a named sort's `query_with`. Any other function of the resource goes in an `impl` of its own.
+The attribute reads `form`, `table`, `configured_table`, `lenses`, `infolist`, `export` and `rules` for the columns and relations they name. The [table's queries](../tables/index.md) that no column holds are closures in `table` itself: a query filter's, a tab's, a search's and a named sort's `query_with`. Any other function of the resource goes in an `impl` of its own.
 
 ### Page content and access
 
@@ -112,6 +112,7 @@ The attribute reads `form`, `table`, `lenses`, `infolist`, `export` and `rules` 
 |---|---|
 | `form` | `Form<M> -> Form<M>` for Create and Edit |
 | `table` | `Table<M> -> Table<M>` for the list |
+| `configured_table` | `Table<M>` and `&Self::Configuration` return a registration's list, `table`'s by default |
 | `infolist` | `Infolist<M> -> Infolist<M>` for View, which shows the form read-only without it |
 | `lenses` | `Vec<Lens<M>>`, the resource's [other lists](lenses.md) |
 | `query` | `Builder<M>`, `Option<&U>` and `&Self::Configuration` return the [scoped](scoping.md) builder |
@@ -149,7 +150,7 @@ The attribute reads `form`, `table`, `lenses`, `infolist`, `export` and `rules` 
 
 ### Action placement
 
-Each method takes and returns the builder it names, and a placement you write replaces its [default actions](../actions/placing-actions.md).
+Each method takes and returns the builder it names, and a placement you write replaces its [default actions](../actions/placing-actions.md). `index_header_actions` takes the registration's configuration after the builder, `&()` without one.
 
 | Method | Builder | Default |
 |---|---|---|

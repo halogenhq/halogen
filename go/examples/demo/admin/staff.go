@@ -119,7 +119,7 @@ func Staff(posts *Resource[models.Post]) *Resource[models.User] {
 					MaxSize(1024).
 					HiddenOn(schema.OperationCreate),
 				// Only the profile tells when the email was verified.
-				entries.NewTextEntry(&u.EmailVerifiedAt).Label("Email verified").Placeholder("Not verified").DateTime().VisibleOn(schema.OperationView),
+				entries.NewTextEntry(&u.EmailVerifiedAt).Label(newsroom.Words.Label("staff.email_verified")).Placeholder(newsroom.Words.Label("staff.not_verified")).DateTime().VisibleOn(schema.OperationView),
 			)
 		}).
 		Table(func(u *models.User) *table.Table {
@@ -134,19 +134,19 @@ func Staff(posts *Resource[models.Post]) *Resource[models.User] {
 				table.NewTextColumn(&u.Name).Sortable().Searchable(),
 				table.NewTextColumn(&u.Email).Sortable().Searchable().Toggleable(),
 				table.NewTextColumn(&u.Role).Badge().Labels(roleLabels()...),
-				table.NewCountTextColumn(&u.Posts).Label("Posts").Numeric(0).Sortable(),
-				table.NewSumTextColumn(&u.Posts, "fee").Label("Fees").Money("VND").
-					HeaderTooltip("What the magazine paid for their posts").
+				table.NewCountTextColumn(&u.Posts).Label(newsroom.Words.Label("staff.posts")).Numeric(0).Sortable(),
+				table.NewSumTextColumn(&u.Posts, "fee").Label(newsroom.Words.Label("staff.fees")).Money("VND").
+					HeaderTooltip(newsroom.Words.Label("staff.fees_help")).
 					VisibleFor(policies.ViewFee),
-				table.NewAvgTextColumn(&u.Posts, "reading_time").Label("Average reading time").
-					WrapHeader().Numeric(1).Suffix(" min").Tooltip("Counted from the content of their posts").Toggleable(),
+				table.NewAvgTextColumn(&u.Posts, "reading_time").Label(newsroom.Words.Label("staff.average_reading_time")).
+					WrapHeader().Numeric(1).Suffix(" min").Tooltip(newsroom.Words.Label("staff.reading_time_help")).Toggleable(),
 			).
 				Filters(
-					table.NewTernaryFilter(&u.EmailVerifiedAt).Name("verified").Label("Email verified"),
+					table.NewTernaryFilter(&u.EmailVerifiedAt).Name("verified").Label(newsroom.Words.Label("staff.email_verified")),
 					// An editor plans a call across the newsroom by the zones that
 					// colleagues read the panel in.
 					table.NewQuerySelectFilter("time_zone").
-						Label("Time zone").
+						Label(newsroom.Words.Label("staff.time_zone")).
 						Multiple().
 						SearchResultsFunc(timeZonesMatching).
 						OptionLabelsFunc(timeZoneLabels).
@@ -188,8 +188,8 @@ func topWriters() *halogen.Lens[models.User, models.User] {
 					DefaultURL("/avatars/default.svg"),
 				table.NewTextColumn(&u.Name).Searchable(),
 				table.NewTextColumn(&u.Role).Badge().Labels(roleLabels()...),
-				table.NewCountTextColumn(&u.PostsThisQuarter).Label("Posts this quarter").Numeric(0),
-				table.NewSumTextColumn(&u.PostsThisQuarter, "fee").Label("Fees this quarter").Money("VND").
+				table.NewCountTextColumn(&u.PostsThisQuarter).Label(newsroom.Words.Label("staff.posts_this_quarter")).Numeric(0),
+				table.NewSumTextColumn(&u.PostsThisQuarter, "fee").Label(newsroom.Words.Label("staff.fees_this_quarter")).Money("VND").
 					VisibleFor(policies.ViewFee),
 			).
 				DefaultSortBy(table.NewNamedSort("output", table.SortDirectionDesc).
@@ -199,7 +199,7 @@ func topWriters() *halogen.Lens[models.User, models.User] {
 						}
 						return query.OrderByCount("posts_this_quarter")
 					})).
-				EmptyStateHeading("No posts this quarter yet")
+				EmptyStateHeading(newsroom.Words.Label("staff.no_posts_this_quarter"))
 		}).
 		QueryFunc(func(_ context.Context, query *model.Builder[models.User], _ *models.User) *model.Builder[models.User] {
 			return query.Has("posts_this_quarter")
@@ -289,6 +289,7 @@ func handedOver(ctx context.Context, member *models.User) error {
 // toasts open.
 func StaffPosts(posts *Resource[models.Post]) *halogen.RelationManager[models.User, models.Post, models.User] {
 	return panels.NewRelationManager(func(u *models.User) *[]models.Post { return &u.Posts }).
+		Title(newsroom.Words.Label("staff.posts")).
 		Icon(schema.IconNewspaper).
 		AfterCreate(uniqueSlug).
 		AfterSave(uniqueSlug).
@@ -305,7 +306,7 @@ func StaffPosts(posts *Resource[models.Post]) *halogen.RelationManager[models.Us
 			return form.New(
 				form.NewTextInput(&p.Title).Required().MaxLength(255),
 				form.NewSelect(&p.Stage).EnumOptions(workflow...).Default(models.StagePitch),
-				form.NewSelect(&p.CategoryID).Relationship(&p.Category, "name").Label("Category"),
+				form.NewSelect(&p.CategoryID).Relationship(&p.Category, "name").Label(newsroom.Words.Label("search.category")),
 				form.NewBelongsToManySelect(&p.Tags, "name"),
 			)
 		}).
@@ -331,7 +332,7 @@ func StaffPosts(posts *Resource[models.Post]) *halogen.RelationManager[models.Us
 // tab counts the drafts that still await their review.
 func Reviews() *halogen.RelationManager[models.User, models.Post, models.User] {
 	return panels.NewRelationManager(func(u *models.User) *[]models.Post { return &u.ReviewedPosts }).
-		Title("Reviews").
+		Title(newsroom.Words.Label("staff.reviews")).
 		Icon(schema.IconClipboardCheck).
 		RecordTitleAttribute(func(p *models.Post) *string { return &p.Title }).
 		BadgeFunc(func(ctx context.Context, owner *models.User) (*schema.NavigationBadge, error) {
@@ -339,7 +340,7 @@ func Reviews() *halogen.RelationManager[models.User, models.Post, models.User] {
 			if err != nil || awaiting == 0 {
 				return nil, err
 			}
-			return &schema.NavigationBadge{Label: strconv.Itoa(awaiting), Color: schema.ColorWarning, Tooltip: new("Awaiting review")}, nil
+			return &schema.NavigationBadge{Label: strconv.Itoa(awaiting), Color: schema.ColorWarning, Tooltip: new(newsroom.Words.Message(ctx, "staff.awaiting_review"))}, nil
 		}).
 		Form(func(p *models.Post) *form.Form {
 			return form.New(
@@ -351,7 +352,7 @@ func Reviews() *halogen.RelationManager[models.User, models.Post, models.User] {
 			return table.New(
 				table.NewTextColumn(&p.Title).Searchable(),
 				// A reviewer takes a writer's drafts together, so the queue sorts by its author, through its cursor too.
-				table.NewRelationshipTextColumn(&p.User, "name").Label("Author").URLToRelated().Sortable(),
+				table.NewRelationshipTextColumn(&p.User, "name").Label(newsroom.Words.Label("search.author")).URLToRelated().Sortable(),
 			).CursorPaginate()
 		}).
 		// A published post awaits no review. An editor narrows the drafts by
@@ -371,7 +372,7 @@ func Reviews() *halogen.RelationManager[models.User, models.Post, models.User] {
 // itself.
 func Beats() *halogen.RelationManager[models.User, models.Category, models.User] {
 	return panels.NewRelationManager(func(u *models.User) *[]models.Category { return &u.Categories }).
-		Title("Beats").
+		Title(newsroom.Words.Label("staff.beats")).
 		Icon(schema.IconFolder).
 		RecordTitleAttribute(func(c *models.Category) *string { return &c.Name }).
 		Form(func(c *models.Category) *form.Form {
@@ -383,14 +384,14 @@ func Beats() *halogen.RelationManager[models.User, models.Category, models.User]
 		Table(func(c *models.Category) *table.Table {
 			return table.New(
 				table.NewTextColumn(&c.Name).Sortable().Searchable(),
-				table.NewJoinRowIconColumn(func(b *models.Beat) *bool { return &b.LeadEditor }).Boolean().Label("Lead editor"),
-				table.NewJoinRowTextColumn(func(b *models.Beat) **date.Date { return &b.Since }).Date().Placeholder("Not recorded"),
+				table.NewJoinRowIconColumn(func(b *models.Beat) *bool { return &b.LeadEditor }).Boolean(),
+				table.NewJoinRowTextColumn(func(b *models.Beat) **date.Date { return &b.Since }).Date().Placeholder(newsroom.Words.Label("staff.not_recorded")),
 			)
 		}).
 		JoinRowForm(func(b *models.Beat) *form.Form {
 			return form.New(
-				form.NewToggle(&b.LeadEditor).Label("Lead editor"),
-				form.NewDatePicker(&b.Since).Label("Covering since"),
+				form.NewToggle(&b.LeadEditor),
+				form.NewDatePicker(&b.Since).Label(newsroom.Words.Label("staff.covering_since")),
 			)
 		}).
 		// A title runs a few dozen sections, which the picker lists as it

@@ -63,7 +63,7 @@ func TestLocateOnMapLeavesThePinWhenOpenStreetMapFindsNothing(t *testing.T) {
 	geocoder := httpclienttest.New(client).Respond("nominatim.openstreetmap.org/*", httpclienttest.JSON([]any{}))
 	venues.FormAction("locate-on-map", address()).Record(pinned.ID).Send(t, moderator).
 		AssertNotSet("location").
-		AssertNotification(schema.StatusWarning, "OpenStreetMap doesn't know this address. Place the pin by hand.")
+		AssertNotification(schema.StatusWarning, "OpenStreetMap không biết địa chỉ này. Hãy tự đặt ghim trên bản đồ.")
 
 	// No street, so nothing to search for.
 	venues.FormAction("locate-on-map", map[string]any{"city": "Hanoi"}).Send(t, moderator).Response.AssertUnprocessable()

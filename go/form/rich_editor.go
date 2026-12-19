@@ -147,6 +147,7 @@ type RichEditor struct {
 	extensions      []richcontent.Extension
 	mentions        *bind.Mentions
 	mergeTags       []schema.MergeTag
+	mergeTagKeys    messages.Labels
 	upload          files.Upload
 	problems        []error
 }
@@ -212,15 +213,28 @@ func (e *RichEditor) ToolbarItems(groups ...[]ToolbarItem) *RichEditor {
 	return e
 }
 
-// The toolbar's dropdowns named in the request's locale, where a catalog
-// names some.
+// The toolbar's dropdowns and the merge tags named in the request's locale,
+// where a catalog names some.
 func (e *RichEditor) requestOwnProps() func(ctx context.Context) (map[string]any, error) {
-	if len(e.toolbarKeys) == 0 {
+	if len(e.toolbarKeys) == 0 && len(e.mergeTagKeys) == 0 {
 		return nil
 	}
-	toolbar, keys := e.toolbar, e.toolbarKeys
+	toolbar, keys, tags, tagKeys := e.toolbar, e.toolbarKeys, e.mergeTags, e.mergeTagKeys
 
 	return func(ctx context.Context) (map[string]any, error) {
+		props := map[string]any{}
+		if len(tagKeys) > 0 {
+			labels, worded := tagKeys.In(ctx), slices.Clone(tags)
+			for i, tag := range worded {
+				if label, ok := labels[tag.Name]; ok {
+					worded[i].Label = label
+				}
+			}
+			props["mergeTags"] = worded
+		}
+		if len(keys) == 0 {
+			return props, nil
+		}
 		words := keys.In(ctx)
 		worded := make([][]schema.RichEditorToolbarItem, len(toolbar))
 		for i, group := range toolbar {
@@ -236,7 +250,9 @@ func (e *RichEditor) requestOwnProps() func(ctx context.Context) (map[string]any
 				}
 			}
 		}
-		return map[string]any{"toolbarButtons": worded}, nil
+		props["toolbarButtons"] = worded
+
+		return props, nil
 	}
 }
 
@@ -389,11 +405,15 @@ func (e *RichEditor) Mentions[R any](title string, searchable ...string) *RichEd
 }
 
 // MergeTags lets the user insert tags by typing {{ or from the merge tags
-// tool, schema.RichEditorToolMergeTags, each a name with its label. The
-// content stores a tag by its name and keeps only these; a renderer
-// replaces each with its value.
-func (e *RichEditor) MergeTags(tags ...schema.MergeTag) *RichEditor {
-	e.mergeTags = tags
+// tool, schema.RichEditorToolMergeTags, each a form.Option of its name and
+// its label, words or a catalog's label, which reads in the request's
+// locale. The content stores a tag by its name and keeps only these; a
+// renderer replaces each with its value.
+func (e *RichEditor) MergeTags(tags ...SelectOption) *RichEditor {
+	e.mergeTags, e.mergeTagKeys = make([]schema.MergeTag, len(tags)), nil
+	for i, tag := range tags {
+		e.mergeTags[i] = schema.MergeTag{Name: tag.Value, Label: e.mergeTagKeys.Add(tag.Value, tag.Label)}
+	}
 
 	return e
 }

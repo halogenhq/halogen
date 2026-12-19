@@ -108,6 +108,7 @@ pub mod open_list_header {
 
     fn index_header_actions(
         actions: Actions<ProductResource>,
+        _: &(),
     ) -> Actions<ProductResource> {
         actions.add_resource_url(drafts())
     }

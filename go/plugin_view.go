@@ -161,7 +161,7 @@ func UserNameOf[U auth.Authenticatable](ctx context.Context, user *U) (string, e
 	if serving == nil || serving.users.Type() != reflect.TypeFor[U]() {
 		return "", fmt.Errorf("halogen: no panel of users %s serves the request", reflect.TypeFor[U]())
 	}
-	shown, err := serving.panelUser(users.Held(user))
+	shown, err := serving.panelUser(ctx, users.Held(user))
 	if err != nil {
 		return "", err
 	}

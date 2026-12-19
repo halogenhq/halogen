@@ -4519,12 +4519,12 @@ var h = (e) => ({
 	lng: e?.lng.toString() ?? ""
 });
 function g({ component: g, value: _, onChange: v, onBlur: ee, id: te, ariaDescribedBy: ne, error: re, disabled: y }) {
-	let { center: ie, zoom: b } = g.props, x = _ ? [Number(_.lat), Number(_.lng)] : null, [ae, S] = s(() => h(_)), oe = o(null), C = o(null), se = o(v);
-	se.current = v, a(() => {
-		let e = oe.current;
+	let { center: ie, zoom: b, map: x, latitude: ae, lat: S, longitude: oe, lng: C, useCenter: se } = g.props, w = _ ? [Number(_.lat), Number(_.lng)] : null, [ce, T] = s(() => h(_)), E = o(null), D = o(null), O = o(v);
+	O.current = v, a(() => {
+		let e = E.current;
 		if (!e) return;
 		let t = (0, u.map)(e, {
-			center: x ?? ie,
+			center: w ?? ie,
 			zoom: b,
 			zoomControl: !1
 		});
@@ -4532,28 +4532,28 @@ function g({ component: g, value: _, onChange: v, onBlur: ee, id: te, ariaDescri
 			attribution: f,
 			maxZoom: 19
 		}).addTo(t);
-		let n = (0, u.circleMarker)(x ?? ie, {
+		let n = (0, u.circleMarker)(w ?? ie, {
 			radius: 8,
 			className: "fill-primary stroke-primary-foreground",
 			fillOpacity: 1,
 			weight: 2
 		});
-		x && n.addTo(t), t.on("click", (e) => se.current({
+		w && n.addTo(t), t.on("click", (e) => O.current({
 			lat: p(e.latlng.lat),
 			lng: p(e.latlng.lng)
 		}));
 		let r = new ResizeObserver(() => t.invalidateSize());
-		return r.observe(e), C.current = {
+		return r.observe(e), D.current = {
 			map: t,
 			marker: n
 		}, () => {
-			r.disconnect(), t.remove(), C.current = null;
+			r.disconnect(), t.remove(), D.current = null;
 		};
 	}, []), a(() => {
-		let e = C.current;
-		e && (x ? (e.marker.setLatLng(x).addTo(e.map), e.map.getBounds().contains(x) || e.map.panTo(x)) : e.marker.remove());
-	}, [x?.[0], x?.[1]]), a(() => {
-		let e = C.current?.map;
+		let e = D.current;
+		e && (w ? (e.marker.setLatLng(w).addTo(e.map), e.map.getBounds().contains(w) || e.map.panTo(w)) : e.marker.remove());
+	}, [w?.[0], w?.[1]]), a(() => {
+		let e = D.current?.map;
 		if (e) for (let t of [
 			e.dragging,
 			e.scrollWheelZoom,
@@ -4562,44 +4562,44 @@ function g({ component: g, value: _, onChange: v, onBlur: ee, id: te, ariaDescri
 			e.touchZoom
 		]) y ? t.disable() : t.enable();
 	}, [y]), a(() => {
-		S((e) => m(e.lat) === (_?.lat ?? null) && m(e.lng) === (_?.lng ?? null) ? e : h(_));
+		T((e) => m(e.lat) === (_?.lat ?? null) && m(e.lng) === (_?.lng ?? null) ? e : h(_));
 	}, [_?.lat, _?.lng]);
-	let w = ae.lat.trim() === "" && ae.lng.trim() === "", ce = (e, t) => {
+	let k = ce.lat.trim() === "" && ce.lng.trim() === "", A = (e, t) => {
 		let n = {
-			...ae,
+			...ce,
 			[e]: t
 		};
-		S(n);
+		T(n);
 		let [r, i] = [m(n.lat), m(n.lng)];
 		r !== null && i !== null ? v({
 			lat: r,
 			lng: i
 		}) : n.lat.trim() === "" && n.lng.trim() === "" && v(null);
-	}, T = (e, a, o, s) => /* @__PURE__ */ l(t, { children: [/* @__PURE__ */ c(n, { children: /* @__PURE__ */ c(i, { children: a }) }), /* @__PURE__ */ c(r, {
+	}, j = (e, a, o, s) => /* @__PURE__ */ l(t, { children: [/* @__PURE__ */ c(n, { children: /* @__PURE__ */ c(i, { children: a }) }), /* @__PURE__ */ c(r, {
 		id: s,
 		type: "number",
 		step: "any",
 		"aria-label": o,
 		"aria-describedby": ne,
-		"aria-invalid": !!re || !w && m(ae[e]) === null,
-		value: ae[e],
+		"aria-invalid": !!re || !k && m(ce[e]) === null,
+		value: ce[e],
 		disabled: y,
 		onBlur: ee,
-		onChange: (t) => ce(e, t.target.value)
+		onChange: (t) => A(e, t.target.value)
 	})] });
 	return /* @__PURE__ */ l("div", {
 		className: "@container flex flex-col gap-3",
 		"data-map-picker": "",
 		children: [/* @__PURE__ */ c("div", {
-			ref: oe,
+			ref: E,
 			role: "region",
-			"aria-label": "Map: click to place the pin",
+			"aria-label": x,
 			className: "isolate h-64 overflow-hidden rounded-lg border @xl:h-80"
 		}), /* @__PURE__ */ l("div", {
 			className: "grid gap-3 @md:grid-cols-2",
 			children: [
-				T("lat", "Lat", "Latitude", te),
-				T("lng", "Lng", "Longitude", `${te}-lng`),
+				j("lat", S, ae, te),
+				j("lng", C, oe, `${te}-lng`),
 				/* @__PURE__ */ c(e, {
 					type: "button",
 					variant: "outline",
@@ -4609,9 +4609,9 @@ function g({ component: g, value: _, onChange: v, onBlur: ee, id: te, ariaDescri
 						v({
 							lat: ie[0],
 							lng: ie[1]
-						}), C.current?.map.setView(ie, b);
+						}), D.current?.map.setView(ie, b);
 					},
-					children: "Use the center"
+					children: se
 				})
 			]
 		})]

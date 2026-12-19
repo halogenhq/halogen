@@ -107,7 +107,7 @@ func (p *panel) activityListing(ctx context.Context) (*activityListing, bind.Tab
 	tr := func(name string) string { return p.trans(ctx, "activity."+name, nil) }
 	var people, resources, kinds []form.SelectOption
 	for _, user := range actors {
-		actor, err := p.panelUser(user)
+		actor, err := p.panelUser(ctx, user)
 		if err != nil {
 			return nil, bind.Table{}, err
 		}

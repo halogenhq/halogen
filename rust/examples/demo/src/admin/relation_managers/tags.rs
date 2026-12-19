@@ -21,24 +21,15 @@ use crate::models::{Post, Publication, Tag, User};
 impl halogen::RelationManagerHooks for TagsRelationManager {
     fn form(form: Form<Tag>) -> Form<Tag> {
         form.components((
-            TextInput::new(Tag::name)
-                .label(Newsroom::TagName)
-                .required()
-                .max_length(255),
-            TextInput::new(Tag::handle)
-                .label(Newsroom::TagHandle)
-                .required()
-                .alpha_num(),
+            TextInput::new(Tag::name).required().max_length(255),
+            TextInput::new(Tag::handle).required().alpha_num(),
         ))
     }
 
     fn table(table: Table<Tag>) -> Table<Tag> {
         table.columns((
-            TextColumn::new(Tag::name)
-                .label(Newsroom::TagName)
-                .sortable()
-                .searchable(),
-            TextColumn::new(Tag::handle).label(Newsroom::TagHandle).prefix("#"),
+            TextColumn::new(Tag::name).sortable().searchable(),
+            TextColumn::new(Tag::handle).prefix("#"),
         ))
     }
 
