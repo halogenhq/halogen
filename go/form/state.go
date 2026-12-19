@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
-	"errors"
 	"fmt"
 	"time"
 
@@ -215,14 +214,6 @@ func stateUpdated(probe *bind.Probe, hook func(ctx context.Context, state *State
 	}
 
 	return func(ctx context.Context, operation schema.Operation, values map[string]jsontext.Value) (schema.FormStatePatch, error) {
-		state := &State{operation: operation, values: values, probe: probe}
-		if err := hook(ctx, state); err != nil {
-			return schema.FormStatePatch{}, err
-		}
-		if err := errors.Join(state.problems...); err != nil {
-			return schema.FormStatePatch{}, err
-		}
-
-		return state.patch, nil
+		return runState(ctx, probe, operation, values, hook)
 	}
 }

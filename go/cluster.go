@@ -30,6 +30,8 @@ import (
 //
 // A member's path is the cluster's slug, then its own, as website/settings.
 type Cluster struct {
+	clusterItem
+
 	title      string
 	slug       string
 	label      string
@@ -46,15 +48,11 @@ type Cluster struct {
 // gives the title's words.
 func NewCluster[T i18n.Words](title T) *Cluster {
 	c := &Cluster{}
+	c.clusterItem = bind.ClusterItemOf(c)
 	c.title, c.titleKey = messages.WordsOf(title)
 	c.slug = names.Kebab(c.title)
 
 	return c
-}
-
-// BindClusterItem returns the cluster as a navigation item names it.
-func (c *Cluster) BindClusterItem() bind.NavigationTarget {
-	return bind.NavigationTarget{Member: c}
 }
 
 // Slug serves the cluster and its members under slug, in place of its

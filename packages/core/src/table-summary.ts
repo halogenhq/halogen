@@ -1,9 +1,26 @@
-import type { Column, ColumnSummaries, DateFormat, Summarizer, SummaryKind, TextColumn } from './contract.gen';
+import type {
+    Column,
+    ColumnSummaries,
+    DateFormat,
+    IconColumn,
+    Summarizer,
+    SummaryKind,
+    TextColumn,
+} from './contract.gen';
 import { formatNumber } from './format';
 import { formatDate } from './formatted-date';
 import type { MessageKey, Translator } from './i18n';
 
-export type SummaryText = { kind: SummaryKind; label: string; value: string };
+// `named` is whether the summarizer names itself, rather than by its kind's word, which away from its column's header
+// needs the column's label beside it. A count of an `IconColumn`'s icons has each value's count in `icons`, which the
+// renderer draws beside the value's icon in place of `value`.
+export type SummaryText = {
+    kind: SummaryKind;
+    label: string;
+    value: string;
+    named: boolean;
+    icons?: { value: unknown; count: string }[];
+};
 
 // `timeZone` is the one that a summary's moments are written in.
 export type SummaryOptions = { locale: string; timeZone?: string };
@@ -15,9 +32,11 @@ const KINDS: Record<SummaryKind, MessageKey> = {
     range: 'table.summary.range',
 };
 
-// Only a `TextColumn` has summaries.
+// Only a `TextColumn` and an `IconColumn` have summaries.
 export function summarizers(column: Column | undefined): Summarizer[] {
-    return column?.component === 'TextColumn' ? ((column as TextColumn).summarizers ?? []) : [];
+    return column?.component === 'TextColumn' || column?.component === 'IconColumn'
+        ? ((column as TextColumn | IconColumn).summarizers ?? [])
+        : [];
 }
 
 // `values` is the column's entry of `ColumnSummaries`. A sum, an average and a range are written as the column writes
@@ -48,7 +67,19 @@ export function summaryTexts(
         } else {
             written = write(value);
         }
-        return { kind: summarizer.kind, label: summarizer.label ?? t(KINDS[summarizer.kind]), value: written };
+        const icons = summarizer.icons
+            ? values?.icons?.map(({ value, count }) => ({
+                  value,
+                  count: formatNumber(count, { locale }) ?? String(count),
+              }))
+            : undefined;
+        return {
+            kind: summarizer.kind,
+            label: summarizer.label ?? t(KINDS[summarizer.kind]),
+            value: written,
+            named: summarizer.label !== undefined,
+            ...(icons ? { icons } : {}),
+        };
     });
 }
 

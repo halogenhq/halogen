@@ -25,8 +25,12 @@ func (r *resource) recordGroups(ctx context.Context, query schema.TableQuery, ro
 	if err != nil {
 		return schema.Nullable[[]schema.RecordGroup]{}, err
 	}
-	if !group.Date && len(groups) > 0 && len(list.Summaries) > 0 {
-		if err := r.summarizeGroups(ctx, list, query, group.Column, rows, groups); err != nil {
+	if len(groups) > 0 && len(list.Summaries) > 0 {
+		summarize := r.summarizeGroups
+		if group.Date {
+			summarize = r.summarizeDays
+		}
+		if err := summarize(ctx, list, query, group, rows, groups); err != nil {
 			return schema.Nullable[[]schema.RecordGroup]{}, err
 		}
 	}
@@ -34,14 +38,14 @@ func (r *resource) recordGroups(ctx context.Context, query schema.TableQuery, ro
 }
 
 func (r *resource) expansion(ctx context.Context, key string) (schema.EntryStates, error) {
-	if r.list.Expansion == nil {
+	if r.resolved.list.Expansion == nil {
 		return schema.EntryStates{}, web.Errorf(http.StatusNotFound, "")
 	}
 	record, err := r.find(ctx, key)
 	if err != nil {
 		return schema.EntryStates{}, err
 	}
-	states, err := modalContent(ctx, r.list.Expansion, record)
+	states, err := modalContent(ctx, r.resolved.list.Expansion, record)
 	if err != nil {
 		return schema.EntryStates{}, err
 	}

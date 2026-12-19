@@ -15,7 +15,7 @@ use crate::table::TableSpec;
 /// themselves, and name the connection whose transaction a write runs in.
 pub trait RecordSource: Send + Sync {
     /// How its records read.
-    fn record(&self) -> &'static RecordFacts;
+    fn record(&self) -> &RecordFacts;
 
     /// The model's query that the records come from, for what only a query does, such as a search, a group or
     /// an export.
@@ -103,7 +103,7 @@ impl std::fmt::Debug for ModelSource<'_> {
 }
 
 impl RecordSource for ModelSource<'_> {
-    fn record(&self) -> &'static RecordFacts {
+    fn record(&self) -> &RecordFacts {
         self.model.record()
     }
 

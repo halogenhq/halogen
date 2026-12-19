@@ -122,7 +122,7 @@ impl<U: PanelUser> DeclaredResource<'_, U> {
         let record = page.model.record();
         let mut states = actions.states(user, record).await?;
         if actions.requires_version()
-            && let Some(version) = self.edit_form().current_version(record)?
+            && let Some(version) = self.edit_form().current_version(record).await?
         {
             actions.set_version(&mut states, &version);
         }
@@ -135,7 +135,17 @@ impl<U: PanelUser> DeclaredResource<'_, U> {
 
 impl<U: PanelUser> ResourceActions<U> for DeclaredResource<'_, U> {
     fn transaction<'a>(&'a self, write: BoxFuture<'a, ()>) -> BoxFuture<'a, ()> {
-        Box::pin(async move { transaction_on(&self.parts.model.connection()?, write).await })
+        Box::pin(async move {
+            match self.parts.model {
+                Some(model) => transaction_on(&model.connection()?, write).await,
+                // A store's records have no transaction: the write runs as it is.
+                None => write.await,
+            }
+        })
+    }
+
+    fn has_transactions(&self) -> bool {
+        self.parts.model.is_some()
     }
 
     fn run_action<'a>(
@@ -176,7 +186,7 @@ impl<U: PanelUser> ResourceActions<U> for DeclaredResource<'_, U> {
         Box::pin(async move {
             match record {
                 Some(record) => {
-                    let key = self.parts.model.record().key_of(record)?;
+                    let key = self.parts.record.key_of(record)?;
                     ran_on_record(user, self.slug(), action, key, is_bulk).await
                 }
                 None => ran_on_resource(user, self.slug(), action).await,
@@ -194,11 +204,13 @@ impl<U: PanelUser> ResourceActions<U> for DeclaredResource<'_, U> {
         Box::pin(async move {
             let engine = self.engine(Some(user));
             let mut changes = engine.reported_changes(before, after)?;
-            let columns = &engine.edit_form().writes.changed;
-            changes.extend(
-                page.into_iter()
-                    .filter(|change| !columns.iter().any(|(name, _)| *name == change.field)),
-            );
+            let edit = engine.edit_form();
+            // A store's change is that of the form's field, which no column names.
+            let is_form_field = |field: &str| match edit.model {
+                Some(_) => edit.writes.changed.iter().any(|(name, _)| *name == field),
+                None => edit.form.fields().any(|own| own.name() == field),
+            };
+            changes.extend(page.into_iter().filter(|change| !is_form_field(&change.field)));
             if changes.is_empty() {
                 return Ok(());
             }
@@ -206,7 +218,7 @@ impl<U: PanelUser> ResourceActions<U> for DeclaredResource<'_, U> {
             dispatch_write(RecordUpdated {
                 panel,
                 resource: self.slug().to_owned(),
-                key: self.parts.model.record().key_of(after)?,
+                key: self.parts.record.key_of(after)?,
                 actor,
                 origin,
                 changes,
@@ -244,7 +256,7 @@ impl<U: PanelUser> ResourceActions<U> for DeclaredResource<'_, U> {
     ) -> BoxFuture<'a, schema::ActionModal> {
         Box::pin(async move {
             let (actions, record) = self.actions_on(user, key, action).await?;
-            let attributes = self.parts.model.record().json(&record)?;
+            let attributes = self.parts.record.json(&record)?;
             actions.modal(user, &record, &attributes, action, input).await
         })
     }

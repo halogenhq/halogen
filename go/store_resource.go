@@ -24,6 +24,7 @@ import (
 // ownership, reordering, a parent resource and a version column, is no setter
 // of it.
 type StoreResource[R any, U auth.Authenticatable] struct {
+	resourceMember
 	resource *Resource[R, U]
 }
 
@@ -50,7 +51,7 @@ func NewStoreResource[R any, U auth.Authenticatable, K any](store TableSource[R,
 	// The list offers the bulk actions that the host gives it alone.
 	r.engine.placeActions(placeToolbar, nil)
 
-	return &StoreResource[R, U]{resource: r}
+	return &StoreResource[R, U]{r.resourceMember, r}
 }
 
 // Labels returns the resource's slug and labels.
@@ -66,19 +67,11 @@ func (s *StoreResource[R, U]) declared() any {
 	return s.resource.engine
 }
 
-// BindResourceItem returns the resource as a navigation item names it.
-func (s *StoreResource[R, U]) BindResourceItem() bind.NavigationTarget {
-	return s.resource.BindResourceItem()
-}
-
-// BindParentItem returns the resource as a navigation item's parent names it.
-func (s *StoreResource[R, U]) BindParentItem() bind.NavigationTarget {
-	return s.resource.BindParentItem()
-}
-
 // Clone returns a copy of the resource, as [Resource.Clone] does.
 func (s *StoreResource[R, U]) Clone() *StoreResource[R, U] {
-	return &StoreResource[R, U]{resource: s.resource.Clone()}
+	clone := s.resource.Clone()
+
+	return &StoreResource[R, U]{clone.resourceMember, clone}
 }
 
 // Slug sets the segment of the resource's URLs, as [Resource.Slug] does.

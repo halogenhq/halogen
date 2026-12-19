@@ -161,7 +161,7 @@ func (m *RelationManager[O, R, U]) VisibleFunc(visible func(owner *O) bool) *Rel
 // RecordTitleAttribute names the column that titles a related record, which
 // Attach and Associate search and show their choices by.
 func (m *RelationManager[O, R, U]) RecordTitleAttribute[V any](field func(p *R) *V) *RelationManager[O, R, U] {
-	(&Resource[R, U]{m.engine.declared}).RecordTitleAttribute(field)
+	(&Resource[R, U]{engine: m.engine.declared}).RecordTitleAttribute(field)
 
 	return m
 }
@@ -169,7 +169,7 @@ func (m *RelationManager[O, R, U]) RecordTitleAttribute[V any](field func(p *R) 
 // Form sets the form of the manager's create and edit modals, over a probe
 // of R.
 func (m *RelationManager[O, R, U]) Form[F FormSchema](build func(p *R) F) *RelationManager[O, R, U] {
-	(&Resource[R, U]{m.engine.declared}).Form(build)
+	(&Resource[R, U]{engine: m.engine.declared}).Form(build)
 
 	return m
 }
@@ -178,7 +178,7 @@ func (m *RelationManager[O, R, U]) Form[F FormSchema](build func(p *R) F) *Relat
 // stores, as a resource's FormWithExtra does, which the manager's hooks read
 // with form.Extra.
 func (m *RelationManager[O, R, U]) FormWithExtra[I any, F FormSchema](build func(p *R, in *I) F) *RelationManager[O, R, U] {
-	(&Resource[R, U]{m.engine.declared}).FormWithExtra(build)
+	(&Resource[R, U]{engine: m.engine.declared}).FormWithExtra(build)
 
 	return m
 }
@@ -203,7 +203,7 @@ func (m *RelationManager[O, R, U]) JoinRowForm[J any, F FormSchema](build func(r
 
 // Table sets the manager's table, over a probe of R.
 func (m *RelationManager[O, R, U]) Table[T TableSchema](build func(p *R) T) *RelationManager[O, R, U] {
-	(&Resource[R, U]{m.engine.declared}).Table(build)
+	(&Resource[R, U]{engine: m.engine.declared}).Table(build)
 
 	return m
 }
@@ -212,7 +212,7 @@ func (m *RelationManager[O, R, U]) Table[T TableSchema](build func(p *R) T) *Rel
 // to the field of the manager's form that writes field's column, as a
 // resource's RulesFunc does.
 func (m *RelationManager[O, R, U]) RulesFunc[V any](field func(p *R) *V, rules func(ctx context.Context, record *R) ([]validation.Rule, error)) *RelationManager[O, R, U] {
-	(&Resource[R, U]{m.engine.declared}).RulesFunc(field, rules)
+	(&Resource[R, U]{engine: m.engine.declared}).RulesFunc(field, rules)
 
 	return m
 }
@@ -221,7 +221,7 @@ func (m *RelationManager[O, R, U]) RulesFunc[V any](field func(p *R) *V, rules f
 // locked gives a reason for, as a resource's FormLockedFunc locks its edit
 // page.
 func (m *RelationManager[O, R, U]) FormLockedFunc(locked func(ctx context.Context, record *R) (string, error)) *RelationManager[O, R, U] {
-	(&Resource[R, U]{m.engine.declared}).FormLockedFunc(locked)
+	(&Resource[R, U]{engine: m.engine.declared}).FormLockedFunc(locked)
 
 	return m
 }
@@ -229,7 +229,7 @@ func (m *RelationManager[O, R, U]) FormLockedFunc(locked func(ctx context.Contex
 // MutateBeforeFill changes the values that the manager's edit modal starts
 // from, as a resource's MutateBeforeFill does.
 func (m *RelationManager[O, R, U]) MutateBeforeFill(hook func(ctx context.Context, data *form.FormData[R], record *R) error) *RelationManager[O, R, U] {
-	(&Resource[R, U]{m.engine.declared}).MutateBeforeFill(hook)
+	(&Resource[R, U]{engine: m.engine.declared}).MutateBeforeFill(hook)
 
 	return m
 }
@@ -237,7 +237,7 @@ func (m *RelationManager[O, R, U]) MutateBeforeFill(hook func(ctx context.Contex
 // MutateBeforeCreate changes the values that the manager's create modal
 // writes, as a resource's MutateBeforeCreate does.
 func (m *RelationManager[O, R, U]) MutateBeforeCreate(hook func(ctx context.Context, data *form.FormData[R]) error) *RelationManager[O, R, U] {
-	(&Resource[R, U]{m.engine.declared}).MutateBeforeCreate(hook)
+	(&Resource[R, U]{engine: m.engine.declared}).MutateBeforeCreate(hook)
 
 	return m
 }
@@ -245,7 +245,7 @@ func (m *RelationManager[O, R, U]) MutateBeforeCreate(hook func(ctx context.Cont
 // MutateBeforeSave changes the values that the manager's edit modal writes,
 // as a resource's MutateBeforeSave does.
 func (m *RelationManager[O, R, U]) MutateBeforeSave(hook func(ctx context.Context, data *form.FormData[R], record *R) error) *RelationManager[O, R, U] {
-	(&Resource[R, U]{m.engine.declared}).MutateBeforeSave(hook)
+	(&Resource[R, U]{engine: m.engine.declared}).MutateBeforeSave(hook)
 
 	return m
 }
@@ -254,7 +254,7 @@ func (m *RelationManager[O, R, U]) MutateBeforeSave(hook func(ctx context.Contex
 // create modal created, or none for nil, in place of the panel's
 // "Created".
 func (m *RelationManager[O, R, U]) CreatedNotificationFunc(notification func(ctx context.Context, record *R) (*Notification, error)) *RelationManager[O, R, U] {
-	(&Resource[R, U]{m.engine.declared}).CreatedNotificationFunc(notification)
+	(&Resource[R, U]{engine: m.engine.declared}).CreatedNotificationFunc(notification)
 
 	return m
 }
@@ -262,7 +262,7 @@ func (m *RelationManager[O, R, U]) CreatedNotificationFunc(notification func(ctx
 // SavedNotificationFunc sets the toast of a record that the manager's edit
 // modal saved, or none for nil, in place of the panel's "Saved".
 func (m *RelationManager[O, R, U]) SavedNotificationFunc(notification func(ctx context.Context, record *R) (*Notification, error)) *RelationManager[O, R, U] {
-	(&Resource[R, U]{m.engine.declared}).SavedNotificationFunc(notification)
+	(&Resource[R, U]{engine: m.engine.declared}).SavedNotificationFunc(notification)
 
 	return m
 }
@@ -272,7 +272,7 @@ func (m *RelationManager[O, R, U]) SavedNotificationFunc(notification func(ctx c
 // hooks don't run on the manager's writes, so an invariant that both keep
 // is the hook of each.
 func (m *RelationManager[O, R, U]) BeforeCreate(hook func(ctx context.Context) error) *RelationManager[O, R, U] {
-	(&Resource[R, U]{m.engine.declared}).BeforeCreate(hook)
+	(&Resource[R, U]{engine: m.engine.declared}).BeforeCreate(hook)
 
 	return m
 }
@@ -280,7 +280,7 @@ func (m *RelationManager[O, R, U]) BeforeCreate(hook func(ctx context.Context) e
 // AfterCreate sets the hook that runs once the manager created a related
 // record, as a resource's AfterCreate does.
 func (m *RelationManager[O, R, U]) AfterCreate(hook func(ctx context.Context, record *R) error) *RelationManager[O, R, U] {
-	(&Resource[R, U]{m.engine.declared}).AfterCreate(hook)
+	(&Resource[R, U]{engine: m.engine.declared}).AfterCreate(hook)
 
 	return m
 }
@@ -288,7 +288,7 @@ func (m *RelationManager[O, R, U]) AfterCreate(hook func(ctx context.Context, re
 // BeforeSave sets the hook that runs before the manager saves a related
 // record, as a resource's BeforeSave does.
 func (m *RelationManager[O, R, U]) BeforeSave(hook func(ctx context.Context, record *R) error) *RelationManager[O, R, U] {
-	(&Resource[R, U]{m.engine.declared}).BeforeSave(hook)
+	(&Resource[R, U]{engine: m.engine.declared}).BeforeSave(hook)
 
 	return m
 }
@@ -296,7 +296,7 @@ func (m *RelationManager[O, R, U]) BeforeSave(hook func(ctx context.Context, rec
 // AfterSave sets the hook that runs once the manager saved a related
 // record, as a resource's AfterSave does.
 func (m *RelationManager[O, R, U]) AfterSave(hook func(ctx context.Context, record *R) error) *RelationManager[O, R, U] {
-	(&Resource[R, U]{m.engine.declared}).AfterSave(hook)
+	(&Resource[R, U]{engine: m.engine.declared}).AfterSave(hook)
 
 	return m
 }
@@ -304,7 +304,7 @@ func (m *RelationManager[O, R, U]) AfterSave(hook func(ctx context.Context, reco
 // BeforeDelete sets the hook that runs before the manager deletes a related
 // record, as a resource's BeforeDelete does.
 func (m *RelationManager[O, R, U]) BeforeDelete(hook func(ctx context.Context, record *R) error) *RelationManager[O, R, U] {
-	(&Resource[R, U]{m.engine.declared}).BeforeDelete(hook)
+	(&Resource[R, U]{engine: m.engine.declared}).BeforeDelete(hook)
 
 	return m
 }
@@ -312,7 +312,7 @@ func (m *RelationManager[O, R, U]) BeforeDelete(hook func(ctx context.Context, r
 // AfterDelete sets the hook that runs once the manager deleted a related
 // record, as a resource's AfterDelete does.
 func (m *RelationManager[O, R, U]) AfterDelete(hook func(ctx context.Context, record *R) error) *RelationManager[O, R, U] {
-	(&Resource[R, U]{m.engine.declared}).AfterDelete(hook)
+	(&Resource[R, U]{engine: m.engine.declared}).AfterDelete(hook)
 
 	return m
 }
@@ -324,7 +324,7 @@ func (m *RelationManager[O, R, U]) AfterDelete(hook func(ctx context.Context, re
 // relation. The header's action.NewCreateAction with a CreateFunc of its own
 // takes that one.
 func (m *RelationManager[O, R, U]) CreateRecordFunc(write func(ctx context.Context, record *R) (*R, error)) *RelationManager[O, R, U] {
-	(&Resource[R, U]{m.engine.declared}).CreateRecordFunc(write)
+	(&Resource[R, U]{engine: m.engine.declared}).CreateRecordFunc(write)
 
 	return m
 }
@@ -333,7 +333,7 @@ func (m *RelationManager[O, R, U]) CreateRecordFunc(write func(ctx context.Conte
 // model's update, as a resource's SaveRecordFunc does. The related
 // resource's own doesn't replace the manager's saves.
 func (m *RelationManager[O, R, U]) SaveRecordFunc(write func(ctx context.Context, record *R, values db.Values) error) *RelationManager[O, R, U] {
-	(&Resource[R, U]{m.engine.declared}).SaveRecordFunc(write)
+	(&Resource[R, U]{engine: m.engine.declared}).SaveRecordFunc(write)
 
 	return m
 }
@@ -341,7 +341,7 @@ func (m *RelationManager[O, R, U]) SaveRecordFunc(write func(ctx context.Context
 // DeleteRecordFunc deletes the related record through write in place of the
 // related resource's delete, its DeleteRecordFunc included.
 func (m *RelationManager[O, R, U]) DeleteRecordFunc(write func(ctx context.Context, record *R) error) *RelationManager[O, R, U] {
-	(&Resource[R, U]{m.engine.declared}).DeleteRecordFunc(write)
+	(&Resource[R, U]{engine: m.engine.declared}).DeleteRecordFunc(write)
 
 	return m
 }
@@ -363,7 +363,7 @@ func (m *RelationManager[O, R, U]) HeaderActions(items ...action.Item) *Relation
 // policy. action.NewExportAction() places it in a header of the manager's
 // own.
 func (m *RelationManager[O, R, U]) Export[E ExportSchema](build func(p *R) E) *RelationManager[O, R, U] {
-	(&Resource[R, U]{m.engine.declared}).Export(build)
+	(&Resource[R, U]{engine: m.engine.declared}).Export(build)
 
 	return m
 }
@@ -375,7 +375,7 @@ func (m *RelationManager[O, R, U]) Export[E ExportSchema](build func(p *R) E) *R
 // Create, and action.NewImportAction() places it in a header of the
 // manager's own.
 func (m *RelationManager[O, R, U]) Import[I ImportSchema](build func(p *R) I) *RelationManager[O, R, U] {
-	(&Resource[R, U]{m.engine.declared}).Import(build)
+	(&Resource[R, U]{engine: m.engine.declared}).Import(build)
 
 	return m
 }
@@ -384,7 +384,7 @@ func (m *RelationManager[O, R, U]) Import[I ImportSchema](build func(p *R) I) *R
 // extra input that FormWithExtra gave the manager's form, as a resource's
 // ImportWithExtra does.
 func (m *RelationManager[O, R, U]) ImportWithExtra[E any, I ImportSchema](build func(p *R, in *E) I) *RelationManager[O, R, U] {
-	(&Resource[R, U]{m.engine.declared}).ImportWithExtra(build)
+	(&Resource[R, U]{engine: m.engine.declared}).ImportWithExtra(build)
 
 	return m
 }
@@ -396,7 +396,7 @@ func (m *RelationManager[O, R, U]) ImportWithExtra[E any, I ImportSchema](build 
 // action that changes the record needs the related policy's Update beside
 // its own Authorize.
 func (m *RelationManager[O, R, U]) RecordActions(items ...action.Item) *RelationManager[O, R, U] {
-	(&Resource[R, U]{m.engine.declared}).RecordActions(items...)
+	(&Resource[R, U]{engine: m.engine.declared}).RecordActions(items...)
 
 	return m
 }
@@ -404,7 +404,7 @@ func (m *RelationManager[O, R, U]) RecordActions(items ...action.Item) *Relation
 // ToolbarActions sets the bulk actions of the manager's toolbar, by default
 // none.
 func (m *RelationManager[O, R, U]) ToolbarActions(items ...action.Item) *RelationManager[O, R, U] {
-	(&Resource[R, U]{m.engine.declared}).ToolbarActions(items...)
+	(&Resource[R, U]{engine: m.engine.declared}).ToolbarActions(items...)
 
 	return m
 }
@@ -652,11 +652,11 @@ func (m *relationManager) addJoinRow(inner *resource) error {
 	if m.joinRow == nil || m.joinFields.Inputs == nil {
 		return nil
 	}
-	if slices.ContainsFunc(inner.inputs, func(input bind.Input) bool { return input.Field.Column == joinRowField }) {
+	if slices.ContainsFunc(inner.resolved.inputs, func(input bind.Input) bool { return input.Field.Column == joinRowField }) {
 		return fmt.Errorf("its form has the field %s, under which it edits the join row: rename the field", joinRowField)
 	}
 	label := m.joinRow.Name()
-	inner.inputs = append(inner.inputs, bind.Input{
+	inner.resolved.inputs = append(inner.resolved.inputs, bind.Input{
 		Field:     bind.Field{Column: joinRowField, Type: reflect.TypeFor[any]()},
 		Label:     label,
 		Attribute: str.LowerFirst(label),
@@ -674,7 +674,7 @@ func (m *relationManager) addJoinRow(inner *resource) error {
 	if err != nil {
 		return err
 	}
-	inner.declared.Form.Components = append(inner.declared.Form.Components, group)
+	inner.resolved.declared.Form.Components = append(inner.resolved.declared.Form.Components, group)
 
 	return nil
 }
@@ -772,11 +772,11 @@ func (m *relationManager) hasTransfers() bool {
 func (m *relationManager) transferDisks() [][2]string {
 	var disks [][2]string
 	for _, inner := range m.bound {
-		if inner.export != nil && inner.export.Disk != "" {
-			disks = append(disks, [2]string{"the " + m.resolved.Name + " relation manager's export file disk", inner.export.Disk})
+		if inner.resolved.export != nil && inner.resolved.export.Disk != "" {
+			disks = append(disks, [2]string{"the " + m.resolved.Name + " relation manager's export file disk", inner.resolved.export.Disk})
 		}
-		if inner.imports != nil && inner.imports.Disk != "" {
-			disks = append(disks, [2]string{"the " + m.resolved.Name + " relation manager's import file disk", inner.imports.Disk})
+		if inner.resolved.imports != nil && inner.resolved.imports.Disk != "" {
+			disks = append(disks, [2]string{"the " + m.resolved.Name + " relation manager's import file disk", inner.resolved.imports.Disk})
 		}
 		break
 	}
@@ -859,18 +859,20 @@ func (m *relationManager) boot(related *resource) error {
 	inner.labels, inner.activitySource = related.labels, related
 	inner.pluralSet, inner.navigationSet = related.pluralSet, related.navigationSet
 	inner.policy, inner.trash = related.policy, related.trash
-	inner.query, inner.parentKeys = related.query, related.parentKeys
+	inner.query = related.query
 	inner.owner, inner.shared = related.owner, related.shared
 	inner.version, inner.withoutVersionCheck = related.version, related.withoutVersionCheck
 	if inner.lifecycle.replacedDelete == nil {
 		inner.lifecycle.replacedDelete = related.lifecycle.replacedDelete
 	}
-	inner.booted, inner.bootErr, inner.managed = false, nil, true
+	inner.managed = true
+	// It resolves its own declaration, under the related resource's tenant through its parent.
+	inner.resolved = resolution{parentKeys: related.resolved.parentKeys}
 	if err := inner.boot(); err != nil {
 		return err
 	}
-	problems := append([]error{inner.managedProblems(), inner.managedLazyProblem(), m.addJoinRow(&inner)}, m.joinColumnProblems(inner.list.JoinRows)...)
-	for _, action := range bind.Actions(inner.actions.bound[placeRecord]) {
+	problems := append([]error{inner.managedProblems(), inner.managedLazyProblem(), m.addJoinRow(&inner)}, m.joinColumnProblems(inner.resolved.list.JoinRows)...)
+	for _, action := range bind.Actions(inner.resolved.actions.bound[placeRecord]) {
 		// A download's one-time link is a route of the resource's own rows.
 		if action.Downloads {
 			problems = append(problems, fmt.Errorf("its %s action downloads a file, which a relation manager's rows can't: run it from the related resource's own pages", action.Schema.Name))
@@ -1083,7 +1085,7 @@ func (r *resource) managerProblems() []error {
 func (r *resource) linkBase(ctx context.Context, action *bind.Action) rows.Rows {
 	base := r.untrashed(r.scope(ctx))
 	if !action.Picker.AllowDuplicates {
-		base = base.WhereNotIn(r.keyColumn, r.relation.related().Select(r.keyColumn))
+		base = base.WhereNotIn(r.resolved.keyColumn, r.relation.related().Select(r.resolved.keyColumn))
 	}
 
 	return base
@@ -1108,7 +1110,7 @@ func (r *resource) lockLinkable(ctx context.Context, action *bind.Action, key st
 			return nil, err
 		}
 	}
-	record, err := r.linkBase(ctx, action).Where(r.keyColumn, "=", keys[0]).LockForUpdate().First(ctx)
+	record, err := r.linkBase(ctx, action).Where(r.resolved.keyColumn, "=", keys[0]).LockForUpdate().First(ctx)
 	if _, missing := errors.AsType[*db.NotFoundError](err); missing {
 		return nil, nil
 	}
@@ -1123,7 +1125,7 @@ func (r *resource) lockLinkable(ctx context.Context, action *bind.Action, key st
 func (r *resource) linkRecord(ctx context.Context, builtin bind.Builtin, record any, joined db.Values) error {
 	switch builtin {
 	case bind.BuiltinAttach:
-		key, err := model.RouteKey(record, r.keyColumn)
+		key, err := model.RouteKey(record, r.resolved.keyColumn)
 		if err != nil {
 			return err
 		}
@@ -1142,7 +1144,7 @@ func (r *resource) linkRecord(ctx context.Context, builtin bind.Builtin, record 
 func (r *resource) unlink(ctx context.Context, builtin bind.Builtin, record any) error {
 	switch builtin {
 	case bind.BuiltinDetach:
-		key, err := model.RouteKey(record, r.keyColumn)
+		key, err := model.RouteKey(record, r.resolved.keyColumn)
 		if err != nil {
 			return err
 		}
@@ -1162,7 +1164,7 @@ func (r *resource) joinRowsOf(ctx context.Context, columns []bind.JoinRowColumn,
 	}
 	keys := make([]any, len(items))
 	for i, item := range items {
-		key, err := model.RouteKey(item, r.keyColumn)
+		key, err := model.RouteKey(item, r.resolved.keyColumn)
 		if err != nil {
 			return nil, err
 		}

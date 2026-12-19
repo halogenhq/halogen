@@ -85,7 +85,7 @@ func recordInputs(inputs []bind.Input) []bind.Input {
 
 // Only what MutateBeforeFill set has a value to show.
 func (r *resource) addExtra(attributes schema.ResourceRecord, values *bind.FormValues) error {
-	for _, input := range r.inputs {
+	for _, input := range r.resolved.inputs {
 		if !input.Field.Extra || !slices.Contains(values.Filled, input.Field.Column) {
 			continue
 		}

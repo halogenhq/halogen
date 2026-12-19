@@ -168,7 +168,7 @@ func (f *panelFilter) bind(list *resource) (schema.Filter, bind.Filter, error) {
 	for i, option := range f.options {
 		options[i] = option.Value
 	}
-	slug, column, keys, search, labels := list.Labels().Slug, list.keyColumn, f.keys, f.search, f.labels
+	slug, column, keys, search, labels := list.Labels().Slug, list.resolved.keyColumn, f.keys, f.search, f.labels
 	bound := bind.Filter{
 		Name:    f.name,
 		Choices: options,
@@ -212,5 +212,5 @@ func (r *resource) listIn(ctx context.Context) *bind.Table {
 		return added.list
 	}
 
-	return &r.list
+	return &r.resolved.list
 }

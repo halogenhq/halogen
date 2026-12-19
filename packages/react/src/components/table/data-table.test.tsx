@@ -1566,6 +1566,28 @@ describe('the footer', () => {
         }
     });
 
+    it('lines each summary up under its column, after the actions that lead the rows', async () => {
+        const fee = { ...column('fee', 'Fee'), summarizers: [{ kind: 'sum', label: 'Fees' }] };
+        const summaries = { all: { fee: { sum: 90 } } };
+        await act(async () => {
+            renderTable(
+                'beforeColumns',
+                { columns: [column('title', 'Title'), fee] } as Partial<Resource['table']>,
+                { summaries } as Partial<ComponentProps<typeof DataTable>>,
+            );
+            await vi.dynamicImportSettled();
+        });
+        await act(() => vi.dynamicImportSettled());
+        const heads = screen.getAllByRole('columnheader');
+        const footer = screen.getByRole('rowheader', { name: 'All posts' }).closest('tr') as HTMLElement;
+        const cells = [...footer.children] as HTMLTableCellElement[];
+        const spanned = cells.reduce((count, cell) => count + cell.colSpan, 0);
+        expect(spanned).toBe(heads.length);
+        // The heading spans every column before Fee, which holds the sum.
+        expect(cells[0].colSpan).toBe(heads.findIndex((head) => head.textContent?.includes('Fee')));
+        expect(cells[1].textContent).toContain('Fees');
+    });
+
     // B7: a client-side table's summary counts the rows that its search in the browser leaves.
     it('counts the rows that a client-side table shows in its summary', async () => {
         await act(async () => {

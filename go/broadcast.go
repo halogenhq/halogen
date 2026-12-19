@@ -434,13 +434,13 @@ func live(prop *inertia.Prop, listeners []liveListener) *inertia.Prop {
 }
 
 func (r *resource) liveEvents() []bind.LiveEvent {
-	return r.list.LiveEvents
+	return r.resolved.list.LiveEvents
 }
 
 // What the resource's list and its lenses follow, which the same users open.
 func (r *resource) followedEvents() []bind.LiveEvent {
 	events := r.liveEvents()
-	for _, list := range r.lensLists {
+	for _, list := range r.resolved.lensLists {
 		events = slices.Concat(events, list.liveEvents())
 	}
 
@@ -715,7 +715,7 @@ func (p *panel) mayOpen(r *web.Request) (bool, error) {
 }
 
 func (r *resource) findByKey(ctx context.Context, key string) (any, error) {
-	return r.scoped(ctx).FromRouteBy(ctx, key, r.keyColumn)
+	return r.scoped(ctx).FromRouteBy(ctx, key, r.resolved.keyColumn)
 }
 
 func (p *panel) followedChannels() []string {

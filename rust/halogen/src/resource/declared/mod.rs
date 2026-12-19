@@ -18,7 +18,7 @@ use std::iter;
 use std::ops::Deref;
 use std::sync::Arc;
 
-pub use parts::{NavigationFacts, ResourceFacts, ResourceParts};
+pub use parts::{NavigationFacts, RecordPages, ResourceFacts, ResourceParts};
 pub use policy::{Missing, OptionalMethod, OptionalMethods, Policy, RecordMethod, UserMethod};
 pub use typed::{Declared, Related, TypedResource};
 
@@ -137,9 +137,11 @@ impl<'a, U: PanelUser> DeclaredResource<'a, U> {
         EditForm {
             form: &self.parts.form,
             attributes: self.parts.edit_attributes.as_deref(),
+            record: &self.parts.record,
             model: self.parts.model,
             writes: self.parts.writes,
             join_row: self.typed.join_row(),
+            versions: self.typed.versions(),
         }
     }
 

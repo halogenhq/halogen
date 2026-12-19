@@ -206,10 +206,10 @@ func (o tokenOffer) selectedTenants(consent ai.Grant) []string {
 // What the resource opens to the MCP server with withMCP, and to the HTTP API with withAPI, that the panel serves.
 func (p *panel) openExposures(resource *resource, withMCP, withAPI bool) []bind.Exposure {
 	var open []bind.Exposure
-	if exposure := resource.exposures[bind.InterfaceAI]; withMCP && p.ai.mcp != nil && exposure.IsOpen() {
+	if exposure := resource.resolved.exposures[bind.InterfaceAI]; withMCP && p.ai.mcp != nil && exposure.IsOpen() {
 		open = append(open, exposure)
 	}
-	if exposure := resource.exposures[bind.InterfaceAPI]; withAPI && p.ai.api != nil && exposure.IsOpen() {
+	if exposure := resource.resolved.exposures[bind.InterfaceAPI]; withAPI && p.ai.api != nil && exposure.IsOpen() {
 		open = append(open, exposure)
 	}
 

@@ -72,7 +72,7 @@ func stories(t *testing.T, configure func(inputs map[string]*bind.Input)) *resou
 	}
 	configure(byColumn)
 
-	return &resource{model: rows.ModelOf[story](), records: tableRecords{}, users: users.Of[storyUser](), inputs: inputs, labels: labelsOf("Story")}
+	return &resource{model: rows.ModelOf[story](), records: tableRecords{}, users: users.Of[storyUser](), resolved: resolution{inputs: inputs}, labels: labelsOf("Story")}
 }
 
 func submit(method, body string) *web.Request {
@@ -372,7 +372,7 @@ func TestAHookWritesWhatItSetsOfTheFormsFieldsAlone(t *testing.T) {
 	}
 
 	values := resource.formValues(&written, schema.OperationEdit)
-	data := form.BindFormData(written.scratch.Interface().(*story), values)
+	data := formDataOf(written.scratch.Interface().(*story), values)
 	record := data.Record()
 	if title, ok := data.Get(&record.Title); !ok || title != "TypeScript 6" {
 		t.Errorf("the hook reads the title as %q (%v), not the request's", title, ok)
@@ -403,7 +403,7 @@ func TestAHookWritesWhatItSetsOfTheFormsFieldsAlone(t *testing.T) {
 func TestTheRulesOfAColumnRunOnItsFieldWithTheRecord(t *testing.T) {
 	resource := stories(t, func(map[string]*bind.Input) {})
 	var checked *story
-	resource.columnRules = map[string][]rulesFunc{
+	resource.resolved.columnRules = map[string][]rulesFunc{
 		"title": {readOver(func(_ context.Context, record *story) ([]validation.Rule, error) {
 			checked = record
 			return []validation.Rule{rule.In(record.Title)}, nil
@@ -462,8 +462,8 @@ func TestATreeRefusesAParentUnderTheRecordAtAnyDepth(t *testing.T) {
 
 func TestAFormThatItsRecordDisablesWritesNothingAndShowsLocked(t *testing.T) {
 	resource := stories(t, func(map[string]*bind.Input) {})
-	resource.disabledWhen = expr(t, `{"op":"isTrue","field":"published"}`)
-	resource.declared.Form.Components = []schema.Component{{Component: "TextInput", Props: map[string]jsontext.Value{"name": jsontext.Value(`"title"`)}}}
+	resource.resolved.disabledWhen = expr(t, `{"op":"isTrue","field":"published"}`)
+	resource.resolved.declared.Form.Components = []schema.Component{{Component: "TextInput", Props: map[string]jsontext.Value{"name": jsontext.Value(`"title"`)}}}
 	body := `{"title":"TypeScript 6 in practice","published":false}`
 
 	written, err := resource.validate(requestContext(), schema.OperationEdit, &story{ID: 5, Published: true}, formWrite(body))
@@ -502,7 +502,7 @@ func TestAFormLockedForAReasonShowsTheReasonAboveItsReadOnlyFields(t *testing.T)
 		}
 		return "", nil
 	})
-	resource.declared.Form.Components = []schema.Component{{Component: "TextInput", Props: map[string]jsontext.Value{"name": jsontext.Value(`"title"`)}}}
+	resource.resolved.declared.Form.Components = []schema.Component{{Component: "TextInput", Props: map[string]jsontext.Value{"name": jsontext.Value(`"title"`)}}}
 
 	ctx := laraveltest.New(t, laravel.Options{}).Context()
 	locked, err := resource.lockedForm(ctx, &story{ID: 5, Published: true})

@@ -1,10 +1,9 @@
-use std::any::type_name;
 use std::collections::{HashMap, HashSet};
 
 use laravel::db::{self, Builder, Expr};
 use laravel::model::Model;
 use serde::Serialize;
-use serde_json::{Map, Value};
+use serde_json::Value;
 
 use super::ResourceEngine;
 use crate::form::input::to_wire;
@@ -251,21 +250,6 @@ pub fn required_columns<M: Model>() -> Vec<&'static str> {
         .collect()
 }
 
-/// `json`, a record of `M` or the projection of one, as the object of its attributes.
-///
-/// # Errors
-///
-/// A `500` that names `M` when the record serializes as anything but an object.
-pub fn record_object<M: ?Sized>(json: Value) -> laravel::Result<Map<String, Value>> {
-    match json {
-        Value::Object(attributes) => Ok(attributes),
-        _ => Err(laravel::Error::msg(format!(
-            "a record of `{}` serializes as something other than an object of its attributes",
-            type_name::<M>()
-        ))),
-    }
-}
-
 /// The key of `record`, which a `unique` rule ignores on edit.
 ///
 /// # Panics
@@ -314,21 +298,11 @@ pub(crate) async fn finds_every_key<M: Model>(query: Builder<M>, keys: &[String]
 
 #[cfg(test)]
 mod tests {
-    use serde_json::json;
-
     use super::super::fixtures::Article;
-    use super::{record_object, required_columns};
+    use super::required_columns;
 
     #[test]
     fn a_create_sets_every_column_but_the_key_and_the_optional_ones() {
         assert_eq!(required_columns::<Article>(), ["author_id", "votes", "is_featured"]);
-    }
-
-    #[test]
-    fn a_record_is_the_object_of_its_attributes_or_an_error_that_names_its_type() {
-        let attributes = record_object::<String>(json!({ "id": 7 })).unwrap();
-        assert_eq!(attributes["id"], 7);
-        let error = record_object::<String>(json!("seven")).unwrap_err();
-        assert!(error.to_string().contains("alloc::string::String"), "{error}");
     }
 }

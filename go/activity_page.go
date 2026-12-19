@@ -364,7 +364,7 @@ func (r *resource) activityReach(ctx context.Context, keys []string) (map[string
 }
 
 func (tableRecords) reach(ctx context.Context, r *resource, keys []string) (map[string]reachedRecord, error) {
-	found, err := r.underParents(ctx, r.scoped(ctx)).WhereIn(r.keyColumn, keys).Get(ctx)
+	found, err := r.underParents(ctx, r.scoped(ctx)).WhereIn(r.resolved.keyColumn, keys).Get(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -386,7 +386,7 @@ func (tableRecords) reach(ctx context.Context, r *resource, keys []string) (map[
 		}
 	}
 	if len(found) < len(keys) {
-		live, err := r.model.Query().WhereIn(r.keyColumn, keys).Reading(ctx, r.keyColumn)
+		live, err := r.model.Query().WhereIn(r.resolved.keyColumn, keys).Reading(ctx, r.resolved.keyColumn)
 		if err != nil {
 			return nil, err
 		}

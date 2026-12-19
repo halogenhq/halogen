@@ -51,7 +51,7 @@ func scopeOf(operation bind.OperationKind) ai.Scope {
 // reads it. An action's record asks View, since a program reaches a record only by reading it, and the action's own
 // Authorize runs where the panel runs the action.
 func can(r *web.Request, c *caller, res *resource, operation interfaceOperation, record any) (verdict, error) {
-	if !res.exposures[operation.Interface].Allows(operation.Operation) {
+	if !res.resolved.exposures[operation.Interface].Allows(operation.Operation) {
 		return verdict{kind: closed}, nil
 	}
 	scope, slug := scopeOf(operation.Kind), res.ownSlug()

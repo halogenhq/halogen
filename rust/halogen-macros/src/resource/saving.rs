@@ -428,14 +428,18 @@ pub(super) fn save_items(declaration: &Declaration, lifecycle: &Lifecycle, savin
                 &'a self,
                 record: &'a mut ::halogen::ErasedRecord<'static>,
                 form: ::halogen::macro_support::FormInput,
-            ) -> ::halogen::macro_support::BoxFuture<'a, ()> {
+                version: ::core::option::Option<&'a Value>,
+            ) -> ::halogen::macro_support::BoxFuture<'a, ::halogen::macro_support::Saved> {
+                // A model's save checked the version under the row's lock before it.
+                let _ = version;
                 ::std::boxed::Box::pin(async move {
                     let (resource, user) = (self.resource, self.user);
                     let _ = resource;
                     let using = #edit_using;
                     let record = record.downcast_mut::<ResourceModel>()?;
                     update_record(record, form, user, using).await?;
-                    tenant_saved(record).await
+                    tenant_saved(record).await?;
+                    ::core::result::Result::Ok(::halogen::macro_support::Saved::Written)
                 })
             }
 

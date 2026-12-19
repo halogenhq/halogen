@@ -58,6 +58,8 @@ const maxCellBytes = 32 << 10
 // Importer is a resource's import: the columns that it writes, and how it
 // reads a file.
 type Importer struct {
+	importBinding
+
 	columns      []*Column
 	maxRows      int
 	maxBytes     int64
@@ -80,8 +82,14 @@ type fill struct {
 
 // New returns an import that writes columns, in the dialog's order.
 func New(columns ...*Column) *Importer {
-	return &Importer{columns: columns, maxRows: MaxRows, maxBytes: maxBytes, chunkSize: chunkSize}
+	i := &Importer{columns: columns, maxRows: MaxRows, maxBytes: maxBytes, chunkSize: chunkSize}
+	i.importBinding = i.bindImport
+
+	return i
 }
+
+// Its own name keeps the binding's type out of the documentation.
+type importBinding = bind.ImportBinding
 
 // MaxRows sets how many rows a file holds at most.
 func (i *Importer) MaxRows(rows int) *Importer {
@@ -178,9 +186,7 @@ func (i *Importer) FileDisk(disk string) *Importer {
 	return i
 }
 
-// BindImport resolves the import's columns over probe, a probe of the
-// resource's model.
-func (i *Importer) BindImport(probe *bind.Probe) (bind.Importer, error) {
+func (i *Importer) bindImport(probe *bind.Probe) (bind.Importer, error) {
 	bound := bind.Importer{
 		MaxRows:          i.maxRows,
 		ChunkSize:        i.chunkSize,

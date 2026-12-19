@@ -211,7 +211,7 @@ func (pg *resourcePages) formState(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	return update.answer(r, pg.resource.inputs, operation)
+	return update.answer(r, pg.resource.resolved.inputs, operation)
 }
 
 func (pg *resourcePages) relationFormState(r *web.Request) *web.Response {
@@ -230,7 +230,7 @@ func (pg *resourcePages) relationFormState(r *web.Request) *web.Response {
 		if _, err := mp.writes(r, nil, ""); err != nil {
 			return web.Fail(err)
 		}
-		return update.answer(r, mp.resource.inputs, operation)
+		return update.answer(r, mp.resource.resolved.inputs, operation)
 	}
 	if err := mp.offersRow(string(bind.BuiltinEdit)); err != nil {
 		return web.Fail(err)
@@ -250,7 +250,7 @@ func (pg *resourcePages) relationFormState(r *web.Request) *web.Response {
 		return web.Abort(http.StatusForbidden)
 	}
 
-	return update.answer(r, mp.resource.inputs, operation)
+	return update.answer(r, mp.resource.resolved.inputs, operation)
 }
 
 func answerState(r *web.Request, inputs []bind.Input, operation schema.Operation) *web.Response {

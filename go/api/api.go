@@ -19,8 +19,13 @@ import (
 // API is the settings of a panel's HTTP API, which Panel.API serves at the
 // panel's /api, or under each tenant at /{tenant}/api.
 type API struct {
+	apiBinding
+
 	settings bind.API
 }
+
+// Its own name keeps the binding's type out of the documentation.
+type apiBinding = bind.APIBinding
 
 // New returns an API that takes 120 calls a minute from a user across their
 // tokens, of which 30 may write or run actions, with no search and no action
@@ -28,7 +33,10 @@ type API struct {
 //
 //	panel.AccessTokens(ai.NewAccessTokens("halogen_access_tokens")).API(api.New())
 func New() *API {
-	return &API{bind.API{RateLimit: rate.PerMinute(120), WriteRateLimit: rate.PerMinute(30)}}
+	a := &API{settings: bind.API{RateLimit: rate.PerMinute(120), WriteRateLimit: rate.PerMinute(30)}}
+	a.apiBinding = a.bindAPI
+
+	return a
 }
 
 // RateLimit sets how many calls a user makes across their tokens, such as
@@ -68,5 +76,4 @@ func (a *API) Action[A any]() *API {
 	return a
 }
 
-// BindAPI returns the settings as the panel reads them.
-func (a *API) BindAPI() bind.API { return a.settings }
+func (a *API) bindAPI() bind.API { return a.settings }

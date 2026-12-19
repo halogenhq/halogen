@@ -37,6 +37,7 @@ type Record[M, U, I any] interface {
 // RecordAction is a record action that a resource lists among its row's or
 // its record page's actions.
 type RecordAction[M, U, I any] struct {
+	actionBinding
 	trigger[*RecordAction[M, U, I]]
 	modal[*RecordAction[M, U, I]]
 
@@ -52,13 +53,12 @@ type RecordAction[M, U, I any] struct {
 //	action.NewRecordAction(Feature{}).Badge().Color(schema.ColorInfo)
 func NewRecordAction[M, U, I any](action Record[M, U, I]) *RecordAction[M, U, I] {
 	a := &RecordAction[M, U, I]{action: action}
-	a.trigger.self, a.modal.self = a, a
+	a.trigger.self, a.modal.self, a.actionBinding = a, a, a.bindAction
 
 	return a
 }
 
-// BindAction binds the action over its resource.
-func (a *RecordAction[M, U, I]) BindAction(target bind.ActionTarget) (bind.ActionItem, error) {
+func (a *RecordAction[M, U, I]) bindAction(target bind.ActionTarget) (bind.ActionItem, error) {
 	name := nameOf(a.action)
 	if err := checkTarget[M, U](target, name); err != nil {
 		return bind.ActionItem{}, err
@@ -109,6 +109,7 @@ type Bulk[M, U, I any] interface {
 
 // BulkAction is a bulk action that a resource lists in its table's toolbar.
 type BulkAction[M, U, I any] struct {
+	actionBinding
 	trigger[*BulkAction[M, U, I]]
 	modal[*BulkAction[M, U, I]]
 
@@ -118,13 +119,12 @@ type BulkAction[M, U, I any] struct {
 // NewBulkAction returns the bulk action that action declares.
 func NewBulkAction[M, U, I any](action Bulk[M, U, I]) *BulkAction[M, U, I] {
 	a := &BulkAction[M, U, I]{action: action}
-	a.trigger.self, a.modal.self = a, a
+	a.trigger.self, a.modal.self, a.actionBinding = a, a, a.bindAction
 
 	return a
 }
 
-// BindAction binds the action over its resource.
-func (a *BulkAction[M, U, I]) BindAction(target bind.ActionTarget) (bind.ActionItem, error) {
+func (a *BulkAction[M, U, I]) bindAction(target bind.ActionTarget) (bind.ActionItem, error) {
 	name := nameOf(a.action)
 	if err := checkTarget[M, U](target, name); err != nil {
 		return bind.ActionItem{}, err
@@ -189,16 +189,20 @@ type Form[M, U any] interface {
 
 // FormAction is a form action that a form shows.
 type FormAction[M, U any] struct {
+	formActionBinding
+
 	action Form[M, U]
 }
 
 // NewFormAction returns the form action that action declares.
 func NewFormAction[M, U any](action Form[M, U]) *FormAction[M, U] {
-	return &FormAction[M, U]{action: action}
+	a := &FormAction[M, U]{action: action}
+	a.formActionBinding = a.bindFormAction
+
+	return a
 }
 
-// BindFormAction binds the action over the form's model.
-func (a *FormAction[M, U]) BindFormAction(probe *bind.Probe) (bind.FormAction, error) {
+func (a *FormAction[M, U]) bindFormAction(probe *bind.Probe, run bind.StateRun[*form.State]) (bind.FormAction, error) {
 	name := nameOf(a.action)
 	definition := a.action.Definition(newDefinition[M, struct{}]())
 	bound, err := definition.bind(name)
@@ -230,7 +234,7 @@ func (a *FormAction[M, U]) BindFormAction(probe *bind.Probe) (bind.FormAction, e
 		Check:     bound.Check,
 		Handle: func(ctx context.Context, operation schema.Operation, values map[string]jsontext.Value) (schema.FormStatePatch, *bind.Result, error) {
 			var result *Result
-			patch, err := form.BindState(ctx, probe, operation, values, func(state *form.State) error {
+			patch, err := run(ctx, probe, operation, values, func(ctx context.Context, state *form.State) error {
 				var err error
 				result, err = a.action.Handle(ctx, state, rows.As[M](probe.Value()), auth.User[U](ctx))
 				return err
