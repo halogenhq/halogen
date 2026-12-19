@@ -14,6 +14,25 @@ export const MAX_WIDTHS: Record<Width, string> = {
     full: 'max-w-none',
 };
 
+// A dialog's or a sheet's width, which overrides its own from the `sm` breakpoint up.
+const MODAL_WIDTHS: Record<Width, string> = {
+    sm: 'sm:max-w-sm!',
+    md: 'sm:max-w-md!',
+    lg: 'sm:max-w-lg!',
+    xl: 'sm:max-w-xl!',
+    '2xl': 'sm:max-w-2xl!',
+    '3xl': 'sm:max-w-3xl!',
+    '4xl': 'sm:max-w-4xl!',
+    '5xl': 'sm:max-w-5xl!',
+    '6xl': 'sm:max-w-6xl!',
+    '7xl': 'sm:max-w-7xl!',
+    full: 'sm:max-w-full-inset!',
+};
+
+export function modalWidth(width: Width | null | undefined, fallback: Width): string {
+    return MODAL_WIDTHS[width ?? fallback];
+}
+
 // A code of this many characters at most, such as a country's or a postcode, fits the code's width.
 const SHORT_CODE = 8;
 

@@ -132,7 +132,6 @@ const groups = [
             '/core/src/record-modal\\.ts$',
             '/react/src/components/patterns/responsive-dialog\\.tsx$',
             '/react/src/components/ui/(alert-dialog|badge|dialog)\\.tsx$',
-            '/react/src/lib/modal-width\\.ts$',
         ),
     },
     // What a resource's pages share: their header actions, the cells of a column or an entry, a table's rows, the

@@ -1,6 +1,7 @@
 import {
     colorClass,
     failed,
+    modalWidth,
     resourceCacheTag,
     shownFields,
     type Action,
@@ -62,7 +63,6 @@ import { useFormSelector, useFormStore } from '@/hooks/use-form-store';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
-import { modalWidth } from '@/lib/modal-width';
 import { toast } from '@/lib/toast';
 
 // The focus starts on the heading, so that the user reads what the modal is for before its first field, unless a field

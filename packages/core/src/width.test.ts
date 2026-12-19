@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fieldWidth } from './width';
+import { fieldWidth, modalWidth } from './width';
 
 describe('fieldWidth', () => {
     it('narrows an amount of money, a number and a short code to their tokens', () => {
@@ -18,5 +18,17 @@ describe('fieldWidth', () => {
         expect(fieldWidth({ maxLength: 6, type: 'password' })).toBeUndefined();
         expect(fieldWidth({ maxLength: 6, mask: { pattern: '99-99' } })).toBeUndefined();
         expect(fieldWidth({ maxLength: 6, prefix: '#' })).toBeUndefined();
+    });
+});
+
+describe('modalWidth', () => {
+    it("overrides the modal's own width from the `sm` breakpoint up", () => {
+        expect(modalWidth('2xl', 'lg')).toBe('sm:max-w-2xl!');
+        expect(modalWidth('full', 'lg')).toBe('sm:max-w-full-inset!');
+    });
+
+    it('takes the fallback when the schema sets none', () => {
+        expect(modalWidth(undefined, 'lg')).toBe('sm:max-w-lg!');
+        expect(modalWidth(null, 'md')).toBe('sm:max-w-md!');
     });
 });
