@@ -1,19 +1,24 @@
 ---
 title: "Message catalog and translation keys"
-description: Find English and Vietnamese interface messages, use placeholders and plural forms, and load the catalog for a page.
+description: Look up the built-in interface catalogs, use plural forms and placeholders, and load a panel's translated messages.
 type: reference
 related:
+  - panels/languages
   - shared/javascript-core
   - shared/javascript-react
   - shared/accessibility
-  - panels/languages
 ---
 
-Halogen maintains two official locales, English (`en`) and Vietnamese (`vi`). Core and every official plugin ship complete translations for both. A host can [add languages or override individual messages](../rust/panels/languages.md) through its own catalog.
+Both backends embed English and Vietnamese. The panel selects a language for each request and merges the host's [interface overrides](../rust/panels/languages.md) into its messages. Official plugins supply both languages too.
+
+| Language | Source | Package export |
+|---|---|---|
+| English (`en`) | [en.json](https://github.com/halogenhq/halogen/blob/main/packages/core/lang/en.json) | `@halogenhq/core/lang/en.json` |
+| Vietnamese (`vi`) | [vi.json](https://github.com/halogenhq/halogen/blob/main/packages/core/lang/vi.json) | `@halogenhq/core/lang/vi.json` |
 
 ## Format
 
-A catalog maps stable keys to strings in a flat JSON object. Keys consist of lowercase letters, digits and underscores in segments separated by dots. The contract's `Catalog` accepts `^[a-z0-9_]+(\.[a-z0-9_]+)*$`. Nested objects fail validation.
+English defines the interface keys and fallback text. A catalog is a flat JSON object of strings. The contract's `Catalog` accepts keys matching `^[a-z0-9_]+(\.[a-z0-9_]+)*$`. Use dots to separate segments. Nested objects fail validation.
 
 ```json
 {
@@ -24,48 +29,44 @@ A catalog maps stable keys to strings in a flat JSON object. Keys consist of low
 }
 ```
 
-The [English catalog](https://github.com/halogenhq/halogen/blob/main/packages/core/lang/en.json) defines the interface keys and fallback text. Both backends embed it. The package exports it as `@halogenhq/core/lang/en.json`. The [Vietnamese messages](https://github.com/halogenhq/halogen/blob/main/rust/examples/demo/resources/lang/halogen/vi.json) use the same keys, with plural forms appropriate to Vietnamese.
-
 ## Placeholders and plurals
 
-A placeholder begins with `:` followed by letters, digits or underscores. The browser and server substitute strings and numbers in one pass. They leave unmatched placeholders intact and never expand placeholders inside a replacement.
+A colon followed by letters, digits or underscores marks a placeholder. The browser and server replace matching names with strings or numbers in one pass. Unmatched placeholders stay visible. A replacement containing `:name` keeps that text.
 
-Call a counted message by its base key with a numeric `count`. For example, `controls.results` with a count of 1 gives **1 result** in English and **1 kết quả** in Vietnamese.
+Pass a numeric `count` with the base key. Calling `controls.results` with `1` gives **1 result** in English and **1 kết quả** in Vietnamese.
 
-The browser looks for the base key first. Otherwise `Intl.PluralRules` selects the CLDR category for `panel.locale`. Possible suffixes are `.zero`, `.one`, `.two`, `.few`, `.many` and `.other`. The server uses the same plural rules. Every family needs `.other`, which also covers a missing category. Vietnamese uses it for every count.
+The browser checks the base key first. Otherwise it picks a suffix with `Intl.PluralRules` for `panel.locale`. The server uses the same CLDR categories. Every counted message needs `.other`, which covers missing categories. Vietnamese uses it for every count. Other possible suffixes are `.zero`, `.one`, `.two`, `.few` and `.many`.
 
 ## Locale and direction
 
-The panel matches tags without regard to case and treats `_` as `-`. A regional tag without its own messages uses its language's catalog. For example, `vi-VN` uses `vi`.
+Tags ignore case and treat `_` as `-`. If a regional tag lacks a catalog, Halogen tries its language. For example, `vi-VN` selects `vi`.
 
 | Setting | Controls |
 |---|---|
-| `panel.locale` | Interface messages and plural rules |
-| `panel.formattingLocale` | Number, currency and date formatting |
-| `panel.timezone` | The time zone for dates and times |
-| `layout.direction` | The catalog message that sets `ltr` or `rtl` |
+| `panel.locale` | Interface text and plural rules |
+| `panel.formattingLocale` | Number, currency and date formats |
+| `panel.timezone` | Time zone for dates and times |
+| `layout.direction` | Reading direction in the catalog, `ltr` or `rtl` |
 
-Core reads the direction with `directionOf(t)`. Use logical start and end alignment so controls follow the document's direction.
+Read the direction with `directionOf(t)`. Use logical start and end alignment to follow the document direction.
 
 ## The catalog's module
 
-`panel.catalogUrl` names a module under the panel's path, such as `/admin/lang/vi.js?id=3f2a9c41d07be586`. Its default export is the merged `Catalog` for `panel.locale`. The server sorts the keys so each instance produces identical bytes and the same content hash.
+The browser reads one module at `panel.catalogUrl`, for example `/admin/lang/vi.js?id=3f2a9c41d07be586`. Its default export contains the panel's merged interface messages. Application and plugin labels arrive separately in page props after the server translates them.
+
+The server sorts keys so each instance produces the same bytes and hash. A message change gives the module a different URL. An open tab requesting a stale URL receives the serving instance's messages.
 
 | Request | Response |
 |---|---|
 | Current hash in `id` | `200` with `public, max-age=31536000, immutable` |
-| Another hash or no `id` | `200` with the current messages and `no-cache` |
-| Locale without messages | `404` |
+| Different hash or no `id` | `200` with the current messages and `no-cache` |
+| Unknown locale | `404` |
 
-Both successful responses carry a weak `ETag` and `Vary: Accept-Encoding`. A matching `If-None-Match` gives `304`. Changing a message changes the URL. An open tab requesting a stale URL receives the serving instance's messages.
-
-The compressed module needs no session. The login page and every tenant share it. The document's first `modulepreload` links to it with the request's [CSP nonce](renderer-contract.md#root-document).
-
-The module contains Halogen's interface keys. Application and plugin labels arrive in the page's props, translated on the server.
+Both successful responses include a weak `ETag` and `Vary: Accept-Encoding`. A matching `If-None-Match` gives `304`. The login page and all tenants share the compressed module. It needs no session. The first `modulepreload` link carries the request's [CSP nonce](renderer-contract.md#root-document).
 
 ## Browser translation
 
-The renderer loads the module before drawing the page. Pass shared props to `translator(props)` to get a typed translation function. In React, `useTranslator()` reads the active page.
+The renderer loads the module before drawing the page. Call `translator(props)` with the shared props for a typed translation function. A React component can use `useTranslator()`.
 
 ```tsx {title="resources/js/halogen/components/stock-status.tsx"}
 import { useTranslator } from '@halogenhq/react';
@@ -76,20 +77,18 @@ export default function StockStatus({ available }: { available: boolean }) {
 }
 ```
 
-`MessageKey` includes the base key of each plural family. Pass a component's own labels through props. A component test can register its catalog at a local URL.
+`MessageKey` includes each plural family's base key. Pass application labels through props. For a component test, register the catalog at the URL in the test's `panel.catalogUrl` and set `panel.locale` to `vi`.
 
 ```ts {title="vitest.setup.ts"}
 import { registerCatalog } from '@halogenhq/core';
-import messages from '@halogenhq/core/lang/en.json';
+import messages from '@halogenhq/core/lang/vi.json';
 
-registerCatalog('/lang/en.js', messages);
+registerCatalog('/lang/vi.js', messages);
 ```
-
-With `panel: { locale: 'en', catalogUrl: '/lang/en.js' }` in the test props, `translator(props)` reads those messages.
 
 ## Key groups
 
-The English catalog has 1,307 keys, counting each plural form separately. The table groups keys by their first segment.
+The English catalog contains 1,307 keys when each plural form counts separately. The first segment identifies the group.
 
 | Group | Keys |
 |---|---|
@@ -129,11 +128,11 @@ The English catalog has 1,307 keys, counting each plural form separately. The ta
 
 ## Overrides and compatibility
 
-A host can translate interface messages one at a time. An omitted message keeps its English text. Preserve each placeholder and translate accessible names and announcements along with visible labels.
+A host can replace one message at a time. Omitted keys keep the locale's translation or fall back to English. Preserve each placeholder and include accessible names and announcements when translating a language.
 
-At boot Halogen rejects unknown message keys. A translation may add plural categories to an existing family or name a column under `validation.attributes.*`. The boot check also verifies every declared key in each locale a registered application or plugin catalog supplies.
+At boot Halogen rejects unknown interface keys. A host may add plural categories to an existing family and column names under `validation.attributes.*`. Every language in a registered application or plugin catalog must cover its declared keys.
 
-If the browser can't find a message or its fallback form in the loaded module, it shows the key.
+When the loaded module has neither the message nor its fallback form, the browser displays the key.
 
 ## See also
 

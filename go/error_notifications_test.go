@@ -106,7 +106,7 @@ func TestAnErrorNotificationReadsInTheLocaleOfTheRequestThatFails(t *testing.T) 
 		Messages("en", []byte(`{"broken": "Broken", "soon": "We're on it."}`)).
 		Messages("vi", []byte(`{"broken": "Có lỗi", "soon": "Chúng tôi đang xử lý."}`))
 	client := preferencesFailing(t, errors.New("the preferences table is locked"), false, func(panel *halogen.Panel[staffer]) *halogen.Panel[staffer] {
-		return panel.Locales("en", "vi").Translations("vi", []byte(vietnamese)).
+		return panel.Locales("en", "vi").
 			ErrorNotification(http.StatusInternalServerError, catalog.Label("broken"), catalog.Label("soon"))
 	})
 	for locale, want := range map[string][2]string{"en": {"Broken", "We're on it."}, "vi": {"Có lỗi", "Chúng tôi đang xử lý."}} {

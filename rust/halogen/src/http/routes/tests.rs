@@ -311,7 +311,6 @@ fn application() -> Application {
         .api(Api::new())
         .global_search_provider(FakeGlobalSearchProvider::new("help", "Help"))
         .locales(["en", "vi"])
-        .translations("vi", "{}")
         .broadcasting()
         .content_security_policy_report_to_panel()
         .readiness_route();

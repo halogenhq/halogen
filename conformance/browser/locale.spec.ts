@@ -1,10 +1,5 @@
-// The panel's locale: the demo adds Vietnamese messages and picks the locale from the staff member's own `locale`, or
-// else, for a guest, from the browser's `Accept-Language` (`src/admin/mod.rs`). A Vietnamese browser gets
-// `<html lang="vi">` and a Vietnamese login page; Minh Nguyen, the seeded editor, works in Vietnamese, with the demo's
-// `vi` override of the create toast; the admin works in English on the same browser; and a visit after the editor
-// switches to English on their profile follows it. It creates an approved comment from a reader named for the run,
-// and switches the editor's language to English and back. The editor and the admin answer their second factor's
-// challenge with their authenticator app.
+// Guests get the browser's language. A staff member's saved choice takes precedence on the same browser.
+// The editor switches to English and back after creating a comment in Vietnamese.
 import type { Page } from '@playwright/test';
 
 import { expect, passChallenge, test, toast } from './support';
@@ -48,7 +43,10 @@ test("a Vietnamese browser and the editor's language", async ({ page, browser, r
     await page.getByRole('combobox', { name: 'Trạng thái', exact: true }).click();
     await page.getByRole('option', { name: 'Đã duyệt', exact: true }).click();
     await page.getByRole('button', { name: 'Tạo', exact: true }).click();
-    await expect(toast(page, /Đã tạo bình luận/i, 'Thông báo'), 'the vi override changes the create toast').toBeVisible();
+    await expect(
+        toast(page, /Đã tạo bình luận/i, 'Thông báo'),
+        'the editor sees the create toast in Vietnamese',
+    ).toBeVisible();
 
     await page.goto('/admin/forge/posts');
     await page.getByRole('textbox', { name: 'Tìm kiếm' }).waitFor();

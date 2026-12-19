@@ -2,21 +2,25 @@
 
 [![npm](https://img.shields.io/npm/v/@halogenhq/core)](https://www.npmjs.com/package/@halogenhq/core) [![Docs](https://img.shields.io/badge/docs-halogenhq.dev-blue)](https://halogenhq.dev/docs/0.x/shared/javascript-core)
 
-Halogen builds admin panels on Laravel for Rust and Laravel for Go. Use this package to write a custom component, plugin or renderer. It provides schema types, form and table logic, the component registry and design tokens without a UI framework dependency.
-
-Halogen maintains complete English (`en`) and Vietnamese (`vi`) messages in core and every official plugin. Hosts add other locales through their own [message catalogs](https://halogenhq.dev/docs/0.x/shared/catalog). English is the fallback.
+Halogen builds admin panels for Laravel for Rust and Laravel for Go. Core gives a renderer, plugin or custom component the panel's schema types, form and table logic, registry and design tokens.
 
 ## Install
 
-Match the version of your backend and renderer.
+Use the version that matches your backend and renderer.
 
 ```shell
 npm install --save-dev @halogenhq/core
 ```
 
-## Example
+## Use the panel's language
 
-Format a price stored in cents for a reader in the United States.
+Core exports its interface messages as `@halogenhq/core/lang/en.json` and `@halogenhq/core/lang/vi.json`. Both backends embed both catalogs. English is the fallback. Official plugins also supply English and Vietnamese.
+
+In a panel, call `translator(props)` after the renderer loads `panel.catalogUrl`. The result includes the host's [message overrides and additional languages](https://halogenhq.dev/docs/0.x/shared/catalog). Use the JSON exports directly in tests that need the built-in wording.
+
+## Format a price
+
+Use `panel.formattingLocale` for numbers. It can differ from `panel.locale`, which selects interface messages. This example displays a price stored in cents for a reader in the United States.
 
 ```ts
 import { formatNumber } from '@halogenhq/core';
@@ -25,9 +29,7 @@ const price = formatNumber(125050, { locale: 'en-US', currency: 'USD', divideBy:
 // "$1,250.50"
 ```
 
-In a panel, pass `panel.formattingLocale` as `locale` to match the table's prices. The panel selects interface messages separately with `panel.locale`.
-
-See the [core reference](https://halogenhq.dev/docs/0.x/shared/javascript-core) for exports and the [custom component guide](https://halogenhq.dev/docs/0.x/shared/custom-components) for registration.
+Find the other exports in the [core reference](https://halogenhq.dev/docs/0.x/shared/javascript-core) or [register a custom component](https://halogenhq.dev/docs/0.x/shared/custom-components).
 
 ## License
 

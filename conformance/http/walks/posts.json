@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "An editor, who runs the posts, walks them through their list, the create page and a post's edit page; moderators and viewers, who write none, are refused the create page and a post's delete.",
+    "description": "An editor, who runs the posts, walks them through their list, the create page and a post's edit page, and retitles the post there, which the list's search then finds; moderators and viewers, who write none, are refused the create page and a post's delete.",
     "persona": "editor",
     "steps": [
         {
@@ -38,6 +38,70 @@
                 "status": 200,
                 "component": "Halogen/Resources/Edit",
                 "props": {
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/posts/5",
+                "inertia": true,
+                "from": "/admin/forge/posts/5/edit",
+                "json": {
+                    "user_id": 3,
+                    "title": "TypeScript 6 in production",
+                    "stage": "pitch",
+                    "tags": [
+                        "5"
+                    ],
+                    "category_id": 1,
+                    "subcategory_id": 2,
+                    "reviewer_id": null,
+                    "excerpt": "What changes when TypeScript 6 meets a real codebase, and what doesn't.",
+                    "content": "<p>What changes when TypeScript 6 meets a real codebase, and what doesn't.</p><h2>Where to start</h2><p>Begin with the smallest change that teaches you something about TypeScript 6.</p>",
+                    "cover": null,
+                    "cover_licensed": false,
+                    "reading_time": 17,
+                    "published": false,
+                    "published_at": null,
+                    "expires_on": null,
+                    "visibility": "public",
+                    "comments_enabled": true,
+                    "featured": false,
+                    "seo_title": null,
+                    "canonical_url": null
+                }
+            },
+            "response": {
+                "status": 303,
+                "redirect": "/admin/forge/posts/5/edit"
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts",
+                "query": {
+                    "search": "production"
+                }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "records": {
+                        "data": {
+                            "$contains": [
+                                {
+                                    "id": 5,
+                                    "title": "TypeScript 6 in production",
+                                    "$etc": true
+                                }
+                            ]
+                        },
+                        "$etc": true
+                    },
                     "$etc": true
                 }
             }

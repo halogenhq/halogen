@@ -31,7 +31,7 @@ type PanelInfo struct {
 	// another, such as en.
 	Locale string
 	// Locales are the tags of the locales that the panel has messages for,
-	// en among them.
+	// including en and vi.
 	Locales []string
 	// TenantModel is the type of the panel's tenants' model, nil in a panel
 	// without tenants.

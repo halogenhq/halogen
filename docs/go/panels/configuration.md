@@ -12,7 +12,7 @@ prerequisites:
 filament: Panel configuration
 ---
 
-A [panel](index.md) is a Laravel for Go package. `*halogen.Panel[U]` registers one application area, typed by its user model `U` and named by its ID.
+Each [panel](index.md) registers one application area as a Laravel for Go package. Its ID names the area and `*halogen.Panel[U]` identifies the user model `U`.
 
 ## Registration
 
@@ -148,7 +148,7 @@ Each feature checks what it needs of the user type at boot, such as `auth.MustVe
 | `LocaleFunc` | Fixed locale | Language from the request and the user |
 | `Locales`, `OnLocaleChanged` | No choice | Languages in the user menu, and where a member's choice is saved |
 | `PreferredLocaleFunc` | The request's or the job's locale | A user's locale for the [notifications](../notifications/database.md#send-a-notification-to-a-user) sent to them |
-| `Translations` | English catalog | Interface overrides |
+| `Translations` | English and Vietnamese interface messages | Override messages or add a language |
 | `Catalog` | No application catalogs | Application labels, checked at boot |
 | `CatalogTranslations` | The catalog's own messages | A catalog's messages in another locale, such as a [plugin's](languages.md#register-every-used-catalog) |
 | `ContentLocale` | None | A [content locale](../forms/translatable-fields.md#name-the-panels-content-locales) of translatable fields, with its label |
