@@ -62,6 +62,10 @@ type ActionItem struct {
 type ActionGroup struct {
 	Schema schema.ActionGroup
 	Items  []ActionItem
+	// LabelFunc and TooltipFunc, when set, word the trigger's label and
+	// tooltip from a catalog in the locale of the request on ctx.
+	LabelFunc   func(ctx context.Context) string
+	TooltipFunc func(ctx context.Context) string
 }
 
 // Actions returns every action of items, through their groups.
