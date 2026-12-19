@@ -11,7 +11,7 @@ impl<U: PanelUser> ResourceActivityLog<U> for DeclaredResource<'_, U> {
             if !self.policy()?.view_activity(user, record).await?.allowed() {
                 return Ok(None);
             }
-            Ok(Some(key_text(&self.parts.model.record().key_of(record)?)))
+            Ok(Some(key_text(&self.parts.record.key_of(record)?)))
         })
     }
 
@@ -50,7 +50,7 @@ impl<U: PanelUser> ResourceDiscussions<U> for DeclaredResource<'_, U> {
                 .granted(RecordMethod::ModerateDiscussion, user, record)
                 .await?
                 .allowed();
-            let facts = self.parts.model.record();
+            let facts = &self.parts.record;
             Ok(Some(RecordDiscussion {
                 key: key_text(&facts.key_of(record)?),
                 route_key: facts.route_key_of(record)?,

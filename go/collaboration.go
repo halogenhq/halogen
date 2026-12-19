@@ -157,14 +157,14 @@ func (r *resource) joinDocument(ctx context.Context, routeKey, field string) (st
 	if locked, err := r.lockedForm(ctx, record); err != nil || locked != nil {
 		return "", cmpError(err, forbidden)
 	}
-	access, err := bind.ResolveAccess(ctx, r.resolved.inputs)
+	access, err := r.fieldAccess(ctx)
 	if err != nil {
 		return "", err
 	}
 	if access.IsHidden(field) || access.IsLocked(field) {
 		return "", forbidden
 	}
-	attributes, err := r.attributes(ctx, record)
+	attributes, err := r.attributes(ctx, pageReader, record)
 	if err != nil {
 		return "", err
 	}

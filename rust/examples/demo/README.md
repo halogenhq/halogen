@@ -1018,6 +1018,7 @@ The magazine has no use for these features, in either edition unless an entry na
 **Plugins**
 
 - **What a plugin adds to a panel beyond the Redirects plugin's needs:** actions on every resource, a second factor, a search provider, an export format, a navigation group, a dashboard widget and the other render hooks. `go/examples/demo/tests/plugins` holds Go's fixture. [Plugin registration and lifecycle](../../../docs/rust/plugins/reference.md).
+- **One component as a renderer's and as a custom element:** a plugin's module for the panel's renderer beside its custom-element module, which a panel on another renderer loads in its place. The Redirects plugin ships custom elements alone. `rust/halogen/src/plugin.rs`'s tests, `go/assetmodules_test.go` and `packages/react/src/components/plugin-modules.test.tsx` cover it. [Register and serve asset modules](../../../docs/rust/extending/asset-modules.md#targets).
 - **The boot checks that a working plugin never fails:** another schema version, a component that no module lists and a config section left unset. [Diagnose a failed boot](../../../docs/rust/reference/boot-errors.md).
 - **A plugin of the portal.** None has a purpose for the writers.
 - **An icon set:** `Panel::icon_set` and `IconSet`, and `Panel.IconSet` and `halogen.NewIconSet` in Go. The magazine draws lucide's icons in the line of its anvil and has no set of its own. `rust/halogen/tests/icon_sets.rs` and `go/icon_set_test.go` cover it. [Icons](../../../docs/rust/panels/icons.md#icon-sets).

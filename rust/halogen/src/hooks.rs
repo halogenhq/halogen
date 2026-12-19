@@ -18,7 +18,7 @@ use crate::notification::Notification;
 use crate::relation_manager::{HeaderActions, RelationManagers};
 use crate::resource::{Lens, RecordLessPage, ResourceConfiguration};
 use crate::schema::PageHeading;
-use crate::store::resource::StoreResource;
+use crate::store::declaration::StoreResource;
 use crate::table::Table;
 use crate::widgets::Widgets;
 use crate::{ModelResource, ResourcePage, SubNavigation};
