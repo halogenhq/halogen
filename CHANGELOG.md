@@ -12,3 +12,7 @@ All notable changes to `halogen-media-library` are documented in this file. The 
 - The Media page, which lists every collection's media, filtered by owner type, collection and type, with a download of the original, a rename, the conversions generated again on the queue, three times an hour for a user, and a delete, to users that `MediaUser` lets in. A panel with tenants shows it only after `across_tenants()`.
 - A private collection's files reach the browser by a link that lasts thirty minutes: the disk's own where it signs one, else a signed route of the plugin's.
 - The same abilities under the same names in both editions, which a panel lists and its grant hooks answer: `MediaPolicy::view_any`, `create`, `view`, `update` and `delete`, `DownloadMedia::authorize`, `RenameMedia::authorize` and `RegenerateConversions::authorize`.
+
+### Fixed
+
+- The limit of a `MediaUpload` field names the field by its label in its message, as the panel's own rules do, not by its name.

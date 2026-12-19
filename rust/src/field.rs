@@ -8,7 +8,7 @@ use halogen::form::{Change, Check, FormValue, Read, RelatedValue, Save, Upload};
 use halogen::i18n::Label;
 use laravel::model::Model;
 use laravel::stream::TryStreamExt;
-use laravel::validation::InvalidInput;
+use laravel::validation::{Field, InputValue, InvalidInput, Message, Rule, RuleError, ValidationRule};
 use schemars::{JsonSchema, Schema, SchemaGenerator};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -41,7 +41,30 @@ impl MediaUpload {
     pub fn related<M: Model>(name: &'static str, collection: MediaCollection<M>) -> HostField<M, Vec<MediaItem>> {
         let props = collection.props();
         let rules = collection.rules();
-        <Self as CustomField>::related(name, props, collection).uploads(rules)
+        let limit = collection.limit();
+        let field = <Self as CustomField>::related(name, props, collection).uploads(rules);
+        match limit {
+            Some(limit) => field.rule(Rule::custom(HoldsAtMost(limit))),
+            None => field,
+        }
+    }
+}
+
+/// The collection's limit as a rule of the field, so that the panel names the field by its label in the message.
+struct HoldsAtMost(u32);
+
+impl ValidationRule for HoldsAtMost {
+    async fn validate(&self, field: &Field<'_>) -> Result<(), RuleError> {
+        let count = field.value.and_then(InputValue::as_array).map_or(0, <[_]>::len);
+        if count <= usize::try_from(self.0).unwrap_or(usize::MAX) {
+            return Ok(());
+        }
+        let message = if self.0 == 1 {
+            Message::new(MediaLibraryText::HoldsAtMostOne.message())
+        } else {
+            Message::new(MediaLibraryText::HoldsAtMost.message()).with("count", self.0.to_string())
+        };
+        Err(field.reject(message))
     }
 }
 
@@ -297,7 +320,7 @@ impl<M: Model> RelatedValue<M> for MediaCollection<M> {
 
     async fn check(&self, record: Option<&M>, items: &Vec<MediaItem>, check: &Check<'_>) -> laravel::Result<()> {
         let field = check.field();
-        let mut errors = self.count_errors(field, items.len());
+        let mut errors = InvalidInput::new();
         let owned = self.owned(record, items).await?;
         let mut kept = HashSet::new();
         for (place, item) in items.iter().enumerate() {
@@ -337,10 +360,6 @@ impl<M: Model> RelatedValue<M> for MediaCollection<M> {
 
     async fn save(&self, record: &M, items: Vec<MediaItem>, save: &Save<'_>) -> laravel::Result<Option<Change>> {
         let field = save.field();
-        let errors = self.count_errors(field, items.len());
-        if !errors.is_empty() {
-            return Err(errors.into());
-        }
         let library = self.library().await?;
         let owner = ModelRef::from_model(record)?;
         let existing = library.get_media(&owner, self.name()).await?;
@@ -403,21 +422,6 @@ impl<M: Model> MediaCollection<M> {
         let library = self.library().await?;
         let media = library.get_media(&ModelRef::from_model(record)?, self.name()).await?;
         Ok(media.iter().map(|media| media.uuid).collect())
-    }
-
-    fn count_errors(&self, field: &str, count: usize) -> InvalidInput {
-        let mut errors = InvalidInput::new();
-        if let Some(limit) = self.limit()
-            && count > usize::try_from(limit).unwrap_or(usize::MAX)
-        {
-            let message = if limit == 1 {
-                MediaLibraryText::HoldsAtMostOne.message_with(&[("field", &field)])
-            } else {
-                MediaLibraryText::HoldsAtMost.message_with(&[("field", &field), ("count", &limit)])
-            };
-            errors.add(field, message);
-        }
-        errors
     }
 
     /// Adds `upload` to the collection as Spatie stores a stream, with its name, its place and its crop, and names a

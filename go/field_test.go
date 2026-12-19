@@ -133,7 +133,7 @@ func TestTheCountCountsTheKeptMediaAndTheNewFiles(t *testing.T) {
 	items = append(items, uploads(t, editor, "photos", m.ID, "hall.png", "bar.png")...)
 
 	writer(editor).PatchJSON(record(m), map[string]any{"title": "Rust meetup", "photos": items}).
-		AssertUnprocessable().AssertInvalid("photos")
+		AssertUnprocessable().AssertInvalidMessage("photos", "The gallery field holds at most 3 files.")
 	if found := media(t, client, m, "photos"); len(found) != 2 {
 		t.Errorf("the meetup has %d photos", len(found))
 	}
@@ -243,6 +243,18 @@ func TestAPanelShowsTheFieldsWordsInItsLocaleOrElseInEnglish(t *testing.T) {
 			t.Errorf("in %s, the field's words are %v", locale, labels)
 		}
 	}
+}
+
+func TestAPanelInVietnameseNamesTheFieldByItsLabelInItsLimitsMessage(t *testing.T) {
+	inVietnamese := laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
+		options.Packages[len(options.Packages)-1] = panel(medialibrary.New[user]()).Translations("vi", []byte("{}")).Locale("vi")
+	})
+	client := newApp(t, medialibrary.New[user](), inVietnamese)
+	editor := browser(client, &ada)
+	items := uploads(t, editor, "photos", 0, "a.png", "b.png", "c.png", "d.png")
+
+	writer(editor).PostJSON("/admin/meetups", map[string]any{"title": "Rust meetup", "photos": items, "scans": []any{}}).
+		AssertUnprocessable().AssertInvalidMessage("photos", "Trường gallery chỉ chứa tối đa 3 tệp.")
 }
 
 func TestTheThumbnailsColumnReadsAPageWithOneQuery(t *testing.T) {
