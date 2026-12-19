@@ -232,8 +232,8 @@ For each framework, the skills of its application skeleton, copied without a cha
 | | Laravel for Rust | Laravel for Go |
 |---|---|---|
 | Directory | `rust/.agents/skills` | `go/.agents/skills` |
-| Source | `laravel/rust`'s `v0.4.0`, `7ea488936809e5f708c9a137fec987337a674cbc` | `laravel/go`'s `v0.4.0`, `6f005f8fb63e8beddbe2ee063b87bc764afaa156` |
-| Skills | `writing-laravel-rust-apps`, `testing-laravel-rust-apps`, `upgrading-laravel-rust` | `writing-laravel-go-apps`, `testing-laravel-go-apps`, `upgrading-laravel-go` |
+| Source | `laravel/rust`'s `0.x`, `4b1b44a5a5912b26feeeeb3a190e9ad5b4896537` | `laravel/go`'s `0.x`, `595768d0fcb69bfdf842e04bc1d3ebd6c31f3297` |
+| Skills | `writing-laravel-rust-apps`, `testing-laravel-rust-apps`, `upgrading-laravel-rust`, `ai-sdk` | `writing-laravel-go-apps`, `testing-laravel-go-apps`, `upgrading-laravel-go` |
 | In both | `database-and-models`, `validation-and-input`, `auth-and-authorization`, `inertia-frontend`, `queues-and-workflows` | The same five, for Go |
 
 - A framework's skills match the version that `rust/Cargo.lock` or `go/go.mod` resolves, not the skeleton's latest commit. Copy the directory again, from the skeleton's commit on that version, in the change that raises it. While `main` builds on Laravel's `0.x`, that is the skeleton's `0.x`.
