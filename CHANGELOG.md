@@ -135,6 +135,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- In Rust, a resource registered twice gives each registration its own table and list header, as Go's `Clone` does: `configured_table` builds a registration's table on `table`, and `index_header_actions` takes the registration's configuration after the actions, `&()` without one. Another registration than the default may leave out the import and the export.
 - A checkbox list's disabled options are the request's: `disabled_options_with` takes the option's value and an `Offer`, which gives the request's user and locale, in Rust, and `DisabledOptionsFunc` takes the request's `ctx` before the value in Go. The panel asks it for each request's schema and save, so the schema of a list that has one carries no `disabledOptions` until a request's do. Write `|value, _| ..` in place of `|value| ..`, and `func(_ context.Context, value string) bool` in Go.
 - In Rust, `PolicyAbility` names its ability with `owner`, `method` and `name`, which replace `policy`, and a schema page's access is `Page::ability()`, which replaces `Page::ABILITY`.
 - In Go, `Panel.Abilities` takes the request's context, for the labels' locale, and `PanelAbility` says what it guards with `Subject`, `Slug` and `Label`, which replace `Page`. Multi-factor authentication's `RequiredFor` takes an ability, as the other `For` setters do.

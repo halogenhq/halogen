@@ -25,7 +25,7 @@ pub mod offer_header_actions {
             table.columns((TextColumn::new(Order::number).searchable(),))
         }
 
-        fn index_header_actions(actions: Actions<Self>) -> Actions<Self> {
+        fn index_header_actions(actions: Actions<Self>, _: &()) -> Actions<Self> {
             actions.add_resource_action::<CancelUnpaidOrders>()
         }
     }

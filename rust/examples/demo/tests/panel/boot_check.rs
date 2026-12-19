@@ -293,7 +293,7 @@ impl halogen::ResourceHooks for MisplacedPostResource {
         action.columns([ImportColumn::new(Post::title)])
     }
 
-    fn index_header_actions(actions: Actions<Self>) -> Actions<Self> {
+    fn index_header_actions(actions: Actions<Self>, _: &()) -> Actions<Self> {
         actions.add::<EditAction>()
     }
 

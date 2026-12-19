@@ -1,10 +1,12 @@
 //! The kinds of resource that `#[halogen::resource]`'s arguments declare: one nested under its
-//! parent's records, one in the global search, a simple one and a configurable one.
+//! parent's records, one in the global search, a simple one and a configurable one, whose registrations
+//! have tables and list headers of their own.
 
 use crate::support::{Category, CategoryPolicy, Post, PostPolicy, User, UserPolicy};
+use halogen::action::{Actions, ResourceUrlAction};
 use halogen::form::{Form, TextInput};
 use halogen::macro_support::ResourceCapabilities;
-use halogen::table::{Table, TextColumn};
+use halogen::table::{Tab, Table, TextColumn};
 use halogen::{Badge, NestedResource, Resource, ResourceConfiguration};
 
 /// The authors, under whose records their posts nest.
@@ -86,7 +88,8 @@ impl ResourceConfiguration for Shelf {
     }
 }
 
-/// Posts that a panel registers once for each shelf.
+/// Posts that a panel registers once for each shelf, whose archive has neither the whole shelf's tab
+/// nor its link to the drafts.
 #[halogen::resource(model = Post, policy = PostPolicy, slug = "shelved-posts", configuration = Shelf)]
 impl halogen::ResourceHooks for ShelvedPostResource {
     fn form(form: Form<Post>) -> Form<Post> {
@@ -95,6 +98,21 @@ impl halogen::ResourceHooks for ShelvedPostResource {
 
     fn table(table: Table<Post>) -> Table<Post> {
         table.columns((TextColumn::new(Post::title),))
+    }
+
+    fn configured_table(table: Table<Post>, shelf: &Shelf) -> Table<Post> {
+        let table = Self::table(table);
+        match shelf {
+            Shelf::All => table.tabs([Tab::new("all"), Tab::new("drafts")]),
+            Shelf::Archived => table,
+        }
+    }
+
+    fn index_header_actions(actions: Actions<Self>, shelf: &Shelf) -> Actions<Self> {
+        match shelf {
+            Shelf::All => actions.add_resource_url(ResourceUrlAction::new("Drafts").url_with(|_| Ok("/drafts".into()))),
+            Shelf::Archived => actions,
+        }
     }
 }
 
@@ -120,4 +138,10 @@ fn each_kind_of_resource_declares_itself() {
         Some("shelved-posts")
     );
     assert_eq!(ShelvedPostResource::new().identity().slug(), "shelved-posts");
+
+    let shelf = ShelvedPostResource::new();
+    assert_eq!(shelf.schema().declared().table.tabs.len(), 2);
+    assert_eq!(shelf.schema().page_headers().index.len(), 1);
+    assert!(archived.schema().declared().table.tabs.is_empty());
+    assert!(archived.schema().page_headers().index.is_empty());
 }

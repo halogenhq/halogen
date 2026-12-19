@@ -83,17 +83,18 @@ fn resource_lists(declaration: &Declaration, exchange: &Exchange) -> syn::Result
         place(import.is_some(), quote!(add_import), quote!(Import)),
         place(export.is_some(), quote!(add_export), quote!(Export)),
     );
-    let index_header_actions = lists(
-        "index_header_actions",
-        "Actions",
-        "action",
-        quote!({
+    let index_header_actions = match function("index_header_actions") {
+        Some(actions) => {
+            let (call, configuration) = (declaration.call(actions), declaration.configuration_argument());
+            quote!(#call(::halogen::action::Actions::new(), #configuration))
+        }
+        None => quote!({
             let actions = ::halogen::action::Actions::<#resource>::new();
             #place_import
             #place_export
             actions
         }),
-    )?;
+    };
     let create_header_actions = lists(
         "create_header_actions",
         "Actions",
@@ -135,6 +136,12 @@ fn resource_lists(declaration: &Declaration, exchange: &Exchange) -> syn::Result
     let header_widgets = built("header_widgets", quote!(::halogen::widgets::Widgets::new()));
     let footer_widgets = built("footer_widgets", quote!(::halogen::widgets::Widgets::new()));
     let exposures = super::exposure::exposures(declaration)?;
+    // Another registration than the default may leave the import and the export out, as an archive
+    // that takes no new records does.
+    let is_default_registration = match &declaration.args.configuration {
+        Some(_) => quote!(labels.slug == labels_of(&::core::default::Default::default()).slug),
+        None => quote!(true),
+    };
     Ok(quote! {
         let record_actions = ::halogen::macro_support::ActionsSpec::from(#record_actions);
         let toolbar_actions = ::halogen::macro_support::BulkActionsSpec::from(#toolbar_actions);
@@ -187,7 +194,7 @@ fn resource_lists(declaration: &Declaration, exchange: &Exchange) -> syn::Result
                     ::core::stringify!(#resource),
                 ));
             }
-            if configured && !placed {
+            if configured && !placed && #is_default_registration {
                 problems.push(::std::format!(
                     "{}'s `fn {method}` configures the {method}, which no place shows: add `add_{method}()` to \
                      `index_header_actions` or `toolbar_actions`",
