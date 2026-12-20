@@ -34,7 +34,7 @@ test("the venues' seats add up in the browser over those that the search finds",
       !request.url().endsWith("/broadcasting/auth") &&
       requests.push(`${request.method()} ${request.url()}`),
   );
-  await page.getByRole("searchbox").first().fill("Hanoi");
+  await page.getByRole("textbox", { name: "Search", exact: true }).fill("Hanoi");
   await expect(page).toHaveURL(/search=Hanoi/);
   await expect
     .poll(() => seats(cards), "the search leaves the venues of Hanoi")
