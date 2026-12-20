@@ -1,12 +1,12 @@
 # P56: The assistant and its screens
 
-- **Status:** done, apart from T56.16's VoiceOver pass, which its pull request lists for a person to run. The security table was read against the code (#878, #880, #881, #882), axe checks each of the assistant's states in the browser suite, and CI measures the budgets. No provider ran live on a real model, by the maintainer's decision of 2026-12-19: there are no paid keys for Anthropic and OpenAI, and no local model host for Ollama
-- **Size:** 17 tasks: seven large, nine medium and one small
+- **Status:** in progress: T56.15's three Rust pages keep `roadmap: [P56]` until the commit that marks the phase done, T56.18 corrects the providers page, and T56.16's VoiceOver pass, the phase's verification, waits for a person (#883). The security table was read against the code (#878, #880, #881, #882), axe checks each of the assistant's states in the browser suite, and CI measures the budgets. No provider ran live on a real model, by the maintainer's decision of 2026-12-19: there are no paid keys for Anthropic and OpenAI, and no local model host for Ollama
+- **Size:** 18 tasks: seven large, nine medium and two small
 - **Source:** D46, D47, D49 to D51, D53, D55, D60, D62, D68, D75 and D80; `roadmap/research/ai-and-mcp-2026-12-05.md`, section 3.8 of `roadmap/research/filament-spec-2026-12-05.md`, and the sources that the [design notes](#design-notes) cite, read on 2026-12-17
 - **Milestone:** M6, wave Y6, before P66 and P71 (D80)
 - **Depends on:** nothing open. It builds on P55's tools in both editions, P54's grants, P53's log, P11's widgets and aggregates, P49's selection and table sources, P38's merge of a record into a form, P42's palette and P64's container-first layout.
-- **Upstream:** U41, Laravel's own AI SDK: Rust's ([laravel/rust-framework#909](https://github.com/laravel/rust-framework/pull/909)) is on its `0.x` branch since `7b2ec14`, which T56.17 builds on; Go's ([laravel/go-framework#741](https://github.com/laravel/go-framework/pull/741)) is open, and Go keeps its own wires until it merges. Rust's asks of it are [laravel/rust-framework#1304](https://github.com/laravel/rust-framework/issues/1304) and [#1320](https://github.com/laravel/rust-framework/issues/1320).
-- **Priority:** must-v1. It ships whole in a 0.5.x release, for Rust and Go at once. 0.5.0 waits for T56.1 and T56.2 alone.
+- **Upstream:** U41, Laravel's own AI SDK: Rust's ([laravel/rust-framework#909](https://github.com/laravel/rust-framework/pull/909)) is on its `0.x` branch since `7b2ec14`, which T56.17 builds on; Go's ([laravel/go-framework#741](https://github.com/laravel/go-framework/pull/741)) is open, and Go keeps its own wires until it merges. Rust's asks of it are [laravel/rust-framework#1304](https://github.com/laravel/rust-framework/issues/1304), [#1320](https://github.com/laravel/rust-framework/issues/1320) and [#1339](https://github.com/laravel/rust-framework/issues/1339).
+- **Priority:** must-v1. It is on `main` whole since #762, in Rust and Go at once, and ships in 0.5.0, where Rust's assistant calls its providers through Halogen's own AI clients on laravel-rust 0.4.0 (D83).
 - **Goal:** a person asks the panel in their own words. The assistant reads what they may read, proposes what they may change and waits for their yes, and answers with the panel's own tables, stats and charts, which they can keep as a screen.
 
 ## What people get
@@ -515,7 +515,7 @@ A host's own provider is tested over its edition's HTTP fake.
 
 - `docs/go/known-missing.json` loses its four entries, and the pages lose `roadmap: [P56]`.
 - Shop, in both editions, gets the assistant off by default, and compiled samples in place of `samples/roadmap/integrations/assistant.rs`.
-- `upgrade/0-5` has T56.1's section. The 0.5.x that ships the phase breaks nothing.
+- `upgrade/0-5` has T56.1's section.
 - Skills: `halogen-components` (the vocabulary, the gates, the agent bridge's rule as [left out](#left-out)), `halogen-frontend` (core's entries, the bundle), `testing-halogen` (the kit, the three suites), both package skills.
 
 ## Changes to existing code
@@ -545,7 +545,7 @@ A host's own provider is tested over its edition's HTTP fake.
 
 ## Tasks
 
-T56.1 and T56.2 merge into `main` before 0.5.0. Every other task merges into the branch `p56`, cut from `main` after them and brought up to date with it at least once a week, through pull requests that CI checks as any. `p56` reaches `main` whole after T56.16. Within a row of the order, the lanes share no file.
+T56.1 and T56.2 merged into `main` first. The other tasks merged through the branch `p56`, which reached `main` whole in #762; T56.16's fixes landed on `main` (#878, #880 to #883), and T56.17 and T56.18 follow on `main`. Within a row of the order, the lanes share no file.
 
 ```
 main   T56.1 breaks ─▶ T56.2 toolbox ─▶ 0.5.0
@@ -557,7 +557,7 @@ p56    T56.3 the wire
        └─▶ T56.10 core ─▶ T56.11 the assistant       │
                           T56.12 screens ────────────┤
                           T56.13 suggestions ────────┘
-later  T56.17 on Laravel's AI SDK
+main   T56.17 on Laravel's AI SDK ─▶ T56.18 the providers page
 ```
 
 | Task | Scope | Size | Owns | Needs | Status |
@@ -576,9 +576,10 @@ later  T56.17 on Laravel's AI SDK
 | T56.12 | **Screens in React:** the pages, the parts in a conversation, `EmbeddedTable.source` | M | `packages/react/src/pages/Screens/**`, `lib/pages.ts`, `components/{screens,widgets,table}/**` | T56.10 | done |
 | T56.13 | **Suggestions in a form:** the server's check behind `suggest-edits` in both editions, the form's offer, and its Accept and Dismiss | M | `rust/halogen/src/records/mod.rs`, `go/assistant_suggestions.go`, `packages/core/src/{assistant-context,form-store,form-session,form-item,form-merge}.ts`, `packages/react/src/components/form/**` | T56.10 | done |
 | T56.14 | **The Forge:** the script whole, the seed, the coverage map, the feature tests and the browser suite, in both editions | M | `rust/examples/demo/**`, `go/examples/demo/**`, `conformance/browser/{assistant,screens}.spec.ts` | T56.6 to T56.13 | done |
-| T56.15 | **Docs, Shop and skills** | M | `docs/**`, both Shops, `.agents/skills/**` | T56.6 to T56.13 | done |
-| T56.16 | **The last review:** the security table read against the code by someone who wrote none of it, axe over each of the assistant's states, a screen reader, the budgets. No live run on a real model, by the decision of 2026-12-19: no paid keys for Anthropic and OpenAI, and no local model host for Ollama | M | Fixes in the tasks' files | T56.14, T56.15 | done, apart from the VoiceOver pass |
-| T56.17 | **On Laravel's AI SDK in Rust:** one adapter over `laravel::ai`, the three wires deleted, and Laravel's `0.x` in both editions (D75). Go keeps its wires until laravel/go-framework#741 | S | `rust/halogen/src/assistant/providers/**`, `rust/halogen/src/testing/assistant.rs`, The Forge's script, `docs/rust/integrations/providers.md` | U41 | done |
+| T56.15 | **Docs, Shop and skills** | M | `docs/**`, both Shops, `.agents/skills/**` | T56.6 to T56.13 | in progress: the docs, both Shops and the skills are written. Left: `roadmap: [P56]` on three Rust pages, `integrations/screens`, `integrations/providers` and `reference/server-api`, whose samples compile and whose markers go in the commit that marks P56 done, since `rust/examples/shop/tests/docs_pages.rs` ties them to its status (P19 T19.7) | |
+| T56.16 | **The last review:** the security table read against the code by someone who wrote none of it, axe over each of the assistant's states, a screen reader, the budgets. No live run on a real model, by the decision of 2026-12-19: no paid keys for Anthropic and OpenAI, and no local model host for Ollama | M | Fixes in the tasks' files | T56.14, T56.15 | done: the security table read against the code (#878, #880, #881, #882), axe over each state and the budgets (#883). The VoiceOver pass that #883 scripts is the phase's verification, for a person to run | |
+| T56.17 | **On Laravel's AI SDK in Rust:** one adapter over `laravel::ai`, the three wires deleted, and Laravel's `0.x` in both editions (D75). Go keeps its wires until laravel/go-framework#741 | S | `rust/halogen/src/assistant/providers/**`, `rust/halogen/src/testing/assistant.rs`, The Forge's script, `docs/rust/integrations/providers.md` | U41 | done: on `main`, which builds on Laravel's `0.x`. The 0.5 release branch builds on laravel-rust 0.4.0, which has no AI SDK, so in 0.5 Rust's assistant calls its providers through Halogen's own AI clients for Anthropic, OpenAI and Groq, and 0.6.0 brings the SDK with Laravel 0.5 (D83). Its cases that the SDK doesn't meet are [laravel/rust-framework#1304](https://github.com/laravel/rust-framework/issues/1304), [#1320](https://github.com/laravel/rust-framework/issues/1320) and [#1339](https://github.com/laravel/rust-framework/issues/1339), open | |
+| T56.18 | **The providers page on the SDK's defaults (the readiness review of 2026-12-20, `roadmap/research/full-audit-2026-12-20.md`):** `docs/rust/integrations/providers.md` says that the SDK would default to Anthropic, where laravel/rust-framework#1337 made `AI_PROVIDER` and `AI_EMBEDDINGS_PROVIDER` default to `laravel-cloud`. The page is rewritten whole with the SDK's defaults, and the assistant's settings, which take `anthropic`, `openai` and `ollama` (`rust/halogen/src/assistant/settings.rs`), either accept the SDK's `laravel-cloud` and `gemini` or the page says why not. The 0.5 release branch's page names the providers that its own clients take (D83), and Go's follows once laravel/go-framework#741 merges | S | `docs/rust/integrations/providers.md`, `rust/halogen/src/assistant/settings.rs` | T56.17 | todo |
 
 **Done when:**
 
