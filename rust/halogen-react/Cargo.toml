@@ -1,6 +1,6 @@
 [package]
 name = "halogen-react"
-description = "React renderer for Halogen, open-source admin panels for Laravel Rust and Laravel Go."
+description = "React renderer for Halogen, open-source admin panels for Laravel."
 readme = "README.md"
 version.workspace = true
 edition.workspace = true

@@ -1,8 +1,7 @@
-// Package halogen provides open-source admin panels for Laravel Go, declared
-// in typed code and guarded by your policies. It is the Go edition of
-// Halogen, which also has a Laravel Rust edition: resources are declared with
-// typed builders over a model's fields, and a renderer draws them from the
-// schema that Halogen's contract describes.
+// Package halogen provides open-source admin panels for Laravel. It is
+// Halogen for Laravel Go: resources are declared with typed builders over a
+// model's fields and guarded by your policies, and a renderer draws them from
+// the schema that Halogen's contract describes.
 //
 // A panel is a Laravel package, which bootstrap/app.go lists in
 // laravel.Options.Packages. It registers the renderer that draws it, the
@@ -14,6 +13,6 @@
 // panel resolves it to its column when it registers. The package's example
 // shows a panel with one resource.
 //
-// The Go edition is untagged until it matches the Rust edition. Start with
-// https://halogenhq.dev/go/docs/main/getting-started/installation.
+// The module is untagged until Halogen 0.5.0, when go/v0.5.0 tags it. Start
+// with https://halogenhq.dev/go/docs/main/getting-started/installation.
 package halogen
