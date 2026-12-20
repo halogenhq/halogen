@@ -176,6 +176,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- In Rust, a save checks every related value of its form before it answers, and reports their errors together, as it reports the fields' rules: a select's links, a layout's unique fields and a plugin's value. The first value that failed hid the others' errors.
 - The React renderer draws its charts with Chart.js on a canvas hidden from assistive technology, in place of Recharts (D18), and its chart code is 64 kB of Brotli in place of 119 kB. Chart.js loads in a chunk of its own beside the chart's. The server renders a chart's canvas, legend and table, the legend is a list named after the chart, the table behind **Show the data** is how assistive technology and the keyboard reach the values, and a pie starts at the top. `data-halogen-chart-labels` marks an element in the canvas for each category label, whose `color`, font and `visibility` the drawing takes, which starts version 2 of the theme contract: a theme declares it with `const CONTRACT: u32 = 2` in Rust and `halogen.NewTheme(id, 2, files)` in Go.
 - In Rust, `UrlAction::new`, `ResourceUrlAction::new` and `NotificationAction::new` take words or a catalog's key, which read in the request's locale, or a notification reader's, and an action is named by its `en` words. An export column's `prefix` and `suffix` take them too, in the export's locale.
 - In Go, `action.NewURLAction`, `action.NewResourceURLAction`, `halogen.NewNotificationAction`, `table.NewIndicator`, `widgets.NewStat`, `widgets.NewDataset`, `NewPointsDataset` and `NewBubblesDataset`, a chart's `Trend` and `Partition`, and an export column's `Prefix` and `Suffix` take words or a catalog's label, read in the request's locale.
@@ -296,6 +297,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- In Rust, an import names a plugin's related value with `ImportColumn::related_value("topics")`, as Go's `imports.NewColumn` over its field does. A column of the model was the one thing that an import column took, so a value whose `IMPORTS` is `true` had no column to read it.
 - In Rust, The Forge's post Comments page, under the posts and the archive, offers no **New comment**, as in Go. Its form leaves out the reader's email, which a comment requires, so each create failed with "Something went wrong". A moderator files a comment from the post's View page.
 - Go: an action group's label and tooltip from a catalog read in the request's locale, as Rust's do. They read in English, as the settings' Tools menu showed to a Vietnamese editor.
 - The panel's abilities list a second factor provider's actions, under the panel, and a relation manager's export and import, under its resource by the names of its records' policy, such as `MeetupPolicy::import`, in both editions. The grant hooks were asked those names, which a roles plugin that grants only what the list holds denied to everyone.
