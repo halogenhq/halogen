@@ -1,6 +1,6 @@
 # P76: One engine and a smaller surface
 
-- **Status:** in progress
+- **Status:** done
 - **Effort:** four large tasks, three medium and four small, over six lanes
 - **Source:** the maintainer asked on 2026-12-17 for an audit of both editions' architecture before 0.5.0, the last release that breaks Rust hosts before the next minor and the first that tags the Go module
 - **Milestone:** M6, beside wave Y6

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
+	"errors"
 	"fmt"
 	"reflect"
 	"slices"
@@ -23,16 +24,60 @@ import (
 )
 
 // A relatedValue is a field's value that rows outside the record's own hold, which a save takes from its input and
-// writes beside the record's row: the links of a belongs-to-many field, the items of a has-many repeater, the record of
-// a has-one's layout, which follow the record, or of a belongs-to's layout, which precedes it, and a relation manager's
-// join row. The field is the form's, so its rules, its visibility and its access decide what reaches the value, as they
-// do a column's.
+// writes beside the record's row: the links of a belongs-to-many field, a repeater's join rows, the items of a has-many
+// repeater, the record of a has-one's layout, which follow the record, or of a belongs-to's layout, which precedes it,
+// a relation manager's join row and a plugin's value. The field is the form's, so its rules, its visibility and its
+// access decide what reaches the value, as they do a column's. The write path asks each value through this interface
+// alone.
 type relatedValue interface {
-	// load reads the value of each of records into the record.
-	load(ctx context.Context, r *resource, records []any) error
+	// load reads the value of each of the records that l names into the record.
+	load(ctx context.Context, r *resource, l relatedLoad) error
+	// access narrows access, the user's to the form's fields, by what they may do with the rows that the value keeps
+	// for record, or that a create makes without one.
+	access(ctx context.Context, r *resource, access bind.Access, record any) (bind.Access, error)
+	// check checks what the request sent for the field beside its rules, before the save writes anything.
+	check(ctx context.Context, r *resource, c relatedCheck) error
+	// overtaken reports whether sent, what the request sent for the field, was entered over other rows than record
+	// holds: another save gave it those since the user opened it, though the save may carry no version.
+	overtaken(ctx context.Context, record, sent any) (bool, error)
+	// precedes reports whether the save writes the value before the record's row, which takes a key from it.
+	precedes() bool
+	// writeBefore writes the value before the row of w.record, and returns the column and the key that the record
+	// takes from it.
+	writeBefore(ctx context.Context, w relatedWrite) (string, any, error)
 	// write writes what the request sent beside the record, and returns the field's change, nil when the value
 	// stayed as it was.
 	write(ctx context.Context, r *resource, w relatedWrite) (*FieldChange, error)
+	// movesVersion reports whether a save that changes the value alone moves the record's updated_at.
+	movesVersion() bool
+	// hashed reports whether the edit page's version hashes the value beside the record's own version, which a change
+	// of the value leaves as it was.
+	hashed() bool
+	// versioned puts what of record's value versions the record in attributes, its edit attributes: what the edit
+	// page's version covers when page, or else what the record's own does.
+	versioned(ctx context.Context, r *resource, record any, attributes schema.ResourceRecord, page bool) error
+}
+
+// A relatedLoad names the records whose related values a read loads.
+type relatedLoad struct {
+	records []any
+	// lock keeps the rows that the values read locked until the save's transaction ends.
+	lock bool
+	// listed is whether the records are a list's, whose values load in one query each and with every item.
+	listed bool
+}
+
+// A relatedCheck is a save's check of what the request sent for a related value.
+type relatedCheck struct {
+	// record is the record that an edit changes, nil on create.
+	record any
+	// sent is what the request sent for the field.
+	sent    any
+	creates bool
+	// session made the uploads that a plugin's value may take.
+	session string
+	// asked is the Precognition request whose fields alone the check reports, nil for a save.
+	asked *validate.Precognition
 }
 
 // A relatedWrite is a save's write of a related value beside record, which the save created when before is nil.
@@ -49,27 +94,204 @@ type relatedWrite struct {
 func relatedValueOf(input bind.Input) relatedValue {
 	switch {
 	case input.RelatedValue != nil:
-		return pluginValue{input}
+		return pluginValue{input: input}
 	case input.Link != nil:
-		return linkValue{input}
+		return linkValue{input: input}
 	case input.JoinRow:
-		return joinRowValue{input}
+		return joinRowValue{input: input}
 	case input.JoinRows != nil:
-		return joinRowsValue{input}
+		return joinRowsValue{input: input}
 	case input.Children != nil && input.Children.Precedes():
-		return precedingValue{input}
+		return precedingValue{itemsValue{input: input}}
 	case input.Children != nil:
-		return itemsValue{input}
+		return itemsValue{input: input}
 	}
 
 	return nil
 }
 
-// The keys of the records that a belongs-to-many field links, in their order.
-type linkValue struct{ input bind.Input }
+// alongside gives a related value the answers that most of them share: no access, check or conflict of its own, a
+// write after the record's row, and a change that moves the record's updated_at.
+type alongside struct{}
 
-func (v linkValue) load(ctx context.Context, r *resource, records []any) error {
-	return r.model.Load(ctx, records, v.input.Link.Relation)
+func (alongside) access(_ context.Context, _ *resource, access bind.Access, _ any) (bind.Access, error) {
+	return access, nil
+}
+
+func (alongside) check(context.Context, *resource, relatedCheck) error { return nil }
+
+func (alongside) overtaken(context.Context, any, any) (bool, error) { return false, nil }
+
+func (alongside) precedes() bool { return false }
+
+func (alongside) writeBefore(context.Context, relatedWrite) (string, any, error) {
+	return "", nil, errors.New("halogen: a related value that follows the record is written after it")
+}
+
+func (alongside) movesVersion() bool { return true }
+
+func (alongside) hashed() bool { return false }
+
+func (alongside) versioned(context.Context, *resource, any, schema.ResourceRecord, bool) error {
+	return nil
+}
+
+// loadRelated loads the related values of the form's fields into record, as the edit page shows them.
+func (r *resource) loadRelated(ctx context.Context, record any) error {
+	return r.loadRelatedValues(ctx, relatedLoad{records: []any{record}})
+}
+
+// loadRelatedValues loads the related values of the form's fields into the records that l names.
+func (r *resource) loadRelatedValues(ctx context.Context, l relatedLoad) error {
+	for _, input := range r.resolved.inputs {
+		if value := relatedValueOf(input); value != nil {
+			if err := value.load(ctx, r, l); err != nil {
+				return err
+			}
+		}
+	}
+
+	return nil
+}
+
+// writePreceding writes the related values that the request sent and that precede record, before its row, and returns
+// the foreign keys that record takes from them.
+func (r *resource) writePreceding(ctx context.Context, record any, written written) (db.Values, error) {
+	keys := db.Values{}
+	for _, sent := range written.related {
+		value := relatedValueOf(sent.input)
+		if !value.precedes() {
+			continue
+		}
+		column, key, err := value.writeBefore(ctx, relatedWrite{record: record, sent: sent.value, written: written})
+		if err != nil {
+			return nil, err
+		}
+		keys[column] = key
+	}
+
+	return keys, nil
+}
+
+// writeRelated writes the related values that the request sent beside record, once its row is written, which the save
+// created when before is nil, and returns a change for each that changed, those whose change moves the record's version
+// first, and whether one of those changed. session made the uploads that the values may take.
+func (r *resource) writeRelated(ctx context.Context, record any, written written, before any, session string) ([]FieldChange, bool, error) {
+	var changes []FieldChange
+	moved := false
+	for _, moves := range []bool{true, false} {
+		for _, sent := range written.related {
+			value := relatedValueOf(sent.input)
+			if value.movesVersion() != moves {
+				continue
+			}
+			change, err := value.write(ctx, r, relatedWrite{record: record, before: before, sent: sent.value, written: written, session: session})
+			if err != nil {
+				return nil, false, err
+			}
+			if change != nil {
+				changes = append(changes, *change)
+				moved = moved || moves
+			}
+		}
+	}
+
+	return changes, moved, nil
+}
+
+// checkRelated runs the check of each related value that checked writes, beside its field's rules, on record, which an
+// edit changes, with the uploads that session made. The values' errors join, and a Precognition request, asked, gets
+// those of the fields that it asks about alone.
+func (r *resource) checkRelated(ctx context.Context, record any, form validate.Form, checked validate.Checked, session string, asked *validate.Precognition) error {
+	var invalid validation.Errors
+	for _, i := range checked.Written {
+		value := relatedValueOf(form.Inputs[i])
+		if value == nil {
+			continue
+		}
+		sent := checked.Wire.Elem().Field(i).Interface()
+		err := value.check(ctx, r, relatedCheck{record: record, sent: sent, creates: form.Operation == schema.OperationCreate, session: session, asked: asked})
+		if asked != nil {
+			err = asked.FailuresOf(err)
+		}
+		if failed, ok := errors.AsType[*web.InputError](err); ok {
+			invalid = append(invalid, failed.Fields...)
+		} else if err != nil {
+			return err
+		}
+	}
+	if len(invalid) > 0 {
+		return &web.InputError{Fields: invalid}
+	}
+
+	return nil
+}
+
+// checkOvertaken fails with a conflict when a value that written writes was entered over other rows than record holds.
+// The record's version covers them, but a save may carry none.
+func (r *resource) checkOvertaken(ctx context.Context, record any, written written) error {
+	for _, sent := range written.related {
+		overtaken, err := relatedValueOf(sent.input).overtaken(ctx, record, sent.value)
+		if err != nil {
+			return err
+		}
+		if !overtaken {
+			continue
+		}
+		version, err := r.formVersion(ctx, record)
+		if err != nil {
+			return err
+		}
+		return r.conflict(ctx, record, version)
+	}
+
+	return nil
+}
+
+// hashesRelated reports whether the edit page's version hashes a related value of the form beside the record's own.
+func (r *resource) hashesRelated() bool {
+	return slices.ContainsFunc(r.resolved.inputs, func(input bind.Input) bool {
+		value := relatedValueOf(input)
+		return value != nil && value.hashed()
+	})
+}
+
+// writesHashed reports whether values write a related value that the edit page's version hashes beside the record's
+// own.
+func (r *resource) writesHashed(values map[string]jsontext.Value) bool {
+	return slices.ContainsFunc(r.resolved.inputs, func(input bind.Input) bool {
+		_, writes := values[input.Field.Column]
+		value := relatedValueOf(input)
+		return writes && value != nil && value.hashed()
+	})
+}
+
+// versionedAttributes returns record's edit attributes as they version it: what the edit page's version covers when
+// page, or else what the record's own does, each related value as it says.
+func (r *resource) versionedAttributes(ctx context.Context, record any, page bool) (schema.ResourceRecord, error) {
+	attributes, err := r.editAttributes(record)
+	if err != nil {
+		return nil, err
+	}
+	for _, input := range r.resolved.inputs {
+		if value := relatedValueOf(input); value != nil {
+			if err := value.versioned(ctx, r, record, attributes, page); err != nil {
+				return nil, err
+			}
+		}
+	}
+
+	return attributes, nil
+}
+
+// The keys of the records that a belongs-to-many field links, in their order.
+type linkValue struct {
+	alongside
+	input bind.Input
+}
+
+func (v linkValue) load(ctx context.Context, r *resource, l relatedLoad) error {
+	return r.model.Load(ctx, l.records, v.input.Link.Relation)
 }
 
 func (v linkValue) write(ctx context.Context, r *resource, w relatedWrite) (*FieldChange, error) {
@@ -95,7 +317,7 @@ func (v linkValue) write(ctx context.Context, r *resource, w relatedWrite) (*Fie
 	if err != nil || !synced && w.before != nil {
 		return nil, err
 	}
-	if err := v.load(ctx, r, []any{w.record}); err != nil {
+	if err := v.load(ctx, r, relatedLoad{records: []any{w.record}}); err != nil {
 		return nil, err
 	}
 	current, err := r.editAttributes(w.record)
@@ -114,12 +336,16 @@ func (v linkValue) write(ctx context.Context, r *resource, w relatedWrite) (*Fie
 	return change, nil
 }
 
-// The items of a has-many repeater, or the record of a has-one's layout.
+// The items of a has-many repeater, or the record of a has-one's layout. Their rows change without the record's, so
+// the edit page's version hashes them beside the record's own, and a version check locks them with the record's row.
 type itemsValue struct{ input bind.Input }
 
-func (v itemsValue) load(ctx context.Context, _ *resource, records []any) error {
-	for _, record := range records {
-		if err := loadChildren(ctx, []bind.Input{v.input}, record, false); err != nil {
+func (v itemsValue) load(ctx context.Context, _ *resource, l relatedLoad) error {
+	if l.listed {
+		return loadListedChildren(ctx, []bind.Input{v.input}, l.records)
+	}
+	for _, record := range l.records {
+		if err := loadChildren(ctx, []bind.Input{v.input}, record, l.lock); err != nil {
 			return err
 		}
 	}
@@ -127,9 +353,47 @@ func (v itemsValue) load(ctx context.Context, _ *resource, records []any) error 
 	return nil
 }
 
+func (v itemsValue) access(ctx context.Context, r *resource, access bind.Access, record any) (bind.Access, error) {
+	if !v.input.Children.One() {
+		return access, nil
+	}
+
+	return r.layoutAccess(ctx, v.input, access, record)
+}
+
+func (itemsValue) check(context.Context, *resource, relatedCheck) error { return nil }
+
+func (v itemsValue) overtaken(ctx context.Context, record, sent any) (bool, error) {
+	list, ok := sent.(*childList)
+	if !ok || !v.input.Children.One() {
+		return false, nil
+	}
+
+	return layoutOvertaken(ctx, list, record)
+}
+
+func (itemsValue) precedes() bool { return false }
+
+func (itemsValue) writeBefore(context.Context, relatedWrite) (string, any, error) {
+	return "", nil, errors.New("halogen: a has-many repeater's items and a has-one's record are written after the record")
+}
+
+func (itemsValue) movesVersion() bool { return false }
+
+func (itemsValue) hashed() bool { return true }
+
+// The record's own version leaves the related records out.
+func (v itemsValue) versioned(_ context.Context, _ *resource, _ any, attributes schema.ResourceRecord, page bool) error {
+	if !page {
+		delete(attributes, v.input.Field.Column)
+	}
+
+	return nil
+}
+
 func (v itemsValue) write(ctx context.Context, _ *resource, w relatedWrite) (*FieldChange, error) {
 	children, old := v.input.Children, jsontext.Value("null")
-	list, ok := w.sent.(childList)
+	list, ok := w.sent.(*childList)
 	if !ok {
 		return nil, fmt.Errorf("halogen: the %s field sent %T, not its items", v.input.Field.Column, w.sent)
 	}
@@ -151,7 +415,7 @@ func (v itemsValue) write(ctx context.Context, _ *resource, w relatedWrite) (*Fi
 	var wrote bool
 	var err error
 	if children.One() {
-		_, wrote, err = writeRelated(ctx, childList{input: v.input, items: items}, w.record, w.written)
+		_, wrote, err = writeLayout(ctx, childList{input: v.input, items: items}, w.record, w.written)
 	} else {
 		wrote, err = writeItems(ctx, children.Relation.Name, children, w.record, items, w.written.scratch.Elem().FieldByIndex(children.Relation.Index))
 	}
@@ -170,22 +434,24 @@ func (v itemsValue) write(ctx context.Context, _ *resource, w relatedWrite) (*Fi
 }
 
 // The record of a belongs-to's layout, which the save writes before its own, since the record takes its key.
-type precedingValue struct{ input bind.Input }
+type precedingValue struct{ itemsValue }
 
-func (v precedingValue) load(ctx context.Context, r *resource, records []any) error {
-	return itemsValue(v).load(ctx, r, records)
-}
+func (precedingValue) precedes() bool { return true }
 
-// writeBefore writes the layout's record before record, and returns the foreign key that record takes from it. list
-// keeps what the relationship held, for the change that write reports.
-func (v precedingValue) writeBefore(ctx context.Context, list *childList, record any, written written) (string, any, error) {
+// writeBefore writes the layout's record before w.record, and returns the foreign key that the record takes from it.
+// The sent list keeps what the relationship held, for the change that write reports.
+func (v precedingValue) writeBefore(ctx context.Context, w relatedWrite) (string, any, error) {
 	children := v.input.Children
+	list, ok := w.sent.(*childList)
+	if !ok {
+		return "", nil, fmt.Errorf("halogen: the %s field sent %T, not its record's values", v.input.Field.Column, w.sent)
+	}
 	var err error
-	if list.old, err = storedItems(children, record); err != nil {
+	if list.old, err = storedItems(children, w.record); err != nil {
 		return "", nil, err
 	}
 	var related any
-	if related, list.wrote, err = writeRelated(ctx, *list, record, written); err != nil {
+	if related, list.wrote, err = writeLayout(ctx, *list, w.record, w.written); err != nil {
 		return "", nil, err
 	}
 	key := reflect.New(children.Local.Type).Elem()
@@ -198,7 +464,7 @@ func (v precedingValue) writeBefore(ctx context.Context, list *childList, record
 
 // write reports the change that writeBefore made, once the record is written.
 func (v precedingValue) write(ctx context.Context, _ *resource, w relatedWrite) (*FieldChange, error) {
-	list, ok := w.sent.(childList)
+	list, ok := w.sent.(*childList)
 	if !ok {
 		return nil, fmt.Errorf("halogen: the %s field sent %T, not its record's values", v.input.Field.Column, w.sent)
 	}
@@ -218,11 +484,25 @@ func (v precedingValue) write(ctx context.Context, _ *resource, w relatedWrite) 
 
 // The links of a belongs-to-many relationship that a repeater's items edit, each a related record's key and its join
 // row's values.
-type joinRowsValue struct{ input bind.Input }
+type joinRowsValue struct {
+	alongside
+	input bind.Input
+}
 
 // The record's attributes read the join rows, since no field of the record holds them.
-func (joinRowsValue) load(context.Context, *resource, []any) error {
+func (joinRowsValue) load(context.Context, *resource, relatedLoad) error {
 	return nil
+}
+
+// The edit page's version covers the join rows, which the record's attributes leave out.
+func (v joinRowsValue) versioned(ctx context.Context, _ *resource, record any, attributes schema.ResourceRecord, page bool) error {
+	if !page {
+		return nil
+	}
+	items, err := joinRowItems(ctx, v.input.JoinRows, record)
+	attributes[v.input.Field.Column] = items
+
+	return err
 }
 
 func (v joinRowsValue) write(ctx context.Context, r *resource, w relatedWrite) (*FieldChange, error) {
@@ -323,12 +603,26 @@ func (r *resource) addJoinRowItems(ctx context.Context, attributes schema.Resour
 	return nil
 }
 
-// The join row of a relation manager's record, which the manager's form edits beside the record.
-type joinRowValue struct{ input bind.Input }
+// The join row of a relation manager's record, which the manager's form edits beside the record. The edit page's
+// version hashes it beside the record's own.
+type joinRowValue struct {
+	alongside
+	input bind.Input
+}
 
 // The record's attributes read the join row, since no field of the record holds it.
-func (joinRowValue) load(context.Context, *resource, []any) error {
+func (joinRowValue) load(context.Context, *resource, relatedLoad) error {
 	return nil
+}
+
+func (joinRowValue) hashed() bool { return true }
+
+func (joinRowValue) versioned(ctx context.Context, r *resource, record any, attributes schema.ResourceRecord, page bool) error {
+	if !page {
+		return nil
+	}
+
+	return r.addJoinRow(ctx, attributes, record)
 }
 
 func (v joinRowValue) write(ctx context.Context, r *resource, w relatedWrite) (*FieldChange, error) {
@@ -424,14 +718,17 @@ func (r *resource) joinRowValues(ctx context.Context, record any) (jsontext.Valu
 }
 
 // A plugin's related value, which loads into the record's field that no column holds and writes in rows of its own.
-type pluginValue struct{ input bind.Input }
+type pluginValue struct {
+	alongside
+	input bind.Input
+}
 
-func (v pluginValue) load(ctx context.Context, _ *resource, records []any) error {
-	values, err := v.input.RelatedValue.Load(ctx, records)
+func (v pluginValue) load(ctx context.Context, _ *resource, l relatedLoad) error {
+	values, err := v.input.RelatedValue.Load(ctx, l.records)
 	if err != nil {
 		return err
 	}
-	for i, record := range records {
+	for i, record := range l.records {
 		held := reflect.ValueOf(record).Elem().FieldByIndex(v.input.Field.Index)
 		if values[i] == nil {
 			held.SetZero()
@@ -460,6 +757,26 @@ func (v pluginValue) write(ctx context.Context, r *resource, w relatedWrite) (*F
 	return &FieldChange{Field: v.input.Field.Column, Old: old, New: current}, nil
 }
 
+// A plugin's value versions the record as its form.RelatedVersioner gives, in place of what it loaded to show.
+func (v pluginValue) versioned(_ context.Context, _ *resource, record any, attributes schema.ResourceRecord, _ bool) error {
+	column := v.input.Field.Column
+	if _, held := attributes[column]; !held {
+		return nil
+	}
+	// A record that its list read holds no value, which versions as it encodes.
+	value := reflect.ValueOf(record).Elem().FieldByIndex(v.input.Field.Index)
+	if value.IsZero() {
+		return nil
+	}
+	version, versions, err := v.input.RelatedValue.Version(value.Interface())
+	if err != nil || !versions {
+		return err
+	}
+	attributes[column], err = json.Marshal(version, json.Deterministic(true))
+
+	return err
+}
+
 // replicateRelated gives replica, the record that a replicate created of source, the plugins' values of source that copy
 // themselves, in the replica's save, apart from those of the fields that excluded names.
 func (r *resource) replicateRelated(ctx context.Context, source, replica any, excluded []string) error {
@@ -478,43 +795,29 @@ func (r *resource) replicateRelated(ctx context.Context, source, replica any, ex
 	return nil
 }
 
-// checkRelatedValues runs the Check of each plugin's value that checked writes, beside its field's rules and record,
-// which an edit changes, with the uploads that session made for the field. A Precognition request, asked, gets the
-// errors of the fields that it asks about alone.
-func (r *resource) checkRelatedValues(ctx context.Context, record any, form validate.Form, checked validate.Checked, session string, asked *validate.Precognition) error {
-	for _, i := range checked.Written {
-		input := form.Inputs[i]
-		if input.RelatedValue == nil {
-			continue
-		}
-		sent := checked.Wire.Elem().Field(i).Interface()
-		if input.RecordOptions != nil {
-			err := r.checkRecordOptions(ctx, input, record, sent, form.Operation == schema.OperationCreate)
-			if asked != nil {
-				err = asked.FailuresOf(err)
-			}
-			if err != nil {
-				return err
-			}
-		}
-		check := bind.RelatedCheck{
-			Field:   input.Field.Column,
-			Creates: form.Operation == schema.OperationCreate,
-			Upload: func(ctx context.Context, token string) (files.Token, bool, error) {
-				found, problem, err := r.findUpload(ctx, input, session, token)
-				return found, problem == "", err
-			},
-		}
-		err := input.RelatedValue.Check(ctx, record, sent, check)
-		if asked != nil {
-			err = asked.FailuresOf(err)
+// A plugin's value keeps to the options that its checkbox list offers for the record, then runs its own Check, with the
+// uploads that the save's session made for the field.
+func (v pluginValue) check(ctx context.Context, r *resource, c relatedCheck) error {
+	input := v.input
+	if input.RecordOptions != nil {
+		err := r.checkRecordOptions(ctx, input, c.record, c.sent, c.creates)
+		if c.asked != nil {
+			err = c.asked.FailuresOf(err)
 		}
 		if err != nil {
 			return err
 		}
 	}
+	check := bind.RelatedCheck{
+		Field:   input.Field.Column,
+		Creates: c.creates,
+		Upload: func(ctx context.Context, token string) (files.Token, bool, error) {
+			found, problem, err := r.findUpload(ctx, input, c.session, token)
+			return found, problem == "", err
+		},
+	}
 
-	return nil
+	return input.RelatedValue.Check(ctx, c.record, c.sent, check)
 }
 
 // checkRecordOptions refuses a value, sent for input's checkbox list over a related value, that holds a value that is
