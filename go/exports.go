@@ -379,6 +379,10 @@ func (r *resource) exportRows(ctx context.Context, sheet bind.Sheet, body export
 				yield(nil, err)
 				return
 			}
+			if err := r.leaveOutRelatedTrash(ctx, records, loaded); err != nil {
+				yield(nil, err)
+				return
+			}
 			rows := make(map[string][]bind.ExportCell, len(records))
 			for _, record := range records {
 				key, err := reader.Key(record, r.resolved.keyColumn)
