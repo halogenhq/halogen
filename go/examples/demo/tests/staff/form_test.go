@@ -4,11 +4,13 @@ import (
 	"strings"
 	"testing"
 
+	"go.laravel.com/db"
 	"go.laravel.com/hash"
 	"go.laravel.com/mailtest"
 	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen/halogentest"
+	"halogenhq.dev/halogen/schema"
 
 	"demo/admin"
 	"demo/models"
@@ -81,4 +83,19 @@ func TestAColleagueAddedToTheStaffIsInvited(t *testing.T) {
 	if len(sent) != 1 || !sent[0].HasTo("zed@example.com") {
 		t.Errorf("the colleague got %d invitations", len(sent))
 	}
+}
+
+func TestAFailedInvitationLeavesNoAccount(t *testing.T) {
+	client := tests.New(t)
+	emails := mailtest.New(client)
+	admin := tests.As(t, client, models.RoleAdmin)
+	const form = "/admin/forge/staff/create"
+
+	// Mail rejects the two-line recipient name after the invitation inserts the account.
+	admin.From(form).WithoutRedirects().PostJSON("/admin/forge/staff", map[string]any{
+		"name": "Hoa\nNguyen", "email": "hoa@example.com", "role": models.RoleAuthor,
+	}).AssertRedirect(form)
+	halogentest.AssertNotified(t, admin.Get(form).AssertOK(), schema.StatusDanger, "Something went wrong, so nothing was saved. Try again.")
+	client.AssertDatabaseMissing("users", db.Values{"email": "hoa@example.com"})
+	emails.AssertNothingSent()
 }

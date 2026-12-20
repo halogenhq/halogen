@@ -3,9 +3,11 @@
 //! what it did with each.
 
 use app::admin::actions::ApproveSelected;
+use app::admin::resources::CommentResource;
 use app::models::{Comment, CommentStatus, Role};
-use halogen::ai::Scope;
+use halogen::ai::{Scope, Tool};
 use halogen::testing::prelude::*;
+use laravel::http::Method;
 use laravel::model::create;
 use laravel::testing::prelude::*;
 use serde_json::json;
@@ -87,5 +89,54 @@ async fn the_sweep_hears_which_part_of_its_selection_the_queue_doesn_t_take(app:
     api.action::<ApproveSelected>(json!({ "selection": { "keys": ["1"] }, "input": "yes" }))
         .await
         .assert_problem(422, "/input");
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_queue_the_script_and_the_agent_count_pending_comments_on_one_post(
+    app: Application,
+) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let moderator = staff(Role::Moderator).await?;
+    let writer = staff(Role::Author).await?;
+    let post = draft(&writer, "Borrowing a slice").await?;
+    let other = draft(&writer, "Moving a vector").await?;
+    pending_comment(&post).await?;
+    pending_comment(&post).await?;
+    pending_comment(&other).await?;
+    create!(Comment::factory() { post: &post, status: CommentStatus::Spam }).await?;
+
+    let expected = json!({"created_at": {"count": 2}});
+    let panel = app.halogen().tenant(&forge);
+    panel
+        .clone()
+        .query([("tab", "pending")])
+        .filter_relationship(Comment::post, post.id)
+        .index::<CommentResource>()
+        .acting_as_past_challenge(&moderator)
+        .await
+        .assert_ok()
+        .assert_halogen()
+        .reload_only(&["allSummaries"])
+        .await
+        .equals("allSummaries", &expected);
+
+    let api = panel
+        .api(&moderator)
+        .request(
+            Method::GET,
+            &format!("/comments?read=pending&filter%5Bpost%5D={}&summaries=true", post.id),
+        )
+        .await;
+    assert_eq!(api.assert_ok().json()["summaries"]["all"], expected);
+    let listed = panel
+        .mcp(&moderator)
+        .scopes([Scope::Read])
+        .tool(
+            Tool::ListRecords,
+            json!({"resource":"comments", "read":"pending", "filters":{"post":post.id}, "summaries":true}),
+        )
+        .await;
+    assert_eq!(listed.assert_ok().structured()["summaries"]["all"], expected);
     Ok(())
 }
