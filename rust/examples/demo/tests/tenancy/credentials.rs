@@ -72,20 +72,22 @@ async fn a_limited_token_finds_no_other_title_and_nothing_outside_one(app: Appli
         .await
         .assert_ok();
 
-    // The MCP server outside the titles, where the staff and the venues of both are, is in none of them.
+    // The MCP server outside the titles runs no call, limited or not, since the titles hold the panel's checks.
     let outside = app
         .halogen()
         .mcp(&editor)
         .only_tenants([&forge])
         .call("tools/list", json!({}))
         .await;
-    outside.assert_status(403);
-    assert!(outside.text().contains("limited to some tenants"), "{}", outside.text());
-    app.halogen()
-        .mcp(&editor)
-        .call("tools/list", json!({}))
-        .await
-        .assert_ok();
+    let whole = app.halogen().mcp(&editor).call("tools/list", json!({})).await;
+    for refused in [&outside, &whole] {
+        refused.assert_status(403);
+        assert!(
+            refused.text().contains("under the URL of one of yours"),
+            "{}",
+            refused.text()
+        );
+    }
     Ok(())
 }
 

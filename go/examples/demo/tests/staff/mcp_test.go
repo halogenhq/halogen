@@ -29,7 +29,7 @@ import (
 func clientOf(t *testing.T, client *laraveltest.Client, user *models.User) *halogentest.MCP {
 	t.Helper()
 
-	return halogentest.NewMCP(t, client, "admin", "/admin/mcp", user)
+	return halogentest.NewMCP(t, client, "admin", "/admin/forge/mcp", user)
 }
 
 func hired(t *testing.T, ctx context.Context, role models.Role, name string) *models.User {
@@ -204,6 +204,16 @@ func TestAClientReadsOnlyWhatItsResourceOpens(t *testing.T) {
 	admin := tests.Staff(t, client.Context(), models.RoleAdmin)
 	mcp := clientOf(t, client, admin).Scopes(ai.Scopes()...)
 
-	mcp.Tools().AssertNotListed("create-record", "update-record", "delete-record")
+	staff := mcp.Tool("describe-resources", map[string]any{"resource": "staff"}).AssertOK().Structured[struct {
+		Resources []struct {
+			Tools []string `json:"tools"`
+		} `json:"resources"`
+	}]()
+	writes := func(tool string) bool {
+		return tool == "create-record" || tool == "update-record" || tool == "delete-record"
+	}
+	if len(staff.Resources) != 1 || slices.ContainsFunc(staff.Resources[0].Tools, writes) {
+		t.Errorf("the staff take %+v", staff.Resources)
+	}
 	mcp.Tool("update-record", map[string]any{"resource": "staff", "key": admin.ID, "version": 1, "values": map[string]any{"bio": "Hi"}}).AssertToolError("not_found")
 }

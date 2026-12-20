@@ -45,10 +45,11 @@ func withDesk() laravel.Options {
 	return options
 }
 
-func callMCP(t *testing.T, client *laraveltest.Client, panel, bearer string) *halogentest.MCPResponse {
+// The newsroom's server runs calls under a title, and the desk's, which has none, at its own URL.
+func callMCP(t *testing.T, client *laraveltest.Client, panel, endpoint, bearer string) *halogentest.MCPResponse {
 	t.Helper()
 
-	return halogentest.NewMCP(t, client, panel, "/"+panel+"/mcp", nil).Token(bearer).Call("tools/list", nil)
+	return halogentest.NewMCP(t, client, panel, endpoint, nil).Token(bearer).Call("tools/list", nil)
 }
 
 func TestACredentialOpensNoPanelThatDeniesItsUser(t *testing.T) {
@@ -58,14 +59,14 @@ func TestACredentialOpensNoPanelThatDeniesItsUser(t *testing.T) {
 	editor := halogentest.CreateAccessToken(t, client, "admin", tests.Staff(t, ctx, models.RoleEditor), ai.TokenOptions{})
 
 	for _, call := range []struct {
-		panel, bearer string
-		admitted      bool
-	}{{"admin", author, true}, {"desk", author, false}, {"desk", editor, true}} {
+		panel, endpoint, bearer string
+		admitted                bool
+	}{{"admin", "/admin/forge/mcp", author, true}, {"desk", "/desk/mcp", author, false}, {"desk", "/desk/mcp", editor, true}} {
 		want := http.StatusForbidden
 		if call.admitted {
 			want = http.StatusOK
 		}
-		callMCP(t, client, call.panel, call.bearer).AssertStatus(want)
+		callMCP(t, client, call.panel, call.endpoint, call.bearer).AssertStatus(want)
 	}
 }
 
@@ -77,5 +78,5 @@ func TestACredentialWhoseUserIsGoneAuthenticatesNobody(t *testing.T) {
 	if err := model.Delete(client.Context(), leaving); err != nil {
 		t.Fatal(err)
 	}
-	callMCP(t, client, "admin", bearer).AssertUnauthorized().AssertHeaderContains("WWW-Authenticate", `error="invalid_token"`)
+	callMCP(t, client, "admin", "/admin/forge/mcp", bearer).AssertUnauthorized().AssertHeaderContains("WWW-Authenticate", `error="invalid_token"`)
 }

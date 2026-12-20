@@ -52,7 +52,7 @@ In a [panel with tenants](../tenancy/index.md), a token works in every tenant of
 |---|---|
 | North Shop's MCP server or API | As to any other token of the user |
 | Another tenant's | `404`, as for a tenant that the user doesn't belong to |
-| The MCP server outside the tenants, `/admin/mcp` | `403`, whose message says that the credential is limited |
+| The panel's own MCP URL, `/admin/mcp` | `403`, as to every credential, since a call runs under a tenant |
 
 The grant names a tenant by its model and its key, so a tenant that takes another's slug gets none of its tokens. A user who leaves a tenant takes their tokens' access to it along. The limit is part of the `Grant` that the token's `scopes` column holds, so a store that keeps the grant keeps the limit.
 

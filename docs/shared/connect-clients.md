@@ -18,7 +18,7 @@ The application must [serve the MCP server](../rust/integrations/mcp-server.md).
 
 A panel at `https://shop.example.com/admin` serves its MCP server at `https://shop.example.com/admin/mcp`. When you create a personal access token in the **AI access** section of your account, the dialog shows the **MCP server URL** beside the token.
 
-To work inside a tenant, use its URL, such as `https://shop.example.com/admin/north-shop/mcp`. You must belong to that tenant. The panel's own endpoint lists none of a tenant's records.
+In a panel with tenants, the server works under a tenant's URL, such as `https://shop.example.com/admin/north-shop/mcp`, which the dialog shows when you create the token in that tenant. You must belong to that tenant. The panel's own endpoint answers every call with `403`, since what you may do there depends on the tenant.
 
 ## Choose how the client signs in
 
