@@ -13,7 +13,9 @@ import (
 	"go.laravel.com/inertia"
 	"go.laravel.com/pagination"
 	"go.laravel.com/web"
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/internal/optional"
 	"halogenhq.dev/halogen/schema"
@@ -448,16 +450,16 @@ func (p *panel) activityEntry(ctx context.Context, stored storedActivity, pr *ac
 	switch {
 	case slices.Contains(activityEvents[:3], stored.Event):
 		e.Kind = schema.ActivityKind(stored.Event)
-		e.Label = p.trans(ctx, "activity.event."+stored.Event, nil)
+		e.Label = p.trans(ctx, messages.ActivityEvent+stored.Event, nil)
 	case stored.Event == filesNotDeleted:
 		e.Kind = schema.ActivityKindDeleted
-		e.Label = p.trans(ctx, "activity.event."+stored.Event, nil)
+		e.Label = p.trans(ctx, messages.ActivityEvent+stored.Event, nil)
 	case stored.Event == pageSaved:
 		e.Kind = schema.ActivityKindUpdated
-		e.Label = p.trans(ctx, "activity.event."+stored.Event, nil)
+		e.Label = p.trans(ctx, messages.ActivityEvent+stored.Event, nil)
 	case isSecurity:
 		e.Kind = schema.ActivityKindSecurity
-		e.Label = p.trans(ctx, "activity.event."+stored.Event, nil)
+		e.Label = p.trans(ctx, messages.ActivityEvent+stored.Event, nil)
 		for _, d := range stored.Changes {
 			e.Changes = append(e.Changes, schema.ActivityChange{Field: d.Field, Label: p.trans(ctx, "activity.detail."+d.Field, nil), Old: jsontext.Value("null"), New: d.New})
 		}
@@ -465,6 +467,9 @@ func (p *panel) activityEntry(ctx context.Context, stored storedActivity, pr *ac
 		e.Kind = schema.ActivityKindAction
 		if pr != nil {
 			e.Label = pr.actions[stored.Event]
+		}
+		if e.Label == "" {
+			e.Label, _ = p.languages.translator.Lookup(i18n.Locale(ctx), messages.ActivityEvent+stored.Event)
 		}
 		if e.Label == "" {
 			e.Label = bind.Field{Column: strings.ReplaceAll(stored.Event, "-", "_")}.Label()

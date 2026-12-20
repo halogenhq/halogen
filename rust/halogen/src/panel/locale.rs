@@ -168,8 +168,12 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
     /// Halogen's `en` catalog to messages, such as `{ "resources.created": "Creado." }`.
     /// Omitted keys keep their translation in that locale or fall back to English.
     ///
+    /// Two kinds of keys hold names of the application's own: `validation.attributes.<column>`, what
+    /// the panel calls a column, and `activity.event.<event>`, what the activity log calls an event
+    /// that the application records.
+    ///
     /// The panel fails to boot when `locale` isn't a language tag, or `json` isn't an object of
-    /// strings, or names a key that Halogen has no message for, as a misspelt key does.
+    /// strings, or names another key that Halogen has no message for, as a misspelt key does.
     pub fn translations(mut self, locale: &str, json: &str) -> Self {
         if let Err(problem) = Arc::make_mut(&mut self.localization.translator).add(locale, json) {
             self.checks.problem(problem);

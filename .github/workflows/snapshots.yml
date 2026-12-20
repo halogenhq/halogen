@@ -32,6 +32,7 @@ jobs:
     needs: copies
     permissions:
       contents: read
+      packages: read
     uses: ./.github/workflows/e2e.yml
     with:
       copies: copies

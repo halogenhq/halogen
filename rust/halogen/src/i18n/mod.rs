@@ -68,6 +68,9 @@ pub(crate) const LOCALE_COOKIE: &str = "halogen_locale";
 // Laravel's attribute map: what a host calls each column, by its name, which the request also carries under it.
 const ATTRIBUTES: &str = "validation.attributes.";
 
+// What the activity log calls each event, by its name.
+pub(crate) const ACTIVITY_EVENT: &str = "activity.event.";
+
 const PLURAL_CATEGORIES: [&str; 6] = ["zero", "one", "two", "few", "many", "other"];
 
 // As `Intl.PluralRules` names it, so that the server and the renderer pick the same form; `other` where the rules don't
@@ -170,7 +173,7 @@ impl Translator {
         if let Some(fallback) = self.catalogs.get(FALLBACK) {
             let unknown: Vec<_> = messages
                 .keys()
-                .filter(|key| !is_known(fallback, key) && !key.starts_with(ATTRIBUTES))
+                .filter(|key| !is_known(fallback, key) && !is_open(key))
                 .map(|key| format!("`{key}`"))
                 .collect();
             if !unknown.is_empty() {
@@ -300,6 +303,11 @@ impl Translator {
             Arc::new(Contents::new(format!("export default {messages};\n").into_bytes()))
         }))
     }
+}
+
+// The keys that end with a name of the application's own, a column's or an event's, which Halogen can't check.
+fn is_open(key: &str) -> bool {
+    key.starts_with(ATTRIBUTES) || key.starts_with(ACTIVITY_EVENT)
 }
 
 fn is_known(fallback: &BTreeMap<String, String>, key: &str) -> bool {
@@ -635,6 +643,17 @@ mod tests {
             Translator::default().add("vi", r#"{ "resources.creatd": "Đã tạo." }"#),
             Err("the `vi` translations name messages that Halogen doesn't have: `resources.creatd`".to_owned())
         );
+    }
+
+    #[test]
+    fn accepts_the_words_of_an_event_of_the_applications() {
+        let mut translator = Translator::default();
+        translator
+            .add("vi", r#"{ "activity.event.reindexed": "Đã lập chỉ mục lại" }"#)
+            .unwrap();
+        let key = format!("{ACTIVITY_EVENT}reindexed");
+        assert_eq!(translator.lookup("vi", &key), Some("Đã lập chỉ mục lại"));
+        assert_eq!(translator.lookup("en", &key), None, "an event that `vi` alone words");
     }
 
     #[test]
