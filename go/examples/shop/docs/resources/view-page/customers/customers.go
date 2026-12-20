@@ -1,6 +1,5 @@
-// Package admin holds the customers resource of the Go edition's page "Add a
-// View page" (docs/go/resources/view-page.md), whose pages lead to no other
-// customer.
+// Package admin holds the customers resource of the page "Add a View page"
+// (docs/go/resources/view-page.md), whose pages lead to no other customer.
 package admin
 
 import (
