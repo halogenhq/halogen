@@ -72,7 +72,7 @@ The [public demo](https://demo.halogenhq.dev) lets you inspect the reference wor
 
 A documentation store keeps products, orders and users understandable while teaching an API. A reference magazine gives broader feature combinations an honest domain purpose.
 
-Keeping the two applications distinct lets the tutorial finish a defined workflow. The shared contract and conformance cases still hold both backend editions to the same observable behaviour, without requiring tutorial readers to reproduce the framework's entire verification application.
+Keeping the two applications distinct lets the tutorial finish a defined workflow. The shared contract and conformance cases still hold every language to the same observable behaviour, without requiring tutorial readers to reproduce the framework's entire verification application.
 
 ## See also
 

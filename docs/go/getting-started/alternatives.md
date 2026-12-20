@@ -15,7 +15,7 @@ Choose one operation with different rules for two users. In Shop, staff can find
 
 ## Application and rendering choices
 
-Halogen runs inside your Laravel for Go application. A [resource](quickstart.md) connects a model to its policy, form and table. The panel sends a schema and the values the user may read as Inertia props. The React renderer draws the controls.
+Halogen runs inside your Laravel Go application. A [resource](quickstart.md) connects a model to its policy, form and table. The panel sends a schema and the values the user may read as Inertia props. The React renderer draws the controls.
 
 | Area | What to check |
 |---|---|
@@ -51,7 +51,7 @@ Your team decides who may see cost and which orders can ship. Include [tests of 
 
 ## Why it works this way
 
-A shared [schema](../../shared/schema.md) lets both backend editions use the same renderer. You can change field declarations in Go and keep the browser controls. For a custom control, your team owns its browser behavior and the code that reads its props.
+A shared [schema](../../shared/schema.md) lets Go and Rust use the same renderer. You can change field declarations in Go and keep the browser controls. For a custom control, your team owns its browser behavior and the code that reads its props.
 
 The Forge's [request benchmark](../concepts/performance.md#the-benchmark) measures its own lists and operations. Compare the same measures on your workflow, including latency, query counts and response sizes.
 
