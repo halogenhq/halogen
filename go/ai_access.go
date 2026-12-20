@@ -5,6 +5,7 @@ import (
 	"encoding/json/jsontext"
 	"errors"
 	"fmt"
+	"reflect"
 	"slices"
 	"strings"
 	"sync"
@@ -246,7 +247,7 @@ func (r *Resource[M, U]) API[A APIAccess](access func(p *M) A) *Resource[M, U] {
 //
 // It only narrows: a call still needs the credential's scope and the policy's
 // ability. The panel fails to boot when access opens an action that the
-// resource doesn't run.
+// resource doesn't run, or a relation manager that it doesn't have.
 func (r *Resource[M, U]) AI[A AIAccess](access func(p *M) A) *Resource[M, U] {
 	r.engine.accesses[bind.InterfaceAI] = resolvedOver(func(probe *bind.Probe, p *M) (bind.Exposure, error) {
 		opened := access(p)
@@ -306,8 +307,26 @@ func (r *resource) exposureProblems(at bind.Interface, exposure *bind.Exposure) 
 	}
 	bulk := func(action *bind.Action) bool { return action.Kind == bind.ActionBulk }
 	exposure.Actions, exposure.BulkActions = slices.Clone(exposure.Actions), slices.Clone(exposure.BulkActions)
-	resolve(exposure.Actions, placed(single, placeRecord, placeIndexHeader, placeCreateHeader, placeEditHeader, placeViewHeader, placeToolbar),
+	singles := placed(single, placeRecord, placeIndexHeader, placeCreateHeader, placeEditHeader, placeViewHeader, placeToolbar)
+	resolve(exposure.Actions, singles,
 		"its %s access opens the %s action, which the resource doesn't run: show it in its RecordActions, a page's header actions or its ToolbarActions")
+	exposure.ActionTools = slices.Clone(exposure.ActionTools)
+	for i, tool := range exposure.ActionTools {
+		action, ok := tool.Action.Find(singles)
+		if !ok {
+			continue
+		}
+		exposure.ActionTools[i].Action.Name = action.Schema.Name
+		var modal reflect.Type
+		takes := "no input"
+		if action.NewInput != nil {
+			modal = reflect.TypeOf(action.NewInput()).Elem()
+			takes = modal.String()
+		}
+		if tool.Input != nil && tool.Input.Modal != modal {
+			problems = append(problems, fmt.Errorf("its %s access gives the %s action a tool whose Input turns %s into %s, where the action's modal takes %s: return the modal's input from the function", at, action.Schema.Name, tool.Input.Type, tool.Input.Modal, takes))
+		}
+	}
 	resolve(exposure.BulkActions, placed(bulk, placeToolbar),
 		"its %s access opens the %s bulk action, which the resource doesn't run: show it in its ToolbarActions")
 	if exposure.Deletes {

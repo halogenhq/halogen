@@ -5,12 +5,14 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
 	"go.laravel.com/laraveltest"
 
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/ai"
 	"halogenhq.dev/halogen/api"
 	"halogenhq.dev/halogen/halogentest"
@@ -118,6 +120,29 @@ func TestAnAccessOpensOnlyWhatTheResourceRuns(t *testing.T) {
 		"its AI access opens deleting a record, which the resource doesn't run: show action.NewDeleteAction",
 		"its AI access opens the archive action, which the resource doesn't run",
 		"its AI access opens the archive bulk action, which the resource doesn't run: show it in its ToolbarActions",
+	} {
+		if !strings.Contains(message, want) {
+			t.Errorf("the boot doesn't say %q:\n%s", want, message)
+		}
+	}
+}
+
+func TestAnActionsToolTakesAnInputThatTurnsIntoItsModals(t *testing.T) {
+	entries := panels.NewResource[entry]().Policy(open[entry]()).
+		Table(func(e *entry) *table.Table { return table.New(table.NewTextColumn(&e.Title)) }).
+		RecordActions(action.NewRecordAction(archive{})).
+		AI(func(*entry) *ai.Access {
+			return ai.NewReadAccess().ActionWith[archive](ai.NewActionTool().Input(func(day string) time.Time { return time.Time{} }))
+		})
+	posts := panels.NewResource[post]().Policy(open[post]()).
+		Table(func(p *post) *table.Table { return table.New(table.NewTextColumn(&p.Title)) }).
+		AI(func(*post) *ai.Access { return ai.NewReadAccess().ActionWith[archive](nil) })
+
+	message := boot(t, halogen.NewPanel("admin", everyone).Renderer(halogentest.NewFixtureRenderer()).
+		AccessTokens(ai.NewAccessTokens("halogen_access_tokens")).MCP(mcp.New()).Resources(entries, posts))
+	for _, want := range []string{
+		"its AI access gives the archive action a tool whose Input turns string into time.Time, where the action's modal takes struct {}: return the modal's input from the function",
+		"its ActionWith of archive takes no tool: pass ai.NewActionTool()",
 	} {
 		if !strings.Contains(message, want) {
 			t.Errorf("the boot doesn't say %q:\n%s", want, message)

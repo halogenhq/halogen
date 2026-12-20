@@ -78,6 +78,8 @@ type Exposure struct {
 	Deletes     bool
 	Actions     []ActionRef
 	BulkActions []ActionRef
+	// ActionTools are the tools of their own that some of Actions run with.
+	ActionTools []ActionTool
 	// RelationManagers are the relation managers that the interface serves, by
 	// their relation's name.
 	RelationManagers []string
@@ -102,6 +104,37 @@ func (e Exposure) IsOpen() bool {
 // HasActions reports whether the resource opens an action.
 func (e Exposure) HasActions() bool {
 	return len(e.Actions)+len(e.BulkActions) > 0
+}
+
+// ActionTool is the tool of its own that an action runs with for AI: words
+// that tell the model what it does, and an input that the model fills in
+// place of the action's modal.
+type ActionTool struct {
+	Action      ActionRef
+	Description string
+	// Input is nil for a tool that takes the modal's input.
+	Input *ActionInput
+}
+
+// ActionInput is an input that a client fills in place of an action's
+// modal, which turns into the modal's.
+type ActionInput struct {
+	// Type is the client's input's type, and Modal the type of the modal's
+	// input that Decode turns it into.
+	Type, Modal reflect.Type
+	// Decode reads a client's input, as JSON, and returns the modal's.
+	Decode func(input []byte) ([]byte, error)
+}
+
+// ActionTool returns the tool of its own that the action named name runs
+// with, if it has one.
+func (e Exposure) ActionTool(name string) (ActionTool, bool) {
+	index := slices.IndexFunc(e.ActionTools, func(tool ActionTool) bool { return tool.Action.Name == name })
+	if index < 0 {
+		return ActionTool{}, false
+	}
+
+	return e.ActionTools[index], true
 }
 
 // KeptOut is what an interface keeps from its clients: the columns and the
@@ -160,10 +193,13 @@ const (
 	// OperationAction runs an action on a record, or on none.
 	OperationAction
 	OperationBulkAction
+	// OperationRelationship links records to a record through a relation
+	// manager, or unlinks them.
+	OperationRelationship
 )
 
 // Operation is what a program asks to do with a resource, with the name of the
-// action that it runs.
+// action that it runs or of the relation that it changes.
 type Operation struct {
 	Kind   OperationKind
 	Action string
@@ -189,6 +225,8 @@ func (e Exposure) Allows(operation Operation) bool {
 		return opens(e.Actions)
 	case OperationBulkAction:
 		return opens(e.BulkActions)
+	case OperationRelationship:
+		return slices.Contains(e.RelationManagers, operation.Action)
 	}
 
 	return false

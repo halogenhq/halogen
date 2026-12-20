@@ -78,8 +78,10 @@ type relationManager struct {
 	foreign   []int
 	nullable  bool
 	headerSet []bind.ActionItem
-	pickers   map[string]bind.Records
-	bound     map[*resource]*resource
+	// The actions that link records to the owner and unlink them, among attach, associate, detach and dissociate.
+	links   []string
+	pickers map[string]bind.Records
+	bound   map[*resource]*resource
 	// The owner's key, which a join row's parent column holds.
 	ownerKey   []int
 	joinFields bind.Form
@@ -589,11 +591,23 @@ func (m *relationManager) resolveOnce() []error {
 		}
 		m.headerSet = append(m.headerSet, bound)
 	}
+	offered := map[bind.Builtin]bool{}
+	for _, action := range bind.Actions(m.headerSet) {
+		offered[action.Builtin] = true
+	}
 	for _, action := range m.rowActions() {
 		if action.Builtin == bind.BuiltinDetach || action.Builtin == bind.BuiltinDissociate {
 			if problem := m.linkProblem(action.Builtin); problem != nil {
 				problems = append(problems, problem)
+				continue
 			}
+			offered[action.Builtin] = true
+		}
+	}
+	m.links = nil
+	for _, link := range []bind.Builtin{bind.BuiltinAttach, bind.BuiltinAssociate, bind.BuiltinDetach, bind.BuiltinDissociate} {
+		if offered[link] {
+			m.links = append(m.links, string(link))
 		}
 	}
 	if m.joinForm != nil {

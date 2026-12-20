@@ -34,7 +34,7 @@ type verdict struct {
 
 func scopeOf(operation bind.OperationKind) ai.Scope {
 	switch operation {
-	case bind.OperationCreate, bind.OperationUpdate:
+	case bind.OperationCreate, bind.OperationUpdate, bind.OperationRelationship:
 		return ai.ScopeWrite
 	case bind.OperationDelete:
 		return ai.ScopeDelete
@@ -67,7 +67,8 @@ func can(r *web.Request, c *caller, res *resource, operation interfaceOperation,
 	default:
 		ability := schema.RecordAbilityView
 		switch kind {
-		case bind.OperationUpdate:
+		// A record's relation changes on its edit page, as the panel's manager changes it.
+		case bind.OperationUpdate, bind.OperationRelationship:
 			ability = schema.RecordAbilityUpdate
 		case bind.OperationDelete:
 			ability = schema.RecordAbilityDelete
