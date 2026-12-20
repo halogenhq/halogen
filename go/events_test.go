@@ -46,7 +46,7 @@ func TestAnOriginIsThePanelsOwnPagesUntilAClientActs(t *testing.T) {
 	if origin := OriginOf(withOrigin(ctx, claude)); origin != claude {
 		t.Errorf("the client's origin is %+v", origin)
 	}
-	for _, e := range []writeEvent{RecordCreated{}, RecordUpdated{}, RecordDeleted{}, ActionRan{}, BulkActionRan{}} {
+	for _, e := range []writeEvent{RecordCreated{}, RecordUpdated{}, RecordDeleted{}, FilesNotDeleted{}, ActionRan{}, BulkActionRan{}} {
 		if got := reflect.ValueOf(e.from(claude)).FieldByName("Origin").Interface(); got != claude {
 			t.Errorf("%T carries %+v", e, got)
 		}

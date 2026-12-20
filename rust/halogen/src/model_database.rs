@@ -34,7 +34,12 @@ pub fn is_null(value: &Value<'_>) -> bool {
 
 /// `M`'s connection, whose driver decides the SQL that differs between engines.
 pub fn connection<M: Model>() -> laravel::Result<Connection> {
-    match M::META.connection {
+    connection_of(M::META.connection)
+}
+
+/// The connection named `name`, as a model names its own, or the default one.
+pub(crate) fn connection_of(name: Option<&str>) -> laravel::Result<Connection> {
+    match name {
         Some(name) => db::connection(name),
         None => db::default_connection(),
     }
@@ -71,6 +76,16 @@ pub(crate) fn text_matches(
         expr: col(column),
     };
     text.matches(connection, term, folded, mode)
+}
+
+// The condition that `column`, which holds text or JSON, has `word` anywhere, whatever its case.
+pub(crate) fn mentions(driver: Driver, column: &str, word: &str) -> Condition {
+    let text = match driver {
+        Driver::MySql | Driver::MariaDb => "char",
+        Driver::Postgres | Driver::Sqlite => "text",
+    };
+    let column = quote_column(driver, column);
+    Expr::from(raw!(AssertSqlSafe(format!("cast({column} as {text})")))).contains(word)
 }
 
 // The condition that the JSON column `column` holds text under `locale` that contains `term`, as `text_matches` matches a

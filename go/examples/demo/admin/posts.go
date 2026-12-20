@@ -101,7 +101,6 @@ func Posts(comments *Resource[models.Comment], tags *Resource[models.Tag]) *Reso
 		// only the saved post tells whether it's taken.
 		AfterCreate(uniqueSlug).
 		AfterSave(reindexAfterSave).
-		AfterDelete(deleteCover).
 		SavedNotificationFunc(func(ctx context.Context, post *models.Post) (*halogen.Notification, error) {
 			return savedPost(ctx, posts, post), nil
 		}).

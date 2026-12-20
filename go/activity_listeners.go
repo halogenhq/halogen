@@ -61,6 +61,9 @@ func (p *panel) listenForActivity(app *laravel.Registrar) {
 		laravel.ListenAtDispatch(func(ctx context.Context, e RecordDeleted) error {
 			return write(ctx, e.Panel, e.Resource, e.Actor, "deleted", e.Key, "", e.Changes)
 		}),
+		laravel.ListenAtDispatch(func(ctx context.Context, e FilesNotDeleted) error {
+			return write(ctx, e.Panel, e.Resource, e.Actor, filesNotDeleted, e.Key, "", e.Changes)
+		}),
 		laravel.ListenAtDispatch(func(ctx context.Context, e PageSaved) error {
 			return record(ctx, Activity{Actor: e.Actor, Panel: e.Panel, Resource: e.Page, Event: pageSaved, Changes: e.Changes})
 		}),

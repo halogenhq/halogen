@@ -2,6 +2,7 @@ package table_test
 
 import (
 	"context"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -249,8 +250,8 @@ func TestASearchLooksThroughEveryRelationshipThatItCanReadInASubquery(t *testing
 		t.Fatal(err)
 	}
 	want := []bind.RelatedColumn{
-		{Relation: "notes", Kind: "has_many", Table: "notes", Key: "shelf_id", Owner: "shelves", ForeignKey: "id", Column: "body", Text: true, Nullable: true},
-		{Relation: "tags", Kind: "belongs_to_many", Table: "tags", Key: "id", Owner: "shelves", ForeignKey: "id", Column: "name", Text: true, Join: bind.JoinTable{Table: "shelf_tag", Parent: "shelf_id", Related: "tag_id"}},
+		{Relation: "notes", Kind: "has_many", Table: "notes", Model: reflect.TypeFor[note](), Key: "shelf_id", Owner: "shelves", ForeignKey: "id", Column: "body", Text: true, Nullable: true},
+		{Relation: "tags", Kind: "belongs_to_many", Table: "tags", Model: reflect.TypeFor[tag](), Key: "id", Owner: "shelves", ForeignKey: "id", Column: "name", Text: true, Join: bind.JoinTable{Table: "shelf_tag", Parent: "shelf_id", Related: "tag_id"}},
 	}
 	if !slices.Equal(bound.SearchRelated, want) {
 		t.Errorf("the list searches %+v, want %+v", bound.SearchRelated, want)
@@ -272,11 +273,11 @@ func TestASearchLooksThroughAPolymorphicOrAThroughRelationshipAsLaravelReadsIt(t
 	}
 	want := []bind.RelatedColumn{
 		{
-			Relation: "remarks", Kind: "morph_many", Table: "remarks", Key: "remarkable_id", Owner: "shelves", ForeignKey: "id", Column: "text", Text: true,
+			Relation: "remarks", Kind: "morph_many", Table: "remarks", Model: reflect.TypeFor[remark](), Key: "remarkable_id", Owner: "shelves", ForeignKey: "id", Column: "text", Text: true,
 			RelatedMorph: bind.TypeColumn{Column: "remarkable_type", Name: "shelf"},
 		},
 		{
-			Relation: "stickers", Kind: "morph_to_many", Table: "stickers", Key: "id", Owner: "shelves", ForeignKey: "id", Column: "name", Text: true,
+			Relation: "stickers", Kind: "morph_to_many", Table: "stickers", Model: reflect.TypeFor[sticker](), Key: "id", Owner: "shelves", ForeignKey: "id", Column: "name", Text: true,
 			Join: bind.JoinTable{Table: "stickables", Parent: "stickable_id", Related: "sticker_id"}, JoinMorph: bind.TypeColumn{Column: "stickable_type", Name: "shelf"},
 		},
 	}
@@ -290,7 +291,7 @@ func TestASearchLooksThroughAPolymorphicOrAThroughRelationshipAsLaravelReadsIt(t
 		t.Fatal(err)
 	}
 	through := bind.RelatedColumn{
-		Relation: "notes", Kind: "has_many_through", Table: "notes", Key: "shelf_id", Owner: "aisles", ForeignKey: "id", Column: "body", Text: true,
+		Relation: "notes", Kind: "has_many_through", Table: "notes", Model: reflect.TypeFor[note](), Key: "shelf_id", Owner: "aisles", ForeignKey: "id", Column: "body", Text: true,
 		Join: bind.JoinTable{Table: "shelves", Parent: "aisle_id", Related: "id"},
 	}
 	if !slices.Equal(bound.SearchRelated, []bind.RelatedColumn{through}) {

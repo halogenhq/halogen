@@ -469,6 +469,16 @@ func (e *RichEditor) FileAttachmentsVisibility(visibility schema.FileVisibility)
 	return e
 }
 
+// WithoutDeletingFilesWithRecord keeps the attached images on their disk
+// when their record is deleted for good, such as those of content that the
+// application publishes elsewhere. Without it they go with the record, as
+// [FileUpload.WithoutDeletingFilesWithRecord] tells.
+func (e *RichEditor) WithoutDeletingFilesWithRecord() *RichEditor {
+	e.upload.KeptWithoutRecord = true
+
+	return e
+}
+
 func (e *RichEditor) hasTool(tool schema.RichEditorTool) bool {
 	for _, group := range e.toolbar {
 		for _, item := range group {

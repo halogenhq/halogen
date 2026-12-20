@@ -139,6 +139,16 @@ func (e *MarkdownEditor) FileAttachmentsDirectory(directory string) *MarkdownEdi
 	return e
 }
 
+// WithoutDeletingFilesWithRecord keeps the attached images on their disk
+// when their record is deleted for good, such as those of content that the
+// application publishes elsewhere. Without it they go with the record, as
+// [FileUpload.WithoutDeletingFilesWithRecord] tells.
+func (e *MarkdownEditor) WithoutDeletingFilesWithRecord() *MarkdownEditor {
+	e.upload.KeptWithoutRecord = true
+
+	return e
+}
+
 func (e *MarkdownEditor) bind(probe *bind.Probe) (schema.Component, []bind.Input, error) {
 	resolved, err := e.resolve(probe, append(e.lengthRules(), e.checks...)...)
 	if err := errors.Join(append(append(slices.Clone(e.problems), e.invalid...), err)...); err != nil {
