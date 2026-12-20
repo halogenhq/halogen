@@ -124,7 +124,11 @@ func readModels(dir string) (map[string]modelStruct, error) {
 		for i, field := range model.fields {
 			held := strings.TrimPrefix(field.goType, "*")
 			if value, ok := field.json(); ok {
-				held = strings.TrimPrefix(value, "[]")
+				element, isList := strings.CutPrefix(value, "[]")
+				if !isList {
+					continue
+				}
+				held = element
 			}
 			if enum := enums[held]; enum != nil && len(enum.constants) > 0 {
 				model.fields[i].enum = enum
