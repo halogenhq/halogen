@@ -20,7 +20,7 @@ plugin = "redirects"
 summary = "The crate's list shows every tenant's links"
 severity = "medium"
 url = "https://github.com/halogenhq/plugins/issues/2"
-editions = ["rust"]
+languages = ["rust"]
 affected = [{}]
 
 [[advisory]]
@@ -29,7 +29,7 @@ plugin = "announcements"
 summary = "A draft shows before its date"
 severity = "low"
 url = "https://github.com/halogenhq/plugins/issues/3"
-editions = ["go"]
+languages = ["go"]
 affected = [{ fixed = "0.1.0" }]
 `
 
@@ -74,7 +74,7 @@ func TestAPluginWithoutAModulesVersionHasNone(t *testing.T) {
 	}
 }
 
-func TestAnotherPluginOrEditionHasNone(t *testing.T) {
+func TestAnotherPluginOrLanguageHasNone(t *testing.T) {
 	advisories, err := Read(file)
 	if err != nil {
 		t.Fatal(err)

@@ -18,7 +18,7 @@ import (
 // advisory is published by merging it.
 const URL = "https://raw.githubusercontent.com/halogenhq/plugins/main/advisories.toml"
 
-const edition = "go"
+const language = "go"
 
 // Advisories are the directory's advisories, its advisories.toml.
 type Advisories struct {
@@ -26,13 +26,13 @@ type Advisories struct {
 }
 
 type entry struct {
-	ID       string   `toml:"id"`
-	Plugin   string   `toml:"plugin"`
-	Summary  string   `toml:"summary"`
-	Severity string   `toml:"severity"`
-	URL      string   `toml:"url"`
-	Editions []string `toml:"editions"`
-	Affected []span   `toml:"affected"`
+	ID        string   `toml:"id"`
+	Plugin    string   `toml:"plugin"`
+	Summary   string   `toml:"summary"`
+	Severity  string   `toml:"severity"`
+	URL       string   `toml:"url"`
+	Languages []string `toml:"languages"`
+	Affected  []span   `toml:"affected"`
 }
 
 // Versions from introduced, or the first one, up to fixed, the first that fixes it, as OSV's ranges.
@@ -89,7 +89,7 @@ func (a *Advisories) Of(plugin string, version *string) []doctor.Advisory {
 		return found
 	}
 	for _, advisory := range a.Entries {
-		if advisory.Plugin != plugin || len(advisory.Editions) > 0 && !slices.Contains(advisory.Editions, edition) {
+		if advisory.Plugin != plugin || len(advisory.Languages) > 0 && !slices.Contains(advisory.Languages, language) {
 			continue
 		}
 		at := slices.IndexFunc(advisory.Affected, func(affected span) bool { return affected.holds(*version) })
