@@ -309,6 +309,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- On PostgreSQL, a full-text search reads the scores of its matches and the keys that it found once, in both editions, whatever plan the table's statistics lead to. Statistics that counted no post, as an emptied table's after a vacuum, had a list of ten thousand found posts scan the table again and parse the keys again for each post, past ten seconds.
 - In Go, the JSON Schema of a moment has the format `date-time` and that of a calendar date the format `date`, in `describe-resources`, the API's document and a representation, as in Rust.
 - In Go, a list's page sums its columns over its records by their keys, as in Rust. It searched and filtered again for them, so a searched page looked its related records up twice and, on PostgreSQL, read a full-text search's keys twice.
 - In Rust, The Forge's post Comments page, under the posts and the archive, offers no **New comment**, as in Go. Its form leaves out the reader's email, which a comment requires, so each create failed with "Something went wrong". A moderator files a comment from the post's View page.
