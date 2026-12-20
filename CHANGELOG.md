@@ -6,6 +6,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Security
 
+- In Go, the panel's browser writes pass the framework's `ValidateCSRFToken` when the application's web stack has no CSRF check, as Rust's panel always runs its own. An application that took the check out of its web stack took it out of the panel too.
 - In Rust, `describe-resources` names a field's or a relation's related resource only to a caller who may describe that resource, as in Go. A token over the posts alone read the slug of the sections and the tags.
 - In Rust, an input's JSON Schema keeps a `Secret` `writeOnly` wherever the input holds one. `#[derive(Input)]` gave a member that no form field writes, such as `BTreeMap<String, Secret>` or a plain serde struct holding a `Secret`, the schema `true`, so a store that finds its secrets by the schema, as the Settings plugin's does, could keep such a secret unencrypted. Such a member takes its schema from its `schemars::JsonSchema` (`Secret` has one), and the derive refuses a member with neither. Go's schema follows the types, and its tests cover the same depths.
 - In Rust, the HTTP API and the MCP server leave out what the `visible_with` of an entry or a layout refuses for a record or for an item of its list, from a `representation` and from a resource `without_fields`. A `representation` also leaves out each field with one where the user may not list a relationship that the infolist shows, where reading one record answered a `500`, or where a lens's row expansion declares it.

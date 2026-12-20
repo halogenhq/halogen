@@ -51,12 +51,14 @@ import (
 // option then changes in place, and the panel reads the stack when the router
 // asks for its routes, after both. A change that the application makes to its
 // session's parts, such as ValidateCSRFToken's Except, so reaches the panel
-// too.
+// too. A web stack without a CSRF check leaves the panel the framework's own:
+// no application turns it off for the panel by turning it off for its pages.
 
 const errorPage = "Halogen/Error"
 
 // The parts come from the application's final web stack, as it configured them.
 func (p *panel) sessionStack() (session web.Stack, csrf web.Middleware) {
+	csrf = middleware.ValidateCSRFToken{}
 	writes := panelsession.Write{Reads: func(r *web.Request) bool { return isDiscussion(r) || isModalState(r) }}
 	if !p.sessionLock.without {
 		writes.Lock = p.sessionLock.block
@@ -139,9 +141,7 @@ func (p *panel) stack() web.Stack {
 		web.MiddlewareFunc(collectToasts),
 		web.MiddlewareFunc(p.accounts.Scope),
 	)
-	if csrf != nil {
-		stack = append(stack, web.MiddlewareFunc(p.expirePage(csrf)))
-	}
+	stack = append(stack, web.MiddlewareFunc(p.expirePage(csrf)))
 
 	return append(stack, p.serving.middleware...)
 }

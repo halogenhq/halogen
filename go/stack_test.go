@@ -14,6 +14,7 @@ import (
 	"go.laravel.com/auth"
 	"go.laravel.com/config"
 	"go.laravel.com/laraveltest"
+	"go.laravel.com/middleware"
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
 	"go.laravel.com/webtest"
@@ -300,6 +301,28 @@ func TestAnEndedSessionRefusesWhatAPageSendsAndLeadsAVisitToTheLogin(t *testing.
 
 	n.browser.Get("/admin/notes").AssertRedirect("/admin/login")
 	n.filter("/admin/notes").AssertRedirect("/admin/login")
+}
+
+func TestThePanelChecksCSRFWhereTheApplicationsWebStackDoesnt(t *testing.T) {
+	routes := noteRoutes{make(chan struct{}), make(chan struct{})}
+	renderer := halogentest.NewFixtureRenderer()
+	panel := halogen.NewPanel("admin", func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }).
+		Renderer(renderer).CustomPages(halogen.NewCustomPage(heldPage{})).AssetModules(testModule(renderer).Pages("Held")).
+		AuthenticatedRoutes(routes.register)
+	client := laraveltest.New(t, laravel.Options{
+		Packages: []laravel.Package{panel},
+		Middleware: func(m *laravel.Middleware, _ *config.Config) {
+			m.Remove(middleware.ValidateCSRFToken{})
+		},
+	})
+	browser := client.Client.NewBrowser().WithContext(func(ctx context.Context) context.Context {
+		return auth.WithUser(ctx, &staffer{ID: 1})
+	})
+	browser.Get("/admin/held").AssertOK()
+
+	browser.WithHeader("Sec-Fetch-Site", "cross-site").Post("/admin/notes/forged", nil).AssertForbidden()
+	browser.GetJSON("/admin/notes").AssertOK().AssertExactJSON([]string{})
+	browser.Post("/admin/notes/own", nil).AssertOK().AssertExactJSON([]string{"own"})
 }
 
 func TestASessionLockLastsASecondAtLeast(t *testing.T) {
