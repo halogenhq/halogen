@@ -1,4 +1,4 @@
-// Package admin holds the samples of the Go edition's page "ProgressColumn"
+// Package admin holds the samples of the page "ProgressColumn"
 // (docs/go/tables/progress-column.md) that a panel's package holds.
 package admin
 

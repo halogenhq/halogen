@@ -1,5 +1,5 @@
-// Package tests checks the cost's bar of the Go edition's page
-// "ProgressColumn" (docs/go/tables/progress-column.md).
+// Package tests checks the cost's bar of the page "ProgressColumn"
+// (docs/go/tables/progress-column.md).
 package tests
 
 //#region tables/progress-column/10
