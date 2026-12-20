@@ -1,4 +1,4 @@
-// Package tests holds the test of the Go edition's page "Stats widgets"
+// Package tests holds the test of the page "Stats widgets"
 // (docs/go/widgets/stats.md).
 package tests
 

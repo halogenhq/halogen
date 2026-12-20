@@ -1,5 +1,5 @@
-// Package migrations holds the products table of the Go edition's page
-// "Build your first resource" (docs/go/getting-started/quickstart.md).
+// Package migrations holds the products table of the page "Build your first
+// resource" (docs/go/getting-started/quickstart.md).
 package migrations
 
 //#region getting-started/quickstart/2

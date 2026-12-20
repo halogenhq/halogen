@@ -23,7 +23,7 @@ filament: Resource
 
 `Panel.Resources(Orders())` registers it. `Register` binds the form, table and infolist over a probe of the model when the application boots, and returns every problem that it finds, joined.
 
-**Binds to** a Laravel for Go model, a struct whose `ID` field holds its key, or a record store's row.
+**Binds to** a Laravel Go model, a struct whose `ID` field holds its key, or a record store's row.
 
 **Checked at boot:** each pointer is a field of the probe that the function receives, each component fits its column, and the policy has every ability that the pages need. A pointer into another value gives:
 
@@ -51,7 +51,7 @@ A setter that takes nothing, such as `Simple`, turns its feature on, and one who
 
 ### Record source
 
-`panels.NewResource[M]()` reads `M`'s columns through Laravel for Go's `db.Fields`, and its relationships through their `model` tags. For data that no table holds, `halogen.NewStoreResource` takes a [record store](record-stores.md) and a function that returns a pointer to the row's key. It returns a `*halogen.StoreResource[R, U]`, whose setters are the ones that read no model's table: `QueryFunc`, `Version`, `SoftDeletes`, `Lenses`, `ParentResource` and the global search's, among others, don't compile on one.
+`panels.NewResource[M]()` reads `M`'s columns through Laravel Go's `db.Fields`, and its relationships through their `model` tags. For data that no table holds, `halogen.NewStoreResource` takes a [record store](record-stores.md) and a function that returns a pointer to the row's key. It returns a `*halogen.StoreResource[R, U]`, whose setters are the ones that read no model's table: `QueryFunc`, `Version`, `SoftDeletes`, `Lenses`, `ParentResource` and the global search's, among others, don't compile on one.
 
 ### Policy and user
 
@@ -75,7 +75,7 @@ The naming rule splits the model's type name into words: `OrderItem` gives **ord
 
 ### Record identity
 
-`RecordTitleAttribute` returns a pointer to the column that names each record in titles and messages, and on its card. [`RecordTitleFunc`](labels-and-urls.md#name-individual-records) composes the title it shows. The model's `RouteKeyName` method names the column in its URLs, as Laravel for Go's `model.RouteKey` reads it. `Version` returns a pointer to an integer counter that guards [concurrent edits](stale-saves.md), and can't be combined with `WithoutVersionCheck`. Without `Version`, a record's version is its `updated_at`, or a hash of the edit page's fields.
+`RecordTitleAttribute` returns a pointer to the column that names each record in titles and messages, and on its card. [`RecordTitleFunc`](labels-and-urls.md#name-individual-records) composes the title it shows. The model's `RouteKeyName` method names the column in its URLs, as Laravel Go's `model.RouteKey` reads it. `Version` returns a pointer to an integer counter that guards [concurrent edits](stale-saves.md), and can't be combined with `WithoutVersionCheck`. Without `Version`, a record's version is its `updated_at`, or a hash of the edit page's fields.
 
 ### Registrations
 

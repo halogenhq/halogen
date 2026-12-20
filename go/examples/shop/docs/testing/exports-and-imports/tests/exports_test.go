@@ -1,5 +1,5 @@
-// Package tests holds the tests of the Go edition's page "Test exports and
-// imports" (docs/go/testing/exports-and-imports.md).
+// Package tests holds the tests of the page "Test exports and imports"
+// (docs/go/testing/exports-and-imports.md).
 package tests
 
 //#region testing/exports-and-imports/1

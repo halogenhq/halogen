@@ -1,5 +1,5 @@
 // Package admin holds the polled products list and the live dashboard of the
-// Go edition's page "Keep lists, records and widgets live"
+// page "Keep lists, records and widgets live"
 // (docs/go/realtime/live-data.md).
 package admin
 

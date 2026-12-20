@@ -1,6 +1,6 @@
 // Package migrations creates the drafts' table as halogen:install
-// --collaboration writes it, of the Go edition's page "Write rich text
-// together" (docs/go/realtime/collaborative-editing.md).
+// --collaboration writes it, of the page "Write rich text together"
+// (docs/go/realtime/collaborative-editing.md).
 package migrations
 
 import (

@@ -1,6 +1,5 @@
-// Package admin holds the samples of the Go edition's page "Keep drafts and
-// autosave" (docs/go/forms/drafts-and-autosave.md) that a panel's package
-// holds.
+// Package admin holds the samples of the page "Keep drafts and autosave"
+// (docs/go/forms/drafts-and-autosave.md) that a panel's package holds.
 package admin
 
 //#region forms/drafts-and-autosave/1

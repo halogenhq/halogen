@@ -5,7 +5,7 @@
 - **Source:** eight read-only audits of 2026-12-14 covering the Rust crate, the macros and schema crates, Go, core, the React renderer, cross-language consistency, apps and tests, and tooling and docs. On 2026-12-13 the maintainer authorised dropping, deleting, renaming or changing anything for code quality, framework conventions and developer experience (D8, D36, D57, D62, D63, D69 to D72).
 - **Milestone:** M6, waves Q1 to Q6
 - **Depends on:** wave Y3c (P72) and P70 G10, both merged (#184, #185). Y4 waits for it, so P65's remaining tasks, P57, P55 and P59 build on the cleaned-up code. It takes P19 T19.6, T19.5's scene naming, P36 T36.8's open part and five Backlog rows (T73.2, T73.23 and T73.41).
-- **Upstream:** LG22 in Laravel for Go, typed page props named at run time (T73.21's keyed pages). Outside the repository, the website's remark plugin names a preview's scene after its include's region (T73.2, halogenhq/website#1) and reads it from `conformance/previews/<region>.json` (T73.19).
+- **Upstream:** LG22 in Laravel Go, typed page props named at run time (T73.21's keyed pages). Outside the repository, the website's remark plugin names a preview's scene after its include's region (T73.2, halogenhq/website#1) and reads it from `conformance/previews/<region>.json` (T73.19).
 - **Priority:** must-v1
 - **Goal:** each language follows one design before the plugin, AI and API waves build on it. Traits and typed builders replace name tables and text scans. Resources share one write path. The wire has one naming rule, each package has one job and core holds the framework-free logic. Tests compare against frozen neutral data. One check reports the CI result. Breaking changes are welcome. Behaviour, the contract's meaning and the panel's look stay.
 - **Merge rule:** each pull request merges by auto-merge once `ci` passes (D72, D73).
@@ -387,7 +387,7 @@
 
 **Acceptance**
 - Every task meets its **Done when** criteria, and each pull request merges once `ci` passes.
-- The corpus is re-frozen with its checksums in each commit that changes it, both copies equal the contract, and parity passes in both editions.
+- The corpus is re-frozen with its checksums in each commit that changes it, both copies equal the contract, and parity passes in both implementations.
 - The Forge and both Shops pass on the four engines, and the browser suite and its visual baselines pass unchanged on both backends.
 - No alias, shim or deprecated path remains. T73.42's page lists every breaking change.
 - knip, `cargo machete`, `cargo deny`, golangci-lint and the frontend lints are clean, and the neutrality gate passes.

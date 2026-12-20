@@ -13,7 +13,7 @@
 // Halogen ships en and vi. Every locale falls back to en key by key.
 // A panel adds a locale, or rewords some of Halogen's messages, with
 // Panel.Translations, and the request's locale comes from Panel.Locale or
-// Panel.LocaleFunc. Laravel for Go has no translation package, so Halogen
+// Panel.LocaleFunc. Laravel Go has no translation package, so Halogen
 // keeps its own.
 package i18n
 

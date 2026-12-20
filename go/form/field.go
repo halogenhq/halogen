@@ -443,7 +443,7 @@ func (f *field[F]) Distinct() F {
 	return f.self
 }
 
-// Rules adds Laravel for Go's validation rules, which run on the value that
+// Rules adds Laravel Go's validation rules, which run on the value that
 // the request sends for the field after the field's own:
 //
 //	form.NewTextInput(&p.SKU).Rules(rule.AlphaDash)

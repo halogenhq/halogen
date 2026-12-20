@@ -1,5 +1,5 @@
-// Package admin holds the panel and the stock alerts of the Go edition's page
-// "Keep database notifications" (docs/go/notifications/database.md).
+// Package admin holds the panel and the stock alerts of the page "Keep
+// database notifications" (docs/go/notifications/database.md).
 package admin
 
 //#region notifications/database/3

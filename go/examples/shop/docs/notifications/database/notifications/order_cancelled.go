@@ -1,6 +1,6 @@
-// Package notifications holds the application's notification of the Go
-// edition's page "Keep database notifications"
-// (docs/go/notifications/database.md) that stores Halogen's message.
+// Package notifications holds the application's notification of the page
+// "Keep database notifications" (docs/go/notifications/database.md) that
+// stores Halogen's message.
 package notifications
 
 //#region notifications/database/8

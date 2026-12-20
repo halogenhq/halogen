@@ -23,7 +23,7 @@ The schema uses camel case for options. Record attributes keep their column spel
 
 A policy, closure or hook runs on the server. The browser can receive the result, such as a default value or permission to edit. An expression passed to `visible_when` travels as data. The browser can evaluate it as the user types and the server can evaluate it again on submission.
 
-## One contract for both editions
+## One contract for every language
 
 The [JSON contract](../../shared/schema.md) lives in `contract/v1`. Its files describe the UI schema, page and shared props, records, validation errors, queries, uploads and broadcasts. Rust's serde types in `halogen-schema` implement those definitions. Core generates its TypeScript types from the JSON Schema files.
 

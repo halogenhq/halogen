@@ -1,5 +1,5 @@
-// Package policies holds the abilities of the Go edition's page "Keep an
-// activity log" (docs/go/resources/activity-log.md).
+// Package policies holds the abilities of the page "Keep an activity log"
+// (docs/go/resources/activity-log.md).
 package policies
 
 import (

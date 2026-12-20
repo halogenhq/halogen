@@ -35,7 +35,7 @@ updates:
     cooldown:
       default-days: 7
       semver-major-days: 14
-    # go.mod requires Laravel for Go's minimum, which every pull request tests; full.yml tests its latest (D20).
+    # go.mod requires Laravel Go's minimum, which every pull request tests; full.yml tests its latest (D20).
     ignore:
       - dependency-name: go.laravel.com
     groups:

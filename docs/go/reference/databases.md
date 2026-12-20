@@ -45,7 +45,7 @@ Use `utf8mb4` for searchable text. Build the `FULLTEXT` index over the searchabl
 
 ### SQLite
 
-Laravel for Go's driver turns on write-ahead logging for a file database, so reads go on during a write. A [full-text search](../tables/search.md#fulltext) reads an FTS5 table named `{table}_fts`, with the model's column names, whose `rowid` is the record's key. Give it the `unicode61` tokenizer with `remove_diacritics 2`, so a search matches across accents, and keep it in step with the table on each write.
+Laravel Go's driver turns on write-ahead logging for a file database, so reads go on during a write. A [full-text search](../tables/search.md#fulltext) reads an FTS5 table named `{table}_fts`, with the model's column names, whose `rowid` is the record's key. Give it the `unicode61` tokenizer with `remove_diacritics 2`, so a search matches across accents, and keep it in step with the table on each write.
 
 ## Search
 
@@ -63,7 +63,7 @@ Laravel for Go's driver turns on write-ahead logging for a file database, so rea
 | `schema.SearchModeContains` | The substring match above |
 | `schema.SearchModeTrigram` | The indexed `immutable_unaccent(column)` on PostgreSQL for folded text, and the substring match elsewhere |
 | `schema.SearchModeFullText` | `websearch_to_tsquery` on PostgreSQL, boolean `MATCH … AGAINST` on MySQL and MariaDB, and the FTS5 table on SQLite. Without a sort of the user's, the most relevant records come first |
-| `schema.SearchModeEngine` | The model's Laravel for Go search engine. The list keeps to the first 1,000 keys that it returns |
+| `schema.SearchModeEngine` | The model's Laravel Go search engine. The list keeps to the first 1,000 keys that it returns |
 
 A full-text table can't use `CursorPaginate()`, since the relevance order has no column for a cursor to follow, and the panel refuses to boot with both.
 
@@ -100,7 +100,7 @@ End the index with the key in the direction of the last level. MySQL, MariaDB an
 
 When the Edit form sends a version, the save reads the record again in a transaction, checks its authorization and the version, and writes nothing when another save changed it. The panel then redirects back with a `conflict` flash, which holds the stored values that the user may see and their version. [Handle concurrent edits](../resources/stale-saves.md) shows the form's side.
 
-PostgreSQL, MySQL and MariaDB lock the record's row with `FOR UPDATE`. Laravel for Go's SQLite driver starts each transaction with the write lock, so the second save waits for the first before it reads. An action that requires the record's version checks it the same way. Keep a rule over several records, such as a unique order number, in a database constraint.
+PostgreSQL, MySQL and MariaDB lock the record's row with `FOR UPDATE`. Laravel Go's SQLite driver starts each transaction with the write lock, so the second save waits for the first before it reads. An action that requires the record's version checks it the same way. Keep a rule over several records, such as a unique order number, in a database constraint.
 
 ## Tests on each engine
 
@@ -110,7 +110,7 @@ To run Shop's and The Forge's tests on another engine, set `DATABASE_URL` and ru
 
 ## See also
 
-- How-to: [Develop and check this edition](contributing.md)
+- How-to: [Develop and check a contribution](contributing.md)
 - How-to: [Search a table](../tables/search.md)
 - Reference: [Query strings and saved-view state](../../shared/query.md)
 - Explanation: [Where a panel spends its time](../concepts/performance.md)

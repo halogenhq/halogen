@@ -1,4 +1,4 @@
-// Package tests holds the test of the Go edition's page "TagsInput"
+// Package tests holds the test of the page "TagsInput"
 // (docs/go/forms/tags-input.md).
 package tests
 

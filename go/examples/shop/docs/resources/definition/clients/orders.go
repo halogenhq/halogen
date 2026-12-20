@@ -1,5 +1,5 @@
 // Package admin holds the orders that AI clients and scripts reach, of the
-// Go edition's page "Resource definition" (docs/go/resources/definition.md).
+// page "Resource definition" (docs/go/resources/definition.md).
 package admin
 
 //#region resources/definition/3

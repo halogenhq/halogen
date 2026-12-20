@@ -70,7 +70,7 @@ The panel's boot check refuses a hook with no component, no props, props that do
 laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's render hook topbarEnd's OrdersToShip has no props: give them with Props or PropsFunc
 ```
 
-Keep the props' `.schema.json`, their Go type and the registry's name aligned. `halogentest.AssertCustomProps` validates props set once with `Props` against the schema, read from the page's `panel` prop, whose `renderHooks` hold them. A feature test reads props computed with `PropsFunc` from the page's partial reload of `renderHookProps`, which Laravel for Go's `ReloadOnly("renderHookProps")` sends, at the `propsKey` that the registration in `panel.renderHooks` carries. [Test server extensions and stores](../testing/extensions.md#check-a-custom-components-props) shows the props check.
+Keep the props' `.schema.json`, their Go type and the registry's name aligned. `halogentest.AssertCustomProps` validates props set once with `Props` against the schema, read from the page's `panel` prop, whose `renderHooks` hold them. A feature test reads props computed with `PropsFunc` from the page's partial reload of `renderHookProps`, which Laravel Go's `ReloadOnly("renderHookProps")` sends, at the `propsKey` that the registration in `panel.renderHooks` carries. [Test server extensions and stores](../testing/extensions.md#check-a-custom-components-props) shows the props check.
 
 ## See also
 

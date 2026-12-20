@@ -83,7 +83,7 @@ laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel'
 | [Initial value](#default) | `Default` | A value of the column's type | Starts the create page with a value. |
 | [Initial value from the user](#default_with) | `DefaultFunc` | `func(ctx context.Context) (V, error)` | Works the create page's value out for the request. |
 
-[Field basics](field-basics.md) covers the setters that every field shares, such as `Label`, `HelperText` and `Required`. [Validation rules](validation-rules.md#text-rules) lists the text rules, such as `MaxLength`, `Regex` and `UUID`, with their messages, and `Rules` adds any of Laravel for Go's [validation rules](https://laravel.com/go/docs/0.x/validation).
+[Field basics](field-basics.md) covers the setters that every field shares, such as `Label`, `HelperText` and `Required`. [Validation rules](validation-rules.md#text-rules) lists the text rules, such as `MaxLength`, `Regex` and `UUID`, with their messages, and `Rules` adds any of Laravel Go's [validation rules](https://laravel.com/go/docs/0.x/validation).
 
 ## Kinds of input
 
@@ -151,7 +151,7 @@ Each check spends one of the user's five tries a minute, which the panel's passw
 
 The JSON Schema of the data keeps a `form.Secret` `writeOnly` wherever the data holds one. That covers a pointer, a nested struct, a slice of structs and a map such as `map[string]form.Secret`, since the schema follows the types. A store that finds its secrets by the schema misses none.
 
-A `form.Secret` belongs to the data of a schema page, an action's modal or a page store. It marshals as its plain text, so whatever keeps it decides how to protect it. A model keeps a secret in a [`crypt.Encrypted`](https://laravel.com/go/docs/0.x/encryption#encrypting-model-columns) column of Laravel for Go. The database stores that column encrypted, it refuses to encode as JSON, and the log redacts it. It takes no field, so a page's store or an action's handler writes it from a `form.Secret`, as [the settings' store](../pages/schema-pages.md#read-and-save-through-a-store) does.
+A `form.Secret` belongs to the data of a schema page, an action's modal or a page store. It marshals as its plain text, so whatever keeps it decides how to protect it. A model keeps a secret in a [`crypt.Encrypted`](https://laravel.com/go/docs/0.x/encryption#encrypting-model-columns) column of Laravel Go. The database stores that column encrypted, it refuses to encode as JSON, and the log redacts it. It takes no field, so a page's store or an action's handler writes it from a `form.Secret`, as [the settings' store](../pages/schema-pages.md#read-and-save-through-a-store) does.
 
 A table's rows are what its list, the HTTP API and the MCP server read. The row of a [record store](../resources/record-stores.md) or of a page's [table source](../tables/custom-data.md) holds no `form.Secret`, and the boot refuses one with a problem that names its field:
 
@@ -439,7 +439,7 @@ A default fills the create page, and a create writes it when the request leaves 
 
 ## Testing
 
-This test creates a customer as a staff member, with spaces around the name. A post from the create page goes on to the new record's edit page, which `AssertRedirectContains` checks, and `AssertDatabaseHas` finds the trimmed name. [Laravel for Go's testing guide](https://laravel.com/go/docs/0.x/testing) covers both assertions, and [Test forms](../testing/forms.md) the rest of a form's tests.
+This test creates a customer as a staff member, with spaces around the name. A post from the create page goes on to the new record's edit page, which `AssertRedirectContains` checks, and `AssertDatabaseHas` finds the trimmed name. [Laravel Go's testing guide](https://laravel.com/go/docs/0.x/testing) covers both assertions, and [Test forms](../testing/forms.md) the rest of a form's tests.
 
 ::include[../../../go/examples/shop/docs/forms/text-input/tests/customers_test.go#forms/text-input/36]{meta='title="tests/customers_test.go"'}
 

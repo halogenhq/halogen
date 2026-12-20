@@ -1,5 +1,5 @@
-// Package admin holds the panel without breadcrumbs of the Go edition's page
-// "Configure breadcrumbs" (docs/go/panels/breadcrumbs.md).
+// Package admin holds the panel without breadcrumbs of the page "Configure
+// breadcrumbs" (docs/go/panels/breadcrumbs.md).
 package admin
 
 //#region panels/breadcrumbs/1

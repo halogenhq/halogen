@@ -1,4 +1,4 @@
-// Package tests holds the test of the Go edition's page "Form actions"
+// Package tests holds the test of the page "Form actions"
 // (docs/go/forms/form-actions.md).
 package tests
 

@@ -9,7 +9,7 @@ related:
   - concepts
 ---
 
-Build an admin panel in Laravel for Go or Laravel for Rust. Start with [one resource](quickstart.md) to see how a form, a table and a policy work together. Follow the [Shop tutorial](../tutorial/index.md) to build a store's workflow.
+Halogen builds admin panels for Laravel. It runs on Laravel Rust and Laravel Go, and Laravel PHP is next on the [roadmap](https://github.com/halogenhq/halogen/blob/main/roadmap/README.md). These pages cover Halogen for Laravel Go. Start with [one resource](quickstart.md) to see how a form, a table and a policy work together. Follow the [Shop tutorial](../tutorial/index.md) to build a store's workflow.
 
 ![Shop's orders list with customer names, status tabs and shipping actions.](../../../art/orders-light.webp)
 
@@ -31,7 +31,7 @@ The form asks for a name, a unique email address and a country. The table shows 
 - [Install Halogen](installation.md) and sign in to your panel.
 - [Run the app locally](development.md) and diagnose startup failures.
 - [Build a Products resource](quickstart.md) with a smoke test.
-- Find the [Laravel for Go guides](new-to-laravel.md) behind the panel.
+- Find the [Laravel Go guides](new-to-laravel.md) behind the panel.
 - Translate [Filament concepts](coming-from-filament.md) to Go declarations.
 - [Configure coding agents](coding-agents.md) to read the documentation and inspect a panel.
 - Run [Shop and The Forge](example-apps.md) to explore finished applications.
@@ -40,11 +40,11 @@ The form asks for a name, a unique email address and a country. The table shows 
 
 Check [compatibility](compatibility.md) before you choose a Go version, a database and a browser. Once a resource is registered, choose a [test](../testing/index.md) for the decisions each role depends on.
 
-## The editions and shared pages
+## Languages and shared pages
 
-Choose the Go edition for field pointers or the Rust edition for typed model columns. Each uses its own Shop application, whose build and tests check every sample. The edition switcher keeps your section and heading where a counterpart exists.
+In Go, a resource binds its controls to field pointers. In Rust, it binds them to typed model columns. Each language has its own Shop application, whose build and tests check every sample, and the language switch keeps your section and heading where the other language has a counterpart.
 
-Shared pages cover browser extensions, project policies and the JSON contract that both editions use. That contract describes the schema and the page props that a renderer receives.
+Shared pages cover browser extensions, project policies and the JSON contract that every language uses. That contract describes the schema and the page props that a renderer receives.
 
 ## See also
 

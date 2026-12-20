@@ -2,7 +2,7 @@
 // staff, the newsroom's sections, tags, posts and comments, the events desk's
 // venues, meetups and their agendas, the audience desk's subscribers and
 // newsletter issues, the publication's settings, the website's redirects and
-// the lists' saved views, as The Forge's Rust edition declares them.
+// the lists' saved views, as the Rust Forge declares them.
 package models
 
 import (

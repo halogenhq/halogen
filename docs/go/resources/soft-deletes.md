@@ -20,7 +20,7 @@ Add a nullable `deleted_at` while altering the customers table, and register the
 
 ::include[../../../go/examples/shop/database/migrations/migrations.go#resources/soft-deletes/1]{meta='title="database/migrations/migrations.go"'}
 
-Declare `DeletedAt *time.Time` on `Customer`. Laravel for Go's models have no trash of their own, so a model query of your application keeps the deleted records. Use the [resource's scoped query](scoping.md), `ScopedQuery`, where code must leave the trash out, or add the condition yourself.
+Declare `DeletedAt *time.Time` on `Customer`. Laravel Go's models have no trash of their own, so a model query of your application keeps the deleted records. Use the [resource's scoped query](scoping.md), `ScopedQuery`, where code must leave the trash out, or add the condition yourself.
 
 ## Authorize recovery and erasure
 

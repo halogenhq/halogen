@@ -14,15 +14,15 @@ The server reference connects declarations to their public APIs and searchable d
 
 ## Reference boundaries
 
-Component options live beside their feature guides. The [shared contract](../../shared/schema.md) defines JSON across editions; docs.rs records Rust signatures and bounds. The compiler checks type relationships, boot checks declarations and requests enforce user-specific access.
+Component options live beside their feature guides. The [shared contract](../../shared/schema.md) defines JSON for every language; docs.rs records Rust signatures and bounds. The compiler checks type relationships, boot checks declarations and requests enforce user-specific access.
 
 ## Why it works this way
 
-Separate references keep each fact beside its owner: wire behavior in the neutral contract, language mechanics in an edition and component behavior beside its task. Both editions retain matching page anchors so readers can switch without translating method names into headings.
+Separate references keep each fact beside its owner: wire behavior in the neutral contract, language mechanics in each language's pages and component behavior beside its task. The Rust and Go pages keep matching anchors so readers can switch without translating method names into headings.
 
 ## Guides
 
-- [Develop and check this edition](contributing.md): workspace layout, commands and generated sources.
+- [Develop and check a contribution](contributing.md): workspace layout, commands and generated sources.
 
 ## Reference
 

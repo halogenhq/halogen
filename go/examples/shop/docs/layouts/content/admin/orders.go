@@ -1,5 +1,5 @@
-// Package admin holds the samples of the Go edition's page "Content
-// components" (docs/go/layouts/content.md) that a panel's package holds.
+// Package admin holds the samples of the page "Content components"
+// (docs/go/layouts/content.md) that a panel's package holds.
 package admin
 
 //#region layouts/content/1

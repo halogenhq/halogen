@@ -1,6 +1,5 @@
-// Package policies holds the development access ability of the Go edition's
-// page "Decide who may use a panel"
-// (docs/go/users-and-access/panel-access.md).
+// Package policies holds the development access ability of the page "Decide
+// who may use a panel" (docs/go/users-and-access/panel-access.md).
 package policies
 
 //#region users-and-access/panel-access/4

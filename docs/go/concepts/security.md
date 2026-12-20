@@ -66,7 +66,7 @@ The application key encrypts conversation titles and messages along with saved s
 
 ## Submitted values and browser execution [#what-comes-in]
 
-The panel checks its own browser writes for CSRF. It uses the application's `middleware.ValidateCSRFToken` when present, including its `Except` rules. If the web stack omits that middleware, the panel runs Laravel for Go's default `middleware.ValidateCSRFToken{}`. Review exceptions that could match a panel route. Send the token even when your browser supplies a same-origin signal.
+The panel checks its own browser writes for CSRF. It uses the application's `middleware.ValidateCSRFToken` when present, including its `Except` rules. If the web stack omits that middleware, the panel runs Laravel Go's default `middleware.ValidateCSRFToken{}`. Review exceptions that could match a panel route. Send the token even when your browser supplies a same-origin signal.
 
 Halogen checks field permissions, decodes typed input and validates it on the server. Editing a disabled control in the browser can't grant write access. Uploads require permission on the destination field. Set size and content rules there and submit the encrypted upload token bound to the session and target.
 

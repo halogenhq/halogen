@@ -21,7 +21,7 @@ import (
 // record, a JSON object from content locale to value. A plugin implements it
 // over its translations package and gives it to the panel's
 // TranslationDriver, so that Halogen names no package. Each method takes its
-// locale, since Laravel for Go keeps none of its own, and record, a pointer to
+// locale, since Laravel Go keeps none of its own, and record, a pointer to
 // the resource's model, so that the package runs the model's own mutator,
 // accessor and fallback, and dispatches its events.
 type TranslationDriver interface {

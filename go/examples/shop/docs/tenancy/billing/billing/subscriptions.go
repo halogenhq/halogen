@@ -1,5 +1,5 @@
-// Package billing holds the stores' billing of the Go edition's page
-// "Require a tenant subscription" (docs/go/tenancy/billing.md).
+// Package billing holds the stores' billing of the page "Require a tenant
+// subscription" (docs/go/tenancy/billing.md).
 package billing
 
 import (

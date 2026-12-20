@@ -1,5 +1,5 @@
-// Package admin holds the samples of the Go edition's page "Validation
-// rules" (docs/go/forms/validation-rules.md) that a panel's package holds.
+// Package admin holds the samples of the page "Validation rules"
+// (docs/go/forms/validation-rules.md) that a panel's package holds.
 package admin
 
 //#region forms/validation-rules/1

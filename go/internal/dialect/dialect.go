@@ -1,5 +1,5 @@
 // Package dialect writes the SQL that differs between the database engines
-// that Laravel for Go's drivers speak: PostgreSQL, MySQL, MariaDB and SQLite.
+// that Laravel Go's drivers speak: PostgreSQL, MySQL, MariaDB and SQLite.
 // Halogen names no driver, so each function takes the dialect of the
 // connection that runs the query, as db.From(ctx).Dialect() gives it (D41).
 package dialect
@@ -18,7 +18,7 @@ const likeEscape = "!"
 
 // Pattern returns the like pattern of text that contains term, with the
 // term's wildcards escaped so that they match only themselves, until
-// Laravel for Go's WhereLike escapes them (LG9).
+// Laravel Go's WhereLike escapes them (LG9).
 func Pattern(term string) string {
 	return "%" + Escaped(term) + "%"
 }
@@ -50,7 +50,7 @@ func Like(d db.Dialect, column, pattern string, negated bool) (string, any) {
 // "Phở": unaccent and ilike on PostgreSQL, whose unaccent extension the
 // database installs, and the accent- and case-insensitive collation of
 // MySQL and MariaDB. SQLite's like folds the case of ASCII letters alone
-// until Laravel for Go folds the others (LG9). Exact, it tells case and
+// until Laravel Go folds the others (LG9). Exact, it tells case and
 // accents apart, as for paths and codes, and reads a column that isn't text
 // as its text.
 func Contains(d db.Dialect, column, term string, folded bool) (string, any) {
@@ -84,7 +84,7 @@ func NullsFirst(d db.Dialect, descending bool) bool {
 
 // PlacesNulls reports whether an order by of d says where the rows without a
 // value go, with nulls first or nulls last, which MySQL and MariaDB can't,
-// until Laravel for Go places them itself (LG8).
+// until Laravel Go places them itself (LG8).
 func PlacesNulls(d db.Dialect) bool {
 	return d == db.Postgres || d == db.SQLite
 }

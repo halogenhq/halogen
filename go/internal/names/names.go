@@ -143,7 +143,7 @@ func LabelsOf(name string) Labels {
 	return Labels{Slug: Plural(Kebab(name)), Model: model, Plural: plural, Navigation: Title(plural)}
 }
 
-// The first segments of the paths that every panel takes, the same as the Rust edition's, beside the account pages'
+// The first segments of the paths that every panel takes, the same as the Rust implementation's, beside the account pages'
 // paths and the Activity page's, which the panel's settings decide. The assistant's two routes come in a patch, which
 // can't take a slug that a resource may have.
 var reserved = []string{

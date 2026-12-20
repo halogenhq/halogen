@@ -104,7 +104,7 @@ The theme is a repository with [a plugin's layout](../plugins/publish.md#lay-out
 | `rust/dist/` | A copy of `ui/src/`, which the crate embeds |
 | `rust/tests/theme.rs` | The conformance check, and a test that a panel serves and links the theme |
 | `rust/README.md`, `rust/LICENSE` | The install section, the compatibility table and the license |
-| `README.md`, `CHANGELOG.md`, `LICENSE` | The table of editions, the changelog and the MIT license |
+| `README.md`, `CHANGELOG.md`, `LICENSE` | The table of languages and their packages, the changelog and the MIT license |
 | `stylelint.config.mjs` | The lint that keeps literal colors in tokens |
 | `.github/` | The checks of each pull request, the plugin directory's check of the theme on each Halogen release that it allows, the release of both packages on a version's tag, and weekly updates |
 

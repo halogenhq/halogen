@@ -1,5 +1,5 @@
-// Package migrations creates the stores' subscriptions of the Go edition's
-// page "Require a tenant subscription" (docs/go/tenancy/billing.md).
+// Package migrations creates the stores' subscriptions of the page "Require a
+// tenant subscription" (docs/go/tenancy/billing.md).
 package migrations
 
 import (

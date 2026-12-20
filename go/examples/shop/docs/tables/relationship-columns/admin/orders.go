@@ -1,5 +1,5 @@
-// Package admin holds the samples of the Go edition's page "Relationship
-// and aggregate columns" (docs/go/tables/relationship-columns.md).
+// Package admin holds the samples of the page "Relationship and aggregate
+// columns" (docs/go/tables/relationship-columns.md).
 package admin
 
 //#region tables/relationship-columns/1

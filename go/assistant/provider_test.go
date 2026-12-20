@@ -199,7 +199,7 @@ func TestEachWireAnswersItsCases(t *testing.T) {
 
 						break
 					}
-					// A wait is the run's to show, which the cases leave to each edition.
+					// A wait is the run's to show, which the cases leave to each implementation.
 					if _, ok := event.(Wait); ok {
 						continue
 					}

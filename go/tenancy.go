@@ -113,7 +113,7 @@ func (p *Panel[U]) TenantMiddleware(middleware ...web.Middleware) *Panel[U] {
 // TenantDomain answers each tenant on a host of its own, as Filament's
 // tenantDomain: with TenantDomain("{tenant}.example.com"), The Forge's
 // posts are at forge.example.com{panel}/posts rather than
-// {panel}/forge/posts, through Laravel for Go's domain routes. The host's
+// {panel}/forge/posts, through Laravel Go's domain routes. The host's
 // {tenant} label is the tenant's route key, which the model's RouteKeyName
 // sets.
 //

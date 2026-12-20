@@ -1,6 +1,5 @@
-// Package admin holds the panel whose sub-navigation shows above the
-// content, of the Go edition's page "Group resources in a cluster"
-// (docs/go/panels/clusters.md).
+// Package admin holds the panel whose sub-navigation shows above the content,
+// of the page "Group resources in a cluster" (docs/go/panels/clusters.md).
 package admin
 
 //#region panels/clusters/5

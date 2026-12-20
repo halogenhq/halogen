@@ -1,4 +1,5 @@
 {
+    "activity.event.reindexed": "Reindexed",
     "tenancy.menu.label": "Switch publication",
     "tenancy.menu.search.label": "Search publications",
     "tenancy.menu.search.empty": "No publication matches.",

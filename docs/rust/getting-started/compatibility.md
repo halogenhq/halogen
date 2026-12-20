@@ -1,6 +1,6 @@
 ---
 title: Requirements and compatibility
-description: The Rust, Laravel for Rust, database, browser and deployment requirements, with links to package and schema compatibility rules.
+description: The Rust, Laravel Rust, database, browser and deployment requirements, with links to package and schema compatibility rules.
 type: reference
 related:
   - getting-started/installation
@@ -10,12 +10,12 @@ related:
   - shared/support-policy
 ---
 
-Halogen's Rust edition needs the language and framework versions that its release declares. Your application chooses the database driver.
+Halogen for Laravel Rust needs the language and framework versions that its release declares. Your application chooses the database driver.
 
 | Requirement | Supported configuration |
 |---|---|
 | Rust | 1.99 or later, as `rust-version` declares |
-| Laravel for Rust | 0.4, as `laravel-rust = "0.4.0"` with its patch releases |
+| Laravel Rust | 0.4, as `laravel-rust = "0.4.0"` with its patch releases |
 | Renderer | `halogen-react` of the same Halogen release |
 | Database | PostgreSQL, MySQL, MariaDB or SQLite |
 | Build | A C compiler, for the C code of the framework's TLS stack (`aws-lc-sys`) |
@@ -25,11 +25,11 @@ Halogen's Rust edition needs the language and framework versions that its releas
 
 ## Framework and package versions [#one-version-for-every-piece]
 
-Each Halogen minor runs on the Laravel for Rust minor of the same number: Halogen 0.4 on `laravel-rust` 0.4. Cargo's caret requirement takes the framework's 0.4 patch releases and refuses 0.5, whose types differ, so a new Laravel minor arrives with the next Halogen minor. The [support policy](../../shared/support-policy.md#laravel-versions) lists each line's framework.
+Each Halogen minor runs on the Laravel Rust minor of the same number: Halogen 0.4 on `laravel-rust` 0.4. Cargo's caret requirement takes the framework's 0.4 patch releases and refuses 0.5, whose types differ, so a new Laravel minor arrives with the next Halogen minor. The [support policy](../../shared/support-policy.md#laravel-versions) lists each line's framework.
 
 Install `halogen` and `halogen-react` of the same release. Each of Halogen's crates requires the others at its own exact version, so Cargo refuses a mix of releases. `halogen` re-exports the schema's types and the macros, so your application declares neither crate. Commit `Cargo.lock` to record the versions that the build resolves.
 
-The repository tests Laravel for Rust at Halogen's minimum, at its latest patch release and on its `0.x` branch, where the next minor takes shape. Before 1.0, a minor release may change public APIs, and only the latest minor receives fixes. Read the [upgrade guides](../upgrade/index.md) before moving between minors, with Laravel for Rust's own [upgrade guide](https://laravel.com/rust/docs/upgrading) for the framework's changes, and the [changelog](../../shared/changelog.md) for each release's changes.
+The repository tests Laravel Rust at Halogen's minimum, at its latest patch release and on its `0.x` branch, where the next minor takes shape. Before 1.0, a minor release may change public APIs, and only the latest minor receives fixes. Read the [upgrade guides](../upgrade/index.md) before moving between minors, with Laravel Rust's own [upgrade guide](https://laravel.com/rust/docs/upgrading) for the framework's changes, and the [changelog](../../shared/changelog.md) for each release's changes.
 
 ### Security support [#security-fixes]
 
@@ -53,7 +53,7 @@ The panel runs in a browser with JavaScript enabled. Encrypted history needs a s
 
 The browser suite in `conformance/browser` runs Chromium, and WebKit each night. It doesn't establish a tested matrix of browsers and versions. A feature that depends on the browser, such as passkeys, needs checks on the devices you deploy to.
 
-[Laravel for Rust's installation guide](https://laravel.com/rust/docs/installation) covers development on macOS, Linux and Windows. Build the production binary for its target operating system and architecture, with its database driver and TLS configuration.
+[Laravel Rust's installation guide](https://laravel.com/rust/docs/installation) covers development on macOS, Linux and Windows. Build the production binary for its target operating system and architecture, with its database driver and TLS configuration.
 
 ## Node and optional capabilities
 
@@ -63,7 +63,7 @@ Serving the panel needs no Node process, since the renderer's crate embeds its b
 
 ## Product and schema versions [#the-schema]
 
-The crates and npm packages share one product version. The Go module joins that numbering with `go/vX.Y.Z` tags once the Go edition reaches the Rust edition's features, since it lives under `go/`. That doesn't change a Rust application's requirements.
+The crates and npm packages share one product version. The Go module joins that numbering at 0.5.0, with `go/vX.Y.Z` tags, since it lives under `go/`. That doesn't change a Rust application's requirements.
 
 The wire has a version of its own, `v: 1`. The renderer and each plugin declare the schema version they were built for, and boot refuses a mismatch with Halogen's. The [support policy](../../shared/support-policy.md#what-plugins-and-themes-rely-on) covers the stable extension surfaces and why a plugin's schema version must equal Halogen's. The [schema reference](../../shared/schema.md#versioning) defines compatible payload changes and the renderer's support for the preceding schema version.
 

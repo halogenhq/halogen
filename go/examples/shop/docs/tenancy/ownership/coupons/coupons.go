@@ -1,5 +1,5 @@
-// Package admin holds the coupons that each store owns, of the Go edition's
-// page "Assign tenant ownership to records" (docs/go/tenancy/ownership.md).
+// Package admin holds the coupons that each store owns, of the page "Assign
+// tenant ownership to records" (docs/go/tenancy/ownership.md).
 package admin
 
 import (

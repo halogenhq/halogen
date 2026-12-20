@@ -1203,7 +1203,7 @@ func (r *resource) bootProblems() []error {
 	return nil
 }
 
-// As Laravel for Go's model.RouteKey reads it.
+// As Laravel Go's model.RouteKey reads it.
 type routeKeyNamer interface {
 	RouteKeyName() string
 }

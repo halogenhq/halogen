@@ -13,7 +13,7 @@ filament: make:filament-resource
 roadmap: [P41]
 ---
 
-Give your team a searchable customer list and forms for entering and editing customers. [Install Halogen](../getting-started/installation.md), declare a Laravel for Rust `#[model]` and run its migration before generating the [resource](index.md).
+Give your team a searchable customer list and forms for entering and editing customers. [Install Halogen](../getting-started/installation.md), declare a Laravel Rust `#[model]` and run its migration before generating the [resource](index.md).
 
 ## Generate the files
 

@@ -1,5 +1,5 @@
-// Package admin holds the infolists of the Go edition's page
-// "RepeatableEntry" (docs/go/infolists/repeatable-entry.md).
+// Package admin holds the infolists of the page "RepeatableEntry"
+// (docs/go/infolists/repeatable-entry.md).
 package admin
 
 //#region infolists/repeatable-entry/1

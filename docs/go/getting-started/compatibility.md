@@ -1,6 +1,6 @@
 ---
 title: Requirements and compatibility
-description: Check Go, Laravel for Go, database, browser and deployment requirements before installing the panel.
+description: Check Go, Laravel Go, database, browser and deployment requirements before installing the panel.
 type: reference
 related:
   - getting-started/installation
@@ -10,12 +10,12 @@ related:
   - shared/support-policy
 ---
 
-Halogen's Go edition is the Go module `halogenhq.dev/halogen`. It follows the language and framework requirements that its `go.mod` declares, and your application chooses its database drivers.
+Halogen for Laravel Go is the Go module `halogenhq.dev/halogen`. It follows the language and framework requirements that its `go.mod` declares, and your application chooses its database drivers.
 
 | Requirement | Supported configuration |
 |---|---|
 | Go | 1.27 or later, as the module's `go` directive declares |
-| Laravel for Go | 0.4, from `go.laravel.com` v0.4.0 |
+| Laravel Go | 0.4, from `go.laravel.com` v0.4.0 |
 | Renderer | `halogenhq.dev/halogen/react`, a package of the same module |
 | Database | PostgreSQL, MySQL, MariaDB or SQLite |
 | Panel server | The application's binary, which serves the renderer's embedded assets |
@@ -26,11 +26,11 @@ Halogen's Go edition is the Go module `halogenhq.dev/halogen`. It follows the la
 
 One `go get halogenhq.dev/halogen/console` brings the panel, its builders, its console commands and the React renderer, since each is a package of the one module. The panel and the renderer always come from the same commit, and your application's `go.sum` records which one it resolved.
 
-Each Halogen minor runs on the Laravel for Go minor of the same number: Halogen 0.4 on Laravel for Go 0.4. The module's `go.mod` requires that minor's first release, and Go's minimum version selection keeps your application's own requirement when it's higher, so a 0.4 patch release works. Go sets no upper bound, so an application that requires Laravel for Go 0.5 builds Halogen 0.4 against it, which may not compile: take the Halogen minor of the same number instead. The [support policy](../../shared/support-policy.md#laravel-versions) lists each line's framework.
+Each Halogen minor runs on the Laravel Go minor of the same number: Halogen 0.4 on Laravel Go 0.4. The module's `go.mod` requires that minor's first release, and Go's minimum version selection keeps your application's own requirement when it's higher, so a 0.4 patch release works. Go sets no upper bound, so an application that requires Laravel Go 0.5 builds Halogen 0.4 against it, which may not compile: take the Halogen minor of the same number instead. The [support policy](../../shared/support-policy.md#laravel-versions) lists each line's framework.
 
-An application that requires a commit of Laravel for Go's `0.x` branch by its pseudo-version, as Laravel Cloud's Go starter can, builds Halogen against that commit, which may already hold the next minor's changes. The repository tests the module against Laravel for Go's minimum on each pull request, and against its latest patch release and its `0.x` branch each day, so a framework commit that breaks the build shows there first. Read Laravel for Go's own [upgrade guide](https://laravel.com/go/docs/upgrading) when its minor changes.
+An application that requires a commit of Laravel Go's `0.x` branch by its pseudo-version, as Laravel Cloud's Go starter can, builds Halogen against that commit, which may already hold the next minor's changes. The repository tests the module against Laravel Go's minimum on each pull request, and against its latest patch release and its `0.x` branch each day, so a framework commit that breaks the build shows there first. Read Laravel Go's own [upgrade guide](https://laravel.com/go/docs/upgrading) when its minor changes.
 
-The Go module carries no release tag until the Go edition reaches the Rust edition's features. Until then, `go get` resolves a pseudo-version of the repository's `main` branch, and any commit may change public APIs. From its first tag, the module takes `go/vX.Y.Z` tags beside each `vX.Y.Z` release of the crates and npm packages, since it lives under `go/` in the repository. The [changelog](../../shared/changelog.md) identifies each release's changes, and [Upgrade to 0.4 from 0.3](../upgrade/0-4.md) gives the Go edition's steps.
+The Go module carries no release tag until Halogen 0.5.0. Until then, `go get` resolves a pseudo-version of the repository's `main` branch, and any commit may change public APIs. From its first tag, the module takes `go/vX.Y.Z` tags beside each `vX.Y.Z` release of the crates and npm packages, since it lives under `go/` in the repository. The [changelog](../../shared/changelog.md) identifies each release's changes, and the [upgrade guides](../upgrade/index.md) give the steps in Go.
 
 ### Security support [#security-fixes]
 
@@ -54,7 +54,7 @@ The panel is a browser application with JavaScript enabled. Its history encrypti
 
 The repository's browser suite in `conformance/browser` runs Chromium, and WebKit each night. It doesn't establish a tested matrix of browsers and versions.
 
-Development follows the framework's operating-system setup: see [Laravel for Go's installation guide](https://laravel.com/go/docs/installation) for macOS, Linux and Windows. Build the production binary for its target operating system and architecture with `GOOS` and `GOARCH`, and the database drivers it lists are compiled into it.
+Development follows the framework's operating-system setup: see [Laravel Go's installation guide](https://laravel.com/go/docs/installation) for macOS, Linux and Windows. Build the production binary for its target operating system and architecture with `GOOS` and `GOARCH`, and the database drivers it lists are compiled into it.
 
 ## Node and optional capabilities
 
@@ -64,7 +64,7 @@ The Go module has no build tags or optional packages to switch on for a panel's 
 
 ## Product and schema versions [#the-schema]
 
-The wire carries `v: 1`, apart from the product version, so the Go and the Rust editions emit the same schema for the same declaration, and one renderer draws both. The [shared schema reference](../../shared/schema.md) defines compatible payload changes and the renderer's support for the preceding schema version.
+The wire carries `v: 1`, apart from the product version, so every language emits the same schema for the same declaration, and one renderer draws them all. The [shared schema reference](../../shared/schema.md) defines compatible payload changes and the renderer's support for the preceding schema version.
 
 A Go application's renderer is a package of the module that declares its panel, so the two can't come from different releases.
 

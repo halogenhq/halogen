@@ -1,4 +1,4 @@
-// Package tests holds the tests of the Go edition's page "Test the assistant"
+// Package tests holds the tests of the page "Test the assistant"
 // (docs/go/testing/assistant.md).
 package tests
 

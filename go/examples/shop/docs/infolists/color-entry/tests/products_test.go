@@ -1,4 +1,4 @@
-// Package tests holds the test of the Go edition's page "ColorEntry"
+// Package tests holds the test of the page "ColorEntry"
 // (docs/go/infolists/color-entry.md).
 package tests
 

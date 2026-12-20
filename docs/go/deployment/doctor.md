@@ -79,7 +79,7 @@ The doctor fetches the directory's `advisories.toml` from GitHub, and only with 
 The `redirects` plugin v0.2.0 has a high severity advisory, HALOGEN-2026-0001: An old link redirects to another origin. Update it to v0.3.4: https://github.com/halogenhq/plugins/issues/1
 ```
 
-An advisory without a fixed version says `No version fixes it yet`. When no advisory names a plugin's version, the report says `No advisories name the plugins' versions.` An advisory limited to the Rust edition's crates never matches a module.
+An advisory without a fixed version says `No version fixes it yet`. When no advisory names a plugin's version, the report says `No advisories name the plugins' versions.` An advisory limited to Rust's crates never matches a module.
 
 Each advisory counts as a finding, so `--strict` stops a deploy on it. When the doctor can't fetch or read the file, the command fails with or without `--strict`, so an unchecked release never reads as a clean one.
 
@@ -262,7 +262,7 @@ Add `--advisories` to stop on the plugins' advisories as well. The command then 
 
 ::include[../../../go/examples/shop/docs/deployment/doctor/admin/panel.go#deployment/doctor/18]{meta='title="admin/panel.go"'}
 
-`GET /admin/ready` runs the doctor's checks, and answers `204` when they find no problem or `503` when they find one, without saying which. It never fetches the advisories, and an error while inspecting propagates. Laravel for Go has no maintenance mode, so the load balancer [holds traffic](deployment.md#hold-the-panels-in-maintenance) while the migrations run, and the probe admits the release once its checks pass.
+`GET /admin/ready` runs the doctor's checks, and answers `204` when they find no problem or `503` when they find one, without saying which. It never fetches the advisories, and an error while inspecting propagates. Laravel Go has no maintenance mode, so the load balancer [holds traffic](deployment.md#hold-the-panels-in-maintenance) while the migrations run, and the probe admits the release once its checks pass.
 
 Each request inspects the tables, counts their rows, and writes and deletes a file on the files disk. The route takes six requests a minute from one network, an IPv4 address or an IPv6 `/64`, and answers `429` beyond that. Use it to admit a release, and point frequent liveness checks at the application's health route, `/up` in Shop.
 

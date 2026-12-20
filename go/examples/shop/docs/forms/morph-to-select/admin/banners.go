@@ -1,4 +1,4 @@
-// Package admin holds the forms of the Go edition's page "MorphToSelect"
+// Package admin holds the forms of the page "MorphToSelect"
 // (docs/go/forms/morph-to-select.md).
 package admin
 

@@ -1,5 +1,5 @@
 // Package warehouse holds the warehouse's panel on a host of its own, of the
-// Go edition's page "Run several panels" (docs/go/panels/multiple-panels.md).
+// page "Run several panels" (docs/go/panels/multiple-panels.md).
 package warehouse
 
 import (

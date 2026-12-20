@@ -1,5 +1,5 @@
 // Package maintenancebanner holds the maintenance banner as its own module
-// ships it, of the Go edition's page "Package and publish a plugin"
+// ships it, of the page "Package and publish a plugin"
 // (docs/go/plugins/publish.md).
 package maintenancebanner
 

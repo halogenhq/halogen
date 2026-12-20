@@ -1,5 +1,5 @@
-// Package warehouse holds the second panel of the Go edition's page "Place
-// actions on pages" (docs/go/actions/placing-actions.md).
+// Package warehouse holds the second panel of the page "Place actions on
+// pages" (docs/go/actions/placing-actions.md).
 package warehouse
 
 //#region actions/placing-actions/6

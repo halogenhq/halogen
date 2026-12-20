@@ -4,7 +4,7 @@
 // store's settings, the workflows' runs and the imported rows, which its
 // imports run on, and the tokens and the AI clients that act as the team,
 // under the names and in the order of Rust Shop's migrations of those tables,
-// and the queue's under the name that Laravel for Go gives them. On
+// and the queue's under the name that Laravel Go gives them. On
 // PostgreSQL, it installs unaccent, which the panel's search folds accents
 // with.
 package migrations
