@@ -45,7 +45,7 @@ func Manage[U User]() auth.Ability[U] {
 	}
 }
 
-// The Rust edition's policy type, which names the abilities in both editions:
+// The Rust crate's policy type, which names the abilities in Rust and Go:
 // one policy for the three resources, which a role grants once.
 const owner = "OperationsPolicy"
 

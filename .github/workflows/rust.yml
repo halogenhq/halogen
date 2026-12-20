@@ -45,7 +45,7 @@ jobs:
       # The application picks the database driver, so the crate's own graph holds none.
       - if: ${{ !cancelled() }}
         run: cargo deny --locked --exclude-dev check bans
-      # Both editions say the same in the words that they share, from catalogs that differ by what one edition does alone.
+      # Rust and Go say the same in the words that they share, from catalogs that differ by what one does alone.
       - if: ${{ !cancelled() }}
         run: |
           for locale in en vi; do

@@ -1,6 +1,6 @@
 # halogen-operations
 
-What an application does outside its requests, in a [Halogen](https://github.com/halogenhq/halogen) panel: how much waits on its queues, the jobs that failed for good, the batches, the runs of the workflows and the scheduled tasks. The [repository's README](https://github.com/halogenhq/halogen-operations#readme) says what each page shows, what it keeps out and where the editions differ.
+What an application does outside its requests, in a [Halogen](https://github.com/halogenhq/halogen) panel: how much waits on its queues, the jobs that failed for good, the batches, the runs of the workflows and the scheduled tasks. The [repository's README](https://github.com/halogenhq/halogen-operations#readme) says what each page shows, what it keeps out and where Rust and Go differ.
 
 ## Installation
 

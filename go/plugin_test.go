@@ -219,9 +219,9 @@ func TestThePluginConforms(t *testing.T) {
 	halogentest.AssertPluginConforms(t, checked, "operations", schemas)
 }
 
-// The abilities that a roles plugin grants: the Rust edition's names and answers, and the
+// The abilities that a roles plugin grants: the Rust crate's names and answers, and the
 // retries that only Go has.
-func TestThePanelListsThePluginsAbilitiesUnderTheNamesOfBothEditions(t *testing.T) {
+func TestThePanelListsThePluginsAbilitiesUnderTheNamesOfBothLanguages(t *testing.T) {
 	admin := panel(operations.New[user]().ScheduleMonitor())
 	laraveltest.New(t, laravel.Options{Drivers: []db.Driver{sqlite.Driver, postgres.Driver, mysql.Driver}, Packages: []laravel.Package{admin}})
 
