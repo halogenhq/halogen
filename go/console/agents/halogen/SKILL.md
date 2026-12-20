@@ -1,6 +1,6 @@
 ---
 name: halogen
-description: Build admin panels with Halogen in a Laravel for Go application. Use for panels, resources, forms, tables, infolists, actions, widgets, pages, policies, tenancy, plugins and panel tests, and for porting Filament code.
+description: Build admin panels with Halogen in a Laravel Go application. Use for panels, resources, forms, tables, infolists, actions, widgets, pages, policies, tenancy, plugins and panel tests, and for porting Filament code.
 ---
 
 # Build with Halogen
@@ -29,11 +29,11 @@ Read the page of your task before you write, with `read-doc` or on the site, who
 
 - [The index](https://halogenhq.dev/llms.mdx/go/docs/main/llms.txt) lists every page with its description and its Markdown URL.
 - A page's Markdown is at its URL under `/llms.mdx`, with `.md` appended: [`https://halogenhq.dev/llms.mdx/go/docs/main/forms/text-input.md`](https://halogenhq.dev/llms.mdx/go/docs/main/forms/text-input.md). A section's first page is the section's name, as in `forms.md`.
-- [One file](https://halogenhq.dev/llms.mdx/go/docs/main/llms-full.txt) holds the whole edition.
+- [One file](https://halogenhq.dev/llms.mdx/go/docs/main/llms-full.txt) holds every page of that index.
 
 Then check each signature in the resolved module with `go doc halogenhq.dev/halogen/form.TextInput`. When a page names a method that the module doesn't have, the module is right.
 
-Models, migrations, queues, mail and the framework's other topics belong to the documentation of Laravel for Go, at the version that `go.mod` resolves.
+Models, migrations, queues, mail and the framework's other topics belong to the documentation of Laravel Go, at the version that `go.mod` resolves.
 
 ## Find the page
 
