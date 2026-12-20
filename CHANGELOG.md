@@ -317,6 +317,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- `@halogenhq/core`, `@halogenhq/react` and `@halogenhq/conformance` ship their license, as the crates and the Go module do.
 - In Rust, the reset page's answer to a missing token or password reads in the panel's language, as in Go. It was the framework's English.
 - On PostgreSQL, a full-text search reads the scores of its matches and the keys that it found once, in Rust and Go, whatever plan the table's statistics lead to. Statistics that counted no post, as an emptied table's after a vacuum, had a list of ten thousand found posts scan the table again and parse the keys again for each post, past ten seconds.
 - In Go, the JSON Schema of a moment has the format `date-time` and that of a calendar date the format `date`, in `describe-resources`, the API's document and a representation, as in Rust.
@@ -424,6 +425,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - In Go, a relationship column over several records and its export leave out those in the trash when the related model's resource soft-deletes them, as in Rust. They listed the deleted records. An aggregate over a relationship whose elements hold their join row leaves them out too.
 - A list's search through a relationship finds nothing by a related record in the trash when the related model's resource soft-deletes it, in the list, its export and a run on every matching record, in Rust and Go. The cell leaves that record out, so nothing showed what the search had found. A belongs-to still shows its record in the trash, and is still found by it.
 - In Go, a relationship column's own search box, `SearchableIndividually`, finds its records. It answered a `500` once a related record matched.
+- An icon follows its column's `alignment` in the list's table: it stayed at the start of a centred or end-aligned cell, linked or not, in both directions. A `CheckboxColumn` lines up with its heading, which it passed by 4 px centred and 8 px at the end.
 
 ## [0.4.1] - 2026-12-17
 
