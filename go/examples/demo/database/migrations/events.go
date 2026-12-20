@@ -18,7 +18,7 @@ func createVenuesTable(ctx context.Context) error {
 		table.String("website").Nullable()
 		table.Integer("capacity")
 		table.JSON("amenities").Default("[]")
-		table.JSON("details").Default("{}")
+		table.JSON("details").Default("[]")
 		table.JSON("photos").Default("[]")
 		table.JSON("location").Nullable()
 		table.Timestamps()

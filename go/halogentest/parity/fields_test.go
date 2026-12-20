@@ -57,6 +57,7 @@ type story struct {
 	Tags          db.JSON[[]string]          `json:"tags"`
 	Channels      db.JSON[[]string]          `json:"channels"`
 	Sources       db.JSON[map[string]string] `json:"sources"`
+	Links         db.JSON[[][2]string]       `json:"links"`
 	Keywords      *string                    `json:"keywords"`
 	Category      *string                    `json:"category"`
 	AccentColor   *string                    `json:"accent_color"`
@@ -291,6 +292,9 @@ func keyValue(t testing.TB) []conformance.Parts {
 				ValueLabel("Link").
 				KeyPlaceholder("The Forge").
 				ValuePlaceholder("https://"))
+		}))},
+		{Form: new(formOf(t, func(p *story) *form.Form {
+			return form.New(form.NewKeyValue(&p.Links).KeyLabel("Outlet").ValueLabel("Link").ReorderableWithButtons())
 		}))},
 	}
 }

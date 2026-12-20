@@ -42,6 +42,70 @@
                     }
                 }
             ]
+        },
+        {
+            "name": "pairs in their order, which their handles and buttons move",
+            "operation": "edit",
+            "form": {
+                "columns": {
+                    "default": 1,
+                    "md": 2
+                },
+                "components": [
+                    {
+                        "component": "KeyValue",
+                        "name": "links",
+                        "label": "Links",
+                        "required": false,
+                        "default": [],
+                        "keyLabel": "Outlet",
+                        "valueLabel": "Link",
+                        "reorderable": true,
+                        "reorderableWithButtons": true
+                    }
+                ]
+            },
+            "record": {
+                "links": [
+                    [
+                        "This Week in Rust",
+                        "https://this-week-in-rust.org"
+                    ],
+                    [
+                        "Rust blog",
+                        "https://blog.rust-lang.org"
+                    ]
+                ]
+            },
+            "expect": [
+                {
+                    "role": "button",
+                    "name": {
+                        "message": "forms.fields.sortable.handle",
+                        "replace": {
+                            "label": "This Week in Rust"
+                        }
+                    }
+                },
+                {
+                    "role": "button",
+                    "name": {
+                        "message": "forms.fields.key_value.move_down",
+                        "replace": {
+                            "label": "This Week in Rust"
+                        }
+                    }
+                },
+                {
+                    "role": "button",
+                    "name": {
+                        "message": "forms.fields.key_value.move_up",
+                        "replace": {
+                            "label": "Rust blog"
+                        }
+                    }
+                }
+            ]
         }
     ]
 }

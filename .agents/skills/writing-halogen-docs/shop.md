@@ -50,7 +50,7 @@ A trailing `?` means `Option<T>`, and names that share a type stand before it. E
 | Model | Columns | Relations |
 |---|---|---|
 | `User` | `name, email: String`, `email_verified_at: Timestamp?`, `password: PasswordHash`, `remember_token: RememberToken?`, `role: Role`, `locale, timezone: String?`, `app_authentication_secret: Encrypted<String>?`, `app_authentication_last_step: i64?`, `app_authentication_recovery_codes: Encrypted<Vec<String>>?`, `has_email_authentication: bool`, `passkeys: Json<Vec<Passkey>>?` | None |
-| `Setting` | `store_name, support_email: String`, `free_shipping_threshold: Decimal?` | None. The schema pages' values. |
+| `Setting` | `store_name, support_email: String`, `free_shipping_threshold: Decimal?`, `support_hours: Json<Vec<(String, String)>>` | None. The schema pages' values. |
 | `Store`, by `slug` | `name, slug: String`, `logo: String?` | Shares `users` through `store_user` |
 | `Coupon` | `store_id: i64`, `code: String`, `percent_off: i32` | Belongs to `store` |
 | `Subscription` | `store_id: i64`, `ends_at: Timestamp` | Belongs to `store` |

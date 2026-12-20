@@ -71,7 +71,8 @@ pub(super) enum Kind {
     /// A list of another type, as `Json<Vec<Audience>>`, whose item type the field's `type_name`
     /// names, which checkboxes or a multiple select write when it is an enum with options.
     OtherList,
-    /// A map of text to text, as `Json<BTreeMap<String, String>>`, which a key-value field writes.
+    /// Text by key, as `Json<BTreeMap<String, String>>` or `Json<Vec<(String, String)>>`, which a key-value
+    /// field writes.
     TextMap,
     /// A JSON `Value`, which a rich editor writes when the column holds prose, such as `description`.
     Document,
@@ -655,10 +656,16 @@ fn list_item(ty: &Type) -> Option<&Type> {
 }
 
 /// `Json<BTreeMap<String, String>>`.
+// A `Json<BTreeMap<String, String>>`, or a `Json<Vec<(String, String)>>` that keeps the pairs' order.
 fn is_text_map(ty: &Type) -> bool {
-    let Some(Type::Path(map)) = generic_of(ty, "Json") else {
+    let is_text = |ty: &Type| last_ident(ty).as_deref() == Some("String");
+    let Some(inner) = generic_of(ty, "Json") else {
         return false;
     };
+    if let Some(Type::Tuple(pair)) = generic_of(inner, "Vec") {
+        return pair.elems.len() == 2 && pair.elems.iter().all(is_text);
+    }
+    let Type::Path(map) = inner else { return false };
     let Some(segment) = map.path.segments.last().filter(|segment| segment.ident == "BTreeMap") else {
         return false;
     };
@@ -667,7 +674,7 @@ fn is_text_map(ty: &Type) -> bool {
     };
     args.args.len() == 2
         && args.args.iter().all(|arg| match arg {
-            GenericArgument::Type(ty) => last_ident(ty).as_deref() == Some("String"),
+            GenericArgument::Type(ty) => is_text(ty),
             _ => false,
         })
 }
@@ -851,7 +858,8 @@ mod tests {
     fn lists_maps_and_json_documents_have_kinds_of_their_own() {
         let source = "struct Venue { amenities: Json<Vec<Amenity>>, details: Json<BTreeMap<String, String>>, \
                       notes: Option<Json<BTreeMap<String, String>>>, description: Option<Value>, counts: \
-                      Json<BTreeMap<String, i32>>, speakers: Json<Vec<Speaker>> }";
+                      Json<BTreeMap<String, i32>>, speakers: Json<Vec<Speaker>>, links: \
+                      Json<Vec<(String, String)>>, scores: Json<Vec<(String, i32)>> }";
         let venue = Model::parse(source, "Venue").unwrap();
         let amenities = field(&venue, "amenities");
         assert_eq!(
@@ -863,6 +871,8 @@ mod tests {
         assert_eq!(field(&venue, "description").kind, Kind::Document);
         assert_eq!(field(&venue, "counts").kind, Kind::Other);
         assert_eq!(field(&venue, "speakers").type_name, "Speaker");
+        assert_eq!(field(&venue, "links").kind, Kind::TextMap);
+        assert_eq!(field(&venue, "scores").kind, Kind::Other);
     }
 
     #[test]
