@@ -103,8 +103,8 @@ jobs:
   # below tests with, built once from this commit's sources.
   # The database images that the jobs' services start, in the Container registry, which they pull from with the run's
   # token. Amazon's public registry and Docker Hub limit anonymous pulls, which the runners share, so this copies an image
-  # from either once, for amd64 and arm64, and a night copies each again whose upstream changed. A mirror that a night
-  # can't refresh stays as it is.
+  # once, for amd64 and arm64, from the first of them that serves it whole, and a night copies each again whose upstream
+  # changed. A mirror that a night can't refresh stays as it is.
   images:
     if: github.event.action != 'closed'
     runs-on: ubuntu-latest
@@ -125,18 +125,17 @@ jobs:
             if [ -n "$copied" ] && [ "$EVENT" != schedule ]; then
               continue
             fi
-            upstream=
+            served=
             for source in "public.ecr.aws/docker/library/$image" "docker.io/library/$image"; do
               upstream=$(docker buildx imagetools inspect --format '{{.Manifest.Digest}}' "$source" 2>/dev/null || true)
-              if [ -n "$upstream" ]; then
+              if [ -n "$upstream" ] && { [ "$upstream" = "$copied" ] || docker buildx imagetools create \
+                --platform linux/amd64 --platform linux/arm64 \
+                --annotation "index:org.opencontainers.image.base.digest=$upstream" --tag "$mirror" "$source"; }; then
+                served=1
                 break
               fi
             done
-            if [ -n "$upstream" ] && [ "$upstream" = "$copied" ]; then
-              continue
-            fi
-            if [ -n "$upstream" ] && docker buildx imagetools create --platform linux/amd64 --platform linux/arm64 \
-              --annotation "index:org.opencontainers.image.base.digest=$upstream" --tag "$mirror" "$source"; then
+            if [ -n "$served" ]; then
               continue
             fi
             if [ -n "$copied" ]; then
