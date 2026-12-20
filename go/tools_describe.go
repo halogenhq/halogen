@@ -30,10 +30,11 @@ type resourceDescription struct {
 	Fields         []describedField   `json:"fields"`
 	Reads          []describedRead    `json:"reads"`
 	listDescription
-	Create  any                 `json:"create"`
-	Update  any                 `json:"update"`
-	Actions []actionDescription `json:"actions"`
-	Tools   []string            `json:"tools"`
+	Create        any                       `json:"create"`
+	Update        any                       `json:"update"`
+	Actions       []actionDescription       `json:"actions"`
+	Relationships []relationshipDescription `json:"relationships"`
+	Tools         []string                  `json:"tools"`
 }
 
 // describedRead is one of the list's tabs, or a lens, whose list offers a query of its own.
@@ -75,8 +76,10 @@ type searchDescription struct {
 }
 
 type actionDescription struct {
-	Name            string         `json:"name"`
-	Label           string         `json:"label"`
+	Name  string `json:"name"`
+	Label string `json:"label"`
+	// Description is what the action's own tool says that it does, null without one.
+	Description     *string        `json:"description"`
 	RunsOn          string         `json:"runsOn"`
 	Destructive     bool           `json:"destructive"`
 	Confirms        bool           `json:"confirms"`
@@ -211,14 +214,40 @@ func (b *toolbox) describe(r *web.Request, e exposed) (resourceDescription, erro
 		if err != nil {
 			return resourceDescription{}, err
 		}
-		described.Actions = append(described.Actions, actionDescription{
+		action := actionDescription{
 			Name: reached.action.Schema.Name, Label: label, RunsOn: reached.target.String(),
 			Destructive: reached.action.Destructive, Confirms: confirmsRun(reached.action),
 			Queued: isQueued(reached.action), RequiresVersion: e.requiresVersions(reached.action), Input: input,
-		})
+		}
+		if tool, ok := e.exposure().ActionTool(action.Name); ok && reached.target != runsOnRecords {
+			if tool.Description != "" {
+				action.Description = &tool.Description
+			}
+			if tool.Input != nil {
+				if action.Input, err = toolInputSchema(tool.Input); err != nil {
+					return resourceDescription{}, err
+				}
+			}
+		}
+		described.Actions = append(described.Actions, action)
+	}
+	if described.Relationships, err = b.describedRelations(r, reach.relations); err != nil {
+		return resourceDescription{}, err
 	}
 
 	return described, nil
+}
+
+// toolInputSchema is the JSON Schema of what an action's own tool takes in place of its modal.
+func toolInputSchema(input *bind.ActionInput) (map[string]any, error) {
+	inferred, err := inferredSchema(input.Type)
+	if err != nil {
+		return nil, err
+	}
+	var described map[string]any
+	err = remarshal(inferred, &described)
+
+	return described, err
 }
 
 func (e exposed) describedList(r *web.Request) (listDescription, error) {

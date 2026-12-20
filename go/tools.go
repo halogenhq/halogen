@@ -60,6 +60,8 @@ type proposal struct {
 	// version is the record's that the write takes, which an approval checks.
 	version string
 	input   []schema.ProposalInput
+	// resource is the slug of the resource whose records keys names, where it isn't the call's, as a relation's.
+	resource string
 }
 
 // answered is the reply of a tool that did what it was asked.
@@ -162,7 +164,7 @@ var aiTools = []aiTool{
 	},
 	{
 		name: runAction, title: "Run an action", kind: bind.OperationAction,
-		description: "Runs an action of a resource, as describe-resources lists it with the JSON Schema of its `input`: one that runs on a record takes its key in `keys`, a bulk action takes the keys of its records in `keys` or a `selection`, and one of the resource as a whole takes none. Without `resource`, it runs an action of the admin panel that describe-resources lists in `panelActions`. An action that requires versions takes the `version` that get-record gave, or the `versions` of a selection by key. An action that can't be undone asks the user to confirm it first. The result holds the action's outcome on each record and its data.",
+		description: "Runs an action of a resource, as describe-resources lists it with the JSON Schema of its `input`: one that runs on a record takes its key in `keys`, a bulk action takes the keys of its records in `keys` or a `selection`, and one of the resource as a whole takes none. Without `resource`, it runs an action of the admin panel that describe-resources lists in `panelActions`. With `relationship` and `record`, it links the related records in `keys` to the record or unlinks them, by one of the relationship's actions that describe-resources lists, and an attach takes the join row's values in `input`. An action that requires versions takes the `version` that get-record gave, or the `versions` of a selection by key. An action that can't be undone, and an unlink, asks the user to confirm it first. The result holds the action's outcome on each record and its data.",
 		schemas: schemasOf[runArguments](func(takes map[string]*jsonschema.Schema) {
 			takes["selection"].Properties["search"].MaxLength = new(longestSearch)
 		}, reflect.TypeFor[queuedOutput](), reflect.TypeFor[ranOutput]()),
@@ -351,7 +353,8 @@ func (b *toolbox) definitions(r *web.Request) ([]toolDefinition, error) {
 		if err != nil {
 			return nil, err
 		}
-		destructive = destructive || slices.ContainsFunc(reach.actions, func(reached reachedAction) bool { return confirmsRun(reached.action) })
+		destructive = destructive || slices.ContainsFunc(reach.actions, func(reached reachedAction) bool { return confirmsRun(reached.action) }) ||
+			slices.ContainsFunc(reach.relations, reachedRelation.unlinks)
 		for _, tool := range reach.tools {
 			if !slices.Contains(slugs[tool], any(res.labels.Slug)) {
 				slugs[tool] = append(slugs[tool], res.labels.Slug)
@@ -442,10 +445,12 @@ func (b *toolbox) target(r *web.Request, slug string, parent *recordKey, kind bi
 	return exposed{panel: b.panel, resource: res, at: bind.InterfaceAI}, err
 }
 
-// toolReach is what the caller reaches of a resource: the tools that apply to it, and its actions.
+// toolReach is what the caller reaches of a resource: the tools that apply to it, its actions and the relations whose
+// records it links and unlinks.
 type toolReach struct {
-	tools   []string
-	actions []reachedAction
+	tools     []string
+	actions   []reachedAction
+	relations []reachedRelation
 }
 
 func (b *toolbox) reach(r *web.Request, res *resource) (toolReach, error) {
@@ -454,8 +459,11 @@ func (b *toolbox) reach(r *web.Request, res *resource) (toolReach, error) {
 	if reached.actions, err = b.actionsOf(r, res); err != nil {
 		return toolReach{}, err
 	}
+	if reached.relations, err = b.relationsOf(r, res); err != nil {
+		return toolReach{}, err
+	}
 	for _, tool := range aiTools {
-		applies := len(reached.actions) > 0
+		applies := len(reached.actions)+len(reached.relations) > 0
 		if tool.name == searchRecords && !b.isSearched(res) {
 			continue
 		}

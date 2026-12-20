@@ -106,15 +106,19 @@ func Posts(comments *Resource[models.Comment], tags *Resource[models.Tag]) *Reso
 			return savedPost(ctx, posts, post), nil
 		}).
 		// An editor asks an AI client to triage the review desk: it reads
-		// the posts, assigns the editor where the model's hooks allow it, and
-		// publishes the ready ones. Writers' fees never reach an AI client,
-		// even an admin's.
+		// the posts, assigns the editor where the model's hooks allow it,
+		// tags them, and publishes the ready ones, as Publish's tool tells
+		// it in the newsroom's words. Writers' fees never reach an AI
+		// client, even an admin's.
 		AI(func(p *models.Post) *ai.Access {
+			publish := ai.NewActionTool().
+				Description("Publishes the post for readers: now, or at `published_at` when the editor gives a time.")
 			return ai.NewReadAccess().
 				Description("The magazine's articles, from a writer's draft through review to publication.").
 				Update().
-				Action[Publish]().
+				ActionWith[Publish](publish).
 				BulkAction[PublishSelected]().
+				RelationManager(&p.Tags).
 				WithoutFields(&p.Fee)
 		}).
 		// The newsroom's weekly digest script lists the week's published
