@@ -1,4 +1,4 @@
-/// What the plugin says, from `lang/en.json`, which `ui` copies into both editions.
+/// What the plugin says, from `lang/en.json`, which `ui` copies into both languages' packages.
 /// An application rewords the catalog, or gives it another locale, with the panel's
 /// `catalog_translations::<TagsText>(locale, json)`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, halogen::i18n::Catalog)]
