@@ -1,5 +1,5 @@
-// Package admin holds the worded empty list of the Go edition's page
-// "Design the empty state" (docs/go/tables/empty-state.md).
+// Package admin holds the worded empty list of the page "Design the empty
+// state" (docs/go/tables/empty-state.md).
 package admin
 
 //#region tables/empty-state/1

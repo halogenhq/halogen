@@ -21,7 +21,7 @@ A resource passes its form and table functions a probe, a zero value of its mode
 
 `form.NewTextInput` takes a text or a number field, `form.NewTextarea` a text field, `form.NewToggle` and `form.NewCheckbox` a `bool`, and `form.NewDateTimePicker` a time or a date. A nullable column's field, such as a `*string`, fits the same constructors as its value. When you rename a model's field, the compiler reports every builder that names it.
 
-When the panel registers, it resolves each pointer to its column through `db.Fields`, Laravel for Go's own reading of a model's fields, which honors `db:"…"` tags. A pointer to a field of another value, such as another model's, compiles and fails at that point.
+When the panel registers, it resolves each pointer to its column through `db.Fields`, Laravel Go's own reading of a model's fields, which honors `db:"…"` tags. A pointer to a field of another value, such as another model's, compiles and fails at that point.
 
 ## What the compiler catches
 
@@ -97,7 +97,7 @@ A valid panel can still receive a stale version or meet revoked access. [Validat
 
 Go's generics put a field's type where a builder uses it: the constructor's type parameter is the field's type, so a field of the wrong kind fails to compile. Go's types don't carry a field's column or its name in the database, and a setter can't require more of the field than its constructor did. The panel therefore reads the columns from the model's fields when it registers, through the framework's own reading of the model, and checks there what each setter needs. Filament's string declarations leave both kinds of error until a request.
 
-The boot sees the registered panel as a whole, such as which resource owns the parent records that another resource's ownership goes through. Request checks then use the user, the database and the submitted values, which neither the compiler nor the boot can predict. The Rust edition's compiler catches some of the problems that Go's boot reports, such as a numeric bound on a text column, and Go reports them before the application serves a request.
+The boot sees the registered panel as a whole, such as which resource owns the parent records that another resource's ownership goes through. Request checks then use the user, the database and the submitted values, which neither the compiler nor the boot can predict. In Rust, the compiler catches some of the problems that Go's boot reports, such as a numeric bound on a text column, and Go reports them before the application serves a request.
 
 The cost is a check that runs when the application starts rather than in your editor, and a test that builds the application brings it back into `go test`. A boot that succeeds rules out an invalid declaration, but it doesn't show that a policy allows the right people. [Test policy outcomes](../testing/authorization.md) separately.
 

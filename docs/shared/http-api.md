@@ -12,7 +12,7 @@ prerequisites:
 roadmap: [P59]
 ---
 
-A panel's HTTP API answers scripts in JSON. A script sends a personal access token or an OAuth access token and acts as the token's user. Each call passes the panel's access check, the user's policies, the resource's scope and the form's validation, as a click in the panel does. A resource opens each operation apart, and a token may hold fewer rights than its user. The [edition guide](../rust/integrations/http-api.md) shows how a resource opens them, and `contract/v1/api.schema.json` describes the success bodies.
+A panel's HTTP API answers scripts in JSON. A script sends a personal access token or an OAuth access token and acts as the token's user. Each call passes the panel's access check, the user's policies, the resource's scope and the form's validation, as a click in the panel does. A resource opens each operation apart, and a token may hold fewer rights than its user. Your language's [HTTP API guide](../rust/integrations/http-api.md) shows how a resource opens them, and `contract/v1/api.schema.json` describes the success bodies.
 
 ## Endpoints
 

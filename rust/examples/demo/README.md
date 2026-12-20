@@ -1,8 +1,8 @@
 # The Forge
 
-[The Forge](https://demo.halogenhq.dev) is a software magazine and Halogen's reference application. Follow a pitch through review and publication, moderate its comments or plan a meetup. The [coverage map](#coverage-map) connects each feature to the work it does and the tests in both editions.
+[The Forge](https://demo.halogenhq.dev) is a software magazine and Halogen's reference application. Follow a pitch through review and publication, moderate its comments or plan a meetup. The [coverage map](#coverage-map) connects each feature to the work it does and the tests in both languages.
 
-This directory runs on [Laravel for Rust](https://laravel.com/rust) with `halogen-react`. The [Go edition](../../../go/examples/demo/README.md) shares the domain, seed and frontend. See `LICENSE.md` for the skeleton's MIT license.
+This directory runs on [Laravel Rust](https://laravel.com/rust) with `halogen-react`. The [Go Forge](../../../go/examples/demo/README.md) shares the domain, seed and frontend. See `LICENSE.md` for the skeleton's MIT license.
 
 ## The domain
 
@@ -54,7 +54,7 @@ Use `password` for each seeded account. Admins and editors also enter a second f
 | `viewer@example.com` | Dung Hoang | Viewer | The Forge and The Anvil | English | Berlin |
 | `invited@example.com` | Hai Do | Author awaiting verification | The Forge | English | Hanoi |
 
-The seed writes the same records in the same order in both editions. Dates count back from the day of the run except for the launch year's readers in 2024.
+The seed writes the same records in the same order in both languages. Dates count back from the day of the run except for the launch year's readers in 2024.
 
 - The Forge has 60 posts per writer, half published, and 150 comments, 40 pending. Sections, subsections, tags and editorial beats organize the work.
 - Four venues host eight meetups with programmes. Three meetups are still to come.
@@ -151,7 +151,7 @@ The pull request runs on PostgreSQL 19. The nightly workflow in `.github/workflo
 
 ## Running the browser scenarios
 
-[Playwright](https://playwright.dev) drives the app from `conformance/browser`. Each `*.spec.ts` describes its scenarios. Select the Go edition with `HALOGEN_BACKEND=go`. Set up `.env` with an application key, start Docker and use a database the suite can empty.
+[Playwright](https://playwright.dev) drives the app from `conformance/browser`. Each `*.spec.ts` describes its scenarios. Select the Go Forge with `HALOGEN_BACKEND=go`. Set up `.env` with an application key, start Docker and use a database the suite can empty.
 
 ```sh
 npm ci
@@ -182,7 +182,7 @@ cd rust
 DATABASE_URL=postgres://127.0.0.1/halogen_bench BENCH_ROWS=10000,1000000 cargo bench -p halogen-demo --bench panel
 ```
 
-See `benches/panel/main.rs` for the variables and [Performance](../../../docs/rust/concepts/performance.md) for results. Each week the `bench` workflow compares both editions with their own last passing PostgreSQL reports. The [Go benchmark](../../../go/examples/demo/README.md#running-the-benchmark) uses the same cases and sizes. Increases in queries, policy calls and sizes can fail the check. The report lists slower medians.
+See `benches/panel/main.rs` for the variables and [Performance](../../../docs/rust/concepts/performance.md) for results. Each week the `bench` workflow compares both Forges with their own last passing PostgreSQL reports. The [Go benchmark](../../../go/examples/demo/README.md#running-the-benchmark) uses the same cases and sizes. Increases in queries, policy calls and sizes can fail the check. The report lists slower medians.
 
 On Linux, profile one case with perf and heaptrack from `rust/`. Reuse the seed and `APP_KEY` after the first run.
 
@@ -206,8 +206,8 @@ heaptrack_print -f posts.heaptrack.*
 Find a feature by area. Each row explains where the magazine uses it and why. Keep the row with the change that places, moves or removes the feature.
 
 - **Rust** paths start at `rust/examples/demo` and **Go** paths at `go/examples/demo`. Panel settings without a filename live in `src/admin/mod.rs` and `admin/panel.go`. In Go, `panels` is `halogen.For[models.User]()`. Built-in behavior needs no declaration.
-- A case such as `lists/scroll` means `conformance/http/lists/scroll.json`, run in both editions. Browser scenarios live in `conformance/browser`.
-- **Docs** points to Rust or shared documentation. Look under `docs/go` for the matching Go page. A task number marks an edition gap tracked in [P70](../../../roadmap/phases/p70-go-parity.md).
+- A case such as `lists/scroll` means `conformance/http/lists/scroll.json`, run in both languages. Browser scenarios live in `conformance/browser`.
+- **Docs** points to Rust or shared documentation. Look under `docs/go` for the matching Go page. A task number marks a gap of the Go Forge tracked in [P70](../../../roadmap/phases/p70-go-parity.md).
 
 See [Test helpers](#test-helpers) for assertions, [Planned phases](#planned-phases) for work awaiting a feature and [Not placed](#not-placed) for features tested outside the magazine.
 
@@ -328,7 +328,7 @@ See [Test helpers](#test-helpers) for assertions, [Planned phases](#planned-phas
 | Pages that come with their content, rendered on the server | An editor opens a post from a link in the newsroom's mail and reads it before the panel's script has run. The public deployment leaves `INERTIA_SSR` off, as a single container without Node. `server-rendering.spec.ts`, `trace.spec.ts`. | `ssr()` | `SSR()` | [Render pages on the server](../../../docs/rust/deployment/server-rendering.md) |
 | `halogen:doctor` over the magazine's tables, its indexes, its tokens and its plugins' advisories | It flags a writers' list without its index before the archive grows, the staff's tokens that the 0.5 upgrade left without a panel, and a release of Redirects that an advisory names. | `tests/panel/doctor.rs` | `tests/panel/doctor_test.go` | [Check a release with halogen:doctor](../../../docs/rust/deployment/doctor.md) |
 | `halogen:mcp`, the development server for coding agents | The magazine's developers have their agent describe the posts, and read what an author gets of the list, before it changes a policy. It runs the doctor on the magazine's schema after a migration. | `tests/panel/dev_mcp.rs` | `tests/panel/dev_mcp_test.go` | [Build with coding agents](../../../docs/rust/getting-started/coding-agents.md) |
-| Maintenance mode that holds the panel during a deploy | A logged-in editor reads the maintenance page while a migration holds the users table. | `tests/panel/maintenance.rs` | None: Laravel for Go has no maintenance mode, so the platform holds traffic and `ReadinessRoute()` admits the release. Tests in `tests/panel/doctor_test.go` | [Deploy a panel](../../../docs/rust/deployment/deployment.md) |
+| Maintenance mode that holds the panel during a deploy | A logged-in editor reads the maintenance page while a migration holds the users table. | `tests/panel/maintenance.rs` | None: Laravel Go has no maintenance mode, so the platform holds traffic and `ReadinessRoute()` admits the release. Tests in `tests/panel/doctor_test.go` | [Deploy a panel](../../../docs/rust/deployment/deployment.md) |
 | Security events | Who logged in, who was turned away and who took the archive with them, which the activity log keeps. | `tests/panel/security_events.rs` | `tests/panel/security_events_test.go` | [Server events](../../../docs/rust/reference/events.md) |
 | One listener for the website's login and the panels' | Someone who guesses a writer's password tries whichever login they find, so the warning in the writer's bell comes from either, once an hour. | `watch_for_guesses` in `src/http/handlers/auth.rs` on `LoginThrottled`, which the website's `throttle` and the panels dispatch. Tests in `tests/panel/security_events.rs` | `login.WatchForGuesses` in `handlers/login` on `auth.LoginThrottled`, which the website's `auth.AttemptThrottled` and the panels dispatch. Tests in `tests/panel/security_events_test.go` | [Server events](../../../docs/rust/reference/events.md) |
 | Spans around authorization, validation, writes and queries | Operations times the posts' save action by action, and no span carries an embargoed draft's text. | `tests/posts/spans.rs` | `tests/posts/trace_test.go` | [Trace requests and audit security](../../../docs/rust/deployment/observability.md) |
@@ -671,7 +671,7 @@ A queued export rechecks access, membership and policy before freezing the recor
 
 ### Indexes
 
-Both editions declare these indexes in `database/migrations`. MySQL and MariaDB index foreign keys with the constraint. The migrations add those indexes for PostgreSQL and SQLite. Names follow `{table}_{columns}_index`. The order of nulls differs by engine, so each engine has indexes for its list order. Run `halogen:doctor` to find a missing index on a large list.
+Both Forges declare these indexes in `database/migrations`. MySQL and MariaDB index foreign keys with the constraint. The migrations add those indexes for PostgreSQL and SQLite. Names follow `{table}_{columns}_index`. The order of nulls differs by engine, so each engine has indexes for its list order. Run `halogen:doctor` to find a missing index on a large list.
 
 | Index | What reads it |
 |---|---|
@@ -924,14 +924,14 @@ Use these examples to find a test that exercises a helper from `halogen::testing
 
 ### Planned phases
 
-Each waits in both editions.
+Each waits in both languages.
 
 - A draft should survive a reload when Inertia can retain the form's remembered state (P42 T42.1).
 - SQLite's search needs case and accent folding, which waits on U23 in Rust and LG9 in Go (P45 T45.3). The Vietnamese search tests skip SQLite until then.
 
 ### Not placed
 
-These features have no place in the two live panels unless an entry names a specific edition. The examples below point to the fixtures, Shop samples or renderer tests that cover them.
+These features have no place in the two live panels unless an entry names a specific language. The examples below point to the fixtures, Shop samples or renderer tests that cover them.
 
 **Fields and forms**
 
@@ -981,7 +981,7 @@ These features have no place in the two live panels unless an entry names a spec
 
 **Actions**
 
-- **Separate input for an AI action tool.** Publish already takes the publication time, so it sets only the description. `ActionTool::input` in `rust/halogen/src/ai/declared.rs` and `ActionTool.Input` in `go/ai/access.go` convert a separate input to the modal's type. Unit tests cover the conversion in each edition, and `tests/posts/mcp.rs` and `tests/posts/mcp_test.go` check the original modal schema. [Resource access](../../../docs/rust/integrations/resource-access.md).
+- **Separate input for an AI action tool.** Publish already takes the publication time, so it sets only the description. `ActionTool::input` in `rust/halogen/src/ai/declared.rs` and `ActionTool.Input` in `go/ai/access.go` convert a separate input to the modal's type. Unit tests cover the conversion in each language, and `tests/posts/mcp.rs` and `tests/posts/mcp_test.go` check the original modal schema. [Resource access](../../../docs/rust/integrations/resource-access.md).
 - **Panel actions offered to the assistant.** The newsroom opens resource actions. Dedicated fixtures exercise `Assistant::action` and `Action` in `rust/halogen/tests/api_panels.rs` and `go/examples/demo/tests/assistant/assistant_actions_test.go`. [Add the assistant](../../../docs/rust/integrations/assistant.md).
 - **An action's other triggers and modals** `size`, `icon_position`, `labeled_from`, a group's placement and width, `sticky_modal_header`, `sticky_modal_footer`, `modal_alignment` and `slide_over_position`. [Confirm before running](../../../docs/rust/actions/confirmation.md), [Ask for input in a modal](../../../docs/rust/actions/modals.md).
 - **An action's other results** `ActionResult::partial`, `ActionResult::data`, `redirect_external` and `optimistic_with`. Every action does one thing, inside the panel. [Return an action's result](../../../docs/rust/actions/results.md), [Show the outcome at once](../../../docs/rust/actions/optimistic.md).
@@ -1006,7 +1006,7 @@ These features have no place in the two live panels unless an entry names a spec
 - **The host's own stylesheet, routes and boot** `Panel::stylesheet`, `Panel::routes` and `Panel::on_boot`. The theme carries the styles, and the public pages are the website's routes.
 - **The login's paths and pages** its route slugs, `without_revealable_passwords` and password reset pages of the application's own. [Configure login](../../../docs/rust/users-and-access/login.md).
 - **Titles on a domain, records owned through a join table, billing and a route prefix.** The publisher keeps its titles under one host and doesn't bill itself. Go's fixtures are in `go/examples/demo/tests/tenancy`. [Serve tenants on their own domains](../../../docs/rust/tenancy/domains.md), [Assign tenant ownership to records](../../../docs/rust/tenancy/ownership.md), [Require a tenant subscription](../../../docs/rust/tenancy/billing.md).
-- **Enterprise-managed authorization.** The staff sign in with a password or GitHub. Each edition's `tests/panel/enterprise_authorization` covers it. [Let an identity provider grant access](../../../docs/rust/integrations/enterprise.md).
+- **Enterprise-managed authorization.** The staff sign in with a password or GitHub. Each Forge's `tests/panel/enterprise_authorization` covers it. [Let an identity provider grant access](../../../docs/rust/integrations/enterprise.md).
 - **A resource's records in the application's own code** `AnyPanel::records`, in Rust. The Forge's jobs read their models, and no service of the magazine writes for a member of staff. `tests/posts/records.rs` covers it. [The server's modules](../../../docs/rust/reference/server-api.md#modules-of-halogen).
 - **A panel without pages, and an action that a script alone runs** `Panel::without_ui` and `Panel::action`. The staff work in `/admin` and the writers in `/write`, and no client of the magazine needs a panel of its own. The crate's tests cover both, and Go's fixture is in `go/examples/demo/tests/panel/api_test.go`. [Serve an HTTP API](../../../docs/rust/integrations/http-api.md#serve-a-panel-without-pages).
 - **An invitee's reset link sent from the action.** The invitation points to the forgot-password page, since neither framework makes the link outside its own request (U20, LG4).

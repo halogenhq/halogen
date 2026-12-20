@@ -1,5 +1,5 @@
-// Package admin holds the panel of the Go edition's page "Decide who may use
-// a panel" (docs/go/users-and-access/panel-access.md).
+// Package admin holds the panel of the page "Decide who may use a panel"
+// (docs/go/users-and-access/panel-access.md).
 package admin
 
 //#region users-and-access/panel-access/2

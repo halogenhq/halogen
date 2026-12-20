@@ -33,7 +33,7 @@ The repository tag `go/v0.5.0` gives `halogenhq.dev/halogen` and its `react` pac
 go get halogenhq.dev/halogen@v0.5.0
 ```
 
-Keep Laravel for Go 0.4 (`go.laravel.com v0.4.0` or a later 0.4 patch) and the drivers in `laravel.Options.Drivers`. Check [compatibility](../getting-started/compatibility.md) and select plugin releases that support Halogen 0.5. Laravel 0.5 goes with Halogen 0.6.0.
+Keep Laravel Go 0.4 (`go.laravel.com v0.4.0` or a later 0.4 patch) and the drivers in `laravel.Options.Drivers`. Check [compatibility](../getting-started/compatibility.md) and select plugin releases that support Halogen 0.5. Laravel 0.5 goes with Halogen 0.6.0.
 
 Match `@halogenhq/core` and `@halogenhq/react` to 0.5.0 if you use them in components, themes or asset modules. Refresh the lock file and rebuild those assets. Rebuild the Go binary to include the renderer. The [schema version](../../shared/schema.md) stays at 1.
 

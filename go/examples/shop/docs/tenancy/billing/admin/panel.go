@@ -1,6 +1,5 @@
 // Package admin holds the panel that requires a store's subscription, of the
-// Go edition's page "Require a tenant subscription"
-// (docs/go/tenancy/billing.md).
+// page "Require a tenant subscription" (docs/go/tenancy/billing.md).
 package admin
 
 import (

@@ -9,7 +9,7 @@ related:
   - concepts/request-lifecycle
 ---
 
-An admin panel gives your team a place to manage application records. Laravel for Rust supplies the application services beneath those pages: database models, authentication, policies, routing and background work. Halogen connects those services to forms, lists and operations.
+An admin panel gives your team a place to manage application records. Laravel Rust supplies the application services beneath those pages: database models, authentication, policies, routing and background work. Halogen connects those services to forms, lists and operations.
 
 ## The application and its panel
 
@@ -56,7 +56,7 @@ The tutorial introduces these pieces while building Shop. It doesn't assume PHP 
 
 A panel using the application's services can share its writes, events and jobs. A second ORM or permissions system would require maintaining the same business rules in several places.
 
-Filament also builds on its Laravel application's services. Halogen follows that relationship for Laravel for Rust, while using typed columns and a serialized schema for the browser boundary.
+Filament also builds on its Laravel application's services. Halogen follows that relationship for Laravel Rust, while using typed columns and a serialized schema for the browser boundary.
 
 The trade-off is learning framework conventions alongside panel declarations. Keep framework questions in the framework documentation and panel behaviour in Halogen's guides; their responsibilities meet at models, policies and request handling.
 

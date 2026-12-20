@@ -9,7 +9,7 @@ related:
   - shared/support-policy
 ---
 
-Both editions use the same [wire contract](https://github.com/halogenhq/halogen/blob/main/contract/README.md) for the components a renderer draws, the [page props](pages.md) that carry them and the [records](records.md) they display.
+Every language uses the same [wire contract](https://github.com/halogenhq/halogen/blob/main/contract/README.md) for the components a renderer draws, the [page props](pages.md) that carry them and the [records](records.md) they display.
 
 ## Structure
 

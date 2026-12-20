@@ -1,5 +1,5 @@
-// Package admin holds the products resource of the Go edition's page "Build
-// your first resource" (docs/go/getting-started/quickstart.md).
+// Package admin holds the products resource of the page "Build your first
+// resource" (docs/go/getting-started/quickstart.md).
 package admin
 
 import (

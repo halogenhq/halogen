@@ -1,4 +1,4 @@
-// Package admin holds the products that a supplier's price list updates of the Go edition's page "Import records"
+// Package admin holds the products that a supplier's price list updates of the page "Import records"
 // (docs/go/resources/imports.md).
 package admin
 

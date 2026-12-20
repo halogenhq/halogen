@@ -51,7 +51,7 @@ func TestAnOriginIsThePanelsOwnPagesUntilAClientActs(t *testing.T) {
 			t.Errorf("%T carries %+v", e, got)
 		}
 	}
-	// The log's column reads as the Rust edition writes it.
+	// The log's column reads as the Rust implementation writes it.
 	stored, err := json.Marshal(claude)
 	if want := `{"kind":"mcp","client":"Claude","token":"01k7xrwx0e4cmfrgz8f5t0xfjn"}`; err != nil || string(stored) != want {
 		t.Errorf("the origin is stored as %s, %v", stored, err)

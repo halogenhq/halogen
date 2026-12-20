@@ -1,5 +1,5 @@
-// Package payments holds the paid order's toast of the Go edition's page
-// "Return an action's result" (docs/go/actions/results.md).
+// Package payments holds the paid order's toast of the page "Return an
+// action's result" (docs/go/actions/results.md).
 package payments
 
 //#region actions/results/2

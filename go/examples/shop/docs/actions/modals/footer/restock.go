@@ -1,5 +1,5 @@
-// Package admin holds the restock with a footer action of the Go edition's
-// page "Ask for input in a modal" (docs/go/actions/modals.md).
+// Package admin holds the restock with a footer action of the page "Ask for
+// input in a modal" (docs/go/actions/modals.md).
 package admin
 
 //#region actions/modals/6

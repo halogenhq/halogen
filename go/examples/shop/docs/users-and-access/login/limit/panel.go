@@ -1,5 +1,5 @@
 // Package admin holds the panel with its own limit on failed logins, of the
-// Go edition's page "Configure login" (docs/go/users-and-access/login.md).
+// page "Configure login" (docs/go/users-and-access/login.md).
 package admin
 
 //#region users-and-access/login/1

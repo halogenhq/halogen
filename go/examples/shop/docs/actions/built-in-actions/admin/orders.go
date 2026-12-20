@@ -1,5 +1,5 @@
-// Package admin holds the samples of the Go edition's page "Built-in
-// actions" (docs/go/actions/built-in-actions.md).
+// Package admin holds the samples of the page "Built-in actions"
+// (docs/go/actions/built-in-actions.md).
 package admin
 
 //#region actions/built-in-actions/1

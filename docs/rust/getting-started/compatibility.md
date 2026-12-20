@@ -1,6 +1,6 @@
 ---
 title: Requirements and compatibility
-description: The Rust, Laravel for Rust, database, browser and deployment requirements, with links to package and schema compatibility rules.
+description: The Rust, Laravel Rust, database, browser and deployment requirements, with links to package and schema compatibility rules.
 type: reference
 related:
   - getting-started/installation
@@ -10,12 +10,12 @@ related:
   - shared/support-policy
 ---
 
-For Halogen 0.5, use Laravel for Rust 0.4 and supply the database driver in your application.
+For Halogen 0.5, use Laravel Rust 0.4 and supply the database driver in your application.
 
 | Requirement | Supported configuration |
 |---|---|
 | Rust | 1.99 or later, as `rust-version` declares |
-| Laravel for Rust | 0.4, as `laravel-rust = "0.4.0"` with its patch releases |
+| Laravel Rust | 0.4, as `laravel-rust = "0.4.0"` with its patch releases |
 | Renderer | `halogen-react` of the same Halogen release |
 | Database | PostgreSQL, MySQL, MariaDB or SQLite |
 | Build | A C compiler, for the C code of the framework's TLS stack (`aws-lc-sys`) |
@@ -55,7 +55,7 @@ Use a browser with JavaScript enabled. History encryption requires HTTPS or loca
 
 `conformance/browser` exercises Chromium and runs WebKit nightly. This coverage doesn't establish a browser version matrix.
 
-[Laravel for Rust's installation guide](https://laravel.com/rust/docs/installation) covers macOS, Linux and Windows. Build for the production operating system and architecture with your database driver and TLS configuration.
+[Laravel Rust's installation guide](https://laravel.com/rust/docs/installation) covers macOS, Linux and Windows. Build for the production operating system and architecture with your database driver and TLS configuration.
 
 ## Node and optional capabilities
 
@@ -67,7 +67,7 @@ Check [optional capabilities](../reference/optional-features.md) for Cargo featu
 
 The crates, npm packages and Go module share a product version starting with 0.5.0. The `go/` directory gives the module its tag prefix. `go/v0.5.0` and `v0.5.0` name the same commit. The Go tag adds no dependency to a Rust application.
 
-Both editions emit `v: 1` for the same declarations. The renderer and plugins must declare the matching schema version or the panel refuses to boot. The [support policy](../../shared/support-policy.md#what-plugins-and-themes-rely-on) explains plugin compatibility. The [schema reference](../../shared/schema.md#versioning) covers payload changes and how a renderer reads the preceding schema version.
+Rust and Go emit `v: 1` for the same declarations. The renderer and plugins must declare the matching schema version or the panel refuses to boot. The [support policy](../../shared/support-policy.md#what-plugins-and-themes-rely-on) explains plugin compatibility. The [schema reference](../../shared/schema.md#versioning) covers payload changes and how a renderer reads the preceding schema version.
 
 ## See also
 

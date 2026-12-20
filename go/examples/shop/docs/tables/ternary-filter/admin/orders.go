@@ -1,4 +1,4 @@
-// Package admin holds the samples of the Go edition's page "TernaryFilter"
+// Package admin holds the samples of the page "TernaryFilter"
 // (docs/go/tables/ternary-filter.md) that a panel's package holds.
 package admin
 

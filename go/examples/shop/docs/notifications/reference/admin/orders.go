@@ -1,6 +1,5 @@
 // Package admin holds the notification that offers to ship a new order, of
-// the Go edition's page "Notification options"
-// (docs/go/notifications/reference.md).
+// the page "Notification options" (docs/go/notifications/reference.md).
 package admin
 
 //#region notifications/reference/10

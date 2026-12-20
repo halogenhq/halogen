@@ -11,7 +11,7 @@ prerequisites:
   - panels/configuration
 ---
 
-Use [panel settings](../panels/configuration.md) for choices that vary by panel and Laravel for Go's [configuration](https://laravel.com/go/docs/0.x/configuration) for values shared across the application.
+Use [panel settings](../panels/configuration.md) for choices that vary by panel and Laravel Go's [configuration](https://laravel.com/go/docs/0.x/configuration) for values shared across the application.
 
 ## Environment variables
 
@@ -33,7 +33,7 @@ Use [panel settings](../panels/configuration.md) for choices that vary by panel 
 | `REVERB_APP_MAX_MESSAGE_SIZE` | Reverb's limit for a client message, in bytes. The default is 10,000. |
 | `GOOGLE_CLIENT_ID`, `GITHUB_CLIENT_ID`, `MICROSOFT_CLIENT_ID` | Pair each [social login](../users-and-access/social-login.md) client with its provider's `_CLIENT_SECRET`. |
 
-## Laravel for Go's config sections [#laravel-for-rusts-config-sections]
+## Laravel's config sections
 
 If the panel reads an unexpected value, check the resolved settings in `config.From(ctx)`. Restart the web process and workers after changing their environment.
 

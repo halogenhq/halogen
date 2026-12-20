@@ -68,7 +68,7 @@ laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel'
 | [Server action beside the hint](#hint_action) | `HintAction` | `action.NewFormAction(...)` | Places a form action beside the label row's hint. |
 | [Browser action beside the hint](#hint_client_action) | `HintAction` | A client action | Places a client action beside the hint, such as one that fills a slug or copies a value. |
 
-The operations are the constants of package `schema`: `schema.OperationCreate`, `schema.OperationEdit` and `schema.OperationView`. Look up constraints in [Validation rules](validation-rules.md), and add any of Laravel for Go's rules with `Rules`. Use [expressions](expressions.md) for conditions, the `VisibleFor` and `EditableFor` [abilities](field-authorization.md) for access, and [transformation hooks](transforming-values.md) or [live fields](live-fields.md) to change values.
+The operations are the constants of package `schema`: `schema.OperationCreate`, `schema.OperationEdit` and `schema.OperationView`. Look up constraints in [Validation rules](validation-rules.md), and add any of Laravel Go's rules with `Rules`. Use [expressions](expressions.md) for conditions, the `VisibleFor` and `EditableFor` [abilities](field-authorization.md) for access, and [transformation hooks](transforming-values.md) or [live fields](live-fields.md) to change values.
 
 ## Label and help
 

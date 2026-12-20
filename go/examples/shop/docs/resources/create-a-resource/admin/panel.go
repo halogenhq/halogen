@@ -1,6 +1,6 @@
 // Package admin holds what make:halogen-resource Customer --generate writes
-// over Shop's customers, of the Go edition's page "Define and register a
-// resource" (docs/go/resources/create-a-resource.md).
+// over Shop's customers, of the page "Define and register a resource"
+// (docs/go/resources/create-a-resource.md).
 package admin
 
 //#region resources/create-a-resource/4

@@ -1,4 +1,4 @@
-// Package tests holds the test of the Go edition's page "Add tabs to a list"
+// Package tests holds the test of the page "Add tabs to a list"
 // (docs/go/tables/tabs.md).
 package tests
 

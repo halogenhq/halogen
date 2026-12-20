@@ -1,5 +1,5 @@
-// Package tests holds the tests of the Go edition's page "Smoke-test every
-// resource" (docs/go/testing/smoke-tests.md).
+// Package tests holds the tests of the page "Smoke-test every resource"
+// (docs/go/testing/smoke-tests.md).
 package tests
 
 //#region testing/smoke-tests/1

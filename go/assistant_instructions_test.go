@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-func TestTheInstructionsAreTheEditionsSharedOnes(t *testing.T) {
+func TestTheInstructionsAreTheSharedOnes(t *testing.T) {
 	data, err := os.ReadFile("../conformance/assistant/instructions.json")
 	if err != nil {
 		t.Fatal(err)

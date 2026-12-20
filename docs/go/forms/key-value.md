@@ -49,7 +49,7 @@ laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel'
 | [Fixed values](#without_editing_values) | `WithoutEditingValues` | None | Make values read-only and leave keys editable. |
 | [Move buttons](#reorderable_with_buttons) | `ReorderableWithButtons` | None | Move a row of a list of pairs up and down with buttons. |
 
-[Field basics](field-basics.md) covers the label and access of the whole field. `Rules` adds any of Laravel for Go's [validation rules](https://laravel.com/go/docs/0.x/validation).
+[Field basics](field-basics.md) covers the label and access of the whole field. `Rules` adds any of Laravel Go's [validation rules](https://laravel.com/go/docs/0.x/validation).
 
 ## Labels
 
@@ -135,7 +135,7 @@ the support_hours field moves its rows with buttons, but its column, a map, keep
 
 ## Testing
 
-Submit an accepted value, then read the record again to check what was saved. An update validates the whole form, so send every field that the Edit page sends. A save goes to the record's Edit page, which [Laravel for Go's testing guide](https://laravel.com/go/docs/0.x/testing) asserts with `AssertRedirectContains`. A list of pairs takes a `[][2]string` in the same place, and comparing it with `slices.Equal` checks the order too. [Test forms](../testing/forms.md) covers the rest of a form's tests.
+Submit an accepted value, then read the record again to check what was saved. An update validates the whole form, so send every field that the Edit page sends. A save goes to the record's Edit page, which [Laravel Go's testing guide](https://laravel.com/go/docs/0.x/testing) asserts with `AssertRedirectContains`. A list of pairs takes a `[][2]string` in the same place, and comparing it with `slices.Equal` checks the order too. [Test forms](../testing/forms.md) covers the rest of a form's tests.
 
 ::include[../../../go/examples/shop/docs/forms/key-value/tests/products_test.go#forms/key-value/4]{meta='title="tests/products_test.go"'}
 

@@ -1,5 +1,5 @@
-// Package tests holds the tests of the Go edition's page "Discuss records
-// and pages" (docs/go/realtime/discussions.md).
+// Package tests holds the tests of the page "Discuss records and pages"
+// (docs/go/realtime/discussions.md).
 package tests
 
 import (

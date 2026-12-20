@@ -8,7 +8,7 @@ description: Use when adding, changing, naming or removing a Halogen field, layo
 Start with the declaration you want a developer to write. Choose a real use in The Forge and follow one value from the builder to the page and back through a save. Include a user who can see it, one who cannot and a program acting for each. That gives you the expected behavior before you choose the implementation.
 
 1. Find the term and setter in the vocabulary. Decide which resource, operation, panel and tenant own the feature.
-2. Describe its wire states in `contract/v1` and its examples in the corpus. Both editions and every renderer use these expectations.
+2. Describe its wire states in `contract/v1` and its examples in the corpus. Each implementation and every renderer use these expectations.
 3. Implement the typed builder, the server's decisions and any boot checks. Keep the behavior consistent across resources backed by models and stores where their capabilities agree.
 4. Put shared behavior in `@halogenhq/core`. Draw the component in the renderer and supply both official translations.
 5. Land the declaration, tests, coverage map and docs together with the feature.
@@ -42,7 +42,7 @@ When a file grows into a directory, keep its module name. Put the shared declara
 
 ## Words and setters
 
-Use one term in both editions, the wire, diagnostics, tests and docs. Take component concepts from Filament 6.x and framework concepts from the corresponding Laravel edition. Check current names against their declarations before adopting them. For the assistant distinguish a conversation, a run, a step, a tool call, a proposal and an approval. A screen contains parts.
+Use one term in every implementation, the wire, diagnostics, tests and docs. Take component concepts from Filament 6.x and framework concepts from the implementation's own Laravel, Laravel Rust or Laravel Go. Check current names against their declarations before adopting them. For the assistant distinguish a conversation, a run, a step, a tool call, a proposal and an approval. A screen contains parts.
 
 Choose a setter by its argument. Use the same suffix wherever another builder takes the same kind of value.
 
@@ -94,7 +94,7 @@ For a field, follow the stored `Field` through its spec and `to_builtin`. Check 
 
 Accept `impl Into<Label>` for user-facing text. Keep the label until the request chooses a locale. The caller can pass text or a key from an enum deriving `halogen::i18n::Catalog`. Custom props can hold `Label` in Rust or `i18n.Label` in Go. Preserve the label for a queued action and its toast. Keep instructions and descriptions meant only for a model separate from interface messages.
 
-Core's `packages/core/lang/en.json` defines the keys and English fallback. Supply the complete Vietnamese messages in `packages/core/lang/vi.json` in the same change. Translate announcements, empty states and accessible names too. Keep interpolation variables consistent and use `.other` for Vietnamese counts. CI copies both catalogs to `rust/halogen/resources/lang/` and `go/internal/lang/`. Both editions can offer `vi` without a host translation file. The host may override individual messages.
+Core's `packages/core/lang/en.json` defines the keys and English fallback. Supply the complete Vietnamese messages in `packages/core/lang/vi.json` in the same change. Translate announcements, empty states and accessible names too. Keep interpolation variables consistent and use `.other` for Vietnamese counts. CI copies both catalogs to `rust/halogen/resources/lang/` and `go/internal/lang/`. Each implementation can offer `vi` without a host translation file. The host may override individual messages.
 
 Application catalogs cover the panel's locales. Official plugins ship complete English and Vietnamese catalogs (D82). Third-party plugins must supply English and can fall back to it for omitted locales. Boot checks each locale a catalog supplies. Use the host's `HasColor`, `HasIcon`, `HasOptions` and `HasDescription` implementations for enum presentation where applicable.
 
@@ -187,7 +187,7 @@ Reject empty labels and settings with no effect, including an AI action absent f
 2. In `rust/halogen-schema/src/components/` use `builtin!` or `builtin_column!` and add the variant to `BuiltinComponent` or `BuiltinColumn`. Filters use `builtin_filter!` and `BuiltinFilter` in `filter.rs`. Add the matching Go type and regenerate core's `contract.gen.ts`. Leave framework names out of neutral code, comments and fixtures.
 3. Omit absent settings as the contract prescribes. Where null and omission differ, use `Option<Option<T>>` with `double_option` in Rust and `schema.Nullable[T]` in Go. Add each presence case to `conformance/contract/`. Test the type's round trip.
 4. Use the schema's `Icon` and the names in `contract/v1/icons.schema.json` or a host's `custom:<name>`. Include the drawing where the contract requires it. A typed `KeyBinding` produces the UI SDK shortcut string.
-5. Write the expected states in `conformance/corpus/v1/` from the contract. Declare them in both languages. Track a missing declaration with its phase in `conformance/parity/known-missing.json`. Give an intentional difference a reason in `accepted.json`. Follow `testing-halogen` for the corpus digest and parity checks.
+5. Write the expected states in `conformance/corpus/v1/` from the contract. Declare them in each implementation. Track a missing declaration with its phase in `conformance/parity/known-missing.json`. Give an intentional difference a reason in `accepted.json`. Follow `testing-halogen` for the corpus digest and parity checks.
 
 ## Core and the renderer
 
@@ -234,11 +234,11 @@ Declare the component on the server and register the drawing through an asset mo
 
 Read the [coverage map](../../../rust/examples/demo/README.md#coverage-map) before choosing a place. The staff work under `/admin/forge` and `/admin/anvil`. Contributors manage drafts in Vietnamese under `/write`. Use the magazine's real workflow, policies based on `Role` and deterministic seed. A domain change includes its create migration, factory, seed and tenant ownership.
 
-Update the shared row with the reason, declarations, tests in each edition and docs link. If the feature fits nowhere, record it under “Not placed” with its tests. If the magazine requires unsupported behavior, record the gap in the owning phase or backlog. Keep the demo resettable from the user menu and on deployment. For assistant scenarios, use `conformance/assistant/script.json` and its Go demo copy.
+Update the shared row with the reason, declarations, tests in each implementation and docs link. If the feature fits nowhere, record it under “Not placed” with its tests. If the magazine requires unsupported behavior, record the gap in the owning phase or backlog. Keep the demo resettable from the user menu and on deployment. For assistant scenarios, use `conformance/assistant/script.json` and its Go demo copy.
 
 ## Before you finish
 
 - Check a successful operation, denial, another tenant and a stale version. Cover invalid configuration at compile time or boot. Verify absence from props and program answers as well as the visible result.
-- Use HTTP cases for shared behavior, Forge tests for edition-specific work and unit tests for pure logic. Include the framework fake and test kit assertion for asynchronous work.
-- Check the wire, copies, generated types, corpus and parity declarations together. Check loading, keyboard access and both languages in the renderer.
+- Use HTTP cases for shared behavior, Forge tests for work specific to one implementation and unit tests for pure logic. Include the framework fake and test kit assertion for asynchronous work.
+- Check the wire, copies, generated types, corpus and parity declarations together. Check loading, keyboard access and both locales in the renderer.
 - Rewrite affected docs and skills as whole pages and document breaking changes in the upgrade guide. Follow the maintainer's limits for local checks. Leave builds, suites and CI-owned copies to CI.

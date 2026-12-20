@@ -15,7 +15,7 @@ filament: Plugins
 
 Turn a [working plugin](build.md) into a Go module that carries its browser files, settings and migrations. Applications add one dependency with `go get` and register it once per panel. Use interfaces for the user, model and resource behavior you need from the host.
 
-Version your plugin separately from Halogen. For [Halogen 0.5](../getting-started/compatibility.md#one-version-for-every-piece), require `halogenhq.dev/halogen v0.5.0` and use Laravel for Go 0.4 (`go.laravel.com v0.4.0`). The first Go tag is `go/v0.5.0`.
+Version your plugin separately from Halogen. For [Halogen 0.5](../getting-started/compatibility.md#one-version-for-every-piece), require `halogenhq.dev/halogen v0.5.0` and use Laravel Go 0.4 (`go.laravel.com v0.4.0`). The first Go tag is `go/v0.5.0`.
 
 ## Generate the module [#generate-the-crate]
 
@@ -35,7 +35,7 @@ Look in `packages/halogen-maintenance-banner` for the generated repository. The 
 | `go/dist/`, `go/resources/js/` | Copies of what `ui/` builds: the files that the module embeds and the props schemas |
 | `go/README.md` | Installation, settings and compatibility, for pkg.go.dev |
 | `ui/` | The frontend: the sources in `src/`, the props schemas in `resources/`, the element cases in `tests/`, and a private `package.json` with the build and test scripts |
-| `README.md`, `CHANGELOG.md`, `LICENSE` | The table of editions, the release history and the MIT license |
+| `README.md`, `CHANGELOG.md`, `LICENSE` | The table of languages and their packages, the release history and the MIT license |
 | `stylelint.config.mjs` | The rule that refuses a literal color |
 | `.github/` | The checks of each part, the directory's compatibility check, the release workflow and Dependabot's updates |
 
@@ -59,13 +59,13 @@ Follow the instructions printed by the command.
 - With `--element`, install the element cases' packages in `ui/` and run `npm test`.
 - To try the plugin in your application, run the printed `go mod edit -replace` and `go mod tidy`, then list `maintenancebanner.New[models.User]()` in the panel's `Plugins`.
 
-The generated workflows run in the plugin's own repository. Inspect the [plugin template](https://github.com/halogenhq/plugin-template) to see them working for Example in both editions. Use the generator for your plugin so the names match.
+The generated workflows run in the plugin's own repository. Inspect the [plugin template](https://github.com/halogenhq/plugin-template) to see them working for Example in Rust and Go. Use the generator for your plugin so the names match.
 
 A theme and an icon set are packages of the same kind. `make:halogen-theme --module` writes a [theme module](../extending/themes.md#write-a-theme-crate), and `make:halogen-icon-set` an [icon set](../panels/icons.md#publish-a-set), each with the same workflows. You publish and list them as this page shows.
 
 ## Lay out the module [#lay-out-the-crate]
 
-Both generators use one frontend and a directory per edition. A repository with both editions has this layout.
+Both generators use one frontend and a directory per language. A repository for both languages has this layout.
 
 ```text
 halogen-redirects/
@@ -89,7 +89,7 @@ halogen-redirects/
 └── LICENSE
 ```
 
-To add Rust, run the generator with the same name in a Laravel for Rust application. Copy `rust/` and `.github/workflows/rust.yml` intact. Merge the Rust entries in the README, `ui/package.json`, `dependabot.yml`, `compatibility.yml` and `release.yml`. The remaining shared files match.
+To add Rust, run the generator with the same name in a Laravel Rust application. Copy `rust/` and `.github/workflows/rust.yml` intact. Merge the Rust entries in the README, `ui/package.json`, `dependabot.yml`, `compatibility.yml` and `release.yml`. The remaining shared files match.
 
 An application downloads the module in `go/` and the repository's license, and nothing of `ui/`. Keep [migrations](#ship-the-plugins-tables) in `go/` and [stylesheet sources](#style-the-plugins-elements) in `ui/`. The [Redirects plugin](https://github.com/halogenhq/halogen/blob/main/go/examples/demo/plugins/redirects/README.md) is a plugin module with a model of its own, inside Halogen's repository.
 
@@ -101,7 +101,7 @@ The plugin's `ID` and its embedded namespace are the name without a leading `hal
 
 ## Version the module and its bundle [#version-the-crate-and-its-bundle]
 
-Use Semantic Versioning and one version for every edition of your plugin. Record it in `CHANGELOG.md` and keep `ID` stable. `halogen:doctor` reads your module version from the binary's Go build information. You don't declare a version in the plugin.
+Use Semantic Versioning and one version for your plugin's package in every language. Record it in `CHANGELOG.md` and keep `ID` stable. `halogen:doctor` reads your module version from the binary's Go build information. You don't declare a version in the plugin.
 
 Use the same schema version for the plugin and each browser module. Return the integer from `Schema` and pass it to each module's `Schema`. A mismatch between a module, the plugin and Halogen stops the panel at boot.
 
@@ -147,7 +147,7 @@ The module's tests have no application to implement these interfaces, so they de
 
 ## Ship the plugin's tables
 
-With `--migration`, the plugin's `Install` adds its migrations, as [Laravel for Go's packages guide](https://laravel.com/go/docs/0.x/packages#migrations) describes. The application's `migrate` runs them with its own, in the order of their names.
+With `--migration`, the plugin's `Install` adds its migrations, as [Laravel Go's packages guide](https://laravel.com/go/docs/0.x/packages#migrations) describes. The application's `migrate` runs them with its own, in the order of their names.
 
 Give the `Announcement` table an ID, title and timestamps. Register each migration in `All` under its timestamped name.
 
@@ -179,7 +179,7 @@ The generated module names its renderer by ID, as `halogen.RendererID("react")`,
 
 Keep `ui/package.json` private when the module carries everything. Publish an npm package only for applications that import your frontend code, with core and the renderer as peer dependencies, released with the module.
 
-In a plugin of both editions, `npm run build` copies the same files into each. Keep IDs, settings, component names and schema versions the same.
+In a plugin for several languages, `npm run build` copies the same files into each language's directory. Keep IDs, settings, component names and schema versions the same.
 
 ## Style the plugin's elements
 
@@ -231,7 +231,7 @@ go 1.27
 require halogenhq.dev/halogen v0.5.0
 ```
 
-`go mod tidy` includes the required Laravel for Go version. Commit `go.mod` and `go.sum` exactly as it writes them. The lint job verifies both.
+`go mod tidy` includes the required Laravel Go version. Commit `go.mod` and `go.sum` exactly as it writes them. The lint job verifies both.
 
 The module imports no database driver: the application lists one in `laravel.Options.Drivers`. The generated tests list SQLite's and PostgreSQL's drivers, and MySQL's with `--migration`. They run on SQLite in memory unless `DATABASE_URL` names another database:
 
@@ -271,7 +271,7 @@ The generated workflows run on pull requests and on pushes to `main`. `go.yml` a
 |---|---|---|
 | `go.yml` | `lint` | Formatting, `go.mod` and `go.sum` as `go mod tidy` writes them, `go vet`, golangci-lint, and the Go vulnerability database's advisories with `govulncheck` |
 | | `test` | The feature and conformance tests on each engine of the matrix |
-| `ui.yml` | `build` | The element tests, and each edition's copies, as git tracks them, against what `ui/` builds |
+| `ui.yml` | `build` | The element tests, and each language's copies, as git tracks them, against what `ui/` builds |
 | | `styles` | Stylesheets without a literal color, by `stylelint.config.mjs` |
 | `zizmor.yml` | `zizmor` | The workflows' permissions and injection risks |
 
@@ -279,7 +279,7 @@ The `test` job runs on SQLite in memory and on a PostgreSQL 19 service. With `--
 
 `compatibility.yml` runs [the plugin directory's check](https://github.com/halogenhq/plugins#check-a-plugin-in-its-own-ci) independently of other workflows. It covers the Halogen version in `go.mod` and later compatible releases.
 
-For each release, the check builds the application once with the minimum Laravel for Go version and once with the latest patch of that minor. For each pair it runs migrations, checks each renderer for conformance and opens the first panel page on SQLite, PostgreSQL 19, MySQL 9.7 and MariaDB 12.3.
+For each release, the check builds the application once with the minimum Laravel Go version and once with the latest patch of that minor. For each pair it runs migrations, checks each renderer for conformance and opens the first panel page on SQLite, PostgreSQL 19, MySQL 9.7 and MariaDB 12.3.
 
 Once the plugin is listed, the directory runs the same check each night on every combination of its latest release that hasn't run, and runs each one again after a week. The listing's page shows each result with a link to its run, so your own CI shows a failure before your listing does.
 
@@ -295,7 +295,7 @@ Name that type in brackets after the constructor. The check signs in its zero va
 
 ```yaml {title=".github/workflows/compatibility.yml"}
 with:
-  edition: go
+  language: go
   package: github.com/acme/halogen-announcements/go
   plugin: announcements.New[announcements.CheckUser]
 ```
@@ -306,7 +306,7 @@ The check calls the constructor without arguments. A plugin whose `New` takes th
 
 ## Publish
 
-Document the installation, the panel's setters, the environment variables and the Halogen versions that you tested in the module's README. List the editions and renderers, and any user interface or foreign key migration that the application adds. [Install and configure a plugin](install.md) is what the application's developer reads.
+Document the installation, the panel's setters, the environment variables and the Halogen versions that you tested in the module's README. List the languages and renderers, and any user interface or foreign key migration that the application adds. [Install and configure a plugin](install.md) is what the application's developer reads.
 
 Go uses tags for module releases. Push the plugin's version tag from the repository root.
 
@@ -315,7 +315,7 @@ git tag v0.1.0
 git push origin v0.1.0
 ```
 
-`release.yml` checks that every package builds and `CHANGELOG.md` has a section for the version. Its `go` job tags the same commit `go/v0.1.0` because your module lives in `go/`. It requests the version from the Go proxy for indexing on pkg.go.dev using the workflow token. A `rust` job publishes the crate to crates.io if you ship both editions.
+`release.yml` checks that every package builds and `CHANGELOG.md` has a section for the version. Its `go` job tags the same commit `go/v0.1.0` because your module lives in `go/`. It requests the version from the Go proxy for indexing on pkg.go.dev using the workflow token. A `rust` job publishes the crate to crates.io if the plugin ships one.
 
 The jobs run independently after `check`. Rerun a failed job to keep the releases together.
 
@@ -341,11 +341,11 @@ plugin = "maintenance-banner"
 summary = "The banner renders its message as HTML"
 severity = "high"
 url = "https://github.com/acme/halogen-maintenance-banner/security/advisories"
-editions = ["go"]
+languages = ["go"]
 affected = [{ introduced = "0.1.0", fixed = "0.1.3" }]
 ```
 
-`severity` is `low`, `medium`, `high` or `critical`, and `summary` is one sentence without its full stop. Without `editions`, the advisory covers both editions' packages. A version has no leading `v`, and a range without `introduced` covers every earlier version.
+`severity` is `low`, `medium`, `high` or `critical`, and `summary` is one sentence without its full stop. Without `languages`, the advisory covers every language's packages. A version has no leading `v`, and a range without `introduced` covers every earlier version.
 
 The doctor compares the ranges with the version of the plugin's module in the binary, so a module that a `replace` directive points at a directory matches no advisory.
 
@@ -364,7 +364,7 @@ authors/acme/
 └── avatar.webp
 ```
 
-`listing.toml` gives the type, `plugin`, one to three categories, each edition's package, the repository, public docs and the price. It holds the alt text of the cover and of each screenshot, and discloses network calls, external services and telemetry. A paid listing gives its amount, currency, period and the page that sells it, and Halogen takes no part in the sale. `author.toml` holds your name, a short bio and up to four links, and only your account, or a public member of your organization, changes it.
+`listing.toml` gives the type, `plugin`, one to three categories, each language's package, the repository, public docs and the price. It holds the alt text of the cover and of each screenshot, and discloses network calls, external services and telemetry. A paid listing gives its amount, currency, period and the page that sells it, and Halogen takes no part in the sale. `author.toml` holds your name, a short bio and up to four links, and only your account, or a public member of your organization, changes it.
 
 Each image comes in a light and a dark variant, as WebP: the cover at exactly 1600 by 1000 pixels, a desktop screenshot at 2880 by 1800 and a phone screenshot at 1170 by 2532. The cover shows the plugin's own screen, cropped to what it adds, with no logo or text that the card repeats. The directory's `tools/cover` draws one from a crop of your screen in its template.
 

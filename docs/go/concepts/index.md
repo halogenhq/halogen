@@ -43,9 +43,9 @@ The [shared schema reference](../../shared/schema.md) reads a declaration as the
 
 ## Why it works this way
 
-Shop uses Laravel for Go's own models, policies and authentication, so the panel needs no second application stack. The resource adds the decisions specific to the panel. A user may view a delivered order and still be unable to ship it again.
+Shop uses Laravel Go's own models, policies and authentication, so the panel needs no second application stack. The resource adds the decisions specific to the panel. A user may view a delivered order and still be unable to ship it again.
 
-Halogen sends the browser a versioned description of the page and the data for this request. The same renderer draws both editions' pages, while each edition writes its declarations in its own language and its handlers keep the model and user types.
+Halogen sends the browser a versioned description of the page and the data for this request. The same renderer draws the pages of Go and Rust, while each language writes its declarations in its own idiom and its handlers keep the model and user types.
 
 Read [Laravel foundations](../getting-started/new-to-laravel.md) first if those framework services are new to you. [Testing a panel](../testing/index.md) checks the resulting workflow.
 

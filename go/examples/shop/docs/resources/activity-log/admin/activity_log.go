@@ -1,6 +1,5 @@
 // Package admin holds the activity log, its panel and its queued entry, of
-// the Go edition's page "Keep an activity log"
-// (docs/go/resources/activity-log.md).
+// the page "Keep an activity log" (docs/go/resources/activity-log.md).
 package admin
 
 //#region resources/activity-log/1

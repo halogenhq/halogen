@@ -1,5 +1,5 @@
-// Package admin holds the links of the Go edition's page "Link out with an
-// action" (docs/go/actions/url-actions.md).
+// Package admin holds the links of the page "Link out with an action"
+// (docs/go/actions/url-actions.md).
 package admin
 
 //#region actions/url-actions/1

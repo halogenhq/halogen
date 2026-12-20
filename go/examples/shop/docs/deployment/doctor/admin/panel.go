@@ -1,6 +1,5 @@
-// Package admin holds the panel with its readiness probe, of the Go
-// edition's page "Check a release with halogen:doctor"
-// (docs/go/deployment/doctor.md).
+// Package admin holds the panel with its readiness probe, of the page "Check
+// a release with halogen:doctor" (docs/go/deployment/doctor.md).
 package admin
 
 //#region deployment/doctor/18

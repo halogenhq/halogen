@@ -1,6 +1,6 @@
 # Go Shop
 
-Shop is the store in Halogen's Go guide. Its team, catalog, customers and orders match Rust Shop's seed, so you can try the examples in either edition with the same records. This directory is a separate Go module. Its `replace halogenhq.dev/halogen => ../..` points at the local framework and keeps Shop out of the published module.
+Shop is the store in Halogen's Go guide. Its team, catalog, customers and orders match Rust Shop's seed, so you can try the examples in either language with the same records. This directory is a separate Go module. Its `replace halogenhq.dev/halogen => ../..` points at the local framework and keeps Shop out of the published module.
 
 ## Run the store
 
@@ -67,11 +67,11 @@ go vet ./...
 go test ./...
 ```
 
-For a server database, set `DATABASE_URL` to a dedicated test database. Laravel for Go runs the tests in isolated databases on Shop's seed and processes queued work synchronously. The factories in `database/factories` supply extra records. A user factory creates an admin unless the test selects the staff state.
+For a server database, set `DATABASE_URL` to a dedicated test database. Laravel Go runs the tests in isolated databases on Shop's seed and processes queued work synchronously. The factories in `database/factories` supply extra records. A user factory creates an admin unless the test selects the staff state.
 
 The guide's Go source sits between `//#region <id>` and `//#endregion <id>` markers. The examples that Shop uses directly are in the application, and the variations in `docs/<section>/<page>`. They compile as part of this module, and their tests run the declarations and the requests that the guide describes.
 
-- `tests/scenes` builds the previewed examples and compares each with its part of the scene under `conformance/previews`, which both editions use.
+- `tests/scenes` builds the previewed examples and compares each with its part of the scene under `conformance/previews`, which both Shops use.
 - `tests/samples` runs the examples' tests that no page shows, one file for each page, in one package.
 - The smoke runner in `tests` sends the requests in `conformance/http/smoke` as the seeded member with the case's role and checks the responses against the shared cases.
 - `tests/samplecases` does the same with `conformance/http/samples`, the cases of the guide's examples that need a database, such as the reorder point's.

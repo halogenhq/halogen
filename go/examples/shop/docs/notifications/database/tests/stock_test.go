@@ -1,5 +1,5 @@
-// Package tests holds the test of the Go edition's page "Keep database
-// notifications" (docs/go/notifications/database.md).
+// Package tests holds the test of the page "Keep database notifications"
+// (docs/go/notifications/database.md).
 package tests
 
 //#region notifications/database/13

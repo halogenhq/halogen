@@ -10,7 +10,7 @@ prerequisites:
   - concepts/schema-and-renderers
 ---
 
-Listen to `halogen::events` for panel [writes](../concepts/writes.md), action runs and access decisions. Direct model writes dispatch Laravel for Rust model events. See [token and client events](../integrations/access.md#follow-token-and-client-events) for AI access.
+Listen to `halogen::events` for panel [writes](../concepts/writes.md), action runs and access decisions. Direct model writes dispatch Laravel Rust model events. See [token and client events](../integrations/access.md#follow-token-and-client-events) for AI access.
 
 ## Write events
 

@@ -68,7 +68,7 @@ A save hands each changed locale to the panel's [translation driver](#write-a-dr
 
 An edit sets the locales after `MutateBeforeSave` and `BeforeSave`, on a copy of the stored record. A replaced save, such as the resource's `SaveRecordFunc`, receives the column that the driver left among its values.
 
-A create sets them on its record after `MutateBeforeCreate` and `BeforeCreate`, before it inserts the record. A replaced create, such as the resource's `CreateRecordFunc`, receives the record with its translations, and the model's events see them. In Laravel for Rust, which offers no unsaved model for a driver to change, a create inserts empty maps, then sets the locales on the created record and writes them with an update in the same transaction, so its create events see the empty maps and the update's events the translations.
+A create sets them on its record after `MutateBeforeCreate` and `BeforeCreate`, before it inserts the record. A replaced create, such as the resource's `CreateRecordFunc`, receives the record with its translations, and the model's events see them. In Laravel Rust, which offers no unsaved model for a driver to change, a create inserts empty maps, then sets the locales on the created record and writes them with an update in the same transaction, so its create events see the empty maps and the update's events the translations.
 
 The edit form shows the values that the column stores. A list, the View page and an export read through the driver, so the model's accessor applies to what they show.
 
@@ -136,7 +136,7 @@ Halogen names no translations package. A `halogen.TranslationDriver` reads and w
 | `SetTranslation`, `ForgetTranslation` | Set or remove a locale's value of a column on the record in memory |
 | `FallbackLocale` | The locale that a read falls back to in the request's application, which a list's search looks in beside the shown one, or `""` when reads don't fall back |
 
-Each method but `IsTranslatable` takes the request's `ctx context.Context` first. `GetTranslation`, `SetTranslation` and `ForgetTranslation` take the record, the column and the locale, since Laravel for Go keeps no locale of its own. The panel's `TranslationDriver` takes the driver. A translations plugin gives one over its package, as Translatable does over Spatie's `laravel-translatable-go`.
+Each method but `IsTranslatable` takes the request's `ctx context.Context` first. `GetTranslation`, `SetTranslation` and `ForgetTranslation` take the record, the column and the locale, since Laravel Go keeps no locale of its own. The panel's `TranslationDriver` takes the driver. A translations plugin gives one over its package, as Translatable does over Spatie's `laravel-translatable-go`.
 
 Shop writes its own, which reads and writes the product's summary map as it is and falls back to English:
 

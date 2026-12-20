@@ -1,5 +1,5 @@
 // Package admin holds the dashboard whose revenue the admins alone read, of
-// the Go edition's page "Write a widget" (docs/go/widgets/write-a-widget.md).
+// the page "Write a widget" (docs/go/widgets/write-a-widget.md).
 package admin
 
 import (

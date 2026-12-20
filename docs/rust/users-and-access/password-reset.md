@@ -24,9 +24,9 @@ The user model supplies the mail recipient. This example derives `Authenticatabl
 
 ::include[../../../rust/examples/shop/docs/users-and-access/src/password_reset.rs#users-and-access/password-reset/2]{meta='title="src/models/user.rs"'}
 
-Both recovery pages ask for an email address, whatever your users log in with. Laravel for Rust finds the account through `UserProvider::find_by_email`, which needs nothing more on a model that logs in by email. When `#[auth(username)]` marks another field, implement `find_by_email` in the application's own user provider. Until you do, no request sends a link, and the panel reports an error that names the method.
+Both recovery pages ask for an email address, whatever your users log in with. Laravel Rust finds the account through `UserProvider::find_by_email`, which needs nothing more on a model that logs in by email. When `#[auth(username)]` marks another field, implement `find_by_email` in the application's own user provider. Until you do, no request sends a link, and the panel reports an error that names the method.
 
-Laravel for Rust queues `ResetPasswordEmail` to the user's email address with their name. The token belongs to the address that the user entered, and the link carries it.
+Laravel Rust queues `ResetPasswordEmail` to the user's email address with their name. The token belongs to the address that the user entered, and the link carries it.
 
 ## Follow the reset flow
 

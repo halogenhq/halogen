@@ -1,5 +1,5 @@
-// Package tests holds the doctor's test of the Go edition's page "Console
-// commands" (docs/go/reference/commands.md).
+// Package tests holds the doctor's test of the page "Console commands"
+// (docs/go/reference/commands.md).
 package tests
 
 import (

@@ -11,7 +11,7 @@ prerequisites:
   - concepts/schema-and-renderers
 ---
 
-Halogen's events tell your listeners about the work done through a panel: its [writes](../concepts/writes.md), its action runs and its access decisions. A write straight through the model package dispatches Laravel for Go's model events instead. The events of tokens and AI clients live in package `ai`, as [Follow token and client events](../integrations/access.md#follow-token-and-client-events) shows.
+Halogen's events tell your listeners about the work done through a panel: its [writes](../concepts/writes.md), its action runs and its access decisions. A write straight through the model package dispatches Laravel Go's model events instead. The events of tokens and AI clients live in package `ai`, as [Follow token and client events](../integrations/access.md#follow-token-and-client-events) shows.
 
 ## Write events
 
@@ -81,9 +81,9 @@ These types live in the root package too, and each carries `Panel`. Halogen logs
 
 `Path` leaves out the query string. A tool call's is its endpoint's, with `POST`: the panel's `/mcp`, or the conversation's `/assistant/conversations/{id}`. The log line of a refusal names the origin's kind and client, and leaves out the token's ID. `File` is empty for a streamed export. An import's counts are `int`. `Remembered` is false for the login that asked for the cookie.
 
-Laravel for Go's own events of package `auth` fire beside these, each once. They name the user and the login, and no panel.
+Laravel Go's own events of package `auth` fire beside these, each once. They name the user and the login, and no panel.
 
-| In the panel | Laravel for Go's events |
+| In the panel | Laravel Go's events |
 |---|---|
 | A login attempt | `auth.AttemptingLogin`, then `auth.LoggedIn[U]` or `auth.LoginFailed[U]` |
 | A login over a limit | `auth.LoginThrottled` alone |

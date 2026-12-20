@@ -1,5 +1,5 @@
-// Package statuslink holds the plugin of any panel of the Go edition's page
-// "Plugin registration and lifecycle" (docs/go/plugins/reference.md).
+// Package statuslink holds the plugin of any panel of the page "Plugin
+// registration and lifecycle" (docs/go/plugins/reference.md).
 package statuslink
 
 //#region plugins/reference/15

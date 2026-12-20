@@ -1,5 +1,5 @@
 // Package admin holds the message that each panel words its own way, of the
-// Go edition's page "Run several panels" (docs/go/panels/multiple-panels.md).
+// page "Run several panels" (docs/go/panels/multiple-panels.md).
 package admin
 
 //#region panels/multiple-panels/8

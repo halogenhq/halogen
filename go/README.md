@@ -2,13 +2,15 @@
 
 [![Go Reference](https://pkg.go.dev/badge/halogenhq.dev/halogen.svg)](https://pkg.go.dev/halogenhq.dev/halogen)
 
-Halogen is an open-source admin panel framework for Laravel for Go and Laravel for Rust. This module supplies the Go panel, resource builders and request handlers.
+Open-source admin panels for Laravel.
+
+This module is Halogen for Laravel Go: the panel, the resource builders and the request handlers.
 
 Pass pointers to model fields into the builders. The panel resolves them to columns at registration and checks policies before sending records and schema through Inertia. The React renderer in `halogenhq.dev/halogen/react` embeds its bundle, so the panel runs without Node.
 
 ## Install
 
-Use Go 1.27 or later and Laravel for Go 0.4. Halogen 0.5 requires `go.laravel.com v0.4.0`.
+Use Go 1.27 or later and Laravel Go 0.4. Halogen 0.5 requires `go.laravel.com v0.4.0`.
 
 ```shell
 go get halogenhq.dev/halogen@v0.5.0

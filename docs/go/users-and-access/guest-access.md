@@ -15,7 +15,7 @@ Publish a read-only catalog through a resource's policies, and keep every write 
 
 ## Declare guest-readable policies
 
-Add `GuestAccess` to the panel, and give the resource's policy a `GuestViewAny` and a `GuestView`, Laravel for Go's `auth.GuestAbility`, which a guest may pass:
+Add `GuestAccess` to the panel, and give the resource's policy a `GuestViewAny` and a `GuestView`, Laravel Go's `auth.GuestAbility`, which a guest may pass:
 
 ::include[../../../go/examples/shop/docs/users-and-access/guest-access/admin/catalog.go#users-and-access/guest-access/1]{meta='title="admin/catalog.go"'}
 

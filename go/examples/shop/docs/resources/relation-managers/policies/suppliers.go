@@ -1,5 +1,5 @@
-// Package policies holds the supplier policy of the Go edition's page
-// "Relation managers" (docs/go/resources/relation-managers.md).
+// Package policies holds the supplier policy of the page "Relation managers"
+// (docs/go/resources/relation-managers.md).
 package policies
 
 import (

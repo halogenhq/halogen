@@ -42,7 +42,7 @@ Pick a notation that suits the stylesheet that reads the value. Typing into the 
 
 ### Color notation [#format]
 
-The default is `schema.ColorFormatHex`, such as `#1d4ed8`, which Laravel for Go's `hex_color` rule checks. `schema.ColorFormatRGB`, `schema.ColorFormatHSL` and `schema.ColorFormatOKLCH` store functional notation. The server refuses a color in another notation, a functional one with **The color field must be a valid color.**
+The default is `schema.ColorFormatHex`, such as `#1d4ed8`, which Laravel Go's `hex_color` rule checks. `schema.ColorFormatRGB`, `schema.ColorFormatHSL` and `schema.ColorFormatOKLCH` store functional notation. The server refuses a color in another notation, a functional one with **The color field must be a valid color.**
 
 ::include[../../../go/examples/shop/docs/forms/color-picker/admin/categories.go#forms/color-picker/3]{meta='title="admin/categories.go"'}
 

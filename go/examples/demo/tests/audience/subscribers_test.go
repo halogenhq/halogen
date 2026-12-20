@@ -157,7 +157,7 @@ func TestAReadersVietnameseNameIsFoundWithOrWithoutAccents(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
 	if db.From(ctx).Dialect() == db.SQLite {
-		t.Skip("SQLite's like folds the case of ASCII letters only, until Laravel for Go folds the others (LG9)")
+		t.Skip("SQLite's like folds the case of ASCII letters only, until Laravel Go folds the others (LG9)")
 	}
 	forge, err := model.Query[models.Publication]().WhereEq("slug", "forge").First(ctx)
 	if err != nil {

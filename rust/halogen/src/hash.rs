@@ -6,7 +6,7 @@ pub(crate) fn sha256_hex(contents: impl AsRef<[u8]>) -> String {
     hex::encode(Sha256::digest(contents))
 }
 
-// 16 digits, as laravel-rust's asset hashes and the Go edition's content hashes are.
+// 16 digits, as laravel-rust's asset hashes and the Go implementation's content hashes are.
 pub(crate) fn content_hash(contents: impl AsRef<[u8]>) -> String {
     let mut hash = sha256_hex(contents);
     hash.truncate(16);

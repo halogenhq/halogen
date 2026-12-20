@@ -17,7 +17,7 @@ Use `localhost` rather than an IP address, which WebAuthn refuses.
 
 ### The Forge that renders on the server
 
-The port after `E2E_PORT` serves a second Forge on the same seed, with `INERTIA_SSR`. Before it, the config runs `halogen:ssr` and starts `node bootstrap/ssr/app.js`, on port 13714, which no setting moves in the Rust edition, so a machine runs the suite once at a time. The saved sessions hold on both. A scenario reaches it through the `ssrURL` fixture.
+The port after `E2E_PORT` serves a second Forge on the same seed, with `INERTIA_SSR`. Before it, the config runs `halogen:ssr` and starts `node bootstrap/ssr/app.js`, on port 13714, which no setting moves in the Rust implementation, so a machine runs the suite once at a time. The saved sessions hold on both. A scenario reaches it through the `ssrURL` fixture.
 
 ## Projects
 

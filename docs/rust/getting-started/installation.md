@@ -11,7 +11,7 @@ prerequisites:
   - getting-started/compatibility
 ---
 
-Install a panel at `/admin` and sign in with your application's user model. Check [compatibility](compatibility.md) first. Configure authentication and enable the Laravel for Rust driver for your database. Choose `database-postgres`, `database-mysql` for MySQL or MariaDB, or `database-sqlite`.
+Install a panel at `/admin` and sign in with your application's user model. Check [compatibility](compatibility.md) first. Configure authentication and enable the Laravel Rust driver for your database. Choose `database-postgres`, `database-mysql` for MySQL or MariaDB, or `database-sqlite`.
 
 ## Add the dependencies and command provider
 

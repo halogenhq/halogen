@@ -1,5 +1,5 @@
-// Package admin holds the orders list that follows the storefront's event
-// of the Go edition's page "Keep lists, records and widgets live"
+// Package admin holds the orders list that follows the storefront's event of
+// the page "Keep lists, records and widgets live"
 // (docs/go/realtime/live-data.md).
 package admin
 

@@ -1,6 +1,6 @@
 ---
 title: Requirements and compatibility
-description: Check Go, Laravel for Go, database, browser and deployment requirements before installing the panel.
+description: Check Go, Laravel Go, database, browser and deployment requirements before installing the panel.
 type: reference
 related:
   - getting-started/installation
@@ -10,12 +10,12 @@ related:
   - shared/support-policy
 ---
 
-For Halogen 0.5, use Laravel for Go 0.4 and supply the database driver in your application.
+For Halogen 0.5, use Laravel Go 0.4 and supply the database driver in your application.
 
 | Requirement | Supported configuration |
 |---|---|
 | Go | 1.27 or later, as the module's `go` directive declares |
-| Laravel for Go | 0.4, from `go.laravel.com` v0.4.0 |
+| Laravel Go | 0.4, from `go.laravel.com` v0.4.0 |
 | Renderer | `halogenhq.dev/halogen/react`, a package of the same module |
 | Database | PostgreSQL, MySQL, MariaDB or SQLite |
 | Panel server | The application's binary, which serves the renderer's embedded assets |
@@ -28,7 +28,7 @@ Install `halogenhq.dev/halogen` with `go get halogenhq.dev/halogen@v0.5.0`. The 
 
 The module requires `go.laravel.com v0.4.0`. Go keeps a higher 0.4 patch required by your application. Minimum version selection sets no upper bound. Another requirement can select 0.5 or a pseudo-version from Laravel's `0.x` branch, as a Laravel Cloud starter can. Those builds may contain incompatible changes.
 
-Keep Laravel for Go on 0.4 until you move to Halogen 0.6.0 for Laravel 0.5. Read [Laravel's upgrade guide](https://laravel.com/go/docs/upgrading) when you change framework minors. For a panel built from a Halogen development commit, follow [Upgrade to 0.5](../upgrade/0-5.md).
+Keep Laravel Go on 0.4 until you move to Halogen 0.6.0 for Laravel 0.5. Read [Laravel's upgrade guide](https://laravel.com/go/docs/upgrading) when you change framework minors. For a panel built from a Halogen development commit, follow [Upgrade to 0.5](../upgrade/0-5.md).
 
 CI tests the minimum framework version on pull requests, the latest compatible patch nightly and Laravel's `0.x` branch weekly. The weekly run catches changes ahead of the next minor.
 
@@ -54,7 +54,7 @@ Use a browser with JavaScript enabled. History encryption requires HTTPS or loca
 
 `conformance/browser` exercises Chromium and runs WebKit nightly. This coverage doesn't establish a browser version matrix.
 
-[Laravel for Go's installation guide](https://laravel.com/go/docs/installation) covers macOS, Linux and Windows. Set `GOOS` and `GOARCH` for the production binary. Go compiles the listed database drivers into it.
+[Laravel Go's installation guide](https://laravel.com/go/docs/installation) covers macOS, Linux and Windows. Set `GOOS` and `GOARCH` for the production binary. Go compiles the listed database drivers into it.
 
 ## Node and optional capabilities
 
@@ -68,7 +68,7 @@ Panel features require no build tags. Go links the packages the application uses
 
 The crates, npm packages and Go module share a product version starting with 0.5.0. The `go/` directory gives the module its tag prefix. `go/v0.5.0` and `v0.5.0` name the same commit. The renderer and panel always come from one module version. See the [changelog](../../shared/changelog.md) for each release.
 
-Both editions emit `v: 1` for the same declarations. The renderer and plugins must declare the matching schema version or the panel refuses to boot. The [support policy](../../shared/support-policy.md#what-plugins-and-themes-rely-on) explains plugin compatibility. The [schema reference](../../shared/schema.md#versioning) covers payload changes and how a renderer reads the preceding schema version.
+Rust and Go emit `v: 1` for the same declarations. The renderer and plugins must declare the matching schema version or the panel refuses to boot. The [support policy](../../shared/support-policy.md#what-plugins-and-themes-rely-on) explains plugin compatibility. The [schema reference](../../shared/schema.md#versioning) covers payload changes and how a renderer reads the preceding schema version.
 
 ## See also
 

@@ -1,4 +1,4 @@
-// Package admin holds the samples of the Go edition's page "DateFilter"
+// Package admin holds the samples of the page "DateFilter"
 // (docs/go/tables/date-filter.md).
 package admin
 

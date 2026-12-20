@@ -1,5 +1,5 @@
-// Package events holds the storefront's event of the Go edition's page
-// "Keep lists, records and widgets live" (docs/go/realtime/live-data.md).
+// Package events holds the storefront's event of the page "Keep lists,
+// records and widgets live" (docs/go/realtime/live-data.md).
 package events
 
 //#region realtime/live-data/2

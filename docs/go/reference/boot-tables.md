@@ -62,13 +62,13 @@ Pass `&p.SKU` from the function's argument. `table.NewRelatedSearch(&p.Category,
 
 ### An engine search without its engine
 
-`SearchMode(schema.SearchModeEngine)` searches through Laravel for Go's `search.Query`, which matches the fields that the model tags for their text. A model that tags none fails:
+`SearchMode(schema.SearchModeEngine)` searches through Laravel Go's `search.Query`, which matches the fields that the model tags for their text. A model that tags none fails:
 
 ```text
 halogen: the admin panel's products resource: its table: the table searches its model's search engine: search: models.Product has no field that a search matches: tag the fields to search with search:"text", search:"prefix", or search:"fulltext", such as a Title string field
 ```
 
-Tag a field, such as `search:"text"` on the product's `Name`, or choose another search mode. The boot can't see which models the application lists in `laravel.Options.Searchable`, so a panel over one that it leaves out boots, and the first search fails with Laravel for Go's error:
+Tag a field, such as `search:"text"` on the product's `Name`, or choose another search mode. The boot can't see which models the application lists in `laravel.Options.Searchable`, so a panel over one that it leaves out boots, and the first search fails with Laravel Go's error:
 
 ```text
 search: models.Product isn't searchable: list models.Product{} in laravel.Options.Searchable

@@ -30,7 +30,7 @@ The refusal stops the delete and shows its message in a danger toast. A bulk del
 
 ## Run follow-up work
 
-`AfterCreate` and `AfterSave` receive the saved record. `AfterDelete` receives the record as it was. This product resource deletes each image from the public disk with Laravel for Go's `storage`.
+`AfterCreate` and `AfterSave` receive the saved record. `AfterDelete` receives the record as it was. This product resource deletes each image from the public disk with Laravel Go's `storage`.
 
 ::include[../../../go/examples/shop/docs/resources/lifecycle-hooks/admin/products.go#resources/lifecycle-hooks/2]{meta='title="admin/products.go"'}
 

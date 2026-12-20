@@ -1,6 +1,6 @@
 # redirects
 
-The Redirects plugin of [Halogen](https://github.com/halogenhq/halogen) panels, for Laravel for Go: a renamed post keeps its old link. A post's link follows its title, so each rename moves the post, and the plugin keeps the old link as a redirect to the new one, which the website answers with. Editors manage the redirects, add their own and check where a reader's link leads.
+The Redirects plugin of [Halogen](https://github.com/halogenhq/halogen) panels, for Laravel Go: a renamed post keeps its old link. A post's link follows its title, so each rename moves the post, and the plugin keeps the old link as a redirect to the new one, which the website answers with. Editors manage the redirects, add their own and check where a reader's link leads.
 
 It is The Forge's plugin, the Go half of the Rust crate `halogen-redirects` in `rust/examples/demo/plugins/redirects`, with the same ID, schema version, settings, components and wire. It shows how a plugin module with a model of its own is laid out. A plugin that `make:halogen-plugin --module` writes is a repository, which holds such a module in `go/` and its frontend in `ui/`. Halogen's release tags only the modules that Halogen ships, so this one is never published, and its module path is a local one that The Forge's `go.mod` replaces with this directory.
 

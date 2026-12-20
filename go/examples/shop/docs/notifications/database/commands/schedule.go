@@ -1,4 +1,4 @@
-// Package commands holds the schedule of the Go edition's page "Keep database
+// Package commands holds the schedule of the page "Keep database
 // notifications" (docs/go/notifications/database.md) that prunes the read
 // notifications.
 package commands

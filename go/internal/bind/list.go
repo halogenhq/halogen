@@ -322,7 +322,7 @@ func (p *Probe) RelatedColumnOf(relation Relation, column string) (RelatedColumn
 }
 
 // A through relationship's records are those of the intermediate model's relationship, joined to the intermediate
-// table, which holds the list's record's key, as Laravel for Go reads them.
+// table, which holds the list's record's key, as Laravel Go reads them.
 func (p *Probe) throughColumn(relation Relation, related RelatedColumn) (RelatedColumn, error) {
 	if len(relation.Through) != 2 {
 		return RelatedColumn{}, fmt.Errorf("the %s relationship names no two hops: tag it through=first.second", relation.Name)

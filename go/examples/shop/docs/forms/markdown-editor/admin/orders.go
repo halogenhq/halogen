@@ -1,4 +1,4 @@
-// Package admin holds the samples of the Go edition's page "MarkdownEditor"
+// Package admin holds the samples of the page "MarkdownEditor"
 // (docs/go/forms/markdown-editor.md) that a panel's package holds.
 package admin
 

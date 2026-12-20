@@ -1,5 +1,5 @@
-// Package factories holds the product factory of the Go edition's page
-// "Build your first resource" (docs/go/getting-started/quickstart.md).
+// Package factories holds the product factory of the page "Build your first
+// resource" (docs/go/getting-started/quickstart.md).
 package factories
 
 import (

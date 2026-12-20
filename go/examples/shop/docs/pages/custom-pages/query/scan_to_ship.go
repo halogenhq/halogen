@@ -1,5 +1,5 @@
 // Package admin holds the packing station whose list goes back as far as its
-// URL says, of the Go edition's page "Integrate a custom page"
+// URL says, of the page "Integrate a custom page"
 // (docs/go/pages/custom-pages.md).
 package admin
 

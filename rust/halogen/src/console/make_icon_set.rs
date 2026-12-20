@@ -111,16 +111,16 @@ fn make(
     ];
     let parts = [
         (
-            "readme_editions",
-            part(&project, "plugin.crate.readme.edition.md.stub", &values),
+            "readme_languages",
+            part(&project, "plugin.crate.readme.language.md.stub", &values),
         ),
         ("frontend", part(&project, "plugin/readme.icon-set.md.stub", &values)),
         (
-            "dependabot_editions",
+            "dependabot_languages",
             part(&project, "plugin.crate.dependabot.yml.stub", &values),
         ),
         (
-            "compatibility_editions",
+            "compatibility_languages",
             part(&project, "plugin.crate.compatibility.yml.stub", &values),
         ),
         (

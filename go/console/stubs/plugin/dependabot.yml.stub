@@ -1,6 +1,6 @@
 version: 2
 updates:
-{{ dependabot_editions }}
+{{ dependabot_languages }}
   - package-ecosystem: github-actions
     directory: /
     schedule:

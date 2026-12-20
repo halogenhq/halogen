@@ -1,6 +1,6 @@
 // Package module holds the tests of the maintenance banner as its own module
-// runs them, with no application, of the Go edition's page "Test server
-// extensions and stores" (docs/go/testing/extensions.md).
+// runs them, with no application, of the page "Test server extensions and
+// stores" (docs/go/testing/extensions.md).
 package module
 
 //#region testing/extensions/3

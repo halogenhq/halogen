@@ -1,5 +1,5 @@
 // Package admin holds the panel that picks each request's language, of the
-// Go edition's page "Translate a panel" (docs/go/panels/languages.md).
+// page "Translate a panel" (docs/go/panels/languages.md).
 package admin
 
 //#region panels/languages/6

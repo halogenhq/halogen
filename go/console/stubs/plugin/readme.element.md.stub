@@ -1,6 +1,6 @@
 ## Frontend
 
-`ui/src` has the plugin's custom elements, plain ES modules that need no bundler, and `ui/resources` the schemas of their props. Both are copied into each edition, which embeds and publishes them:
+`ui/src` has the plugin's custom elements, plain ES modules that need no bundler, and `ui/resources` the schemas of their props. Both are copied into each language's package, which embeds and publishes them:
 
 ```shell
 cd ui

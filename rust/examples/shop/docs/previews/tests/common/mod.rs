@@ -1,7 +1,7 @@
-//! What the targets share: the parts of each kind of scene that both editions compare, read
+//! What the targets share: the parts of each kind of scene that both implementations compare, read
 //! from a sample's builders or from the page that Shop's seeded app answers, and the
 //! harness that compares each with its frozen scene, `conformance/previews/<region>.json`,
-//! which neither edition writes.
+//! which neither implementation writes.
 
 // Each target uses the kinds of scene that its pages show.
 #![allow(dead_code)]

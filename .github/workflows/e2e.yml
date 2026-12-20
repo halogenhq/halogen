@@ -118,7 +118,7 @@ jobs:
           SHARD: ${{ matrix.shard }}/${{ inputs.update-snapshots && 1 || 4 }}
           PROJECTS: ${{ inputs.update-snapshots && '--project=*-visual-*' || !inputs.webkit && '--project=*-chromium' || '' }}
           WEBKIT_SHOTS: ${{ !inputs.update-snapshots && !inputs.webkit && '--project=*-visual-webkit' || '' }}
-          # Both Forges share the baselines. Chromium's show a page that the Go edition describes otherwise, and WebKit's
+          # Both Forges share the baselines. Chromium's show a page that the Go implementation describes otherwise, and WebKit's
           # would show it again.
           SKIP: ${{ matrix.backend == 'go' && 'visual-webkit' || '' }}
           UPDATE: ${{ inputs.update-snapshots && '--update-snapshots=changed' || '' }}

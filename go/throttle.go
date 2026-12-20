@@ -8,7 +8,7 @@ import (
 	"halogenhq.dev/halogen/internal/accountflows"
 )
 
-// networkThrottle counts a guest's requests by network, where Laravel for Go
+// networkThrottle counts a guest's requests by network, where Laravel Go
 // 0.4's Throttle counts them by the whole address.
 type networkThrottle struct {
 	limit middleware.Throttle

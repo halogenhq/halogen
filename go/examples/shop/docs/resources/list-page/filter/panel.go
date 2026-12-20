@@ -1,5 +1,5 @@
-// Package admin holds the panel of the Go edition's page "Customize the List
-// page" (docs/go/resources/list-page.md), which adds a filter by tag to the
+// Package admin holds the panel of the page "Customize the List page"
+// (docs/go/resources/list-page.md), which adds a filter by tag to the
 // products' list.
 package admin
 

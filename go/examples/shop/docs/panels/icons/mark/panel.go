@@ -1,5 +1,5 @@
 // Package admin holds the panel that shows the shop's own mark beside its
-// home of the Go edition's page "Icons" (docs/go/panels/icons.md).
+// home of the page "Icons" (docs/go/panels/icons.md).
 package admin
 
 //#region panels/icons/2

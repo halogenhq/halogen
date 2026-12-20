@@ -1,5 +1,5 @@
-// Package tests holds the boot test of the Go edition's page "Diagnose a
-// failed boot" (docs/go/reference/boot-errors.md).
+// Package tests holds the boot test of the page "Diagnose a failed boot"
+// (docs/go/reference/boot-errors.md).
 package tests
 
 //#region reference/boot-errors/2

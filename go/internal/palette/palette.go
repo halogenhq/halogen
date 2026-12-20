@@ -5,7 +5,7 @@
 // away from what it sits on until it reaches WCAG 2.x contrast against the
 // theme's surfaces. csscolorparser reads the brand color and converts it to
 // and from Oklch; this package holds only Halogen's policy, as the Rust
-// edition's palette does.
+// implementation's palette does.
 package palette
 
 import (

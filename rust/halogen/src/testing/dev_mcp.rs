@@ -95,9 +95,9 @@ impl DevMcp {
         result
     }
 
-    /// Runs the cases of the file at `path`, such as `conformance/dev-mcp/cases.json`, which every edition answers
-    /// the same. A case's persona, such as `editor`, is the user with the lowest key whose `column` holds it, and its
-    /// key is the call's `as`.
+    /// Runs the cases of the file at `path`, such as `conformance/dev-mcp/cases.json`, which every
+    /// implementation answers the same. A case's persona, such as `editor`, is the user with the lowest key whose
+    /// `column` holds it, and its key is the call's `as`.
     ///
     /// # Panics
     ///

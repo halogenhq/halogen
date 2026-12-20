@@ -2,7 +2,9 @@
 
 [![npm](https://img.shields.io/npm/v/@halogenhq/core)](https://www.npmjs.com/package/@halogenhq/core) [![Docs](https://img.shields.io/badge/docs-halogenhq.dev-blue)](https://halogenhq.dev/docs/0.x/shared/javascript-core)
 
-Halogen builds admin panels for Laravel for Rust and Laravel for Go. Core gives a renderer, plugin or custom component the panel's schema types, form and table logic, registry and design tokens.
+Framework-free frontend code for Halogen, open-source admin panels for Laravel.
+
+Core gives a renderer, plugin or custom component the panel's schema types, form and table logic, registry and design tokens.
 
 ## Install
 
