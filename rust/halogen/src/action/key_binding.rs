@@ -56,7 +56,11 @@ pub(crate) fn resource_problems(
             action.name,
         ));
     }
-    let neighbours = if has_record_navigation { &RECORD_KEY_BINDINGS[..] } else { &[] };
+    let neighbours = if has_record_navigation {
+        &RECORD_KEY_BINDINGS[..]
+    } else {
+        &[]
+    };
     for (page, actions, taken) in [
         ("create page", &headers.create, vec![SAVE_KEY_BINDING]),
         ("edit page", &headers.edit, [&[SAVE_KEY_BINDING], neighbours].concat()),
