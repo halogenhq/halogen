@@ -83,9 +83,10 @@ func TestTheOrdersSearchLooksWhereItsTableSays(t *testing.T) {
 
 // A listing is a product whose search engine reads its SKU, which the list shows to an admin alone.
 type listing struct {
-	ID   int64  `json:"id"`
-	Name string `json:"name" search:"text"`
-	SKU  string `json:"sku" db:"sku" search:"text"`
+	ID       int64  `json:"id"`
+	Name     string `json:"name" search:"text"`
+	SKU      string `json:"sku" db:"sku" search:"text"`
+	Featured bool   `json:"featured"`
 }
 
 func (listing) TableName() string { return "products" }

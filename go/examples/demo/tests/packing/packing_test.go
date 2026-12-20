@@ -113,7 +113,7 @@ func packing(saved func(context.Context, *line) error) laraveltest.Option {
 					}),
 			)
 		})
-	panel := halogen.NewPanel("packing", policies.ViewPanel).Renderer(react.New()).Resources(shipments, parcels, lines)
+	panel := halogen.NewPanel("packing", policies.ViewPanel).Renderer(react.New()).WithoutErrorNotifications().Resources(shipments, parcels, lines)
 
 	return laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
 		options.Packages = append(options.Packages, panel)
