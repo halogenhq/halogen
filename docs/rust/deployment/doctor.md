@@ -242,7 +242,7 @@ Add `--advisories` to stop on the plugins' advisories too. The command then need
 
 `GET /admin/ready` runs the doctor's checks and answers `204` when they find no problem, or `503` when they find one, without saying which. It never fetches the advisories. An error while inspecting propagates. While the panels are [in maintenance](deployment.md#hold-the-panels-in-maintenance), it answers `503` with the configured `Retry-After` before it checks anything.
 
-Each request inspects the tables, counts their rows, and writes and deletes a file on the files disk. The route takes six requests a minute from an address and answers `429` past that. Use it to admit a release, and keep frequent liveness checks on `/up`.
+Each request inspects the tables, counts their rows, and writes and deletes a file on the files disk. The route takes six requests a minute from a network, an IPv4 address or an IPv6 `/64`, and answers `429` past that. Use it to admit a release, and keep frequent liveness checks on `/up`.
 
 ## What the doctor doesn't check
 

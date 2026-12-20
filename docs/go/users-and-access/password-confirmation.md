@@ -57,7 +57,7 @@ The session keeps the user's key with the confirmation's time. An admin who star
 
 ## Handle failed answers
 
-A user and IP address get five answers a minute on this panel, and a right one clears the count. An answer counts before the panel checks it, so requests sent at once get no more tries. A second limit counts failed confirmations by IP address across users, under the panel's `LoginRateLimit`. Over either limit, the answer field shows how long to wait.
+A user gets five answers a minute on this panel from one network, an IPv4 address or an IPv6 `/64`, and a right one clears the count. An answer counts before the panel checks it, so requests sent at once get no more tries. A second limit counts failed confirmations by network across users, under the panel's `LoginRateLimit`. Over either limit, the answer field shows how long to wait.
 
 A wrong answer dispatches `accounts.PasswordConfirmationFailed`, and a right one `accounts.PasswordConfirmed`. Both carry the panel, the user and the IP address.
 

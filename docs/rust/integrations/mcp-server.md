@@ -79,7 +79,7 @@ A user makes 120 tool calls a minute across their tokens and clients, of which 3
 
 ::include[../../../rust/examples/shop/docs/integrations/src/mcp_server.rs#integrations/mcp-server/4]{meta='title="src/admin/mod.rs"'}
 
-`Mcp::write_rate_limit` leaves 20 writes and actions a minute, and `Mcp::rate_limit` would change the total. A call over a limit gets the error `rate_limited`, with `retryAfter` in seconds. Before any credential is read, the route itself takes 600 requests a minute from one IP address, each with a body of up to 4 MiB.
+`Mcp::write_rate_limit` leaves 20 writes and actions a minute, and `Mcp::rate_limit` would change the total. A call over a limit gets the error `rate_limited`, with `retryAfter` in seconds. Before any credential is read, the route itself takes 600 requests a minute from one network, an IPv4 address or an IPv6 `/64`, each with a body of up to 4 MiB.
 
 Each call opens the [span](../deployment/observability.md#export-traces) `halogen.mcp`, which names its tool and its resource, and neither its arguments nor its rows. A client's writes dispatch the panel's [write events](../reference/events.md#write-events) with `Origin::Mcp`, which holds the client's name and the token's ID. The [activity log](../resources/activity-log.md#understand-recorded-events) shows such a write as “Olivia Martin via Claude”.
 

@@ -81,7 +81,7 @@ func (p *Panel[U]) RegistrationRouteSlug(slug string) *Panel[U] {
 // at the application's bcrypt cost with the user's queries. A request that
 // takes longer answers at once and logs a warning with its budget and the
 // time it took. A throttled attempt answers at once, since the throttle
-// counts by address and login whether or not the account exists.
+// counts by network and login whether or not the account exists.
 func (p *Panel[U]) Timebox(budget time.Duration) *Panel[U] {
 	p.engine.checks.sets("Timebox")
 	if budget < time.Millisecond {

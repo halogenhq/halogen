@@ -62,6 +62,11 @@
                     "pattern": "^/",
                     "description": "The page the request is sent from, its Referer, where a redirect back leads."
                 },
+                "ip": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f.:]+$",
+                    "description": "The IPv4 or IPv6 address that the request comes from, for a limit by network, rather than the test client's."
+                },
                 "json": { "description": "A JSON body, sent with Accept: application/json unless the request is an Inertia visit. {name} in a text stands for what an earlier step captured under that name, and a text that is {name} alone becomes the value itself, a number too." },
                 "form": {
                     "type": "object",

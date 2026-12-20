@@ -51,7 +51,7 @@ A timeout shorter than a second panics as the panel builds. The session keeps th
 
 ## Handle failed answers
 
-A user and IP address get five answers a minute, and a right one clears the count. An answer counts before the panel checks it, so requests sent at once get no more tries. Wrong answers also count against the address's [login limit](login.md#limit-failed-logins), `Panel::login_rate_limit`. Over either limit, the answer field shows how long to wait.
+A user gets five answers a minute from one network, an IPv4 address or an IPv6 `/64`, and a right one clears the count. An answer counts before the panel checks it, so requests sent at once get no more tries. Wrong answers also count by network, up to the [login limit](login.md#limit-failed-logins) that `Panel::login_rate_limit` sets. Over either limit, the answer field shows how long to wait.
 
 A right answer dispatches `PasswordConfirmed`, and a wrong one `PasswordConfirmationFailed`. Both carry the panel, the user and the IP address.
 

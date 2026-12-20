@@ -82,7 +82,7 @@ Choose the tenant before you build the URL. Path tenancy adds a segment, and dom
 
 ## Throttles
 
-Check the [endpoint limits](../../shared/routes.md) of the route you call. Configure trusted proxies, so that the limits by address identify the client.
+Check the [endpoint limits](../../shared/routes.md) of the route you call. Configure trusted proxies, so that the limits by network tell clients apart.
 
 ## A list's query string
 

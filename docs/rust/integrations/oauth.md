@@ -49,7 +49,7 @@ A client starts from the metadata URL in a server's `401` challenge. The protect
 
 In a panel with tenants, the API answers under each tenant alone. Each tenant's MCP server and API have metadata of their own, such as `/.well-known/oauth-protected-resource/admin/{tenant}/mcp`, which names that URL, since a client checks that the metadata names the URL that it called. [Connect an MCP client](../../shared/connect-clients.md) covers discovery and the clients' configuration.
 
-The token and revocation endpoints take 60 requests a minute from an address, and the token endpoint takes 60 from each client too. Registration takes ten a minute from an address. Past a limit, an endpoint answers `429` with `Retry-After`.
+The token and revocation endpoints take 60 requests a minute from a network, an IPv4 address or an IPv6 `/64`, and the token endpoint takes 60 from each client too. Registration takes ten a minute from a network. Past a limit, an endpoint answers `429` with `Retry-After`.
 
 ## Identify the client
 
