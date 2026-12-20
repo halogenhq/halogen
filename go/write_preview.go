@@ -42,7 +42,7 @@ func (r *resource) previewUpdate(ctx context.Context, record any, w write) ([]Fi
 	if err != nil {
 		return nil, err
 	}
-	if err := r.checkRelated(ctx, record, written); err != nil {
+	if err := r.checkOvertaken(ctx, record, written); err != nil {
 		return nil, err
 	}
 	ctx = written.hooked(ctx)

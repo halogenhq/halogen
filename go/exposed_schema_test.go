@@ -93,7 +93,7 @@ func TestARepresentationDescribesTheJSONThatItsTypesWrite(t *testing.T) {
 		"sku":     `{"type":"string"}`,
 		"price":   `{"type":"string"}`,
 		"sale":    `{"type":["null","string"]}`,
-		"updated": `{"type":"string"}`,
+		"updated": `{"format":"date-time","type":"string"}`,
 		"extra":   `{"type":["null","boolean","object","array","number","string"]}`,
 	} {
 		described, err := json.Marshal(properties[name], json.Deterministic(true))

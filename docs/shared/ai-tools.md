@@ -25,13 +25,13 @@ A panel has eight tools, which work on the records of the resources that it open
 | `create-record` | `write` | `resource`, `values` | `parent` |
 | `update-record` | `write` | `resource`, `key`, `version`, `values` | `parent` |
 | `delete-record` | `delete` | `resource`, `key` | `parent`, `version` |
-| `run-action` | `actions` | `action` | `resource`, `parent`, `keys`, `selection`, `input`, `version`, `versions` |
+| `run-action` | `actions`, or `write` for a relationship | `action` | `resource`, `parent`, `keys`, `selection`, `input`, `version`, `versions`, `relationship`, `record` |
 
 `resource` is a resource's slug, and `parent` the key of the parent record of a nested one. A tool refuses an argument that its input schema doesn't have, with the error `invalid`.
 
 `tools/list` gives a client the tools that its credential and its user reach, each with its input and output schemas, whose choices of `resource` follow the caller's grant and policies. `ttlMs: 0` and `cacheScope: "private"` keep a client from reusing the listing for another caller. The assistant offers its model the same schemas, for its user, with no scope: every write it makes waits for that user instead.
 
-`readOnlyHint` marks the read tools. `destructiveHint` marks `delete-record`, and `run-action` while an action within reach needs confirmation. `openWorldHint` is `false` on all eight. Hints inform the client alone, and the server authorizes every call.
+`readOnlyHint` marks the read tools. `destructiveHint` marks `delete-record`, and `run-action` while an action within reach needs confirmation or a relationship within reach unlinks records. `openWorldHint` is `false` on all eight. Hints inform the client alone, and the server authorizes every call.
 
 ## Transport
 
@@ -59,7 +59,7 @@ This body goes with the headers `MCP-Protocol-Version: 2026-07-28`, `Mcp-Method:
 
 ## Describe and read
 
-`describe-resources` comes first. Its `resources` hold each open resource's fields, record key, parent, filters, sorts, groups, search options and actions, with the JSON Schemas of what its writes and actions take. `reads` names the list's tabs and the resource's lenses, each lens with filters, sorts, groups and search options of its own. Where a required field needs an upload, the resource says why it takes no creation. `panelActions` holds the actions that belong to no resource and that the user may run: those of a page's header, and those that the panel adds itself.
+`describe-resources` comes first. Its `resources` hold each open resource's fields, record key, parent, filters, sorts, groups, search options and actions, with the JSON Schemas of what its writes and actions take. An action with a tool of its own carries its `description`, and its `input` is what that tool takes. `relationships` lists each relation whose records the user may link to a record and unlink: its `name`, its `label`, the `relatedResource` of its records, the `actions` that its manager offers among `attach`, `associate`, `detach` and `dissociate`, and the JSON Schema of the join row that an attach writes, or `null`. A field and a relation name their `relatedResource` only to a caller who may describe that resource, and `null` to any other, so a description never discloses a resource that the caller can't reach. A moment's schema has the format `date-time` and a calendar date's the format `date`. `reads` names the list's tabs and the resource's lenses, each lens with filters, sorts, groups and search options of its own. Where a required field needs an upload, the resource says why it takes no creation. `panelActions` holds the actions that belong to no resource and that the user may run: those of a page's header, and those that the panel adds itself.
 
 `list-records` returns the table's columns, 50 records a page at most. Each record has its `key`, `title` and `attributes`, and its `version` where the list has an action that requires versions: `run-action` sends it back in `versions`, with no `get-record` for each. `read` names a tab or a lens, `group` a group, and a leading `-` turns a sort or a group around. `summaries: true` adds the summaries of the page and of every match. An empty list's `structuredContent` can be:
 
@@ -104,6 +104,7 @@ A date is ISO 8601, and an option may hold its `value` with its `label`. Text pa
 | A selection | `keys`, or a `selection`, up to the table's limit |
 | The resource as a whole | Neither |
 | No resource | `action` without `resource`, for one of `panelActions`. The `actions` scope must cover every resource |
+| A relationship | `relationship`, the `record` whose relation changes, and the related records in `keys`. `action` is one of the relationship's `actions`, and an attach takes the join row's values in `input`. The `write` scope must cover the resource |
 
 This selection is every processing order but one:
 
@@ -116,13 +117,25 @@ This selection is every processing order but one:
 }
 ```
 
-The policy decides on each record. An action that needs versions takes `version` for one record, and `versions` by key for several.
+The policy decides on each record. An action that needs versions takes `version` for one record, and `versions` by key for several. A relationship's action runs as the relation manager on the record's edit page does: the record's `update`, or its `view` for a manager that has a page of its own, and the related resource's policy decide.
+
+This takes a tag off the first post, and waits for the user's yes:
+
+```json
+{
+  "resource": "posts",
+  "relationship": "tags",
+  "record": "1",
+  "action": "detach",
+  "keys": ["1"]
+}
+```
 
 A completed run returns `data` and `outcomes`. Each outcome has the record's `key`, its `outcome`, and its `title` and `reason` where there are any. `outcome` is `succeeded`, `rejected`, `failed` or `notAttempted`.
 
 ## Confirmation
 
-Over MCP, a delete, and an action that asks for confirmation, first returns `resultType: "input_required"` and changes nothing. With form elicitation, the client finds an `elicitation/create` request under `inputRequests.confirm`, a form of one required checkbox.
+Over MCP, a delete, an action that asks for confirmation, and a detach or a dissociate first return `resultType: "input_required"` and change nothing. With form elicitation, the client finds an `elicitation/create` request under `inputRequests.confirm`, a form of one required checkbox.
 
 To go on, it calls the tool again under a fresh JSON-RPC ID. It sends the same arguments, the `requestState` as it came, and the user's answer in `inputResponses.confirm`, beside the usual `_meta`:
 
@@ -139,7 +152,7 @@ To go on, it calls the tool again under a fresh JSON-RPC ID. It sends the same a
 
 The state is encrypted, lasts five minutes and serves one acceptance. It binds the panel, the tenant, the user, the credential, the tool and the arguments. Before the operation runs, the server checks the policy, the input and the versions again. Declining or cancelling changes nothing.
 
-With URL elicitation alone, the client opens the page of the panel that shows the action, whose modal asks the user, and the run finishes there. The URL names the record, or up to 100 of them, as [a link to an action](query.md#links-to-actions) does. Accepting that prompt runs nothing over MCP. A client without elicitation, or on a protocol before 2026-07-28, can't confirm, and no page asks about an action that the panel adds itself or about more records.
+With URL elicitation alone, the client opens the page of the panel that shows the action, whose modal asks the user, and the run finishes there. The URL names the record, or up to 100 of them, as [a link to an action](query.md#links-to-actions) does. Accepting that prompt runs nothing over MCP. A client without elicitation, or on a protocol before 2026-07-28, can't confirm, and no page asks about an action that the panel adds itself, about more records or about a relationship's.
 
 The assistant asks its user before every write, whatever it is: `create-record`, `update-record`, `delete-record` and `run-action` answer the model that the user is asked, and the conversation shows a proposal with the records and the line that tells each apart, each change, the values that an action runs with under its modal's labels, and whether the write can be undone. A secret field's change shows the value that it takes and hides the one before. The model's arguments, keys and versions are frozen with it: a bulk run's keys are those that the card names, whether the model sent a selection or keys, and a delete runs at the version that the record had when the card showed it. An approval runs them once, under the policies, the input and the versions of that moment, and a decline sends the model the user's reason. A proposal lapses after an hour.
 
@@ -178,7 +191,7 @@ A tool's error is a result with `isError: true`, whose `structuredContent` holds
 
 | Code | Meaning |
 |---|---|
-| `not_found` | The resource, record or action is missing or outside the caller's access. |
+| `not_found` | The resource, record, action or relationship is missing or outside the caller's access. |
 | `forbidden` | A policy or the action denied the operation. |
 | `invalid` | The arguments or the input failed validation. `fields` holds the field errors. |
 | `stale` | The saved record has another version. |

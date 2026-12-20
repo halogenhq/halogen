@@ -63,10 +63,6 @@
                         }
                     ]
                 }
-            },
-            "go": {
-                "replace": { "/answer/panels/$contains/0/resources/$contains/0/aiAccess/relationManagers": [] },
-                "note": "Go's AI access opens no relation manager until T70.58."
             }
         },
         {

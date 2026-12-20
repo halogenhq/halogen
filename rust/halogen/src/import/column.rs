@@ -82,6 +82,13 @@ impl<M> ImportColumn<M> {
         Self::of::<K::Value>(key.name(), Some(title.name()))
     }
 
+    /// An import column that writes the related value of the form's field `name`, which no column of `M` holds, as
+    /// tags by their names in `ImportColumn::related_value("topics")`. The value reads the cell itself, through its
+    /// [`import`](crate::form::RelatedValue::import), and the boot refuses a value that reads none.
+    pub fn related_value(name: &'static str) -> Self {
+        Self::of::<String>(name, None)
+    }
+
     fn of<V: FormValue>(name: &'static str, related: Option<&'static str>) -> Self {
         Self {
             column: Column {
