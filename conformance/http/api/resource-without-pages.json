@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "The newsletter's provider reports how each issue reached its readers through the deliveries, a resource with no form and no table, and so no pages. Its report fills a delivery and reads back as the script reads it. An issue has one delivery, and no more readers open it than took it, by the input's own rules and the resource's. The report again with the tag that it read saves the opens. The deliveries have no page, and a board member's token, which may only read, reads one and reports none.",
+    "description": "The newsletter's provider reports how each issue reached its readers through the deliveries, a resource with no form and no table, and so no pages. Its report fills a delivery and reads back as the script reads it. An issue has one delivery, and no more readers open it than took it, by the input's own rules and the resource's. The deliveries check no version, since the provider reports every count afresh: no answer carries a tag, a report again saves the opens without one, and the API's document names none. They have no page, and a board member's token, which may only read, reads one and reports none.",
     "steps": [
         {
             "request": {
@@ -16,7 +16,12 @@
                 "method": "POST",
                 "path": "/admin/forge/access-tokens",
                 "persona": "admin",
-                "json": { "name": "Newsletter provider", "scopes": ["read", "write"], "resources": ["deliveries"], "expiresInDays": 30 }
+                "json": {
+                    "name": "Newsletter provider",
+                    "scopes": ["read", "write"],
+                    "resources": ["deliveries"],
+                    "expiresInDays": 30
+                }
             },
             "response": { "status": 200, "json": { "plainText": { "$capture": "provider" }, "$etc": true } }
         },
@@ -29,7 +34,7 @@
             },
             "response": {
                 "status": 201,
-                "headers": { "location": { "$capture": "delivery" }, "etag": { "$capture": "reported" } },
+                "headers": { "location": { "$capture": "delivery" }, "etag": null },
                 "json": { "issue_id": 4, "delivered": 480, "opened": 0, "bounced": 5 }
             }
         },
@@ -55,7 +60,7 @@
             "request": {
                 "method": "PATCH",
                 "path": "{delivery}",
-                "headers": { "authorization": "Bearer {provider}", "if-match": "{reported}" },
+                "headers": { "authorization": "Bearer {provider}" },
                 "json": { "issue_id": 4, "delivered": 480, "opened": 481, "bounced": 5 }
             },
             "response": {
@@ -73,12 +78,37 @@
             "request": {
                 "method": "PATCH",
                 "path": "{delivery}",
-                "headers": { "authorization": "Bearer {provider}", "if-match": "{reported}" },
+                "headers": { "authorization": "Bearer {provider}" },
                 "json": { "issue_id": 4, "delivered": 480, "opened": 212, "bounced": 5 }
             },
             "response": {
                 "status": 200,
+                "headers": { "etag": null },
                 "json": { "issue_id": 4, "delivered": 480, "opened": 212, "bounced": 5 }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/api/openapi.json",
+                "headers": { "authorization": "Bearer {provider}" }
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "paths": {
+                        "/deliveries/{key}": {
+                            "get": {
+                                "responses": { "200": { "headers": "$absent", "$etc": true }, "304": "$absent", "$etc": true },
+                                "$etc": true
+                            },
+                            "patch": { "responses": { "412": "$absent", "428": "$absent", "$etc": true }, "$etc": true },
+                            "$etc": true
+                        },
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
             }
         },
         {
@@ -104,8 +134,16 @@
             "response": { "status": 200, "json": { "plainText": { "$capture": "board" }, "$etc": true } }
         },
         {
-            "request": { "method": "GET", "path": "/admin/forge/api/deliveries/1", "headers": { "authorization": "Bearer {board}" } },
-            "response": { "status": 200, "json": { "issue_id": 1, "delivered": 482, "opened": 213, "bounced": 6 } }
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/api/deliveries/1",
+                "headers": { "authorization": "Bearer {board}" }
+            },
+            "response": {
+                "status": 200,
+                "headers": { "etag": null },
+                "json": { "issue_id": 1, "delivered": 482, "opened": 213, "bounced": 6 }
+            }
         },
         {
             "request": {

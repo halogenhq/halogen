@@ -145,9 +145,9 @@ The resource's browser URLs return `404`. The sidebar, global search and create 
 
 `IssuedCoupon` derives `Input`, `Validate` and `Fill` as a [fill struct](https://laravel.com/rust/docs/0.x/models#fill-structs). The store supplies `store_id`. Each create or update checks the policy. Halogen validates the struct's rules and the resource's [`rules`](../resources/authorization.md), decodes the input and fills the record. Create and save hooks receive that input. The write event reports changes to the representation's fields, so include only values clients may read.
 
-A fill struct writes every declared field. Supply both `code` and `percent_off` on create and update. OpenAPI requires both on `PATCH`. Without `input`, opening create or update fails the boot check.
+A fill struct writes every declared field. Supply both `code` and `percent_off` on create and update. OpenAPI requires both on `PATCH`. Without `input`, opening create or update fails the boot check. So does `ApiAccess::input`, which fills a form that the resource doesn't have.
 
-Declare both `form` and `table` or omit both. The resource macro rejects page hooks on a resource without pages.
+The resource macro rejects `form` without `table`, and page hooks on a resource without pages.
 
 ```text
 a resource without pages has nothing for `infolist` to build or word: remove it

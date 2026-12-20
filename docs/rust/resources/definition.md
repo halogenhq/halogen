@@ -102,7 +102,7 @@ An icon is a variant of `Icon`, and the active icon is the resting one unless se
 
 ## Hooks
 
-Each hook is a method of `ResourceHooks`, and every one has a default. A resource declares `form` and `table` both, for its pages, or neither, for a resource without pages, which refuses a hook that builds or words a page, such as `infolist` or `relation_managers`. The attribute declares the trait's associated types from its arguments: `Input` from `input`, `Configuration` from `configuration` and `Parent`, the parent resource's model, from `parent`, each `()` without it. In the signatures, `M` is the model and `U` the user.
+Each hook is a method of `ResourceHooks`, and every one has a default. `table` gives the resource its pages, and `form` gives the create and edit pages their fields. A resource with neither has no pages, and refuses a hook that builds or words one, such as `infolist` or `relation_managers`. The attribute declares the trait's associated types from its arguments: `Input` from `input`, `Configuration` from `configuration` and `Parent`, the parent resource's model, from `parent`, each `()` without it. In the signatures, `M` is the model and `U` the user.
 
 The attribute reads `form`, `table`, `configured_table`, `lenses`, `infolist`, `export` and `rules` for the columns and relations they name. The [table's queries](../tables/index.md) that no column holds are closures in `table` itself: a query filter's, a tab's, a search's and a named sort's `query_with`. Any other function of the resource goes in an `impl` of its own.
 
@@ -222,14 +222,14 @@ Name one source, `model` or `store`, and the `policy`, which gives ``Missing fie
 ### A form without a table [#form-without-table]
 
 ```text
-`#[halogen::resource]` needs `fn table(table: Table<Order>) -> Table<Order>` beside `fn form`: a resource has its pages with both, and none without either
+`#[halogen::resource]` needs `fn table(table: Table<Order>) -> Table<Order>` beside `fn form`: a resource has its pages with its table, and declares neither without pages
 ```
 
 ```text
-a resource without `fn form` and `fn table` has no pages, so its records read as the type that `representation = ..` names, which `From<&Order>` builds, or give it both
+a resource without `fn form` and `fn table` has no pages, so its records read as the type that `representation = ..` names, which `From<&Order>` builds, or give it a table
 ```
 
-Give the resource both hooks, or neither and a `representation`. A resource without pages refuses a hook that builds or words a page, and an argument that places one, such as `navigation_icon`:
+Give the resource its `table`, or neither hook and a `representation`. A resource without pages refuses a hook that builds or words a page, and an argument that places one, such as `navigation_icon`:
 
 ```text
 a resource without pages has nothing for `infolist` to build or word: remove it

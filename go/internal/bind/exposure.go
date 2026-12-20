@@ -47,24 +47,23 @@ func (r ActionRef) Find(actions []*Action) (*Action, bool) {
 }
 
 // Interface is a way for a program to reach the records: AI, as a client of
-// the MCP server, or the HTTP API.
+// the MCP server, the HTTP API, or the application's own code.
 type Interface int
 
 // The interfaces.
 const (
 	InterfaceAI Interface = iota
 	InterfaceAPI
+	// InterfaceProgram is the application's own code, to which a resource is
+	// open whole: no access narrows it and no grant limits it.
+	InterfaceProgram
 	// Interfaces is how many there are.
 	Interfaces
 )
 
 // String returns the interface's name in a message, after "its".
 func (i Interface) String() string {
-	if i == InterfaceAPI {
-		return "API"
-	}
-
-	return "AI"
+	return [...]string{InterfaceAI: "AI", InterfaceAPI: "API", InterfaceProgram: "program"}[i]
 }
 
 // Exposure is what a resource opens to an interface, whatever the credential's

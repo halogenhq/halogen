@@ -320,6 +320,16 @@ func (e exposed) requiresVersions(action *bind.Action) bool {
 	return requiresVersion(action) && !e.resource.withoutVersionCheck
 }
 
+// takesVersions reports whether the run goes by its records' versions: where the action requires them, or wherever the
+// application's own code sends one.
+func (e exposed) takesVersions(action *bind.Action, sent sentVersions) bool {
+	if e.at == bind.InterfaceProgram {
+		return sent.sent && !e.resource.withoutVersionCheck
+	}
+
+	return e.requiresVersions(action)
+}
+
 // A program sends the version that a read gave, and the run takes the record's own, which it compares again on the
 // record that it locks.
 func (e exposed) ownVersion(r *web.Request, record any, key, sent string) (string, error) {
@@ -365,7 +375,7 @@ func (e exposed) readyOnRecord(r *web.Request, pg *resourcePages, action *bind.A
 		return readyRun{}, err
 	}
 	var version string
-	if e.requiresVersions(action) {
+	if e.takesVersions(action, run.versions) {
 		if !run.versions.sent {
 			return readyRun{}, &missingVersions{[]string{key}}
 		}
@@ -421,7 +431,7 @@ func (e exposed) readyOnRecord(r *web.Request, pg *resourcePages, action *bind.A
 				return pg.runRecovery(ctx, action, current, "")
 			})
 		}
-		if web.StatusOf(err) == http.StatusConflict && version != "" {
+		if _, changed := errors.AsType[*changedVersion](err); changed {
 			return ranAction{}, e.staleRecords(r, []string{key}, []any{record})
 		}
 		if err != nil {
@@ -491,7 +501,7 @@ func (e exposed) readyOnRecords(r *web.Request, pg *resourcePages, action *bind.
 		return readyRun{}, err
 	}
 	var versions map[string]any
-	if e.requiresVersions(action) && !run.versions.any {
+	if e.takesVersions(action, run.versions) && !run.versions.any {
 		if versions, err = e.ownVersions(r, keys, run.versions); err != nil {
 			return readyRun{}, err
 		}
@@ -539,14 +549,15 @@ func (e exposed) readyOnRecords(r *web.Request, pg *resourcePages, action *bind.
 	}}, nil
 }
 
-// A record that is gone has no version to compare, and its run rejects it.
+// A record that is gone has no version to compare, and its run rejects it. The application's own code may send the versions
+// of some records alone.
 func (e exposed) ownVersions(r *web.Request, keys []string, sent sentVersions) (map[string]any, error) {
 	missing := &missingVersions{}
 	asked := map[string]string{}
 	for _, key := range keys {
 		if version, ok := sent.of(key); ok {
 			asked[key] = version
-		} else {
+		} else if e.at != bind.InterfaceProgram {
 			missing.keys = append(missing.keys, key)
 		}
 	}
@@ -558,6 +569,9 @@ func (e exposed) ownVersions(r *web.Request, keys []string, sent sentVersions) (
 	var staleKeys []string
 	var stale []any
 	for _, key := range keys {
+		if _, ok := asked[key]; !ok {
+			continue
+		}
 		record, err := e.resource.find(r, key)
 		if web.StatusOf(err) == http.StatusNotFound {
 			continue

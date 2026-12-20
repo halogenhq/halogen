@@ -129,7 +129,7 @@ func (p *panel) apiShow(r *web.Request, place apiPlace, key string) *web.Respons
 	if err != nil {
 		return web.Fail(err)
 	}
-	if httpapi.NoneMatchFails(r.Header.Get("If-None-Match"), record.etag) {
+	if record.etag != "" && httpapi.NoneMatchFails(r.Header.Get("If-None-Match"), record.etag) {
 		return web.NoContent().WithStatus(http.StatusNotModified).WithHeader("ETag", record.etag).WithHeader("Cache-Control", apiCacheControl)
 	}
 
@@ -137,7 +137,12 @@ func (p *panel) apiShow(r *web.Request, place apiPlace, key string) *web.Respons
 }
 
 func recordAnswer(status int, record exposedRecord) *web.Response {
-	return web.JSON(record.attributes).WithStatus(status).WithHeader("Cache-Control", apiCacheControl).WithHeader("ETag", record.etag)
+	answer := web.JSON(record.attributes).WithStatus(status).WithHeader("Cache-Control", apiCacheControl)
+	if record.etag == "" {
+		return answer
+	}
+
+	return answer.WithHeader("ETag", record.etag)
 }
 
 // A record that the save moved out of what the user may read answers with no body.
@@ -166,7 +171,7 @@ func (p *panel) apiStore(r *web.Request, place apiPlace) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	record, err := call.create(r, body)
+	record, err := call.create(r, body, nil)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -240,7 +245,7 @@ func (p *panel) apiUpdate(r *web.Request, place apiPlace, key string) *web.Respo
 	if err != nil {
 		return web.Fail(err)
 	}
-	err = call.update(r, record, body, version)
+	err = call.update(r, record, body, version, nil)
 	if _, conflict := errors.AsType[*conflictError](err); conflict {
 		return call.stale(r, key)
 	}

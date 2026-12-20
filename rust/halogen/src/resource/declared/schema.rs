@@ -157,6 +157,10 @@ impl<U: PanelUser> ResourceSchema<U> for DeclaredResource<'_, U> {
         declared
     }
 
+    fn has_version_check(&self) -> bool {
+        self.parts.writes.version_check
+    }
+
     fn attribute_schema(&self, name: &str) -> Option<Schema> {
         let mut columns = self.table().iter_columns();
         let entries = self.parts.infolist.iter().flat_map(InfolistSpec::all_entries);

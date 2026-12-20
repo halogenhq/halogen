@@ -90,6 +90,7 @@ pub(crate) fn document<U: PanelUser>(panel: &AnyPanel<U>) -> laravel::Result<Ope
             record: &record,
             input: input.as_ref(),
             is_nested: resource.identity().parent_model().is_some(),
+            is_versioned: resource.schema().has_version_check(),
         };
         described.add(&**resource, access, &mut paths);
     }
@@ -172,6 +173,12 @@ fn server<U: PanelUser>(panel: &AnyPanel<U>) -> Server {
     }
 }
 
+const IF_MATCH_WRITE: &str = "The `ETag` of the version that the client read: without it the write is a `428`, and with \
+                              an older one a `412` that carries the record as it is now.";
+const IF_MATCH_RUN: &str = "For an action that requires the records' versions, the `ETag` of each selected record: \
+                            without it the run is a `428`, and an action of one record with an older one a `412` that \
+                            carries the record as it is now.";
+
 struct Described<'a> {
     slug: &'a str,
     base: &'a str,
@@ -179,6 +186,8 @@ struct Described<'a> {
     record: &'a Schema,
     input: Option<&'a Schema>,
     is_nested: bool,
+    // Whether an answer carries the record's `ETag`, which a write sends back.
+    is_versioned: bool,
 }
 
 impl Described<'_> {
@@ -244,6 +253,18 @@ impl Described<'_> {
             parameters,
             ..Default::default()
         }
+    }
+
+    // Gives `operation` the `If-Match` that `description` describes, and answers the statuses that refuse it, with those
+    // of a version that is missing or old. A resource without its version check asks for neither.
+    fn over_version(&self, operation: &mut Operation, description: &str, statuses: &[u16]) -> Vec<u16> {
+        let mut statuses = statuses.to_vec();
+        if self.is_versioned {
+            operation.parameters.push(header_parameter("If-Match", description));
+            statuses.extend([412, 428]);
+            statuses.sort_unstable();
+        }
+        statuses
     }
 
     fn list(&self) -> Operation {
@@ -312,20 +333,21 @@ impl Described<'_> {
     fn read(&self) -> Operation {
         let mut operation = self.operation("read", format!("Read one of the {}", self.slug));
         operation.parameters.push(path_parameter("key", "The record's key."));
-        operation.parameters.push(header_parameter(
-            "If-None-Match",
-            "The `ETag` of the version that the client holds, which answers `304` when it is still the record's.",
-        ));
-        operation.responses = Some(responses(
-            [
-                (200, json_response("The record.", self.record.clone().to_value(), true)),
-                (
-                    304,
-                    plain_response("The record hasn't changed since the version that `If-None-Match` names."),
-                ),
-            ],
-            &[401, 403, 404, 429],
-        ));
+        let mut answers = vec![(
+            200,
+            json_response("The record.", self.record.clone().to_value(), self.is_versioned),
+        )];
+        if self.is_versioned {
+            operation.parameters.push(header_parameter(
+                "If-None-Match",
+                "The `ETag` of the version that the client holds, which answers `304` when it is still the record's.",
+            ));
+            answers.push((
+                304,
+                plain_response("The record hasn't changed since the version that `If-None-Match` names."),
+            ));
+        }
+        operation.responses = Some(responses(answers, &[401, 403, 404, 429]));
         operation
     }
 
@@ -335,7 +357,11 @@ impl Described<'_> {
         operation.responses = Some(responses(
             [(
                 201,
-                json_response("The record, created.", self.record.clone().to_value(), true),
+                json_response(
+                    "The record, created.",
+                    self.record.clone().to_value(),
+                    self.is_versioned,
+                ),
             )],
             &[401, 403, 404, 422, 429],
         ));
@@ -345,20 +371,24 @@ impl Described<'_> {
     fn update(&self, body: Schema) -> Operation {
         let mut operation = self.operation("update", format!("Update one of the {}", self.slug));
         operation.parameters.push(path_parameter("key", "The record's key."));
-        operation.parameters.push(if_match());
+        let refusals = self.over_version(&mut operation, IF_MATCH_WRITE, &[401, 403, 404, 422, 429]);
         operation.request_body = Some(request_body(body.to_value()));
         operation.responses = Some(responses(
             [
                 (
                     200,
-                    json_response("The record, updated.", self.record.clone().to_value(), true),
+                    json_response(
+                        "The record, updated.",
+                        self.record.clone().to_value(),
+                        self.is_versioned,
+                    ),
                 ),
                 (
                     204,
                     plain_response("The record is updated, and out of what the user may read."),
                 ),
             ],
-            &[401, 403, 404, 412, 422, 428, 429],
+            &refusals,
         ));
         operation
     }
@@ -366,11 +396,8 @@ impl Described<'_> {
     fn delete(&self) -> Operation {
         let mut operation = self.operation("delete", format!("Delete one of the {}", self.slug));
         operation.parameters.push(path_parameter("key", "The record's key."));
-        operation.parameters.push(if_match());
-        operation.responses = Some(responses(
-            [(204, plain_response("The record is deleted."))],
-            &[401, 403, 404, 412, 428, 429],
-        ));
+        let refusals = self.over_version(&mut operation, IF_MATCH_WRITE, &[401, 403, 404, 429]);
+        operation.responses = Some(responses([(204, plain_response("The record is deleted."))], &refusals));
         operation
     }
 
@@ -417,13 +444,7 @@ impl Described<'_> {
             },
             "additionalProperties": false,
         })));
-        let mut parameters = vec![header_parameter(
-            "If-Match",
-            "For an action that requires the records' versions, the `ETag` of each selected record: without it the \
-             run is a `428`, and an action of one record with an older one a `412` that carries the record as it is \
-             now.",
-        )];
-        operation.parameters.append(&mut parameters);
+        let refusals = self.over_version(&mut operation, IF_MATCH_RUN, &[401, 403, 404, 406, 422, 423, 429]);
         operation.responses = Some(responses(
             [
                 (
@@ -436,7 +457,7 @@ impl Described<'_> {
                 ),
                 (202, accepted()),
             ],
-            &[401, 403, 404, 406, 412, 422, 423, 428, 429],
+            &refusals,
         ));
         operation
     }
@@ -748,14 +769,6 @@ fn header_parameter(name: &str, description: &str) -> ReferenceOr<Parameter> {
     })
 }
 
-fn if_match() -> ReferenceOr<Parameter> {
-    header_parameter(
-        "If-Match",
-        "The `ETag` of the version that the client read: without it the write is a `428`, and with an older one \
-         a `412` that carries the record as it is now.",
-    )
-}
-
 fn request_body(schema: Value) -> ReferenceOr<RequestBody> {
     ReferenceOr::Item(RequestBody {
         content: [(
@@ -824,7 +837,7 @@ fn header_of(description: &str) -> Header {
     }
 }
 
-fn responses<const N: usize>(own: [(u16, Answer); N], problems: &[u16]) -> Responses {
+fn responses(own: impl IntoIterator<Item = (u16, Answer)>, problems: &[u16]) -> Responses {
     let mut responses = Responses::default();
     for (status, response) in own {
         responses

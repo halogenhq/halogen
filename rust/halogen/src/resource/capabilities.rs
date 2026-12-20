@@ -364,6 +364,10 @@ pub trait ResourceSchema<U>: Send + Sync + Sealed {
     /// The resource's schema as declared, the same for every user.
     fn declared(&self) -> schema::Resource;
 
+    /// Whether a save compares the version that it carries with the record's, as every resource does but
+    /// one declared `without_version_check`.
+    fn has_version_check(&self) -> bool;
+
     /// The JSON Schema of what a client reads under `name` in a row of the list or in a record, for the
     /// API's document: that of the column's type, any value where the type has none, and `None` for a
     /// value that the resource computes.
