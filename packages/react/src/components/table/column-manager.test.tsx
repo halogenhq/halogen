@@ -80,6 +80,35 @@ describe('ColumnManager', () => {
         await waitFor(() => expect(screen.queryByRole('list', { name: 'Columns' })).toBeNull());
     });
 
+    // T42.11: a click doesn't focus a button in every browser, so focus goes back to the trigger rather than to what
+    // held it before the click.
+    it('takes the modal off the page once Apply closes it, and gives the focus back to the Columns button', async () => {
+        const layout = defaultLayout(columns);
+        const onApply = vi.fn<(layout: TableLayout) => void>();
+        render(
+            <ColumnManager
+                columns={columns}
+                layout={layout}
+                defaultLayout={layout}
+                managerLayout="modal"
+                measure={() => 120}
+                onApply={onApply}
+            />,
+        );
+        const button = screen.getByRole('button', { name: 'Columns' });
+        fireEvent.click(button);
+        const dialog = within(await screen.findByRole('dialog', { name: 'Columns' }));
+        expect(button.getAttribute('aria-controls'), "the button is the dialog's trigger").toBe(
+            screen.getByRole('dialog').id,
+        );
+        fireEvent.click(dialog.getByRole('checkbox', { name: 'Slug' }));
+        fireEvent.click(dialog.getByRole('button', { name: 'Apply' }));
+        await waitFor(() => expect(onApply).toHaveBeenCalledOnce());
+        await waitFor(() => expect(screen.queryByRole('dialog', { hidden: true })).toBeNull());
+        expect(button.hasAttribute('data-open')).toBe(false);
+        expect(document.activeElement).toBe(button);
+    });
+
     it("shows each icon's name in a tooltip (UX-073)", async () => {
         const list = await manager();
         const pin = list.getByRole('button', { name: 'Pin ID' });

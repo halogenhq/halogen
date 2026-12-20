@@ -65,6 +65,14 @@ async function choose(page: Page, label: string, option: string) {
 
 const filtersModal = (page: Page) => page.getByRole('dialog', { name: 'Filters' });
 
+// The Columns manager's Apply takes the dialog out of the page, hidden parts included, and gives the focus back to the
+// Columns button, which opened it (T42.11).
+async function applyColumns(page: Page, message: string) {
+    await page.getByRole('dialog', { name: 'Columns' }).getByRole('button', { name: 'Apply', exact: true }).click();
+    await expect(page.getByRole('dialog', { name: 'Columns', includeHidden: true }), message).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Columns' }), 'the focus goes back to its button').toBeFocused();
+}
+
 async function filter(page: Page, label: string, option: string) {
     await page.getByRole('button', { name: /^Filters/ }).click();
     await filtersModal(page).getByRole('combobox', { name: label }).click();
@@ -247,8 +255,7 @@ test("the posts table keeps the viewer's column layout", async ({ page }) => {
     await width.fill('240');
     await width.press('Enter');
     await manager.getByRole('button', { name: 'Comfortable' }).click();
-    await manager.getByRole('button', { name: 'Apply', exact: true }).click();
-    await expect(manager, 'Apply closes the manager').toHaveCount(0);
+    await applyColumns(page, 'Apply closes the manager');
 
     const layout = async () => ({
         labels: (await headers().allTextContents()).map((text) => text.trim()),
@@ -291,8 +298,7 @@ test("the posts table keeps the viewer's column layout", async ({ page }) => {
     await page.getByRole('button', { name: 'View', exact: true }).click();
     await page.getByRole('button', { name: 'Columns' }).click();
     await manager.getByRole('button', { name: 'Reset layout' }).click();
-    await manager.getByRole('button', { name: 'Apply', exact: true }).click();
-    await expect(manager, 'Apply closes the manager').toHaveCount(0);
+    await applyColumns(page, 'Apply closes the manager');
     await expect.poll(rowHeight, 'Reset gives the rows their room again').toBe(defaultHeight);
     // The resource's own layout pins the title, the row's link, ahead of the rest.
     const declared = await layout();
@@ -303,8 +309,7 @@ test("the posts table keeps the viewer's column layout", async ({ page }) => {
     );
 });
 
-// T42.11: under a CPU four times slower, as in a loaded CI runner, Apply's close leaves the page before the table
-// renders its new layout.
+// T42.11: under a CPU four times slower, as in a loaded CI runner.
 test('the Columns manager leaves the page once Apply closes it on a slow device', async ({ page }) => {
     await signIn(page, 'admin');
     await page.goto('/admin/forge/posts');
@@ -317,8 +322,7 @@ test('the Columns manager leaves the page once Apply closes it on a slow device'
         await page.getByRole('button', { name: 'View', exact: true }).click();
         await page.getByRole('button', { name: 'Columns' }).click();
         await manager.getByRole('checkbox', { name: 'Slug' }).click();
-        await manager.getByRole('button', { name: 'Apply', exact: true }).click();
-        await expect(manager, `the Apply that ${pass} the slug closes the manager`).toHaveCount(0);
+        await applyColumns(page, `the Apply that ${pass} the slug closes the manager`);
         await page.keyboard.press('Escape');
     }
     await cpu.send('Emulation.setCPUThrottlingRate', { rate: 1 });
