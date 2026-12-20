@@ -1,5 +1,5 @@
 ---
-title: Develop and check this edition
+title: Develop and check a contribution
 description: Find the Go code, run the module's and the example apps' checks and review generated sources for a contribution.
 type: how-to
 related:
@@ -23,7 +23,7 @@ Run Go commands inside the relevant module and npm at the repository root. Start
 | `conformance/parity` | Builder parity's lists: the corpus files a language doesn't build yet, in `known-missing.json`, and the differences a language keeps on purpose, in `accepted.json` |
 | `conformance/contract`, `conformance/vectors` | The contract's presence cases, and the expression and field-state cases that each evaluator agrees on |
 | `conformance/http` | HTTP cases that each language's Forge answers the same, and Shop's smoke cases in `smoke/` |
-| `conformance/previews` | The frozen scene of each previewed docs sample, by region, which both editions compare their samples with |
+| `conformance/previews` | The frozen scene of each previewed docs sample, by region, which both implementations compare their samples with |
 | `conformance/browser` | The browser suite: Playwright scenarios, accessibility and screenshot checks against a running Forge |
 | `go` | The module `halogenhq.dev/halogen`. Its root package, `halogen`, holds the generic glue: the panel with its stack, routes, login and tenants, the resource and the store resource, which the panel reads through the sealed `PanelResource`, where actions are placed and how they run, toasts, events, the interfaces of the optional stores, and the panel's root view in `views/` |
 | `go/form`, `go/table`, `go/entries` | The builders of a resource's form, table and infolist |
@@ -125,7 +125,7 @@ Key Go declarations in `go/halogentest/parity` by path relative to `conformance/
 
 ## Exercise the feature in The Forge
 
-Place the feature where both editions of the magazine need it. For shared behavior, write an HTTP case using a seeded `Role`. Put settings in `env` and records in the seed. Remove the case from Go's `known-missing.json` when it passes.
+Place the feature where the magazine needs it, in both Forges. For shared behavior, write an HTTP case using a seeded `Role`. Put settings in `env` and records in the seed. Remove the case from Go's `known-missing.json` when it passes.
 
 Use Go Forge feature tests for Go behavior and unit tests for pure logic. For asynchronous work, add an assertion over the framework fake, as `halogentest.AssertWriteEvent` does with `eventtest`.
 
@@ -145,7 +145,7 @@ Enclose Go Shop code in `//#region <id>` and `//#endregion <id>`. Use the matchi
 | A package's use on pkg.go.dev | An `Example` function in the package's `example_test.go`, over a small model of its own |
 | An API that Go doesn't have | No Go page: the page stays in `docs/go/known-missing.json` with the phase that writes it |
 
-Check Go Shop's samples and run Rust Shop's docs test to compare the regions and pages in both editions.
+Check Go Shop's samples and run Rust Shop's docs test to compare the regions and pages in Rust and Go.
 
 ```shell
 (cd go/examples/shop && go vet ./... && go test ./...)
