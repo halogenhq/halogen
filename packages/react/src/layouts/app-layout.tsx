@@ -31,6 +31,7 @@ import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar';
 import { Skeleton } from '@/components/ui/skeleton';
 import { WhenShown } from '@/components/when-shown';
 import { useIsHydrated } from '@/hooks/use-hydrated';
+import { useKeptList } from '@/hooks/use-kept-list';
 import { useKeyBindings } from '@/hooks/use-key-bindings';
 import { useRecentRecordTracking } from '@/hooks/use-recent-records';
 import { useRouteFocus } from '@/hooks/use-route-focus';
@@ -76,7 +77,10 @@ function Shell({
     const t = useTranslator();
     const pageTitle = `${title} · ${panel.brandName}`;
     const place = navigationPlace(panel);
-    const crumbs = breadcrumbs.length ? breadcrumbs : [{ title }];
+    const keptList = useKeptList();
+    const crumbs = breadcrumbs.length
+        ? breadcrumbs.map((crumb) => (crumb.href ? { ...crumb, href: keptList(crumb.href) } : crumb))
+        : [{ title }];
     const { subNavigation: tabs } = page.props as { subNavigation?: SubNavigationItem[] };
     const width = maxContentWidth ?? panel.maxContentWidth;
     const heading = useRef<HTMLElement | null>(null);

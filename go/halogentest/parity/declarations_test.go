@@ -27,7 +27,8 @@ type (
 
 // Each builds the builder's part of the cases of a file of conformance/corpus, by its path.
 var declarations = conformance.Declarations{
-	"v1/resource-names.json": resourceNames,
+	"v1/resource-names.json":    resourceNames,
+	"v1/record-navigation.json": recordNavigation,
 }
 
 // The models of the declarations, with the fields their builders name.
@@ -97,9 +98,8 @@ func schemaOf(t testing.TB, resource halogen.PanelResource[staff]) schema.Resour
 	return halogentest.ResourceSchema(t, laraveltest.New(t, laravel.Options{}).Context(), resource)
 }
 
-// Its slug and labels derive from its model's name by the contract's naming rule.
-func resourceNames(t testing.TB) []conformance.Parts {
-	resource := panels.NewResource[HTTPLogEntry]().
+func httpLogEntries() *halogen.Resource[HTTPLogEntry, staff] {
+	return panels.NewResource[HTTPLogEntry]().
 		Policy(allowAll[HTTPLogEntry]()).
 		Table(func(p *HTTPLogEntry) *table.Table {
 			return table.New(table.NewTextColumn(&p.Path))
@@ -107,8 +107,13 @@ func resourceNames(t testing.TB) []conformance.Parts {
 		RecordActions().
 		ToolbarActions().
 		WithoutStickyFormActions()
+}
 
-	return []conformance.Parts{
-		{Resource: new(schemaOf(t, resource))},
-	}
+// Its slug and labels derive from its model's name by the contract's naming rule.
+func resourceNames(t testing.TB) []conformance.Parts {
+	return []conformance.Parts{{Resource: new(schemaOf(t, httpLogEntries()))}}
+}
+
+func recordNavigation(t testing.TB) []conformance.Parts {
+	return []conformance.Parts{{Resource: new(schemaOf(t, httpLogEntries().WithoutRecordNavigation()))}}
 }

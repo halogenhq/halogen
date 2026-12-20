@@ -40,6 +40,7 @@ pub(crate) mod password_confirmations;
 pub(crate) mod password_resets;
 pub(crate) mod passwords;
 pub(crate) mod protected_resource;
+mod record_navigation;
 pub(crate) mod recovery_codes;
 pub(crate) mod registrations;
 pub(crate) mod relation_managers;

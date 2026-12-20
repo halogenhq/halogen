@@ -169,6 +169,8 @@ pub struct ResourceFacts {
     pub max_content_width: Option<Width>,
     /// Whether the form's actions stick to the bottom of the page.
     pub form_actions_are_sticky: bool,
+    /// Whether a record's pages lead to no previous or next record of the list.
+    pub without_record_navigation: bool,
     /// The delay, in milliseconds, after which the edit page saves a change.
     pub autosave: Option<u32>,
     /// The columns that a create must fill, which a form that creates records must have.

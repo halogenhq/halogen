@@ -117,6 +117,7 @@ export {
     backCrumb,
 } from './navigation';
 export { listUrl, recordKey, recordUrl, breadcrumbItems, recordTitle, cellState } from './record';
+export { listOf, withList } from './record-navigation';
 export { formDraftKey, restoreDraft, rememberDraft } from './remember';
 export { type Place, placeOf, renderHooksAt } from './render-hooks';
 export { foldSearch, startsWords } from './search-fold';

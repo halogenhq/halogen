@@ -40,7 +40,7 @@ error[E0407]: method `rule` is not a member of trait `halogen::ResourceHooks`
 | [Access](#policy-and-user) | `policy`, `user` | Policy required, user `crate::models::User` |
 | [Names](#names) | `slug`, `model_label`, `plural_model_label`, `navigation_label` | Derived from the model or row |
 | [Navigation](#navigation) | `navigation`, `navigation_icon`, `navigation_active_icon`, `navigation_group`, `navigation_parent_item`, `navigation_sort` | Shown, in registration order |
-| [Pages](#page-shape) | `simple`, `max_content_width`, `without_sticky_form_actions`, and for a store `without_create_page`, `without_edit_page`, `without_view_page` | Full pages, the panel's width, sticky actions |
+| [Pages](#page-shape) | `simple`, `max_content_width`, `without_sticky_form_actions`, `without_record_navigation`, and for a store `without_create_page`, `without_edit_page`, `without_view_page` | Full pages, the panel's width, sticky actions, previous and next records |
 | [Identity](#record-identity) | `record_title_attribute`, `version`, `without_version_check` | Route key, and `updated_at` or a hash |
 | [Registrations](#registrations) | `configuration` | One registration |
 | [Writes](#write-behaviour) | `database_transactions`, `autosave`, `input`, `soft_deletes` | The panel's transactions, no autosave, no extra input, no trash |
@@ -72,7 +72,7 @@ An icon is a variant of `Icon`, and the active icon is the resting one unless se
 
 ### Page shape
 
-[`simple`](simple-resources.md) creates and edits records in modals of the list, which have no page header, in place of the [Create](create-page.md) and [Edit](edit-page.md) pages. A model's resource always has a [View](view-page.md) page. A store resource leaves out a page with `without_create_page`, `without_edit_page` or `without_view_page`. `max_content_width` takes a `Width` for the pages, and `without_sticky_form_actions` leaves the form's buttons at the end of the create and edit pages, out of the bar at the bottom of the window. A resource that declares neither `form` nor `table` has no pages at all: `representation` names the type that its records read as, and it reaches its users through the HTTP API, the MCP server and the application's own code, as [Serve a resource without pages](../integrations/http-api.md#serve-a-resource-without-pages) shows.
+[`simple`](simple-resources.md) creates and edits records in modals of the list, which have no page header, in place of the [Create](create-page.md) and [Edit](edit-page.md) pages. A model's resource always has a [View](view-page.md) page. A store resource leaves out a page with `without_create_page`, `without_edit_page` or `without_view_page`. `max_content_width` takes a `Width` for the pages, and `without_sticky_form_actions` leaves the form's buttons at the end of the create and edit pages, out of the bar at the bottom of the window. `without_record_navigation` leaves out the [previous and next records](view-page.md#move-through-the-list) of the list that a record's page was opened from. A resource that declares neither `form` nor `table` has no pages at all: `representation` names the type that its records read as, and it reaches its users through the HTTP API, the MCP server and the application's own code, as [Serve a resource without pages](../integrations/http-api.md#serve-a-resource-without-pages) shows.
 
 ### Record identity
 

@@ -218,6 +218,15 @@ impl halogen::ResourceHooks for CommentResource {
             )
     }
 
+    /// A long comment is judged on its page, with its post and its sender in view, and the next one of the tab is a
+    /// key away.
+    fn edit_header_actions(actions: Actions<Self>) -> Actions<Self> {
+        actions
+            .add_with::<Approve>(|definition| definition.button())
+            .add_with::<MarkAsSpam>(|definition| definition.button())
+            .add::<DeleteAction>()
+    }
+
     fn toolbar_actions(actions: BulkActions<Self>) -> BulkActions<Self> {
         actions.group(
             BulkActionGroup::new()

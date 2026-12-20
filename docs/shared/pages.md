@@ -283,6 +283,7 @@ Each table lists a component's own props from `pages.schema.json`. A nullable pr
 | `optionLabels` | Required | The labels of the records that the record's relationship fields have chosen. |
 | `presence` | Optional, nullable | The name of the record's presence channel without its `presence-` prefix, in a panel that broadcasts: the form shows who else has the record open, and the field each of them is in. |
 | `record` | Required | The record, without the fields that the user may not see. |
+| `recordNavigation` | Optional, nullable | The route keys of the records before and after it in [the list that the page was opened from](query.md#links-to-a-lists-records), and its place there, which the page asks for after it shows. `null` for a list that the user can't open. |
 | `relationManagerBadges` | Optional, nullable | The badges of the managers' tabs, by relation, which the page loads after it shows. |
 | `relationManagers` | Required | The tabs of the record's relation managers, under the form. |
 | `relationManagersCombined` | Optional | Whether the managers' tabs follow a first tab of the record's own, in one row. |
@@ -312,6 +313,7 @@ Each table lists a component's own props from `pages.schema.json`. A nullable pr
 | `lazyEntries` | Optional, nullable | The states of the entries of the infolist's lazy sections that have loaded, by section key. |
 | `optionLabels` | Optional, nullable | The labels of the records that the form's relationship fields have chosen, which only the form needs. |
 | `record` | Required | The record, with the states of the entries that the page shows outside lazy sections. |
+| `recordNavigation` | Optional, nullable | The route keys of the records before and after it in [the list that the page was opened from](query.md#links-to-a-lists-records), and its place there, which the page asks for after it shows. `null` for a list that the user can't open. |
 | `relationManagerBadges` | Optional, nullable | The badges of the managers' tabs, by relation, which the page loads after it shows. |
 | `relationManagers` | Required | The tabs of the record's relation managers, which only show the related records here. |
 | `relationManagersCombined` | Optional | Whether the managers' tabs follow a first tab of the record's own, in one row. |

@@ -1428,6 +1428,9 @@ type Resource struct {
 	Table Table `json:"table"`
 	// V is the schema version, 1 in contract v1.
 	V Version `json:"v"`
+	// WithoutRecordNavigation is whether a record's pages lead to no previous or next record, so that a
+	// link from the list to one leaves out the list's query.
+	WithoutRecordNavigation *bool `json:"withoutRecordNavigation,omitzero"`
 }
 
 // SearchMode is how a table's search matches the searchable columns (D41).

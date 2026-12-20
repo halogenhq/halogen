@@ -158,6 +158,7 @@ fn refuse_page_parts(declaration: &Declaration) -> syn::Result<()> {
         ("discussions", args.discussions),
         ("without_projection", args.without_projection),
         ("without_sticky_form_actions", args.without_sticky_form_actions),
+        ("without_record_navigation", args.without_record_navigation),
         ("parent", args.parent.is_some()),
         ("configuration", args.configuration.is_some()),
         ("globally_searchable_attributes", args.global_search.is_some()),

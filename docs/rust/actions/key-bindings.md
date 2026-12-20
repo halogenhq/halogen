@@ -50,6 +50,7 @@ Leave these combinations free. Taking one for an action fails the boot check.
 | `Cmd+J` / `Ctrl+J` | Open the [assistant](../integrations/assistant.md). |
 | `Cmd+B` / `Ctrl+B` | Show or hide the sidebar. |
 | `Cmd+S` / `Ctrl+S` | Save a Create or Edit form. |
+| `J` and `K` | Open the [next and the previous record](../resources/view-page.md#move-through-the-list) from an Edit or View page. A resource `without_record_navigation` leaves them to its actions. |
 
 ## Resolve boot errors [#what-the-boot-check-refuses]
 

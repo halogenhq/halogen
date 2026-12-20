@@ -887,6 +887,10 @@ type ResourcesEditProps struct {
 	Presence Nullable[string] `json:"presence,omitzero"`
 	// Record is the record, without the fields that the user may not see.
 	Record ResourceRecord `json:"record"`
+	// RecordNavigation is the record's neighbours in the list that the page's `list` query holds, which
+	// the page asks for after it shows. Null for a list that the user can't open. A page without a `list`
+	// query has none, as has a resource WithoutRecordNavigation.
+	RecordNavigation Nullable[RecordNavigation] `json:"recordNavigation,omitzero"`
 	// RelationManagerBadges is the badges of the managers' tabs, by relation, which the page loads
 	// after it shows.
 	RelationManagerBadges Nullable[map[string]NavigationBadge] `json:"relationManagerBadges,omitzero"`
@@ -1079,6 +1083,10 @@ type ResourcesViewProps struct {
 	OptionLabels Nullable[OptionLabels] `json:"optionLabels,omitzero"`
 	// Record is the record, with the states of the entries that the page shows outside lazy sections.
 	Record ResourceRecord `json:"record"`
+	// RecordNavigation is the record's neighbours in the list that the page's `list` query holds, which
+	// the page asks for after it shows. Null for a list that the user can't open. A page without a `list`
+	// query has none, as has a resource WithoutRecordNavigation.
+	RecordNavigation Nullable[RecordNavigation] `json:"recordNavigation,omitzero"`
 	// RelationManagerBadges is the badges of the managers' tabs, by relation, which the page loads
 	// after it shows.
 	RelationManagerBadges Nullable[map[string]NavigationBadge] `json:"relationManagerBadges,omitzero"`

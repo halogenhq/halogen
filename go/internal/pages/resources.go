@@ -44,6 +44,7 @@ type ResourcesEdit struct {
 	OptionLabels             *inertia.Prop               `json:"optionLabels,omitzero"`
 	Presence                 schema.Nullable[string]     `json:"presence,omitzero"`
 	Record                   *inertia.Prop               `json:"record,omitzero"`
+	RecordNavigation         *inertia.Prop               `json:"recordNavigation,omitzero"`
 	RelationManagerBadges    *inertia.Prop               `json:"relationManagerBadges,omitzero"`
 	RelationManagers         []schema.RelationManagerTab `json:"relationManagers"`
 	RelationManagersCombined *bool                       `json:"relationManagersCombined,omitzero"`
@@ -134,6 +135,7 @@ type ResourcesView struct {
 	LazyEntries              inertia.Props               `json:"lazyEntries,omitzero"`
 	OptionLabels             *inertia.Prop               `json:"optionLabels,omitzero"`
 	Record                   schema.ResourceRecord       `json:"record"`
+	RecordNavigation         *inertia.Prop               `json:"recordNavigation,omitzero"`
 	RelationManagerBadges    *inertia.Prop               `json:"relationManagerBadges,omitzero"`
 	RelationManagers         []schema.RelationManagerTab `json:"relationManagers"`
 	RelationManagersCombined *bool                       `json:"relationManagersCombined,omitzero"`

@@ -1,6 +1,6 @@
 ---
 title: "Keyboard shortcuts"
-description: Panel, form, assistant, table and reordering keys, shortcut contexts and the preference controlling character shortcuts.
+description: Panel, record, form, assistant, table and reordering keys, shortcut contexts and the preference controlling character shortcuts.
 type: reference
 related:
   - panels/command-palette
@@ -22,6 +22,17 @@ Keyboard shortcuts run the same authorized controls as the pointer does. Hints u
 | First `Tab` | Reaches **Skip to content** |
 
 The palette lists the pages that the user may open, **Create** where they may create, the page's actions that have key bindings, the records that they opened last and the global search. In a panel with an assistant, it offers **Ask the assistant** too, which opens the assistant or gives its composer the focus. The panel's `globalSearch.keyBindings` name the keys that open the palette, `mod+k` unless the panel sets others. The shortcut sheet lists the shortcuts that can run at that moment, so it never promises an action that the user can't run.
+
+## Record pages
+
+A View or Edit page that was opened from a list leads to the records beside its own.
+
+| Keys | Result |
+|---|---|
+| `J` | Opens the next record of the list, on the same page of it |
+| `K` | Opens the previous record |
+
+A resource can [leave them out](../rust/resources/view-page.md#move-through-the-list), which frees the keys for its actions.
 
 ## Forms and controls
 
@@ -75,7 +86,7 @@ Fields and open popups keep their own keys. An action's key binding runs on the 
 
 ## User preferences
 
-**Single-key shortcuts**, in the shortcuts sheet, turns off the bindings of a character key without `mod` or `Alt`, such as `?` and `a`. The palette's **Help** entry still opens the sheet. Modifier combinations and the row keys stay. The browser keeps the preference across logins.
+**Single-key shortcuts**, in the shortcuts sheet, turns off the bindings of a character key without `mod` or `Alt`, such as `?`, `j` and `a`. The palette's **Help** entry still opens the sheet. Modifier combinations and the row keys stay. The browser keeps the preference across logins.
 
 A character shortcut doesn't run while the user types in a field. A binding that holds `mod` or `Alt` runs in a field when the focused control hasn't handled the key.
 
@@ -83,7 +94,7 @@ A character shortcut doesn't run while the user types in a field. A binding that
 
 Bindings on the wire write `mod`, `alt` and `shift`, then the key, as `mod+shift+p`, and several bindings sit in one string apart by spaces. Letters and digits match physical keys, and punctuation and `?` match characters.
 
-The boot checks refuse two actions of one page that share a binding, an action that takes the palette's `mod+k`, the sheet's `?`, the assistant's `mod+j` or the sidebar's `mod+b`, an action of a Create or Edit page that takes `mod+s`, an unmodified `Enter`, punctuation combinations that keyboards type differently, and a bulk action's bindings. [Bind action keys](../rust/actions/key-bindings.md) documents the declarations and the messages. A renderer never turns a refused or hidden action into a shortcut that runs.
+The boot checks refuse two actions of one page that share a binding, an action that takes the palette's `mod+k`, the sheet's `?`, the assistant's `mod+j` or the sidebar's `mod+b`, an action of a Create or Edit page that takes `mod+s`, an action of a record page that takes its `j` or `k`, an unmodified `Enter`, punctuation combinations that keyboards type differently, and a bulk action's bindings. [Bind action keys](../rust/actions/key-bindings.md) documents the declarations and the messages. A renderer never turns a refused or hidden action into a shortcut that runs.
 
 ## See also
 

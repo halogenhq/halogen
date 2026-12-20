@@ -9,6 +9,7 @@ import {
 } from '@halogenhq/core';
 import { withHeading } from '@halogenhq/core/heading';
 import { HeaderActions } from '@/components/actions/header-actions';
+import { RecordNavigation } from '@/components/record-navigation';
 import { RenderHook } from '@/components/render-hook';
 import { ResourceForm } from '@/components/form/resource-form';
 import { SubNavigation } from '@/components/sub-navigation';
@@ -106,20 +107,23 @@ Edit.layout = (props: Props & SharedProps): PageLayout => {
                     { title: t('resources.pages.edit.breadcrumb') },
                 ],
                 actions: (
-                    <HeaderActions
-                        resource={resource}
-                        record={record}
-                        actions={headerActions}
-                        states={actionStates}
-                        choice="none"
-                        controls={
-                            discussion && (
-                                <Suspense fallback={null}>
-                                    <DiscussionButton discussion={discussion} />
-                                </Suspense>
-                            )
-                        }
-                    />
+                    <>
+                        <RecordNavigation resource={resource} page="edit" />
+                        <HeaderActions
+                            resource={resource}
+                            record={record}
+                            actions={headerActions}
+                            states={actionStates}
+                            choice="none"
+                            controls={
+                                discussion && (
+                                    <Suspense fallback={null}>
+                                        <DiscussionButton discussion={discussion} />
+                                    </Suspense>
+                                )
+                            }
+                        />
+                    </>
                 ),
             },
             props.heading,

@@ -44,7 +44,8 @@ use crate::records::ExposedSchema;
 use crate::records::search::FoundRecord;
 use crate::relation_manager::RelationManager;
 use crate::resource::Write;
-use crate::schema::{self, Icon, props::ColumnSummaries};
+use crate::schema::props::{ColumnSummaries, RecordNavigation};
+use crate::schema::{self, Icon, Operation};
 use crate::table::spec::TableSpec;
 use crate::tenancy::TenantOwnership;
 use crate::widgets::WidgetConfiguration;
@@ -288,6 +289,13 @@ pub trait ResourceNavigation<U>: Send + Sync + Sealed {
     /// `navigation_active_icon = Icon::FolderOpen` sets it. None by default.
     fn navigation_active_icon(&self) -> Option<Icon> {
         None
+    }
+
+    /// Whether a record's pages lead to the previous and the next record of the list that they were opened from,
+    /// unless `#[halogen::resource(.., without_record_navigation)]` says not. Never for a record store's, whose
+    /// records no query finds the neighbours of, which is the default.
+    fn has_record_navigation(&self) -> bool {
+        false
     }
 
     /// The resource's lenses, which its list's sub-navigation links to, in order. None by default.
@@ -664,6 +672,19 @@ pub trait ResourceReads<U>: Send + Sync + Sealed {
         except: Vec<String>,
         limit: u64,
     ) -> BoxFuture<'a, Vec<String>>;
+
+    /// The neighbours of the record whose key is `key`, the model's, in the list that `query` selects, for `user`
+    /// or a guest: the nearest before and after it in the list's order whose View page, or edit page for an
+    /// [`Operation::Edit`], the policy lets them open, and its place in the list, counted up to the table's
+    /// [`count_limit`](crate::table::Table::count_limit) and 10,000 at most. Fails as the list does for who may
+    /// not `view_any`.
+    fn record_navigation<'a>(
+        &'a self,
+        user: Option<&'a U>,
+        key: Value,
+        query: TableQuery,
+        operation: Operation,
+    ) -> BoxFuture<'a, RecordNavigation>;
 
     /// The record of the View page as it shows it to `user`, or a guest, through the infolist, or else the form
     /// read-only, and which the HTTP API and the MCP server read too, with or without the page. `related`

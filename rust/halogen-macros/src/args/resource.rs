@@ -30,6 +30,7 @@ pub(crate) struct Args {
     pub discussions: bool,
     pub max_content_width: Option<Expr>,
     pub without_sticky_form_actions: bool,
+    pub without_record_navigation: bool,
     pub autosave: Option<Expr>,
     pub input: Option<Path>,
     // The type that the records of a resource without pages read as.
@@ -91,6 +92,7 @@ struct ResourceArgs {
     without_version_check: Flag,
     without_activity_log: Flag,
     without_sticky_form_actions: Flag,
+    without_record_navigation: Flag,
     discussions: Flag,
     simple: Flag,
     #[darling(flatten)]
@@ -129,6 +131,7 @@ impl Args {
             without_version_check,
             without_activity_log,
             without_sticky_form_actions,
+            without_record_navigation,
             discussions,
             simple,
             labels,
@@ -253,6 +256,7 @@ impl Args {
             discussions: discussions.is_present(),
             max_content_width: expr(max_content_width),
             without_sticky_form_actions: without_sticky_form_actions.is_present(),
+            without_record_navigation: without_record_navigation.is_present(),
             autosave: expr(autosave),
             input,
             representation,

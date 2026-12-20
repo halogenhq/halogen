@@ -42,6 +42,7 @@ import {
 import type { Translator } from './i18n';
 import { isObject, sameItems, sameValues } from './json';
 import { keepLast } from './keep-last';
+import { withParameter } from './record-navigation';
 import { rememberDraft, restoreDraft } from './remember';
 import { endSession } from './session-ended';
 import {
@@ -632,7 +633,7 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
     const saveAlone = (only: string[]) => {
         const { endpoint, operation } = options;
         if (!endpoint || operation !== 'edit') return;
-        send({ method: 'patch', url: `${endpoint.url}?_section=1`, options: endpoint.options, only });
+        send({ method: 'patch', url: withParameter(endpoint.url, '_section=1'), options: endpoint.options, only });
     };
 
     // Without a toast and where the page was scrolled, keeping what the user types meanwhile, unsaved. A failed one waits
@@ -652,7 +653,7 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
         finish('saving');
         send({
             method: 'patch',
-            url: `${endpoint.url}?_autosave=1`,
+            url: withParameter(endpoint.url, '_autosave=1'),
             keep: true,
             options: {
                 ...endpoint.options,

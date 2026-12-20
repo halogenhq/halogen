@@ -292,6 +292,7 @@ pub(super) fn facts(parts: &FactParts) -> TokenStream {
     let is_resource = manager.is_none();
     let max_content_width = max_content_width(args.max_content_width.as_ref());
     let form_actions_are_sticky = !args.without_sticky_form_actions;
+    let without_record_navigation = args.without_record_navigation;
     let autosave = autosave(args.autosave.as_ref());
     let cluster = cluster(args);
     let is_simple = args.simple;
@@ -339,6 +340,7 @@ pub(super) fn facts(parts: &FactParts) -> TokenStream {
             title_attribute: #title_column,
             max_content_width: #max_content_width,
             form_actions_are_sticky: #form_actions_are_sticky,
+            without_record_navigation: #without_record_navigation,
             autosave: #autosave,
             required: required(),
             relationships: ::std::vec![#(#relationships),*],

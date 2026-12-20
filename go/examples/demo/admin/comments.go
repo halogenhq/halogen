@@ -135,6 +135,9 @@ func Comments() *Resource[models.Comment] {
 			CountBadgeFunc(waiting)).
 		RecordActions(action.NewActionGroup(action.NewRecordAction(Approve{}), action.NewRecordAction(MarkAsSpam{})).ButtonGroup(),
 			action.NewActionGroup(action.NewEditAction(), action.NewDeleteAction(), action.NewRestoreAction(), action.NewForceDeleteAction())).
+		// A long comment is judged on its page, with its post and its sender in view, and the next one of the tab is a
+		// key away.
+		EditHeaderActions(action.NewRecordAction(Approve{}).Button(), action.NewRecordAction(MarkAsSpam{}).Button(), action.NewDeleteAction()).
 		ToolbarActions(action.NewActionGroup(action.NewBulkAction(ApproveSelected{}), action.NewBulkAction(MarkSelectedAsSpam{}), action.NewDeleteBulkAction(), action.NewRestoreBulkAction(), action.NewForceDeleteBulkAction()))
 }
 

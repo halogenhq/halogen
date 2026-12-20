@@ -1,4 +1,5 @@
 import { linkCacheTags, recordCacheTag, resourceCacheTag } from './cache-tags';
+import { withList } from './record-navigation';
 import { isSafeUrl } from './url';
 import type {
     Breadcrumb,
@@ -47,8 +48,8 @@ export function cellState(record: ResourceRecord, name: string): CellState | und
 export type RowTarget = { url: string; cacheTags: string[]; only?: string[] };
 
 // A row leads where the table's record URL says, or else to the record's edit page, or its View page when the user
-// may only view it. An embedded table's rows open their actions instead, and so do the rows of a table whose rows do
-// something else on a click.
+// may only view it, which carries `list`. An embedded table's rows open their actions instead, and so do the rows of a
+// table whose rows do something else on a click.
 export function rowTarget({
     resource,
     record,
@@ -56,6 +57,7 @@ export function rowTarget({
     panelPath,
     recordUrls,
     can,
+    list,
     editInModal,
     embedded = false,
 }: {
@@ -65,19 +67,22 @@ export function rowTarget({
     panelPath: string;
     recordUrls: RecordUrls;
     can: RecordAbilities;
+    list?: string;
     editInModal?: { url: (record: ResourceRecord) => string; only: string[] };
     embedded?: boolean;
 }): RowTarget | null {
     if (embedded || (resource.table.recordClick ?? 'page') !== 'page') return null;
     const key = recordKey(resource, record);
+    const page = recordUrl(base, resource, record);
     if (Object.hasOwn(recordUrls, key)) {
         const url = recordUrls[key];
-        return url === null || !isSafeUrl(url) ? null : { url, cacheTags: linkCacheTags(panelPath, url) };
+        if (url === null || !isSafeUrl(url)) return null;
+        return { url: withList(url, page, list), cacheTags: linkCacheTags(panelPath, url) };
     }
     const allows = (ability: RecordAbility) => can[key]?.includes(ability) ?? false;
     const cacheTags = [resourceCacheTag(resource.slug), recordCacheTag(resource.slug, key)];
     if (editInModal && allows('update')) return { url: editInModal.url(record), cacheTags: [], only: editInModal.only };
-    if (allows('update')) return { url: `${recordUrl(base, resource, record)}/edit`, cacheTags };
-    if (allows('view')) return { url: recordUrl(base, resource, record), cacheTags };
+    if (allows('update')) return { url: withList(`${page}/edit`, page, list), cacheTags };
+    if (allows('view')) return { url: withList(page, page, list), cacheTags };
     return null;
 }

@@ -13,6 +13,7 @@ import { chunks } from '@/components/form/form-chunks';
 import { HeaderActions } from '@/components/actions/header-actions';
 import { ActivitySection } from '@/components/activity-timeline';
 import { RecordView } from '@/components/record-view';
+import { RecordNavigation } from '@/components/record-navigation';
 import { RenderHook } from '@/components/render-hook';
 import { SubNavigation } from '@/components/sub-navigation';
 import { Widgets } from '@/components/widgets/widget';
@@ -122,20 +123,23 @@ View.layout = (props: Props & SharedProps): PageLayout => {
                     { title: t('resources.pages.view.breadcrumb') },
                 ],
                 actions: (
-                    <HeaderActions
-                        resource={resource}
-                        record={record}
-                        actions={headerActions}
-                        states={actionStates}
-                        choice="edit"
-                        controls={
-                            discussion && (
-                                <Suspense fallback={null}>
-                                    <DiscussionButton discussion={discussion} />
-                                </Suspense>
-                            )
-                        }
-                    />
+                    <>
+                        <RecordNavigation resource={resource} page="view" />
+                        <HeaderActions
+                            resource={resource}
+                            record={record}
+                            actions={headerActions}
+                            states={actionStates}
+                            choice="edit"
+                            controls={
+                                discussion && (
+                                    <Suspense fallback={null}>
+                                        <DiscussionButton discussion={discussion} />
+                                    </Suspense>
+                                )
+                            }
+                        />
+                    </>
                 ),
             },
             props.heading,
