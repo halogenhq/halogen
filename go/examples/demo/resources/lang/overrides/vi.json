@@ -1,4 +1,5 @@
 {
+    "activity.event.reindexed": "Đã lập chỉ mục lại",
     "tenancy.menu.label": "Chuyển ấn phẩm",
     "tenancy.menu.search.label": "Tìm ấn phẩm",
     "tenancy.menu.search.empty": "Không có ấn phẩm nào khớp.",
