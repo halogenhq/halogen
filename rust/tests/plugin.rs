@@ -1,5 +1,5 @@
 //! The Health plugin conforms to the panel's plugin contract, and in an application of its own it
-//! names its checks as the Go edition does, shows the checks' results, the runs before them and the
+//! names its checks as the Go module does, shows the checks' results, the runs before them and the
 //! sidebar's count, words what laravel-health's own checks find in the panel's locale, runs the
 //! checks within its rate limit, says when a run is paused or fails, keeps the results from a user
 //! who can't see them and the run from one who can't run them, and registers laravel-health beside
@@ -289,7 +289,7 @@ fn the_plugin_conforms() {
     assert_plugin_conforms::<CheckUser, React>(as_the_readme);
 }
 
-/// The names that a roles plugin grants, the same in the Go edition's test, with what a user who sees the results
+/// The names that a roles plugin grants, the same in the Go module's test, with what a user who sees the results
 /// and can't run the checks gets of each.
 #[laravel::test(app = create)]
 async fn the_panel_lists_the_plugins_checks_by_name(_app: Application) -> laravel::Result<()> {

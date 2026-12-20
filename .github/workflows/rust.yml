@@ -45,7 +45,7 @@ jobs:
       # The application picks the database driver, so the crate's own graph holds none.
       - if: ${{ !cancelled() }}
         run: cargo deny --locked --exclude-dev check bans
-      # Both editions say the same, from one catalog of keys and messages.
+      # Rust and Go say the same, from one catalog of keys and messages.
       - if: ${{ !cancelled() }}
         run: cmp lang/en.json ../go/lang/en.json && cmp lang/vi.json ../go/lang/vi.json
 
