@@ -148,6 +148,11 @@
             "types": "./dist/table.d.ts",
             "import": "./dist/table.js"
         },
+        "./record-summaries": {
+            "@halogenhq/source": "./src/record-summaries.ts",
+            "types": "./dist/record-summaries.d.ts",
+            "import": "./dist/record-summaries.js"
+        },
         "./heading": {
             "@halogenhq/source": "./src/heading.ts",
             "types": "./dist/heading.d.ts",
