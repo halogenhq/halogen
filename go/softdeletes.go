@@ -3,6 +3,7 @@ package halogen
 import (
 	"context"
 	"errors"
+	"maps"
 	"reflect"
 	"slices"
 	"time"
@@ -126,6 +127,36 @@ func (r *resource) leaveOutRelatedTrash(ctx context.Context, records []any, rela
 	}
 
 	return nil
+}
+
+// searchedWithoutTrash returns list with its searches through a relationship kept to the related records that its cells
+// show: those out of the trash, and the one that a belongs-to names.
+func searchedWithoutTrash(ctx context.Context, list *bind.Table) *bind.Table {
+	panel, _ := ctx.Value(panelKey{}).(*panel)
+	if panel == nil {
+		return list
+	}
+	kept := func(columns []bind.RelatedColumn) []bind.RelatedColumn {
+		columns = slices.Clone(columns)
+		for i, column := range columns {
+			if column.Kind == "belongs_to" {
+				continue
+			}
+			if related, ok := panel.resourceOf(modelOf(column.Model)); ok && related.hasSoftDeletes() {
+				columns[i].Trash = related.trash.column
+			}
+		}
+		return columns
+	}
+	searched := *list
+	searched.SearchRelated = kept(list.SearchRelated)
+	searched.Individual = maps.Clone(list.Individual)
+	for name, individual := range searched.Individual {
+		individual.Related = kept(individual.Related)
+		searched.Individual[name] = individual
+	}
+
+	return &searched
 }
 
 func (r *resource) trashScope(ctx context.Context, query schema.TableQuery) rows.Rows {
