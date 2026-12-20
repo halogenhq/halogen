@@ -43,7 +43,7 @@ The function receives the validated fields and the password, which it hashes wit
 
 On **Create account**, the panel validates the fields and the passwords together before it calls the function, so an empty submission names every field at once. It logs the returned user in, then sends them to the verification prompt, or else to the panel's home. Creating an account grants no access to the panel: the access rule runs on the page that follows.
 
-Each sign-up dispatches Laravel for Go's `auth.Registered` with the user, and `accounts.Registered` with the panel and the IP address. The panel dispatches both, so your function only creates the account.
+Each sign-up dispatches Laravel Go's `auth.Registered` with the user, and `accounts.Registered` with the panel and the IP address. The panel dispatches both, so your function only creates the account.
 
 Registration takes two attempts a minute from one network, an IPv4 address or an IPv6 `/64`, and two for one login, whose capitals and accents don't count. A further attempt keeps the form, with a message that says how long to wait.
 
@@ -67,7 +67,7 @@ Submit the guest form, and check both the redirect and the stored, unverified ac
 
 ::include[../../../go/examples/shop/docs/users-and-access/registration/tests/registration_test.go#users-and-access/registration/5]{meta='title="tests/registration_test.go"'}
 
-Check the errors of an empty submission, a second sign-up with the same address in other capitals, and the panel's refusal after the account is created as well. Laravel for Go's mail and event fakes hold the verification mail and `accounts.Registered`. [Test account flows](../testing/accounts.md#test-the-sign-up) covers the rest.
+Check the errors of an empty submission, a second sign-up with the same address in other capitals, and the panel's refusal after the account is created as well. Laravel Go's mail and event fakes hold the verification mail and `accounts.Registered`. [Test account flows](../testing/accounts.md#test-the-sign-up) covers the rest.
 
 ## See also
 

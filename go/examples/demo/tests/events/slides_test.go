@@ -148,7 +148,7 @@ func TestASpeakersDeckUploadsUpToTheSlidesMaxSizeAndNoFurther(t *testing.T) {
 	}
 	fields := url.Values{"resource": {"meetups"}, "field": {"slides"}}
 
-	// A deck over Laravel for Go's 16 MiB for a request with files, within
+	// A deck over Laravel Go's 16 MiB for a request with files, within
 	// the slides' 20 MiB.
 	token(organiser.Upload("/admin/forge/uploads?"+fields.Encode(), nil, sized(18)))
 

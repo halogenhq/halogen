@@ -1,5 +1,5 @@
 //! The samples of docs/rust/forms' field pages from text input to hidden that run as
-//! tests or declare items that Laravel for Rust discovers, which the pages include by
+//! tests or declare items that Laravel Rust discovers, which the pages include by
 //! region.
 
 // The samples keep the reader's private items, which no test calls.

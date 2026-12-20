@@ -12,13 +12,13 @@ prerequisites:
   - concepts/schema-and-renderers
 ---
 
-Shop runs the same orders resource on four database engines. Your application enables [Laravel for Rust's driver feature](https://laravel.com/rust/docs/0.x/database#drivers), `DATABASE_URL` names the engine, and Halogen reads the connection's driver when it builds a query. Search, sorting and write locks differ between engines, as this page lists.
+Shop runs the same orders resource on four database engines. Your application enables [Laravel Rust's driver feature](https://laravel.com/rust/docs/0.x/database#drivers), `DATABASE_URL` names the engine, and Halogen reads the connection's driver when it builds a query. Search, sorting and write locks differ between engines, as this page lists.
 
 ## Supported engines
 
 Halogen names no driver. Shop builds with PostgreSQL's by default, and its `mysql` and `sqlite` features take the others. One driver serves MySQL and MariaDB, and the `mariadb://` scheme gives MariaDB's dialect.
 
-| Engine | Versions in CI | Laravel for Rust feature | Example `DATABASE_URL` |
+| Engine | Versions in CI | Laravel Rust feature | Example `DATABASE_URL` |
 |---|---|---|---|
 | PostgreSQL | 15 and 19 | `database-postgres` | `postgres://shop@localhost/shop` |
 | MySQL | 8.4 and 9.7 | `database-mysql` | `mysql://shop@localhost/shop` |
@@ -43,11 +43,11 @@ A full-text search reads its text search configuration from `Table::search_langu
 
 Use `utf8mb4` for searchable text. Build the `FULLTEXT` index over the searchable columns in their declaration order. A term with no word that InnoDB indexes, such as a short word, matches by substring instead. InnoDB indexes committed rows alone, so a test that inserts and searches in one transaction can miss its own records.
 
-Laravel for Rust keeps the statements that a connection prepared, and runs them again. MariaDB 10.11, 11.8 and 12.3 run such a statement again with another plan once a statement of another shape has read the same table, and that plan can leave out the index that covered the first run. At a million posts, the posts list's count then scanned the whole table, and the sort by author read each post's row: the list took 289 ms instead of 93.5 ms at the median, and the sort 1.93 s instead of 627 ms. MySQL 9.7 keeps the first run's plan. Where a list on MariaDB is slower than its queries' plans account for, add `statement_cache_capacity=0` to `DATABASE_URL`, and the connection prepares each statement for each run.
+Laravel Rust keeps the statements that a connection prepared, and runs them again. MariaDB 10.11, 11.8 and 12.3 run such a statement again with another plan once a statement of another shape has read the same table, and that plan can leave out the index that covered the first run. At a million posts, the posts list's count then scanned the whole table, and the sort by author read each post's row: the list took 289 ms instead of 93.5 ms at the median, and the sort 1.93 s instead of 627 ms. MySQL 9.7 keeps the first run's plan. Where a list on MariaDB is slower than its queries' plans account for, add `statement_cache_capacity=0` to `DATABASE_URL`, and the connection prepares each statement for each run.
 
 ### SQLite
 
-Laravel for Rust's driver turns on write-ahead logging for a writable file database, unless the URL's `journal_mode` sets another mode, so reads go on during a write. A [full-text search](../tables/search.md#fulltext) reads an FTS5 table named `{table}_fts`, with the model's column names, whose `rowid` is the record's key. Give it the `unicode61` tokenizer with `remove_diacritics 2`, so a search matches across accents, and keep it in step with the table on each write.
+Laravel Rust's driver turns on write-ahead logging for a writable file database, unless the URL's `journal_mode` sets another mode, so reads go on during a write. A [full-text search](../tables/search.md#fulltext) reads an FTS5 table named `{table}_fts`, with the model's column names, whose `rowid` is the record's key. Give it the `unicode61` tokenizer with `remove_diacritics 2`, so a search matches across accents, and keep it in step with the table on each write.
 
 ## Search
 
@@ -112,7 +112,7 @@ To run Shop's and The Forge's tests on another engine, build them with its featu
 
 ## See also
 
-- How-to: [Develop and check this edition](contributing.md)
+- How-to: [Develop and check a contribution](contributing.md)
 - How-to: [Search a table](../tables/search.md)
 - Reference: [Query strings and saved-view state](../../shared/query.md)
 - Explanation: [Where a panel spends its time](../concepts/performance.md)

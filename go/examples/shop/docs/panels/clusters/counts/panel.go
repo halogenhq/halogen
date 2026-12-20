@@ -1,6 +1,5 @@
-// Package admin holds the panel whose cluster's item counts what runs low,
-// of the Go edition's page "Group resources in a cluster"
-// (docs/go/panels/clusters.md).
+// Package admin holds the panel whose cluster's item counts what runs low, of
+// the page "Group resources in a cluster" (docs/go/panels/clusters.md).
 package admin
 
 //#region panels/clusters/6

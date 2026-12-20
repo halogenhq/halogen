@@ -302,7 +302,7 @@ Each list has its own processing cap, a list inside another item included. The c
 
 `MaxItemsForProcessing` defaults to 500. A save of a longer list returns `413` before any item is read, and so does the edit page of a record that holds more. The edit page reads at most one related record beyond the cap.
 
-Laravel for Go's [limit on a request's fields](https://laravel.com/go/docs/0.x/routing#request-limits), `SERVER_MAX_INPUT_VARS`, doesn't count a panel's forms. Its 2 MiB limit on the body does apply.
+Laravel Go's [limit on a request's fields](https://laravel.com/go/docs/0.x/routing#request-limits), `SERVER_MAX_INPUT_VARS`, doesn't count a panel's forms. Its 2 MiB limit on the body does apply.
 
 [`Repeater.MaxItemsForProcessing` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#Repeater.MaxItemsForProcessing)
 

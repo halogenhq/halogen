@@ -46,7 +46,7 @@ laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel'
 | [Chip color](#color) | `Color` | `schema.Color` | Draw the chips in a semantic color. |
 | [Minimum count](#min_items) | `MinItems` | `int` | Require at least that many tags when any is given. |
 | [Maximum count](#max_items) | `MaxItems` | `int` | Refuse a list of more tags than the count. |
-| [Rules for each tag](#tag_rules) | `TagRules` | `...validation.Rule` | Validate each tag with Laravel for Go's rules. |
+| [Rules for each tag](#tag_rules) | `TagRules` | `...validation.Rule` | Validate each tag with Laravel Go's rules. |
 | [Stored order](#reorderable) | `Reorderable` | None | Let the user reorder the chips, and save that order. |
 | [Movement buttons](#reorderable_with_buttons) | `ReorderableWithButtons` | None | Add back and forth buttons beside the drag handles. |
 | [Processing limit](#max_items_for_processing) | `MaxItemsForProcessing` | `int` | Cap the tags a request may send before any other rule reads them. |
@@ -55,7 +55,7 @@ laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel'
 | [Preserved whitespace](#without_trim) | `WithoutTrim` | None | Keep the whitespace around each tag. |
 | [Character removal](#strip_characters) | `StripCharacters` | `...string` | Remove the given characters before trimming and validation. |
 
-[Field basics](field-basics.md) covers the setters that every field shares, such as `Label`, `HelperText`, `Required` and `VisibleFor`. [Validation rules](validation-rules.md) gives the list rules' messages, and `Rules` adds any of Laravel for Go's [validation rules](https://laravel.com/go/docs/0.x/validation) to the list as a whole.
+[Field basics](field-basics.md) covers the setters that every field shares, such as `Label`, `HelperText`, `Required` and `VisibleFor`. [Validation rules](validation-rules.md) gives the list rules' messages, and `Rules` adds any of Laravel Go's [validation rules](https://laravel.com/go/docs/0.x/validation) to the list as a whole.
 
 ## Text storage with a separator [#tagsinputseparated]
 
@@ -129,7 +129,7 @@ The count rules constrain the list, and the rules for each tag constrain each me
 
 ### Rules for each tag [#tag_rules]
 
-`TagRules` runs Laravel for Go's validation rules on each tag. A tag that fails reports its error under its position, such as `tags.2`.
+`TagRules` runs Laravel Go's validation rules on each tag. A tag that fails reports its error under its position, such as `tags.2`.
 
 ::include[../../../go/examples/shop/docs/forms/tags-input/admin/fields.go#forms/tags-input/8]{meta='title="admin/customers.go"'}
 
@@ -193,7 +193,7 @@ The server cleans each tag before it validates it. [Form values and their lifecy
 
 ## Testing
 
-Submit a rejected value and an accepted value, then read the record again to check what was saved. An update validates the whole form, so send every field that the Edit page sends. A JSON request answers `422` with the errors by field, which [Laravel for Go's testing guide](https://laravel.com/go/docs/0.x/testing) asserts with `AssertUnprocessable` and `AssertInvalid`. [Test forms](../testing/forms.md) covers the rest of a form's tests.
+Submit a rejected value and an accepted value, then read the record again to check what was saved. An update validates the whole form, so send every field that the Edit page sends. A JSON request answers `422` with the errors by field, which [Laravel Go's testing guide](https://laravel.com/go/docs/0.x/testing) asserts with `AssertUnprocessable` and `AssertInvalid`. [Test forms](../testing/forms.md) covers the rest of a form's tests.
 
 ::include[../../../go/examples/shop/docs/forms/tags-input/tests/customers_test.go#forms/tags-input/12]{meta='title="tests/customers_test.go"'}
 

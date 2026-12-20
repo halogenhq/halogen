@@ -29,7 +29,7 @@ After migrating, run `./halogen-shop halogen:doctor --strict` with the release's
 | Check | How to verify it |
 |---|---|
 | Public origin | Set `APP_URL` to the public HTTPS origin. Follow a password reset link through the deployed proxy and check the host and scheme. |
-| Secure cookies | Set `SESSION_SECURE_COOKIE=true` and inspect the session cookie's `Secure` flag after login. [Laravel for Rust](https://laravel.com/rust/docs/0.x/session) otherwise derives it from the scheme of `APP_URL`. |
+| Secure cookies | Set `SESSION_SECURE_COOKIE=true` and inspect the session cookie's `Secure` flag after login. [Laravel Rust](https://laravel.com/rust/docs/0.x/session) otherwise derives it from the scheme of `APP_URL`. |
 | Trusted proxies | Set `trust_proxies` to the [load balancer networks](deployment.md#trust-the-load-balancer-and-the-hosts). Check that throttling sees the client address and Laravel sees HTTPS. |
 | Trusted hosts | Use `trust_hosts` to configure `TrustHosts` for the application, panel and tenant hosts. A request reaching the application with an unlisted host should return `400`. |
 | Tenant cookies | If tenants share a login across subdomains, set `SESSION_DOMAIN` to their common parent and test switching hosts. |

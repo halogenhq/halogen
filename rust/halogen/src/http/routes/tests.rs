@@ -335,7 +335,7 @@ async fn a_client_protocols_endpoint_refuses_every_method_but_post(app: Applicat
 }
 
 #[test]
-fn a_page_of_a_record_takes_no_segment_of_either_editions_record_routes() {
+fn a_page_of_a_record_takes_no_segment_of_either_implementations_record_routes() {
     for segment in ["edit", "expansion", "create", "action-downloads"] {
         assert!(is_record_segment(segment), "{segment}");
     }

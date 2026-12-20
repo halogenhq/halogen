@@ -294,7 +294,7 @@ type SendIssueEmail struct {
 	Reader int64 `json:"reader"`
 }
 
-// JobName names the job as The Forge's Rust edition does.
+// JobName names the job as the Rust Forge does.
 func (SendIssueEmail) JobName() string { return "issues.send-email" }
 
 // Handle emails the issue to the reader. An issue that isn't sent, a draft or

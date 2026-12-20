@@ -1,4 +1,4 @@
-// Package admin holds the samples of the Go edition's page "Sort a table"
+// Package admin holds the samples of the page "Sort a table"
 // (docs/go/tables/sort.md).
 package admin
 

@@ -1,6 +1,6 @@
-// Package admin holds the orders resource of the Go edition's page "The
-// life of a write" (docs/go/concepts/writes.md), whose hook keeps a shipped
-// order from being deleted.
+// Package admin holds the orders resource of the page "The life of a write"
+// (docs/go/concepts/writes.md), whose hook keeps a shipped order from being
+// deleted.
 package admin
 
 //#region concepts/writes/1

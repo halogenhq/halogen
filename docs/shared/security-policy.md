@@ -18,7 +18,7 @@ Report vulnerabilities through [GitHub private vulnerability reporting](https://
 | Version | Resolved package version or repository commit |
 | Reproduction | Minimum declaration and request or focused test demonstrating the issue |
 | Impact | Data or operations exposed, and the access an attacker needs |
-| Environment | Relevant backend edition, database and configuration |
+| Environment | Language, database and relevant configuration |
 
 Remove real credentials and personal data from the reproduction. If a secret was exposed, revoke it through the application's credential controls as well as reporting the underlying defect.
 

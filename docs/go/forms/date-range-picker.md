@@ -63,7 +63,7 @@ string does not satisfy form.Moment (string missing in time.Time | go.laravel.co
 | [Visible while an expression holds](#visible_when) | `VisibleWhen` | `*form.Expression` | Show both ends while the expression holds. |
 | [Hidden while an expression holds](#hidden_when) | `HiddenWhen` | `*form.Expression` | Hide both ends while the expression holds. |
 
-[Field basics](field-basics.md) covers the setters that every field shares, and [Validation rules](validation-rules.md#date-comparisons) the date comparison rules. `Rules` adds any of Laravel for Go's [validation rules](https://laravel.com/go/docs/0.x/validation).
+[Field basics](field-basics.md) covers the setters that every field shares, and [Validation rules](validation-rules.md#date-comparisons) the date comparison rules. `Rules` adds any of Laravel Go's [validation rules](https://laravel.com/go/docs/0.x/validation).
 
 ## Labels
 
@@ -253,7 +253,7 @@ The range is one component in the form's [grid](../layouts/compose.md), and its 
 
 ## Testing
 
-Submit a rejected value, then read the record again to check what was saved. An update validates the whole form, so send every field that the Edit page sends. A form post from the Edit page goes back to it with the errors by field, which [Laravel for Go's testing guide](https://laravel.com/go/docs/0.x/testing) asserts with `From` and `AssertRedirectBackWithErrors`. [Test forms](../testing/forms.md) covers the rest of a form's tests.
+Submit a rejected value, then read the record again to check what was saved. An update validates the whole form, so send every field that the Edit page sends. A form post from the Edit page goes back to it with the errors by field, which [Laravel Go's testing guide](https://laravel.com/go/docs/0.x/testing) asserts with `From` and `AssertRedirectBackWithErrors`. [Test forms](../testing/forms.md) covers the rest of a form's tests.
 
 ::include[../../../go/examples/shop/docs/forms/date-range-picker/tests/products_test.go#forms/date-range-picker/13]{meta='title="tests/products_test.go"'}
 

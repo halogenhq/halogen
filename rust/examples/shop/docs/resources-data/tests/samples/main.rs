@@ -1,6 +1,6 @@
 //! The samples of docs/rust/resources' global search, lifecycle hooks, replacing writes,
 //! stale saves, soft deletes, exports, imports, lenses, record stores and activity log
-//! that run as tests or declare items that Laravel for Rust discovers, which the pages
+//! that run as tests or declare items that Laravel Rust discovers, which the pages
 //! include by region.
 
 // The samples keep the reader's private items, which no test calls.

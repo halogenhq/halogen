@@ -12,7 +12,7 @@ prerequisites:
 
 A custom page draws application content inside the panel shell. The server supplies its title, typed props and allowed header actions.
 
-Declare its query, props, route and handlers with the [edition page guide](../rust/pages/custom-pages.md). Generate the page's `.schema.json` and `.schema.d.ts`, and list its registry name in an asset module's pages manifest.
+Declare its query, props, route and handlers as your language's [custom page guide](../rust/pages/custom-pages.md) shows. Generate the page's `.schema.json` and `.schema.d.ts`, and list its registry name in an asset module's pages manifest.
 
 ## Draw the page content
 

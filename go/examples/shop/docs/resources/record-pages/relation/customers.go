@@ -1,5 +1,5 @@
-// Package admin holds the relation page of the Go edition's page "Add pages
-// under a record" (docs/go/resources/record-pages.md).
+// Package admin holds the relation page of the page "Add pages under a
+// record" (docs/go/resources/record-pages.md).
 package admin
 
 import (

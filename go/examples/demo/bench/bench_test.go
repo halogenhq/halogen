@@ -1,8 +1,8 @@
 //go:build bench
 
-// Package bench measures The Forge in Go with the cases of the Rust edition's
+// Package bench measures The Forge in Go with the cases of the Rust Forge's
 // bench (rust/examples/demo/benches/panel), under the same names and on the
-// same rows, so that the two editions' reports read side by side. Each page is
+// same rows, so that the two reports read side by side. Each page is
 // an Inertia visit with the asset version, as the panel's own pages make it:
 //
 //	DATABASE_URL=postgres://127.0.0.1/halogen_bench BENCH_ROWS=10000,1000000 \
@@ -68,7 +68,7 @@ const (
 )
 
 func BenchmarkThePanel(b *testing.B) {
-	run := &report{Edition: "go"}
+	run := &report{Language: "go"}
 	isFresh := os.Getenv("BENCH_REUSE") != "1"
 	for _, rows := range scales(b) {
 		b.Run(fmt.Sprintf("%d rows", rows), func(b *testing.B) {

@@ -14,7 +14,7 @@ import (
 // Key is a key of the newsroom catalog.
 type Key string
 
-// Words is the newsroom catalog, the Rust edition's Newsroom over CI's copy
+// Words is the newsroom catalog, the Rust Forge's Newsroom over CI's copy
 // of its resources/lang/newsroom, which the panel registers, so that it
 // fails to boot when one of its locales lacks a key's message. Its English
 // messages are its fallback.

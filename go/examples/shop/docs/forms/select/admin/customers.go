@@ -1,4 +1,4 @@
-// Package admin holds the samples of the Go edition's page "Select"
+// Package admin holds the samples of the page "Select"
 // (docs/go/forms/select.md) that a panel's package holds.
 package admin
 

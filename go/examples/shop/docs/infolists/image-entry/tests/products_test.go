@@ -1,4 +1,4 @@
-// Package tests holds the test of the Go edition's page "ImageEntry"
+// Package tests holds the test of the page "ImageEntry"
 // (docs/go/infolists/image-entry.md).
 package tests
 

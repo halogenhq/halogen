@@ -1,4 +1,4 @@
-// Package tests holds the test of the Go edition's page "ProgressEntry"
+// Package tests holds the test of the page "ProgressEntry"
 // (docs/go/infolists/progress-entry.md).
 package tests
 

@@ -10,7 +10,7 @@ prerequisites:
   - concepts/schema-and-renderers
 ---
 
-Define the application’s disks in [Laravel for Rust](https://laravel.com/rust/docs/0.x/filesystem). Keep working files private. Choose the final destination and visibility of each field’s files separately.
+Define the application’s disks in [Laravel Rust](https://laravel.com/rust/docs/0.x/filesystem). Keep working files private. Choose the final destination and visibility of each field’s files separately.
 
 ## Choose a disk for each kind of file
 

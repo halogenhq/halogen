@@ -36,7 +36,7 @@ The plugin type is `Send + Sync + 'static`. `U` is the panel's user type and `P`
 
 ## Identity [#id]
 
-Keep `ID` the same across releases and in both editions. A panel refuses a plugin that it lists twice, and two plugins of one ID. The ID also namespaces the plugin's embedded assets and custom elements. A published crate [derives it from the crate's name](publish.md#name-the-crate).
+Keep `ID` the same across releases and in every language. A panel refuses a plugin that it lists twice, and two plugins of one ID. The ID also namespaces the plugin's embedded assets and custom elements. A published crate [derives it from the crate's name](publish.md#name-the-crate).
 
 ## Schema version [#schema]
 
@@ -105,7 +105,7 @@ The application discovers its own sections. A plugin crate discovers its section
 
 ## Installation [#installation]
 
-A plugin crate ships a `ServiceProvider`, as every [Laravel for Rust package](https://laravel.com/rust/docs/0.x/packages) does, and `providers` adds it to the application. The host lists its panels alone.
+A plugin crate ships a `ServiceProvider`, as every [Laravel Rust package](https://laravel.com/rust/docs/0.x/packages) does, and `providers` adds it to the application. The host lists its panels alone.
 
 `MaintenanceBannerServiceProvider` discovers `MaintenanceBannerConfig` in `config`, before the application's config files. Its `register` adds the crate's migrations and discovers its other services. `MaintenanceBanner` adds that provider, and its own `register` returns the panel as it is.
 

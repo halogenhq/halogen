@@ -1,5 +1,5 @@
 // Package admin holds the panel with its groups' icons and its own icons
-// replaced of the Go edition's page "Icons" (docs/go/panels/icons.md).
+// replaced of the page "Icons" (docs/go/panels/icons.md).
 package admin
 
 //#region panels/icons/1

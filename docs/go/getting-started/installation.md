@@ -1,6 +1,6 @@
 ---
 title: Install Halogen
-description: Add Halogen and its renderer to a Laravel for Go application, register the panel and sign in.
+description: Add Halogen and its renderer to a Laravel Go application, register the panel and sign in.
 type: how-to
 related:
   - getting-started/development
@@ -11,7 +11,7 @@ prerequisites:
   - getting-started/compatibility
 ---
 
-Add a panel at `/admin` to your Laravel for Go application, then create a user and sign in. Before you start, check the [supported toolchain](compatibility.md) and configure a database driver in `laravel.Options.Drivers`. Your `models.User` must implement `auth.Authenticatable`, as it does in Laravel for Go's application skeleton.
+Add a panel at `/admin` to your Laravel Go application, then create a user and sign in. Before you start, check the [supported toolchain](compatibility.md) and configure a database driver in `laravel.Options.Drivers`. Your `models.User` must implement `auth.Authenticatable`, as it does in Laravel Go's application skeleton.
 
 ## Add the dependencies and the commands [#add-the-dependencies-and-command-provider]
 
@@ -27,7 +27,7 @@ The commands read the application's panels, so each panel goes in the same list 
 
 ::include[../../../go/examples/shop/bootstrap/app.go#getting-started/installation/2]{meta='title="bootstrap/app.go"'}
 
-Keep your migrations, seeders, routes and middleware configuration. The `console` import is `halogenhq.dev/halogen/console`. Give it an alias if your file also imports Laravel for Go's `go.laravel.com/console`.
+Keep your migrations, seeders, routes and middleware configuration. The `console` import is `halogenhq.dev/halogen/console`. Give it an alias if your file also imports Laravel Go's `go.laravel.com/console`.
 
 ## Generate the panel
 
@@ -61,7 +61,7 @@ The generated file declares the type of the panel's users, the panel and its acc
 
 A constructor that learns the user type from an argument is a function of its package: `halogen.NewPanel` takes it from the access ability. The compiler refuses a resource of other users than the panel's. An application with two user types has a panel package for each, with these declarations over its own type.
 
-The access ability admits signed-in users when `APP_ENV` is `local` or `testing`. It refuses everyone in other environments. The panel takes the function that returns it, `viewPanel`, and calls it on each check. `config.From(ctx).App.Env` holds the environment, and Laravel for Go's tests run in `config.Testing`. Define your application's access rule before deploying to production. For users with Shop's `Role`, this ability admits the admins:
+The access ability admits signed-in users when `APP_ENV` is `local` or `testing`. It refuses everyone in other environments. The panel takes the function that returns it, `viewPanel`, and calls it on each check. `config.From(ctx).App.Env` holds the environment, and Laravel Go's tests run in `config.Testing`. Define your application's access rule before deploying to production. For users with Shop's `Role`, this ability admits the admins:
 
 ::include[../../../go/examples/shop/docs/getting-started/installation/policies/admin.go#getting-started/installation/5]{meta='title="policies/admin.go"'}
 
@@ -112,7 +112,7 @@ A missing product model produces:
 the models package declares no Product struct
 ```
 
-Declare the model as an exported struct in your application's root `models` directory, where Laravel for Go's application skeleton keeps models. With `--generate`, the resource generator also reads the model's database table, so run migrations first.
+Declare the model as an exported struct in your application's root `models` directory, where Laravel Go's application skeleton keeps models. With `--generate`, the resource generator also reads the model's database table, so run migrations first.
 
 ## See also
 

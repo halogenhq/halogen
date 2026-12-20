@@ -271,7 +271,7 @@ DATABASE_URL=postgres://127.0.0.1/halogen_bench BENCH_ROWS=10000,1000000 \
     cargo bench -p halogen-demo --bench panel
 ```
 
-Build it with `--no-default-features --features mysql` for MySQL or MariaDB, and with `--no-default-features --features sqlite` for SQLite. On MySQL and MariaDB the database user needs the right to run `SET GLOBAL`. The [benchmark's variables](https://github.com/halogenhq/halogen/blob/main/rust/examples/demo/benches/panel/main.rs) set the samples, the cases to run, the reuse of an earlier seed, the report's path and the baseline. The report goes to `target/bench/<engine>.json`, and the tables to standard output. `bench.yml` runs both editions' benchmarks on PostgreSQL each Monday and on demand, against the last passing report.
+Build it with `--no-default-features --features mysql` for MySQL or MariaDB, and with `--no-default-features --features sqlite` for SQLite. On MySQL and MariaDB the database user needs the right to run `SET GLOBAL`. The [benchmark's variables](https://github.com/halogenhq/halogen/blob/main/rust/examples/demo/benches/panel/main.rs) set the samples, the cases to run, the reuse of an earlier seed, the report's path and the baseline. The report goes to `target/bench/<engine>.json`, and the tables to standard output. `bench.yml` runs the Rust and Go benchmarks on PostgreSQL each Monday and on demand, against the last passing report.
 
 Against a baseline, a run fails when a case's queries or policy calls grow, its payload by more than 5%, or its peak heap by more than 25% and 256 KiB. It lists the medians more than 30% and 5 ms slower without failing, since latency follows the machine. A run on demand without the comparison makes the next baseline, after a change whose cost is intended.
 

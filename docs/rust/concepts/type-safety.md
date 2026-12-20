@@ -15,7 +15,7 @@ When a product form fails, start with what the check needs to know. Rust knows t
 
 ## Typed columns
 
-Laravel for Rust's `#[model]` gives each stored field a typed column, which names its model and its value's type. A `Form<Product>` reads both throughout its tuple of components.
+Laravel Rust's `#[model]` gives each stored field a typed column, which names its model and its value's type. A `Form<Product>` reads both throughout its tuple of components.
 
 ::include[../../../rust/examples/shop/docs/concepts/src/type_safety.rs#concepts/type-safety/1]{meta='title="src/admin/resources/products.rs"'}
 
@@ -65,7 +65,7 @@ the panel at `/admin` can't boot:
 
 When the user enters the SKU, keep the field visible and enabled on Create and require a value. When the application supplies it, give a default or fill it on the server. Change the model only when the database allows the omission.
 
-The [boot report](../reference/boot-errors.md) covers labels, reserved paths, cycles of expressions, the renderer's compatibility and tenant ownership too. The installer writes a test that imports Laravel for Rust's testing prelude and hands the admin panel to Halogen's assertion.
+The [boot report](../reference/boot-errors.md) covers labels, reserved paths, cycles of expressions, the renderer's compatibility and tenant ownership too. The installer writes a test that imports Laravel Rust's testing prelude and hands the admin panel to Halogen's assertion.
 
 ::include[../../../rust/examples/shop/tests/panel_boots.rs#concepts/type-safety/8]{meta='title="tests/panel_boots.rs"'}
 
@@ -90,7 +90,7 @@ A page holds up to 100 records by default, and a selection up to 1,000. A table 
 
 A Filament field names its binding with a string. Rust's column type lets the builder refuse an incompatible control where you declare it, at the cost of compile time and, for a nested builder, a diagnostic that can name several generic types.
 
-The panel's registration checks relationships across files. Requests catch a changed role or an edit that arrived after another save. The Go edition checks some of Rust's bounds at registration from its own model metadata.
+The panel's registration checks relationships across files. Requests catch a changed role or an edit that arrived after another save. In Go, the panel checks some of Rust's bounds at registration from its own model metadata.
 
 Keep a test at each level. A boot test proves that the form supplies the SKU. Only a request as a member of staff shows that the policy protects the catalog.
 

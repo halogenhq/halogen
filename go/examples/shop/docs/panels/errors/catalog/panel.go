@@ -1,5 +1,5 @@
 // Package admin holds the panel that rewords the error page of a refused
-// visit of the Go edition's page "Customize failed-request feedback"
+// visit of the page "Customize failed-request feedback"
 // (docs/go/panels/errors.md).
 package admin
 

@@ -33,7 +33,7 @@ import (
 	"demo/models"
 )
 
-// A seeded copy of the database that an earlier run left decrypts in this one. The Rust edition's tests use the same key.
+// A seeded copy of the database that an earlier run left decrypts in this one. The Rust Forge's tests use the same key.
 const key = "base64:dGhlLWZvcmdlLWNvbmZvcm1hbmNlLWNhc2VzLWtleSE="
 
 // Its public directory holds the asset module and the theme, wherever a test runs.

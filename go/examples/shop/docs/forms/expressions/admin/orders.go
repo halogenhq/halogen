@@ -1,6 +1,5 @@
-// Package admin holds the samples of the Go edition's page "Show, hide and
-// disable fields" (docs/go/forms/expressions.md) that a panel's package
-// holds.
+// Package admin holds the samples of the page "Show, hide and disable fields"
+// (docs/go/forms/expressions.md) that a panel's package holds.
 package admin
 
 //#region forms/expressions/1

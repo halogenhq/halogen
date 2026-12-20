@@ -1,5 +1,5 @@
 ---
-title: Develop and check this edition
+title: Develop and check a contribution
 description: Find Rust code, run repository checks and review generated sources for a contribution.
 type: how-to
 related:
@@ -18,19 +18,19 @@ Run Cargo in `rust/` and npm at the repository root. Start a change to the wire 
 
 | Path | What to look for |
 |---|---|
-| `contract/v1` | JSON Schema definitions for the data both editions send |
+| `contract/v1` | JSON Schema definitions for the data that every implementation sends |
 | `conformance/corpus` | The frozen schemas that each backend's builders reproduce and every renderer draws |
 | `conformance/parity` | The corpus files a language doesn't build yet, in `known-missing.json`, and the differences it keeps on purpose, in `accepted.json` |
 | `conformance/contract`, `conformance/vectors` | Absent and null values, expressions, field states and naming cases |
 | `conformance/http` | The HTTP cases that both Forges answer, and Shop's `smoke/` cases |
 | `conformance/dev-mcp` | The development server's tools, the calls that both Forges answer, and the cases of its docs search |
-| `conformance/previews` | The frozen scene of each previewed docs sample, by region, which both editions compare their samples with |
+| `conformance/previews` | The frozen scene of each previewed docs sample, by region, which both implementations compare their samples with |
 | `conformance/browser` | Playwright scenarios, accessibility and screenshots |
 | `rust/halogen` | Builders, HTTP handlers, middleware, commands, test kit and `Renderer` trait |
 | `rust/halogen-schema` | Rust types for schemas and page props |
 | `rust/halogen-macros` | Resource, page and component macros |
 | `rust/halogen-react` | The renderer's type, with CI's copies of the bundle in `dist/` and of the generator stubs in `stubs/` |
-| `rust/examples/demo` | The Forge, its feature tests, HTTP case runner and benchmarks, and the coverage map of both editions |
+| `rust/examples/demo` | The Forge, its feature tests, HTTP case runner and benchmarks, and the coverage map of both implementations |
 | `rust/examples/shop` | Tutorial app, documentation checks, smoke case runner and the docs crates in `docs/` |
 | `packages/core` | Shared types, logic, registry, styles, custom elements and interface keys for English and Vietnamese |
 | `packages/react` | Renderer pages, layouts, hooks, components and generator stubs |
@@ -56,7 +56,7 @@ RUSTDOCFLAGS='-D warnings' cargo doc --no-deps -p halogen -p halogen-schema \
 
 The contract suite validates and round-trips the corpus and presence cases. Parity builds the cases of every corpus file with the real builders and compares the builders' parts with the frozen file. The Forge answers the HTTP cases and Shop runs the smoke cases, each case as a test of its own, so `cargo test -p halogen-demo --test conformance -- lists/` runs the cases under `lists/`.
 
-`rust/rust-toolchain.toml` pins the toolchain that rustup installs for these commands. The compiler's diagnostics in the rejected samples come from it and from the committed lock file, which holds Laravel for Rust's minimum release. A pull request runs on both. A nightly run checks the minimum compiler that the published crates promise, every database engine, and Laravel for Rust's latest compatible release and development branch.
+`rust/rust-toolchain.toml` pins the toolchain that rustup installs for these commands. The compiler's diagnostics in the rejected samples come from it and from the committed lock file, which holds Laravel Rust's minimum release. A pull request runs on both. A nightly run checks the minimum compiler that the published crates promise, every database engine, and Laravel Rust's latest compatible release and development branch.
 
 ## Run the frontend checks
 
@@ -118,7 +118,7 @@ Choose a place where the magazine needs the feature, and describe that use in th
 
 | What you check | Where its test goes |
 |---|---|
-| Behaviour that both editions share | An HTTP case that acts as a seeded `Role`, with its environment in `env` and its records in The Forge's seed |
+| Behaviour that both implementations share | An HTTP case that acts as a seeded `Role`, with its environment in `env` and its records in The Forge's seed |
 | Behaviour that only Rust shows | A feature test in The Forge, in the area of its domain |
 | Pure logic | Unit tests beside it |
 | An asynchronous effect | An assertion of the test kit over the framework's fake |
@@ -127,7 +127,7 @@ Use a database dedicated to your checkout. Start browser servers on a free port 
 
 ## Write the docs
 
-Read `.agents/skills/writing-halogen-docs/SKILL.md`, its `outline.md` and `shop.md`. Rewrite each affected page as a whole, with the same section anchors in both editions. Common protocol and browser details go in `docs/shared`.
+Read `.agents/skills/writing-halogen-docs/SKILL.md`, its `outline.md` and `shop.md`. Rewrite each affected page as a whole, with the same section anchors in the Rust and Go pages. Common protocol and browser details go in `docs/shared`.
 
 A Rust sample is a region of the Shop file that owns it. Paths in this table start at `rust/examples/shop/`.
 
@@ -141,11 +141,11 @@ A Rust sample is a region of the Shop file that owns it. Paths in this table sta
 | The newest upgrade guide's code | Trybuild cases in `tests/compile_fail/upgrade/` for the code before, and the docs crate `docs/upgrade` for the code after |
 | An older upgrade guide's code | Frozen in `samples/upgrade/<guide>.rs`, such as `0-3.rs` |
 
-Put `//#region <id>` and `//#endregion <id>` on separate lines around exactly what the reader writes. An ID is the page's path in its edition without `.md`, then a descriptive name, such as `forms/text-input/customer-email`. Existing numbered IDs, `<page>/<n>`, stay as they are.
+Put `//#region <id>` and `//#endregion <id>` on separate lines around exactly what the reader writes. An ID is the page's path under its language's docs without `.md`, then a descriptive name, such as `forms/text-input/customer-email`. Existing numbered IDs, `<page>/<n>`, stay as they are.
 
 A page shows the region with `::include[<file>#<id>]`, on a line of its own between blank lines, with the file's path relative to the page. `meta` gives the reader's file title and any preview description. For a trybuild case, add `lang="rust,compile_fail"` and quote the diagnostic in a `text` block right after it. Pages hold no Rust or Go code of their own.
 
-A sample with a `preview` has a frozen scene in `conformance/previews/<region>.json`. The scene holds the parts that both editions compare, such as the form, the table, the infolist, the record actions, a resource page's props, a widget's data or a toast. Beside them are the records and options that only the renderer and the site read.
+A sample with a `preview` has a frozen scene in `conformance/previews/<region>.json`. The scene holds the parts that both implementations compare, such as the form, the table, the infolist, the record actions, a resource page's props, a widget's data or a toast. Beside them are the records and options that only the renderer and the site read.
 
 The previews' crate builds each previewed sample's parts, or requests its resource page from seeded Shop as an admin, and compares them with the scene. When they differ, the test fails and writes the sample's parts under the crate's `CARGO_TARGET_TMPDIR`. Review them, then change the scene by hand.
 
@@ -167,7 +167,7 @@ lychee --config lychee.toml --offline 'docs/**/*.md' README.md
 
 ## Follow the conventions
 
-Use one name for each concept across editions and the wire. Rust setters take a fixed value or use `_on` for an operation, `_when` for an expression, `_with` for a callback, `_for` for an ability and `_from` for a size. Flags take no argument.
+Use one name for each concept across languages and the wire. Rust setters take a fixed value or use `_on` for an operation, `_when` for an expression, `_with` for a callback, `_for` for an ability and `_from` for a size. Flags take no argument.
 
 Format Rust at 120 columns. Shop uses 90 columns in `rust/examples/shop/rustfmt.toml` so its samples fit the page. Use camel case for schema props and snake case for query parameters. Keep record attributes in the spelling of their columns. Remove superseded code, tests and dependencies together.
 

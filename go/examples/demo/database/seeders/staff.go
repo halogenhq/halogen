@@ -117,7 +117,7 @@ const forgottenTokenHash = "792817c2ec3a4359de8f47ce781aa6d992369476f0cdbc5901ae
 
 // The token that Bao Le, a freelance contributor, made in the newsroom for a script on his old laptop and forgot, which
 // can still write his posts there for ten more days, and which an admin revokes from his Staff page. It writes the
-// table's row itself, with the ULID of the moment it was created, as The Forge's Rust edition does.
+// table's row itself, with the ULID of the moment it was created, as the Rust Forge does.
 func forgottenToken(ctx context.Context) error {
 	bao, err := member(ctx, "contributor@example.com")
 	if err != nil {

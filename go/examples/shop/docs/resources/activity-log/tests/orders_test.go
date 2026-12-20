@@ -1,5 +1,5 @@
-// Package tests holds the test of the Go edition's page "Keep an activity
-// log" (docs/go/resources/activity-log.md).
+// Package tests holds the test of the page "Keep an activity log"
+// (docs/go/resources/activity-log.md).
 package tests
 
 import (

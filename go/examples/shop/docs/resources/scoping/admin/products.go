@@ -1,5 +1,5 @@
-// Package admin holds the samples of the Go edition's page "Scope the
-// records a user sees" (docs/go/resources/scoping.md).
+// Package admin holds the samples of the page "Scope the records a user sees"
+// (docs/go/resources/scoping.md).
 package admin
 
 //#region resources/scoping/1

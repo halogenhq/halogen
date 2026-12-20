@@ -10,7 +10,7 @@ prerequisites:
   - concepts/schema-and-renderers
 ---
 
-You choose the panel's behavior in Rust, and the deployment supplies its settings through Laravel for Rust's configuration sections and the environment.
+You choose the panel's behavior in Rust, and the deployment supplies its settings through Laravel Rust's configuration sections and the environment.
 
 ## Environment variables
 
@@ -34,7 +34,7 @@ Keep credentials in the deployment's environment. Review the [production checkli
 | `GOOGLE_CLIENT_ID`, `GITHUB_CLIENT_ID`, `MICROSOFT_CLIENT_ID` | Each pairs with its provider's `_CLIENT_SECRET` for [social login](../users-and-access/social-login.md). The panel names its own callback, `{panel}/auth/{provider}/callback`. |
 | `TMPDIR` | Temporary workbook files, before a queued export moves them to the files disk. |
 
-## Laravel for Rust's config sections
+## Laravel's config sections
 
 The panel reads the application's finished configuration. When an environment change has no effect, check the section that supplies the value.
 

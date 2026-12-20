@@ -12,7 +12,7 @@ prerequisites:
 filament: Panel configuration
 ---
 
-Each [panel](index.md) registers one application area as a Laravel for Go package. Its ID names the area and `*halogen.Panel[U]` identifies the user model `U`.
+Each [panel](index.md) registers one application area as a Laravel Go package. Its ID names the area and `*halogen.Panel[U]` identifies the user model `U`.
 
 ## Registration
 

@@ -11,7 +11,7 @@
 | The reader's app | Shop's own `src/` and `tests/` | `cargo test -p halogen-shop` |
 | Rejected Rust samples | Shop's `tests/compile_fail/` | `cargo test -p halogen-shop --test compile_fail` |
 | Go samples | `go/examples/shop/docs/<section>/<page>/`, and `tests/samples` for those that no page includes | `go vet ./...` and `go test ./docs/...` in Go Shop |
-| Samples that need a database in both editions | `conformance/http/samples/`, an HTTP case each, on Shop's seed | `cargo test -p halogen-shop --test samples`, and `go test ./tests/samplecases` in Go Shop |
+| Samples that need a database in both implementations | `conformance/http/samples/`, an HTTP case each, on Shop's seed | `cargo test -p halogen-shop --test samples`, and `go test ./tests/samplecases` in Go Shop |
 | The pages' structure | Front matter, navigation, the outline, includes, anchors and Go's coverage | `cargo test -p halogen-shop --test docs_pages`, with no database |
 | A plugin crate and a theme | Shop's `tests/plugin_crate.rs` and `docs/extending` | `cargo test -p halogen-shop --test plugin_crate` |
 
@@ -19,7 +19,7 @@ A target of the previews crate expands about 20 resources at most, as its `Cargo
 
 ## Frozen previews
 
-A previewed sample has a frozen scene, `conformance/previews/<section>/<page>/<name>.json`, named by the region's ID. Both editions compare their builders with it, the renderer draws it, and the site embeds it. Neither edition writes it.
+A previewed sample has a frozen scene, `conformance/previews/<section>/<page>/<name>.json`, named by the region's ID. Both implementations compare their builders with it, the renderer draws it, and the site embeds it. Neither implementation writes it.
 
 - **Rust:** `rust/examples/shop/docs/previews` has a target for each section, `tests/<section>.rs`, and one each for the infolists' text entry and the tables' text column and text formatting. Its `scenes()` maps each region to the builder that the region shows. Each scene is a test named by its region, and one more test checks that the mapped, the previewed and the frozen regions are the same set.
 - **Go:** `go/examples/shop/tests/scenes/scenes_test.go` maps the same regions in `scenes`, `inputScenes`, `pageScenes`, `widgetScenes` and `toastScenes`. `TestEachRegionWithAPreviewHasAScene` catches a region without a mapping.

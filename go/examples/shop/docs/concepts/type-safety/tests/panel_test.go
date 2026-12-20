@@ -1,5 +1,5 @@
-// Package tests holds the test of the Go edition's page "Types, boot checks
-// and request checks" (docs/go/concepts/type-safety.md).
+// Package tests holds the test of the page "Types, boot checks and request
+// checks" (docs/go/concepts/type-safety.md).
 package tests
 
 //#region concepts/type-safety/8

@@ -1,4 +1,4 @@
-// Package admin holds the samples of the Go edition's page "Column basics"
+// Package admin holds the samples of the page "Column basics"
 // (docs/go/tables/column-basics.md).
 package admin
 

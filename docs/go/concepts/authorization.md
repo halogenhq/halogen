@@ -72,7 +72,7 @@ Scoping the query keeps inaccessible records out of the results before paginatio
 
 That decision costs one check per selected order. If an ability reads the database, account for those reads when choosing how many records to process together. Test a selection containing both eligible and ineligible orders.
 
-An ability's name is the text that you declare, never one that Go derives from a function, since Go gives a function value no stable name. The same declaration has the same name in the Rust edition, so a role's grants carry across both.
+An ability's name is the text that you declare, never one that Go derives from a function, since Go gives a function value no stable name. The same declaration has the same name in Rust, so a role's grants carry across both languages.
 
 ## See also
 

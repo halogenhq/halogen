@@ -65,7 +65,7 @@ type post struct {
 	AuthorID    int64             `json:"author_id"`
 	Author      *staff            `json:"author,omitzero" model:"belongs_to"`
 	// The aggregates of the author that the tables' relationship columns
-	// show, where Laravel for Go loads them.
+	// show, where Laravel Go loads them.
 	AuthorCount  *int64 `json:"author_count,omitzero" model:"count"`
 	AuthorSumID  *int64 `json:"author_sum_id,omitzero" model:"sum=author.id"`
 	AuthorExists *bool  `json:"author_exists,omitzero" model:"exists=author"`

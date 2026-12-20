@@ -333,7 +333,7 @@ These Filament features have no direct setting or generator in a Rust panel.
 | Strict authorization switch                                                                    | Declare the required policy methods. A missing one fails compilation.                                                                 |
 | `make:filament-livewire-form`, `make:filament-livewire-table`, `make:filament-livewire-schema` | Put the form or table on a resource, page or widget inside the panel.                                                                 |
 | `make:filament-rich-content-custom-block`                                                      | Implement `CustomBlock` for your block type.                                                                                          |
-| Spatie plugins and Shield                                                                      | Use your application's models and Laravel for Rust policies.                                                                          |
+| Spatie plugins and Shield                                                                      | Use your application's models and Laravel Rust policies.                                                                          |
 
 ## Halogen only
 

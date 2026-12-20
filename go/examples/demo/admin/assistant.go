@@ -135,7 +135,7 @@ func (s *Scripted) StreamStep(ctx context.Context, request assistant.StepRequest
 
 // Live is a model, whose step the script answers once the model refuses it
 // as rate-limited, out of credits, overloaded or unreachable, as
-// assistant.IsFailoverable reads it, and as the Rust edition's SDK fails over.
+// assistant.IsFailoverable reads it, and as the Rust Forge's SDK fails over.
 // The turn's first such step opens with a line that says so. A turn whose
 // steps the model had begun ends there instead, with a line that asks for the
 // question again in a minute.
@@ -152,7 +152,7 @@ func NewLive(model assistant.TextProvider, script *Scripted) *Live {
 // StreamStep asks the model, or the script once the model refused the step
 // before it answered anything. A wait that the provider asks for before it
 // tries again is such a refusal too: the script answers at once, as the Rust
-// edition's SDK fails over without the wait.
+// Forge's SDK fails over without the wait.
 func (l *Live) StreamStep(ctx context.Context, request assistant.StepRequest) iter.Seq2[assistant.StepEvent, error] {
 	return func(yield func(assistant.StepEvent, error) bool) {
 		answered := false

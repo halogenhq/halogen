@@ -1,6 +1,5 @@
-// Package admin holds the orders resource of the Go edition's page "Add a
-// View page" (docs/go/resources/view-page.md) with the View page's own
-// header actions.
+// Package admin holds the orders resource of the page "Add a View page"
+// (docs/go/resources/view-page.md) with the View page's own header actions.
 package admin
 
 //#region resources/view-page/4

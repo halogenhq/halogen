@@ -24,7 +24,7 @@ For another language, pass a BCP 47 tag and a flat JSON object to `Panel::transl
 
 Use the [English keys](../../shared/catalog.md#format) and keep placeholders such as `:count`. Supply the [plural forms](../../shared/catalog.md#placeholders-and-plurals) your language uses. Spanish distinguishes `.one` and `.other`. Vietnamese uses `.other` for every count.
 
-Translate the interface in stages if you like. Missing messages fall back to English. Include `validation.*` for field errors and forms such as login, saved views and discussions. Laravel for Rust supplies password requirements such as minimum length in English.
+Translate the interface in stages if you like. Missing messages fall back to English. Include `validation.*` for field errors and forms such as login, saved views and discussions. Laravel Rust supplies password requirements such as minimum length in English.
 
 Tags ignore case and accept `pt_BR` for `pt-BR`. The boot check rejects malformed tags, invalid catalogs and unknown keys. In this example, replace `resources.creado` with `resources.created`.
 

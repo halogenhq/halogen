@@ -71,5 +71,5 @@
 
 **Acceptance of the v1 audit additions**
 - A Viewer's import request gets 403 and the Import button is absent (feature test).
-- A 16 MB CSV of commas is refused at the column cap, before the rest is read (unit test in each edition).
+- A 16 MB CSV of commas is refused at the column cap, before the rest is read (unit test in each implementation).
 - An export of a selection contains only the selected records, and an expired export's download says so.

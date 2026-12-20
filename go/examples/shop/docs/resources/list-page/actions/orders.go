@@ -1,5 +1,5 @@
-// Package admin holds the header action of the Go edition's page "Customize
-// the List page" (docs/go/resources/list-page.md).
+// Package admin holds the header action of the page "Customize the List page"
+// (docs/go/resources/list-page.md).
 package admin
 
 //#region resources/list-page/1

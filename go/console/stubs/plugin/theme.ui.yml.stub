@@ -13,7 +13,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # What each edition embeds is the theme in `ui/src`, as git tracks it, and the npm package carries it.
+  # What each language's package embeds is the theme in `ui/src`, as git tracks it, and the npm package carries it.
   build:
     runs-on: ubuntu-latest
     steps:
@@ -25,11 +25,11 @@ jobs:
           node-version: 26
       - run: npm run build
         working-directory: ui
-      - name: Check that each edition carries the theme
+      - name: Check that each language's package carries the theme
         run: |
           changed=$(git status --porcelain --ignored --untracked-files=all -- rust go)
           if [ -n "$changed" ]; then
-            echo "::error::An edition's files aren't the ones in ui/src: run npm run build in ui, and commit them."
+            echo "::error::A language's files aren't the ones in ui/src: run npm run build in ui, and commit them."
             echo "$changed"
             exit 1
           fi

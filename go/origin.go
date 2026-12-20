@@ -94,7 +94,7 @@ func (o origin) path() string {
 	return path
 }
 
-// The list's path under the panel's and its tenant's, by the rule that the Rust edition's follows too.
+// The list's path under the panel's and its tenant's, by the rule that the Rust implementation's follows too.
 func (o origin) list() string {
 	list := o.Resource
 	if o.Parent != "" {

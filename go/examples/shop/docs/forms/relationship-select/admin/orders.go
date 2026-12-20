@@ -1,5 +1,5 @@
-// Package admin holds the samples of the Go edition's page "Relationship
-// selects" (docs/go/forms/relationship-select.md).
+// Package admin holds the samples of the page "Relationship selects"
+// (docs/go/forms/relationship-select.md).
 package admin
 
 //#region forms/relationship-select/1

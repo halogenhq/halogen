@@ -1,4 +1,4 @@
-// Package admin holds the samples of the Go edition's page "Filter basics"
+// Package admin holds the samples of the page "Filter basics"
 // (docs/go/tables/filter-basics.md) that a panel's package holds.
 package admin
 

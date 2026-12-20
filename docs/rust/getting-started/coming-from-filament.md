@@ -13,7 +13,7 @@ If you reach for Filament's `TextInput::make('name')`, look for `TextInput::new(
 
 ## Familiar concepts and typed declarations
 
-| In Filament | In a Laravel for Rust application |
+| In Filament | In a Laravel Rust application |
 |---|---|
 | Panel | Register a `Panel<User>` as a provider. |
 | Resource | Name the model and policy on `#[halogen::resource]`. |
@@ -54,7 +54,7 @@ Filament uses Livewire and Blade. Halogen sends Inertia props on a visit. The re
 
 The renderer crate carries a built bundle. Ordinary Rust declarations use that bundle. Build your own browser assets for a custom component, theme or asset module. Declare custom page props on the server and implement their display in the renderer.
 
-The JSON contract in `contract/v1` describes the values both server editions send. It also supplies the generated TypeScript types in core.
+The JSON contract in `contract/v1` describes the values that every language's server sends. It also supplies the generated TypeScript types in core.
 
 ## Why it works this way
 

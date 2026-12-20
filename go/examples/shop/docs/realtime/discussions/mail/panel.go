@@ -1,6 +1,5 @@
 // Package admin holds the panel that mails the discussions' mentions, of the
-// Go edition's page "Discuss records and pages"
-// (docs/go/realtime/discussions.md).
+// page "Discuss records and pages" (docs/go/realtime/discussions.md).
 package admin
 
 import (

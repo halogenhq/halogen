@@ -139,7 +139,7 @@ Query by role and label before any selector of a renderer's markup. Props typed 
 
 ## Exercise a running panel
 
-`conformance/browser` holds the Playwright scenarios that every renderer shares, against The Forge, whose edition `HALOGEN_BACKEND` chooses: `rust` by default, or `go`. Each renderer's projects keep their own screenshots, and a scenario about one renderer's internals carries its tag, such as `@react`, and runs in that renderer's projects alone. Follow the [edition's browser guide](../rust/testing/browser-tests.md) to start the server and choose the project.
+`conformance/browser` holds the Playwright scenarios that every renderer shares, against The Forge in the language that `HALOGEN_BACKEND` chooses: `rust` by default, or `go`. Each renderer's projects keep their own screenshots, and a scenario about one renderer's internals carries its tag, such as `@react`, and runs in that renderer's projects alone. Follow your language's [browser guide](../rust/testing/browser-tests.md) to start the server and choose the project.
 
 The scenarios check complete requests and transitions, and walk every page at six widths from 390 to 1920 pixels. They compare screenshots in light and dark at 390 and 1440 pixels, and in the compact density at 1440. Their lint lets a scenario select the panel's markup by roles, labels and the frozen [CSS hooks](css-hooks.md) alone. In this repository, serve on a free port from 8001 upward. Record a server's failure as the server's, rather than working around it in the browser adapter.
 

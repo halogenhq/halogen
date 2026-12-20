@@ -1,6 +1,5 @@
-// Package admin holds the sample of the Go edition's page "Form values and
-// their lifecycle" (docs/go/forms/form-state.md) that a panel's package
-// holds.
+// Package admin holds the sample of the page "Form values and their
+// lifecycle" (docs/go/forms/form-state.md) that a panel's package holds.
 package admin
 
 //#region forms/form-state/1

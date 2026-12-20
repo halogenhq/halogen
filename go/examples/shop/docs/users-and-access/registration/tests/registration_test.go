@@ -1,4 +1,4 @@
-// Package tests holds the test of the Go edition's page "Let users sign up"
+// Package tests holds the test of the page "Let users sign up"
 // (docs/go/users-and-access/registration.md).
 package tests
 

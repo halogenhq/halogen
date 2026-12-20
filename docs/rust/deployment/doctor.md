@@ -55,7 +55,7 @@ The doctor fetches the directory's `advisories.toml` from GitHub, and only with 
 The `redirects` plugin 0.2.0 has a high severity advisory, HALOGEN-2026-0001: An old link redirects to another origin. Update it to 0.3.4: https://github.com/halogenhq/plugins/issues/1
 ```
 
-An advisory with no fixed version says `No version fixes it yet`. When none names a plugin's version, the report says `No advisories name the plugins' versions.` An advisory limited to the Go edition's packages never matches a crate.
+An advisory with no fixed version says `No version fixes it yet`. When none names a plugin's version, the report says `No advisories name the plugins' versions.` An advisory limited to Go's packages never matches a crate.
 
 Each advisory counts as a finding, so `--strict` stops a deploy on it. When the doctor can't fetch or read the file, the command fails with or without `--strict`, so an unchecked release never reads as a clean one.
 

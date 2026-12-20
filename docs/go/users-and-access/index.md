@@ -26,9 +26,9 @@ Start from the access rule for `models.User`, then add what the team may do for 
 
 A panel uses the application's own session guard. A user who logged in elsewhere in the application is the same user here, and still meets the panel's access rule, its [verified email](email-verification.md) and its second factors. Hiding a navigation link protects nothing, since the route answers without it, so [test the request](../testing/authorization.md) of someone who should be refused.
 
-What an account feature needs, it asks of the user type. An address is verified through Laravel for Go's `auth.MustVerifyEmail`. Halogen's own features name their needs as interfaces of the `accounts` package: `HasEmailChangeVerification` for a new address, `HasImpersonation` for impersonation, `HasSocialLogin` for social login. Go checks the last one as it compiles, and the panel checks the others when it boots.
+What an account feature needs, it asks of the user type. An address is verified through Laravel Go's `auth.MustVerifyEmail`. Halogen's own features name their needs as interfaces of the `accounts` package: `HasEmailChangeVerification` for a new address, `HasImpersonation` for impersonation, `HasSocialLogin` for social login. Go checks the last one as it compiles, and the panel checks the others when it boots.
 
-`accounts` is also where the rest of an account feature's vocabulary lives: the pages that replace the panel's own, the second factors, the social providers, the impersonation action, and the events and mails of each flow. Its name keeps it apart from Laravel for Go's `auth` in a file that imports both.
+`accounts` is also where the rest of an account feature's vocabulary lives: the pages that replace the panel's own, the second factors, the social providers, the impersonation action, and the events and mails of each flow. Its name keeps it apart from Laravel Go's `auth` in a file that imports both.
 
 An authenticator app, emailed codes, a passkey or a provider of your own can stand as a [second factor](mfa.md), and a panel can require one of the users it names. A refund or another sensitive action can also [ask for the password again](password-confirmation.md), however long ago the login was.
 

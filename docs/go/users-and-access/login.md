@@ -29,7 +29,7 @@ The form works before the panel's JavaScript has loaded, and without it. The roo
 
 ## Limit failed logins
 
-Five failures a minute are allowed from one network, an IPv4 address or an IPv6 `/64` as Laravel's own limits count, whatever the logins. `LoginRateLimit` takes another of Laravel for Go's `rate.Limit`:
+Five failures a minute are allowed from one network, an IPv4 address or an IPv6 `/64` as Laravel's own limits count, whatever the logins. `LoginRateLimit` takes another of Laravel Go's `rate.Limit`:
 
 ::include[../../../go/examples/shop/docs/users-and-access/login/limit/panel.go#users-and-access/login/1]{meta='title="admin/panel.go"'}
 
@@ -71,9 +71,9 @@ The panel's access rule, its second factors and its email verification apply to 
 
 The panel dispatches `halogen.LoginFailed`, `Lockout`, `LoggedIn` and `LoggedOut`, each with the panel and the IP address and none with a password, and logs each one. `LoggedIn.Remembered` is true for a user whom the remember cookie brought back, before any second factor's challenge. When that user returns through one of the application's own pages, the panel has no login to report.
 
-Laravel for Go's events of package `auth` fire beside them, once each, so a listener on those hears the application's login and the panel's. An attempt dispatches `auth.AttemptingLogin`, then `auth.LoggedIn` or `auth.LoginFailed`. An attempt past a limit dispatches `auth.LoginThrottled` alone. `auth.LoginFailed` names the `User` when the panel refused them, and has none after a wrong password.
+Laravel Go's events of package `auth` fire beside them, once each, so a listener on those hears the application's login and the panel's. An attempt dispatches `auth.AttemptingLogin`, then `auth.LoggedIn` or `auth.LoginFailed`. An attempt past a limit dispatches `auth.LoginThrottled` alone. `auth.LoginFailed` names the `User` when the panel refused them, and has none after a wrong password.
 
-[Server events](../reference/events.md) lists the events. An [account test](../testing/accounts.md) checks them with Laravel for Go's event fake, for a wrong password and for a user whom the panel refuses.
+[Server events](../reference/events.md) lists the events. An [account test](../testing/accounts.md) checks them with Laravel Go's event fake, for a wrong password and for a user whom the panel refuses.
 
 ## See also
 

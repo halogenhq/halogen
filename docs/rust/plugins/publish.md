@@ -36,7 +36,7 @@ The command writes a repository in `packages/halogen-maintenance-banner`, with t
 | `rust/README.md`, `rust/LICENSE` | Installation, settings and compatibility, and the license, for crates.io |
 | `rust/rustfmt.toml` | A copy of your application's formatting settings, when it has one |
 | `ui/` | The frontend: the sources in `src/`, the props schemas in `resources/`, the element cases in `tests/`, and a private `package.json` with the build and test scripts |
-| `README.md`, `CHANGELOG.md`, `LICENSE` | The table of editions, the release history and the MIT license |
+| `README.md`, `CHANGELOG.md`, `LICENSE` | The table of languages and their packages, the release history and the MIT license |
 | `stylelint.config.mjs` | The rule that refuses a literal color |
 | `.github/` | The checks of each part, the directory's compatibility check, the release workflow and Dependabot's updates |
 
@@ -62,13 +62,13 @@ The command prints what it leaves to you:
 - Run its `cargo add --path` and register `.plugin::<halogen_maintenance_banner::MaintenanceBanner>()` to try the plugin in your application.
 - Set `repository` in the manifest if you left out `--repository`.
 
-The generated workflows run once the directory is a repository of its own. The [plugin template](https://github.com/halogenhq/plugin-template) holds what the command writes in both editions for a plugin named Example, with its workflows at work. Start your own plugin with the command, which writes your names in place of Example's.
+The generated workflows run once the directory is a repository of its own. The [plugin template](https://github.com/halogenhq/plugin-template) holds what the command writes in Rust and Go for a plugin named Example, with its workflows at work. Start your own plugin with the command, which writes your names in place of Example's.
 
 A theme and an icon set are packages of the same kind. `make:halogen-theme --crate` writes a [theme crate](../extending/themes.md#write-a-theme-crate), and `make:halogen-icon-set` an [icon set](../panels/icons.md#publish-a-set), each with the same workflows. You publish and list them as this page shows.
 
 ## Lay out the crate
 
-`make:halogen-plugin` writes the same layout in Laravel for Go's edition, with the module in `go/`. A plugin of both editions is one repository with one frontend:
+`make:halogen-plugin` writes the same layout in a Laravel Go application, with the module in `go/`. A plugin for several languages is one repository with one frontend:
 
 ```text
 halogen-redirects/
@@ -93,7 +93,7 @@ halogen-redirects/
 └── LICENSE
 ```
 
-To add the Go edition, generate the plugin under the same name in a Laravel for Go application and lay its files over yours. Add `go/` and `.github/workflows/go.yml` as they are. The README, `ui/package.json`, `dependabot.yml`, `compatibility.yml` and `release.yml` each name every edition, so copy the Go edition's lines into yours. Both generators write every other file the same.
+To add the Go module, generate the plugin under the same name in a Laravel Go application and lay its files over yours. Add `go/` and `.github/workflows/go.yml` as they are. The README, `ui/package.json`, `dependabot.yml`, `compatibility.yml` and `release.yml` each name every language, so copy Go's lines into yours. Both generators write every other file the same.
 
 Keep [migrations](#ship-the-plugins-tables) in `rust/database/` and [stylesheet sources](#style-the-plugins-elements) in `ui/`. The crate carries the props schemas, where the [conformance test](#test-the-crate) reads them after installation. The [Redirects plugin](https://github.com/halogenhq/halogen/blob/main/rust/examples/demo/plugins/redirects/README.md) is a plugin crate with models of its own, inside The Forge's workspace.
 
@@ -105,7 +105,7 @@ The plugin's `ID` and its embedded namespace are the crate's name without a lead
 
 ## Version the crate and its bundle
 
-Follow Semantic Versioning and record each release in `CHANGELOG.md`. Every edition of the plugin has the same version. Keep `ID` stable. The generated `VERSION` is `Some(env!("CARGO_PKG_VERSION"))`, so `halogen:doctor` reports the installed release.
+Follow Semantic Versioning and record each release in `CHANGELOG.md`. The plugin's package in every language has the same version. Keep `ID` stable. The generated `VERSION` is `Some(env!("CARGO_PKG_VERSION"))`, so `halogen:doctor` reports the installed release.
 
 The browser files implement one schema version. Write that integer in `SCHEMA` and in each module's `schema` call, and the boot refuses a module that names another. A mismatch with the application's Halogen stops the start:
 
@@ -170,7 +170,7 @@ The crate's tests have no application to implement these traits, so they declare
 
 ## Ship the plugin's tables
 
-With `--migration`, the crate's service provider registers its migrations, as [Laravel for Rust's packages guide](https://laravel.com/rust/docs/0.x/packages#migrations) describes. The application's `migrate` runs them with its own, in filename order.
+With `--migration`, the crate's service provider registers its migrations, as [Laravel Rust's packages guide](https://laravel.com/rust/docs/0.x/packages#migrations) describes. The application's `migrate` runs them with its own, in filename order.
 
 The `Announcement` table holds an ID, a title and timestamps. The migration takes the transaction and returns `laravel::Result<()>`:
 
@@ -206,7 +206,7 @@ The generated module names its renderer by ID, as `RendererId("react")`, and the
 
 Keep `ui/package.json` private when the crate carries everything. Publish an npm package only for applications that import your frontend code, with core and the renderer as peer dependencies, released with the crate.
 
-In a plugin of both editions, `npm run build` copies the same files into each. Keep IDs, settings, component names and schema versions the same.
+In a plugin for several languages, `npm run build` copies the same files into each language's directory. Keep IDs, settings, component names and schema versions the same.
 
 ## Style the plugin's elements
 
@@ -248,7 +248,7 @@ cargo package --list
 cargo clippy --all-targets --features database-sqlite -- -D warnings
 ```
 
-The generated manifest requires the Halogen and Laravel for Rust versions that generated it, builds docs.rs with SQLite, and gives the tests SQLite's and PostgreSQL's drivers, and MySQL's with `--migration`. It turns off Halogen's default features, so the application decides on optional support such as workbooks and passkeys.
+The generated manifest requires the Halogen and Laravel Rust versions that generated it, builds docs.rs with SQLite, and gives the tests SQLite's and PostgreSQL's drivers, and MySQL's with `--migration`. It turns off Halogen's default features, so the application decides on optional support such as workbooks and passkeys.
 
 `deny.toml` allows the licenses of Halogen's own dependencies and the git source of Halogen's repository. Add a license there when a dependency of yours needs one. A yanked release fails like an advisory. An unmaintained crate fails when your crate names it, and Halogen answers for its own dependencies. The bans keep the database drivers out of the crate's own graph, since the application picks its driver.
 
@@ -312,13 +312,13 @@ The generated workflows run on pull requests and on pushes to `main`. `rust.yml`
 | | `manifest` | Whether `Cargo.toml` patches crates.io, which the `package` and `semver` jobs wait on |
 | | `package` | That the archive carries the bundle's files, and that the packaged crate builds, once the manifest patches nothing |
 | | `semver` | A pull request's public API against its base, once the manifest patches nothing |
-| `ui.yml` | `build` | The element tests, and each edition's copies, as git tracks them, against what `ui/` builds |
+| `ui.yml` | `build` | The element tests, and each language's copies, as git tracks them, against what `ui/` builds |
 | | `styles` | Stylesheets without a literal color, by `stylelint.config.mjs` |
 | `zizmor.yml` | `zizmor` | The workflows' permissions and injection risks |
 
 Cargo runs with `--locked`, so a change that would rewrite `Cargo.lock` fails until you commit the lock file. The `test` job runs on SQLite in memory and on a PostgreSQL 19 service. With `--migration`, it adds MySQL 9.7 and MariaDB 12.3, each leg with its own image and `DATABASE_URL`. The workflows pin each action by commit, and Dependabot proposes each update once its release is a week old.
 
-`compatibility.yml` calls [the plugin directory's own check](https://github.com/halogenhq/plugins#check-a-plugin-in-its-own-ci), apart from the other workflows, whose results it leaves alone. The check takes each Halogen release from 0.4.0 that the crate's requirement allows and that isn't yanked, with the Laravel for Rust that the release requires and the newest patch of that minor. For each pair, it builds an application with the plugin once. Then, on SQLite, PostgreSQL 19, MySQL 9.7 and MariaDB 12.3 in turn, it runs the plugin's migrations and the conformance check on each renderer, and opens the panel's first page. It fails when no release fits the requirement, so it skips while the manifest patches Halogen.
+`compatibility.yml` calls [the plugin directory's own check](https://github.com/halogenhq/plugins#check-a-plugin-in-its-own-ci), apart from the other workflows, whose results it leaves alone. The check takes each Halogen release from 0.4.0 that the crate's requirement allows and that isn't yanked, with the Laravel Rust that the release requires and the newest patch of that minor. For each pair, it builds an application with the plugin once. Then, on SQLite, PostgreSQL 19, MySQL 9.7 and MariaDB 12.3 in turn, it runs the plugin's migrations and the conformance check on each renderer, and opens the panel's first page. It fails when no release fits the requirement, so it skips while the manifest patches Halogen.
 
 Once the plugin is listed, the directory runs the same check each night on every combination of its latest release that hasn't run, and runs each one again after a week. The listing's page shows each result with a link to its run, so your own CI shows a failure before your listing does.
 
@@ -332,7 +332,7 @@ Name that type in brackets after the plugin's. The check signs in its `Default`,
 
 ```yaml {title=".github/workflows/compatibility.yml"}
 with:
-  edition: rust
+  language: rust
   package: halogen-announcements
   plugin: halogen_announcements::Announcements[halogen_announcements::CheckUser]
 ```
@@ -343,7 +343,7 @@ A plugin with a type parameter exports an alias that fills it with a resource of
 
 ## Publish
 
-Document the installation, the panel's setters, the environment variables and the supported releases in the crate's README. List the editions and renderers, and any user trait or foreign key migration that the application adds. [Install and configure a plugin](install.md) is what the application's developer reads.
+Document the installation, the panel's setters, the environment variables and the supported releases in the crate's README. List the languages and renderers, and any user trait or foreign key migration that the application adds. [Install and configure a plugin](install.md) is what the application's developer reads.
 
 crates.io trusts a workflow only for a crate that it has, so publish the first version by hand with an API token, after a dry run:
 
@@ -360,9 +360,9 @@ git tag v0.1.0
 git push origin v0.1.0
 ```
 
-One tag releases every edition. The `check` job of `release.yml` stops the release unless `CHANGELOG.md` has a section of the version, `rust/Cargo.toml` is at the version and patches nothing, and every package builds. The `rust` job then publishes the crate, or finds the version on crates.io and leaves it. `rust-lang/crates-io-auth-action` exchanges the workflow's OIDC token for a publishing token of 30 minutes. In a plugin of both editions, the `go` job tags the module `go/v0.1.0` on the same commit.
+One tag releases the package of every language. The `check` job of `release.yml` stops the release unless `CHANGELOG.md` has a section of the version, `rust/Cargo.toml` is at the version and patches nothing, and every package builds. The `rust` job then publishes the crate, or finds the version on crates.io and leaves it. `rust-lang/crates-io-auth-action` exchanges the workflow's OIDC token for a publishing token of 30 minutes. In a plugin with a Go module, the `go` job tags the module `go/v0.1.0` on the same commit.
 
-The editions' jobs don't wait for each other. When one fails after `check`, run it again, so the editions stay at one version.
+The languages' jobs don't wait for each other. When one fails after `check`, run it again, so every package stays at one version.
 
 If you ship an npm package, publish it from the same workflow, with `npm publish --provenance` and `id-token: write`.
 
@@ -384,11 +384,11 @@ plugin = "maintenance-banner"
 summary = "The banner renders its message as HTML"
 severity = "high"
 url = "https://github.com/acme/halogen-maintenance-banner/security/advisories"
-editions = ["rust"]
+languages = ["rust"]
 affected = [{ introduced = "0.1.0", fixed = "0.1.3" }]
 ```
 
-`severity` is `low`, `medium`, `high` or `critical`, and `summary` is one sentence without its full stop. Without `editions`, the advisory covers both editions' packages. A version has no leading `v`, and a range without `introduced` covers every earlier version.
+`severity` is `low`, `medium`, `high` or `critical`, and `summary` is one sentence without its full stop. Without `languages`, the advisory covers every language's packages. A version has no leading `v`, and a range without `introduced` covers every earlier version.
 
 The doctor compares the ranges with the plugin's `VERSION`, so a plugin that leaves it `None` matches no advisory.
 
@@ -407,7 +407,7 @@ authors/acme/
 └── avatar.webp
 ```
 
-`listing.toml` gives the type, `plugin`, one to three categories, each edition's package, the repository, public docs and the price. It holds the alt text of the cover and of each screenshot, and discloses network calls, external services and telemetry. A paid listing gives its amount, currency, period and the page that sells it, and Halogen takes no part in the sale. `author.toml` holds your name, a short bio and up to four links, and only your account, or a public member of your organization, changes it.
+`listing.toml` gives the type, `plugin`, one to three categories, each language's package, the repository, public docs and the price. It holds the alt text of the cover and of each screenshot, and discloses network calls, external services and telemetry. A paid listing gives its amount, currency, period and the page that sells it, and Halogen takes no part in the sale. `author.toml` holds your name, a short bio and up to four links, and only your account, or a public member of your organization, changes it.
 
 Each image comes in a light and a dark variant, as WebP: the cover at exactly 1600 by 1000 pixels, a desktop screenshot at 2880 by 1800 and a phone screenshot at 1170 by 2532. The cover shows the plugin's own screen, cropped to what it adds, with no logo or text that the card repeats. The directory's `tools/cover` draws one from a crop of your screen in its template.
 

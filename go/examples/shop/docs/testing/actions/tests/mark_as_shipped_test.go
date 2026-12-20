@@ -1,4 +1,4 @@
-// Package tests holds the tests of the Go edition's page "Test actions"
+// Package tests holds the tests of the page "Test actions"
 // (docs/go/testing/actions.md).
 package tests
 

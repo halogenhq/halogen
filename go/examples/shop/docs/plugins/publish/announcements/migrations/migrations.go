@@ -1,5 +1,5 @@
-// Package migrations creates the announcements' table, of the Go edition's
-// page "Package and publish a plugin" (docs/go/plugins/publish.md).
+// Package migrations creates the announcements' table, of the page "Package
+// and publish a plugin" (docs/go/plugins/publish.md).
 package migrations
 
 //#region plugins/publish/8

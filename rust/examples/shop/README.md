@@ -1,10 +1,10 @@
 # Shop, the app of Halogen's guide
 
-Shop is the admin panel of an online store. Its team takes and ships orders, imports customer lists and keeps a product catalog. The tutorial builds the store, and every sample of the documentation's Rust edition is a region of one of its files. The app follows Laravel for Rust's application layout and lives in `rust/examples/shop`, a member of the Cargo workspace in `rust/`, whose path dependencies supply `halogen` and `halogen-react` from the same commit.
+Shop is the admin panel of an online store. Its team takes and ships orders, imports customer lists and keeps a product catalog. The tutorial builds the store, and every sample of the Rust docs is a region of one of its files. The app follows Laravel Rust's application layout and lives in `rust/examples/shop`, a member of the Cargo workspace in `rust/`, whose path dependencies supply `halogen` and `halogen-react` from the same commit.
 
-Shop exists in both of Halogen's languages, with one domain and one seed. [Go Shop](../../../go/examples/shop/README.md), in `go/examples/shop`, is the app of the Go edition, written with Laravel for Go, and the Go edition's samples are regions of its files. Both answer the same smoke cases, from `conformance/http/smoke` at the repository's root.
+Shop exists in both of Halogen's languages, with one domain and one seed. [Go Shop](../../../go/examples/shop/README.md), in `go/examples/shop`, is the app of the Go docs, written with Laravel Go, and the Go pages' samples are regions of its files. Both answer the same smoke cases, from `conformance/http/smoke` at the repository's root.
 
-The guide lives in the repository's top-level [`docs/`](../../../docs/rust/getting-started/index.md), as a Rust edition, a Go edition and a shared section. Coding agents read the same text through the site's `llms.txt` index and per-page Markdown. The Forge (`rust/examples/demo`) holds the framework's feature tests, the HTTP conformance cases, the browser suite's server, the benchmarks and the public demo.
+The guide lives in the repository's top-level [`docs/`](../../../docs/rust/getting-started/index.md), as a section for each language, Rust and Go, and a shared section. Coding agents read the same text through the site's `llms.txt` index and per-page Markdown. The Forge (`rust/examples/demo`) holds the framework's feature tests, the HTTP conformance cases, the browser suite's server, the benchmarks and the public demo.
 
 ## The store
 
@@ -105,7 +105,7 @@ Set `DATABASE_URL` to a PostgreSQL database of your own. `refresh_database` give
 | `docs_pages` | The pages of `docs/` against the `writing-halogen-docs` skill: navigation, front matter, the outline, Go's pages and headings against Rust's, every include and region, the frozen samples, the quoted errors, the previews, links and anchors and the rejected words |
 | doctests | The repository's README and the `halogen` crate's README |
 
-The framework's feature tests belong to The Forge. Go Shop runs the smoke cases of its resources through `halogentest` on SQLite and PostgreSQL, and `go vet` and `go test` check the Go edition's samples.
+The framework's feature tests belong to The Forge. Go Shop runs the smoke cases of its resources through `halogentest` on SQLite and PostgreSQL, and `go vet` and `go test` check the Go pages' samples.
 
 ## Layout
 
@@ -116,6 +116,6 @@ Paths are relative to `rust/examples/shop`:
 - `database/migrations/` and `database/seeders/` define the tables and the deterministic data.
 - `public/` holds the light and dark logos and a favicon.
 - `src/testing.rs` configures the tests.
-- `src/docs/`, `tests/docs/`, `tests/compile_fail/` and `samples/` hold the Rust edition's samples.
+- `src/docs/`, `tests/docs/`, `tests/compile_fail/` and `samples/` hold the Rust pages' samples.
 - `tests/docs_previews.rs` and `previews/` make the docs' live previews.
 - `tests/docs_pages.rs` checks the docs.

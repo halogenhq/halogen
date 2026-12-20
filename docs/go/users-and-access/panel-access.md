@@ -13,11 +13,11 @@ prerequisites:
 filament: canAccessPanel
 ---
 
-Restrict the panel to the store's team before granting access to individual resources. The panel's user type is your application's user model, which implements Laravel for Go's `auth.Authenticatable`, as its session guard reads it.
+Restrict the panel to the store's team before granting access to individual resources. The panel's user type is your application's user model, which implements Laravel Go's `auth.Authenticatable`, as its session guard reads it.
 
 ## Declare the admission ability
 
-An access ability is an `auth.Ability` of your user type with no record, written as Laravel for Go writes any [policy](https://laravel.com/go/docs/0.x/authorization#writing-policies): a function over the request's context and the signed-in user that returns `nil` to allow and a denial to refuse. Put the function that returns it in the `policies` package, in a file of its own:
+An access ability is an `auth.Ability` of your user type with no record, written as Laravel Go writes any [policy](https://laravel.com/go/docs/0.x/authorization#writing-policies): a function over the request's context and the signed-in user that returns `nil` to allow and a denial to refuse. Put the function that returns it in the `policies` package, in a file of its own:
 
 ::include[../../../go/examples/shop/docs/users-and-access/panel-access/policies/admin.go#users-and-access/panel-access/1]{meta='title="policies/admin.go"'}
 

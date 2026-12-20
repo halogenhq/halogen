@@ -1,4 +1,4 @@
-// Package tests holds the test of the Go edition's page "FileUpload"
+// Package tests holds the test of the page "FileUpload"
 // (docs/go/forms/file-upload.md).
 package tests
 

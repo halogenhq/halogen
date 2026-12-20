@@ -1,5 +1,5 @@
-// Package softtheme is the theme module of the Go edition's page "Load a
-// custom theme" (docs/go/extending/themes.md).
+// Package softtheme is the theme module of the page "Load a custom theme"
+// (docs/go/extending/themes.md).
 package softtheme
 
 //#region extending/themes/7

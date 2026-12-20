@@ -28,7 +28,7 @@ halogen: Impersonation needs a user implementing accounts.HasImpersonation
 
 ## Enable the action and feature
 
-Call `Panel.Impersonation` and add `accounts.NewImpersonateAction()` to the user resource. The example imports Halogen's `accounts` package beside Laravel for Go's authorization package, `auth`.
+Call `Panel.Impersonation` and add `accounts.NewImpersonateAction()` to the user resource. The example imports Halogen's `accounts` package beside Laravel Go's authorization package, `auth`.
 
 ::include[../../../go/examples/shop/docs/users-and-access/impersonation/admin/team.go#users-and-access/impersonation/2]{meta='title="admin/team.go"'}
 
@@ -46,7 +46,7 @@ A banner names the active user and offers **Stop impersonating**. Halogen saves 
 
 Stopping reloads the original account, signs that user back in and removes the banner. Both switches clear Inertia history and return to the panel root. Logging out ends the session.
 
-Record both `Actor` and `Impersonated` from `accounts.ImpersonationStarted` and `accounts.ImpersonationStopped` in your audit log. The actor is the original user in both events. Neither switch dispatches `halogen.LoggedIn` or Laravel for Go's `auth.LoggedIn`, since nobody logged in.
+Record both `Actor` and `Impersonated` from `accounts.ImpersonationStarted` and `accounts.ImpersonationStopped` in your audit log. The actor is the original user in both events. Neither switch dispatches `halogen.LoggedIn` or Laravel Go's `auth.LoggedIn`, since nobody logged in.
 
 ## Test restoration and denied targets
 

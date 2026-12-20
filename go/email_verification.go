@@ -31,7 +31,7 @@ var verificationLimit = rate.PerMinute(2)
 // may have changed the address. A request that expects JSON gets a 403.
 //
 // The user type implements auth.MustVerifyEmail and mail.Recipient, and the
-// link is Laravel for Go's auth.VerificationEmail to the application's
+// link is Laravel Go's auth.VerificationEmail to the application's
 // route named verification.verify, whose handler calls auth.VerifyEmail and
 // then sends the user to the prompt, which brings a verified user back to
 // the panel page they asked for:

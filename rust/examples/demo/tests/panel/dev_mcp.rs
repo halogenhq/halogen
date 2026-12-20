@@ -1,4 +1,4 @@
-//! `halogen:mcp`, the development server that a coding agent reads The Forge through: the calls that every edition's
+//! `halogen:mcp`, the development server that a coding agent reads The Forge through: the calls that every
 //! Forge answers the same, what the doctor tool finds once an index is gone, and no tool in production.
 
 use std::path::Path;
@@ -13,7 +13,7 @@ fn seeded() -> Application {
 }
 
 #[laravel::test(app = seeded)]
-async fn each_tool_answers_as_every_edition_does(app: Application) {
+async fn each_tool_answers_as_every_implementation_does(app: Application) {
     let cases = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../conformance/dev-mcp/cases.json");
     DevMcp::new(&app).await.assert_cases(cases, User::role).await;
 }

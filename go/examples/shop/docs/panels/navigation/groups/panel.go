@@ -1,5 +1,5 @@
-// Package admin holds the panel with its sidebar's groups of the Go
-// edition's page "Organize the navigation" (docs/go/panels/navigation.md).
+// Package admin holds the panel with its sidebar's groups of the page
+// "Organize the navigation" (docs/go/panels/navigation.md).
 package admin
 
 //#region panels/navigation/1

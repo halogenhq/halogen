@@ -15,7 +15,7 @@ filament: Broadcast notifications
 
 Broadcast a notification when a user should see an event while their panel is open. Store the message too when it must survive a closed page.
 
-Before you start, configure [Laravel for Go's broadcasting](https://laravel.com/go/docs/0.x/broadcasting#configuration) with a Reverb connection, and run a queue worker. [Keep database notifications](database.md) sets up the store that the bell reads.
+Before you start, configure [Laravel Go's broadcasting](https://laravel.com/go/docs/0.x/broadcasting#configuration) with a Reverb connection, and run a queue worker. [Keep database notifications](database.md) sets up the store that the bell reads.
 
 ## Enable reception on the panel
 
@@ -65,7 +65,7 @@ halogen: the restock action of the notification "Pulse Sport Earbuds is running 
 
 An invalid connection or a queue failure returns its error too.
 
-`BROADCAST_CONNECTION` chooses the connection. `reverb` publishes to a Reverb server. `log` writes each broadcast to the log, and `discard`, the connection when `BROADCAST_CONNECTION` is unset, drops it without an error. Neither of those two signs a private-channel subscription, so the pages don't connect and a broadcast produces no browser toast. Database messages remain available on subsequent visits or polls. [Laravel for Go's WebSockets guide](https://laravel.com/go/docs/0.x/websockets) covers the Reverb server.
+`BROADCAST_CONNECTION` chooses the connection. `reverb` publishes to a Reverb server. `log` writes each broadcast to the log, and `discard`, the connection when `BROADCAST_CONNECTION` is unset, drops it without an error. Neither of those two signs a private-channel subscription, so the pages don't connect and a broadcast produces no browser toast. Database messages remain available on subsequent visits or polls. [Laravel Go's WebSockets guide](https://laravel.com/go/docs/0.x/websockets) covers the Reverb server.
 
 ## Test the recipient
 
@@ -73,7 +73,7 @@ Use `broadcasttest.New` to record broadcasts without a Reverb server. `halogente
 
 ::include[../../../go/examples/shop/docs/notifications/broadcast/tests/stock_test.go#notifications/broadcast/6]{meta='title="tests/stock_test.go"'}
 
-The test exercises the helper's dispatch on the admin's private channel. [Laravel for Go's broadcast fake](https://laravel.com/go/docs/0.x/broadcasting#testing) asserts every other broadcast.
+The test exercises the helper's dispatch on the admin's private channel. [Laravel Go's broadcast fake](https://laravel.com/go/docs/0.x/broadcasting#testing) asserts every other broadcast.
 
 ## Troubleshooting
 

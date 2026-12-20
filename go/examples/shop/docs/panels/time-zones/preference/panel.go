@@ -1,6 +1,5 @@
-// Package admin holds the panel on each member's own time zone of the Go
-// edition's page "Configure time zones and formatting"
-// (docs/go/panels/time-zones.md).
+// Package admin holds the panel on each member's own time zone of the page
+// "Configure time zones and formatting" (docs/go/panels/time-zones.md).
 package admin
 
 import (

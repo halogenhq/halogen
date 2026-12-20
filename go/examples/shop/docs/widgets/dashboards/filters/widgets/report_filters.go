@@ -1,6 +1,5 @@
 // Package widgets holds the reports' filters and the widgets that read them,
-// of the Go edition's page "Build a dashboard"
-// (docs/go/widgets/dashboards.md).
+// of the page "Build a dashboard" (docs/go/widgets/dashboards.md).
 package widgets
 
 //#region widgets/dashboards/4

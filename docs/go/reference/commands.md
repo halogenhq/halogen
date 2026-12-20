@@ -260,7 +260,7 @@ laravel make:halogen-plugin StockAlerts --element
 | `--repository <STRING>` | Required with `--module`: the repository's URL, whose `go/` directory the module path names |
 | `--migration` | With `--module`, a migration of the plugin's own table, which the plugin installs, and CI that runs the tests on SQLite, PostgreSQL, MySQL and MariaDB |
 
-A tag `vX.Y.Z` of the plugin's repository releases every edition, the Go module by a tag `go/vX.Y.Z` of its own. [Build a plugin](../plugins/build.md) walks through the generated plugin, and [Package and publish a plugin](../plugins/publish.md) releases a module.
+A tag `vX.Y.Z` of the plugin's repository releases the package of every language, the Go module by a tag `go/vX.Y.Z` of its own. [Build a plugin](../plugins/build.md) walks through the generated plugin, and [Package and publish a plugin](../plugins/publish.md) releases a module.
 
 ## Generator templates [#halogenstubs]
 
@@ -331,7 +331,7 @@ It fails when no listed panel calls `SSR`, and when two that do have different r
 
 ## Maintenance at the load balancer [#halogendown]
 
-Laravel for Go has no maintenance mode, and Halogen's Go edition has no command that holds the panels in one. The framework's [upgrade guide](https://github.com/laravel/go-framework/blob/0.x/docs/upgrade.md#maintenance-mode-has-been-removed) leaves a deploy's downtime to the load balancer or the hosting platform. Hold traffic there while the migrations run, as [Hold the panels in maintenance](../deployment/deployment.md#hold-the-panels-in-maintenance) places it in a release.
+Laravel Go has no maintenance mode, and Halogen for Laravel Go has no command that holds the panels in one. The framework's [upgrade guide](https://github.com/laravel/go-framework/blob/0.x/docs/upgrade.md#maintenance-mode-has-been-removed) leaves a deploy's downtime to the load balancer or the hosting platform. Hold traffic there while the migrations run, as [Hold the panels in maintenance](../deployment/deployment.md#hold-the-panels-in-maintenance) places it in a release.
 
 ## Traffic back after the release [#halogenup]
 

@@ -17,7 +17,7 @@ use crate::panel::Panels;
 /// which CI writes with `scripts/docs.mjs`.
 const FILES: Embedded = laravel::embed!("resources/dev-mcp");
 
-/// What the server says of itself and its tools, the same in each edition.
+/// What the server says of itself and its tools, the same in each implementation.
 #[derive(Debug, Deserialize)]
 pub(super) struct Definition {
     pub(super) instructions: String,

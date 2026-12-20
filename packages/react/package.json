@@ -1,7 +1,7 @@
 {
     "name": "@halogenhq/react",
     "version": "0.5.0-dev.0",
-    "description": "React renderer for Halogen, open-source admin panels for Laravel Rust and Laravel Go.",
+    "description": "React renderer for Halogen, open-source admin panels for Laravel.",
     "keywords": [
         "admin-panel",
         "halogen",

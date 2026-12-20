@@ -18,7 +18,7 @@
                         "/props/record/abilities/failed jobs · RetryJobs::authorize": "Depends on the record",
                         "/props/record/abilities/batches · RetryBatch::authorize": "Depends on the record"
                     },
-                    "note": "A dashboard's check is its own authorize in Rust, named by the dashboard's OWNER, and a VisibleFor ability in Go; a schema page's submit check is its own authorize_submit in Rust and its SubmitFor ability in Go. Operations retries a failed job, a selection of them and a batch's failed jobs in Go alone, with actions of their own, until Laravel for Rust has a public retry (laravel/rust-framework#1235)."
+                    "note": "A dashboard's check is its own authorize in Rust, named by the dashboard's OWNER, and a VisibleFor ability in Go; a schema page's submit check is its own authorize_submit in Rust and its SubmitFor ability in Go. Operations retries a failed job, a selection of them and a batch's failed jobs in Go alone, with actions of their own, until Laravel Rust has a public retry (laravel/rust-framework#1235)."
                 },
                 "props": {
                     "record": {

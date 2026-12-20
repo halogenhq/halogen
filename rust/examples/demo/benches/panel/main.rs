@@ -158,7 +158,7 @@ async fn run(settings: Settings) -> laravel::Result<bool> {
             scales.push(scale);
         }
         let report = Report {
-            edition: "rust".to_owned(),
+            language: "rust".to_owned(),
             engine: settings.engine.clone(),
             server: plans::server(&settings.engine).await?,
             scales,

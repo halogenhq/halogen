@@ -1,4 +1,4 @@
-// Package admin holds the customers whose import asks for a discount of the Go edition's page "Import records"
+// Package admin holds the customers whose import asks for a discount of the page "Import records"
 // (docs/go/resources/imports.md).
 package admin
 
