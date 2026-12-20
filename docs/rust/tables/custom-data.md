@@ -42,7 +42,7 @@ The source's constants say what it accepts, and the panel checks the table again
 
 On a paginated table, list the key in `SORTABLE` even when no header sorts by it. The panel adds it, ascending, to the end of every sort, and a page with no other sort orders by the key alone. The sample applies stable sorts from the last level to the first, so the first level decides the order and tied prices keep the same services on either side of a page break.
 
-The boot refuses a sort, a search or a filter that the source doesn't accept, and a column summary. A source table has no endpoint that reads a row's expansion, so `expand` fails the boot:
+The boot refuses a sort, a search or a filter that the source doesn't accept. A source table has no endpoint that reads a row's expansion, so `expand` fails the boot:
 
 ```text
 ShippingRatesPage's table expands its rows, which a page's source table has no endpoint to read, so remove `expand`
@@ -55,6 +55,8 @@ ShippingRatesPage's table expands its rows, which a page's source table has no e
 Count every match before you skip `query.offset()` rows and take `query.per_page`, and return the count as `Some(total)`. The panel builds a [numbered page](pagination.md) with Laravel for Rust's `Paginator`.
 
 Return `None` when the carrier can't count. The panel builds a simple page, whose **Next** shows while the page is full, so rows that end on a full page lead to an empty one.
+
+A column's [summaries](summaries.md) add up the rows that the source returns, since a source computes no aggregate. While the page holds every match, the footer sums them all. When the source pages its rows, the footer sums the page's alone, as **This page**.
 
 A source's rows have no record pages or row actions. Build a [resource over a record store](../resources/record-stores.md) when staff edit the records.
 

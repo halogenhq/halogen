@@ -46,6 +46,37 @@ func TestThePhotoDeskUsesTheFileNameToBreakTiesAcrossPages(t *testing.T) {
 	}
 }
 
+func TestThePhotoDeskWeighsTheFilesThatItsSearchFinds(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	editor := tests.As(t, client, models.RoleEditor)
+	slides := func(from, to int) {
+		t.Helper()
+		for i := from; i < to; i++ {
+			if err := storage.Use("local").Put(ctx, fmt.Sprintf("posts/slide-%02d.PNG", i), []byte("slide")); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	const list = "/admin/forge/media?search=SLIDE&per_page=25"
+
+	// One page holds the three slides, which the footer weighs once.
+	slides(0, 3)
+	whole := editor.Get(list).AssertOK().AssertProp("pageSummaries", nil)
+	if got := whole.ReloadOnly("allSummaries").Prop[float64]("allSummaries.size.sum"); got != 15 {
+		t.Errorf("the slides weigh %v bytes", got)
+	}
+
+	// The store pages 27 slides, so the footer weighs the first page's 25
+	// alone, and none of the rest, which the store sums up nowhere.
+	slides(3, 27)
+	paged := editor.Get(list).AssertOK()
+	if got := paged.Prop[float64]("pageSummaries.size.sum"); got != 125 {
+		t.Errorf("the page's slides weigh %v bytes", got)
+	}
+	paged.ReloadOnly("allSummaries").AssertProp("allSummaries", nil)
+}
+
 func TestAnEditorRenamesAnImageFromItsEditPage(t *testing.T) {
 	client := tests.New(t)
 	editor := tests.As(t, client, models.RoleEditor)

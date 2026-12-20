@@ -509,6 +509,19 @@ func (s *recordStore) listRecords(req *web.Request, r *resource, query schema.Ta
 	return table.read(req, seen, query, "page")
 }
 
+// summaries is the summaries of every record that query matches, as its
+// first page holds them, or nil when the store pages them: a store computes
+// no aggregate of its own.
+func (s *recordStore) summaries(req *web.Request, r *resource, list *bind.Table, query schema.TableQuery) (schema.ColumnSummaries, error) {
+	query.Page = new(int64(1))
+	listing, err := s.listRecords(req, r, query)
+	if err != nil || isPaged(listing.Records) {
+		return nil, err
+	}
+
+	return summarizeRecords(list.Summaries, recordRows(listing.Records))
+}
+
 // secretRows refuses a type of rows with an exported field that holds a
 // form.Secret, since every read of a row would send it.
 func secretRows(row reflect.Type) error {

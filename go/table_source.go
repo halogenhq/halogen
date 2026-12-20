@@ -151,9 +151,6 @@ func (t *sourceTable) check(c SourceCapabilities) error {
 			problems = append(problems, fmt.Errorf("the source cannot apply filter %s", filter.Name))
 		}
 	}
-	for column := range list.Summaries {
-		problems = append(problems, fmt.Errorf("the source cannot summarize %s", column))
-	}
 	return errors.Join(problems...)
 }
 
@@ -264,6 +261,27 @@ func (pg *schemaPage) tableData(r *web.Request) (schema.TableWidgetData, error) 
 	query := bind.ParseQuery(namespaced(r, "table").URL.RawQuery, &pg.table.list)
 	declared.IconNodes = icons.Of(declared)
 	listing, err := pg.table.read(r, seen, query, "table[page]")
+	if err != nil {
+		return schema.TableWidgetData{}, err
+	}
+	data := schema.TableWidgetData{Resource: declared, Records: listing.Records, RecordIconNodes: icons.Named(listing.CellIcons...), Query: query, Can: schema.RecordAbilities{}, RecordActions: schema.RecordActionStates{}, Paginated: !optional.Value(declared.Table.WithoutPagination)}
+	if len(seen.list.Summaries) > 0 {
+		data.Summaries, err = sourceSummaries(seen.list, listing)
+	}
 
-	return schema.TableWidgetData{Resource: declared, Records: listing.Records, RecordIconNodes: icons.Named(listing.CellIcons...), Query: query, Can: schema.RecordAbilities{}, RecordActions: schema.RecordActionStates{}, Paginated: !optional.Value(declared.Table.WithoutPagination)}, err
+	return data, err
+}
+
+// sourceSummaries sums up the page of a source's rows: every row of the
+// query when the page holds them all, else the page's alone.
+func sourceSummaries(list *bind.Table, listing recordList) (*schema.TableSummaries, error) {
+	summed, err := summarizeRecords(list.Summaries, recordRows(listing.Records))
+	if err != nil {
+		return nil, err
+	}
+	if isPaged(listing.Records) {
+		return &schema.TableSummaries{All: schema.Null[schema.ColumnSummaries](), Page: summed}, nil
+	}
+
+	return &schema.TableSummaries{All: schema.NewNullable(summed)}, nil
 }

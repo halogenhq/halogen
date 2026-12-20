@@ -114,8 +114,9 @@ type SummaryRange struct {
 // TableSummaries is the summaries of a list's columns: over the records of the page, when they
 // aren't all the matching records, and over all the records that the query matches.
 type TableSummaries struct {
-	// All is the summaries of all the records that the list's search, filters and tab match.
-	All ColumnSummaries `json:"all"`
+	// All is the summaries of all the records that the list's search, filters and tab match: null for
+	// a table over a source whose page holds only some of them.
+	All Nullable[ColumnSummaries] `json:"all"`
 	// Page is the summaries of the page's records, which a list with one page, or one that scrolls on
 	// without pages, has none of.
 	Page ColumnSummaries `json:"page,omitzero"`

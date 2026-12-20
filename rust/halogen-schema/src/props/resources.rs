@@ -750,8 +750,10 @@ pub struct TableSummaries {
     /// The summaries of the page's records, which a list with one page, or one that scrolls on
     /// without pages, has none of.
     pub page: Option<ColumnSummaries>,
-    /// The summaries of all the records that the list's search, filters and tab match.
-    pub all: ColumnSummaries,
+    /// The summaries of all the records that the list's search, filters and tab match: none for a
+    /// table over a source whose page holds only some of them.
+    #[serialize_always]
+    pub all: Option<ColumnSummaries>,
 }
 
 /// A filter's value in the query string: one for `filter[name]`, a list for a repeated

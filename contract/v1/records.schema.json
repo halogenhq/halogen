@@ -362,8 +362,15 @@
             "type": "object",
             "properties": {
                 "all": {
-                    "$ref": "#/$defs/ColumnSummaries",
-                    "description": "The summaries of all the records that the list's search, filters and tab match."
+                    "anyOf": [
+                        {
+                            "$ref": "#/$defs/ColumnSummaries"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ],
+                    "description": "The summaries of all the records that the list's search, filters and tab match: none for a\ntable over a source whose page holds only some of them."
                 },
                 "page": {
                     "$ref": "#/$defs/ColumnSummaries",

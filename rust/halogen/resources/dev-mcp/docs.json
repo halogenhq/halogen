@@ -9201,7 +9201,7 @@
     {
      "depth": 2,
      "heading": "Who sees a summary",
-     "markdown": "When `visible_for` withholds a column, Halogen skips its aggregates for that user. A [custom source](custom-data.md) can't supply the underlying aggregate query. Declaring a summary there fails boot."
+     "markdown": "When `visible_for` withholds a column, Halogen skips its aggregates for that user. A table over a [custom source](custom-data.md) or a [record store](../resources/record-stores.md) adds up the rows that the source returns, since the source computes no aggregate: every match while the page holds them all, else **This page** alone."
     },
     {
      "depth": 2,
@@ -9477,12 +9477,12 @@
     {
      "depth": 2,
      "heading": "Declare supported operations",
-     "markdown": "The source's constants say what it accepts, and the panel checks the table against them at boot:\n\n| Constant | What the source accepts |\n|---|---|\n| `SORTABLE` | The fields of user sorts, default sorts and the row's key |\n| `SEARCHABLE` | `true` to receive the table's search in `query.search` |\n| `FILTERABLE` | The filter names that the source applies from `query.filters` |\n\nOn a paginated table, list the key in `SORTABLE` even when no header sorts by it. The panel adds it, ascending, to the end of every sort, and a page with no other sort orders by the key alone. The sample applies stable sorts from the last level to the first, so the first level decides the order and tied prices keep the same services on either side of a page break.\n\nThe boot refuses a sort, a search or a filter that the source doesn't accept, and a column summary. A source table has no endpoint that reads a row's expansion, so `expand` fails the boot:\n\n```text\nShippingRatesPage's table expands its rows, which a page's source table has no endpoint to read, so remove `expand`\n```\n\n`source_problems::<User, CarrierRates>(owner, &table)` runs the source's checks in a test."
+     "markdown": "The source's constants say what it accepts, and the panel checks the table against them at boot:\n\n| Constant | What the source accepts |\n|---|---|\n| `SORTABLE` | The fields of user sorts, default sorts and the row's key |\n| `SEARCHABLE` | `true` to receive the table's search in `query.search` |\n| `FILTERABLE` | The filter names that the source applies from `query.filters` |\n\nOn a paginated table, list the key in `SORTABLE` even when no header sorts by it. The panel adds it, ascending, to the end of every sort, and a page with no other sort orders by the key alone. The sample applies stable sorts from the last level to the first, so the first level decides the order and tied prices keep the same services on either side of a page break.\n\nThe boot refuses a sort, a search or a filter that the source doesn't accept. A source table has no endpoint that reads a row's expansion, so `expand` fails the boot:\n\n```text\nShippingRatesPage's table expands its rows, which a page's source table has no endpoint to read, so remove `expand`\n```\n\n`source_problems::<User, CarrierRates>(owner, &table)` runs the source's checks in a test."
     },
     {
      "depth": 2,
      "heading": "Choose count behavior",
-     "markdown": "Count every match before you skip `query.offset()` rows and take `query.per_page`, and return the count as `Some(total)`. The panel builds a [numbered page](pagination.md) with Laravel for Rust's `Paginator`.\n\nReturn `None` when the carrier can't count. The panel builds a simple page, whose **Next** shows while the page is full, so rows that end on a full page lead to an empty one.\n\nA source's rows have no record pages or row actions. Build a [resource over a record store](../resources/record-stores.md) when staff edit the records."
+     "markdown": "Count every match before you skip `query.offset()` rows and take `query.per_page`, and return the count as `Some(total)`. The panel builds a [numbered page](pagination.md) with Laravel for Rust's `Paginator`.\n\nReturn `None` when the carrier can't count. The panel builds a simple page, whose **Next** shows while the page is full, so rows that end on a full page lead to an empty one.\n\nA column's [summaries](summaries.md) add up the rows that the source returns, since a source computes no aggregate. While the page holds every match, the footer sums them all. When the source pages its rows, the footer sums the page's alone, as **This page**.\n\nA source's rows have no record pages or row actions. Build a [resource over a record store](../resources/record-stores.md) when staff edit the records."
     },
     {
      "depth": 2,
@@ -19844,11 +19844,6 @@
      "depth": 3,
      "heading": "A source cannot apply a filter",
      "markdown": "```text\nShippingRatesPage's table has the filter `service`, which its source `app::admin::pages::shipping_rates::CarrierRates` doesn't apply\n```\n\nList the filter's name in `FILTERABLE` and apply it from `query.filters`, or remove the filter from the table."
-    },
-    {
-     "depth": 3,
-     "heading": "A source cannot summarize a column",
-     "markdown": "```text\nShippingRatesPage's table summarizes the `price` column, which its source `app::admin::pages::shipping_rates::CarrierRates` doesn't\n```\n\nA [summary](../tables/summaries.md) aggregates a model's query, which a source has none of. Remove the column's summaries."
     },
     {
      "depth": 3,

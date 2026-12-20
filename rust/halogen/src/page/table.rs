@@ -142,6 +142,10 @@ impl<U: PanelUser, S: TableSource<U>> SourceTable<U> for Sourced<U, S> {
             let asked = SourceQuery::new(&table, <S::Row as Row>::KEY, &query);
             let page = self.source.records(&asked, user).await?;
             let page_name = format!("{TABLE}[page]");
+            let summaries = table
+                .has_summaries()
+                .then(|| page.summaries(&table, &asked))
+                .transpose()?;
             let records = records_of(&table, &resource, &page, &asked, &page_name, &BTreeMap::new(), None).await?;
             let icon_nodes = table.record_icon_nodes(&records, &BTreeMap::new());
             let mut data = json!({
@@ -154,6 +158,9 @@ impl<U: PanelUser, S: TableSource<U>> SourceTable<U> for Sourced<U, S> {
             });
             if !icon_nodes.is_empty() {
                 data["recordIconNodes"] = serde_json::to_value(icon_nodes)?;
+            }
+            if let Some(summaries) = summaries {
+                data["summaries"] = serde_json::to_value(summaries)?;
             }
             Ok(data)
         })

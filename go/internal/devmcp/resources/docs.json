@@ -9201,7 +9201,7 @@
     {
      "depth": 2,
      "heading": "Who sees a summary",
-     "markdown": "A summary follows its column's visibility. If `VisibleFor` withholds a column, Halogen omits its aggregates from the response for that user."
+     "markdown": "A summary follows its column's visibility. If `VisibleFor` withholds a column, Halogen omits its aggregates from the response for that user. A table over a [custom source](custom-data.md) or a [record store](../resources/record-stores.md) adds up the rows that the source returns, since the source computes no aggregate: every match while the page holds them all, else **This page** alone."
     },
     {
      "depth": 2,
@@ -9477,12 +9477,12 @@
     {
      "depth": 2,
      "heading": "Declare supported operations",
-     "markdown": "`halogen.NewSourceTable` takes the source, a function that points to the row's unique key and a function that builds the table. The panel checks the table against the source's `SourceCapabilities` at boot:\n\n| Field | What the source accepts |\n|---|---|\n| `Sortable` | The column names of user sorts, default sorts and the row's key |\n| `Searchable` | `true` to receive the table's search in `query.Search` |\n| `Filterable` | The filter names that the source applies from `query.Filters` |\n\nOn a paginated table, list the key in `Sortable` even when no header sorts by it. The panel adds it, ascending, when a sort leaves it out, and a page with no other sort orders by the key alone. Apply each level in turn, so tied prices keep the same services on either side of a page break.\n\nThe boot refuses a sort, a search or a filter that the source doesn't accept. It refuses what only a model's query can do too: cursor pages, column summaries, [tabs](tabs.md), [groups](grouping.md) and [reordering](reordering.md). A source table has no endpoint that reads a row's expansion, so `Expand` fails the boot:\n\n```text\na page's source table has no endpoint that reads a row's expansion, so remove Expand\n```\n\n`halogentest.AssertPanelBoots(t, panel)` checks the declaration in a test."
+     "markdown": "`halogen.NewSourceTable` takes the source, a function that points to the row's unique key and a function that builds the table. The panel checks the table against the source's `SourceCapabilities` at boot:\n\n| Field | What the source accepts |\n|---|---|\n| `Sortable` | The column names of user sorts, default sorts and the row's key |\n| `Searchable` | `true` to receive the table's search in `query.Search` |\n| `Filterable` | The filter names that the source applies from `query.Filters` |\n\nOn a paginated table, list the key in `Sortable` even when no header sorts by it. The panel adds it, ascending, when a sort leaves it out, and a page with no other sort orders by the key alone. Apply each level in turn, so tied prices keep the same services on either side of a page break.\n\nThe boot refuses a sort, a search or a filter that the source doesn't accept. It refuses what only a model's query can do too: cursor pages, [tabs](tabs.md), [groups](grouping.md) and [reordering](reordering.md). A source table has no endpoint that reads a row's expansion, so `Expand` fails the boot:\n\n```text\na page's source table has no endpoint that reads a row's expansion, so remove Expand\n```\n\n`halogentest.AssertPanelBoots(t, panel)` checks the declaration in a test."
     },
     {
      "depth": 2,
      "heading": "Choose count behavior",
-     "markdown": "Set `SourcePage.Total` to a pointer to the count of every match before the slice, and return the page's rows. The panel builds a [numbered page](pagination.md) with Laravel for Go's `pagination.New`, and a pointer to zero reports an empty result.\n\nLeave `Total` nil when the carrier can't count, and return up to `query.Limit()` rows: the page's and the first of the next. The panel shows the page's rows and builds a simple page with `pagination.NewSimple`, whose **Next** shows when the extra row came back. A count that is a multiple of the page size ends on a full page without **Next**, and no request returns an empty page.\n\nEither way, the links to the next and previous pages keep the page's query string, with the table's sort, search and filters, and change only `table[page]`.\n\nA source's rows have no record pages or row actions. Build a [resource over a record store](../resources/record-stores.md) when staff edit the records."
+     "markdown": "Set `SourcePage.Total` to a pointer to the count of every match before the slice, and return the page's rows. The panel builds a [numbered page](pagination.md) with Laravel for Go's `pagination.New`, and a pointer to zero reports an empty result.\n\nLeave `Total` nil when the carrier can't count, and return up to `query.Limit()` rows: the page's and the first of the next. The panel shows the page's rows and builds a simple page with `pagination.NewSimple`, whose **Next** shows when the extra row came back. A count that is a multiple of the page size ends on a full page without **Next**, and no request returns an empty page.\n\nEither way, the links to the next and previous pages keep the page's query string, with the table's sort, search and filters, and change only `table[page]`.\n\nA column's [summaries](summaries.md) add up the rows that the source returns, since a source computes no aggregate. While the page holds every match, the footer sums them all. When the source pages its rows, the footer sums the page's alone, as **This page**.\n\nA source's rows have no record pages or row actions. Build a [resource over a record store](../resources/record-stores.md) when staff edit the records."
     },
     {
      "depth": 2,
@@ -19814,11 +19814,6 @@
      "depth": 3,
      "heading": "A source cannot apply a filter",
      "markdown": "```text\nthe shipping-rates page table: the source cannot apply filter service\n```\n\nList the filter's name in `Filterable` and apply it from `query.Filters`, or remove the filter from the table."
-    },
-    {
-     "depth": 3,
-     "heading": "A source cannot summarize a column",
-     "markdown": "```text\nthe shipping-rates page table: the source cannot summarize price\n```\n\nA [summary](../tables/summaries.md) aggregates a model's query, which a source has none of. Remove the column's summaries."
     },
     {
      "depth": 3,
