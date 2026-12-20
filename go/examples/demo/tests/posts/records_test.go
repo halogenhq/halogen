@@ -106,7 +106,7 @@ func TestAWriterListsAndReadsTheirOwnPostsAlone(t *testing.T) {
 		t.Fatal(err)
 	}
 	ctx, posts := postsOf(t, client, author)
-	for _, title := range []string{"Arenas without tears", "Arenas, again"} {
+	for _, title := range []string{"Arenas without tears", "Arenas again"} {
 		if _, err := posts.Create(ctx, map[string]any{"title": title}); err != nil {
 			t.Fatal(err)
 		}
@@ -117,7 +117,7 @@ func TestAWriterListsAndReadsTheirOwnPostsAlone(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(found.Records) != 2 || *found.Records[0].Title != "Arenas without tears" || found.Count == nil || *found.Count != 2 || found.Next != "" {
+	if len(found.Records) != 2 || *found.Records[0].Title != "Arenas again" || found.Count == nil || *found.Count != 2 || found.Next != "" {
 		t.Fatalf("the writer's list holds %+v", found)
 	}
 	if _, err := posts.Read(ctx, other.Key); web.StatusOf(err) != http.StatusNotFound {
