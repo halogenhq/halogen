@@ -25,12 +25,12 @@ const (
 	plansShown = 3
 )
 
-// The JSON of the Rust bench's report, whose names the two editions share.
+// The JSON of the Rust bench's report, whose names the two implementations share.
 type report struct {
-	Edition string            `json:"edition"`
-	Engine  string            `json:"engine"`
-	Server  map[string]string `json:"server"`
-	Scales  []*scale          `json:"scales"`
+	Language string            `json:"language"`
+	Engine   string            `json:"engine"`
+	Server   map[string]string `json:"server"`
+	Scales   []*scale          `json:"scales"`
 }
 
 type scale struct {
