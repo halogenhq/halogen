@@ -98,7 +98,8 @@ impl halogen::ResourceHooks for VenueResource {
                 .hidden_button_labels()
                 .multiple()
                 .column_span_full(),
-            // The door code and the Wi-Fi are the community team's, who open the venue on the night.
+            // The door code and the Wi-Fi are the community team's, who open the venue on the night and read the
+            // details in the order that they set, the door code first.
             KeyValue::new(Venue::details)
                 .visible_for(ability!(VenuePolicy::view_details))
                 .key_label(Newsroom::VenuesDetail)

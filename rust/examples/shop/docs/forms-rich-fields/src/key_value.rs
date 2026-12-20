@@ -59,3 +59,18 @@ pub mod without_editing_values {
         ))
     }
 }
+
+pub mod support_hours {
+    use crate::models::Setting;
+    use halogen::form::*;
+    pub fn form(form: Form<Setting>) -> Form<Setting> {
+        form.components((
+            //#region forms/key-value/support-hours
+            KeyValue::new(Setting::support_hours)
+                .key_label("Days")
+                .value_label("Hours")
+                .reorderable_with_buttons(),
+            //#endregion forms/key-value/support-hours
+        ))
+    }
+}

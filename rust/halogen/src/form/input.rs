@@ -463,6 +463,33 @@ impl FormValue for Json<BTreeMap<String, String>> {
     }
 }
 
+/// A JSON column that holds text by key as a list of `(key, value)` pairs, in the order that the user
+/// gives them, sent as a JSON array of `[key, value]` arrays.
+impl FormValue for Json<Vec<(String, String)>> {
+    type Input = Json<Vec<(String, String)>>;
+
+    fn decode(value: Value) -> Option<Self::Input> {
+        deserialize(value).map(Json)
+    }
+
+    fn encode(input: Self::Input) -> Value {
+        Value::Array(
+            input
+                .0
+                .into_iter()
+                .map(|(key, text)| Value::Array(vec![Value::String(key), Value::String(text)]))
+                .collect(),
+        )
+    }
+
+    fn json_schema() -> Schema {
+        let text = json!({ "type": "string" });
+        array_of(schema(
+            json!({ "type": "array", "prefixItems": [text, text], "minItems": 2, "maxItems": 2 }),
+        ))
+    }
+}
+
 /// A JSON column of any JSON, such as a translatable field's map of content locales, sent as it is.
 impl FormValue for Json<Value> {
     type Input = Json<Value>;
@@ -1681,6 +1708,32 @@ mod tests {
         for invalid in [json!({ "floor": 2 }), json!(["a"]), json!("a")] {
             assert_eq!(
                 <Json<BTreeMap<String, String>>>::decode(invalid.clone()),
+                None,
+                "{invalid}"
+            );
+        }
+    }
+
+    #[test]
+    fn pairs_of_text_keep_their_order() {
+        let details = Json(vec![
+            ("venue".to_owned(), "Hall A".to_owned()),
+            ("floor".to_owned(), "2".to_owned()),
+        ]);
+        assert_eq!(
+            <Json<Vec<(String, String)>>>::encode(details.clone()),
+            json!([["venue", "Hall A"], ["floor", "2"]])
+        );
+        let sent = <Json<Vec<(String, String)>>>::encode(details.clone());
+        assert_eq!(<Json<Vec<(String, String)>>>::decode(sent), Some(details));
+        for invalid in [
+            json!([["floor"]]),
+            json!([["floor", "2", "3"]]),
+            json!([["floor", 2]]),
+            json!({ "floor": "2" }),
+        ] {
+            assert_eq!(
+                <Json<Vec<(String, String)>>>::decode(invalid.clone()),
                 None,
                 "{invalid}"
             );

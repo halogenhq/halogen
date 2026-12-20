@@ -18,7 +18,7 @@ import { ArrowDownIcon, ArrowUpIcon, PinIcon } from 'lucide-react';
 import { useEffect, useEffectEvent, useId, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
-import { DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/patterns/responsive-dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -131,14 +131,7 @@ export function ColumnManager({
     if (managerLayout === 'modal') {
         return (
             <ResponsiveDialog open={open} onOpenChange={change} onOpenChangeComplete={complete}>
-                <Button
-                    variant="outline"
-                    className={cn('h-control', controlSurface, className)}
-                    aria-haspopup="dialog"
-                    onClick={() => change(true)}
-                >
-                    {t('table.columns')}
-                </Button>
+                <DialogTrigger render={trigger} />
                 <ResponsiveDialogContent className={cn('@container', MODAL_WIDTHS[managerColumns])}>
                     <DialogHeader>
                         <DialogTitle>{t('table.columns')}</DialogTitle>

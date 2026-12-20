@@ -79,9 +79,9 @@ type Venue struct {
 	// Capacity is how many people the room holds.
 	Capacity  int32              `json:"capacity"`
 	Amenities db.JSON[[]Amenity] `json:"amenities" db:",default"`
-	// Details is what organisers need on the night, such as the Wi-Fi
-	// network, the door code and a contact.
-	Details db.JSON[map[string]string] `json:"details" db:",default"`
+	// Details is what organisers need on the night, such as the door code,
+	// the Wi-Fi network and a contact, in the order that they need them.
+	Details db.JSON[[][2]string] `json:"details" db:",default"`
 	// Photos are the paths of the venue's photos on the public disk, the
 	// first leading.
 	Photos    db.JSON[[]string]  `json:"photos" db:",default"`

@@ -357,7 +357,7 @@
     "venues.detail": "Detail",
     "venues.value": "Value",
     "venues.door_code": "Door code",
-    "venues.details_help": "What organisers need on the night: the Wi-Fi, the door code, a contact.",
+    "venues.details_help": "What organisers need on the night, in the order that they need it: the door code, the Wi-Fi, a contact.",
     "venues.no_phone": "No phone",
     "venues.photo": "Photo of the venue",
     "venues.no_photos": "No photos",

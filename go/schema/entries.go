@@ -140,7 +140,8 @@ type CodeEntry struct {
 	Language Language `json:"language,omitzero"`
 }
 
-// KeyValueEntry is an entry that shows a JSON object of text as a table, one row per key.
+// KeyValueEntry is an entry that shows a JSON object of text, or a list of [key, value] pairs in
+// their order, as a table, one row per pair.
 type KeyValueEntry struct {
 	EntryBase
 

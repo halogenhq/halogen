@@ -5,11 +5,11 @@ use crate::i18n::Label;
 use crate::model_column::{ModelColumn, TextMap};
 use crate::schema;
 
-/// Shows the record's JSON object of text as a table, one row per key, as a
-/// [`KeyValue`](crate::form::KeyValue) field edits it.
+/// Shows the record's JSON object of text, or its list of pairs in their order, as a table, one row per
+/// pair, as a [`KeyValue`](crate::form::KeyValue) field edits it.
 ///
 /// ```ignore
-/// KeyValueEntry::new(Meetup::details).key_label("Detail").value_label("Value")
+/// KeyValueEntry::new(Venue::details).key_label("Detail").value_label("Value")
 /// ```
 pub struct KeyValueEntry<M> {
     spec: KeyValueEntrySpec,

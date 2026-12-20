@@ -299,6 +299,7 @@ var scenes = map[string]func() resource{
 	"forms/index/2":                 func() resource { return formsindex.Customers() },
 	"forms/key-value/1":             func() resource { return keyvalue.Products() },
 	"forms/key-value/3":             product(keyvalue.FixedSpecificationsForm),
+	"forms/key-value/support-hours": setting(keyvalue.SupportHoursForm),
 	"forms/markdown-editor/1":       func() resource { return markdowneditor.Orders() },
 	"forms/markdown-editor/3":       order(markdowneditor.NotesWithoutTablesForm),
 	"forms/markdown-editor/5":       order(markdowneditor.PhotographedNotesForm),
@@ -859,6 +860,20 @@ func product(build func(p *models.Product) *form.Form) func() resource {
 		return products().
 			Form(build).
 			Table(func(p *models.Product) *table.Table { return table.New(table.NewTextColumn(&p.Name)) })
+	}
+}
+
+func setting(build func(s *models.Setting) *form.Form) func() resource {
+	return func() resource {
+		return panels.NewResource[models.Setting]().
+			Policy(Policy[models.Setting]{
+				ViewAny: policies.ViewPanel,
+				Create:  policies.UpdateSettings,
+				Update:  func(*models.Setting) auth.Ability[models.User] { return policies.UpdateSettings() },
+				Delete:  func(*models.Setting) auth.Ability[models.User] { return policies.UpdateSettings() },
+			}).
+			Form(build).
+			Table(func(s *models.Setting) *table.Table { return table.New(table.NewTextColumn(&s.StoreName)) })
 	}
 }
 

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"time"
 
+	"go.laravel.com/db"
 	"go.laravel.com/model"
 	"go.laravel.com/numeric"
 )
@@ -24,8 +25,11 @@ type Setting struct {
 	// FreeShippingThreshold is the order total from which shipping is free,
 	// or nil when shipping is never free.
 	FreeShippingThreshold *numeric.Decimal `json:"free_shipping_threshold"`
-	CreatedAt             time.Time        `json:"created_at"`
-	UpdatedAt             time.Time        `json:"updated_at"`
+	// SupportHours is when the support team answers, as days and hours in
+	// the order of the week, such as {"Monday to Friday", "9:00 to 18:00"}.
+	SupportHours db.JSON[[][2]string] `json:"support_hours" db:",default"`
+	CreatedAt    time.Time            `json:"created_at"`
+	UpdatedAt    time.Time            `json:"updated_at"`
 }
 
 // CurrentSetting returns the store's settings, made with their defaults the
