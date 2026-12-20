@@ -89,8 +89,9 @@ func NewTextColumn[V any](field *V) *TextColumn {
 //	table.NewRelationshipTextColumn(&p.Author, "name")
 //
 // A relationship to many records, such as &p.Tags, shows the list of their
-// values, which List, Bulleted and LimitList format. Its setters are checked
-// against the column's type, or a list of it for a relationship to many.
+// values, which List, Bulleted and LimitList format, without the records in
+// the trash of the related model's resource. Its setters are checked against
+// the column's type, or a list of it for a relationship to many.
 //
 // The column is named after the relationship and the column, author__name.
 // The list sorts it through a belongs_to relationship alone, with the

@@ -1,90 +1,96 @@
 ---
-title: "HTTP API requests and responses"
-description: The panel API's routes, bearer authentication, list queries, ETag preconditions, action selections, queued runs, problem details, limits and OpenAPI document.
+title: HTTP API requests and responses
+description: Look up HTTP routes, token scopes, list queries, version checks, actions, queued runs, problem details, limits and OpenAPI schemas.
 type: reference
 related:
   - integrations/http-api
   - shared/query
   - integrations/access
+  - testing/http-api
   - shared/ai-tools
 prerequisites:
   - concepts/three-doors
-roadmap: [P59]
 ---
 
-A panel's HTTP API answers scripts in JSON. A script sends a personal access token or an OAuth access token and acts as the token's user. Each call passes the panel's access check, the user's policies, the resource's scope and the form's validation, as a click in the panel does. A resource opens each operation apart, and a token may hold fewer rights than its user. The [edition guide](../rust/integrations/http-api.md) shows how a resource opens them, and `contract/v1/api.schema.json` describes the success bodies.
+A script calls the [panel's HTTP API](../rust/integrations/http-api.md) as the token's user and receives JSON. Each resource opens its operations separately. The token can narrow the user's access. The panel still checks admission, applies resource scopes and policies, and validates writes as it does in the browser.
 
 ## Endpoints
 
-| Method | Path below `{panel}/api` | Operation |
-|---|---|---|
-| `GET` | `/{resource}` | List |
-| `GET` | `/{resource}/{key}` | Read |
-| `POST` | `/{resource}` | Create |
-| `PATCH` | `/{resource}/{key}` | Update |
-| `DELETE` | `/{resource}/{key}` | Delete |
-| `POST` | `/{resource}/actions/{action}` | Run an action or a bulk action |
-| `POST`, `DELETE` | `/{resource}/{key}/relationships/{relation}` | Link or unlink related records |
-| `GET` | `/runs/{id}` | Read a queued run |
-| `GET` | `/search?search=` | Search the readable resources |
-| `POST` | `/actions/{action}` | Run an action of a page or of the panel itself |
-| `GET` | `/openapi.json` | The OpenAPI document |
+| Method           | Path under `{panel}/api`                     | Operation                            |
+| ---------------- | -------------------------------------------- | ------------------------------------ |
+| `GET`            | `/{resource}`                                | List records                         |
+| `GET`            | `/{resource}/{key}`                          | Read one record                      |
+| `POST`           | `/{resource}`                                | Create a record                      |
+| `PATCH`          | `/{resource}/{key}`                          | Update a record                      |
+| `DELETE`         | `/{resource}/{key}`                          | Delete a record                      |
+| `POST`           | `/{resource}/actions/{action}`               | Run a resource action or bulk action |
+| `POST`, `DELETE` | `/{resource}/{key}/relationships/{relation}` | Link or unlink records               |
+| `GET`            | `/runs/{id}`                                 | Follow a queued run                  |
+| `GET`            | `/search?search={text}`                      | Search across readable resources     |
+| `POST`           | `/actions/{action}`                          | Run a page or panel action           |
+| `GET`            | `/openapi.json`                              | Read the OpenAPI document            |
 
-`/search` answers when the panel opens its search, and `/actions/{action}` for the actions that the panel names. `GET` answers `HEAD` too. `actions`, `runs` and `search` are the API's own segments, so no resource that the API opens takes them as its slug.
+Every `GET` route also answers `HEAD`. The panel chooses whether to serve global search and which page and panel actions to open. The API reserves `actions`, `runs` and `search` as path segments. An exposed resource can't use any of them as its slug.
 
-With tenants, the tenant's segment follows the panel's, as in `/admin/{tenant}/api`, unless each tenant has a host of its own. A credential that its user [limited to some tenants](../rust/integrations/access.md#limit-a-token-to-some-tenants) gets a `404` from any other tenant, as does a tenant that the user doesn't belong to, so a credential can't tell which tenants exist.
+Resource slugs, action names and relation names follow the [kebab-case naming rule](schema.md#identifiers). Use the record's route key for `{key}`. It can be a slug or an order number even when the primary key is an ID.
 
-A nested resource lives under its parent's record, at `/{parent}/{parent_key}/{resource}`, and has no path of its own. The API reads that parent through its scope and its `view` first, and answers `404` for a child of another parent.
+A tenant panel serves `/admin/{tenant}/api` or `/admin/api` on the tenant's host. A missing membership and a [token restricted to other tenants](../rust/integrations/access.md#limit-a-token-to-some-tenants) both give `404`. This keeps the caller from learning which tenants exist.
 
-Slugs, action names and relations are kebab-case words that the [naming rule](schema.md#identifiers) derives. A `{key}` is the record's route key, which may be a slug rather than the primary key. A closed operation and an unknown path both answer `404`. A known path answers a method that it never takes, such as `PUT /{resource}`, with `405` and an `Allow` header, as `Allow: GET, HEAD, POST`.
+A nested resource has only the path `/{parent}/{parent_key}/{resource}`. The API applies the parent's scope and checks `view` on the parent first. A child under the wrong parent returns `404`.
+
+After authentication, an unknown path or a closed operation returns `404`. A method the path never accepts returns `405` with `Allow`. For example, `PUT /orders` returns `Allow: GET, HEAD, POST`.
 
 ## Authentication
 
-Send the token in `Authorization: Bearer`:
+Send a [personal access token](../rust/integrations/access.md) or an [OAuth access token](../rust/integrations/oauth.md) as a bearer credential, including on requests for OpenAPI.
 
 ```shell
-curl 'https://shop.example.com/admin/api/orders?per_page=25' \
-  --header "Authorization: Bearer $SHOP_API_TOKEN" \
-  --header 'Accept: application/json'
+curl -i 'https://shop.example.com/admin/api/orders?per_page=25' \
+  -H "Authorization: Bearer $SHOP_API_TOKEN" \
+  -H 'Accept: application/json'
 ```
 
-A request without a token gets a `401`, whatever it accepts and whatever its path, a path without a route included. Its challenge names the API's metadata (RFC 9728):
+A missing token returns `401` even on an unknown path or a request that accepts HTML. The challenge points to the protected resource metadata (RFC 9728).
 
-```text
+```http
 WWW-Authenticate: Bearer resource_metadata="https://shop.example.com/.well-known/oauth-protected-resource/admin/api", scope="read"
 ```
 
-A token that is unknown, expired, revoked or for another server gets the same `401`, whose challenge ends with `error="invalid_token"`.
+An unknown, expired or revoked token, or one issued for another server, gets `401` with `error="invalid_token"` in the challenge.
 
-The metadata answers at that URL, at most 60 times a minute from one address, with `Cache-Control: public, max-age=3600`. Its `resource` is the API's URL that the script called, the panel's or a tenant's. With the panel's [OAuth server](../rust/integrations/oauth.md), `authorization_servers` names the panel's URL, and a client asks the user for a token with the API's URL as its `resource` (RFC 8707). An OAuth token works only at the URL that it was issued for, so the API refuses one for the MCP server, or for another tenant's API, as `invalid_token`.
+Fetch `resource_metadata` up to 60 times per minute per address. The response carries `Cache-Control: public, max-age=3600`. Its `resource` is the API root URL for the panel or tenant the script called. When the panel serves OAuth, `authorization_servers` lists the panel's URL.
 
-| Scope | Opens |
-|---|---|
-| `read` | Lists, records and search |
-| `write` | Creates, updates and relationships |
-| `delete` | Deletes |
-| `actions` | Actions |
+Request an OAuth token with that exact API URL as `resource` (RFC 8707). A token for the MCP server or another tenant's API fails the audience check with `invalid_token`.
 
-A scope may be narrowed to one resource, as `read:orders`. A token that lacks the scope gets a `403` whose challenge names it with the metadata's URL, as `Bearer error="insufficient_scope", scope="actions"`. `POST /actions/{action}` needs `actions` over every resource. A policy's denial is a `403` too, with the policy's message in `detail`.
+| Scope     | Operations                      |
+| --------- | ------------------------------- |
+| `read`    | List, read and search           |
+| `write`   | Create, update, link and unlink |
+| `delete`  | Delete records                  |
+| `actions` | Run actions                     |
+
+A scope such as `read:orders` covers one resource. `POST /actions/{action}` requires `actions` across all resources. A missing scope returns `403`. The `WWW-Authenticate` challenge includes `error="insufficient_scope"`, the required `scope` and `resource_metadata`. A policy denial also returns `403` and can give the policy's message in `detail`.
 
 ## Lists
 
-| Parameter | Takes |
-|---|---|
-| `search` | Text for the list's search |
-| `sort` | At most five comma-separated sortable columns, each `-col` from the highest value down |
-| `filter[name]` | A filter's value, `filter[name][]` for several, `filter[name][key]` for a filter's fields |
-| `page`, `cursor` | The page of a numbered list, or the cursor of a cursor-paginated one |
-| `per_page` | A page size: the largest of the list's sizes that doesn't pass it, at most 50 |
-| `group` | One of the list's groups, `-group` from the highest value down |
-| `read` | One of the list's tabs or lenses, by name |
-| `summaries` | `true` or `1` for the summaries of the columns that the list summarizes |
+| Parameter        | Value                                                                                                |
+| ---------------- | ---------------------------------------------------------------------------------------------------- |
+| `search`         | Text to find in the list                                                                             |
+| `sort`           | Up to five comma-separated sortable columns. Prefix a descending sort with `-`, as in `-total`.      |
+| `filter[name]`   | One value, `filter[name][]` for several, or `filter[name][key]` for a filter's fields                |
+| `page`, `cursor` | A page number starting at 1 or a cursor for a cursor-paginated list                                  |
+| `per_page`       | The largest offered size that fits the request, or the smallest if none fits. The cap is 50 records. |
+| `group`          | A group name, with `-` for descending order                                                          |
+| `read`           | A tab or lens name, such as `processing`                                                             |
+| `summaries`      | `true` or `1` to request column summaries                                                            |
 
-[Query strings](query.md) defines the brackets and their limits. A lens answers with its own columns, and takes its own filters, sorts and groups. A filter, sort, group or `read` that the list doesn't offer this user, and a `search` of a list that searches nothing, answer `422`. Its errors name the parameter in `detail`, as ``"`filter[status]`: `status` isn't a filter of these records."``, and carry no `pointer`, which locates a value of the body.
+A script starts without the browser's default tab, group or filters. A lens supplies its own columns, filters, sorts and groups. See [Query strings](query.md) for bracket syntax and limits.
 
-No search, filter, sort, group or summary reads a field that the resource keeps out of the API. Keeping out a foreign key keeps out its relationship as well: without `customer_id`, `customer__name` leaves the list and every query.
+An unavailable filter, sort, group, tab or lens returns `422`. So does a search on a list with no search. Each error names the parameter in `detail`, for example ``"`filter[status]`: `status` isn't a filter of these records."``. It omits `pointer` because the parameter belongs to the URL.
 
-A list answers a page of records in the shape of the framework's paginator, whose keys follow the list's pagination, as [Paginators](records.md#paginators) lists them, with `Cache-Control: private, no-cache`. A page of a list that counts its records:
+No search, filter, sort, group or summary can use a field the API excludes. Excluding a foreign key such as `customer_id` also removes its relationship, including `customer__name`, from rows and queries. Global search skips the entire resource if it excludes any fields, since even a match could disclose a value.
+
+The response uses Laravel's [paginator](records.md#paginators) and carries `Cache-Control: private, no-cache`. This example shows a numbered page for a shop with one order.
 
 ```json
 {
@@ -96,7 +102,12 @@ A list answers a page of records in the shape of the framework's paginator, whos
   "last_page_url": "https://shop.example.com/admin/api/orders?per_page=25&page=1",
   "links": [
     { "url": null, "label": "&laquo; Previous", "page": null, "active": false },
-    { "url": "https://shop.example.com/admin/api/orders?per_page=25&page=1", "label": "1", "page": 1, "active": true },
+    {
+      "url": "https://shop.example.com/admin/api/orders?per_page=25&page=1",
+      "label": "1",
+      "page": 1,
+      "active": true
+    },
     { "url": null, "label": "Next &raquo;", "page": null, "active": false }
   ],
   "next_page_url": null,
@@ -108,181 +119,198 @@ A list answers a page of records in the shape of the framework's paginator, whos
 }
 ```
 
-`data`, `per_page`, `next_page_url` and `prev_page_url` are always present, the two URLs `null` where no page follows or precedes. `from` and `to` are `null` on an empty page. A list that doesn't count its records leaves out `total`, `last_page` and `links`, and a cursor-paginated list carries `next_cursor` and `prev_cursor` in place of the page numbers. The page's URLs repeat the request's query with a `page` or `cursor` of their own, so following them keeps the search, filters, sort and group.
+Every page includes `data`, `per_page`, `next_page_url` and `prev_page_url`. An unavailable URL is `null`. Follow the URLs to keep the query, including the search, filters, sort and group. Each link supplies its own `page` or `cursor`.
 
-Two members join the page when the request asks for them:
+- Numbered pages include `current_page`, `from` and `to`. The last two are `null` on an empty page. Without a count, the page omits `total`, `last_page`, `last_page_url` and `links`.
+- Cursor pages replace the numbers with `next_cursor` and `prev_cursor`. An unavailable cursor is `null`.
+- A grouped page adds `groups`. Each group has `key`, `title`, `start` and `count`, plus `summaries` for summarized columns. Records without a group value have a `null` key and title.
+- A request for summaries adds `summaries` when the list summarizes columns. `all` covers all matches when available. `page` covers the current page and is absent when one page holds all matches. A summary of no values is `null`.
 
-- `groups`, on a grouped page: each group's `key`, `title`, `start` and `count`, and its `summaries` when the list summarizes columns. `key` and `title` are `null` for the records without a value.
-- `summaries`, with `summaries=true` on a list that summarizes a column: `all`, over every match, and `page`, over the page's records, which a list of one page leaves out. A summary of no values is `null`.
-
-Each item of `data` holds the columns of the list or the lens, by their column names, or the resource's own representation. A column that the user doesn't see is absent from the item, never `null`. With a representation, a list leaves out each record that the user may list but not view.
+Each row in `data` uses the list or lens columns by name. Hidden columns are absent. A resource can supply its own representation instead. Such a list skips records the user may list but can't view.
 
 ## Records
 
-`GET /{resource}/{key}` answers the fields of the View page, or the representation, by their column names. It leaves out what the resource keeps out, the relationship of a kept-out foreign key, what the user's policies hide, and the record's version, which travels in `ETag`. `Cache-Control: private, no-cache` has a client ask again before each reuse.
+`GET /{resource}/{key}` returns a JSON object with the **View** fields by column name or the resource's own representation. The policy checks `view`, falling back to `update` only if the policy defines no `view`. A resource without a **View** page follows the same rule.
 
-The policy alone decides whether the user reads a record: by its `view`, or by its `update` where it has no `view`. A resource without a View page answers its records too, so leaving the page out hides none of them.
+Hidden and excluded fields are absent, including the relationship of an excluded foreign key. A visible field can hold `null`. The API sends the record's version in `ETag` and omits it from the body. The response carries `Cache-Control: private, no-cache`, so revalidate a cached copy before reuse.
 
-`ETag` carries the record's version as a strong entity tag. Send it back as it came, quotes included, and read no meaning into its text. `If-None-Match` with the current tag answers `304` with no body. A resource that checks no version sends no `ETag` and needs no `If-Match`.
+Send creates and updates as JSON objects with `Content-Type: application/json`. For a form, name only the fields to change on a `PATCH`. A resource's own input is decoded as a whole. Supply its required members on `PATCH` too. A field the form write refuses, including an excluded field, returns `422` at its pointer, such as `/fee`.
 
-| Request | Answer |
-|---|---|
-| `POST /{resource}` | `201` with the record, its `ETag` and its URL in `Location`. The body is empty when the user may not read what they created |
-| `PATCH /{resource}/{key}` | `200` with the saved record and its `ETag`, or `204` when the save moved the record out of what the user may read. The body names the fields to change, and requires none |
-| `DELETE /{resource}/{key}` | `204` |
-
-A write's body is a JSON object of the form's fields, or of the resource's own input type, by their names. A field that the write doesn't take, one that the resource keeps out among them, is a `422` at its pointer, as `/fee`. A body over 4 MiB is a `413`.
+| Request                    | Success                                                                                                                                 |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /{resource}`         | `201` with the record URL in `Location`, the record and its `ETag` when versioned. The body is empty if the user can't read the result. |
+| `PATCH /{resource}/{key}`  | `200` with the saved record and its `ETag` when versioned, or `204` if the save puts the record outside the user's reach                |
+| `DELETE /{resource}/{key}` | `204` with no body                                                                                                                      |
 
 ## Preconditions
 
-`PATCH`, `DELETE` and an action that requires the record's version read `If-Match`:
+A strong `ETag` identifies both the route key and the version. Treat it as opaque and keep its quotes. On a read, send it in `If-None-Match`. A match returns `304` with no body. This comparison accepts weak tags too.
 
-| `If-Match` | Answer |
-|---|---|
-| Absent | `428 Precondition Required`, and nothing is written |
-| Another version's tag | `412 Precondition Failed`, with the current record in `record` and its `ETag`, and nothing is written |
-| The record's tag | The write authorizes, validates and runs its hooks. It checks the version again on the locked record, so a save that lands in between is a `412` too |
-| `*` | The write runs on the version that the record holds |
+Send `If-Match` on `PATCH`, `DELETE` and actions that require a version. A resource that disables version checks requires no tag. A weak tag such as `W/"tag1"` never matches in `If-Match`.
 
-A tag names its record as well as its version, so one header can carry the tags of several records. A bulk action that requires versions takes one tag for each key, as `"tag1", "tag2"`, or `*`. A key without its tag answers `428`, and a tag of another version `412`, before any record runs. A weak tag, `W/"..."`, matches nothing.
+| `If-Match`         | Result                                                                                                                                                                                  |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Missing            | `428 Precondition Required`. Nothing changes.                                                                                                                                           |
+| Stale tag          | `412 Precondition Failed`. A single-record conflict returns the current `record` and its `ETag` without writing.                                                                        |
+| Current strong tag | The write checks authorization, validates input and runs its hooks. For a patch or delete, the server checks the version again on the locked record. An intervening save returns `412`. |
+| `*`                | Accept the version the server finds, even if it differs from the one the script read.                                                                                                   |
+
+One header can carry several tags, as in `If-Match: "tag1", "tag2"`. For a versioned bulk action, select explicit keys and send one strong tag per key, or use `*`. A missing tag for a key returns `428`. The server checks every version before any record runs.
+
+A stale version at that check returns `412` without a single `record` or `ETag`. Read the selection again before retrying. If a record changes between that check and its lock, the run skips that record.
 
 ## Actions
 
-`POST /{resource}/actions/{action}` names the records in `selection` and the action's fields in `input`:
+Send `selection` and the action's `input` to `POST /{resource}/actions/{action}`. This selection holds back order 10310 from a batch of processing orders.
 
 ```json
 {
-  "selection": { "all": true, "read": "processing", "except": ["10270"] },
+  "selection": { "all": true, "read": "processing", "except": ["10310"] },
   "input": {}
 }
 ```
 
-| `selection` | Runs on |
-|---|---|
-| `{ "keys": ["10263"] }` | The records with these route keys, one at most for an action of one record |
-| `{ "all": true, "filters", "search", "read", "except" }` | Every record that the list's filters, search and read find, but those of `except`, up to the list's selection limit |
-| Absent | No record, for an action of the resource as a whole |
+| Target                  | `selection`                                                                                                            |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| One record              | Supply exactly one route key, as in `{ "keys": ["10263"] }`.                                                           |
+| Explicit bulk selection | Supply `keys` alone, as an array of route keys.                                                                        |
+| All matches             | Set `all` to `true`. Optionally narrow the list with `filters`, `search` and `read`, then remove the keys in `except`. |
+| Whole resource          | Omit `selection`.                                                                                                      |
 
-`keys` stands alone: a selection with `keys` takes neither `all` nor what narrows it. A record action without a key is a `422` at `/selection/keys`, and a value of the selection that the list refuses is a `422` under `/selection`, as `/selection/filters/status`. `input` is an object, or absent for an action without fields.
+A bulk selection that combines keys with `all: true` or its narrowing options returns `422` at `/selection`. The same pointer covers `all` on a versioned bulk action and selections over the limit. The table sets the limit for synchronous actions. Queued selections allow up to 100,000 records.
 
-The answer gives each selected record's outcome, and the data that the action returns:
+A missing key, several keys or `all: true` on a single-record action returns `422` at `/selection/keys`. Invalid selection values have pointers such as `/selection/read` or `/selection/filters/status`. Send `input` as an object. Omit it for an action with no fields. A field error points under `/input`.
+
+A synchronous resource action returns `records` and `data`. Check every outcome even on `200`. In this example, the policy rejects one of two orders selected by key.
 
 ```json
 {
   "records": [
-    { "key": "10263", "title": "10263", "outcome": "succeeded" },
-    { "key": "10264", "title": "10264", "outcome": "rejected", "reason": "The order has shipped." }
+    { "key": "10263", "outcome": "succeeded" },
+    { "key": "10264", "outcome": "rejected", "reason": "Only a pending or processing order ships." }
   ],
   "data": null
 }
 ```
 
-| `outcome` | Means |
-|---|---|
-| `succeeded` | The action ran on the record, and its writes stay |
-| `rejected` | The user can't reach the record, the action's checks refused it, it changed since it was selected, or the action skipped it |
-| `failed` | The action failed on the record, and its writes rolled back |
-| `notAttempted` | The run stopped before the record, or rolled it back with the rest of an atomic run |
+| `outcome`      | Meaning                                                                              |
+| -------------- | ------------------------------------------------------------------------------------ |
+| `succeeded`    | The action ran and kept its writes.                                                  |
+| `rejected`     | The record was out of reach, failed a check, changed after selection or was skipped. |
+| `failed`       | The action failed and rolled back this record's writes.                              |
+| `notAttempted` | The run stopped before this record or rolled it back with the rest of an atomic run. |
 
-`records` is empty for an action of the resource as a whole, and `data` is `null` when the action returns none. `key` is the route key as the selection sent it. `title` and `reason` are present when the run gives them, and a resource that keeps fields out of the API gives no `title`.
+Each `key` is the selected route key. The run can omit `title` and `reason`. Resources that exclude fields omit titles. A resource-wide action returns an empty `records` array. An action with no return data sends `data: null`.
 
-`POST /actions/{action}` takes `input` alone and answers `data` alone, since its action runs on no record.
-
-The call itself is the confirmation, so a run asks for none. An action that answers with a file is a `406`, and one behind a recent password confirmation a `423`, since no token holds a password.
+`POST /actions/{action}` takes only `input` and returns only `data` on synchronous success. The request itself confirms the action. A file download requires the browser and returns `406`. A recent password confirmation requires the user's password, which a token can't supply, so the API returns `423`.
 
 ## Queued runs
 
-A queued action, of a resource or of a page, checks its run and then answers `202`:
+The panel serves `/runs/{id}` when a resource opens an action. After a queued resource action passes its checks, a `202` gives the run URL in both `Location` and `run`. For example, a magazine queues delivery of an issue.
 
-```text
+```http
 HTTP/1.1 202 Accepted
-Location: https://shop.example.com/admin/api/runs/0198c3a0-7d6e-7c41-9a55-2f1f6f2f7a10
+Location: https://magazine.example.com/admin/forge/api/runs/0198c3a0-7d6e-7c41-9a55-2f1f6f2f7a10
 Cache-Control: no-store
+Content-Type: application/json
+
+{"run":"https://magazine.example.com/admin/forge/api/runs/0198c3a0-7d6e-7c41-9a55-2f1f6f2f7a10"}
 ```
 
-Its body is `{ "run": "..." }`, with the same URL, where `GET` reads the run:
+Send `GET` to that URL as the user who started the run, in the same panel and tenant. The URL works for one day from the start. Another user, panel or tenant gets `404`, as does an expired run.
 
 ```json
-{ "id": "0198c3a0-7d6e-7c41-9a55-2f1f6f2f7a10", "action": "mark-selected-as-shipped", "status": "finished", "progress": 100,
-  "records": [{ "key": "10263", "outcome": "succeeded" }] }
+{
+  "id": "0198c3a0-7d6e-7c41-9a55-2f1f6f2f7a10",
+  "action": "send-issue",
+  "status": "finished",
+  "progress": 100,
+  "records": [{ "key": "6", "outcome": "succeeded" }]
+}
 ```
 
-`status` is `queued`, `finished` or `cancelled`, and `progress` runs from 0 to 100. `records` is absent until the run ends. Only the user who started the run reads it, for a day, in the panel and the tenant where it started. Every other `GET` is a `404`.
+`status` is `queued`, `finished` or `cancelled`. `progress` runs from 0 to 100. The response omits `records` until the run produces its final outcomes. A cancelled run can report its status before those outcomes arrive.
 
 ## Relationships
 
-`POST /{resource}/{key}/relationships/{relation}` links the records of `keys` as the relation manager's attach or associate does. `input` holds the values that its attach form asks for. The answer is a `204`.
+Both methods at `/{resource}/{key}/relationships/{relation}` require `write`. Send a nonempty `keys` array. The API binds the relation manager as the owner's **Edit** page does and checks the related records' policies.
 
-`DELETE` takes `keys` too, and unlinks through the manager's detach or dissociate. It answers each record's outcome, as an action does, with `data` `null`. Both need the `write` scope.
+- `POST` attaches or associates records and returns `204`. Send join row values in `input` when the attach form requests them.
+- `DELETE` detaches or dissociates records. It returns each outcome in `records` and `null` in `data`.
 
-Empty `keys` and a record that the manager can't link are a `422` at `/keys`, and a field of the attach form a `422` under `/input`. A manager that the API doesn't open is a `404`, and one without the operation for this user a `403`.
+Empty keys or a record the manager can't link give `422` at `/keys`. Attach form errors point under `/input`. A closed manager returns `404`. A manager that doesn't offer the operation to this user returns `403`.
 
 ## Errors
 
-An error is an RFC 9457 problem, in `application/problem+json`. It has no `type`, which stands for `about:blank`, so `title` is the status's reason phrase. `detail` is the error's public message, worded as Laravel words it:
+The API sends [RFC 9457 problems](https://github.com/halogenhq/halogen/blob/main/contract/v1/errors.schema.json) as `application/problem+json`. The omitted `type` means `about:blank`. The `title` is the reason phrase for the HTTP `status`.
 
 ```json
 {
   "title": "Unprocessable Entity",
   "status": 422,
   "detail": "The shipping country field is required.",
-  "errors": [{ "detail": "The shipping country field is required.", "pointer": "/shipping_country" }]
+  "errors": [
+    { "detail": "The shipping country field is required.", "pointer": "/shipping_country" }
+  ]
 }
 ```
 
-The public message is what the error's author wrote for the user, without the context that the code added for its log. A server's failure gives `detail` under `APP_DEBUG` alone, unless the code raised it with a message for the user. A `detail` that would repeat `title` is left out.
+Laravel supplies the public message in `detail` and leaves out context added for the log. The API omits `detail` when it would repeat `title`. For a server failure, internal messages appear only with `APP_DEBUG` enabled. An explicit message for the caller can appear even with debugging off.
 
-A `422` lists each failed input once in `errors`, with its first message. Its `pointer` is a JSON Pointer (RFC 6901) into the body, such as `/shipping_country`, `/input/note` or `/selection/filters/status`. An entry without one concerns the request as a whole, or a parameter of the query. `errors` is absent from every other status, and `record` belongs to a `412` alone.
+A `422` for invalid body fields lists the first message per field in `errors`. Each `pointer` is a JSON Pointer (RFC 6901) into the body, such as `/input/note`. A request-wide error or query parameter error has no pointer. A body that doesn't match the declared input can produce a request-wide `422` or a `400` during decoding. Other statuses omit `errors`. Only a single-record `412` includes `record`.
 
-| Status | Meaning |
-|---|---|
-| `401` | No working token |
-| `403` | A scope that the token lacks, the panel's access check, a policy's denial, or a table that is read-only for the user |
-| `404` | A resource, operation, record, action or run out of the caller's reach |
-| `405` | A method that the path never takes |
-| `406` | An action that answers with a file |
-| `412` | A record that changed since the version in `If-Match` |
-| `413` | A body over 4 MiB |
-| `422` | Invalid input or query |
-| `423` | An action that asks for the user's password |
-| `428` | A write without `If-Match` |
-| `429` | Over a rate limit; retry after `Retry-After` seconds |
+| Status | Cause                                                                                                                    |
+| ------ | ------------------------------------------------------------------------------------------------------------------------ |
+| `400`  | The server couldn't decode the request. Check the JSON and the declared input shape.                                     |
+| `401`  | Missing, invalid, expired, revoked or misdirected token                                                                  |
+| `403`  | Missing scope, refused panel access, policy denial, a read-only table or an unavailable manager operation                |
+| `404`  | Unknown path, closed resource, operation, action or manager, unreachable tenant, parent or record, or an unavailable run |
+| `405`  | Method outside the path's `Allow` list                                                                                   |
+| `406`  | Action that downloads a file                                                                                             |
+| `412`  | Stale or mismatched version                                                                                              |
+| `413`  | Body over 4 MiB                                                                                                          |
+| `422`  | Invalid input, excluded form field, unsupported query, invalid selection or invalid relationship keys                    |
+| `423`  | Action requiring password confirmation                                                                                   |
+| `428`  | Missing version precondition                                                                                             |
+| `429`  | Rate limit exceeded                                                                                                      |
 
-The panel's own pages report failed validation as [Inertia errors](flash-and-errors.md#validation-errors) instead.
+Browser pages report validation failures as [Inertia errors](flash-and-errors.md#validation-errors).
 
 ## Limits
 
-| Limit | Default |
-|---|---|
-| Calls of one user, across their tokens | 120 a minute |
-| Writes and action runs among those calls | 30 a minute |
-| Calls from one address, before the token is read | 600 a minute |
-| Searches of one user | 60 a minute |
-| Records on a page | 50 |
-| A request's body | 4 MiB |
-| A queued run's status | A day after it starts |
+| Limit                                         | Default                |
+| --------------------------------------------- | ---------------------- |
+| Calls per user across tokens                  | 120 per minute         |
+| Writes and action calls within that allowance | 30 per minute          |
+| Calls per address before authentication       | 600 per minute         |
+| Metadata requests per address                 | 60 per minute          |
+| Global searches per user                      | 60 per minute          |
+| Records per page                              | 50                     |
+| Request body                                  | 4 MiB                  |
+| Run lookup                                    | One day from the start |
 
-The panel sets the first two. A call over a limit is a `429` with `Retry-After`.
+The panel can change the first two limits. After a `429`, wait the number of seconds in `Retry-After`.
 
 ## OpenAPI
 
-`GET {panel}/api/openapi.json` describes what the panel opens, as OpenAPI 3.1 with JSON Schema 2020-12. Every token of the panel reads the same document, in English, the fallback locale, whatever the user's language. The panel's `halogen:openapi` command writes it to a file.
+`GET {panel}/api/openapi.json` returns the same OpenAPI 3.1 document with JSON Schema 2020-12 for every admitted token. The built-in descriptions use English, the fallback locale, regardless of the user's language. The paths describe what the panel opens. Each call still needs permission.
 
-| Part | Describes |
-|---|---|
-| Paths | Each resource's open operations, under a tag of its slug, with their parameters |
-| `{resource}.row`, `{resource}.record` | A list's row and a record, by the types of the columns that they show. A resource with a representation has that type's schema instead |
-| Bodies | The form's fields, or the resource's own input type. `PATCH` requires none of them |
-| Answers | The page of records, an action's result, a run and the problems, as components that the operations share |
-| Security | The bearer scheme |
+| Part                                  | Contents                                                                                                     |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| Paths                                 | Open operations and parameters, tagged by resource slug                                                      |
+| `{resource}.row`, `{resource}.record` | The types of the list columns and **View** fields. A custom representation supplies its own schema for both. |
+| Request bodies                        | Form fields or the resource's own input. Only a form-based `PATCH` drops all required fields.                |
+| Responses                             | Shared components for pages, action results, queued runs and problems                                        |
+| Security                              | HTTP bearer authentication                                                                                   |
 
-A record's schema requires no property, since policies may hide any of them from a user. A related record's column takes `null`, as a record may relate to none. An integer that may pass `2^53 - 1`, the largest that JavaScript holds exactly, is an integer or text, and a key past it arrives as text. A value that the application's code computes or formats may be anything. An action's `input` is an object whose fields the document doesn't name, as they depend on the user.
+The default row and record schemas require no property because policies can hide any field. A related column can be `null` when the relationship is empty. A computed or formatted value can have any JSON type. The schema leaves the fields of an action's `input` object open because they depend on the user.
 
-The server's URL holds a `{tenant}` variable in a panel with tenants. Generate a client from the document, or compare it in CI to see what a change does to scripts.
+The largest safe integer in JavaScript is `2^53 - 1`. Columns that can exceed it allow integers or strings. A larger key travels as text. Preserve that string to avoid losing precision.
+
+For a tenant panel, set the server URL's `{tenant}` variable in the path or host. [Export the document](../rust/integrations/http-api.md#export-the-api-description) with `halogen:openapi` to generate a client or compare schemas in CI.
 
 ## See also
 
-- How-to: [Serve an HTTP API](../rust/integrations/http-api.md)
-- Reference: [Query strings](query.md)
-- How-to: [Give clients access](../rust/integrations/access.md)
-- Testing: [Test the HTTP API](../rust/testing/http-api.md)
+- [Test the HTTP API](../rust/testing/http-api.md) shows how to assert responses and denials.
+- [Record data](records.md) describes keys, projections and pagination.
+- [The API contract](https://github.com/halogenhq/halogen/blob/main/contract/v1/api.schema.json) defines the shared success bodies.

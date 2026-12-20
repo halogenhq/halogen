@@ -83,9 +83,8 @@ The next waves close the competitor gaps (D84). Their tasks run in the review's 
 Next (D84): the competitor gaps, before Y8, Z and the gate
     F1 P42 T42.12 previous and next record ‖ P28 T28.7 time zone, country, currency and language selects
        ‖ P23 T23.8 environment indicator ‖ P24 T24.6 progress column, entry and stat ‖ P30 T30.7 files deleted with their record
-    F1b the closing check's code gaps, beside F1: P37 T37.7 Go's trashed records in a relationship column
-       ‖ P34 T34.8 a host extension on the packed packages ‖ P17 T17.9 Go's generated transfers (all three before 0.5.0)
-       ‖ P41 T41.12 Go's spans, T41.13 Go's `--generate`
+    F1b the closing check's code gaps, beside F1: P41 T41.12 Go's spans, T41.13 Go's `--generate`
+       ‖ P70 T70.65 the HTTP API's edition differences
     F2 P11 T11.8 a stat's range picker ‖ P14 T14.11 delete your own account ─▶ P15 T15.10 passkey sign-in
        ‖ P9 T9.8 managers over has-many-through, morph-many and morph-to-many ‖ P53 T53.6 restore from the activity log
     F3 P48 T48.7 calendar layout ─▶ T48.8 kanban layout ‖ P24 T24.7 sparkline column and entry ‖ P28 T28.8 icon picker
@@ -287,7 +286,7 @@ Phases in one row own disjoint files and run together in one workflow call.
 | [P55](phases/p55-mcp-server.md) | MCP server on `rmcp` over Streamable HTTP, with resource access, confirmation, tasks, origin and limits. Stable at 1.0 (D68) | M6 (Y5) | P54, P8, P16, P22, P26, P27, P33, P12, P39, P49, P50, P53, P46, P41 | in progress |
 | [P56](phases/p56-generative-ui-and-assistant.md) | The assistant and its screens, in both editions: an in-panel assistant on the host's provider that reads, proposes writes for approval, suggests edits and composes screens to save, share and pin; Rust on Laravel's AI SDK (T56.17), Go's provider layer experimental at 1.0 until Laravel for Go has one | M6 (Y6) | P55, P54, P53, P11, P49, P42, P38, P64 | in progress |
 | [P57](phases/p57-dev-time-mcp.md) | Dev-time MCP on `rmcp` over stdio for docs, resource inspection, page schemas and the doctor. Stable at 1.0 (D68) | M6 (Y4) | P41, P19 (T19.2), P18 (T18.1) | done |
-| [P59](phases/p59-http-api.md) | HTTP API and API-only panels: opt-in exposure, preconditions, problem details, OpenAPI 3.1; stable at 1.0 | M6 (Y5) | P54, P55, P8, P16, P49, P50, P26, P12, P39, P46 | in progress |
+| [P59](phases/p59-http-api.md) | HTTP API and API-only panels: opt-in exposure, preconditions, problem details, OpenAPI 3.1; stable at 1.0 | M6 (Y5) | P54, P55, P8, P16, P49, P50, P26, P12, P39, P46 | done |
 | [P60](phases/p60-page-discussions.md) | Page discussions: threads on records and pages, mentions and notifications that disclose nothing | M6 | P13, P38, P22, P34, P53, P31 | done |
 | [P61](phases/p61-collaborative-rich-text.md) | Collaborative rich text: a shared draft that never publishes, with carets, over a measured transport | M6 | P31, P38, P22, P53 | done |
 | [P62](phases/p62-resources-beyond-one-orm.md) | Resources beyond one ORM: replaceable writes and record stores | M6 | P22, P49, P33, P50 | done |

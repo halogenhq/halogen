@@ -178,9 +178,30 @@ jobs:
           npm test
       - if: ${{ !cancelled() }}
         run: npm run size --workspace @halogenhq/react
-      # The library that npm publishes, which no other job reads.
+      # The Forge's asset module and theme in a project of their own, as a host builds them on what npm gets. tsc reads the
+      # packages' declarations whole, so that one that names a missing file fails.
       - if: ${{ !cancelled() }}
-        run: npm run build:lib --workspace @halogenhq/react
+        name: Build a host's extension on the packages that npm gets
+        run: | # zizmor: ignore[adhoc-packages] the tarballs are this commit's, and the rest is what a host resolves
+          npm run build:lib --workspace @halogenhq/react
+          mkdir "$RUNNER_TEMP/host"
+          cp -R rust/examples/demo/{package.json,vite.halogen.config.ts,resources} "$RUNNER_TEMP/host"
+          npm pack --workspace @halogenhq/core --workspace @halogenhq/react --pack-destination "$RUNNER_TEMP/host"
+          cd "$RUNNER_TEMP/host"
+          npm install ./halogenhq-*.tgz typescript @types/react @types/react-dom
+          npx tsc --noEmit --jsx react-jsx resources/js/halogen-extensions.ts
+          node --input-type=module --eval "await import('@halogenhq/react')"
+          npm run build
+          for module in @halogenhq/core/registry @halogenhq/react react react/jsx-runtime; do
+            if ! grep -rqF "\"$module\"" public/build/halogen-extensions; then
+              echo "::error::The extension doesn't import $module, which the panel's import map gives it."
+              exit 1
+            fi
+          done
+          if grep -rlF -e react.transitional.element -e '"@ui-sdk/' public/build/halogen-extensions; then
+            echo "::error::The extension bundles React or imports UI SDK, which the panel's import map leaves out."
+            exit 1
+          fi
 
   rust-lint:
     needs: changes
