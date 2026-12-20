@@ -1,13 +1,13 @@
 # halogen-permissions
 
-Roles and permissions in a [Halogen](https://github.com/halogenhq/halogen) panel, over Spatie's [laravel-permission](https://spatie.be/docs/laravel-permission-rust) for Laravel for Rust and [its Go port](https://github.com/spatie/laravel-permission-go). A roles page grants the abilities that the panel checks, by their names, and two actions on your users resource give users roles.
+Roles and permissions in a [Halogen](https://github.com/halogenhq/halogen) panel, over Spatie's [laravel-permission](https://spatie.be/docs/laravel-permission-rust) for Laravel Rust and [its Go port](https://github.com/spatie/laravel-permission-go). A roles page grants the abilities that the panel checks, by their names, and two actions on your users resource give users roles.
 
-| Edition | Package |
+| Language | Package |
 |---|---|
-| [Laravel for Rust](rust/README.md) | `halogen-permissions` |
-| [Laravel for Go](go/README.md) | `github.com/halogenhq/halogen-permissions/go` |
+| [Laravel Rust](rust/README.md) | `halogen-permissions` |
+| [Laravel Go](go/README.md) | `github.com/halogenhq/halogen-permissions/go` |
 
-Neither package has a release yet. An edition's README has its installation from this repository, its settings, its compatibility and its tests.
+Neither package has a release yet. Each language's README has its installation from this repository, its settings, its compatibility and its tests.
 
 ## What it does
 
@@ -20,11 +20,11 @@ Neither package has a release yet. An edition's README has its installation from
 - **The roles page's own policy.** `RolePolicy::view_any`, `view`, `create`, `update` and `delete` are abilities like any other, so at first only a super admin opens the page, until a role grants them.
 - **Each panel's own roles.** A panel keeps its roles under a guard named for the panel, so a staff panel and a portal keep apart. In a panel with tenants, a role belongs to its tenant through Spatie's teams, and a role without a team is the whole application's, which only a super admin changes. Every role is given under a tenant, so a check outside one, such as the panel's access rule, which runs before the tenant is known, is its policy's alone.
 
-The plugin draws with Halogen's own pages, fields, actions and columns, so it has no frontend of its own and runs on every renderer. Its texts are in its catalog, `lang/en.json` and `lang/vi.json`, the same in both editions, in the request's locale.
+The plugin draws with Halogen's own pages, fields, actions and columns, so it has no frontend of its own and runs on every renderer. Its texts are in its catalog, `lang/en.json` and `lang/vi.json`, the same in Rust and Go, in the request's locale.
 
 ## Give the first super admin a role
 
-What no role holds is denied, so a panel that adds the plugin lets nobody through anything that it names until a user holds a role. Create the super-admin role in the panel's guard, the panel's ID such as `admin`, and give it to your first admin from a seeder or a command, with Spatie's own API. Each edition's README shows how.
+What no role holds is denied, so a panel that adds the plugin lets nobody through anything that it names until a user holds a role. Create the super-admin role in the panel's guard, the panel's ID such as `admin`, and give it to your first admin from a seeder or a command, with Spatie's own API. Each language's README shows how.
 
 ## Left out
 
@@ -33,7 +33,7 @@ What no role holds is denied, so a panel that adds the plugin lets nobody throug
 - **A role on sign-up.** The plugin gives nobody a role. Entry to the panel stays the panel's.
 - **Spatie's wildcards.** The panel's names hold `::`, and a page's title may hold a dot, a comma or a star, so a wildcard would make one grant cover others. The panel refuses to boot when they are on.
 
-## Where the editions differ
+## Where Rust and Go differ
 
 - **The role model.** Spatie's Rust crate has two: `Role`, and `TeamRole`, whose roles carry a team. A Rust panel with tenants adds `Permissions::teams()`, or `Permissions<TeamRole>`, and one without adds `Permissions::new()`. The Go port has one `Role`, whose team is text.
 - **Teams in a panel without tenants.** With Spatie's teams on, the Rust crate gives a role to a user only under a team, so a Rust panel without tenants refuses to boot with teams on. The Go port keeps an empty team as the application's, so a Go application may run a staff panel and a tenant portal side by side with teams on.
@@ -55,7 +55,7 @@ A tag `vX.Y.Z` releases the crate and the Go module at that version, once `CHANG
 Report a vulnerability privately through the repository's security advisories, not in an issue. Once a release fixes it, the maintainers publish it in:
 
 - Halogen's [plugin directory](https://github.com/halogenhq/plugins), through a pull request that adds it to `advisories.toml`, or an issue. `halogen:doctor --advisories` then warns the applications on an affected version.
-- The database that the edition's tools read: [RustSec's](https://github.com/rustsec/advisory-db) for a crate, once it meets [the lower bounds of use](https://github.com/rustsec/advisory-db/blob/main/CONTRIBUTING.md), and [Go's](https://go.dev/doc/security/vuln/) for a module, through an [issue](https://github.com/golang/vulndb/issues/new/choose).
+- The database that the language's tools read: [RustSec's](https://github.com/rustsec/advisory-db) for a crate, once it meets [the lower bounds of use](https://github.com/rustsec/advisory-db/blob/main/CONTRIBUTING.md), and [Go's](https://go.dev/doc/security/vuln/) for a module, through an [issue](https://github.com/golang/vulndb/issues/new/choose).
 
 ## License
 

@@ -1,7 +1,7 @@
 name: release
 
-# A version's tag, such as `v0.1.0`, releases the crate at that version. The Go module has no release yet: Halogen's Go
-# edition, which it requires, has none.
+# A version's tag, such as `v0.1.0`, releases the crate at that version. The Go module has no release yet: Halogen
+# for Laravel Go, which it requires, has none.
 on:
   push:
     tags: ['v*']

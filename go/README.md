@@ -4,7 +4,7 @@ Roles and permissions in a [Halogen](https://github.com/halogenhq/halogen) panel
 
 ## Installation
 
-The module has no release yet. It requires Halogen 0.5.0, which is on Halogen's `main` until its release and builds on Laravel for Go's `0.x` until Laravel 0.5.0. Add it from its repository, and `go get` takes the versions of Halogen and Laravel that its `go.mod` requires:
+The module has no release yet. It requires Halogen 0.5.0, which is on Halogen's `main` until its release and builds on Laravel Go's `0.x` until Laravel 0.5.0. Add it from its repository, and `go get` takes the versions of Halogen and Laravel that its `go.mod` requires:
 
 ```shell
 go get github.com/halogenhq/halogen-permissions/go@main
@@ -69,7 +69,7 @@ The roles page's policy is `RolePolicy`, whose abilities a role grants like any 
 | `RolePolicy::update` | Edit a role, except the super-admin role and, under a tenant, the application's roles, which are a super admin's |
 | `RolePolicy::delete` | Delete a role, except the super-admin role, which nobody deletes, and, under a tenant, the application's roles |
 
-The Rust edition names them the same. Give a policy of your own another `Owner` than `RolePolicy`, since one grant would answer both.
+The Rust crate names them the same. Give a policy of your own another `Owner` than `RolePolicy`, since one grant would answer both.
 
 ## Panels and tenants
 
