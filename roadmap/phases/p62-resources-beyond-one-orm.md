@@ -1,6 +1,6 @@
 # P62: Resources beyond one ORM
 
-- **Status:** in progress
+- **Status:** done
 - **Effort:** about 10 d (estimate)
 - **Source:** `roadmap/research/filament-spec-2026-12-05.md` (S-PR-29 and S-AC-27); Filament's `specification/panels-and-resources.md` (§ Resources) and `actions.md` (§ Saving data) at `bc124d5`; D55
 

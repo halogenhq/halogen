@@ -1,6 +1,6 @@
 # P52: Type coverage, diagnostics and API ergonomics
 
-- **Status:** in progress
+- **Status:** done
 - **Effort:** about 10 d (estimate)
 - **Source:** `roadmap/research/v1-audit-2026-12-04.md` (section 5, DX-01, DX-02, DX-11–DX-28)
 

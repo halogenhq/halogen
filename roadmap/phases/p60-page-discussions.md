@@ -1,6 +1,6 @@
 # P60: Page discussions
 
-- **Status:** in progress
+- **Status:** done
 - **Effort:** about 8 d (estimate)
 - **Source:** `roadmap/research/filament-spec-2026-12-05.md` (section 3.8, S-CA-09 and S-CA-10); Filament's `specification/collaboration-and-agents.md` at `bc124d5` (§ Page discussions); D55
 
