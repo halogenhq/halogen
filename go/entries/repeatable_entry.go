@@ -236,9 +236,10 @@ func (e *RepeatableEntry) bindEntry(probe *bind.Probe, place bind.EntryPlace) (s
 		if err != nil {
 			return nil, err
 		}
+		shown := bind.WithoutMaximums(items.Entries, func(column string) bool { return denied[column] })
 		states := make([]schema.EntryStates, 0, len(list))
 		for _, item := range list {
-			itemStates, err := statesOf(ctx, items.Entries, denied, item)
+			itemStates, err := statesOf(ctx, shown, denied, item)
 			if err != nil {
 				return nil, err
 			}
@@ -337,10 +338,12 @@ func statesOf(ctx context.Context, entries []bind.Entry, denied map[string]bool,
 		return states, err
 	}
 	var problems []error
+	var shown []bind.Entry
 	for _, entry := range entries {
 		if denied[entry.Name] || entry.IsHiddenOn(schema.OperationView) || entry.VisibleOn != nil && !entry.VisibleOn(item) {
 			continue
 		}
+		shown = append(shown, entry)
 		value, err := entry.State(ctx, item, attributes)
 		if err != nil {
 			problems = append(problems, err)
@@ -358,6 +361,8 @@ func statesOf(ctx context.Context, entries []bind.Entry, denied map[string]bool,
 			}
 		}
 	}
+
+	problems = append(problems, bind.WriteEntryMaxValues(states.Values, shown, item, attributes))
 
 	return states, errors.Join(problems...)
 }

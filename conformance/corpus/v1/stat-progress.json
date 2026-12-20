@@ -1,0 +1,85 @@
+{
+    "description": "StatsOverviewWidget's targets, each a bar that the value fills, written as the value.",
+    "cases": [
+        {
+            "name": "a count toward its target, an exact amount of money toward its own, colored by the share that it reaches, and a target of nothing",
+            "widgets": [
+                {
+                    "name": "audience-overview",
+                    "component": "StatsOverviewWidget",
+                    "heading": "Audience"
+                }
+            ],
+            "data": {
+                "audience-overview": {
+                    "stats": [
+                        {
+                            "label": "Seats reserved",
+                            "value": 52,
+                            "color": "info",
+                            "progress": {
+                                "maxValue": 80
+                            }
+                        },
+                        {
+                            "label": "Costs",
+                            "value": "1800.50",
+                            "numeric": {
+                                "currency": "EUR"
+                            },
+                            "progress": {
+                                "maxValue": "2000",
+                                "thresholds": [
+                                    {
+                                        "from": 75,
+                                        "color": "warning"
+                                    },
+                                    {
+                                        "from": 100,
+                                        "color": "danger"
+                                    }
+                                ]
+                            }
+                        },
+                        {
+                            "label": "Delivered",
+                            "value": 0,
+                            "progress": {
+                                "maxValue": 0
+                            }
+                        }
+                    ]
+                }
+            },
+            "expect": [
+                {
+                    "role": "progressbar",
+                    "name": "Seats reserved"
+                },
+                {
+                    "text": {
+                        "message": "widgets.stats.target",
+                        "replace": {
+                            "target": "80"
+                        }
+                    }
+                },
+                {
+                    "role": "progressbar",
+                    "name": "Costs"
+                },
+                {
+                    "text": {
+                        "message": "widgets.stats.target",
+                        "replace": {
+                            "target": "€2,000.00"
+                        }
+                    }
+                },
+                {
+                    "text": "Delivered"
+                }
+            ]
+        }
+    ]
+}

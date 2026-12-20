@@ -324,8 +324,9 @@ func Narrow(ctx context.Context, q rows.Rows, table *Table, query schema.TableQu
 // shows, what the list computes of record, a pointer to a struct of the
 // model's type: the related records' columns that it loaded, its counts and
 // aggregates, which a field that omits its zero value leaves out of the
-// record's JSON for a relationship with no records, and its computed
-// columns, null for a value that doesn't encode.
+// record's JSON for a relationship with no records, its computed columns,
+// null for a value that doesn't encode, and the maximums of its progress
+// columns.
 func (t *Table) Row(ctx context.Context, writer *wire.Writer, record any, row schema.ResourceRecord) error {
 	for name, column := range t.Related {
 		value, err := column.read(writer, record)
@@ -354,6 +355,9 @@ func (t *Table) Row(ctx context.Context, writer *wire.Writer, record any, row sc
 		if encoded, err := json.Marshal(cells); err == nil {
 			row[schema.CellStates] = encoded
 		}
+	}
+	if err := writeMaxValues(row, t.Maximums, record, func(column string) (jsontext.Value, error) { return writer.Attribute(record, column) }); err != nil {
+		return err
 	}
 	if t.RecordColor != nil {
 		if color := t.RecordColor(record); color != "" {

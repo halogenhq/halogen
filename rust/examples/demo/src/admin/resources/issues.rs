@@ -8,7 +8,8 @@ use halogen::form::{
     Wizard, field,
 };
 use halogen::i18n::Catalog;
-use halogen::table::{Nulls, SortDirection, Table, TextColumn, UntranslatedFilter};
+use halogen::table::{Nulls, ProgressColumn, SortDirection, Table, TextColumn, UntranslatedFilter};
+use halogen::widgets::{WidgetPage, Widgets};
 use halogen::{Color, HasOptions, Icon, Status};
 use laravel::time::tz::TimeZone;
 use laravel::time::{Timestamp, Weekday};
@@ -16,6 +17,8 @@ use laravel::time::{Timestamp, Weekday};
 use crate::admin::actions::{SendIssue, SendTestIssue};
 use crate::admin::navigation::Desk;
 use crate::admin::newsroom::Newsroom;
+use crate::admin::widgets::IssueReach;
+use crate::events::IssueReachedReaders;
 use crate::http::handlers::posts;
 use crate::models::{
     HeadingBlock, Issue, IssuePolicy, IssueSection, IssueStatus, Meetup, Post, Publication, SponsorBlock, StoryBlock,
@@ -256,7 +259,7 @@ impl halogen::ResourceHooks for IssueResource {
         table
             .columns((
                 TextColumn::new(Issue::number).prefix("#").sortable(),
-                TextColumn::new(Issue::subject).searchable().limit(60),
+                TextColumn::new(Issue::subject).searchable().limit(60).card_title(),
                 TextColumn::new(Issue::preheader)
                     .translatable()
                     .limit(60)
@@ -268,7 +271,8 @@ impl halogen::ResourceHooks for IssueResource {
                     .colors([
                         (IssueStatus::Scheduled, Color::Warning),
                         (IssueStatus::Sent, Color::Success),
-                    ]),
+                    ])
+                    .card_badge(),
                 // The issues that no one has scheduled yet come first, either way. The send time
                 // reads in the newsletter's zone, as the form sets it, wherever the editor is.
                 TextColumn::new(Issue::send_at)
@@ -276,15 +280,24 @@ impl halogen::ResourceHooks for IssueResource {
                     .date_time()
                     .timezone(SEND_ZONE)
                     .sortable()
-                    .sort_nulls(Nulls::First),
+                    .sort_nulls(Nulls::First)
+                    .card_meta(),
                 TextColumn::new(Issue::sent_at)
                     .label(Newsroom::IssuesSent)
                     .date_time()
-                    .sortable(),
+                    .sortable()
+                    .card_meta(),
+                ProgressColumn::new(Issue::reached)
+                    .label(Newsroom::IssuesReached)
+                    .max(Issue::readers)
+                    .card_meta(),
             ))
             // What the desk translates before an issue is scheduled.
             .filters((UntranslatedFilter::new(Issue::preheader).label(Newsroom::IssuesPreheaderUntranslated),))
             .default_sort(Issue::number, SortDirection::Desc)
+            // The desk watches a send reach its readers.
+            .live_on_channel::<IssueReachedReaders>("issues.{tenant}")
+            .auto_refresh()
             .without_create_another()
     }
 
@@ -295,6 +308,11 @@ impl halogen::ResourceHooks for IssueResource {
     /// The editor reads the issue through on its View page, and sends it from there.
     fn view_header_actions(actions: Actions<Self>) -> Actions<Self> {
         actions.add::<SendTestIssue>().add::<SendIssue>().add::<EditAction>()
+    }
+
+    /// The editor follows the send on the issue's page, where they started it.
+    fn header_widgets(widgets: Widgets<User>) -> Widgets<User> {
+        widgets.add_with::<IssueReach>(|widget| widget.on(WidgetPage::View).eager().live::<Issue>())
     }
 
     /// An editor has an AI client send the issue they approved and follows the send to the end.

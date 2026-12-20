@@ -178,10 +178,14 @@ type Issue struct {
 	TrackOpens *bool       `json:"track_opens" db:",default"`
 	Status     IssueStatus `json:"status" db:",default"`
 	// SendAt is when a scheduled issue goes out.
-	SendAt    *time.Time `json:"send_at"`
-	SentAt    *time.Time `json:"sent_at"`
-	CreatedAt time.Time  `json:"created_at"`
-	UpdatedAt time.Time  `json:"updated_at"`
+	SendAt *time.Time `json:"send_at"`
+	SentAt *time.Time `json:"sent_at"`
+	// Readers is the readers whom a sent issue goes to, and Reached those
+	// whose email has left so far.
+	Readers   *int32    `json:"readers"`
+	Reached   *int32    `json:"reached"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
 
 	Publication *Publication `json:"publication,omitzero" model:"belongs_to"`
 	// Lead is what the issue leads with, nil once it's deleted.

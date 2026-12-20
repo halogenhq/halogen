@@ -6,9 +6,11 @@ use serde_json::Value;
 
 use super::widget::{Data, WidgetContent, sealed};
 use crate::ModelResource;
+use crate::form::to_wire;
 use crate::i18n::Label;
 use crate::icon_nodes;
 use crate::model_column::ModelColumn;
+use crate::progress::{LOWER_IS_BETTER, add_thresholds};
 use crate::schema::{self, Color, ColumnSpan, DateFormat, Icon, Responsive, StatComparison};
 use crate::table::FilterValue;
 
@@ -238,7 +240,8 @@ impl Stat {
 
     /// The color of the description and of the sparkline, unless
     /// [`description_color`](Self::description_color) or [`chart_color`](Self::chart_color) sets
-    /// one of them apart.
+    /// one of them apart, and of the [`target`](Self::target)'s bar below its
+    /// [`thresholds`](Self::thresholds).
     pub fn color(mut self, color: Color) -> Self {
         self.0.color = Some(color);
         self
@@ -260,6 +263,28 @@ impl Stat {
     pub fn chart(mut self, points: impl IntoIterator<Item = f64>) -> Self {
         self.0.chart = points.into_iter().collect();
         self
+    }
+
+    /// Fills a bar under the figure toward `target`, a number or the text of an exact one, which the
+    /// renderer writes as it writes the value, as in `Stat::new("Seats reserved", 52).target(80)`. A
+    /// target of `None` or of zero draws no bar.
+    pub fn target(mut self, target: impl Into<Value>) -> Self {
+        self.0.progress.get_or_insert_default().max_value =
+            Some(to_wire(target.into())).filter(|target| !target.is_null());
+        self
+    }
+
+    /// Colors the bar of the [`target`](Self::target) from a share of it up, in percent, as
+    /// [`ProgressColumn::thresholds`](crate::table::ProgressColumn::thresholds) colors a column's.
+    pub fn thresholds(mut self, thresholds: impl IntoIterator<Item = (u16, Color)>) -> Self {
+        add_thresholds(&mut self.0.progress.get_or_insert_default().thresholds, thresholds);
+        self
+    }
+
+    /// Warns as the value nears the [`target`](Self::target), for a figure that is worse the closer it
+    /// is, such as a quota's use: `Color::Warning` from 75% and `Color::Danger` once it reaches it.
+    pub fn lower_is_better(self) -> Self {
+        self.thresholds(LOWER_IS_BETTER)
     }
 
     pub(crate) fn numeric(mut self) -> Self {
@@ -482,6 +507,20 @@ mod tests {
                 "action": { "label": "Lịch", "url": "/admin/meetups/create" },
             })
         );
+    }
+
+    #[test]
+    fn a_stat_fills_a_bar_toward_its_target() {
+        let progress = |stat: Stat| serde_json::to_value(stat.0.progress).unwrap();
+        assert_eq!(progress(Stat::new("Seats", 52).target(80)), json!({ "maxValue": 80 }));
+        assert_eq!(
+            progress(Stat::new("Storage", 52).target("80.50").lower_is_better()),
+            json!({
+                "maxValue": "80.50",
+                "thresholds": [{ "from": 75, "color": "warning" }, { "from": 100, "color": "danger" }],
+            })
+        );
+        assert_eq!(progress(Stat::new("Seats", 52).target(None::<i64>)), json!({}));
     }
 
     #[test]

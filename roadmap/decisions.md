@@ -885,6 +885,47 @@ On 2026-12-20 the maintainer decided:
 
 Why: what holds the release is decisions and the plugins' release, not work that a lane can do, while the gaps are what a team that compares Halogen with Filament, Nova or React-Admin finds missing first.
 
+### D85: Halogen is the admin panel for Laravel, in every language Laravel ships
+
+On 2026-12-21 the maintainer decided:
+- **Laravel, not a list of languages.** Halogen is an admin panel framework for Laravel, in each language that Laravel ships: Laravel Rust and Laravel Go, Laravel PHP next (P78), and any language that Laravel adds later. A backend outside Laravel is out of scope.
+- **One line, with no language in it:** "Open-source admin panels for Laravel." It is the GitHub description of the repository and of the organization, the README's first line, the site's meta description and the registry description of the crate `halogen` and of the Go module. Every other package ends its own description with "for Halogen, open-source admin panels for Laravel", and a plugin describes what it adds.
+- **Where the languages are named.** A page that says what Halogen runs on names the shipped languages in its text, never in a title or a registry description. PHP appears as next, on the roadmap, until it ships. The site's language switch, its install commands and the docs list shipped languages alone.
+- **A language's code.** Text for users says "Halogen for Laravel Rust", or "in Rust" once the context is set, as laravel.com names Laravel Rust and Filament names Filament for Laravel Rust. Text for contributors (AGENTS.md, the skills, the roadmap, code comments, CI) says "the Rust implementation". A data key or a control that picks one says `language`, with the values `rust`, `go` and `php`, as `laravel new` asks which language to use. The word "edition" goes from the docs, the site, the code, the data and the generators: no product that spans languages uses it for one, and a Rust reader takes it for the `edition` of `Cargo.toml`.
+- **Languages are a list.** Code that names each language (the site's switch and docs tree, the plugin index, the generators, CI's jobs that repeat per language) reads one list, so that a language is added as an entry rather than by rewriting a two-way branch.
+- **Each official plugin covers every shipped language** (D67), PHP included once it ships.
+
+Why: Laravel calls its languages an implementation detail of one philosophy and adds them over time, so an identity that names Rust and Go would be rewritten at each addition. Of the products in the research that span languages, from Filament and Inertia to Temporal, OpenTelemetry and Playwright, none names a language in its headline or calls one language's code an edition. The research is `roadmap/research/identity-2026-12-21.md`.
+
+Amends:
+- **D62:** Halogen is for Laravel in every language it ships, PHP has a phase (P78) and still no date, and its words follow this decision.
+- **D63:** the docs are one section per language and a shared section, at the same URLs.
+- **D67:** one plugin across languages and renderers.
+
+### D86: The repository's structure, in rounds
+
+On 2026-12-21 the maintainer asked for the whole repository to be restructured, read the audit and decided:
+- **In rounds around the open work.** What no open pull request touches lands at once. The moves of folders and CI follow once 0.5.0 is published and the competitor waves' queue is empty, and the moves inside `rust/halogen` and the Go root package go with 0.6.0. A move never shares a commit with a copy commit, since git stops finding renames past 4,622 files, and a move that touches only examples, CI or tooling lands on `main` and the release branch as a pair.
+- **The examples' shared half at the top.** `examples/forge` and `examples/shop` hold what every language's Forge and Shop share: the frontend workspace, the catalogs, the seed's media, the public assets, the plugin's elements, the theme's CSS source, the README's shared sections and the coverage map. Each language's app stays in `<language>/examples/demo` and `<language>/examples/shop`.
+- **The changelog from the pull requests.** After 0.5.0, each pull request carries its entry in a "Changelog Entry" section of its description, and Craft's `changelog.policy: auto` writes `CHANGELOG.md` at release, grouped by `.github/release.yml`. No pull request edits `CHANGELOG.md`. The release branch of 0.5 keeps its policy.
+- **The language folders keep their names,** `rust/`, `go/` and `php/`, D85's values of `language`. Go's tag prefix is its folder, so the name is final with `go/v0.5.0`.
+
+On the audit's evidence, the rest:
+- **One list of copies,** `scripts/copies.json`, which `scripts/copies.mjs` reads to copy, clean, check and restore, in place of the copies written out in ten places. The browser suite and its actions say `language` for the Forge they run against, and the HTTP cases' schema takes its languages from one list.
+- **The docs' checks in Node,** on Fumadocs' own parser and the list of languages. Rust Shop keeps the checks of its compiled samples.
+- **One reusable workflow per language,** `rust.yml`, `go.yml` and later `php.yml`, which `ci.yml`, `full.yml` and `laravel.yml` call with inputs. `ci` stays the one required check.
+- **Copy commits nightly and by hand** until 1.0, rather than after every merge. CI builds its own copies on every run, so only `go get @main` and git dependencies wait, a day at most.
+- **An AGENTS.md in each language's folder** for its commands, names and rules, and the root's for what every language shares.
+- **PHP's package in `php/`,** split to a read-only repository on each tag for Packagist (P78).
+- **Rust's account area becomes `halogen::accounts`** in 0.6.0, the name Go's package has.
+- **Kept:** one `halogen` crate until its modules stop depending on each other both ways; the Go engine moving into `go/internal/engine` one cluster of files a pull request; `demo` as the Forge's folder, the name of its crate, its module and its host; the roadmap in the repository.
+
+Why: each language's tree held what all of them share, the copies and CI named each language by hand, and one file took every pull request's changes, so each added language and each pull request cost more than it had to. The audit is `roadmap/research/structure-2026-12-21.md`, and P79 holds the tasks.
+
+Amends:
+- **D73:** `build.yml` commits the copies nightly and by hand.
+- **D62:** the examples' shared half is at the top, beside the languages' folders.
+
 ## Frontend and tooling
 
 ### D4: Lint and format with Oxc
