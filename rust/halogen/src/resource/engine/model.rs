@@ -766,26 +766,29 @@ impl ModelFacts {
         })
     }
 
-    // The records whose related record through `relation` meets `matches`, or `None` when no related record does.
-    // Through a `#[belongs_to]` relation, the related records' keys come first, so that the foreign key's index finds
-    // the records, beside the search's other columns, as `fk in (keys)`; past `MAX_RELATED_MATCHES` of them, and
-    // through any other relation, a subquery finds the records.
+    // The records whose related record through `relation` meets `matches`, or `None` when no related record does, which
+    // the related records' keys tell first. Through a `#[belongs_to]` relation, the foreign key's index then finds the
+    // records, beside the search's other columns, as `fk in (keys)`. Past `MAX_RELATED_MATCHES` of them, and through any
+    // other relation, whose column that holds the record's key laravel-rust's `Relation` doesn't name, a subquery that
+    // relates each record finds them.
     pub(crate) async fn related_matches(
         &self,
         relation: &RelationFact,
         matches: Condition,
     ) -> laravel::Result<Option<Condition>> {
-        if let (Some(foreign), Some(related)) = (self.foreign_key(relation.name()), relation.query()) {
-            let keys = related
-                .filter(matches.clone())
-                .limit(MAX_RELATED_MATCHES + 1)
-                .keys()
-                .await?;
-            if keys.len() as u64 <= MAX_RELATED_MATCHES {
-                return Ok((!keys.is_empty()).then(|| self.column(foreign.name).is_in(keys)));
-            }
+        let Some(related) = relation.query() else {
+            return Ok(Some(relation.relates(matches)));
+        };
+        let foreign = self.foreign_key(relation.name());
+        let read = if foreign.is_some() { MAX_RELATED_MATCHES + 1 } else { 1 };
+        let keys = related.filter(matches.clone()).limit(read).keys().await?;
+        if keys.is_empty() {
+            return Ok(None);
         }
-        Ok(Some(relation.relates(matches)))
+        Ok(Some(match foreign {
+            Some(foreign) if keys.len() as u64 <= MAX_RELATED_MATCHES => self.column(foreign.name).is_in(keys),
+            _ => relation.relates(matches),
+        }))
     }
 }
 

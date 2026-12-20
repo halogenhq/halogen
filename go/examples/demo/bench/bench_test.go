@@ -538,6 +538,9 @@ func (s *suite) measure(b *testing.B, name string, prepare func(n int) attempt) 
 		body:        body,
 	}
 	s.scale.Cases = append(s.scale.Cases, measured)
+	if why := checkPlans(s.conn.Dialect(), name, measured.Plans); why != "" {
+		s.fatalf(b, "%s", why)
+	}
 
 	return measured
 }
