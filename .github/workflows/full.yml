@@ -428,7 +428,8 @@ jobs:
       - uses: ./.github/actions/setup-rust
       - uses: ./.github/actions/setup-go
       # The generator formats the crate with its application's rustfmt.toml and copies the file beside it. The template's
-      # is the skeleton's, where Shop's fits the docs' samples.
+      # is the skeleton's. Shop's, which fits the docs' samples, comes back for the crate's `cargo fmt --all`, which
+      # reaches them through its path dependencies.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: laravel/rust
@@ -445,6 +446,7 @@ jobs:
           cp "$GITHUB_WORKSPACE/skeleton/rustfmt.toml" .
           cargo run --locked --no-default-features --features sqlite -- key:generate
           cargo run --locked --no-default-features --features sqlite -- make:halogen-plugin Example --crate --migration --element --repository "$REPOSITORY"
+          git checkout -- rustfmt.toml
           mv packages/halogen-example "$GITHUB_WORKSPACE/plugin-rust"
       - working-directory: go/examples/shop
         run: |
