@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 	"unicode"
 
@@ -505,27 +506,26 @@ func fullTextSearch(ctx context.Context, q rows.Rows, searched Searched, words [
 }
 
 // match is a condition of a search, which a query of any model takes: a full-text search, a clause with its
-// arguments, or a column with the values, or the query of the values, that it holds one of.
+// arguments, a column with the values, or the query of the values, that it holds one of, or either of several groups
+// of matches.
 type match struct {
 	fullText *db.FullText
 	clause   string
 	args     []any
 	column   string
 	values   any
+	either   [][]match
 }
 
 // The records that the index finds, and those that match each word in the columns and the relationships that it
 // doesn't cover.
 func fullTextMatches(ctx context.Context, listed reflect.Type, searched Searched, words []string) ([]match, error) {
 	d := db.From(ctx).Dialect()
-	var branches [][]match
 	var indexed []match
 	if found, ok := indexMatch(d, searched, words); ok {
 		indexed = append(indexed, found)
 	}
-	if indexed = append(indexed, unindexedMatches(d, searched, words)...); len(indexed) > 0 {
-		branches = append(branches, indexed)
-	}
+	indexed = append(indexed, unindexedMatches(d, searched, words)...)
 	elsewhere := make([][]match, len(words))
 	for i, word := range words {
 		var err error
@@ -539,99 +539,158 @@ func fullTextMatches(ctx context.Context, listed reflect.Type, searched Searched
 		read = keysOnce(ctx)
 	}
 
-	return searched.found(branches, elsewhere, read)
+	return searched.found(indexed, elsewhere, read)
 }
 
 // A word that matches nothing outside the index leaves the index alone.
-func (s Searched) found(branches [][]match, elsewhere [][]match, read keysOf) ([]match, error) {
+func (s Searched) found(index []match, elsewhere [][]match, read keysOf) ([]match, error) {
+	var others [][]match
 	switch {
 	case slices.ContainsFunc(elsewhere, func(word []match) bool { return len(word) == 0 }):
 	case len(elsewhere) == 1:
 		for _, m := range elsewhere[0] {
-			branches = append(branches, []match{m})
+			others = append(others, []match{m})
 		}
 	default:
-		every := make([]match, len(elsewhere))
-		for i, word := range elsewhere {
+		var every []match
+		for _, word := range elsewhere {
 			ways := make([][]match, len(word))
 			for j, m := range word {
 				ways[j] = []match{m}
 			}
-			found, err := s.anyByKey(ways, read)
+			found, err := s.anyByKey(nil, ways, read)
 			if err != nil {
 				return nil, err
 			}
-			every[i] = found[0]
+			every = append(every, found...)
 		}
-		branches = append(branches, every)
+		others = append(others, every)
 	}
-	if len(branches) == 0 {
+	if len(index) == 0 && len(others) == 0 {
 		return []match{{clause: "1 = 0"}}, nil
 	}
 
-	return s.anyByKey(branches, read)
+	return s.anyByKey(index, others, read)
 }
 
-// No engine reads a full-text index and another one for the two sides of an or, where each branch alone reads its own.
-// The union is a table of the subquery rather than the subquery itself, since MySQL joins the keys of a single select
-// alone. read, when there is one, reads the union's keys before the list does.
-func (s Searched) anyByKey(branches [][]match, read keysOf) ([]match, error) {
+// No engine reads a full-text index and another one for the two sides of an or, where each branch alone reads its own:
+// the records are those of a union of the branches, the index's first. The union is a table of the subquery rather than
+// the subquery itself, since MySQL joins the keys of a single select alone. read, when there is one, reads what the
+// branches find before the list does.
+func (s Searched) anyByKey(index []match, others [][]match, read keysOf) ([]match, error) {
+	branches := others
+	if len(index) > 0 {
+		branches = append([][]match{index}, others...)
+	}
 	if len(branches) == 1 {
 		return branches[0], nil
 	}
 	key := s.Table + "." + s.Key
-	var union *db.Query
-	for _, branch := range branches {
-		keys := db.Table(s.Table).Select(key + " as halogen_found_key")
+	if read != nil {
+		return read(s.Table, key, branches, len(index) > 0)
+	}
+
+	return []match{inUnion(key, union(s.Table, key, branches, false))}, nil
+}
+
+// The keys of the records that each branch finds. Tagged, the union keeps a key once for each branch that finds it,
+// beside the branch's place.
+func union(table, key string, branches [][]match, tagged bool) *db.Query {
+	var all *db.Query
+	for i, branch := range branches {
+		keys := db.Table(table).Select(key + " as halogen_found_key")
+		if tagged {
+			keys = keys.SelectRaw(strconv.Itoa(i) + " as halogen_found_branch")
+		}
 		for _, m := range branch {
 			keys = m.where(keys)
 		}
-		if union == nil {
-			union = keys
-		} else {
-			union = union.Union(keys)
+		switch {
+		case all == nil:
+			all = keys
+		case tagged:
+			all = all.UnionAll(keys)
+		default:
+			all = all.Union(keys)
 		}
 	}
-	if read != nil {
-		return read(key, union)
-	}
 
-	return []match{inUnion(key, union)}, nil
+	return all
 }
 
 func inUnion(key string, union *db.Query) match {
 	return match{column: key, values: db.TableSub(union, "halogen_found").Select("halogen_found.halogen_found_key")}
 }
 
-// keysOf reads the keys that a search's union finds, as the condition that the list keeps them by.
-type keysOf func(key string, union *db.Query) ([]match, error)
+// keysOf reads what a search's branches find, the index's first when index is set, as the condition that the list
+// keeps the records by.
+type keysOf func(table, key string, branches [][]match, index bool) ([]match, error)
+
+// The most keys of the records found outside a full-text index that a search on PostgreSQL matches beside the index:
+// each row of a page that the index's bitmap lost is compared with each of them.
+const maxOtherKeys = 1000
+
+const (
+	foundKey    = "halogen_found.halogen_found_key"
+	foundBranch = "halogen_found.halogen_found_branch"
+)
 
 // PostgreSQL may run a union again for each row that it joins it to, as statistics that count no row lead it to, so
-// one query reads the keys, which the list matches as one array.
+// one query reads the keys that each branch finds. The list matches them as one array, which PostgreSQL plans for as
+// ten keys once a statement settles on the plan for any values, so a search reads its records by the keys alone when it
+// has to: a search whose keys all come from one branch matches that branch, as a search of one branch does, and a
+// search whose index finds records beside at most maxOtherKeys others matches the index or those keys, which
+// PostgreSQL reads from the index and the key's.
 func keysOnce(ctx context.Context) keysOf {
-	return func(key string, union *db.Query) ([]match, error) {
-		found, err := db.TableSub(union, "halogen_found").
-			SelectRaw("cast(array_agg(halogen_found.halogen_found_key) as text) as keys, " +
-				"min(cast(pg_typeof(halogen_found.halogen_found_key) as text)) as kind").
+	return func(table, key string, branches [][]match, index bool) ([]match, error) {
+		others, besides := "null", ""
+		if index {
+			beside := "min(" + foundBranch + ") = 0 and count(distinct " + foundKey + ") filter (where " + foundBranch + " > 0) <= " +
+				strconv.Itoa(maxOtherKeys)
+			others = "case when " + beside + " then cast(array_agg(distinct " + foundKey + ") filter (where " + foundBranch +
+				" > 0) as text) end"
+			besides = " or (" + beside + ")"
+		}
+		found, err := db.TableSub(union(table, key, branches, true), "halogen_found").
+			SelectRaw("min(" + foundBranch + ") as first, max(" + foundBranch + ") as last, " +
+				"min(cast(pg_typeof(" + foundKey + ") as text)) as kind, " +
+				"case when min(" + foundBranch + ") = max(" + foundBranch + ")" + besides + " then null " +
+				"else cast(array_agg(distinct " + foundKey + ") as text) end as keys, " +
+				others + " as others").
 			First[foundKeys](ctx)
 		if err != nil {
 			return nil, err
 		}
-		if found.Keys == nil || found.Kind == nil {
+		switch {
+		case found.First == nil || found.Last == nil || found.Kind == nil:
 			return []match{{clause: "1 = 0"}}, nil
+		case *found.First == *found.Last:
+			return branches[*found.First], nil
 		}
 		array, ok := keyArrays[*found.Kind]
 		if !ok {
-			return []match{inUnion(key, union)}, nil
+			return []match{inUnion(key, union(table, key, branches, false))}, nil
+		}
+		anyOf := func(keys string) match {
+			return match{clause: key + " = any(cast(? as " + array + "))", args: []any{keys}}
+		}
+		if found.Others != nil {
+			return []match{{either: [][]match{branches[0], {anyOf(*found.Others)}}}}, nil
+		}
+		if found.Keys == nil {
+			return []match{{clause: "1 = 0"}}, nil
 		}
 
-		return []match{{clause: key + " = any(cast(? as " + array + "))", args: []any{*found.Keys}}}, nil
+		return []match{anyOf(*found.Keys)}, nil
 	}
 }
 
 type foundKeys struct {
-	Keys *string `db:"keys"`
-	Kind *string `db:"kind"`
+	First  *int    `db:"first"`
+	Last   *int    `db:"last"`
+	Kind   *string `db:"kind"`
+	Keys   *string `db:"keys"`
+	Others *string `db:"others"`
 }
 
 // The arrays that a key of each type matches in, by the type's name as pg_typeof gives it.
@@ -647,6 +706,18 @@ var keyArrays = map[string]string{
 
 func (m match) where(q *db.Query) *db.Query {
 	switch {
+	case m.either != nil:
+		return q.WhereGroup(func(group *db.Query) *db.Query {
+			for _, branch := range m.either {
+				group = group.OrWhereGroup(func(all *db.Query) *db.Query {
+					for _, m := range branch {
+						all = m.where(all)
+					}
+					return all
+				})
+			}
+			return group
+		})
 	case m.fullText != nil:
 		return q.WhereFullText(*m.fullText)
 	case m.clause != "":
@@ -658,6 +729,18 @@ func (m match) where(q *db.Query) *db.Query {
 
 func (m match) narrow(q rows.Rows) rows.Rows {
 	switch {
+	case m.either != nil:
+		return q.WhereGroup(func(group rows.Rows) rows.Rows {
+			for _, branch := range m.either {
+				group = group.OrWhereGroup(func(all rows.Rows) rows.Rows {
+					for _, m := range branch {
+						all = m.narrow(all)
+					}
+					return all
+				})
+			}
+			return group
+		})
 	case m.fullText != nil:
 		return q.WhereFullText(*m.fullText)
 	case m.clause != "":
