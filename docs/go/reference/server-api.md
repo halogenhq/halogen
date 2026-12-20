@@ -61,9 +61,10 @@ Each path below is relative to the module. Application code imports these packag
 | Area | Entry points |
 |---|---|
 | Panel and appearance | `NewPanel`, `Panel`, `Renderer`, `NewColors`, `NewFont`, `NewTheme`, `NewThemeColor`, `NewSidebar`, `NewFormDefaults`, `NewIconSet`, `IconSet` |
-| Constructors for the panel's users | `For`, whose `Typed` value has `NewResource`, `NewLens`, `NewRelationManager`, `NewHasOneRelationManager`, `NewRecordPage`, `NewSubNavigation`, `NewDashboard`, `NewRenderHook` and `CurrentPanel` |
+| Constructors for the panel's users | `For`, whose `Typed` value has `NewResource`, `NewLens`, `NewRelationManager`, `NewHasOneRelationManager`, `NewRecordPage`, `NewSubNavigation`, `NewDashboard`, `NewRenderHook`, `CurrentPanel`, and `Panel`, which finds a panel by its ID |
 | Models, policies and relations | `Resource`, `Policy`, `PolicyAbility`, `PanelAbility`, `RelationManager`, and `NewRelationGroup`, a tab that groups relation managers |
 | The panel's resources | `PanelResource`, which `Panel.Resources`, `Panel.ResourcesFunc`, `RenderHook.Resources` and `NavigationParentItem` take, and `ResourceAdditions` with `NewPanelColumn` and `NewPanelFilter`, which `ResourcesFunc` adds to each resource |
+| [Records for one user](#records-for-one-user) | `Panel.Records`, which opens `UserRecords`, with its queries, inputs and results and `StaleRecordError` |
 | Pages | `NewPage`, `PageStore`, which [`Page.Store`](../pages/schema-pages.md#read-and-save-through-a-store) takes, `RecordPage`, `NewCustomPage`, `PageHandler`, `PanelPage`, `Dashboard`, `NewCluster`, `Placement`, `PageURL` |
 | External records | `TableSource`, `NewSourceTable`, `NewStoreResource`, `StoreResource`, `StoreFinder`, `StoreCreator`, `StoreUpdater`, `StoreDeleter`, `StoreExister`, `StoreVersioner`, `Stored` |
 | Global search | `GlobalSearchProvider`, which [`Panel.GlobalSearchProviders`](../resources/global-search.md) takes, and the `GlobalSearchGroup` and `GlobalSearchResult` that it answers |
@@ -83,6 +84,54 @@ A `Resource` keeps its builder methods, its URL helpers (`IndexURL`, `CreateURL`
 A table source lists rows, and a [record store](../resources/record-stores.md) implements one interface per operation it offers. `StoreUpdater`, for one, receives the key, the version, the validated form data and the user, and returns a `Stored` that tells a save from a stale edit. `NewStoreResource` returns a `StoreResource`, whose setters are the ones a store serves: a query scope, soft deletes, global search, relation managers, exports, imports, tenant ownership and the other features that read a model's table aren't among them.
 
 `NewIconSet` returns the `IconSet` of a module's drawings of custom icons, with the icon that it gives each `schema.IconAlias`, which `Panel.IconSet` adds. See [Icon sets](../panels/icons.md#icon-sets).
+
+#### Records for one user
+
+`panels.Panel(ctx, "admin")` finds the panel for code outside its requests, such as a webhook's handler, a command or a job. Call `Panel.Records` with the acting user and a resource path relative to the panel. Use `"orders"` for the order resource. If you register items as a nested resource, include the parent key, as in `"orders/10263/items"`.
+
+The returned `UserRecords` applies the resource's [scope](../resources/scoping.md) and [policies](../resources/authorization.md). A tenant-owned resource has no records outside an active tenant, which `Panel.InTenant` enters.
+
+Shop's courier webhook receives an order number. It runs the shipping action as the staff member who handed over the parcel, so the action checks that member's permission.
+
+::include[../../../go/examples/shop/docs/reference/server-api/couriers/ship.go#reference/server-api/1]{meta='title="couriers/ship.go"'}
+
+Each call takes the context first and returns an error last. The result types below are in the root package.
+
+| Call | Successful result |
+|---|---|
+| `Schema(ctx)` | `ExposedSchema` describes fields, filters, sorts, actions and the accepted create and update input. |
+| `List(ctx, query)` | `RecordList` contains up to 50 rows. To continue, set `Cursor` on a `ListQuery` to the returned `Next` within an hour. |
+| `Read(ctx, key)` | `RecordValues` contains the key, title, visible attributes, version and related records. |
+| `Create(ctx, values)` | `WrittenRecord` gives the saved key and title. |
+| `Update(ctx, key, version, values)` | `WrittenRecord` identifies the saved record. Omitted fields keep their values. |
+| `Delete(ctx, key, version)` | A nil error after the resource's Delete action succeeds |
+| `Run(ctx, name, target, input)` | `RunResult` for an action on the record of `RunTarget.Key`, on the records of `RunTarget.Selection`, or on no record for the zero `RunTarget` |
+
+#### Validation without a write
+
+Use form field names as the keys of the input map. Read `CreateRequires` on the schema first. A required upload, for example, needs the panel's form.
+
+| Call | What it checks without performing the operation |
+|---|---|
+| `CheckCreate(ctx, values)` | Create permission, form rules and related records |
+| `CheckUpdate(ctx, key, version, values)` | Update permission, the form lock, rules and related records |
+| `CheckDelete(ctx, key, version)` | Whether the Delete action can proceed |
+| `CheckRun(ctx, name, target, input)` | The action, target and modal input. Returns the `ExposedAction` on success. |
+
+**A successful update check can still lead to a stale save.** Only `Update` compares the submitted version with the stored version. Pass the version from `Read` to catch a concurrent edit. The zero `schema.RecordVersion` skips the comparison.
+
+#### Errors in a handler
+
+Return the error from a handler, which answers it as below, or match it with `errors.AsType` and `web.StatusOf`.
+
+| Error | HTTP response |
+|---|---|
+| A `web` error with status 404 | `404` for an unavailable operation, missing record or record outside the user's scope |
+| `*auth.Denial` | `403` with the policy's message when supplied |
+| `*web.InputError` | `422` with field errors for a JSON request |
+| `*halogen.StaleRecordError` | `409` for a version conflict. `Version` and `Values` carry what the record holds. |
+| A `web` error with status 409 | `409` with the reason the form, hook or action refused the operation |
+| Any other | The error's own status, or `500` |
 
 ## The stores
 

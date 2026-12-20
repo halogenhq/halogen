@@ -117,7 +117,7 @@ impl halogen::ResourceHooks for UserResource {
     }
 }
 
-/// A form without fields, and every label given.
+/// A table alone, with every label given.
 #[halogen::resource(
     model = Post,
     policy = PostPolicy,
@@ -130,10 +130,6 @@ impl halogen::ResourceHooks for UserResource {
     record_title_attribute = Post::title,
 )]
 impl halogen::ResourceHooks for ArticleResource {
-    fn form(form: Form<Post>) -> Form<Post> {
-        form
-    }
-
     fn table(table: Table<Post>) -> Table<Post> {
         table
     }
@@ -360,6 +356,8 @@ fn resources_declare_what_their_hooks_say() {
     let articles = ArticleResource::default();
     let schema = articles.schema().declared();
     assert_eq!(articles.identity().slug(), "articles");
+    assert!(articles.identity().has_pages());
+    assert!(schema.form.components.is_empty());
     assert_eq!(schema.navigation_label, "Writing");
     assert_eq!(articles.navigation().navigation_label(), "Writing");
     assert_eq!(articles.navigation().navigation_icon(), Some(Icon::Newspaper));

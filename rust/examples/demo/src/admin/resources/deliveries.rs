@@ -52,7 +52,9 @@ pub struct ReportedDelivery {
     tenant = Publication,
     tenant_ownership_relationship = Delivery::issue,
     representation = DeliveryStats,
-    input = ReportedDelivery
+    input = ReportedDelivery,
+    // Its one writer reports every count afresh, so the last report stands whatever the script read before.
+    without_version_check
 )]
 impl halogen::ResourceHooks for DeliveryResource {
     /// An issue of the request's title, which has one delivery.
