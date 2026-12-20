@@ -317,6 +317,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- `@halogenhq/core`, `@halogenhq/react` and `@halogenhq/conformance` ship their license, as the crates and the Go module do.
 - In Rust, the reset page's answer to a missing token or password reads in the panel's language, as in Go. It was the framework's English.
 - On PostgreSQL, a full-text search reads the scores of its matches and the keys that it found once, in Rust and Go, whatever plan the table's statistics lead to. Statistics that counted no post, as an emptied table's after a vacuum, had a list of ten thousand found posts scan the table again and parse the keys again for each post, past ten seconds.
 - In Go, the JSON Schema of a moment has the format `date-time` and that of a calendar date the format `date`, in `describe-resources`, the API's document and a representation, as in Rust.
