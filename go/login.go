@@ -29,24 +29,25 @@ import (
 // another segment, logs a user in with their login, such as their email
 // address, and their password, when the panel's access ability lets them
 // in: a user whom it refuses fails as a wrong password does. Each failure
-// counts against two limits, the login's at five a minute from one address,
-// and the address's whatever the login, at the panel's LoginRateLimit, and
+// counts against two limits, the login's at five a minute from one network,
+// and the network's whatever the login, at the panel's LoginRateLimit, and
 // an attempt over either is refused on the login field with the seconds to
 // wait, whatever its password, so that the form stays.
 
-// A minute, as Laravel's login throttle allows, for a login from an address and for an address whatever the login.
+// A minute, as Laravel's login throttle allows, for a login from a network and for a network whatever the login.
 var loginLimit = rate.PerMinute(5)
 
-// The next login from the address waits as long for its turn.
+// The next login from the network waits as long for its turn.
 const loginTurn = 10 * time.Second
 
-// LoginRateLimit throttles the failed logins from one IP address, whatever
-// login they try, to limit rather than five a minute, such as
-// rate.PerMinute(10). Above it, every attempt from the address, a right
-// password's too, is refused until the limit lets one through. A success
-// doesn't count, so staff who share an office's address don't lock each
-// other out. The address is the request's IP: behind a load balancer, the
-// application trusts it as a proxy, or every user shares its address.
+// LoginRateLimit throttles the failed logins from one network, an IPv4
+// address or an IPv6 /64, whatever login they try, to limit rather than five
+// a minute, such as rate.PerMinute(10). Above it, every attempt from the
+// network, a right password's too, is refused until the limit lets one
+// through. A success doesn't count, so staff who share an office's address
+// don't lock each other out. The network is the request's IP's: behind a
+// load balancer, the application trusts it as a proxy, or every user shares
+// its address.
 func (p *Panel[U]) LoginRateLimit(limit rate.Limit) *Panel[U] {
 	p.engine.checks.sets("LoginRateLimit")
 	p.engine.loginRateLimit = &limit
@@ -91,9 +92,8 @@ func (p *panel) login(r *web.Request) *web.Response {
 	// whatever the login, so that a network can't try one password on many
 	// accounts. The network's logins take turns through the check, the
 	// password and the count, so that several at once can't all pass the
-	// check before the first failure counts. A network is an IPv4 address or
-	// an IPv6 /64, as the framework's own limits count.
-	network := r.IPNetwork()
+	// check before the first failure counts.
+	network := accountflows.Network(r.IP())
 	buckets := []struct {
 		key   string
 		limit rate.Limit

@@ -25,6 +25,24 @@ func TestALoginsOtherSpellingsShareItsKey(t *testing.T) {
 	}
 }
 
+func TestAnIPv6AddressCountsInItsSlash64AndAnIPv4AddressAlone(t *testing.T) {
+	for ip, network := range map[string]string{
+		"203.0.113.7":          "203.0.113.7",
+		"2001:db8:1:2:3:4:5:6": "2001:db8:1:2::/64",
+		"2001:DB8:1:2::1":      "2001:db8:1:2::/64",
+		"2001:db8:1:3::1":      "2001:db8:1:3::/64",
+		"::1":                  "::/64",
+		"::ffff:203.0.113.7":   "::/64",
+		"fe80::1%eth0":         "fe80::/64",
+		"unknown":              "unknown",
+		"":                     "",
+	} {
+		if got := Network(ip); got != network {
+			t.Errorf("%q counts in %q, not %q", ip, got, network)
+		}
+	}
+}
+
 func TestLoginsInAnyScriptHaveKeysOfTheirOwn(t *testing.T) {
 	logins := map[string]string{LoginKey(""): ""}
 	for _, login := range []string{

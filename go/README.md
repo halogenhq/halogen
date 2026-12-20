@@ -1,6 +1,6 @@
 # halogenhq.dev/halogen
 
-[![Version](https://img.shields.io/badge/version-untagged-lightgrey)](https://github.com/halogenhq/halogen/tree/main/go) [![Go Reference](https://pkg.go.dev/badge/halogenhq.dev/halogen.svg)](https://pkg.go.dev/halogenhq.dev/halogen)
+[![Go Reference](https://pkg.go.dev/badge/halogenhq.dev/halogen.svg)](https://pkg.go.dev/halogenhq.dev/halogen)
 
 Open-source admin panels for Laravel Rust and Laravel Go, declared in typed code and guarded by your policies.
 
@@ -8,11 +8,13 @@ This module is the Laravel Go edition: the panel, the resource builders and the 
 
 ## Install
 
+In a Laravel for Go 0.4 application:
+
 ```shell
-go get halogenhq.dev/halogen/console@main
+go get halogenhq.dev/halogen/console
 ```
 
-The Go edition is untagged until it matches the Rust edition. Pin the resolved pseudo-version for repeatable builds; the [support policy](https://halogenhq.dev/docs/main/shared/support-policy) describes how it joins tagged releases.
+Halogen 0.5 requires `go.laravel.com` v0.4.0. Each release tags the module `go/vX.Y.Z`, on the commit of Halogen's crates and npm packages of the same version, starting with `go/v0.5.0`. The [support policy](https://halogenhq.dev/docs/0.x/shared/support-policy) says which lines receive fixes.
 
 ## Example
 
@@ -34,7 +36,7 @@ func Products() *Resource[models.Product] {
 }
 ```
 
-Keep the model's other required fields in its form. The [Go installation guide](https://halogenhq.dev/go/docs/main/getting-started/installation) registers the panel and the renderer.
+Keep the model's other required fields in its form. The [Go installation guide](https://halogenhq.dev/go/docs/0.x/getting-started/installation) registers the panel and the renderer.
 
 ## License
 

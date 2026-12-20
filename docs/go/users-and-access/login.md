@@ -29,7 +29,7 @@ The form works before the panel's JavaScript has loaded, and without it. The roo
 
 ## Limit failed logins
 
-Five failures a minute are allowed from one network, an IPv4 address or an IPv6 `/64` as Laravel's own limits count, whatever the logins. `LoginRateLimit` takes another of Laravel for Go's `rate.Limit`:
+Five failures a minute are allowed from one network, whatever the logins. A network is an IPv4 address alone, or an IPv6 address with the rest of its `/64`, which one host often holds whole. `LoginRateLimit` takes another of Laravel for Go's `rate.Limit`:
 
 ::include[../../../go/examples/shop/docs/users-and-access/login/limit/panel.go#users-and-access/login/1]{meta='title="admin/panel.go"'}
 
