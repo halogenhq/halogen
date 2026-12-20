@@ -25,7 +25,7 @@ A locale's messages are a module that no file holds: `export default` and the me
 - A locale without messages is a `404`.
 - The route runs no session, and a tenant domain has one of its own, so the policy's `'self'` covers it.
 
-All three answer through `respond` in `http/handlers/assets.rs`, and `conformance/http/assets/` holds what both editions answer.
+All three answer through `respond` in `http/handlers/assets.rs`, and `conformance/http/assets/` holds what every implementation answers.
 
 ## Stylesheets and themes
 
