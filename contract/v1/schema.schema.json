@@ -9336,7 +9336,7 @@
                     "type": "boolean"
                 },
                 "clientSide": {
-                    "description": "Whether the browser sorts and searches the records, which the list receives all at once, up\nto `maxSelectableRecords`, while its filters and tabs still ask the server.",
+                    "description": "Whether the browser sorts and searches the records, which the list receives all at once, up\nto `maxSelectableRecords`, while its filters and tabs still ask the server. The browser sums up\nthe records that its search leaves: all of them when the list holds every match, else its own.",
                     "type": "boolean"
                 },
                 "columnBorders": {

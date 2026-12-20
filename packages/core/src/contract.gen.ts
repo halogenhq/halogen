@@ -4381,7 +4381,8 @@ export type ResourcesIndexProps = SharedProps & {
     };
     /**
      * The summaries of all the records that the list's search, filters and tab match, which load after
-     * the page: none for a table without any.
+     * the page: none for a table without any, and for a client-side table, whose records the browser
+     * sums up.
      */
     allSummaries?: ColumnSummaries | null;
     /**
@@ -4441,7 +4442,8 @@ export type ResourcesIndexProps = SharedProps & {
     } | null;
     /**
      * The summaries of the page's records, for the columns that summarize their values: none for a table
-     * without any, and for a list with one page or one that scrolls on without pages.
+     * without any, for a list with one page or one that scrolls on without pages, and for a client-side
+     * table, whose records the browser sums up.
      */
     pageSummaries?: ColumnSummaries | null;
     /**
@@ -13801,7 +13803,8 @@ export interface Table {
     allPaginationPageOption?: boolean;
     /**
      * Whether the browser sorts and searches the records, which the list receives all at once, up
-     * to `maxSelectableRecords`, while its filters and tabs still ask the server.
+     * to `maxSelectableRecords`, while its filters and tabs still ask the server. The browser sums up
+     * the records that its search leaves: all of them when the list holds every match, else its own.
      */
     clientSide?: boolean;
     /**

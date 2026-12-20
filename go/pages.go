@@ -119,7 +119,8 @@ func (pg *resourcePages) index(r *web.Request) *web.Response {
 		read, err := rows()
 		return read.listing.FilterIndicators, err
 	})
-	if summarizes(table) {
+	// The browser sums up a client-side table's records, which it searches.
+	if summarizes(table) && !optional.Value(table.ClientSide) {
 		page.PageSummaries = loadedAfterPage(lazyLoaded, func(ctx context.Context) (schema.Nullable[schema.ColumnSummaries], error) {
 			read, err := rows()
 			if err != nil {

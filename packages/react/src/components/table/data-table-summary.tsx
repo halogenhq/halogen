@@ -11,8 +11,8 @@ import { useTranslator } from '@/lib/i18n';
 // The props keep the column's alignment and its pinned place.
 type SummaryCell = { id: string; props: ComponentProps<'td'> };
 
-// Without `all` while the list's page waits for it.
-export type FooterSummaries = { page?: ColumnSummaries | null; all?: ColumnSummaries };
+// Without `all` while the list's page waits for it, and `null` for a list that sums up its page alone.
+export type FooterSummaries = { page?: ColumnSummaries | null; all?: ColumnSummaries | null };
 
 type RowProps = {
     cells: SummaryCell[];
@@ -89,7 +89,9 @@ export function DataTableSummary({
             {summaries.page && (
                 <DataTableSummaryRow {...row} heading={t('table.summary.page')} values={summaries.page} />
             )}
-            <DataTableSummaryRow {...row} heading={t('table.summary.all', { label })} values={summaries.all} />
+            {summaries.all !== null && (
+                <DataTableSummaryRow {...row} heading={t('table.summary.all', { label })} values={summaries.all} />
+            )}
         </TableFooter>
     );
 }
@@ -159,7 +161,9 @@ export function CardsFooterSummary({
             {summaries.page && (
                 <CardsSummary columns={columns} heading={t('table.summary.page')} values={summaries.page} />
             )}
-            <CardsSummary columns={columns} heading={t('table.summary.all', { label })} values={summaries.all} />
+            {summaries.all !== null && (
+                <CardsSummary columns={columns} heading={t('table.summary.all', { label })} values={summaries.all} />
+            )}
         </>
     );
 }

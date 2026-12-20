@@ -36,13 +36,9 @@ afterEach(() => {
     stops = [];
 });
 
-type Given = { values?: ColumnSummaries | null; query?: TableQuery; clientSide?: boolean };
+type Given = { values?: ColumnSummaries | null; query?: TableQuery };
 
-const options = ({ values, query: current = query, clientSide = false }: Given): AllSummariesOptions => ({
-    values,
-    query: current,
-    clientSide,
-});
+const options = ({ values, query: current = query }: Given): AllSummariesOptions => ({ values, query: current });
 
 // As the list's renders set it: `result.current` is what the footer shows of the last render.
 function list(given: Given) {
@@ -122,13 +118,10 @@ describe('createAllSummaries', () => {
         expect(reload).toHaveBeenCalledTimes(1);
     });
 
-    it('asks for none of a table without any, nor for a search in the browser', () => {
+    it('asks for none of a table without any', () => {
         const none = list({ values: null });
         none.rerender({ values: null, query: filtered });
         expect(none.result.current).toBeNull();
-        const inBrowser = list({ values: every, clientSide: true });
-        inBrowser.rerender({ values: every, query: { ...query, search: 'rust' }, clientSide: true });
-        expect(inBrowser.result.current).toBe(every);
         expect(reload).not.toHaveBeenCalled();
     });
 });

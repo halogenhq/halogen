@@ -177,6 +177,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - In Rust, `UserRecords::check_create` and `check_update` answer what `create` and `update` would of their values and write nothing, as `check_delete` and `check_run` do. A check travels in the write that the engine takes, never in the request's context.
 - A `MorphToSelect` type opens the option modals of its own resource while it is chosen, in both editions: `table_select`, `create_option_form` and `edit_option_form` on `MorphToSelectType` (`TableSelect`, `CreateOptionForm` and `EditOptionForm` in Go), granted by the type's resource and sent as the record select's `typeModals`. The field's table and option form routes take the type as `parent`. The Forge's issue lead picks its post from the posts' table.
 - A belongs-to-many select writes the same values into the join row of each record that it links, on the rows that a save adds and on those that it keeps: `Select::pivot_data(joined!(ProductTag { curated: true }))`, typed by the relation's `#[join_row]`, in Rust, and `PivotData(models.ProductTag{Curated: true})` in Go. The boot refuses another join row's values in Rust, and in Go a row that isn't a struct of columns or a select that links no records.
+- A client-side table sums up its columns in the browser, over the records that its search leaves: all of them while the list holds every match, else its batch alone. The server sends no summaries of such a list. The Forge's venues sum up their seats.
 
 ### Changed
 

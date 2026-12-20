@@ -104,7 +104,9 @@ pub struct Table {
     #[serde(default, skip_serializing_if = "components::is_false")]
     pub infinite_scroll: bool,
     /// Whether the browser sorts and searches the records, which the list receives all at once, up
-    /// to `maxSelectableRecords`, while its filters and tabs still ask the server.
+    /// to `maxSelectableRecords`, while its filters and tabs still ask the server. The browser sums
+    /// up the records that its search leaves: all of them when the list holds every match, else its
+    /// own.
     #[serde(default, skip_serializing_if = "components::is_false")]
     pub client_side: bool,
     /// Whether the rows can be selected without a bulk action that allows them, for the record

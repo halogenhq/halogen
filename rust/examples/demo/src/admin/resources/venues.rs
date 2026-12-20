@@ -8,7 +8,7 @@ use halogen::form::{
 use halogen::relation_manager::{RelationManager, RelationManagers};
 use halogen::schema::Alignment;
 use halogen::table::{
-    CollapsiblePanel, ContainerSize, FontWeight, ImageColumn, Responsive, Split, Stack, Table, TextColumn,
+    CollapsiblePanel, ContainerSize, FontWeight, ImageColumn, Responsive, Split, Stack, Sum, Table, TextColumn,
 };
 use halogen::widgets::{WidgetPage, Widgets};
 use halogen::{HasIcon, HasOptions, Icon, ability};
@@ -197,10 +197,12 @@ impl halogen::ResourceHooks for VenueResource {
                             .searchable(),
                         TextColumn::new(Venue::city).sortable().searchable(),
                     )),
+                    // An organiser who searches a city reads how many seats its venues hold together.
                     TextColumn::new(Venue::capacity)
                         .numeric(0)
                         .suffix(Newsroom::VenuesSeatsSuffix)
-                        .sortable(),
+                        .sortable()
+                        .summarize(Sum::new()),
                 ))
                 .from(ContainerSize::Xs),
                 CollapsiblePanel::new((LocationColumn::new(Venue::location, LocationProps::at(15)),)).collapsed(),

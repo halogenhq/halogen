@@ -1,7 +1,7 @@
 import { listUrl, type ActionGroup } from '@halogenhq/core';
 import { actionsOf } from '@halogenhq/core/action-run';
 import { listsTableOrder, opensDefaultView, RECORD_PROPS, shownTab } from '@halogenhq/core/table';
-import { memo, useRef, useState } from 'react';
+import { memo, useMemo, useRef, useState } from 'react';
 import { Suspense } from '@/components/suspense';
 import { SharedMenus, type MenuTarget } from '@/components/actions/action-group-menu';
 import { useActionRunner } from '@/components/actions/action-runner';
@@ -187,6 +187,15 @@ export function ListTable({
         showsActions,
         sortBy: session.sort,
     });
+    const clientSummaries = useMemo(
+        () =>
+            client?.summaries(
+                resource.table.columns,
+                records,
+                rows.map((row) => row.original),
+            ),
+        [client, resource.table.columns, records, rows],
+    );
     const selection = useSelection({
         query,
         rows: rows.filter((row) => rules.isSelectable(row.original)).map((row) => row.id),
@@ -338,7 +347,7 @@ export function ListTable({
                 <RowsContext value={rowsContext}>
                     <SharedTips>
                         <SharedMenus groups={rowsContext.menus} items={menuItems}>
-                            {content}
+                            {client ? <SummariesContext value={clientSummaries}>{content}</SummariesContext> : content}
                         </SharedMenus>
                     </SharedTips>
                 </RowsContext>
