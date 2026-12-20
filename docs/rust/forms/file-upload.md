@@ -178,7 +178,7 @@ Set `min_size` in units of 1,024 bytes. Each file must meet the minimum on its o
 
 ### Maximum file size [#max_size]
 
-Set `max_size` in the same units. Laravel for Rust defaults to a 16 MB multipart request limit. Allow room in `LimitUploads` for the largest file plus the rest of the request. A request above that limit returns `413` before the field rules run.
+Set `max_size` in the same units. Laravel Rust defaults to a 16 MB multipart request limit. Allow room in `LimitUploads` for the largest file plus the rest of the request. A request above that limit returns `413` before the field rules run.
 
 [`max_size` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.FileUpload.html#method.max_size)
 

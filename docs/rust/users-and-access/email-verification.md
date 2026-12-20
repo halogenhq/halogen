@@ -34,7 +34,7 @@ The panel supplies the prompt and resend routes. Your application handles the si
 
 The route includes the user ID and email hash and allows six requests per minute. The marked `verify` handler takes `EmailVerification<User>` and awaits `verify()`. It redirects to the intended page, falling back to `home`, which sends users to `/admin`.
 
-Keep these application routes separate from the panel stack. Register the marked handler for the verifying user type so Laravel for Rust can generate the signed link.
+Keep these application routes separate from the panel stack. Register the marked handler for the verifying user type so Laravel Rust can generate the signed link.
 
 ## Handle the prompt and resend
 

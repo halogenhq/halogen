@@ -70,7 +70,7 @@ A save hands each changed locale to the panel's [translation driver](#write-a-dr
 
 An edit sets the locales after `mutate_before_save` and `before_save`, on a copy of the stored record. A replaced save, such as the resource's `save_record` or `EditAction::save_with`, receives the map that the driver left.
 
-A create sets them on the record that it created, since Laravel for Rust offers no unsaved model for a driver to change. Inside the create's transaction, the insert writes `{}` to each translatable column, the driver sets each locale on a copy of the created record, and an update writes the maps, as Spatie's README creates a translated record. Both writes fire their model events as any create and update do: the `creating` hook and a `Created` listener see the empty maps, and the `Updated` that follows carries the translations. A replaced create, such as the resource's `create_record` or `CreateAction::create_with`, receives the empty maps too. In Laravel for Go, whose models are plain structs, a create sets the locales on its record before it inserts it, so a replaced create and the model's create events see them there.
+A create sets them on the record that it created, since Laravel Rust offers no unsaved model for a driver to change. Inside the create's transaction, the insert writes `{}` to each translatable column, the driver sets each locale on a copy of the created record, and an update writes the maps, as Spatie's README creates a translated record. Both writes fire their model events as any create and update do: the `creating` hook and a `Created` listener see the empty maps, and the `Updated` that follows carries the translations. A replaced create, such as the resource's `create_record` or `CreateAction::create_with`, receives the empty maps too. In Laravel Go, whose models are plain structs, a create sets the locales on its record before it inserts it, so a replaced create and the model's create events see them there.
 
 The edit form shows the values that the column stores. A list, the View page and an export read through the driver, so the model's accessor applies to what they show.
 
@@ -140,7 +140,7 @@ Halogen names no translations package. A `TranslationDriver` reads and writes th
 | `set_translation`, `forget_translation` | Set or remove a locale's value on the record in memory, and return a `BoxFuture`, since a package's setter dispatches its event |
 | `fallback_locale` | The locale that a read falls back to, which a list's search looks in beside the shown one, or `None` when reads don't fall back |
 
-`get_translation`, `set_translation` and `forget_translation` take the record, the column and the locale, since Laravel for Rust keeps no locale of its own. `Panel::translation_driver` takes the driver. A translations plugin gives one over its package, as Translatable does over Spatie's `spatie-laravel-translatable`.
+`get_translation`, `set_translation` and `forget_translation` take the record, the column and the locale, since Laravel Rust keeps no locale of its own. `Panel::translation_driver` takes the driver. A translations plugin gives one over its package, as Translatable does over Spatie's `spatie-laravel-translatable`.
 
 Shop writes its own, which reads and writes the product's summary map as it is and falls back to English:
 

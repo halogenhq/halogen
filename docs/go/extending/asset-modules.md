@@ -42,7 +42,7 @@ A Go module embeds its module's files with `//go:embed`:
 
 ::include[../../../go/examples/shop/docs/extending/asset-modules/embedded/module.go#extending/asset-modules/2]{meta='title="admin/plugins/stock_alerts.go"'}
 
-The panel serves the bundle under `/vendor/stock-alerts/`, as a Laravel for Go package's assets, and relative imports resolve beside it. The namespace is a plain name of its own, which is neither `halogen` nor starts with `halogen-`, the renderers' namespaces. The entry and each listed stylesheet must be in the embedded files. A module that Vite builds keeps its `manifest.json` beside the entry, which a `//go:embed` pattern takes along like any file whose name doesn't start with a dot, and every chunk that the manifest lists must be embedded too.
+The panel serves the bundle under `/vendor/stock-alerts/`, as a Laravel Go package's assets, and relative imports resolve beside it. The namespace is a plain name of its own, which is neither `halogen` nor starts with `halogen-`, the renderers' namespaces. The entry and each listed stylesheet must be in the embedded files. A module that Vite builds keeps its `manifest.json` beside the entry, which a `//go:embed` pattern takes along like any file whose name doesn't start with a dot, and every chunk that the manifest lists must be embedded too.
 
 ## Component manifest [#components]
 
@@ -134,7 +134,7 @@ The page loads a module at its content hash and preloads the chunks that its ent
 | Module | Entry | Chunks |
 |---|---|---|
 | Public, built | `/build/halogen-extensions/extensions.js?id=<hash>` | Their plain URLs, `/build/halogen-extensions/<name>-<hash>.js` |
-| Embedded, built | Its vendor URL at its hash | The import map maps each to its vendor URL at its own hash, which Laravel for Go serves as immutable |
+| Embedded, built | Its vendor URL at its hash | The import map maps each to its vendor URL at its own hash, which Laravel Go serves as immutable |
 | Without a manifest | Its URL at its hash | Their plain URLs, unversioned |
 
 The panel serves the files of a public module itself: the entry, the chunks that its manifest lists and its stylesheets. It compresses each with gzip once, and the browser keeps it for good at the URL in the table. Let the chunks keep the hash that Vite's defaults put in their names, since a browser never asks again for a chunk that it has. The panel leaves any other file of the public directory to the framework.

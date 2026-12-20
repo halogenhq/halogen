@@ -69,7 +69,7 @@ Search for **lamp** and sort by price. Check that the policy keeps the lamp in t
 
 ## Request checks and schema snapshots cover the resource
 
-Open the generated integration test. It imports the resource and models from `app`, its two assertions from `halogen::testing` and Laravel for Rust's testing prelude.
+Open the generated integration test. It imports the resource and models from `app`, its two assertions from `halogen::testing` and Laravel Rust's testing prelude.
 
 ::include[../../../rust/examples/shop/docs/getting-started/tests/samples/quickstart.rs#getting-started/quickstart/7]{meta='title="tests/products_resource.rs"'}
 

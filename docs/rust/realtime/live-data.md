@@ -30,7 +30,7 @@ Declare an `OrderPlaced` event for the storefront's checkout. Derive `laravel::e
 
 ::include[../../../rust/examples/shop/src/events.rs#realtime/live-data/2]{meta='title="src/events.rs"'}
 
-Dispatch `OrderPlaced { order_id: order.id }.dispatch().await?` when checkout saves the order. See [Laravel for Rust broadcasting](https://laravel.com/rust/docs/0.x/broadcasting#broadcasting-events).
+Dispatch `OrderPlaced { order_id: order.id }.dispatch().await?` when checkout saves the order. See [Laravel Rust broadcasting](https://laravel.com/rust/docs/0.x/broadcasting#broadcasting-events).
 
 In the order resource's `table` method, import `crate::events::OrderPlaced`. Give `Table::live_on_channel` the event type and channel without the `private-` prefix.
 

@@ -14,7 +14,7 @@ filament: Resource
 
 Use a resource when users need to find a record, inspect it and make changes. For example, a customer service team can search by name, check an order count and correct an email address.
 
-Start with a Laravel for Rust model for database records. For data you fetch elsewhere, implement a [record store](record-stores.md). Choose full pages for a multi-step task or [list modals](simple-resources.md) for short edits.
+Start with a Laravel Rust model for database records. For data you fetch elsewhere, implement a [record store](record-stores.md). Choose full pages for a multi-step task or [list modals](simple-resources.md) for short edits.
 
 ```mermaid
 flowchart LR

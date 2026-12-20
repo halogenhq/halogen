@@ -49,7 +49,7 @@ The setters of [TextColumn](text-column.md) apply too, and [Column basics](colum
 
 A record without a related record, or whose related record the relation's filter leaves out, shows an empty cell. A relation to several records, such as tags, shows the list of their values, and leaves out those in the trash when the related model's resource [soft-deletes](../resources/soft-deletes.md) its records, as the column's [export](../resources/exports.md) does. [`url_to_related`](column-basics.md#url_to_related) links each name to the customer's page, and [`url_with`](column-basics.md#url_with) links a cell to a URL of your own.
 
-For a `#[belongs_to]` relation and a column whose type orders, such as text or a number, the list reads that one column with its rows, through Laravel for Rust's `with_max`. Any other relation or column type loads the page's related records together.
+For a `#[belongs_to]` relation and a column whose type orders, such as text or a number, the list reads that one column with its rows, through Laravel Rust's `with_max`. Any other relation or column type loads the page's related records together.
 
 `sortable` sorts through a `#[belongs_to]` relation alone, whose foreign key the record holds, and joins the related table. The boot refuses it over another relation. `searchable` matches the related records' text through any relation, ignoring case and accents unless `without_search_folding` says otherwise. It looks in the records that the cell shows: one in the trash that the list leaves out matches nothing.
 

@@ -31,7 +31,7 @@ halogen: the admin panel needs a Profile where users manage multi-factor authent
 
 ## Add storage to the user model
 
-Each provider keeps its state in columns of the user's row. The fields' types come from Laravel for Go's `crypt` and `db` packages and from `halogenhq.dev/halogen/accounts`:
+Each provider keeps its state in columns of the user's row. The fields' types come from Laravel Go's `crypt` and `db` packages and from `halogenhq.dev/halogen/accounts`:
 
 ::include[../../../go/examples/shop/models/user.go#users-and-access/mfa/2]{meta='title="models/user.go"'}
 

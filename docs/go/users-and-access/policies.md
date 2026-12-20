@@ -113,7 +113,7 @@ The actor must pass `CanImpersonate`. By default another impersonator is protect
 
 ## Guests
 
-In a panel with `GuestAccess()`, supply `GuestViewAny` and `GuestView` for public reads. These return Laravel for Go's `auth.GuestAbility[U]`. Handle a `nil` user in guest-aware callbacks. Member write abilities still require authentication.
+In a panel with `GuestAccess()`, supply `GuestViewAny` and `GuestView` for public reads. These return Laravel Go's `auth.GuestAbility[U]`. Handle a `nil` user in guest-aware callbacks. Member write abilities still require authentication.
 
 ## See also
 

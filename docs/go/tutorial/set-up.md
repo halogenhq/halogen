@@ -1,6 +1,6 @@
 ---
 title: Set up the shop
-description: Create a Laravel for Go application, register the store panel and sign in as each member of the team.
+description: Create a Laravel Go application, register the store panel and sign in as each member of the team.
 type: tutorial
 related:
   - getting-started/installation

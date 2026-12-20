@@ -12,7 +12,7 @@ prerequisites:
 filament: emailVerification
 ---
 
-Ask users to prove that they own their email address before the panel's pages open. Configure the panel's login, mail delivery and a user model that implements Laravel for Go's `auth.MustVerifyEmail`.
+Ask users to prove that they own their email address before the panel's pages open. Configure the panel's login, mail delivery and a user model that implements Laravel Go's `auth.MustVerifyEmail`.
 
 ## Enable the verified-address gate
 
@@ -20,7 +20,7 @@ Call `EmailVerification` on the panel:
 
 ::include[../../../go/examples/shop/docs/users-and-access/email-verification/admin/panel.go#users-and-access/email-verification/1]{meta='title="admin/panel.go"'}
 
-The user type implements `auth.MustVerifyEmail` with value receivers, as Laravel for Go's [verification guide](https://laravel.com/go/docs/0.x/verification#setting-up-verification) writes it, and `mail.Recipient`, whose `MailAddress` is where the links go. Shop's `User` keeps the time of the verification in its nullable `email_verified_at` column:
+The user type implements `auth.MustVerifyEmail` with value receivers, as Laravel Go's [verification guide](https://laravel.com/go/docs/0.x/verification#setting-up-verification) writes it, and `mail.Recipient`, whose `MailAddress` is where the links go. Shop's `User` keeps the time of the verification in its nullable `email_verified_at` column:
 
 ::include[../../../go/examples/shop/models/user.go#users-and-access/email-verification/2]{meta='title="models/user.go"'}
 
@@ -34,7 +34,7 @@ Keep the panel's access rule open to unverified team accounts. The access rule r
 
 ## Register the application’s verification handler
 
-The link in Laravel for Go's `auth.VerificationEmail` opens the application's route named `verification.verify`, with the user's ID and a hash of their address in its `{id}` and `{hash}` parameters. Its handler calls `auth.VerifyEmail`, which checks the signed link and stores the verification, and then sends the user to the panel's prompt, which brings them back to the page they asked for:
+The link in Laravel Go's `auth.VerificationEmail` opens the application's route named `verification.verify`, with the user's ID and a hash of their address in its `{id}` and `{hash}` parameters. Its handler calls `auth.VerifyEmail`, which checks the signed link and stores the verification, and then sends the user to the panel's prompt, which brings them back to the page they asked for:
 
 ::include[../../../go/examples/shop/docs/users-and-access/email-verification/verification/verification.go#users-and-access/email-verification/3]{meta='title="verification/verification.go"'}
 

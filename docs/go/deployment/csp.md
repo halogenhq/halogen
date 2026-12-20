@@ -42,7 +42,7 @@ halogen: the admin panel's Content Security Policy: its script-src: the panel's 
 
 The panel uses a request nonce and strict dynamic script loading. Asset modules inherit trust from their loading script. Form expressions run through an interpreter. Rich-editor block previews execute neither scripts nor inline handlers.
 
-Stylesheets default to the same origin; runtime style elements need the nonce. Style attributes remain allowed for geometry. The policy limits objects, base URLs, forms and framing. `Broadcasting` adds the Reverb server's origin to connections. Laravel for Go's error pages receive the nonce too.
+Stylesheets default to the same origin; runtime style elements need the nonce. Style attributes remain allowed for geometry. The policy limits objects, base URLs, forms and framing. `Broadcasting` adds the Reverb server's origin to connections. Laravel Go's error pages receive the nonce too.
 
 ```text
 default-src 'self'; script-src 'nonce-…' 'strict-dynamic'; style-src 'self' 'nonce-…';

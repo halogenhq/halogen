@@ -44,7 +44,7 @@ Each send checks action URLs and returns an error for an unsafe one before deliv
 
 - [Notification options](reference.md): content, appearance, lifetime and actions.
 
-Laravel for Go's notification fake intercepts stored delivery, and `halogentest.AssertDatabaseNotificationSent` checks it, as [Keep database notifications](database.md#test-recipients-and-content) shows. Test the intended recipient as well as the title; a correct message sent to the wrong user is still a failure.
+Laravel Go's notification fake intercepts stored delivery, and `halogentest.AssertDatabaseNotificationSent` checks it, as [Keep database notifications](database.md#test-recipients-and-content) shows. Test the intended recipient as well as the title; a correct message sent to the wrong user is still a failure.
 
 ## See also
 

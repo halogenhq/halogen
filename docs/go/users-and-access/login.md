@@ -33,7 +33,7 @@ Unknown accounts, wrong passwords and denied panel access all produce **These cr
 
 Halogen groups failed attempts by network. It counts each IPv4 address separately and groups IPv6 addresses by `/64`. A single host can use many addresses in that prefix. Switching between them doesn't reset the count. If `r.IP()` returns a value that can't be parsed as an address, Halogen counts that value separately.
 
-The network limit defaults to five failures per minute across all logins. Pass a Laravel for Go `rate.Limit` to `LoginRateLimit` to change it.
+The network limit defaults to five failures per minute across all logins. Pass a Laravel Go `rate.Limit` to `LoginRateLimit` to change it.
 
 ::include[../../../go/examples/shop/docs/users-and-access/login/limit/panel.go#users-and-access/login/1]{meta='title="admin/panel.go"'}
 
@@ -79,7 +79,7 @@ Listen for `LoginFailed`, `Lockout`, `LoggedIn` and `LoggedOut` in `halogen`. Th
 
 Laravel's `auth` events let a single listener cover application and panel logins. Each fires once. An attempt emits `AttemptingLogin`, then `LoggedIn` or `LoginFailed`. A throttled attempt emits only `LoginThrottled` on Laravel's side. `auth.LoginFailed.User` identifies a user denied panel access. A wrong password leaves it `nil`.
 
-Check [account events](../reference/events.md) and session state in [account tests](../testing/accounts.md) for both a wrong password and denied admission. Use Laravel for Go's event fake.
+Check [account events](../reference/events.md) and session state in [account tests](../testing/accounts.md) for both a wrong password and denied admission. Use Laravel Go's event fake.
 
 ## See also
 

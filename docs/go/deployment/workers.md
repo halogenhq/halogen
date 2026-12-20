@@ -10,7 +10,7 @@ prerequisites:
   - concepts/schema-and-renderers
 ---
 
-A panel's queued work finishes on queue workers that run beside the [application server](deployment.md). Its scheduled tasks resume stalled imports and delete the working data that outlives them. Laravel for Go's [queue guide](https://laravel.com/go/docs/0.x/queues#running-the-worker) and [scheduling guide](https://laravel.com/go/docs/0.x/scheduling) cover the commands themselves.
+A panel's queued work finishes on queue workers that run beside the [application server](deployment.md). Its scheduled tasks resume stalled imports and delete the working data that outlives them. Laravel Go's [queue guide](https://laravel.com/go/docs/0.x/queues#running-the-worker) and [scheduling guide](https://laravel.com/go/docs/0.x/scheduling) cover the commands themselves.
 
 ## Run a queue worker
 
@@ -45,7 +45,7 @@ An import runs in the workflow tables and records each row it writes in the `imp
 laravel halogen:install --imports
 ```
 
-The installer writes the `imported_rows` migration and prints the line that adds it to `All` in `database/migrations/migrations.go`. It prints the line of the workflow tables too, which run Laravel for Go's `workflow.CreateTables`, unless `migrations.go` already names it:
+The installer writes the `imported_rows` migration and prints the line that adds it to `All` in `database/migrations/migrations.go`. It prints the line of the workflow tables too, which run Laravel Go's `workflow.CreateTables`, unless `migrations.go` already names it:
 
 ::include[../../../go/examples/shop/database/migrations/migrations.go#deployment/workers/3]{meta='title="database/migrations/migrations.go"'}
 
