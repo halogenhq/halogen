@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	"go.laravel.com/eventtest"
 	"go.laravel.com/model"
@@ -42,6 +43,19 @@ func TestAnApprovalIsUndoneOnceByItsModerator(t *testing.T) {
 		t.Fatalf("undo left %s", comment.Status)
 	}
 	admin.PostJSON(undo, map[string]any{}).AssertNotFound()
+}
+
+func TestAnExpiredUndoLeavesTheApprovalInPlace(t *testing.T) {
+	client := tests.New(t)
+	admin := tests.As(t, client, models.RoleAdmin)
+	halogentest.CallAction(admin.From(queue).WithoutRedirects(), queue+"/1", "approve", nil).AssertFound()
+	undo := halogentest.UndoURL(t, admin.Get(queue).AssertOK())
+
+	client.Travel(10*time.Minute + time.Second)
+	admin.PostJSON(undo, map[string]any{}).AssertNotFound()
+	if comment := client.Find[models.Comment](1); comment.Status != models.CommentStatusApproved {
+		t.Errorf("the expired undo left the comment %s", comment.Status)
+	}
 }
 
 func TestABulkUndoKeepsALaterDecisionAndClosingForgetsIt(t *testing.T) {

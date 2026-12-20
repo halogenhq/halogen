@@ -1,15 +1,18 @@
 //! A venue's season of meetups, which comes as a sheet into the venue's own. The Forge books its nights
 //! one at a time, so the resource and its manager are this test's.
 
-use app::models::{Meetup, Role, User, Venue, VenuePolicy};
+use app::models::{DatabaseNotification, Meetup, Role, User, Venue, VenuePolicy};
+use halogen::action::Actions;
 use halogen::form::{DateTimePicker, Form, TextInput};
 use halogen::import::{DurableImport, ImportAction, ImportColumn};
 use halogen::relation_manager::RelationManagers;
 use halogen::table::{Table, TextColumn};
 use halogen::testing::ImportMapping;
 use halogen::testing::prelude::*;
-use halogen::{Notification, Status};
+use halogen::{Action, ActionDefinition, ActionResult, Notification, Status};
+use laravel::auth::Access;
 use laravel::foundation::Providers;
+use laravel::model::create;
 use laravel::testing::TestRun;
 use laravel::testing::prelude::*;
 use laravel::time::ToSpan;
@@ -49,11 +52,36 @@ impl halogen::RelationManagerHooks for SeasonRelationManager {
         table.columns((TextColumn::new(Meetup::title),))
     }
 
+    fn record_actions(actions: Actions<Self>) -> Actions<Self> {
+        actions.add::<ConfirmBooking>()
+    }
+
     fn import(action: ImportAction<Meetup>) -> ImportAction<Meetup> {
         action.columns([
             ImportColumn::new(Meetup::title).required_mapping(),
             ImportColumn::new(Meetup::starts_at).required_mapping(),
         ])
+    }
+}
+
+#[derive(Action)]
+struct ConfirmBooking;
+
+impl Action<SeasonRelationManager> for ConfirmBooking {
+    type Input = ();
+
+    fn definition(definition: ActionDefinition<Meetup, ()>) -> ActionDefinition<Meetup, ()> {
+        definition.queued()
+    }
+
+    async fn authorize(_user: &User, _meetup: &Meetup) -> laravel::Result<Access> {
+        Ok(Access::allow())
+    }
+
+    async fn handle(meetup: &mut Meetup, _user: &User, _input: ()) -> laravel::Result<ActionResult> {
+        let title = format!("{} (confirmed)", meetup.title);
+        meetup.update().title(title).await?;
+        Ok(ActionResult::success("Booking confirmed."))
     }
 }
 
@@ -65,6 +93,39 @@ fn with_seasons() -> Application {
             providers.add(app::write::panel());
         })
         .create()
+}
+
+#[laravel::test(app = with_seasons)]
+async fn a_queued_booking_runs_on_the_venues_meetup(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let organiser = staff(Role::Moderator).await?;
+    let loft = Venue::factory().create().await?;
+    let night = create!(Meetup::factory() { title: "Rust night", venue: &loft }).await?;
+    let queue = queue::fake();
+    let notifications = notification::fake();
+
+    app.halogen()
+        .tenant(&forge)
+        .relation_manager::<SeasonVenueResource, SeasonRelationManager>(loft.id)
+        .call_action::<ConfirmBooking>(night.id, ())
+        .acting_as_past_challenge(&organiser)
+        .await
+        .assert_redirect();
+    queue.assert_action_queued::<ConfirmBooking>().assert_bulk_batch(1);
+    let (jobs, finished) =
+        queue.queued_relation_manager_run::<SeasonVenueResource, SeasonRelationManager, DatabaseNotification, _>();
+    assert_eq!(Meetup::find_or_fail(night.id).await?.title, "Rust night");
+    for job in jobs {
+        app.job(job).await.assert_succeeded();
+    }
+    let booked = Meetup::find_or_fail(night.id).await?;
+    assert_eq!(booked.venue_id, Some(loft.id));
+    assert_eq!(booked.title, "Rust night (confirmed)");
+    app.callback(finished).finally().await?;
+    notifications.assert_database_notification_sent::<Notification>(&organiser, |notification| {
+        notification.title == "Booking confirmed." && notification.status == Status::Success
+    });
+    Ok(())
 }
 
 /// Moves `organiser` to the newsroom until `run` has stopped, which books no meetup for an author.
