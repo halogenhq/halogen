@@ -83,6 +83,9 @@ The next waves close the competitor gaps (D84). Their tasks run in the review's 
 Next (D84): the competitor gaps, before Y8, Z and the gate
     F1 P42 T42.12 previous and next record ‖ P28 T28.7 time zone, country, currency and language selects
        ‖ P23 T23.8 environment indicator ‖ P24 T24.6 progress column, entry and stat ‖ P30 T30.7 files deleted with their record
+    F1b the closing check's code gaps, beside F1: P37 T37.7 Go's trashed records in a relationship column
+       ‖ P34 T34.8 a host extension on the packed packages ‖ P17 T17.9 Go's generated transfers (all three before 0.5.0)
+       ‖ P41 T41.12 Go's spans, T41.13 Go's `--generate`
     F2 P11 T11.8 a stat's range picker ‖ P14 T14.11 delete your own account ─▶ P15 T15.10 passkey sign-in
        ‖ P9 T9.8 managers over has-many-through, morph-many and morph-to-many ‖ P53 T53.6 restore from the activity log
     F3 P48 T48.7 calendar layout ─▶ T48.8 kanban layout ‖ P24 T24.7 sparkline column and entry ‖ P28 T28.8 icon picker
@@ -159,7 +162,9 @@ M6  I  P44 T44.3–T44.6 design system ‖ P7 server reactivity ‖ P35 time zon
     A  P77 the UI audit, beside Y6: T77.1 ─▶ T77.2 ─▶ T77.3 ─▶ T77.4 ─▶ T77.6, and T77.5 once P56 has merged
     Y7 P71 the Vue and Svelte renderers (alone): T71.1 ─▶ Vue T71.2–T71.4 ‖ Svelte T71.5–T71.7
        ─▶ T71.8 backends ‖ T71.9 conformance ─▶ T71.10 The Forge under each ─▶ T71.11 docs
-M7  Y8 P36 T36.10 CI as the gate ‖ T36.11 security review ‖ T36.12 accessibility and baselines per renderer
+M7  Y8a the closing check's missing tests: P8 T8.15 ‖ P16 T16.20 ‖ P26 T26.9, T26.10 ‖ P32 T32.7 ‖ P35 T35.11 ‖ P37 T37.8
+       ‖ P38 T38.14 ‖ P39 T39.8 ‖ P40 T40.9 ‖ P52 T52.9 ‖ P60 T60.7 ‖ P62 T62.4
+    Y8 P36 T36.10 CI as the gate ‖ T36.11 security review ‖ T36.12 accessibility and baselines per renderer
     Z  P43 T43.10 coverage ─▶ P19 T19.7 the pages that keep roadmap ─▶ P18 T18.6 schema v1 re-freeze
     ══ gate ══ ─▶ P21 1.0
 After laravel/go-framework#741 merges, before or after the gate  P70 T70.60, Go's assistant on Laravel for Go's AI SDK (U41)
