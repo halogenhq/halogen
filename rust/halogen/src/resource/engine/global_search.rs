@@ -2,6 +2,7 @@ use laravel::db;
 
 use super::full_text::{found, full_text_match, ranked, relevance};
 use super::model::ModelFacts;
+use super::order::RelatedTrash;
 use super::query::ModelQuery;
 use super::search::{found_by_engine, trashed_scope};
 use crate::global_search::{GlobalSearch, GlobalSearchColumn};
@@ -52,7 +53,11 @@ pub fn global_searched<'a>(
             let mut conditions = Vec::new();
             for name in &own {
                 let folded = table.is_search_folded(name);
-                conditions.extend(model.search_condition(name, term, folded, term_mode).await?);
+                conditions.extend(
+                    model
+                        .search_condition(name, term, folded, term_mode, &RelatedTrash::default())
+                        .await?,
+                );
             }
             for column in &related {
                 if let Some(name) = column.relation()

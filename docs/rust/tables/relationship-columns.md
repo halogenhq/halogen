@@ -56,7 +56,7 @@ Use [`url_to_related()`](column-basics.md#url_to_related) to link the name to th
 
 `sortable()` joins the related table through the foreign key on the row. The panel rejects a sort through any relation other than `#[belongs_to]` at boot. With cursor pagination, the foreign key and the related sort column must both be non-nullable.
 
-`searchable()` matches a related `String` or `Option<String>` through any relation. The search ignores case and accents by default. Use `without_search_folding()` to distinguish them.
+`searchable()` matches a related `String` or `Option<String>` through any relation, in the records that the cell shows, so one in the trash that the list leaves out matches nothing. The search ignores case and accents by default. Use `without_search_folding()` to distinguish them.
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.relationship)
 
