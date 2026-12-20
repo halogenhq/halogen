@@ -2,10 +2,16 @@
 //! Categories list: every section of the title takes a place, and a list that changed since it
 //! loaded writes nothing.
 
+use std::sync::Mutex;
+
 use app::admin::resources::CategoryResource;
-use app::models::{Category, Role};
-use halogen::Status;
+use app::models::{Category, CategoryPolicy, Publication, Role, User};
+use app::policies::AdminPolicy;
+use halogen::form::{Form, TextInput};
+use halogen::table::{SortDirection, Table, TextColumn};
 use halogen::testing::prelude::*;
+use halogen::{Panel, PanelId, Status};
+use halogen_react::React;
 use laravel::broadcast;
 use laravel::model::create;
 use laravel::testing::prelude::*;
@@ -126,5 +132,124 @@ async fn the_editors_alone_keep_the_menus_order(app: Application) -> laravel::Re
             .assert_halogen()
             .missing("resource.table.reorderable");
     }
+    Ok(())
+}
+
+struct Menu;
+
+impl PanelId for Menu {
+    const ID: &'static str = "menu";
+}
+
+#[derive(Default)]
+struct Positions {
+    before: Mutex<Vec<(String, i32)>>,
+    after: Mutex<Vec<(String, i32)>>,
+}
+
+fn positions(sections: &[Category]) -> Vec<(String, i32)> {
+    sections
+        .iter()
+        .map(|section| (section.slug.clone(), section.position))
+        .collect()
+}
+
+#[halogen::resource(model = Category, policy = CategoryPolicy, user = User, tenant = Publication,
+    tenant_ownership_relationship = Category::publication_id, slug = "sections", without_create_page)]
+impl halogen::ResourceHooks for SectionResource {
+    fn form(form: Form<Category>) -> Form<Category> {
+        form.components((TextInput::new(Category::name).required(),))
+    }
+
+    fn table(table: Table<Category>) -> Table<Category> {
+        table
+            .columns((TextColumn::new(Category::name),))
+            .without_pagination()
+            .default_sort(Category::position, SortDirection::Asc)
+            .reorderable(Category::position)
+    }
+
+    async fn before_reorder(records: &[Category], _user: &User) -> laravel::Result<()> {
+        *laravel::resolve::<Positions>().await?.before.lock().unwrap() = positions(records);
+        Ok(())
+    }
+
+    async fn after_reorder(records: &[Category], _user: &User) -> laravel::Result<()> {
+        *laravel::resolve::<Positions>().await?.after.lock().unwrap() = positions(records);
+        if records[0].slug == "opinion" {
+            laravel::abort!(409, "Opinion cannot lead the menu.");
+        }
+        Ok(())
+    }
+}
+
+fn with_menu() -> Application {
+    app::testing::configure()
+        .with_services(|app| {
+            app.instance(Positions::default());
+        })
+        .with_providers(|providers| {
+            providers.add(
+                Panel::new(AdminPolicy::view_panel)
+                    .id::<Menu>()
+                    .path("/menu")
+                    .renderer::<React>()
+                    .tenant::<Publication>()
+                    .resource::<SectionResource>(),
+            );
+        })
+        .create()
+}
+
+#[laravel::test(app = with_menu)]
+async fn both_hooks_see_the_requested_order_and_a_refusal_rolls_it_back(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let editor = staff(Role::Editor).await?;
+    for (position, slug) in (1..).zip(["news", "events", "opinion"]) {
+        create!(Category::factory() { name: slug, slug, position })
+            .recycle(&forge)
+            .await?;
+    }
+    let menu = app.halogen().panel::<Menu>().tenant(&forge);
+    let seen = app.resolve::<Positions>().await;
+    menu.reorder::<SectionResource>(["events", "opinion", "news"])
+        .acting_as(&editor)
+        .await
+        .assert_redirect();
+    let order = [
+        ("events".to_owned(), 1),
+        ("opinion".to_owned(), 2),
+        ("news".to_owned(), 3),
+    ];
+    assert_eq!(
+        *seen.before.lock().unwrap(),
+        [
+            ("events".to_owned(), 2),
+            ("opinion".to_owned(), 3),
+            ("news".to_owned(), 1)
+        ]
+    );
+    assert_eq!(*seen.after.lock().unwrap(), order);
+    let stored = || {
+        Category::query()
+            .filter(Category::publication_id.eq(forge.id))
+            .order_by(Category::position)
+            .get()
+    };
+    assert_eq!(positions(&stored().await?), order);
+
+    menu.reorder::<SectionResource>(["opinion", "news", "events"])
+        .acting_as(&editor)
+        .await
+        .assert_status(409);
+    assert_eq!(
+        *seen.after.lock().unwrap(),
+        [
+            ("opinion".to_owned(), 1),
+            ("news".to_owned(), 2),
+            ("events".to_owned(), 3)
+        ]
+    );
+    assert_eq!(positions(&stored().await?), order);
     Ok(())
 }
