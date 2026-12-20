@@ -7,19 +7,28 @@ const types = { country: 'region', currency: 'currency', language: 'language' } 
 const displays = new Map<string, Intl.DisplayNames>();
 
 // In `locale`, as in "Vietnam" for the country `VN`, "Vietnamese Dong (VND)" and "Asia/Ho Chi Minh (GMT+7)". Each
-// engine names codes of its own, so one that it has no name of shows as it is.
-export function codeName(kind: CodeKind, code: string, locale: string): string {
+// engine names codes of its own, so one that it has no name of shows as it is. A name that another of `among` shares
+// takes its code too, as "Akan (tw)" beside `ak`.
+export function codeName(kind: CodeKind, code: string, locale: string, among: string[] = []): string {
     if (kind === 'timeZone') return zoneName(code, locale);
     const name = nameOf(kind, code, locale);
     if (!name) return code;
-    return kind === 'currency' ? `${name} (${code})` : name;
+    if (kind === 'currency') return `${name} (${code})`;
+    return among.some((other) => other !== code && nameOf(kind, other, locale) === name) ? `${name} (${code})` : name;
 }
 
 export type CodeOptions = { preferred: SelectOption[]; others: SelectOption[] };
 
 // The preferred codes in the host's order, and the others by their names, with those that have none last.
 export function codeOptions({ kind, codes, preferred = [] }: OptionsSource, locale: string): CodeOptions {
-    const option = (code: string): SelectOption => ({ value: code, label: codeName(kind, code, locale) });
+    const names = new Map(codes.map((code) => [code, codeName(kind, code, locale)]));
+    const counts = new Map<string, number>();
+    for (const name of names.values()) counts.set(name, (counts.get(name) ?? 0) + 1);
+    // As `codeName` writes it among the others, whose names are read once here.
+    const option = (code: string): SelectOption => {
+        const name = names.get(code) ?? codeName(kind, code, locale);
+        return { value: code, label: (counts.get(name) ?? 0) > 1 ? `${name} (${code})` : name };
+    };
     const { compare } = new Intl.Collator(locale);
     const isUnnamed = ({ value, label }: SelectOption) => Number(kind !== 'timeZone' && value === label);
     return {

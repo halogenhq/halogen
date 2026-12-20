@@ -341,6 +341,10 @@ describe('a field on a View page without an infolist', () => {
         render(<FieldValue component={countries} value={['VN', 'SG']} />);
         expect(screen.getByText('Vietnam')).toBeTruthy();
         expect(screen.getByText('Singapore')).toBeTruthy();
+        cleanup();
+        const languages = { ...countries, optionsSource: { kind: 'language', codes: ['ak', 'tw'] } } as PresentedField;
+        render(<FieldValue component={languages} value={['tw']} />);
+        expect(screen.getByText('Akan (tw)')).toBeTruthy();
     });
 
     it.each([

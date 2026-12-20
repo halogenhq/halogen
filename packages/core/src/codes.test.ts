@@ -20,6 +20,13 @@ describe('codeName', () => {
         expect(codeName('timeZone', 'Mars/Olympus', 'en')).toBe('Mars/Olympus');
     });
 
+    it('tells a code apart from another of one name by its code', () => {
+        expect(codeName('language', 'tw', 'en')).toBe('Akan');
+        expect(codeName('language', 'tw', 'vi', ['ak', 'en', 'tw'])).toBe('Tiếng Akan (tw)');
+        expect(codeName('language', 'ak', 'en', ['en', 'tw'])).toBe('Akan (ak)');
+        expect(codeName('language', 'en', 'en', ['ak', 'en', 'tw'])).toBe('English');
+    });
+
     it("gives every country and every time zone a name or an offset, a zone's former name included", () => {
         expect(vectors.countries.filter((code) => codeName('country', code, 'vi') === code)).toEqual([]);
         const zones = [...vectors.timeZones, ...vectors.timeZoneLinks];
@@ -43,6 +50,21 @@ describe('codeOptions', () => {
         });
         const swedish = codeOptions({ kind: 'country', codes: ['AT', 'EG', 'SE'] }, 'sv').others;
         expect(swedish.map(({ label }) => label)).toEqual(['Egypten', 'Sverige', 'Österrike']);
+    });
+
+    it('gives no two codes one name', () => {
+        for (const kind of ['country', 'currency', 'language'] as const) {
+            const codes = { country: vectors.countries, currency: vectors.currencies, language: vectors.languages }[
+                kind
+            ];
+            for (const locale of ['en', 'vi']) {
+                const { preferred, others } = codeOptions({ kind, codes, preferred: codes.slice(0, 9) }, locale);
+                const labels = [...preferred, ...others].map(({ label }) => label);
+                expect(new Set(labels).size, `${kind} in ${locale}`).toBe(codes.length);
+            }
+        }
+        const { preferred, others } = codeOptions({ kind: 'language', codes: ['ak', 'tw'], preferred: ['tw'] }, 'en');
+        expect([...preferred, ...others].map(({ label }) => label)).toEqual(['Akan (tw)', 'Akan (ak)']);
     });
 
     it('puts a code without a name last', () => {

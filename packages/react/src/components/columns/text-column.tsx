@@ -287,7 +287,10 @@ export type TextFormat = Pick<
     | 'timezone'
     | 'dateStyle'
     | 'timeStyle'
->;
+> & {
+    // The codes that `nameOf` names beside the value's, whose name one of them may share.
+    codes?: string[];
+};
 
 type ItemProps = { format: TextFormat; item: unknown; last: boolean };
 
@@ -328,7 +331,7 @@ function formatted(
         // The server that renders the page may name the code otherwise than the browser.
         return (
             <span suppressHydrationWarning>
-                <Cut text={codeName(options.nameOf, item, language)} options={options} />
+                <Cut text={codeName(options.nameOf, item, language, options.codes)} options={options} />
             </span>
         );
     }

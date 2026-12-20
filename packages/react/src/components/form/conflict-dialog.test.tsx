@@ -19,3 +19,20 @@ it('names the codes that the two saves chose', () => {
     expect(screen.getByText('Vietnam')).toBeTruthy();
     expect(screen.getByText('Singapore')).toBeTruthy();
 });
+
+it('tells apart two codes of one name', () => {
+    const conflict = {
+        field: {
+            component: 'Select' as const,
+            name: 'locale',
+            label: 'Language',
+            required: false,
+            optionsSource: { kind: 'language' as const, codes: ['ak', 'tw'] },
+        },
+        mine: 'ak',
+        theirs: 'tw',
+    };
+    render(<ConflictDialog conflicts={[conflict]} onResolve={() => {}} onDismiss={() => {}} />);
+    expect(screen.getByText('Akan (ak)')).toBeTruthy();
+    expect(screen.getByText('Akan (tw)')).toBeTruthy();
+});

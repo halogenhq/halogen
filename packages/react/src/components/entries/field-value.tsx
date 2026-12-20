@@ -10,6 +10,7 @@ import type {
 } from '@halogenhq/core';
 import { BrowserSuspense } from '@/components/suspense';
 import { isBlank } from '@/components/columns/placeholder';
+import type { TextFormat } from '@/components/columns/text-column';
 import { EntryView } from '@/components/entries/entry';
 import { ENTRY_LABEL } from '@/components/entries/entry-label';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -32,9 +33,10 @@ export function FieldValue({
 }) {
     const { name, label, hiddenLabel, inlineLabel } = component;
     const base = { name, label, hiddenLabel, inlineLabel };
-    const text = (props: Partial<TextEntry>, shown: unknown = value) => (
+    const text = (props: Partial<TextEntry> & Pick<TextFormat, 'codes'>, shown: unknown = value) => (
         <EntryView component={{ component: 'TextEntry', ...base, ...props } as EntryComponent} value={shown} />
     );
+    const source = 'optionsSource' in component ? component.optionsSource : undefined;
     switch (component.component) {
         case 'TextInput':
         case 'Textarea':
@@ -46,7 +48,8 @@ export function FieldValue({
             return text(
                 {
                     list: Array.isArray(value),
-                    nameOf: 'optionsSource' in component ? component.optionsSource?.kind : undefined,
+                    nameOf: source?.kind,
+                    codes: source?.codes,
                 },
                 chosen(component, value, optionLabel),
             );

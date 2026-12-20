@@ -128,7 +128,10 @@ export function SelectField(props: Props) {
         codes: !!codes,
         label: (key) => {
             const option = options.find((option) => option.value === key);
-            return option?.label ?? (optionsSource ? codeName(optionsSource.kind, key, language) : key);
+            return (
+                option?.label ??
+                (optionsSource ? codeName(optionsSource.kind, key, language, optionsSource.codes) : key)
+            );
         },
         disabledOptions: component.disabledOptions ?? [],
         maxItems: component.maxItems ?? null,

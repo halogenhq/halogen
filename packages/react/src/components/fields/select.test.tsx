@@ -767,6 +767,19 @@ describe('a select of codes', () => {
         }
     });
 
+    it('tells apart two languages of one name, also a value that it leaves out', async () => {
+        const languages = { ...base, optionsSource: { kind: 'language' as const, codes: ['ak', 'tw'] } };
+        draw('tw', languages);
+        const select = screen.getByRole('combobox');
+        expect(select.textContent).toContain('Akan (tw)');
+        fireEvent.keyDown(select, { key: 'ArrowDown' });
+        await screen.findByRole('option', { name: 'Akan (ak)' });
+        expect(names()).toEqual(['Akan (ak)', 'Akan (tw)']);
+        cleanup();
+        draw('tw', { ...languages, optionsSource: { kind: 'language', codes: ['ak', 'en'] } });
+        expect(screen.getByRole('combobox').textContent).toContain('Akan (tw)');
+    });
+
     it('names each of several languages', () => {
         const languages = {
             ...base,

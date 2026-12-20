@@ -129,7 +129,7 @@ function display(field: FormField, value: FormDataConvertible, language: string,
     const source = 'optionsSource' in field ? field.optionsSource : undefined;
     const label = (value: unknown) =>
         options.find((option) => option.value === String(value))?.label ??
-        (source ? codeName(source.kind, String(value), language) : String(value));
+        (source ? codeName(source.kind, String(value), language, source.codes) : String(value));
     if (Array.isArray(value)) return value.map(label).join(', ');
     if (typeof value === 'object') return JSON.stringify(value);
     return label(value);
