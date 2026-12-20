@@ -1,5 +1,3 @@
-use std::collections::BTreeMap;
-
 use halogen::form::FormValue;
 use halogen::i18n::Catalog;
 use laravel::auth::{Access, policy};
@@ -90,9 +88,10 @@ pub struct Venue {
     pub capacity: i32,
     #[default]
     pub amenities: Json<Vec<Amenity>>,
-    /// What organisers need on the night, such as the Wi-Fi network, the door code and a contact.
+    /// What organisers need on the night, such as the door code, the Wi-Fi network and a contact, in the
+    /// order that they need them.
     #[default]
-    pub details: Json<BTreeMap<String, String>>,
+    pub details: Json<Vec<(String, String)>>,
     /// The paths of the venue's photos on the `public` disk, the first leading.
     #[default]
     pub photos: Json<Vec<String>>,

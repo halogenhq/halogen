@@ -57,6 +57,19 @@ describe('initialValue', () => {
         ['no tags', field('TagsInput'), null, []],
         ['pairs', field('KeyValue'), { a: '1' }, { a: '1' }],
         ['no pairs', field('KeyValue'), null, {}],
+        [
+            'pairs in order',
+            field('KeyValue', { reorderable: true }),
+            [
+                ['b', '2'],
+                ['a', '1'],
+            ],
+            [
+                ['b', '2'],
+                ['a', '1'],
+            ],
+        ],
+        ['no pairs in order', field('KeyValue', { reorderable: true }), null, []],
         ['a color', field('ColorPicker'), '#fff', '#fff'],
         ['no color of a nullable column', field('ColorPicker', { nullable: true }), null, null],
         ['a time', field('TimePicker'), '18:30:00', '18:30:00'],

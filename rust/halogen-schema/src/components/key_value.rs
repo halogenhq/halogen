@@ -2,7 +2,8 @@ use serde::{Deserialize, Serialize};
 
 use super::{FieldBase, is_false};
 
-/// An editor of pairs of text, one row per key. The wire carries them as a JSON object of strings.
+/// An editor of pairs of text, one row per key. The wire carries them as a JSON object of strings, or as a
+/// list of `[key, value]` pairs in their order where the field is `reorderable`.
 #[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -18,6 +19,14 @@ pub struct KeyValue {
     pub key_placeholder: Option<String>,
     /// Text shown in an empty value input.
     pub value_placeholder: Option<String>,
+    /// Whether the pairs keep the order that the user gives them, by dragging a row's handle or with the
+    /// keyboard, as a column that holds a list of pairs does. The value is then a list of `[key, value]`
+    /// pairs rather than an object.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub reorderable: bool,
+    /// Whether each row of reorderable pairs also has buttons that move it up and down.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub reorderable_with_buttons: bool,
     /// Prevents adding to the list.
     #[serde(default, skip_serializing_if = "is_false")]
     pub without_adding: bool,
@@ -57,6 +66,8 @@ mod tests {
         for absent in [
             "valueLabel",
             "keyPlaceholder",
+            "reorderable",
+            "reorderableWithButtons",
             "withoutAdding",
             "withoutDeleting",
             "withoutEditingKeys",
@@ -64,6 +75,18 @@ mod tests {
         ] {
             assert!(details.get(absent).is_none(), "{absent}");
         }
+    }
+
+    #[test]
+    fn round_trips_reorderable_pairs() {
+        let links = round_trip(BuiltinComponent::KeyValue(KeyValue {
+            field: field("links"),
+            reorderable: true,
+            reorderable_with_buttons: true,
+            ..KeyValue::default()
+        }));
+        assert_eq!(links["reorderable"], json!(true));
+        assert_eq!(links["reorderableWithButtons"], json!(true));
     }
 
     #[test]

@@ -66,6 +66,7 @@ var All = []db.Migration{
 	{Name: "2026_12_17_150000_create_halogen_conversations_tables", Run: createConversationsTables},
 	{Name: "2026_12_17_150001_create_halogen_screens_table", Run: createScreensTable},
 	{Name: "2026_12_20_090000_add_curated_to_product_tag_table", Run: addCuratedToProductTagTable},
+	{Name: "2026_12_20_151000_add_support_hours_to_settings_table", Run: addSupportHoursToSettingsTable},
 }
 
 //#region deployment/workers/3
@@ -386,6 +387,13 @@ func addCostToProductsTable(ctx context.Context) error {
 func addSummaryToProductsTable(ctx context.Context) error {
 	return schema.Alter(ctx, "products", func(table *schema.Blueprint) {
 		table.JSON("summary").Nullable()
+	})
+}
+
+// When the support team answers, day by day, in the order of the week.
+func addSupportHoursToSettingsTable(ctx context.Context) error {
+	return schema.Alter(ctx, "settings", func(table *schema.Blueprint) {
+		table.JSON("support_hours").Default("[]")
 	})
 }
 

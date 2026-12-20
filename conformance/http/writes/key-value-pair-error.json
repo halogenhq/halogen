@@ -1,0 +1,43 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A moderator saves a venue's details with a pair that isn't a key and a text, or with a key and no text: the error is keyed by the field's path, details, where the page shows it, never by a part of its value such as details.0.1.",
+    "persona": "moderator",
+    "steps": [
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/venues/1",
+                "json": {
+                    "name": "The Forge Loft",
+                    "address": "12 Hang Bai, Hoan Kiem",
+                    "city": "Hanoi",
+                    "country_code": "VN",
+                    "capacity": 80,
+                    "details": [["Door code", "2468#"], ["Floor", 2]]
+                }
+            },
+            "response": {
+                "status": 422,
+                "json": { "message": "$any", "errors": { "details": "$any" } }
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/venues/1",
+                "json": {
+                    "name": "The Forge Loft",
+                    "address": "12 Hang Bai, Hoan Kiem",
+                    "city": "Hanoi",
+                    "country_code": "VN",
+                    "capacity": 80,
+                    "details": [["Door code"]]
+                }
+            },
+            "response": {
+                "status": 422,
+                "json": { "message": "$any", "errors": { "details": "$any" } }
+            }
+        }
+    ]
+}

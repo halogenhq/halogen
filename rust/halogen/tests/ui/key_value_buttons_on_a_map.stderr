@@ -1,0 +1,22 @@
+error[E0277]: the pairs of a column of type `laravel::db::Json<BTreeMap<std::string::String, std::string::String>>` keep no order
+  --> tests/ui/key_value_buttons_on_a_map.rs:11:76
+   |
+11 |     let _ = Form::<Venue>::new().components([KeyValue::new(Venue::details).reorderable_with_buttons()]);
+   |                                                                            ^^^^^^^^^^^^^^^^^^^^^^^^ this column isn't a list of pairs of text
+   |
+   = help: the trait `TextPairs` is not implemented for `laravel::db::Json<BTreeMap<std::string::String, std::string::String>>`
+   = note: a JSON object keeps its keys in an order of its own; bind the field to a `Json<Vec<(String, String)>>`, or an `Option` of one, to let the user reorder its pairs
+help: the trait `TextPairs` is implemented for `laravel::db::Json<Vec<(std::string::String, std::string::String)>>`
+  --> src/model_column.rs
+   |
+   | impl TextPairs for Json<Vec<(String, String)>> {}
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: required by a bound in `halogen::form::KeyValue::<M, V>::reorderable_with_buttons`
+  --> src/form/fields/key_value.rs
+   |
+   | impl<M, V> KeyValue<M, V> {
+...
+   |     pub fn reorderable_with_buttons(mut self) -> Self
+   |     where
+   |         V: TextPairs,
+   |            ^^^^^^^^^ required by this bound in `KeyValue::<M, V>::reorderable_with_buttons`

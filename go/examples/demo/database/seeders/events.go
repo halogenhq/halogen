@@ -27,7 +27,7 @@ type place struct {
 	phone       string
 	capacity    int32
 	amenities   []models.Amenity
-	details     map[string]string
+	details     [][2]string
 	// On the public disk.
 	photos   []string
 	location models.Location
@@ -38,7 +38,7 @@ var venues = []place{
 		name: "The Forge Loft", address: "12 Hang Bai, Hoan Kiem", city: "Hanoi", countryCode: "VN",
 		postalCode: "100000", phone: "+84 24 3826 0100", capacity: 80,
 		amenities: []models.Amenity{models.AmenityWifi, models.AmenityProjector, models.AmenityStepFreeAccess},
-		details:   map[string]string{"Wi-Fi": "Forge-Guest", "Door code": "2468#", "Contact": "Chi Vo"},
+		details:   [][2]string{{"Door code", "2468#"}, {"Wi-Fi", "Forge-Guest"}, {"Contact", "Chi Vo"}},
 		photos:    []string{"venues/hanoi-1.jpg", "venues/hanoi-2.jpg"},
 		location:  models.Location{Lat: 21.0245, Lng: 105.8532},
 	},
@@ -48,7 +48,7 @@ var venues = []place{
 		amenities: []models.Amenity{
 			models.AmenityWifi, models.AmenityProjector, models.AmenityParking, models.AmenityStepFreeAccess,
 		},
-		details:  map[string]string{"Wi-Fi": "Assembly-Events", "Contact": "Front desk, ground floor"},
+		details:  [][2]string{{"Contact", "Front desk, ground floor"}, {"Wi-Fi", "Assembly-Events"}},
 		photos:   []string{"venues/saigon-1.jpg", "venues/saigon-2.jpg"},
 		location: models.Location{Lat: 10.7731, Lng: 106.7009},
 	},
@@ -56,7 +56,7 @@ var venues = []place{
 		name: "Han River Studio", address: "88 Bach Dang, Hai Chau", city: "Da Nang", countryCode: "VN",
 		postalCode: "550000", phone: "+84 236 382 0300", capacity: 40,
 		amenities: []models.Amenity{models.AmenityWifi, models.AmenityParking},
-		details:   map[string]string{"Wi-Fi": "HanRiver", "Door code": "1357"},
+		details:   [][2]string{{"Door code", "1357"}, {"Wi-Fi", "HanRiver"}},
 		photos:    []string{"venues/da-nang-1.jpg", "venues/da-nang-2.jpg"},
 		location:  models.Location{Lat: 16.0678, Lng: 108.2244},
 	},
@@ -64,7 +64,7 @@ var venues = []place{
 		name: "Marina Commons", address: "1 Straits View", city: "Singapore", countryCode: "SG",
 		postalCode: "018989", phone: "+65 6800 0400", capacity: 120,
 		amenities: []models.Amenity{models.AmenityWifi, models.AmenityProjector, models.AmenityStepFreeAccess},
-		details:   map[string]string{"Wi-Fi": "Commons-Guest", "Contact": "Level 3 reception"},
+		details:   [][2]string{{"Contact", "Level 3 reception"}, {"Wi-Fi", "Commons-Guest"}},
 		photos:    []string{"venues/singapore-1.jpg", "venues/singapore-2.jpg"},
 		location:  models.Location{Lat: 1.2789, Lng: 103.8536},
 	},
