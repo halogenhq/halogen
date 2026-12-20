@@ -286,9 +286,10 @@ jobs:
           fallback: none
       # trybuild's compile-fail cases run here too, on the toolchain that rust-toolchain.toml pins.
       - run: cargo nextest run $PACKAGES --cargo-profile ci --locked --no-fail-fast
-      # The compile-fail cases expect the errors of the default features, which leave out the development server.
+      # The compile-fail cases expect the errors of the default features, which leave out the development server and the
+      # search engine.
       - if: ${{ !cancelled() && matrix.dev-mcp }}
-        run: cargo nextest run -p halogen --lib --features dev-mcp --cargo-profile ci --locked --no-fail-fast
+        run: cargo nextest run -p halogen --lib --test search_engine --features dev-mcp,search --cargo-profile ci --locked --no-fail-fast
       - if: ${{ !cancelled() && matrix.doc }}
         run: cargo test $PACKAGES --doc --profile ci --locked
       # Shop's docs crates expand up to about 20 resources each, which together outgrow a hosted runner, so each builds
