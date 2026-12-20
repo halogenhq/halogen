@@ -3,7 +3,7 @@
 //! opens to scripts with [`ApiAccess`].
 //!
 //! - **Routes:** `{panel}/api`, or `{panel}/{tenant}/api` in a panel with tenants, outside the
-//!   panel's session, CSRF check and Inertia, behind a throttle per address, a body limit and the
+//!   panel's session, CSRF check and Inertia, behind a throttle per network, a body limit and the
 //!   resource server, which authenticates a bearer credential and answers a request without one
 //!   with a `401` challenge, never the login page.
 //! - **Errors:** every error is RFC 9457's `application/problem+json`, a `422` with one entry per

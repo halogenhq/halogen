@@ -44,7 +44,7 @@ A user can request two changes per minute on a panel. Run a queue worker to deli
 
 ## Verify or reverse the address
 
-Each signed link identifies the account and both addresses. The two routes share limits of six visits per minute per IP address and six per user.
+Each signed link identifies the account and both addresses. The two routes share limits of six visits per minute per network, an IPv4 address or an IPv6 `/64`, and six per user.
 
 | Link | Who can open it | Result |
 |---|---|---|

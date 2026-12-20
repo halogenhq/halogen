@@ -123,7 +123,7 @@ func (p *panel) showRequestPasswordReset(r *web.Request) *web.Response {
 // An unknown address, a denied user and a failed email get the same answer, after the timebox, as a link that was sent.
 func (p *panel) sendResetLink(r *web.Request) *web.Response {
 	started := time.Now()
-	if _, err := rate.Attempt(r, "halogen.password_reset.request:"+r.IP(), passwordResetLimit); err != nil {
+	if _, err := rate.Attempt(r, "halogen.password_reset.request:"+r.IPNetwork(), passwordResetLimit); err != nil {
 		if tooMany, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
 			return web.Invalid("email", p.throttled(r, tooMany.RetryAfter))
 		}
@@ -220,7 +220,7 @@ func (p *panel) resetPassword(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	sent, _ := body["email"].(string)
-	for _, key := range []string{"halogen.password_reset.reset:" + r.IP(), "halogen.password_reset.reset:" + accountflows.LoginKey(sent)} {
+	for _, key := range []string{"halogen.password_reset.reset:" + r.IPNetwork(), "halogen.password_reset.reset:" + accountflows.LoginKey(sent)} {
 		if _, err := rate.Attempt(r, key, passwordResetLimit); err != nil {
 			if tooMany, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
 				return web.Invalid("email", p.throttled(r, tooMany.RetryAfter))

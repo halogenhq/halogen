@@ -137,7 +137,7 @@ func (p *Panel[U]) ContentSecurityPolicyReportTo(url string) *Panel[U] {
 // to the panel's own POST {panel}/csp-reports, which logs it at the warning
 // level, with the page's path, the directive, the refused source and where
 // in which script it happened, and never the page's query or a sample of the
-// refused code. Each address sends at most 60 reports a minute, of at most
+// refused code. Each network sends at most 60 reports a minute, of at most
 // 64 KB. It sets where the reports go, as ContentSecurityPolicyReportTo
 // does.
 func (p *Panel[U]) ContentSecurityPolicyReportToPanel() *Panel[U] {

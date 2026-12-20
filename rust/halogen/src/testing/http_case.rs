@@ -5,6 +5,7 @@ use std::fmt;
 use std::fmt::Write as _;
 use std::fs;
 use std::future::Future;
+use std::net::IpAddr;
 use std::panic::{self, AssertUnwindSafe};
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
@@ -446,6 +447,7 @@ struct Request {
     #[serde(default)]
     headers: BTreeMap<String, String>,
     from: Option<String>,
+    ip: Option<IpAddr>,
     json: Option<Value>,
     form: Option<Map<String, Value>>,
     body: Option<String>,
@@ -532,6 +534,9 @@ impl Request {
         }
         if let Some(from) = &self.from {
             request = request.from(from);
+        }
+        if let Some(ip) = self.ip {
+            request = request.with_ip(ip);
         }
         if let Some(json) = &self.json {
             request = request.json(filled_in(json, captured));

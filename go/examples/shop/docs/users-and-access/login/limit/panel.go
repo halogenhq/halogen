@@ -12,7 +12,7 @@ import (
 	"shop/policies"
 )
 
-// Panel allows ten failed logins a minute from one address.
+// Panel allows ten failed logins a minute from one network.
 func Panel() *halogen.Panel[models.User] {
 	return halogen.NewPanel("admin", policies.ViewPanel).LoginRateLimit(rate.PerMinute(10))
 }

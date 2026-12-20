@@ -65,7 +65,7 @@ The stored address stays until the user who asked opens the first link. Another 
 
 In a panel with [registration](../users-and-access/registration.md), open `/admin/register` and check the component `Halogen/Auth/Register`. Submit the form, then check the stored user, the `accounts.Registered` event and the redirect to the panel or to the verification prompt.
 
-A `*web.InputError` from your function is a `422` on its field. The third sign-up from one address in a minute is refused with the time to wait.
+A `*web.InputError` from your function is a `422` on its field. The third sign-up from one network in a minute is refused with the time to wait.
 
 ## Test what a guest reaches
 
