@@ -20,17 +20,6 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-func hasChildren(inputs []bind.Input) bool {
-	return slices.ContainsFunc(inputs, func(input bind.Input) bool { return input.Children != nil })
-}
-
-func writesChildren[V any](inputs []bind.Input, values map[string]V) bool {
-	return slices.ContainsFunc(inputs, func(input bind.Input) bool {
-		_, writes := values[input.Field.Column]
-		return writes && input.Children != nil
-	})
-}
-
 func childResource(ctx context.Context, children *bind.Children) (*resource, error) {
 	if panel, ok := ctx.Value(panelKey{}).(*panel); ok {
 		if related, ok := panel.resourceOf(children.Relation.Related); ok {
@@ -196,31 +185,9 @@ func storedItems(children *bind.Children, record any) (jsontext.Value, error) {
 type childList struct {
 	input bind.Input
 	items []any
-	// What a belongs-to's record was, and whether writePreceding changed it.
+	// What a belongs-to's record was, and whether its write before the record changed it.
 	old   jsontext.Value
 	wrote bool
-}
-
-// writeChildren writes the items of the has-many repeaters, and the record of each has-one's layout, as the related
-// records of record, once it is written itself, and returns a change for each field whose records changed, those that
-// writePreceding wrote among them.
-func (r *resource) writeChildren(ctx context.Context, record any, written written, created bool) ([]FieldChange, error) {
-	var changes []FieldChange
-	for _, list := range written.children {
-		var before any
-		if !created {
-			before = record
-		}
-		change, err := relatedValueOf(list.input).write(ctx, r, relatedWrite{record: record, before: before, sent: list, written: written})
-		if err != nil {
-			return nil, err
-		}
-		if change != nil {
-			changes = append(changes, *change)
-		}
-	}
-
-	return changes, nil
 }
 
 // The items pair with the related records that parent holds, which a version check read and locked, so one that

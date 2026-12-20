@@ -404,7 +404,7 @@ func (r *resource) storeFiles(ctx context.Context, w write, written *written, re
 	}
 	names := func(column string) (bind.Input, bool) { return r.input(column, schema.OperationEdit) }
 	inputs, items := slices.Clone(written.inputs), map[string][]any{}
-	for _, list := range written.children {
+	for _, list := range written.lists() {
 		inputs = append(inputs, list.input)
 		items[list.input.Field.Column] = list.items
 	}

@@ -1633,27 +1633,6 @@ func (tableRecords) findRecord(ctx context.Context, r *resource, key string) (an
 	return record, r.loadRelated(ctx, record)
 }
 
-// The edit page shows what its relationships' fields link, and the related records that its repeaters hold.
-func (r *resource) loadRelated(ctx context.Context, record any) error {
-	if err := r.loadRelatedValues(ctx, []any{record}); err != nil {
-		return err
-	}
-
-	return loadChildren(ctx, r.resolved.inputs, record, false)
-}
-
-func (r *resource) loadRelatedValues(ctx context.Context, records []any) error {
-	for _, input := range r.resolved.inputs {
-		if input.Link != nil || input.RelatedValue != nil {
-			if err := relatedValueOf(input).load(ctx, r, records); err != nil {
-				return err
-			}
-		}
-	}
-
-	return nil
-}
-
 // attributes is record as by reads it, with its title and version. A key past JavaScript's exact integers travels as its
 // text.
 func (r *resource) attributes(ctx context.Context, by reader, record any) (schema.ResourceRecord, error) {

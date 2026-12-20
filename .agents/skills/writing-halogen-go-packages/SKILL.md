@@ -218,19 +218,21 @@ Call `validate.Check(ctx, form)` in `internal/validate` for resource forms, acti
 
 For a typed destination, call `Checked.Into` with a pointer to a value of the probe's type. It copies only `Written` fields, runs each applicable `Dehydrate` and leaves the other destination fields intact. Propagate its error. Resource writes use `r.take` to distribute those same fields between the record and extra input.
 
-In `writes.go` pass `w.check` through `validate.Form.Asked` and `checkRelatedValues`. A check finishes at step validation before file storage, write hooks or persistence. Answer through `precognitionResponse`. It expects the successful stop, `errPrecognitionValid`, and treats a normal write result as an error. A successful check returns 204 with `Precognition-Success`.
+In `writes.go` pass `w.check` through `validate.Form.Asked` and `checkRelated`. A check finishes at step validation before file storage, write hooks or persistence. Answer through `precognitionResponse`. It expects the successful stop, `errPrecognitionValid`, and treats a normal write result as an error. A successful check returns 204 with `Precognition-Success`.
 
 ## Apply the write
 
 Follow the order in `writes.go` when placing a hook or a replacement. Return a hook error immediately.
 
-- **Create.** Validate and store files. Apply `FillOnCreateFunc`, `MutateBeforeCreate` and `BeforeCreate`. Fill ownership and relation keys. Insert the record or call `CreateRecordFunc`. Finish links and children, call `AfterCreate` and dispatch the event.
-- **Edit.** Check `FormLockedFunc`. Validate the input and related values, then store files. Call `MutateBeforeSave` and `BeforeSave`. Write links and update the record or call `SaveRecordFunc`. Save children before `AfterSave` and the event.
+- **Create.** Validate and store files. Apply `FillOnCreateFunc`, `MutateBeforeCreate` and `BeforeCreate`. Fill ownership and relation keys, and write a belongs-to layout's record, whose key the record takes. Insert the record or call `CreateRecordFunc`. Write the other related values, call `AfterCreate` and dispatch the event.
+- **Edit.** Check `FormLockedFunc`. Validate the input and related values, then store files. Call `MutateBeforeSave` and `BeforeSave`. Write a belongs-to layout's record, then update the record or call `SaveRecordFunc`. Write the other related values, and touch `updated_at` when one whose change moves it changed alone, before `AfterSave` and the event.
+
+A value beside the columns is a related value: a belongs-to-many field's links, a repeater's join rows, a has-many repeater's items, a layout's record, a relation manager's join row and a plugin's value. `related_values.go` gives each the `relatedValue` interface, through which the write path loads, narrows the access, checks, writes before or after the row, versions it and reports its change. Add a kind there, never as a branch of `writes.go`.
 - **Delete.** Call `BeforeDelete`, delete the record or call `DeleteRecordFunc`, then call `AfterDelete` and dispatch the event.
 
 A hook can change a stored column through `FormData.Set` only when a field writes that column. `FormWithExtra` adds a second probe through `Probe.WithExtra`. Fields marked `Extra` use their JSON names. Keep their values separate in `written` and expose them to hooks through `written.hooked` and `form.Extra`. Skip them when walking model columns.
 
-For a version comparison or a form lock, follow `updateRecord` into the transaction. Read the scoped row again with `LockForUpdate`. Authorize that record and check the lock again. A version can come from the `Version` column, `updated_at` or a hash of edit attributes. A has-many repeater contributes its children to the version. Lock those rows with the parent. Return `*conflictError` for a stale save so each caller can choose its response.
+For a version comparison or a form lock, follow `updateRecord` into the transaction. Read the scoped row again with `LockForUpdate`. Authorize that record and check the lock again. A version can come from the `Version` column, `updated_at` or a hash of edit attributes. A related value whose `hashed` says so, as a has-many repeater's items and a manager's join row, adds its rows to the edit page's version. Lock those rows with the parent. Return `*conflictError` for a stale save so each caller can choose its response.
 
 Dispatch through `dispatchWrite`. Outside a transaction, a listener can fail after the database saved the record. Report that failure without losing the successful write. A relation manager uses its own form, rules, hooks and toasts. Check both paths when the same rule must apply on the related resource's own pages.
 

@@ -48,7 +48,7 @@ func (r *resource) store(ctx context.Context, w write) (any, error) {
 }
 
 func (tableRecords) createRecord(ctx context.Context, r *resource, w write) (any, error) {
-	if w.check != nil || !r.hasRelatedValues() && !hasChildren(r.resolved.inputs) && !r.takesFiles(w) && !r.undoesReplaced(ctx, r.lifecycle.createRecord != nil) {
+	if w.check != nil || !r.hasRelatedValues() && !r.takesFiles(w) && !r.undoesReplaced(ctx, r.lifecycle.createRecord != nil) {
 		return r.insert(ctx, w)
 	}
 
@@ -156,15 +156,10 @@ func (r *resource) insert(ctx context.Context, w write) (_ any, err error) {
 			}
 		}
 	}
-	relatedChanges, err := r.writeLinks(ctx, record, written, nil, w.session)
+	relatedChanges, _, err := r.writeRelated(ctx, record, written, nil, w.session)
 	if err != nil {
 		return nil, err
 	}
-	childChanges, err := r.writeChildren(ctx, record, written, true)
-	if err != nil {
-		return nil, err
-	}
-	relatedChanges = append(relatedChanges, childChanges...)
 	if w.source != nil {
 		if err := r.replicateRelated(ctx, w.source, record, w.excludedRelatedValues); err != nil {
 			return nil, err
@@ -193,7 +188,7 @@ func (r *resource) insert(ctx context.Context, w write) (_ any, err error) {
 	})
 }
 
-// A version, a form that may lock, a link, a related record, a file or a tree's check needs the transaction. A save in
+// A version, a form that may lock, a related value, a file or a tree's check needs the transaction. A save in
 // one, its own or its caller's, reads the record again with its row locked, unless an import has just found it.
 func (r *resource) update(ctx context.Context, record any, w write) error {
 	return r.records.updateRecord(ctx, r, record, w)
@@ -206,7 +201,7 @@ func (tableRecords) updateRecord(ctx context.Context, r *resource, record any, w
 	// Validating isn't saving, so a save since the page opened is no
 	// conflict yet.
 	checked := w.version != "" && !r.withoutVersionCheck && w.check == nil
-	opens := checked || r.formLocked != nil || r.hasRelatedValues() || hasChildren(r.resolved.inputs) || r.hasTree() || r.takesFiles(w) || r.undoesReplaced(ctx, r.lifecycle.replacedSave != nil || w.replaced != nil)
+	opens := checked || r.formLocked != nil || r.hasRelatedValues() || r.hasTree() || r.takesFiles(w) || r.undoesReplaced(ctx, r.lifecycle.replacedSave != nil || w.replaced != nil)
 	if w.check != nil || !opens && (w.kind == writeImport || !db.InTransaction(ctx)) {
 		return r.saveForm(ctx, record, w)
 	}
@@ -223,12 +218,9 @@ func (tableRecords) updateRecord(ctx context.Context, r *resource, record any, w
 		if err != nil {
 			return err
 		}
-		if err := r.loadRelatedValues(ctx, []any{current}); err != nil {
-			return err
-		}
 		// No other save changes or deletes the related records that the
 		// version holds before this one writes its items.
-		if err := loadChildren(ctx, r.resolved.inputs, current, checked); err != nil {
+		if err := r.loadRelatedValues(ctx, relatedLoad{records: []any{current}, lock: checked}); err != nil {
 			return err
 		}
 		// A save that came first may have taken the record out of the user's
@@ -271,7 +263,7 @@ func (r *resource) saveForm(ctx context.Context, record any, w write) (err error
 	if err != nil {
 		return err
 	}
-	if err := r.checkRelated(ctx, record, written); err != nil {
+	if err := r.checkOvertaken(ctx, record, written); err != nil {
 		return err
 	}
 	stored, err := r.storeFiles(ctx, w, &written, record)
@@ -301,28 +293,17 @@ func (r *resource) saveForm(ctx context.Context, record any, w write) (err error
 			return err
 		}
 	}
-	linkChanges, err := r.writeLinks(ctx, record, written, before, w.session)
-	if err != nil {
-		return err
-	}
 	// Update writes the values that differ from record's fields, and reads
 	// them back into record.
 	values := db.Values{}
 	for _, input := range written.inputs {
 		values[input.Field.Column] = written.scratch.Elem().FieldByIndex(input.Field.Index).Interface()
 	}
-	switch {
-	case r.resolved.versionField != nil:
+	if r.resolved.versionField != nil {
 		current := reflect.ValueOf(record).Elem().FieldByIndex(r.resolved.versionField.Index)
 		next := reflect.New(current.Type()).Elem()
 		next.SetInt(current.Int() + 1)
 		values[r.resolved.versionField.Column] = next.Interface()
-	case r.resolved.updatedAt != nil && len(linkChanges) > 0:
-		// Update touches updated_at only when a column changes, and a save
-		// that changes links alone must still move the version that
-		// updated_at gives, or another save from the same version would
-		// overwrite its links.
-		values[r.resolved.updatedAt.Column] = date.Now(ctx).UTC().Truncate(db.From(ctx).TimePrecision())
 	}
 	stored.Hold(ctx)
 	keys, err := r.writePreceding(ctx, record, written)
@@ -333,9 +314,14 @@ func (r *resource) saveForm(ctx context.Context, record any, w write) (err error
 	if err := r.save(ctx, record, before, values, w.replaced); err != nil {
 		return err
 	}
-	childChanges, err := r.writeChildren(ctx, record, written, false)
+	relatedChanges, moved, err := r.writeRelated(ctx, record, written, before, w.session)
 	if err != nil {
 		return err
+	}
+	if moved {
+		if err := r.touch(ctx, record, before); err != nil {
+			return err
+		}
 	}
 	if r.lifecycle.afterSave != nil {
 		if err := r.lifecycle.afterSave(ctx, record); err != nil {
@@ -346,7 +332,7 @@ func (r *resource) saveForm(ctx context.Context, record any, w write) (err error
 	if err != nil {
 		return err
 	}
-	changes = slices.Concat(changes, linkChanges, childChanges)
+	changes = slices.Concat(changes, relatedChanges)
 	if len(changes) == 0 {
 		return nil
 	}
@@ -375,6 +361,21 @@ func (r *resource) save(ctx context.Context, record, before any, values db.Value
 	}
 
 	return r.keepsTenant(ctx, record)
+}
+
+// Update moves updated_at only when a column changes, and a save that changes a related value alone must still move
+// the version that updated_at gives, or another save from the same version would overwrite the value.
+func (r *resource) touch(ctx context.Context, record, before any) error {
+	stamp := r.resolved.updatedAt
+	if r.resolved.versionField != nil || stamp == nil {
+		return nil
+	}
+	current := reflect.ValueOf(record).Elem().FieldByIndex(stamp.Index)
+	if !reflect.DeepEqual(current.Interface(), reflect.ValueOf(before).Elem().FieldByIndex(stamp.Index).Interface()) {
+		return nil
+	}
+
+	return r.model.Update(ctx, record, db.Values{stamp.Column: date.Now(ctx).UTC().Truncate(db.From(ctx).TimePrecision())})
 }
 
 // A replaced save that leaves the version where it was would let a save from that version overwrite it.
@@ -450,7 +451,7 @@ func (r *resource) formValues(written *written, operation schema.Operation) *bin
 	return &bind.FormValues{Written: written.inputs, Extra: written.extra, Filled: written.filled, Field: func(column string) (bind.Input, bool) {
 		input, ok := r.input(column, operation)
 
-		return input, ok && input.Link == nil && input.Children == nil && !input.Field.Extra
+		return input, ok && relatedValueOf(input) == nil && !input.Field.Extra
 	}}
 }
 
@@ -458,10 +459,10 @@ type written struct {
 	scratch reflect.Value
 	inputs  []bind.Input
 	// The pointer to the form's extra input, or nil, and its fields that the request sent.
-	extra    any
-	filled   []string
-	related  []taken
-	children []childList
+	extra  any
+	filled []string
+	// related holds what the request sent for each related value, in the form's order.
+	related []taken
 }
 
 func (w *written) of(field bind.Field) reflect.Value {
@@ -472,12 +473,26 @@ func (w *written) of(field bind.Field) reflect.Value {
 	return w.scratch.Elem().FieldByIndex(field.Index)
 }
 
-// A taken is what the request sent for a field's related value.
+// A taken is what the request sent for a field's related value: a *childList for a repeater's or a layout's records.
 type taken struct {
 	input bind.Input
 	value any
 }
 
+// lists returns the items that the save writes as related records, each list's own.
+func (w *written) lists() []*childList {
+	var lists []*childList
+	for _, sent := range w.related {
+		if list, ok := sent.value.(*childList); ok {
+			lists = append(lists, list)
+		}
+	}
+
+	return lists
+}
+
+// hasRelatedValues reports whether a save writes rows beside the record's own: a related value of its form, or the
+// link to the owner of a record that a relation manager creates.
 func (r *resource) hasRelatedValues() bool {
 	if r.relation != nil && r.relation.created != nil {
 		return true
@@ -494,23 +509,6 @@ func (r *resource) takesFiles(w write) bool {
 // The check reads the tree with its rows locked.
 func (r *resource) hasTree() bool {
 	return slices.ContainsFunc(r.resolved.inputs, func(input bind.Input) bool { return input.TreeNode != nil })
-}
-
-// writeLinks writes the links and the related values that the request sent beside record, and returns a change for each
-// that changed, with its keys in their order, for the write's event. session made the uploads that the values may take.
-func (r *resource) writeLinks(ctx context.Context, record any, written written, before any, session string) ([]FieldChange, error) {
-	var changes []FieldChange
-	for _, sent := range written.related {
-		change, err := relatedValueOf(sent.input).write(ctx, r, relatedWrite{record: record, before: before, sent: sent.value, written: written, session: session})
-		if err != nil {
-			return nil, err
-		}
-		if change != nil {
-			changes = append(changes, *change)
-		}
-	}
-
-	return changes, nil
 }
 
 // A field that the user may not write, or that an expression hides or disables, submits nothing, whatever the request holds.
@@ -569,7 +567,7 @@ func (r *resource) validate(ctx context.Context, operation schema.Operation, rec
 	if err != nil {
 		return written{}, err
 	}
-	if err := r.checkRelatedValues(ctx, record, form, checked, w.session, w.check); err != nil {
+	if err := r.checkRelated(ctx, record, form, checked, w.session, w.check); err != nil {
 		return written{}, err
 	}
 	if w.check != nil {
@@ -605,7 +603,7 @@ func (r *resource) recordRules(ctx context.Context, field bind.Input, record any
 	return rules, nil
 }
 
-// take puts each value that the write takes where it is written: the record's column, its links or its related records.
+// take puts each value that the write takes where it is written: the record's column or a related value.
 func (r *resource) take(form validate.Form, checked validate.Checked) (written, error) {
 	result := written{scratch: reflect.ValueOf(r.model.New())}
 	if r.newExtra != nil {
@@ -617,7 +615,7 @@ func (r *resource) take(form validate.Form, checked validate.Checked) (written, 
 		switch {
 		case field.CurrentPassword:
 			continue
-		case field.Link != nil || field.JoinRow || field.JoinRows != nil || field.RelatedValue != nil:
+		case field.Children == nil && relatedValueOf(field) != nil:
 			result.related = append(result.related, taken{input: field, value: value.Interface()})
 			continue
 		case field.Dehydrate != nil:
@@ -636,7 +634,7 @@ func (r *resource) take(form validate.Form, checked validate.Checked) (written, 
 			if field.Items.One {
 				items = []any{value.Interface()}
 			}
-			result.children = append(result.children, childList{input: field, items: items})
+			result.related = append(result.related, taken{input: field, value: &childList{input: field, items: items}})
 			continue
 		}
 		result.inputs = append(result.inputs, field)
@@ -991,35 +989,29 @@ func sameJSON(a, b jsontext.Value) bool {
 	return reflect.DeepEqual(x, y)
 }
 
-// The related records of a has-many repeater change without the record, so the edit page's version is a hash of the
-// record's own and of its attributes, which hold them.
+// The rows of a related value that the edit page's version hashes change without the record, so the version is a hash
+// of the record's own and of its attributes, which hold them.
 func (r *resource) formVersion(ctx context.Context, record any) (schema.RecordVersion, error) {
 	version, err := r.recordVersion(ctx, record)
-	_, joins := r.joinRowInput()
-	if err != nil || !hasChildren(r.resolved.inputs) && !joins {
+	if err != nil || !r.hashesRelated() {
 		return version, err
 	}
-	attributes, err := r.versionedAttributes(record)
+	attributes, err := r.versionedAttributes(ctx, record, true)
 	if err != nil {
-		return schema.RecordVersion{}, err
-	}
-	if err := r.addJoinRow(ctx, attributes, record); err != nil {
-		return schema.RecordVersion{}, err
-	}
-	if err := r.addJoinRowItems(ctx, attributes, record); err != nil {
 		return schema.RecordVersion{}, err
 	}
 
 	return hashVersion([]any{version, attributes})
 }
 
-// A cell of the list and an undo carry the record's own version, since they write no related record.
+// A cell of the list and an undo carry the record's own version, since they write no value that the page's version
+// hashes beside it.
 func (r *resource) sameVersion(ctx context.Context, record any, w write) (schema.RecordVersion, bool, error) {
 	version, err := r.formVersion(ctx, record)
-	if err != nil || version.String() == w.version || !hasChildren(r.resolved.inputs) {
+	if err != nil || version.String() == w.version || !r.hashesRelated() {
 		return version, version.String() == w.version, err
 	}
-	if writesChildren(r.resolved.inputs, w.values) {
+	if r.writesHashed(w.values) {
 		return version, false, nil
 	}
 	own, err := r.recordVersion(ctx, record)
@@ -1027,9 +1019,9 @@ func (r *resource) sameVersion(ctx context.Context, record any, w write) (schema
 	return version, own.String() == w.version, err
 }
 
-// The version column, or else updated_at, or else a hash of the record's attributes without its related records.
-// A record is encoded only when neither its store, its version's column nor its updated_at versions it.
-func (r *resource) recordVersion(_ context.Context, record any) (schema.RecordVersion, error) {
+// The version column, or else updated_at, or else a hash of the record's attributes as they version it. A record is
+// encoded only when neither its store, its version's column nor its updated_at versions it.
+func (r *resource) recordVersion(ctx context.Context, record any) (schema.RecordVersion, error) {
 	if version, ok := r.records.versionOf(record); ok {
 		return version, nil
 	}
@@ -1047,49 +1039,12 @@ func (r *resource) recordVersion(_ context.Context, record any) (schema.RecordVe
 			return schema.StringVersion(stamp), nil
 		}
 	}
-	attributes, err := r.versionedAttributes(record)
+	attributes, err := r.versionedAttributes(ctx, record, false)
 	if err != nil {
 		return schema.RecordVersion{}, err
 	}
-	for _, input := range r.resolved.inputs {
-		if input.Children != nil {
-			delete(attributes, input.Field.Column)
-		}
-	}
 
 	return hashVersion(attributes)
-}
-
-// versionedAttributes returns record's edit attributes as they version it: each plugin's value as its
-// form.RelatedVersioner gives, in place of what it loaded to show.
-func (r *resource) versionedAttributes(record any) (schema.ResourceRecord, error) {
-	attributes, err := r.editAttributes(record)
-	if err != nil {
-		return nil, err
-	}
-	fields := reflect.ValueOf(record).Elem()
-	for _, input := range r.resolved.inputs {
-		if _, held := attributes[input.Field.Column]; !held || input.RelatedValue == nil {
-			continue
-		}
-		// A record that its list read holds no value, which versions as it encodes.
-		value := fields.FieldByIndex(input.Field.Index)
-		if value.IsZero() {
-			continue
-		}
-		version, versions, err := input.RelatedValue.Version(value.Interface())
-		if err != nil {
-			return nil, err
-		}
-		if !versions {
-			continue
-		}
-		if attributes[input.Field.Column], err = json.Marshal(version, json.Deterministic(true)); err != nil {
-			return nil, err
-		}
-	}
-
-	return attributes, nil
 }
 
 func hashVersion(of any) (schema.RecordVersion, error) {

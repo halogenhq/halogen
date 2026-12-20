@@ -7,7 +7,6 @@ import (
 	"reflect"
 	"slices"
 
-	"go.laravel.com/db"
 	"go.laravel.com/validation"
 
 	"halogenhq.dev/halogen/internal/bind"
@@ -19,57 +18,67 @@ func editsRelated(input bind.Input) bool {
 	return input.Children != nil && input.Children.One()
 }
 
-// onRecord narrows access, the user's to the form's fields, by what they may do with the related records that its
-// layouts edit: of record, or of one that a create makes without it. A layout whose save the related resource's policy
-// would refuse is read-only, or hidden from a user who may not view its record or has none to view. It fails with the
-// policy's denial of a related record that a new one can't do without.
+// onRecord narrows access, the user's to the form's fields, by what they may do with the rows that the form's related
+// values keep for record, or that a create makes without it.
 func (r *resource) onRecord(ctx context.Context, access bind.Access, record any) (bind.Access, error) {
 	for _, input := range r.resolved.inputs {
-		column := input.Field.Column
-		if !editsRelated(input) || access.IsHidden(column) {
+		value := relatedValueOf(input)
+		if value == nil {
 			continue
 		}
-		related, err := childResource(ctx, input.Children)
-		if err != nil {
+		var err error
+		if access, err = value.access(ctx, r, access, record); err != nil {
 			return bind.Access{}, err
-		}
-		var held []any
-		if record != nil {
-			held = related.heldChildren(input.Children, record)
-		}
-		if len(held) == 0 {
-			denial := related.authorizeChildCreate(ctx)
-			creates, err := isAllowed(denial)
-			if err != nil {
-				return bind.Access{}, err
-			}
-			if !creates && record == nil && r.needs(input.Children) {
-				return bind.Access{}, denial
-			}
-			if !creates {
-				access = access.Without(column)
-			}
-			continue
-		}
-		updates, err := isAllowed(related.authorize(ctx, schema.RecordAbilityUpdate, held[0]))
-		if err != nil {
-			return bind.Access{}, err
-		}
-		if updates {
-			continue
-		}
-		views, err := isAllowed(related.authorize(ctx, schema.RecordAbilityView, held[0]))
-		if err != nil {
-			return bind.Access{}, err
-		}
-		if views {
-			access = access.LockAll([]bind.Input{input})
-		} else {
-			access = access.Without(column)
 		}
 	}
 
 	return access, nil
+}
+
+// layoutAccess narrows access by what the user may do with the related record that input, a layout, edits: of record,
+// or of one that a create makes without it. A layout whose save the related resource's policy would refuse is
+// read-only, or hidden from a user who may not view its record or has none to view. It fails with the policy's denial
+// of a related record that a new one can't do without.
+func (r *resource) layoutAccess(ctx context.Context, input bind.Input, access bind.Access, record any) (bind.Access, error) {
+	column := input.Field.Column
+	if access.IsHidden(column) {
+		return access, nil
+	}
+	related, err := childResource(ctx, input.Children)
+	if err != nil {
+		return bind.Access{}, err
+	}
+	var held []any
+	if record != nil {
+		held = related.heldChildren(input.Children, record)
+	}
+	if len(held) == 0 {
+		denial := related.authorizeChildCreate(ctx)
+		creates, err := isAllowed(denial)
+		if err != nil {
+			return bind.Access{}, err
+		}
+		if !creates && record == nil && r.needs(input.Children) {
+			return bind.Access{}, denial
+		}
+		if !creates {
+			access = access.Without(column)
+		}
+		return access, nil
+	}
+	updates, err := isAllowed(related.authorize(ctx, schema.RecordAbilityUpdate, held[0]))
+	if err != nil || updates {
+		return access, err
+	}
+	views, err := isAllowed(related.authorize(ctx, schema.RecordAbilityView, held[0]))
+	if err != nil {
+		return bind.Access{}, err
+	}
+	if views {
+		return access.LockAll([]bind.Input{input}), nil
+	}
+
+	return access.Without(column), nil
 }
 
 // needs reports whether a record can't be created without the one of children, whose key its foreign key holds.
@@ -135,52 +144,21 @@ func (r *resource) withUnique(ctx context.Context, record any) context.Context {
 	})
 }
 
-// checkRelated fails with a conflict when a layout's values name another related record than the one that record has,
-// since the user entered them over that one. The record's version covers it, but a save may carry none.
-func (r *resource) checkRelated(ctx context.Context, record any, written written) error {
-	for _, list := range written.children {
-		if !list.input.Children.One() {
-			continue
-		}
-		key := list.items[0].(bind.Item).Key
-		if key == "" {
-			continue
-		}
-		related, err := childResource(ctx, list.input.Children)
-		if err != nil {
-			return err
-		}
-		held := related.heldChildren(list.input.Children, record)
-		if len(held) > 0 && key == keyText(reflect.ValueOf(held[0]).Elem().FieldByIndex(list.input.Children.Key.Index)) {
-			continue
-		}
-		version, err := r.formVersion(ctx, record)
-		if err != nil {
-			return err
-		}
-		return r.conflict(ctx, record, version)
+// layoutOvertaken reports whether list, a layout's values, names another related record than the one that record has,
+// since the user entered them over that one.
+func layoutOvertaken(ctx context.Context, list *childList, record any) (bool, error) {
+	key := list.items[0].(bind.Item).Key
+	if key == "" {
+		return false, nil
 	}
-
-	return nil
-}
-
-// writePreceding writes the records of the belongs-to relationships that the form's layouts edit, before record, and
-// returns the foreign keys of those that it creates.
-func (r *resource) writePreceding(ctx context.Context, record any, written written) (db.Values, error) {
-	keys := db.Values{}
-	for i := range written.children {
-		value, ok := relatedValueOf(written.children[i].input).(precedingValue)
-		if !ok {
-			continue
-		}
-		column, key, err := value.writeBefore(ctx, &written.children[i], record, written)
-		if err != nil {
-			return nil, err
-		}
-		keys[column] = key
+	children := list.input.Children
+	related, err := childResource(ctx, children)
+	if err != nil {
+		return false, err
 	}
+	held := related.heldChildren(children, record)
 
-	return keys, nil
+	return len(held) == 0 || key != keyText(reflect.ValueOf(held[0]).Elem().FieldByIndex(children.Key.Index)), nil
 }
 
 func heldKey(key reflect.Value) any {
@@ -191,8 +169,8 @@ func heldKey(key reflect.Value) any {
 	return key.Interface()
 }
 
-// writeRelated writes the values of a layout to the related record that parent has, or to a new one, which it returns.
-func writeRelated(ctx context.Context, list childList, parent any, written written) (any, bool, error) {
+// writeLayout writes the values of a layout to the related record that parent has, or to a new one, which it returns.
+func writeLayout(ctx context.Context, list childList, parent any, written written) (any, bool, error) {
 	children := list.input.Children
 	related, err := childResource(ctx, children)
 	if err != nil {
