@@ -1,10 +1,10 @@
 //! A resource without pages (P59 T59.2, S-IX-04), which declares no form and no table: it boots beside resources
 //! with pages, serves none of its own, and its representation and its input are what the API's document describes.
 //! What it reads and writes through the API is the HTTP case `api/resource-without-pages.json` and The Forge's
-//! `tests/posts/readership.rs`.
+//! `tests/audience/deliveries.rs`.
 
 use halogen::api::{Api, ApiAccess};
-use halogen::form::{Form, TextInput};
+use halogen::form::{Form, FormData, TextInput};
 use halogen::table::{Table, TextColumn};
 use halogen::testing::assert_panel_boots;
 use halogen::testing::prelude::*;
@@ -122,6 +122,7 @@ pub struct CountedStock {
     user = User,
     representation = StockLevel,
     input = CountedStock,
+    without_version_check,
 )]
 impl halogen::ResourceHooks for StockCountResource {
     fn api() -> ApiAccess<Self> {
@@ -142,6 +143,28 @@ impl halogen::ResourceHooks for StockLevelResource {
 impl halogen::ResourceHooks for StockOrderResource {
     fn api() -> ApiAccess<Self> {
         ApiAccess::read().create()
+    }
+}
+
+impl From<CountedStock> for FormData<StockCount> {
+    fn from(counted: CountedStock) -> Self {
+        Self::new()
+            .set(StockCount::isbn, counted.isbn)
+            .set(StockCount::copies, counted.copies)
+    }
+}
+
+/// A report that the API's access turns into the values of a form that the resource doesn't have.
+#[halogen::resource(
+    model = StockCount,
+    policy = StockPolicy,
+    user = User,
+    slug = "stock-reports",
+    representation = StockLevel,
+)]
+impl halogen::ResourceHooks for StockReportResource {
+    fn api() -> ApiAccess<Self> {
+        ApiAccess::read().create().input::<CountedStock>()
     }
 }
 
@@ -171,6 +194,18 @@ fn a_resource_without_an_input_that_opens_a_write_fails_to_boot() {
         report.contains(
             "StockOrderResource's `api` opens creating or updating a record, which a resource without pages writes \
              from its `input = ..` alone"
+        ),
+        "{report}"
+    );
+}
+
+#[test]
+fn an_access_s_input_on_a_resource_without_pages_fails_to_boot() {
+    let report = boot_report(&catalog().resource::<StockReportResource>());
+    assert!(
+        report.contains(
+            "StockReportResource's `api` takes an input that fills a form, which a resource without pages has none of: \
+             its own `input = ..` takes the write"
         ),
         "{report}"
     );
@@ -210,4 +245,32 @@ async fn the_api_s_document_describes_the_representation_and_the_input(app: Appl
     );
     assert!(document["paths"]["/stock-levels"]["post"].is_null(), "{document:#}");
     assert!(document["paths"]["/stock-levels"]["get"].is_object(), "{document:#}");
+}
+
+#[laravel::test(app = catalog_app)]
+async fn the_api_s_document_names_no_version_of_a_resource_that_checks_none(app: Application) {
+    let document = app.halogen::<User>().api(&EDITOR).openapi().await.json();
+    let names = |path: &str, method: &str| -> Vec<String> {
+        let operation = &document["paths"][path][method];
+        let parameters = operation["parameters"].as_array().expect("the operation's parameters");
+        let parameters = parameters.iter().filter_map(|parameter| parameter["name"].as_str());
+        let answers = operation["responses"].as_object().expect("the operation's answers");
+        parameters.map(str::to_owned).chain(answers.keys().cloned()).collect()
+    };
+    let has_tag = |path: &str| document["paths"][path]["get"]["responses"]["200"]["headers"]["ETag"].is_object();
+
+    assert_eq!(
+        names("/stock-counts/{key}", "get"),
+        ["key", "200", "401", "403", "404", "429"]
+    );
+    assert_eq!(
+        names("/stock-counts/{key}", "patch"),
+        ["key", "200", "204", "401", "403", "404", "422", "429"]
+    );
+    assert!(!has_tag("/stock-counts/{key}"));
+    assert_eq!(
+        names("/stock-levels/{key}", "get"),
+        ["key", "If-None-Match", "200", "304", "401", "403", "404", "429"]
+    );
+    assert!(has_tag("/stock-levels/{key}"));
 }

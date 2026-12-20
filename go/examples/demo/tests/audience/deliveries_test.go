@@ -2,11 +2,13 @@ package audience
 
 import (
 	"context"
+	"encoding/json/v2"
 	"net/http"
 	"testing"
 
 	"go.laravel.com/model"
 
+	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/ai"
 	"halogenhq.dev/halogen/halogentest"
 
@@ -41,6 +43,9 @@ func TestTheProviderReportsAnIssueAndThenItsOpens(t *testing.T) {
 	}
 
 	created := provider.Post("deliveries", report(0)).AssertStatus(http.StatusCreated)
+	if etag := created.Header.Get("ETag"); etag != "" {
+		t.Errorf("a report has no version to send back, and its answer has the ETag %s", etag)
+	}
 	if read := created.JSON[map[string]any](); read["delivered"] != float64(480) || read["opened"] != float64(0) || len(read) != 4 {
 		t.Errorf("the created delivery reads %v", read)
 	}
@@ -51,9 +56,8 @@ func TestTheProviderReportsAnIssueAndThenItsOpens(t *testing.T) {
 
 	// An issue has one delivery, which the provider reports again as it changes.
 	halogentest.AssertProblem(t, provider.Post("deliveries", report(0)), http.StatusUnprocessableEntity, "/issue_id")
-	etag := created.Header.Get("ETag")
-	halogentest.AssertProblem(t, provider.WithHeader("If-Match", etag).Patch("deliveries", delivery.ID, report(481)), http.StatusUnprocessableEntity, "/opened")
-	opened := provider.WithHeader("If-Match", etag).Patch("deliveries", delivery.ID, report(212)).AssertOK()
+	halogentest.AssertProblem(t, provider.Patch("deliveries", delivery.ID, report(481)), http.StatusUnprocessableEntity, "/opened")
+	opened := provider.Patch("deliveries", delivery.ID, report(212)).AssertOK()
 	if read := opened.JSON[map[string]any](); read["opened"] != float64(212) {
 		t.Errorf("the reported delivery reads %v", read)
 	}
@@ -106,5 +110,51 @@ func TestTheDeliveriesHaveNoPages(t *testing.T) {
 	editor := tests.As(t, client, models.RoleEditor)
 	for _, path := range []string{"/admin/forge/deliveries", "/admin/forge/deliveries/create", "/admin/forge/deliveries/1"} {
 		editor.Get(path).AssertStatus(http.StatusNotFound)
+	}
+}
+
+func TestTheApplicationsCodeReportsADeliveryAsAScriptDoes(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	issue, editor, forge := unreported(t, ctx), tests.Staff(t, ctx, models.RoleEditor), tests.Forge(t, ctx)
+	admin, err := halogen.For[models.User]().Panel(ctx, "admin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// An issue belongs to its title, so a report outside of one finds none.
+	outside, err := admin.Records(ctx, editor, "deliveries")
+	if err != nil {
+		t.Fatal(err)
+	}
+	report := map[string]any{"issue_id": issue.ID, "delivered": 120, "opened": 30, "bounced": 1}
+	if _, err := outside.Create(ctx, report); err == nil {
+		t.Error("a report outside of a title created a delivery")
+	}
+
+	if ctx, err = admin.InTenant(ctx, &forge); err != nil {
+		t.Fatal(err)
+	}
+	deliveries, err := admin.Records(ctx, editor, "deliveries")
+	if err != nil {
+		t.Fatal(err)
+	}
+	written, err := deliveries.Create(ctx, report)
+	if err != nil {
+		t.Fatal(err)
+	}
+	read, err := deliveries.Read(ctx, written.Key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := json.Marshal(read.Attributes, json.Deterministic(true))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want, err := json.Marshal(report, json.Deterministic(true))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != string(want) {
+		t.Errorf("the delivery reads %s, not %s", got, want)
 	}
 }

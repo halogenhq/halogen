@@ -52,6 +52,8 @@ func Deliveries() *Resource[models.Delivery] {
 		PluralModelLabel(newsroom.Words.Label("deliveries.plural")).
 		// It names the deliveries where a staff member gives a token access to them.
 		NavigationLabel(newsroom.Words.Label("deliveries.navigation")).
+		// Its one writer reports every count afresh, so the last report stands whatever the script read before.
+		WithoutVersionCheck().
 		TenantOwnershipRelationship(func(d *models.Delivery) **models.Issue { return &d.Issue }).
 		Policy(Policy[models.Delivery]{
 			Owner:   "DeliveryPolicy",

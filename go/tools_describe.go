@@ -99,7 +99,7 @@ type panelActionDescription struct {
 // describeResources describes a nested resource without its parent's record, whose key the calls for its records name.
 func (b *toolbox) describeResources(r *web.Request, asked describeArguments) (toolReply, error) {
 	answer := describeOutput{}
-	for _, res := range b.reachable(r) {
+	for _, res := range b.panel.reachable(r) {
 		slug := res.labels.Slug
 		if asked.Resource != nil && *asked.Resource != slug {
 			continue
@@ -280,7 +280,7 @@ func searchOf(list *bind.Table) searchDescription {
 // describedFields are the form's fields that the user sees. A field names the resource that it relates only to a caller
 // who may ask for it.
 func (b *toolbox) describedFields(r *web.Request, e exposed, access bind.Access, props map[string]map[string]jsontext.Value) ([]describedField, error) {
-	relations, err := b.relations(r, e)
+	relations, err := e.relations(r)
 	if err != nil {
 		return nil, err
 	}
@@ -323,7 +323,7 @@ func (b *toolbox) describedFields(r *web.Request, e exposed, access bind.Access,
 }
 
 func (b *toolbox) describes(r *web.Request, related *resource) (bool, error) {
-	if related == nil || !slices.Contains(b.reachable(r), related) {
+	if related == nil || !slices.Contains(b.panel.reachable(r), related) {
 		return false, nil
 	}
 

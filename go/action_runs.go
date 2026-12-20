@@ -585,7 +585,7 @@ func (pg *resourcePages) runTransaction(r *web.Request, action *bind.Action, loc
 
 // The record as the last write left it, whose row the run's transaction locks, and which is offered the action again.
 func (pg *resourcePages) current(ctx *web.Request, action *bind.Action, record any, sent string) (any, error) {
-	compared := requiresVersion(action) && sent != ""
+	compared := sent != ""
 	if pg.resource.isStored() && !action.Undoable && !compared {
 		return record, nil
 	}
@@ -602,7 +602,8 @@ func (pg *resourcePages) current(ctx *web.Request, action *bind.Action, record a
 	}
 	if version.String() != sent {
 		label := pg.resource.Labels().In(ctx).ModelLabel
-		return nil, web.Errorf(http.StatusConflict, "%s", pg.panel.trans(ctx, "actions.changed_since_opened", map[string]string{"label": label}))
+		message := pg.panel.trans(ctx, "actions.changed_since_opened", map[string]string{"label": label})
+		return nil, &changedVersion{cause: web.Errorf(http.StatusConflict, "%s", message)}
 	}
 
 	return current, pg.offers(ctx, action, current)

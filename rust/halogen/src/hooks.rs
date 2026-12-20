@@ -85,12 +85,13 @@ pub trait ResourceHooks: ModelResource + Sized {
     /// which `navigation_badge` takes. `()` for a resource that isn't nested.
     type Parent: Send + Sync + 'static;
 
-    /// The create and edit form, built on `form`. A resource without it and `table` has no pages.
+    /// The create and edit form, built on `form`. Without it, a resource with a `table` has a form
+    /// without fields, as one whose records no one types.
     fn form(form: Form<Self::Model>) -> Form<Self::Model> {
         form
     }
 
-    /// The list's table, built on `table`. A resource without it and `form` has no pages.
+    /// The list's table, built on `table`, which a resource with pages declares.
     fn table(table: Table<Self::Model>) -> Table<Self::Model> {
         table
     }

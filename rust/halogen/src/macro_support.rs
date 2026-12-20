@@ -473,13 +473,30 @@ where
     exposure
 }
 
-/// `exposure`, which writes a record of a resource without pages from the values of its input `I` unless it takes an
-/// input of its own.
+/// `exposure`, which writes a record of a resource without pages from the values of its input `I`.
 pub fn taking<I: crate::Input>(mut exposure: Exposure) -> Exposure {
+    exposure.input = Some(crate::resource::InputMapping::whole::<I>());
     exposure
-        .input
-        .get_or_insert_with(crate::resource::InputMapping::whole::<I>);
-    exposure
+}
+
+/// What `ai` and `api` open that the resource without pages `resource` can't write: a create or an update without its
+/// `input`, or through an input of the access, which fills a form.
+pub fn pageless_write_problems(resource: &str, ai: &Exposure, api: &Exposure, has_input: bool) -> Vec<String> {
+    let mut problems = Vec::new();
+    for (hook, exposure) in [("ai", ai), ("api", api)] {
+        if exposure.input.is_some() {
+            problems.push(format!(
+                "{resource}'s `{hook}` takes an input that fills a form, which a resource without pages has none of: its \
+                 own `input = ..` takes the write"
+            ));
+        } else if !has_input && (exposure.creates || exposure.updates) {
+            problems.push(format!(
+                "{resource}'s `{hook}` opens creating or updating a record, which a resource without pages writes from \
+                 its `input = ..` alone: name the input, or open neither"
+            ));
+        }
+    }
+    problems
 }
 
 /// The form of `resource` as `user` may see it, with the modals of its relationship selects that the

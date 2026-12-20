@@ -6,18 +6,12 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"fmt"
-	"maps"
 	"net/http"
 	"net/url"
-	"reflect"
 	"slices"
 	"strconv"
 	"strings"
-	"time"
 
-	"go.laravel.com/auth"
-	"go.laravel.com/crypt"
-	"go.laravel.com/date"
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/bind"
@@ -39,20 +33,12 @@ type listArguments struct {
 
 type listOutput struct {
 	Resource      string                 `json:"resource"`
-	Records       []listedRecord         `json:"records"`
+	Records       []ListedRecord         `json:"records"`
 	Count         *int64                 `json:"count"`
 	CountIsCapped bool                   `json:"countIsCapped"`
 	Next          *string                `json:"next"`
 	Groups        *[]schema.RecordGroup  `json:"groups"`
 	Summaries     *schema.TableSummaries `json:"summaries"`
-}
-
-type listedRecord struct {
-	Key        string                `json:"key"`
-	Title      *string               `json:"title"`
-	Attributes schema.ResourceRecord `json:"attributes"`
-	// Version is what a run of an action that requires versions sends back, on a list that has one.
-	Version *schema.RecordVersion `json:"version,omitzero"`
 }
 
 // query is the list that the arguments ask for, as the query string of the list's page has it.
@@ -81,138 +67,21 @@ func (b *toolbox) listRecords(r *web.Request, asked listArguments) (toolReply, e
 	if err != nil {
 		return toolReply{}, err
 	}
-	query := asked.query()
-	if asked.Cursor != nil {
-		if len(query) > 0 {
-			return toolReply{}, invalidAt("cursor", "A cursor reads on the list it came from: send it alone.")
-		}
-		if query, err = b.readCursor(r, e, *asked.Cursor); err != nil {
-			return toolReply{}, err
-		}
-	}
-	reads := maps.Clone(query)
-	if asked.Summaries {
-		reads.Set("summaries", "true")
-	}
-	request := e.within(listRequest(r, reads))
-	listed, err := e.list(request)
+	listed, err := e.listPage(r, asked.query(), asked.Cursor, asked.Summaries)
 	if err != nil {
 		return toolReply{}, err
 	}
-	answer := listOutput{Resource: asked.Resource, Records: []listedRecord{}, Summaries: listed.page.Summaries}
-	if listed.page.Groups != nil {
-		answer.Groups = &listed.page.Groups
+	answer := listOutput{
+		Resource: asked.Resource, Records: listed.Records, Count: listed.Count, CountIsCapped: listed.IsCountCapped, Summaries: listed.Summaries,
 	}
-	list, _ := e.listFor(reads)
-	if err := answer.page(listed.page.Page, list.resource.resolved.list.CountLimit); err != nil {
-		return toolReply{}, err
+	if listed.Next != "" {
+		answer.Next = &listed.Next
 	}
-	following, ok, err := followingPage(listed.page.Page, query)
-	if err != nil {
-		return toolReply{}, err
-	}
-	if ok {
-		cursor, err := b.cursor(r, e, following)
-		if err != nil {
-			return toolReply{}, err
-		}
-		answer.Next = &cursor
-	}
-	declared, err := list.resource.declaredFor(request)
-	if err != nil {
-		return toolReply{}, err
-	}
-	labels, err := labelsIn(declared.Table.Columns, "labels")
-	if err != nil {
-		return toolReply{}, err
-	}
-	versioned := !e.resource.withoutVersionCheck &&
-		(hasEditableCells(declared.Table) || slices.ContainsFunc(bind.Actions(e.pages().placed(placeToolbar)), requiresVersion))
-	for i, row := range listed.rows {
-		key, _ := textIn(row[e.resource.resolved.routeKey])
-		title := e.rowTitle(row)
-		attributes, err := labels.attributes(e.shaped(row))
-		if err != nil {
-			return toolReply{}, err
-		}
-		record := listedRecord{Key: key, Title: title, Attributes: attributes}
-		if versioned && i < len(listed.records) && listed.records[i] != nil {
-			version, err := e.resource.formVersion(request, listed.records[i])
-			if err != nil {
-				return toolReply{}, err
-			}
-			record.Version = &version
-		}
-		answer.Records = append(answer.Records, record)
+	if listed.Groups != nil {
+		answer.Groups = &listed.Groups
 	}
 
 	return answered(fmt.Sprintf("a page of the records of `%s`", asked.Resource), answer)
-}
-
-// page reads how many records match. Past its limit, the count tells only that more match than the limit (D42), and a
-// list that counts none has no total.
-func (o *listOutput) page(page map[string]jsontext.Value, limit int) error {
-	if total, ok := page["total"]; ok {
-		if err := json.Unmarshal(total, &o.Count); err != nil {
-			return err
-		}
-	}
-	if o.Count != nil && limit > 0 && *o.Count > int64(limit) {
-		o.Count, o.CountIsCapped = new(int64(limit)), true
-	}
-
-	return nil
-}
-
-func followingPage(page map[string]jsontext.Value, query url.Values) (url.Values, bool, error) {
-	var at struct {
-		Cursor *string `json:"next_cursor"`
-		URL    *string `json:"next_page_url"`
-		Page   int     `json:"current_page"`
-	}
-	if err := remarshal(page, &at); err != nil {
-		return nil, false, err
-	}
-	query.Del("cursor")
-	query.Del("page")
-	switch {
-	case at.Cursor != nil:
-		query.Set("cursor", *at.Cursor)
-	case at.URL != nil:
-		query.Set("page", strconv.Itoa(max(at.Page, 1)+1))
-	default:
-		return nil, false, nil
-	}
-
-	return query, true, nil
-}
-
-const cursorLifetime = time.Hour
-
-// listCursor is where a list goes on, sealed, for the user and the list that it came from.
-type listCursor struct {
-	Workplace string    `json:"workplace"`
-	User      string    `json:"user"`
-	Resource  string    `json:"resource"`
-	Query     string    `json:"query"`
-	Expires   time.Time `json:"expires"`
-}
-
-func (b *toolbox) cursor(r *web.Request, e exposed, query url.Values) (string, error) {
-	return crypt.Encrypt(r, listCursor{
-		Workplace: originOf(r, b.panel, "").workplace(), User: auth.ID(r), Resource: e.resource.labels.Slug,
-		Query: query.Encode(), Expires: date.Now(r).Add(cursorLifetime),
-	})
-}
-
-func (b *toolbox) readCursor(r *web.Request, e exposed, sealed string) (url.Values, error) {
-	cursor, err := crypt.Decrypt[listCursor](r, sealed)
-	if err != nil || cursor.Workplace != originOf(r, b.panel, "").workplace() || cursor.User != auth.ID(r) ||
-		cursor.Resource != e.resource.labels.Slug || !cursor.Expires.After(date.Now(r)) {
-		return nil, newToolError("expired_cursor", "The cursor has expired or belongs to another list: list the records again.")
-	}
-
-	return url.ParseQuery(cursor.Query)
 }
 
 // textIn is a value's text: a string's own, or a number's or a boolean's JSON.
@@ -223,40 +92,6 @@ func textIn(value jsontext.Value) (string, bool) {
 	}
 
 	return keyIn(value)
-}
-
-// rowTitle is the title that a row carries, from no field that the exposure keeps out.
-func (e exposed) rowTitle(row schema.ResourceRecord) *string {
-	kept, column := e.exposure().KeptOut, e.resource.resolved.titleColumn
-	title, ok := textIn(row[schema.RecordTitle])
-	if !ok || kept != nil {
-		if column == "" || kept.Holds(column) {
-			return nil
-		}
-		if title, ok = textIn(row[column]); !ok {
-			return nil
-		}
-	}
-
-	return &title
-}
-
-// title names the record from no field that the exposure keeps out, or by its key. The resource's own title may be
-// computed from one of them.
-func (e exposed) title(ctx context.Context, record any) (string, error) {
-	kept := e.exposure().KeptOut
-	var title string
-	var err error
-	if kept == nil {
-		title, err = e.resource.recordTitle(ctx, record)
-	} else if !kept.Holds(e.resource.resolved.titleColumn) {
-		title, err = e.resource.columnTitle(record)
-	}
-	if err != nil || title != "" {
-		return title, err
-	}
-
-	return e.resource.routeKeyOf(record)
 }
 
 // valueLabels are the labels that the panel shows values by, by the name of the component that shows them and the
@@ -355,13 +190,7 @@ type recordOutput struct {
 	Title      string                `json:"title"`
 	Attributes schema.ResourceRecord `json:"attributes"`
 	Version    *schema.RecordVersion `json:"version"`
-	Related    []relatedRecord       `json:"related"`
-}
-
-type relatedRecord struct {
-	Field    string `json:"field"`
-	Resource string `json:"resource"`
-	Key      string `json:"key"`
+	Related    []RelatedRecord       `json:"related"`
 }
 
 func (b *toolbox) getRecord(r *web.Request, asked getArguments) (toolReply, error) {
@@ -401,117 +230,15 @@ func (b *toolbox) getRecord(r *web.Request, asked getArguments) (toolReply, erro
 	if answer.Title, err = e.title(r, read.record); err != nil {
 		return toolReply{}, err
 	}
-	if answer.Related, err = b.related(r, e, read.record); err != nil {
+	answer.Related, err = e.related(r, read.record, func(related *resource, one any) (bool, error) {
+		decided, err := can(r, b.caller, related, through(bind.InterfaceAI, bind.OperationRead, ""), one)
+		return decided.kind == allowed, err
+	})
+	if err != nil {
 		return toolReply{}, err
 	}
 
 	return answered(about, answer)
-}
-
-// relations are the relationships of the resource's model that a program may learn the related record's key from, each
-// with the resource that shows the related records to it.
-func (b *toolbox) relations(r *web.Request, e exposed) (map[string]relatedResource, error) {
-	access, err := e.resource.readerAccess(r, programReader)
-	if err != nil {
-		return nil, err
-	}
-	reachable := b.reachable(r)
-	relations := map[string]relatedResource{}
-	for relation := range bind.BelongsTo(e.resource.modelType()) {
-		column := relation.ForeignKey
-		if relation.OwnerKey == "" || e.exposure().KeptOut.Holds(column) || access.IsHidden(column) {
-			continue
-		}
-		if related, ok := b.panel.linkedResourceOf(relation.Related); ok && slices.Contains(reachable, related) {
-			relations[column] = relatedResource{related, relation.OwnerKey}
-		}
-	}
-
-	return relations, nil
-}
-
-type relatedResource struct {
-	resource *resource
-	ownerKey string
-}
-
-// addMorphs adds the polymorphic relationships of the resource's form to relations, each with the resource of the type
-// that the record holds.
-func (b *toolbox) addMorphs(r *web.Request, e exposed, record any, relations map[string]relatedResource) error {
-	access, err := e.resource.readerAccess(r, programReader)
-	if err != nil {
-		return err
-	}
-	for _, input := range e.resource.resolved.inputs {
-		column := input.Field.Column
-		if input.Morph == nil || e.exposure().KeptOut.Holds(column) || access.IsHidden(column) {
-			continue
-		}
-		kind, err := columnValue(record, input.Morph.Kind.Column)
-		if err != nil {
-			return err
-		}
-		chosen := input.OfMorph(keyText(reflect.ValueOf(kind)))
-		if chosen.Related == nil {
-			continue
-		}
-		if related, ok := b.panel.linkedResourceOf(chosen.Related); ok && slices.Contains(b.reachable(r), related) {
-			relations[column] = relatedResource{related, related.resolved.keyColumn}
-		}
-	}
-
-	return nil
-}
-
-// related names the records that the record belongs to, which get-record would let the caller read.
-func (b *toolbox) related(r *web.Request, e exposed, record any) ([]relatedRecord, error) {
-	related := []relatedRecord{}
-	if e.resource.isStored() {
-		return related, nil
-	}
-	relations, err := b.relations(r, e)
-	if err != nil {
-		return nil, err
-	}
-	if err := b.addMorphs(r, e, record, relations); err != nil {
-		return nil, err
-	}
-	for _, column := range slices.Sorted(maps.Keys(relations)) {
-		of := relations[column]
-		if _, ok := bind.ColumnField(e.resource.model.Type(), column); !ok {
-			continue
-		}
-		value, err := columnValue(record, column)
-		if err != nil {
-			return nil, err
-		}
-		if held := reflect.ValueOf(value); held.Kind() == reflect.Pointer {
-			if held.IsNil() {
-				continue
-			}
-			value = held.Elem().Interface()
-		}
-		found, err := of.resource.includingTrash(r).WhereIn(of.ownerKey, []any{value}).Get(r)
-		if err != nil {
-			return nil, err
-		}
-		for _, one := range found {
-			decided, err := can(r, b.caller, of.resource, through(bind.InterfaceAI, bind.OperationRead, ""), one)
-			if err != nil {
-				return nil, err
-			}
-			if decided.kind != allowed {
-				continue
-			}
-			key, err := of.resource.routeKeyOf(one)
-			if err != nil {
-				return nil, err
-			}
-			related = append(related, relatedRecord{Field: column, Resource: of.resource.labels.Slug, Key: key})
-		}
-	}
-
-	return related, nil
 }
 
 type searchArguments struct {
@@ -537,7 +264,7 @@ func (b *toolbox) isSearched(res *resource) bool {
 
 func (b *toolbox) searchRecords(r *web.Request, asked searchArguments) (toolReply, error) {
 	var searches []search[[]searchHit]
-	for _, res := range b.reachable(r) {
+	for _, res := range b.panel.reachable(r) {
 		if !b.isSearched(res) {
 			continue
 		}
@@ -629,7 +356,7 @@ func (b *toolbox) createRecord(r *web.Request, asked createArguments) (toolReply
 	if err != nil {
 		return toolReply{}, err
 	}
-	record, err := e.create(r, values)
+	record, err := e.create(r, values, nil)
 	if err != nil {
 		return toolReply{}, refusesWhole("values", err)
 	}
@@ -679,7 +406,7 @@ func (b *toolbox) updateRecord(r *web.Request, asked updateArguments) (toolReply
 	if err != nil {
 		return toolReply{}, err
 	}
-	err = e.update(r, record, values, version)
+	err = e.update(r, record, values, version, nil)
 	if _, conflict := errors.AsType[*conflictError](err); conflict {
 		return toolReply{}, e.staleRecord(r, string(asked.Key))
 	}

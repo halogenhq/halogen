@@ -1,5 +1,5 @@
 use proc_macro2::TokenStream;
-use quote::{ToTokens, quote, quote_spanned};
+use quote::{ToTokens, quote_spanned};
 use syn::spanned::Spanned;
 use syn::{ImplItemFn, parse_quote};
 
@@ -47,7 +47,8 @@ const FORM_HOOKS: [&str; 4] = [
     "save_record",
 ];
 
-/// The form and the table that the resource declares, or an empty one of each for a resource without pages.
+/// The form and the table that the resource declares: an empty form beside a table alone, whose records the panel shows
+/// and no page writes, and an empty one of each for a resource without pages.
 pub(super) struct Pages {
     pub(super) form: ImplItemFn,
     pub(super) table: ImplItemFn,
@@ -68,12 +69,17 @@ impl Pages {
                 table: declaration.required("table", "Table")?.clone(),
             });
         }
+        let empty_form = || {
+            parse_quote!(
+                fn form() {}
+            )
+        };
         match (form, table, &args.representation) {
-            (Some(form), Some(table), None) => Ok(Self {
-                form: form.clone(),
+            (form, Some(table), None) => Ok(Self {
+                form: form.cloned().unwrap_or_else(empty_form),
                 table: table.clone(),
             }),
-            (Some(_), Some(_), Some(representation)) => Err(syn::Error::new_spanned(
+            (_, Some(_), Some(representation)) => Err(syn::Error::new_spanned(
                 representation,
                 "`representation` is the shape of a resource without pages: this one's records read as its pages \
                  show them, which `ApiAccess::representation` replaces for the HTTP API",
@@ -82,29 +88,20 @@ impl Pages {
                 resource,
                 format!(
                     "`#[halogen::resource]` needs `fn table(table: Table<{model_name}>) -> Table<{model_name}>` beside \
-                     `fn form`: a resource has its pages with both, and none without either"
-                ),
-            )),
-            (None, Some(_), _) => Err(syn::Error::new_spanned(
-                resource,
-                format!(
-                    "`#[halogen::resource]` needs `fn form(form: Form<{model_name}>) -> Form<{model_name}>` beside \
-                     `fn table`: a resource has its pages with both, and none without either"
+                     `fn form`: a resource has its pages with its table, and declares neither without pages"
                 ),
             )),
             (None, None, None) => Err(syn::Error::new_spanned(
                 resource,
                 format!(
                     "a resource without `fn form` and `fn table` has no pages, so its records read as the type that \
-                     `representation = ..` names, which `From<&{model_name}>` builds, or give it both"
+                     `representation = ..` names, which `From<&{model_name}>` builds, or give it a table"
                 ),
             )),
             (None, None, Some(_)) => {
                 refuse_page_parts(declaration)?;
                 Ok(Self {
-                    form: parse_quote!(
-                        fn form() {}
-                    ),
+                    form: empty_form(),
                     table: parse_quote!(
                         fn table() {}
                     ),
@@ -213,22 +210,16 @@ pub(super) fn represented(declaration: &Declaration) -> TokenStream {
             let api = ::halogen::macro_support::taking::<#input>(api);
             let program = ::halogen::macro_support::taking::<#input>(program);
         },
-        None => quote! {
-            for (hook, exposure) in [("ai", &ai), ("api", &api)] {
-                let writes = [::halogen::ai::Operation::Create, ::halogen::ai::Operation::Update]
-                    .iter()
-                    .any(|operation| exposure.allows(operation));
-                if writes {
-                    problems.push(::std::format!(
-                        "{}'s `{hook}` opens creating or updating a record, which a resource without pages writes \
-                         from its `input = ..` alone: name the input, or open neither",
-                        ::core::stringify!(#resource),
-                    ));
-                }
-            }
-        },
+        None => TokenStream::new(),
     };
+    let has_input = declaration.args.input.is_some();
     quote_spanned! {representation.span()=>
+        problems.extend(::halogen::macro_support::pageless_write_problems(
+            ::core::stringify!(#resource),
+            &ai,
+            &api,
+            #has_input,
+        ));
         let ai = ::halogen::macro_support::represented::<ResourceModel, #representation>(ai);
         let api = ::halogen::macro_support::represented::<ResourceModel, #representation>(api);
         let program = ::halogen::macro_support::represented::<ResourceModel, #representation>(program);
