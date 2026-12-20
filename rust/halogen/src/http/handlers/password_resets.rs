@@ -91,7 +91,7 @@ where
     for<'a> &'a Q::User: Into<Address>,
 {
     let timebox = Timebox::start(panel.auth.timebox);
-    let key = format!("halogen.password_reset.request:{}", request.ip());
+    let key = format!("halogen.password_reset.request:{}", request.ip_network());
     if let Err(too_many) = rate_limit::attempt(&key, REQUEST_LIMIT).await? {
         return Err(throttled(&panel, EMAIL, &too_many));
     }
@@ -184,7 +184,7 @@ pub(crate) async fn reset_password<R: ResetPassword, I: PanelId>(
     let input: Map<String, Value> = request.parse()?;
     let email = input.get(EMAIL).and_then(Value::as_str).unwrap_or_default();
     for key in [
-        format!("halogen.password_reset.reset:{}", request.ip()),
+        format!("halogen.password_reset.reset:{}", request.ip_network()),
         format!("halogen.password_reset.reset:{}", login_key(email)),
     ] {
         if let Err(too_many) = rate_limit::attempt(&key, RESET_LIMIT).await? {

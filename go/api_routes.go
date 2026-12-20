@@ -22,8 +22,8 @@ const (
 	apiPath = "/api"
 	// RFC 9728, section 3.1: the well-known path precedes the resource's own.
 	protectedResourcePath = "/.well-known/oauth-protected-resource"
-	// The limit per address, which the limits per user narrow once the credential is read (D49).
-	apiPerAddress = 600
+	// The limit per network, which the limits per user narrow once the credential is read (D49).
+	apiPerNetwork = 600
 )
 
 // The API's own paths beat a resource's, so a resource that the API opens takes none of them as its slug.
@@ -58,7 +58,7 @@ func (p *panel) apiRoutes(route *routing.Router) {
 		Middleware(middleware.ThrottlePerMinute(60).WithBucket("halogen.api-metadata")).Limits(web.Limits{Body: oauthBody})
 	api := routes.Middleware(
 		web.MiddlewareFunc(httpapi.Problems),
-		middleware.ThrottlePerMinute(apiPerAddress).WithBucket("halogen.api"),
+		middleware.ThrottlePerMinute(apiPerNetwork).WithBucket("halogen.api"),
 		web.MiddlewareFunc(p.authenticateAPI),
 	).Limits(web.Limits{Body: programBody, Fields: web.NoLimit})
 	// Named at its root, which an OAuth token of a tenant's API is bound to.
