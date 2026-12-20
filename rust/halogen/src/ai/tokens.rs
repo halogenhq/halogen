@@ -4,6 +4,7 @@ use std::marker::PhantomData;
 use std::sync::Arc;
 
 use laravel::auth::Authenticatable;
+use laravel::db::col;
 use laravel::time::{SignedDuration, Timestamp, ToSpan, ZonedDateTimeArithmetic};
 use subtle::ConstantTimeEq;
 
@@ -191,6 +192,21 @@ pub trait AccessTokenStore<U>: Send + Sync + 'static {
                 .await
         }
     }
+
+    /// How many tokens that are neither revoked nor expired have no panel, which every panel refuses,
+    /// and which `halogen:doctor` counts.
+    fn count_without_panel() -> impl Future<Output = laravel::Result<u64>> + Send
+    where
+        Self: laravel::model::Model + Sized,
+    {
+        async {
+            crate::model_database::connection::<Self>()?
+                .table(<Self as laravel::model::Model>::META.table)
+                .filter(col("panel").eq("") & col("revoked_at").is_null() & col("expires_at").is_future())
+                .count()
+                .await
+        }
+    }
 }
 
 trait UserAccessTokens<U>: Send + Sync {
@@ -207,6 +223,8 @@ trait UserAccessTokens<U>: Send + Sync {
     fn prune(&self, before: Timestamp) -> BoxFuture<'static, u64>;
 
     fn has_table(&self) -> BoxFuture<'static, bool>;
+
+    fn count_without_panel(&self) -> BoxFuture<'static, u64>;
 }
 
 struct Store<S, U>(PhantomData<fn() -> (S, U)>);
@@ -238,6 +256,10 @@ impl<S: AccessTokenStore<U> + laravel::model::Model, U: Sync + 'static> UserAcce
 
     fn has_table(&self) -> BoxFuture<'static, bool> {
         Box::pin(S::has_table())
+    }
+
+    fn count_without_panel(&self) -> BoxFuture<'static, u64> {
+        Box::pin(S::count_without_panel())
     }
 }
 
@@ -382,6 +404,10 @@ impl<U> AccessTokens<U> {
 
     pub(crate) async fn has_table(&self) -> laravel::Result<bool> {
         self.store.has_table().await
+    }
+
+    pub(crate) async fn count_without_panel(&self) -> laravel::Result<u64> {
+        self.store.count_without_panel().await
     }
 }
 
