@@ -8,7 +8,7 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-func TestTheCodesAreTheEditionsCommonOnes(t *testing.T) {
+func TestTheCodesAreTheSharedOnes(t *testing.T) {
 	want, err := os.ReadFile("../../../conformance/vectors/codes.json")
 	if err != nil {
 		t.Fatal(err)

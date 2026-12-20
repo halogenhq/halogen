@@ -152,7 +152,7 @@ fn is_language(code: &str) -> bool {
 #[cfg(test)]
 mod tests {
     #[test]
-    fn the_codes_are_the_editions_common_ones() {
+    fn the_codes_are_the_shared_ones() {
         assert_eq!(
             include_str!("../resources/codes.json"),
             include_str!("../../../conformance/vectors/codes.json"),
