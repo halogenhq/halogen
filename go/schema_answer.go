@@ -45,6 +45,7 @@ var userTables = laravel.OnceFor(func(ctx context.Context, view tableView) (*use
 	if err != nil {
 		return nil, err
 	}
+	list = searchedWithoutTrash(ctx, list)
 	seen := &userTable{list: list, hidden: hidden, withheld: list.Withheld(hidden)}
 	seen.settings = seen.withheld.Table(view.table.Schema)
 	if expansion := view.table.Expansion; expansion != nil {
