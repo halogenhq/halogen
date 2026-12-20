@@ -89,13 +89,15 @@ order by /* the score, then the list's order */
 
 Each set starts from its own index, and neither's plan depends on the other's. Reading both indexes into one bitmap costs PostgreSQL far more once a search matches many rows. A bitmap that outgrows `work_mem` forgets which rows of a block matched, so PostgreSQL rechecks every row of the block and parses its text again. Check the [server's settings](../deployment/performance.md) against your workload before you change them.
 
-On PostgreSQL, the union's keys come first, in a query of their own, and the list, its count and its export match them as one bound array, `posts.id = any(?)`. Joined to the list as a subquery, the union could run again for each post when the table's statistics count no row. A broad search pays for the array: at a million posts, the 50,000 keys of a word of the text took 146 ms to read, and PostgreSQL found each of them by its key for the page, in 315 ms.
+On PostgreSQL, a query of its own reads the keys that each set finds first, and the list, its count and its export match what it found. When every key comes from one set, they match that set's condition, as a search of one condition does. When the full-text index finds posts beside at most 1,000 others, they match the index's condition or those posts' keys, `posts.id = any(?)`, which PostgreSQL reads from the full-text index and the primary key in one bitmap that the few keys hardly grow. Otherwise they match every key as one bound array. Joined to the list as a subquery, the union could run again for each post when the table's statistics count no row, so none of the list's statements holds it.
+
+A bound array costs a broad search. A prepared statement settles on a plan for any values, which counts ten keys in an array, so PostgreSQL finds each key by the primary key for the page and joins each to the scores. At a million posts, the search for an author's name, whose words the index finds in a few posts beside the author's 143,000, took 570 ms, against 299 ms for a word of the text that the index alone finds.
 
 Ranking parses the text of each match on PostgreSQL. A [stored search vector](../tables/search.md#fulltext) keeps the parsed words in a column that your migration adds, as The Forge's posts have.
 
 On SQLite, an FTS5 subquery gives each match's `rank` once, and the search joins it by key. MySQL and MariaDB score with `MATCH … AGAINST` on the full-text index. They explain a statement only with its values in place, so copy it from the slow query log to read its plan.
 
-A search through a relation other than a belongs-to, such as the posts' search of the subjects of the newsletter issues that led with them, matches through a correlated `exists`. PostgreSQL, MySQL and MariaDB plan it as a semi-join of the related table. SQLite checks it for each post of the publication: at a million posts, the search for a dish that one post names took 249 ms on SQLite and 5.9 ms on PostgreSQL.
+A search through a relation other than a belongs-to, such as the posts' search of the subjects of the newsletter issues that led with them, first looks for one matching related record, and leaves the relation out when there is none. At a million posts, the search for a dish that one post names took 6.4 ms on SQLite and 6.9 ms on PostgreSQL. A relation that a record matches is a correlated `exists`, since a relation names no column of the related table that holds the post's key. PostgreSQL, MySQL and MariaDB plan it as a semi-join of the related table, and SQLite checks it for each post of the publication, in a plan that scans the posts.
 
 ## Exports
 
@@ -131,6 +133,7 @@ Each case reports its median and 99th-percentile latency, CPU time, queries, pol
 |---|---|
 | Report | [50555695750](https://github.com/halogenhq/halogen/actions/runs/50555695750) |
 | Commit | `ddfa805a6` |
+| The posts' searches | Run [50566769395](https://github.com/halogenhq/halogen/actions/runs/50566769395) at `4006dc536`, on the same runners and engines |
 | Machine | A GitHub-hosted `ubuntu-latest` runner for each engine, with 4 CPUs and 16 GB |
 | PostgreSQL | 19.0 with 4 GB `effective_cache_size`, 128 MB `shared_buffers`, 4 MB `work_mem` |
 | MySQL | 9.7.4 with 8 GB `innodb_buffer_pool_size`, 256 KB `join_buffer_size`, 256 KB `sort_buffer_size`, 16 MB `tmp_table_size` |
@@ -156,9 +159,9 @@ Each cell gives the p50, then the p99.
 | Posts: list of 50 | 31.0 ms / 38.1 ms | 70.6 ms / 73.5 ms | 184 ms / 197 ms | 38.6 ms / 44.9 ms |
 | Posts: list again | 26.7 ms / 28.4 ms | 67.0 ms / 68.8 ms | 181 ms / 186 ms | 34.6 ms / 44.7 ms |
 | Posts: summaries | 119 ms / 149 ms | 935 ms / 942 ms | 194 ms / 201 ms | 261 ms / 267 ms |
-| Posts: search | 509 ms / 548 ms | 642 ms / 663 ms | 560 ms / 573 ms | 813 ms / 823 ms |
-| Posts: search an author | 1.20 s / 1.25 s | 1.38 s / 1.39 s | 1.03 s / 1.20 s | 1.78 s / 1.79 s |
-| Posts: search for pho | 5.9 ms / 7.4 ms | 5.8 ms / 10.2 ms | 5.8 ms / 9.5 ms | 249 ms / 254 ms |
+| Posts: search | 299 ms / 385 ms | 676 ms / 715 ms | 444 ms / 456 ms | 134 ms / 138 ms |
+| Posts: search an author | 570 ms / 1.13 s | 700 ms / 719 ms | 707 ms / 720 ms | 221 ms / 232 ms |
+| Posts: search for pho | 6.9 ms / 8.2 ms | 11.6 ms / 14.2 ms | 7.0 ms / 8.1 ms | 6.4 ms / 7.2 ms |
 | Posts: last page | 28.1 ms / 29.5 ms | 68.6 ms / 71.0 ms | 183 ms / 187 ms | 36.0 ms / 38.4 ms |
 | Posts: sort by title | 27.6 ms / 33.8 ms | 68.3 ms / 71.6 ms | 181 ms / 187 ms | 327 ms / 334 ms |
 | Posts: sort by author | 106 ms / 111 ms | 248 ms / 268 ms | 1.66 s / 1.67 s | 120 ms / 132 ms |
@@ -186,9 +189,9 @@ The same cases, p50 then p99, at 10,000 rows of each table.
 | Posts: list of 50 | 9.3 ms / 11.6 ms | 8.7 ms / 11.3 ms | 9.5 ms / 11.2 ms | 7.9 ms / 9.1 ms |
 | Posts: list again | 4.9 ms / 6.8 ms | 5.8 ms / 8.4 ms | 6.3 ms / 7.7 ms | 4.2 ms / 5.9 ms |
 | Posts: summaries | 5.1 ms / 7.0 ms | 9.9 ms / 10.8 ms | 3.6 ms / 4.7 ms | 3.7 ms / 4.4 ms |
-| Posts: search | 11.2 ms / 19.2 ms | 12.0 ms / 16.8 ms | 10.7 ms / 11.6 ms | 15.7 ms / 17.2 ms |
-| Posts: search an author | 16.7 ms / 19.9 ms | 16.0 ms / 19.0 ms | 14.3 ms / 17.1 ms | 27.3 ms / 29.9 ms |
-| Posts: search for pho | 5.2 ms / 6.6 ms | 5.8 ms / 9.1 ms | 5.4 ms / 9.5 ms | 8.9 ms / 10.5 ms |
+| Posts: search | 10.0 ms / 13.8 ms | 16.9 ms / 21.8 ms | 10.8 ms / 18.9 ms | 8.7 ms / 11.2 ms |
+| Posts: search an author | 15.2 ms / 17.8 ms | 20.0 ms / 24.0 ms | 12.8 ms / 16.5 ms | 12.1 ms / 12.7 ms |
+| Posts: search for pho | 6.6 ms / 7.5 ms | 9.5 ms / 11.5 ms | 6.4 ms / 8.3 ms | 6.8 ms / 8.1 ms |
 | Posts: last page | 5.7 ms / 7.5 ms | 6.8 ms / 8.6 ms | 7.8 ms / 9.7 ms | 5.6 ms / 6.6 ms |
 | Posts: sort by title | 5.3 ms / 6.1 ms | 6.3 ms / 8.7 ms | 7.1 ms / 8.6 ms | 9.2 ms / 10.5 ms |
 | Posts: sort by author | 7.1 ms / 8.3 ms | 9.0 ms / 10.8 ms | 20.4 ms / 21.6 ms | 6.7 ms / 7.5 ms |
@@ -216,9 +219,9 @@ On PostgreSQL at a million rows, but the streamed export's at 10,000. A policy c
 | Posts: list of 50 | 17 | 458 | 14.0 kB | 1,460 KiB |
 | Posts: list again | 18 | 136 | 4.0 kB | 603 KiB |
 | Posts: summaries | 4 | 7 | 0.2 kB | 447 KiB |
-| Posts: search | 20 | 129 | 11.6 kB | 1,998 KiB |
-| Posts: search an author | 23 | 135 | 11.8 kB | 5,713 KiB |
-| Posts: search for pho | 18 | 61 | 10.7 kB | 884 KiB |
+| Posts: search | 20 | 129 | 11.6 kB | 892 KiB |
+| Posts: search an author | 23 | 135 | 11.8 kB | 4,491 KiB |
+| Posts: search for pho | 18 | 61 | 10.7 kB | 892 KiB |
 | Posts: last page | 17 | 134 | 11.8 kB | 885 KiB |
 | Posts: sort by title | 17 | 128 | 11.5 kB | 884 KiB |
 | Posts: sort by author | 18 | 129 | 11.8 kB | 884 KiB |
@@ -251,8 +254,8 @@ The bundle of `ddfa805a6`. Each row counts the files that one page and its layou
 - **Deep offsets.** Page 10,000 of the subscribers took 254 ms on PostgreSQL and 2.10 s on MySQL, against 4.9 ms and 39.4 ms for the first page. The database reads and drops 499,950 rows before it. Cursor pagination starts where the last page ended.
 - **Sorts by another table.** No index holds an order by another table's column, so the sort by author sorts a million posts. It sorts their keys alone, which an index of the posts by publication, author and key covers, then reads the page's posts: 106 ms on PostgreSQL, 248 ms on MySQL, 1.66 s on MariaDB and 120 ms on SQLite. MariaDB read 3,000,010 rows for the keys, where MySQL read 2,000,010. SQLite sorted the titles in a temporary B-tree, at 327 ms.
 - **Contains searches.** The trigram indexes kept the subscriber search at 68.0 ms on PostgreSQL. MySQL and MariaDB have no such index, and took 793 ms and 578 ms.
-- **Ranked searches.** The search for an author's name found 143,000 posts, and the search for a word of the text 50,000. Every match is scored and sorted, and on PostgreSQL the page finds each match by its key: 1.20 s and 509 ms.
-- **Searches through a relation on SQLite.** The posts' searches check the newsletter issues for each post of the publication: 249 ms for the search that finds one post, and 813 ms for the word of the text. Their plans scan the posts, which the benchmark's check of SQLite's plans refuses, so its SQLite run fails.
+- **Ranked searches.** The search for a word of the text found 50,000 posts, and the search for an author's name 143,000. Every match is scored and sorted. The word's search reads its posts from the full-text index, in 299 ms on PostgreSQL and 134 ms on SQLite. On PostgreSQL the author's search matches its 143,000 keys as one array, which the page finds one by one, in 570 ms.
+- **Searches through a relation.** No newsletter issue holds the benchmark's words, so each search reads the issues once and leaves them out. The search for a dish that one post names took 6.4 ms on SQLite, where a search through the issues that a word matches scans the posts.
 - **Pages of one record.** Opening a post to edit took 5.1 ms on PostgreSQL at a million posts, and 3.9 ms at 10,000.
 
 ### Running the benchmark

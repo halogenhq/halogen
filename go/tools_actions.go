@@ -5,6 +5,7 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"slices"
 	"strings"
@@ -26,6 +27,9 @@ type runArguments struct {
 	Input     map[string]jsontext.Value `json:"input,omitzero" jsonschema:"Action input following the schema in describe-resources."`
 	Version   jsontext.Value            `json:"version,omitzero" jsonschema:"The version from get-record."`
 	Versions  map[string]jsontext.Value `json:"versions,omitzero" jsonschema:"Record versions by key."`
+	// The arguments of a relationship's action.
+	Relationship *string    `json:"relationship,omitzero" jsonschema:"A relationship from describe-resources, whose related records in keys the action links to the record or unlinks from it: attach, associate, detach or dissociate."`
+	Record       *recordKey `json:"record,omitzero" jsonschema:"With relationship, the key of the resource's record whose relation changes."`
 }
 
 type selectionArgument struct {
@@ -186,7 +190,12 @@ func runRefused(target runTarget, err error) error {
 }
 
 func (b *toolbox) runAction(r *web.Request, asked runArguments, approved approval) (toolReply, error) {
-	if asked.Resource == nil {
+	switch {
+	case asked.Relationship != nil:
+		return b.runRelationship(r, asked, approved)
+	case asked.Record != nil:
+		return toolReply{}, invalidArguments("`record` names the record whose `relationship` changes: send both, or neither.")
+	case asked.Resource == nil:
 		return b.runPanelAction(r, asked, approved)
 	}
 	slug := *asked.Resource
@@ -219,7 +228,7 @@ func (b *toolbox) runAction(r *web.Request, asked runArguments, approved approva
 			return toolReply{}, err
 		}
 	}
-	input, err := json.Marshal(asked.Input)
+	input, sent, err := e.toolInput(kind, action, asked.Input)
 	if err != nil {
 		return toolReply{}, err
 	}
@@ -243,7 +252,7 @@ func (b *toolbox) runAction(r *web.Request, asked runArguments, approved approva
 		if err != nil {
 			return toolReply{}, err
 		}
-		input, err := proposedInput(r, action, asked.Input)
+		input, err := proposedInput(r, action, sent)
 		if err != nil {
 			return toolReply{}, err
 		}
@@ -270,6 +279,30 @@ func (b *toolbox) runAction(r *web.Request, asked runArguments, approved approva
 	}
 
 	return ranReply(&slug, asked.Action, ran)
+}
+
+// toolInput is the modal's input of a run, as JSON and by field: what the call sent, or what the action's own tool turns
+// the call's input into.
+func (e exposed) toolInput(kind bind.OperationKind, action *bind.Action, asked map[string]jsontext.Value) (jsontext.Value, map[string]jsontext.Value, error) {
+	input, err := json.Marshal(asked)
+	if err != nil {
+		return nil, nil, err
+	}
+	tool, ok := e.exposure().ActionTool(action.Schema.Name)
+	if kind != bind.OperationAction || !ok || tool.Input == nil {
+		return input, asked, nil
+	}
+	modal, err := tool.Input.Decode(input)
+	if err != nil {
+		return nil, nil, invalidArguments(fmt.Sprintf("`input` doesn't follow the action's JSON Schema in describe-resources: %v", err))
+	}
+	var sent map[string]jsontext.Value
+	if err := json.Unmarshal(modal, &sent); err != nil {
+		return nil, nil, err
+	}
+	maps.DeleteFunc(sent, func(_ string, value jsontext.Value) bool { return value.Kind() == 'n' })
+
+	return modal, sent, nil
 }
 
 // runnable are the keys of the records that the user may run the action on, which its proposal names. A run that the

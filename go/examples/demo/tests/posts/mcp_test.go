@@ -167,6 +167,105 @@ func TestAnEditorsAgentPublishesAPostOnceSheConfirmsIt(t *testing.T) {
 	}
 }
 
+func TestAnAgentReadsWhatPublishDoesInTheNewsroomsWords(t *testing.T) {
+	client := tests.New(t)
+	mcp := agentOf(t, client, models.RoleEditor).Scopes(ai.ScopeRead, ai.ScopeActions)
+
+	mcp.Tool("describe-resources", map[string]any{"resource": "posts"}).AssertOK().AssertStructured(map[string]any{
+		"resources": []any{map[string]any{
+			"actions": []any{map[string]any{
+				"name":        "publish",
+				"description": "Publishes the post for readers: now, or at `published_at` when the editor gives a time.",
+				"input":       map[string]any{"properties": map[string]any{"published_at": map[string]any{"format": "date-time"}}},
+			}},
+		}},
+	})
+}
+
+// tagged are the keys of post's tags.
+func tagged(t *testing.T, ctx context.Context, post models.Post) []int64 {
+	t.Helper()
+	tags, err := model.Related[models.Tag](&post, "tags").Get(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	keys := []int64{}
+	for _, tag := range tags {
+		keys = append(keys, tag.ID)
+	}
+
+	return keys
+}
+
+// The Forge's Rust tag, which the seed gives no post that drafted stores.
+func rustTag(t *testing.T, ctx context.Context) models.Tag {
+	t.Helper()
+	tag, err := model.Query[models.Tag]().WhereEq("publication_id", tests.Forge(t, ctx).ID).WhereEq("handle", "rust").First(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return tag
+}
+
+func TestAnEditorsAgentTagsAPostAndTakesATagOffOnceSheConfirmsIt(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	post := drafted(t, ctx, "Async traits, a year on")
+	rust := rustTag(t, ctx)
+	mcp := agentOf(t, client, models.RoleEditor).Scopes(ai.ScopeRead, ai.ScopeWrite)
+
+	mcp.Tool("describe-resources", map[string]any{"resource": "posts"}).AssertOK().AssertStructured(map[string]any{
+		"resources": []any{map[string]any{
+			"relationships": []any{map[string]any{"name": "tags", "relatedResource": "tags", "actions": []any{"attach", "detach"}, "input": nil}},
+		}},
+	})
+	change := func(action string) map[string]any {
+		return map[string]any{"resource": "posts", "relationship": "tags", "record": post.ID, "action": action, "keys": []int64{rust.ID}}
+	}
+	mcp.Tool("run-action", change("attach")).AssertOK().AssertStructured(map[string]any{
+		"resource": "posts",
+		"action":   "attach",
+		"outcomes": []any{map[string]any{"key": strconv.FormatInt(rust.ID, 10), "outcome": "succeeded"}},
+	})
+	if keys := tagged(t, ctx, post); fmt.Sprint(keys) != fmt.Sprint([]int64{rust.ID}) {
+		t.Fatalf("the post's tags are %v", keys)
+	}
+
+	asked := mcp.Tool("run-action", change("detach"))
+	if message := asked.AssertInputRequired(); message != "Gỡ “Rust”?" {
+		t.Errorf("the client asks %q", message)
+	}
+	if keys := tagged(t, ctx, post); len(keys) != 1 {
+		t.Error("the tag comes off before she answers")
+	}
+	mcp.Accept(asked).AssertOK()
+	if keys := tagged(t, ctx, post); len(keys) != 0 {
+		t.Errorf("the post keeps the tags %v", keys)
+	}
+	if found, err := model.Find[models.Tag](ctx, rust.ID); err != nil || found.Name != "Rust" {
+		t.Errorf("the tag itself is gone: %v", err)
+	}
+}
+
+func TestAReadTokenTagsNothing(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	post := drafted(t, ctx, "Async traits, a year on")
+	rust := rustTag(t, ctx)
+
+	refused := agentOf(t, client, models.RoleEditor).Scopes(ai.ScopeRead).Tool("run-action", map[string]any{
+		"resource": "posts", "relationship": "tags", "record": post.ID, "action": "attach", "keys": []int64{rust.ID},
+	})
+	refused.AssertForbidden()
+	if challenge := refused.Header.Get("WWW-Authenticate"); !strings.Contains(challenge, `error="insufficient_scope"`) || !strings.Contains(challenge, "write") {
+		t.Errorf("the challenge is %q", challenge)
+	}
+	if keys := tagged(t, ctx, post); len(keys) != 0 {
+		t.Errorf("the post is tagged %v", keys)
+	}
+}
+
 func TestAPostChangedSinceItsVersionWasReadPublishesNothing(t *testing.T) {
 	client := tests.New(t)
 	post := drafted(t, client.Context(), "Pinning in practice")
