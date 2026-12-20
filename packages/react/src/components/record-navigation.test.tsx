@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 import type { RecordNavigation as Neighbours, Resource } from '@halogenhq/core';
 import { router, usePage } from '@inertiajs/react';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { act, cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import axe from 'axe-core';
+import type { ReactElement } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { RecordNavigation } from '@/components/record-navigation';
 import { SubNavigation } from '@/components/sub-navigation';
@@ -45,20 +46,27 @@ afterEach(() => {
     vi.restoreAllMocks();
 });
 
+// With the links, whose code loads on use.
+async function draw(element: ReactElement) {
+    const { container } = render(element);
+    await act(() => vi.dynamicImportSettled());
+    return container;
+}
+
 const address = (name: string) => screen.getByRole('link', { name }).getAttribute('href');
 
 it('links the records on each side, which keep the list, and says where this one stands', async () => {
     open(FROM_PENDING, among({}));
-    const { container } = render(<RecordNavigation resource={comments} page="edit" />);
+    const container = await draw(<RecordNavigation resource={comments} page="edit" />);
     expect(address('Previous record')).toBe('/admin/comments/3/edit?list=tab%3Dpending');
     expect(address('Next record')).toBe('/admin/comments/12/edit?list=tab%3Dpending');
     expect(within(screen.getByRole('navigation', { name: 'Place in the list' })).getByText('2 of 1,430')).toBeDefined();
     expect((await axe.run(container)).violations).toEqual([]);
 });
 
-it('stays on View from a View page, and disables the side that the list ends at', () => {
+it('stays on View from a View page, and disables the side that the list ends at', async () => {
     open('/admin/comments/7?list=', among({ next: null, total: null }));
-    render(<RecordNavigation resource={comments} page="view" />);
+    await draw(<RecordNavigation resource={comments} page="view" />);
     expect(address('Previous record')).toBe('/admin/comments/3?list=');
     expect(screen.getByRole('button', { name: 'Next record' }).getAttribute('aria-disabled')).toBe('true');
     expect(screen.getByText('2')).toBeDefined();
@@ -66,7 +74,7 @@ it('stays on View from a View page, and disables the side that the list ends at'
 
 it('moves with K and J', async () => {
     open(FROM_PENDING, among({ previous: null }));
-    render(<RecordNavigation resource={comments} page="edit" />);
+    await draw(<RecordNavigation resource={comments} page="edit" />);
     await userEvent.keyboard('k');
     expect(visit).not.toHaveBeenCalled();
     await userEvent.keyboard('j');
@@ -79,20 +87,20 @@ it('asks for the neighbours once the page shows', () => {
     expect(reload.mock.calls[0][0]).toMatchObject({ only: ['recordNavigation'] });
 });
 
-it('shows nothing without a list, in a list of one, and for a resource without it', () => {
-    const nothing = (resource: Resource) => {
-        const { container } = render(<RecordNavigation resource={resource} page="edit" />);
+it('shows nothing without a list, in a list of one, and for a resource without it', async () => {
+    const nothing = async (resource: Resource) => {
+        const container = await draw(<RecordNavigation resource={resource} page="edit" />);
         expect(container.textContent).toBe('');
         cleanup();
     };
     open('/admin/comments/7/edit');
-    nothing(comments);
+    await nothing(comments);
     open(FROM_PENDING, among({ previous: null, next: null, position: 1, total: 1 }));
-    nothing(comments);
+    await nothing(comments);
     open(FROM_PENDING, null);
-    nothing(comments);
+    await nothing(comments);
     open(FROM_PENDING);
-    nothing({ ...comments, withoutRecordNavigation: true });
+    await nothing({ ...comments, withoutRecordNavigation: true });
     expect(reload).not.toHaveBeenCalled();
 });
 

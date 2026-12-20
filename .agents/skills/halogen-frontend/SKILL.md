@@ -294,7 +294,7 @@ Core and every official plugin maintain two complete locales, English (`en`) and
 |---|---|
 | The entry, the page and its layout | With the document: both backends write a `modulepreload` for each chunk of their static closure |
 | The panel's other pages | When the browser is idle, by the document's `prefetch` links |
-| The controls, charts and tables that the props name, a screen's chart and table, and a record's discussion button | With the page's own code: `resolve` calls `startChunks` of `lib/page-chunks.ts`, which waits for none. `form/form-chunks.ts` maps the controls |
+| The controls, charts and tables that the props name, a screen's chart and table, a record's discussion button, and the links to its neighbours where a list led to it | With the page's own code: `resolve` calls `startChunks` of `lib/page-chunks.ts`, which waits for none. `form/form-chunks.ts` maps the controls |
 | An action's dialog | With the intent: `startsAction` of `actions/action-chunks.ts` starts it on pointer down and focus. Its data starts with the click |
 | The assistant | With the intent: its button's pointer down or focus, its shortcut, or the palette's item |
 | The reorder's drag and drop | As the pointer or the focus reaches **Reorder**, or with the click |
