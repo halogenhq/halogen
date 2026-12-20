@@ -419,6 +419,33 @@ impl TableSpec {
         Ok(summaries)
     }
 
+    // The values that `summarize` gives, over `rows`, the records of a source as they serialize, in the column's own
+    // order: text by its bytes, numbers by value and moments by time, where the database orders text by its
+    // collation.
+    pub(crate) fn summarize_rows(&self, rows: &[Value]) -> laravel::Result<ColumnSummaries> {
+        let mut values = ColumnSummaries::new();
+        for column in self.summarized_columns() {
+            let held: Vec<&Value> = rows
+                .iter()
+                .filter_map(|row| row.get(column.name))
+                .filter(|value| !value.is_null())
+                .collect();
+            let summaries = values.entry(column.name.to_owned()).or_default();
+            for summary in column.summaries {
+                summaries.insert(summary.kind.as_str().to_owned(), summed(summary, &held)?);
+                if summary.icons {
+                    let counts = column
+                        .icons
+                        .iter()
+                        .map(|icon| json!({ "value": icon, "count": held.iter().filter(|value| **value == icon).count() }))
+                        .collect();
+                    summaries.insert("icons".to_owned(), Value::Array(counts));
+                }
+            }
+        }
+        Ok(values)
+    }
+
     fn summarized_columns(&self) -> Vec<Summarized<'_>> {
         self.shown_columns()
             .filter(|column| !column.summaries().is_empty())
@@ -549,6 +576,75 @@ fn read(row: &Row, summary: &Summary, alias: &str) -> laravel::Result<Value> {
             "max": bound(row, &format!("{alias}_max"), values)?,
         }),
         (SummaryKind::Sum | SummaryKind::Range, _) => Value::Null,
+    })
+}
+
+// What `summary` gives over `values`, those of a column that aren't empty, as `read` gives it of the database's
+// aggregates.
+fn summed(summary: &Summary, values: &[&Value]) -> laravel::Result<Value> {
+    let floats = || values.iter().filter_map(|value| value.as_f64());
+    let decimals = || -> laravel::Result<Vec<Decimal>> {
+        Ok(values
+            .iter()
+            .map(|value| serde_json::from_value::<Decimal>((*value).clone()))
+            .collect::<Result<_, _>>()?)
+    };
+    let count = i64::try_from(values.len()).unwrap_or(i64::MAX);
+    Ok(match (summary.kind, summary.values) {
+        (SummaryKind::Count, _) => to_wire(json!(count)),
+        (SummaryKind::Sum, Values::Number(Number::Float)) => json!(floats().sum::<f64>()),
+        (SummaryKind::Sum, Values::Number(number)) => number.to_json(Some(decimals()?.into_iter().sum())),
+        (SummaryKind::Average, Values::Number(Number::Decimal)) => {
+            Number::Decimal.to_json(decimal_average(Some(decimals()?.into_iter().sum()), count))
+        }
+        (SummaryKind::Average, _) => json!((count > 0).then(|| floats().sum::<f64>() / count as f64)),
+        (SummaryKind::Range, Values::Range(kind)) => {
+            let (min, max) = extremes(values, kind)?;
+            json!({ "min": min, "max": max })
+        }
+        (SummaryKind::Sum | SummaryKind::Range, _) => Value::Null,
+    })
+}
+
+// The smallest and the largest of `values`, as a database's `min` and `max` give them.
+fn extremes(values: &[&Value], kind: RangeValues) -> laravel::Result<(Value, Value)> {
+    fn by<T: Ord + serde::de::DeserializeOwned>(values: &[&Value]) -> laravel::Result<(Value, Value)> {
+        let mut keyed = Vec::with_capacity(values.len());
+        for value in values {
+            keyed.push((serde_json::from_value::<T>((*value).clone())?, *value));
+        }
+        let min = keyed
+            .iter()
+            .min_by(|a, b| a.0.cmp(&b.0))
+            .map(|(_, value)| (*value).clone());
+        let max = keyed
+            .iter()
+            .max_by(|a, b| a.0.cmp(&b.0))
+            .map(|(_, value)| (*value).clone());
+        Ok((min.unwrap_or(Value::Null), max.unwrap_or(Value::Null)))
+    }
+    Ok(match kind {
+        RangeValues::Number(Number::Float) => {
+            let floats = values.iter().filter_map(|value| value.as_f64());
+            (
+                json!(floats.clone().min_by(f64::total_cmp)),
+                json!(floats.max_by(f64::total_cmp)),
+            )
+        }
+        RangeValues::Number(number) => {
+            let decimals = values
+                .iter()
+                .map(|value| serde_json::from_value::<Decimal>((*value).clone()))
+                .collect::<Result<Vec<_>, _>>()?;
+            (
+                number.to_json(decimals.iter().min().cloned()),
+                number.to_json(decimals.iter().max().cloned()),
+            )
+        }
+        RangeValues::Text => by::<String>(values)?,
+        RangeValues::Timestamp => by::<Timestamp>(values)?,
+        RangeValues::Date => by::<civil::Date>(values)?,
+        RangeValues::DateTime => by::<civil::DateTime>(values)?,
     })
 }
 

@@ -176,7 +176,11 @@ function RecordsTable({ lazyStates, pageSummaries, allSummaries, ...props }: Rec
     const { resource, records, query } = props;
     const routeKey = resource.recordRouteKeyName;
     const all = useAllSummaries(allSummaries, query);
-    const summaries = useMemo(() => (all === null ? null : { page: pageSummaries, all }), [pageSummaries, all]);
+    // A source that pages its own rows sums up the page's alone.
+    const summaries = useMemo(
+        () => (all !== null || pageSummaries ? { page: pageSummaries, all } : null),
+        [pageSummaries, all],
+    );
     const [asked, setAsked] = useState<LazyStateRows>(NO_ROWS);
     const rows = useMemo(
         () => withLazyStates(records, lazyStates, routeKey, asked),

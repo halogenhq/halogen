@@ -579,10 +579,8 @@ pub fn summaries<'a>(
         if !table.has_summaries() {
             return Ok(None);
         }
-        let query = validate_filters(engine.table(), query).await?;
-        let model = engine.query()?.model();
-        let (matching, _) = filtered(&*engine, &table, &client_query(&table, query)).await?;
-        Ok(Some(trace.query(table.summarize(model, matching)).await?))
+        let query = client_query(&table, validate_filters(engine.table(), query).await?);
+        trace.query(engine.source().summaries(&*engine, &table, &query)).await
     })
 }
 

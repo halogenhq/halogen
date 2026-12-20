@@ -1,7 +1,7 @@
 use halogen::Icon;
 use halogen::api::ApiAccess;
 use halogen::form::{Form, TextInput};
-use halogen::table::{SortDirection, Table, TextColumn};
+use halogen::table::{SortDirection, Sum, Table, TextColumn};
 
 use crate::admin::navigation::Desk;
 use crate::admin::newsroom::Newsroom;
@@ -43,12 +43,14 @@ impl halogen::StoreHooks for MediaResource {
                     .label(Newsroom::FileName)
                     .sortable()
                     .searchable(),
-                // In kilobytes of 1,000 bytes, as a photo is weighed for the web.
+                // In kilobytes of 1,000 bytes, as a photo is weighed for the web. An editor clearing the
+                // library reads what the files that her search finds weigh together.
                 TextColumn::new(MediaFile::size)
                     .divide_by(1000)
                     .numeric(1)
                     .suffix(" kB")
-                    .sortable(),
+                    .sortable()
+                    .summarize(Sum::new()),
                 TextColumn::new(MediaFile::modified_at)
                     .label(Newsroom::FileUploaded)
                     .since()

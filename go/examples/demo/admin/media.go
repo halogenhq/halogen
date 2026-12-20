@@ -48,7 +48,9 @@ func Media() *halogen.StoreResource[stores.MediaFile, models.User] {
 			return table.New(
 				table.NewTextColumn(&f.Name).Label(newsroom.Words.Label("media.file_name")).Searchable().Sortable(),
 				// In kilobytes of 1,000 bytes, as a photo is weighed for the web.
-				table.NewTextColumn(&f.Size).DivideBy(1000).Numeric(1).Suffix(" kB").Sortable(),
+				// An editor clearing the library reads what the files that her
+				// search finds weigh together.
+				table.NewTextColumn(&f.Size).DivideBy(1000).Numeric(1).Suffix(" kB").Sortable().Summarize(table.NewSum()),
 				table.NewTextColumn(&f.ModifiedAt).Label(newsroom.Words.Label("media.uploaded")).Since().Sortable(),
 			).DefaultSort(&f.ModifiedAt, table.SortDirectionDesc).Paginated(25, 50)
 		})

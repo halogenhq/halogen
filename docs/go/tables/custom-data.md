@@ -44,7 +44,7 @@ For a carrier that pages its own results, pass the accepted `SourceQuery` to its
 
 On a paginated table, list the key in `Sortable` even when no header sorts by it. The panel adds it, ascending, when a sort leaves it out, and a page with no other sort orders by the key alone. Apply each level in turn, so tied prices keep the same services on either side of a page break.
 
-The boot refuses a sort, a search or a filter that the source doesn't accept. It refuses what only a model's query can do too: cursor pages, column summaries, [tabs](tabs.md), [groups](grouping.md) and [reordering](reordering.md). A source table has no endpoint that reads a row's expansion, so `Expand` fails the boot:
+The boot refuses a sort, a search or a filter that the source doesn't accept. It refuses what only a model's query can do too: cursor pages, [tabs](tabs.md), [groups](grouping.md) and [reordering](reordering.md). A source table has no endpoint that reads a row's expansion, so `Expand` fails the boot:
 
 ```text
 a page's source table has no endpoint that reads a row's expansion, so remove Expand
@@ -59,6 +59,8 @@ Set `SourcePage.Total` to a pointer to the count of every match before the slice
 Leave `Total` nil when the carrier can't count, and return up to `query.Limit()` rows: the page's and the first of the next. The panel shows the page's rows and builds a simple page with `pagination.NewSimple`, whose **Next** shows when the extra row came back. A count that is a multiple of the page size ends on a full page without **Next**, and no request returns an empty page.
 
 Either way, the links to the next and previous pages keep the page's query string, with the table's sort, search and filters, and change only `table[page]`.
+
+A column's [summaries](summaries.md) add up the rows that the source returns, since a source computes no aggregate. While the page holds every match, the footer sums them all. When the source pages its rows, the footer sums the page's alone, as **This page**.
 
 A source's rows have no record pages or row actions. Build a [resource over a record store](../resources/record-stores.md) when staff edit the records.
 

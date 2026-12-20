@@ -307,7 +307,7 @@ func (mp *managed) table(r *web.Request, page ownerPage) (schema.RelationManager
 			return schema.RelationManagerTable{}, err
 		}
 		if all != nil {
-			table.Summaries = &schema.TableSummaries{All: all, Page: shown}
+			table.Summaries = &schema.TableSummaries{All: schema.NewNullable(all), Page: shown}
 		}
 	}
 	reading := mp.reading()

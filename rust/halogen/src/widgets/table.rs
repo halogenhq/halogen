@@ -321,7 +321,7 @@ pub(crate) async fn page<U: PanelUser>(
         .filter(|_| summarizes(&schema.table))
         .map(|all| TableSummaries {
             page: page_summaries,
-            all,
+            all: Some(all),
         });
     Ok(TablePage {
         resource: schema,

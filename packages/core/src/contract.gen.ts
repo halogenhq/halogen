@@ -4381,8 +4381,8 @@ export type ResourcesIndexProps = SharedProps & {
     };
     /**
      * The summaries of all the records that the list's search, filters and tab match, which load after
-     * the page: none for a table without any, and for a client-side table, whose records the browser
-     * sums up.
+     * the page: none for a table without any, for a client-side table, whose records the browser sums
+     * up, and for a table over a source whose page holds only some of them.
      */
     allSummaries?: ColumnSummaries | null;
     /**
@@ -6812,9 +6812,10 @@ export interface ResourceRecord {
  */
 export interface TableSummaries {
     /**
-     * The summaries of all the records that the list's search, filters and tab match.
+     * The summaries of all the records that the list's search, filters and tab match: none for a
+     * table over a source whose page holds only some of them.
      */
-    all: ColumnSummaries;
+    all: ColumnSummaries | null;
     /**
      * The summaries of the page's records, which a list with one page, or one that scrolls on
      * without pages, has none of.

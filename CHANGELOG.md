@@ -29,6 +29,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- A table over a `TableSource`, a record store's or a schema page's, takes column summaries, which the panel adds up off the rows that the source returns: every match while its page holds them all, else the page's alone. `TableSummaries.all` is `null` for such a page. The Forge's media library weighs the images that a search finds.
 - A client-side table sums up its columns in the browser, over the records that its search leaves: all of them while the list holds every match, else its batch alone. The server sends no summaries of such a list. The Forge's venues sum up their seats.
 - A repeater's items, a has-many repeater's related records and a builder's blocks hold a `MorphToSelect`, in both editions. Each item searches the records of its own type, a save checks each item's type and key as one choice under the type's resource, and the edit page's option labels name each item's record with its type as `parent`. A type in an item opens no modal.
 - In Rust, a plugin's resource takes the application's model as a parameter after the user, as `#[halogen::resource(model = T)]` on `impl<U: TagManagerUser, T: TagModel> ResourceHooks for TagResource<U, T>`. The plugin's trait gives the columns as constants, `query` and `delete`, and the resource writes through `create_record` and `save_record`, which the macro requires, since laravel-rust's setter for each column is the model's own. A version column, soft deletes and a parent are refused on it.

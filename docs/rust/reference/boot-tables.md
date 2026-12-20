@@ -322,14 +322,6 @@ ShippingRatesPage's table has the filter `service`, which its source `app::admin
 
 List the filter's name in `FILTERABLE` and apply it from `query.filters`, or remove the filter from the table.
 
-### A source cannot summarize a column
-
-```text
-ShippingRatesPage's table summarizes the `price` column, which its source `app::admin::pages::shipping_rates::CarrierRates` doesn't
-```
-
-A [summary](../tables/summaries.md) aggregates a model's query, which a source has none of. Remove the column's summaries.
-
 ### A source table that expands its rows
 
 ```text

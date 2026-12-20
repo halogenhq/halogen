@@ -9,6 +9,7 @@ use super::query::ModelQuery;
 use super::records::Records;
 use super::search::{filtered, without_keys};
 use crate::resource::{BoxFuture, ErasedRecord, Narrowing, TableQuery};
+use crate::schema::props::ColumnSummaries;
 use crate::table::TableSpec;
 
 /// Where a resource's records come from, as one request's viewer reaches them: they find, list and count
@@ -47,6 +48,15 @@ pub trait RecordSource: Send + Sync {
         except: &'a [String],
         limit: u64,
     ) -> BoxFuture<'a, Vec<String>>;
+
+    /// The summaries of the columns of `table` over every record that `query` selects, or `None` where the
+    /// records come from a source whose page holds only some of them.
+    fn summaries<'a>(
+        &'a self,
+        engine: &'a dyn ResourceEngine,
+        table: &'a TableSpec,
+        query: &'a TableQuery,
+    ) -> BoxFuture<'a, Option<ColumnSummaries>>;
 
     /// How many records of `table` each of `queries` selects, in their order, up to one past `limit`.
     fn counts<'a>(
@@ -159,6 +169,18 @@ impl RecordSource for ModelSource<'_> {
                 .order_by(model.key_column().order(laravel::db::Direction::Asc))
                 .limit(limit);
             model.route_keys_of(keys).await
+        })
+    }
+
+    fn summaries<'a>(
+        &'a self,
+        engine: &'a dyn ResourceEngine,
+        table: &'a TableSpec,
+        query: &'a TableQuery,
+    ) -> BoxFuture<'a, Option<ColumnSummaries>> {
+        Box::pin(async move {
+            let (matching, _) = filtered(engine, table, query).await?;
+            Ok(Some(table.summarize(self.model, matching).await?))
         })
     }
 

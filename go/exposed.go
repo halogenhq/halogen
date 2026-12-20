@@ -311,8 +311,8 @@ func (e exposed) list(r *web.Request) (*exposedList, error) {
 		if err != nil {
 			return nil, err
 		}
-		if len(all) > 0 {
-			listed.page.Summaries = &schema.TableSummaries{All: all, Page: ofPage}
+		if all != nil || ofPage != nil {
+			listed.page.Summaries = &schema.TableSummaries{All: summariesOrNull(all), Page: ofPage}
 		}
 	}
 
