@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, screen } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { KeyValueField } from '@/components/fields/key-value';
 import { base, classes, controlled, field } from '@/test/fields';
@@ -35,6 +35,69 @@ describe('KeyValueField', () => {
         expect(screen.getByLabelText('Value 1')).toBe(floor);
         expect(floor.value).toBe('2');
         expect(document.activeElement).toBe(floor);
+    });
+
+    it("keeps the pairs of a list in their order, which a row's handle moves from the keyboard (T32.5)", async () => {
+        const component = { ...base, reorderable: true };
+        const pairs = [
+            ['door', '2468#'],
+            ['wifi', 'forge-guest'],
+            ['call', 'Linh'],
+        ];
+        const { onChange } = controlled(pairs, (props) => <KeyValueField component={component} {...props} />);
+        expect(screen.getAllByRole('textbox').map((input) => (input as HTMLInputElement).value)).toEqual([
+            'door',
+            '2468#',
+            'wifi',
+            'forge-guest',
+            'call',
+            'Linh',
+        ]);
+        expect(screen.queryByRole('button', { name: 'Move door down' })).toBeNull();
+        const handle = screen.getByRole('button', { name: 'Reorder call' });
+        fireEvent.keyDown(handle, { key: ' ' });
+        fireEvent.keyDown(handle, { key: 'Home' });
+        fireEvent.keyDown(handle, { key: ' ' });
+        expect(onChange).toHaveBeenLastCalledWith([
+            ['call', 'Linh'],
+            ['door', '2468#'],
+            ['wifi', 'forge-guest'],
+        ]);
+        await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('Dropped call at position 1 of 3.'));
+        expect(screen.getByLabelText('Key 1')).toHaveProperty('value', 'call');
+        fireEvent.change(screen.getByLabelText('Value 3'), { target: { value: 'forge-staff' } });
+        expect(onChange).toHaveBeenLastCalledWith([
+            ['call', 'Linh'],
+            ['door', '2468#'],
+            ['wifi', 'forge-staff'],
+        ]);
+    });
+
+    it('names a row without a key by its place, and moves a row with buttons', () => {
+        const component = { ...base, reorderable: true, reorderableWithButtons: true };
+        const { onChange } = controlled([['door', '2468#']], (props) => (
+            <KeyValueField component={component} {...props} />
+        ));
+        fireEvent.click(screen.getByRole('button', { name: 'Add row' }));
+        expect(screen.getByRole('button', { name: 'Reorder Row 2' })).toBeTruthy();
+        expect(screen.getByRole('button', { name: 'Move door up' }).hasAttribute('disabled')).toBe(true);
+        fireEvent.change(screen.getByLabelText('Key 2'), { target: { value: 'wifi' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Move wifi up' }));
+        expect(onChange).toHaveBeenLastCalledWith([
+            ['wifi', ''],
+            ['door', '2468#'],
+        ]);
+    });
+
+    it('offers no handle on a map, whose keys keep no order, nor on a locked list', () => {
+        controlled({ door: '2468#' }, (props) => <KeyValueField component={base} {...props} />);
+        expect(screen.queryByRole('button', { name: 'Reorder door' })).toBeNull();
+        cleanup();
+        controlled([['door', '2468#']], (props) => (
+            <KeyValueField component={{ ...base, reorderable: true, readOnly: true }} {...props} />
+        ));
+        expect(screen.getByLabelText('Key 1')).toHaveProperty('value', 'door');
+        expect(screen.queryByRole('button', { name: 'Reorder door' })).toBeNull();
     });
 
     it('keeps its stored keys and offers no add or delete button when it is locked', () => {

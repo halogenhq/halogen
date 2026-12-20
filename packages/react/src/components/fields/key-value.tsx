@@ -1,9 +1,18 @@
-import { isBlankText, isObject, sameJson, errorId, type FieldProps, type KeyValue } from '@halogenhq/core';
+import {
+    errorId,
+    isBlankText,
+    keyValueOf,
+    keyValuePairs,
+    sameJson,
+    type FieldProps,
+    type KeyValue,
+} from '@halogenhq/core';
 import type { FormDataConvertible } from '@inertiajs/core';
-import { PlusIcon, Trash2Icon } from 'lucide-react';
-import { useState } from 'react';
+import { ArrowDownIcon, ArrowUpIcon, PlusIcon, Trash2Icon } from 'lucide-react';
+import { useId, useState, type ReactNode } from 'react';
 import { controlState, controlSurface } from '@/components/fields/control-state';
 import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
+import { SortableHandle, SortableInstructions, SortableItem, SortableList } from '@/components/fields/sortable';
 import { Button } from '@/components/ui/button';
 import { FieldError, FieldSet } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
@@ -11,13 +20,14 @@ import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
 // `stored` marks a pair that the value held, whose key `withoutEditingKeys` keeps. Its own `id` keeps the row's inputs
-// and their focus as the rows before it go.
+// and their focus as the rows before it go or move.
 type Row = { id: number; key: string; value: string; stored?: boolean };
 
 let lastRow = 0;
 
-// The value is the JSON object of the rows that have a key, the last one winning when two share it. A row being typed
-// keeps its place while its key is empty or repeats another.
+// The value holds the rows that have a key, a key once with its last row's value, as an object, or as a list in the
+// rows' order where the field is `reorderable`. A row being typed keeps its place while its key is empty or repeats
+// another.
 export function KeyValueField(props: FieldProps<KeyValue>) {
     const { component, value, onChange, onBlur, id, ariaDescribedBy, error, disabled } = props;
     const { keyPlaceholder, valuePlaceholder, readOnly } = component;
@@ -25,74 +35,143 @@ export function KeyValueField(props: FieldProps<KeyValue>) {
     const t = useTranslator();
     const keyLabel = component.keyLabel ?? t('forms.fields.key_value.key');
     const valueLabel = component.valueLabel ?? t('forms.fields.key_value.value');
-    const [rows, setRows] = useRows(value);
+    const ordered = !!component.reorderable;
+    const [rows, setRows] = useRows(value, ordered);
     const locked = disabled || !!readOnly;
+    const sortable = ordered && !locked;
+    const buttons = sortable && !!component.reorderableWithButtons;
+    const instructions = useId();
 
     const write = (next: Row[]) => {
         setRows(next);
-        onChange(toObject(next));
+        onChange(toValue(next, ordered));
     };
+    const move = (index: number, to: number) => {
+        const next = [...rows];
+        next.splice(to, 0, ...next.splice(index, 1));
+        write(next);
+    };
+    const nameOf = (row: Row, index: number) =>
+        isBlankText(row.key) ? t('forms.fields.key_value.row', { position: index + 1 }) : row.key;
+
+    const line = (row: Row, index: number) => {
+        const keyLocked = !!readOnly || (!!withoutEditingKeys && !!row.stored);
+        const cells = (
+            <>
+                {sortable && (
+                    <SortableHandle value={String(row.id)} label={nameOf(row, index)} instructions={instructions} />
+                )}
+                <Input
+                    id={index === 0 ? id : undefined}
+                    value={row.key}
+                    placeholder={keyPlaceholder ?? undefined}
+                    disabled={disabled}
+                    readOnly={keyLocked || undefined}
+                    className={cn('h-control', controlState({ readOnly: keyLocked, disabled }))}
+                    onChange={(event) => write(replace(rows, index, { ...row, key: event.target.value }))}
+                    onBlur={onBlur}
+                    aria-label={`${keyLabel} ${index + 1}`}
+                    aria-invalid={!!error}
+                    aria-describedby={ariaDescribedBy}
+                />
+                <Input
+                    value={row.value}
+                    placeholder={valuePlaceholder ?? undefined}
+                    disabled={disabled}
+                    readOnly={!!readOnly || !!withoutEditingValues || undefined}
+                    className={cn(
+                        'h-control',
+                        controlState({ readOnly: !!readOnly || !!withoutEditingValues, disabled }),
+                    )}
+                    onChange={(event) => write(replace(rows, index, { ...row, value: event.target.value }))}
+                    onBlur={onBlur}
+                    aria-label={`${valueLabel} ${index + 1}`}
+                    aria-invalid={!!error}
+                    aria-describedby={ariaDescribedBy}
+                />
+                <div className="flex items-center gap-1">
+                    {buttons && (
+                        <>
+                            <MoveButton
+                                label={t('forms.fields.key_value.move_up', { label: nameOf(row, index) })}
+                                disabled={index === 0}
+                                onClick={() => move(index, index - 1)}
+                            >
+                                <ArrowUpIcon aria-hidden="true" />
+                            </MoveButton>
+                            <MoveButton
+                                label={t('forms.fields.key_value.move_down', { label: nameOf(row, index) })}
+                                disabled={index === rows.length - 1}
+                                onClick={() => move(index, index + 1)}
+                            >
+                                <ArrowDownIcon aria-hidden="true" />
+                            </MoveButton>
+                        </>
+                    )}
+                    {!locked && !withoutDeleting && (
+                        <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            className="size-control"
+                            aria-label={`${t('forms.fields.key_value.remove')} ${index + 1}`}
+                            onClick={() => write(rows.filter((_, other) => other !== index))}
+                        >
+                            <Trash2Icon aria-hidden="true" />
+                        </Button>
+                    )}
+                </div>
+            </>
+        );
+        const className = 'col-span-full grid grid-cols-subgrid items-center';
+        return sortable ? (
+            <SortableItem key={row.id} value={String(row.id)} className={className}>
+                {cells}
+            </SortableItem>
+        ) : (
+            <div key={row.id} className={className}>
+                {cells}
+            </div>
+        );
+    };
+
+    const heading = (
+        <div aria-hidden="true" className="col-span-full grid grid-cols-subgrid text-sm text-muted-foreground">
+            {sortable && <span />}
+            <span>{keyLabel}</span>
+            <span>{valueLabel}</span>
+        </div>
+    );
+    const grid = cn('grid gap-2', sortable ? 'grid-cols-key-value-sortable' : 'grid-cols-key-value');
+    const ids = rows.map((row) => String(row.id));
+    let table: ReactNode = null;
+    if (rows.length > 0) {
+        table = sortable ? (
+            <SortableList
+                keys={ids}
+                onReorder={(order) => write(order.map((key) => rows[ids.indexOf(key)]))}
+                className={grid}
+            >
+                {(order) => (
+                    <>
+                        {heading}
+                        {order.map((key) => line(rows[ids.indexOf(key)], ids.indexOf(key)))}
+                    </>
+                )}
+            </SortableList>
+        ) : (
+            <div className={grid}>
+                {heading}
+                {rows.map(line)}
+            </div>
+        );
+    }
 
     return (
         <FieldSet data-invalid={!!error}>
             <FieldHeading component={component} id={id} legendId={`${id}-legend`} />
             <div role="group" aria-labelledby={`${id}-legend`} className="grid gap-2">
-                {rows.length > 0 && (
-                    <div aria-hidden="true" className="grid grid-cols-key-value gap-2 text-sm text-muted-foreground">
-                        <span>{keyLabel}</span>
-                        <span>{valueLabel}</span>
-                    </div>
-                )}
-                {rows.map((row, index) => (
-                    <div key={row.id} className="grid grid-cols-key-value items-center gap-2">
-                        <Input
-                            id={index === 0 ? id : undefined}
-                            value={row.key}
-                            placeholder={keyPlaceholder ?? undefined}
-                            disabled={disabled}
-                            readOnly={!!readOnly || (!!withoutEditingKeys && !!row.stored) || undefined}
-                            className={cn(
-                                'h-control',
-                                controlState({
-                                    readOnly: !!readOnly || (!!withoutEditingKeys && !!row.stored),
-                                    disabled,
-                                }),
-                            )}
-                            onChange={(event) => write(replace(rows, index, { ...row, key: event.target.value }))}
-                            onBlur={onBlur}
-                            aria-label={`${keyLabel} ${index + 1}`}
-                            aria-invalid={!!error}
-                            aria-describedby={ariaDescribedBy}
-                        />
-                        <Input
-                            value={row.value}
-                            placeholder={valuePlaceholder ?? undefined}
-                            disabled={disabled}
-                            readOnly={!!readOnly || !!withoutEditingValues || undefined}
-                            className={cn(
-                                'h-control',
-                                controlState({ readOnly: !!readOnly || !!withoutEditingValues, disabled }),
-                            )}
-                            onChange={(event) => write(replace(rows, index, { ...row, value: event.target.value }))}
-                            onBlur={onBlur}
-                            aria-label={`${valueLabel} ${index + 1}`}
-                            aria-invalid={!!error}
-                            aria-describedby={ariaDescribedBy}
-                        />
-                        {!locked && !withoutDeleting && (
-                            <Button
-                                type="button"
-                                variant="ghost"
-                                size="icon"
-                                className="size-control"
-                                aria-label={`${t('forms.fields.key_value.remove')} ${index + 1}`}
-                                onClick={() => write(rows.filter((_, other) => other !== index))}
-                            >
-                                <Trash2Icon aria-hidden="true" />
-                            </Button>
-                        )}
-                    </div>
-                ))}
+                {table}
                 {!locked && !withoutAdding && (
                     <Button
                         type="button"
@@ -107,9 +186,28 @@ export function KeyValueField(props: FieldProps<KeyValue>) {
                     </Button>
                 )}
             </div>
+            {sortable && <SortableInstructions id={instructions} />}
             <FieldHelperText component={component} id={id} value={value} />
             <FieldError id={errorId(id)}>{error}</FieldError>
         </FieldSet>
+    );
+}
+
+function MoveButton({
+    label,
+    disabled,
+    onClick,
+    children,
+}: {
+    label: string;
+    disabled: boolean;
+    onClick: () => void;
+    children: ReactNode;
+}) {
+    return (
+        <Button type="button" variant="ghost" size="icon-sm" aria-label={label} disabled={disabled} onClick={onClick}>
+            {children}
+        </Button>
     );
 }
 
@@ -117,32 +215,29 @@ function replace(rows: Row[], index: number, row: Row) {
     return rows.map((other, at) => (at === index ? row : other));
 }
 
-function toObject(rows: Row[]): Record<string, string> {
-    return Object.fromEntries(rows.filter((row) => !isBlankText(row.key)).map((row) => [row.key, row.value]));
+function toValue(rows: Row[], ordered: boolean) {
+    return keyValueOf(
+        rows.map((row) => [row.key, row.value]),
+        ordered,
+    );
 }
 
 function toRows(value: FormDataConvertible): Row[] {
-    if (!isObject(value)) return [];
-    return Object.entries(value).map(([key, text]) => ({
-        id: (lastRow += 1),
-        key,
-        value: text == null ? '' : String(text),
-        stored: true,
-    }));
+    return keyValuePairs(value).map(([key, text]) => ({ id: (lastRow += 1), key, value: text, stored: true }));
 }
 
 // As the user edits them, until a value that they don't write, such as a reset one, replaces them.
-function useRows(value: FormDataConvertible) {
+function useRows(value: FormDataConvertible, ordered: boolean) {
     const [rows, setRows] = useState(() => toRows(value));
-    const [shown, setShown] = useState<FormDataConvertible>(() => toObject(rows));
-    const current = value ?? {};
+    const [shown, setShown] = useState<FormDataConvertible>(() => toValue(rows, ordered));
+    const current = value ?? (ordered ? [] : {});
     if (!sameJson(shown, current)) {
         setShown(current);
         setRows(toRows(value));
     }
     const update = (next: Row[]) => {
         setRows(next);
-        setShown(toObject(next));
+        setShown(toValue(next, ordered));
     };
     return [rows, update] as const;
 }

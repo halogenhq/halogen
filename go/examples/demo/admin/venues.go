@@ -211,7 +211,8 @@ func venueForm(v *models.Venue) *form.Form {
 			Multiple().
 			ColumnSpanFull(),
 		// The door code and the Wi-Fi are the community team's, who open the
-		// venue on the night.
+		// venue on the night and read the details in the order that they set,
+		// the door code first.
 		form.NewKeyValue(&v.Details).
 			VisibleFor(policies.ViewVenueDetails).
 			KeyLabel(newsroom.Words.Label("venues.detail")).
