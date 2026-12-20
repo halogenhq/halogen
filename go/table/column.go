@@ -587,6 +587,8 @@ type bound struct {
 	cell func(ctx context.Context, record any) *schema.CellState
 	// Whether a function gives the cells an icon.
 	cellIcon bool
+	// What fills a progress column's bar, when it is the record's own.
+	maximum *bind.Maximum
 	// What links each record's cell to its related record.
 	link *bind.RelatedLink
 	// The type of the record action that a click on the cell runs, which the resource checks it offers.

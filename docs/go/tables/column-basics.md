@@ -21,7 +21,7 @@ The customers' list searches and sorts by name, shows how many orders each custo
 
 ::include[../../../go/examples/shop/docs/tables/column-basics/admin/customers.go#tables/column-basics/1]{meta='title="admin/customers.go"'}
 
-**Binds to:** a field of the model, or one of the [relationship, aggregate and computed values](relationship-columns.md) that the constructors of `TextColumn` and `IconColumn` read.
+**Binds to:** a field of the model, or one of the [relationship, aggregate and computed values](relationship-columns.md) that the constructors of `TextColumn`, `IconColumn` and `ProgressColumn` read.
 
 **Checked at boot:** each pointer, which must lead to a column of the probe that the table's function receives, whether the column's value can sort or search, the model that `URLFunc`'s function reads, and the resource that `URLToRelated` needs. `laravel.New` returns the problems. [Related record links](#url_to_related) quotes one.
 

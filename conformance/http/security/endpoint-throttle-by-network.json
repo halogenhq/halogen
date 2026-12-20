@@ -1,0 +1,38 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "The addresses of one IPv6 /64 share the limit of a route without a session, as the readiness probe's six requests a minute, and the next /64 has its own.",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/ready", "ip": "2001:db8:0:1::1" },
+            "response": { "status": 204 }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/ready", "ip": "2001:db8:0:1::2" },
+            "response": { "status": 204 }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/ready", "ip": "2001:db8:0:1::3" },
+            "response": { "status": 204 }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/ready", "ip": "2001:db8:0:1::4" },
+            "response": { "status": 204 }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/ready", "ip": "2001:db8:0:1::5" },
+            "response": { "status": 204 }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/ready", "ip": "2001:db8:0:1::6" },
+            "response": { "status": 204 }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/ready", "ip": "2001:db8:0:1::7" },
+            "response": { "status": 429, "headers": { "retry-after": "$any" } }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/ready", "ip": "2001:db8:0:2::1" },
+            "response": { "status": 204 }
+        }
+    ]
+}

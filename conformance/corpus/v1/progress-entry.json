@@ -1,0 +1,78 @@
+{
+    "description": "ProgressEntry.",
+    "cases": [
+        {
+            "name": "a bar toward the record's own maximum, every record's, and none for a maximum that the user may not see",
+            "infolist": {
+                "columns": {
+                    "default": 1,
+                    "md": 2
+                },
+                "components": [
+                    {
+                        "component": "ProgressEntry",
+                        "name": "position",
+                        "label": "Checklist"
+                    },
+                    {
+                        "component": "ProgressEntry",
+                        "name": "reading_time",
+                        "label": "Reading time",
+                        "maxValue": 20,
+                        "color": "info",
+                        "thresholds": [
+                            {
+                                "from": 100,
+                                "color": "gray"
+                            }
+                        ]
+                    },
+                    {
+                        "component": "ProgressEntry",
+                        "name": "fee",
+                        "label": "Fee"
+                    }
+                ]
+            },
+            "record": {
+                "position": 3,
+                "reading_time": 7,
+                "fee": 1250.5,
+                "$maxValues": {
+                    "position": 9
+                }
+            },
+            "expect": [
+                {
+                    "role": "progressbar",
+                    "name": "Checklist"
+                },
+                {
+                    "role": "progressbar",
+                    "name": "Reading time"
+                },
+                {
+                    "text": {
+                        "message": "values.progress",
+                        "replace": {
+                            "value": "3",
+                            "max": "9"
+                        }
+                    }
+                },
+                {
+                    "text": {
+                        "message": "values.progress",
+                        "replace": {
+                            "value": "7",
+                            "max": "20"
+                        }
+                    }
+                },
+                {
+                    "text": "1,250.5"
+                }
+            ]
+        }
+    ]
+}

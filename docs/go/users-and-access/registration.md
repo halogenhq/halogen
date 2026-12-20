@@ -45,7 +45,7 @@ On **Create account**, the panel validates the fields and the passwords together
 
 Each sign-up dispatches Laravel for Go's `auth.Registered` with the user, and `accounts.Registered` with the panel and the IP address. The panel dispatches both, so your function only creates the account.
 
-Registration takes two attempts a minute from one IP address and two for one login, whose capitals and accents don't count. A further attempt keeps the form, with a message that says how long to wait.
+Registration takes two attempts a minute from one network, an IPv4 address or an IPv6 `/64`, and two for one login, whose capitals and accents don't count. A further attempt keeps the form, with a message that says how long to wait.
 
 ## Collect additional requirements
 

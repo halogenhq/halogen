@@ -67,6 +67,10 @@ pub const RECORD_TITLE: &str = "$title";
 /// none and the translation driver fell back to another.
 pub const RECORD_LOCALES: &str = "$locales";
 
+/// The key under which a record, a list's row or an infolist's entry states carry the value that fills
+/// the bar of each progress column or entry whose maximum is the record's own, by name.
+pub const MAX_VALUES: &str = "$maxValues";
+
 /// What a page shows above its content in place of its defaults, each part that is set: the title
 /// of the browser's tab, the heading, which follows the title unless set, the line under the
 /// heading, and the page's own breadcrumb, the last.

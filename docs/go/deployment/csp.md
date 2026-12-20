@@ -66,7 +66,7 @@ document.head.append(style);
 
 ## Collect violation reports
 
-`ContentSecurityPolicyReportToPanel` accepts reports at the panel's `POST {panel}/csp-reports` without a session or CSRF token. It allows 60 requests per minute per address and 64 KiB bodies, logs at most 20 violations per request at the warning level and reads both the Reporting API's and `report-uri`'s formats. A body in neither format gets `400`.
+`ContentSecurityPolicyReportToPanel` accepts reports at the panel's `POST {panel}/csp-reports` without a session or CSRF token. It allows 60 requests per minute per network, an IPv4 address or an IPv6 `/64`, and 64 KiB bodies, logs at most 20 violations per request at the warning level and reads both the Reporting API's and `report-uri`'s formats. A body in neither format gets `400`.
 
 ::include[../../../go/examples/shop/docs/deployment/csp/reports/panel.go#deployment/csp/4]{meta='title="admin/panel.go"'}
 

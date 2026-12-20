@@ -598,6 +598,9 @@ func (t *Table) bindTable(probe *bind.Probe, title string) (bind.Table, error) {
 		if column.cell != nil {
 			table.Cells = append(table.Cells, bind.Cell{Name: column.base.Name, State: column.cell, HasIcon: column.cellIcon})
 		}
+		if column.maximum != nil {
+			table.Maximums = append(table.Maximums, column.maximum)
+		}
 		if column.link != nil {
 			table.RelatedLinks = append(table.RelatedLinks, *column.link)
 		}
@@ -622,6 +625,7 @@ func (t *Table) bindTable(probe *bind.Probe, title string) (bind.Table, error) {
 	}
 	table.SearchQuery = t.searchQuery
 	named := slices.Collect(maps.Values(names))
+	table.HideMaximums(func(name string) bool { return slices.Contains(hidden, name) && !slices.Contains(named, name) })
 	var unshown []string
 	for _, ptr := range t.searchable {
 		if related, ok := ptr.(*RelatedSearch); ok {

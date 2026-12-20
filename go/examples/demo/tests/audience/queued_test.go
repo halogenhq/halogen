@@ -26,6 +26,7 @@ import (
 	"halogenhq.dev/halogen/schema"
 
 	"demo/admin"
+	"demo/admin/widgets"
 	"demo/models"
 	"demo/tests"
 )
@@ -259,8 +260,16 @@ func TestTheViewPageSendsTheIssueToTheSubscribedReadersOnce(t *testing.T) {
 	view := issues + strconv.FormatInt(ready.ID, 10)
 	sent := mailtest.New(client)
 	notifications := notificationtest.New(client)
+	broadcasts := broadcasttest.New(client)
 	events := eventtest.New(client, eventtest.Only(halogen.ActionRan{}, halogen.BulkActionRan{}))
 	linh := tests.As(t, client, models.RoleAdmin)
+
+	reach := func() []schema.Stat {
+		return halogentest.StatsOverviewData[widgets.IssueReach](t, linh.Get(view).AssertOK()).Stats
+	}
+	if got := reach(); len(got) != 0 {
+		t.Errorf("the page of an issue that isn't sent shows %+v", got)
+	}
 
 	page := linh.Get(view).AssertOK().
 		AssertProp("headerActions.1.name", "send-issue").
@@ -297,6 +306,23 @@ func TestTheViewPageSendsTheIssueToTheSubscribedReadersOnce(t *testing.T) {
 	}
 	if issue.Status != models.IssueStatusSent || issue.SentAt == nil {
 		t.Errorf("the issue is %s, sent at %v", issue.Status, issue.SentAt)
+	}
+	// The list and the issue's page follow each percent of the send, by the
+	// issue's ID alone, on the title's channel.
+	if issue.Reached == nil || issue.Readers == nil || int(*issue.Reached) != readers || int(*issue.Readers) != readers {
+		t.Errorf("the send reached %v of %v readers, not %d", issue.Reached, issue.Readers, readers)
+	}
+	percents := broadcasts.Named("IssueReachedReaders")
+	if len(percents) != 100 {
+		t.Errorf("the send of %d readers announces itself %d times", readers, len(percents))
+	}
+	for _, percent := range percents {
+		if len(percent.Channels) != 1 || percent.Channels[0].String() != "private-issues.forge" || percent.Payload()["issue"] != float64(ready.ID) {
+			t.Errorf("a percent of the send goes out on %v with %v", percent.Channels, percent.Payload())
+		}
+	}
+	if got := reach(); len(got) != 1 || got[0].Label != "Readers reached" || string(got[0].Value) != strconv.Itoa(readers) || got[0].Progress == nil || string(got[0].Progress.MaxValue) != strconv.Itoa(readers) {
+		t.Errorf("the issue's page shows %+v", got)
 	}
 
 	// A sent issue goes out once.

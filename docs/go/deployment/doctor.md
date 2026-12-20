@@ -264,7 +264,7 @@ Add `--advisories` to stop on the plugins' advisories as well. The command then 
 
 `GET /admin/ready` runs the doctor's checks, and answers `204` when they find no problem or `503` when they find one, without saying which. It never fetches the advisories, and an error while inspecting propagates. Laravel for Go has no maintenance mode, so the load balancer [holds traffic](deployment.md#hold-the-panels-in-maintenance) while the migrations run, and the probe admits the release once its checks pass.
 
-Each request inspects the tables, counts their rows, and writes and deletes a file on the files disk. The route takes six requests a minute from one address and answers `429` beyond that. Use it to admit a release, and point frequent liveness checks at the application's health route, `/up` in Shop.
+Each request inspects the tables, counts their rows, and writes and deletes a file on the files disk. The route takes six requests a minute from one network, an IPv4 address or an IPv6 `/64`, and answers `429` beyond that. Use it to admit a release, and point frequent liveness checks at the application's health route, `/up` in Shop.
 
 ## What the doctor doesn't check
 

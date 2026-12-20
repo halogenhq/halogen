@@ -6846,6 +6846,12 @@ export interface ResourceRecord {
         [k: string]: string;
     };
     /**
+     * The value that fills the bar of each progress column or entry whose maximum is the record's own, by name: a number, or the text of an exact one. A maximum that the record lacks, or that its column withholds from the user, isn't among them.
+     */
+    $maxValues?: {
+        [k: string]: number | string;
+    };
+    /**
      * What the resource's `record_title` gives the record, which its pages and toasts show in place of its title attribute.
      */
     $title?: string;
@@ -7155,7 +7161,10 @@ export type BuiltinColumn =
       } & SelectColumn)
     | ({
           component: 'TextInputColumn';
-      } & TextInputColumn);
+      } & TextInputColumn)
+    | ({
+          component: 'ProgressColumn';
+      } & ProgressColumn);
 /**
  * A column that shows its value as text, or as a badge, a number in the viewer's locale and a
  * timestamp as a date. A list shows its items, separated by commas or one per line.
@@ -7486,6 +7495,35 @@ export type TextInputColumn = ColumnBase & {
     withoutOptimistic?: boolean;
 };
 /**
+ * A column that shows a number as a bar that fills as the value nears its maximum, beside both as text, as "6 of 80".
+ * A value above the maximum fills the bar and one below zero leaves it empty, and the text keeps the value
+ * as it is.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "ProgressColumn".
+ */
+export type ProgressColumn = ColumnBase & {
+    /**
+     * The color of the bar, or with `thresholds`, of the bar below the lowest. Without either, the bar
+     * is `primary`, and `success` once it is full.
+     */
+    color?: Color;
+    /**
+     * The value that fills the bar, when every record has the same. A maximum of the record's own arrives in its
+     * `$maxValues`, which wins. Without a maximum above zero, the column shows its value and no bar.
+     */
+    maxValue?: number;
+    /**
+     * The text shown for a blank value.
+     */
+    placeholder?: string;
+    /**
+     * The colors of the bar from a share of its maximum up, where the highest that the value reaches
+     * wins.
+     */
+    thresholds?: ProgressThreshold[];
+};
+/**
  * A component that Halogen ships, with typed props. It converts into the open `Component` that a
  * `Form` carries, and the renderer tells built-ins apart by their `component`.
  *
@@ -7639,7 +7677,10 @@ export type BuiltinComponent =
       } & CodeEntry)
     | ({
           component: 'OneTimeCodeInput';
-      } & OneTimeCodeInput);
+      } & OneTimeCodeInput)
+    | ({
+          component: 'ProgressEntry';
+      } & ProgressEntry);
 /**
  * A single-line input of text or a number. A number input's value is a JSON number, or `null` for
  * an empty input.
@@ -9762,6 +9803,29 @@ export type OneTimeCodeInput = FieldBase & {
      * Whether the form submits once every digit is in, as a sign-in challenge does.
      */
     submitOnCompletion?: boolean;
+};
+/**
+ * An entry that shows a number as a `ProgressColumn` does.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "ProgressEntry".
+ */
+export type ProgressEntry = EntryBase & {
+    /**
+     * The color of the bar, or with `thresholds`, of the bar below the lowest. Without either, the bar
+     * is `primary`, and `success` once it is full.
+     */
+    color?: Color;
+    /**
+     * The value that fills the bar, when every record has the same. A maximum of the record's own arrives in its
+     * `$maxValues`, which wins. Without a maximum above zero, the entry shows its value and no bar.
+     */
+    maxValue?: number;
+    /**
+     * The colors of the bar from a share of its maximum up, where the highest that the value reaches
+     * wins.
+     */
+    thresholds?: ProgressThreshold[];
 };
 /**
  * A filter that Halogen ships, with typed props. The renderer tells built-ins apart by their
@@ -12268,6 +12332,22 @@ export interface BuilderBlock {
     name: string;
 }
 /**
+ * The color of a progress bar from a share of its maximum up.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "ProgressThreshold".
+ */
+export interface ProgressThreshold {
+    /**
+     * The color of the bar.
+     */
+    color: Color;
+    /**
+     * The share of the maximum, in percent, from which the bar takes the color.
+     */
+    from: number;
+}
+/**
  * What a host's field takes of each file that it uploads. The value names an upload by the token that
  * the route answers, and the field's own code takes the file as the record saves.
  *
@@ -12478,8 +12558,9 @@ export interface EntryStates {
         [k: string]: string;
     };
     /**
-     * The entries' values, by entry name, and under `$locales` the content locale that gave each
-     * translatable entry's value where the shown locale had none, as a record's `$locales`.
+     * The entries' values, by entry name, under `$locales` the content locale that gave each translatable
+     * entry's value where the shown locale had none, and under `$maxValues` the maximum of each progress
+     * entry that has the record's own, as a record's `$locales` and `$maxValues`.
      */
     values: {
         [k: string]: unknown;
@@ -14307,7 +14388,8 @@ export interface Stat {
      */
     chartColor?: Color;
     /**
-     * The color of the description and of the sparkline, unless they set their own.
+     * The color of the description and of the sparkline, unless they set their own, and of the target's bar,
+     * unless its thresholds do.
      */
     color?: Color;
     /**
@@ -14346,6 +14428,10 @@ export interface Stat {
      */
     numeric?: NumberFormat;
     /**
+     * The target that the value fills a bar toward.
+     */
+    progress?: StatProgress;
+    /**
      * The page that the stat leads to, such as the list of the records it counts.
      */
     url?: string;
@@ -14378,6 +14464,24 @@ export interface StatComparison {
      * How many days each of the two periods spans.
      */
     days: number;
+}
+/**
+ * The target of a stat's value, which a bar under the value fills toward, as a `ProgressColumn`'s does.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "StatProgress".
+ */
+export interface StatProgress {
+    /**
+     * The target, a number or the text of an exact one, which the renderer formats as the value. Without
+     * one above zero, the stat shows no bar.
+     */
+    maxValue?: number | string;
+    /**
+     * The colors of the bar from a share of its maximum up, where the highest that the value reaches
+     * wins.
+     */
+    thresholds?: ProgressThreshold[];
 }
 /**
  * The data of a `StatsOverviewWidget`.

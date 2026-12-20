@@ -14,7 +14,7 @@ use halogen::action::{
 };
 use halogen::entries::{
     CodeEntry, ColorEntry, EntryRelation, IconEntry, ImageEntry, Infolist, InfolistActions, KeyValueEntry,
-    RepeatableEntry, TableColumn, TextEntry,
+    ProgressEntry, RepeatableEntry, TableColumn, TextEntry,
 };
 use halogen::form::FormState;
 use halogen::form::{
@@ -39,9 +39,9 @@ use halogen::schema::{
 use halogen::table::{
     Average, CheckboxColumn, CollapsiblePanel, ColorColumn, ColumnGroup, ColumnManagerLayout, Count, CustomSummary,
     DateFilter, DateStyle, FiltersGrid, FiltersSection, FontFamily, FontWeight, IconColumn, IconSize, ImageColumn,
-    QueryBuilder, QueryFilter, Range, RecordActionsPosition, RecordClick, RelationKey, RelationValue, SelectColumn,
-    SelectConstraint, SelectFilter, Split, Stack, Sum, Table, TableDensity, TernaryFilter, TextColumn, TextConstraint,
-    TextInputColumn, TextSize, ToggleColumn, TrashedFilter,
+    ProgressColumn, QueryBuilder, QueryFilter, Range, RecordActionsPosition, RecordClick, RelationKey, RelationValue,
+    SelectColumn, SelectConstraint, SelectFilter, Split, Stack, Sum, Table, TableDensity, TernaryFilter, TextColumn,
+    TextConstraint, TextInputColumn, TextSize, ToggleColumn, TrashedFilter,
 };
 use halogen::testing::dashboard_schema;
 use halogen::widgets::{
@@ -193,6 +193,13 @@ impl<R> HasRelation<R> for Meetup {
 
 // A repeatable entry serializes the records it repeats.
 impl Serialize for Talk {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_unit()
+    }
+}
+
+// A bar reads its maximum from the record's attributes.
+impl Serialize for Post {
     fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         serializer.serialize_unit()
     }
@@ -1804,6 +1811,23 @@ fn icon_entry() -> Vec<Built> {
     )]
 }
 
+fn progress_entry() -> Vec<Built> {
+    vec![Built::infolist(
+        Infolist::<Post>::new()
+            .components((
+                ProgressEntry::new(Post::position)
+                    .label("Checklist")
+                    .max(Post::reading_time),
+                ProgressEntry::new(Post::reading_time)
+                    .max_value(20)
+                    .color(Color::Info)
+                    .thresholds([(100, Color::Gray)]),
+                ProgressEntry::new(Post::fee).max_with(|_: &Post| 2000),
+            ))
+            .to_schema(),
+    )]
+}
+
 fn image_entry() -> Vec<Built> {
     vec![Built::infolist(
         Infolist::<Post>::new()
@@ -2061,6 +2085,25 @@ fn icon_column() -> Vec<Built> {
                         ("published".to_owned(), Icon::Check),
                     ])
                     .colors([("published".to_owned(), Color::Success)]),
+            ))
+            .to_schema(),
+    )]
+}
+
+fn progress_column() -> Vec<Built> {
+    vec![Built::table(
+        Table::<Post>::new()
+            .columns((
+                TextColumn::new(Post::title),
+                ProgressColumn::new(Post::position)
+                    .label("Checklist")
+                    .max(Post::reading_time)
+                    .sortable(),
+                ProgressColumn::new(Post::reading_time)
+                    .max_value(20)
+                    .color(Color::Info)
+                    .placeholder("Not measured"),
+                ProgressColumn::new(Post::fee).max_value(2000.0).lower_is_better(),
             ))
             .to_schema(),
     )]
@@ -3104,6 +3147,22 @@ fn stat_values() -> Vec<Built> {
     )])]
 }
 
+fn stat_progress() -> Vec<Built> {
+    vec![Built::data([(
+        "audience-overview",
+        json!({
+            "stats": [
+                Stat::new("Seats reserved", 52).color(Color::Info).target(80),
+                Stat::new("Costs", "1800.50")
+                    .money("eur")
+                    .target("2000")
+                    .lower_is_better(),
+                Stat::new("Delivered", 0).target(0),
+            ],
+        }),
+    )])]
+}
+
 /// What a dashboard's widgets read: the section whose posts they count, every section unless set.
 #[derive(halogen::Input, Serialize, Deserialize)]
 pub struct NewsroomFilters {
@@ -3272,6 +3331,7 @@ pub fn declarations() -> Vec<Declaration> {
         ("text-entry", text_entry),
         ("icon-entry", icon_entry),
         ("image-entry", image_entry),
+        ("progress-entry", progress_entry),
         ("key-value-entry", key_value_entry),
         ("repeatable-entry", repeatable_entry),
         ("infolist-layouts", infolist_layouts),
@@ -3280,6 +3340,7 @@ pub fn declarations() -> Vec<Declaration> {
         ("text-column", text_column),
         ("icon-column", icon_column),
         ("icon-column-labels", icon_column_labels),
+        ("progress-column", progress_column),
         ("column-details", column_details),
         ("image-column", image_column),
         ("column-presentation", column_presentation),
@@ -3308,6 +3369,7 @@ pub fn declarations() -> Vec<Declaration> {
         ("tree-select", tree_select),
         ("chart-widgets", chart_widgets),
         ("stat-values", stat_values),
+        ("stat-progress", stat_progress),
         ("dashboards", dashboards),
         ("table-counts", table_counts),
         ("editable-columns", editable_columns),
