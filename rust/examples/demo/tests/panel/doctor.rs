@@ -1,13 +1,14 @@
 //! `halogen:doctor` and the readiness route, which the deploy checks before a release takes
 //! traffic: The Forge's tables match its resources, each title's lists and checks read indexes after
 //! the title's column, a migration that drops the index of the posts' writer, the table of
-//! notifications or a table that the subscribers import writes through is caught, and
-//! the report lists the panel's plugins, for a person and as JSON, with what a plugin's bug report
-//! asks for.
+//! notifications or a table that the subscribers import writes through is caught, the tokens that
+//! the 0.5 upgrade left without a panel are counted, and the report lists the panel's plugins, for a
+//! person and as JSON, with what a plugin's bug report asks for.
 
 use app::admin::resources::PostResource;
-use app::models::User;
+use app::models::{AccessToken, Role, User};
 use halogen::Plugin;
+use halogen::testing::prelude::*;
 use halogen_backup::Backup;
 use halogen_health::Health;
 use halogen_media_library::MediaLibraryPlugin;
@@ -21,6 +22,8 @@ use halogen_translatable::Translatable;
 use laravel::http::client;
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
+
+use crate::support::{forge, staff};
 
 #[laravel::test]
 async fn the_forges_tables_match_its_resources(app: Application) -> laravel::Result<()> {
@@ -224,6 +227,40 @@ async fn a_writers_posts_without_an_index_are_flagged(app: Application) -> larav
         .await
         .assert_exit_code(1)
         .assert_error_output_contains(flagged);
+    app.get("/admin/ready").await.assert_status(503);
+    Ok(())
+}
+
+#[laravel::test]
+async fn tokens_without_a_panel_are_counted(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let editor = staff(Role::Editor).await?;
+    for _ in 0..3 {
+        app.halogen().tenant(&forge).access_token(&editor).create().await?;
+    }
+    AccessToken::query()
+        .filter(AccessToken::user_id.eq(editor.id))
+        .update()
+        .panel(String::new())
+        .await?;
+    // A revoked token works nowhere either way.
+    let revoked = AccessToken::query()
+        .filter(AccessToken::user_id.eq(editor.id))
+        .first()
+        .await?
+        .expect("the editor's token");
+    laravel::model::update!(AccessToken::query().filter(AccessToken::id.eq(revoked.id)) {
+        revoked_at: laravel::now()
+    })
+    .await?;
+
+    let counted = "2 personal access tokens have no panel, so every panel refuses them: give each token that should \
+                   keep working to the path of the panel that issued it, as \
+                   https://halogenhq.dev/rust/docs/0.x/upgrade/0-5#token-panel shows";
+    app.command("halogen:doctor --strict")
+        .await
+        .assert_exit_code(1)
+        .assert_error_output_contains(counted);
     app.get("/admin/ready").await.assert_status(503);
     Ok(())
 }
