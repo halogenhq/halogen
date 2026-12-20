@@ -1,5 +1,5 @@
 // Package admin holds the panel that sets private cache headers at each
-// boundary, of the Go edition's page "Add panel middleware"
+// boundary, of the page "Add panel middleware"
 // (docs/go/panels/middleware.md).
 package admin
 

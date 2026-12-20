@@ -1,5 +1,5 @@
-// Package admin holds the placed actions of the Go edition's page "Place
-// actions on pages" (docs/go/actions/placing-actions.md).
+// Package admin holds the placed actions of the page "Place actions on pages"
+// (docs/go/actions/placing-actions.md).
 package admin
 
 //#region actions/placing-actions/1

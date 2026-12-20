@@ -1,6 +1,5 @@
-// Package admin holds the samples of the Go edition's page
-// "DateRangePicker" (docs/go/forms/date-range-picker.md) that a panel's
-// package holds.
+// Package admin holds the samples of the page "DateRangePicker"
+// (docs/go/forms/date-range-picker.md) that a panel's package holds.
 package admin
 
 //#region forms/date-range-picker/1

@@ -1,6 +1,5 @@
 // Package admin holds the panel that builds the navigation for each member,
-// of the Go edition's page "Organize the navigation"
-// (docs/go/panels/navigation.md).
+// of the page "Organize the navigation" (docs/go/panels/navigation.md).
 package admin
 
 //#region panels/navigation/6

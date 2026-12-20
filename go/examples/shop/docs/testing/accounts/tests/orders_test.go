@@ -1,5 +1,5 @@
-// Package tests holds the tests of the Go edition's page "Test account
-// flows" (docs/go/testing/accounts.md).
+// Package tests holds the tests of the page "Test account flows"
+// (docs/go/testing/accounts.md).
 package tests
 
 //#region testing/accounts/1

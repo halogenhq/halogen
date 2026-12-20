@@ -1,4 +1,4 @@
-// Package tests holds the tests of the Go edition's page "SelectFilter"
+// Package tests holds the tests of the page "SelectFilter"
 // (docs/go/tables/select-filter.md).
 package tests
 

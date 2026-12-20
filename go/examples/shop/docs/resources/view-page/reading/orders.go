@@ -1,6 +1,6 @@
-// Package admin holds the orders resource of the Go edition's page "Add a
-// View page" (docs/go/resources/view-page.md) under a policy with its own
-// ability to view.
+// Package admin holds the orders resource of the page "Add a View page"
+// (docs/go/resources/view-page.md) under a policy with its own ability to
+// view.
 package admin
 
 import (

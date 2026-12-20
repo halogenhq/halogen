@@ -1,4 +1,4 @@
-// Package tests holds the test of the Go edition's page "Chart widgets"
+// Package tests holds the test of the page "Chart widgets"
 // (docs/go/widgets/charts.md).
 package tests
 

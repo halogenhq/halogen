@@ -1,4 +1,4 @@
-// Package tests holds the test of the Go edition's page "RichEditor"
+// Package tests holds the test of the page "RichEditor"
 // (docs/go/forms/rich-editor.md).
 package tests
 

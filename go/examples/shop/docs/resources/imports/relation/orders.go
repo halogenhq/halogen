@@ -1,4 +1,4 @@
-// Package admin holds the orders that a customer's page imports of the Go edition's page "Import records"
+// Package admin holds the orders that a customer's page imports of the page "Import records"
 // (docs/go/resources/imports.md).
 package admin
 

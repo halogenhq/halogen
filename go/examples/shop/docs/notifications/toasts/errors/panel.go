@@ -1,5 +1,5 @@
 // Package admin holds the panel that words its toast of a body over the
-// request limit, of the Go edition's page "Show a toast"
+// request limit, of the page "Show a toast"
 // (docs/go/notifications/toasts.md).
 package admin
 

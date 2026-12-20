@@ -1,4 +1,4 @@
-// Package tests holds the test of the Go edition's page "TextInput"
+// Package tests holds the test of the page "TextInput"
 // (docs/go/forms/text-input.md).
 package tests
 

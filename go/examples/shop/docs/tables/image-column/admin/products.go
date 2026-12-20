@@ -1,4 +1,4 @@
-// Package admin holds the samples of the Go edition's page "ImageColumn"
+// Package admin holds the samples of the page "ImageColumn"
 // (docs/go/tables/image-column.md).
 package admin
 

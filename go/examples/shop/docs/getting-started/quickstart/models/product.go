@@ -1,6 +1,5 @@
-// Package models holds the product of the Go edition's page "Build your
-// first resource" (docs/go/getting-started/quickstart.md), beside Shop's
-// user.
+// Package models holds the product of the page "Build your first resource"
+// (docs/go/getting-started/quickstart.md), beside Shop's user.
 package models
 
 //#region getting-started/quickstart/4

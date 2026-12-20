@@ -1,6 +1,5 @@
-// Package admin holds the orders list that refreshes at once of the Go
-// edition's page "Keep lists, records and widgets live"
-// (docs/go/realtime/live-data.md).
+// Package admin holds the orders list that refreshes at once of the page
+// "Keep lists, records and widgets live" (docs/go/realtime/live-data.md).
 package admin
 
 //#region realtime/live-data/1

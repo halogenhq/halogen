@@ -1,5 +1,5 @@
 // Package admin holds the panel that requires a second factor of admins, of
-// the Go edition's page "Configure multi-factor authentication"
+// the page "Configure multi-factor authentication"
 // (docs/go/users-and-access/mfa.md).
 package admin
 

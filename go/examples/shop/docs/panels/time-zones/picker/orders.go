@@ -1,6 +1,5 @@
-// Package admin holds the order's picker on New York time of the Go
-// edition's page "Configure time zones and formatting"
-// (docs/go/panels/time-zones.md).
+// Package admin holds the order's picker on New York time of the page
+// "Configure time zones and formatting" (docs/go/panels/time-zones.md).
 package admin
 
 //#region panels/time-zones/3

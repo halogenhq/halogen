@@ -1,5 +1,5 @@
-// Package admin holds the orders resource that words its own page
-// headings, of the Go edition's page "Set labels, URLs and navigation"
+// Package admin holds the orders resource that words its own page headings,
+// of the page "Set labels, URLs and navigation"
 // (docs/go/resources/labels-and-urls.md).
 package admin
 

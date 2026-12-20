@@ -1,5 +1,5 @@
-// Package admin holds a panel of the Go edition's page "Configure Content
-// Security Policy" (docs/go/deployment/csp.md).
+// Package admin holds a panel of the page "Configure Content Security Policy"
+// (docs/go/deployment/csp.md).
 package admin
 
 //#region deployment/csp/5

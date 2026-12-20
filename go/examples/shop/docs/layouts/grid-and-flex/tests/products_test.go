@@ -1,5 +1,5 @@
-// Package tests holds the test of the Go edition's page "Grid, Flex and
-// container sizes" (docs/go/layouts/grid-and-flex.md).
+// Package tests holds the test of the page "Grid, Flex and container sizes"
+// (docs/go/layouts/grid-and-flex.md).
 package tests
 
 //#region layouts/grid-and-flex/5

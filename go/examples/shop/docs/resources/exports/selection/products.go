@@ -1,4 +1,4 @@
-// Package admin holds the products that export from a selection of the Go edition's page "Export records"
+// Package admin holds the products that export from a selection of the page "Export records"
 // (docs/go/resources/exports.md).
 package admin
 

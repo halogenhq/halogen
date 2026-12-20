@@ -1,5 +1,5 @@
 // Package maintenancebanner holds the maintenance banner's installation of
-// the Go edition's page "Plugin registration and lifecycle"
+// the page "Plugin registration and lifecycle"
 // (docs/go/plugins/reference.md).
 package maintenancebanner
 

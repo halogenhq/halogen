@@ -1,4 +1,4 @@
-// Package tests holds the test of the Go edition's page "QueryFilter"
+// Package tests holds the test of the page "QueryFilter"
 // (docs/go/tables/query-filter.md).
 package tests
 

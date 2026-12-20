@@ -1,5 +1,5 @@
-// Package listeners holds the write event's listener of the Go edition's
-// page "The life of a write" (docs/go/concepts/writes.md).
+// Package listeners holds the write event's listener of the page "The life of
+// a write" (docs/go/concepts/writes.md).
 package listeners
 
 //#region concepts/writes/2

@@ -1,6 +1,5 @@
-// Package tests holds the support of the Go edition's page "Test tenant
-// isolation" (docs/go/testing/tenancy.md), which a store's panel's tests
-// call.
+// Package tests holds the support of the page "Test tenant isolation"
+// (docs/go/testing/tenancy.md), which a store's panel's tests call.
 package tests
 
 //#region testing/tenancy/1

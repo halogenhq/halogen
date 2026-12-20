@@ -1,5 +1,5 @@
-// Package admin holds the links of the Go edition's page "Link to pages and
-// actions" (docs/go/resources/linking.md).
+// Package admin holds the links of the page "Link to pages and actions"
+// (docs/go/resources/linking.md).
 package admin
 
 //#region resources/linking/1
