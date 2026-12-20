@@ -24,7 +24,7 @@ export function describeError(t: Translator, status: number): { title: string; d
     return { title: t(title), description: t(description) };
 }
 
-// What both editions' frameworks answer a denial that gives no reason with, which the catalog words for the user.
+// What both implementations' frameworks answer a denial that gives no reason with, which the catalog words for the user.
 const UNEXPLAINED_DENIAL = 'This action is unauthorized.';
 
 // A `403` says the policy's message and a `410` what expired, each written for the user; any other status, and a denial

@@ -1,6 +1,6 @@
 name: laravel
 
-# Both editions on another Laravel than the minimum, which the lock file and go.mod hold and every other job tests.
+# Both implementations on another Laravel than the minimum, which the lock file and go.mod hold and every other job tests.
 # full.yml calls it with the latest patch. Each week and by hand it takes the 0.x branches, which the next minor is cut
 # from (D75): a red run is that minor's port, to start before the release, and no release waits for it.
 
@@ -90,7 +90,7 @@ jobs:
           -E 'not (test(=ui_compile_fail) | binary(=compile_fail))'
 
   go:
-    name: go (Laravel for Go ${{ inputs.laravel || '0.x' }})
+    name: go (Laravel Go ${{ inputs.laravel || '0.x' }})
     needs: copies
     if: ${{ !failure() && !cancelled() }}
     runs-on: ubuntu-latest

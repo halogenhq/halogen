@@ -33,7 +33,7 @@ import (
 var resources embed.FS
 
 // Definition is what the server says of itself and its tools, the same in
-// each edition.
+// each implementation.
 type Definition struct {
 	Instructions string `json:"instructions"`
 	// Closed takes the instructions' place where the server answers nothing.

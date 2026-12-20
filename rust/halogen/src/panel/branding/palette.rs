@@ -255,7 +255,7 @@ mod tests {
     ];
 
     #[test]
-    fn both_editions_derive_the_same_shades() {
+    fn both_implementations_derive_the_same_shades() {
         for (brand, light, dark) in SHADES {
             let palette = Palette::derive(parse(brand).unwrap());
             for (mode, shades, expected) in [("light", palette.light, light), ("dark", palette.dark, dark)] {

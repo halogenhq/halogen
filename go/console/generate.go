@@ -213,7 +213,7 @@ func titleColumn(model modelStruct) string {
 	return ""
 }
 
-// A table is the TableName method's, or else the struct's name in snake case and plural, as Laravel for Go names it.
+// A table is the TableName method's, or else the struct's name in snake case and plural, as Laravel Go names it.
 func readModels(dir string) (map[string]modelStruct, error) {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
@@ -258,7 +258,7 @@ func readModels(dir string) (map[string]modelStruct, error) {
 	return models, nil
 }
 
-// A column is the db tag's name, or else the field's in snake case, as Laravel for Go maps them.
+// A column is the db tag's name, or else the field's in snake case, as Laravel Go maps them.
 func readFields(fields *ast.StructType) []modelField {
 	var out []modelField
 	for _, field := range fields.Fields.List {

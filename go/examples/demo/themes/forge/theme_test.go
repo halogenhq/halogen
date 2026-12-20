@@ -12,7 +12,7 @@ func TestTheHouseStyleConforms(t *testing.T) {
 	halogentest.AssertThemeConforms(t, Theme(), react.New())
 }
 
-func TestTheStylesheetIsTheRustEditions(t *testing.T) {
+func TestTheStylesheetIsTheRustForges(t *testing.T) {
 	want, err := os.ReadFile("../../../../../rust/examples/demo/themes/forge/dist/theme.css")
 	if err != nil {
 		t.Fatal(err)

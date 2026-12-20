@@ -86,7 +86,7 @@ pub const RECORD_LOCK_SECONDS: i64 = 60;
 /// which a row of an import holds while it finds that record and updates or creates it: the rows of
 /// chunks that run at once, and of imports that overlap, take turns, so that two rows of one record
 /// create it once. Its name hashes the request's panel and tenant with the resource, the column and
-/// the value, as the Go edition's does. Take it before the row's transaction, which it outlives, since
+/// the value, as the Go implementation's does. Take it before the row's transaction, which it outlives, since
 /// a lock that a transaction on the cache's connection takes is invisible to other connections until
 /// the commit.
 ///

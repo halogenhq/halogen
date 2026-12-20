@@ -20,9 +20,9 @@ type panelServing struct {
 }
 
 // Domain mounts the panel on the host domain alone, such as
-// write.example.com, at its Path, through Laravel for Go's domain routes:
+// write.example.com, at its Path, through Laravel Go's domain routes:
 // its routes answer requests for that host, and its URLs, the links of its
-// mails and jobs among them, name it. In production Laravel for Go answers
+// mails and jobs among them, name it. In production Laravel Go answers
 // only APP_URL's host and its subdomains, so a domain outside them is one
 // that the application's TrustHosts lists.
 //
