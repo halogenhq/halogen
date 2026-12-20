@@ -208,7 +208,7 @@ Follow [the contract](../../../../contract/README.md) for booleans. Write the se
 
 | Concept | Rust | Go |
 |---|---|---|
-| Core messages and catalog overrides | `Panel::translations(locale, json)` changes core messages. `Panel::catalog_translations::<C>(locale, json)` adds or overrides a locale for a registered catalog | `Translations` and `CatalogTranslations(catalog, locale, messages)` take JSON bytes. Both editions use `validation.attributes.<column>` for a shared column label |
+| Core messages and catalog overrides | `Panel::translations(locale, json)` changes core messages. `Panel::catalog_translations::<C>(locale, json)` adds or overrides a locale for a registered catalog | `Translations` and `CatalogTranslations(catalog, locale, messages)` take JSON bytes. Both editions use `validation.attributes.<column>` for a shared column label and `activity.event.<event>` for an event that the application writes in the activity log |
 | Notification language | `Panel::preferred_locale_with` selects the recipient's locale for `send_to_database`, `queue_to_database` and `broadcast` | `PreferredLocaleFunc`, `SendToDatabase`, `QueueToDatabase` and `Broadcast` |
 | Content languages | `content_locale` names each choice. `translation_driver` supplies the record's translations and `fallback_locale` | `ContentLocale`, `TranslationDriver` and `FallbackLocale` |
 | Translated values | `translatable()` on a field, `TextColumn` or `TextEntry`. `UntranslatedFilter::new` finds missing values and `required_locales` names required languages | `Translatable()`, `table.NewUntranslatedFilter` and `RequiredLocales` |

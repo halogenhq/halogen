@@ -130,7 +130,7 @@ The English catalog contains 1,307 keys when each plural form counts separately.
 
 A host can replace one message at a time. Omitted keys keep the locale's translation or fall back to English. Preserve each placeholder and include accessible names and announcements when translating a language.
 
-At boot Halogen rejects unknown interface keys. A host may add plural categories to an existing family and column names under `validation.attributes.*`. Every language in a registered application or plugin catalog must cover its declared keys.
+At boot Halogen rejects unknown interface keys. A host may add plural categories to an existing family, its column names under `validation.attributes.*` and its own [activity log events](../rust/resources/activity-log.md#record-background-work) under `activity.event.*`. Every language in a registered application or plugin catalog must cover its declared keys.
 
 When the loaded module has neither the message nor its fallback form, the browser displays the key.
 
