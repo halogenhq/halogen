@@ -4,7 +4,7 @@ use laravel::str::Str;
 use laravel::time::Timestamp;
 
 use crate::models::category::keeps_catalog;
-use crate::models::{Product, User};
+use crate::models::{Product, ProductTag, User};
 
 /// A label that the store's search and collections find products by, such as Wireless or
 /// Gift idea, linked to its products through the `product_tag` join table.
@@ -17,7 +17,7 @@ pub struct Tag {
     pub updated_at: Timestamp,
 
     #[belongs_to_many]
-    pub products: BelongsToMany<Product>,
+    pub products: BelongsToMany<Product, ProductTag>,
 }
 
 /// The tags are the catalog's, so the admins keep them; the rest of the team reads them.

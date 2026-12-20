@@ -1,6 +1,8 @@
 use std::any::type_name;
 use std::collections::HashSet;
+use std::sync::Arc;
 
+use laravel::model::{JoinRow, JoinValues};
 use laravel::validation::InvalidInput;
 use schemars::Schema;
 use serde_json::{Value, json};
@@ -8,6 +10,7 @@ use serde_json::{Value, json};
 use super::checkbox_list::CheckboxList;
 use super::select::{Select, SelectSpec, as_text};
 use crate::form::Wording;
+use crate::form::field::PivotData;
 use crate::form::json_schema::{array_of, schema};
 use crate::form::with_attribute;
 use crate::form::{Field, Form, FormSpec, FormValue, List};
@@ -80,6 +83,25 @@ impl<M> Select<M, RelatedKeys> {
         );
         select.spec.settle_details();
         select
+    }
+}
+
+impl<M, R> Select<M, RelatedKeys, R> {
+    /// Writes `values` into the join row of each record that the select links, as the relation's
+    /// `sync` writes them: on the rows that a save adds and on those that it keeps. `values` are
+    /// those of the relation's `#[join_row]`, from `joined!` or the join row's `values()`:
+    ///
+    /// ```ignore
+    /// Select::belongs_to_many(Post::tags, Tag::name).pivot_data(joined!(PostTag { pinned: false }))
+    /// ```
+    ///
+    /// The panel fails to boot when the relation's join row isn't `J`.
+    pub fn pivot_data<J: JoinRow>(mut self, values: impl Into<JoinValues<J>>) -> Self {
+        self.spec.field.set_pivot_data(PivotData {
+            row: type_name::<J>(),
+            values: Arc::new(values.into()),
+        });
+        self
     }
 }
 

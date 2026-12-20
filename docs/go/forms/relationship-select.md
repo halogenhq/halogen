@@ -43,6 +43,7 @@ A user whom the related resource doesn't let list its records sees no choices, a
 |---|---|---|---|
 | [Single related record](#selectrelationship) | `NewSelect(..).Relationship` | Pointers to a foreign key and its relationship, a title column | Writes a foreign key. |
 | [Many-to-many records](#selectbelongs_to_many) | `NewBelongsToManySelect` | A pointer to a relationship, a title column | Synchronizes a relationship. |
+| [Join-row values](#pivot_data) | `PivotData` | A struct of the join table's columns | Writes columns of each join row. |
 | [Hierarchical choices](#selecttree) | `NewTreeSelect` | Pointers to a foreign key and its relationship, the title and parent columns | Shows a hierarchy. |
 | [Initial option load](#preload) | `Preload` | Nothing | Loads the first choices early. |
 | [Restricted record query](#query_with) | `QueryFunc` | `func(ctx context.Context, query *model.Builder[R], user *U) *model.Builder[R]` | Narrows the records. |
@@ -77,6 +78,24 @@ The product form has a tree for its one category, and `NewBelongsToManySelect` f
 The save synchronizes the join table in its transaction, so only the chosen tags stay attached. A repeated key counts once.
 
 [`NewBelongsToManySelect` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#NewBelongsToManySelect)
+
+### Join-row values [#pivot_data]
+
+A join table can hold more than the two keys. Shop's `product_tag` has a `curated` column, and `models.ProductTag` is a struct of it, as a relation manager's `JoinRowForm` lays out. The product form marks each tag that the team picks as curated:
+
+::include[../../../go/examples/shop/admin/products.go#forms/relationship-select/pivot-data]{meta='title="admin/products.go"'}
+
+The save writes each column of the struct into the join row of each tag that it attaches and of each that stays attached, as `model.SyncWith` does.
+
+A row that isn't a struct with a column, or `PivotData` on a select that links no records, stops the boot:
+
+```text
+the status select writes join-row columns with PivotData, which only a NewBelongsToManySelect links: remove PivotData
+```
+
+The values are the same for every record. To edit each record's join row, use a relation manager's [join-row form](../resources/relation-managers.md#show-the-join-rows-columns).
+
+[`Select.PivotData` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#Select.PivotData)
 
 ## Hierarchical choices [#selecttree]
 
