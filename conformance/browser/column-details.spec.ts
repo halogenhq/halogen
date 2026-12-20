@@ -36,7 +36,7 @@ test("a screen reader hears each post row's link by the post's title", async ({ 
     // A click on another cell of the row follows the row's link, as Enter on the row does.
     const headline = await firstLine(titles[0]);
     await stages[0].click();
-    await page.waitForURL(/\/admin\/forge\/posts\/\d+\/edit$/);
+    await page.waitForURL(/\/admin\/forge\/posts\/\d+\/edit(\?|$)/);
     await expect(page.getByLabel('Title', { exact: true }), 'the clicked row opens its post').toHaveValue(headline);
 });
 

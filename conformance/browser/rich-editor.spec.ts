@@ -76,7 +76,7 @@ test("a post's rich content", async ({ page, run }) => {
     await expect(editor.getByRole('img'), 'the attached image shows in the editor').toBeVisible();
 
     await page.getByRole('button', { name: 'Create', exact: true }).click();
-    await page.waitForURL(/\/admin\/forge\/posts\/\d+\/edit$/);
+    await page.waitForURL(/\/admin\/forge\/posts\/\d+\/edit(\?|$)/);
     const image = editor.getByRole('img');
     await expect(image, 'the saved image is stored under the post').toHaveAttribute('data-id', /^posts\//);
     await expect(image, 'the saved image shows through a signed URL').toHaveAttribute('src', /signature=/);

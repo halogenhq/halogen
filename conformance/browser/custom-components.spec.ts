@@ -156,8 +156,8 @@ test("the host's page, field, column, entry and theme", { tag: '@react' }, async
     await expect(latitude, 'and a whole point clears the mark').toHaveAttribute('aria-invalid', 'false');
     await longitude.fill('105.85');
     await page.getByRole('button', { name: 'Create', exact: true }).click();
-    await page.waitForURL(/\/admin\/forge\/venues\/\d+\/edit$/);
-    const edit = page.url();
+    await page.waitForURL(/\/admin\/forge\/venues\/\d+\/edit(\?|$)/);
+    const edit = page.url().split('?')[0];
     await expect(latitude, 'the saved location comes back into the picker').toHaveValue('21.0285');
     await expect(longitude, 'the saved location comes back into the picker').toHaveValue('105.85');
 
