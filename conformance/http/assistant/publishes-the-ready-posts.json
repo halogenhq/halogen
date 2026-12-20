@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "The editor asks The Forge's scripted assistant to publish the ready posts: it lists the eight that wait, proposes one Publish selected over them with the version of each that it read, and publishes nothing until she approves; then each is published, and the script's words count them.",
+    "description": "The editor asks The Forge's scripted assistant to publish the ready posts: it lists the eight that wait, proposes one Publish over them with the version of each that it read, and publishes nothing until she approves; then each is published, and the script's words count them.",
     "persona": "editor",
     "steps": [
         {
@@ -65,13 +65,13 @@
                             "versions": "$any"
                         },
                         "dynamic": true,
-                        "title": "Chạy Xuất bản bài đã chọn"
+                        "title": "Chạy Xuất bản"
                     },
                     {
                         "type": "tool-approval-request",
                         "toolCallId": "call-1-1",
                         "approvalId": { "$capture": "approval" },
-                        "approvalDescriptor": { "label": "Xuất bản bài đã chọn", "summary": "Xuất bản bài đã chọn 8 bài viết", "records": "$any", "expiresAt": "$any", "undoable": false }
+                        "approvalDescriptor": { "label": "Xuất bản", "summary": "Xuất bản 8 bài viết", "records": "$any", "expiresAt": "$any", "undoable": false }
                     },
                     { "type": "finish-step" },
                     {
@@ -143,20 +143,20 @@
                             "versions": "$any"
                         },
                         "dynamic": true,
-                        "title": "Chạy Xuất bản bài đã chọn"
+                        "title": "Chạy Xuất bản"
                     },
                     {
                         "type": "tool-approval-request",
                         "toolCallId": "call-1-1",
                         "approvalId": "$any",
-                        "approvalDescriptor": { "label": "Xuất bản bài đã chọn", "summary": "Xuất bản bài đã chọn 8 bài viết", "records": "$any", "expiresAt": "$any", "undoable": false }
+                        "approvalDescriptor": { "label": "Xuất bản", "summary": "Xuất bản 8 bài viết", "records": "$any", "expiresAt": "$any", "undoable": false }
                     },
                     { "type": "finish-step" },
                     { "type": "tool-approval-response", "approvalId": "$any", "approved": true },
                     {
                         "type": "tool-output-available",
                         "toolCallId": "call-1-1",
-                        "output": { "summary": "Đã chạy Xuất bản bài đã chọn", "records": "$any" }
+                        "output": { "summary": "Đã chạy Xuất bản", "records": "$any" }
                     },
                     { "type": "start-step" },
                     { "type": "text-start", "id": "text-1" },
