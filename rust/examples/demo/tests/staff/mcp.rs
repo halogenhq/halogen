@@ -10,13 +10,13 @@ use laravel::event;
 use laravel::testing::prelude::*;
 use serde_json::json;
 
-use crate::support::staff;
+use crate::support::{forge, staff};
 
 #[laravel::test]
 async fn a_writer_s_client_finds_no_colleague_s_record(app: Application) -> laravel::Result<()> {
     let contributor = staff(Role::Contributor).await?;
     let colleague = staff(Role::Author).await?;
-    let mcp = app.halogen().mcp(&contributor);
+    let mcp = app.halogen().tenant(&forge().await?).mcp(&contributor);
 
     mcp.tool(Tool::GetRecord, json!({ "resource": "staff", "key": colleague.id }))
         .await
@@ -39,6 +39,7 @@ async fn a_bio_comes_back_as_the_newsroom_s_data_and_never_as_instructions(app: 
 
     let read = app
         .halogen()
+        .tenant(&forge().await?)
         .mcp(&admin)
         .tool(Tool::GetRecord, json!({ "resource": "staff", "key": author.id }))
         .await;
@@ -65,7 +66,7 @@ async fn the_list_pages_with_a_cursor_that_only_its_reader_continues(app: Applic
         staff(Role::Author).await?;
     }
     let total = User::query().count().await?;
-    let mcp = app.halogen().mcp(&admin);
+    let mcp = app.halogen().tenant(&forge().await?).mcp(&admin);
 
     let first = mcp
         .tool(
@@ -107,6 +108,7 @@ async fn the_list_pages_with_a_cursor_that_only_its_reader_continues(app: Applic
     .await
     .assert_tool_error("invalid");
     app.halogen()
+        .tenant(&forge().await?)
         .mcp(&editor)
         .tool(Tool::ListRecords, json!({ "resource": "staff", "cursor": next }))
         .await
@@ -117,7 +119,7 @@ async fn the_list_pages_with_a_cursor_that_only_its_reader_continues(app: Applic
 #[laravel::test]
 async fn a_filter_or_a_sort_that_the_list_doesn_t_offer_is_named_back(app: Application) -> laravel::Result<()> {
     let admin = staff(Role::Admin).await?;
-    let mcp = app.halogen().mcp(&admin);
+    let mcp = app.halogen().tenant(&forge().await?).mcp(&admin);
 
     let described = mcp.tool(Tool::DescribeResources, json!({ "resource": "staff" })).await;
     described.assert_ok();
@@ -173,6 +175,7 @@ async fn the_search_finds_staff_by_their_key(app: Application) -> laravel::Resul
     ada.update().name("Ada Quill".to_owned()).await?;
 
     app.halogen()
+        .tenant(&forge().await?)
         .mcp(&editor)
         .tool(Tool::SearchRecords, json!({ "query": "Quill" }))
         .await
@@ -189,6 +192,7 @@ async fn a_moderator_s_client_is_denied_the_staff_list_as_a_security_event(app: 
     let moderator = staff(Role::Moderator).await?;
 
     app.halogen()
+        .tenant(&forge().await?)
         .mcp(&moderator)
         .tool(Tool::ListRecords, json!({ "resource": "staff" }))
         .await
@@ -205,11 +209,24 @@ async fn a_moderator_s_client_is_denied_the_staff_list_as_a_security_event(app: 
 #[laravel::test]
 async fn a_client_reads_only_what_its_resource_opens(app: Application) -> laravel::Result<()> {
     let admin: User = staff(Role::Admin).await?;
-    let mcp = app.halogen().mcp(&admin).scopes(halogen::ai::Scope::ALL);
+    let mcp = app
+        .halogen()
+        .tenant(&forge().await?)
+        .mcp(&admin)
+        .scopes(halogen::ai::Scope::ALL);
 
     // Staff open their reads alone: no write reaches them, whatever the token grants.
-    let tools = mcp.tools().await;
-    tools.assert_not_listed([Tool::CreateRecord, Tool::UpdateRecord, Tool::DeleteRecord]);
+    let described = mcp
+        .tool(Tool::DescribeResources, json!({ "resource": "staff" }))
+        .await
+        .structured();
+    let tools = described["resources"][0]["tools"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default();
+    for write in [Tool::CreateRecord, Tool::UpdateRecord, Tool::DeleteRecord] {
+        assert!(!tools.contains(&json!(write.name())), "the staff take {tools:?}");
+    }
     mcp.tool(
         Tool::UpdateRecord,
         json!({ "resource": "staff", "key": admin.id, "version": 1, "values": { "bio": "Hi" } }),

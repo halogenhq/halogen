@@ -283,8 +283,13 @@ fn oauth<U>(panel: &AnyPanel<U>) -> Option<&super::Oauth<U>> {
     panel.ai.oauth.as_ref().filter(|_| has_servers)
 }
 
+// The current tenant's in a panel with tenants, where a call runs under one.
 pub(crate) fn mcp_url<U: PanelUser>(panel: &AnyPanel<U>) -> Option<String> {
-    panel.ai.mcp.is_some().then(|| panel.root_url(MCP))
+    panel.ai.mcp.as_ref()?;
+    let tenant = crate::tenancy::current_segment()
+        .filter(|_| panel.has_tenancy())
+        .and_then(|segment| panel.tenant_url(&segment, MCP));
+    Some(tenant.unwrap_or_else(|| panel.root_url(MCP)))
 }
 
 pub(crate) fn item<U: PanelUser>(

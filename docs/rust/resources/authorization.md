@@ -108,7 +108,7 @@ The hooks answer every ability that the report lists, and nothing else. Name a c
 
 A check that restricts the user, the second factor's [`required_for`](../users-and-access/mfa.md) and a table's `read_only_for`, is its policy's alone, so no hook or role lifts it, even when `ability!` names its function.
 
-In a panel with tenants, the panel checks its access rule before it identifies the tenant, and a page outside a tenant, such as the one that registers a tenant, has none. `halogen::tenancy::id()` answers `None` there, so a hook that keeps its answers by tenant returns `None` and leaves those checks to their policies.
+In a panel with tenants, the panel checks its access rule before it identifies the tenant, and a page outside a tenant, such as the one that registers a tenant, has none. `halogen::tenancy::id()` answers `None` there, so a hook that keeps its answers by tenant returns `None` and leaves those checks to their policies. The rest run under a tenant: the pages, the HTTP API and the MCP server's tools, whose panel URL answers `403`.
 
 ### Grants that a roles table keeps
 

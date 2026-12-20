@@ -46,7 +46,7 @@ async fn an_editor_creates_a_read_token_for_posts_and_comments_that_shows_once(
         body["token"]["grant"],
         json!({ "scopes": ["read"], "resources": ["Posts", "Comments"] })
     );
-    assert_eq!(body["mcpUrl"], "http://localhost/admin/mcp");
+    assert_eq!(body["mcpUrl"], "http://localhost/admin/forge/mcp");
     assert_security_event::<AccessTokenCreated>(&events, |event| {
         event.actor == json!(editor.id) && event.name == "Claude Code"
     });
