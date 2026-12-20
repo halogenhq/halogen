@@ -261,6 +261,9 @@ func (c *HTTPCase) Check(client *laraveltest.Client, actAs ActAs) error {
 		if !step.Request.FollowRedirects {
 			browser = browser.WithoutRedirects()
 		}
+		if step.Request.IP != "" {
+			browser = browser.WithIP(step.Request.IP)
+		}
 		response := browser.Do(request)
 		expected, err := step.Response.expected()
 		if err != nil {
@@ -330,7 +333,9 @@ type request struct {
 	Query   map[string]any    `json:"query"`
 	Headers map[string]string `json:"headers"`
 	// From is the page the request is sent from, its Referer, where a redirect back leads.
-	From string         `json:"from"`
+	From string `json:"from"`
+	// IP is the address that the request comes from, instead of the test client's.
+	IP   string         `json:"ip"`
 	JSON jsontext.Value `json:"json"`
 	Form map[string]any `json:"form"`
 	// Body is sent as it is, of the Content-Type that Headers names.
