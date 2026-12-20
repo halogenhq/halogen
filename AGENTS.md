@@ -1,6 +1,6 @@
 # Halogen
 
-Halogen is an admin panel framework for two Laravel editions, [Laravel for Rust](https://laravel.com/rust) (crate `laravel-rust`) and [Laravel for Go](https://laravel.com/go) (module `go.laravel.com`): "Filament, but type-safe and a real SPA". It is one product with one design (D62):
+Halogen is the admin panel framework for Laravel, in every language that Laravel ships: [Laravel Rust](https://laravel.com/rust) (crate `laravel-rust`) and [Laravel Go](https://laravel.com/go) (module `go.laravel.com`), with Laravel PHP next. It is "Filament, but type-safe and a real SPA", one product with one design in every implementation (D62):
 
 - A resource is declared with fluent builders, over a Rust model's typed columns or a Go model's field pointers.
 - The builders write one versioned JSON schema, which reaches the client as Inertia props. A renderer draws it.
@@ -8,7 +8,7 @@ Halogen is an admin panel framework for two Laravel editions, [Laravel for Rust]
 - `conformance/` is the neutral data that every backend and renderer must satisfy.
 - A renderer is an npm package whose prebuilt bundle each backend embeds, so a host needs no Node. React is the only one (`@halogenhq/react`, the crate `halogen-react`, the Go package `halogenhq.dev/halogen/react`). A Rust panel names it with `.renderer::<React>()` and a Go panel with `.Renderer(react.New())`, and the panel registers it. What isn't tied to a framework lives in `@halogenhq/core` (D57).
 
-Halogen 0.5.0 ships both editions. The Go module's first tag, `go/v0.5.0`, points to the same commit as `v0.5.0` (P70 T70.44). `roadmap/decisions.md` is the source of truth for every decision (D-number), and `roadmap/README.md` for the phases (P-number).
+Halogen 0.5.0 ships the Rust and Go implementations. The Go module's first tag, `go/v0.5.0`, points to the same commit as `v0.5.0` (P70 T70.44). `roadmap/decisions.md` is the source of truth for every decision (D-number), and `roadmap/README.md` for the phases (P-number).
 
 ## Layout
 
@@ -31,7 +31,7 @@ One root per toolchain, beside the neutral files that they all read where they l
 | `rust/halogen-schema` | The wire's serde types |
 | `rust/halogen-macros` | `#[halogen::resource]`, `#[halogen::page]` and the derives |
 | `rust/halogen-react` | The React renderer's crate, with its bundle in `dist/` and its generator stubs in `stubs/` |
-| `rust/examples/demo` | The Forge, the reference application, with its Redirects plugin, the [coverage map](rust/examples/demo/README.md#coverage-map) of both editions and the benchmark |
+| `rust/examples/demo` | The Forge, the reference application, with its Redirects plugin, the [coverage map](rust/examples/demo/README.md#coverage-map) of both implementations and the benchmark |
 | `rust/examples/shop` | Shop, the guide's application. `docs/*` are crates of their own that hold the samples of the docs, one for each section |
 | `go` | The module `halogenhq.dev/halogen`, whose root package is the panel and the resource. Beside it: `form`, `table`, `entries`, `action`, `widgets`, `export`, `imports` and `navigation`, the builders, with `export/xlsx` and `imports/xlsx`, the workbook's writer and reader, which keep its library out of an application that leaves them out; `accounts`, `tenancy`, `richcontent` and `i18n`, what a host configures and reads; `ai`, `api` and `mcp`, what AI clients and scripts reach; `assistant`, the panel's assistant; `activitylog`, `collaboration`, `databasenotifications`, `discussions` and `savedviews`, the stores that keep their rows in the host's database; `console`; and `views`, the root view |
 | `go/schema` | The wire's Go types on `encoding/json/v2`, its enums and the generated `schema.Icon` constants |
@@ -39,14 +39,14 @@ One root per toolchain, beside the neutral files that they all read where they l
 | `go/internal` | What the packages share: the resolution of field pointers (`bind`), each page's props (`pages`), the account flows (`accountflows`), the naming rule (`names`), SQL by dialect (`dialect`), uploads (`files`, `upload`), the embedded catalog (`lang`), the root view's first paint (`layout`), the policy header (`csp`), the bundles (`bundle`, `assets`), the doctor's report (`doctor`), the development server's tools (`devmcp`, behind the `halogen_dev_mcp` build tag) and more, each with a package comment |
 | `go/halogentest` | The test kit: the assertions of a list, a form, an action and more. `conformance/` runs the suites that test Halogen itself, such as the HTTP cases, and `parity/` holds builder parity's declarations |
 | `go/examples/demo` | The Forge in Go, on the Rust Forge's domain and seed, a module of its own. Its plugin, `plugins/redirects`, is another |
-| `go/examples/shop` | Shop in Go, a module of its own, with the Go edition's samples between `//#region` markers |
+| `go/examples/shop` | Shop in Go, a module of its own, with the Go docs' samples between `//#region` markers |
 | `go/tools` | The module that pins golangci-lint and govulncheck |
 | `packages/core` | `@halogenhq/core`: the types generated from the contract, the logic that every renderer runs, the registry, the custom elements' contract, the design tokens' CSS and the `en` catalog |
 | `packages/react` | `@halogenhq/react`: pages, layouts, components, hooks, and the generators' stubs in `stubs/` |
 | `packages/conformance` | `@halogenhq/conformance`: the suites that a renderer passes, over the corpus and the element fixtures |
-| `docs` | What halogenhq.dev renders: the `rust/` and `go/` editions, with the same slugs and headings, and `shared/`, which names neither language (D63). `go/known-missing.json` lists the Rust pages with no Go page yet |
+| `docs` | What halogenhq.dev renders: the `rust/` and `go/` pages, with the same slugs and headings, and `shared/`, which names neither language (D63). `go/known-missing.json` lists the Rust pages with no Go page yet |
 | `roadmap` | The roadmap, the phases' specs, the decisions, the research and the spikes' records |
-| `.agents/skills`, `rust/.agents/skills`, `go/.agents/skills` | The [skills](#skills): Halogen's at the root, each framework's in its edition |
+| `.agents/skills`, `rust/.agents/skills`, `go/.agents/skills` | The [skills](#skills): Halogen's at the root, each framework's in its language's directory |
 | `.claude/references` | Clones of the reference repositories, ignored by git |
 
 ## Commands
@@ -79,9 +79,9 @@ A published package carries only its own directory, so each backend holds copies
 | `lucide-static`'s `icon-nodes.json`, at the root's pinned version | `rust/halogen/resources/icon-nodes.json`, `go/internal/icons/icon-nodes.json` | CI |
 | `conformance/dev-mcp/server.json` | `rust/halogen/resources/dev-mcp/server.json`, `go/internal/devmcp/resources/server.json` | You, in the commit that changes it |
 | `conformance/assistant/script.json`, The Forge's questions to its scripted assistant | `go/examples/demo/admin/script.json` | You, in the commit that changes it |
-| `rust/halogen/src/console/stubs/plugin`, the generators' stubs of a plugin's repository that both editions write | `go/console/stubs/plugin` | You, in the commit that changes them |
+| `rust/halogen/src/console/stubs/plugin`, the generators' stubs of a plugin's repository that both implementations write | `go/console/stubs/plugin` | You, in the commit that changes them |
 | `packages/core/css/contrast.json`, `packages/core/css/theme-contract.json` | `rust/halogen/resources/`, `go/internal/themecheck/` | You, in the commit that changes them |
-| `docs`, each edition's pages with the shared ones as Markdown with their samples | `rust/halogen/resources/dev-mcp/docs.json`, `go/internal/devmcp/resources/docs.json` | CI |
+| `docs`, each language's pages with the shared ones as Markdown with their samples | `rust/halogen/resources/dev-mcp/docs.json`, `go/internal/devmcp/resources/docs.json` | CI |
 | `rust/examples/demo/resources/lang`, The Forge's catalogs: its Vietnamese messages of Halogen's and its own words | `go/examples/demo/resources/lang` | CI |
 | The Forge's theme and asset module | `rust/examples/demo/public/build`, which the Go Forge links | CI |
 
@@ -105,15 +105,15 @@ One check, `ci`, is required, and a pull request merges by auto-merge once it pa
 - **A pull request** runs the jobs of the areas that it changes: the frontend, which builds the copies that every backend job uses; Rust's lints and tests, with The Forge on PostgreSQL; Go's lints and tests, with The Forge on SQLite and PostgreSQL; the docs' links and pages.
 - **A push to `main`** runs every job, one run at a time: the one in progress goes to its end, and the newest push runs next. Never cancel a run on `main`, since only a finished one tells whether `main` is sound.
 - **The `e2e` label** adds the browser suite, WebKit's screenshots and the trace, against both Forges on PostgreSQL. The `update snapshots` label retakes the screenshots and commits them, and the run on that commit compares them.
-- **The full round** is `ci.yml` with `full.yml`, on one commit: each night on `main`, on a release branch, and by hand with `gh workflow run ci.yml --ref <branch> -f full=true`. It adds the other engines, each framework's latest patch, the browser suite with WebKit, a first install on each edition's skeleton, a generated plugin, the crates on their oldest toolchain and as packages, and the web's links.
-- **Each week**, `laravel.yml` runs both editions on the frameworks' `0.x` branches, where red means that the next minor's port can start and holds no release, and `bench.yml` compares each edition's benchmark with its last passing report.
+- **The full round** is `ci.yml` with `full.yml`, on one commit: each night on `main`, on a release branch, and by hand with `gh workflow run ci.yml --ref <branch> -f full=true`. It adds the other engines, each framework's latest patch, the browser suite with WebKit, a first install on each language's skeleton, a generated plugin, the crates on their oldest toolchain and as packages, and the web's links.
+- **Each week**, `laravel.yml` runs both implementations on the frameworks' `0.x` branches, where red means that the next minor's port can start and holds no release, and `bench.yml` compares each implementation's benchmark with its last passing report.
 - **Each day**, `deploy.yml` deploys The Forge.
 
 ## Rules
 
 - **Facts come from primary sources, never memory.** Check every version, API and feature in the registries, GitHub, the Go module proxy and the latest official docs.
-  - Laravel for Rust's docs for the resolved version: `node .agents/skills/writing-laravel-rust-apps/scripts/docs-path.mjs` in `rust/`. Its source is under `~/.cargo/registry/src/index.crates.io-*/laravel-rust*/`.
-  - Laravel for Go's: `.agents/skills/writing-laravel-go-apps/scripts/docs-path.sh` in `go/`, beside the module's source.
+  - Laravel Rust's docs for the resolved version: `node .agents/skills/writing-laravel-rust-apps/scripts/docs-path.mjs` in `rust/`. Its source is under `~/.cargo/registry/src/index.crates.io-*/laravel-rust*/`.
+  - Laravel Go's: `.agents/skills/writing-laravel-go-apps/scripts/docs-path.sh` in `go/`, beside the module's source.
   - Before designing a feature, read how others do it in `.claude/references/`: Filament 5.x and 6.x, its closed `feat/inertia-pages` experiment, both Laravel frameworks and their skeletons, the Laravel React starter kit, Inertia 3.x, shadcn/ui, TanStack Table, Refine and React-Admin. `git -C <dir> pull --depth 1` refreshes one.
 - **Standard over custom.** Solve a problem as the framework or library documents it, with its public APIs, build options and tooling. No hand-rolled build plugin, generated map or script where a standard way exists, even to save bytes. Performance comes from the same mechanisms: code splitting, the framework's cache, indexes, partial reloads.
 - **The contract is the wire.** A change to what a backend emits or a renderer reads changes `contract/v1` in the same commit (D31).
@@ -122,7 +122,7 @@ One check, `ci`, is required, and a pull request merges by auto-merge once it pa
 - **Each Halogen minor names one Laravel minor (D75, D83).** Halogen 0.5 requires `laravel-rust = "0.4.0"` by caret and `go.laravel.com v0.4.0`, and `release/0.5` builds on those releases, with no patch to Laravel's `0.x`. `main` builds on `0.x`, at the commit that its lock files hold. A pull request tests the minimum, the full matrix the latest patch and `laravel.yml` the `0.x` branch each week. Halogen 0.6.0 takes Laravel 0.5. When Halogen adopts a Laravel minor, it drops the code that the framework covers.
 - **The newest release of everything else (D76),** once it is a week old, with no fallback to an older one.
 - **A panel runs Halogen's own middleware stack, never the host's web group:** `routing().routes()` in Rust and `app.Bare` in Go. Two nested Inertia middlewares disagree on the asset version and answer every visit with a 409 (LG1).
-- **No UI framework outside a renderer (D57).** The contract, the conformance data, `halogen`, `halogen-schema`, `halogen-macros`, the Go module, `@halogenhq/core` and `@halogenhq/conformance` name none, in code, comments, data or tests. `npm run neutrality:check` greps them. Outside its paths are the renderers' own packages, the examples, the browser suite, the vendored skills, the READMEs of `halogen` and the Go module, and the docs that `halogen:mcp` serves (`rust/halogen/resources/dev-mcp/docs.json`, `go/internal/devmcp/resources/docs.json`), which hold the edition pages and so name the React renderer. Code with no framework in it moves to core, with no alias left behind.
+- **No UI framework outside a renderer (D57).** The contract, the conformance data, `halogen`, `halogen-schema`, `halogen-macros`, the Go module, `@halogenhq/core` and `@halogenhq/conformance` name none, in code, comments, data or tests. `npm run neutrality:check` greps them. Outside its paths are the renderers' own packages, the examples, the browser suite, the vendored skills, the READMEs of `halogen` and the Go module, and the docs that `halogen:mcp` serves (`rust/halogen/resources/dev-mcp/docs.json`, `go/internal/devmcp/resources/docs.json`), which hold the Rust and Go pages and so name the React renderer. Code with no framework in it moves to core, with no alias left behind.
 - **Halogen names no database driver.** The host's feature (`database-postgres`, `database-mysql` or `database-sqlite`) or its `laravel.Options.Drivers` supplies one. In Rust, database code lives in what the macros generate in the host's crate; in Go, Halogen branches on the connection's dialect.
 
 ## Conventions
@@ -136,7 +136,8 @@ One check, `ci`, is required, and a pull request merges by auto-merge once it pa
 
 `.agents/skills/halogen-components/references/vocabulary.md` lists Halogen's terms, the words never used for them, and the setter grammar in full. One concept has one word in both languages, on the wire and in the docs; only the affixes follow the language.
 
-- **Where a name comes from.** Filament 6.x for its concepts (`TextInput`, `max_length`, `hidden_on`), never a name that it deprecated. The Laravel edition for Laravel's (`required_with`, `HandleInertiaRequests`). The language's guidelines for the form around it.
+- **Languages.** Say "Laravel Rust" and "Laravel Go". In text for users, one language's Halogen is "Halogen for Laravel Rust", or "in Rust" once the context is set. In text for contributors, it is "the Rust implementation". A data key or a control that picks one is `language`, with the values `rust`, `go` and `php`. Code that names each language reads one list. Never use "edition" for a language's code.
+- **Where a name comes from.** Filament 6.x for its concepts (`TextInput`, `max_length`, `hidden_on`), never a name that it deprecated. Laravel Rust's or Laravel Go's for Laravel's (`required_with`, `HandleInertiaRequests`). The language's guidelines for the form around it.
 - **Setters.** A setter is named by what it takes, with the same suffix in every builder. None takes a `bool`, and no setter is overloaded.
 
   | Takes | Rust | Go |
@@ -179,8 +180,8 @@ This covers `docs/**`, the READMEs, GitHub's community files and templates, this
 
 ### The Forge
 
-- It is a software magazine and its community, in both editions on one domain and one seed (P43, D59). A feature lands where the magazine needs it, never as a model, field or resource that exists to show it.
-- One coverage map, in [the Rust Forge's README](rust/examples/demo/README.md#coverage-map), gives each feature's place, the reason and its declaration and tests in each edition. A change that places, moves or removes a feature updates its row in the same commit. A feature with no honest place goes in its "Not placed" list.
+- It is a software magazine and its community, in both implementations on one domain and one seed (P43, D59). A feature lands where the magazine needs it, never as a model, field or resource that exists to show it.
+- One coverage map, in [the Rust Forge's README](rust/examples/demo/README.md#coverage-map), gives each feature's place, the reason and its declaration and tests in each implementation. A change that places, moves or removes a feature updates its row in the same commit. A feature with no honest place goes in its "Not placed" list.
 - When the magazine needs something that Halogen can't do, don't fake it. Record it with its place, as a task in the spec of the phase that owns the area, under Backlog in `roadmap/README.md`, or as an upstream ask.
 - A persona is a `Role`, which the policies read, never an email address. The seed is deterministic and serves every HTTP case and browser scenario.
 - The public demo resets when a visitor runs "Reset the demo" from the user menu and when the day's deploy replaces it, and its login form carries no text.
@@ -211,7 +212,7 @@ This covers `docs/**`, the READMEs, GitHub's community files and templates, this
 
 ## Skills
 
-Load the skill of an area before working in it. Claude Code and Codex read the root's skills everywhere, and an edition's when they work in its directory. `.claude/skills` is a link to `.agents/skills` in each of the three places.
+Load the skill of an area before working in it. Claude Code and Codex read the root's skills everywhere, and a language's when they work in its directory. `.claude/skills` is a link to `.agents/skills` in each of the three places.
 
 At the root, for Halogen itself:
 
@@ -229,7 +230,7 @@ At the root, for Halogen itself:
 
 For each framework, the skills of its application skeleton, copied without a change (MIT):
 
-| | Laravel for Rust | Laravel for Go |
+| | Laravel Rust | Laravel Go |
 |---|---|---|
 | Directory | `rust/.agents/skills` | `go/.agents/skills` |
 | Source | `laravel/rust`'s `v0.4.0`, `7ea488936809e5f708c9a137fec987337a674cbc` | `laravel/go`'s `0.x`, `595768d0fcb69bfdf842e04bc1d3ebd6c31f3297` |
