@@ -1,6 +1,6 @@
 # P59: HTTP API and API-only panels
 
-- **Status:** in progress
+- **Status:** done
 - **Effort:** about 12 d (estimate)
 - **Source:** `roadmap/research/filament-spec-2026-12-05.md` (sections 3.1, 3.2, 3.5 and 3.6); Filament's `specification/` at `bc124d5`: `panels-and-resources.md` (§ Panels, § Authentication and panel access, § Tenancy, § Nested resources) and `actions.md` (§ Errors and input mapping, § Results and response mapping, § Ongoing work, § Boundaries to preserve); D55
 
@@ -18,7 +18,7 @@
 | T59.4 | **Writes and actions (S-IX-05, S-PR-37, S-AC-18, S-AC-23).** See the notes below. | `rust/halogen/src/api/handlers/{store,update,destroy,action_runs,relationships,runs}.rs` (new), `rust/halogen/src/api/problem.rs` (new) | done |
 | T59.5 | **The OpenAPI 3.1 document (S-SC-07, S-IX-02).** See the notes below. | `rust/halogen/src/api/openapi.rs` (new), `rust/halogen/src/console/openapi.rs` (new), `rust/halogen/Cargo.toml` | done |
 | T59.6 | **Search and panel actions (S-PR-24, S-AC-01).** `Api::search()` serves `GET {panel}/api/search?search=`, P12's query and authorization over the resources the credential reaches with `ApiAccess::read()`, configured apart from MCP's `search-records`. `Api::action::<A>()` serves a page or panel action that belongs to no resource at `POST {panel}/api/actions/{action}`, with its own authorization. | `rust/halogen/src/api/handlers/{search,panel_actions}.rs` (new) | done |
-| T59.7 | **Test kit, docs and demo (D35).** See the notes below. | `rust/halogen/src/testing/api.rs` (new), `rust/halogen/src/testing.rs`, `docs/rust/integrations/http-api.md`, `docs/rust/testing/http-api.md`, `docs/shared/http-api.md`, `rust/examples/shop/samples/roadmap/{integrations,testing}/http-api.rs`, `rust/examples/demo/src/admin/{mod,resources/*}.rs`, `rust/examples/demo/tests/{comments,posts,panel}/api.rs` (new), `rust/examples/demo/README.md` | in progress: the test kit, the guide pages and The Forge's scripts are done, and Go Shop compiles its edition's samples. Left: Rust Shop compiles none of the guide's samples, which sit in `rust/examples/shop/samples/roadmap/{integrations,testing}/http-api.rs`, and `integrations/http-api`, `testing/http-api`, `shared/http-api` and `resources/definition` keep `roadmap: [P59]` (P19 T19.7); `definition` keeps `[P55]` while T55.1 is open |
+| T59.7 | **Test kit, docs and demo (D35).** See the notes below. | `rust/halogen/src/testing/{api,mod}.rs`, `docs/rust/{integrations,testing}/http-api.md`, `docs/shared/http-api.md`, `rust/examples/shop/docs/{integrations,testing}`, `rust/examples/demo/src/admin/{mod,resources/*}.rs`, `rust/examples/demo/tests/{audience,comments,posts,panel}/api.rs`, `rust/examples/demo/README.md` | done |
 | T59.8 | **What wave Y5 left open.** See the notes below. | `rust/halogen/src/panel/ai.rs`, `rust/halogen/src/api/{openapi,handlers/panel_actions}.rs`, `go/{ai_access,api_actions,api_document,exposed_schema}.go`, `contract/v1/api.schema.json`, `conformance/http/case.schema.json` | done |
 
 **T59.1 notes**

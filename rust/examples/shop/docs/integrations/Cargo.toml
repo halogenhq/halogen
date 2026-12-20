@@ -20,4 +20,11 @@ doctest = false
 app = { package = "halogen-shop", path = "../.." }
 halogen = { path = "../../../../halogen" }
 halogen-react = { path = "../../../../halogen-react" }
+halogen-shop-docs-tenancy = { path = "../tenancy" }
 laravel-rust.workspace = true
+schemars = { workspace = true, features = ["derive"] }
+serde.workspace = true
+
+[dev-dependencies]
+halogen = { path = "../../../../halogen", features = ["contract-checks"] }
+laravel-rust = { workspace = true, features = ["database-sqlite"] }

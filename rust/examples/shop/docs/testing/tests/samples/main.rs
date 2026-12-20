@@ -12,6 +12,7 @@ mod events_and_notifications;
 mod exports_and_imports;
 mod extensions;
 mod forms;
+mod http_api;
 mod index;
 mod mcp;
 mod pages_and_widgets;
