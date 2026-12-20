@@ -2408,7 +2408,7 @@ dependencies = [
 [[package]]
 name = "halogen-permissions"
 version = "0.1.0"
-source = "git+https://github.com/halogenhq/halogen-permissions?branch=main#ba6e60912b7fd4644500719c2faaa9ae2df51acd"
+source = "git+https://github.com/halogenhq/halogen-permissions?branch=main#635735d2955ab507d2b01a417459f55715ac4e06"
 dependencies = [
  "halogen",
  "laravel-rust",

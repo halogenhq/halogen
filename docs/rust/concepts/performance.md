@@ -9,25 +9,25 @@ related:
   - concepts/request-lifecycle
 ---
 
-Start with the visit that feels slow, and measure its queries, its response and the browser's work apart. In The Forge, at a million posts, the notification bell's reload runs two queries and the posts list runs 15. The difference is the props that each visit asks the server for.
+Start with the visit that feels slow, and measure its queries, its response and the browser's work apart. In The Forge, at a million posts, the notification bell's reload runs four queries and the posts list runs 18. Three of the bell's open each of The Forge's requests: its title by the address, and the roles of the user, which the Permissions plugin reads once a request. The difference is the props that each visit asks the server for.
 
 The [benchmark](#the-benchmark) measures the server at 10,000 and 1,000,000 rows. Pick the case closest to your slow visit, and measure it with the user's scope, filters, sort and visible columns in place.
 
 ## Work per visit
 
-Every request to a panel's pages runs its middleware and asks the policy. Halogen computes the costly page props in closures, so a partial reload runs only those of the props it names. The bell's reload asks for the unread count alone, and its gzipped response is 0.2 kB. The whole posts list sends 10.5 kB: the records, the query and each row's abilities. A visit back to the list sends 3.7 kB, since the browser kept the schema and the navigation from the first.
+Every request to a panel's pages runs its middleware and asks the policy. Halogen computes the costly page props in closures, so a partial reload runs only those of the props it names. The bell's reload asks for the unread count alone, and its gzipped response is 0.2 kB. The whole posts list sends 11.6 kB: the records, the query and each row's abilities. A visit back to the list sends 4.0 kB, since the browser kept the schema and the navigation from the first.
 
 Some props follow the page. The tabs' badge counts arrive after it, all from one query that selects keys and loads no model. The [summaries](../tables/summaries.md) of every matching record come in a request of their own, so the rows wait for neither. A widget's data arrives right after the page, a chart's once it scrolls into view, and an `eager()` widget's with the page. A `lazy()` column computes its values for the rows of the page once the table shows.
 
-A [lazy list](../tables/large-tables.md#show-the-list-before-its-records) draws its page first, then fetches its records in a partial reload. Measure that reload for the list's queries. In The Forge's subscribers list, it reads a page of 50 records in four queries and sends 2.1 kB.
+A [lazy list](../tables/large-tables.md#show-the-list-before-its-records) draws its page first, then fetches its records in a partial reload. Measure that reload for the list's queries. In The Forge's subscribers list, it reads a page of 50 records and their count in two queries, beside the five that open a moderator's request, and sends 2.1 kB.
 
-The browser keeps the schema and the navigation across visits. A relationship filter's options depend on the user, so they travel in a prop of their own beside them.
+The browser keeps the schema and the navigation across visits. The server still answers the navigation's checks on each visit, so that a role that changed shows at once, and sends the navigation again only when what it holds differs. The navigation lists the user's pinned [screens](../integrations/screens.md) too, one query of their table. A relationship filter's options depend on the user, so they travel in a prop of their own beside them.
 
-A list loads whole models, since policies, hooks and computed columns take the record. What reaches the browser is a separate [projection](schema-and-renderers.md#schema-and-request-values) of the shown columns. Move a large document or a binary value that no list needs onto a related model.
+A list loads whole models, since policies, hooks and computed columns take the record. What reaches the browser is a separate [projection](schema-and-renderers.md#schema-and-request-values) of the shown columns. A page of ten of The Forge's posts reads 11.2 kB of rows from PostgreSQL, of which the columns that the list shows hold 2.0 kB. Move a large document or a binary value that no list needs onto a related model.
 
 A [relationship column](../tables/relationship-columns.md) of a belongs-to relation, over a column whose type has an order, reads that column alone for the page's rows, in one query. Another relation, or another column type, loads the page's related records in one query. A count, a presence check, a sum or an average of a relation also takes one query for the page.
 
-Look for a closure of yours that queries once per row. A bulk action grows with its selection, since each record has its own policy check, write and events. Deleting 50 subscribers ran 203 queries on PostgreSQL.
+Each row asks its policy, and the `authorize` of each of its actions, once. The posts list of 10 asked 136 checks, and the list of 50 asked 458. Look for a closure of yours that queries once per row. A bulk action grows with its selection, since each record has its own policy check, write and events. Deleting 50 subscribers ran 206 queries on PostgreSQL.
 
 ## Counts and pagination
 
@@ -46,7 +46,7 @@ This `CustomerResource` searches and sorts its customers by name, and counts 10,
 
 Up to 10,000 matches, the count is exact. Past that, the count reads 10,001 keys and stops, the pager shows **10000+** with previous and next pages, and no last page. The count still has to find those keys, which takes long when few rows pass the filters.
 
-At a million rows, The Forge's capped subscriber count took 3.5 ms on PostgreSQL and 1.5 ms on SQLite. The exact posts count reads every post of the publication, and took 30.6 ms and 18.7 ms. A turn to another page carries the total in its URL, so the list doesn't count again.
+At a million rows, The Forge's capped subscriber count took 2.4 ms on PostgreSQL and 3.0 ms on SQLite. The exact posts count reads every post of the publication, and took 23.2 ms and 31.8 ms. A turn to another page carries the total in its URL, so the list doesn't count again.
 
 When a numbered page lies in the second half of a list sorted by columns, Halogen reads it from the end, in the reverse order. On PostgreSQL the posts list's last page uses a backward index scan rather than walking the 99,999 pages before it.
 
@@ -58,7 +58,7 @@ A contains search can scan the table. A [trigram search](../tables/search.md#tri
 
 Halogen cuts a search to 1,000 characters, and searches one of more than 50 words as a whole. Neither limit bounds the rows that the database examines, so check the plan with the user's sort and filters in place.
 
-The subscribers' count joins their three trigram indexes with a `BitmapOr`, and a `BitmapAnd` narrows the matches to the publication and the default filter. The page needs its first 50 matches alone. In the request whose plans the report keeps, the page's query took 8.9 ms and the count 54.0 ms. MySQL and MariaDB walk the primary key until they hold the page, and read 1,748 rows for it.
+The subscribers' count joins their three trigram indexes with a `BitmapOr`, and a `BitmapAnd` narrows the matches to the publication and the default filter. The page needs its first 50 matches alone. In the request whose plans the report keeps, the page's query took 7.1 ms and the count 77.8 ms. MySQL and MariaDB walk the primary key until they hold the page, and read 1,748 rows for it.
 
 ```text
 Aggregate
@@ -89,23 +89,35 @@ order by /* the score, then the list's order */
 
 Each set starts from its own index, and neither's plan depends on the other's. Reading both indexes into one bitmap costs PostgreSQL far more once a search matches many rows. A bitmap that outgrows `work_mem` forgets which rows of a block matched, so PostgreSQL rechecks every row of the block and parses its text again. Check the [server's settings](../deployment/performance.md) against your workload before you change them.
 
+On PostgreSQL, the union's keys come first, in a query of their own, and the list, its count and its export match them as one bound array, `posts.id = any(?)`. Joined to the list as a subquery, the union could run again for each post when the table's statistics count no row. A broad search pays for the array: at a million posts, the 50,000 keys of a word of the text took 146 ms to read, and PostgreSQL found each of them by its key for the page, in 315 ms.
+
 Ranking parses the text of each match on PostgreSQL. A [stored search vector](../tables/search.md#fulltext) keeps the parsed words in a column that your migration adds, as The Forge's posts have.
 
 On SQLite, an FTS5 subquery gives each match's `rank` once, and the search joins it by key. MySQL and MariaDB score with `MATCH … AGAINST` on the full-text index. They explain a statement only with its values in place, so copy it from the slow query log to read its plan.
 
+A search through a relation other than a belongs-to, such as the posts' search of the subjects of the newsletter issues that led with them, matches through a correlated `exists`. PostgreSQL, MySQL and MariaDB plan it as a semi-join of the related table. SQLite checks it for each post of the publication: at a million posts, the search for a dish that one post names took 249 ms on SQLite and 5.9 ms on PostgreSQL.
+
 ## Exports
 
-An [export](../resources/exports.md) streams up to `ExportAction::max_rows`, 50,000 rows unless set. It reads the keys of its records in one query, in the list's order, then the records 500 at a time, and writes the file as it reads them, never holding the whole file in memory. Streaming 10,000 posts took 86 queries and 216 ms on PostgreSQL.
+An [export](../resources/exports.md) streams up to `ExportAction::max_rows`, 50,000 rows unless set. It reads the keys of its records in one query, in the list's order, then the records 500 at a time, and writes the file as it reads them, never holding the whole file in memory. Streaming 10,000 posts took 90 queries and 138 ms on PostgreSQL.
 
-A larger export, a format that can't stream, such as XLSX, and an action marked `queued` run as a queue batch. A planning job freezes the matching keys in ranges of 10,000. Each range's job writes its part a page at a time, and the batch's callback streams the parts into the file. A database notification links the user to it. At a million posts, the queued case ran 8,223 queries and peaked at 9,106 KiB of heap on PostgreSQL, running the plan, the 100 range jobs and the callback one after another, as one worker would. The benchmark fails the case above 16 MiB of heap.
+A larger export, a format that can't stream, such as XLSX, and an action marked `queued` run as a queue batch. A planning job freezes the matching keys in ranges of 10,000. Each range's job writes its part a page at a time, and the batch's callback streams the parts into the file. A database notification links the user to it. At a million posts, the queued case ran 8,430 queries and peaked at 6,087 KiB of heap on PostgreSQL, running the plan, the 100 range jobs and the callback one after another, as one worker would. The benchmark fails the case above 16 MiB of heap.
 
 ## Browser loading and budgets
 
 The renderer splits pages and optional controls into chunks that load with dynamic imports, so editors, charts and modals load when they're used. Every file's URL names its content, so the browser keeps unchanged files across visits and deploys.
 
-The renderer's [size budget](https://github.com/halogenhq/halogen/blob/main/packages/react/.size-limit.js) bounds the entry, the login page, the dashboard, a list, the Create, Edit and View pages and the server-rendering bundle. Each page's budget counts the entry's and the page's chunks with every chunk that they import statically, in Brotli. The [per-page figures](#initial-javascript-per-page) show one build.
+The renderer's [size budget](https://github.com/halogenhq/halogen/blob/main/packages/react/.size-limit.js) bounds the entry, the login page, the dashboard, a list, the Create, Edit and View pages, the assistant, a chart and the server-rendering bundle. Each page's budget counts the entry's and the page's chunks with every chunk that they import statically, in Brotli. The [per-page figures](#initial-javascript-per-page) show one build.
 
 The Forge's [trace budgets](https://github.com/halogenhq/halogen/blob/main/conformance/browser/trace-budgets.ts) bound the round trips, requests and bytes that a browser needs to show and use its dashboard, posts list and post form, on a first visit and a repeat visit with a warm cache. The trace opens the same pages [rendered on the server](../deployment/server-rendering.md#decide-whether-you-need-it) too, whose content paints with the document. Measure your own components apart.
+
+| Page | First visit | Repeat visit |
+|---|---|---|
+| Dashboard | 3 round trips until usable, 84 requests, 835 kB | 1 round trip, 15 requests, 20 kB |
+| Posts list | 3 round trips until usable, 67 requests, 845 kB | 1 round trip, 12 requests, 24 kB |
+| Post edit | 4 round trips until usable, 79 requests, 970 kB | 1 round trip, 12 requests, 45 kB |
+
+Each count is the most that the page may take, with the requests' headers in its bytes. A first visit also fetches the code of the pages that its navigation leads to, after its own.
 
 ## The benchmark
 
@@ -117,8 +129,8 @@ Each case reports its median and 99th-percentile latency, CPU time, queries, pol
 
 | Setting | CI run |
 |---|---|
-| Report | [49971212574](https://github.com/halogenhq/halogen/actions/runs/49971212574) |
-| Commit | `bbb7734c5` |
+| Report | [50555695750](https://github.com/halogenhq/halogen/actions/runs/50555695750) |
+| Commit | `ddfa805a6` |
 | Machine | A GitHub-hosted `ubuntu-latest` runner for each engine, with 4 CPUs and 16 GB |
 | PostgreSQL | 19.0 with 4 GB `effective_cache_size`, 128 MB `shared_buffers`, 4 MB `work_mem` |
 | MySQL | 9.7.4 with 8 GB `innodb_buffer_pool_size`, 256 KB `join_buffer_size`, 256 KB `sort_buffer_size`, 16 MB `tmp_table_size` |
@@ -133,29 +145,29 @@ Each cell gives the p50, then the p99.
 
 | Case | PostgreSQL | MySQL | MariaDB | SQLite |
 |---|--:|--:|--:|--:|
-| Subscribers: list | 5.1 ms / 5.7 ms | 40.9 ms / 46.9 ms | 35.1 ms / 37.4 ms | 2.5 ms / 2.8 ms |
-| Subscribers: search | 45.7 ms / 48.4 ms | 822 ms / 868 ms | 658 ms / 713 ms | 50.6 ms / 56.6 ms |
-| Subscribers: sort by name | 5.0 ms / 7.6 ms | 39.3 ms / 43.6 ms | 35.1 ms / 37.8 ms | 2.5 ms / 2.7 ms |
-| Subscribers: filter | 11.9 ms / 13.1 ms | 19.9 ms / 22.6 ms | 20.4 ms / 26.4 ms | 4.9 ms / 5.2 ms |
-| Subscribers: deep page | 302 ms / 324 ms | 2.44 s / 2.50 s | 173 ms / 184 ms | 57.7 ms / 58.2 ms |
-| Subscribers: store | 3.0 ms / 3.8 ms | 3.7 ms / 4.8 ms | 1.6 ms / 1.9 ms | 0.9 ms / 1.0 ms |
-| Subscribers: bulk delete | 80.2 ms / 92.1 ms | 166 ms / 280 ms | 43.4 ms / 56.8 ms | 19.2 ms / 21.4 ms |
-| Posts: list | 32.4 ms / 34.8 ms | 70.6 ms / 82.9 ms | 244 ms / 287 ms | 19.8 ms / 20.4 ms |
-| Posts: list of 50 | 33.6 ms / 36.6 ms | 69.5 ms / 76.0 ms | 245 ms / 259 ms | 21.0 ms / 21.9 ms |
-| Posts: list again | 29.9 ms / 31.5 ms | 67.8 ms / 73.4 ms | 245 ms / 290 ms | 19.1 ms / 21.7 ms |
-| Posts: summaries | 197 ms / 227 ms | 976 ms / 986 ms | 259 ms / 308 ms | 181 ms / 184 ms |
-| Posts: search | 329 ms / 478 ms | 547 ms / 620 ms | 430 ms / 491 ms | 105 ms / 114 ms |
-| Posts: search an author | 655 ms / 678 ms | 580 ms / 600 ms | 729 ms / 786 ms | 175 ms / 195 ms |
-| Posts: search for pho | 10.9 ms / 12.8 ms | 4.9 ms / 5.4 ms | 3.9 ms / 5.7 ms | 2.8 ms / 3.5 ms |
-| Posts: last page | 34.2 ms / 37.2 ms | 72.9 ms / 74.9 ms | 245 ms / 286 ms | 19.9 ms / 20.5 ms |
-| Posts: sort by title | 33.6 ms / 34.5 ms | 72.6 ms / 77.8 ms | 244 ms / 293 ms | 215 ms / 223 ms |
-| Posts: sort by author | 149 ms / 163 ms | 254 ms / 283 ms | 1.51 s / 1.56 s | 63.3 ms / 72.0 ms |
-| Posts: filter | 63.3 ms / 71.0 ms | 58.2 ms / 59.7 ms | 270 ms / 310 ms | 17.2 ms / 18.4 ms |
-| Posts: bell reload | 0.9 ms / 1.1 ms | 0.9 ms / 1.1 ms | 0.5 ms / 0.8 ms | 0.4 ms / 0.5 ms |
-| Posts: edit | 4.4 ms / 5.4 ms | 3.6 ms / 4.9 ms | 2.7 ms / 3.8 ms | 2.0 ms / 2.3 ms |
-| Posts: queued export | 35.2 s / 35.6 s | 29.1 s / 29.7 s | 25.1 s / 27.3 s | 17.6 s / 17.6 s |
-| Comments: list | 4.3 ms / 6.0 ms | 3.9 ms / 6.1 ms | 2.7 ms / 3.8 ms | 1.9 ms / 2.5 ms |
-| Dashboard | 153 ms / 162 ms | 885 ms / 904 ms | 320 ms / 367 ms | 479 ms / 530 ms |
+| Subscribers: list | 4.9 ms / 5.4 ms | 39.4 ms / 43.4 ms | 28.8 ms / 30.1 ms | 6.2 ms / 6.6 ms |
+| Subscribers: search | 68.0 ms / 75.2 ms | 793 ms / 828 ms | 578 ms / 596 ms | 85.8 ms / 94.5 ms |
+| Subscribers: sort by name | 5.0 ms / 5.3 ms | 37.9 ms / 40.2 ms | 31.0 ms / 32.9 ms | 6.4 ms / 7.0 ms |
+| Subscribers: filter | 11.7 ms / 15.0 ms | 21.2 ms / 23.7 ms | 19.7 ms / 20.3 ms | 10.6 ms / 11.5 ms |
+| Subscribers: deep page | 254 ms / 279 ms | 2.10 s / 2.23 s | 225 ms / 237 ms | 93.9 ms / 100 ms |
+| Subscribers: store | 2.4 ms / 2.8 ms | 3.9 ms / 5.9 ms | 2.4 ms / 3.5 ms | 1.9 ms / 2.3 ms |
+| Subscribers: bulk delete | 55.8 ms / 110 ms | 86.4 ms / 104 ms | 33.0 ms / 61.0 ms | 32.4 ms / 36.4 ms |
+| Posts: list | 28.1 ms / 30.6 ms | 68.5 ms / 73.5 ms | 183 ms / 190 ms | 36.3 ms / 40.5 ms |
+| Posts: list of 50 | 31.0 ms / 38.1 ms | 70.6 ms / 73.5 ms | 184 ms / 197 ms | 38.6 ms / 44.9 ms |
+| Posts: list again | 26.7 ms / 28.4 ms | 67.0 ms / 68.8 ms | 181 ms / 186 ms | 34.6 ms / 44.7 ms |
+| Posts: summaries | 119 ms / 149 ms | 935 ms / 942 ms | 194 ms / 201 ms | 261 ms / 267 ms |
+| Posts: search | 509 ms / 548 ms | 642 ms / 663 ms | 560 ms / 573 ms | 813 ms / 823 ms |
+| Posts: search an author | 1.20 s / 1.25 s | 1.38 s / 1.39 s | 1.03 s / 1.20 s | 1.78 s / 1.79 s |
+| Posts: search for pho | 5.9 ms / 7.4 ms | 5.8 ms / 10.2 ms | 5.8 ms / 9.5 ms | 249 ms / 254 ms |
+| Posts: last page | 28.1 ms / 29.5 ms | 68.6 ms / 71.0 ms | 183 ms / 187 ms | 36.0 ms / 38.4 ms |
+| Posts: sort by title | 27.6 ms / 33.8 ms | 68.3 ms / 71.6 ms | 181 ms / 187 ms | 327 ms / 334 ms |
+| Posts: sort by author | 106 ms / 111 ms | 248 ms / 268 ms | 1.66 s / 1.67 s | 120 ms / 132 ms |
+| Posts: filter | 49.0 ms / 54.1 ms | 56.7 ms / 59.1 ms | 211 ms / 216 ms | 31.4 ms / 37.4 ms |
+| Posts: bell reload | 0.9 ms / 1.1 ms | 1.1 ms / 1.9 ms | 1.1 ms / 2.0 ms | 0.9 ms / 1.1 ms |
+| Posts: edit | 5.1 ms / 5.9 ms | 4.5 ms / 5.7 ms | 4.7 ms / 6.0 ms | 4.5 ms / 5.2 ms |
+| Posts: queued export | 24.2 s / 24.6 s | 22.7 s / 23.0 s | 23.7 s / 25.5 s | 23.0 s / 23.4 s |
+| Comments: list | 4.4 ms / 7.0 ms | 4.7 ms / 7.7 ms | 4.7 ms / 6.2 ms | 3.7 ms / 4.4 ms |
+| Dashboard | 132 ms / 148 ms | 805 ms / 812 ms | 409 ms / 422 ms | 707 ms / 726 ms |
 
 ### Latency at 10,000 rows
 
@@ -163,84 +175,85 @@ The same cases, p50 then p99, at 10,000 rows of each table.
 
 | Case | PostgreSQL | MySQL | MariaDB | SQLite |
 |---|--:|--:|--:|--:|
-| Subscribers: list | 3.6 ms / 4.2 ms | 14.9 ms / 15.5 ms | 9.8 ms / 10.8 ms | 2.0 ms / 2.1 ms |
-| Subscribers: search | 4.1 ms / 5.5 ms | 12.4 ms / 13.4 ms | 7.8 ms / 8.1 ms | 2.4 ms / 3.1 ms |
-| Subscribers: sort by name | 3.7 ms / 4.2 ms | 14.7 ms / 15.2 ms | 9.9 ms / 10.1 ms | 2.0 ms / 2.1 ms |
-| Subscribers: filter | 2.9 ms / 3.4 ms | 5.2 ms / 5.7 ms | 3.9 ms / 4.2 ms | 1.5 ms / 1.6 ms |
-| Subscribers: deep page | 3.6 ms / 3.9 ms | 13.0 ms / 13.6 ms | 3.3 ms / 3.4 ms | 1.7 ms / 1.7 ms |
-| Subscribers: store | 2.8 ms / 3.4 ms | 3.5 ms / 4.4 ms | 1.6 ms / 1.8 ms | 1.0 ms / 18.4 ms |
-| Subscribers: bulk delete | 84.9 ms / 286 ms | 162 ms / 386 ms | 42.8 ms / 265 ms | 18.9 ms / 19.4 ms |
-| Posts: list | 6.6 ms / 10.4 ms | 5.6 ms / 7.3 ms | 4.9 ms / 6.2 ms | 3.0 ms / 3.6 ms |
-| Posts: list of 50 | 7.9 ms / 10.3 ms | 6.6 ms / 8.7 ms | 6.0 ms / 7.4 ms | 3.8 ms / 4.5 ms |
-| Posts: list again | 4.8 ms / 7.1 ms | 4.6 ms / 6.4 ms | 4.0 ms / 5.4 ms | 2.2 ms / 2.3 ms |
-| Posts: summaries | 3.2 ms / 5.0 ms | 8.9 ms / 9.6 ms | 2.1 ms / 2.8 ms | 2.3 ms / 2.6 ms |
-| Posts: search | 10.0 ms / 14.4 ms | 9.5 ms / 13.8 ms | 6.8 ms / 10.3 ms | 4.2 ms / 6.4 ms |
-| Posts: search an author | 14.7 ms / 17.3 ms | 11.0 ms / 14.1 ms | 7.6 ms / 10.3 ms | 5.4 ms / 6.0 ms |
-| Posts: search for pho | 5.4 ms / 6.9 ms | 4.5 ms / 7.8 ms | 3.1 ms / 6.6 ms | 2.6 ms / 2.8 ms |
-| Posts: last page | 6.3 ms / 7.2 ms | 6.0 ms / 7.8 ms | 4.7 ms / 5.7 ms | 2.8 ms / 3.3 ms |
-| Posts: sort by title | 5.9 ms / 6.8 ms | 5.2 ms / 7.1 ms | 4.5 ms / 6.2 ms | 4.9 ms / 6.1 ms |
-| Posts: sort by author | 8.3 ms / 9.9 ms | 8.0 ms / 10.3 ms | 17.0 ms / 18.8 ms | 3.4 ms / 3.7 ms |
-| Posts: filter | 6.2 ms / 8.1 ms | 5.1 ms / 7.2 ms | 4.6 ms / 6.4 ms | 2.8 ms / 3.2 ms |
-| Posts: bell reload | 0.9 ms / 1.0 ms | 0.8 ms / 1.1 ms | 0.5 ms / 0.6 ms | 0.4 ms / 0.5 ms |
-| Posts: edit | 4.3 ms / 5.4 ms | 3.3 ms / 4.7 ms | 2.4 ms / 3.2 ms | 2.1 ms / 2.2 ms |
-| Posts: export | 216 ms / 227 ms | 219 ms / 242 ms | 192 ms / 281 ms | 139 ms / 159 ms |
-| Comments: list | 4.3 ms / 7.2 ms | 3.8 ms / 4.9 ms | 2.6 ms / 3.3 ms | 2.0 ms / 2.5 ms |
-| Dashboard | 5.8 ms / 7.0 ms | 6.7 ms / 7.7 ms | 3.6 ms / 4.2 ms | 3.3 ms / 3.8 ms |
+| Subscribers: list | 3.7 ms / 4.7 ms | 16.6 ms / 18.5 ms | 11.5 ms / 12.4 ms | 4.3 ms / 6.2 ms |
+| Subscribers: search | 4.5 ms / 5.5 ms | 15.0 ms / 15.9 ms | 9.7 ms / 10.6 ms | 5.0 ms / 5.4 ms |
+| Subscribers: sort by name | 3.9 ms / 4.4 ms | 16.8 ms / 22.6 ms | 11.5 ms / 12.1 ms | 4.5 ms / 5.5 ms |
+| Subscribers: filter | 3.2 ms / 3.4 ms | 6.4 ms / 7.4 ms | 5.7 ms / 7.2 ms | 3.4 ms / 3.9 ms |
+| Subscribers: deep page | 4.5 ms / 5.6 ms | 14.7 ms / 16.1 ms | 5.9 ms / 6.3 ms | 3.6 ms / 4.0 ms |
+| Subscribers: store | 2.3 ms / 3.3 ms | 3.2 ms / 4.1 ms | 2.5 ms / 3.5 ms | 1.8 ms / 9.8 ms |
+| Subscribers: bulk delete | 54.4 ms / 58.8 ms | 87.1 ms / 107 ms | 35.4 ms / 63.5 ms | 28.9 ms / 34.3 ms |
+| Posts: list | 7.4 ms / 11.0 ms | 6.7 ms / 8.8 ms | 7.6 ms / 10.6 ms | 5.6 ms / 6.2 ms |
+| Posts: list of 50 | 9.3 ms / 11.6 ms | 8.7 ms / 11.3 ms | 9.5 ms / 11.2 ms | 7.9 ms / 9.1 ms |
+| Posts: list again | 4.9 ms / 6.8 ms | 5.8 ms / 8.4 ms | 6.3 ms / 7.7 ms | 4.2 ms / 5.9 ms |
+| Posts: summaries | 5.1 ms / 7.0 ms | 9.9 ms / 10.8 ms | 3.6 ms / 4.7 ms | 3.7 ms / 4.4 ms |
+| Posts: search | 11.2 ms / 19.2 ms | 12.0 ms / 16.8 ms | 10.7 ms / 11.6 ms | 15.7 ms / 17.2 ms |
+| Posts: search an author | 16.7 ms / 19.9 ms | 16.0 ms / 19.0 ms | 14.3 ms / 17.1 ms | 27.3 ms / 29.9 ms |
+| Posts: search for pho | 5.2 ms / 6.6 ms | 5.8 ms / 9.1 ms | 5.4 ms / 9.5 ms | 8.9 ms / 10.5 ms |
+| Posts: last page | 5.7 ms / 7.5 ms | 6.8 ms / 8.6 ms | 7.8 ms / 9.7 ms | 5.6 ms / 6.6 ms |
+| Posts: sort by title | 5.3 ms / 6.1 ms | 6.3 ms / 8.7 ms | 7.1 ms / 8.6 ms | 9.2 ms / 10.5 ms |
+| Posts: sort by author | 7.1 ms / 8.3 ms | 9.0 ms / 10.8 ms | 20.4 ms / 21.6 ms | 6.7 ms / 7.5 ms |
+| Posts: filter | 5.9 ms / 8.1 ms | 6.4 ms / 8.1 ms | 7.6 ms / 8.7 ms | 5.1 ms / 5.8 ms |
+| Posts: bell reload | 0.8 ms / 1.3 ms | 1.4 ms / 2.4 ms | 1.0 ms / 2.1 ms | 0.7 ms / 0.8 ms |
+| Posts: edit | 3.9 ms / 5.0 ms | 4.6 ms / 5.9 ms | 4.7 ms / 5.8 ms | 3.9 ms / 4.6 ms |
+| Posts: export | 138 ms / 165 ms | 183 ms / 192 ms | 174 ms / 184 ms | 188 ms / 230 ms |
+| Comments: list | 4.5 ms / 7.1 ms | 4.6 ms / 6.1 ms | 5.7 ms / 7.5 ms | 4.2 ms / 4.5 ms |
+| Dashboard | 4.0 ms / 5.8 ms | 7.2 ms / 8.8 ms | 7.2 ms / 8.4 ms | 7.9 ms / 9.1 ms |
 
 ### Work per request
 
-On PostgreSQL at a million rows, but the streamed export's at 10,000. The peak heap is the most that the median request held above what was live before it.
+On PostgreSQL at a million rows, but the streamed export's at 10,000. A policy call is a check that the panel's grant hook answers ahead of the policy: once a request for an ability that takes no record, and once a row for one that does. The peak heap is the most that the median request held above what was live before it.
 
-| Case | Queries | gzip | Peak heap |
-|---|--:|--:|--:|
-| Subscribers: list | 4 | 2.1 kB | 639 KiB |
-| Subscribers: search | 4 | 2.6 kB | 643 KiB |
-| Subscribers: sort by name | 4 | 2.7 kB | 646 KiB |
-| Subscribers: filter | 4 | 2.2 kB | 643 KiB |
-| Subscribers: deep page | 3 | 2.8 kB | 647 KiB |
-| Subscribers: store, a redirect | 6 | 20 B | 339 KiB |
-| Subscribers: bulk delete, a redirect | 203 | 20 B | 422 KiB |
-| Posts: list | 15 | 10.5 kB | 935 KiB |
-| Posts: list of 50 | 14 | 13.0 kB | 1,422 KiB |
-| Posts: list again | 15 | 3.7 kB | 640 KiB |
-| Posts: summaries | 2 | 0.2 kB | 545 KiB |
-| Posts: search | 16 | 10.5 kB | 939 KiB |
-| Posts: search an author | 17 | 10.7 kB | 939 KiB |
-| Posts: search for pho | 14 | 9.6 kB | 939 KiB |
-| Posts: last page | 14 | 10.7 kB | 940 KiB |
-| Posts: sort by title | 14 | 10.4 kB | 939 KiB |
-| Posts: sort by author | 15 | 10.7 kB | 939 KiB |
-| Posts: filter | 14 | 10.6 kB | 948 KiB |
-| Posts: bell reload | 2 | 0.2 kB | 295 KiB |
-| Posts: edit | 7 | 9.5 kB | 789 KiB |
-| Posts: export, 10,000 rows streamed | 86 | 222.4 kB | 5,220 KiB |
-| Posts: queued export, with the list it returns to | 8,223 | 14.0 kB | 9,106 KiB |
-| Comments: list | 9 | 5.8 kB | 588 KiB |
-| Dashboard | 7 | 3.8 kB | 358 KiB |
+| Case | Queries | Policy calls | gzip | Peak heap |
+|---|--:|--:|--:|--:|
+| Subscribers: list | 7 | 255 | 2.1 kB | 679 KiB |
+| Subscribers: search | 7 | 255 | 2.6 kB | 682 KiB |
+| Subscribers: sort by name | 7 | 255 | 2.7 kB | 685 KiB |
+| Subscribers: filter | 7 | 255 | 2.2 kB | 683 KiB |
+| Subscribers: deep page | 6 | 255 | 2.8 kB | 686 KiB |
+| Subscribers: store, a redirect | 9 | 7 | 20 B | 420 KiB |
+| Subscribers: bulk delete, a redirect | 206 | 103 | 20 B | 478 KiB |
+| Posts: list | 18 | 136 | 11.6 kB | 881 KiB |
+| Posts: list of 50 | 17 | 458 | 14.0 kB | 1,460 KiB |
+| Posts: list again | 18 | 136 | 4.0 kB | 603 KiB |
+| Posts: summaries | 4 | 7 | 0.2 kB | 447 KiB |
+| Posts: search | 20 | 129 | 11.6 kB | 1,998 KiB |
+| Posts: search an author | 23 | 135 | 11.8 kB | 5,713 KiB |
+| Posts: search for pho | 18 | 61 | 10.7 kB | 884 KiB |
+| Posts: last page | 17 | 134 | 11.8 kB | 885 KiB |
+| Posts: sort by title | 17 | 128 | 11.5 kB | 884 KiB |
+| Posts: sort by author | 18 | 129 | 11.8 kB | 884 KiB |
+| Posts: filter | 17 | 127 | 11.6 kB | 901 KiB |
+| Posts: bell reload | 4 | 4 | 0.2 kB | 264 KiB |
+| Posts: edit | 10 | 55 | 10.7 kB | 719 KiB |
+| Posts: export, 10,000 rows streamed | 90 | 19 | 95.5 kB | 4,284 KiB |
+| Posts: queued export, with the list it returns to | 8,430 | 753 | 15.2 kB | 6,087 KiB |
+| Comments: list | 13 | 87 | 6.5 kB | 559 KiB |
+| Dashboard | 10 | 45 | 4.8 kB | 351 KiB |
 
 ### Initial JavaScript per page
 
-The bundle of `3296bcfe4`. Each row counts the files that one page and its layout import, with the entry's. Pages share most of them, so the rows don't add up. Both backends send the Brotli copy that the build writes beside each file of 1 KiB or more, and a smaller file as it is. The Brotli column counts what they send.
+The bundle of `ddfa805a6`. Each row counts the files that one page and its layout import, with the entry's. Pages share most of them, so the rows don't add up. Both backends send the Brotli copy that the build writes beside each file of 1 KiB or more, and a smaller file as it is. The Brotli column counts what they send.
 
 | Page | Files | Size | Brotli |
 |---|--:|--:|--:|
-| `Resources/Index` | 10 | 1,091.5 kB | 304.4 kB |
-| `Resources/Create` | 10 | 1,036.8 kB | 289.0 kB |
-| `Resources/Edit` | 10 | 1,037.8 kB | 288.9 kB |
-| `Resources/View` | 10 | 1,038.0 kB | 289.0 kB |
-| `Dashboard` | 9 | 929.8 kB | 258.2 kB |
-| `Pages/Show` | 13 | 1,079.4 kB | 302.7 kB |
-| `Auth/Login` | 8 | 786.6 kB | 221.9 kB |
+| `Resources/Index` | 12 | 1,087.7 kB | 307.1 kB |
+| `Resources/Create` | 11 | 1,019.8 kB | 288.9 kB |
+| `Resources/Edit` | 11 | 1,021.0 kB | 288.8 kB |
+| `Resources/View` | 11 | 1,028.6 kB | 290.1 kB |
+| `Dashboard` | 9 | 887.9 kB | 249.1 kB |
+| `Pages/Show` | 11 | 1,024.5 kB | 290.0 kB |
+| `Auth/Login` | 7 | 758.9 kB | 216.1 kB |
 
 ### What the numbers show
 
-- **Partial reloads.** At a million posts, the bell's p99 stayed under 2 ms on every engine. The whole list's median was 32.4 ms on PostgreSQL and 244 ms on MariaDB, which scans the whole table for the count once its connection runs the count's prepared statement again ([MySQL and MariaDB](../reference/databases.md#mysql-and-mariadb)).
-- **Exact counts.** The count is most of that list. On PostgreSQL it took 30.6 ms in the request whose plans the report keeps, and the page's posts 2.0 ms. A count limit, or a pagination without a total, spares it.
-- **Deep offsets.** Page 10,000 of the subscribers took 302 ms on PostgreSQL and 2.44 s on MySQL, against 5.1 ms and 40.9 ms for the first page. The database reads and drops 499,950 rows before it. Cursor pagination starts where the last page ended.
-- **Sorts by another table.** No index holds an order by another table's column, so the sort by author sorts a million posts. It sorts their keys alone, which an index of the posts by publication, author and key covers, then reads the page's posts: 149 ms on PostgreSQL, 254 ms on MySQL, 1.51 s on MariaDB and 63.3 ms on SQLite. MariaDB runs the keys' prepared statement again without that index, and reads each post's row. SQLite sorted the titles in a temporary B-tree, at 215 ms.
-- **Contains searches.** The trigram indexes kept the subscriber search at 45.7 ms on PostgreSQL. MySQL and MariaDB have no such index, and took 822 ms and 658 ms.
-- **Ranked searches.** The search for an author's name found 143,000 posts, and the search for a word of the text 50,000. Every match is scored and sorted: 655 ms and 329 ms on PostgreSQL.
-- **Pages of one record.** Opening a post to edit took 4.4 ms on PostgreSQL at a million posts, and 4.3 ms at 10,000.
+- **Partial reloads.** At a million posts, the bell's p99 stayed at 2 ms or under on every engine. The whole list's median was 28.1 ms on PostgreSQL and 183 ms on MariaDB, which scans the whole table for the count once its connection runs the count's prepared statement again ([MySQL and MariaDB](../reference/databases.md#mysql-and-mariadb)).
+- **Exact counts.** The count is most of that list. On PostgreSQL it took 23.2 ms in the request whose plans the report keeps, and the page's posts 1.7 ms. A count limit, or a pagination without a total, spares it.
+- **Deep offsets.** Page 10,000 of the subscribers took 254 ms on PostgreSQL and 2.10 s on MySQL, against 4.9 ms and 39.4 ms for the first page. The database reads and drops 499,950 rows before it. Cursor pagination starts where the last page ended.
+- **Sorts by another table.** No index holds an order by another table's column, so the sort by author sorts a million posts. It sorts their keys alone, which an index of the posts by publication, author and key covers, then reads the page's posts: 106 ms on PostgreSQL, 248 ms on MySQL, 1.66 s on MariaDB and 120 ms on SQLite. MariaDB read 3,000,010 rows for the keys, where MySQL read 2,000,010. SQLite sorted the titles in a temporary B-tree, at 327 ms.
+- **Contains searches.** The trigram indexes kept the subscriber search at 68.0 ms on PostgreSQL. MySQL and MariaDB have no such index, and took 793 ms and 578 ms.
+- **Ranked searches.** The search for an author's name found 143,000 posts, and the search for a word of the text 50,000. Every match is scored and sorted, and on PostgreSQL the page finds each match by its key: 1.20 s and 509 ms.
+- **Searches through a relation on SQLite.** The posts' searches check the newsletter issues for each post of the publication: 249 ms for the search that finds one post, and 813 ms for the word of the text. Their plans scan the posts, which the benchmark's check of SQLite's plans refuses, so its SQLite run fails.
+- **Pages of one record.** Opening a post to edit took 5.1 ms on PostgreSQL at a million posts, and 3.9 ms at 10,000.
 
 ### Running the benchmark
 
@@ -257,11 +270,11 @@ DATABASE_URL=postgres://127.0.0.1/halogen_bench BENCH_ROWS=10000,1000000 \
 
 Build it with `--no-default-features --features mysql` for MySQL or MariaDB, and with `--no-default-features --features sqlite` for SQLite. On MySQL and MariaDB the database user needs the right to run `SET GLOBAL`. The [benchmark's variables](https://github.com/halogenhq/halogen/blob/main/rust/examples/demo/benches/panel/main.rs) set the samples, the cases to run, the reuse of an earlier seed, the report's path and the baseline. The report goes to `target/bench/<engine>.json`, and the tables to standard output. `bench.yml` runs both editions' benchmarks on PostgreSQL each Monday and on demand, against the last passing report.
 
-Against a baseline, a run fails when a case's queries or policy calls grow, its payload by more than 5%, or its peak heap by more than 25% and 256 KiB. It lists the medians more than 30% and 5 ms slower without failing, since latency follows the machine.
+Against a baseline, a run fails when a case's queries or policy calls grow, its payload by more than 5%, or its peak heap by more than 25% and 256 KiB. It lists the medians more than 30% and 5 ms slower without failing, since latency follows the machine. A run on demand without the comparison makes the next baseline, after a change whose cost is intended.
 
 A query listener sees placeholders without their values. On PostgreSQL each plan is the statement's generic plan, and on SQLite `EXPLAIN QUERY PLAN` with each placeholder bound to `NULL`. On MySQL and MariaDB, the benchmark turns on the server's slow query log, sends a request of the case to prepare its statements, and reads the next request's statements from the log with their values. That request runs each statement again, as every sample does, and its times are the report's. The benchmark then runs each statement as a query under `EXPLAIN ANALYZE` on MySQL and `ANALYZE FORMAT=JSON` on MariaDB, which plan it as a first run. These runs share 20 minutes, past which a plan is the server's estimate. Each case's folded block shows the plans of its three slowest queries.
 
-A plan without a node that the case counts on fails the run: the full-text index of the posts' searches, an author search without a `BitmapOr`, SQLite's scan of `posts_fts`, the index that serves the posts list's whole order, its filter's and its last page's without a sort, and the index of the posts by author that covers the sort by author's keys. From 100,000 subscribers up, their search's count must use the trigram indexes.
+A plan without a node that the case counts on fails the run: the full-text index of the posts' searches, an author search without a `BitmapOr`, SQLite's scan of `posts_fts` without a scan of the posts, the index that serves the posts list's whole order, its filter's and its last page's without a sort, and the index of the posts by author that covers the sort by author's keys. From 100,000 subscribers up, their search's count must use the trigram indexes.
 
 Compare runs over the same data, build settings and database state, and measure the network and the browser apart.
 

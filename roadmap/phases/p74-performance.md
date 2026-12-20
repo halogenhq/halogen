@@ -1,6 +1,6 @@
 # P74: Performance
 
-- **Status:** in progress
+- **Status:** done
 - **Effort:** 24 tasks in five waves: seven large, eleven medium and six small.
 - **Source:** the maintainer's request of 2026-12-16 to measure Halogen against similar panels and make it as light and fast as it can be, with any depth of change allowed (D74). Two analyses of `main` at `fe96eb6b8` hold the evidence: the [browser](../research/performance-browser-2026-12-16.md) and the [server and the build](../research/performance-server-and-build-2026-12-16.md).
 - **Milestone:** M6, waves E1 to E5. released as 0.4.0
@@ -273,3 +273,43 @@ What stays slow, and what a host can do:
 - **posts: search an author,** 0.9 to 1.5 s but on SQLite: the order by relevance reads each of the author's 142,570 posts. A list whose author column isn't searchable looks for no author.
 
 Go's deep page on PostgreSQL took 99 (on 18), 308 and 102 ms (on 19) in three runs, by its plan: the key's walk in the first and the last, a bitmap scan and a sort in the second. After five runs of a prepared statement PostgreSQL may keep one plan for any values, and here the two are close. What tips it wasn't measured.
+
+**After E5** (#912, #914, halogenhq/halogen-permissions#4). `bench.yml` on `main` at `72796f7b2` (run 50548780514) failed both editions' comparison with the last passing report, #550's `57668ec77` (run 49973281498), about 170 pull requests before. Each growth, at 10,000 rows on PostgreSQL, by its cause:
+
+| Cause | What grew | Verdict |
+|---|---|---|
+| Every named check goes through the grant hook (#822), which the benches count as a policy call: an ability that takes no record once a request, and each row's action `authorize` once a row | Every case's policy calls, as the posts list's 64 to 136 in Rust and 63 to 132 in Go | Expected. The same checks ran before, unnamed and uncounted |
+| The Permissions plugin in The Forge (#844) reads what the user's roles hold, once a request | 6 queries in each Rust case, 1 to 3 in each Go case | The hook read the roles, then Spatie's `get_permissions_via_roles` and `PermissionsViaRoles` read them again, and Rust read a super admin's permissions too. Fixed in halogen-permissions#4: 2 or 3 queries in Rust, 1 or 2 in Go |
+| The sidebar lists the pinned screens (P56) | Each whole page, 1 query | Expected. The navigation is a kept prop, whose checks and contents answer for each visit |
+| Rust's sidebar read the owners of a teammate's shared screens | The moderator's comments list in Rust, 1 query | Fixed in #914 |
+| A full-text search reads its keys in a query of its own on PostgreSQL (#799, P40 T40.6) | Each search, 1 query | Expected |
+| Rust reads the keys of a page in a related or ranked order through its join first (#522) | Rust's searches and sort by author, 1 query | Expected |
+| Go's page summaries searched and filtered again for the page's records | Go's searches, 2 and 5 queries | Fixed in #912 |
+| The navigation's items of the plugins placed since (Topics, Photos, Backups, Operations, Roles), Screens with a pinned screen, the plugins' asset modules with their components and stylesheets (#828), and the assistant's prop | Each whole page, 3.8 to 4.5 kB | Expected |
+
+The day groups' summaries (#866) cost the bench nothing: its comments list opens on a tab without groups.
+
+Queries, policy calls and kB at 10,000 rows on PostgreSQL: the last passing report, the failing run (queries and calls) and the fixes together (run 50555695750 at `ddfa805a6`, `1335500484` with the three fixes):
+
+| Case | Rust queries | Go queries | Rust policy calls | Go policy calls | Rust kB | Go kB |
+|---|--:|--:|--:|--:|--:|--:|
+| subscribers: list | 4, 10, 7 | 4, 7, 6 | 152, 255, 255 | 153, 258, 258 | 18.0, 18.0 | 17.5, 17.5 |
+| subscribers: store | 6, 12, 9 | 5, 8, 7 | 4, 7, 7 | 4, 7, 7 | 0, 0 | 0, 0 |
+| subscribers: bulk delete | 203, 209, 206 | 202, 205, 204 | 100, 103, 103 | 50, 53, 53 | 0, 0 | 0, 0 |
+| posts: list | 15, 22, 18 | 14, 16, 16 | 64, 136, 136 | 63, 132, 132 | 46.8, 51.3 | 46.6, 51.1 |
+| posts: list of 50 | 14, 21, 17 | 13, 15, 15 | 186, 454, 454 | 185, 450, 450 | 79.0, 83.4 | 78.4, 83.0 |
+| posts: summaries | 2, 8, 4 | 3, 4, 4 | 1, 7, 7 | 2, 12, 12 | 0.3, 0.3 | 0.3, 0.3 |
+| posts: search | 15, 24, 20 | 16, 20, 18 | 65, 129, 129 | 64, 125, 125 | 46.9, 51.4 | 47.0, 51.5 |
+| posts: search an author | 16, 27, 23 | 18, 26, 21 | 61, 134, 134 | 60, 130, 130 | 46.9, 51.4 | 47.0, 51.5 |
+| posts: bell reload | 2, 8, 4 | 3, 4, 4 | 1, 4, 4 | 2, 12, 12 | 0.3, 0.3 | 0.3, 0.3 |
+| posts: edit | 7, 14, 10 | 8, 10, 10 | 30, 55, 55 | 31, 51, 51 | 39.4, 43.8 | 39.5, 43.9 |
+| posts: export | 86, 98, 90 | 87, 89, 89 | 6, 19, 19 | 2, 16, 16 | 1,355, 796 | 1,355, 796 |
+| comments: list | 9, 17, 13 | 9, 16, 14 | 46, 87, 87 | 48, 82, 82 | 20.7, 22.4 | 19.8, 21.7 |
+| dashboard | 7, 14, 10 | 8, 10, 10 | 26, 45, 45 | 27, 41, 41 | 12.6, 16.5 | 12.5, 16.3 |
+
+The other subscribers' cases move as their list, and the other posts' cases as theirs. A dispatch of `bench.yml` on `main` without the comparison, at `bf9dbed6a` after #912 and #914 (run 50557661562), is the next baseline, as `bench.yml` says. The Forge's pin of the plugin then lowers every case by its reads of the roles. Both performance pages are written from run 50555695750 (Rust on PostgreSQL, MySQL 9.7, MariaDB 12.3 and SQLite, Go on PostgreSQL and SQLite) and from the trace budgets.
+
+Left, beside the gates, which the run measured on every engine:
+
+- **Searches through a relation other than a belongs-to on SQLite** (P40 T40.7). #782 has the posts' search find the subject of a newsletter issue, through the morph relation `issues`. Both editions match it as a correlated `exists`, which SQLite checks for each post of the publication: at a million posts, the search for "pho" took 249 ms in Rust and 330 ms in Go, from 2.8 and 3.1 ms (runs 49971212574 and 49978235293), and Rust's plan check of SQLite refuses the scan of the posts. PostgreSQL, MySQL and MariaDB plan it as a semi-join.
+- **The ranked page over a large array of keys on PostgreSQL** (P40 T40.8). Since T40.6, at a million posts, PostgreSQL finds each of a broad search's 50,000 keys by the primary key: the search took 509 ms in Rust and 543 ms in Go, from 329 and 271 ms, and the search for an author 1.20 s and 1.36 s, from 655 and 440 ms (run 49971212574 against 50555695750, each engine on a runner of its own).
