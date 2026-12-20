@@ -110,8 +110,8 @@ func relatedValueOf(input bind.Input) relatedValue {
 	return nil
 }
 
-// alongside answers for a related value that follows the record's row what most of them do: no access, check or
-// conflict of their own, and a change that moves the record's version, as the record's attributes hold the value.
+// alongside gives a related value the answers that most of them share: no access, check or conflict of its own, a
+// write after the record's row, and a change that moves the record's updated_at.
 type alongside struct{}
 
 func (alongside) access(_ context.Context, _ *resource, access bind.Access, _ any) (bind.Access, error) {
