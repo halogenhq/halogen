@@ -1,12 +1,14 @@
 package events
 
 import (
+	"context"
 	"strconv"
 	"strings"
 	"testing"
 	"time"
 
 	laravel "go.laravel.com"
+	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
 	"go.laravel.com/notificationtest"
@@ -14,6 +16,7 @@ import (
 	"go.laravel.com/workflowtest"
 
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/databasenotifications"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/halogentest"
@@ -34,6 +37,7 @@ func seasons() *halogen.Panel[models.User] {
 			return form.New(form.NewTextInput(&m.Title).Required(), form.NewDateTimePicker(&m.StartsAt).Required())
 		}).
 		Table(func(m *models.Meetup) *table.Table { return table.New(table.NewTextColumn(&m.Title)) }).
+		RecordActions(action.NewRecordAction(confirmBooking{})).
 		Import(func(m *models.Meetup) *imports.Importer {
 			return imports.New(imports.NewColumn(&m.Title).RequiredMapping(), imports.NewColumn(&m.StartsAt).RequiredMapping())
 		})
@@ -55,6 +59,48 @@ func seasons() *halogen.Panel[models.User] {
 		Tenant[models.Publication]().
 		DatabaseNotifications(databasenotifications.New("notifications")).
 		Resources(venues, meetups)
+}
+
+type confirmBooking struct{}
+
+func (confirmBooking) Definition(d *action.Definition[models.Meetup, struct{}]) *action.Definition[models.Meetup, struct{}] {
+	return d.Queued()
+}
+
+func (confirmBooking) Authorize(context.Context, *models.User, *models.Meetup) error { return nil }
+
+func (confirmBooking) Handle(ctx context.Context, meetup *models.Meetup, _ *models.User, _ struct{}) (*action.Result, error) {
+	return action.Success("Booking confirmed."), model.Update(ctx, meetup, db.Values{"title": meetup.Title + " (confirmed)"})
+}
+
+func TestAQueuedBookingRunsOnTheVenuesMeetup(t *testing.T) {
+	client := tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
+		options.Packages = append(options.Packages, seasons())
+	}))
+	ctx := client.Context()
+	loft := room(t, client, "The loft", 40)
+	night := models.Meetup{VenueID: &loft.ID, Title: "Rust night", StartsAt: client.Now().Add(24 * time.Hour)}
+	if err := model.Create(ctx, &night); err != nil {
+		t.Fatal(err)
+	}
+	queue, notifications := queuetest.New(client), notificationtest.New(client)
+	organiser := tests.As(t, client, models.RoleAdmin).WithoutRedirects()
+	meetups := halogentest.NewRelationManager("/seasons/forge/venues/"+itoa(loft.ID), "meetups")
+	meetups.CallAction(organiser, night.ID, "confirm-booking", nil).AssertFound()
+	halogentest.AssertActionQueued(t, queue, "venues", "confirm-booking")
+	halogentest.AssertBulkBatch(t, queue, 1)
+	batch := halogentest.QueuedRelationManagerRun(t, queue, "venues", "meetups")
+	client.AssertDatabaseHas("meetups", db.Values{"id": night.ID, "title": "Rust night"})
+	for _, job := range batch.Jobs {
+		client.Attempt(job).AssertSucceeded()
+	}
+	halogentest.AssertQueuedOutcome(t, ctx, batch, night.ID, schema.OutcomeSucceeded)
+	client.AssertDatabaseHas("meetups", db.Values{"id": night.ID, "venue_id": loft.ID, "title": "Rust night (confirmed)"})
+	halogentest.RunBatchFinally(t, ctx, batch, false)
+	client.Attempt(halogentest.QueuedRunFinish(t, queue, "venues")).AssertSucceeded()
+	halogentest.AssertDatabaseNotificationSent[*halogen.Notification](t, notifications, tests.Staff(t, ctx, models.RoleAdmin), func(n schema.Notification) bool {
+		return n.Title == "Booking confirmed." && n.Status == schema.StatusSuccess
+	})
 }
 
 // An organiser moves to the newsroom while a venue's season imports, so the

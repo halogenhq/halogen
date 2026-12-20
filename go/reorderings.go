@@ -32,8 +32,9 @@ func (r *Resource[M, U]) BeforeReorder(hook func(ctx context.Context, records []
 }
 
 // AfterReorder sets the hook that runs once a reorder wrote every position
-// and dispatched each change, with the records in their new order, inside
-// the reorder's transaction. An error rolls the reorder back.
+// and dispatched each change, with the records in their new order and
+// their saved positions, inside the reorder's transaction. An error rolls
+// the reorder back.
 func (r *Resource[M, U]) AfterReorder(hook func(ctx context.Context, records []*M) error) *Resource[M, U] {
 	r.engine.lifecycle.reorderHooks.after = listHookOver(hook)
 
@@ -138,6 +139,9 @@ func (r *resource) place(ctx context.Context, record any, position int64) error 
 	}
 	old, err := json.Marshal(current.Interface())
 	if err != nil {
+		return err
+	}
+	if err := setField(current, position); err != nil {
 		return err
 	}
 	placed, err := json.Marshal(position)
