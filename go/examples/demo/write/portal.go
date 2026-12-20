@@ -27,6 +27,8 @@ const (
 	PortalMeetupCalendar  Portal = "calendar.title"
 	PortalMeetups         Portal = "calendar.meetups"
 	PortalMeetupsThisWeek Portal = "calendar.this_week"
+	PortalProfile         Portal = "profile.title"
+	PortalProfileSaved    Portal = "profile.saved"
 )
 
 // Words is the portal's catalog, which the panel registers, so that it fails
@@ -36,4 +38,5 @@ var Words = i18n.NewCatalog("portal",
 	PortalPost, PortalPosts, PortalMyPosts, PortalExcerpt, PortalUpdated,
 	PortalSubmitForReview, PortalTooManyDrafts, PortalSlugTaken,
 	PortalMeetupCalendar, PortalMeetups, PortalMeetupsThisWeek,
+	PortalProfile, PortalProfileSaved,
 ).Messages("en", resources.PortalEn).Messages("vi", resources.PortalVi)

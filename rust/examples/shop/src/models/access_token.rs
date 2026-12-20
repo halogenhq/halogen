@@ -12,6 +12,7 @@ use laravel::time::Timestamp;
 pub struct AccessToken {
     pub id: Ulid,
     pub user_id: i64,
+    pub panel: String,
     pub name: String,
     #[serde(skip)]
     pub token_hash: String,

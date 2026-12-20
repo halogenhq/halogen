@@ -74,7 +74,7 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
         return Err(confirmation::refuse_and_resume(&panel, RESUME));
     }
     let created = tokens
-        .create(&panel.mcp_settings(), &user, input.name.trim())
+        .create(&panel, &user, input.name.trim())
         .grant(grant)
         .expires_in(lifetime)
         .await?;
@@ -92,7 +92,7 @@ pub(crate) async fn destroy<U: PanelUser, I: PanelId>(
     Params(Segments(id)): Params<Segments<String>>,
 ) -> laravel::Result<Redirect> {
     let tokens = panel.ai.access_tokens.as_ref().ok_or_else(|| laravel::abort(404))?;
-    tokens.revoke(&user, &user, &id).await?;
+    tokens.revoke(&panel, &user, &user, &id).await?;
     revoked(&panel)
 }
 
@@ -112,7 +112,7 @@ pub(crate) mod records {
         let tokens = panel.ai.access_tokens.as_ref().ok_or_else(|| laravel::abort(404))?;
         let resource = &panel.resource_at(&user, &slug).await?;
         let member = account::member(&**resource, &user, &key).await?;
-        tokens.revoke(&user, &member, &id).await?;
+        tokens.revoke(&panel, &user, &member, &id).await?;
         revoked(&panel)
     }
 }

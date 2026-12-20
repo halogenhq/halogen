@@ -12,5 +12,7 @@
     "drafts.slug_taken": "Another post already has the address \":slug\". Choose another title.",
     "calendar.title": "Meetup calendar",
     "calendar.meetups": "Meetups",
-    "calendar.this_week": "Meetups this week"
+    "calendar.this_week": "Meetups this week",
+    "profile.title": "Profile",
+    "profile.saved": "Profile saved."
 }

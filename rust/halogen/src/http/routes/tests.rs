@@ -154,7 +154,7 @@ impl AccessTokenStore<Staff> for Stores {
         unreachable!()
     }
 
-    async fn tokens(_staff: &Staff) -> laravel::Result<Vec<PersonalAccessToken>> {
+    async fn tokens(_staff: &Staff, _panel: &str) -> laravel::Result<Vec<PersonalAccessToken>> {
         unreachable!()
     }
 
@@ -166,7 +166,7 @@ impl AccessTokenStore<Staff> for Stores {
         unreachable!()
     }
 
-    async fn revoke(_staff: &Staff, _id: &str) -> laravel::Result<()> {
+    async fn revoke(_staff: &Staff, _panel: &str, _id: &str) -> laravel::Result<()> {
         unreachable!()
     }
 

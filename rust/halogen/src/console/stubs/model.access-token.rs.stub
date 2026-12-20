@@ -10,6 +10,7 @@ use laravel::time::Timestamp;
 pub struct AccessToken {
     pub id: Ulid,
     pub user_id: {{ user_key }},
+    pub panel: String,
     pub name: String,
     #[serde(skip)]
     pub token_hash: String,

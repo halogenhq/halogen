@@ -4,8 +4,10 @@
 
 mod drafts;
 mod portal;
+mod profile;
 mod sign_up;
 
+use halogen::ai::Mcp;
 use halogen::custom::CustomPage;
 use halogen::i18n::chosen_locale;
 use halogen::{AssetModule, Colors, Panel, PanelId, ResourcePage, ability};
@@ -15,9 +17,10 @@ use laravel::http::middleware::CacheHeaders;
 
 pub use self::drafts::DraftResource;
 pub use self::portal::Portal;
+pub use self::profile::PortalProfilePage;
 pub use self::sign_up::SignUpPage;
 use crate::admin::pages::CalendarPage;
-use crate::models::{Publication, User};
+use crate::models::{AccessToken, Publication, User};
 use crate::policies::PortalPolicy;
 
 /// The portal's type, which names it wherever one panel is meant among several:
@@ -36,7 +39,8 @@ pub const PATH: &str = "/write";
 /// writers log in on the magazine's login page, `/login`, which links new freelance writers to the portal's sign-up,
 /// whose own link to log in leads back there. A writer works under each publication they write for and starts on
 /// their drafts, as `/write/forge/drafts`, and a freelance writer whom no editor added to one yet reads that they
-/// wait for an editor.
+/// wait for an editor. A writer's AI client reads their drafts through the portal's MCP server, with a token from
+/// their portal profile that the newsroom refuses.
 pub fn panel() -> Panel<User, Write> {
     Panel::new(ability!(PortalPolicy::view_portal))
         .id::<Write>()
@@ -48,6 +52,8 @@ pub fn panel() -> Panel<User, Write> {
         .without_login()
         .registration::<SignUpPage>()
         .email_verification()
+        // A writer keeps their byline and their AI access on their portal profile.
+        .profile::<PortalProfilePage>()
         .tenant::<Publication>()
         // The portal has no dashboard: a writer comes to write.
         .home_url_with(|_| DraftResource::url_in::<Write>(ResourcePage::Index))
@@ -76,6 +82,11 @@ pub fn panel() -> Panel<User, Write> {
         // The portal's few pages fit in a row of the topbar.
         .top_navigation()
         .database_transactions()
+        // A writer who lets an AI client such as Claude Code read their drafts, and nothing else of the magazine,
+        // connects it to the portal's MCP server with a token from their portal profile. The tokens share the
+        // newsroom's table, and each panel accepts its own alone: a staff writer keeps one for each.
+        .access_tokens::<AccessToken>()
+        .mcp(Mcp::new())
         .resource::<DraftResource>()
         // The staff's Calendar, in the portal's top bar rather than under the staff's Events desk, with the meetups
         // that writers pitch around, in the portal's words.

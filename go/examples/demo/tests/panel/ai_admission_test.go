@@ -52,21 +52,26 @@ func callMCP(t *testing.T, client *laraveltest.Client, panel, endpoint, bearer s
 	return halogentest.NewMCP(t, client, panel, endpoint, nil).Token(bearer).Call("tools/list", nil)
 }
 
+// The two panels keep their tokens in one table, and each accepts its own alone.
 func TestACredentialOpensNoPanelThatDeniesItsUser(t *testing.T) {
 	client := tests.NewOf(t, withDesk())
 	ctx := client.Context()
-	author := halogentest.CreateAccessToken(t, client, "admin", tests.Staff(t, ctx, models.RoleAuthor), ai.TokenOptions{})
-	editor := halogentest.CreateAccessToken(t, client, "admin", tests.Staff(t, ctx, models.RoleEditor), ai.TokenOptions{})
+	author, editor := tests.Staff(t, ctx, models.RoleAuthor), tests.Staff(t, ctx, models.RoleEditor)
+	newsroom := halogentest.CreateAccessToken(t, client, "admin", author, ai.TokenOptions{})
+	authorsDesk := halogentest.CreateAccessToken(t, client, "desk", author, ai.TokenOptions{})
+	editorsDesk := halogentest.CreateAccessToken(t, client, "desk", editor, ai.TokenOptions{})
 
 	for _, call := range []struct {
 		panel, endpoint, bearer string
-		admitted                bool
-	}{{"admin", "/admin/forge/mcp", author, true}, {"desk", "/desk/mcp", author, false}, {"desk", "/desk/mcp", editor, true}} {
-		want := http.StatusForbidden
-		if call.admitted {
-			want = http.StatusOK
-		}
-		callMCP(t, client, call.panel, call.endpoint, call.bearer).AssertStatus(want)
+		status                  int
+	}{
+		{"admin", "/admin/forge/mcp", newsroom, http.StatusOK},
+		{"desk", "/desk/mcp", authorsDesk, http.StatusForbidden},
+		{"desk", "/desk/mcp", editorsDesk, http.StatusOK},
+		{"desk", "/desk/mcp", newsroom, http.StatusUnauthorized},
+		{"admin", "/admin/forge/mcp", editorsDesk, http.StatusUnauthorized},
+	} {
+		callMCP(t, client, call.panel, call.endpoint, call.bearer).AssertStatus(call.status)
 	}
 }
 

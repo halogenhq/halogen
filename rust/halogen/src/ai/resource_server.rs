@@ -23,7 +23,7 @@
 use laravel::http::{HeaderValue, StatusCode, header};
 use laravel::prelude::*;
 
-use super::{Grant, Mcp, ResourceScope, Scope};
+use super::{Grant, Mcp, ResourceScope, Scope, TokenRefusal};
 use crate::PanelUser;
 use crate::ai::oauth::servers::Server;
 use crate::events::{ACTOR, PANEL};
@@ -136,8 +136,9 @@ pub(crate) async fn authenticate<U: PanelUser>(
     // A token of the panel's MCP URL works under each tenant that its grant reaches.
     let root = mcp_url(panel);
     let audiences = [root.as_str(), resource.as_str()];
-    let Some(caller) = caller(panel, bearer, &audiences).await? else {
-        return Ok(Err(challenge(&resource, Some("invalid_token"))));
+    let caller = match caller(panel, bearer, &audiences).await? {
+        Ok(caller) => caller,
+        Err(refusal) => return Ok(Err(challenge(&resource, Some(refusal)))),
     };
     if !panel_access(panel, &caller.user).await?.allowed() {
         return Ok(Err((
@@ -151,23 +152,28 @@ pub(crate) async fn authenticate<U: PanelUser>(
     Ok(Ok(caller))
 }
 
-// An OAuth token passes for the `audiences`, one of which it was issued for, alone.
+// A personal access token passes at the panel that issued it, and an OAuth token for the `audiences`, one of which it
+// was issued for, alone.
 pub(crate) async fn caller<U: PanelUser>(
     panel: &AnyPanel<U>,
     bearer: &str,
     audiences: &[&str],
-) -> laravel::Result<Option<AiCaller<U>>> {
-    if let Some(tokens) = &panel.ai.access_tokens
-        && let Some((user, token)) = tokens.authenticate(bearer).await?
-    {
-        return Ok(Some(AiCaller {
-            user,
-            grant: token.grant,
-            credential: Credential::AccessToken {
-                id: token.id,
-                name: token.name,
-            },
-        }));
+) -> laravel::Result<Result<AiCaller<U>, TokenRefusal>> {
+    if let Some(tokens) = &panel.ai.access_tokens {
+        match tokens.authenticate(panel, bearer).await? {
+            Ok((user, token)) => {
+                return Ok(Ok(AiCaller {
+                    user,
+                    grant: token.grant,
+                    credential: Credential::AccessToken {
+                        id: token.id,
+                        name: token.name,
+                    },
+                }));
+            }
+            Err(TokenRefusal::WithoutPanel) => return Ok(Err(TokenRefusal::WithoutPanel)),
+            Err(TokenRefusal::Invalid) => {}
+        }
     }
     if let Some(oauth) = &panel.ai.oauth
         && let Some((user, token)) = oauth.authenticate(bearer).await?
@@ -179,7 +185,7 @@ pub(crate) async fn caller<U: PanelUser>(
             .into_iter()
             .find(|connected| connected.client.id == token.client)
             .map_or_else(|| token.client.clone(), |connected| connected.client.name);
-        return Ok(Some(AiCaller {
+        return Ok(Ok(AiCaller {
             user,
             grant: token.grant,
             credential: Credential::Oauth {
@@ -189,7 +195,7 @@ pub(crate) async fn caller<U: PanelUser>(
             },
         }));
     }
-    Ok(None)
+    Ok(Err(TokenRefusal::Invalid))
 }
 
 // Puts a call under the tenant that its URL names, which must be one of its user's and one that its credential works in.
@@ -230,16 +236,27 @@ pub(crate) async fn enter_tenant<U: PanelUser>(
     Err(laravel::abort(404))
 }
 
-pub(crate) fn challenge(resource: &str, error: Option<&str>) -> Response {
+pub(crate) fn challenge(resource: &str, refusal: Option<TokenRefusal>) -> Response {
+    refuse(StatusCode::UNAUTHORIZED, bearer_challenge(resource, refusal))
+}
+
+// RFC 6750's challenge at the server whose URL is `resource`, which describes a token without a panel, since its
+// client holds its secret.
+pub(crate) fn bearer_challenge(resource: &str, refusal: Option<TokenRefusal>) -> String {
     let mut value = format!(
         "Bearer resource_metadata=\"{}\", scope=\"{}\"",
         metadata_url(resource),
         Scope::Read
     );
-    if let Some(error) = error {
-        value.push_str(&format!(", error=\"{error}\""));
+    match refusal {
+        Some(TokenRefusal::Invalid) => value.push_str(", error=\"invalid_token\""),
+        Some(TokenRefusal::WithoutPanel) => value.push_str(&format!(
+            ", error=\"invalid_token\", error_description=\"{}\"",
+            TokenRefusal::WithoutPanel.description()
+        )),
+        None => {}
     }
-    refusal(StatusCode::UNAUTHORIZED, value)
+    value
 }
 
 /// The `403` of a credential that lacks `scope` at the server whose URL is `resource`, which names
@@ -249,10 +266,10 @@ pub fn insufficient_scope(resource: &str, scope: &ResourceScope) -> Response {
         "Bearer error=\"insufficient_scope\", scope=\"{scope}\", resource_metadata=\"{}\"",
         metadata_url(resource)
     );
-    refusal(StatusCode::FORBIDDEN, value)
+    refuse(StatusCode::FORBIDDEN, value)
 }
 
-fn refusal(status: StatusCode, challenge: String) -> Response {
+fn refuse(status: StatusCode, challenge: String) -> Response {
     let mut response = status.into_response();
     if let Ok(value) = HeaderValue::from_str(&challenge) {
         response.headers_mut().insert(header::WWW_AUTHENTICATE, value);

@@ -313,7 +313,7 @@ func (p *panel) aiAccess(ctx context.Context, user auth.Authenticatable, record 
 		IsOwn: record == "", MCPURL: mcpURL, Clients: []schema.AIClientItem{}, Tokens: []schema.AccessTokenItem{},
 	}
 	if p.ai.tokens != nil {
-		tokens, err := p.ai.tokens.List(ctx, id)
+		tokens, err := p.ai.tokens.List(ctx, p.channelPath(), id)
 		if err != nil {
 			return nil, err
 		}
@@ -541,7 +541,7 @@ func (p *panel) storeAccessToken(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	user := auth.ID(r)
-	created, err := p.ai.tokens.Create(r, user, ai.TokenOptions{
+	created, err := p.ai.tokens.Create(r, p.channelPath(), user, ai.TokenOptions{
 		Name: strings.TrimSpace(asked.Name), Grant: grant, ExpiresIn: time.Duration(asked.ExpiresInDays) * day,
 	})
 	if err != nil {
@@ -600,7 +600,7 @@ func (pg *resourcePages) member(r *web.Request) (string, error) {
 // A token that isn't user's is a 404.
 func (p *panel) revokeToken(r *web.Request, user string) *web.Response {
 	id := r.PathValue("token")
-	revoked, err := p.ai.tokens.Revoke(r, user, id)
+	revoked, err := p.ai.tokens.Revoke(r, p.channelPath(), user, id)
 	if err != nil {
 		return web.Fail(err)
 	}
