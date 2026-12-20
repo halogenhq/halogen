@@ -12,7 +12,7 @@ prerequisites:
 
 A custom element gives every renderer the same component of your application. The panel sets its props as properties, and the element draws its content and dispatches the [element contract](element-contract.md)'s events.
 
-Declare the component and its props on the server first, as the [edition's element guide](../rust/extending/custom-elements.md) shows, and list its name in an asset module that targets custom elements. This guide writes three elements over Shop's products: a render hook's notice of the products low on stock, and the [stock filter](../rust/extending/custom-components.md#add-a-filter) and [shelf tag](../rust/extending/custom-components.md#add-a-layout) that the custom components guide declares.
+Declare the component and its props on the server first, as your language's [element guide](../rust/extending/custom-elements.md) shows, and list its name in an asset module that targets custom elements. This guide writes three elements over Shop's products: a render hook's notice of the products low on stock, and the [stock filter](../rust/extending/custom-components.md#add-a-filter) and [shelf tag](../rust/extending/custom-components.md#add-a-layout) that the custom components guide declares.
 
 ## Define an element
 

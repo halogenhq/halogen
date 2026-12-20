@@ -27,7 +27,7 @@ registerHalogenPage('StockReport',
     () => import('./halogen/pages/stock-report'));
 ```
 
-Register the entry with the panel using the [edition asset-module guide](../rust/extending/asset-modules.md). That declaration supplies its target, component names, page names, stylesheets and optional schema version.
+Register the entry with the panel as your language's [asset-module guide](../rust/extending/asset-modules.md) shows. That declaration supplies its target, component names, page names, stylesheets and optional schema version.
 
 ## Declared manifests
 

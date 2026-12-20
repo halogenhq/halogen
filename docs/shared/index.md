@@ -1,6 +1,6 @@
 ---
 title: "Shared contracts and frontend"
-description: Wire contracts, browser extensions, client protocols and project policies shared by both Halogen editions.
+description: Wire contracts, browser extensions, client protocols and project policies that Halogen shares across every language it runs on.
 type: explanation
 related:
   - shared/schema
@@ -11,11 +11,11 @@ prerequisites:
   - concepts/schema-and-renderers
 ---
 
-This section covers what every Halogen edition sends to the browser, what every renderer does with it, the protocols that clients outside the browser speak, and the project's policies. Server declarations, toolchain commands and backend tests live in each edition's pages.
+This section covers what Halogen sends to the browser, what every renderer does with it, the protocols that clients outside the browser speak, and the project's policies. They hold for Halogen for Laravel Rust and Halogen for Laravel Go alike. Server declarations, toolchain commands and backend tests live in each language's pages.
 
 Start from the boundary that you work on. To read a response or write a client, use the wire contract. To draw custom content, style a theme or write a renderer, use the frontend reference and guides. To reach the panel from a script, an AI client or an interface of your own, use the client protocols.
 
-A resource schema carries `v: 1`, and any renderer draws it, whichever edition built it. A record's values keep their columns' names, and a component's props stay the application's data. `contract/v1` states those boundaries as JSON Schema, so neither edition's types define them. [Declarations, the schema and the renderer](../rust/concepts/schema-and-renderers.md) explains the boundary between the server and the browser.
+A resource schema carries `v: 1`, and any renderer draws it, whichever language built it. A record's values keep their columns' names, and a component's props stay the application's data. `contract/v1` states those boundaries as JSON Schema, so no language's types define them. [Declarations, the schema and the renderer](../rust/concepts/schema-and-renderers.md) explains the boundary between the server and the browser.
 
 ## Wire contract
 

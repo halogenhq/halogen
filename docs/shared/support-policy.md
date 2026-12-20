@@ -36,7 +36,7 @@ In Go, use keyed struct literals. Go gives an omitted field its zero value.
 
 ## Laravel versions [#laravel-versions]
 
-Halogen numbers its releases independently. Both editions of a Halogen minor target one Laravel minor. Halogen 0.4 and 0.5 both use Laravel 0.4. Halogen 0.6.0 takes Laravel 0.5.
+Halogen numbers its releases independently. A Halogen minor targets one Laravel minor, the same in Rust and Go. Halogen 0.4 and 0.5 both use Laravel 0.4. Halogen 0.6.0 takes Laravel 0.5.
 
 - **Rust** uses the caret requirement `laravel-rust = "0.4.0"` for Halogen 0.5. A range spanning two minors could resolve two copies with incompatible types in Halogen's public API.
 - **Go** requires `go.laravel.com v0.4.0` for Halogen 0.5. Check the version your application selects. Go can select a higher minor if another requirement asks for it.
@@ -51,7 +51,7 @@ Moving to another Laravel minor takes a Halogen minor and both upgrade guides. A
 | npm | `@halogenhq/core`, `@halogenhq/react` and `@halogenhq/conformance` |
 | Go module proxy | `halogenhq.dev/halogen`, with its renderer package `halogenhq.dev/halogen/react` |
 
-Halogen's crates and npm packages require their Halogen dependencies at matching exact versions. Build extensions and run conformance checks with the packages for the renderer you serve. Each release has one changelog section and edition-specific upgrade instructions.
+Halogen's crates and npm packages require their Halogen dependencies at matching exact versions. Build extensions and run conformance checks with the packages for the renderer you serve. Each release has one changelog section and each language's upgrade instructions.
 
 The module lives in `go/`, so the release workflow tags it as `go/vX.Y.Z` on the same commit as `vX.Y.Z`. Use `v0.5.0` in `go.mod` for `go/v0.5.0`. Earlier Go builds have only commit pseudo-versions and carry no API guarantee. From major version 2, include the major in the module path, as in `halogenhq.dev/halogen/v2`.
 
@@ -136,7 +136,7 @@ Your application's own stylesheet declares no version. The same compatibility ru
 
 ## Documentation lines
 
-Read `0.x` for the latest released crates, Go module and npm packages. Read `main` for development builds from that branch. Switching editions preserves the documentation line, page and anchor where available. Shared pages cover the wire, browser behavior and project policies.
+Read `0.x` for the latest released crates, Go module and npm packages. Read `main` for development builds from that branch. The language switch keeps the documentation line, page and anchor where the other language has them. Shared pages cover the wire, browser behavior and project policies.
 
 ## See also
 
