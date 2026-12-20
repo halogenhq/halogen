@@ -1,6 +1,6 @@
   go:
     uses: halogenhq/plugins/.github/workflows/compatibility.yml@v1 # zizmor: ignore[unpinned-uses] v1 follows Halogen's releases
     with:
-      edition: go
+      language: go
       package: {{ module }}
       plugin: {{ package }}.New{{ renderers }}{{ mode }}

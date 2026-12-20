@@ -2,7 +2,7 @@ name: full
 
 # What ci.yml adds to its own jobs each night on main and on a release branch (D73): both Forges, Rust Shop, Go Shop's
 # smoke cases and the Redirects plugin on every engine that Halogen supports (D41), each framework's latest patch, the
-# browser suite with WebKit, each edition's first install in a new application, and the web's links in the docs.
+# browser suite with WebKit, each language's first install in a new application, and the web's links in the docs.
 
 on:
   workflow_call:
@@ -297,7 +297,7 @@ jobs:
       - run: cargo test || test -s tests/snapshots/users.user.json
       - run: cargo test
 
-  # The same for Laravel for Go's skeleton and docs/go/getting-started/installation.md, up to a user who can log in. The
+  # The same for Laravel Go's skeleton and docs/go/getting-started/installation.md, up to a user who can log in. The
   # themes, the icon sets and the tenant pages are compiled beside their generators, in go/console.
   skeleton-go:
     needs: copies
@@ -478,9 +478,9 @@ jobs:
           cargo package -p halogen-schema -p halogen-macros -p halogen -p halogen-react --locked
           --features laravel-rust/database-postgres --config ../.github/laravel-rust-0.x.toml
 
-  # The repositories that each edition's `make:halogen-plugin` writes from its Shop's console, outside both, on this
+  # The repositories that each language's `make:halogen-plugin` writes from its Shop's console, outside both, on this
   # commit's Halogen: what `halogenhq/plugin-template` holds together for the name Example. Beside its own directory,
-  # each writes what the other does, but for its lines in the files that name every edition.
+  # each writes what the other does, but for its lines in the files that name every language.
   plugin-template:
     needs: copies
     runs-on: ubuntu-latest
@@ -525,17 +525,22 @@ jobs:
         run: |
           go run . make:halogen-plugin Example --module --migration --element --repository "$REPOSITORY"
           mv packages/halogen-example "$GITHUB_WORKSPACE/plugin-go"
-      - name: Check that the editions write the same files
+      - name: Check that the languages write the same files
         run: |
-          diff -r -x rust.yml -x go.yml -x rust -x go -x README.md -x dependabot.yml -x compatibility.yml -x release.yml -x package.json plugin-rust plugin-go
-          diff -r plugin-rust/rust/dist plugin-go/go/dist
-          diff -r plugin-rust/rust/resources plugin-go/go/resources
+          languages=(rust go)
+          own=()
+          for language in "${languages[@]}"; do own+=(-x "$language" -x "$language.yml"); done
+          diff -r "${own[@]}" -x README.md -x dependabot.yml -x compatibility.yml -x release.yml -x package.json plugin-rust plugin-go
+          for language in "${languages[@]:1}"; do
+            diff -r plugin-rust/rust/dist "plugin-$language/$language/dist"
+            diff -r plugin-rust/rust/resources "plugin-$language/$language/resources"
+          done
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: halogenhq/plugin-template
           path: plugin-template
           persist-credentials: false
-      # The template holds both editions, with what the printed commands add to its manifests. Its migration is named after
+      # The template holds every language, with what the printed commands add to its manifests. Its migration is named after
       # the day it was written, its Halogen is that day's in its manifests and in the Go README's table, where Go Shop's
       # replaced module has no version, and its README links no package, since it publishes none.
       - name: Check that halogenhq/plugin-template holds what the generators write
@@ -552,17 +557,19 @@ jobs:
           done
           stale=
           manifests=(-x Cargo.toml -x Cargo.lock -x go.mod -x go.sum -x package.json -x package-lock.json)
-          diff -r "${manifests[@]}" undated-plugin-rust/rust undated-plugin-template/rust || stale=1
-          diff -r "${manifests[@]}" undated-plugin-go/go undated-plugin-template/go || stale=1
+          for language in rust go; do
+            diff -r "${manifests[@]}" "undated-plugin-$language/$language" "undated-plugin-template/$language" || stale=1
+          done
           diff -r "${manifests[@]}" undated-plugin-rust/ui undated-plugin-template/ui || stale=1
           for file in CHANGELOG.md LICENSE stylelint.config.mjs .github/workflows/{rust,ui,zizmor}.yml; do
             diff "undated-plugin-rust/$file" "undated-plugin-template/$file" || stale=1
           done
           diff {undated-plugin-go,undated-plugin-template}/.github/workflows/go.yml || stale=1
-          for tree in plugin-rust plugin-go; do
+          for language in rust go; do
+            tree="plugin-$language"
             for file in README.md .github/dependabot.yml .github/workflows/{release,compatibility}.yml ui/package.json rust/Cargo.toml go/go.mod; do
               [ -f "undated-$tree/$file" ] || continue
-              if grep -vE '^\| \[Laravel for (Rust|Go)\]' "undated-$tree/$file" | grep -vxFf "undated-plugin-template/$file"; then
+              if grep -vE '^\| \[Laravel [A-Z][a-z]+\]\(' "undated-$tree/$file" | grep -vxFf "undated-plugin-template/$file"; then
                 echo "::error::halogenhq/plugin-template's $file lacks the lines above, which $tree has."
                 stale=1
               fi
@@ -571,10 +578,10 @@ jobs:
           [ -z "$stale" ]
       - name: Check that the build copies what the generators wrote
         run: |
-          for edition in rust go; do
-            cp -R "plugin-$edition/$edition" "written-$edition"
-            npm run build --prefix "plugin-$edition/ui"
-            diff -r "written-$edition" "plugin-$edition/$edition"
+          for language in rust go; do
+            cp -R "plugin-$language/$language" "written-$language"
+            npm run build --prefix "plugin-$language/ui"
+            diff -r "written-$language" "plugin-$language/$language"
           done
       - uses: ./.github/actions/setup-node
       # The workspace resolves the packages to their sources, so only the tarballs show what an author installs.
