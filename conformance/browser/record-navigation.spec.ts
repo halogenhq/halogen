@@ -16,9 +16,7 @@ async function filePending(page: Page, name: string) {
     await page.getByRole('combobox', { name: 'Bài viết', exact: true }).fill('React 19 in practice');
     await page.getByRole('option', { name: 'React 19 in practice', exact: true }).click();
     await page.getByLabel('Tên người bình luận', { exact: true }).fill(name);
-    await page
-        .getByLabel('Email người bình luận', { exact: true })
-        .fill(`${name.toLowerCase().replaceAll(' ', '.')}@example.net`);
+    await page.getByLabel('Email người bình luận', { exact: true }).fill('reader@example.net');
     await page.getByLabel('Nội dung', { exact: true }).fill('Thanks for the write-up.');
     await page.getByRole('combobox', { name: 'Trạng thái', exact: true }).click();
     await page.getByRole('option', { name: 'Chờ duyệt', exact: true }).click();
@@ -58,9 +56,13 @@ test('a moderator works the pending comments from one page to the next', async (
 
     await page.getByLabel('Nội dung', { exact: true }).fill('Thanks for the write-up, and for the code.');
     await page.getByRole('button', { name: vi['resources.form.save'], exact: true }).click();
+    // Until the save is done, the form is unsaved, and leaving it asks first.
+    await toast(page, 'Đã lưu bình luận', 'Thông báo').waitFor();
     await expect(place, 'a save stays in the list').toContainText('1 trên 2');
     await next.click();
     await expect(author, 'Next opens the last one').toHaveValue(readers[2]);
+    // The neighbours load after the page, and K leads nowhere before.
+    await expect(place, 'the last of the two').toContainText('2 trên 2');
     await expect(next, 'nothing comes after it').toHaveCount(0);
     await page.keyboard.press('k');
     await expect(author, 'K goes back').toHaveValue(readers[1]);
@@ -70,7 +72,8 @@ test("the links keep their place beside a title that wraps, and end the actions'
     page,
     run,
 }) => {
-    await filePending(page, `A reader whose name wraps the title over more lines than the next ${run}`);
+    const long = 'A reader whose name is long enough to wrap the title over more lines than the name of the next';
+    await filePending(page, `${long} ${run}`);
     await filePending(page, `Short ${run}`);
     await page.goto(`/admin/forge/comments?tab=pending&search=${run}`);
     const rows = records(page.getByRole('table', { name: 'Bình luận' }));
