@@ -902,6 +902,30 @@ Amends:
 - **D63:** the docs are one section per language and a shared section, at the same URLs.
 - **D67:** one plugin across languages and renderers.
 
+### D86: The repository's structure, in rounds
+
+On 2026-12-21 the maintainer asked for the whole repository to be restructured, read the audit and decided:
+- **In rounds around the open work.** What no open pull request touches lands at once. The moves of folders and CI follow once 0.5.0 is published and the competitor waves' queue is empty, and the moves inside `rust/halogen` and the Go root package go with 0.6.0. A move never shares a commit with a copy commit, since git stops finding renames past 4,622 files, and a move that touches only examples, CI or tooling lands on `main` and the release branch as a pair.
+- **The examples' shared half at the top.** `examples/forge` and `examples/shop` hold what every language's Forge and Shop share: the frontend workspace, the catalogs, the seed's media, the public assets, the plugin's elements, the theme's CSS source, the README's shared sections and the coverage map. Each language's app stays in `<language>/examples/demo` and `<language>/examples/shop`.
+- **The changelog from the pull requests.** After 0.5.0, each pull request carries its entry in a "Changelog Entry" section of its description, and Craft's `changelog.policy: auto` writes `CHANGELOG.md` at release, grouped by `.github/release.yml`. No pull request edits `CHANGELOG.md`. The release branch of 0.5 keeps its policy.
+- **The language folders keep their names,** `rust/`, `go/` and `php/`, D85's values of `language`. Go's tag prefix is its folder, so the name is final with `go/v0.5.0`.
+
+On the audit's evidence, the rest:
+- **One list of copies,** `scripts/copies.json`, which `scripts/copies.mjs` reads to copy, clean, check and restore, in place of the copies written out in ten places. The browser suite and its actions say `language` for the Forge they run against, and the HTTP cases' schema takes its languages from one list.
+- **The docs' checks in Node,** on Fumadocs' own parser and the list of languages. Rust Shop keeps the checks of its compiled samples.
+- **One reusable workflow per language,** `rust.yml`, `go.yml` and later `php.yml`, which `ci.yml`, `full.yml` and `laravel.yml` call with inputs. `ci` stays the one required check.
+- **Copy commits nightly and by hand** until 1.0, rather than after every merge. CI builds its own copies on every run, so only `go get @main` and git dependencies wait, a day at most.
+- **An AGENTS.md in each language's folder** for its commands, names and rules, and the root's for what every language shares.
+- **PHP's package in `php/`,** split to a read-only repository on each tag for Packagist (P78).
+- **Rust's account area becomes `halogen::accounts`** in 0.6.0, the name Go's package has.
+- **Kept:** one `halogen` crate until its modules stop depending on each other both ways; the Go engine moving into `go/internal/engine` one cluster of files a pull request; `demo` as the Forge's folder, the name of its crate, its module and its host; the roadmap in the repository.
+
+Why: each language's tree held what all of them share, the copies and CI named each language by hand, and one file took every pull request's changes, so each added language and each pull request cost more than it had to. The audit is `roadmap/research/structure-2026-12-21.md`, and P79 holds the tasks.
+
+Amends:
+- **D73:** `build.yml` commits the copies nightly and by hand.
+- **D62:** the examples' shared half is at the top, beside the languages' folders.
+
 ## Frontend and tooling
 
 ### D4: Lint and format with Oxc
