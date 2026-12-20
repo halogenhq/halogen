@@ -556,7 +556,7 @@ Why: the two halves share the tools, the screens' data and the renderer's parts,
 
 ### D8: Releases and the gate
 
-v1 is complete when the must-v1 set (D16) is done and verified: that is the gate. Its release takes the Laravel minor of the day, and Halogen's 1.0 comes with Laravel's 1.0 (D79). Before it, Halogen publishes 0.x previews from `main`: 0.1.0 on 2026-12-08, 0.2.0 on 2026-12-10 and 0.3.0 on 2026-12-15, then a minor for each Laravel minor, under its number, and patches between them (D75). Between two releases, `main` carries the next one's development version, such as `0.5.0-dev.0` (D81). Before 1.0 a minor may change the public API, with an upgrade guide for each (D36).
+v1 is complete when the must-v1 set (D16) is done and verified: that is the gate. Its release takes the Laravel minor of the day, and Halogen's 1.0 comes with Laravel's 1.0 (D79). Before it, Halogen publishes 0.x previews from `main`: 0.1.0 on 2026-12-08, 0.2.0 on 2026-12-10 and 0.3.0 on 2026-12-15, then minors that each name the Laravel minor they require, and patches between them (D75, D83). Between two releases, `main` carries the next one's development version, such as `0.5.0-dev.0` (D81). Before 1.0 a minor may change the public API, with an upgrade guide for each (D36).
 
 **One product version, one release policy (D62).** The npm packages (`@halogenhq/core`, `@halogenhq/react`), the crates (`halogen`, `halogen-schema`, `halogen-macros`, `halogen-react`) and the Go module `halogenhq.dev/halogen` carry one version and are released together, from one changelog and one upgrade guide. A release is tagged `vX.Y.Z` on the release branch's commit, which is merged into `main`. The Go module joins the release train at 0.5.0, as the maintainer decided on 2026-12-17: that release tags `go/v0.5.0` on the commit of `v0.5.0`, since Go requires a module in a subdirectory to prefix its tags with it, and every product release from then on tags Go with the same number. The Go edition then has what Rust's release of that version has. Until then the module is untagged and used by pseudo-version, so no Go version promises an API that Go hasn't reached. A major version of 2 or more changes the Go module's path: Go requires a major version suffix from 2 on, so Halogen 2.0's module is `halogenhq.dev/halogen/v2` and every Go host's imports change with it, while the npm packages and the crates only bump their number; a `go/v2.0.0` tag on a path without `/v2` would make the module unusable. A tag is cut only on green CI and never moved, because Go's module proxy keeps what it fetched; a bad Go version is retracted with a `retract` directive in the next release's `go.mod`. Each release has a GitHub release whose notes are its changelog section; a version with a preview identifier (`-alpha.1`, `-rc.1`) is marked as a prerelease. `v0.1.0` marks the merge of PR #57. The schema version `v` is a separate integer that changes only with an incompatible wire change (D31). The roadmap's README lists the releases and what the next one needs.
 
@@ -770,17 +770,32 @@ Settled on the evidence of the two analyses:
 
 Why: each slow path has one root cause in how Halogen declares its data, cuts its bundle or places its generic code, and the analyses found none in the frameworks under it.
 
-### D75: Halogen's minor is Laravel's
+### D75: Each Halogen minor names the Laravel minor it requires
 
-On 2026-12-16, the day Laravel announced 0.4.0 for both editions, the maintainer decided:
-- **One number.** Halogen 0.4 runs on Laravel 0.4, and Halogen 0.5 on Laravel 0.5, in both editions. A host reads one number, and a new Laravel minor is always a Halogen minor.
-- **Between two of them, patches.** Halogen's own work ships as 0.4.1, 0.4.2 and so on, without breaks. A change that breaks a host waits for the next minor, and no feature reserves a number.
-- **One Laravel minor per Halogen minor:** `laravel-rust = "0.4.0"` and `go.laravel.com v0.4.0`. A range over two minors can resolve two copies of Laravel whose types don't match, and one source can't compile on both.
-- **Laravel's own, and ours for the rest.** What a Laravel release covers goes from Halogen in that release's minor. Halogen keeps the part that Laravel's lacks and a person sees.
-- **0.4.0 is cut from `main`** with P74 and P75, and with what else `main` holds by then. Work waits for no tag: `main` builds on Laravel's `0.x`, at a commit that the lock files hold, until Laravel tags 0.4.0, and the maintainer calls the release after that. The release prepared on 2026-12-15 was dropped.
-- **0.5.0 is the Go edition's first release,** as the maintainer decided on 2026-12-17: both editions on Laravel 0.5, right after Laravel releases it, from one commit with two tags (D8, P70 T70.44). `main` cuts no 0.4 patch until then. An emergency one is cut from `v0.4.1`, whose `.craft.yml` has no Go target, so it tags no Go module.
+The maintainer tied Halogen's minor to Laravel's on 2026-12-16, the day Laravel announced 0.4.0 for both editions, and untied the numbers on 2026-12-20 (D83):
+- **Each Halogen minor names one Laravel minor,** which its upgrade guide and the compatibility pages state: Halogen 0.4 and 0.5 run on Laravel 0.4, and Halogen 0.6 on Laravel 0.5. Halogen's number doesn't follow Laravel's.
+- **Each Laravel minor starts a Halogen minor,** since it can break a host. The commit that moves `main` onto it writes the next minor's development version (D81).
+- **Between two minors, patches.** Halogen's own work ships without breaks. A change that breaks a host waits for the next minor, and no feature reserves a number.
+- **One Laravel minor per Halogen minor:** `laravel-rust = "0.4.0"` and `go.laravel.com v0.4.0` for 0.5. A range over two minors can resolve two copies of Laravel whose types don't match, and one source can't compile on both.
+- **Laravel's own, and ours for the rest.** What a Laravel release covers goes from Halogen in the first minor that requires it. Halogen keeps the part that Laravel's lacks and a person sees.
+- **Work waits for no tag.** `main` builds on Laravel's `0.x`, at a commit that the lock files hold. A minor on a Laravel minor that `main` has left is cut from a release branch on that minor's tag, as 0.5.0 is from `release/0.5` (D83).
+- **0.4.0 was cut from `main`** on 2026-12-17 with P74 and P75. 0.5.0 is the Go edition's first release, one commit with two tags (D8, P70 T70.44). An emergency 0.4 patch is cut from `v0.4.1`, whose `.craft.yml` has no Go target, so it tags no Go module.
 
 D8, D20 and D29 carry it, and D79 adds 1.0.
+
+### D83: Halogen 0.5.0 ships on Laravel 0.4
+
+On 2026-12-20 the maintainer decided:
+- **0.5.0 ships on Laravel 0.4:** laravel-rust 0.4.0 from crates.io and `go.laravel.com v0.4.0`.
+- **It is cut from a `release/0.5` branch.** `main` stays on Laravel's `0.x`, with its AI SDK.
+- **Rust's assistant in 0.5 calls its providers through Halogen's own AI clients,** for Anthropic, OpenAI and Groq, because laravel-rust 0.4.0 has no AI SDK. `main` keeps P56 T56.17's adapter over `laravel::ai`.
+- **Halogen 0.6.0 moves to Laravel 0.5.**
+
+Why: the maintainer wants the features and the pending security fixes out without waiting for an unscheduled Laravel 0.5. A build on 0.4.0 fails only on `laravel::ai` in Rust, and on one IPv6 helper in Go.
+
+Amends:
+- **D75:** each Halogen minor names the Laravel minor it requires, and Halogen's number doesn't follow Laravel's.
+- **D8:** the minors before 1.0 name their Laravel minor rather than take its number.
 
 ### D76: The newest release of everything
 
