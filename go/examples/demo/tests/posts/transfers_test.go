@@ -79,11 +79,13 @@ func TestAPartnersFeedImportedTwiceUpdatesItsArticlesRatherThanFilingThemAgain(t
 	tests.As(t, client, models.RoleViewer).Get("/admin/forge/posts/imports/example").AssertForbidden()
 }
 
-// Nested loops alone are the plan that statistics counting no post lead
-// PostgreSQL to, which would run the search's union again for each post of the
-// list: ten thousand times over ten thousand rows. The search finds the posts
-// through the index and through their writer's name, more of them than it
-// matches beside the index.
+// Statistics that count no post, as an emptied table's, lead PostgreSQL to
+// plan for one post however many there are: nested loops that would run the
+// search's union or its scores again for each post of the list, and parse its
+// keys again for each post that a filter compares, ten thousand times over ten
+// thousand rows. The search finds the posts through the index and through their
+// writer's name, more of them than it matches beside the index, so the list
+// matches its keys.
 func TestASearchReadsThePostsItFindsOnceWhateverPostgreSQLPlans(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
@@ -95,6 +97,17 @@ func TestASearchReadsThePostsItFindsOnceWhateverPostgreSQLPlans(t *testing.T) {
 	if _, err := db.Exec(ctx, "update users set name = 'Wes Zyzzyva' where id = ?", writer.ID); err != nil {
 		t.Fatal(err)
 	}
+	// A post written and deleted leaves the table a page with no post on it,
+	// all that ANALYZE counts.
+	if _, err := db.Exec(ctx, "insert into posts (publication_id, user_id, title, slug, stage) "+
+		"values (?, ?, 'Withdrawn', 'withdrawn', 'draft')", forge.ID, writer.ID); err != nil {
+		t.Fatal(err)
+	}
+	for _, statement := range []string{"delete from posts", "analyze posts"} {
+		if _, err := db.Exec(ctx, statement); err != nil {
+			t.Fatal(err)
+		}
+	}
 	if _, err := db.Exec(ctx, "insert into posts (publication_id, user_id, title, slug, stage, created_at, updated_at) "+
 		"select ?, ?, 'Draft ' || n, 'draft-' || n, 'draft', now(), now() from generate_series(1, 9998) n", forge.ID, writer.ID); err != nil {
 		t.Fatal(err)
@@ -105,7 +118,7 @@ func TestASearchReadsThePostsItFindsOnceWhateverPostgreSQLPlans(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	// A search that ran its union for each post fails at the timeout rather
+	// A search that repeats its work for each post fails at the timeout rather
 	// than holding the run.
 	for _, setting := range []string{"set local enable_hashjoin = off", "set local enable_mergejoin = off", "set local statement_timeout = '10s'"} {
 		if _, err := db.Exec(ctx, setting); err != nil {
