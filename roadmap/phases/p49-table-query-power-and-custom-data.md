@@ -1,6 +1,6 @@
 # P49: Table query power and custom data
 
-- **Status:** in progress
+- **Status:** done
 - **Effort:** about 16 d (estimate) (+4 d for saved views, the maintainer's decision of 2026-12-04)
 - **Source:** `roadmap/research/v1-audit-2026-12-04.md` (section 3.8, TBL-29–TBL-47, TBL-49–TBL-52, TBL-64)
 

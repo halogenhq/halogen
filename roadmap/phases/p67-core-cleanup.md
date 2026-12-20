@@ -1,6 +1,6 @@
 # P67: Core cleanup
 
-- **Status:** review
+- **Status:** done
 - **Effort:** about 14 d (estimate): the Rust core 8, the frontend 4, the repository 2
 - **Source:** the maintainer's decision of 2026-12-09: a refactor and cleanup wave right after 0.2, before the plugin platform (P65), so that plugins build on the cleaned-up code; the extensibility audit of 2026-12-09 (P65's notes), which met the 94-method `Resource<U>`, the `columns!` bridge and the concrete-user macros from a plugin crate's side
 

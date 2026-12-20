@@ -875,6 +875,16 @@ Why:
 
 How work lands: a change commits Halogen's code and the demo's code, tests, coverage map and built assets on one branch, and lands as one pull request. CI checks out one repository, and the deploy builds from `rust/examples/demo`. `halogenhq/demo` is archived.
 
+### D84: The competitor gaps before release work
+
+On 2026-12-20 the maintainer decided:
+- **The competitor gaps come next.** The fifteen gaps that the competitor review ranks first (`roadmap/research/full-audit-2026-12-20.md`) are tasks in the phases that own them, and they run as waves F1 to F3 before wave Y8's verification, wave Z and the gate.
+- **Value over effort, cheap ones first,** as the review ranks them. Passkey sign-in, the relation managers' other kinds, restore from the activity log, the calendar and the kanban carry the most demand, so a lane that weighs demand over cost takes them first.
+- **Each task lands in both editions at once,** with its contract change, its HTTP cases and its place in The Forge.
+- **The roadmap is updated straight from the reviews,** with no approval round.
+
+Why: what holds the release is decisions and the plugins' release, not work that a lane can do, while the gaps are what a team that compares Halogen with Filament, Nova or React-Admin finds missing first.
+
 ## Frontend and tooling
 
 ### D4: Lint and format with Oxc
@@ -998,13 +1008,13 @@ UI SDK's agent bridge (`createAgent`, `agentTools`, WebMCP's `registerTools`, `a
 
 One rule holds for every Laravel edition Halogen runs on, laravel-rust and Laravel for Go alike:
 - **Halogen meets the need with the edition's public API,** with no internals (laravel-rust's `#[doc(hidden)]` or `__`-prefixed items, Laravel for Go's `internal` packages) and no hacks. Its implementation is designed, documented and tested as Halogen's own, and it stays until upstream ships what it stands in for; moving onto upstream's is then an ordinary change, decided on its merits, after which D36 removes Halogen's.
-- **Bugs go upstream, and features that Halogen can't build on the public API.** What it can build isn't asked for. Each ask is filed one at a time, after a search of the open and closed issues and pull requests and a check on the edition's `0.x`, and worded as any user's problem, never naming admin panels, Halogen or Filament. For laravel-rust an ask is an issue, as its `CONTRIBUTING.md` asks, with the problem first and then the code to write; for Laravel for Go, whose issues are off, it's a pull request with a test. A larger feature isn't asked for, and a security matter goes to the security team in private.
+- **Bugs go upstream, and features that Halogen can't build on the public API.** What it can build isn't asked for. Each ask is filed one at a time, after a search of the open and closed issues and pull requests and a check on the edition's `0.x`, and worded as any user's problem, never naming admin panels, Halogen or Filament. An ask is an issue in both editions, with the problem first and then the code to write: laravel-rust's `CONTRIBUTING.md` asks for one, and Laravel for Go takes issues and no outside pull request since 2026-12-18 (laravel/go-framework#757), where an approved issue gets the team's own pull request. A larger feature isn't asked for, and a security matter goes to the security team in private.
 - **What can't be done cleanly waits on its ask:** the work that needs it is `blocked`, and the gate waits with it unless the maintainer accepts the gap as a documented limitation.
 - **The framework's maintainers' own work is used once it ships.** Where they build a facility themselves (the AI SDK in #909 and translations in #309), the phase that needs it checks its state when the phase starts and builds on it if it has shipped.
 
 The phase that needs something applies the rule when its task starts, against the edition versions CI tests, and records the case and the ask's state in the ask's row of the roadmap's Upstream tables: U-numbered for laravel-rust, LG-numbered for Laravel for Go. D17 (localization), D19 (soft deletes) and D29 (Precognition) follow it.
 
-Why: laravel-rust takes issues and no outside pull requests since 2026-12-15, and Laravel for Go takes pull requests alone. Its maintainers closed 137 on 2026-12-05 and 58 on 2026-12-08, and what they merge from outside is small and proven. Halogen's own implementation keeps every phase moving, and a short list of asks that nothing else can meet is the kind that gets read.
+Why: laravel-rust takes issues and no outside pull requests since 2026-12-15, and Laravel for Go since 2026-12-18, after its maintainers closed 137 outside pull requests on 2026-12-05 and 58 on 2026-12-08. Halogen's own implementation keeps every phase moving, and a short list of asks that nothing else can meet is the kind that gets read.
 
 The maintainer set this rule for both editions on 2026-12-11 (D62), and limited the asks to bugs and to what Halogen can't build itself on 2026-12-16.
 
