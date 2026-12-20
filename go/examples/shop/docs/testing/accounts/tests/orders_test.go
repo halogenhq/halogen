@@ -20,9 +20,10 @@ func TestStaffWithASecondFactorReachTheOrders(t *testing.T) {
 		user.HasEmailAuthentication = true
 	})
 
-	client.WithContext(func(ctx context.Context) context.Context {
+	orders := client.WithContext(func(ctx context.Context) context.Context {
 		return halogentest.WithMultiFactorChallengePassed(ctx, &staff)
-	}).Get("/admin/orders").AssertOK().AssertInertia("Halogen/Resources/Index")
+	}).Get("/admin/orders").AssertOK()
+	halogentest.ReadList(t, orders)
 }
 
 //#endregion testing/accounts/1

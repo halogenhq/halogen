@@ -37,7 +37,7 @@ A relationship filter loads its choices from `GET {dashboard}/fields/{field}/opt
 
 ## Open and save a schema page
 
-A schema page answers at its slug with the component `Halogen/Pages/Show`. When a role reads the page but may not save it, `page.submit` is absent and `page.submitDenial` holds the ability's reason. Send the save too, as a `PATCH` to the page's path, and check the `403`.
+A schema page answers at its slug. `page.title` names it, and `halogentest.ReadFormPage` checks it against the contract and reads its form. When a role reads the page but may not save it, `page.submit` is absent and `page.submitDenial` holds the ability's reason. Send the save too, as a `PATCH` to the page's path, and check the `403`.
 
 To check a validation error as the user sees it, send the form with `From`, which names the page that the request came from. Here a member of Shop's staff submits their profile with a blank name:
 
@@ -68,7 +68,7 @@ Send it with the client's `Upload`, and put the `token` that it answers in the s
 
 ## Open and save a record page
 
-A record page answers at its slug under the record, as `/admin/products/linen-apron/shelf`, with the same `Halogen/Pages/Show` component. Check `record` for the values that the page loads, `subNavigation` for the items that the user reaches, and `breadcrumbs` for the resource, the record and the page. Save it with a `PATCH` to the same path.
+A record page answers at its slug under the record, as `/admin/products/linen-apron/shelf`, with a schema page's props. Check `record` for the values that the page loads, `subNavigation` for the items that the user reaches, and `breadcrumbs` for the resource, the record and the page. Save it with a `PATCH` to the same path.
 
 A user whom the page's `VisibleFor` denies gets `403`, and the item is missing from their sub-navigation. A record outside the resource's scope answers `404`, and so does a save of a page without a `SubmitFunc`.
 
@@ -80,7 +80,7 @@ A relationship select on the page loads its choices from `GET {record}/{page}/fi
 
 ## Open a custom page
 
-Check the page's component with `AssertInertia`, which takes the name that `Component` returns, and its own data under `props`, as `props.shipUrl`. `title`, `maxContentWidth`, `headerActions` and `actionStates` sit beside `props`. `LoadDeferredProps` loads the counts of the header's actions into `actionBadges`. Put the page's query parameters in the path that you request.
+`halogentest.ReadPage[schema.HostPageProps](t, page)` checks that the response is a custom page that meets the contract, and returns its props. Check `title`, and the page's own data under `props`, as `props.shipUrl`, with `AssertProp`. `maxContentWidth`, `headerActions` and `actionStates` sit beside them. `AssertInertia` looks for the component's file in [`resources/js/pages`](set-up.md#import-the-preludes), where an asset module's components have none. `LoadDeferredProps` loads the counts of the header's actions into `actionBadges`. Put the page's query parameters in the path that you request.
 
 Post to a handler with `PostJSON` at the URL that the page gives its component. Check its result, the `422` of an invalid input and the `403` of a user whom its `Authorize` denies. What the component draws needs [a browser test](browser-tests.md).
 

@@ -138,7 +138,7 @@ The query string, the panel and the tenant are parts of the path that a request 
 
 ## Assertions on a page
 
-A reader checks a page's props, flash and errors against the contract, then returns a value whose assertions chain and name the page's component and URL when they fail. Laravel for Go's [Inertia assertions](https://laravel.com/go/docs/0.x/testing#testing-inertia-pages) read the rest.
+A reader checks a page's props, flash and errors against the contract, then returns a value whose assertions chain and name the page's component and URL when they fail. Laravel for Go's [Inertia assertions](https://laravel.com/go/docs/0.x/testing#testing-inertia-pages) read the rest, apart from `AssertInertia`, which is for [the pages of your application](set-up.md#import-the-preludes).
 
 | Helper | Reads |
 |---|---|
@@ -146,9 +146,8 @@ A reader checks a page's props, flash and errors against the contract, then retu
 | [`ReadList(t, response)`](https://pkg.go.dev/halogenhq.dev/halogen/halogentest#ReadList) | A list page, or a partial reload of its table, as a [`ListPage`](https://pkg.go.dev/halogenhq.dev/halogen/halogentest#ListPage) |
 | [`ReadRelationManager(t, response, relation)`](https://pkg.go.dev/halogenhq.dev/halogen/halogentest#ReadRelationManager) | The table of the manager of `relation` on an edit or View page with its tab open, or a partial reload of its prop, as a [`RelationManagerTable`](https://pkg.go.dev/halogenhq.dev/halogen/halogentest#RelationManagerTable) |
 | [`ReadInfolist(t, response)`](https://pkg.go.dev/halogenhq.dev/halogen/halogentest#ReadInfolist) | A View page's infolist, or the entries beside another page's fields, as an [`InfolistPage`](https://pkg.go.dev/halogenhq.dev/halogen/halogentest#InfolistPage) |
-| [`ReadPage[P](t, response)`](https://pkg.go.dev/halogenhq.dev/halogen/halogentest#ReadPage) | Returns the page's props read into `P`, the `schema` type of the page's props, such as `schema.ResourcesIndexProps` |
+| [`ReadPage[P](t, response)`](https://pkg.go.dev/halogenhq.dev/halogen/halogentest#ReadPage) | Returns the page's props read into `P`, the `schema` type of the page's props, such as `schema.ResourcesIndexProps`, `schema.DashboardProps` or a custom page's `schema.HostPageProps`. A page of another kind fails the test |
 | [`LoadTable(t, response)`](https://pkg.go.dev/halogenhq.dev/halogen/halogentest#LoadTable) | Returns the list with its records, after the partial reload that a lazily loaded table sends after its first paint. A list that holds its records already returns as it is |
-| `response.AssertInertia(component)` | Laravel's. Passes when the page's component is that one |
 | `AssertProp(path, want)`, `AssertPropCount(path, n)`, `AssertPropMissing(path)`, `Prop[T](path)` | Laravel's. Check the value, the number of items or the absence at a prop's dotted path, or return the value |
 | `ReloadOnly(props...)` | Laravel's. Asks again for the props that it names, with the page's asset version, and returns the reloaded page |
 
@@ -409,7 +408,7 @@ Go has no prelude: a test imports each package that it calls. Your application's
 | `halogentest` | `halogenhq.dev/halogen/halogentest` | The helpers on this page |
 | `conformance` | `halogenhq.dev/halogen/halogentest/conformance` | The [HTTP cases' runner](#http-conformance-cases) and the development server's cases |
 | `laraveltest` | `go.laravel.com/laraveltest` | The test client: `ActingAs`, `WithContext`, `Context` and `Attempt` |
-| `webtest` | `go.laravel.com/webtest` | The browser and its responses: `Get`, `PostJSON`, `AssertInertia`, `AssertProp` and `JSON[T]` |
+| `webtest` | `go.laravel.com/webtest` | The browser and its responses: `Get`, `PostJSON`, `AssertOK`, `AssertProp` and `JSON[T]` |
 | `eventtest`, `notificationtest`, `broadcasttest`, `queuetest`, `mailtest`, `workflowtest`, `httpclienttest` | `go.laravel.com/eventtest` and its siblings | The fakes that the [assertions on fakes](#assertions-on-events-and-fakes) read |
 | `schema` | `halogenhq.dev/halogen/schema` | Statuses such as `schema.StatusSuccess`, record abilities such as `schema.RecordAbilityUpdate`, and the types that the readers return |
 | `halogen` | `halogenhq.dev/halogen` | The events, such as `halogen.RecordUpdated`, and `halogen.NewNotification` for `AssertNotification` |

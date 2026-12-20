@@ -6,6 +6,8 @@ package tests
 import (
 	"testing"
 
+	"halogenhq.dev/halogen/halogentest"
+
 	"shop/database/factories"
 	"shop/tests"
 )
@@ -14,10 +16,10 @@ func TestTheTeamOpensTheOrders(t *testing.T) {
 	client := tests.New(t)
 	staff := client.Create(factories.User.State(factories.Staff))
 
-	client.ActingAs(&staff).Get("/admin/orders").
+	orders := client.ActingAs(&staff).Get("/admin/orders").
 		AssertOK().
-		AssertInertia("Halogen/Resources/Index").
 		AssertProp("resource.slug", "orders")
+	halogentest.ReadList(t, orders).AssertTableColumnExists("number")
 }
 
 //#endregion testing/set-up/1

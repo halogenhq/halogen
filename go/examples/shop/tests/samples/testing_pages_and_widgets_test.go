@@ -23,7 +23,6 @@ func TestTheDashboardCountsTheMonthsOrdersByStatus(t *testing.T) {
 
 	home := client.ActingAs(&staff).Get("/admin").
 		AssertOK().
-		AssertInertia("Halogen/Dashboard").
 		AssertProp("dashboard.url", "/admin")
 	halogentest.AssertWidgetVisible[widgets.ShopOverview](t, home)
 	halogentest.AssertWidgetVisible[widgets.RevenuePerWeek](t, home)

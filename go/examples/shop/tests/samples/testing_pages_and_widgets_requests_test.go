@@ -163,7 +163,7 @@ func TestARecordPageLoadsOptionsAndKeepsItsUpload(t *testing.T) {
 	const record = "/admin/products/linen-apron"
 	const page = record + "/shelf"
 
-	admin.Get(page).AssertOK().AssertInertia("Halogen/Pages/Show").
+	admin.Get(page).AssertOK().
 		AssertProp("record.sku", product.SKU).
 		AssertProp("optionLabels.category_id", product.Category.Name).
 		AssertProp("page.submit", true).
@@ -208,7 +208,6 @@ func TestADashboardReadsItsFiltersFromTheQuery(t *testing.T) {
 
 	query := url.Values{"filters[from]": {"2026-11-01"}, "filters[to]": {"2026-11-30"}, "filters[category_id]": {strconv.FormatInt(category.ID, 10)}}
 	browser.Get(dashboard+"?"+query.Encode()).AssertOK().
-		AssertInertia("Halogen/Dashboard").
 		AssertProp("filters.from", "2026-11-01").
 		AssertProp("filters.to", "2026-11-30").
 		AssertProp("optionLabels.category_id", category.Name).

@@ -21,12 +21,11 @@ func TestAnAdminRenamesACategoryInTheList(t *testing.T) {
 	browser := client.ActingAs(&admin).Client
 	const list = "/admin/categories"
 	browser.Get(fmt.Sprintf("%s?edit=%d", list, category.ID)).AssertOK().
-		AssertInertia("Halogen/Resources/Index").
 		AssertProp("recordModal.record.name", category.Name)
 
 	saved := halogentest.ResourceAt(list).Update(t, browser.From(list), category.ID,
 		map[string]any{"name": "Studio sound", "slug": "studio-sound"}).
-		AssertRedirect(list).AssertInertia("Halogen/Resources/Index")
+		AssertRedirect(list)
 	halogentest.AssertNotified(t, saved, schema.StatusSuccess, "Category saved")
 	client.AssertDatabaseHas("categories", db.Values{"id": category.ID, "slug": "studio-sound"})
 }
