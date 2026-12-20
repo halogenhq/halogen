@@ -9,7 +9,7 @@ import (
 	"time"
 
 	spatie "github.com/spatie/laravel-translatable-go"
-	"go.laravel.com"
+	laravel "go.laravel.com"
 	"go.laravel.com/auth"
 	"go.laravel.com/date"
 	"go.laravel.com/db"
