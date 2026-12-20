@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/google/jsonschema-go/jsonschema"
+	"go.laravel.com/date"
 	"go.laravel.com/numeric"
 
 	"halogenhq.dev/halogen/form"
@@ -474,10 +475,19 @@ func writesOwnJSON(t reflect.Type, own map[reflect.Type]*jsonschema.Schema, seen
 	for t.Kind() == reflect.Pointer {
 		t = t.Elem()
 	}
-	if seen[t] || t == reflect.TypeFor[time.Time]() {
+	if seen[t] {
 		return
 	}
 	seen[t] = true
+	// RFC 3339 with an offset, and a calendar date alone, as a picker sends them.
+	switch t {
+	case reflect.TypeFor[time.Time]():
+		own[t] = &jsonschema.Schema{Type: "string", Format: "date-time"}
+		return
+	case reflect.TypeFor[date.Date]():
+		own[t] = &jsonschema.Schema{Type: "string", Format: "date"}
+		return
+	}
 	if t == reflect.TypeFor[numeric.Decimal]() {
 		own[t] = &jsonschema.Schema{Type: "string"}
 		return

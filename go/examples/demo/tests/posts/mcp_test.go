@@ -176,7 +176,7 @@ func TestAnAgentReadsWhatPublishDoesInTheNewsroomsWords(t *testing.T) {
 			"actions": []any{map[string]any{
 				"name":        "publish",
 				"description": "Publishes the post for readers: now, or at `published_at` when the editor gives a time.",
-				"input":       map[string]any{"properties": map[string]any{"published_at": map[string]any{"type": []any{"null", "string"}}}},
+				"input":       map[string]any{"properties": map[string]any{"published_at": map[string]any{"format": "date-time"}}},
 			}},
 		}},
 	})
