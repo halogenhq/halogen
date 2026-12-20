@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "A select of codes offers them on the wire, where a time zone that has another name carries its current one, and the server refuses what it doesn't take. An editor gives a colleague the time zone Asia/Saigon, the former name of Asia/Ho_Chi_Minh, which stays as sent, while an unknown zone, one in another case, an offset and the server's own are 422. A venue's country is one of the three that the magazine runs meetups in, in capitals, and a subscriber's language one of its two. The venue's page and the meetups' list say whose names the browser shows for their codes.",
+    "description": "A select of codes offers them on the wire, where a time zone that has another name carries its current one, and the server refuses what it doesn't take. An editor gives a colleague the time zone Asia/Saigon, the former name of Asia/Ho_Chi_Minh, which stays as sent, while an unknown zone, one in another case, an offset, the server's own and Etc/GMT+5, which the select doesn't offer, are 422. Spaces and an empty text both clear it. A venue's country is one of the three that the magazine runs meetups in, in capitals, and a subscriber's language one of its two. The venue's page and the meetups' list say whose names the browser shows for their codes.",
     "persona": "editor",
     "steps": [
         {
@@ -74,6 +74,14 @@
             "request": {
                 "method": "PATCH",
                 "path": "/admin/forge/staff/3/contact-details",
+                "json": { "email": "author@example.com", "timezone": "Etc/GMT+5" }
+            },
+            "response": { "status": 422, "json": { "message": "$any", "errors": { "timezone": "$any" } } }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/staff/3/contact-details",
                 "inertia": true,
                 "from": "/admin/forge/staff/3/contact-details",
                 "json": { "email": "author@example.com", "timezone": "Asia/Saigon" }
@@ -86,6 +94,60 @@
                 "status": 200,
                 "component": "Halogen/Pages/Show",
                 "props": { "record": { "timezone": "Asia/Saigon", "$etc": true }, "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/staff/3/contact-details",
+                "inertia": true,
+                "from": "/admin/forge/staff/3/contact-details",
+                "json": { "email": "author@example.com", "timezone": "   " }
+            },
+            "response": { "status": 303, "redirect": "/admin/forge/staff/3/contact-details" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/staff/3/contact-details" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Pages/Show",
+                "props": { "record": { "timezone": null, "$etc": true }, "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/staff/3/contact-details",
+                "inertia": true,
+                "from": "/admin/forge/staff/3/contact-details",
+                "json": { "email": "author@example.com", "timezone": "Asia/Saigon" }
+            },
+            "response": { "status": 303, "redirect": "/admin/forge/staff/3/contact-details" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/staff/3/contact-details" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Pages/Show",
+                "props": { "record": { "timezone": "Asia/Saigon", "$etc": true }, "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/staff/3/contact-details",
+                "inertia": true,
+                "from": "/admin/forge/staff/3/contact-details",
+                "json": { "email": "author@example.com", "timezone": "" }
+            },
+            "response": { "status": 303, "redirect": "/admin/forge/staff/3/contact-details" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/staff/3/contact-details" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Pages/Show",
+                "props": { "record": { "timezone": null, "$etc": true }, "$etc": true }
             }
         },
         {

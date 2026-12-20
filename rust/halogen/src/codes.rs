@@ -1,5 +1,7 @@
+use std::collections::HashMap;
 use std::sync::LazyLock;
 
+use icu_locale_core::LanguageIdentifier;
 use serde::Deserialize;
 
 use crate::i18n;
@@ -21,8 +23,21 @@ struct Lists {
     countries: Vec<String>,
     currencies: Vec<String>,
     languages: Vec<String>,
+    // Those of three letters, the last two of each under its first, with a space between two languages.
+    longer_languages: HashMap<String, String>,
     time_zones: Vec<String>,
     time_zone_links: Vec<String>,
+}
+
+impl Lists {
+    fn has_language(&self, code: &str) -> bool {
+        let is_longer = || {
+            let (first, others) = code.split_at(1);
+            let known = self.longer_languages.get(first);
+            known.is_some_and(|known| known.split(' ').any(|known| known == others))
+        };
+        self.languages.iter().any(|known| known == code) || is_longer()
+    }
 }
 
 /// The codes of a standard that a select offers: all of them, or those that the host names.
@@ -78,8 +93,21 @@ impl CodeOptions {
     pub(crate) fn unknown(&self) -> Option<&String> {
         let standard = Self::new(self.kind);
         self.only.iter().flatten().find(|code| match self.kind {
-            CodeKind::Language => i18n::tag_problem(code).is_some(),
+            CodeKind::Language => !is_language(code),
             _ => !standard.accepts(code),
+        })
+    }
+
+    /// The first code that `only` or `preferred` names twice, with the setter's name.
+    pub(crate) fn repeated(&self) -> Option<(&'static str, &String)> {
+        let lists = [
+            ("only", self.only().unwrap_or_default()),
+            ("preferred", &self.preferred),
+        ];
+        lists.into_iter().find_map(|(setter, codes)| {
+            let mut named = codes.iter().enumerate();
+            let (_, code) = named.find(|(index, code)| codes[..*index].contains(code))?;
+            Some((setter, code))
         })
     }
 
@@ -115,10 +143,14 @@ impl CodeOptions {
     }
 }
 
+// A tag in the case that BCP 47 writes it in, of a language that the IANA registry holds.
+fn is_language(code: &str) -> bool {
+    LanguageIdentifier::try_from_str(code)
+        .is_ok_and(|tag| tag.to_string() == code && LISTS.has_language(tag.language.as_str()))
+}
+
 #[cfg(test)]
 mod tests {
-    use super::*;
-
     #[test]
     fn the_codes_are_the_editions_common_ones() {
         assert_eq!(
@@ -126,61 +158,5 @@ mod tests {
             include_str!("../../../conformance/vectors/codes.json"),
             "copy conformance/vectors/codes.json to rust/halogen/resources/codes.json"
         );
-    }
-
-    #[test]
-    fn a_select_takes_the_codes_that_it_offers_and_a_time_zones_former_names() {
-        let takes = |kind, code| CodeOptions::new(kind).accepts(code);
-
-        for (kind, codes) in [
-            (
-                CodeKind::TimeZone,
-                &["Asia/Ho_Chi_Minh", "Asia/Saigon", "Europe/Kiev", "UTC"][..],
-            ),
-            (CodeKind::Country, &["VN", "TL"]),
-            (CodeKind::Currency, &["VND", "VED"]),
-            (CodeKind::Language, &["vi", "en"]),
-        ] {
-            for code in codes {
-                assert!(takes(kind, code), "{code}");
-            }
-        }
-        for (kind, codes) in [
-            (
-                CodeKind::TimeZone,
-                &["", "Mars/Olympus", "asia/ho_chi_minh", "Local", "Factory", "+07:00"][..],
-            ),
-            (CodeKind::Country, &["", "vn", "XX", "VNM", "Vietnam"]),
-            (CodeKind::Currency, &["", "vnd", "XXX", "HRK"]),
-            (CodeKind::Language, &["", "VI", "xx", "pt-BR"]),
-        ] {
-            for code in codes {
-                assert!(!takes(kind, code), "{code}");
-            }
-        }
-    }
-
-    #[test]
-    fn a_narrowed_select_takes_its_own_codes_alone() {
-        let mut zones = CodeOptions::new(CodeKind::TimeZone);
-        zones.set_only(vec!["Asia/Saigon".into()]);
-
-        assert!(zones.accepts("Asia/Saigon"));
-        assert!(!zones.accepts("Asia/Ho_Chi_Minh") && !zones.accepts("Asia/Calcutta"));
-        assert_eq!(zones.unknown(), None);
-    }
-
-    #[test]
-    fn a_narrowed_select_names_the_standards_codes() {
-        let unknown = |kind, code: &str| {
-            let mut codes = CodeOptions::new(kind);
-            codes.set_only(vec![code.into()]);
-            codes.unknown().is_some()
-        };
-
-        assert!(!unknown(CodeKind::Language, "pt-BR") && !unknown(CodeKind::Language, "fil"));
-        assert!(unknown(CodeKind::Language, "pt_BR"));
-        assert!(unknown(CodeKind::Country, "vn"));
-        assert!(unknown(CodeKind::TimeZone, "Hanoi"));
     }
 }

@@ -1,3 +1,4 @@
+use std::slice;
 use std::sync::Arc;
 
 use laravel::validation::{self, InputValue, Message, Rule, RuleError, ValidationRule};
@@ -311,6 +312,24 @@ impl FieldRules {
             Some((Choices::Codes(_), false)) => true,
             _ => false,
         }
+    }
+
+    /// The first choice of `value`, a default, that isn't among the field's fixed options or codes.
+    pub(crate) fn unoffered(&self, value: &Value) -> Option<String> {
+        let (choices, _) = self.choices.as_ref()?;
+        let chosen = match value {
+            Value::Null => &[],
+            Value::Array(items) => &items[..],
+            value => slice::from_ref(value),
+        };
+        let mut texts = chosen.iter().map(|value| match value {
+            Value::String(text) => text.clone(),
+            value => value.to_string(),
+        });
+        texts.find(|text| match choices {
+            Choices::Options(options) => options.iter().all(|(value, _)| value != text),
+            Choices::Codes(codes) => !codes.accepts(text),
+        })
     }
 
     /// What each code is that the field takes, for a program that fills it in.

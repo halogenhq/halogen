@@ -238,7 +238,7 @@ func newCodeSelect[V any](field *V, kind schema.CodeKind) *Select {
 // offer these codes alone, as in Only("VN", "SG", "TH"), which a write must
 // be among. The list is then short enough to need no search, which
 // Searchable adds back. The panel fails to boot when the standard has no such
-// code.
+// code, or when one is named twice.
 func (s *Select) Only(code string, others ...string) *Select {
 	if s.codes == nil {
 		s.codeless = "Only"
@@ -251,7 +251,8 @@ func (s *Select) Only(code string, others ...string) *Select {
 
 // Preferred makes a select of time zones, countries, currencies or languages
 // show these codes first, in this order, before the others in the order of
-// their names. The panel fails to boot when the select doesn't offer one.
+// their names. The panel fails to boot when the select doesn't offer one, or
+// when one is named twice.
 func (s *Select) Preferred(code string, others ...string) *Select {
 	if s.codes == nil {
 		s.codeless = "Preferred"
@@ -322,7 +323,9 @@ func (s *Select) Boolean() *Select {
 	return s
 }
 
-// Multiple chooses several options, which a list column holds.
+// Multiple lets the user choose several options. The column must be a list,
+// such as a db.JSON[[]string], which a select on such a column always
+// writes, so this states it where the form is read.
 func (s *Select) Multiple() *Select {
 	s.multiple = true
 
@@ -818,15 +821,16 @@ func (s *Select) bind(probe *bind.Probe) (schema.Component, []bind.Input, error)
 	}
 	var problems []error
 	kind := valueType(column.Type).Kind()
-	list := bind.IsList(column.Type)
-	if s.multiple && !list {
+	// A select on a list column always writes a list.
+	multiple := bind.IsList(column.Type) || s.link != nil
+	if s.multiple && !multiple {
 		problems = append(problems, fmt.Errorf("the %s select chooses several options, which its column, of type %s, can't hold: use a list column", column.Column, column.Type))
 	}
 	if s.boolean && kind != reflect.Bool {
 		problems = append(problems, fmt.Errorf("the %s select chooses Yes or No, which its column, of type %s, can't hold: use a bool column", column.Column, column.Type))
 	}
-	if (s.minItems > 0 || s.maxItems > 0) && !s.multiple {
-		problems = append(problems, fmt.Errorf("the %s select bounds how many options it chooses: call Multiple", column.Column))
+	if (s.minItems > 0 || s.maxItems > 0) && !multiple {
+		problems = append(problems, fmt.Errorf("the %s select bounds how many options it chooses, which needs a list column", column.Column))
 	}
 
 	var source selectSource
@@ -950,13 +954,13 @@ func (s *Select) bind(probe *bind.Probe) (schema.Component, []bind.Input, error)
 			problems = append(problems, fmt.Errorf("the %s select's CreateOptionFormWith builds a form of %s, but the select chooses records of %s: take a *%s", column.Column, s.createForm.model, chosen, chosen.Name()))
 		}
 	}
-	if s.editOptionForm && s.multiple {
+	if s.editOptionForm && multiple {
 		problems = append(problems, fmt.Errorf("the %s select chooses several records, whose EditOptionForm can't tell which to edit: keep CreateOptionForm", column.Column))
 	}
 
 	var own []validation.Rule
 	switch {
-	case s.multiple:
+	case multiple:
 		if s.processing > 0 {
 			own = append(own, itemsCap{max: s.processing})
 		}
@@ -970,8 +974,8 @@ func (s *Select) bind(probe *bind.Probe) (schema.Component, []bind.Input, error)
 	case s.boolean:
 		own = append(own, sentBoolean)
 	}
+	var allowed []string
 	if s.fixed {
-		var allowed []string
 		for _, option := range fixed {
 			if !slices.Contains(disabled, option.Value) {
 				allowed = append(allowed, option.Value)
@@ -985,6 +989,12 @@ func (s *Select) bind(probe *bind.Probe) (schema.Component, []bind.Input, error)
 	resolved, err := s.resolve(probe, own...)
 	if err != nil {
 		problems = append(problems, err)
+	}
+	if s.fixed {
+		problems = append(problems, defaultProblem(column.Column, resolved.base.Default, allowed))
+	}
+	if s.codes != nil {
+		problems = append(problems, defaultProblem(column.Column, resolved.base.Default, s.codes.Accepted()))
 	}
 	if err := errors.Join(problems...); err != nil {
 		return schema.Component{}, nil, err
@@ -1012,7 +1022,7 @@ func (s *Select) bind(probe *bind.Probe) (schema.Component, []bind.Input, error)
 	if s.ignoreRecord {
 		sel.Relationship.IgnoreRecord = new(true)
 	}
-	if s.multiple {
+	if multiple {
 		if sel.Default == nil {
 			sel.Default = []byte("[]")
 		}
@@ -1025,7 +1035,7 @@ func (s *Select) bind(probe *bind.Probe) (schema.Component, []bind.Input, error)
 	}
 	setFlags(map[**bool]bool{
 		&sel.Boolean:                      s.boolean,
-		&sel.Multiple:                     s.multiple,
+		&sel.Multiple:                     multiple,
 		&sel.Searchable:                   s.searchable || s.codes != nil && s.codes.Only == nil,
 		&sel.SearchResults:                s.searchResults != nil || s.morph != nil,
 		&sel.Nullable:                     isNullable(column.Type) && s.link == nil,

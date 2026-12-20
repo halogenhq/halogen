@@ -51,6 +51,15 @@ impl FormSpec {
             if let Some(problem) = field.option_problem() {
                 return Err(problem.clone());
             }
+            if let Some(value) = field
+                .default_value()
+                .and_then(|default| field.field_rules().unoffered(default))
+            {
+                return Err(SchemaError::UnofferedDefault {
+                    field: [field.name()],
+                    value,
+                });
+            }
             if let Some((pattern, error)) = field.field_rules().invalid_pattern() {
                 return Err(SchemaError::InvalidRegex {
                     field: [field.name()],
@@ -169,6 +178,23 @@ pub enum SchemaError {
         /// What the code should be, as "an ISO 3166-1 country code".
         standard: &'static str,
     },
+    /// The select names a code twice.
+    RepeatedCode {
+        /// The field.
+        field: [&'static str; 1],
+        /// The code.
+        code: String,
+        /// The setter that names it, as "only".
+        setter: &'static str,
+    },
+    /// The choice field starts with a value that the user can't choose, so that a create which leaves
+    /// the field as it is would fail.
+    UnofferedDefault {
+        /// The field.
+        field: [&'static str; 1],
+        /// The value.
+        value: String,
+    },
     /// The toggle buttons hide their labels, and the option has no icon or no tooltip to show
     /// instead.
     HiddenButtonLabel {
@@ -200,6 +226,8 @@ impl SchemaError {
             | Self::UniqueTranslations { field }
             | Self::UnmatchedOption { field, .. }
             | Self::UnknownCode { field, .. }
+            | Self::RepeatedCode { field, .. }
+            | Self::UnofferedDefault { field, .. }
             | Self::HiddenButtonLabel { field, .. }
             | Self::NoOptions { field, .. } => field,
         }
@@ -280,6 +308,15 @@ impl fmt::Display for SchemaError {
             Self::UnknownCode { field, code, standard } => {
                 write!(f, "`{}` offers `{code}`, which isn't {standard}", field[0])
             }
+            Self::RepeatedCode { field, code, setter } => {
+                write!(f, "`{}` names `{code}` twice in `{setter}`: keep one", field[0])
+            }
+            Self::UnofferedDefault { field, value } => write!(
+                f,
+                "`{}` starts with `{value}`, which is none of the options that it can choose: add the option, or \
+                 start with another",
+                field[0]
+            ),
             Self::HiddenButtonLabel { field, value } => write!(
                 f,
                 "`{}` hides its buttons' labels, and its option `{value}` has no icon or no tooltip to show instead: \

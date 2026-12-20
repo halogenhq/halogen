@@ -96,7 +96,7 @@ The control draws each group as a group of checkboxes named by its heading, whic
 
 ### Initial value [#default]
 
-`Default` sets the values that the create page starts checked, and a create that leaves the field out writes them. The edit page shows the stored values. This form starts with `NewsletterNewArrivals` and `NewsletterBackInStock` checked. A value that the column can't hold stops the boot.
+`Default` sets the values that the create page starts checked, and a create that leaves the field out writes them. The edit page shows the stored values. This form starts with `NewsletterNewArrivals` and `NewsletterBackInStock` checked. A value that the column can't hold stops the boot, and so does one that no fixed option holds.
 
 ::include[../../../go/examples/shop/docs/forms/checkbox-list/admin/customers.go#forms/checkbox-list/5]{meta='title="admin/customers.go"'}
 
@@ -104,7 +104,7 @@ The control draws each group as a group of checkboxes named by its heading, whic
 
 ### Initial value from the user [#default_with]
 
-`DefaultFunc` works the create page's values out for each request, whose user `auth.User[models.User](ctx)` reads. A create that leaves the field out writes them too. Its result type, `V`, must be one that the field's column takes, or the boot stops. A field takes a `Default` or a `DefaultFunc`, not both.
+`DefaultFunc` works the create page's values out for each request, whose user `auth.User[models.User](ctx)` reads. A create that leaves the field out checks them against the options and writes them too. Its result type, `V`, must be one that the field's column takes, or the boot stops. A field takes a `Default` or a `DefaultFunc`, not both.
 
 [`CheckboxList.DefaultFunc` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#CheckboxList.DefaultFunc)
 

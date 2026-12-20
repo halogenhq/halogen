@@ -7,11 +7,12 @@ import (
 	_ "embed"
 	"encoding/json/v2"
 	"fmt"
+	"regexp"
 	"slices"
+	"strings"
 	"sync"
 
 	"halogenhq.dev/halogen/i18n"
-	"halogenhq.dev/halogen/internal/localize"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -19,11 +20,14 @@ import (
 var source []byte
 
 type lists struct {
-	Countries     []string `json:"countries"`
-	Currencies    []string `json:"currencies"`
-	Languages     []string `json:"languages"`
-	TimeZones     []string `json:"timeZones"`
-	TimeZoneLinks []string `json:"timeZoneLinks"`
+	Countries  []string `json:"countries"`
+	Currencies []string `json:"currencies"`
+	Languages  []string `json:"languages"`
+	// LongerLanguages is the languages of three letters, the last two of each
+	// under its first, with a space between two languages.
+	LongerLanguages map[string]string `json:"longerLanguages"`
+	TimeZones       []string          `json:"timeZones"`
+	TimeZoneLinks   []string          `json:"timeZoneLinks"`
 }
 
 var standard = sync.OnceValue(func() lists {
@@ -79,26 +83,49 @@ func (o *Options) Accepted() []string {
 	return slices.Concat(o.Offered(), standard().TimeZoneLinks)
 }
 
-// Check fails when the select offers a code that its standard doesn't have,
-// or prefers one that it doesn't offer.
+// Check fails when the select offers a code that its standard doesn't have or
+// one twice, or prefers one twice or one that it doesn't offer.
 func (o *Options) Check() error {
 	accepted := (&Options{Kind: o.Kind}).Accepted()
-	for _, code := range o.Only {
+	for i, code := range o.Only {
 		known := slices.Contains(accepted, code)
 		if o.Kind == schema.CodeKindLanguage {
-			known = localize.CheckTag(code) == nil
+			known = isLanguage(code)
 		}
 		if !known {
 			return fmt.Errorf("offers %q, which isn't %s", code, o.standard())
 		}
+		if slices.Contains(o.Only[:i], code) {
+			return fmt.Errorf("offers %q twice", code)
+		}
 	}
-	for _, code := range o.Preferred {
+	for i, code := range o.Preferred {
 		if !slices.Contains(o.Offered(), code) {
 			return fmt.Errorf("prefers %q, which it doesn't offer", code)
+		}
+		if slices.Contains(o.Preferred[:i], code) {
+			return fmt.Errorf("prefers %q twice", code)
 		}
 	}
 
 	return nil
+}
+
+// A language, then its script, its region and its variants, in the case that
+// BCP 47 writes them in.
+var languageTag = regexp.MustCompile(`^([a-z]{2,3})(-[A-Z][a-z]{3})?(-([A-Z]{2}|[0-9]{3}))?(-([a-z0-9]{5,8}|[0-9][a-z0-9]{3}))*$`)
+
+// isLanguage reports whether code is a tag of a language that the IANA
+// registry holds.
+func isLanguage(code string) bool {
+	parts := languageTag.FindStringSubmatch(code)
+	if parts == nil {
+		return false
+	}
+	language, all := parts[1], standard()
+
+	return slices.Contains(all.Languages, language) ||
+		slices.Contains(strings.Fields(all.LongerLanguages[language[:1]]), language[1:])
 }
 
 func (o *Options) standard() string {

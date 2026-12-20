@@ -1,51 +1,96 @@
 package form_test
 
 import (
+	"cmp"
+	"context"
+	"encoding/json/jsontext"
 	"encoding/json/v2"
+	"os"
 	"slices"
 	"strings"
 	"testing"
 
 	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/internal/validate"
 	"halogenhq.dev/halogen/schema"
 )
 
-func TestASelectOfCodesTakesThoseThatItOffers(t *testing.T) {
-	for name, test := range map[string]struct {
-		build          func(i *issue) *form.Select
-		taken, refused []string
-	}{
-		"time zones": {
-			func(i *issue) *form.Select { return form.NewTimeZoneSelect(&i.Status) },
-			[]string{"Asia/Ho_Chi_Minh", "Asia/Saigon"}, []string{"Mars/Olympus", "Local", "asia/ho_chi_minh"},
-		},
-		"countries": {
-			func(i *issue) *form.Select { return form.NewCountrySelect(&i.Status) },
-			[]string{"VN", "TL"}, []string{"vn", "XX"},
-		},
-		"currencies": {
-			func(i *issue) *form.Select { return form.NewCurrencySelect(&i.Status) },
-			[]string{"VND", "VED"}, []string{"vnd", "HRK"},
-		},
-		"languages": {
-			func(i *issue) *form.Select { return form.NewLanguageSelect(&i.Status) },
-			[]string{"vi", "en"}, []string{"VI", "pt-BR"},
-		},
-		"languages that the host names": {
-			func(i *issue) *form.Select { return form.NewLanguageSelect(&i.Status).Only("pt-BR", "vi") },
-			[]string{"pt-BR", "vi"}, []string{"en", "pt"},
-		},
-	} {
-		bound := mustBindIssue(t, func(i *issue) *form.Form { return form.New(test.build(i)) })
-		for _, code := range test.taken {
-			if got := messages(t, bound.Inputs[0], code); len(got) != 0 {
-				t.Errorf("a select of %s refuses %s: %q", name, code, got)
+// Every language's select of codes boots and takes what the shared cases say.
+func TestASelectOfCodesAnswersTheSharedCases(t *testing.T) {
+	file, err := os.ReadFile("../../conformance/vectors/code-cases.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var vectors struct {
+		Cases []struct {
+			Name        string          `json:"name"`
+			Kind        schema.CodeKind `json:"kind"`
+			Only        []string        `json:"only"`
+			Preferred   []string        `json:"preferred"`
+			Default     *string         `json:"default"`
+			DefaultFunc *string         `json:"defaultFunc"`
+			Boots       *bool           `json:"boots"`
+			Takes       []string        `json:"takes"`
+			Refuses     []string        `json:"refuses"`
+		} `json:"cases"`
+	}
+	if err := json.Unmarshal(file, &vectors); err != nil {
+		t.Fatal(err)
+	}
+	for _, test := range vectors.Cases {
+		bound, err := bindIssue(t, func(i *issue) *form.Form {
+			build := map[schema.CodeKind]func(*string) *form.Select{
+				schema.CodeKindTimeZone: form.NewTimeZoneSelect[string],
+				schema.CodeKindCountry:  form.NewCountrySelect[string],
+				schema.CodeKindCurrency: form.NewCurrencySelect[string],
+				schema.CodeKindLanguage: form.NewLanguageSelect[string],
+			}[test.Kind](&i.Status)
+			if len(test.Only) > 0 {
+				build.Only(test.Only[0], test.Only[1:]...)
+			}
+			if len(test.Preferred) > 0 {
+				build.Preferred(test.Preferred[0], test.Preferred[1:]...)
+			}
+			if test.Default != nil {
+				build.Default(*test.Default)
+			}
+			if test.DefaultFunc != nil {
+				build.DefaultFunc(func(context.Context) (string, error) { return *test.DefaultFunc, nil })
+			}
+			return form.New(build)
+		})
+		if boots := test.Boots == nil || *test.Boots; boots != (err == nil) {
+			t.Errorf("%s boots with %v", test.Name, err)
+		}
+		if err != nil {
+			continue
+		}
+		write := func(operation schema.Operation, values map[string]jsontext.Value) (string, error) {
+			checked, err := validate.Check(t.Context(), validate.Form{Inputs: bound.Inputs, Operation: operation, Values: values, Whole: true})
+			if err != nil {
+				return "", err
+			}
+			return checked.Wire.Elem().Field(0).String(), nil
+		}
+		for _, operation := range []schema.Operation{schema.OperationCreate, schema.OperationEdit} {
+			for _, code := range test.Takes {
+				if got, err := write(operation, map[string]jsontext.Value{"status": mustJSON(t, code)}); err != nil || got != code {
+					t.Errorf("%s: %s of %q writes %q, with %v", test.Name, operation, code, got, err)
+				}
+			}
+			for _, code := range test.Refuses {
+				if got, err := write(operation, map[string]jsontext.Value{"status": mustJSON(t, code)}); err == nil {
+					t.Errorf("%s: %s of %q writes %q", test.Name, operation, code, got)
+				}
 			}
 		}
-		for _, code := range test.refused {
-			if got := messages(t, bound.Inputs[0], code); len(got) == 0 {
-				t.Errorf("a select of %s takes %s", name, code)
-			}
+		start := cmp.Or(test.Default, test.DefaultFunc)
+		if start == nil {
+			continue
+		}
+		got, err := write(schema.OperationCreate, map[string]jsontext.Value{})
+		if refused := slices.Contains(test.Refuses, *start); refused != (err != nil) || !refused && got != *start {
+			t.Errorf("%s: a create that leaves it out writes %q, with %v", test.Name, got, err)
 		}
 	}
 }
@@ -61,7 +106,8 @@ func TestASelectOfCodesSearchesUnlessTheHostNamesThem(t *testing.T) {
 		"two of them, searched": {
 			func(i *issue) *form.Select { return form.NewCountrySelect(&i.Keywords).Searchable().Only("VN", "SG") }, true, nil,
 		},
-		"several languages": {func(i *issue) *form.Select { return form.NewLanguageSelect(&i.Channels).Multiple() }, true, nil},
+		"several languages":      {func(i *issue) *form.Select { return form.NewLanguageSelect(&i.Channels).Multiple() }, true, nil},
+		"several, by its column": {func(i *issue) *form.Select { return form.NewLanguageSelect(&i.Channels) }, true, nil},
 	} {
 		bound := mustBindIssue(t, func(i *issue) *form.Form { return form.New(test.build(i)) })
 		var shown schema.BuiltinComponent
@@ -73,6 +119,9 @@ func TestASelectOfCodesSearchesUnlessTheHostNamesThem(t *testing.T) {
 		}
 		if got := shown.Select.OptionsSource.Preferred; !slices.Equal(got, test.preferred) {
 			t.Errorf("a select of %s prefers %q", name, got)
+		}
+		if got := shown.Select.Multiple != nil && *shown.Select.Multiple; got != strings.HasPrefix(name, "several") {
+			t.Errorf("a select of %s chooses several: %v", name, got)
 		}
 	}
 }

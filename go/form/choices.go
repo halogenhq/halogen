@@ -2,6 +2,7 @@ package form
 
 import (
 	"context"
+	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"fmt"
 	"maps"
@@ -90,10 +91,37 @@ func (c *choices) check(column string, t reflect.Type, keyed map[string]map[stri
 	return problems
 }
 
-func (c *choices) rule() validation.Rule {
+// defaultProblem reports a fixed default, the JSON start, that chooses something other than values, which no create could
+// save.
+func defaultProblem(column string, start jsontext.Value, values []string) error {
+	if start == nil || start.Kind() == 'n' {
+		return nil
+	}
+	items := []jsontext.Value{start}
+	if start.Kind() == '[' {
+		if err := json.Unmarshal(start, &items); err != nil {
+			return err
+		}
+	}
+	for _, item := range items {
+		text := item.String()
+		if item.Kind() == '"' {
+			if err := json.Unmarshal(item, &text); err != nil {
+				return err
+			}
+		}
+		if !slices.Contains(values, text) {
+			return fmt.Errorf("the %s field starts with %q, which is none of the options that it can choose: add the option, or start with another", column, text)
+		}
+	}
+
+	return nil
+}
+
+func (c *choices) allowed() []string {
 	disabled := c.disabledValues()
 
-	return in(slices.DeleteFunc(c.values(), func(value string) bool { return slices.Contains(disabled, value) })...)
+	return slices.DeleteFunc(c.values(), func(value string) bool { return slices.Contains(disabled, value) })
 }
 
 // Laravel for Go's rule.In refuses an empty list, which Laravel's in rule passes.

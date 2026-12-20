@@ -208,12 +208,12 @@ func (t *ToggleButtons) bind(probe *bind.Probe) (schema.Component, []bind.Input,
 			}
 		}
 	}
-	own := []validation.Rule{t.rule()}
+	own := []validation.Rule{in(t.allowed()...)}
 	switch {
 	case t.boolean:
 		own = []validation.Rule{sentBoolean}
 	case multiple:
-		own = []validation.Rule{rule.List, t.rule()}
+		own = []validation.Rule{rule.List, in(t.allowed()...)}
 	}
 	if multiple {
 		t.defaultUnlessSet([]string{})
@@ -222,6 +222,7 @@ func (t *ToggleButtons) bind(probe *bind.Probe) (schema.Component, []bind.Input,
 	if err != nil {
 		problems = append(problems, err)
 	}
+	problems = append(problems, defaultProblem(column.Column, resolved.base.Default, t.allowed()))
 	if err := errors.Join(problems...); err != nil {
 		return schema.Component{}, nil, err
 	}

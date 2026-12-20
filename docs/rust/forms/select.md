@@ -170,7 +170,7 @@ A relationship's [label callback](relationship-select.md#option_label_with) take
 
 ### Default [#default]
 
-`default` sets the choice that the Create page starts with, and a create that leaves the field out writes it. On a list column it takes a list. The customer form starts with `Newsletter::NewArrivals` chosen, and the Edit page reads the stored list. A value that the column can't take panics as the panel boots.
+`default` sets the choice that the Create page starts with, and a create that leaves the field out writes it. On a list column it takes a list. The customer form starts with `Newsletter::NewArrivals` chosen, and the Edit page reads the stored list. A value that the column can't take panics as the panel boots. One that no fixed option holds, or that `disabled_options_with` disables, fails the boot.
 
 ::include[../../../rust/examples/shop/docs/forms-fields/src/select.rs#forms/select/9]{meta='title="src/admin/resources/customers.rs"'}
 
@@ -178,7 +178,7 @@ A relationship's [label callback](relationship-select.md#option_label_with) take
 
 ### Default for the user [#default_with]
 
-`default_with` takes a function of the user who opens the Create page, and a create that leaves the field out writes its value too. Here an admin starts at **Processing** and the staff at **Pending**. A value that the column can't take is a server error when the page opens.
+`default_with` takes a function of the user who opens the Create page, and a create that leaves the field out writes its value too. Here an admin starts at **Processing** and the staff at **Pending**. A value that the column can't take is a server error when the page opens. A create checks the value against the options, as it checks one that the user chose.
 
 ::include[../../../rust/examples/shop/docs/forms-fields/src/select.rs#forms/select/10]{meta='title="src/admin/resources/orders.rs"'}
 
@@ -196,7 +196,7 @@ The column holds text, or a list of text to choose several, and any other doesn'
 
 ::include[../../../rust/examples/shop/docs/forms-fields/src/select.rs#forms/select/time-zone]
 
-A save also takes a zone's former name, such as `Asia/Saigon`, which a browser may report as its own.
+The list holds the zones of places, and `UTC`. A save also takes another name of one of them, such as `Asia/Saigon`, the former name of `Asia/Ho_Chi_Minh`, which a browser may report as its own. It refuses a fixed offset, such as `Etc/GMT+5`.
 
 [`time_zone` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.time_zone)
 
@@ -216,7 +216,7 @@ A save also takes a zone's former name, such as `Asia/Saigon`, which a browser m
 
 ### Languages [#language]
 
-`language` writes a BCP 47 tag, and offers each language that has a two-letter code. For any other tag, such as `pt-BR`, name the languages with [`only`](#only).
+`language` writes a BCP 47 tag, and offers each language that has a two-letter code. For any other tag, such as `pt-BR` or `fil`, name the languages with [`only`](#only). Its language must be in the IANA registry, so `xx` fails the boot.
 
 [`language` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.language)
 
@@ -226,7 +226,7 @@ A save also takes a zone's former name, such as `Asia/Saigon`, which a browser m
 
 ::include[../../../rust/examples/shop/docs/forms-fields/src/select.rs#forms/select/only]{meta='preview="A Locale select showing Spanish."'}
 
-A code that isn't the standard's fails the boot:
+A code that isn't the standard's fails the boot, and so does one that `only` names twice:
 
 ```text
 UserResource: `locale` offers `es_ES`, which isn't a BCP 47 language tag
@@ -236,7 +236,7 @@ UserResource: `locale` offers `es_ES`, which isn't a BCP 47 language tag
 
 ### Codes at the top [#preferred]
 
-`preferred` puts the codes that it names first, in your order, and the others under them. More of Shop's customers live in the United States and the United Kingdom than anywhere else, so those two lead the list. A code that the select doesn't offer fails the boot.
+`preferred` puts the codes that it names first, in your order, and the others under them. More of Shop's customers live in the United States and the United Kingdom than anywhere else, so those two lead the list. A code that the select doesn't offer, or that `preferred` names twice, fails the boot.
 
 ::include[../../../rust/examples/shop/docs/forms-fields/src/select.rs#forms/select/preferred]
 
@@ -388,7 +388,7 @@ These options change what the user sees and leave the stored value as it is.
 
 ### Clearing a choice [#without_selectable_placeholder]
 
-A select on an `Option` column that isn't required offers an empty option and a clear button. `without_selectable_placeholder` removes both, so the user can't go back to no choice once they made one. Add `required` for the server to insist on a choice.
+A select on an `Option` column that isn't required offers an empty option and a clear button. `without_selectable_placeholder` removes both, so the user can't go back to no choice once they made one. Add `required` for the server to insist on a choice. In a request, an empty text chooses nothing unless an option holds it, and a text of spaces is a field error.
 
 [`without_selectable_placeholder` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.without_selectable_placeholder)
 

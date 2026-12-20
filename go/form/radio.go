@@ -139,7 +139,7 @@ func (r *Radio) bind(probe *bind.Probe) (schema.Component, []bind.Input, error) 
 		problems = append(problems, fmt.Errorf("the %s radio names no source of options: call Options, EnumOptions or Boolean", column.Column))
 	}
 	problems = append(problems, r.check(column.Column, column.Type, map[string]map[string]bool{"description": keysOf(r.descriptions.words)})...)
-	own := []validation.Rule{r.rule()}
+	own := []validation.Rule{in(r.allowed()...)}
 	if r.boolean {
 		own = []validation.Rule{sentBoolean}
 	}
@@ -147,6 +147,7 @@ func (r *Radio) bind(probe *bind.Probe) (schema.Component, []bind.Input, error) 
 	if err != nil {
 		problems = append(problems, err)
 	}
+	problems = append(problems, defaultProblem(column.Column, resolved.base.Default, r.allowed()))
 	if err := errors.Join(problems...); err != nil {
 		return schema.Component{}, nil, err
 	}

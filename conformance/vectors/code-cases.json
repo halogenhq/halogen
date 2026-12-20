@@ -1,0 +1,90 @@
+{
+    "description": "What a select of codes takes. Each case declares one of `kind` over a text column that holds no null, narrowed to `only` and with `preferred` at the top where it has them. `default` is what a create starts with, and `defaultFunc` the same, worked out for the request's user. A case whose `boots` is false stops the panel's boot. Any other takes each code of `takes` and refuses each of `refuses` on a create and an edit, and a create that leaves the field out writes the default, or is refused where that is one of `refuses`.",
+    "cases": [
+        {
+            "name": "every time zone, with the other names of those that it offers",
+            "kind": "timeZone",
+            "takes": ["Asia/Ho_Chi_Minh", "Asia/Saigon", "Europe/Kyiv", "Europe/Kiev", "US/Pacific", "Etc/UTC", "UTC"],
+            "refuses": [
+                "",
+                "   ",
+                "Etc/GMT+5",
+                "Etc/GMT",
+                "GMT",
+                "EST5EDT",
+                "Factory",
+                "Local",
+                "+07:00",
+                "Mars/Olympus",
+                "asia/ho_chi_minh"
+            ]
+        },
+        {
+            "name": "every country",
+            "kind": "country",
+            "takes": ["VN", "TL"],
+            "refuses": ["", "   ", "vn", "XX", "VNM", "Vietnam"]
+        },
+        {
+            "name": "every currency",
+            "kind": "currency",
+            "takes": ["VND", "VED"],
+            "refuses": ["", "   ", "vnd", "XXX", "HRK"]
+        },
+        {
+            "name": "every language of two letters",
+            "kind": "language",
+            "takes": ["vi", "en"],
+            "refuses": ["", "   ", "VI", "xx", "pt-BR", "fil"]
+        },
+        {
+            "name": "other languages that the host names",
+            "kind": "language",
+            "only": ["fil", "pt-BR", "zh-Hant-TW", "es-419", "ca-valencia"],
+            "takes": ["fil", "pt-BR", "zh-Hant-TW", "es-419", "ca-valencia"],
+            "refuses": ["en", "pt", "pt-br"]
+        },
+        { "name": "a language that isn't registered", "kind": "language", "only": ["xx"], "boots": false },
+        { "name": "a region of one", "kind": "language", "only": ["xx-US"], "boots": false },
+        { "name": "a language in another case", "kind": "language", "only": ["pt-br"], "boots": false },
+        { "name": "a language with an underscore", "kind": "language", "only": ["pt_BR"], "boots": false },
+        { "name": "a country in another case", "kind": "country", "only": ["vn"], "boots": false },
+        { "name": "a zone that a select of every zone leaves out", "kind": "timeZone", "only": ["Etc/GMT+5"], "boots": false },
+        {
+            "name": "a zone's former name alone",
+            "kind": "timeZone",
+            "only": ["Asia/Saigon"],
+            "takes": ["Asia/Saigon"],
+            "refuses": ["Asia/Ho_Chi_Minh", "Asia/Calcutta"]
+        },
+        { "name": "a code twice", "kind": "country", "only": ["VN", "SG", "VN"], "boots": false },
+        { "name": "a code twice at the top", "kind": "country", "preferred": ["VN", "VN"], "boots": false },
+        { "name": "a code at the top that it doesn't offer", "kind": "country", "only": ["VN"], "preferred": ["SG"], "boots": false },
+        {
+            "name": "a default",
+            "kind": "country",
+            "only": ["VN", "SG"],
+            "preferred": ["VN"],
+            "default": "VN",
+            "takes": ["VN", "SG"],
+            "refuses": ["DE"]
+        },
+        { "name": "a default that it doesn't offer", "kind": "country", "only": ["VN"], "default": "DE", "boots": false },
+        {
+            "name": "a default for the user",
+            "kind": "country",
+            "only": ["VN"],
+            "defaultFunc": "VN",
+            "takes": ["VN"],
+            "refuses": ["DE"]
+        },
+        {
+            "name": "a default for the user that it doesn't offer",
+            "kind": "country",
+            "only": ["VN"],
+            "defaultFunc": "DE",
+            "takes": ["VN"],
+            "refuses": ["DE"]
+        }
+    ]
+}

@@ -227,6 +227,44 @@ func TestAChoiceRefusesWhatItsColumnCantHold(t *testing.T) {
 	}
 }
 
+func TestAChoiceStartsWithAnOptionThatItCanChoose(t *testing.T) {
+	email, sms := form.Option("email", "Email"), form.Option("sms", "SMS")
+	closed := func(value string) bool { return value == "sms" }
+	for name, test := range map[string]struct {
+		build func(i *issue, start string) form.Component
+		field string
+	}{
+		"a select": {func(i *issue, start string) form.Component {
+			return form.NewSelect(&i.Status).Options(email, sms).DisabledOptions("sms").Default(start)
+		}, "status"},
+		"a select of several": {func(i *issue, start string) form.Component {
+			return form.NewSelect(&i.Channels).Multiple().Options(email).Default([]string{"email", start})
+		}, "channels"},
+		"a radio": {func(i *issue, start string) form.Component {
+			return form.NewRadio(&i.Status).Options(email, sms).DisabledOptionsFunc(closed).Default(start)
+		}, "status"},
+		"toggle buttons": {func(i *issue, start string) form.Component {
+			return form.NewToggleButtons(&i.Status).Options(email, sms).DisabledOptionsFunc(closed).Default(start)
+		}, "status"},
+		"a checkbox list": {func(i *issue, start string) form.Component {
+			return form.NewCheckboxList(&i.Channels).Options(email).Default("email", start)
+		}, "channels"},
+	} {
+		for start, want := range map[string]string{
+			"email": "",
+			"sms":   "the form's component 1: the " + test.field + ` field starts with "sms", which is none of the options that it can choose: add the option, or start with another`,
+		} {
+			got := ""
+			if _, err := bindIssue(t, func(i *issue) *form.Form { return form.New(test.build(i, start)) }); err != nil {
+				got = err.Error()
+			}
+			if got != want {
+				t.Errorf("%s that starts with %s: %q, not %q", name, start, got, want)
+			}
+		}
+	}
+}
+
 func TestAChoicesOptionsAddUpAcrossCalls(t *testing.T) {
 	bound := mustBindIssue(t, func(i *issue) *form.Form {
 		return form.New(

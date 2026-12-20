@@ -188,6 +188,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- A select, a radio, toggle buttons or a checkbox list that starts with a value that none of its fixed options holds, or that it disables, fails the boot, in both editions, since no create could save it: add the option, or start with another.
 - The HTTP API's OpenAPI document requires the members of a resource's own input on a `PATCH`, `ApiAccess::input` in Rust and `api.Access`'s `Input` in Go, since an update decodes the whole input, in both editions. A form's fields stay optional there.
 - The token table has a `panel` column, which the migrations that `halogen:install --ai` writes create. In Rust, `AccessTokenStore::tokens` and `revoke` take the panel's path, `PersonalAccessToken` and `AccessTokenRow` carry it, `AccessTokens::create`, `tokens`, `revoke` and `authenticate` take the panel, `create` in place of its `Mcp`, and `authenticate` answers a `TokenRefusal`. In Go, `ai.AccessTokens`' `Create`, `List`, `Revoke` and `Authenticate` take the panel's path, `ai.AccessToken` carries it, and `Authenticate` answers `ai.ErrTokenWithoutPanel` for a token without one.
 - In Rust, `KeyValue` takes its column's type as a second parameter, `KeyValue<M, V>`, and `TextMap` has an `ORDERED` constant beside `NULLABLE`, which a type of the host's that implements it sets.
@@ -313,6 +314,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- In Go, a create checks the value of a `Default` or a `DefaultFunc` against its field's rules, as in Rust. It wrote the value unchecked where the request left the field out.
+- In Go, a `Select` on a list column chooses several with or without `Multiple`, as toggle buttons do and as in Rust. Without it, the select sent one value, which every save refused.
+- In Go, the JSON Schema of a list or a map in a column that isn't a pointer takes no `null`, in `describe-resources` and the API's document, as in Rust.
 - A select, a radio or toggle buttons save no blank text, in both editions. A text of spaces, which Laravel's rules skip, is a `422`, and an empty text chooses nothing, which is `null`. In Go, such a field of a column that isn't a pointer refuses a save with nothing chosen, as Rust does, where it wrote the column's empty value: give "" an option of its own where the column takes it.
 - On PostgreSQL, a full-text search reads the scores of its matches and the keys that it found once, in both editions, whatever plan the table's statistics lead to. Statistics that counted no post, as an emptied table's after a vacuum, had a list of ten thousand found posts scan the table again and parse the keys again for each post, past ten seconds.
 - In Go, the JSON Schema of a moment has the format `date-time` and that of a calendar date the format `date`, in `describe-resources`, the API's document and a representation, as in Rust.

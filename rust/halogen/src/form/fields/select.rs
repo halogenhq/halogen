@@ -514,7 +514,7 @@ impl<M, V: FormValue> Select<M, V> {
 impl<M, V: FormValue> Select<M, V, Codes> {
     /// Offers these codes alone, as in `only(["VN", "SG", "TH"])`, which a write must be among. The
     /// list is then short enough to need no search, which [`searchable`](Self::searchable) adds
-    /// back. The panel fails to boot when the standard has no such code.
+    /// back. The panel fails to boot when the standard has no such code, or when one is named twice.
     pub fn only<O: Into<String>>(mut self, codes: impl IntoIterator<Item = O>) -> Self {
         let only = codes.into_iter().map(Into::into).collect();
         self.spec.change_codes(|codes| codes.set_only(only));
@@ -522,7 +522,7 @@ impl<M, V: FormValue> Select<M, V, Codes> {
     }
 
     /// Shows these codes first, in this order, before the others in the order of their names. The
-    /// panel fails to boot when the select doesn't offer one.
+    /// panel fails to boot when the select doesn't offer one, or when one is named twice.
     pub fn preferred<O: Into<String>>(mut self, codes: impl IntoIterator<Item = O>) -> Self {
         let preferred = codes.into_iter().map(Into::into).collect();
         self.spec.change_codes(|codes| codes.set_preferred(preferred));
@@ -835,6 +835,13 @@ impl SelectSpec {
                 field: [self.field.name()],
                 code: code.clone(),
                 standard: codes.standard(),
+            });
+        }
+        if let Some((setter, code)) = codes.repeated() {
+            return Some(SchemaError::RepeatedCode {
+                field: [self.field.name()],
+                code: code.clone(),
+                setter,
             });
         }
         let preferred = codes.preferred().iter().collect();
@@ -1513,7 +1520,7 @@ mod tests {
 
     use super::*;
     use crate::form::{
-        CheckboxList, Form, FormComponent, FormComponentSpec, FormInput, Operation, Radio, Repeater, TextInput,
+        CheckboxList, Form, FormComponent, FormComponentSpec, FormInput, Operation, Radio, Repeater, TextInput, Wording,
     };
     use crate::i18n::TestCatalog;
     use crate::model_column::fixtures::{Comment, Post};
@@ -1858,21 +1865,129 @@ mod tests {
         assert!(countries.get("searchable").is_none() && countries.get("options").is_none());
     }
 
+    #[derive(Deserialize)]
+    #[serde(rename_all = "camelCase")]
+    struct CodeCase {
+        name: String,
+        kind: CodeKind,
+        only: Option<Vec<String>>,
+        #[serde(default)]
+        preferred: Vec<String>,
+        default: Option<String>,
+        default_func: Option<String>,
+        boots: Option<bool>,
+        #[serde(default)]
+        takes: Vec<String>,
+        #[serde(default)]
+        refuses: Vec<String>,
+    }
+
+    impl CodeCase {
+        fn form(&self) -> Form<Post> {
+            let mut select = match self.kind {
+                CodeKind::TimeZone => Select::time_zone(Post::TITLE),
+                CodeKind::Country => Select::country(Post::TITLE),
+                CodeKind::Currency => Select::currency(Post::TITLE),
+                CodeKind::Language => Select::language(Post::TITLE),
+            };
+            if let Some(only) = self.only.clone() {
+                select = select.only(only);
+            }
+            if !self.preferred.is_empty() {
+                select = select.preferred(self.preferred.clone());
+            }
+            if let Some(default) = self.default.clone() {
+                select = select.default(default);
+            }
+            if let Some(default) = self.default_func.clone() {
+                select = select.default_with(move |(): &()| default.clone());
+            }
+            Form::new().components((select,))
+        }
+    }
+
+    // Every language's select of codes boots and takes what the shared cases say.
     #[test]
-    fn a_select_of_codes_takes_what_it_offers_and_a_time_zones_former_name() {
-        let zone = || Select::time_zone(Post::TITLE);
-        assert!(errors(zone(), json!("Asia/Ho_Chi_Minh")).is_empty());
-        assert!(errors(zone(), json!("Asia/Saigon")).is_empty());
-        assert_eq!(
-            errors(zone(), json!("Mars/Olympus")),
-            ["The selected title is invalid."]
-        );
+    fn a_select_of_codes_answers_the_shared_cases() {
+        #[derive(Deserialize)]
+        struct Vectors {
+            cases: Vec<CodeCase>,
+        }
+        let vectors: Vectors =
+            serde_json::from_str(include_str!("../../../../../conformance/vectors/code-cases.json")).unwrap();
+        for case in vectors.cases {
+            let form = case.form();
+            let boots = form.spec.check(&[]);
+            assert_eq!(
+                boots.is_ok(),
+                case.boots != Some(false),
+                "{} boots: {boots:?}",
+                case.name
+            );
+            if boots.is_err() {
+                continue;
+            }
+            let access = ready(form.spec.access(&())).unwrap();
+            let write = |operation, code: Option<&String>| {
+                let input = code.map(|code| ("title".to_owned(), json!(code))).into_iter().collect();
+                let wording = Wording::english();
+                let (states, mut input) = form.spec.resolve(operation, input, None, &access, &[], &wording)?;
+                let no_unique = |_| -> Rule { unreachable!("no field is unique") };
+                ready(
+                    form.spec
+                        .validate_resolved(operation, &states, &mut input, &access, Rules::new(), no_unique),
+                )
+                .map(|()| input.remove("title"))
+            };
+            for operation in [Operation::Create, Operation::Edit] {
+                for code in &case.takes {
+                    assert_eq!(
+                        write(operation, Some(code)).unwrap(),
+                        Some(json!(code)),
+                        "{}: {code}",
+                        case.name
+                    );
+                }
+                for code in &case.refuses {
+                    let written = write(operation, Some(code));
+                    // The column decodes no null, which an empty text is read as.
+                    assert!(
+                        !matches!(&written, Ok(Some(value)) if !value.is_null()),
+                        "{} takes {code:?}: {written:?}",
+                        case.name
+                    );
+                }
+            }
+            if let Some(code) = case.default.as_ref().or(case.default_func.as_ref()) {
+                let written = write(Operation::Create, None);
+                if case.refuses.contains(code) {
+                    assert!(written.is_err(), "{} writes {written:?}", case.name);
+                } else {
+                    assert_eq!(written.unwrap(), Some(json!(code)), "{} is left out", case.name);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_select_of_several_codes_checks_each() {
         let languages = || Select::language(Post::TAGS).only(["vi", "pt-BR"]);
         assert!(errors(languages(), json!(["pt-BR", "vi"])).is_empty());
         assert_eq!(
             errors(languages(), json!(["vi", "en"])),
             ["The selected tags is invalid."]
         );
+    }
+
+    #[test]
+    fn a_write_takes_no_codes_as_null_where_its_column_does() {
+        fn takes<V: FormValue>(select: Select<Post, V, Codes>) -> [bool; 3] {
+            let schema = select.only(["vi", "en"]).spec.field.json_schema().to_value();
+            [json!(null), json!([]), json!(["vi"])].map(|value| jsonschema::is_valid(&schema, &value))
+        }
+        let nullable = Column::<Option<Json<Vec<String>>>>("spoken", PhantomData);
+        assert_eq!(takes(Select::language(Post::TAGS)), [false, true, true]);
+        assert_eq!(takes(Select::language(nullable)), [true, true, true]);
     }
 
     #[test]
@@ -1889,6 +2004,44 @@ mod tests {
             problem(Select::country(Post::TITLE).only(["VN"]).preferred(["SG"])),
             "`title` gives a place at the top to `SG`, which none of its options holds: add the option, or drop the value"
         );
+        assert_eq!(
+            problem(Select::country(Post::TITLE).only(["VN", "SG", "VN"])),
+            "`title` names `VN` twice in `only`: keep one"
+        );
+        assert_eq!(
+            problem(Select::country(Post::TITLE).preferred(["VN", "VN"])),
+            "`title` names `VN` twice in `preferred`: keep one"
+        );
+    }
+
+    #[test]
+    fn a_choice_starts_with_one_of_its_options() {
+        let problem = |component: Form<Post>| component.spec.check(&[]).map_err(|error| error.to_string());
+        let refused = |field: &str, value: &str| {
+            Err(format!(
+                "`{field}` starts with `{value}`, which is none of the options that it can choose: add the option, or \
+                 start with another"
+            ))
+        };
+        let form = Form::<Post>::new;
+        assert_eq!(
+            problem(form().components((Select::country(Post::TITLE).only(["VN"]).default("DE"),))),
+            refused("title", "DE")
+        );
+        let priority = || Select::new(PRIORITY).options([(1, "Low"), (2, "High")]);
+        assert_eq!(problem(form().components((priority().default(2),))), Ok(()));
+        assert_eq!(
+            problem(form().components((priority().default(3),))),
+            refused("priority", "3")
+        );
+        let tags = || Select::new(Post::TAGS).options([("rust", "Rust"), ("go", "Go")]);
+        assert_eq!(problem(form().components((tags().default(["go"]),))), Ok(()));
+        assert_eq!(
+            problem(form().components((tags().default(["go", "php"]),))),
+            refused("tags", "php")
+        );
+        let radio = Radio::new(Post::TITLE).options([("a", "A")]).default("b");
+        assert_eq!(problem(form().components((radio,))), refused("title", "b"));
     }
 
     #[test]

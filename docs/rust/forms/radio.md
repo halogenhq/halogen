@@ -95,13 +95,13 @@ The panel fails to boot on a value that two options share, in one call or two, a
 
 ### Default [#default]
 
-`default` chooses an option on the Create page, and a create that leaves the field out writes it. The Edit page shows the stored choice. The [usage](#usage) sample starts at `ShippingMethod::Standard`. A value that the column can't take panics as the panel boots.
+`default` chooses an option on the Create page, and a create that leaves the field out writes it. The Edit page shows the stored choice. The [usage](#usage) sample starts at `ShippingMethod::Standard`. A value that the column can't take panics as the panel boots. One that the radio doesn't offer, or that it disables, fails the boot.
 
 [`default` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Radio.html#method.default)
 
 ### Default for the user [#default_with]
 
-`default_with` takes a closure over the user who opens the Create page, which returns a value of the column, and a create that leaves the field out writes it too. Import `User`. An admin starts with Standard, and the staff who take orders at the counter start with Pickup. A value that the column can't take is a server error when the page opens.
+`default_with` takes a closure over the user who opens the Create page, which returns a value of the column, and a create that leaves the field out writes it too. Import `User`. An admin starts with Standard, and the staff who take orders at the counter start with Pickup. A value that the column can't take is a server error when the page opens. A create checks the value against the options.
 
 ::include[../../../rust/examples/shop/docs/forms-fields/src/radio.rs#forms/radio/6]{meta='title="src/admin/resources/orders.rs"'}
 
