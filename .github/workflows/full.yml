@@ -359,6 +359,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # halogenhq.dev shows a new upgrade guide, and the docs of main, once it's deployed by hand, so the links to them
+      # read this commit's pages: a section by its index, a page by its file.
       - uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
         with:
           lycheeVersion: v0.24.2
@@ -367,6 +369,8 @@ jobs:
             --remap 'https://github.com/halogenhq/halogen/blob/main file://${{ github.workspace }}'
             --remap 'https://github.com/halogenhq/halogen/tree/main file://${{ github.workspace }}'
             --remap 'https://halogenhq.dev/rust/docs/0.x/upgrade/([0-9-]+) file://${{ github.workspace }}/docs/rust/upgrade/$1.md'
+            --remap '^https://halogenhq.dev/(rust|go)/docs/main/([a-z0-9-]+)$ file://${{ github.workspace }}/docs/$1/$2/index.md'
+            --remap '^https://halogenhq.dev/(rust|go)/docs/main/([a-z0-9-]+)/([a-z0-9-]+)$ file://${{ github.workspace }}/docs/$1/$2/$3.md'
             'docs/**/*.md' README.md CHANGELOG.md SECURITY.md .github/CONTRIBUTING.md
             contract/README.md 'packages/*/README.md' 'rust/halogen*/README.md' go/README.md
             rust/examples/demo/README.md rust/examples/demo/plugins/redirects/README.md
