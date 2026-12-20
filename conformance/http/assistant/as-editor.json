@@ -235,15 +235,15 @@
                             "versions": "$any"
                         },
                         "dynamic": true,
-                        "title": "Chạy Xuất bản bài đã chọn"
+                        "title": "Chạy Xuất bản"
                     },
                     {
                         "type": "tool-approval-request",
                         "toolCallId": "call-1-1",
                         "approvalId": "$any",
                         "approvalDescriptor": {
-                            "label": "Xuất bản bài đã chọn",
-                            "summary": "Xuất bản bài đã chọn 8 bài viết",
+                            "label": "Xuất bản",
+                            "summary": "Xuất bản 8 bài viết",
                             "records": "$any",
                             "expiresAt": "$any",
                             "undoable": false
