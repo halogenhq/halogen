@@ -354,7 +354,10 @@ async fn the_list_counts_its_first_ten_thousand_readers_and_a_search_counts_exac
     let counts = || -> Vec<String> {
         std::mem::take(&mut *queries.lock().unwrap())
             .into_iter()
-            .filter(|sql| sql.starts_with("select count(") && sql.contains("subscribers"))
+            // The summaries' query counts the readers' languages, which the list's count isn't.
+            .filter(|sql| {
+                sql.starts_with("select count(") && sql.contains("subscribers") && !sql.contains(" as summary_")
+            })
             .collect()
     };
     let list = |pairs: Vec<(&'static str, &'static str)>| {
