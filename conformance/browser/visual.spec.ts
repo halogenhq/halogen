@@ -5,10 +5,11 @@
 // without the page behind it.
 //
 // The seed dates its records from the day of the run, so whatever follows the calendar or the clock is masked here or
-// hidden by `visual.css`. Reduced motion has the charts draw at once. The compact shots set the density on the shell's
-// root, as `Panel::density(Density::Compact)` has the shell do. The screenshots come first in the run, on the seed as
-// it is, and the `update snapshots` label on a pull request retakes them in CI, in Playwright's image. Each comparison is
-// soft, so one run reports every screenshot that differs.
+// hidden by `visual.css`. Neither framework moves a served application's clock, which only their tests can travel.
+// Reduced motion has the charts draw at once. The compact shots set the density on the shell's root, as
+// `Panel::density(Density::Compact)` has the shell do. The screenshots come first in the run, on the seed as it is, and
+// the `update snapshots` label on a pull request retakes them in CI, in Playwright's image. Each comparison is soft, so
+// one run reports every screenshot that differs.
 import { fileURLToPath } from 'node:url';
 
 import type { Locator, Page } from '@playwright/test';
@@ -32,11 +33,15 @@ const widget = (root: Page | Locator, heading: string) => root.getByRole('region
 
 /**
  * What shows the day of the run, or follows the calendar or the clock, in `root`, and the photos' thumbnails, which each
- * edition resizes with its own image library, so that one baseline holds both.
+ * edition resizes with its own image library, so that one baseline holds both. The daily charts count back from the day
+ * of the run, and a list grouped by day heads each group's summary with its date, in a cell as wide as its columns.
  */
 const masked = (root: Page | Locator): Locator[] => [
     root.getByRole('time', { includeHidden: true }),
     widget(root, 'Audience growth').getByRole('img', { includeHidden: true }),
+    widget(root, 'New subscribers').getByRole('img', { includeHidden: true }),
+    // Shown ones alone: a chart's table of data, closed under its drawing, heads its rows with dates too.
+    root.getByRole('rowheader').filter({ hasText: /\b\d{4}\b/ }),
     widget(root, 'Writer fees this month').getByRole('definition'),
     root
         .locator('[data-halogen-field]')
