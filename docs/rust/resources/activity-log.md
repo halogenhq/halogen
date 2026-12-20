@@ -151,7 +151,7 @@ On a member's record, pass the member to `actor` in a [URL action](../actions/ur
 
 ## Record background work
 
-Halogen records only what the panel dispatches, so the application's own writes and its jobs leave no entry. A job writes its own with the store's `record`. The queued `RequestProductIndex` job imports `halogen::store::ActivityLogStore` and calls `ActivityEntry::record` with a `NewActivity`, which records an indexing request for the product without field changes.
+Halogen records only what the panel dispatches, so the application's own writes and its jobs leave no entry. A job writes its own with the store's `record`. The queued `RequestProductIndex` job imports `halogen::store::ActivityLogStore` and calls `ActivityEntry::record` with a `NewActivity`, which records an indexing request for the product without field changes. The entry reads **Index requested**, the event's name in words, unless [`Panel::translations`](../panels/languages.md#reword-english-messages) words it for the reader's language under `activity.event.index_requested`.
 
 ::include[../../../rust/examples/shop/docs/resources-data/tests/samples/activity_log.rs#resources/activity-log/7]{meta='title="src/jobs/request_product_index.rs"'}
 

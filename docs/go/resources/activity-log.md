@@ -158,7 +158,7 @@ On a member's record, pass the member to `ActivityURL` in a [URL action](../acti
 
 ## Record background work
 
-Halogen records only what the panel dispatches, so the application's own writes and its jobs leave no entry. A job writes its own with the store's `Record`. The queued `RequestProductIndex` job calls `ActivityLog.Record` with a `halogen.Activity`, which records an indexing request for the product without field changes.
+Halogen records only what the panel dispatches, so the application's own writes and its jobs leave no entry. A job writes its own with the store's `Record`. The queued `RequestProductIndex` job calls `ActivityLog.Record` with a `halogen.Activity`, which records an indexing request for the product without field changes. The entry reads **Index requested**, the event's name in words, unless [`Translations`](../panels/languages.md#reword-english-messages) words it for the reader's language under `activity.event.index_requested`.
 
 ::include[../../../go/examples/shop/docs/resources/activity-log/admin/request_product_index.go#resources/activity-log/7]{meta='title="admin/request_product_index.go"'}
 
