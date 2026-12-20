@@ -11,7 +11,7 @@ prerequisites:
   - concepts/schema-and-renderers
 ---
 
-This section covers what Halogen sends to the browser, what every renderer does with it, the protocols that clients outside the browser speak, and the project's policies. They hold for Halogen for Laravel Rust and Halogen for Laravel Go alike. Server declarations, toolchain commands and backend tests live in each language's pages.
+This section covers what Halogen sends to the browser, what every renderer does with it, the protocols that clients outside the browser speak, and the project's policies. Server declarations, toolchain commands and backend tests live in each language's pages.
 
 Start from the boundary that you work on. To read a response or write a client, use the wire contract. To draw custom content, style a theme or write a renderer, use the frontend reference and guides. To reach the panel from a script, an AI client or an interface of your own, use the client protocols.
 
