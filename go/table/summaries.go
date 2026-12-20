@@ -202,7 +202,7 @@ func (c *TextColumn) bindSummaries(field bind.Field) ([]schema.Summarizer, []bin
 				problems = append(problems, fmt.Errorf("the %s column's %s summary reads a %s, which is no number, text or moment", field.Column, s.name, s.value))
 			}
 			summarizers = append(summarizers, s.schema())
-			summaries = append(summaries, bind.Summary{Kind: s.kind, Type: s.value, Integer: isInteger(value), Name: s.name, Aggregate: s.aggregate, Label: bind.MessageOf(s.labelKey)})
+			summaries = append(summaries, bind.Summary{Kind: s.kind, Type: value, Integer: isInteger(value), Name: s.name, Aggregate: s.aggregate, Label: bind.MessageOf(s.labelKey)})
 			continue
 		case schema.SummaryKindSum, schema.SummaryKindAverage:
 			if !number {
