@@ -1,16 +1,16 @@
 use std::sync::LazyLock;
 
-use laravel::time::tz::TimeZone;
 use serde::Deserialize;
 
+use crate::i18n;
 use crate::schema::{CodeKind, OptionsSource};
 
 static LISTS: LazyLock<Lists> = LazyLock::new(|| {
     let mut lists: Lists =
         serde_json::from_str(include_str!("../resources/codes.json")).expect("the codes are lists of text");
-    // The server's own database of time zones may be older than the list.
+    // The databases of time zones may be older than the list.
     for zones in [&mut lists.time_zones, &mut lists.time_zone_links] {
-        zones.retain(|zone| TimeZone::get(zone).is_ok());
+        zones.retain(|zone| i18n::time_zone(zone).is_ok());
     }
     lists
 });
@@ -78,7 +78,7 @@ impl CodeOptions {
     pub(crate) fn unknown(&self) -> Option<&String> {
         let standard = Self::new(self.kind);
         self.only.iter().flatten().find(|code| match self.kind {
-            CodeKind::Language => crate::i18n::tag_problem(code).is_some(),
+            CodeKind::Language => i18n::tag_problem(code).is_some(),
             _ => !standard.accepts(code),
         })
     }

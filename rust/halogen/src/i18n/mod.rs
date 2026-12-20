@@ -56,7 +56,7 @@ pub use format::formatting_locale;
 pub(crate) use format::{is_currency, set_formatting_locale, tag_problem};
 pub use halogen_macros::Catalog;
 pub use timezone::timezone;
-pub(crate) use timezone::{UTC, set_timezone, timezone_name, zone_problem};
+pub(crate) use timezone::{UTC, set_timezone, time_zone, timezone_name, zone_problem};
 
 pub(crate) const FALLBACK: &str = "en";
 

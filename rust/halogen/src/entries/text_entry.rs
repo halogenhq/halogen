@@ -4,7 +4,6 @@ use std::hash::Hash;
 use std::marker::PhantomData;
 use std::sync::Arc;
 
-use laravel::time::tz::TimeZone;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value};
@@ -13,7 +12,7 @@ use super::relation::{aggregate_key, column_of, related_column};
 use super::{EntryBase, EntryRelationSpec, EntrySpec, entry, entry_component, form_entry};
 use crate::form::fields::rich_editor::{rewrite_images, sanitize_html};
 use crate::form::{self, FileStorage, FileVisibility, List, RelatedValue};
-use crate::i18n::{CatalogLabels, Label};
+use crate::i18n::{self, CatalogLabels, Label};
 use crate::model_column::{
     DateTime, HasRelation, LocaleMap, Marker, ModelColumn, Numeric, RelationValue, StandardCode, Text, TimeOfDay,
 };
@@ -711,7 +710,7 @@ impl<M, V, S> TextEntry<M, V, S> {
             "the `{}` entry holds a date or a wall time, which no time zone shifts, so it takes no `timezone`",
             self.spec.entry.name(),
         );
-        if let Err(error) = TimeZone::get(zone) {
+        if let Err(error) = i18n::time_zone(zone) {
             panic!("`{zone}` isn't a time zone: {error}");
         }
         self.spec.builtin.timezone = Some(zone.to_owned());

@@ -6,13 +6,11 @@ use std::marker::PhantomData;
 use serde::Serialize;
 use serde_json::Value;
 
-use laravel::time::tz::TimeZone;
-
 use super::{CellStates, Loader, related_loader};
 use crate::action::ActionName;
 use crate::form::fields::rich_editor::sanitize_html;
 use crate::form::{self, List, RelatedValue};
-use crate::i18n::{CatalogLabels, Label};
+use crate::i18n::{self, CatalogLabels, Label};
 use crate::model_column::{
     DateTime, HasRelation, LocaleMap, Marker, ModelColumn, Numeric, RelationSource, RelationValue, Searchable,
     StandardCode, Text, TimeOfDay,
@@ -1042,7 +1040,7 @@ impl<M, V, S> TextColumn<M, V, S> {
             "the `{}` column holds a date or a wall time, which no time zone shifts, so it takes no `timezone`",
             self.spec.column.name(),
         );
-        if let Err(error) = TimeZone::get(zone) {
+        if let Err(error) = i18n::time_zone(zone) {
             panic!("`{zone}` isn't a time zone: {error}");
         }
         self.spec.builtin.timezone = Some(zone.to_owned());
