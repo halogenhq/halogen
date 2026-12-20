@@ -192,6 +192,7 @@ mod packing {
     fn create() -> Application {
         let panel = Panel::new(any_user::<User>)
             .renderer::<React>()
+            .without_error_notifications()
             .resource::<ShipmentResource>()
             .resource::<ParcelResource>()
             .resource::<LineResource>();
