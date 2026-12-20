@@ -208,16 +208,20 @@ async fn calls_at_the_same_moment_never_pass_the_limit_together(app: Application
     let editor = staff(Role::Editor).await?;
     let mcp = app.halogen().tenant(&forge().await?).mcp(&editor);
     app.freeze_time();
-    mcp.tool(Tool::DescribeResources, json!({ "resource": "staff" }))
-        .await
-        .assert_ok();
+    // The calls before leave the minute five, which ten at once then race for. Each of the ten waits for the test's one
+    // connection, so a hundred of them would outlast its five seconds to acquire it.
+    for _ in 0..115 {
+        mcp.tool(Tool::DescribeResources, json!({ "resource": "staff" }))
+            .await
+            .assert_ok();
+    }
 
-    let calls = laravel::task::map(0..125, 125, async |_| {
+    let calls = laravel::task::map(0..10, 10, async |_| {
         let result = mcp.tool(Tool::DescribeResources, json!({ "resource": "staff" })).await;
         Ok::<_, laravel::Error>(result.structured()["error"] != "rate_limited")
     })
     .await?;
-    assert_eq!(calls.iter().filter(|admitted| **admitted).count(), 119);
+    assert_eq!(calls.iter().filter(|admitted| **admitted).count(), 5);
     Ok(())
 }
 
