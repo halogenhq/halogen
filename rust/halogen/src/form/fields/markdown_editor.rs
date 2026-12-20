@@ -176,6 +176,15 @@ impl<M> MarkdownEditor<M> {
         self
     }
 
+    /// Keeps the attached images on their disk when their record is deleted for good, such as those of content that
+    /// the application publishes elsewhere. Without it they go with the record, as
+    /// [`FileUpload::without_deleting_files_with_record`](crate::form::FileUpload::without_deleting_files_with_record) tells.
+    pub fn without_deleting_files_with_record(mut self) -> Self {
+        self.spec.attachments.without_deleting_with_record = true;
+        self.spec.settle_attachments();
+        self
+    }
+
     /// Sets the editor's least height, a CSS length such as `"16rem"`, which is `10rem` unless set.
     #[track_caller]
     pub fn min_height(mut self, height: impl Into<Cow<'static, str>>) -> Self {

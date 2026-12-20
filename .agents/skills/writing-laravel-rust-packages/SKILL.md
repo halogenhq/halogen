@@ -73,7 +73,7 @@ Start at the re-exports and `BoxFuture` in `resource/mod.rs`. The following path
 | Registration and URLs            | `configuration.rs`, `labels.rs`, `headers.rs`, `parent.rs`, `keys.rs`                                                                                   |
 | Lists, scope and choices         | `table_query.rs`, `narrowing.rs`, `options.rs`, `lens.rs`                                                                                               |
 | Record visibility                | `projection.rs`, `results.rs`, `seen.rs`, `unseen.rs`                                                                                                   |
-| Persistence and replacements     | `write.rs`, `replaced.rs`, `engine/writes.rs`, `engine/related_values.rs`, `engine/deletes.rs`                                                          |
+| Persistence and replacements     | `write.rs`, `replaced.rs`, `engine/writes.rs`, `engine/related_values.rs`, `engine/deletes.rs`, `engine/record_files.rs`                                |
 
 A model and a store each provide a `DeclaredResource`. Its `ResourceParts` hold the declaration and its `TypedResource` connects the concrete types. Work through `ResourceEngine` and `RecordSource`. Prefer `RecordFacts` for operations every record supports. Ask for `ModelFacts` when you need a model's foreign keys, soft deletes, translations or touch. Check an optional capability before using it.
 
