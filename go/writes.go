@@ -116,19 +116,8 @@ func (r *resource) insert(ctx context.Context, w write) (_ any, err error) {
 	if err := r.translate(ctx, record, nil, &written); err != nil {
 		return nil, err
 	}
-	if r.lifecycle.createRecord == nil {
-		if err := r.model.Create(ctx, record); err != nil {
-			return nil, err
-		}
-	} else {
-		created, err := r.lifecycle.createRecord(ctx, record)
-		if err != nil {
-			return nil, err
-		}
-		if created == nil {
-			return nil, fmt.Errorf("halogen: the %s resource's create returned no record", r.labels.Slug)
-		}
-		record = created
+	if record, err = r.create(ctx, record, w); err != nil {
+		return nil, err
 	}
 	if err := r.attachTenant(ctx, record); err != nil {
 		return nil, err
@@ -186,6 +175,23 @@ func (r *resource) insert(ctx context.Context, w write) (_ any, err error) {
 		Actor:    auth.ID(ctx),
 		Changes:  append(changes, relatedChanges...),
 	})
+}
+
+func (r *resource) create(ctx context.Context, record any, w write) (any, error) {
+	ctx, span := newTrace(r, w.kind.traced("store")).span(ctx, "write")
+	defer span.End()
+	if r.lifecycle.createRecord == nil {
+		return record, r.model.Create(ctx, record)
+	}
+	created, err := r.lifecycle.createRecord(ctx, record)
+	if err != nil {
+		return nil, err
+	}
+	if created == nil {
+		return nil, fmt.Errorf("halogen: the %s resource's create returned no record", r.labels.Slug)
+	}
+
+	return created, nil
 }
 
 // A version, a form that may lock, a related value, a file or a tree's check needs the transaction. A save in
@@ -314,7 +320,7 @@ func (r *resource) saveForm(ctx context.Context, record any, w write) (err error
 		return err
 	}
 	maps.Copy(values, keys)
-	if err := r.save(ctx, record, before, values, w.replaced); err != nil {
+	if err := r.save(ctx, record, before, values, w); err != nil {
 		return err
 	}
 	relatedChanges, moved, err := r.writeRelated(ctx, record, written, before, w.session)
@@ -347,16 +353,18 @@ func (r *resource) saveForm(ctx context.Context, record any, w write) (err error
 	return dispatchWrite(ctx, RecordUpdated{Panel: panelOf(ctx), Resource: r.labels.Slug, Key: key, Actor: auth.ID(ctx), Changes: changes})
 }
 
-// replaced is the save of the action that writes, if it has its own.
-func (r *resource) save(ctx context.Context, record, before any, values db.Values, replaced func(context.Context, any, db.Values) error) error {
-	write := r.lifecycle.replacedSave
-	if replaced != nil {
-		write = replaced
+// The save of the action that writes, if it has its own, comes before the resource's.
+func (r *resource) save(ctx context.Context, record, before any, values db.Values, w write) error {
+	ctx, span := newTrace(r, w.kind.traced("update")).span(ctx, "write")
+	defer span.End()
+	replaced := r.lifecycle.replacedSave
+	if w.replaced != nil {
+		replaced = w.replaced
 	}
-	if write == nil {
+	if replaced == nil {
 		return r.model.Update(ctx, record, values)
 	}
-	if err := write(ctx, record, values); err != nil {
+	if err := replaced(ctx, record, values); err != nil {
 		return err
 	}
 	if err := r.advanceVersion(ctx, record, before, values); err != nil {
@@ -529,7 +537,7 @@ func (r *resource) validate(ctx context.Context, operation schema.Operation, rec
 	if operation == schema.OperationCreate {
 		action = "store"
 	}
-	ctx, span := newTrace(r, action).span(ctx, "validate")
+	ctx, span := newTrace(r, w.kind.traced(action)).span(ctx, "validate")
 	defer span.End()
 	if !r.hasPages() {
 		return r.checkInput(ctx, record, w)

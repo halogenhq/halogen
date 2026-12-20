@@ -22,14 +22,16 @@ OTEL_SERVICE_NAME=shop
 OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318
 ```
 
-Laravel sends traces to `/v1/traces` under the endpoint. Open a request in the collector and group its panel spans by `halogen.resource` and `halogen.action`. These attributes identify the operation without including the record's values.
+Laravel sends traces to `/v1/traces` under the endpoint. Open a request or a queued job in the collector and group its panel spans by `halogen.resource` and `halogen.action`. These attributes identify the operation without including the record's values.
 
 | Span | Where to look |
 |---|---|
 | `halogen.authorize` | A policy or action access check |
-| `halogen.validate` | Validation before a save |
-| `halogen.write` | A record write, deletion or action handler |
-| `halogen.query` | Reading a record or loading a list and its count |
+| `halogen.validate` | Validation before a save, and of each imported row |
+| `halogen.write` | Storing a record, a move in a reorder, a deletion or an action handler |
+| `halogen.query` | Reading a record, loading a list, the global search, or each batch of an export |
+
+The action is the page's, such as `index`, `store` or `update`, or the name of the action that runs. Four operations have a name of their own: `export`, `import`, `reorder` and `global_search`. A save through the HTTP API, an AI client or the assistant takes the page's names.
 
 ## Read the security events in the logs
 

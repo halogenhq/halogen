@@ -230,7 +230,9 @@ func (r *resource) refuseLongExport(p *panel, req *web.Request, at origin, body 
 	if err != nil {
 		return web.Fail(err)
 	}
-	rows, err := listing.Matching().Count(req)
+	counting, span := newTrace(r, "export").span(req, "query")
+	rows, err := listing.Matching().Count(counting)
+	span.End()
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -322,6 +324,8 @@ func (r *resource) exportKeys(ctx context.Context, body exportRequest, limit int
 	if err != nil {
 		return nil, err
 	}
+	ctx, span := newTrace(r, "export").span(ctx, "query")
+	defer span.End()
 
 	return listing.Keys(ctx, limit)
 }
@@ -370,7 +374,9 @@ func (r *resource) exportRows(ctx context.Context, sheet bind.Sheet, body export
 		}
 		reader := sheet.Reader(ctx, list, aggregates, i18n.Timezone(ctx))
 		for chunk := range slices.Chunk(keys, exportChunk) {
-			records, err := matching.WhereIn(r.resolved.keyColumn, chunk).Get(ctx)
+			reading, span := newTrace(r, "export").span(ctx, "query")
+			records, err := matching.WhereIn(r.resolved.keyColumn, chunk).Get(reading)
+			span.End()
 			if err != nil {
 				yield(nil, err)
 				return
