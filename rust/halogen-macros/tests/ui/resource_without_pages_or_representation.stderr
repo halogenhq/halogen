@@ -1,4 +1,4 @@
-error: a resource without `fn form` and `fn table` has no pages, so its records read as the type that `representation = ..` names, which `From<&Post>` builds, or give it both
+error: a resource without `fn form` and `fn table` has no pages, so its records read as the type that `representation = ..` names, which `From<&Post>` builds, or give it a table
  --> tests/ui/resource_without_pages_or_representation.rs:6:33
   |
 6 | impl halogen::ResourceHooks for PostResource {

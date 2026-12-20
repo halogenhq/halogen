@@ -38,16 +38,16 @@ type origin struct {
 	FormattingLocale string `json:"formattingLocale,omitzero"`
 }
 
-func originOf(req *web.Request, p *panel, slug string) origin {
+func originOf(ctx context.Context, p *panel, slug string) origin {
 	at := origin{
 		Panel:            p.id,
 		Resource:         slug,
-		Owner:            auth.ID(req),
-		Locale:           i18n.Locale(req),
-		Timezone:         i18n.Timezone(req).String(),
-		FormattingLocale: i18n.FormattingLocale(req),
+		Owner:            auth.ID(ctx),
+		Locale:           i18n.Locale(ctx),
+		Timezone:         i18n.Timezone(ctx).String(),
+		FormattingLocale: i18n.FormattingLocale(ctx),
 	}
-	if tenant, ok := tenantOf(req); ok {
+	if tenant, ok := tenantOf(ctx); ok {
 		at.Tenant, at.TenantKey = tenant.Segment, fmt.Sprint(tenant.Key)
 	}
 

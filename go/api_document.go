@@ -90,7 +90,7 @@ func (p *panel) apiDescription(ctx context.Context) (map[string]any, error) {
 			tag["description"] = exposure.Description
 		}
 		tags = append(tags, tag)
-		described := describedResource{slug: slug, nested: resource.parent() != nil}
+		described := describedResource{slug: slug, nested: resource.parent() != nil, versioned: !resource.withoutVersionCheck}
 		described.row, described.record = resource.recordComponents(exposure, schemas)
 		described.add(resource, exposure, base, paths)
 	}
@@ -170,6 +170,8 @@ type describedResource struct {
 	slug        string
 	row, record map[string]any
 	nested      bool
+	// Whether an answer carries the record's ETag, which a write sends back.
+	versioned bool
 }
 
 func (d describedResource) add(resource *resource, exposure bind.Exposure, base string, paths map[string]map[string]any) {
@@ -259,14 +261,30 @@ func (d describedResource) list() map[string]any {
 	return operation
 }
 
+const (
+	ifMatchWrite = "The `ETag` of the version that the client read: without it the write is a `428`, and with an older one a `412` that carries the record as it is now."
+	ifMatchRun   = "For an action that requires the records' versions, the `ETag` of each selected record: without it the run is a `428`, and an action of one record with an older one a `412` that carries the record as it is now."
+)
+
+// overVersion gives operation the If-Match that description describes, and returns the statuses that refuse it, with
+// those of a version that is missing or old. A resource without its version check asks for neither.
+func (d describedResource) overVersion(operation map[string]any, description string, statuses ...int) []int {
+	if !d.versioned {
+		return statuses
+	}
+	d.withParameters(operation, headerParameter("If-Match", description))
+
+	return append(statuses, 412, 428)
+}
+
 func (d describedResource) read() map[string]any {
-	operation := d.withParameters(d.operation("read", "Read one of the "+d.slug),
-		pathParameter("key", "The record's key."),
-		headerParameter("If-None-Match", "The `ETag` of the version that the client holds, which answers `304` when it is still the record's."))
-	operation["responses"] = responses(map[int]any{
-		200: jsonResponse("The record.", d.record, true),
-		304: plainResponse("The record hasn't changed since the version that `If-None-Match` names."),
-	}, 401, 403, 404, 429)
+	operation := d.withParameters(d.operation("read", "Read one of the "+d.slug), pathParameter("key", "The record's key."))
+	answers := map[int]any{200: jsonResponse("The record.", d.record, d.versioned)}
+	if d.versioned {
+		d.withParameters(operation, headerParameter("If-None-Match", "The `ETag` of the version that the client holds, which answers `304` when it is still the record's."))
+		answers[304] = plainResponse("The record hasn't changed since the version that `If-None-Match` names.")
+	}
+	operation["responses"] = responses(answers, 401, 403, 404, 429)
 
 	return operation
 }
@@ -274,25 +292,27 @@ func (d describedResource) read() map[string]any {
 func (d describedResource) create(body map[string]any) map[string]any {
 	operation := d.operation("create", "Create one of the "+d.slug)
 	operation["requestBody"] = requestBody(body)
-	operation["responses"] = responses(map[int]any{201: jsonResponse("The record, created.", d.record, true)}, 401, 403, 404, 422, 429)
+	operation["responses"] = responses(map[int]any{201: jsonResponse("The record, created.", d.record, d.versioned)}, 401, 403, 404, 422, 429)
 
 	return operation
 }
 
 func (d describedResource) update(body map[string]any) map[string]any {
-	operation := d.withParameters(d.operation("update", "Update one of the "+d.slug), pathParameter("key", "The record's key."), ifMatchParameter())
+	operation := d.withParameters(d.operation("update", "Update one of the "+d.slug), pathParameter("key", "The record's key."))
+	refusals := d.overVersion(operation, ifMatchWrite, 401, 403, 404, 422, 429)
 	operation["requestBody"] = requestBody(body)
 	operation["responses"] = responses(map[int]any{
-		200: jsonResponse("The record, updated.", d.record, true),
+		200: jsonResponse("The record, updated.", d.record, d.versioned),
 		204: plainResponse("The record is updated, and out of what the user may read."),
-	}, 401, 403, 404, 412, 422, 428, 429)
+	}, refusals...)
 
 	return operation
 }
 
 func (d describedResource) delete() map[string]any {
-	operation := d.withParameters(d.operation("delete", "Delete one of the "+d.slug), pathParameter("key", "The record's key."), ifMatchParameter())
-	operation["responses"] = responses(map[int]any{204: plainResponse("The record is deleted.")}, 401, 403, 404, 412, 428, 429)
+	operation := d.withParameters(d.operation("delete", "Delete one of the "+d.slug), pathParameter("key", "The record's key."))
+	refusals := d.overVersion(operation, ifMatchWrite, 401, 403, 404, 429)
+	operation["responses"] = responses(map[int]any{204: plainResponse("The record is deleted.")}, refusals...)
 
 	return operation
 }
@@ -332,8 +352,8 @@ func (d describedResource) action(name string, bulk bool) map[string]any {
 			},
 		}
 	}
-	operation := d.withParameters(d.operation("actions."+name, "Run `"+name+"`"), headerParameter("If-Match",
-		"For an action that requires the records' versions, the `ETag` of each selected record: without it the run is a `428`, and an action of one record with an older one a `412` that carries the record as it is now."))
+	operation := d.operation("actions."+name, "Run `"+name+"`")
+	refusals := d.overVersion(operation, ifMatchRun, 401, 403, 404, 406, 422, 423, 429)
 	operation["requestBody"] = requestBody(map[string]any{
 		"type": "object",
 		"properties": map[string]any{
@@ -345,7 +365,7 @@ func (d describedResource) action(name string, bulk bool) map[string]any {
 	operation["responses"] = responses(map[int]any{
 		200: jsonResponse("The outcome of each record, and the action's data.", componentRef("ActionRunResult"), false),
 		202: acceptedResponse(),
-	}, 401, 403, 404, 406, 412, 422, 423, 428, 429)
+	}, refusals...)
 
 	return operation
 }
@@ -445,10 +465,6 @@ func queryParameter(name, description string, schema map[string]any, style strin
 
 func headerParameter(name, description string) map[string]any {
 	return parameterOf("header", name, description, map[string]any{"type": "string"}, false)
-}
-
-func ifMatchParameter() map[string]any {
-	return headerParameter("If-Match", "The `ETag` of the version that the client read: without it the write is a `428`, and with an older one a `412` that carries the record as it is now.")
 }
 
 func requestBody(schema map[string]any) map[string]any {
