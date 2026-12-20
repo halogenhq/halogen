@@ -1,5 +1,5 @@
-// Package admin holds the panel's own route of the Go edition's page
-// "Plugin registration and lifecycle" (docs/go/plugins/reference.md).
+// Package admin holds the panel's own route of the page "Plugin registration
+// and lifecycle" (docs/go/plugins/reference.md).
 package admin
 
 //#region plugins/reference/14

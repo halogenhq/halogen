@@ -1,4 +1,4 @@
-// Package admin holds the sample of the Go edition's page "ColorEntry"
+// Package admin holds the sample of the page "ColorEntry"
 // (docs/go/infolists/color-entry.md) that a panel's package holds.
 package admin
 

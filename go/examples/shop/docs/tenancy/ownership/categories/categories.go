@@ -1,6 +1,5 @@
-// Package admin holds the categories that every store shares, of the Go
-// edition's page "Assign tenant ownership to records"
-// (docs/go/tenancy/ownership.md).
+// Package admin holds the categories that every store shares, of the page
+// "Assign tenant ownership to records" (docs/go/tenancy/ownership.md).
 package admin
 
 //#region tenancy/ownership/3

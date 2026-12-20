@@ -57,7 +57,7 @@ The first start compiles the application with the feature, which can take longer
 | `search-docs` | `query`, and `page` to search one page or section | At most ten sections, the best match first, each with its page, heading and an excerpt |
 | `read-doc` | `page`, and `heading` for one section | The page or the section as Markdown |
 
-An agent without the server reads the same pages on the site. [The Rust edition's index](https://halogenhq.dev/llms.mdx/rust/docs/0.x/llms.txt) lists each page with its description and its Markdown URL, and [`llms-full.txt`](https://halogenhq.dev/llms.mdx/rust/docs/0.x/llms-full.txt) holds the whole edition in one file. The site serves the latest release as `0.x` and the main branch as `main`, so compare with the version of `halogen` in `Cargo.lock`.
+An agent without the server reads the same pages on the site. [The Rust docs' index](https://halogenhq.dev/llms.mdx/rust/docs/0.x/llms.txt) lists each page with its description and its Markdown URL, and [`llms-full.txt`](https://halogenhq.dev/llms.mdx/rust/docs/0.x/llms-full.txt) holds all the Rust pages in one file. The site serves the latest release as `0.x` and the main branch as `main`, so compare with the version of `halogen` in `Cargo.lock`.
 
 ## Let the agent inspect the panels
 

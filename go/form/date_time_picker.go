@@ -491,7 +491,7 @@ const (
 	RelativeDateNow
 )
 
-// Laravel for Go's AfterToday reads today in UTC and has no rule for the current moment, so it reads the clock itself.
+// Laravel Go's AfterToday reads today in UTC and has no rule for the current moment, so it reads the clock itself.
 type relative struct {
 	after bool
 	date  RelativeDate

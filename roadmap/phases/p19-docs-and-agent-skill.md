@@ -42,7 +42,7 @@
 - **The website.** Its separate build embeds the frame, captures light and dark PNGs and uses them while the frame loads and for readers without JavaScript. Check the served Markdown and `llms-full.txt` for the images. The docs test checks includes, alt text and scene paths. The renderer's previews test checks the drawing.
 
 **As built**
-- **Samples and links.** Both Shops compile their edition's samples. Rust Shop's `src/lib.rs` includes both READMEs as doctests. Its `docs_pages` target checks the outline, links, region IDs, preview references and edition parity. CI runs the skeleton installation separately in `full.yml`.
+- **Samples and links.** Both Shops compile their language's samples. Rust Shop's `src/lib.rs` includes both READMEs as doctests. Its `docs_pages` target checks the outline, links, region IDs, preview references and the parity of the Rust and Go pages. CI runs the skeleton installation separately in `full.yml`.
 - **Positioning:** Filament's `feat/inertia-pages` pull request closed unmerged on 2026-12-02, and its branch is gone, so the page cites the branch at its last commit and the discussion that followed. The benchmark section waits for T38.2, which owns it.
 
 **Acceptance**

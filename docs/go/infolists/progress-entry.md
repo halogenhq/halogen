@@ -115,7 +115,7 @@ A bar is drawn in the primary color, and in the success color once it is full.
 
 ## Related records
 
-A count and a sum belong to the View page's infolist. The model holds each in the field that Laravel for Go loads it into, which names the entry. The panel fails to boot when the model has no such field, and its error names the field to add.
+A count and a sum belong to the View page's infolist. The model holds each in the field that Laravel Go loads it into, which names the entry. The panel fails to boot when the model has no such field, and its error names the field to add.
 
 ### Related record count [#progressentrycount]
 

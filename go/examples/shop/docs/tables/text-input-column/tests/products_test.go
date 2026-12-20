@@ -1,4 +1,4 @@
-// Package tests holds the test of the Go edition's page "TextInputColumn"
+// Package tests holds the test of the page "TextInputColumn"
 // (docs/go/tables/text-input-column.md).
 package tests
 

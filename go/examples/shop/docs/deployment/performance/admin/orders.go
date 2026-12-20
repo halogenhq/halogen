@@ -1,5 +1,5 @@
-// Package admin holds the samples of the Go edition's page "Diagnose and tune
-// performance" (docs/go/deployment/performance.md).
+// Package admin holds the samples of the page "Diagnose and tune performance"
+// (docs/go/deployment/performance.md).
 package admin
 
 //#region deployment/performance/1

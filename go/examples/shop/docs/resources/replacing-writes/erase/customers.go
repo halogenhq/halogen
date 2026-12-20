@@ -1,6 +1,6 @@
-// Package admin holds the customers resource of the Go edition's page
-// "Replace a write" (docs/go/resources/replacing-writes.md) whose row menu
-// erases a customer rather than deleting them.
+// Package admin holds the customers resource of the page "Replace a write"
+// (docs/go/resources/replacing-writes.md) whose row menu erases a customer
+// rather than deleting them.
 package admin
 
 //#region resources/replacing-writes/3

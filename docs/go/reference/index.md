@@ -27,7 +27,7 @@ For a field missing only for staff, compare the responses for staff and an admin
 
 ## Guides
 
-[Develop and check this edition](contributing.md) locates the Go module, the example applications and the checks for each.
+[Develop and check a contribution](contributing.md) locates the Go module, the example applications and the checks for each.
 
 ## Reference
 

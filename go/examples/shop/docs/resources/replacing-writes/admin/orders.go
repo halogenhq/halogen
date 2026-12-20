@@ -1,4 +1,4 @@
-// Package admin holds the samples of the Go edition's page "Replace a write"
+// Package admin holds the samples of the page "Replace a write"
 // (docs/go/resources/replacing-writes.md) that a panel's package holds.
 package admin
 

@@ -1,4 +1,4 @@
-// Package admin holds the samples of the Go edition's page "Search a table"
+// Package admin holds the samples of the page "Search a table"
 // (docs/go/tables/search.md).
 package admin
 

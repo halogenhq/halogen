@@ -15,7 +15,7 @@ Olivia runs the store. Sam packs the orders. Give them a panel where they can fi
 
 ## Before you start
 
-Check [Requirements and compatibility](../getting-started/compatibility.md). Have Go, the Laravel CLI, Node.js for the starter frontend and a disposable database ready. The examples use PostgreSQL. Read [Laravel foundations](../getting-started/new-to-laravel.md) if this is your first Laravel for Go application.
+Check [Requirements and compatibility](../getting-started/compatibility.md). Have Go, the Laravel CLI, Node.js for the starter frontend and a disposable database ready. The examples use PostgreSQL. Read [Laravel foundations](../getting-started/new-to-laravel.md) if this is your first Laravel Go application.
 
 ## The team has a panel
 

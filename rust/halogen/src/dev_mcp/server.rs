@@ -11,7 +11,7 @@ use serde_json::Value;
 
 use super::tools::{self, DEFINITION, Failure};
 
-/// The development server over an application, which each edition's transport and test kit call.
+/// The development server over an application, which each implementation's transport and test kit call.
 #[derive(Clone)]
 pub(crate) struct DevServer {
     app: Application,

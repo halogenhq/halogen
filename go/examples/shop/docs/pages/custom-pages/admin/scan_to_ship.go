@@ -1,5 +1,5 @@
-// Package admin holds the packing station of the Go edition's page
-// "Integrate a custom page" (docs/go/pages/custom-pages.md).
+// Package admin holds the packing station of the page "Integrate a custom
+// page" (docs/go/pages/custom-pages.md).
 package admin
 
 import (

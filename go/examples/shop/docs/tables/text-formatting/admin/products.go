@@ -1,6 +1,5 @@
-// Package admin holds the samples of the Go edition's page "TextColumn
-// formatting" (docs/go/tables/text-formatting.md) that a panel's package
-// holds.
+// Package admin holds the samples of the page "TextColumn formatting"
+// (docs/go/tables/text-formatting.md) that a panel's package holds.
 package admin
 
 //#region tables/text-formatting/1

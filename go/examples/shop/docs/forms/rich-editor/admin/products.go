@@ -1,4 +1,4 @@
-// Package admin holds the samples of the Go edition's page "RichEditor"
+// Package admin holds the samples of the page "RichEditor"
 // (docs/go/forms/rich-editor.md) that a panel's package holds.
 package admin
 

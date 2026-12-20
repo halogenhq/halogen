@@ -21,7 +21,7 @@ In the resource's `Table`, pass a pointer to the probe's field of a relationship
 
 ::include[../../../go/examples/shop/docs/tables/relationship-columns/admin/orders.go#tables/relationship-columns/1]{meta='title="admin/orders.go"'}
 
-**Binds to:** a field of the model that Laravel for Go tags as a relationship (`model:"belongs_to"`, `model:"has_many"` and the others) and, for a value, sum or average, a column of its related model. An aggregate also needs a field of the model tagged for it, as `model:"count"`. A computed column takes a function over the table's model, and a loaded one a function over a page's keys.
+**Binds to:** a field of the model that Laravel Go tags as a relationship (`model:"belongs_to"`, `model:"has_many"` and the others) and, for a value, sum or average, a column of its related model. An aggregate also needs a field of the model tagged for it, as `model:"count"`. A computed column takes a function over the table's model, and a loaded one a function over a page's keys.
 
 **Checked at boot:** the field is one of the model's relationships, and not a `morph_to`. The column is one of the related model's, and each aggregate has its field. A column's formats are checked against its value's type, as [text formatting](text-formatting.md#usage) describes. An aggregate that sorts or searches fails the boot:
 
@@ -62,7 +62,7 @@ A relationship to several records, such as `&p.Tags` over a `[]models.Tag` field
 
 ## Related record count [#textcolumncount]
 
-`table.NewCountTextColumn(&c.Orders)` shows how many orders each customer has, under `orders_count`, which the model holds in its field tagged `model:"count"`, as Laravel for Go loads a count. `Sortable` sorts by it, with no related records as 0, except in a table that pages by cursor, whose boot refuses the sort. `Searchable` fails the boot, since a search can't look in a count.
+`table.NewCountTextColumn(&c.Orders)` shows how many orders each customer has, under `orders_count`, which the model holds in its field tagged `model:"count"`, as Laravel Go loads a count. `Sortable` sorts by it, with no related records as 0, except in a table that pages by cursor, whose boot refuses the sort. `Searchable` fails the boot, since a search can't look in a count.
 
 ::include[../../../go/examples/shop/docs/tables/relationship-columns/admin/customers.go#tables/relationship-columns/3]{meta='title="admin/customers.go"'}
 

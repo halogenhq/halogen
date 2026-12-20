@@ -54,7 +54,7 @@ a page's source table has no endpoint that reads a row's expansion, so remove Ex
 
 ## Choose count behavior
 
-Set `SourcePage.Total` to a pointer to the count of every match before the slice, and return the page's rows. The panel builds a [numbered page](pagination.md) with Laravel for Go's `pagination.New`, and a pointer to zero reports an empty result.
+Set `SourcePage.Total` to a pointer to the count of every match before the slice, and return the page's rows. The panel builds a [numbered page](pagination.md) with Laravel Go's `pagination.New`, and a pointer to zero reports an empty result.
 
 Leave `Total` nil when the carrier can't count, and return up to `query.Limit()` rows: the page's and the first of the next. The panel shows the page's rows and builds a simple page with `pagination.NewSimple`, whose **Next** shows when the extra row came back. A count that is a multiple of the page size ends on a full page without **Next**, and no request returns an empty page.
 

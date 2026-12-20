@@ -12,7 +12,7 @@ import (
 	"go.laravel.com/log"
 )
 
-// Hidden, since Laravel for Go's queued jobs and workflows carry them (queue/payload.go), as Rust's tenancy::KEY does.
+// Hidden, since Laravel Go's queued jobs and workflows carry them (queue/payload.go), as Rust's tenancy::KEY does.
 const (
 	keyValue     = "halogen.tenant"
 	currentValue = "halogen.tenant_current"

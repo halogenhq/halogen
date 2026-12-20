@@ -1,6 +1,5 @@
-// Package plugins holds the Stock alerts plugin as make:halogen-plugin
-// writes it, of the Go edition's page "Build a plugin"
-// (docs/go/plugins/build.md).
+// Package plugins holds the Stock alerts plugin as make:halogen-plugin writes
+// it, of the page "Build a plugin" (docs/go/plugins/build.md).
 package plugins
 
 //#region plugins/build/2

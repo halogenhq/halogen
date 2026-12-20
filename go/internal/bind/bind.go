@@ -2,7 +2,7 @@
 // as &p.Name in form.NewTextInput(&p.Name), to the model's columns. A
 // resource hands its form and table functions a probe, a zero value of its
 // model, and at boot each pointer into the probe is matched against the
-// columns that db.Fields reads from the model's type, as Laravel for Go's own
+// columns that db.Fields reads from the model's type, as Laravel Go's own
 // validation resolves rule.Field's pointers by address.
 package bind
 

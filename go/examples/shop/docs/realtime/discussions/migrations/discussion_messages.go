@@ -1,6 +1,6 @@
 // Package migrations creates the discussions' table as halogen:install
-// --discussions writes it, of the Go edition's page "Discuss records and
-// pages" (docs/go/realtime/discussions.md).
+// --discussions writes it, of the page "Discuss records and pages"
+// (docs/go/realtime/discussions.md).
 package migrations
 
 import (

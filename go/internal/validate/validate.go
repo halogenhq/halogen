@@ -1,4 +1,4 @@
-// Package validate validates a form's input through Laravel for Go's
+// Package validate validates a form's input through Laravel Go's
 // validator: [Check] for a resource's form and for one that writes no
 // model, such as an action's modal, and [Query] for the values of a query
 // string.

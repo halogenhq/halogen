@@ -1,6 +1,5 @@
-// Package admin holds the samples of the Go edition's page "Add widgets to
-// resource pages" (docs/go/resources/widgets.md) that a panel's package
-// holds.
+// Package admin holds the samples of the page "Add widgets to resource pages"
+// (docs/go/resources/widgets.md) that a panel's package holds.
 package admin
 
 //#region resources/widgets/1

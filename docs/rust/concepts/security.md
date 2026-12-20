@@ -64,7 +64,7 @@ Halogen redacts known API keys from provider errors. The debug output for provid
 
 ## Submitted values and browser execution [#what-comes-in]
 
-The panel runs Laravel for Rust's `PreventRequestForgery` on browser requests. Send the CSRF token with writes so the check also works when the browser omits its same-origin signal. The server checks field access and validates typed input again on submission.
+The panel runs Laravel Rust's `PreventRequestForgery` on browser requests. Send the CSRF token with writes so the check also works when the browser omits its same-origin signal. The server checks field access and validates typed input again on submission.
 
 An upload requires permission to write the destination field. Set content and size rules there. Submit the encrypted upload token tied to the session and target. The browser doesn't choose a storage path.
 

@@ -15,7 +15,7 @@ Try a price change in each panel you're considering. In Shop, staff can find a p
 
 ## Application and rendering choices
 
-Halogen uses your Laravel for Rust models and policies. In a [resource](quickstart.md), `TextInput::new(Product::name)` carries the model and the column's value type. The resource names its policy. A missing required ability fails compilation.
+Halogen uses your Laravel Rust models and policies. In a [resource](quickstart.md), `TextInput::new(Product::name)` carries the model and the column's value type. The resource names its policy. A missing required ability fails compilation.
 
 The panel sends the schema and authorized values to the browser through Inertia. The renderer draws the page. Use the same records and roles for each prototype so you can compare the results.
 
@@ -50,7 +50,7 @@ Halogen ships the React renderer in `halogen-react`. Its embedded browser assets
 
 ## Why it works this way
 
-Both backend editions share a [schema](../../shared/schema.md). That lets one renderer draw the page while the host's models and policies govern each operation. Check the controls in the renderer you intend to deploy.
+Rust and Go share a [schema](../../shared/schema.md). That lets one renderer draw the page while the host's models and policies govern each operation. Check the controls in the renderer you intend to deploy.
 
 The Forge's [request benchmark](../concepts/performance.md) measures its own workflows. Compare latency, transfer size and maintenance work on your prototype.
 

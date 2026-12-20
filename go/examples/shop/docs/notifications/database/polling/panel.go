@@ -1,6 +1,6 @@
-// Package admin holds the panel of the Go edition's page "Keep database
-// notifications" (docs/go/notifications/database.md) whose bell reloads its
-// count every minute.
+// Package admin holds the panel of the page "Keep database notifications"
+// (docs/go/notifications/database.md) whose bell reloads its count every
+// minute.
 package admin
 
 //#region notifications/database/10

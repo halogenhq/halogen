@@ -28,7 +28,7 @@ Use `Required()` for both Create and Edit, or `RequiredOn(schema.OperationCreate
 
 ## Check the text [#text-rules]
 
-Choose text constraints from [TextInput](text-input.md)'s setters: length, patterns, choices and formats, with Laravel for Go's rules for the character classes, prefixes and suffixes that no setter covers. This category slug refuses the store's reserved paths. `Regex` checks the [pattern](validation-rules.md#text-rules) in the browser and on the server, so anchor it to the whole value and use syntax that both Go's `regexp` package and JavaScript's `v` flag accept. Escape a literal hyphen in a character class where needed.
+Choose text constraints from [TextInput](text-input.md)'s setters: length, patterns, choices and formats, with Laravel Go's rules for the character classes, prefixes and suffixes that no setter covers. This category slug refuses the store's reserved paths. `Regex` checks the [pattern](validation-rules.md#text-rules) in the browser and on the server, so anchor it to the whole value and use syntax that both Go's `regexp` package and JavaScript's `v` flag accept. Escape a literal hyphen in a character class where needed.
 
 ::include[../../../go/examples/shop/docs/forms/validation/admin/categories.go#forms/validation/3]{meta='title="admin/categories.go"'}
 
@@ -52,7 +52,7 @@ For a relationship that users choose, use [Select](select.md) with `Relationship
 
 ## Add any other rule
 
-Pass Laravel for Go's `validation.Rule` values to `Rules` when the field has no matching setter. A `rule.Check`'s own `Message` words its error. Such a rule adds no browser constraint, so prefer a field's setter where one exists. The example requires an SKU in capitals with Laravel for Go's `rule.Uppercase`.
+Pass Laravel Go's `validation.Rule` values to `Rules` when the field has no matching setter. A `rule.Check`'s own `Message` words its error. Such a rule adds no browser constraint, so prefer a field's setter where one exists. The example requires an SKU in capitals with Laravel Go's `rule.Uppercase`.
 
 ::include[../../../go/examples/shop/docs/forms/validation/admin/products.go#forms/validation/5]{meta='title="admin/products.go"'}
 

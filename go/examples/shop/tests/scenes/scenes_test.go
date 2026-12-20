@@ -1,5 +1,5 @@
 // Package scenes holds the Go samples of the docs to their frozen previews in
-// conformance/previews, which both editions compare with and neither writes:
+// conformance/previews, which both implementations compare with and neither writes:
 // what each previewed sample builds with Go's builders, a form, the fields of
 // an input struct, a table, an infolist, a record action, a resource's page,
 // a widget's content or a notification's toast, is that part of the preview

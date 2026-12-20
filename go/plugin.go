@@ -35,7 +35,7 @@ import (
 // The value is the plugin's own builder, one per panel: what the
 // application decides in code, such as the group that files the plugin's
 // items. What the deployment decides is the plugin's configuration, which
-// it reads from the environment in its Install, as a Laravel for Go package
+// it reads from the environment in its Install, as a Laravel Go package
 // does. A host installs it with go get and the panel's Plugins alone.
 type Plugin[U auth.Authenticatable] interface {
 	// ID returns the plugin's ID, unique among the panel's plugins, in kebab

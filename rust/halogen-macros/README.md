@@ -2,7 +2,7 @@
 
 [![crates.io](https://img.shields.io/crates/v/halogen-macros)](https://crates.io/crates/halogen-macros) [![docs.rs](https://img.shields.io/docsrs/halogen-macros)](https://docs.rs/halogen-macros)
 
-Open-source admin panels for Laravel Rust and Laravel Go, declared in typed code and guarded by your policies.
+Procedural macros for Halogen, open-source admin panels for Laravel.
 
 This crate provides procedural macros for resources, pages, actions and typed inputs. Applications normally use the macros re-exported by `halogen`. Macro expansions use Halogen's runtime traits.
 

@@ -1,5 +1,5 @@
-// Package tests holds the test of the Go edition's page "Broadcast a
-// notification" (docs/go/notifications/broadcast.md).
+// Package tests holds the test of the page "Broadcast a notification"
+// (docs/go/notifications/broadcast.md).
 package tests
 
 //#region notifications/broadcast/6

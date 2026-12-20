@@ -58,7 +58,7 @@ laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel'
 | [Many-to-many records](#checkboxlistbelongs_to_many) | `form.NewBelongsToManyCheckboxList` | A pointer to a relationship, a title column | Checks related records and syncs their join rows. |
 | [Options of a related value](#checkboxlistrelated) | `form.NewRelatedCheckboxList` | A pointer to the probe's field and a related value | Checks the options that the value gives each record and user, and saves through the value. |
 
-[Field basics](field-basics.md) covers the setters that every field shares, such as `Label`, `HelperText` and `Required`. [Validation rules](validation-rules.md#lists-and-choices) lists the rules of a list and their messages, and `Rules` adds any of Laravel for Go's [validation rules](https://laravel.com/go/docs/0.x/validation).
+[Field basics](field-basics.md) covers the setters that every field shares, such as `Label`, `HelperText` and `Required`. [Validation rules](validation-rules.md#lists-and-choices) lists the rules of a list and their messages, and `Rules` adds any of Laravel Go's [validation rules](https://laravel.com/go/docs/0.x/validation).
 
 ## Options and values
 

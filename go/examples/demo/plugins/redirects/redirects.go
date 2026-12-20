@@ -80,7 +80,7 @@ type PostLinks interface {
 	// title.
 	TitleField() string
 	// Slug returns the slug of a post titled title, as the application
-	// writes it: Laravel for Go's str.Slug splits a word where Laravel's
+	// writes it: Laravel Go's str.Slug splits a word where Laravel's
 	// Str::slug drops the character (LG14), so the plugin takes the
 	// application's rule rather than guess it.
 	Slug(title string) string

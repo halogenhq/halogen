@@ -1,5 +1,5 @@
 // Package policies says what each role of the magazine's staff may do in the
-// admin panel, as The Forge's Rust edition's policies do: by the staff
+// admin panel, as the Rust Forge's policies do: by the staff
 // member's Role, never by who they are.
 package policies
 

@@ -244,7 +244,7 @@ func moduleVersion(modules []*debug.Module, value any) *string {
 	return new(found.Version)
 }
 
-// Laravel for Go keeps workflows in the database with WORKFLOW_STORE=database, or with no store outside the tests.
+// Laravel Go keeps workflows in the database with WORKFLOW_STORE=database, or with no store outside the tests.
 func (p *panel) importFindings(ctx context.Context) []string {
 	var imports []string
 	for _, resource := range p.resources {

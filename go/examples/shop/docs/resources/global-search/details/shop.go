@@ -1,5 +1,5 @@
 // Package admin holds the orders whose results show their customer and total,
-// of the Go edition's page "Make records findable from global search"
+// of the page "Make records findable from global search"
 // (docs/go/resources/global-search.md).
 package admin
 

@@ -1,5 +1,5 @@
-// Package widgets holds the widget whose heading names its reader, of the Go
-// edition's page "Write a widget" (docs/go/widgets/write-a-widget.md).
+// Package widgets holds the widget whose heading names its reader, of the
+// page "Write a widget" (docs/go/widgets/write-a-widget.md).
 package widgets
 
 import (

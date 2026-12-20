@@ -1,7 +1,7 @@
 name: compatibility
 
 # The plugin directory's check, apart from the other workflows, whose results it leaves alone: an application on each
-# Halogen release that an edition allows checks the {{ kind }} as the directory's own runs do.
+# Halogen release that a language's package allows checks the {{ kind }} as the directory's own runs do.
 on:
   pull_request:
   push:
@@ -17,4 +17,4 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-{{ compatibility_editions }}
+{{ compatibility_languages }}

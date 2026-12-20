@@ -1,5 +1,5 @@
-// Package policies holds the products policy of the Go edition's page
-// "Build your first resource" (docs/go/getting-started/quickstart.md).
+// Package policies holds the products policy of the page "Build your first
+// resource" (docs/go/getting-started/quickstart.md).
 package policies
 
 import (

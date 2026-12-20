@@ -1,6 +1,5 @@
-// Package admin holds the panel that keeps its drafts a week, of the Go
-// edition's page "Write rich text together"
-// (docs/go/realtime/collaborative-editing.md).
+// Package admin holds the panel that keeps its drafts a week, of the page
+// "Write rich text together" (docs/go/realtime/collaborative-editing.md).
 package admin
 
 import (

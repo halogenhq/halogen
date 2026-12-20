@@ -43,7 +43,7 @@ laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel'
 | [Maximum value](#max_value) | `MaxValue` | `float64` | Set an inclusive upper bound, which the server checks too. |
 | [Movement increment](#step) | `Step` | `float64` | Set the amount that one move adds or takes away. |
 
-[Field basics](field-basics.md) covers the setters that every field shares, such as `Label`, `HelperText` and `VisibleFor`, and [Validation rules](validation-rules.md#numbers) the number rules. `Rules` adds any of Laravel for Go's [validation rules](https://laravel.com/go/docs/0.x/validation).
+[Field basics](field-basics.md) covers the setters that every field shares, such as `Label`, `HelperText` and `VisibleFor`, and [Validation rules](validation-rules.md#numbers) the number rules. `Rules` adds any of Laravel Go's [validation rules](https://laravel.com/go/docs/0.x/validation).
 
 ## Bounds
 
@@ -77,7 +77,7 @@ A pair of numbers shows a low thumb and a high thumb and is stored as a JSON arr
 
 ## Testing
 
-Submit an accepted value and a rejected value, then read the record again to check what was saved. An update validates the whole form, so send every field that the Edit page sends. A form post from the Edit page goes back to it with the errors by field, which [Laravel for Go's testing guide](https://laravel.com/go/docs/0.x/testing) asserts with `From` and `AssertRedirectBackWithErrors`. [Test forms](../testing/forms.md) covers the rest of a form's tests.
+Submit an accepted value and a rejected value, then read the record again to check what was saved. An update validates the whole form, so send every field that the Edit page sends. A form post from the Edit page goes back to it with the errors by field, which [Laravel Go's testing guide](https://laravel.com/go/docs/0.x/testing) asserts with `From` and `AssertRedirectBackWithErrors`. [Test forms](../testing/forms.md) covers the rest of a form's tests.
 
 ::include[../../../go/examples/shop/docs/forms/slider/tests/customers_test.go#forms/slider/5]{meta='title="tests/customers_test.go"'}
 

@@ -22,13 +22,13 @@ Start from the release your application runs, and apply each guide after it in o
 | 0.4 | 0.5 | [Upgrade to 0.5](0-5.md) |
 | 0.3 | 0.4 | [Upgrade to 0.4](0-4.md) |
 
-`go list -m halogenhq.dev/halogen` prints the version in your application. The Go module uses pseudo-versions before its first release tag, and each ends in the commit it was built from. Find that commit's release in the [changelog](../../shared/changelog.md). Between two revisions of one release, compare the source: the builders you use, the files that the generators wrote, and the minimum version of Laravel for Go.
+`go list -m halogenhq.dev/halogen` prints the version in your application. The Go module uses pseudo-versions before its first release tag, and each ends in the commit it was built from. Find that commit's release in the [changelog](../../shared/changelog.md). Between two revisions of one release, compare the source: the builders you use, the files that the generators wrote, and the minimum version of Laravel Go.
 
 ## Raise every piece together
 
 The panel and `halogenhq.dev/halogen/react` belong to the same Go module. Use [`go get` with a version or commit](https://go.dev/doc/modules/managing-dependencies) to select the target for `halogenhq.dev/halogen`. Run `go mod tidy` and review `go.mod` and `go.sum` together.
 
-Check the [framework and driver requirements](../getting-started/compatibility.md). A guide says when Laravel for Go has to move as well. Keep the drivers your application registers in `laravel.Options.Drivers`.
+Check the [framework and driver requirements](../getting-started/compatibility.md). A guide says when Laravel Go has to move as well. Keep the drivers your application registers in `laravel.Options.Drivers`.
 
 If your own components or theme import Halogen's npm packages, match them to the target revision, update the lock file and rebuild those assets. Rebuild the Go binary to include the renderer's bundle. The [schema version](../../shared/schema.md) has its own compatibility rules.
 

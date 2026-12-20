@@ -1,4 +1,4 @@
-// Package admin holds the samples of the Go edition's page "Toggle"
+// Package admin holds the samples of the page "Toggle"
 // (docs/go/forms/toggle.md) that a panel's package holds.
 package admin
 

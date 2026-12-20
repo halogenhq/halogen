@@ -1,5 +1,5 @@
-// Package admin holds the order's total of the Go edition's page "Configure
-// time zones and formatting" (docs/go/panels/time-zones.md).
+// Package admin holds the order's total of the page "Configure time zones and
+// formatting" (docs/go/panels/time-zones.md).
 package admin
 
 //#region panels/time-zones/7

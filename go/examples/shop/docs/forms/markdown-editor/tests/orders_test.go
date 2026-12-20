@@ -1,4 +1,4 @@
-// Package tests holds the test of the Go edition's page "MarkdownEditor"
+// Package tests holds the test of the page "MarkdownEditor"
 // (docs/go/forms/markdown-editor.md).
 package tests
 

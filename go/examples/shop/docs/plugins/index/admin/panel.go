@@ -1,5 +1,5 @@
 // Package admin holds the panel that places the Stock alerts notice of the
-// Go edition's page "Plugins" (docs/go/plugins/index.md).
+// page "Plugins" (docs/go/plugins/index.md).
 package admin
 
 //#region plugins/index/1

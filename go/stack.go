@@ -251,7 +251,7 @@ func (p *panel) authenticate(r *web.Request, next web.Next) *web.Response {
 	return panelsession.Detour(r, p.intendedKey(), p.redirectAcross(p.ownURL(r, p.loginPath())))
 }
 
-// The panel's own key until Laravel for Go lets middleware set its intended URL (LG13).
+// The panel's own key until Laravel Go lets middleware set its intended URL (LG13).
 func (p *panel) intendedKey() string {
 	return "halogen." + p.id + ".intended"
 }

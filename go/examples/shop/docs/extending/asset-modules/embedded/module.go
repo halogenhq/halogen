@@ -1,5 +1,5 @@
-// Package plugins holds the embedded asset module of the Go edition's page
-// "Register and serve asset modules" (docs/go/extending/asset-modules.md).
+// Package plugins holds the embedded asset module of the page "Register and
+// serve asset modules" (docs/go/extending/asset-modules.md).
 package plugins
 
 //#region extending/asset-modules/2

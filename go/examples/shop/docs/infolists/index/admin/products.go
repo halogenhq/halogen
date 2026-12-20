@@ -1,5 +1,5 @@
-// Package admin holds the products resource with its View page, of the Go
-// edition's page "Infolists" (docs/go/infolists/index.md).
+// Package admin holds the products resource with its View page, of the page
+// "Infolists" (docs/go/infolists/index.md).
 package admin
 
 //#region infolists/index/2

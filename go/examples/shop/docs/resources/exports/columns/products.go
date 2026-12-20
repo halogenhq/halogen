@@ -1,4 +1,4 @@
-// Package admin holds the products whose export lays out its own columns of the Go edition's page "Export records"
+// Package admin holds the products whose export lays out its own columns of the page "Export records"
 // (docs/go/resources/exports.md).
 package admin
 

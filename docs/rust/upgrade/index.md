@@ -29,7 +29,7 @@ An application on 0.3 moves to 0.4, passes its tests there, and then moves to 0.
 
 Give `halogen` and `halogen-react` the same minor version. Raise `@halogenhq/core` and `@halogenhq/react` to it too, when your custom components, asset modules or themes depend on them. Update plugins to a release that supports that version. Keep the application's database driver feature.
 
-Update both lock files and rebuild your asset modules. A guide says when Laravel for Rust has to move as well. The package version and the schema version are separate, and an upgrade of the packages doesn't change the schema version by itself.
+Update both lock files and rebuild your asset modules. A guide says when Laravel Rust has to move as well. The package version and the schema version are separate, and an upgrade of the packages doesn't change the schema version by itself.
 
 ## Make each version's changes
 

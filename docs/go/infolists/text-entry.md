@@ -517,7 +517,7 @@ Over the order's `Items`, these entries count the lines, sum their quantities, a
 
 The View page's query computes each aggregate with a subquery and loads no item. A [lazy section](entry-basics.md#sectionlazy) computes it with that section's query. The related model's resource in the panel applies its scope, which leaves out the records that it soft deletes, and a user whom its `ViewAny` denies sees the placeholder.
 
-Laravel for Go loads an aggregate into the model's field that its tag names, as [table aggregates](../tables/text-column.md) do. A missing field fails the boot, with the field to add. A sum of unit prices, which are decimals, asks for a `*numeric.Decimal`:
+Laravel Go loads an aggregate into the model's field that its tag names, as [table aggregates](../tables/text-column.md) do. A missing field fails the boot, with the field to add. A sum of unit prices, which are decimals, asks for a `*numeric.Decimal`:
 
 ```text
 Order has no field for the sum of its items: add ItemsSumUnitPrice *numeric.Decimal `json:"items_sum_unit_price,omitzero" model:"sum=items.unit_price"`

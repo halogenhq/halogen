@@ -1,4 +1,4 @@
-// Package tests holds the test of the Go edition's page "ColorColumn"
+// Package tests holds the test of the page "ColorColumn"
 // (docs/go/tables/color-column.md).
 package tests
 

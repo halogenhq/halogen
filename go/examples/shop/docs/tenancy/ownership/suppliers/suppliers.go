@@ -1,5 +1,5 @@
 // Package admin holds the suppliers that stores share through a join table,
-// of the Go edition's page "Assign tenant ownership to records"
+// of the page "Assign tenant ownership to records"
 // (docs/go/tenancy/ownership.md).
 package admin
 

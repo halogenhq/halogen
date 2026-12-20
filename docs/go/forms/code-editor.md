@@ -42,7 +42,7 @@ laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel'
 | [Syntax highlighting](#language) | `Language` | `schema.Language` | Choose the highlighting language. |
 | [Initial value](#default) | `Default` | `string` | Seed the editor on Create. |
 
-[Field basics](field-basics.md) covers the setters that every field shares, such as `Label`, `HelperText` and `VisibleFor`. [Validation rules](validation-rules.md#text-rules) gives the JSON rule's message, and `Rules` adds any of Laravel for Go's [validation rules](https://laravel.com/go/docs/0.x/validation).
+[Field basics](field-basics.md) covers the setters that every field shares, such as `Label`, `HelperText` and `VisibleFor`. [Validation rules](validation-rules.md#text-rules) gives the JSON rule's message, and `Rules` adds any of Laravel Go's [validation rules](https://laravel.com/go/docs/0.x/validation).
 
 ## Code
 
@@ -64,7 +64,7 @@ Choose highlighting for what the user writes. A `db.JSON` column validates JSON 
 
 ## Testing
 
-Submit an accepted value and a rejected value, then read the record again to check what was saved. An update validates the whole form, so send every field that the Edit page sends. `PatchJSON` answers invalid input with `422` and the errors by field, which [Laravel for Go's testing guide](https://laravel.com/go/docs/0.x/testing) asserts with `AssertInvalid`. [Test forms](../testing/forms.md) covers the rest of a form's tests.
+Submit an accepted value and a rejected value, then read the record again to check what was saved. An update validates the whole form, so send every field that the Edit page sends. `PatchJSON` answers invalid input with `422` and the errors by field, which [Laravel Go's testing guide](https://laravel.com/go/docs/0.x/testing) asserts with `AssertInvalid`. [Test forms](../testing/forms.md) covers the rest of a form's tests.
 
 ::include[../../../go/examples/shop/docs/forms/code-editor/tests/products_test.go#forms/code-editor/4]{meta='title="tests/products_test.go"'}
 

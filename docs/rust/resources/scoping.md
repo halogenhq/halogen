@@ -16,7 +16,7 @@ Hide archived products from the staff everywhere in the panel, bookmarked record
 
 ## Narrow the base query
 
-`ResourceHooks::query` takes the resource's builder, the user and the registration's [configuration](labels-and-urls.md#register-a-configured-resource), and returns the narrowed builder without running it. `ProductResource` leaves out `ProductStatus::Archived` for anyone who isn't an admin, with Laravel for Rust's `Builder::when`:
+`ResourceHooks::query` takes the resource's builder, the user and the registration's [configuration](labels-and-urls.md#register-a-configured-resource), and returns the narrowed builder without running it. `ProductResource` leaves out `ProductStatus::Archived` for anyone who isn't an admin, with Laravel Rust's `Builder::when`:
 
 ::include[../../../rust/examples/shop/docs/resources/src/scoping.rs#resources/scoping/1]{meta='title="src/admin/resources/products.rs"'}
 

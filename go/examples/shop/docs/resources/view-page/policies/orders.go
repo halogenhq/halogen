@@ -1,5 +1,5 @@
-// Package policies holds the order policy of the Go edition's page "Add a
-// View page" (docs/go/resources/view-page.md), with an ability to view.
+// Package policies holds the order policy of the page "Add a View page"
+// (docs/go/resources/view-page.md), with an ability to view.
 package policies
 
 //#region resources/view-page/2

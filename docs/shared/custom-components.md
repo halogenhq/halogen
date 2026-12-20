@@ -12,7 +12,7 @@ prerequisites:
 
 A custom component draws what is particular to your application, while the panel keeps the field, the table, the filter or the layout around it working as it does for its own components.
 
-Start with the [edition's component guide](../rust/extending/custom-components.md): declare the component's props and value on the server, describe them in its `.schema.json`, generate its `.schema.d.ts`, bind it to a form, a table or a filter, and list its name in an asset module. This guide writes the browser's half of Shop's components in React.
+Start with your language's [component guide](../rust/extending/custom-components.md): declare the component's props and value on the server, describe them in its `.schema.json`, generate its `.schema.d.ts`, bind it to a form, a table or a filter, and list its name in an asset module. This guide writes the browser's half of Shop's components in React.
 
 ## Draw the control
 

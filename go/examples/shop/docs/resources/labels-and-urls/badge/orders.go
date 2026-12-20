@@ -1,6 +1,6 @@
 // Package admin holds the orders resource that counts the orders waiting to
-// be packed beside its item, of the Go edition's page "Set labels, URLs and
-// navigation" (docs/go/resources/labels-and-urls.md).
+// be packed beside its item, of the page "Set labels, URLs and navigation"
+// (docs/go/resources/labels-and-urls.md).
 package admin
 
 //#region resources/labels-and-urls/4

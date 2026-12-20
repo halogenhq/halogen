@@ -1,11 +1,11 @@
 ---
 name: testing-halogen
-description: Tests Halogen in Rust, Go and the browser. Covers where each kind of test goes, the HTTP cases that both editions answer, builder parity against the frozen corpus, the contract's three suites, the assistant's stream and provider cases and The Forge's script, the programs that the macros accept and reject, renderer conformance, The Forge's feature tests with halogen::testing and halogentest, the assistant's fake provider and its screens, tenants, Precognition, uploads, queued work and its fakes, package fixtures, the docs' samples and frozen previews, Playwright scenarios, accessibility and screenshots, and the command that reproduces each CI job. Use when adding or changing a test, a fixture, an HTTP case, a corpus file, a stream or provider case, a parity declaration or a preview scene, when a CI job fails, or when deciding which checks a change needs.
+description: Tests Halogen in Rust, Go and the browser. Covers where each kind of test goes, the HTTP cases that every implementation answers, builder parity against the frozen corpus, the contract's three suites, the assistant's stream and provider cases and The Forge's script, the programs that the macros accept and reject, renderer conformance, The Forge's feature tests with halogen::testing and halogentest, the assistant's fake provider and its screens, tenants, Precognition, uploads, queued work and its fakes, package fixtures, the docs' samples and frozen previews, Playwright scenarios, accessibility and screenshots, and the command that reproduces each CI job. Use when adding or changing a test, a fixture, an HTTP case, a corpus file, a stream or provider case, a parity declaration or a preview scene, when a CI job fails, or when deciding which checks a change needs.
 ---
 
 # Testing Halogen
 
-Start from who observes the behaviour. What both editions owe the user is an HTTP case. What one language shows is a feature test beside the magazine feature that uses it. Pure logic has a unit test.
+Start from who observes the behaviour. What every implementation owes the user is an HTTP case. What one implementation shows is a feature test beside the magazine feature that uses it. Pure logic has a unit test.
 
 | Area | Where |
 |---|---|
@@ -26,7 +26,7 @@ Cargo runs in `rust/`, Go in `go/` or the module that the row names, and npm at 
 | What to verify | Where | Targeted check |
 |---|---|---|
 | Pure logic | `#[cfg(test)]` modules, adjacent `_test.go` files, `*.test.ts` | `cargo test -p <crate> --lib <name>`, `go test ./<package>` |
-| What both editions answer | `conformance/http/<area>/` | `cargo test -p halogen-demo --test conformance -- <area>/`, `go test ./tests/conformance` in the Go Forge |
+| What every implementation answers | `conformance/http/<area>/` | `cargo test -p halogen-demo --test conformance -- <area>/`, `go test ./tests/conformance` in the Go Forge |
 | What the development server answers | `conformance/dev-mcp/cases.json`, and `search.json` for the docs search | `cargo test -p halogen-demo --test panel dev_mcp`, `go test ./tests/panel` in the Go Forge |
 | A builder's JSON | `conformance/corpus/v1/` and each language's declarations | `cargo test -p halogen --test parity`, `go test ./halogentest/parity` |
 | The wire types | `contract/v1`, the corpus and `conformance/contract` | `npm test --workspace @halogenhq/conformance`, `cargo test -p halogen-schema --test contract`, `go test ./schema` |
@@ -67,9 +67,9 @@ Read `ci.yml` for the exact flags. `rust-test` installs cargo-nextest, and `rust
 
 The other workflows:
 
-- **`full.yml`**: the engines of D41 that `ci.yml` leaves out, PostgreSQL 15, MySQL 8.4 and 9.7, MariaDB 10.11 and 12.3 and, for Rust, SQLite, for both Forges, Rust Shop, Go Shop's smoke cases and the Redirects plugin. It adds each framework's latest patch through `laravel.yml`, the browser suite with WebKit, each edition's skeleton with Halogen installed, a resource generated and the other generators' output built and tested, the published crates on their `rust-version` and as `cargo package` verifies them, and `npm audit` and the links on the web. Its `plugin-template` job generates a plugin with each Shop's console, compares the files that both editions share, checks that `halogenhq/plugin-template` holds what the generators write, and builds and tests both.
-- **`laravel.yml`**, each Monday and by hand: both editions' tests on the frameworks' `0.x` branches, Rust's without the compile-fail cases, whose wording is the lock file's. No release waits for it, and a red run is the next minor's port. `full.yml` calls it with the latest patch.
-- **`bench.yml`**, each Monday and by hand: each edition's bench on PostgreSQL, with the same cases and rows. Each report is compared with the previous passing one of its edition, and the run fails when queries, policy calls or sizes grew past the tolerances of `rust/examples/demo/benches/panel/report.rs` or `go/examples/demo/bench/report_test.go`. Times are reported and never fail it. After an intended cost, a dispatch with `compare` off makes the next baseline. A case added to one edition's bench goes into the other's under the same name. The Forges' READMEs have the commands that profile a case. Its build suite, by hand alone (`-f suite=build`, and `-f base=<ref>` for a commit to compare on the same runner), measures the Rust Forge's build with `rust/examples/demo/benches/build-cost/measure.sh`: the LLVM lines, the check's and the build's time and memory, and what one more minimal and one more full resource add.
+- **`full.yml`**: the engines of D41 that `ci.yml` leaves out, PostgreSQL 15, MySQL 8.4 and 9.7, MariaDB 10.11 and 12.3 and, for Rust, SQLite, for both Forges, Rust Shop, Go Shop's smoke cases and the Redirects plugin. It adds each framework's latest patch through `laravel.yml`, the browser suite with WebKit, each language's Laravel skeleton with Halogen installed, a resource generated and the other generators' output built and tested, the published crates on their `rust-version` and as `cargo package` verifies them, and `npm audit` and the links on the web. Its `plugin-template` job generates a plugin with each Shop's console, compares the files that both implementations share, checks that `halogenhq/plugin-template` holds what the generators write, and builds and tests both.
+- **`laravel.yml`**, each Monday and by hand: both implementations' tests on the frameworks' `0.x` branches, Rust's without the compile-fail cases, whose wording is the lock file's. No release waits for it, and a red run is the next minor's port. `full.yml` calls it with the latest patch.
+- **`bench.yml`**, each Monday and by hand: each implementation's bench on PostgreSQL, with the same cases and rows. Each report is compared with the previous passing one of its language, and the run fails when queries, policy calls or sizes grew past the tolerances of `rust/examples/demo/benches/panel/report.rs` or `go/examples/demo/bench/report_test.go`. Times are reported and never fail it. After an intended cost, a dispatch with `compare` off makes the next baseline. A case added to one implementation's bench goes into the other's under the same name. The Forges' READMEs have the commands that profile a case. Its build suite, by hand alone (`-f suite=build`, and `-f base=<ref>` for a commit to compare on the same runner), measures the Rust Forge's build with `rust/examples/demo/benches/build-cost/measure.sh`: the LLVM lines, the check's and the build's time and memory, and what one more minimal and one more full resource add.
 - **`e2e.yml`** runs the browser suite for `ci.yml`, `full.yml` and `snapshots.yml`, in Playwright's Linux image on arm64.
 - **`snapshots.yml`**, on the `update snapshots` label: retakes the screenshots that differ, on the Rust Forge, and `update-snapshots.yml` commits them to the branch as Halogen Bot.
 - **`security.yml`**: zizmor over `.github`, on a change there and each Monday.
@@ -86,7 +86,7 @@ Tests embed the bundle, the stubs, the catalogs, Lucide's drawings, The Forge's 
 | Compile errors in `tests/ui/*.stderr` | `TRYBUILD=overwrite`, on the pinned toolchain and lock file alone | Review the wording, then commit |
 | Rust's `tests/snapshots/<slug>.<role>.json`, Go's `testdata/snapshots/<slug>.<role>.json` | `assert_schema_snapshot` and `AssertSchemaSnapshot`, which rewrite a missing or stale one and fail | Review the diff, rerun, commit |
 | Screenshots | CI, by label | Review each image |
-| The corpus, the HTTP cases, the previews | Nobody: both editions only read them | Change the case by hand, from the contract |
+| The corpus, the HTTP cases, the previews | Nobody: every implementation only reads them | Change the case by hand, from the contract |
 
 ## A change to the wire
 
@@ -100,7 +100,7 @@ done
 npm run contract:types --workspace @halogenhq/core
 ```
 
-Commit both copies, `go/schema/icons.go` and `packages/core/src/contract.gen.ts` with it. Then change the types in `rust/halogen-schema` and `go/schema`, add the presence cases and the corpus file, and declare the file in both languages. `npm run copies:check` fails while a copy differs. `contract/README.md` says which changes v1 allows and when the corpus is frozen again.
+Commit both copies, `go/schema/icons.go` and `packages/core/src/contract.gen.ts` with it. Then change the types in `rust/halogen-schema` and `go/schema`, add the presence cases and the corpus file, and declare the file in both implementations. `npm run copies:check` fails while a copy differs. `contract/README.md` says which changes v1 allows and when the corpus is frozen again.
 
 ### The contract's suites
 
@@ -126,7 +126,7 @@ A corpus file that a language neither builds nor lists fails the run. When a bui
 
 ## HTTP cases
 
-A case is `conformance/http/<area>/<name>.json`, in the format of `conformance/http/case.schema.json`. Write the expected values from the contract first, then run both editions.
+A case is `conformance/http/<area>/<name>.json`, in the format of `conformance/http/case.schema.json`. Write the expected values from the contract first, then run both implementations.
 
 - **The case** has a `description`, a `persona` (a value of The Forge's `Role`, or nobody for a guest), an `env` that the application starts with, and ordered `steps`.
 - **A request** has a `method` and a `path`, in which `{renderer}` stands for the ID of the renderer that drew the case's last page, and what it needs of `query`, `headers`, `from`, `ip`, the address that it comes from, `json`, `form` or a raw `body`, `files`, `inertia`, `version`, `keepsOnceProps`, `partial`, `followRedirects` and a `persona` of its own. `keepsOnceProps` names the once props of the case's last page, as the renderer does, and the server leaves out those that are still the same.
@@ -161,13 +161,13 @@ A change to what a run streams starts with its case. A chunk that the wire lacks
 
 ### Provider cases
 
-A directory of `conformance/assistant/providers/` holds one wire's cases: `anthropic` for the Messages API, `openai` for the Responses API and `openai-compatible` for Chat Completions. A case builds the provider from `provider`'s settings, gives it `request`, and expects it to send `sends` once for each of `answers`, which the edition's HTTP fake gives in order. The provider then gives `events`, and fails with `error` when the case has one.
+A directory of `conformance/assistant/providers/` holds one wire's cases: `anthropic` for the Messages API, `openai` for the Responses API and `openai-compatible` for Chat Completions. A case builds the provider from `provider`'s settings, gives it `request`, and expects it to send `sends` once for each of `answers`, which the implementation's HTTP fake gives in order. The provider then gives `events`, and fails with `error` when the case has one.
 
 - **Rust** runs them in `assistant::providers`' tests, and **Go** in `TestEachWireAnswersItsCases` of `go/assistant`.
-- **`limits.json`** holds the attempts, the idle time and the largest event that both editions' constants must equal. An answer's event takes `padding` to pass the last.
+- **`limits.json`** holds the attempts, the idle time and the largest event that both implementations' constants must equal. An answer's event takes `padding` to pass the last.
 - **A key** never shows in an error, a log or `Debug`: each wire's `key-hidden.json` holds it.
 
-Write a case from the provider's documented wire, never from what an edition sent.
+Write a case from the provider's documented wire, never from what an implementation sent.
 
 ### The script
 

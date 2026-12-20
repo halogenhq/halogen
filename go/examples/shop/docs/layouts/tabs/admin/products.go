@@ -1,4 +1,4 @@
-// Package admin holds the samples of the Go edition's page "Tabs"
+// Package admin holds the samples of the page "Tabs"
 // (docs/go/layouts/tabs.md) that a panel's package holds.
 package admin
 

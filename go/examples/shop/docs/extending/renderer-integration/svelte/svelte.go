@@ -1,5 +1,5 @@
-// Package svelte holds the shape of a renderer's package, of the Go
-// edition's page "Package and register a renderer"
+// Package svelte holds the shape of a renderer's package, of the page
+// "Package and register a renderer"
 // (docs/go/extending/renderer-integration.md). Its bundle holds only the
 // files that boot a panel, with no page, so it doesn't conform.
 package svelte

@@ -50,7 +50,7 @@ Of these constructors, only `relationship` and `count` offer `sortable()`. Only 
 
 A missing related record or one excluded by the relation's filter leaves the cell empty. A relation to several records, such as a product's tags, gives a list of values. When the related resource [soft-deletes](../resources/soft-deletes.md) its records, both that list and its [export](../resources/exports.md) omit records in the trash.
 
-For a `#[belongs_to]` relation and an ordered type such as text or a number, Halogen reads the column with the rows using Laravel for Rust's `with_max`. For other types and relations, Halogen loads the page's related records together.
+For a `#[belongs_to]` relation and an ordered type such as text or a number, Halogen reads the column with the rows using Laravel Rust's `with_max`. For other types and relations, Halogen loads the page's related records together.
 
 Use [`url_to_related()`](column-basics.md#url_to_related) to link the name to the customer's page. The relation must point to one record with a resource in the panel. Halogen links to the View page when available and allowed. Otherwise it links to Edit if the user can update the record. If neither page is available, the name stays plain text. Use [`url_with`](column-basics.md#url_with) for your own URL.
 

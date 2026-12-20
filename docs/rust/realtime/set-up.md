@@ -50,7 +50,7 @@ Start the local server in a separate terminal.
 laravel reverb:start
 ```
 
-The browser receives the public connection settings. Keep `REVERB_APP_SECRET` on the server. Halogen adds the connection origin to `connect-src`. See [Laravel for Rust broadcasting](https://laravel.com/rust/docs/0.x/broadcasting) for connection options.
+The browser receives the public connection settings. Keep `REVERB_APP_SECRET` on the server. Halogen adds the connection origin to `connect-src`. See [Laravel Rust broadcasting](https://laravel.com/rust/docs/0.x/broadcasting) for connection options.
 
 An empty Reverb key or a different broadcaster leaves the browser without a socket. Lists on a broadcasting panel then poll every 15 seconds by default. Forms and badges load with the page. Losing an already configured socket doesn't activate polling.
 

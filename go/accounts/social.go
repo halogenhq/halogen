@@ -24,7 +24,7 @@ import (
 //	}
 //
 // The panel calls it on a new user, so it reads nothing of its receiver.
-// It returns nil and no error when no user matches, as Laravel for Go's
+// It returns nil and no error when no user matches, as Laravel Go's
 // FindByEmail does, which the login refuses. The panel then checks the
 // user's access and second factor as after a password.
 type HasSocialLogin[U any] interface {
@@ -41,7 +41,7 @@ type Provider struct {
 // Its own name keeps the binding's type out of the documentation.
 type providerBinding = accountsession.SocialProviderBinding
 
-// NewProvider offers the Laravel for Go social provider name, such as
+// NewProvider offers the Laravel Go social provider name, such as
 // social.GitHub, whose client the application's configuration sets.
 func NewProvider(name social.Provider) *Provider {
 	p := &Provider{settings: accountsession.SocialProvider{Name: name}}

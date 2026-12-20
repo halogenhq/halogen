@@ -1,4 +1,4 @@
-// Package admin holds the samples of the Go edition's page "ProgressEntry"
+// Package admin holds the samples of the page "ProgressEntry"
 // (docs/go/infolists/progress-entry.md) that a panel's package holds.
 package admin
 

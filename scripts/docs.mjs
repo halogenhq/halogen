@@ -1,4 +1,4 @@
-// Writes each edition's docs, with the shared pages, as the one file that its `halogen:mcp` searches and reads. The
+// Writes each language's docs, with the shared pages, as the one file that its `halogen:mcp` searches and reads. The
 // samples that a page includes are resolved by Fumadocs, as halogenhq.dev resolves them.
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
@@ -51,19 +51,19 @@ function sections(markdown, { title, description }) {
     ];
 }
 
-async function read(path, edition) {
+async function read(path, language) {
     const file = join(root, `${path}.md`);
     const { data, content } = frontmatter(await readFile(file, 'utf8'));
     return {
-        page: path.replace(`${edition}/`, '').replace(/\/index$/, ''),
+        page: path.replace(`${language}/`, '').replace(/\/index$/, ''),
         title: data.title,
         sections: sections(String(await samples.process({ path: file, value: content })), data),
     };
 }
 
-for (const [edition, copy] of Object.entries(copies)) {
-    const listed = [...(await paths(edition)), ...(await paths('shared'))];
-    const pages = await Promise.all(listed.map((path) => read(path, edition)));
+for (const [language, copy] of Object.entries(copies)) {
+    const listed = [...(await paths(language)), ...(await paths('shared'))];
+    const pages = await Promise.all(listed.map((path) => read(path, language)));
     const target = join(import.meta.dirname, '..', copy);
     await mkdir(dirname(target), { recursive: true });
     await writeFile(target, `${JSON.stringify({ pages }, null, 1)}\n`);

@@ -1,5 +1,5 @@
-// Package admin holds the order action, the product hook and the panel of
-// the Go edition's page "Show a toast" (docs/go/notifications/toasts.md).
+// Package admin holds the order action, the product hook and the panel of the
+// page "Show a toast" (docs/go/notifications/toasts.md).
 package admin
 
 //#region notifications/toasts/1

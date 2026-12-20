@@ -153,7 +153,7 @@ Compile the file into your public directory, and again after each change to Halo
 npx @tailwindcss/cli -i resources/css/halogen/theme.css -o public/build/halogen/theme.css --minify
 ```
 
-Deploy the compiled file with the application. It replaces the renderer's stylesheet, so a file with your overrides alone leaves the panel unstyled. The [edition guide](../rust/extending/themes.md#compile-a-custom-theme) generates the entry and loads the result.
+Deploy the compiled file with the application. It replaces the renderer's stylesheet, so a file with your overrides alone leaves the panel unstyled. Your language's [theme guide](../rust/extending/themes.md#compile-a-custom-theme) generates the entry and loads the result.
 
 The stylesheet is yours, so the contract doesn't limit what it selects. Tokens and hooks remain the only names that keep their meaning across releases.
 
@@ -174,7 +174,7 @@ Give your components the utilities that read the tokens, such as `bg-card`, `tex
 
 ## Check the result
 
-The [edition guide](../rust/extending/themes.md#check-the-theme) checks a preset's tokens, hooks, files and contrast. Then look at what a test can't judge:
+Your language's [theme guide](../rust/extending/themes.md#check-the-theme) checks a preset's tokens, hooks, files and contrast. Then look at what a test can't judge:
 
 1. Open a list, a form and a dialog in both appearances and both densities.
 2. Compare the resting, hovered, focused, selected, invalid and disabled states.

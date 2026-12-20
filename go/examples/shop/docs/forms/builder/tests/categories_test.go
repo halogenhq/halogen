@@ -1,4 +1,4 @@
-// Package tests holds the test of the Go edition's page "Builder"
+// Package tests holds the test of the page "Builder"
 // (docs/go/forms/builder.md).
 package tests
 

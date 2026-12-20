@@ -1,5 +1,5 @@
-// Package tests holds the tests of the Go edition's page "Test server
-// extensions and stores" (docs/go/testing/extensions.md) that run on Shop.
+// Package tests holds the tests of the page "Test server extensions and
+// stores" (docs/go/testing/extensions.md) that run on Shop.
 package tests
 
 //#region testing/extensions/1

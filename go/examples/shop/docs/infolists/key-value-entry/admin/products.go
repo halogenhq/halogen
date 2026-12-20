@@ -1,4 +1,4 @@
-// Package admin holds the samples of the Go edition's page "KeyValueEntry"
+// Package admin holds the samples of the page "KeyValueEntry"
 // (docs/go/infolists/key-value-entry.md) that a panel's package holds.
 package admin
 

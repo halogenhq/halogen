@@ -1,5 +1,5 @@
-// Package admin holds the samples of the Go edition's page "Customize the
-// Edit page" (docs/go/resources/edit-page.md) that a panel's package holds.
+// Package admin holds the samples of the page "Customize the Edit page"
+// (docs/go/resources/edit-page.md) that a panel's package holds.
 package admin
 
 //#region resources/edit-page/1

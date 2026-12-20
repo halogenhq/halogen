@@ -1,4 +1,4 @@
-// Package admin holds the samples of the Go edition's page "Form actions"
+// Package admin holds the samples of the page "Form actions"
 // (docs/go/forms/form-actions.md) that a panel's package holds.
 package admin
 

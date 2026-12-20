@@ -1,5 +1,5 @@
 ---
-title: Develop and check this edition
+title: Develop and check a contribution
 description: Find the Go code, run the module's and the example apps' checks and review generated sources for a contribution.
 type: how-to
 related:
@@ -23,7 +23,7 @@ Run Go in each module’s directory and npm at the repository root. Start a chan
 | `conformance/parity` | Builder parity's lists: the corpus files a language doesn't build yet, in `known-missing.json`, and the differences a language keeps on purpose, in `accepted.json` |
 | `conformance/contract`, `conformance/vectors` | The contract's presence cases, and the expression and field-state cases that each evaluator agrees on |
 | `conformance/http` | HTTP cases that each language's Forge answers the same, and Shop's smoke cases in `smoke/` |
-| `conformance/previews` | The frozen scene of each previewed docs sample, by region, which both editions compare their samples with |
+| `conformance/previews` | The frozen scene of each previewed docs sample, by region, which both implementations compare their samples with |
 | `conformance/browser` | The browser suite: Playwright scenarios, accessibility and screenshot checks against a running Forge |
 | `go` | The module `halogenhq.dev/halogen`. Its root package, `halogen`, holds the generic glue: the panel with its stack, routes, login and tenants, the resource and the store resource, which the panel reads through the sealed `PanelResource`, where actions are placed and how they run, toasts, events, the interfaces of the optional stores, and the panel's root view in `views/` |
 | `go/form`, `go/table`, `go/entries` | The builders of a resource's form, table and infolist |
@@ -69,7 +69,7 @@ One configuration, `go/.golangci.yml`, covers every module. It runs golangci-lin
 
 In `go/`, `go test ./...` runs the contract's suite in `schema`, which validates and round-trips the corpus and the presence cases, and builder parity in `halogentest/parity`, which builds each corpus file's cases and compares the form, infolist, resource, dashboard and widget data that the builders make with the frozen file. It also compiles each package's `Example` functions and compares the output of those that state one. The Forge runs the HTTP cases with `HTTPCases.RunEach`, each case as a subtest on a seeded client that the case's `env` configures. Its `known-missing.json` lists the cases it doesn't pass yet, each with the phase that passes it, and the runner runs those as well and fails on a listed case that passes, which keeps the list true. Shop runs the smoke cases on the same runner and passes every one.
 
-A local `go.work` that uses the module and an app is fine, as long as it stays uncommitted. Each pull request runs the module, both apps and the plugin on SQLite against Laravel for Go's minimum, which `go.mod` requires, and The Forge, the plugin and Shop's smoke cases on PostgreSQL too. A nightly run adds MySQL, MariaDB, an older PostgreSQL release and Laravel for Go's latest tag, and a weekly one its `0.x` branch.
+A local `go.work` that uses the module and an app is fine, as long as it stays uncommitted. Each pull request runs the module, both apps and the plugin on SQLite against Laravel Go's minimum, which `go.mod` requires, and The Forge, the plugin and Shop's smoke cases on PostgreSQL too. A nightly run adds MySQL, MariaDB, an older PostgreSQL release and Laravel Go's latest tag, and a weekly one its `0.x` branch.
 
 ## Run the frontend checks
 
@@ -121,7 +121,7 @@ Generated types go in the same commit as their sources. The frozen corpus, the H
 
 ## Exercise the feature in The Forge
 
-A behaviour goes where the magazine's domain needs it, in the Go Forge as in the Rust one. Behaviour that both backends share becomes an HTTP case acting as a seeded `Role`, with the environment it needs in its `env` and the records it needs in The Forge's seed, which the Go Forge's runner answers once the case leaves its `known-missing.json`. Behaviour that only Go shows becomes a feature test of the Go Forge, and pure logic gets unit tests beside it. An async behaviour comes with a test-kit assertion over its framework fake, such as `halogentest.AssertWriteEvent` over Laravel for Go's `eventtest` fake.
+A behaviour goes where the magazine's domain needs it, in the Go Forge as in the Rust one. Behaviour that both backends share becomes an HTTP case acting as a seeded `Role`, with the environment it needs in its `env` and the records it needs in The Forge's seed, which the Go Forge's runner answers once the case leaves its `known-missing.json`. Behaviour that only Go shows becomes a feature test of the Go Forge, and pure logic gets unit tests beside it. An async behaviour comes with a test-kit assertion over its framework fake, such as `halogentest.AssertWriteEvent` over Laravel Go's `eventtest` fake.
 
 Serve only processes of your own checkout, on free ports from 8001 up, and never the maintainer's database or server. Expected conformance values come from the contract.
 
@@ -137,7 +137,7 @@ Start from the writing skill, the outline and Shop's inventory. A change rewrite
 | A package's use on pkg.go.dev | An `Example` function in the package's `example_test.go`, over a small model of its own |
 | An API that Go doesn't have | No Go page: the page stays in `docs/go/known-missing.json` with the phase that writes it |
 
-The docs test reads every Go page and every region of Go Shop beside the Rust edition's. It is a test of Rust Shop, so it runs in `rust/`:
+The docs test reads every Go page and every region of Go Shop beside their Rust counterparts. It is a test of Rust Shop, so it runs in `rust/`:
 
 ```shell
 (cd go/examples/shop && go vet ./... && go test ./...)
@@ -158,7 +158,7 @@ A contribution is a focused branch with a change that reads well in review. CI r
 
 ## Release workflow
 
-Every package carries one product version, and the release workflow publishes the artifacts in dependency order once the release branch passes CI with the full matrix. From the release that completes Go parity, each release `vX.Y.Z` also tags the Go module `go/vX.Y.Z`, as Go names the tags of a module in a subdirectory. The project's workflow and release policy are in the [shared contribution guide](../../shared/contributing.md) and the [support policy](../../shared/support-policy.md).
+Every package carries one product version, and the release workflow publishes the artifacts in dependency order once the release branch passes CI with the full matrix. From 0.5.0, each release `vX.Y.Z` also tags the Go module `go/vX.Y.Z`, as Go names the tags of a module in a subdirectory. The project's workflow and release policy are in the [shared contribution guide](../../shared/contributing.md) and the [support policy](../../shared/support-policy.md).
 
 ## See also
 

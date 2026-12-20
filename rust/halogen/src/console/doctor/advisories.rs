@@ -4,7 +4,7 @@ use semver::Version;
 use serde::{Deserialize, Serialize};
 
 const URL: &str = "https://raw.githubusercontent.com/halogenhq/plugins/main/advisories.toml";
-const EDITION: &str = "rust";
+const LANGUAGE: &str = "rust";
 
 /// The plugin directory's advisories, its `advisories.toml`.
 #[derive(Debug, Deserialize)]
@@ -20,9 +20,9 @@ struct Entry {
     summary: String,
     severity: String,
     url: String,
-    /// The editions whose packages it affects, every one by default.
+    /// The languages whose packages it affects, every one by default.
     #[serde(default)]
-    editions: Vec<String>,
+    languages: Vec<String>,
     affected: Vec<Range>,
 }
 
@@ -75,7 +75,7 @@ impl Advisories {
             .iter()
             .filter(|entry| {
                 entry.plugin == plugin
-                    && (entry.editions.is_empty() || entry.editions.iter().any(|edition| edition == EDITION))
+                    && (entry.languages.is_empty() || entry.languages.iter().any(|language| language == LANGUAGE))
             })
             .filter_map(|entry| {
                 let range = entry.affected.iter().find(|range| range.holds(&version))?;
@@ -126,7 +126,7 @@ mod tests {
         summary = "The Go module's list shows every tenant's links"
         severity = "medium"
         url = "https://github.com/halogenhq/plugins/issues/2"
-        editions = ["go"]
+        languages = ["go"]
         affected = [{}]
 
         [[advisory]]
@@ -135,7 +135,7 @@ mod tests {
         summary = "A draft shows before its date"
         severity = "low"
         url = "https://github.com/halogenhq/plugins/issues/3"
-        editions = ["rust"]
+        languages = ["rust"]
         affected = [{ fixed = "0.1.0" }]
     "#;
 
@@ -158,7 +158,7 @@ mod tests {
     }
 
     #[test]
-    fn a_plugin_without_a_version_or_of_another_edition_has_none() {
+    fn a_plugin_without_a_version_or_of_another_language_has_none() {
         assert_eq!(fixes(None), []);
         assert_eq!(fixes(Some("unknown")), []);
         let advisories = Advisories::read(FILE).unwrap();

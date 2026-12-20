@@ -10,7 +10,7 @@ prerequisites:
   - concepts/schema-and-renderers
 ---
 
-Ship the panel inside your application's binary, with the runtime files beside it and the production services it uses. Laravel for Go's [deployment guide](https://laravel.com/go/docs/0.x/deployment) covers hosting the server, and [the write lifecycle](../concepts/writes.md) covers the background work that a panel queues.
+Ship the panel inside your application's binary, with the runtime files beside it and the production services it uses. Laravel Go's [deployment guide](https://laravel.com/go/docs/0.x/deployment) covers hosting the server, and [the write lifecycle](../concepts/writes.md) covers the background work that a panel queues.
 
 ## Build one binary
 
@@ -106,7 +106,7 @@ The login leads back to the page. **Log in** on the toast opens it in another ta
 
 ## Hold the panels in maintenance
 
-Laravel for Go has no maintenance mode. Its [upgrade guide](https://github.com/laravel/go-framework/blob/0.x/docs/upgrade.md#maintenance-mode-has-been-removed) leaves a deploy's downtime to the load balancer or the hosting platform, so hold traffic there while the migrations run. Drain the old instances, or answer the panels' paths with the platform's maintenance page, and admit the new release once its checks pass.
+Laravel Go has no maintenance mode. Its [upgrade guide](https://github.com/laravel/go-framework/blob/0.x/docs/upgrade.md#maintenance-mode-has-been-removed) leaves a deploy's downtime to the load balancer or the hosting platform, so hold traffic there while the migrations run. Drain the old instances, or answer the panels' paths with the platform's maintenance page, and admit the new release once its checks pass.
 
 The panel's `ReadinessRoute` gives the load balancer a [readiness probe](doctor.md#probe-a-release-before-it-takes-traffic). It keeps a release out of rotation until its database and storage pass the doctor's checks.
 
