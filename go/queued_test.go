@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"strconv"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	laravel "go.laravel.com"
@@ -144,7 +145,58 @@ func (archive) Records(context.Context, SourceQuery, *storyUser) (SourcePage[sto
 	return SourcePage[story]{}, nil
 }
 
-func (archive) Find(context.Context, string, *storyUser) (*story, error) { return &story{ID: 7}, nil }
+func (archive) Find(_ context.Context, key string, _ *storyUser) (*story, error) {
+	id, err := strconv.ParseInt(key, 10, 64)
+	if err != nil {
+		return nil, err
+	}
+
+	return &story{ID: id}, nil
+}
+
+func TestAnInRequestBulkRunStopsBetweenRecordsAfterTwentySeconds(t *testing.T) {
+	client := laraveltest.New(t, laravel.Options{})
+	panel := NewPanel("admin", func() auth.Ability[storyUser] { return func(context.Context, *storyUser) error { return nil } })
+	if problems := panel.engine.languages.boot(); len(problems) > 0 {
+		t.Fatal(problems)
+	}
+	resource := stories(t, func(map[string]*bind.Input) {})
+	resource.resolved.keyColumn, resource.records = "id", storeOf(archive{}, nil)
+	pages := &resourcePages{panel: panel.engine, resource: resource}
+	request := submit(http.MethodPost, "{}").WithContext(auth.WithUser(client.Context(), &storyUser{ID: 1}))
+	keys := []string{"7", "8", "9", "10"}
+	calls := 0
+	action := &bind.Action{
+		Schema: schema.Action{Name: "publish"},
+		Kind:   bind.ActionBulk,
+		Handle: func(context.Context, any, any) (*bind.Result, error) {
+			calls++
+			time.Sleep(10*time.Second + time.Millisecond)
+			return nil, nil
+		},
+	}
+
+	synctest.Test(t, func(t *testing.T) {
+		run := actionRun{action: action, batch: "publish"}
+		answer, err := pages.run(request, run.onKeys(keys))
+		if err != nil || calls != 2 || len(answer.outcomes) != len(keys) {
+			t.Fatalf("%d calls, outcomes %v: %v", calls, answer.outcomes, err)
+		}
+		wantOutcomes := []schema.Outcome{
+			schema.OutcomeSucceeded, schema.OutcomeSucceeded,
+			schema.OutcomeNotAttempted, schema.OutcomeNotAttempted,
+		}
+		for i, want := range wantOutcomes {
+			if got := answer.outcomes[i]; got.Key != keys[i] || got.Outcome != want {
+				t.Errorf("story %s: got %+v, want %s", keys[i], got, want)
+			}
+		}
+		toast := panel.engine.bulkSummary(request, "Publish", false, answer.outcomes, "", "").toast
+		if toast.Status != schema.StatusWarning || toast.Title != "Publish: done for 2, skipped 2." || toast.Body == nil || *toast.Body != "2 not attempted: out of time." {
+			t.Errorf("the summary is %+v", toast)
+		}
+	})
+}
 
 // The outcome is stored and read later, so it holds what production tells of the error with APP_DEBUG on too.
 func TestAQueuedRunKeepsWhatProductionTellsOfItsError(t *testing.T) {

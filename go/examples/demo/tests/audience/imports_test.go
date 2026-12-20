@@ -14,6 +14,7 @@ import (
 	"github.com/xuri/excelize/v2"
 	"go.laravel.com/broadcasttest"
 	"go.laravel.com/cache"
+	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/mail"
 	"go.laravel.com/mailtest"
@@ -276,6 +277,44 @@ func TestEachChunkOfASheetTellsTheOpenListsOfItsReadersInOneEvent(t *testing.T) 
 
 	if told := recordsTold(t, broadcasts); !slices.Equal(told, []int{100, 100, 50}) {
 		t.Errorf("the chunks' events name %v readers, not 100, 100 and 50", told)
+	}
+}
+
+func TestARetriedChunkSkipsTheReadersAlreadyWritten(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	queue, workflows, notifications := queuetest.New(client), workflowtest.New(client), notificationtest.New(client)
+	member := tests.Staff(t, ctx, models.RoleAdmin)
+	browser := tests.AsUser(client, member)
+	sheet := "Email,First name\r\nmai.tran@example.com,Mai\r\nbao.ngo@example.com,Bao\r\n"
+	halogentest.Import(browser.From(subscribersList), subscribersList, "meetup.csv", []byte(sheet), nil).AssertRedirect(subscribersList)
+	run := halogentest.RunImportWorkflow(t, client, workflows, "subscribers")
+	batch := halogentest.AssertImportQueued(t, queue, "subscribers", 1)
+
+	// The first worker committed line zero and its receipt. A replay must
+	// leave the reader's later edit alone even though this import upserts.
+	row := [][2]string{{"Email", "mai.tran@example.com"}, {"First name", "Edited"}}
+	if outcome, err := halogentest.ImportRow(t, ctx, "admin", "forge", "subscribers", member, row, nil); err != nil || outcome != halogentest.ImportOutcomeImported() {
+		t.Fatalf("the first reader: %v, %v", outcome, err)
+	}
+	id := workflows.Starts()[0].Attributes["import"]
+	if err := db.Table("imported_rows").Insert(ctx, db.Values{"import_id": id, "line": 0}); err != nil {
+		t.Fatal(err)
+	}
+
+	client.Attempt(batch.Jobs[0]).AssertSucceeded()
+	client.AssertDatabaseHas("imported_rows", db.Values{"import_id": id, "line": 1})
+	halogentest.RunBatchFinally(t, ctx, batch, false)
+	run.Advance().AssertCompleted()
+	client.AssertDatabaseMissing("imported_rows", db.Values{"import_id": id})
+	halogentest.AssertDatabaseNotificationSent[*halogen.Notification](t, notifications, member, func(n schema.Notification) bool {
+		return n.Title == "Import finished" && n.Body != nil && *n.Body == "2 rows imported."
+	})
+
+	names, err := model.Query[models.Subscriber]().WhereEq("publication_id", tests.Forge(t, ctx).ID).
+		WhereIn("email", []string{"mai.tran@example.com", "bao.ngo@example.com"}).OrderBy("email").Pluck[string](ctx, "first_name")
+	if err != nil || !slices.Equal(names, []string{"Bao", "Edited"}) {
+		t.Errorf("the replay left readers %v: %v", names, err)
 	}
 }
 
