@@ -53,7 +53,7 @@ pub(crate) struct Run<U> {
     pub(crate) panel: Arc<AnyPanel<U>>,
     pub(crate) user: U,
     pub(crate) store: Conversations<U>,
-    pub(crate) provider: super::Provider,
+    pub(crate) provider: super::BoxTextProvider,
     pub(crate) grant: Grant,
     pub(crate) actions: Vec<&'static str>,
     pub(crate) instructions: Option<String>,
@@ -140,6 +140,8 @@ struct Working<U> {
     started: Instant,
     // The bytes of text that the step that streams wrote, from the provider's answer on.
     written: Option<u64>,
+    // The tokens of the step that streams, as its provider last counted them.
+    going: Usage,
 }
 
 impl<U: PanelUser> Run<U> {
@@ -160,6 +162,7 @@ impl<U: PanelUser> Run<U> {
                 saved_at: Instant::now(),
                 started: Instant::now(),
                 written: None,
+                going: Usage::default(),
             };
             working.replay(&parts);
             let end = match working.work(answers).await {
@@ -324,13 +327,17 @@ impl<U: PanelUser> Working<U> {
             calls = tracing::field::Empty,
         );
         let streamed = self.stream(&request).instrument(span.clone()).await?;
-        // The SDK reports a step's tokens at its end alone. A step that the provider answered and that ended before, as
-        // one that the user stopped, counts as many tokens as the bytes that it sent and wrote, which no tokenizer's
-        // count exceeds, so that stopping each answer doesn't spare the budget.
+        // A step that the provider answered and that ended before its response, as one that the user stopped, spent what
+        // the provider counted of it so far, and no less than a token of each byte that it sent and wrote, which no
+        // tokenizer's count exceeds: a provider may count a step's tokens at its end alone, so that stopping each answer
+        // would spare the budget.
+        let going = std::mem::take(&mut self.going);
         if let Some(written) = self.written.take()
             && !matches!(streamed, Streamed::Answered(_))
         {
-            self.spend(unreported(&request, written)).await?;
+            let estimate = unreported(&request, written);
+            self.spend(if tokens(going) > tokens(estimate) { going } else { estimate })
+                .await?;
         }
         let response = match streamed {
             Streamed::Answered(response) => response,
@@ -338,7 +345,7 @@ impl<U: PanelUser> Working<U> {
             Streamed::TimedOut => return Ok(Some(End::Failed(panel.trans("assistant.errors.time", &[])))),
             Streamed::Failed(error) => {
                 // A request that the provider takes as too large meets the same answer again, so the user hears why.
-                let key = if providers::statuses(&error).contains(&413) {
+                let key = if providers::status(&error) == Some(413) {
                     "assistant.errors.too_large"
                 } else {
                     "assistant.errors.unavailable"
@@ -449,6 +456,7 @@ impl<U: PanelUser> Working<U> {
                         }
                         // A call shows once the step ends, with the calls that run.
                         StepEvent::ToolCall(_) => {}
+                        StepEvent::Usage(usage) => self.going = usage,
                         StepEvent::Finish(response) => return Ok(Streamed::Answered(response)),
                     }
                 }
@@ -464,11 +472,11 @@ impl<U: PanelUser> Working<U> {
     async fn spend(&mut self, usage: Usage) -> laravel::Result<()> {
         self.run.row.input_tokens = add_tokens(self.run.row.input_tokens, usage.input_tokens);
         self.run.row.output_tokens = add_tokens(self.run.row.output_tokens, usage.output_tokens);
-        let tokens = usage.input_tokens.saturating_add(usage.output_tokens);
-        if tokens == 0 {
+        let spent = tokens(usage);
+        if spent == 0 {
             return Ok(());
         }
-        self.run.store.spend(&self.run.user, tokens).await
+        self.run.store.spend(&self.run.user, spent).await
     }
 
     fn time_left(&self) -> Duration {
@@ -781,8 +789,12 @@ fn wrote(event: &StepEvent) -> u64 {
     match event {
         StepEvent::TextDelta { delta } => delta.len() as u64,
         StepEvent::ToolCall(call) => (call.name.len() + call.arguments.to_string().len()) as u64,
-        StepEvent::Finish(_) => 0,
+        StepEvent::Usage(_) | StepEvent::Finish(_) => 0,
     }
+}
+
+fn tokens(usage: Usage) -> u64 {
+    usage.input_tokens.saturating_add(usage.output_tokens)
 }
 
 fn add_tokens(counted: i32, tokens: u64) -> i32 {
@@ -790,8 +802,8 @@ fn add_tokens(counted: i32, tokens: u64) -> i32 {
 }
 
 fn report_provider(error: laravel::Error) {
-    let statuses = providers::statuses(&error);
-    tracing::warn!(status = ?statuses, "The assistant's provider failed");
+    let status = providers::status(&error);
+    tracing::warn!(status = ?status, "The assistant's provider failed");
     laravel::report(error);
 }
 

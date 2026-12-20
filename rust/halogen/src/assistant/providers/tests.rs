@@ -3,72 +3,23 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use laravel::Application;
-use laravel::ai::ProviderTarget;
-use laravel::config::ai::{Anthropic, OpenAi, OpenAiCompatible};
+use laravel::http::Method;
 use laravel::http::client::{self, FakeResponse};
 use laravel::stream::StreamExt;
 use serde::Deserialize;
 use serde_json::Value;
 
-use crate::assistant::provider::StepRequest;
+use super::{Anthropic, OpenAi, OpenAiCompatible};
+use crate::assistant::provider::{BoxTextProvider, ProviderError, StepRequest};
 
-// The cases whose answers Laravel's AI SDK reads otherwise than the case expects, with the reason. A listed case that
-// passes fails the run, so that the list follows the SDK.
-const KNOWN: &[(&str, &str)] = &[
-    (
-        "anthropic/oversized-event.json",
-        "the SDK reads each event whole, from an endpoint that the host chose",
-    ),
-    (
-        "openai/oversized-event.json",
-        "the SDK reads each event whole, from an endpoint that the host chose",
-    ),
-    (
-        "openai-compatible/oversized-event.json",
-        "the SDK reads each event whole, from an endpoint that the host chose",
-    ),
-    (
-        "openai-compatible/no-index.json",
-        "the SDK merges the deltas that carry no index (laravel/rust-framework#1304)",
-    ),
-    (
-        "openai-compatible/reused-index.json",
-        "the SDK merges two calls that share an index (laravel/rust-framework#1304)",
-    ),
-    (
-        "openai-compatible/empty-ids.json",
-        "the SDK names a call that carries no ID `call_{index}`, which goes back to the provider as its ID; the run \
-         names its calls itself",
-    ),
-    (
-        "openai-compatible/error-after-first-event.json",
-        "the SDK ends the step with `stop` on an error chunk after the first event, so a cut answer reads as a whole \
-         one",
-    ),
-    (
-        "anthropic/cut-off.json",
-        "the SDK ends the step with `stop` on a stream that ends before `message_stop`, so a cut answer reads as a \
-         whole one",
-    ),
-    (
-        "openai/refusal.json",
-        "the SDK drops a refusal's text and ends the step with `stop`, so the user reads nothing of it",
-    ),
-    (
-        "openai-compatible/refusal.json",
-        "the SDK drops a refusal's text and ends the step with `stop`, so the user reads nothing of it",
-    ),
-];
-
-// A case of `conformance/assistant/providers`, which `case.schema.json` describes. The requests are the SDK's own, so
-// `sends` is read for whether the provider sends.
+// A case of `conformance/assistant/providers`, which `case.schema.json` describes.
 #[derive(Deserialize)]
 struct Case {
     description: String,
     #[serde(default)]
     provider: Settings,
     request: StepRequest,
-    sends: Option<Value>,
+    sends: Option<Sends>,
     answers: Vec<Answer>,
     events: Vec<Value>,
     error: Option<Failure>,
@@ -79,6 +30,14 @@ struct Settings {
     api_key: Option<String>,
     base_url: Option<String>,
     default_model: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct Sends {
+    method: String,
+    url: String,
+    headers: BTreeMap<String, String>,
+    body: Value,
 }
 
 #[derive(Deserialize)]
@@ -131,28 +90,33 @@ fn cases(wire: &str) -> Vec<(PathBuf, Case)> {
         .collect()
 }
 
-fn provider(wire: &str, settings: &Settings) -> super::Provider {
-    let key = settings.api_key.clone().unwrap_or_default();
+fn provider(wire: &str, settings: &Settings) -> BoxTextProvider {
     match wire {
         "anthropic" => {
-            let mut anthropic = Anthropic::with_api_key(key);
+            let mut anthropic = Anthropic::default();
+            if let Some(key) = &settings.api_key {
+                anthropic = anthropic.api_key(key);
+            }
             if let Some(url) = &settings.base_url {
                 anthropic = anthropic.base_url(url);
             }
             if let Some(model) = &settings.default_model {
                 anthropic = anthropic.default_model(model);
             }
-            super::Provider::new(anthropic)
+            BoxTextProvider::new(anthropic)
         }
         "openai" => {
-            let mut openai = OpenAi::with_api_key(key);
+            let mut openai = OpenAi::default();
+            if let Some(key) = &settings.api_key {
+                openai = openai.api_key(key);
+            }
             if let Some(url) = &settings.base_url {
                 openai = openai.base_url(url);
             }
             if let Some(model) = &settings.default_model {
                 openai = openai.default_model(model);
             }
-            super::Provider::new(openai)
+            BoxTextProvider::new(openai)
         }
         _ => {
             let url = settings
@@ -166,7 +130,7 @@ fn provider(wire: &str, settings: &Settings) -> super::Provider {
             if let Some(model) = &settings.default_model {
                 compatible = compatible.default_model(model);
             }
-            super::Provider::new(compatible)
+            BoxTextProvider::new(compatible)
         }
     }
 }
@@ -199,8 +163,7 @@ fn answer(answer: &Answer) -> FakeResponse {
     response
 }
 
-// What a case gets wrong, if anything. The SDK reports a step's tokens at its end alone, so the events' `usage` is
-// read from the step's end.
+// What a case gets wrong, if anything.
 async fn differences(wire: &str, case: &Case) -> Vec<String> {
     let http = if case.answers.is_empty() {
         client::fake().prevent_stray_requests()
@@ -230,29 +193,26 @@ async fn differences(wire: &str, case: &Case) -> Vec<String> {
     }
 
     let mut differences = Vec::new();
-    let expected: Vec<&Value> = case
-        .events
-        .iter()
-        .filter(|event| event.get("type").and_then(Value::as_str) != Some("usage"))
-        .collect();
-    if events.iter().collect::<Vec<_>>() != expected {
+    if events != case.events {
         differences.push(format!(
             "the events are\n{}\nnot\n{}",
             serde_json::to_string_pretty(&events).unwrap_or_default(),
-            serde_json::to_string_pretty(&expected).unwrap_or_default()
+            serde_json::to_string_pretty(&case.events).unwrap_or_default()
         ));
     }
     match (&case.error, &error) {
         (None, Some(error)) => differences.push(format!("the step fails: {error}")),
         (Some(_), None) => differences.push("the step doesn't fail".to_owned()),
         (Some(expected), Some(error)) => {
-            let statuses = super::statuses(error);
-            if let Some(status) = expected.status
-                && !statuses.contains(&status)
-            {
+            let status = super::status(error);
+            if expected.status.is_some() && status != expected.status {
                 differences.push(format!(
-                    "the error's status is one of {statuses:?}, not {status}: {error}"
+                    "the error's status is {status:?}, not {:?}: {error}",
+                    expected.status
                 ));
+            }
+            if error.downcast_ref::<ProviderError>().is_none() {
+                differences.push(format!("the error isn't the provider's: {error}"));
             }
             for hidden in &expected.hides {
                 if error.to_string().contains(hidden) || format!("{error:?}").contains(hidden) {
@@ -263,10 +223,43 @@ async fn differences(wire: &str, case: &Case) -> Vec<String> {
         (None, None) => {}
     }
 
-    let sent = http.sent().len();
-    let sends = if case.sends.is_some() { case.answers.len() } else { 0 };
-    if sent != sends {
-        differences.push(format!("{sent} requests are sent, not {sends}"));
+    let sent = http.sent();
+    match &case.sends {
+        None if !sent.is_empty() => differences.push(format!("{} requests are sent, not none", sent.len())),
+        None => {}
+        Some(sends) => {
+            if sent.len() != case.answers.len() {
+                differences.push(format!(
+                    "{} requests are sent, not {}",
+                    sent.len(),
+                    case.answers.len()
+                ));
+            }
+            for request in &sent {
+                if *request.method() != Method::from_bytes(sends.method.as_bytes()).expect("a method") {
+                    differences.push(format!("a request is a {}", request.method()));
+                }
+                if request.url() != sends.url {
+                    differences.push(format!("a request goes to {}, not {}", request.url(), sends.url));
+                }
+                for (header, value) in &sends.headers {
+                    if !request.has_header(header, value) {
+                        differences.push(format!(
+                            "a request's {header} is {:?}, not {value}",
+                            request.header(header)
+                        ));
+                    }
+                }
+                let body = request.json::<Value>().unwrap_or_default();
+                if body != sends.body {
+                    differences.push(format!(
+                        "a request's body is\n{}\nnot\n{}",
+                        serde_json::to_string_pretty(&body).unwrap_or_default(),
+                        serde_json::to_string_pretty(&sends.body).unwrap_or_default()
+                    ));
+                }
+            }
+        }
     }
     differences
 }
@@ -276,18 +269,12 @@ async fn run(wire: &str) {
     let mut problems = Vec::new();
     for (path, case) in cases(wire) {
         let name = format!("{wire}/{}", path.file_name().unwrap_or_default().to_string_lossy());
-        let differences = differences(wire, &case).await;
-        match KNOWN.iter().find(|(known, _)| *known == name) {
-            Some((_, reason)) if differences.is_empty() => {
-                problems.push(format!("{name} passes, so it leaves the known cases: {reason}"));
-            }
-            Some(_) => {}
-            None => problems.extend(
-                differences
-                    .into_iter()
-                    .map(|difference| format!("{name} ({}): {difference}", case.description)),
-            ),
-        }
+        problems.extend(
+            differences(wire, &case)
+                .await
+                .into_iter()
+                .map(|difference| format!("{name} ({}): {difference}", case.description)),
+        );
     }
     assert!(problems.is_empty(), "{}", problems.join("\n\n"));
 }
@@ -296,42 +283,98 @@ async fn run(wire: &str) {
 #[serde(rename_all = "camelCase")]
 struct Limits {
     attempts: u32,
-    idle_seconds: u64,
+    idle_seconds: i64,
+    event_bytes: usize,
 }
 
 #[test]
-fn the_adapter_holds_to_the_shared_limits() {
+fn every_wire_holds_to_the_shared_limits() {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../conformance/assistant/providers/limits.json");
     let text = fs::read_to_string(&path).expect("the limits read");
     let limits: Limits = serde_json::from_str(&text).expect("the limits are JSON");
     assert_eq!(super::ATTEMPTS, limits.attempts);
     assert_eq!(super::IDLE_MINUTES * 60, limits.idle_seconds);
+    assert_eq!(super::EVENT_BYTES, limits.event_bytes);
+}
+
+#[test]
+fn an_event_is_its_data_lines_whatever_the_chunks_and_line_breaks() {
+    let mut events = super::Events::default();
+    let mut read = Vec::new();
+    for chunk in [
+        "\u{feff}: ping\r\n\r\nevent: delta\r",
+        "\ndata: {\"a\":",
+        "1}\ndata: 2\r\rid: 7\n",
+        "data\n\n",
+    ] {
+        read.extend(events.feed(chunk.as_bytes()).expect("no event is too large"));
+    }
+    assert_eq!(read, ["{\"a\":1}\n2", ""]);
+}
+
+#[test]
+fn an_event_past_the_limit_fails_before_it_ends() {
+    let mut events = super::Events::default();
+    let line = format!("data: {}", "x".repeat(super::EVENT_BYTES));
+    assert!(events.feed(b"data: {}\n\n").is_ok());
+    assert!(events.feed(line.as_bytes()).is_err());
 }
 
 #[test]
 fn an_error_that_quotes_a_key_shows_it_redacted_and_keeps_its_status() {
     let key = "sk-conformance-echoed".to_owned();
-    let refused: laravel::Error =
-        laravel::ai::ProviderError::new("anthropic", Some(401), format!("invalid x-api-key: {key}"), false).into();
-    let shown = super::redacted(refused, std::slice::from_ref(&key));
+    let refused: laravel::Error = ProviderError::new(Some(401), format!("invalid x-api-key: {key}")).into();
+    let shown = super::redacted_error(refused, std::slice::from_ref(&key));
     assert!(shown.to_string().ends_with("invalid x-api-key: [redacted]"), "{shown}");
     assert!(!format!("{shown:?}").contains(&key));
-    assert_eq!(super::statuses(&shown), [401]);
+    assert_eq!(super::status(&shown), Some(401));
 
-    let unrelated = super::redacted(laravel::Error::msg("overloaded"), &[key]);
+    let unrelated = super::redacted_error(laravel::Error::msg("overloaded"), &[key]);
     assert_eq!(unrelated.to_string(), "overloaded");
+}
+
+#[test]
+fn a_body_cut_inside_a_key_shows_none_of_it() {
+    let key = "sk-ant-conformance-0d1e2f";
+    assert_eq!(
+        super::redacted(&format!("{{\"error\": \"{key}\", \"echo\": \"sk-ant-conf"), Some(key)),
+        "{\"error\": \"[redacted]\", \"echo\": \"[redacted]"
+    );
+    assert_eq!(super::redacted("an answer of sk-", Some(key)), "an answer of sk-");
+}
+
+#[test]
+fn a_busy_provider_leaves_its_step_to_another() {
+    let refused = |status: u16, said: &str| laravel::Error::from(ProviderError::new(Some(status), said.to_owned()));
+    let mut lost = ProviderError::new(None, "the endpoint couldn't be reached".to_owned());
+    lost.lost = true;
+    for busy in [
+        refused(429, "Rate limit reached for tokens per minute"),
+        refused(529, "Overloaded"),
+        refused(503, "Service unavailable"),
+        refused(402, "Payment required"),
+        refused(400, "Your credit balance is too low to access the Anthropic API"),
+        lost.into(),
+    ] {
+        assert!(super::is_failoverable(&busy), "{busy} isn't busy");
+    }
+    for refusal in [
+        refused(401, "invalid x-api-key"),
+        refused(413, "Request too large"),
+        laravel::Error::msg("the provider's answer ended before the step did"),
+    ] {
+        assert!(!super::is_failoverable(&refusal), "{refusal} is busy");
+    }
 }
 
 #[test]
 fn no_debug_shows_a_key() {
     let key = "sk-conformance-debug";
     let shown = [
-        format!("{:?}", ProviderTarget::from(Anthropic::with_api_key(key))),
-        format!("{:?}", ProviderTarget::from(OpenAi::with_api_key(key))),
-        format!(
-            "{:?}",
-            ProviderTarget::from(OpenAiCompatible::new("http://localhost:11434/v1").api_key(key))
-        ),
+        format!("{:?}", Anthropic::with_api_key(key)),
+        format!("{:?}", OpenAi::with_api_key(key)),
+        format!("{:?}", OpenAiCompatible::new("http://localhost:11434/v1").api_key(key)),
+        format!("{:?}", BoxTextProvider::new(Anthropic::with_api_key(key))),
         format!(
             "{:?}",
             crate::assistant::Settings {
@@ -368,9 +411,22 @@ fn no_debug_shows_a_gateway_s_credentials_that_its_url_holds() {
         ollama_model: None,
         ollama_api_key: None,
     };
-    let shown = format!("{settings:?}");
-    assert!(!shown.contains(secret), "{shown} shows a gateway's credentials");
-    assert!(shown.contains("https://gateway.example/v1"), "{shown}");
+    let shown = [
+        format!("{settings:?}"),
+        format!(
+            "{:?}",
+            Anthropic::default().base_url(format!("https://team:{secret}@gateway.example/v1"))
+        ),
+        format!(
+            "{:?}",
+            OpenAi::default().base_url(format!("https://gateway.example/v1?api-key={secret}"))
+        ),
+        format!("{:?}", OpenAiCompatible::new(format!("https://gateway.example/v1#{secret}"))),
+    ];
+    for shown in shown {
+        assert!(!shown.contains(secret), "{shown} shows a gateway's credentials");
+        assert!(shown.contains("gateway.example/v1") || shown.contains("localhost"), "{shown}");
+    }
 }
 
 #[laravel::test(app = application)]

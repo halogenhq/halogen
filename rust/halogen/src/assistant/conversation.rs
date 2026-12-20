@@ -525,7 +525,7 @@ impl<U: PanelUser> Assisted<U> {
         conversation: String,
         answer: MessageRow,
         before: &[MessageRow],
-        provider: super::Provider,
+        provider: super::BoxTextProvider,
         shared: Vec<SharedContext>,
         answers: Option<Vec<crate::schema::ApprovalAnswer>>,
     ) -> laravel::Result<Response> {
