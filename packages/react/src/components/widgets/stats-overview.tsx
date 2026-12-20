@@ -22,9 +22,11 @@ import { cn } from '@/lib/cn';
 import { useFormattingLocale, useTimeZone } from '@/lib/format';
 import { useTranslator } from '@/lib/i18n';
 
-// An overview without figures shows its empty state.
+// An overview without figures shows its empty state, or nothing.
 export function StatsOverviewWidget({ data }: { data: StatsOverview }) {
-    if (data.stats.length === 0 && data.emptyState) return <WidgetEmptyStateView state={data.emptyState} framed />;
+    if (data.stats.length === 0) {
+        return data.emptyState ? <WidgetEmptyStateView state={data.emptyState} framed /> : null;
+    }
     return (
         <div className="tile-grid">
             {data.stats.map((stat, index) => (

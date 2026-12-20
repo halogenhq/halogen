@@ -290,4 +290,9 @@ describe('StatsOverviewWidget', () => {
         expect(state.querySelector('[data-empty-state-icon] svg')).not.toBeNull();
         expect(state.querySelector('.rounded-full')).toBeNull();
     });
+
+    it('draws nothing without figures and an empty state, so that its page keeps no gap for it', () => {
+        const { container } = render(<StatsOverviewWidget data={{ stats: [] }} />);
+        expect(container.childElementCount).toBe(0);
+    });
 });
