@@ -48,7 +48,7 @@ test('an editor creates a read token for Posts and Comments after confirming it 
 
     const created = page.getByRole('dialog', { name: 'Đã tạo mã' });
     await expect(created.getByLabel('Mã', { exact: true })).toHaveValue(/^halogen_[0-9A-Za-z]{74}$/);
-    await expect(created.getByLabel('URL máy chủ MCP', { exact: true })).toHaveValue(/\/admin\/mcp$/);
+    await expect(created.getByLabel('URL máy chủ MCP', { exact: true })).toHaveValue(/\/admin\/forge\/mcp$/);
     await audit(page, 'the created token dialog');
     await created.getByRole('button', { name: 'Xong' }).click();
 
