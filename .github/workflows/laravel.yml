@@ -11,7 +11,7 @@ on:
   workflow_call:
     inputs:
       laravel:
-        description: latest, the newest patch of Halogen's minor. The 0.x branches without it.
+        description: Set latest for the latest patch of the required Laravel minor. Scheduled and manual runs check the 0.x branches.
         type: string
         required: true
       copies:

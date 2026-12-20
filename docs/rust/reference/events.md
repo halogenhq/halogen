@@ -10,7 +10,7 @@ prerequisites:
   - concepts/schema-and-renderers
 ---
 
-`halogen::events` tells your listeners about the work done through a panel: its [writes](../concepts/writes.md), its action runs and its access decisions. A write straight through the model dispatches Laravel for Rust's model events instead. The events of tokens and AI clients are on [Give clients scoped access](../integrations/access.md#follow-token-and-client-events).
+Listen to `halogen::events` for panel [writes](../concepts/writes.md), action runs and access decisions. Direct model writes dispatch Laravel for Rust model events. See [token and client events](../integrations/access.md#follow-token-and-client-events) for AI access.
 
 ## Write events
 
@@ -37,11 +37,11 @@ prerequisites:
 | `changes` | `Vec<FieldChange>` | The changed fields, with their values before and after the write |
 | `action_changes` | `Vec<ActionChange>` | What the action reported that it changed beyond the record's columns, on `ActionRan` and `BulkActionRan` |
 
-`PageSaved` has `page`, the page's slug under its cluster's, such as `website/settings`, in place of `resource` and `key`. Its `password` fields, and a list whose items hold one, are redacted, and the user's current password isn't among them.
+`PageSaved` identifies the page by `page` in place of `resource` and `key`. The slug includes the cluster, as in `website/settings`. The event redacts `password` fields and lists containing them. It excludes the user's current password.
 
-`ResourceActionRan`, `PageActionRan` and `PanelActionRan` carry no `key` and no `changes`. `ResourceActionRan` has `resource`. `PageActionRan` has `page` in place of `resource`, as `PageSaved` does, empty for the home dashboard. `PanelActionRan` has neither.
+Actions without a record omit `key` and `changes`. `ResourceActionRan` carries `resource`. `PageActionRan` carries `page`, empty for the home dashboard. `PanelActionRan` carries neither.
 
-An event is a write's last step. It follows the resource's after hook, such as `after_save`, inside the write's transaction when the panel runs one, so a write that its hook refused dispatches none. A run on no record dispatches its event once the action's `handle` succeeds. A refused run, a failed one and a Precognition request dispatch none.
+Write events follow the resource's after hook, such as `after_save`, inside the transaction if there is one. A rejected hook prevents dispatch. An action without a record dispatches after `handle` succeeds. Refused runs, failures and Precognition requests dispatch nothing.
 
 A [form action](../forms/form-actions.md) dispatches `ActionRan` on the edit page's record, `ResourceActionRan` from a create page and `PageActionRan` from a schema page's form, with no changes, since the value that it sets reaches the record with the save. An action that [`Panel::resources_with`](../resources/list-page.md#add-actions-and-columns-to-every-resource) adds dispatches `ActionRan`, `BulkActionRan` or `ResourceActionRan` with no `changes`, since the panel can't compare what it wrote.
 
@@ -51,22 +51,22 @@ An action's `handle` reports what it wrote beyond the record's columns, such as 
 
 `Origin::current()` reads the request's or the job's context, and is `Origin::Panel` without one. Calls to the [MCP server](../integrations/mcp-server.md) and the [HTTP API](../integrations/http-api.md) carry `Mcp { client, token }` and `Api { client, token }`: the name of the OAuth client or of the access token, and the credential's ID, never its secret. A write that the user approved in the [assistant](../integrations/assistant.md) carries `Assistant { conversation }`, the ID of the conversation. `Origin` is `#[non_exhaustive]`, so a `match` on it ends with a wildcard arm.
 
-Queued work keeps the actor, the panel and the origin of the request that queued it. `halogen::tenancy::key` and `halogen::tenancy::id` read its tenant.
+Queued work retains the initiating request's actor, panel and origin. Read the tenant with `halogen::tenancy::key` and `halogen::tenancy::id`.
 
-This listener takes an `Event<RecordUpdated>`. When a save takes a product's stock to zero, it reads the integer key and takes the product off the home page if it's featured.
+This `Event<RecordUpdated>` listener reads the product's integer key when stock reaches zero. It removes featured products from the home page.
 
 ::include[../../../rust/examples/shop/docs/reference/tests/samples/events.rs#reference/events/1]{meta='title="src/listeners/products.rs"'}
 
-`#[listener(at_dispatch)]` runs the listener inside the write's transaction when one is open, where its error rolls the write back. Other listeners wait for the commit. A listener's error once the record is saved is reported, and the write answers as saved.
+Use `#[listener(at_dispatch)]` to run inside an open write transaction. A listener error there rolls back the write. Other listeners wait for commit. Halogen reports errors after commit and returns a successful save.
 
 ## Security events
 
-Halogen logs each security event through `tracing` before it calls the listeners, and reports a listener's error without failing the request. Each event carries `panel`. Keep the logs that hold logins, email addresses and IP addresses private.
+Each security event includes `panel`. Halogen logs it through `tracing` before invoking listeners. A listener error gets reported and the request continues. Restrict access to logs containing logins, email addresses or IP addresses.
 
 | Event | Dispatched for | Other fields | Level |
 |---|---|---|---|
 | `LoginFailed` | An unknown login, a wrong password, or a user whom the panel denies | `login`, `ip` | `warn` |
-| `Lockout` | A login over the limit of its login or of its address | `login`, `ip` | `warn` |
+| `Lockout` | A [login attempt](../users-and-access/login.md#limit-failed-logins) blocked by the network limit or the limit for that login on the network | `login`, `ip` | `warn` |
 | `LoggedIn` | A login, or a return with a remember cookie | `actor`, `ip`, `remembered` | `info` |
 | `LoggedOut` | A logout | `actor` | `info` |
 | `PasswordResetRequested` | A reset link asked for, an unknown address included | `email`, `ip` | `info` |
@@ -76,9 +76,13 @@ Halogen logs each security event through `tracing` before it calls the listeners
 | `ImportStarted` | An import queued | `resource`, `actor`, `rows` | `info` |
 | `ImportEnded` | An import that finished, failed or was cancelled, and once more after each **Try again** | `resource`, `actor`, `end`, such as `ImportEnd::Failed`, and the rows `written` and `refused` by then | `info`, or `warn` for a failure |
 
-`path` leaves out the query string. A tool call's is its endpoint's, with `POST`: `{panel}/mcp`, or the conversation's `{panel}/assistant/conversations/{id}`. The log line of a denial names the origin's kind and client, and leaves out the token's ID. An export's `resource` is a relation manager's path under its owner record for that manager's export, such as `orders/12/relations/items`. `file` is `None` for a streamed export. An import's counts are `u64`. `remembered` is false for the login that asked for the cookie.
+Halogen counts an IPv4 address as one network and groups IPv6 addresses by `/64`. `Lockout.ip` identifies the client address. `LoggedIn.remembered` is false on the login that requested the cookie.
 
-Laravel's own events of `laravel::auth::events` fire beside these, each once. They name the user and the login, and no panel.
+`path` excludes the query string. A tool call uses `POST` with `{panel}/mcp` or `{panel}/assistant/conversations/{id}`. A denial log names the origin kind and client and omits the token ID.
+
+For a relation manager export, `resource` includes the owner record, as in `orders/12/relations/items`. A streamed export sets `file` to `None`. Import counts use `u64`.
+
+Events in `laravel::auth::events` fire once each alongside panel events. They identify the login and user without naming a panel.
 
 | In the panel | Laravel's events |
 |---|---|
@@ -90,11 +94,11 @@ Laravel's own events of `laravel::auth::events` fire beside these, each once. Th
 | A reset | `PasswordResetLinkSent<U>` once a link goes out, and `PasswordReset<U>` |
 | A start and a stop of impersonation | `LoggedIn<U>`, which a listener [tells from a login](../users-and-access/impersonation.md#keep-the-acting-session-visible) |
 
-`LoginFailed::user` holds a user whom the panel denied, and is `None` after a wrong password.
+`LoginFailed::user` identifies a user denied admission. A wrong password leaves it `None`.
 
 ## Account events
 
-Account events follow the same logging and dispatch. Each carries `panel` and `actor`. The panel and the IP address are strings, and the actor's and the impersonated user's keys are JSON values. Passwords stay out of the payload.
+Account events use the same logging and dispatch rules. Each includes `panel` and `actor`. The panel and IP address are strings. User and impersonation keys are JSON values. Payloads omit passwords.
 
 | Event | Dispatched for | Other fields | Level |
 |---|---|---|---|
@@ -109,7 +113,7 @@ Account events follow the same logging and dispatch. Each carries `panel` and `a
 
 ## Realtime events
 
-A broadcast names what changed, and each browser reloads under its own user's policy and scope.
+Broadcasts identify the change. Each browser reloads the affected data under its own user's policy and scope.
 
 | Type | Channels | Fields |
 |---|---|---|
@@ -120,7 +124,9 @@ A resource's channel is `halogen.{panel}.{resource}`, and a record's adds `.{key
 
 ## Testing events
 
-Install the event fake before the request, and match the payload with `assert_write_event` or `assert_security_event`. `assert_write_event` takes each write event, the runs on no record among them. The fake records a write's event once its transaction commits, so a write that rolled back dispatched none. For delivery, use the broadcast fake with `assert_record_broadcast`. Test a listener's effect, such as a sold-out product that leaves the home page, in a separate test with the listeners running.
+Install the event fake before the request. Use `assert_security_event` for security payloads and `assert_write_event` for writes, including actions without records. The fake records a transactional write only after commit, so a rollback leaves no event.
+
+Check delivery with the broadcast fake and `assert_record_broadcast`. For effects such as removing a sold-out product from the home page, run a separate test with listeners enabled.
 
 ## See also
 

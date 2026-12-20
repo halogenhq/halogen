@@ -40,7 +40,7 @@
 //! | Event | When | Logged at |
 //! |---|---|---|
 //! | [`LoginFailed`] | A login with a wrong password or an unknown login, or by a user the panel denies | `warn` |
-//! | [`Lockout`] | A login over the throttle of its login or of its address | `warn` |
+//! | [`Lockout`] | A login blocked by the network limit or the limit for that login on the network | `warn` |
 //! | [`LoggedIn`] | A login, or a remember cookie that logged its user in again | `info` |
 //! | [`LoggedOut`] | A logout | `info` |
 //! | [`PasswordResetRequested`] | A request for a reset link, whether or not the address has an account | `info` |
@@ -418,8 +418,9 @@ impl SecurityEvent for LoginFailed {
     }
 }
 
-/// A login was refused before its password was checked, because the attempts of its login from the
-/// address, or of the address whatever the login, are over the throttle. Logged at `warn`.
+/// Halogen refused the login before checking the password. Either the network or this login
+/// on that network reached its failure limit. A network is one IPv4 address or an IPv6 /64.
+/// Logged at `warn`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Event, Queueable)]
 pub struct Lockout {
     /// The path of the panel, such as `/admin`.
