@@ -30,11 +30,11 @@ The refusal stops the delete and shows a danger toast. A bulk delete skips that 
 
 ## Run follow-up work
 
-`after_create` and `after_save` receive the saved record, the extra input and the user. `after_delete` receives a copy of the deleted record and the user. This product resource uses `laravel::storage` to delete each image from the public disk.
+`after_create` and `after_save` receive the saved record, the extra input and the user. `after_delete` receives a copy of the deleted record and the user. The storefront keeps its catalog in the cache, so this product resource forgets the cached catalog once the delete commits.
 
 ::include[../../../rust/examples/shop/docs/resources-data/src/lifecycle_hooks.rs#resources/lifecycle-hooks/2]{meta='title="src/admin/resources/products.rs"'}
 
-A database rollback can't restore a file. Defer the delete until commit if the write can still fail. If you restore products, keep their images until the permanent delete.
+A rollback undoes the database's changes alone. `db::after_commit` holds any other work until the delete commits, and drops it when the delete rolls back. Files need no hook: those that a [file field](../forms/file-upload.md#without_deleting_files_with_record) stored go with their record.
 
 ## Change validated values [#change-the-forms-values-before-theyre-written]
 

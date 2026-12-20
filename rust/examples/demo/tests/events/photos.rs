@@ -120,7 +120,7 @@ async fn in_transaction(request: Request, next: Next) -> laravel::Result<Respons
     }
 }
 
-fn with_request_transactions() -> Application {
+pub fn with_request_transactions() -> Application {
     with_gallery()
         .with_middleware(|middleware, _| {
             middleware.append(in_transaction);

@@ -424,6 +424,10 @@ func (r *resource) keepsTenant(ctx context.Context, record any) error {
 
 // replaced is the delete of the action that runs, if it has its own.
 func (r *resource) destroy(ctx context.Context, record any, replaced func(context.Context, any) error) error {
+	files, err := r.recordFiles(ctx, record)
+	if err != nil {
+		return err
+	}
 	if r.lifecycle.beforeDelete != nil {
 		if err := r.lifecycle.beforeDelete(ctx, record); err != nil {
 			return err
@@ -444,6 +448,9 @@ func (r *resource) destroy(ctx context.Context, record any, replaced func(contex
 		if err := r.lifecycle.afterDelete(ctx, record); err != nil {
 			return err
 		}
+	}
+	if err := files.deleteAfterCommit(ctx, deleted); err != nil {
+		return err
 	}
 
 	return dispatchWrite(ctx, deleted)

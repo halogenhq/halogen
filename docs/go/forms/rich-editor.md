@@ -56,6 +56,7 @@ The server sanitizes every save against what the editor writes, whatever the bro
 | [Attachment URLs](#file_attachments_visibility) | `FileAttachmentsVisibility` | `schema.FileVisibility` | Chooses public or signed URLs. |
 | [Attachment types](#file_attachments_accepted_file_types) | `FileAttachmentsAcceptedFileTypes` | MIME types | Restricts image formats. |
 | [Attachment size](#file_attachments_max_size) | `FileAttachmentsMaxSize` | `int` | Limits each image in kilobytes. |
+| [Images of a deleted record](#without_deleting_files_with_record) | `WithoutDeletingFilesWithRecord` | None | Keeps the images when their record is deleted. |
 | [Image resizing](#resizable_images) | `ResizableImages` | None | Lets the user resize images. |
 | [Custom content blocks](#custom_block) | `CustomBlock` | A `richcontent.Block`, such as a `*form.CustomBlock[C]` | Inserts typed content. |
 | [Record mentions](#mentions) | `Mentions[R]` | A title column and the searched columns | Mentions a record of `R`. |
@@ -182,6 +183,12 @@ For a public product page, store the description's images on the public disk. Th
 Set `FileAttachmentsMaxSize` in units of 1,024 bytes. Each image has its own limit, which defaults to 12,288 units (12 MiB). The upload must also fit the server's request limit.
 
 [`RichEditor.FileAttachmentsMaxSize` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#RichEditor.FileAttachmentsMaxSize)
+
+### Images of a deleted record [#without_deleting_files_with_record]
+
+The attached images go with their record once its delete for good commits, unless another record holds them, as [a file field's files](file-upload.md#without_deleting_files_with_record) do. `WithoutDeletingFilesWithRecord` keeps them on their disk, such as when the application publishes the content elsewhere.
+
+[`RichEditor.WithoutDeletingFilesWithRecord` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#RichEditor.WithoutDeletingFilesWithRecord)
 
 ### Image resizing [#resizable_images]
 

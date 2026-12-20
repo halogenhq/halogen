@@ -242,7 +242,7 @@ Phases in one row own disjoint files and run together in one workflow call.
 | [P27](phases/p27-field-behaviour-and-authorization.md) | Field behaviour, field authorization and validation | M3, M6 | R4 | done |
 | [P28](phases/p28-relationship-and-choice-inputs.md) | Relationship and choice inputs | M3, M6 | R4, P22 | in progress |
 | [P29](phases/p29-tabs-wizard-and-groups.md) | Tabs, Wizard over Precognition, Fieldset, Group | M3, M6 | R4, P27 | done |
-| [P30](phases/p30-file-upload.md) | FileUpload | M3, M6 | R4, P22 | in progress |
+| [P30](phases/p30-file-upload.md) | FileUpload | M3, M6 | R4, P22 | done |
 | [P31](phases/p31-rich-and-markdown-editors.md) | RichEditor and MarkdownEditor | M3, M6 | R4 | done |
 | [P32](phases/p32-repeater-and-builder.md) | Repeater and Builder | M3, M6 | R4, P22, S5 | done |
 | [P33](phases/p33-infolists.md) | Infolists and View entries | M3, M6 | P22, R4 | in progress |
@@ -258,8 +258,8 @@ Phases in one row own disjoint files and run together in one workflow call.
 | [P12](phases/p12-global-search.md) | Global search: typed searchable columns, policy-checked results, in the command palette | M6 | P22, P24, P8, P42 | in progress |
 | [P15](phases/p15-multi-factor-authentication.md) | Multi-factor authentication: TOTP, recovery codes, email codes, a challenge for every session | M6 | P14, P34, P27, P35 | in progress |
 | [P16](phases/p16-multiple-panels-and-tenancy.md) | Multiple panels as types; tenancy with fail-closed ownership; billing hooks | M6 | P22, P23, P34, P27, P11, P14; after P12, P15 and P51 | done |
-| [P26](phases/p26-inline-editing-and-reordering.md) | Inline-editable columns, reordering, summaries | M6 | P24, P8, P22 | in progress |
-| [P37](phases/p37-soft-deletes.md) | Soft deletes, restore toasts and undo through inverse patches | M6 | P22 | in progress |
+| [P26](phases/p26-inline-editing-and-reordering.md) | Inline-editable columns, reordering, summaries | M6 | P24, P8, P22 | done |
+| [P37](phases/p37-soft-deletes.md) | Soft deletes, restore toasts and undo through inverse patches | M6 | P22 | done |
 | [P38](phases/p38-realtime-and-performance.md) | Realtime, collaboration and performance evidence | M5, M6 | P25, P13, P22 | in progress |
 | [P39](phases/p39-durable-background-work.md) | Durable background work: queued actions, workflow imports | M6 | P8, P13, P17 | done |
 | [P40](phases/p40-large-table-search-and-counts.md) | Large-table search and counts | M6 | P24, P25, P22, P49 | done |
@@ -267,7 +267,7 @@ Phases in one row own disjoint files and run together in one workflow call.
 | [P42](phases/p42-spa-speed-and-power-user-ux.md) | SPA speed and power-user UX: drafts, instant create, key bindings, command palette, column manager | M6 | R4, P22, P23, P8, P24, P35 | in progress |
 | [P44](phases/p44-design-system.md) | Design system: three directions for the maintainer to choose, then tokens, components and host theming | M5, M6 | the maintainer's choice (T44.2, D45: Precision); P23 and P35 for the build | done |
 | [P45](phases/p45-multiple-databases.md) | Multiple databases: MySQL, MariaDB and SQLite as first-class targets, the full suite and E2E on every engine | M5 | P43, P36, P22 | in progress |
-| [P46](phases/p46-production-security-and-reliability.md) | Production security and reliability: input caps, edge throttles and authorization, private files, security events, versioned assets, strict CSP | M5, M6 | P17, P30, P14, P36, P18 | in progress |
+| [P46](phases/p46-production-security-and-reliability.md) | Production security and reliability: input caps, edge throttles and authorization, private files, security events, versioned assets, strict CSP | M5, M6 | P17, P30, P14, P36, P18 | done |
 | [P47](phases/p47-request-efficiency.md) | Request efficiency: lazy props, lean queries, keyset exports, a static icon set | M5 | P22, P25, P11, P13 | done |
 | [P48](phases/p48-table-layouts-and-presentation.md) | Table layouts and presentation: sticky chrome, pinned columns, cards on phones, Split and Stack, column options | M6 | P23, P24, P44, P8 | in progress |
 | [P49](phases/p49-table-query-power-and-custom-data.md) | Table query power and custom data: grouping, query builder, custom and deferred filters, per-column search, multi-sort, `TableSource`, lenses, saved views | M6 | P25, P48, P8, P42 | done |

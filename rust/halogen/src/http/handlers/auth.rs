@@ -114,7 +114,7 @@ impl Attempt<'_> {
     }
 }
 
-// Each failure counts against the login's and the address's limits.
+// Each failure counts against the login's and the network's limits.
 pub(crate) async fn login<P: Login, I: PanelId>(
     panel: Inject<Panel<P::User, I>>,
     auth: Auth<P::User>,
@@ -135,10 +135,10 @@ pub(crate) async fn login<P: Login, I: PanelId>(
     // through the check, the password and the count, so that several at once can't all pass the
     // check before the first failure counts. A network is an IPv4 address or an IPv6 `/64`, as the
     // framework's own limits count.
-    let ip = request.ip_network();
+    let network = request.ip_network();
     let buckets = [
-        (format!("halogen.login:{}|{ip}", login_key(login)), LOGIN_LIMIT),
-        (format!("halogen.login.ip:{ip}"), panel.auth.login_rate_limit),
+        (format!("halogen.login:{}|{network}", login_key(login)), LOGIN_LIMIT),
+        (format!("halogen.login.ip:{network}"), panel.auth.login_rate_limit),
     ];
     let attempt = Attempt {
         panel: &panel.path,
@@ -146,7 +146,7 @@ pub(crate) async fn login<P: Login, I: PanelId>(
         ip: request.ip(),
     };
     let request = &request;
-    let checked = cache::lock(&format!("halogen.login.turn:{ip}"), TURN_SECONDS.seconds())?
+    let checked = cache::lock(&format!("halogen.login.turn:{network}"), TURN_SECONDS.seconds())?
         .block(TURN_SECONDS.seconds())
         .get(async || {
             for (key, limit) in &buckets {
@@ -190,7 +190,7 @@ pub(crate) async fn login<P: Login, I: PanelId>(
     dispatch_security(LoggedIn {
         panel: panel.path.to_string(),
         actor: serde_json::to_value(user.auth_id())?,
-        ip,
+        ip: request.ip().to_string(),
         remembered: false,
     })
     .await;

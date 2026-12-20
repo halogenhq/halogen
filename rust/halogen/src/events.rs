@@ -24,6 +24,9 @@
 //! resource. Only the panel's own writes dispatch them, and those always write one record at a time:
 //! a bulk action, such as the bulk delete, writes each record on its own.
 //!
+//! A delete for good takes the files of the record's file fields with it once it commits, and
+//! [`FilesNotDeleted`] follows with those that the disk kept.
+//!
 //! [`PageSaved`] follows the save of a schema page's form, such as the application's settings, in the
 //! same way, and the run of an action on no record dispatches [`ResourceActionRan`], [`PageActionRan`]
 //! or [`PanelActionRan`], by where the action shows.
@@ -40,7 +43,7 @@
 //! | Event | When | Logged at |
 //! |---|---|---|
 //! | [`LoginFailed`] | A login with a wrong password or an unknown login, or by a user the panel denies | `warn` |
-//! | [`Lockout`] | A login over the throttle of its login or of its address | `warn` |
+//! | [`Lockout`] | A login over the throttle of its login or of its network | `warn` |
 //! | [`LoggedIn`] | A login, or a remember cookie that logged its user in again | `info` |
 //! | [`LoggedOut`] | A logout | `info` |
 //! | [`PasswordResetRequested`] | A request for a reset link, whether or not the address has an account | `info` |
@@ -260,6 +263,13 @@ write_event!(
     RecordDeleted
 );
 
+write_event!(
+    /// Files of a record that a panel deleted stay on their disk, since the disk refused to delete them or the database
+    /// couldn't tell whether another record holds them. Its changes hold the paths of each field, in the items of a
+    /// list as the record held them. The panel dispatches it once the delete commits, and reports each error.
+    FilesNotDeleted
+);
+
 macro_rules! action_event {
     ($(#[$doc:meta])* $name:ident) => {
         $(#[$doc])*
@@ -419,7 +429,7 @@ impl SecurityEvent for LoginFailed {
 }
 
 /// A login was refused before its password was checked, because the attempts of its login from the
-/// address, or of the address whatever the login, are over the throttle. Logged at `warn`.
+/// network, or of the network whatever the login, are over the throttle. Logged at `warn`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Event, Queueable)]
 pub struct Lockout {
     /// The path of the panel, such as `/admin`.

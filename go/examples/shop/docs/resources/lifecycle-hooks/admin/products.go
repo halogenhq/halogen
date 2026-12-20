@@ -4,7 +4,8 @@ package admin
 import (
 	"context"
 
-	"go.laravel.com/storage"
+	"go.laravel.com/cache"
+	"go.laravel.com/db"
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/form"
@@ -14,7 +15,7 @@ import (
 	"shop/policies"
 )
 
-// Products deletes a product's photos with the product.
+// Products takes a deleted product out of the storefront's cached catalog.
 func Products() *halogen.Resource[models.Product, models.User] {
 	return panels.NewResource[models.Product]().
 		Policy(halogen.Policy[models.Product, models.User]{
@@ -24,7 +25,7 @@ func Products() *halogen.Resource[models.Product, models.User] {
 			Delete:  policies.DeleteProduct,
 		}).
 		RecordTitleAttribute(func(p *models.Product) *string { return &p.Name }).
-		AfterDelete(deleteImages).
+		AfterDelete(forgetCatalog).
 		Form(func(p *models.Product) *form.Form {
 			return form.New(form.NewTextInput(&p.Name).Required().MaxLength(255))
 		}).
@@ -33,18 +34,10 @@ func Products() *halogen.Resource[models.Product, models.User] {
 		})
 }
 
-func deleteImages(ctx context.Context, product *models.Product) error {
-	if product.Images == nil {
-		return nil
-	}
-	disk := storage.From(ctx).Disk("public")
-	for _, path := range product.Images.V {
-		if err := disk.Delete(ctx, path); err != nil {
-			return err
-		}
-	}
-
-	return nil
+func forgetCatalog(ctx context.Context, _ *models.Product) error {
+	return db.AfterCommit(ctx, func(ctx context.Context) error {
+		return cache.Forget(ctx, "storefront.catalog")
+	})
 }
 
 //#endregion resources/lifecycle-hooks/2

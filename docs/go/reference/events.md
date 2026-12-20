@@ -22,6 +22,7 @@ These types live in `halogenhq.dev/halogen`.
 | `RecordCreated` | A create. Its changes hold each field of the form, each from JSON `null`. |
 | `RecordUpdated` | A save that changes the form's values, with the fields that it changed. A [record page](../resources/record-pages.md)'s save, with the page's own fields beside the form's. A restore from the trash, with no changes, and each record that a reorder moves, with its position. A save that changes nothing fires none. |
 | `RecordDeleted` | A delete, a move to the trash or a delete for good. Its changes hold the values before it. |
+| `FilesNotDeleted` | [Files of a deleted record](../forms/file-upload.md#without_deleting_files_with_record) that stay on their disk, since the disk refused to delete them or the database couldn't tell whether another record holds them. Its changes hold the paths. It follows the delete's commit. |
 | `ActionRan` | A record action's run, with the form's columns that it changed and what the action reported beyond them. |
 | `BulkActionRan` | A bulk action's run on one record, with its changes and what the action reported of that record. `Batch` names the run. A record that the run skipped or rolled back fires none. |
 | `PageSaved` | A save of a [schema page](../pages/schema-pages.md) that changes its form's values from what `MountFunc` gave. A save that changes nothing fires none. |

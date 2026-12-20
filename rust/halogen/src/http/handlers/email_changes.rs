@@ -126,7 +126,7 @@ where
 async fn throttle_link<U: PanelUser>(panel: &AnyPanel<U>, request: &Request, user: &str) -> laravel::Result<()> {
     throttle(
         panel,
-        &format!("halogen.email_change.ip:{}|{}", panel.path, request.ip()),
+        &format!("halogen.email_change.ip:{}|{}", panel.path, request.ip_network()),
         LIMIT,
     )
     .await?;

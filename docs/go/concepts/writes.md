@@ -39,7 +39,7 @@ An error ends the write at its stage. Whether an earlier database change survive
 - A create or a save that links belongs-to-many records, writes the records of a has-many repeater or of a layout over a relationship, or takes a [file upload](../forms/file-upload.md).
 - A save whose tree select must keep the record out of its own branch.
 
-The files of a save follow its transaction. Once it commits, Halogen deletes the uploads that the save took and the files that the record dropped. Once it rolls back, Halogen deletes the copies that it stored, and the uploads wait for the user to save again. When the database's answer to the commit is lost, every file stays, since the record may name them.
+The files of a save follow its transaction. Once it commits, Halogen deletes the uploads that the save took and the files that the record dropped. Once it rolls back, Halogen deletes the copies that it stored, and the uploads wait for the user to save again. When the database's answer to the commit is lost, every file stays, since the record may name them. A delete for good takes [the record's files](../forms/file-upload.md#without_deleting_files_with_record) with it once it commits.
 
 A save in a transaction reads the record again with `LockForUpdate`, authorizes it again and checks the form's lock again, since another write may have come first. A version is compared with that row. Without the lock, two saves could read the same version, both pass and overwrite each other.
 

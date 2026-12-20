@@ -60,6 +60,7 @@ The server keeps supported formatting and safe links. It removes scripts, event 
 | [Attachment URLs](#file_attachments_visibility) | `file_attachments_visibility` | `FileVisibility` | Choose public or signed links. |
 | [Attachment types](#file_attachments_accepted_file_types) | `file_attachments_accepted_file_types` | MIME types | Restrict image formats. |
 | [Attachment size](#file_attachments_max_size) | `file_attachments_max_size` | `u32` | Limit each attachment. |
+| [Images of a deleted record](#without_deleting_files_with_record) | `without_deleting_files_with_record` | None | Keep the images when their record is deleted. |
 | [Image resizing](#resizable_images) | `resizable_images` | None | Keep image dimensions. |
 | [Custom content blocks](#custom_block) | `custom_block` | a `CustomBlock` type | Insert typed content. |
 | [Record mentions](#mentions) | `mentions` | `Mentions<R>` | Mention a record. |
@@ -186,6 +187,12 @@ For a public product page, store description images on the public disk. This fie
 Set `file_attachments_max_size` in units of 1,024 bytes. Each image has its own limit, which defaults to 12,288 units (12 MiB). The upload must also fit the server’s request limit.
 
 [`file_attachments_max_size` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.RichEditor.html#method.file_attachments_max_size)
+
+### Images of a deleted record [#without_deleting_files_with_record]
+
+The attached images go with their record once its delete for good commits, unless another record holds them, as [a file field's files](file-upload.md#without_deleting_files_with_record) do. `without_deleting_files_with_record` keeps them on their disk, such as when the application publishes the content elsewhere.
+
+[`without_deleting_files_with_record` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.RichEditor.html#method.without_deleting_files_with_record)
 
 ### Image resizing [#resizable_images]
 

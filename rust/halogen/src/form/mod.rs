@@ -34,8 +34,9 @@ pub use fields::date_range_picker::DateRangePicker;
 pub use fields::date_time_picker::{Date, DatePicker, DateTimePicker};
 pub use fields::file_upload::{FileRules, FileUpload, FileVisibility, StoredFiles};
 pub(crate) use fields::file_upload::{
-    FileStorage, KeptUpload, Rollback, TEMPORARY_DIRECTORY, UPLOAD_LIFETIME_HOURS, UploadTarget, disk, download_urls,
-    file_urls, has_uploads, is_older_than, keep_upload, kept_upload, pending_upload_bytes, store_files, upload_rules,
+    FileStorage, KeptUpload, RecordFile, Rollback, TEMPORARY_DIRECTORY, UPLOAD_LIFETIME_HOURS, UploadTarget, disk,
+    download_urls, file_urls, has_uploads, is_older_than, keep_upload, kept_upload, pending_upload_bytes, record_files,
+    store_files, upload_rules, uploads,
 };
 pub use fields::hidden::Hidden;
 pub use fields::key_value::KeyValue;
@@ -48,7 +49,7 @@ pub use fields::relation::OPTIONS_LIMIT;
 pub(crate) use fields::relation::option_of;
 pub(crate) use fields::relation::relation_name;
 pub use fields::repeater::{ItemList, MAX_ITEMS_FOR_PROCESSING, Repeater, TableColumn};
-pub(crate) use fields::repeater::{format_items, item_fields, item_form_fields, located};
+pub(crate) use fields::repeater::{Items, format_items, item_fields, item_form_fields, located};
 pub use fields::repeater_relationship::{Child, ChildHook, ChildMoment, HasMany, ItemKeys};
 pub(crate) use fields::repeater_relationship::{
     ChildPolicy, ChildWrite, ChildWrites, Children, RecordValues, item_values, kept_children_error,
