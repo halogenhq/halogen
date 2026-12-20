@@ -147,6 +147,22 @@ func TestTheGroupsOfAPageAreSummedInOneQuery(t *testing.T) {
 	}
 }
 
+// The page's fees are summed by the page's keys, which the search found once for the count and the page.
+func TestASearchedPageLooksItsAuthorsUpOnce(t *testing.T) {
+	log, listen := listening()
+	client := tests.New(t, listen)
+	admin := tests.As(t, client, models.RoleAdmin)
+	admin.Get("/admin/forge/posts").AssertOK()
+	log.take()
+
+	admin.Get("/admin/forge/posts?search=practice&per_page=5").AssertOK().
+		AssertInertiaMatches(func(props *webtest.JSON) { props.Has("pageSummaries.fee").Etc() })
+	authors := slices.DeleteFunc(log.take(), func(sql string) bool { return !reads(sql, "users") || !strings.Contains(sql, "like") })
+	if len(authors) != 1 {
+		t.Errorf("the searched page looked its authors up %d times: %q", len(authors), authors)
+	}
+}
+
 func TestTheAuthorsAreLinkedWithTheSameQueriesHoweverManyPostsThePageHolds(t *testing.T) {
 	log, listen := listening()
 	client := tests.New(t, listen)
