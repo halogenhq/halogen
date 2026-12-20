@@ -13,6 +13,7 @@ mod mcp;
 mod moderation;
 mod queue;
 mod realtime;
+mod related_trash;
 mod saved_views;
 mod titles;
 mod trash;

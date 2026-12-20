@@ -413,6 +413,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - On PostgreSQL, a full-text search whose keys all come from one of its conditions matches that condition, and one whose index finds records beside at most 1,000 others matches the index or those keys, in both editions. Every key was one bound array, which PostgreSQL plans as ten keys and reads one by one: at a million posts, The Forge's search for a word of the text took 509 ms in Rust and 543 ms in Go, and takes 299 and 266 ms. Its search for an author's name reads its keys once rather than three times, in 570 and 676 ms from 1.20 s and 1.36 s.
 - The Columns manager's modal gives the focus back to the Columns button as it closes, in every browser. The button opened it without being its trigger, so where a click doesn't focus a button, as in Safari, the focus went back to the View popover.
 - The recovery codes that a new set shows once stay on the profile until the user says they saved them. The navigation's badges, which reload right after the page and flash nothing, closed the dialog as it opened.
+- In Go, a relationship column over several records and its export leave out those in the trash when the related model's resource soft-deletes them, as in Rust. They listed the deleted records. An aggregate over a relationship whose elements hold their join row leaves them out too.
 
 ## [0.4.1] - 2026-12-17
 

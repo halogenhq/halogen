@@ -1529,6 +1529,9 @@ func (r *resource) index(req *web.Request, scoped rows.Rows, query schema.TableQ
 	if err := r.loadAggregates(req, items, list.Aggregates, filtered); err != nil {
 		return recordList{}, err
 	}
+	if err := r.leaveOutRelatedTrash(req, items, list.Relations()); err != nil {
+		return recordList{}, err
+	}
 	joined, err := r.joinRowsOf(req, list.JoinRows, items)
 	if err != nil {
 		return recordList{}, err

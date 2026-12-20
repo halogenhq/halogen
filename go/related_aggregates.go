@@ -21,7 +21,7 @@ func (r *resource) aggregateQueries(ctx context.Context, aggregates []bind.Aggre
 	filtered := map[string]*db.Query{}
 	for _, a := range aggregates {
 		rel := a.Relation
-		related, ok := panel.resourceOf(rel.Related)
+		related, ok := panel.resourceOf(modelOf(rel.Related))
 		if !ok || !related.hasSoftDeletes() {
 			continue
 		}
@@ -73,7 +73,7 @@ func (r *resource) entryAggregates(ctx context.Context, records []any, aggregate
 		var related *resource
 		ok := false
 		if panel != nil {
-			related, ok = panel.resourceOf(a.Relation.Related)
+			related, ok = panel.resourceOf(modelOf(a.Relation.Related))
 		}
 		if !ok {
 			whole = append(whole, a)
