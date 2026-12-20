@@ -104,7 +104,7 @@ func TestAVenueBookedFromAMeetupTakesWhatTheNightNeeds(t *testing.T) {
 	// doesn't ask for.
 	moderator.From("/admin/forge/meetups/create").
 		PostJSON("/admin/forge/meetups/fields/venue_id/option-form", venue("Toong Hoàn Kiếm", "Hà Nội", map[string]any{
-			"details": map[string]string{"Door code": "2468#"},
+			"details": [][2]string{{"Door code", "2468#"}},
 		})).
 		AssertOK().
 		AssertFlash("option.label", "Toong Hoàn Kiếm (Hà Nội)")
@@ -147,7 +147,7 @@ func TestTheVenueModalKeepsTheDoorCodeWithTheCommunityTeam(t *testing.T) {
 	}
 
 	_, record = optionForm(t, tests.As(t, client, models.RoleModerator), loft)
-	if details := record["details"]; !strings.Contains(string(details), `"Door code":"2468#"`) {
+	if details := record["details"]; !strings.Contains(string(details), `["Door code","2468#"]`) {
 		t.Errorf("the moderator's modal holds the details %s", details)
 	}
 }
@@ -178,7 +178,7 @@ func TestTheVenueFormWritesItsLogisticsAndItsPhotos(t *testing.T) {
 		"phone":       "+84 234 382 0100",
 		"website":     "https://hall.theforge.example",
 		"amenities":   []string{"wifi", "projector"},
-		"details":     map[string]string{"Wi-Fi": "Hall-Guest", "Door code": "2468#"},
+		"details":     [][2]string{{"Wi-Fi", "Hall-Guest"}, {"Door code", "2468#"}},
 		"photos":      []string{photo},
 	})).AssertFound()
 
@@ -189,13 +189,27 @@ func TestTheVenueFormWritesItsLogisticsAndItsPhotos(t *testing.T) {
 	if !slices.Equal(hall.Amenities.V, []models.Amenity{models.AmenityWifi, models.AmenityProjector}) {
 		t.Errorf("the venue's amenities are %v", hall.Amenities.V)
 	}
-	if !maps.Equal(hall.Details.V, map[string]string{"Wi-Fi": "Hall-Guest", "Door code": "2468#"}) {
+	if !slices.Equal(hall.Details.V, [][2]string{{"Wi-Fi", "Hall-Guest"}, {"Door code", "2468#"}}) {
 		t.Errorf("the venue's details are %v", hall.Details.V)
 	}
 	if len(hall.Photos.V) != 1 || !strings.HasPrefix(hall.Photos.V[0], "venues/") {
 		t.Fatalf("the venue's photos are %v", hall.Photos.V)
 	}
 	client.Disk("public").AssertExists(hall.Photos.V[0])
+
+	// The team moves the door code first, as the organiser opens the door
+	// before they need the Wi-Fi.
+	reordered := [][2]string{{"Door code", "2468#"}, {"Wi-Fi", "Hall-Guest"}}
+	edit := "/admin/forge/venues/" + itoa(hall.ID)
+	organiser.WithoutRedirects().From(edit+"/edit").
+		PatchJSON(edit, venue("Hue Hall", "Huế", map[string]any{"details": reordered})).
+		AssertFound()
+	if got := venueNamed(t, client, "Hue Hall").Details.V; !slices.Equal(got, reordered) {
+		t.Errorf("the reordered details are %v", got)
+	}
+	organiser.Get(edit+"/edit").AssertOK().
+		AssertProp("record.details.0.0", "Door code").
+		AssertProp("record.details.1.0", "Wi-Fi")
 
 	for field, value := range map[string]any{
 		"postal_code":  "1000",
@@ -205,9 +219,19 @@ func TestTheVenueFormWritesItsLogisticsAndItsPhotos(t *testing.T) {
 		"capacity":     0,
 	} {
 		organiser.WithHeader("Accept", "application/json").
-			PatchJSON("/admin/forge/venues/"+itoa(hall.ID), venue("Hue Hall", "Huế", map[string]any{field: value})).
+			PatchJSON(edit, venue("Hue Hall", "Huế", map[string]any{field: value})).
 			AssertUnprocessable().
 			AssertInvalid(field)
+	}
+	// A pair is a key and a text: the error names the value that isn't one.
+	for path, details := range map[string]any{
+		"details.0.1": [][]any{{"Floor", 2}},
+		"details":     map[string]string{"Floor": "2"},
+	} {
+		organiser.WithHeader("Accept", "application/json").
+			PatchJSON(edit, venue("Hue Hall", "Huế", map[string]any{"details": details})).
+			AssertUnprocessable().
+			AssertInvalid(path)
 	}
 }
 
@@ -216,7 +240,8 @@ func TestTheViewPageShowsTheLogisticsAndKeepsTheDetailsWithTheCommunityTeam(t *t
 	loft := venueNamed(t, client, "The Forge Loft")
 	show := "/admin/forge/venues/" + itoa(loft.ID)
 	page := tests.As(t, client, models.RoleModerator).Get(show).AssertOK().
-		AssertProp("record.details.Door code", "2468#").
+		AssertProp("record.details.0.0", "Door code").
+		AssertProp("record.details.0.1", "2468#").
 		AssertProp("record.name", "The Forge Loft")
 	// The photos are paths on the public disk, which the page sends as their
 	// public URLs.

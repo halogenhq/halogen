@@ -1,8 +1,6 @@
 //! The meetup form's venue select: a venue booked through a short form, or its details fixed, from the
 //! meetup without leaving it, with the door code kept from those who don't open the venue.
 
-use std::collections::BTreeMap;
-
 use app::admin::resources::MeetupResource;
 use app::models::{Meetup, Role, Venue};
 use halogen::testing::prelude::*;
@@ -102,7 +100,7 @@ async fn a_venue_booked_from_a_meetup_takes_what_the_night_needs(app: Applicatio
     assert_eq!(fields, ["name", "capacity", "address", "city", "country_code"]);
 
     // The venue saves through the venue resource, which leaves what the form doesn't ask for.
-    let door_code = Json(BTreeMap::from([("Door code".to_owned(), "2468#".to_owned())]));
+    let door_code = Json(vec![("Door code".to_owned(), "2468#".to_owned())]);
     app.halogen()
         .tenant(&forge)
         .create_option::<MeetupResource, Venue>(
@@ -144,7 +142,7 @@ async fn the_venue_modal_keeps_the_door_code_with_the_community_team(app: Applic
     let loft = create!(Venue::factory() {
         name: "The Forge Loft",
         photos: Json(vec!["venues/hanoi-1.jpg".to_owned()]),
-        details: Json(BTreeMap::from([("Door code".to_owned(), "2468#".to_owned())])),
+        details: Json(vec![("Door code".to_owned(), "2468#".to_owned())]),
     })
     .await?;
 
@@ -178,7 +176,7 @@ async fn the_venue_modal_keeps_the_door_code_with_the_community_team(app: Applic
         .await
         .assert_ok()
         .json();
-    assert_eq!(modal["record"]["details"], json!({ "Door code": "2468#" }));
+    assert_eq!(modal["record"]["details"], json!([["Door code", "2468#"]]));
     Ok(())
 }
 

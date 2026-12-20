@@ -36,7 +36,7 @@ const VENUES: [Place; 4] = [
         phone: "+84 24 3826 0100",
         capacity: 80,
         amenities: &[Amenity::Wifi, Amenity::Projector, Amenity::StepFreeAccess],
-        details: &[("Wi-Fi", "Forge-Guest"), ("Door code", "2468#"), ("Contact", "Chi Vo")],
+        details: &[("Door code", "2468#"), ("Wi-Fi", "Forge-Guest"), ("Contact", "Chi Vo")],
         photos: [
             ("venues/hanoi-1.jpg", include_bytes!("media/venues/hanoi-1.jpg")),
             ("venues/hanoi-2.jpg", include_bytes!("media/venues/hanoi-2.jpg")),
@@ -60,7 +60,7 @@ const VENUES: [Place; 4] = [
             Amenity::Parking,
             Amenity::StepFreeAccess,
         ],
-        details: &[("Wi-Fi", "Assembly-Events"), ("Contact", "Front desk, ground floor")],
+        details: &[("Contact", "Front desk, ground floor"), ("Wi-Fi", "Assembly-Events")],
         photos: [
             ("venues/saigon-1.jpg", include_bytes!("media/venues/saigon-1.jpg")),
             ("venues/saigon-2.jpg", include_bytes!("media/venues/saigon-2.jpg")),
@@ -79,7 +79,7 @@ const VENUES: [Place; 4] = [
         phone: "+84 236 382 0300",
         capacity: 40,
         amenities: &[Amenity::Wifi, Amenity::Parking],
-        details: &[("Wi-Fi", "HanRiver"), ("Door code", "1357")],
+        details: &[("Door code", "1357"), ("Wi-Fi", "HanRiver")],
         photos: [
             ("venues/da-nang-1.jpg", include_bytes!("media/venues/da-nang-1.jpg")),
             ("venues/da-nang-2.jpg", include_bytes!("media/venues/da-nang-2.jpg")),
@@ -98,7 +98,7 @@ const VENUES: [Place; 4] = [
         phone: "+65 6800 0400",
         capacity: 120,
         amenities: &[Amenity::Wifi, Amenity::Projector, Amenity::StepFreeAccess],
-        details: &[("Wi-Fi", "Commons-Guest"), ("Contact", "Level 3 reception")],
+        details: &[("Contact", "Level 3 reception"), ("Wi-Fi", "Commons-Guest")],
         photos: [
             ("venues/singapore-1.jpg", include_bytes!("media/venues/singapore-1.jpg")),
             ("venues/singapore-2.jpg", include_bytes!("media/venues/singapore-2.jpg")),
@@ -426,7 +426,7 @@ pub async fn events() -> laravel::Result<()> {
         for (path, bytes) in place.photos {
             public.put(path, bytes).await?;
         }
-        let details: BTreeMap<String, String> = place
+        let details: Vec<(String, String)> = place
             .details
             .iter()
             .map(|(key, value)| (key.to_string(), value.to_string()))

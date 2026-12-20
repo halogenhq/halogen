@@ -54,6 +54,7 @@ type article struct {
 	Cover        *string                    `json:"cover"`
 	Gallery      db.JSON[[]string]          `json:"gallery"`
 	Sources      db.JSON[map[string]string] `json:"sources"`
+	Links        db.JSON[[][2]string]       `json:"links"`
 	Credits      db.JSON[[]credit]          `json:"credits"`
 	AccentColor  *string                    `json:"accent_color"`
 	SchemaMarkup db.JSON[map[string]any]    `json:"schema_markup"`
@@ -221,6 +222,9 @@ func keyValueEntry(t testing.TB) []conformance.Parts {
 	return []conformance.Parts{
 		{Infolist: new(infolistOf(t, func(s *article) *entries.Infolist {
 			return entries.New(entries.NewKeyValueEntry(&s.Sources).KeyLabel("Outlet").ValueLabel("Link"))
+		}))},
+		{Infolist: new(infolistOf(t, func(s *article) *entries.Infolist {
+			return entries.New(entries.NewKeyValueEntry(&s.Links))
 		}))},
 	}
 }

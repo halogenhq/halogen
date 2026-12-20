@@ -406,7 +406,7 @@ type ImageDimensions struct {
 }
 
 // KeyValue is an editor of pairs of text, one row per key. The wire carries them as a JSON object of
-// strings.
+// strings, or as a list of [key, value] pairs in their order where the field is Reorderable.
 type KeyValue struct {
 	FieldBase
 
@@ -418,6 +418,13 @@ type KeyValue struct {
 	WithoutEditingKeys *bool `json:"withoutEditingKeys,omitzero"`
 	// WithoutEditingValues locks row values.
 	WithoutEditingValues *bool `json:"withoutEditingValues,omitzero"`
+	// Reorderable is whether the pairs keep the order that the user gives them, by dragging a row's
+	// handle or with the keyboard, as a column that holds a list of pairs does. The value is then a
+	// list of [key, value] pairs rather than an object.
+	Reorderable *bool `json:"reorderable,omitzero"`
+	// ReorderableWithButtons is whether each row of reorderable pairs also has buttons that move it up
+	// and down.
+	ReorderableWithButtons *bool `json:"reorderableWithButtons,omitzero"`
 	// KeyLabel is the heading of the keys' column. The renderer's default is the catalog's.
 	KeyLabel *string `json:"keyLabel,omitzero"`
 	// KeyPlaceholder is text shown in an empty key input.

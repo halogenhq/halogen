@@ -1,6 +1,6 @@
 ---
 title: KeyValue
-description: KeyValue edits a map through rows of keys and values.
+description: KeyValue edits text by key in rows of keys and values, as a map or as pairs that keep the order the user gives them.
 type: reference
 related:
   - forms/form-state
@@ -12,7 +12,7 @@ prerequisites:
 filament: KeyValue
 ---
 
-`KeyValue` lets the user edit a map one key and value at a time.
+`KeyValue` lets the user edit text by key, one row for each key and its value.
 
 ## Usage
 
@@ -20,26 +20,15 @@ filament: KeyValue
 
 ::include[../../../rust/examples/shop/docs/forms-rich-fields/src/key_value.rs#forms/key-value/1]{meta='title="src/admin/resources/products.rs" preview="A product’s form ending in its specifications as rows of keys and values, such as Weight and 250 g."'}
 
-**Binds to:** `Json<BTreeMap<String, String>>` or its nullable form.
+**Binds to:** `Json<BTreeMap<String, String>>`, `Json<Vec<(String, String)>>`, or the `Option` of either. A map lists its rows in the order of its keys. A list of pairs keeps the order of its rows, which the user changes, as [Pairs in order](#pairs-in-order) shows.
 
-**Compiles only on:** columns implementing `TextMap`. Create starts empty. The browser skips blank keys and keeps the last row for a repeated key. Use a [repeater](repeater.md) when order matters.
+**Compiles only on:** columns implementing `TextMap`. Create starts empty. The browser leaves out a row with a blank key, and writes a repeated key once, at its first row's place with its last row's value.
 
-<details>
-<summary>Compiler rejection</summary>
+::include[../../../rust/examples/shop/tests/compile_fail/forms/key_value/description.rs#forms/key-value/description]{lang="rust,compile_fail" meta='title="src/admin/resources/products.rs"'}
 
 ```text
-error[E0277]: a key-value field can't edit a column of type `Option<laravel::db::json::Json<Vec<String>>>`
-   |
-   |     form.components((KeyValue::new(Customer::tags),))
-   |                      ------------- ^^^^^^^^^^^^^^ this column isn't a JSON object of text
-   |                      |
-   |                      required by a bound introduced by this call
-   |
-   = help: the trait `TextMap` is not implemented for `Option<laravel::db::json::Json<Vec<String>>>`
-   = note: `KeyValue` takes a `Json<BTreeMap<String, String>>` column, or an `Option` of one
+error[E0277]: a key-value field can't edit a column of type `Option<String>`
 ```
-
-</details>
 
 ## Options
 
@@ -53,12 +42,13 @@ error[E0277]: a key-value field can't edit a column of type `Option<laravel::db:
 | [Removal controls](#without_deleting) | `without_deleting` | None | Hide row removal. |
 | [Fixed keys](#without_editing_keys) | `without_editing_keys` | None | Lock key inputs. |
 | [Fixed values](#without_editing_values) | `without_editing_values` | None | Lock value inputs. |
+| [Move buttons](#reorderable_with_buttons) | `reorderable_with_buttons` | None | Move a row of a list of pairs up and down with buttons. |
 
-[Field basics](field-basics.md) covers the label and access for the entire map.
+[Field basics](field-basics.md) covers the label and access for the whole field.
 
 ## Labels
 
-Use column labels to explain what each half of a row holds. Placeholders give examples until the user types. Each takes words or a [catalog key](../panels/languages.md#label-your-own-fields-from-a-catalog).
+Column labels say what each half of a row holds. Placeholders give examples until the user types. Each takes words or a [catalog key](../panels/languages.md#label-your-own-fields-from-a-catalog).
 
 ### Key column label [#key_label]
 
@@ -86,7 +76,7 @@ Use column labels to explain what each half of a row holds. Placeholders give ex
 
 ## What the user may change
 
-These settings control editing in the browser. Use [field authorization](field-authorization.md) to prevent writes to the entire map.
+These settings control editing in the browser. Use [field authorization](field-authorization.md) to keep a user from writing the field at all.
 
 ### Insertion controls [#without_adding]
 
@@ -114,9 +104,29 @@ To let the team update only existing specification values, combine `without_edit
 
 [`without_editing_values` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.KeyValue.html#method.without_editing_values)
 
+## Pairs in order
+
+A `Json<Vec<(String, String)>>` column keeps the pairs in the order of their rows, and the form sends them as a list of `[key, value]` pairs, such as `[["Monday to Friday", "9:00 to 18:00"], ["Saturday", "10:00 to 14:00"]]`. Each row then starts with a handle, named **Reorder** and the row's key:
+
+- A pointer drags the row by its handle.
+- On a focused handle, Space or Enter picks the row up, the arrow keys, Home and End move it, and Space or Enter drops it. Escape or Tab puts it back where it was.
+- A screen reader hears each step, in the panel's language, and the focus stays on the handle.
+
+A map has no handles. PostgreSQL's `jsonb` and MySQL's `JSON` store an object's keys in an order of their own, so an order that the user chose wouldn't survive a save. A disabled or read-only field shows its pairs in order without the handles.
+
+### Move buttons [#reorderable_with_buttons]
+
+`reorderable_with_buttons` adds buttons that move a row up and down, beside its handle, for a user who moves a row by a step or two. The store's support hours list the days in the order of the week:
+
+::include[../../../rust/examples/shop/docs/forms-rich-fields/src/key_value.rs#forms/key-value/support-hours]{meta='title="src/admin/pages/settings.rs"'}
+
+The method compiles only on a list of pairs. On a map, the compiler reports that the pairs of the column keep no order.
+
+[`reorderable_with_buttons` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.KeyValue.html#method.reorderable_with_buttons)
+
 ## Testing
 
-With the map on the registered product form, the [test](../testing/forms.md) builds a `BTreeMap` for battery life and weight. It submits `Some(Json(...))`, checks the Edit redirect and compares the stored map after reloading.
+With the map on the registered product form, the [test](../testing/forms.md) builds a `BTreeMap` for battery life and weight. It submits `Some(Json(...))`, checks the Edit redirect and compares the stored map after reloading. A list of pairs takes a `Vec<(String, String)>` in the same place, and comparing it checks the order too.
 
 ::include[../../../rust/examples/shop/docs/forms-rich-fields/tests/samples/key_value.rs#forms/key-value/4]{meta='title="tests/products.rs"'}
 

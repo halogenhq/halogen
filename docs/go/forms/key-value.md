@@ -1,6 +1,6 @@
 ---
 title: KeyValue
-description: KeyValue edits a map through rows of keys and values.
+description: KeyValue edits text by key in rows of keys and values, as a map or as pairs that keep the order the user gives them.
 type: reference
 related:
   - forms/form-state
@@ -12,7 +12,7 @@ prerequisites:
 filament: KeyValue
 ---
 
-`KeyValue` edits a map through rows of keys and values.
+`KeyValue` edits text by key, one row for each key and its value.
 
 ## Usage
 
@@ -20,9 +20,9 @@ filament: KeyValue
 
 ::include[../../../go/examples/shop/docs/forms/key-value/admin/products.go#forms/key-value/1]{meta='title="admin/products.go"'}
 
-**Binds to:** a `db.JSON[map[string]string]` field, and a pointer to one for a nullable column.
+**Binds to:** a `db.JSON[map[string]string]` field or a `db.JSON[[][2]string]` field, and a pointer to either for a nullable column. A map lists its rows in the order of its keys. A list of pairs keeps the order of its rows, which the user changes, as [Pairs in order](#pairs-in-order) shows.
 
-**Checked at boot:** the field's type. Create starts with no pairs. The browser leaves out rows with a blank key and keeps the last row when a key repeats. A map keeps no order of its rows, so use a [repeater](repeater.md) when order matters.
+**Checked at boot:** the field's type. Create starts with no pairs. The browser leaves out a row with a blank key, and writes a repeated key once, at its first row's place with its last row's value.
 
 <details>
 <summary>Boot error</summary>
@@ -30,7 +30,7 @@ filament: KeyValue
 `laravel.New` returns, for Shop with a key-value field over a customer's newsletters, a `db.JSON[[]Newsletter]`:
 
 ```text
-laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's customers resource: its form: the form's component 1: the newsletters field edits pairs of text, which its column, of type *db.JSON[[]shop/models.Newsletter], can't hold: use a db.JSON[map[string]string]
+laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's customers resource: its form: the form's component 1: the newsletters field edits pairs of text, which its column, of type *db.JSON[[]shop/models.Newsletter], can't hold: use a db.JSON[map[string]string], or a db.JSON[[][2]string] that keeps their order
 ```
 
 </details>
@@ -47,8 +47,9 @@ laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel'
 | [Removal controls](#without_deleting) | `WithoutDeleting` | None | Remove the controls that delete rows. |
 | [Fixed keys](#without_editing_keys) | `WithoutEditingKeys` | None | Make existing keys read-only and leave their values editable. |
 | [Fixed values](#without_editing_values) | `WithoutEditingValues` | None | Make values read-only and leave keys editable. |
+| [Move buttons](#reorderable_with_buttons) | `ReorderableWithButtons` | None | Move a row of a list of pairs up and down with buttons. |
 
-[Field basics](field-basics.md) covers the label and access of the whole map. `Rules` adds any of Laravel for Go's [validation rules](https://laravel.com/go/docs/0.x/validation).
+[Field basics](field-basics.md) covers the label and access of the whole field. `Rules` adds any of Laravel for Go's [validation rules](https://laravel.com/go/docs/0.x/validation).
 
 ## Labels
 
@@ -80,7 +81,7 @@ Column labels say what each half of a row holds, and hints give examples until t
 
 ## What the user may change
 
-These setters limit editing in the browser. To keep the whole map as it is, make the field read-only with `Disabled`, or for some users with `EditableFor`, which the server enforces, as [Control who sees and changes a field](field-authorization.md) shows.
+These setters limit editing in the browser. To keep the whole field as it is, make it read-only with `Disabled`, or for some users with `EditableFor`, which the server enforces, as [Control who sees and changes a field](field-authorization.md) shows.
 
 ### Insertion controls [#without_adding]
 
@@ -108,9 +109,33 @@ These setters limit editing in the browser. To keep the whole map as it is, make
 
 [`KeyValue.WithoutEditingValues` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#KeyValue.WithoutEditingValues)
 
+## Pairs in order
+
+A `db.JSON[[][2]string]` field keeps the pairs in the order of their rows, and the form sends them as a list of `[key, value]` pairs, such as `[["Monday to Friday", "9:00 to 18:00"], ["Saturday", "10:00 to 14:00"]]`. A pair that isn't two strings fails validation, with the error under its place, as `support_hours.0.1`. Each row starts with a handle, named **Reorder** and the row's key:
+
+- A pointer drags the row by its handle.
+- On a focused handle, Space or Enter picks the row up, the arrow keys, Home and End move it, and Space or Enter drops it. Escape or Tab puts it back where it was.
+- A screen reader hears each step, in the panel's language, and the focus stays on the handle.
+
+A map has no handles. PostgreSQL's `jsonb` and MySQL's `JSON` store an object's keys in an order of their own, so an order that the user chose wouldn't survive a save. A disabled or read-only field shows its pairs in order without the handles.
+
+### Move buttons [#reorderable_with_buttons]
+
+`ReorderableWithButtons` adds buttons that move a row up and down, beside its handle, for a user who moves a row by a step or two. The store's support hours list the days in the order of the week:
+
+::include[../../../go/examples/shop/docs/forms/key-value/admin/products.go#forms/key-value/support-hours]{meta='title="admin/settings.go"'}
+
+On a map, `Register` refuses the field:
+
+```text
+the support_hours field moves its rows with buttons, but its column, a map, keeps its pairs in no order: use a db.JSON[[][2]string]
+```
+
+[`KeyValue.ReorderableWithButtons` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#KeyValue.ReorderableWithButtons)
+
 ## Testing
 
-Submit an accepted value, then read the record again to check what was saved. An update validates the whole form, so send every field that the Edit page sends. A save goes to the record's Edit page, which [Laravel for Go's testing guide](https://laravel.com/go/docs/0.x/testing) asserts with `AssertRedirectContains`. [Test forms](../testing/forms.md) covers the rest of a form's tests.
+Submit an accepted value, then read the record again to check what was saved. An update validates the whole form, so send every field that the Edit page sends. A save goes to the record's Edit page, which [Laravel for Go's testing guide](https://laravel.com/go/docs/0.x/testing) asserts with `AssertRedirectContains`. A list of pairs takes a `[][2]string` in the same place, and comparing it with `slices.Equal` checks the order too. [Test forms](../testing/forms.md) covers the rest of a form's tests.
 
 ::include[../../../go/examples/shop/docs/forms/key-value/tests/products_test.go#forms/key-value/4]{meta='title="tests/products_test.go"'}
 
