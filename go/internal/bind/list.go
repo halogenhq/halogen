@@ -888,18 +888,18 @@ func (s Searched) relevance(d db.Dialect, search string) []orderTerm {
 	switch matched := db.Table(s.Table).Select(s.Table + "." + s.Key + " as " + rankedKey); {
 	case d == db.SQLite:
 		fts := fulltext.Table(s.Table)
-		// Distinct, a no-op on rowids, keeps SQLite from flattening the scores into the join, which would run the match
-		// once per record.
 		scores.sub = db.Table(fts).
 			SelectRaw("rowid as "+rankedKey).
 			SelectRaw("rank as "+rankedScore).
-			WhereRaw(d.Quote(fts)+" match ?", found.args...).
-			Distinct()
+			WhereRaw(d.Quote(fts)+" match ?", found.args...)
 	case found.fullText == nil:
 		scores.sub = found.where(matched).SelectRaw(fulltext.VectorScore(d, s.Table)+" as "+rankedScore, found.args...)
 	default:
 		scores.sub = found.where(matched).SelectRaw(fulltext.Score(d, found.fullText.Columns, s.Language)+" as "+rankedScore, found.fullText.Terms)
 	}
+	// Distinct, a no-op on keys, keeps the engine from flattening the scores into the join, which would match the index
+	// again for each record: SQLite's flattener does, and PostgreSQL's planner does where statistics count no row.
+	scores.sub = scores.sub.Distinct()
 
 	return scores.read(sqlTerms(d, d.Quote(rankedAlias+"."+rankedScore), ordering{nullable: true}, d != db.SQLite))
 }
