@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "The editor-in-chief's AI client, with a token over the posts and the tags, takes the Rust tag off the first post once he confirms it, then tags the post again. describe-resources lists the posts' tags with what their manager links and unlinks. The detach first changes nothing and asks him about the tag by its name, and the tag's count of posts follows each change, while the tag itself stays.",
+    "description": "The editor-in-chief's AI client, with a token over the posts alone, takes the Rust tag off the first post once he confirms it, then tags the post again. describe-resources lists the posts' tags with what their manager links and unlinks, and names no resource that the token doesn't reach: neither the tags' nor the sections'. It gives the publication's moment and the expiry's date their formats. The detach first changes nothing and asks him about the tag by its name, and the tag's count of posts follows each change, while the tag itself stays.",
     "steps": [
         {
             "request": {
@@ -41,8 +41,7 @@
                         "write"
                     ],
                     "resources": [
-                        "posts",
-                        "tags"
+                        "posts"
                     ],
                     "expiresInDays": 30
                 }
@@ -98,11 +97,36 @@
                             "resources": [
                                 {
                                     "resource": "posts",
+                                    "fields": {
+                                        "$contains": [
+                                            {
+                                                "name": "category_id",
+                                                "relatedResource": null,
+                                                "$etc": true
+                                            },
+                                            {
+                                                "name": "published_at",
+                                                "schema": {
+                                                    "format": "date-time",
+                                                    "$etc": true
+                                                },
+                                                "$etc": true
+                                            },
+                                            {
+                                                "name": "expires_on",
+                                                "schema": {
+                                                    "format": "date",
+                                                    "$etc": true
+                                                },
+                                                "$etc": true
+                                            }
+                                        ]
+                                    },
                                     "relationships": [
                                         {
                                             "name": "tags",
                                             "label": "Tags",
-                                            "relatedResource": "tags",
+                                            "relatedResource": null,
                                             "actions": [
                                                 "attach",
                                                 "detach"

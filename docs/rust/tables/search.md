@@ -78,7 +78,7 @@ Write the pair in the `table` method of a `#[halogen::resource]`, whose macro re
 
 Any relation to one model works: a polymorphic one, such as a `#[morph_many]`, keeps the related rows whose type column names the list's model, and a through one reads the intermediate model's table. A `#[morph_to]` relation relates records of several models, so a pair over one doesn't compile.
 
-Through a `#[belongs_to]` relation, a term reads up to 1,000 matching keys of the related records, in every mode, and the foreign key's index finds the orders. Past 1,000, and through any other relation, a subquery finds them.
+Through a `#[belongs_to]` relation, a term reads up to 1,000 matching keys of the related records, in every mode, and the foreign key's index finds the orders. Past 1,000, a subquery finds them. Through any other relation, the term first looks for one matching related record, and a relation without one leaves the search. A relation with a match finds the orders through a subquery that relates each order to its records, which SQLite checks for each order.
 
 ## Choose a search mode
 
