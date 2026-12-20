@@ -51,7 +51,7 @@ A record without a related record, or whose related record the relation's filter
 
 For a `#[belongs_to]` relation and a column whose type orders, such as text or a number, the list reads that one column with its rows, through Laravel for Rust's `with_max`. Any other relation or column type loads the page's related records together.
 
-`sortable` sorts through a `#[belongs_to]` relation alone, whose foreign key the record holds, and joins the related table. The boot refuses it over another relation. `searchable` matches the related records' text through any relation, ignoring case and accents unless `without_search_folding` says otherwise.
+`sortable` sorts through a `#[belongs_to]` relation alone, whose foreign key the record holds, and joins the related table. The boot refuses it over another relation. `searchable` matches the related records' text through any relation, ignoring case and accents unless `without_search_folding` says otherwise. It looks in the records that the cell shows: one in the trash that the list leaves out matches nothing.
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.relationship)
 

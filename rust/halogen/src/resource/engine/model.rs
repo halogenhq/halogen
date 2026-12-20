@@ -739,13 +739,15 @@ impl ModelFacts {
     }
 
     // The condition that the term `term` of a search puts on the searchable column `name`, or `None` when no value of
-    // the column can match it.
+    // the column can match it. A relationship's column matches the related records that its cell shows: those out of
+    // `trash`, and the one that a `#[belongs_to]` relation names.
     pub(crate) async fn search_condition(
         &self,
         name: &str,
         term: &str,
         folded: bool,
         mode: SearchMode,
+        trash: &RelatedTrash,
     ) -> laravel::Result<Option<Condition>> {
         if let Some((_, relation, column)) = self.related_column(name) {
             if !column.is_text() {
@@ -753,7 +755,12 @@ impl ModelFacts {
             }
             // Named alone, which the related model's query reads from its own table, even when the relation relates the
             // model's table to itself.
-            let matches = self.text_matches(column.name(), term, folded, mode)?;
+            let mut matches = self.text_matches(column.name(), term, folded, mode)?;
+            if self.foreign_key(relation.name()).is_none()
+                && let Some(untrashed) = trash.of(relation.name())
+            {
+                matches &= untrashed;
+            }
             return self.related_matches(relation, matches).await;
         }
         let Some(column) = self.declared(name) else {
