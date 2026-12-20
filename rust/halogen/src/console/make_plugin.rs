@@ -309,7 +309,7 @@ fn make_in_application(
     Ok(notes)
 }
 
-/// Writes the plugin as the repository `packages/<crate>`, in the layout that every edition's generator
+/// Writes the plugin as the repository `packages/<crate>`, in the layout that each language's generator
 /// writes: the crate in `rust`, the frontend in `ui`, whose build `rust/dist` is a copy of, and beside them
 /// the README, the changelog, the licence and the workflows. The frontend is the build of the panel's
 /// renderer's asset module, or with `element`, the custom elements and their cases of the element contract.
@@ -477,13 +477,13 @@ fn make_crate(
     };
     let parts = [
         (
-            "readme_editions",
-            part(project, "plugin.crate.readme.edition.md.stub", &values),
+            "readme_languages",
+            part(project, "plugin.crate.readme.language.md.stub", &values),
         ),
         ("frontend", part(project, readme, &values)),
-        ("dependabot_editions", dependabot_with_ui(project, &values)),
+        ("dependabot_languages", dependabot_with_ui(project, &values)),
         (
-            "compatibility_editions",
+            "compatibility_languages",
             part(project, "plugin.crate.compatibility.yml.stub", &values),
         ),
         (
@@ -578,8 +578,8 @@ fn make_crate(
     Ok(notes)
 }
 
-/// The files of a repository that a plugin and a theme have the same, whichever editions it holds, but
-/// for the parts that each edition adds to them.
+/// The files of a repository that a plugin and a theme have the same, whichever languages it holds, but
+/// for the parts that each language adds to them.
 pub(super) fn repository_files(root: &str) -> Vec<(String, &'static str)> {
     [
         ("README.md", "plugin/readme.md.stub"),
@@ -618,7 +618,7 @@ pub(super) fn dependabot_with_ui(project: &Project, values: &[(&str, &str)]) -> 
 
 /// The script that copies what `ui` builds into the crate, from the template `name`.
 pub(super) fn copies(project: &Project, name: &str, values: &[(&str, &str)]) -> String {
-    part(project, name, &[values, &[("edition", "rust")]].concat())
+    part(project, name, &[values, &[("language", "rust")]].concat())
 }
 
 /// Writes the application's `rustfmt.toml` beside the crate, whose source is formatted with it.
@@ -851,7 +851,7 @@ mod tests {
         }
         assert!(!project.exists("tests"), "the application's tests stay as they are");
 
-        // The crate's README, and the repository's, with the crate's row in its table of editions.
+        // The crate's README, and the repository's, with the crate's row in its table of languages.
         let readme = project.read(&format!("{root}/rust/README.md"));
         assert!(readme.contains("cargo add halogen-link-checker"), "{readme}");
         assert!(
@@ -863,7 +863,7 @@ mod tests {
         let readme = project.read(&format!("{root}/README.md"));
         for line in [
             "The Link Checker plugin of [Halogen]",
-            "| Edition | Package |\n|---|---|\n| [Laravel for Rust](rust/README.md) | [`halogen-link-checker`](https://crates.io/crates/halogen-link-checker) |\n",
+            "| Language | Package |\n|---|---|\n| [Laravel Rust](rust/README.md) | [`halogen-link-checker`](https://crates.io/crates/halogen-link-checker) |\n",
             "npm run build",
             "`halogen:doctor --advisories`",
         ] {
@@ -935,7 +935,7 @@ mod tests {
         );
         assert!(
             compatibility.ends_with(
-                "    with:\n      edition: rust\n      package: halogen-link-checker\n      \
+                "    with:\n      language: rust\n      package: halogen-link-checker\n      \
                  plugin: halogen_link_checker::LinkChecker\n      renderers: fixture\n"
             ),
             "{compatibility}"

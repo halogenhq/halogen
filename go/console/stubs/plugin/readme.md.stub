@@ -2,11 +2,11 @@
 
 The {{ title }} {{ kind }} of [Halogen](https://github.com/halogenhq/halogen) panels.
 
-| Edition | Package |
+| Language | Package |
 |---|---|
-{{ readme_editions }}
+{{ readme_languages }}
 
-An edition's README has its installation, its settings and its tests.
+Each language's README has its installation, its settings and its tests.
 
 {{ frontend }}
 
@@ -26,7 +26,7 @@ The `release` workflow publishes nothing unless `CHANGELOG.md` has a section of 
 Report a vulnerability privately through the repository's security advisories, not in an issue. Once a release fixes it, the maintainers publish it in:
 
 - Halogen's [plugin directory](https://github.com/halogenhq/plugins), through a pull request that adds it to `advisories.toml`, or an issue. `halogen:doctor --advisories` then warns the applications on an affected version.
-- The database that the edition's tools read: [RustSec's](https://github.com/rustsec/advisory-db) for a crate, once it meets [the lower bounds of use](https://github.com/rustsec/advisory-db/blob/main/CONTRIBUTING.md), and [Go's](https://go.dev/doc/security/vuln/) for a module, through an [issue](https://github.com/golang/vulndb/issues/new/choose).
+- The database that the language's tools read: [RustSec's](https://github.com/rustsec/advisory-db) for a crate, once it meets [the lower bounds of use](https://github.com/rustsec/advisory-db/blob/main/CONTRIBUTING.md), and [Go's](https://go.dev/doc/security/vuln/) for a module, through an [issue](https://github.com/golang/vulndb/issues/new/choose).
 
 ## License
 

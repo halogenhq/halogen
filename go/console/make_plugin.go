@@ -325,13 +325,13 @@ func (m *makePluginCommand) makeModule(ctx context.Context, c *console.Console, 
 		values["renderers"] = "\n      renderers: " + renderer.Bundle().ID
 	}
 	if err := addParts(base, values, map[string][]string{
-		"test_job":               {testJob},
-		"frontend":               {frontend},
-		"copies":                 {"plugin/package.copy.json.stub"},
-		"compatibility_editions": {"plugin.module.compatibility.yml.stub"},
-		"dependabot_editions":    uiDependabot,
-		"release_checks":         {"plugin.module.release.check.yml.stub"},
-		"release_jobs":           {"plugin.module.release.yml.stub"},
+		"test_job":                {testJob},
+		"frontend":                {frontend},
+		"copies":                  {"plugin/package.copy.json.stub"},
+		"compatibility_languages": {"plugin.module.compatibility.yml.stub"},
+		"dependabot_languages":    uiDependabot,
+		"release_checks":          {"plugin.module.release.check.yml.stub"},
+		"release_jobs":            {"plugin.module.release.yml.stub"},
 	}); err != nil {
 		return err
 	}
@@ -377,7 +377,7 @@ func (m *makePluginCommand) makeModule(ctx context.Context, c *console.Console, 
 	c.Infof("Resolve the module's dependencies: `cd %s/go && go mod tidy`.", root)
 	c.Infof("Use it in the application with `go get %s`, or while you develop it, `go mod edit -replace %s=./%s/go` and `go mod tidy`.", modulePath, modulePath, root)
 	c.Infof("List it with `.Plugins(%s.New[models.User]())` on the panel.", pkg)
-	c.Warnf("Publish %s from %s, where its workflows run. A tag vX.Y.Z there releases every edition, the Go module by a tag go/vX.Y.Z of its own.", root, m.repository)
+	c.Warnf("Publish %s from %s, where its workflows run. A tag vX.Y.Z there releases every language's package, the Go module by a tag go/vX.Y.Z of its own.", root, m.repository)
 
 	return nil
 }
@@ -396,8 +396,8 @@ func repositoryPath(link string) (string, error) {
 }
 
 // repositoryFiles are the files of a repository that a plugin, a theme and
-// an icon set have the same, whichever editions it holds, but for the parts
-// that each edition adds to them.
+// an icon set have the same, whichever languages it holds, but for the parts
+// that each language adds to them.
 func repositoryFiles(root string) [][2]string {
 	return [][2]string{
 		{root + "/README.md", "plugin/readme.md.stub"},
@@ -410,7 +410,7 @@ func repositoryFiles(root string) [][2]string {
 }
 
 // uiFiles are the files of a repository whose frontend is in ui/, a
-// plugin's or a theme's, that its editions have the same.
+// plugin's or a theme's, that its languages have the same.
 func uiFiles(root string) [][2]string {
 	return [][2]string{
 		{root + "/stylelint.config.mjs", "plugin/stylelint.config.mjs.stub"},
@@ -423,10 +423,10 @@ func uiFiles(root string) [][2]string {
 var uiDependabot = []string{"plugin.module.dependabot.yml.stub", "plugin/dependabot.ui.yml.stub"}
 
 // addParts fills each key of parts with its stubs, and the README's table
-// of editions with the Go edition's row.
+// of languages with the Go row.
 func addParts(base string, values map[string]string, parts map[string][]string) error {
-	values["edition"] = "go"
-	parts["readme_editions"] = []string{"plugin.module.readme.edition.md.stub"}
+	values["language"] = "go"
+	parts["readme_languages"] = []string{"plugin.module.readme.language.md.stub"}
 	filled := map[string]string{}
 	for key, names := range parts {
 		var texts []string
