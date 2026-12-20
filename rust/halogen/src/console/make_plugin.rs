@@ -923,7 +923,7 @@ mod tests {
         // The plugin directory's check in a workflow of its own, which doesn't fail the crate's.
         let compatibility = project.read(&format!("{root}/.github/workflows/compatibility.yml"));
         assert!(
-            compatibility.contains("uses: halogenhq/plugins/.github/workflows/compatibility.yml@v1 "),
+            compatibility.contains("uses: halogenhq/plugins/.github/workflows/compatibility.yml@v2 "),
             "{compatibility}"
         );
         // It installs Halogen's releases, so it waits for the one that the crate requires.

@@ -188,7 +188,7 @@ func TestMakePluginWritesAModuleOfItsOwn(t *testing.T) {
 	)
 	assertHolds(t, read(t, base, root+".github/dependabot.yml"), "  - package-ecosystem: gomod\n    directory: /go\n", "      default-days: 7\n  - package-ecosystem: npm\n    directory: /ui\n")
 	assertHolds(t, read(t, base, root+".github/workflows/compatibility.yml"),
-		"uses: halogenhq/plugins/.github/workflows/compatibility.yml@v1 ",
+		"uses: halogenhq/plugins/.github/workflows/compatibility.yml@v2 ",
 		"      language: go\n      package: github.com/acme/acme-halogen-link-checker/go\n      plugin: linkchecker.New\n      renderers: fixture\n",
 	)
 	assertHolds(t, read(t, base, root+".github/workflows/release.yml"),
