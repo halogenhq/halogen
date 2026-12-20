@@ -236,6 +236,20 @@ func TestALoginsOtherSpellingsShareItsLimit(t *testing.T) {
 	logIn(guest, "admin", "eve", "wrong", false).AssertInvalidMessage("username", "These credentials do not match our records.")
 }
 
+func TestTheAddressesOfOneIPv6Slash64ShareALimit(t *testing.T) {
+	guest := twoPanels(t).Client.NewBrowser()
+
+	for i, login := range []string{"ada", "eve", "sam", "grace", "alan"} {
+		if failed := logIn(guest.WithIP(fmt.Sprintf("2001:db8:1:2::%x", i+1)), "admin", login, "wrong", false).AssertInvalid("username"); isThrottled(failed) {
+			t.Errorf("the attempt from address %d is throttled", i+1)
+		}
+	}
+	if sixth := logIn(guest.WithIP("2001:db8:1:2:ffff::1"), "admin", "ada", "password", false); !isThrottled(sixth) {
+		t.Errorf("the sixth attempt from the /64 answers %d: %s", sixth.Status, sixth.Body)
+	}
+	logIn(guest.WithIP("2001:db8:1:3::1"), "admin", "ada", "password", false).AssertRedirect("/admin")
+}
+
 func TestAResetsAndASignUpsOtherSpellingsShareTheirLimit(t *testing.T) {
 	client := twoPanels(t)
 	for _, page := range []struct {

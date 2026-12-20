@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/netip"
 	"strings"
 	"time"
 	"unicode"
@@ -192,4 +193,17 @@ func LoginKey(login string) string {
 	}
 
 	return strings.ToLower(strings.TrimSpace(key.String()))
+}
+
+// Network is the network that the failed-login limits count a client's ip
+// in: an IPv4 address alone, and an IPv6 address with the rest of its /64,
+// which one host often holds whole. An address that doesn't parse counts
+// alone.
+func Network(ip string) string {
+	addr, err := netip.ParseAddr(ip)
+	if err != nil || addr.Is4() {
+		return ip
+	}
+
+	return netip.PrefixFrom(addr, 64).Masked().String()
 }
