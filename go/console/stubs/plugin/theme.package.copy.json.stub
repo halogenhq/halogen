@@ -1,1 +1,1 @@
-        "copy:{{ edition }}": "rm -rf ../{{ edition }}/dist && cp -R src ../{{ edition }}/dist",
+        "copy:{{ language }}": "rm -rf ../{{ language }}/dist && cp -R src ../{{ language }}/dist",

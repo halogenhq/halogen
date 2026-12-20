@@ -1,5 +1,5 @@
 // Package admin holds the categories that stay open to a store without a
-// subscription, of the Go edition's page "Require a tenant subscription"
+// subscription, of the page "Require a tenant subscription"
 // (docs/go/tenancy/billing.md).
 package admin
 

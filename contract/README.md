@@ -1,6 +1,6 @@
 # Halogen’s wire contract
 
-`v1` describes every value that a Halogen backend and its clients exchange: the props of a page, the requests beside page visits, the events on broadcast channels and the answers of the HTTP API. Both Laravel editions emit it and every renderer reads it. Expected values in the conformance cases come from these definitions and the rules below, never from one language’s output.
+`v1` describes every value that a Halogen backend and its clients exchange: the props of a page, the requests beside page visits, the events on broadcast channels and the answers of the HTTP API. Every implementation emits it and every renderer reads it. Expected values in the conformance cases come from these definitions and the rules below, never from one language’s output.
 
 ## Load the definitions
 
@@ -210,4 +210,4 @@ Three suites read the same corpus and presence cases, offline:
 
 Parity tests compare what each builder declares with its corpus file, and every renderer draws those files. The [vectors](../conformance/vectors) hold the cases of expressions, field state and the rounding of a decimal average.
 
-The [HTTP cases](../conformance/http) run against each edition’s Forge. `halogen::testing` with `contract-checks`, and `halogentest` in Go, validate the full pages, partial reloads, flash data, errors and JSON answers that they read.
+The [HTTP cases](../conformance/http) run against each language's Forge. `halogen::testing` with `contract-checks`, and `halogentest` in Go, validate the full pages, partial reloads, flash data, errors and JSON answers that they read.

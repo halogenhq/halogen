@@ -1,7 +1,7 @@
 //! The newsletter's deliveries, which its provider's script reports through the newsroom's HTTP API on an editor's
 //! token. No desk works on them, so the resource has no pages: a report validates by its own rules and the
 //! resource's, fills the delivery, and reads back as what the script reads. The HTTP case
-//! `api/resource-without-pages.json` holds what both editions answer.
+//! `api/resource-without-pages.json` holds what both implementations answer.
 
 use app::admin::resources::DeliveryResource;
 use app::models::{Delivery, Issue, IssueStatus, Role, User};

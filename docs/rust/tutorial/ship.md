@@ -68,7 +68,7 @@ cargo build --release
 
 Find the application binary under `target/release/`. The commands below call it `shop`. The renderer embeds the panel's scripts, styles, fonts and icons. You can serve them without a Node process.
 
-Ship the logos and favicon from `public/` alongside the application. If you serve the starter frontend too, build its assets separately. Follow the [Laravel for Rust deployment guide](https://laravel.com/rust/docs/0.x/deployment) for application files and storage.
+Ship the logos and favicon from `public/` alongside the application. If you serve the starter frontend too, build its assets separately. Follow the [Laravel Rust deployment guide](https://laravel.com/rust/docs/0.x/deployment) for application files and storage.
 
 ## Production has stable secrets and migrated storage
 

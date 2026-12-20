@@ -15,7 +15,7 @@ Panel::new(AdminPolicy::view_panel)
 
 The portal's blue belongs to that panel rather than the theme, since it tells the two panels apart.
 
-The crate has the layout that `make:halogen-theme --crate` writes. It is `publish = false`, as Halogen's release publishes only the crates that it ships. The [Go edition's theme](../../../../../go/examples/demo/themes/forge/theme.go) is the same stylesheet in a package of its application.
+The crate has the layout that `make:halogen-theme --crate` writes. It is `publish = false`, as Halogen's release publishes only the crates that it ships. The [Go Forge's theme](../../../../../go/examples/demo/themes/forge/theme.go) is the same stylesheet in a package of its application.
 
 ## Tests
 

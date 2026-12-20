@@ -52,7 +52,7 @@ ShippingRatesPage's table expands its rows, which a page's source table has no e
 
 ## Choose count behavior
 
-Count every match before you skip `query.offset()` rows and take `query.per_page`, and return the count as `Some(total)`. The panel builds a [numbered page](pagination.md) with Laravel for Rust's `Paginator`.
+Count every match before you skip `query.offset()` rows and take `query.per_page`, and return the count as `Some(total)`. The panel builds a [numbered page](pagination.md) with Laravel Rust's `Paginator`.
 
 Return `None` when the carrier can't count. The panel builds a simple page, whose **Next** shows while the page is full, so rows that end on a full page lead to an empty one.
 

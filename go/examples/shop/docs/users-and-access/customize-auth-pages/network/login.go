@@ -1,6 +1,5 @@
-// Package admin holds a login page for two networks, for the Go
-// edition's page "Customize account forms"
-// (docs/go/users-and-access/customize-auth-pages.md).
+// Package admin holds a login page for two networks, for the page "Customize
+// account forms" (docs/go/users-and-access/customize-auth-pages.md).
 package admin
 
 //#region users-and-access/customize-auth-pages/4

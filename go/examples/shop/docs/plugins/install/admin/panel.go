@@ -1,5 +1,5 @@
-// Package admin holds the panel that places the Stock alerts notice of the
-// Go edition's page "Install and configure a plugin" (docs/go/plugins/install.md).
+// Package admin holds the panel that places the Stock alerts notice of the page
+// "Install and configure a plugin" (docs/go/plugins/install.md).
 package admin
 
 //#region plugins/install/2

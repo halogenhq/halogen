@@ -1,4 +1,4 @@
-// Package admin holds the samples of the Go edition's page "SelectFilter"
+// Package admin holds the samples of the page "SelectFilter"
 // (docs/go/tables/select-filter.md).
 package admin
 

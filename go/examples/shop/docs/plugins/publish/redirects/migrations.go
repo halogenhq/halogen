@@ -1,5 +1,5 @@
 // Package migrations holds the application's migration that constrains a
-// plugin's key, of the Go edition's page "Package and publish a plugin"
+// plugin's key, of the page "Package and publish a plugin"
 // (docs/go/plugins/publish.md).
 package migrations
 

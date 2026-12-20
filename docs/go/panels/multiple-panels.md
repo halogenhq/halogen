@@ -59,7 +59,7 @@ Pass a host to `Domain`, without a scheme or path. Another value fails the boot:
 halogen: the warehouse panel: its domain "https://warehouse.example.com" isn't a host, such as write.example.com
 ```
 
-In production, Laravel for Go answers only `APP_URL`'s host and its subdomains, so list a domain outside them in the application's trusted hosts. Cross-origin links load a full document. Configure the session cookie's domain when the same login needs to reach both hosts.
+In production, Laravel Go answers only `APP_URL`'s host and its subdomains, so list a domain outside them in the application's trusted hosts. Cross-origin links load a full document. Configure the session cookie's domain when the same login needs to reach both hosts.
 
 ## Configure a shared page per panel
 

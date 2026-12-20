@@ -1,4 +1,4 @@
-// Package tests holds the test of the Go edition's page "DateFilter"
+// Package tests holds the test of the page "DateFilter"
 // (docs/go/tables/date-filter.md).
 package tests
 

@@ -1,6 +1,5 @@
-// Package admin is the panel that halogen:install writes, as the Go
-// edition's page "Install Halogen" (docs/go/getting-started/installation.md)
-// shows it.
+// Package admin is the panel that halogen:install writes, as the page
+// "Install Halogen" (docs/go/getting-started/installation.md) shows it.
 package admin
 
 //#region getting-started/installation/4

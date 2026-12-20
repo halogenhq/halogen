@@ -28,7 +28,7 @@ Fix each reported problem and boot again. Resolving a collision can let Halogen 
 
 ## Run the check in a test
 
-The installer writes a test for the admin panel. It imports the Laravel for Rust testing prelude and passes the value returned by `app::admin::panel()` to `halogen::testing::assert_panel_boots`.
+The installer writes a test for the admin panel. It imports the Laravel Rust testing prelude and passes the value returned by `app::admin::panel()` to `halogen::testing::assert_panel_boots`.
 
 ::include[../../../rust/examples/shop/tests/panel_boots.rs#reference/boot-errors/2]{meta='title="tests/panel_boots.rs"'}
 

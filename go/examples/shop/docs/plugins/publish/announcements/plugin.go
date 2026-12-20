@@ -1,6 +1,6 @@
 // Package announcements holds the plugin that asks something of the
-// application's user, of the Go edition's page "Package and publish a
-// plugin" (docs/go/plugins/publish.md).
+// application's user, of the page "Package and publish a plugin"
+// (docs/go/plugins/publish.md).
 package announcements
 
 //#region plugins/publish/7

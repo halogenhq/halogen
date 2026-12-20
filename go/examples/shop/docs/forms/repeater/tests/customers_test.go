@@ -1,4 +1,4 @@
-// Package tests holds the test of the Go edition's page "Repeater"
+// Package tests holds the test of the page "Repeater"
 // (docs/go/forms/repeater.md).
 package tests
 

@@ -1,8 +1,8 @@
 name: bench
 
-# The panel's benchmark on PostgreSQL, weekly and by hand (D73): the Rust edition's (rust/examples/demo/benches/panel)
-# and the Go edition's (go/examples/demo/bench), with the same cases on the same rows. Each report is compared with the
-# previous passing one of its edition, and the run fails where a case's queries, policy calls or sizes grew past the
+# The panel's benchmark on PostgreSQL, weekly and by hand (D73): the Rust Forge's (rust/examples/demo/benches/panel)
+# and the Go Forge's (go/examples/demo/bench), with the same cases on the same rows. Each report is compared with the
+# previous passing one of its language, and the run fails where a case's queries, policy calls or sizes grew past the
 # tolerances of report.rs and report_test.go. Times are reported alone, since they follow the runner. A dispatch without
 # the comparison makes the next baseline after an intended cost.
 #

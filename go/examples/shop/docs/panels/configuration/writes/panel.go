@@ -1,5 +1,5 @@
-// Package admin holds the panel with its write defaults of the Go edition's
-// page "Panel configuration" (docs/go/panels/configuration.md).
+// Package admin holds the panel with its write defaults of the page "Panel
+// configuration" (docs/go/panels/configuration.md).
 package admin
 
 //#region panels/configuration/2

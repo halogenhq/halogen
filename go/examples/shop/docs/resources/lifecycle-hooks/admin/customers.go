@@ -1,6 +1,5 @@
-// Package admin holds the samples of the Go edition's page "Run code around
-// a write" (docs/go/resources/lifecycle-hooks.md) that a panel's package
-// holds.
+// Package admin holds the samples of the page "Run code around a write"
+// (docs/go/resources/lifecycle-hooks.md) that a panel's package holds.
 package admin
 
 //#region resources/lifecycle-hooks/1

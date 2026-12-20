@@ -190,13 +190,13 @@ fn make_crate(
     };
     let parts = [
         (
-            "readme_editions",
-            part(&project, "plugin.crate.readme.edition.md.stub", &values),
+            "readme_languages",
+            part(&project, "plugin.crate.readme.language.md.stub", &values),
         ),
         ("frontend", part(&project, "plugin/readme.theme.md.stub", &values)),
-        ("dependabot_editions", dependabot_with_ui(&project, &values)),
+        ("dependabot_languages", dependabot_with_ui(&project, &values)),
         (
-            "compatibility_editions",
+            "compatibility_languages",
             part(&project, "plugin.crate.compatibility.yml.stub", &values),
         ),
         (

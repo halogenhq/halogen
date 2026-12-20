@@ -8,7 +8,7 @@ use crate::models::{Issue, Publication, Subscriber, SubscriberStatus};
 /// The work that the Operations plugin shows the editors and the admins: a reader's email of #6, which its job refused
 /// yesterday morning since #6 is still a draft, the batches of #4's send and of the export of the subscribers that is
 /// going on, and an import of a meetup's sign-up sheet that stopped at a row. The rows are the queue's and the
-/// workflows' tables, as their migrations describe them, with the job and the workflow that each names in this edition.
+/// workflows' tables, as their migrations describe them, with the job and the workflow that each names in Rust.
 /// The email's job is the one that the send queues, with its data, and the workflow the subscribers' import.
 pub async fn operations() -> laravel::Result<()> {
     let forge = Publication::query()

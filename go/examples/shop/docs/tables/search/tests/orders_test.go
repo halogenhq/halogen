@@ -1,4 +1,4 @@
-// Package tests holds the test of the Go edition's page "Search a table"
+// Package tests holds the test of the page "Search a table"
 // (docs/go/tables/search.md).
 package tests
 

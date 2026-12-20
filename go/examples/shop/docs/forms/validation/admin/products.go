@@ -1,4 +1,4 @@
-// Package admin holds the samples of the Go edition's page "Validate input"
+// Package admin holds the samples of the page "Validate input"
 // (docs/go/forms/validation.md) that a panel's package holds.
 package admin
 

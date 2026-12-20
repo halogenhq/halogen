@@ -1,4 +1,4 @@
-// Package tests holds the test of the Go edition's page "ImageColumn"
+// Package tests holds the test of the page "ImageColumn"
 // (docs/go/tables/image-column.md).
 package tests
 

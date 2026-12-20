@@ -1,4 +1,4 @@
-// Package tests holds the test of the Go edition's page "Wizard"
+// Package tests holds the test of the page "Wizard"
 // (docs/go/layouts/wizard.md).
 package tests
 

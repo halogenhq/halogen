@@ -60,7 +60,7 @@ A title, body or action label from a [catalog](../panels/languages.md#label-your
 
 ## Queue delivery to several users
 
-Use Laravel for Go's `notification.Queue` to queue a message for several recipients:
+Use Laravel Go's `notification.Queue` to queue a message for several recipients:
 
 ::include[../../../go/examples/shop/docs/notifications/database/admin/sold_out.go#notifications/database/6]{meta='title="admin/sold_out.go"'}
 
@@ -80,7 +80,7 @@ An application notification can store Halogen's message beside its other channel
 
 ::include[../../../go/examples/shop/docs/notifications/database/notifications/order_cancelled.go#notifications/database/9]{meta='title="notifications/order_cancelled.go"'}
 
-[Laravel for Go's notifications](https://laravel.com/go/docs/0.x/notifications) describes dispatch and channel composition.
+[Laravel Go's notifications](https://laravel.com/go/docs/0.x/notifications) describes dispatch and channel composition.
 
 ## Read and refresh messages
 
@@ -114,7 +114,7 @@ Choose a retention policy explicitly. This daily task removes messages read more
 
 ::include[../../../go/examples/shop/docs/notifications/database/commands/schedule.go#notifications/database/12]{meta='title="commands/schedule.go"'}
 
-An unread message's `read_at` is null, which no comparison matches, so the task never removes it. Pass `commands.Schedule` as the application's `Options.Schedule` in `bootstrap/app.go`, and run the scheduler as [Laravel for Go's scheduling](https://laravel.com/go/docs/0.x/scheduling#running-the-scheduler) describes. Consider the retained unread messages when sizing storage; reading and deleting are different operations.
+An unread message's `read_at` is null, which no comparison matches, so the task never removes it. Pass `commands.Schedule` as the application's `Options.Schedule` in `bootstrap/app.go`, and run the scheduler as [Laravel Go's scheduling](https://laravel.com/go/docs/0.x/scheduling#running-the-scheduler) describes. Consider the retained unread messages when sizing storage; reading and deleting are different operations.
 
 ## Test recipients and content
 
@@ -122,7 +122,7 @@ Use `notificationtest.New` to intercept delivery without storing messages. `halo
 
 ::include[../../../go/examples/shop/docs/notifications/database/tests/stock_test.go#notifications/database/13]{meta='title="tests/stock_test.go"'}
 
-The test requires delivery to an admin and rejects delivery to staff. The type argument names the notification: `*halogen.Notification` for one that `SendToDatabase` or `notification.Queue` sends, or the application's own type, such as `notifications.OrderCancelled`. The fake builds and validates each message as a real send does, and counts a queued message as sent. [Laravel for Go's notification fake](https://laravel.com/go/docs/0.x/notifications#testing) has the assertions for the other channels.
+The test requires delivery to an admin and rejects delivery to staff. The type argument names the notification: `*halogen.Notification` for one that `SendToDatabase` or `notification.Queue` sends, or the application's own type, such as `notifications.OrderCancelled`. The fake builds and validates each message as a real send does, and counts a queued message as sent. [Laravel Go's notification fake](https://laravel.com/go/docs/0.x/notifications#testing) has the assertions for the other channels.
 
 ## Troubleshooting
 

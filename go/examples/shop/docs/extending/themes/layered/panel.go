@@ -1,5 +1,5 @@
-// Package admin holds the panel with a theme module, of the Go edition's
-// page "Load a custom theme" (docs/go/extending/themes.md).
+// Package admin holds the panel with a theme module, of the page "Load a
+// custom theme" (docs/go/extending/themes.md).
 package admin
 
 //#region extending/themes/2

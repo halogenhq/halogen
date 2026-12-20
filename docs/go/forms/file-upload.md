@@ -81,7 +81,7 @@ The token binds to the session, the form and the field. A save takes only the to
 
 ## Storage
 
-Choose the disk and the directory that hold the stored paths. [Store uploads and generated files](../deployment/files.md) covers the disks in production, and Laravel for Go's [file storage guide](https://laravel.com/go/docs/0.x/filesystem) configures them.
+Choose the disk and the directory that hold the stored paths. [Store uploads and generated files](../deployment/files.md) covers the disks in production, and Laravel Go's [file storage guide](https://laravel.com/go/docs/0.x/filesystem) configures them.
 
 ### Storage disk [#disk]
 
@@ -109,7 +109,7 @@ The browser prepares an image before it uploads. A field that crops, scales or c
 
 ### Image-only uploads [#image]
 
-`Image` takes only images, which Laravel for Go's image rule recognizes by their content: JPEG, PNG, GIF, BMP and WebP. It refuses SVG, and shows a thumbnail of each image. The setters below that crop, scale or measure an image turn it on.
+`Image` takes only images, which Laravel Go's image rule recognizes by their content: JPEG, PNG, GIF, BMP and WebP. It refuses SVG, and shows a thumbnail of each image. The setters below that crop, scale or measure an image turn it on.
 
 [`FileUpload.Image` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#FileUpload.Image)
 
@@ -169,7 +169,7 @@ These rules check each file apart from how many there are. The drop zone states 
 
 ### Maximum file size [#max_size]
 
-`MaxSize` caps each file at that many kilobytes of 1,024 bytes. The upload route takes a request as large as the largest `MaxSize` of the panel's file fields and their actions' modals, with a mebibyte for the request's other fields, or Laravel for Go's 16 MiB for a request with files when that's more, as it is for a field without a `MaxSize`. A larger request is a `413` before the field's rules run.
+`MaxSize` caps each file at that many kilobytes of 1,024 bytes. The upload route takes a request as large as the largest `MaxSize` of the panel's file fields and their actions' modals, with a mebibyte for the request's other fields, or Laravel Go's 16 MiB for a request with files when that's more, as it is for a field without a `MaxSize`. A larger request is a `413` before the field's rules run.
 
 [`FileUpload.MaxSize` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#FileUpload.MaxSize)
 
@@ -291,7 +291,7 @@ laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel'
 
 ## Testing
 
-Submit a value that the field refuses, then read the record again to check that nothing changed. A form post from the edit page goes back with the field's error, which [Laravel for Go's testing guide](https://laravel.com/go/docs/0.x/testing) asserts with `AssertRedirectBackWithErrors`. Uploading a file in a test takes the session's token from `POST /admin/uploads` first, which the save then takes in the file's place.
+Submit a value that the field refuses, then read the record again to check that nothing changed. A form post from the edit page goes back with the field's error, which [Laravel Go's testing guide](https://laravel.com/go/docs/0.x/testing) asserts with `AssertRedirectBackWithErrors`. Uploading a file in a test takes the session's token from `POST /admin/uploads` first, which the save then takes in the file's place.
 
 ::include[../../../go/examples/shop/docs/forms/file-upload/tests/products_test.go#forms/file-upload/7]{meta='title="tests/products_test.go"'}
 

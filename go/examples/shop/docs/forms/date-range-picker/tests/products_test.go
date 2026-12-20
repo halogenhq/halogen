@@ -1,4 +1,4 @@
-// Package tests holds the test of the Go edition's page "DateRangePicker"
+// Package tests holds the test of the page "DateRangePicker"
 // (docs/go/forms/date-range-picker.md).
 package tests
 

@@ -1,6 +1,5 @@
-// Package migrations creates the coupons and the suppliers of the Go
-// edition's page "Assign tenant ownership to records"
-// (docs/go/tenancy/ownership.md).
+// Package migrations creates the coupons and the suppliers of the page
+// "Assign tenant ownership to records" (docs/go/tenancy/ownership.md).
 package migrations
 
 import (

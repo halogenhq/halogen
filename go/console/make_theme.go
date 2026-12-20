@@ -163,12 +163,12 @@ func (m *makeThemeCommand) makeModule(c *console.Console, base, name string, ren
 	}
 	addRequirement(values)
 	if err := addParts(base, values, map[string][]string{
-		"frontend":               {"plugin/readme.theme.md.stub"},
-		"copies":                 {"plugin/theme.package.copy.json.stub"},
-		"compatibility_editions": {"plugin.module.compatibility.yml.stub"},
-		"dependabot_editions":    uiDependabot,
-		"release_checks":         {"plugin.module.release.check.yml.stub", "plugin/theme.release.check.yml.stub"},
-		"release_jobs":           {"plugin.module.release.yml.stub", "plugin/theme.release.yml.stub"},
+		"frontend":                {"plugin/readme.theme.md.stub"},
+		"copies":                  {"plugin/theme.package.copy.json.stub"},
+		"compatibility_languages": {"plugin.module.compatibility.yml.stub"},
+		"dependabot_languages":    uiDependabot,
+		"release_checks":          {"plugin.module.release.check.yml.stub", "plugin/theme.release.check.yml.stub"},
+		"release_jobs":            {"plugin.module.release.yml.stub", "plugin/theme.release.yml.stub"},
 	}); err != nil {
 		return err
 	}
@@ -177,7 +177,7 @@ func (m *makeThemeCommand) makeModule(c *console.Console, base, name string, ren
 	}
 	c.Infof("Resolve the module's dependencies: `cd %s/go && go mod tidy`.", root)
 	c.Infof("Use it in the application with `go get %s`, or while you develop it, `go mod edit -replace %s=./%s/go` and `go mod tidy`.", modulePath, modulePath, root)
-	c.Warnf("Publish %s from %s, where its workflows run. A tag vX.Y.Z there releases every edition, the Go module by a tag go/vX.Y.Z of its own, and the npm package, whose first version goes out by hand.", root, m.repository)
+	c.Warnf("Publish %s from %s, where its workflows run. A tag vX.Y.Z there releases every language's package, the Go module by a tag go/vX.Y.Z of its own, and the npm package, whose first version goes out by hand.", root, m.repository)
 
 	return nil
 }

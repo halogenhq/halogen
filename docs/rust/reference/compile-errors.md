@@ -20,7 +20,7 @@ Match the first compiler message to the type, method or attribute it names. Your
 error[E0277]: the trait bound `Draft: Model` is not satisfied
 ```
 
-The resource macro needs a Laravel for Rust model. Apply `#[model]` to `Draft` if it represents a stored record, or change the resource's `model` argument to the model you meant to manage.
+The resource macro needs a Laravel Rust model. Apply `#[model]` to `Draft` if it represents a stored record, or change the resource's `model` argument to the model you meant to manage.
 
 ### A component that doesn't fit the column
 

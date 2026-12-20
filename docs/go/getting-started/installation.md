@@ -1,6 +1,6 @@
 ---
 title: Install Halogen
-description: Add Halogen and its renderer to a Laravel for Go application, register the panel and sign in.
+description: Add Halogen and its renderer to a Laravel Go application, register the panel and sign in.
 type: how-to
 related:
   - getting-started/development
@@ -11,7 +11,7 @@ prerequisites:
   - getting-started/compatibility
 ---
 
-Install a panel at `/admin`, create a user and sign in. Check the [toolchain requirements](compatibility.md), list your database driver in `laravel.Options.Drivers` and use a `models.User` that implements `auth.Authenticatable`. The Laravel for Go skeleton supplies that model.
+Install a panel at `/admin`, create a user and sign in. Check the [toolchain requirements](compatibility.md), list your database driver in `laravel.Options.Drivers` and use a `models.User` that implements `auth.Authenticatable`. The Laravel Go skeleton supplies that model.
 
 ## Add the dependencies and the commands [#add-the-dependencies-and-command-provider]
 

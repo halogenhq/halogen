@@ -17,7 +17,7 @@ Run application checks at the point where their required request context exists.
 
 ## Define request middleware
 
-A middleware is a `web.Middleware`, a type with a `Handle` method, kept in the package of the feature it serves, as Laravel for Go's [middleware guide](https://laravel.com/go/docs/0.x/middleware#middleware-and-responses) has it. This one measures the time spent in the rest of the request:
+A middleware is a `web.Middleware`, a type with a `Handle` method, kept in the package of the feature it serves, as Laravel Go's [middleware guide](https://laravel.com/go/docs/0.x/middleware#middleware-and-responses) has it. This one measures the time spent in the rest of the request:
 
 ::include[../../../go/examples/shop/docs/panels/middleware/metrics/timing.go#panels/middleware/1]{meta='title="metrics/timing.go"'}
 
@@ -39,7 +39,7 @@ A middleware that writes the session, such as one that keeps the last page visit
 | `AuthMiddleware` | Authentication and panel admission | Authenticated routes |
 | `TenantMiddleware` | Tenant lookup and membership checks | Routes under the selected tenant |
 
-For example, set private cache headers at each boundary with Laravel for Go's `middleware.CacheHeaders`:
+For example, set private cache headers at each boundary with Laravel Go's `middleware.CacheHeaders`:
 
 ::include[../../../go/examples/shop/docs/panels/middleware/cache/panel.go#panels/middleware/3]{meta='title="admin/panel.go"'}
 
@@ -51,7 +51,7 @@ The panel registers its routes with `app.Bare`, under its own stack. Don't wrap 
 
 `Panel.Routes` registers endpoints under the panel path and base stack, accessible to guests. `AuthenticatedRoutes` adds authentication and panel admission. Both remain at the panel root in a tenant-aware panel. A route's handler must perform any record-level authorization it needs. An endpoint whose form validates as the user types calls Laravel's [`Precognitive`](https://laravel.com/go/docs/0.x/validation#precognition) on its route, and answers `400` to those requests without it.
 
-Fixed application routes take precedence over resource slugs, since Laravel for Go's router chooses the most specific route. Give them distinct paths, and name each route after what it does, as `route.Get("/stock-alerts/low-stock", lowStock).Name("stock-alerts.low-stock")` does, which the panel prefixes with `halogen.admin.`.
+Fixed application routes take precedence over resource slugs, since Laravel Go's router chooses the most specific route. Give them distinct paths, and name each route after what it does, as `route.Get("/stock-alerts/low-stock", lowStock).Name("stock-alerts.low-stock")` does, which the panel prefixes with `halogen.admin.`.
 
 Write transactions, post-save redirects and form defaults belong in [Panel configuration](configuration.md). Upload disks and retention belong in [Store uploads and generated files](../deployment/files.md).
 

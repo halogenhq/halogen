@@ -1,5 +1,5 @@
 // Package admin holds the panel that registers a teal beside its own colors
-// of the Go edition's page "Colors" (docs/go/panels/colors.md).
+// of the page "Colors" (docs/go/panels/colors.md).
 package admin
 
 //#region panels/colors/4

@@ -1,5 +1,5 @@
 // Package admin holds the admin panel that links to the warehouse's, of the
-// Go edition's page "Run several panels" (docs/go/panels/multiple-panels.md).
+// page "Run several panels" (docs/go/panels/multiple-panels.md).
 package admin
 
 import (

@@ -1,6 +1,6 @@
-// Package admin holds the customers' orders manager of the Go edition's page
-// "Relation managers" (docs/go/resources/relation-managers.md) that ships an
-// order from its row.
+// Package admin holds the customers' orders manager of the page "Relation
+// managers" (docs/go/resources/relation-managers.md) that ships an order from
+// its row.
 package admin
 
 import shop "shop/admin"

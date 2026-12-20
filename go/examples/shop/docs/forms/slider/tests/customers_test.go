@@ -1,4 +1,4 @@
-// Package tests holds the test of the Go edition's page "Slider"
+// Package tests holds the test of the page "Slider"
 // (docs/go/forms/slider.md).
 package tests
 

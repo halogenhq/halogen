@@ -1,6 +1,6 @@
 // Package admin holds the panel that writes numbers and dates in each
-// member's locale of the Go edition's page "Configure time zones and
-// formatting" (docs/go/panels/time-zones.md).
+// member's locale of the page "Configure time zones and formatting"
+// (docs/go/panels/time-zones.md).
 package admin
 
 //#region panels/time-zones/6

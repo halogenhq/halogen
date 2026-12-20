@@ -1,4 +1,4 @@
-// Package admin holds the samples of the Go edition's page "CodeEditor"
+// Package admin holds the samples of the page "CodeEditor"
 // (docs/go/forms/code-editor.md) that a panel's package holds.
 package admin
 

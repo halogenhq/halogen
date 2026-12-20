@@ -1,9 +1,9 @@
 // Package admin is The Forge's admin panel, where the magazine's staff run
 // its titles: the newsroom's posts, sections and tags, the meetups and their
 // venues, the newsletter's readers and issues, and the staff, as far as
-// Halogen's Go edition declares them. The coverage map of both editions, in
-// rust/examples/demo/README.md, names what this panel doesn't have yet, with
-// the task that brings it.
+// Halogen's Go implementation declares them. The coverage map of both
+// Forges, in rust/examples/demo/README.md, names what this panel doesn't
+// have yet, with the task that brings it.
 package admin
 
 import (
@@ -221,7 +221,7 @@ func Panel() *halogen.Panel[models.User] {
 		Pages(SettingsPage()).
 		Profile(ProfilePage()).
 		CustomPages(Calendar(posts, meetups)).
-		// The asset module that the Rust edition's Vite config builds from
+		// The asset module that the Rust Forge's Vite config builds from
 		// resources/js/halogen, and the theme that Tailwind compiles from its
 		// components' utilities, which the repository keeps built. The module
 		// lists what it registers, and the boot fails on a component that it

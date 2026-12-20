@@ -13,7 +13,7 @@ import (
 )
 
 // Relation is a model's relationship that a builder named by a pointer to
-// its field of the probe, read from the field's model tag as Laravel for Go
+// its field of the probe, read from the field's model tag as Laravel Go
 // reads it.
 type Relation struct {
 	// Name is the relationship's name, which its builders and the wire use,
@@ -95,7 +95,7 @@ func (p *Probe) Relation(ptr any) (Relation, error) {
 }
 
 // relationOf reads the relationship that field of model declares in its
-// model tag, with the defaults that Laravel for Go gives what the tag leaves
+// model tag, with the defaults that Laravel Go gives what the tag leaves
 // out, and whether field declares one.
 func relationOf(model reflect.Type, field reflect.StructField) (Relation, bool, error) {
 	tag, ok := field.Tag.Lookup("model")
@@ -175,7 +175,7 @@ func RelationNamed(model reflect.Type, name string) (Relation, error) {
 }
 
 // morphName is what a polymorphic relationship's type column holds for a
-// record of the model t, as Laravel for Go's model.MorphName gives it: its
+// record of the model t, as Laravel Go's model.MorphName gives it: its
 // MorphName method's name, or its type's name in snake case.
 func morphName(t reflect.Type) string {
 	if named, ok := reflect.New(t).Interface().(interface{ MorphName() string }); ok {
@@ -187,7 +187,7 @@ func morphName(t reflect.Type) string {
 
 // Count returns the attribute that holds the number of records that
 // relation, a relationship of the probe's model, relates to each record: its
-// name and _count, such as comments_count, which Laravel for Go's WithCount
+// name and _count, such as comments_count, which Laravel Go's WithCount
 // loads into the model's field tagged model:"count" and named for the
 // relationship and Count. It fails when the model has no such field, naming
 // the field to add.
@@ -211,7 +211,7 @@ func (p *Probe) Count(relation Relation) (Field, error) {
 
 // Aggregate returns the attribute that holds fn, an aggregate of the
 // records that relation relates to each record, of the related model's
-// column, which Laravel for Go's WithExists, WithSum and WithAvg load into
+// column, which Laravel Go's WithExists, WithSum and WithAvg load into
 // the model's field tagged model:"fn=relation.column", or model:"exists=
 // relation" for exists. Its name is the relationship's, then fn, then the
 // column: author_exists, comments_sum_votes. It fails when the model has no
@@ -347,7 +347,7 @@ func KeyColumn(t reflect.Type) (string, error) {
 	return "", fmt.Errorf("%s's ID is no column", t.Name())
 }
 
-// TableOf returns the table of the model t, as Laravel for Go names it: its
+// TableOf returns the table of the model t, as Laravel Go names it: its
 // TableName, or its name in snake case and in the plural.
 func TableOf(t reflect.Type) string {
 	if named, ok := reflect.New(t).Interface().(interface{ TableName() string }); ok {

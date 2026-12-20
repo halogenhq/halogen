@@ -2,7 +2,7 @@
 
 [![crates.io](https://img.shields.io/crates/v/halogen-schema)](https://crates.io/crates/halogen-schema) [![docs.rs](https://img.shields.io/docsrs/halogen-schema)](https://docs.rs/halogen-schema)
 
-Open-source admin panels for Laravel Rust and Laravel Go, declared in typed code and guarded by your policies.
+Schema types for Halogen, open-source admin panels for Laravel.
 
 This crate defines the Rust types of Halogen's schema and page props. Its contract tests validate and round-trip the shared JSON Schema corpus and presence cases. Applications reach these types through `halogen::schema`.
 

@@ -1,5 +1,5 @@
-// Package tests holds the test of the Go edition's page "React to input on
-// the server" (docs/go/forms/live-fields.md).
+// Package tests holds the test of the page "React to input on the server"
+// (docs/go/forms/live-fields.md).
 package tests
 
 //#region forms/live-fields/5

@@ -1,5 +1,5 @@
 // Package admin holds the orders registered twice, every order and the
-// packing queue, of the Go edition's page "Set labels, URLs and navigation"
+// packing queue, of the page "Set labels, URLs and navigation"
 // (docs/go/resources/labels-and-urls.md).
 package admin
 

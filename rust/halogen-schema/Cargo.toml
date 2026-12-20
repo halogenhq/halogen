@@ -1,6 +1,6 @@
 [package]
 name = "halogen-schema"
-description = "Schema types for Halogen, open-source admin panels for Laravel Rust and Laravel Go."
+description = "Schema types for Halogen, open-source admin panels for Laravel."
 readme = "README.md"
 version.workspace = true
 edition.workspace = true

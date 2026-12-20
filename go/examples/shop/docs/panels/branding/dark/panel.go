@@ -1,5 +1,5 @@
-// Package admin holds the dark, compact panel of the Go edition's page
-// "Brand a panel" (docs/go/panels/branding.md).
+// Package admin holds the dark, compact panel of the page "Brand a panel"
+// (docs/go/panels/branding.md).
 package admin
 
 //#region panels/branding/3

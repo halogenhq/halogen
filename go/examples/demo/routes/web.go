@@ -23,7 +23,7 @@ import (
 // writer's login falls back, its house style, its login page, under the name
 // login by which the contributors' portal sends its guests there, which sends
 // a logged-in visitor home, the page that verification links open, under the
-// name verification.verify by which Laravel for Go's links reach it,
+// name verification.verify by which Laravel Go's links reach it,
 // throttled so that no one can guess links, the page that confirms a
 // reader's subscription, which only the signed link of their mail opens, a
 // post before it's published, which only the signed link of the panel's

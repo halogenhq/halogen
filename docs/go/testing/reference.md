@@ -11,7 +11,7 @@ prerequisites:
   - testing/set-up
 ---
 
-[`halogentest`](https://pkg.go.dev/halogenhq.dev/halogen/halogentest) supplies the panel's readers, requests, assertions and stand-ins, and these tables map each helper to its purpose. Laravel for Go's test client sends what no helper wraps, and its assertions read the response. The examples use Shop's paths, such as `/admin/orders`. The clients of the MCP server, the HTTP API and the assistant, and the access-token helper beside them, have their own guides: [Test the MCP server](mcp.md), [Test the HTTP API](http-api.md) and [Test the assistant](assistant.md).
+[`halogentest`](https://pkg.go.dev/halogenhq.dev/halogen/halogentest) supplies the panel's readers, requests, assertions and stand-ins, and these tables map each helper to its purpose. Laravel Go's test client sends what no helper wraps, and its assertions read the response. The examples use Shop's paths, such as `/admin/orders`. The clients of the MCP server, the HTTP API and the assistant, and the access-token helper beside them, have their own guides: [Test the MCP server](mcp.md), [Test the HTTP API](http-api.md) and [Test the assistant](assistant.md).
 
 A helper names a field, a column, an entry or a filter as the page's schema names it, such as `customer_id`, and a computed column or a saved view by the name that declares it. A record goes by its route key, which a helper takes as any value, an ID or a slug. A helper that sends a request takes the browser that sends it: the `*webtest.Client` of a test client, such as `client.ActingAs(&staff).Client`.
 
@@ -138,7 +138,7 @@ The query string, the panel and the tenant are parts of the path that a request 
 
 ## Assertions on a page
 
-A reader checks a page's props, flash and errors against the contract, then returns a value whose assertions chain and name the page's component and URL when they fail. Laravel for Go's [Inertia assertions](https://laravel.com/go/docs/0.x/testing#testing-inertia-pages) read the rest, apart from `AssertInertia`, which is for [the pages of your application](set-up.md#import-the-preludes).
+A reader checks a page's props, flash and errors against the contract, then returns a value whose assertions chain and name the page's component and URL when they fail. Laravel Go's [Inertia assertions](https://laravel.com/go/docs/0.x/testing#testing-inertia-pages) read the rest, apart from `AssertInertia`, which is for [the pages of your application](set-up.md#import-the-preludes).
 
 | Helper | Reads |
 |---|---|
@@ -352,7 +352,7 @@ Two more stand in for the parties whose keys sign what the panel verifies.
 
 | Stand-in | Builds with | Gives |
 |---|---|---|
-| [`FakeIdentityProvider`](https://pkg.go.dev/halogenhq.dev/halogen/halogentest#FakeIdentityProvider), an organization's identity provider for [enterprise-managed authorization](../integrations/enterprise.md), with an ES256 key that it generates | [`NewFakeIdentityProvider(t, issuer, kid)`](https://pkg.go.dev/halogenhq.dev/halogen/halogentest#NewFakeIdentityProvider) | [`JWKSet()`](https://pkg.go.dev/halogenhq.dev/halogen/halogentest#FakeIdentityProvider.JWKSet), which Laravel for Go's HTTP fake serves at the address that the panel trusts, and [`IDJAG(t, claims)`](https://pkg.go.dev/halogenhq.dev/halogen/halogentest#FakeIdentityProvider.IDJAG), an ID-JAG signed with its key, whose `iss` is the issuer unless `claims` give one |
+| [`FakeIdentityProvider`](https://pkg.go.dev/halogenhq.dev/halogen/halogentest#FakeIdentityProvider), an organization's identity provider for [enterprise-managed authorization](../integrations/enterprise.md), with an ES256 key that it generates | [`NewFakeIdentityProvider(t, issuer, kid)`](https://pkg.go.dev/halogenhq.dev/halogen/halogentest#NewFakeIdentityProvider) | [`JWKSet()`](https://pkg.go.dev/halogenhq.dev/halogen/halogentest#FakeIdentityProvider.JWKSet), which Laravel Go's HTTP fake serves at the address that the panel trusts, and [`IDJAG(t, claims)`](https://pkg.go.dev/halogenhq.dev/halogen/halogentest#FakeIdentityProvider.IDJAG), an ID-JAG signed with its key, whose `iss` is the issuer unless `claims` give one |
 | [`FakeAuthenticator`](https://pkg.go.dev/halogenhq.dev/halogen/halogentest#FakeAuthenticator), a device with one passkey that signs for `APP_URL`, as the panel asks | [`NewFakeAuthenticator()`](https://pkg.go.dev/halogenhq.dev/halogen/halogentest#NewFakeAuthenticator), or [`NewFakeAuthenticatorWithID(id)`](https://pkg.go.dev/halogenhq.dev/halogen/halogentest#NewFakeAuthenticatorWithID) for a second device | [`Create(t, ctx, options)`](https://pkg.go.dev/halogenhq.dev/halogen/halogentest#FakeAuthenticator.Create), the credential for a registration's options, and [`Get(t, ctx, options, counter)`](https://pkg.go.dev/halogenhq.dev/halogen/halogentest#FakeAuthenticator.Get), the assertion for a challenge's, with a counter that grows with each use |
 
 ## Account helpers
@@ -373,7 +373,7 @@ These helpers give a test client a session state, read the codes and links that 
 
 ## HTTP conformance cases
 
-Package [`conformance`](https://pkg.go.dev/halogenhq.dev/halogen/halogentest/conformance) of the test kit runs the cases of `conformance/http`, which The Forge and Shop answer in both editions. `RunEach` runs each case as a subtest named by its path without `.json`, such as `lists/search`, on an application that the test opens for the case with the case's environment.
+Package [`conformance`](https://pkg.go.dev/halogenhq.dev/halogen/halogentest/conformance) of the test kit runs the cases of `conformance/http`, which The Forge and Shop answer in Rust and Go. `RunEach` runs each case as a subtest named by its path without `.json`, such as `lists/search`, on an application that the test opens for the case with the case's environment.
 
 | Function or method | Does |
 |---|---|
@@ -401,7 +401,7 @@ The package also runs Halogen's own builder parity, `ReadParity` with its `Asser
 
 ## The test packages [#the-prelude]
 
-Go has no prelude: a test imports each package that it calls. Your application's `tests.New(t)` returns Laravel for Go's `*laraveltest.Client`, and a helper that sends a request takes its `Client` field, a `*webtest.Client`.
+Go has no prelude: a test imports each package that it calls. Your application's `tests.New(t)` returns Laravel Go's `*laraveltest.Client`, and a helper that sends a request takes its `Client` field, a `*webtest.Client`.
 
 | Package | Import path | What a test takes from it |
 |---|---|---|

@@ -32,7 +32,7 @@ Search open and closed issues and pull requests first. Include a minimal reprodu
 | `packages/react` | React renderer and public frontend components |
 | `packages/conformance` | Framework-free renderer test suites |
 | `rust/`, `go/` | Backend packages and applications |
-| `docs/rust`, `docs/go` | Edition guides and server declarations |
+| `docs/rust`, `docs/go` | Each language's guides and server declarations |
 | `docs/shared` | Wire, browser, client and project documentation |
 | `roadmap/` | Decisions, phase ownership and acceptance requirements |
 
@@ -52,7 +52,7 @@ Update both backend copies of the contract. CI checks them with `npm run copies:
 
 Read the sources and write each page from a blank file. Describe the resulting behavior and leave history to git and the changelog. Follow the documentation skill for the outline, metadata, headings and sample checks.
 
-Keep server declarations, tests and commands in the edition pages. Compile Rust examples in Shop and verify their Go counterparts under matching headings. Use JSON, browser code and protocol examples for shared behavior.
+Keep server declarations, tests and commands in each language's pages. Compile Rust examples in Shop and verify their Go counterparts under matching headings. Use JSON, browser code and protocol examples for shared behavior.
 
 ## Build and verify
 
