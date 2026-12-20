@@ -21,6 +21,8 @@ Install the module that holds Halogen's panel, console commands and React render
 go get halogenhq.dev/halogen/console
 ```
 
+Halogen 0.5 requires `go.laravel.com` v0.4.0, Laravel for Go 0.4, as the application skeleton's v0.4.0 does. An application on a later 0.4 patch keeps it.
+
 Halogen's commands are a package. List it in `Packages` in `bootstrap/app.go`, as `Packages: []laravel.Package{console.New[models.User]()}`. It brings `halogen:install`, the `make:halogen-*` generators, `halogen:doctor` and the rest. The user type is the model that `make:halogen-user` creates.
 
 The commands read the application's panels, so each panel goes in the same list and needs nothing else. It registers its own renderer and the stores that it takes. With the panel that you generate next, the options look like Shop's:

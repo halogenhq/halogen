@@ -14,6 +14,6 @@
 // panel resolves it to its column when it registers. The package's example
 // shows a panel with one resource.
 //
-// The Go edition is untagged until it matches the Rust edition. Start with
-// https://halogenhq.dev/go/docs/main/getting-started/installation.
+// Halogen 0.5 runs on Laravel for Go 0.4, go.laravel.com v0.4.0. Start with
+// https://halogenhq.dev/go/docs/0.x/getting-started/installation.
 package halogen
