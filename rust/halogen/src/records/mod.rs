@@ -562,7 +562,7 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
             .reads()
             .summaries(Some(self.user), query, withheld)
             .await?;
-        Ok(all.map(|all| TableSummaries { page, all }))
+        Ok((all.is_some() || page.is_some()).then_some(TableSummaries { page, all }))
     }
 
     // The page's records are read in one query, by their keys, rather than one each.

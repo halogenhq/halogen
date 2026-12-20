@@ -89,7 +89,7 @@ func TestTheDashboardsPendingCommentsOfferTheQueuesActions(t *testing.T) {
 	}
 	// Its footer counts the 40 pending comments that the seed holds, those past
 	// its first page too, which scrolls on rather than numbering pages.
-	if summaries := pending.Summaries; summaries == nil || summaries.Page != nil || summaries.All["created_at"].Count == nil || *summaries.All["created_at"].Count != 40 {
+	if summaries := pending.Summaries; summaries == nil || summaries.Page != nil || summaryCount(summaries.All, "created_at") != 40 {
 		t.Errorf("the widget sums its comments up as %+v", summaries)
 	}
 }
@@ -132,4 +132,14 @@ func TestApproveAndMarkAsSpamLeadEachRowOfTheQueue(t *testing.T) {
 	client := tests.New(t)
 	tests.As(t, client, models.RoleModerator).Get(queue).AssertOK().
 		AssertProp("resource.table.recordActionsPosition", "beforeColumns")
+}
+
+// summaryCount is the count of column's records in all, or -1 without one.
+func summaryCount(all schema.Nullable[schema.ColumnSummaries], column string) int64 {
+	summaries, ok := all.Value()
+	if !ok || summaries[column].Count == nil {
+		return -1
+	}
+
+	return *summaries[column].Count
 }

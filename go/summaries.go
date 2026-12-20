@@ -1,6 +1,7 @@
 package halogen
 
 import (
+	"cmp"
 	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
@@ -8,12 +9,16 @@ import (
 	"fmt"
 	"maps"
 	"math"
+	"math/big"
 	"reflect"
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
+	"go.laravel.com/date"
 	"go.laravel.com/db"
+	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/rows"
@@ -40,24 +45,40 @@ func (r *resource) pageSummaries(ctx context.Context, query schema.TableQuery, l
 	if err != nil || len(table.list.Summaries) == 0 {
 		return nil, err
 	}
+	if r.isStored() {
+		return summarizeRecords(table.list.Summaries, recordRows(listing.Records))
+	}
 
 	// The search and the filters chose the page's records already, and a full-text search would read its keys again.
 	return r.summarizePage(ctx, r.listScope(ctx, query), table.list, listing)
 }
 
-func (r *resource) allSummaries(ctx context.Context, query schema.TableQuery) (schema.ColumnSummaries, error) {
-	table, err := r.tableFor(ctx)
+func (r *resource) allSummaries(req *web.Request, query schema.TableQuery) (schema.ColumnSummaries, error) {
+	table, err := r.tableFor(req)
 	if err != nil || len(table.list.Summaries) == 0 {
 		return nil, err
 	}
+	if store := r.stored(); store != nil {
+		return store.summaries(req, r, table.list, query)
+	}
 	list := table.list
-	matching, err := r.summaryRows(ctx, r.listScope(ctx, query), list, query)
+	matching, err := r.summaryRows(req, r.listScope(req, query), list, query)
 	if err != nil {
 		return nil, err
 	}
 	names := slices.Sorted(maps.Keys(list.Summaries))
 
-	return summarize(ctx, matching.Reorder().Select(names...), list.Summaries)
+	return summarize(req, matching.Reorder().Select(names...), list.Summaries)
+}
+
+// summariesOrNull is the summaries of all the records, or null for those
+// that a source's page doesn't hold whole.
+func summariesOrNull(all schema.ColumnSummaries) schema.Nullable[schema.ColumnSummaries] {
+	if all == nil {
+		return schema.Null[schema.ColumnSummaries]()
+	}
+
+	return schema.NewNullable(all)
 }
 
 // The summaries of a table widget's columns, over the records of scoped,
@@ -78,7 +99,7 @@ func (r *resource) widgetSummaries(ctx context.Context, scoped rows.Rows, query 
 	if err != nil {
 		return nil, err
 	}
-	summaries := &schema.TableSummaries{All: all}
+	summaries := &schema.TableSummaries{All: schema.NewNullable(all)}
 	if isPaged(listing.Records) {
 		if summaries.Page, err = r.summarizePage(ctx, matching, list, listing); err != nil {
 			return nil, err
@@ -425,4 +446,198 @@ func number(value reflect.Value, integer bool) (jsontext.Value, error) {
 	}
 
 	return json.Marshal(float)
+}
+
+// summarizeRecords sums up rows, the records of a source's page as the list
+// writes them, as the database sums up a query's: a count of the values that
+// aren't empty, an exact sum of whole numbers, 0 without any, an average, and
+// the smallest and the largest value, by value, time or text. The database
+// orders text by its collation, and this by its bytes.
+func summarizeRecords(summaries map[string][]bind.Summary, rows []schema.ResourceRecord) (schema.ColumnSummaries, error) {
+	values := schema.ColumnSummaries{}
+	for name, kinds := range summaries {
+		var held []jsontext.Value
+		for _, row := range rows {
+			if value, ok := row[name]; ok && value.Kind() != 'n' {
+				held = append(held, value)
+			}
+		}
+		column := schema.ColumnSummary{}
+		for _, summary := range kinds {
+			var err error
+			switch summary.Kind {
+			case schema.SummaryKindCount:
+				column.Count = new(int64(len(held)))
+				for _, icon := range summary.Icons {
+					counted := schema.SummaryIcon{Value: icon.JSON}
+					for _, value := range held {
+						if sameJSON(value, icon.JSON) {
+							counted.Count++
+						}
+					}
+					column.Icons = append(column.Icons, counted)
+				}
+			case schema.SummaryKindSum:
+				var sum jsontext.Value
+				if sum, err = sumOf(held, summary.Integer); err == nil {
+					column.Sum = schema.NewNullable(sum)
+				}
+			case schema.SummaryKindAverage:
+				column.Average = schema.Null[jsontext.Value]()
+				if len(held) > 0 {
+					var average jsontext.Value
+					if average, err = averageOf(held, summary.Integer); err == nil {
+						column.Average = schema.NewNullable(average)
+					}
+				}
+			case schema.SummaryKindRange:
+				column.Range, err = rangeOf(held, summary.Type)
+			}
+			if err != nil {
+				return nil, fmt.Errorf("halogen: the %s summary of the %s column: %w", summary.Kind, name, err)
+			}
+		}
+		values[name] = column
+	}
+
+	return values, nil
+}
+
+// The text of a number, which a record carries as a JSON number, or as a
+// string for a whole number past what a JavaScript number holds.
+func numberText(value jsontext.Value) string {
+	var text string
+	if json.Unmarshal(value, &text) == nil {
+		return text
+	}
+
+	return string(value)
+}
+
+func numberIn(value jsontext.Value) (float64, error) {
+	number, err := strconv.ParseFloat(numberText(value), 64)
+	if err != nil {
+		return 0, fmt.Errorf("a record holds %s, which is no number", value)
+	}
+
+	return number, nil
+}
+
+func floatSum(values []jsontext.Value) (float64, error) {
+	var total float64
+	for _, value := range values {
+		number, err := numberIn(value)
+		if err != nil {
+			return 0, err
+		}
+		total += number
+	}
+
+	return total, nil
+}
+
+func wholeSum(values []jsontext.Value) (*big.Int, error) {
+	total := new(big.Int)
+	for _, value := range values {
+		whole, ok := new(big.Int).SetString(numberText(value), 10)
+		if !ok {
+			return nil, fmt.Errorf("a record holds %s, which is no whole number", value)
+		}
+		total.Add(total, whole)
+	}
+
+	return total, nil
+}
+
+// A sum of whole numbers is exact, and travels as text past what a
+// JavaScript number holds.
+func sumOf(values []jsontext.Value, integer bool) (jsontext.Value, error) {
+	if !integer {
+		total, err := floatSum(values)
+		if err != nil {
+			return nil, err
+		}
+		return json.Marshal(total)
+	}
+	total, err := wholeSum(values)
+	if err != nil {
+		return nil, err
+	}
+	if total.IsInt64() && total.Int64() <= 1<<53-1 && total.Int64() >= -(1<<53-1) {
+		return json.Marshal(total.Int64())
+	}
+
+	return json.Marshal(total.String())
+}
+
+// An average is a float, of whole numbers' exact sum.
+func averageOf(values []jsontext.Value, integer bool) (jsontext.Value, error) {
+	count := float64(len(values))
+	if !integer {
+		total, err := floatSum(values)
+		if err != nil {
+			return nil, err
+		}
+		return json.Marshal(total / count)
+	}
+	total, err := wholeSum(values)
+	if err != nil {
+		return nil, err
+	}
+	average, _ := new(big.Float).Quo(new(big.Float).SetInt(total), big.NewFloat(count)).Float64()
+
+	return json.Marshal(average)
+}
+
+// rangeOf is the smallest and the largest of values, each read as held, the
+// column's type, and written as the record carries it.
+func rangeOf(values []jsontext.Value, held reflect.Type) (*schema.SummaryRange, error) {
+	extremes := &schema.SummaryRange{Min: jsontext.Value("null"), Max: jsontext.Value("null")}
+	var least, most reflect.Value
+	for _, value := range values {
+		read := reflect.New(held)
+		if err := json.Unmarshal(value, read.Interface()); err != nil {
+			return nil, err
+		}
+		current := read.Elem()
+		for current.Kind() == reflect.Pointer {
+			current = current.Elem()
+		}
+		if !least.IsValid() || compareHeld(current, least) < 0 {
+			least, extremes.Min = current, value
+		}
+		if !most.IsValid() || compareHeld(current, most) > 0 {
+			most, extremes.Max = current, value
+		}
+	}
+
+	return extremes, nil
+}
+
+func compareHeld(a, b reflect.Value) int {
+	switch a.Kind() {
+	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
+		return cmp.Compare(a.Int(), b.Int())
+	case reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64:
+		return cmp.Compare(a.Uint(), b.Uint())
+	case reflect.Float32, reflect.Float64:
+		return cmp.Compare(a.Float(), b.Float())
+	case reflect.String:
+		return strings.Compare(a.String(), b.String())
+	}
+	switch x := a.Interface().(type) {
+	case time.Time:
+		return x.Compare(b.Interface().(time.Time))
+	case date.Date:
+		y := b.Interface().(date.Date)
+		if x.Before(y) {
+			return -1
+		}
+		if y.Before(x) {
+			return 1
+		}
+		return 0
+	}
+
+	return 0
 }

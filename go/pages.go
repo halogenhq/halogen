@@ -131,7 +131,7 @@ func (pg *resourcePages) index(r *web.Request) *web.Response {
 		// A request of its own, so that neither the rows nor the tabs' counts wait for an aggregate of
 		// every matching record.
 		page.AllSummaries = inertia.Defer(func(ctx context.Context) (schema.Nullable[schema.ColumnSummaries], error) {
-			return nullableSummaries(pg.resource.allSummaries(ctx, query))
+			return nullableSummaries(pg.resource.allSummaries(r.WithContext(ctx), query))
 		}, "summaries")
 	}
 	page.CanCreate = inertia.Lazy(func(context.Context) (bool, error) { return pg.canCreate(r) })

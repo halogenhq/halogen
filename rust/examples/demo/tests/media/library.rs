@@ -15,7 +15,7 @@ use halogen::testing::{AssertableHalogenPage, assert_write_event};
 use halogen::{RecordAbility, Status};
 use laravel::model::update;
 use laravel::testing::prelude::*;
-use laravel::{event, task};
+use laravel::{event, storage, task};
 use serde_json::{Value, json};
 
 use crate::store::{ROOM, STAGE, fill_the_folder};
@@ -44,6 +44,45 @@ async fn opened_version(app: &Application, editor: &User, image: &str) -> serde_
         .prop("record.version")
         .cloned()
         .expect("the edit page's record has a version")
+}
+
+#[laravel::test]
+async fn the_photo_desk_weighs_the_files_that_its_search_finds(app: Application) -> laravel::Result<()> {
+    let local = storage::fake("local")?;
+    let editor = staff(Role::Editor).await?;
+    let slides = async |range: std::ops::Range<usize>| -> laravel::Result<()> {
+        for i in range {
+            local.put(&format!("posts/slide-{i:02}.PNG"), "slide").await?;
+        }
+        Ok(())
+    };
+    let list = async || {
+        app.get("/admin/forge/media?search=SLIDE&per_page=25")
+            .acting_as_past_challenge(&editor)
+            .await
+            .assert_ok()
+            .assert_halogen()
+    };
+
+    // One page holds the three slides, which the footer weighs once.
+    slides(0..3).await?;
+    let whole = list().await;
+    whole.equals("pageSummaries", Value::Null);
+    whole
+        .reload_only(&["allSummaries"])
+        .await
+        .equals("allSummaries", json!({ "size": { "sum": 15 } }));
+
+    // The store pages 27 slides, so the footer weighs the first page's 25 alone, and none of the rest, which the
+    // store sums up nowhere.
+    slides(3..27).await?;
+    let paged = list().await;
+    paged.equals("pageSummaries", json!({ "size": { "sum": 125 } }));
+    paged
+        .reload_only(&["allSummaries"])
+        .await
+        .equals("allSummaries", Value::Null);
+    Ok(())
 }
 
 #[laravel::test]

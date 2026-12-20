@@ -21,6 +21,7 @@ use crate::resource::engine::writes::{CreatedTranslations, EditForm, RecordSave,
 use crate::resource::engine::{ResourceEngine, RowAnswers, VersionedActions};
 use crate::resource::{Abilities, BoxFuture, ErasedRecord, Narrowing, TableQuery};
 use crate::schema::BuiltinActionName;
+use crate::schema::props::ColumnSummaries;
 use crate::table::{Row, SortDirection, SourceQuery, TableSource, TableSpec};
 use crate::trace::Trace;
 
@@ -296,6 +297,12 @@ impl<R: StoreResource> RecordSource for StoreSource<'_, R> {
             }
             let store = laravel::resolve::<R::Store>().await?;
             let page = store.records(&asked, user).await?;
+            let (mut page_summaries, mut all_summaries) = (None, None);
+            if narrowing.should_summarize() && table.has_summaries() {
+                let summaries = page.summaries(table, &asked)?;
+                page_summaries = summaries.page;
+                all_summaries = summaries.all.filter(|_| narrowing.is_of_widget());
+            }
             Ok(Listed {
                 records: Records::new(page.rows),
                 page: Page::Source {
@@ -305,10 +312,29 @@ impl<R: StoreResource> RecordSource for StoreSource<'_, R> {
                 },
                 search_capped: false,
                 groups: None,
-                page_summaries: None,
-                all_summaries: None,
+                page_summaries,
+                all_summaries,
                 options: Vec::new(),
             })
+        })
+    }
+
+    // The store's first page of the query, summed up when it holds every record that the query selects: the store
+    // computes no aggregate of its own.
+    fn summaries<'a>(
+        &'a self,
+        engine: &'a dyn ResourceEngine,
+        table: &'a TableSpec,
+        query: &'a TableQuery,
+    ) -> BoxFuture<'a, Option<ColumnSummaries>> {
+        let _ = engine;
+        Box::pin(async move {
+            let user = member(self.user)?;
+            let mut asked = SourceQuery::new(table, <R::Model as Row>::KEY, query);
+            asked.page = 1;
+            let store = laravel::resolve::<R::Store>().await?;
+            let page = store.records(&asked, user).await?;
+            Ok(page.summaries(table, &asked)?.all)
         })
     }
 

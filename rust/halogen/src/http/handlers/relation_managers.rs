@@ -233,7 +233,7 @@ pub(super) async fn manager_page<U: PanelUser>(
         groups,
         summaries: all_summaries.map(|all| TableSummaries {
             page: page_summaries,
-            all,
+            all: Some(all),
         }),
         query,
     })

@@ -338,14 +338,6 @@ the shipping-rates page table: the source cannot apply filter service
 
 List the filter's name in `Filterable` and apply it from `query.Filters`, or remove the filter from the table.
 
-### A source cannot summarize a column
-
-```text
-the shipping-rates page table: the source cannot summarize price
-```
-
-A [summary](../tables/summaries.md) aggregates a model's query, which a source has none of. Remove the column's summaries.
-
 ### A source table that expands its rows
 
 ```text

@@ -1,0 +1,28 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "The media library, a resource over a store, weighs the images that an editor's search finds: its one page holds both photos of the Hanoi meetup, so the page has no summary of its own, and the summary of every image that the search finds adds up both photos' bytes, which the panel reads off the store's page.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/media", "query": { "search": "HANOI-MEETUP", "per_page": "25" } },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": { "records": { "total": 2, "$etc": true }, "pageSummaries": null, "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/media",
+                "query": { "search": "HANOI-MEETUP", "per_page": "25" },
+                "partial": { "component": "Halogen/Resources/Index", "only": ["allSummaries"] }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": { "allSummaries": { "size": { "sum": 18518 } } }
+            }
+        }
+    ]
+}

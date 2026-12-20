@@ -12,6 +12,7 @@ use crate::model_column::ModelColumn;
 use crate::resource::attributes::attributes_of;
 use crate::resource::{Abilities, ErasedRecord, TableQuery, UserTable, index_attributes};
 use crate::schema;
+use crate::schema::props::TableSummaries;
 
 /// A row of a table that a [`TableSource`] fills, which `#[derive(halogen::Row)]` implements.
 pub trait Row: Serialize + Send + Sync + 'static {
@@ -182,6 +183,40 @@ pub struct SourcePage<R> {
     pub total: Option<u64>,
 }
 
+impl<R: Row> SourcePage<R> {
+    // Whether the page, which `asked` read, holds every row of its query: the first page of a table without pages, or
+    // of one whose count or short page tells that no other follows.
+    pub(crate) fn holds_every(&self, table: &TableSpec, asked: &SourceQuery) -> bool {
+        asked.page == 1
+            && (!table.is_paginated()
+                || self.total.map_or((self.rows.len() as u64) < asked.per_page, |total| {
+                    total <= asked.per_page
+                }))
+    }
+
+    // The summaries of the page's rows, as `table` shows them: of every row of the query when the page holds them
+    // all, or else of the page's alone. The source computes no aggregate of its own.
+    pub(crate) fn summaries(&self, table: &TableSpec, asked: &SourceQuery) -> laravel::Result<TableSummaries> {
+        let rows = self
+            .rows
+            .iter()
+            .map(serde_json::to_value)
+            .collect::<Result<Vec<_>, _>>()?;
+        let summed = table.summarize_rows(&rows)?;
+        Ok(if self.holds_every(table, asked) {
+            TableSummaries {
+                page: None,
+                all: Some(summed),
+            }
+        } else {
+            TableSummaries {
+                page: Some(summed),
+                all: None,
+            }
+        })
+    }
+}
+
 /// The page of `page`'s rows that `asked` read, as `table`, the one that the user sees of the table
 /// `resource`, draws it: each row holds its key and what the table's columns show of it, their
 /// computed values and cells among them, with HTML sanitized and each image's URL in place of its
@@ -299,18 +334,6 @@ impl SourceOffer {
                 .filter(|name| !self.filterable.contains(name))
                 .map(|name| format!("{owner} has the filter `{name}`, which its source `{source}` doesn't apply")),
         );
-        problems.extend(
-            table
-                .columns
-                .iter()
-                .filter(|column| !column.summaries().is_empty())
-                .map(|column| {
-                    format!(
-                        "{owner} summarizes the `{}` column, which its source `{source}` doesn't",
-                        column.column().name()
-                    )
-                }),
-        );
         problems
     }
 }
@@ -394,19 +417,50 @@ mod tests {
     }
 
     #[test]
-    fn a_source_refuses_a_summary_which_it_has_no_query_for() {
-        use crate::table::Sum;
+    fn a_source_s_page_sums_up_every_row_when_it_holds_them_all_and_else_its_own() {
+        use crate::table::{Average, Range, Sum};
 
-        let table = Table::new().columns((
-            TextColumn::new(CrawlError::url),
-            TextColumn::new(CrawlError::clicks).summarize(Sum::new()),
-        ));
-        let problems = source_problems::<(), Report>("The crawl errors table", &table);
-        assert!(
-            problems.iter().any(|problem| problem
-                .starts_with("The crawl errors table summarizes the `clicks` column, which its source `")),
-            "{problems:?}"
+        let table = Table::new()
+            .columns((
+                TextColumn::new(CrawlError::url).summarize(Range::new()),
+                TextColumn::new(CrawlError::clicks).summarize((Sum::new(), Average::new())),
+            ))
+            .paginated([2]);
+        assert!(source_problems::<(), Report>("The crawl errors table", &table).is_empty());
+        let rows = vec![
+            CrawlError {
+                url: "/b".into(),
+                clicks: 3,
+            },
+            CrawlError {
+                url: "/a".into(),
+                clicks: 4,
+            },
+        ];
+        let asked = |page| SourceQuery {
+            search: None,
+            sort: Vec::new(),
+            filters: BTreeMap::new(),
+            page,
+            per_page: 2,
+        };
+        let whole = SourcePage {
+            rows: rows.clone(),
+            total: Some(2),
+        };
+        let summaries = whole.summaries(&table.spec, &asked(1)).unwrap();
+        assert_eq!(summaries.page, None);
+        assert_eq!(
+            serde_json::to_value(summaries.all).unwrap(),
+            json!({
+                "url": { "range": { "min": "/a", "max": "/b" } },
+                "clicks": { "sum": 7, "average": 3.5 },
+            })
         );
+        let first = SourcePage { rows, total: Some(5) };
+        let summaries = first.summaries(&table.spec, &asked(1)).unwrap();
+        assert_eq!(summaries.all, None);
+        assert_eq!(serde_json::to_value(summaries.page).unwrap()["clicks"]["sum"], 7);
     }
 
     #[laravel::test]

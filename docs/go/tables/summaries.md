@@ -85,7 +85,7 @@ A table that [searches in the browser](client-side.md) sums up the records that 
 
 ## Who sees a summary
 
-A summary follows its column's visibility. If `VisibleFor` withholds a column, Halogen omits its aggregates from the response for that user.
+A summary follows its column's visibility. If `VisibleFor` withholds a column, Halogen omits its aggregates from the response for that user. A table over a [custom source](custom-data.md) or a [record store](../resources/record-stores.md) adds up the rows that the source returns, since the source computes no aggregate: every match while the page holds them all, else **This page** alone.
 
 ## Testing
 
