@@ -75,7 +75,7 @@ For each release, the maintainer dispatches the [release workflow](../.github/wo
 
 ## Order
 
-The next waves close the competitor gaps (D84). Their tasks run in the review's order, value over effort with the cheap ones first, each in both editions at once; a lane takes a `─▶` pair in sequence, since its tasks share files. Passkey sign-in, the relation managers' other kinds, restore from the activity log, the calendar and the kanban (T15.10, T9.8, T53.6, T48.7, T48.8) carry the most demand, so a lane that weighs demand over cost takes them first.
+The next waves close the competitor gaps (D84). Their tasks run in the review's order, value over effort with the cheap ones first, each in both editions at once; a lane takes a `─▶` pair in sequence, since its tasks share files, and T11.8 waits for F2, since its stat is T24.6's too. Passkey sign-in, the relation managers' other kinds, restore from the activity log, the calendar and the kanban (T15.10, T9.8, T53.6, T48.7, T48.8) carry the most demand, so a lane that weighs demand over cost takes them first.
 
 ```
 Next (D84): the competitor gaps, before Y8, Z and the gate
