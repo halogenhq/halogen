@@ -7,7 +7,7 @@ import (
 )
 
 // text is a key of what the plugin says, in lang/en.json, which ui copies
-// into both editions.
+// into both languages' packages.
 type text string
 
 const (

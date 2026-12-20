@@ -13,7 +13,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # What each edition embeds is what `ui` builds, as git tracks it.
+  # What each language's package embeds is what `ui` builds, as git tracks it.
   build:
     runs-on: ubuntu-latest
     defaults:
@@ -31,12 +31,12 @@ jobs:
       - run: npm ci
       - run: npm run test --if-present
       - run: npm run build
-      - name: Check that each edition carries what was built
+      - name: Check that each language's package carries what was built
         working-directory: .
         run: |
           changed=$(git status --porcelain --ignored --untracked-files=all -- rust go)
           if [ -n "$changed" ]; then
-            echo "::error::An edition's files aren't the ones that ui builds: run npm run build in ui, and commit them."
+            echo "::error::A language's files aren't the ones that ui builds: run npm run build in ui, and commit them."
             echo "$changed"
             exit 1
           fi

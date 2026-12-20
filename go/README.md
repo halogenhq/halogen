@@ -1,6 +1,6 @@
 # halogen-tags
 
-Spatie's tags in a [Halogen](https://github.com/halogenhq/halogen) panel, over [laravel-tags for Go](https://github.com/spatie/laravel-tags-go). A field writes the tags of one type of a record, a column, an entry and a filter read them, and a page of each type lists its tags. The [repository's README](../README.md) says what it does differently from Filament's plugin, how it keeps tenants apart and where the editions differ.
+Spatie's tags in a [Halogen](https://github.com/halogenhq/halogen) panel, over [laravel-tags for Go](https://github.com/spatie/laravel-tags-go). A field writes the tags of one type of a record, a column, an entry and a filter read them, and a page of each type lists its tags. The [repository's README](../README.md) says what it does differently from Filament's plugin, how it keeps tenants apart and where Rust and Go differ.
 
 ## Installation
 
