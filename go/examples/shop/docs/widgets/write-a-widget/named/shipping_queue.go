@@ -1,6 +1,5 @@
 // Package widgets holds the widget that keeps its name when its type is
-// renamed, of the Go edition's page "Write a widget"
-// (docs/go/widgets/write-a-widget.md).
+// renamed, of the page "Write a widget" (docs/go/widgets/write-a-widget.md).
 package widgets
 
 //#region widgets/write-a-widget/4

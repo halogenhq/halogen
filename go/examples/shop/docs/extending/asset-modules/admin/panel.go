@@ -1,5 +1,5 @@
-// Package admin holds the panel with the application's asset modules, of
-// the Go edition's page "Register and serve asset modules"
+// Package admin holds the panel with the application's asset modules, of the
+// page "Register and serve asset modules"
 // (docs/go/extending/asset-modules.md).
 package admin
 

@@ -36,7 +36,7 @@ A plugin that adds a link files it under the group that the panel gives it. This
 
 ## Identity [#id]
 
-A panel refuses a plugin that it lists twice, two plugins of one ID, and an ID that isn't kebab case. Keep the ID the same across releases and in both editions, since it also namespaces the plugin's embedded files and custom elements.
+A panel refuses a plugin that it lists twice, two plugins of one ID, and an ID that isn't kebab case. Keep the ID the same across releases and in every language, since it also namespaces the plugin's embedded files and custom elements.
 
 A plugin module's ID is its name without `halogen-`, as [Name the module](publish.md#name-the-crate) explains. `make:halogen-plugin --module` names an official plugin `halogen-<name>` and a community one `<vendor>-halogen-<name>`, so their IDs are `<name>` and `<vendor>-halogen-<name>`. Two modules of different names never share `/vendor/<id>/`.
 
@@ -116,7 +116,7 @@ A plugin installs what it brings through the panel that lists it, with no packag
 
 ::include[../../../go/examples/shop/docs/plugins/reference/banner/plugin.go#plugins/reference/5]{meta='title="go/plugin.go"'}
 
-The registrar adds the plugin's `Migrations`, `Listeners`, `Commands`, `Jobs` and `Services`, and its `Packages` adds a package that the plugin builds on, once for the application. The application's `migrate` runs the plugin's migrations among its own, in the order of their names. Laravel for Go's [packages guide](https://laravel.com/go/docs/0.x/packages) documents the `Registrar`.
+The registrar adds the plugin's `Migrations`, `Listeners`, `Commands`, `Jobs` and `Services`, and its `Packages` adds a package that the plugin builds on, once for the application. The application's `migrate` runs the plugin's migrations among its own, in the order of their names. Laravel Go's [packages guide](https://laravel.com/go/docs/0.x/packages) documents the `Registrar`.
 
 A plugin may list another in its `Register`, as a suite adds its parts. The panel installs each plugin that any plugin lists, so the parts' `Install` runs as the suite's does.
 

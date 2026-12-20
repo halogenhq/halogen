@@ -1,6 +1,6 @@
 ---
 title: Save and share the assistant's screens
-description: Keep the screens that the assistant composes in Laravel for Go, share and pin them, offer your widgets, and see what each viewer reads of them.
+description: Keep the screens that the assistant composes in Laravel Go, share and pin them, offer your widgets, and see what each viewer reads of them.
 type: how-to
 related:
   - integrations/assistant

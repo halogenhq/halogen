@@ -1,5 +1,5 @@
 // Package models holds the store's settings with the payment gateway's key,
-// of the Go edition's page "Build a page from fields, tables and widgets"
+// of the page "Build a page from fields, tables and widgets"
 // (docs/go/pages/schema-pages.md), beside Shop's models that its samples
 // name.
 package models

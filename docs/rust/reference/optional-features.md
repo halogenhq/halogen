@@ -58,7 +58,7 @@ The renderer and the schema have no features of their own.
 | `halogen-schema` | None |
 | `halogen-macros` | `dev-mcp`, which `halogen`'s feature of that name turns on |
 
-## What Laravel for Rust needs beside them
+## What Laravel needs beside them
 
 Halogen enables the framework's database support without a driver, and your application chooses PostgreSQL, MySQL or MariaDB, or SQLite. Shop’s `postgres`, `mysql` and `sqlite` features forward that choice, PostgreSQL by default.
 

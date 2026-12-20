@@ -10,7 +10,7 @@ prerequisites:
   - concepts/schema-and-renderers
 ---
 
-A panel's queued work finishes on queue workers that run beside the [application server](deployment.md). Its scheduled tasks resume stalled imports and delete the working data that outlives them. Laravel for Rust's [queue guide](https://laravel.com/rust/docs/0.x/queues#running-the-worker) and [scheduling guide](https://laravel.com/rust/docs/0.x/scheduling) cover the commands themselves.
+A panel's queued work finishes on queue workers that run beside the [application server](deployment.md). Its scheduled tasks resume stalled imports and delete the working data that outlives them. Laravel Rust's [queue guide](https://laravel.com/rust/docs/0.x/queues#running-the-worker) and [scheduling guide](https://laravel.com/rust/docs/0.x/scheduling) cover the commands themselves.
 
 ## Run a queue worker
 

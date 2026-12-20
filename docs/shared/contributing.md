@@ -32,7 +32,7 @@ Search existing issues and pull requests before filing a problem. A bug report n
 | `packages/react` | React renderer and public frontend components |
 | `packages/conformance` | Framework-free renderer test suites |
 | `rust/`, `go/` | Backend packages and applications |
-| `docs/rust`, `docs/go` | Edition guides and server declarations |
+| `docs/rust`, `docs/go` | Each language's guides and server declarations |
 | `docs/shared` | Wire, browser, client and project documentation |
 | `roadmap/` | Decisions, phase ownership and acceptance requirements |
 
@@ -52,7 +52,7 @@ The contract copies shipped by backend packages change with the source contract.
 
 Read a page's sources, then rewrite the page from a blank file. Describe the final behavior; record history in git and the changelog. Follow the docs skill's outline, metadata, headings and sample checks.
 
-Edition pages contain their server declarations, tests and commands. Shared pages describe common behavior through JSON, browser code and protocol examples. Rust samples compile in Shop. Go pages document verified counterparts with matching headings.
+A language's pages contain its server declarations, tests and commands. Shared pages describe common behavior through JSON, browser code and protocol examples. Rust samples compile in Shop. Go pages document verified counterparts with matching headings.
 
 ## Build and verify
 

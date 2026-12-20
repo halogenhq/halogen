@@ -1,4 +1,4 @@
-// Package admin holds the samples of the Go edition's page "TagsInput"
+// Package admin holds the samples of the page "TagsInput"
 // (docs/go/forms/tags-input.md) that a panel's package holds.
 package admin
 

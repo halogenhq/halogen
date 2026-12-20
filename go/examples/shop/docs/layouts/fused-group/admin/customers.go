@@ -1,4 +1,4 @@
-// Package admin holds the customers of the Go edition's page "FusedGroup"
+// Package admin holds the customers of the page "FusedGroup"
 // (docs/go/layouts/fused-group.md).
 package admin
 

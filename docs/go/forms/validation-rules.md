@@ -147,7 +147,7 @@ A disabled or unknown fixed option of a `Select`, `Radio` or `CheckboxList` give
 
 `MinItems` and `MaxItems` belong to a multiple `Select`, `CheckboxList`, `TagsInput`, `Repeater` and `Builder`.
 
-`Distinct` takes no argument and requires a value that no other item of the repeater or builder holding the field has. It marks the later of two equal items with "The :attribute field has a duplicate value." and skips blanks. It also catches the same option chosen in two items. `TagsInput.TagRules` takes Laravel for Go's rules and reports an error under the tag's position, such as `tags.2`. Repeater and builder errors name the item's position and field, such as `addresses.0.city`.
+`Distinct` takes no argument and requires a value that no other item of the repeater or builder holding the field has. It marks the later of two equal items with "The :attribute field has a duplicate value." and skips blanks. It also catches the same option chosen in two items. `TagsInput.TagRules` takes Laravel Go's rules and reports an error under the tag's position, such as `tags.2`. Repeater and builder errors name the item's position and field, such as `addresses.0.city`.
 
 Processing limits apply before the rules of each item. A multiple choice or a tag list over its limit fails with `422` and "The :attribute field has more than :max items." A repeater or builder list over its limit fails with `413`.
 
@@ -203,7 +203,7 @@ Pass a `form.RuleKind` and the text to `ValidationMessage`. In the product form,
 
 For an exact length, `Length` sets both bounds, so override `form.RuleKindMinLength` and `form.RuleKindMaxLength`. Other kinds include `form.RuleKindUnique`, `form.RuleKindRequired`, `form.RuleKindRegex`, `form.RuleKindExists` and `form.RuleKindConfirmed`. Each takes words or an `i18n.Label`, which reads in the request's locale.
 
-Pass Laravel for Go's rules from `go.laravel.com/validation/rule` to `Rules` for other built-in or custom rules. Give a rule its own text with its `Message` method, or with `rule.Message` for a rule of your own. These rules run on the server alone. [Validate input](validation.md#check-what-depends-on-the-user-or-the-record) also shows how `RulesFunc` adds rules from the user or the record.
+Pass Laravel Go's rules from `go.laravel.com/validation/rule` to `Rules` for other built-in or custom rules. Give a rule its own text with its `Message` method, or with `rule.Message` for a rule of your own. These rules run on the server alone. [Validate input](validation.md#check-what-depends-on-the-user-or-the-record) also shows how `RulesFunc` adds rules from the user or the record.
 
 ## See also
 

@@ -1,4 +1,4 @@
-// Package admin holds the samples of the Go edition's page "Repeater"
+// Package admin holds the samples of the page "Repeater"
 // (docs/go/forms/repeater.md).
 package admin
 

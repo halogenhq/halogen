@@ -280,7 +280,7 @@ func TestFiltersKeepTheRecordsOfTheirValue(t *testing.T) {
 	}
 }
 
-// Laravel for Go loads the count of its stories into it.
+// Laravel Go loads the count of its stories into it.
 type desk struct {
 	ID           int64   `json:"id"`
 	Name         string  `json:"name"`

@@ -16,16 +16,16 @@ Halogen releases its backend and frontend packages as one product, at one versio
 
 Before 1.0, only the latest minor line receives bug and security fixes. A minor release may change public APIs, and its upgrade guide lists the edits that an application makes. A patch release keeps compatibility within its line, with [one kind of addition](#what-a-patch-release-may-add) to allow for in Rust.
 
-| Line | Laravel for Rust | First release | Fix coverage |
+| Line | Laravel | First release | Fix coverage |
 |---|---|---|---|
 | 0.4 | 0.4 | 2026-12-17 | Fixes ship in 0.5.0. An urgent fix ships as a 0.4 patch, cut from `v0.4.1` |
 | 0.3 | 0.3 | 2026-12-15 | None, superseded by 0.4 |
 | 0.2 | 0.3 | 2026-12-10 | None, superseded by 0.3 |
 | 0.1 | 0.2 | 2026-12-08 | None, superseded by 0.2 |
 
-`main` leads to 0.5.0, which runs on Laravel 0.5 in both editions and is the Go edition's first release. Until then, the Go module has no release, and a Go application follows `main` by a commit's pseudo-version.
+0.5.0 runs on Laravel 0.4 in Rust and Go, is cut from `release/0.5` and is the Go module's first release. Until then, the Go module has no release, and a Go application follows `main` by a commit's pseudo-version.
 
-The [changelog](changelog.md) records each release. Each edition's [compatibility reference](../rust/getting-started/compatibility.md) lists the compiler, framework and database versions that it supports. The languages, the Laravel editions and the database vendors set their own support periods, and Halogen's coverage doesn't extend them.
+The [changelog](changelog.md) records each release. Each language's [compatibility reference](../rust/getting-started/compatibility.md) lists the compiler, framework and database versions that it supports. The languages, Laravel and the database vendors set their own support periods, and Halogen's coverage doesn't extend them.
 
 ## What a patch release may add
 
@@ -37,11 +37,11 @@ Go needs no such ending: a literal that names its fields leaves an added field a
 
 ## Laravel versions [#laravel-versions]
 
-Each Halogen minor runs on the Laravel minor of the same number, in both editions: Halogen 0.4 on Laravel 0.4, and Halogen 0.5 on Laravel 0.5.
+Each Halogen minor names the Laravel minor that it runs on, the same in Rust and Go: Halogen 0.4 and 0.5 run on Laravel 0.4, and Halogen 0.6 on Laravel 0.5. Halogen's number doesn't follow Laravel's.
 
-- **One Laravel minor per Halogen minor.** Halogen 0.4 requires `laravel-rust` 0.4 and `go.laravel.com` v0.4.0. A range over two minors could resolve two copies of Laravel whose types don't match, and Laravel's types are part of Halogen's public API.
+- **One Laravel minor per Halogen minor.** Halogen 0.5 requires `laravel-rust` 0.4 and `go.laravel.com` v0.4.0. A range over two minors could resolve two copies of Laravel whose types don't match, and Laravel's types are part of Halogen's public API.
 - **Each Laravel minor brings a Halogen minor,** never a patch. Your application takes Laravel's changes and Halogen's in the same step, with both upgrade guides.
-- **A Laravel patch release needs no Halogen release.** The repository tests each edition at its minimum, at the framework's latest patch release and, each week, on its `0.x` branch, which shows the next minor's changes before Laravel tags it.
+- **A Laravel patch release needs no Halogen release.** The repository tests each language at its minimum, at the framework's latest patch release and, each week, on its `0.x` branch, which shows the next minor's changes before Laravel tags it.
 - **Between two Laravel minors, Halogen ships patch releases.** A change that would break an application waits for the next minor.
 
 ## One version for every package
@@ -52,7 +52,7 @@ Each Halogen minor runs on the Laravel minor of the same number, in both edition
 | npm | `@halogenhq/core`, `@halogenhq/react` and `@halogenhq/conformance` |
 | Go module proxy | `halogenhq.dev/halogen`, with its renderer package `halogenhq.dev/halogen/react` |
 
-Take the backend and the renderer from the same release. Halogen's crates require each other at their exact version, and so do its npm packages, so a package manager refuses a mix of releases. Build extensions and run the conformance suites with that release's npm packages. One changelog section describes each release, and each edition's upgrade guides give its steps.
+Take the backend and the renderer from the same release. Halogen's crates require each other at their exact version, and so do its npm packages, so a package manager refuses a mix of releases. Build extensions and run the conformance suites with that release's npm packages. One changelog section describes each release, and each language's upgrade guides give its steps.
 
 Between two releases, `main` carries the next release's development version, such as `0.5.0-dev.0`, which no registry has. A plugin that builds on `main` requires that version and [takes Halogen's crates from git](../rust/plugins/publish.md#build-on-halogen-between-two-releases), pinned to a commit.
 
@@ -144,7 +144,7 @@ The contract covers what a theme may rely on, not what your application's own st
 
 ## Documentation lines
 
-`0.x` serves the documentation of the latest release, and `main` serves the development branch. Read the line that matches your resolved packages: `0.x` for an application on the latest release's crates and npm packages, and `main` for a Go application, whose module resolves by pseudo-version until 0.5.0. Switching editions keeps the version, page and anchor where the other edition has them. Shared pages describe the common wire, browser behavior and project policies.
+`0.x` serves the documentation of the latest release, and `main` serves the development branch. Read the line that matches your resolved packages: `0.x` for an application on the latest release's crates and npm packages, and `main` for a Go application, whose module resolves by pseudo-version until 0.5.0. The language switch keeps the version, page and anchor where the other language has them. Shared pages describe the common wire, browser behavior and project policies.
 
 ## See also
 

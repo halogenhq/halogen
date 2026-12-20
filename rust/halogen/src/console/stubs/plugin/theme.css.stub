@@ -6,7 +6,7 @@
  * redistribute it, with its `@font-face` rule here and a URL relative to this file.
  *
  * shadcn's theme tools export the same token names, so the `:root` and `.dark` blocks of one of their themes are a
- * working start. Each edition's tests check every color's contrast in both modes and every density.
+ * working start. Each language's tests check every color's contrast in both modes and every density.
  */
 
 :root {

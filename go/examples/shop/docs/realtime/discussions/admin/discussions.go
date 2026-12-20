@@ -1,6 +1,5 @@
-// Package admin holds the orders' and the shipping desk's discussions, of
-// the Go edition's page "Discuss records and pages"
-// (docs/go/realtime/discussions.md).
+// Package admin holds the orders' and the shipping desk's discussions, of the
+// page "Discuss records and pages" (docs/go/realtime/discussions.md).
 package admin
 
 import (

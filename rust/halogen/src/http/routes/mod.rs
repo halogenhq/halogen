@@ -94,7 +94,8 @@ pub(crate) const RECORD_SEGMENTS: [&str; 11] = [
 
 // Whether no page of a record, nested resource or lens may take `segment`: one of the record's own routes, `create`,
 // which a nested resource's create page answers beside its parent's record, or `action-downloads`, which the Go
-// edition's download links hold under a record, so that a slug that boots in one edition boots in the other.
+// implementation's download links hold under a record, so that a slug that boots in one implementation boots in
+// the other.
 pub(crate) fn is_record_segment(segment: &str) -> bool {
     RECORD_SEGMENTS.contains(&segment) || ["create", "action-downloads"].contains(&segment)
 }

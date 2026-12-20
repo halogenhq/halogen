@@ -21,7 +21,7 @@ From the application root, run the installer against your existing panel.
 laravel halogen:install --agents
 ```
 
-The installer writes `.agents/skills/halogen/SKILL.md` beside the Laravel for Go skills and prints the server command. Link that directory where your agent looks for skills. Keep project conventions in your own instructions. The installer preserves an existing skill, so move your edits aside before installing another copy.
+The installer writes `.agents/skills/halogen/SKILL.md` beside the Laravel Go skills and prints the server command. Link that directory where your agent looks for skills. Keep project conventions in your own instructions. The installer preserves an existing skill, so move your edits aside before installing another copy.
 
 ## Register the development server
 
@@ -56,7 +56,7 @@ Ask the agent to look up a method before editing the resource. Both tools work o
 | `search-docs` | `query` and optionally `page` | Up to ten matching sections with paths, headings and excerpts. Set `page` to `forms` or `forms/text-input` to narrow the search. |
 | `read-doc` | `page` and optionally `heading` | Markdown with the Shop samples. Pass a heading from the search to include that section and its subsections. |
 
-Without MCP, use the [Go documentation index](https://halogenhq.dev/llms.mdx/go/docs/main/llms.txt) or [the whole edition](https://halogenhq.dev/llms.mdx/go/docs/main/llms-full.txt). Those files follow `main`. Check the installed version with `go list -m halogenhq.dev/halogen`.
+Without MCP, use the [Go documentation index](https://halogenhq.dev/llms.mdx/go/docs/main/llms.txt) or [all the Go pages in one file](https://halogenhq.dev/llms.mdx/go/docs/main/llms-full.txt). Those files follow `main`. Check the installed version with `go list -m halogenhq.dev/halogen`.
 
 ## Let the agent inspect the panels
 

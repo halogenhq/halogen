@@ -1,5 +1,5 @@
-// Package widgets holds the formatter of the Go edition's page "Configure
-// time zones and formatting" (docs/go/panels/time-zones.md).
+// Package widgets holds the formatter of the page "Configure time zones and
+// formatting" (docs/go/panels/time-zones.md).
 package widgets
 
 //#region panels/time-zones/5

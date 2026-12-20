@@ -1,6 +1,6 @@
-// Package billing runs the panel of the Go edition's page "Require a tenant
-// subscription" apart from the other samples, since the subscriptions table it
-// migrates needs a test database of its own.
+// Package billing runs the panel of the page "Require a tenant subscription"
+// apart from the other samples, since the subscriptions table it migrates
+// needs a test database of its own.
 package billing
 
 import (

@@ -1,5 +1,5 @@
-// Package admin holds Shop's own catalog of the Go edition's page "Translate
-// a panel" (docs/go/panels/languages.md).
+// Package admin holds Shop's own catalog of the page "Translate a panel"
+// (docs/go/panels/languages.md).
 package admin
 
 //#region panels/languages/9

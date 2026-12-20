@@ -1,4 +1,4 @@
-// Package migrations creates The Forge's tables, as The Forge's Rust edition
+// Package migrations creates The Forge's tables, as the Rust Forge
 // does and with the same names: the staff and their sessions, the publisher's
 // titles, the framework's cache, queue and workflow tables, the newsroom, the
 // events desk, the audience desk, the settings, the tables of Halogen's

@@ -1,5 +1,5 @@
-// Package policies holds the admin-only access ability of the Go edition's
-// page "Install Halogen" (docs/go/getting-started/installation.md).
+// Package policies holds the admin-only access ability of the page "Install
+// Halogen" (docs/go/getting-started/installation.md).
 package policies
 
 //#region getting-started/installation/5

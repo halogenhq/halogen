@@ -1,5 +1,5 @@
-// Package admin holds the samples of the Go edition's page "Make options
-// follow other fields" (docs/go/forms/dependent-options.md).
+// Package admin holds the samples of the page "Make options follow other
+// fields" (docs/go/forms/dependent-options.md).
 package admin
 
 //#region forms/dependent-options/1

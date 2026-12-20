@@ -220,7 +220,7 @@ func holdsColumn(parts []orderPart, column string) bool {
 	return slices.ContainsFunc(parts, func(part orderPart) bool { return part.sql == column })
 }
 
-// Laravel for Go's schema inspection leaves out the direction of an index's parts, and its expressions.
+// Laravel Go's schema inspection leaves out the direction of an index's parts, and its expressions.
 func orderIndexes(ctx context.Context, connection *db.DB, table string) ([]orderIndex, error) {
 	var query string
 	switch connection.Dialect() {

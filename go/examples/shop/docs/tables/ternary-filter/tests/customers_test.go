@@ -1,4 +1,4 @@
-// Package tests holds the test of the Go edition's page "TernaryFilter"
+// Package tests holds the test of the page "TernaryFilter"
 // (docs/go/tables/ternary-filter.md).
 package tests
 

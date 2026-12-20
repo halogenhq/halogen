@@ -1,10 +1,10 @@
 # The Forge in Go
 
-The Forge is Halogen's reference application: a software magazine and its community, with a panel for the staff at `/admin` and a portal for the writers at `/write`. This directory is the Go edition, on [Laravel for Go](https://laravel.com/go). It seeds the same records as the Rust edition in [`rust/examples/demo`](../../../rust/examples/demo/README.md), whose README holds what both editions share:
+The Forge is Halogen's reference application: a software magazine and its community, with a panel for the staff at `/admin` and a portal for the writers at `/write`. This directory is the Go Forge, on [Laravel Go](https://laravel.com/go). It seeds the same records as the Rust Forge in [`rust/examples/demo`](../../../rust/examples/demo/README.md), whose README holds what both Forges share:
 
 - [the domain](../../../rust/examples/demo/README.md#the-domain), its roles and the publisher's two titles;
 - [the logins](../../../rust/examples/demo/README.md#logins), each with the password `password`;
-- [the coverage map](../../../rust/examples/demo/README.md#coverage-map), which says where the magazine uses each feature and why, with a column for each edition. A task in its Go column is the one that brings the row here.
+- [the coverage map](../../../rust/examples/demo/README.md#coverage-map), which says where the magazine uses each feature and why, with a column for each language. A task in its Go column is the one that brings the row here.
 
 The application is a module of its own (`replace halogenhq.dev/halogen => ../..`), and so is its Redirects plugin, in `plugins/redirects`.
 
@@ -28,7 +28,7 @@ Open `http://localhost:8001/admin`. Admins and editors need a code as well as th
 - The Redirects plugin reads `REDIRECTS_POST_PATH`, the path that the website serves posts under, and `REDIRECTS_SEARCH_CONSOLE_PROPERTY`.
 - `laravel halogen:doctor` checks the panels, their tables and their storage.
 
-`public/build` is a link to the Rust edition's theme and asset module. [Building the theme](../../../rust/examples/demo/README.md#building-the-theme) says what builds them and the other copies that CI commits.
+`public/build` is a link to the Rust Forge's theme and asset module. [Building the theme](../../../rust/examples/demo/README.md#building-the-theme) says what builds them and the other copies that CI commits.
 
 ## Layout
 
@@ -42,9 +42,9 @@ Open `http://localhost:8001/admin`. Admins and editors need a code as well as th
 | `routes`, `handlers`, `events` | The website's home page, its login page, the email verification, a post's preview, a public post, the readers' comments and the 404 at any other address |
 | `services` | The application's own configuration, the address of the partners' feed |
 | `database/migrations`, `database/seeders` | The tables and the seed |
-| `resources` | The views of the website's pages and of the mails, and Halogen's messages in Vietnamese, a copy of the Rust edition's |
+| `resources` | The views of the website's pages and of the mails, and Halogen's messages in Vietnamese, a copy of the Rust Forge's |
 | `plugins/redirects` | The Redirects plugin with its migration, its embedded files and its tests |
-| `themes/forge` | The house style of both panels, a theme with the Rust edition's stylesheet |
+| `themes/forge` | The house style of both panels, a theme with the Rust Forge's stylesheet |
 | `tests` | The application's tests, a package for each area of the magazine |
 | `bench` | The [benchmark](#running-the-benchmark) |
 
@@ -59,7 +59,7 @@ DATABASE_URL='sqlite::memory:' go test ./...
 With another `DATABASE_URL`, such as `postgres://postgres@127.0.0.1/halogen_demo`, the tests run on that server, each in a database of its own.
 
 - `tests/tests.go` starts the application on its seed. `tests.As(t, client, models.RoleEditor)` is a browser of the first seeded member of a role, past the second factor, and `tests.Hire` adds a member.
-- `tests/conformance` answers the shared cases of `conformance/http`, the walks over every resource among them. `known-missing.json` lists the ones that the Go edition doesn't answer yet, and a listed case that passes fails the run.
+- `tests/conformance` answers the shared cases of `conformance/http`, the walks over every resource among them. `known-missing.json` lists the ones that the Go Forge doesn't answer yet, and a listed case that passes fails the run.
 - `tests/posts`, `comments`, `events`, `audience`, `staff`, `panel` and `tenancy` follow the magazine's desks.
 - `tests/plugins`, `tests/console`, `tests/comments/fields_test.go` and the domain, billing, prefix and pivot tests of `tests/tenancy` hold fixtures for what the magazine has [no use for](../../../rust/examples/demo/README.md#not-placed).
 
@@ -67,7 +67,7 @@ A pull request runs them on SQLite and on PostgreSQL 19, and the nightly round (
 
 ## Running the benchmark
 
-The benchmark has the cases and the rows of [the Rust edition's](../../../rust/examples/demo/README.md#running-the-benchmark). It grows the subscribers, the posts and the comments to each size of `BENCH_ROWS`, 10,000 by default, then times the requests that the staff make most. It reports each one's latency, queries, response size and allocations, and the plans of its queries on PostgreSQL and SQLite. It empties the database, whose name must contain `bench`.
+The benchmark has the cases and the rows of [the Rust Forge's](../../../rust/examples/demo/README.md#running-the-benchmark). It grows the subscribers, the posts and the comments to each size of `BENCH_ROWS`, 10,000 by default, then times the requests that the staff make most. It reports each one's latency, queries, response size and allocations, and the plans of its queries on PostgreSQL and SQLite. It empties the database, whose name must contain `bench`.
 
 ```sh
 DATABASE_URL=postgres://127.0.0.1/halogen_bench BENCH_ROWS=10000,1000000 \

@@ -1,5 +1,5 @@
-// Package admin holds the orders whose results lead to the list, of the Go
-// edition's page "Make records findable from global search"
+// Package admin holds the orders whose results lead to the list, of the page
+// "Make records findable from global search"
 // (docs/go/resources/global-search.md).
 package admin
 

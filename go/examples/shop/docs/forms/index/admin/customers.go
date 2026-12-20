@@ -1,5 +1,5 @@
-// Package admin holds the customers' resource of the Go edition's page
-// "Forms" (docs/go/forms/index.md).
+// Package admin holds the customers' resource of the page "Forms"
+// (docs/go/forms/index.md).
 package admin
 
 //#region forms/index/2

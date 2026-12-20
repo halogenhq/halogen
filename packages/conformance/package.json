@@ -1,7 +1,7 @@
 {
     "name": "@halogenhq/conformance",
     "version": "0.5.0-dev.0",
-    "description": "Conformance suites for the renderers and plugins of Halogen, open-source admin panels for Laravel Rust and Laravel Go.",
+    "description": "Conformance suites for the renderers and plugins of Halogen, open-source admin panels for Laravel.",
     "keywords": [
         "admin-panel",
         "conformance",

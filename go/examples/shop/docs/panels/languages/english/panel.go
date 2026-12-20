@@ -1,5 +1,5 @@
-// Package admin holds the panel that rewords an English message, of the Go
-// edition's page "Translate a panel" (docs/go/panels/languages.md).
+// Package admin holds the panel that rewords an English message, of the page
+// "Translate a panel" (docs/go/panels/languages.md).
 package admin
 
 import (

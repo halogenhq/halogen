@@ -1,5 +1,5 @@
-// Package tests checks the orders list of the Go edition's page "TextColumn
-// formatting" (docs/go/tables/text-formatting.md).
+// Package tests checks the orders list of the page "TextColumn formatting"
+// (docs/go/tables/text-formatting.md).
 package tests
 
 //#region tables/text-formatting/25

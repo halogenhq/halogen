@@ -12,7 +12,7 @@ prerequisites:
 filament: Panel configuration
 ---
 
-Build a [panel](index.md) for one user model, then register it as a Laravel for Rust service provider. The tables give the defaults before your application or its plugins configure the panel.
+Build a [panel](index.md) for one user model, then register it as a Laravel Rust service provider. The tables give the defaults before your application or its plugins configure the panel.
 
 ## Registration
 

@@ -1,5 +1,5 @@
-// Package bootstrap holds the application of the Go edition's page "Require
-// verified email addresses" (docs/go/users-and-access/email-verification.md).
+// Package bootstrap holds the application of the page "Require verified email
+// addresses" (docs/go/users-and-access/email-verification.md).
 package bootstrap
 
 import (

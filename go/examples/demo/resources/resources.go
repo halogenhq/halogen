@@ -1,5 +1,5 @@
 // Package resources embeds The Forge's views and its catalogs, laid out as the
-// Rust edition's resources directory is.
+// Rust Forge's resources directory is.
 package resources
 
 import (
@@ -14,7 +14,7 @@ var files embed.FS
 var Views, _ = fs.Sub(files, "views")
 
 // The Forge's wording for tenants and column names, its own catalogs and its
-// wording of a plugin's. CI copies them from the Rust edition's resources/lang.
+// wording of a plugin's. CI copies them from the Rust Forge's resources/lang.
 var (
 	//go:embed lang/overrides/en.json
 	OverridesEn []byte

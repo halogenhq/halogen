@@ -1,5 +1,5 @@
 // Package bootstrap holds Shop's trust of its load balancer and its hosts, of
-// the Go edition's page "Deploy a panel" (docs/go/deployment/deployment.md).
+// the page "Deploy a panel" (docs/go/deployment/deployment.md).
 package bootstrap
 
 //#region deployment/deployment/3

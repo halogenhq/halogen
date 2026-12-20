@@ -1,5 +1,5 @@
-// Package admin holds the shipping action with its key binding, of the Go
-// edition's page "Bind keys to actions" (docs/go/actions/key-bindings.md).
+// Package admin holds the shipping action with its key binding, of the page
+// "Bind keys to actions" (docs/go/actions/key-bindings.md).
 package admin
 
 //#region actions/key-bindings/1

@@ -1,5 +1,5 @@
-// Package tests holds the tests of the Go edition's page "Test the MCP
-// server" (docs/go/testing/mcp.md).
+// Package tests holds the tests of the page "Test the MCP server"
+// (docs/go/testing/mcp.md).
 package tests
 
 //#region testing/mcp/1

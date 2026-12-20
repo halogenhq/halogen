@@ -1,6 +1,5 @@
-// Package admin holds the sample of the Go edition's page "Run and develop a
-// panel" (docs/go/getting-started/development.md) that a panel's package
-// holds.
+// Package admin holds the sample of the page "Run and develop a panel"
+// (docs/go/getting-started/development.md) that a panel's package holds.
 package admin
 
 //#region getting-started/development/2

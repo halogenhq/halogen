@@ -33,7 +33,7 @@ const widget = (root: Page | Locator, heading: string) => root.getByRole('region
 
 /**
  * What shows the day of the run, or follows the calendar or the clock, in `root`, and the photos' thumbnails, which each
- * edition resizes with its own image library, so that one baseline holds both. The daily charts count back from the day
+ * implementation resizes with its own image library, so that one baseline holds both. The daily charts count back from the day
  * of the run, and a list grouped by day heads each group's summary with its date, in a cell as wide as its columns.
  */
 const masked = (root: Page | Locator): Locator[] => [

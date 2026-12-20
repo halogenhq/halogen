@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-Before 1.0, only the minor of the [latest release](https://github.com/halogenhq/halogen/releases/latest) receives security fixes. The Go edition has no release yet, so its fixes land on `main`.
+Before 1.0, only the minor of the [latest release](https://github.com/halogenhq/halogen/releases/latest) receives security fixes. Halogen for Laravel Go has no release yet, so its fixes land on `main`.
 
 The [support policy](https://halogenhq.dev/docs/0.x/shared/support-policy) lists each release line with its coverage, and the [compatibility reference](https://halogenhq.dev/rust/docs/0.x/getting-started/compatibility) the frameworks and databases that Halogen supports.
 
@@ -18,6 +18,6 @@ The maintainers confirm the report, fix it in the supported versions and publish
 
 ## Other projects and your application
 
-A vulnerability in [Laravel for Rust](https://github.com/laravel/rust-framework), [Laravel for Go](https://github.com/laravel/go-framework) or another dependency belongs to that project. If you aren't sure where it belongs, report it here and the maintainers will pass it on.
+A vulnerability in [Laravel Rust](https://github.com/laravel/rust-framework), [Laravel Go](https://github.com/laravel/go-framework) or another dependency belongs to that project. If you aren't sure where it belongs, report it here and the maintainers will pass it on.
 
 The [security guide](https://halogenhq.dev/rust/docs/0.x/concepts/security) explains what the panel protects and what stays your application's responsibility.

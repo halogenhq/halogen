@@ -10,7 +10,7 @@ prerequisites:
   - testing/set-up
 ---
 
-Use Laravel for Go's fakes to inspect the side effects of the panel's requests. Start with [test setup](set-up.md) and [the life of a write](../concepts/writes.md).
+Use Laravel Go's fakes to inspect the side effects of the panel's requests. Start with [test setup](set-up.md) and [the life of a write](../concepts/writes.md).
 
 ## Assert a write event
 

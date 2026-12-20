@@ -112,7 +112,7 @@ In a panel with tenants, the panel checks its access rule before it identifies t
 
 ### Grants that a roles table keeps
 
-A role editor can list `Panel::abilities` and store grants under each ability's `name()`, such as `ProductPolicy::update`. The name is the text that you declared, so it stays the same across releases of Rust and Halogen, and the Go edition gives the same declaration the same name. Resolve the user's roles by the user's key and the model's alias in the hook. A plugin over the Spatie permission schema, for example, reads the assignments from `model_has_roles`.
+A role editor can list `Panel::abilities` and store grants under each ability's `name()`, such as `ProductPolicy::update`. The name is the text that you declared, so it stays the same across releases of Rust and Halogen, and Go gives the same declaration the same name. Resolve the user's roles by the user's key and the model's alias in the hook. A plugin over the Spatie permission schema, for example, reads the assignments from `model_has_roles`.
 
 To put **Assign roles** on the users resource alone, add it in [`Panel::resources_with`](list-page.md#add-actions-and-columns-to-every-resource), whose closure receives each resource's `ResourceIdentity`. Compare its `model()` with `TypeId::of::<User>()`, or its `slug()` with `"users"`, and add the action to that resource's `ResourceAdditions`.
 

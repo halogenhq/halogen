@@ -1,4 +1,4 @@
-// Package tests holds the test of the Go edition's page "RepeatableEntry"
+// Package tests holds the test of the page "RepeatableEntry"
 // (docs/go/infolists/repeatable-entry.md).
 package tests
 

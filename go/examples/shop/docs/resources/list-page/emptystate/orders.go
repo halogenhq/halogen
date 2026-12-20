@@ -1,5 +1,5 @@
-// Package admin holds the empty list of the Go edition's page "Customize the
-// List page" (docs/go/resources/list-page.md).
+// Package admin holds the empty list of the page "Customize the List page"
+// (docs/go/resources/list-page.md).
 package admin
 
 import (

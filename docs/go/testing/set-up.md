@@ -15,13 +15,13 @@ Build feature tests with one database per test and users whose roles match your 
 
 ## Import the test packages [#import-the-preludes]
 
-A panel test imports your application's `tests` package, whose `tests.New(t)` boots the application for one test through Laravel for Go's `laraveltest`, and Halogen's `halogentest`. `ActingAs` returns a client that sends its requests as the user. The response has Laravel's assertions: `AssertOK` checks its status, and `AssertProp` a prop of the page at its dotted path. `halogentest.ReadList` checks that the page is a resource's list and returns its table's assertions.
+A panel test imports your application's `tests` package, whose `tests.New(t)` boots the application for one test through Laravel Go's `laraveltest`, and Halogen's `halogentest`. `ActingAs` returns a client that sends its requests as the user. The response has Laravel's assertions: `AssertOK` checks its status, and `AssertProp` a prop of the page at its dotted path. `halogentest.ReadList` checks that the page is a resource's list and returns its table's assertions.
 
 ::include[../../../go/examples/shop/docs/testing/set-up/tests/orders_test.go#testing/set-up/1]{meta='title="tests/orders_test.go"'}
 
 Paths are the panel's own: Shop's admin panel is at `/admin`, and its orders list at `/admin/orders`. `halogentest`'s functions take the response and the test's `t`. They fail the test with what they expected and what the page holds.
 
-Keep `AssertInertia` for the pages of your application. It also looks for the component's file in `resources/js/pages`, the directory of the pages in Laravel for Go's skeleton. A panel's pages come with its renderer, so there it fails with `the Inertia page "Halogen/Resources/Index" has no file in …/resources/js/pages`. [The readers](reference.md#assertions-on-a-page) tell a panel's pages apart.
+Keep `AssertInertia` for the pages of your application. It also looks for the component's file in `resources/js/pages`, the directory of the pages in Laravel Go's skeleton. A panel's pages come with its renderer, so there it fails with `the Inertia page "Halogen/Resources/Index" has no file in …/resources/js/pages`. [The readers](reference.md#assertions-on-a-page) tell a panel's pages apart.
 
 ## Check every page against the contract
 

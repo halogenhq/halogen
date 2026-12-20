@@ -1,5 +1,5 @@
-// Package tests holds the test of the Go edition's page "Handle concurrent
-// edits" (docs/go/resources/stale-saves.md).
+// Package tests holds the test of the page "Handle concurrent edits"
+// (docs/go/resources/stale-saves.md).
 package tests
 
 //#region resources/stale-saves/4

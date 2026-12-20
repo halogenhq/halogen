@@ -20,7 +20,7 @@ Shop's products policy lets the whole team list the products. Its other three fu
 
 ::include[../../../go/examples/shop/docs/resources/authorization/policies/products.go#resources/authorization/1]{meta='title="policies/products.go"'}
 
-The [resource](index.md) takes a `halogen.Policy` whose fields hold these functions: `Policy(halogen.Policy[models.Product, models.User]{ViewAny: policies.ViewAnyProducts, ...})`. Each is Laravel for Go's `auth.Ability[U]`, a function of the request's context and the user that returns `nil` to allow or an error to refuse. `auth.Deny` gives the user a reason, and `auth.Allow(bool)` turns a condition into an answer.
+The [resource](index.md) takes a `halogen.Policy` whose fields hold these functions: `Policy(halogen.Policy[models.Product, models.User]{ViewAny: policies.ViewAnyProducts, ...})`. Each is Laravel Go's `auth.Ability[U]`, a function of the request's context and the user that returns `nil` to allow or an error to refuse. `auth.Deny` gives the user a reason, and `auth.Allow(bool)` turns a condition into an answer.
 
 A policy without `ViewAny`, `Create`, `Update` or `Delete` stops the boot, so no operation is open by omission:
 
@@ -50,7 +50,7 @@ Halogen leaves out the controls of a denied operation. A direct visit to a denie
 
 ## Add user-dependent validation
 
-`RulesFunc` covers a user who may edit an order but not choose every status. It takes a function that returns a pointer to the probe's field, and a function of the context and the record that returns Laravel for Go's validation rules. Here the staff get a field error when they submit `Cancelled`, and an admin gets no extra rule:
+`RulesFunc` covers a user who may edit an order but not choose every status. It takes a function that returns a pointer to the probe's field, and a function of the context and the record that returns Laravel Go's validation rules. Here the staff get a field error when they submit `Cancelled`, and an admin gets no extra rule:
 
 ::include[../../../go/examples/shop/docs/resources/authorization/admin/orders.go#resources/authorization/2]{meta='title="admin/orders.go"'}
 
@@ -123,7 +123,7 @@ Each `halogen.PanelAbility` has a `Subject`; a `Slug`, the one that the panel se
 
 An unverified user loses the controls that create, edit and delete products, and their direct requests answer `403`. For every other check the hook returns `nil`, which leaves the decision to the next hook or to the ability.
 
-Your hooks and the plugins' run in the order that they were added, and the first answer decides. A guest skips the hooks, as Laravel for Go denies a guest before an ability runs. A denial of `ReportsPage::authorize` hides the page and blocks its handlers and header actions too. A request that only reads asks the hooks once about each ability of a user, so a navigation item's `VisibleFor(policies.CreateProduct)`, declared as `ProductPolicy::create`, and the resource's own `Create` get one answer.
+Your hooks and the plugins' run in the order that they were added, and the first answer decides. A guest skips the hooks, as Laravel Go denies a guest before an ability runs. A denial of `ReportsPage::authorize` hides the page and blocks its handlers and header actions too. A request that only reads asks the hooks once about each ability of a user, so a navigation item's `VisibleFor(policies.CreateProduct)`, declared as `ProductPolicy::create`, and the resource's own `Create` get one answer.
 
 The hooks answer each ability that the report lists, and nothing else, so declare a check with `ability.New` when a role editor should decide it. They can't widen a tenant's or a resource's query scope: a record outside the scope stays a `404`. An ability that a store's policy leaves out never reaches them, so no answer opens it.
 
@@ -133,7 +133,7 @@ In a panel with tenants, the panel checks its access rule before it identifies t
 
 ### Grants that a roles table keeps
 
-A role editor lists `Panel.Abilities` and stores grants under each ability's `Name`, such as `ProductPolicy::update`. The name is the text that you declared, so it holds across releases of Go and Halogen, and the Rust edition gives the same declaration the same name, as [the shared cases](https://github.com/halogenhq/halogen/blob/main/conformance/vectors/ability-names.json) check. The hook resolves the user's roles by the user's key, `AuthIdentifier`, never by its type.
+A role editor lists `Panel.Abilities` and stores grants under each ability's `Name`, such as `ProductPolicy::update`. The name is the text that you declared, so it holds across releases of Go and Halogen, and Rust gives the same declaration the same name, as [the shared cases](https://github.com/halogenhq/halogen/blob/main/conformance/vectors/ability-names.json) check. The hook resolves the user's roles by the user's key, `AuthIdentifier`, never by its type.
 
 An **Assign roles** action on the users resource alone goes in [`Panel.ResourcesFunc`](list-page.md#add-actions-and-columns-to-every-resource), whose function receives each of the panel's resources as a `halogen.PanelResource`. The users resource is the one whose slug, in `resource.Labels().Slug`, is theirs.
 

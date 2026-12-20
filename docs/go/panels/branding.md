@@ -12,7 +12,7 @@ prerequisites:
 filament: Panel branding and themes
 ---
 
-Make the panel recognizable through its name, images and accent color, and mark staging so nobody takes it for production. Start with a panel that the application lists among its packages, as [Install Halogen](../getting-started/installation.md#generate-the-panel) generates it. Laravel for Go serves a path such as `/logo.svg` from the application's `public` directory; an image, stylesheet or font on another origin needs that origin among the sources of the panel's `ContentSecurityPolicy`.
+Make the panel recognizable through its name, images and accent color, and mark staging so nobody takes it for production. Start with a panel that the application lists among its packages, as [Install Halogen](../getting-started/installation.md#generate-the-panel) generates it. Laravel Go serves a path such as `/logo.svg` from the application's `public` directory; an image, stylesheet or font on another origin needs that origin among the sources of the panel's `ContentSecurityPolicy`.
 
 ## Name and identify the panel
 

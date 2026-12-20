@@ -1,4 +1,4 @@
-// Package admin holds the samples of the Go edition's page "Builder"
+// Package admin holds the samples of the page "Builder"
 // (docs/go/forms/builder.md).
 package admin
 

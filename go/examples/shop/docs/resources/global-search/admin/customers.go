@@ -1,5 +1,5 @@
-// Package admin holds the customers, the orders and the panel of the Go
-// edition's page "Make records findable from global search"
+// Package admin holds the customers, the orders and the panel of the page
+// "Make records findable from global search"
 // (docs/go/resources/global-search.md).
 package admin
 

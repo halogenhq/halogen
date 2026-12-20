@@ -1,6 +1,5 @@
-// Package admin holds the sign-up page that asks for the team's rules, of
-// the Go edition's page "Let users sign up"
-// (docs/go/users-and-access/registration.md).
+// Package admin holds the sign-up page that asks for the team's rules, of the
+// page "Let users sign up" (docs/go/users-and-access/registration.md).
 package admin
 
 //#region users-and-access/registration/4

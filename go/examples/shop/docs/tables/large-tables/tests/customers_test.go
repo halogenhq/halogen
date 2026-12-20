@@ -1,5 +1,5 @@
-// Package tests holds the test of the Go edition's page "Keep large tables
-// fast" (docs/go/tables/large-tables.md).
+// Package tests holds the test of the page "Keep large tables fast"
+// (docs/go/tables/large-tables.md).
 package tests
 
 //#region tables/large-tables/8

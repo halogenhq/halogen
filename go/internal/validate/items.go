@@ -256,7 +256,7 @@ func itemAccess(ctx context.Context, field bind.Input) (bind.Access, error) {
 	return bind.Access{}, nil
 }
 
-// Laravel for Go gathers nested rules only from a type of its own, so each item validates as a request's body (LG2).
+// Laravel Go gathers nested rules only from a type of its own, so each item validates as a request's body (LG2).
 func validateItem(ctx context.Context, kind *bind.ItemKind, values map[string]any, operation schema.Operation, access bind.Access) (bind.Item, validation.Errors, error) {
 	values = maps.Clone(values)
 	clean(ctx, kind.Inputs, values, operation)

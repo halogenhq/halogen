@@ -1,5 +1,5 @@
-// Package admin holds the actions of the Go edition's page "Return an
-// action's result" (docs/go/actions/results.md).
+// Package admin holds the actions of the page "Return an action's result"
+// (docs/go/actions/results.md).
 package admin
 
 //#region actions/results/1
