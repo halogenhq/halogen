@@ -72,8 +72,8 @@ github.com/halogenhq/halogen-media-library/go v0.0.0-20261219081605-61f331e2b45d
 github.com/halogenhq/halogen-media-library/go v0.0.0-20261219081605-61f331e2b45d/go.mod h1:3ugIdZjSTZA6FlBnRYcn0zhheCkUUw73MH0YXTCGfDg=
 github.com/halogenhq/halogen-operations/go v0.0.0-20261219081612-bd072386b5cc h1:pQkvbwOXC49qESdeg8Di6rEfvvm/P3tjI/PBEz0lEHQ=
 github.com/halogenhq/halogen-operations/go v0.0.0-20261219081612-bd072386b5cc/go.mod h1:F4ZIZKR233KKSBOQgjRvgKGb7O9m+LKYj8B1fFA7IXU=
-github.com/halogenhq/halogen-permissions/go v0.0.0-20261219103045-ba6e60912b7f h1:HbcbsUuvKwRL9/9fNVK8X7V54Iz+lESSLAJJjDIQyY8=
-github.com/halogenhq/halogen-permissions/go v0.0.0-20261219103045-ba6e60912b7f/go.mod h1:SsIDWfR3t0WP8tRYsHVBy6cH3hbBEDld3J0+79ZzItk=
+github.com/halogenhq/halogen-permissions/go v0.0.0-20261219233702-635735d2955a h1:AedHpb9pUnYoNnKDvOHwMA39zBefPcykFNrNaUsi3kw=
+github.com/halogenhq/halogen-permissions/go v0.0.0-20261219233702-635735d2955a/go.mod h1:SsIDWfR3t0WP8tRYsHVBy6cH3hbBEDld3J0+79ZzItk=
 github.com/halogenhq/halogen-settings/go v0.0.0-20261217112739-eb0042538df8 h1:ntAhJ+Ore74fgbuYFwhsQMlH2uSRdNdajBy1e5IEQdo=
 github.com/halogenhq/halogen-settings/go v0.0.0-20261217112739-eb0042538df8/go.mod h1:IKlYcc4DIgbSU5JX5Or6eHqFah61kYaHs+3ZVfmcqZ0=
 github.com/halogenhq/halogen-tags/go v0.0.0-20261218164538-dde4b9824acc h1:KK3olOTGbsS7/Yvi3cl3zHBemIkPsl4FKlJsFQMy91Y=
