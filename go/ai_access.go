@@ -572,13 +572,33 @@ func (p *panel) pruneCredentials(ctx context.Context) error {
 func (p *panel) credentialFindings(ctx context.Context) []string {
 	var findings []string
 	if p.ai.tokens != nil {
-		findings = append(findings, tableFinding(ctx, p.ai.tokens.HasTable, "personal access tokens", "the MCP server checks")...)
+		missing := tableFinding(ctx, p.ai.tokens.HasTable, "personal access tokens", "the MCP server checks")
+		findings = append(findings, missing...)
+		if missing == nil {
+			findings = append(findings, tokensWithoutPanel(ctx, p.ai.tokens)...)
+		}
 	}
 	if p.ai.oauth != nil {
 		findings = append(findings, tableFinding(ctx, p.ai.oauth.HasTables, "the OAuth server", "keeps its clients, consents, codes, tokens and identities")...)
 	}
 
 	return findings
+}
+
+func tokensWithoutPanel(ctx context.Context, tokens *ai.AccessTokens) []string {
+	count, err := tokens.CountWithoutPanel(ctx)
+	switch {
+	case err != nil:
+		return []string{failedFinding(ctx, "The personal access tokens can't be counted", err)}
+	case count == 0:
+		return nil
+	}
+	refused := fmt.Sprintf("%d personal access tokens have no panel, so every panel refuses them", count)
+	if count == 1 {
+		refused = "1 personal access token has no panel, so every panel refuses it"
+	}
+
+	return []string{refused + ": give each token that should keep working to the path of the panel that issued it, as https://halogenhq.dev/go/docs/0.x/upgrade/0-5#token-panel shows, and let the others' users create new ones."}
 }
 
 // The identity provider is the environment's, so one that is misconfigured stops the boot.

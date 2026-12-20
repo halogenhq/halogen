@@ -1,206 +1,210 @@
 ---
-title: "Panel configuration"
-description: Look up panel registration, request, account, appearance and feature options with their defaults and task guides.
+title: Panel configuration
+description: Find a Panel method, its default and the registrations it needs for pages, accounts, tenants and integrations.
 type: reference
 related:
-  - panels/middleware
   - panels/multiple-panels
-  - users-and-access
+  - panels/middleware
+  - reference/boot-errors
   - testing/smoke-tests
 prerequisites:
   - panels
 filament: Panel configuration
 ---
 
-A [panel](index.md) is a Laravel for Rust service provider that `Panel<U, P>` builds, where `U` is the user model and `P` the type that names the panel. Each table below lists a group of `Panel`'s methods, the value that applies until you call one, and the guide that covers it.
+Build a [panel](index.md) for one user model, then register it as a Laravel for Rust service provider. The tables give the defaults before your application or its plugins configure the panel.
 
 ## Registration
 
-Shop's smallest `panel()` admits the users that `AdminPolicy::view_panel` allows and draws its pages with the React renderer.
+Shop uses `AdminPolicy::view_panel` to decide who can enter. The renderer supplies the browser pages and their assets.
 
 ::include[../../../rust/examples/shop/docs/panels/src/configuration.rs#panels/configuration/1]{meta='title="src/admin/mod.rs"'}
 
-`src/app.rs` registers it with `providers.add(admin::panel())`. Every other method chains onto `Panel::new` and returns the panel. The [`Panel` API](https://docs.rs/halogen/latest/halogen/struct.Panel.html) has each signature and bound.
+In `src/app.rs`, Shop passes `admin::panel()` to `configure_with`, which registers it with `providers.add(panel)`. In [`Panel<U, P>`](https://docs.rs/halogen/latest/halogen/struct.Panel.html), `U` names the user model and `P` identifies the panel. `Panel<User>` uses `Admin` for `P`.
 
-A method that takes a length of time takes `impl Into<laravel::time::ZonedDateTimeArithmetic>`: a `Span` such as `2.days()`, with `laravel::time::ToSpan` in scope, or a `std::time::Duration`.
+Chain the methods below on the builder. For time intervals, pass a `std::time::Duration` or a span such as `2.days()` with `laravel::time::ToSpan` in scope.
 
 ## Identity and destinations
 
-| Method | Default | What you set |
-|---|---|---|
-| `new` | Required | The [admission ability](../users-and-access/panel-access.md), or `any_user` |
-| `id` | `Admin` | The [panel's ID type](multiple-panels.md), called before any page, plugin or boot callback |
-| `path`, `domain` | `/admin`, every host | The mount path, and a host that the panel answers on alone |
-| `renderer` | None | The renderer that draws the pages, which a panel with pages needs |
-| `authorize_with` | No hook | An answer ahead of each [policy check](../users-and-access/policies.md) |
-| `resource`, `configured_resource` | None | A [resource](../resources/index.md), with its default configuration or a given one |
-| `resources_with` | No additions | [Actions, columns and filters](../resources/list-page.md#add-actions-and-columns-to-every-resource) on every resource, at boot |
-| `page`, `page_with` | None | A [schema page](../pages/schema-pages.md), with this panel's slug and item |
-| `custom_page`, `custom_page_with` | None | A [custom page](../pages/custom-pages.md), with this panel's slug and item |
-| `dashboard` | None | A [dashboard](../widgets/dashboards.md), the home page when its slug is empty |
-| `widget`, `widget_with` | None | A widget on the home dashboard, after its own, with its options |
-| `home_url`, `home_url_with` | No override | A fixed or per-user destination for the panel's root and its logo |
-| `profile` | None | The user's [account page](../users-and-access/profile.md), first in the user menu |
+| Method                            | Default                | Use it to                                                                                                                                       |
+| --------------------------------- | ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Panel::new`                      | Required               | Supply the [admission ability](../users-and-access/panel-access.md). Use `any_user` to admit every authenticated user.                          |
+| `id`                              | `Admin`                | [Distinguish panels](multiple-panels.md) before adding pages, plugins or boot callbacks.                                                        |
+| `path`, `domain`                  | `/admin` on every host | Choose the URL prefix and optionally restrict the host.                                                                                         |
+| `renderer`                        | None                   | Select the renderer for a panel with browser pages.                                                                                             |
+| `authorize_with`                  | No override            | Answer an ability check before the [policy](../users-and-access/policies.md) runs.                                                              |
+| `resource`, `configured_resource` | None                   | Register a [resource](../resources/index.md) with its default configuration or a specific value.                                                |
+| `resources_with`                  | No additions           | Add [actions, columns and filters](../resources/list-page.md#add-actions-and-columns-to-every-resource) after plugins register their resources. |
+| `page`, `page_with`               | None                   | Register a [schema page](../pages/schema-pages.md), optionally changing its slug or navigation item.                                            |
+| `custom_page`, `custom_page_with` | None                   | Register a [custom page](../pages/custom-pages.md) with its own defaults or panel-specific options.                                             |
+| `dashboard`                       | None                   | Register a [dashboard](../widgets/dashboards.md). An empty slug makes it the home page.                                                         |
+| `widget`, `widget_with`           | None                   | Append a widget to the home dashboard and optionally configure its placement.                                                                   |
+| `home_url`, `home_url_with`       | No override            | Send visits to the panel root to a fixed URL or one chosen for the user.                                                                        |
+| `profile`                         | None                   | Put the user's [profile page](../users-and-access/profile.md) in the account menu.                                                              |
 
-One thing owns the panel's root: a home dashboard or a home URL, never both. The boot also refuses two pages or resources at one slug, and a slug that is one of the panel's own paths, such as `login`.
+A home dashboard and a home URL both claim the panel root. Choose one. Give each other destination a distinct slug outside the panel's reserved paths.
 
 ## Requests and writes
 
-| Method | Default | What you set |
-|---|---|---|
-| `middleware`, `auth_middleware` | No additions | Layers for [every route, or the logged-in users' routes](middleware.md) |
-| `routes`, `authenticated_routes` | No additions | Routes under the panel's path, for everyone or for its users alone |
-| `on_boot` | No callback | Work after the boot check and the plugins' boot, which reads the panel's getters |
-| `database_transactions` | Off | [A transaction around each write](../concepts/writes.md) |
-| `resource_create_page_redirect`, `resource_edit_page_redirect` | `RedirectPage::Edit` for both | Where a Create or Edit page goes after saving |
-| `unsaved_changes_alerts` | Off | A warning before leaving a changed form |
-| `form_defaults` | `FormDefaults::new()` | Defaults of every [field](../forms/field-basics.md), which a field's own setters override |
-| `without_history_encryption` | Encrypted | Plain pages in the browser's history, for a panel served over HTTP |
-| `content_security_policy` | The panel's own sources | [Sources to allow](../deployment/csp.md) in a directive, added to the earlier calls' |
-| `content_security_policy_report_to`, `content_security_policy_report_to_panel` | No reports | [Where browsers report violations](../deployment/csp.md#collect-violation-reports) |
-| `content_security_policy_report_only` | Enforced | [Reports without blocking](../deployment/csp.md#roll-out-a-stricter-policy) |
-| `session_lock`, `session_lock_wait` | 10 seconds each | [How long a write holds and waits for the session's lock](../deployment/deployment.md#run-one-write-of-a-session-at-a-time) |
-| `without_session_lock` | Locked | Overlapping writes in one session |
-| `ssr` | Off | [Rendering on the server](../deployment/server-rendering.md), with a Node process beside the application |
-| `readiness_route` | Off | `GET {path}/ready`, `204` or `503` from `halogen:doctor`'s checks, six requests a minute, `503` during [maintenance](../deployment/deployment.md#hold-the-panels-in-maintenance) |
-| `error_notification` | The catalog's words | The [toast of a failed request](errors.md) with a given status |
-| `without_error_notifications` | Toasts on | Failed requests rendered as they would be without the panel |
+| Method                                                                         | Default                   | Effect                                                                                                                                                                                     |
+| ------------------------------------------------------------------------------ | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `routes`, `authenticated_routes`                                               | No extra routes           | Mount public or protected routes under the panel path.                                                                                                                                     |
+| `middleware`, `auth_middleware`                                                | Panel stack               | Add [middleware](middleware.md) to the browser stack or its authenticated routes.                                                                                                          |
+| `on_boot`                                                                      | No callbacks              | Run after the panel passes its checks and its plugins boot.                                                                                                                                |
+| `database_transactions`                                                        | Off                       | Wrap [writes and their hooks](../concepts/writes.md) in transactions.                                                                                                                      |
+| `resource_create_page_redirect`, `resource_edit_page_redirect`                 | Both `RedirectPage::Edit` | Choose where a successful create or edit takes the user.                                                                                                                                   |
+| `form_defaults`                                                                | Field defaults            | Apply [field settings](../forms/field-basics.md) across forms. A field's own settings win.                                                                                                 |
+| `unsaved_changes_alerts`                                                       | Off                       | Warn users before they leave a changed form.                                                                                                                                               |
+| `session_lock`, `session_lock_wait`                                            | 10 seconds each           | Set how long a writer holds the [session lock](../deployment/deployment.md#run-one-write-of-a-session-at-a-time) and how long another writer waits.                                        |
+| `without_session_lock`                                                         | Lock enabled              | Allow overlapping session writes.                                                                                                                                                          |
+| `without_history_encryption`                                                   | History encrypted         | Store page data in browser history without encryption.                                                                                                                                     |
+| `content_security_policy`                                                      | Panel sources             | Add allowed sources to a [policy directive](../deployment/csp.md).                                                                                                                         |
+| `content_security_policy_report_to`, `content_security_policy_report_to_panel` | No reports                | Send [violation reports](../deployment/csp.md#collect-violation-reports) to a URL or to the panel.                                                                                         |
+| `content_security_policy_report_only`                                          | Enforced                  | [Collect reports](../deployment/csp.md#roll-out-a-stricter-policy) without blocking requests.                                                                                              |
+| `error_notification`, `without_error_notifications`                            | Catalog messages          | Customize an [error toast](errors.md) by status or disable error toasts. Field errors use `422`.                                                                                           |
+| `ssr`                                                                          | Off                       | [Render on the server](../deployment/server-rendering.md) with a Node process.                                                                                                             |
+| `readiness_route`                                                              | Off                       | Serve `GET {path}/ready` up to six times a minute. Expect `204` when ready or `503` on a failed check or during [maintenance](../deployment/deployment.md#hold-the-panels-in-maintenance). |
 
-This `panel()` turns transactions and unsaved-change alerts on, and sends users to the list after both a create and a save.
+To return staff to the list after either save, set both redirects to `RedirectPage::Index`. This example also enables transactions and warns about unsaved changes.
 
 ::include[../../../rust/examples/shop/docs/panels/src/configuration.rs#panels/configuration/2]{meta='title="src/admin/mod.rs"'}
 
-A resource overrides the redirects with its own hooks, and its transactions with `#[halogen::resource(.., database_transactions = false)]`. With transactions on, a schema page's submit, each page's header actions and a custom page's handlers run in one too. An update that carries its version holds its row lock in a transaction, and a save with file fields settles its files in one, whatever the panel sets. A rollback leaves an email sent or a job dispatched in place.
+A resource can override the destinations in `create_page_redirect` and `edit_page_redirect`. If the user can't open the chosen page, Halogen tries Edit, View and the list in order.
+
+With `database_transactions` enabled, the panel also wraps each schema page submit, page action and custom page handler in a transaction. For a model resource, `database_transactions = false` on `#[halogen::resource]` opts out of the panel default. Version checks that lock a row and saves that settle uploads still need transactions. A rollback can't recall an email you've sent.
 
 ## Files
 
-| Method | Default | What you set |
-|---|---|---|
-| `files_disk` | The application's default disk | The private disk of pending uploads and of exports' and imports' files |
-| `allow_public_files_disk` | Public disks refused | A public disk for those files |
-| `max_pending_upload_bytes` | No cap | The bytes of one user's uploads that no save has taken yet |
-| `exports_retention` | 7 days | How long exports' and imports' files stay downloadable, a second at least |
+| Method                     | Default             | Scope                                                    |
+| -------------------------- | ------------------- | -------------------------------------------------------- |
+| `files_disk`               | Application default | Pending uploads and files from exports and imports       |
+| `allow_public_files_disk`  | Private disks only  | Permit a public disk for those files                     |
+| `max_pending_upload_bytes` | No total limit      | Bytes per user across uploads awaiting a save            |
+| `exports_retention`        | 7 days              | Lifetime of export and import files, at least one second |
 
-Shop keeps its files on the `local` disk, caps a user's pending uploads at 64 MiB and keeps generated files for two days.
+This panel keeps up to 64 MiB of pending uploads per user on `local`. Export and import files expire after two days.
 
 ::include[../../../rust/examples/shop/docs/panels/src/configuration.rs#panels/configuration/3]{meta='title="src/admin/mod.rs"'}
 
-Each field's `max_size` and the throttle of 60 uploads a minute per user still apply. A retention of months or years counts from the moment the panel builds. `halogen:prune` deletes expired files once you schedule it: [Files and retention](../deployment/files.md) covers it, with disk visibility and expired downloads.
+Each field's `max_size` and the limit of 60 uploads per user per minute still apply. Schedule `halogen:prune` to remove expired files. See [Files and retention](../deployment/files.md).
 
 ## Account flows
 
-| Method | Default | What you set |
-|---|---|---|
-| `login`, `without_login` | The panel's login page | [Your own login page, or the application's](../users-and-access/customize-auth-pages.md) |
-| `login_route_slug` | `login` | The login page's segment |
-| `login_rate_limit` | Five failures a minute per IP address | The [login throttle](../users-and-access/login.md) |
-| `timebox` | 500 milliseconds | [The least time a login or reset request takes](../users-and-access/login.md#make-every-attempt-take-as-long) |
-| `password_reset`, `password_reset_pages` | Off | [Password recovery](../users-and-access/password-reset.md), with the panel's pages or yours |
-| `request_password_reset_route_slug`, `reset_password_route_slug` | `forgot-password`, `reset-password` | The recovery pages' segments |
-| `registration`, `registration_route_slug` | Off, `register` | The [sign-up page](../users-and-access/registration.md) and its segment |
-| `email_verification` | Off | [Verified addresses](../users-and-access/email-verification.md) before the panel opens |
-| `email_change_verification` | Off | [A verified new address](../users-and-access/email-change.md) before a change applies |
-| `social_login` | Off | [Login buttons of OAuth providers](../users-and-access/social-login.md) |
-| `multi_factor_authentication`, `multi_factor_authentication_provider` | Off | [Second factors](../users-and-access/mfa.md), and a provider of a plugin's |
-| `password_confirmation` | 3 hours | [How long a password confirmation lasts](../users-and-access/password-confirmation.md) |
-| `impersonation` | Off | [Acting as another user](../users-and-access/impersonation.md) |
-| `guest_access` | Off | [Lists and View pages for guests](../users-and-access/guest-access.md) |
-| `without_revealable_passwords` | Reveal buttons shown | Password inputs without a reveal button |
+| Method                                                                | Default                             | Purpose                                                                                                                                    |
+| --------------------------------------------------------------------- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `login`, `without_login`                                              | Built-in login                      | Use [your login page](../users-and-access/customize-auth-pages.md) or send guests to the application's login.                              |
+| `login_route_slug`                                                    | `login`                             | Set the login path segment.                                                                                                                |
+| `login_rate_limit`                                                    | 5 failures per minute per network   | Limit [failed logins](../users-and-access/login.md) across accounts.                                                                       |
+| `timebox`                                                             | 500 ms                              | Set a [minimum response time](../users-and-access/login.md#make-every-attempt-take-as-long) for unthrottled login and reset link requests. |
+| `password_reset`, `password_reset_pages`                              | Off                                 | Enable [recovery](../users-and-access/password-reset.md) with built-in or custom pages.                                                    |
+| `request_password_reset_route_slug`, `reset_password_route_slug`      | `forgot-password`, `reset-password` | Set the request and reset paths.                                                                                                           |
+| `registration`, `registration_route_slug`                             | Off, `register`                     | Supply a [sign-up page](../users-and-access/registration.md) and choose its path.                                                          |
+| `email_verification`                                                  | Off                                 | Require a [verified address](../users-and-access/email-verification.md) to enter.                                                          |
+| `email_change_verification`                                           | Off                                 | [Verify a replacement address](../users-and-access/email-change.md) before applying the change.                                            |
+| `social_login`                                                        | Off                                 | Offer [provider logins](../users-and-access/social-login.md) for a user model implementing `HasSocialLogin`.                               |
+| `multi_factor_authentication`, `multi_factor_authentication_provider` | Off                                 | Configure [second factors](../users-and-access/mfa.md) or add a provider. Register a profile for setup.                                    |
+| `password_confirmation`                                               | 3 hours                             | Set the lifetime of a [confirmation](../users-and-access/password-confirmation.md).                                                        |
+| `without_revealable_passwords`                                        | Reveal buttons shown                | Hide the buttons on account forms.                                                                                                         |
+| `impersonation`                                                       | Off                                 | Let authorized users [act as another user](../users-and-access/impersonation.md).                                                          |
+| `guest_access`                                                        | Off                                 | Open [lists and View pages](../users-and-access/guest-access.md) to guests where policies allow.                                           |
 
-Each flow compiles only when the user model implements its trait, such as `HasSocialLogin` for `social_login`. The boot refuses multi-factor authentication without a `profile`, guest access in a panel with tenants, and a resource or page at an account page's segment, such as `sign-in` after `login_route_slug("sign-in")`.
+A network is one IPv4 address or an IPv6 `/64`. The login handler also limits each login on that network to five failures per minute. Raising `login_rate_limit` for a shared office leaves that second limit in place.
 
 ## Navigation and appearance
 
-| Method | Default | What you set |
-|---|---|---|
-| `navigation_groups`, `navigation_group`, `navigation_item` | Items of the resources and pages | [Groups and extra items](navigation.md) |
-| `navigation_with` | The panel's navigation | A navigation built for each user |
-| `top_navigation` | Sidebar | The navigation in the top bar |
-| `without_navigation`, `without_topbar` | Both shown | A panel without one of them |
-| `sidebar` | 16rem, 3rem collapsed to icons, docked from `ScreenSize::Lg` | [Its widths and how it collapses](layout.md) |
-| `sub_navigation_position` | `SubNavigationPosition::Start` | Where [a cluster's](clusters.md) and a record's sub-navigation shows |
-| `without_breadcrumbs` | Shown | Pages without [breadcrumbs](breadcrumbs.md) |
-| `user_menu_items` | No additions | [Groups of user menu items](user-menu.md) |
-| `user_name_with`, `user_avatar_with` | The `name` attribute or the login, the `avatar_url` attribute or initials | The user menu's name and avatar |
-| `user_menu_position`, `without_user_menu` | `UserMenuPosition::Topbar` | The menu at the sidebar's foot, or none |
-| `max_content_width` | `Width::SevenExtraLarge`, 80rem | The pages' widest content |
-| `simple_page_max_content_width` | `Width::Small`, 24rem | The login pages' widest content |
-| `brand_name` | `APP_NAME` | The [panel's name](branding.md) in the sidebar and page titles |
-| `brand_logo`, `dark_mode_brand_logo` | The brand name with its monogram, the same logo in dark mode | A logo, and another for dark mode |
-| `brand_logo_height`, `brand_logo_collapsed` | `1.5rem`, the monogram | The logo's height, and the image of the collapsed sidebar |
-| `favicon`, `touch_icon`, `theme_color` | None | The tab's icon, the home screen's icon and the browser's chrome color |
-| `manifest` | Off | A web app manifest at `{panel}/manifest.webmanifest` |
-| `colors`, `icons` | The theme's palette and Lucide | [Brand colors](colors.md) and [replaced icons](icons.md) |
-| `icon_set` | None | A crate's [icon set](icons.md#icon-sets), under the panel's own `icons` |
-| `font`, `mono_font`, `serif_font` | Inter, JetBrains Mono, the system's serif | The fonts |
-| `density` | `Density::Comfortable` | The room that controls, rows and sections take |
-| `default_theme_mode` | `ThemeMode::System` | The theme of a user who hasn't chosen one |
-| `without_theme_switcher` | Shown | No theme choice in the user menu |
-| `without_dark_mode`, `force_dark_mode` | Both modes | Light or dark pages alone |
+| Method                                                     | Default                                             | Controls                                                                                    |
+| ---------------------------------------------------------- | --------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| `navigation_groups`, `navigation_group`, `navigation_item` | Resource and page items                             | [Group order and extra links](navigation.md)                                                |
+| `navigation_with`                                          | Automatic navigation                                | A navigation tree for each user                                                             |
+| `top_navigation`                                           | Sidebar                                             | Navigation in the top bar                                                                   |
+| `without_navigation`, `without_topbar`                     | Both visible                                        | Hide navigation or the top bar. Keep at least one.                                          |
+| `sidebar`                                                  | 16rem, 3rem collapsed, docked from `ScreenSize::Lg` | [Widths and collapse behavior](layout.md)                                                   |
+| `sub_navigation_position`                                  | `SubNavigationPosition::Start`                      | [Cluster](clusters.md) and record navigation                                                |
+| `without_breadcrumbs`                                      | Trails visible                                      | Hide [breadcrumbs and narrow back links](breadcrumbs.md).                                   |
+| `user_menu_items`                                          | No extra items                                      | Groups of [account links and actions](user-menu.md)                                         |
+| `user_name_with`, `user_avatar_with`                       | `name` or login, `avatar_url` or initials           | Display name and avatar URL                                                                 |
+| `user_menu_position`, `without_user_menu`                  | `UserMenuPosition::Topbar`                          | Move the menu to the sidebar or hide it.                                                    |
+| `max_content_width`                                        | `Width::SevenExtraLarge` (80rem)                    | Page content width                                                                          |
+| `simple_page_max_content_width`                            | `Width::Small` (24rem)                              | Login and recovery page width                                                               |
+| `brand_name`                                               | `APP_NAME`                                          | [Branding](branding.md) and browser titles                                                  |
+| `brand_logo`, `dark_mode_brand_logo`                       | Brand name and monogram                             | Regular and dark mode images                                                                |
+| `brand_logo_height`, `brand_logo_collapsed`                | `1.5rem`, monogram                                  | Logo height and collapsed image                                                             |
+| `favicon`, `touch_icon`, `theme_color`                     | None                                                | Browser tab, home screen icon and browser color                                             |
+| `manifest`                                                 | Off                                                 | Web app manifest at `{panel}/manifest.webmanifest`                                          |
+| `colors`                                                   | Theme palette                                       | [Semantic colors](colors.md)                                                                |
+| `icons`, `icon_set`                                        | Lucide                                              | [Icon overrides](icons.md) and [packaged sets](icons.md#icon-sets). Explicit overrides win. |
+| `font`, `mono_font`, `serif_font`                          | Inter, JetBrains Mono, system serif                 | Typefaces                                                                                   |
+| `density`                                                  | `Density::Comfortable`                              | Spacing in forms and lists                                                                  |
+| `default_theme_mode`                                       | `ThemeMode::System`                                 | Appearance before a user makes a choice                                                     |
+| `without_theme_switcher`                                   | Switcher visible                                    | Hide the user's theme choice.                                                               |
+| `without_dark_mode`, `force_dark_mode`                     | Both modes available                                | Fix the panel to light or dark mode.                                                        |
 
 ## Language and formatting
 
-| Method | Default | What you set |
-|---|---|---|
-| `locale`, `locale_with` | `en`, or the user menu's choice | [The interface's language](languages.md), fixed or per request |
-| `locales`, `on_locale_changed` | No choice | Languages in the user menu, and where a user's choice is saved |
-| `preferred_locale_with` | The request's or the job's locale | A user's language for the [notifications](../notifications/database.md#send-a-notification-to-a-user) sent to them |
-| `translations`, `catalog` | Halogen's English and Vietnamese, no catalog of yours | Halogen's messages reworded or in another language, and your typed labels |
-| `catalog_translations` | The catalog's own messages | A catalog's messages in another locale, such as a [plugin's](languages.md#register-every-used-catalog) |
-| `content_locale` | None | A [content locale](../forms/translatable-fields.md#name-the-panels-content-locales) of translatable fields, with its label |
-| `translation_driver` | None | The [driver](../forms/translatable-fields.md#write-a-driver) that reads and writes translatable values |
-| `timezone`, `timezone_with` | UTC | [An IANA zone](time-zones.md), fixed or per user |
-| `formatting_locale`, `formatting_locale_with` | The request's language | The conventions of numbers, money and dates, fixed or per request |
+| Method                                        | Default                 | Controls                                                                                                         |
+| --------------------------------------------- | ----------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `locale`, `locale_with`                       | `en`                    | [Interface language](languages.md) and request-specific selection                                                |
+| `locales`, `on_locale_changed`                | No switcher             | Menu choices and a callback to save the selection                                                                |
+| `preferred_locale_with`                       | Request or job locale   | Recipient's language for [notifications](../notifications/database.md#send-a-notification-to-a-user)             |
+| `translations`                                | English and Vietnamese  | Overrides and additional languages for Halogen messages                                                          |
+| `catalog`, `catalog_translations`             | No application catalogs | Typed labels and [translations of catalog keys](languages.md#register-every-used-catalog)                        |
+| `content_locale`                              | None                    | A [language and label](../forms/translatable-fields.md#name-the-panels-content-locales) for translatable content |
+| `translation_driver`                          | None                    | [Storage](../forms/translatable-fields.md#write-a-driver) for translatable values                                |
+| `timezone`, `timezone_with`                   | UTC                     | [IANA time zone](time-zones.md) for the panel or user                                                            |
+| `formatting_locale`, `formatting_locale_with` | Request language        | Number, currency and date conventions                                                                            |
 
 ## Tenants
 
-| Method | Default | What you set |
-|---|---|---|
-| `tenant` | Off | [The tenant model and membership](../tenancy/set-up.md) |
-| `tenant_slug_attribute`, `tenant_route_prefix` | The route key, no prefix | The column in a tenant's URL, and a segment before it |
-| `tenant_domain` | Paths | [A host for each tenant](../tenancy/domains.md) |
-| `tenant_middleware` | None | Layers after the membership check |
-| `tenant_menu_items` | No additions | [Links and actions in the tenant menu](../tenancy/tenant-pages.md) |
-| `without_tenant_switcher`, `without_tenant_menu` | Both shown | A menu without the other tenants, or no menu |
-| `tenant_registration`, `tenant_profile` | None | The pages that create and edit a tenant |
-| `tenant_billing_provider`, `tenant_billing_route_slug` | None, `billing` | [Billing](../tenancy/billing.md) and its page's segment |
-| `requires_tenant_subscription` | Off | A subscription before a tenant's pages and writes |
+| Method                                                 | Default              | Controls                                                    |
+| ------------------------------------------------------ | -------------------- | ----------------------------------------------------------- |
+| `tenant`                                               | Off                  | [Tenant model and membership](../tenancy/set-up.md)         |
+| `tenant_slug_attribute`, `tenant_route_prefix`         | Route key, no prefix | Tenant column in the path and an optional segment before it |
+| `tenant_domain`                                        | Path routing         | [A host per tenant](../tenancy/domains.md)                  |
+| `tenant_middleware`                                    | No extra layers      | Middleware after membership checks                          |
+| `tenant_menu_items`                                    | No extra items       | [Tenant links and actions](../tenancy/tenant-pages.md)      |
+| `without_tenant_switcher`, `without_tenant_menu`       | Both visible         | Hide the tenant list or the entire menu.                    |
+| `tenant_registration`, `tenant_profile`                | None                 | Pages for creating and editing tenants                      |
+| `tenant_billing_provider`, `tenant_billing_route_slug` | None, `billing`      | [Billing provider](../tenancy/billing.md) and route segment |
+| `requires_tenant_subscription`                         | Off                  | Require a subscription to use tenant pages and writes.      |
 
-Each resource over a model declares [whom its records belong to](../tenancy/ownership.md). The boot refuses `tenant_domain` beside `tenant_slug_attribute` or `tenant_route_prefix`, which shape a path that a domain doesn't have.
+Declare [ownership or sharing](../tenancy/ownership.md) for each model resource. Tenant panels reject guest access. If you choose `tenant_domain`, omit both path settings, `tenant_slug_attribute` and `tenant_route_prefix`.
 
 ## Registered features and extensions
 
-| Method | Default | What you set |
-|---|---|---|
-| `database_notifications` | Off | [The notification store](../notifications/database.md) and the bell |
-| `database_notifications_polling_interval`, `without_database_notifications_polling` | Every 30 seconds | How often the bell reloads its count, or only with each page |
-| `database_notifications_position`, `notifications_position` | The top bar, the bottom end | Where the bell and the toasts show |
-| `activity_log`, `activity_log_page` | Off | [The activity log and its page](../resources/activity-log.md) |
-| `activity_log_retention` | Forever | How long entries stay, counted back from each prune |
-| `discussions`, `discussion_mail` | Off | [Discussions](../realtime/discussions.md) and their emails |
-| `saved_views` | Off | [Saved views of the lists](../tables/saved-views.md) |
-| `collaboration_drafts`, `collaboration_draft_retention` | Off, 30 days | [Drafts of collaborative fields](../realtime/collaborative-editing.md) and how long an idle one stays |
-| `broadcasting` | Off | [Writes broadcast to other browsers](../realtime/set-up.md) |
-| `global_search_debounce`, `global_search_key_bindings` | 500 milliseconds, `Cmd+K` and `Ctrl+K` | [The palette's delay and shortcuts](command-palette.md) |
-| `global_search_provider`, `without_global_search` | No provider, records searched | Another [source of results](../resources/global-search.md), or no record search |
-| `access_tokens`, `oauth` | Off | [Personal access tokens](../integrations/access.md) and the [OAuth server](../integrations/oauth.md) |
-| `dynamic_client_registration` | Off | [Clients that register themselves](../integrations/oauth.md#identify-the-client), beside `oauth` |
-| `mcp`, `api`, `without_ui` | Pages alone | An [MCP server](../integrations/mcp-server.md) or an [HTTP API](../integrations/http-api.md), with or without pages |
-| `action` | None | [An action on no record](../integrations/http-api.md#run-an-action-on-no-record) for the API or the MCP server |
-| `assistant`, `conversations` | Off | The [assistant](../integrations/assistant.md) and the store of its conversations, which it requires |
-| `screens` | Off | The assistant's [saved screens](../integrations/screens.md) |
-| `asset_module`, `stylesheet` | None | [Your components and stylesheets](../extending/asset-modules.md) |
-| `theme`, `theme_preset` | The renderer's stylesheet | [Your theme or a crate's](../extending/themes.md) |
-| `render_hook`, `render_hook_with` | None | [Components in the layout's hooks](../extending/render-hooks.md) |
-| `plugin`, `plugin_with` | None | [Plugins](../plugins/build.md), with their defaults or given settings |
+| Method                                                                              | Default                     | Registration                                                                                                                    |
+| ----------------------------------------------------------------------------------- | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `database_notifications`                                                            | Off                         | [Notification store and bell](../notifications/database.md)                                                                     |
+| `database_notifications_polling_interval`, `without_database_notifications_polling` | 30 seconds                  | Refresh the unread count on a timer or only on page visits.                                                                     |
+| `database_notifications_position`, `notifications_position`                         | Top bar, bottom end         | Bell and toast placement                                                                                                        |
+| `activity_log`, `activity_log_page`                                                 | Off                         | [Activity store](../resources/activity-log.md) and the ability to open its page                                                 |
+| `activity_log_retention`                                                            | Indefinite                  | Age at which entries qualify for pruning                                                                                        |
+| `discussions`, `discussion_mail`                                                    | Off                         | [Discussion store](../realtime/discussions.md) and reasons to send mail. Register database notifications first.                 |
+| `saved_views`                                                                       | Off                         | [Saved list queries](../tables/saved-views.md)                                                                                  |
+| `collaboration_drafts`, `collaboration_draft_retention`                             | Off, 30 days                | [Collaborative drafts](../realtime/collaborative-editing.md) and their idle lifetime                                            |
+| `broadcasting`                                                                      | Off                         | [Realtime updates](../realtime/set-up.md)                                                                                       |
+| `global_search_debounce`, `global_search_key_bindings`                              | 500 ms, `Cmd+K` or `Ctrl+K` | [Palette](command-palette.md) delay and shortcuts                                                                               |
+| `global_search_provider`, `without_global_search`                                   | Resource search             | Add a [search provider](../resources/global-search.md) or disable global search.                                                |
+| `access_tokens`, `oauth`                                                            | Off                         | [Personal tokens](../integrations/access.md) and the [OAuth server](../integrations/oauth.md)                                   |
+| `dynamic_client_registration`                                                       | Off                         | Let [OAuth clients register](../integrations/oauth.md#identify-the-client). Requires `oauth`.                                   |
+| `mcp`, `api`                                                                        | Off                         | [MCP server](../integrations/mcp-server.md) and [HTTP API](../integrations/http-api.md)                                         |
+| `without_ui`                                                                        | Browser UI enabled          | Serve MCP or the API without a renderer or browser pages.                                                                       |
+| `action`                                                                            | None                        | [Panel action without a record](../integrations/http-api.md#run-an-action-on-no-record). Expose it through MCP or the HTTP API. |
+| `assistant`, `conversations`                                                        | Off                         | [Assistant](../integrations/assistant.md) and its required conversation store                                                   |
+| `screens`                                                                           | Off                         | [Saved screens](../integrations/screens.md) for an enabled assistant                                                            |
+| `asset_module`, `stylesheet`                                                        | None                        | [Application components and styles](../extending/asset-modules.md)                                                              |
+| `theme`, `theme_preset`                                                             | Renderer stylesheet         | [Panel theme and packaged presets](../extending/themes.md)                                                                      |
+| `render_hook`, `render_hook_with`                                                   | None                        | Components at [layout hooks](../extending/render-hooks.md)                                                                      |
+| `plugin`, `plugin_with`                                                             | None                        | [Plugins](../plugins/build.md) with default or explicit settings                                                                |
+
+Both MCP and the HTTP API need a credential source. To enable OAuth, call `Panel::oauth` with the client model, as in `.oauth::<OauthClient>()`. The [store derive](../reference/server-api.md#the-stores) supplies both required traits.
 
 ## Boot failures
 
-`halogen::testing::assert_panel_boots` runs the panel's boot check in a test. The check reports every problem at once: a missing registration, a route that two declarations claim, settings that contradict each other. [Boot errors](../reference/boot-errors.md) quotes each message with its fix.
+Call `halogen::testing::assert_panel_boots(&panel)` in a test to catch conflicting paths, missing registrations and incompatible settings together. Start with the owner named in each message. [Boot errors](../reference/boot-errors.md) groups the diagnostics by declaration and shows how to fix them.
 
 ## See also
 
-- **Explanation** [How a panel handles a request](../concepts/request-lifecycle.md)
-- **How-to** [Add panel middleware](middleware.md)
-- **How-to** [Run several panels](multiple-panels.md)
-- **Testing** [Smoke tests](../testing/smoke-tests.md)
+- **Explanation** [Follow a panel request](../concepts/request-lifecycle.md)
+- **How-to** [Add middleware](middleware.md)
+- **How-to** [Register several panels](multiple-panels.md)
+- **Testing** [Smoke-test a panel](../testing/smoke-tests.md)

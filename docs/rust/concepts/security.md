@@ -1,79 +1,92 @@
 ---
 title: Security boundaries and responsibilities
-description: Understand the panel defaults that protect records and browser state, and the application choices those defaults depend on.
+description: Follow a Shop order through panel access, tenant queries, bearer authentication and assistant approvals to see which checks your application supplies.
 type: explanation
 related:
   - concepts/authorization
+  - integrations/access
+  - integrations/assistant
   - deployment/csp
   - deployment/checklist
-  - deployment/observability
 prerequisites:
   - concepts/authorization
 ---
 
-Halogen checks who enters the panel, scopes every record lookup and validates every write. Your application decides who should have access and supplies the infrastructure behind those checks. A panel that compiles still needs policy tests, private storage and production configuration.
+Shop lets staff read orders and ship them. Only an admin can delete one. Even a personal access token with permission to delete records can't let a staff member delete an order. To explain a refusal, start with the panel that received the request, then check the user, the record and the operation.
 
 ## Identity and operation boundaries
 
-The panel's access rule runs on every authenticated request. `halogen:install` generates `AdminPolicy::view_panel`, which admits users in local development and tests alone, and requires a verified email address when the user model has that column. Replace it with your team's rule before you deploy.
+The [panel access rule](../users-and-access/panel-access.md) decides who enters each panel, even when two panels share a login. The `AdminPolicy::view_panel` that `halogen:install` generates admits users only in local development and tests. If the model has `email_verified_at`, the generated rule also requires a verified address. Replace it with your team's rule before deployment.
 
-A login answers the same for an unknown account, a wrong password and a user whom the panel denies. Halogen throttles failed attempts by login and by address. Behind a reverse proxy, the trusted proxy configuration decides whether the limit sees the client's address or the proxy's, which every user shares.
+An unknown account, a wrong password and a refusal at panel entry give the same login failure. Halogen limits failed attempts by login and network. Configure trusted proxies so the panel can tell clients apart.
 
-Resources authorize each operation through their [policies](authorization.md). An action authorizes its run, and a bulk action checks each record. A reachable record can still have an operation denied, and a record outside the scope answers `404`.
+For an owned resource, [tenant ownership](../tenancy/index.md) narrows the query before the resource's `query` hook runs. Halogen supplies the tenant key on create. A lookup outside the scope returns `404`. For a record in scope, the [policy](authorization.md) decides whether the user can perform the operation. An action checks access when it runs, including for each record in a bulk action.
 
-Tenant ownership narrows each query before the resource's scope does, and a create takes its tenant on the server. An application route or job that queries a model directly applies its own boundaries: it doesn't inherit the panel's scoped lookup.
+Apply the same rules in your own routes and jobs. A direct model query has no panel to supply the current tenant or check a resource policy.
 
-The assistant and MCP clients act as one of the panel's users, never with an account of their own, so a model reaches what its user may and no more. Every write that the assistant makes is a proposal that waits for its user's approval, which runs the frozen call once, under the policies of that moment. An admin who acts as someone else has no assistant.
+## Personal access tokens and tenants
+
+The [MCP server](../integrations/mcp-server.md) and [HTTP API](../integrations/http-api.md) authenticate a bearer credential independently of the browser session. A request also needs panel access, an operation the resource exposes, a matching grant and the user's permission. MCP rejects a browser origin outside its allowed origins.
+
+A [personal access token](../integrations/access.md#token-panel) belongs to the issuing panel. The `panel` column holds its path, such as `/admin`, prefixed by its domain when configured, as in `staff.example.com/admin`. Two panels can share a user and a token table.
+
+- The account page lists and revokes tokens by user and panel. Trying to revoke another panel's token returns `404`.
+- Authentication looks up the token by ID, verifies the secret and checks the stored panel. Another panel's token gets the same `401` as an unknown token.
+- A token with an empty `panel` also gets `401`. The challenge's `error_description` tells the user to replace it.
+
+Before serving requests, follow the [0.5 token migration](../upgrade/0-5.md#token-panel). Add `panel: String` to `AccessToken` and migrate `halogen_access_tokens`. Assign only tokens whose issuing panel you can identify. If you move a panel, migrate its tokens to the intended domain and path or have users replace them.
+
+### The tenant in the URL
+
+Within its panel, a token covers the owner's current and future memberships by default. Use `Grant::only_tenants` to restrict it to particular tenants. The grant uses the tenant model and key, so reusing a slug doesn't transfer access.
+
+On a panel with tenants, use the MCP URL shown when the user creates the token. For example, call `/admin/north/mcp` to run the tools under North's policies. With valid credentials, `/admin/mcp` returns `403` because there's no tenant. A tenant outside the grant or the user's memberships returns `404`. Leaving North ends the token's access to North.
 
 ## Data leaving the server
 
-Projection sends the values that a page declares, with the record's identity. A column that the model has and no page declares stays on the server. Field authorization removes the fields that a user may not see, with their values. `#[halogen::resource(.., without_projection)]` sends the whole serialized record, so review such a resource on its own.
+A page receives the record's identity and the values its projection selects. In Shop, `ProductPolicy::view_cost` limits the cost entry to admins. Use [field authorization](../forms/field-authorization.md) to withhold form values too. Check the response as a staff member, including custom page and component props that your code supplies.
 
-A password that the model doesn't serialize stays out of every page, and a password field starts blank. Custom page props and custom component props hold whatever your application supplies, so review those payloads as part of the same boundary.
+Review each use of `without_projection` on `#[halogen::resource]`. It sends the serialized record, which can include columns the page never displays. Keep passwords out of serialization. A password input starts blank.
 
-Inertia's history encryption protects the page state that the browser stores, in a secure context, and logout clears its key. Serve the panel over HTTPS, since the encryption depends on it.
+Serve the panel over HTTPS so Inertia can encrypt browser history. Encryption is on unless you call `Panel::without_history_encryption`. Logout clears the history key.
 
-Private files need authorized delivery. The boot refuses a public disk for working files unless `Panel::allow_public_files_disk` allows it, but it can't read every remote bucket's policy. Signed URLs, one-use downloads and retention limits also depend on a stable `APP_KEY` and private underlying storage.
+Use [private storage](../deployment/files.md) and authorize downloads. Boot rejects a visibly public working disk unless you opt in with `Panel::allow_public_files_disk`. Check the remote bucket's permissions yourself. A signed download link controls access through the panel alone.
 
-A model reads only what a tool returns. The assistant sends nothing to a provider until `AI_PROVIDER` names one or the assistant's `provider` or `provider_with` sets one, and a message carries what its user shares and nothing more. Each resource's [`fn ai`](../integrations/resource-access.md) and its `without_fields` decide what the tools return, a shared form's values included, and a secret never leaves. A record's text reaches the model as data inside a tool's result: a comment that tells it to delete every post grants nothing, and every write still waits for a person.
+### The assistant and its provider
+
+The [assistant](../integrations/assistant.md) acts as the signed-in user and is unavailable during impersonation. Choose a [provider](../integrations/providers.md) with `AI_PROVIDER`, `Assistant::provider` or `Assistant::provider_with`. Review what the user shares and what tools return to that provider. Shop's `ResourceHooks::ai` for orders uses `without_fields([Order::notes])` to exclude notes, including from shared form values.
+
+Text in a record can suggest a change. It grants no permission. The assistant must [propose each write](../integrations/assistant.md#approve-its-writes). The server freezes the arguments, records and applicable versions, including the selection for a bulk action. Approval runs the call once, subject to fresh policy and version checks. If another request has already resumed that round, a competing approval gets `409`. A proposal expires after an hour.
+
+Conversations belong to their owner. The panel's domain and path, plus the tenant key where applicable, separate conversations and [saved screens](../integrations/screens.md). Pruning `/admin` leaves a panel at `/admin/desk` alone. The application key encrypts conversation titles and messages, and each saved screen's title and queries. A shared screen runs its queries with the viewer's permissions.
+
+Halogen redacts known API keys from provider errors. The debug output for provider settings omits gateway credentials in the URL's user information, query and fragment. If your provider keeps its own key hidden from Halogen, redact it before returning errors.
 
 ## Submitted values and browser execution [#what-comes-in]
 
-Server validation decodes typed values and applies each field's rules. Browser validation gives earlier feedback and replaces none of those checks. Input for a field that the user may not change never reaches a write.
+The panel runs Laravel for Rust's `PreventRequestForgery` on browser requests. Send the CSRF token with writes so the check also works when the browser omits its same-origin signal. The server checks field access and validates typed input again on submission.
 
-An upload needs permission to write its destination field. A save takes the encrypted token that the upload returned, bound to its context, and never a filesystem path. Set the field's content and size rules even when a filename looks acceptable.
+An upload requires permission to write the destination field. Set content and size rules there. Submit the encrypted upload token tied to the session and target. The browser doesn't choose a storage path.
 
-The rich editor's output is sanitized against the content that it supports. Sanitize Markdown wherever your application renders it. Custom HTML is application code: putting a value in a custom component doesn't make it safe to execute.
-
-The panel's Content Security Policy limits script and style sources. Expressions are data that the renderer interprets, never JavaScript strings that it evaluates. An asset module or an external provider needs its sources in the policy, and every source that you add widens the application's boundary.
-
-The assistant's answers render as Markdown without images or HTML. Core's sanitizer keeps a link only when it stays within the panel, so an answer can't make a request to another site or carry the page's data there.
-
-Browser writes need the CSRF token. The MCP server and the HTTP API take a bearer credential, which a session cookie never stands in for, and the MCP server refuses a page of an origin that it doesn't allow.
+Halogen sanitizes rich editor content. Sanitize Markdown that your own code renders and review custom HTML. Assistant replies allow neither HTML nor images and keep links within the panel. Form expressions are data the renderer interprets. Review every script or style source you add to the [Content Security Policy](../deployment/csp.md).
 
 ## Limits and operational responsibility
 
-Selections, searches, multiple values and uploads have processing limits. A table offers pages of up to 100 records by default, and a selection holds up to 1,000 records unless `max_selectable_records` sets another number. Raising either changes how much work one request can ask of the server. These limits complement indexes, rate limits and capacity planning.
+The largest default page size is 100 records. A selection holds up to 1,000 unless you change `Table::max_selectable_records`. Check indexes and request costs before raising either limit. A submitted version detects stale edits. Use transactions and database constraints for rules that span simultaneous writes.
 
-The assistant holds each user to its [rate limit and daily token budget](../integrations/assistant.md#set-its-limits), 10 messages a minute and a million tokens a day unless set. An answer stops at its steps, 10 unless set, at 8 tool calls a step and 20 in all, and after five minutes. Your provider bills what passes those limits.
+The [assistant limits](../integrations/assistant.md#set-its-limits) default to 10 messages per user per panel each minute and 1,000,000 tokens per user each day. A run defaults to 10 steps, with up to eight calls per step and 20 in total. The five-minute clock starts at the run or its approval.
 
-Keep debug output off in production so that failure details stay out of the users' toasts. Keep the application key stable across deployments, configure trusted hosts and proxies, protect the queue's credentials and revoke access tokens that leak.
-
-A record's version stops a save over values that changed since the form loaded, when the save carries one. It isn't an access check. Database uniqueness and transactions still protect the rules that one form can't establish alone.
-
-Keep security events for as long as your requirements say, and alert on suspicious patterns. A log entry records an outcome: it doesn't undo an effect that your own code had outside the panel.
+Disable debug output in production. Keep `APP_KEY` stable across servers and deployments, protect worker credentials, revoke leaked tokens and monitor [security events](../reference/events.md#security-events).
 
 ## Why it works this way
 
-The compiler proves that the policy methods a resource needs exist. The boot inspects registered relationships and storage configuration. Only the request can weigh the user's rights against the current record.
+Rust checks that the required policy methods exist. Boot checks resource registrations and storage settings. Only a request can tell whether the user still belongs to North or may delete this order. Like [Filament 6](https://github.com/filamentphp/filament/blob/6.x/packages/panels/src/Resources/Resource/Concerns/HasAuthorization.php), Halogen delegates business rules to your policies. Test both the permitted operation and the denial, then check what changed in storage.
 
-Halogen uses those layers rather than asking the browser to enforce authorization. Filament also depends on the application's policies, though its request and rendering mechanisms differ. In either, the policies express the business rule, and the tests prove the denials that you care about.
-
-Report a vulnerability through the private channel in the [security policy](../../shared/security-policy.md). Keep your deployment's security decisions beside the panel configuration that they protect.
+Use the [private reporting channel](../../shared/security-policy.md) for security reports.
 
 ## See also
 
-- How-to: [Configure Content Security Policy](../deployment/csp.md)
-- How-to: [Review production settings](../deployment/checklist.md)
-- Testing: [Test authorization](../testing/authorization.md)
-- Reference: [Configuration and environment](../reference/configuration.md)
+- [Test authorization](../testing/authorization.md) in your application.
+- [Configure Content Security Policy](../deployment/csp.md) for browser assets.
+- [Review the deployment checklist](../deployment/checklist.md) before going live.
+- [Look up configuration and environment settings](../reference/configuration.md).

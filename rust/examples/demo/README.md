@@ -326,7 +326,7 @@ See [Test helpers](#test-helpers) for assertions, [Planned phases](#planned-phas
 | Encrypted second factors under a fixed test key | A seeded copy that an earlier run left still decrypts. | `src/testing.rs` | `tests/tests.go` | [Configure multi-factor authentication](../../../docs/rust/users-and-access/mfa.md) |
 | The readiness route | The deploy sends traffic to a release once its tables, its disk and its queue pass `halogen:doctor`. | `readiness_route()` | `ReadinessRoute()` | [Production checklist](../../../docs/rust/deployment/checklist.md) |
 | Pages that come with their content, rendered on the server | An editor opens a post from a link in the newsroom's mail and reads it before the panel's script has run. The public deployment leaves `INERTIA_SSR` off, as a single container without Node. `server-rendering.spec.ts`, `trace.spec.ts`. | `ssr()` | `SSR()` | [Render pages on the server](../../../docs/rust/deployment/server-rendering.md) |
-| `halogen:doctor` over the magazine's tables, its indexes and its plugins' advisories | It flags a writers' list without its index before the archive grows, and a release of Redirects that an advisory names. | `tests/panel/doctor.rs` | `tests/panel/doctor_test.go` | [Check a release with halogen:doctor](../../../docs/rust/deployment/doctor.md) |
+| `halogen:doctor` over the magazine's tables, its indexes, its tokens and its plugins' advisories | It flags a writers' list without its index before the archive grows, the staff's tokens that the 0.5 upgrade left without a panel, and a release of Redirects that an advisory names. | `tests/panel/doctor.rs` | `tests/panel/doctor_test.go` | [Check a release with halogen:doctor](../../../docs/rust/deployment/doctor.md) |
 | `halogen:mcp`, the development server for coding agents | The magazine's developers have their agent describe the posts, and read what an author gets of the list, before it changes a policy. It runs the doctor on the magazine's schema after a migration. | `tests/panel/dev_mcp.rs` | `tests/panel/dev_mcp_test.go` | [Build with coding agents](../../../docs/rust/getting-started/coding-agents.md) |
 | Maintenance mode that holds the panel during a deploy | A logged-in editor reads the maintenance page while a migration holds the users table. | `tests/panel/maintenance.rs` | None: Laravel for Go has no maintenance mode, so the platform holds traffic and `ReadinessRoute()` admits the release. Tests in `tests/panel/doctor_test.go` | [Deploy a panel](../../../docs/rust/deployment/deployment.md) |
 | Security events | Who logged in, who was turned away and who took the archive with them, which the activity log keeps. | `tests/panel/security_events.rs` | `tests/panel/security_events_test.go` | [Server events](../../../docs/rust/reference/events.md) |
@@ -924,10 +924,11 @@ Use these examples to find a test that exercises a helper from `halogen::testing
 
 ### Planned phases
 
-- The user menu and notifications need a history of exports and imports, including failed rows from partner imports (P17 T17.8).
+Each waits in both editions.
+
 - A draft should survive a reload when Inertia can retain the form's remembered state (P42 T42.1).
-- Rust's SQLite search needs case and accent folding (P45 T45.3, U23).
-- The Rust posts list and export still read `posts.content`. The benchmark measures the cost of reading whole rows (P47 T47.2).
+- SQLite's search needs case and accent folding, which waits on U23 in Rust and LG9 in Go (P45 T45.3). The Vietnamese search tests skip SQLite until then.
+- The posts list and export read whole rows, `posts.content` included. The benchmark measures what that costs (P47 T47.2).
 
 ### Not placed
 

@@ -6,20 +6,26 @@ import (
 	"net/http"
 	"slices"
 	"testing"
+	"time"
 
 	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/schema"
 
+	"halogenhq.dev/halogen/ai"
+	"halogenhq.dev/halogen/halogentest"
+
 	"demo/database/migrations"
+	"demo/models"
 	"demo/tests"
 )
 
 // halogen:doctor and the readiness route, which the deploy checks before a
 // release takes traffic: The Forge's tables match its resources, each
-// title's lists read indexes after the title's column, and a migration that
+// title's lists read indexes after the title's column, a migration that
 // drops the index of the posts' writer or the table of notifications is
-// caught, for a person and as JSON.
+// caught, for a person and as JSON, and the tokens that the 0.5 upgrade left
+// without a panel are counted.
 
 func TestTheForgesTablesMatchItsResources(t *testing.T) {
 	client := tests.New(t)
@@ -71,6 +77,32 @@ func TestAWritersPostsWithoutAnIndexAreFlagged(t *testing.T) {
 	flagged := "`posts.user_id` is a relation's key with no index"
 	client.Command("halogen:doctor").AssertSuccessful().AssertErrorOutputContains(flagged)
 	client.Command("halogen:doctor --strict").AssertExitCode(1).AssertErrorOutputContains(flagged)
+	client.Get("/admin/ready").AssertStatus(http.StatusServiceUnavailable)
+}
+
+func TestTokensWithoutAPanelAreCounted(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	editor := tests.Staff(t, ctx, models.RoleEditor)
+	for range 3 {
+		halogentest.CreateAccessToken(t, client, "admin", editor, ai.TokenOptions{})
+	}
+	tokens := func() *db.Query { return db.Table("halogen_access_tokens").WhereEq("user_id", editor.ID) }
+	if _, err := tokens().Update(ctx, db.Values{"panel": ""}); err != nil {
+		t.Fatal(err)
+	}
+	// A revoked token works nowhere either way.
+	ids, err := tokens().Pluck[string](ctx, "id")
+	if err != nil || len(ids) != 3 {
+		t.Fatalf("the editor's tokens are %v: %v", ids, err)
+	}
+	if _, err := db.Table("halogen_access_tokens").WhereEq("id", ids[0]).Update(ctx, db.Values{"revoked_at": time.Now()}); err != nil {
+		t.Fatal(err)
+	}
+
+	client.Command("halogen:doctor --strict").
+		AssertExitCode(1).
+		AssertErrorOutputContains("2 personal access tokens have no panel, so every panel refuses them: give each token that should keep working to the path of the panel that issued it, as https://halogenhq.dev/go/docs/0.x/upgrade/0-5#token-panel shows")
 	client.Get("/admin/ready").AssertStatus(http.StatusServiceUnavailable)
 }
 
