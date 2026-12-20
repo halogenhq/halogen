@@ -40,7 +40,7 @@ export function ProgressColumnCell({
     }
     if (!own?.description) return link ? link(content) : content;
     return (
-        <div className={cn('inline-flex flex-col align-top', CELL_ITEMS)}>
+        <div className={cn('inline-flex flex-col', CELL_ITEMS)}>
             {link ? link(content) : content}
             <span data-cell-description="" className={cn('text-xs text-muted-foreground', CELL_DESCRIPTION)}>
                 {own.description}
@@ -50,8 +50,8 @@ export function ProgressColumnCell({
 }
 
 // The bar comes before its text, which keeps the bars of a list in line whatever their figures. Screen readers read the
-// text as the bar's value, so the visible one is hidden from them. `align-top` keeps the text on the row's line, since the
-// bar, which has no baseline, comes first.
+// text as the bar's value, so the visible one is hidden from them. The text alone takes the baseline, which keeps it on
+// the line of its row or of its label.
 export function ProgressFigure({
     format,
     value,
@@ -80,9 +80,9 @@ export function ProgressFigure({
             max={bar.max}
             aria-label={label}
             getValueLabel={() => text}
-            className="inline-flex items-center gap-2 align-top"
+            className="inline-flex items-baseline gap-2"
         >
-            <BarTrack color={bar.color} className={cn('shrink-0', className)} />
+            <BarTrack color={bar.color} className={cn('shrink-0 self-center', className)} />
             <ProgressValue className="whitespace-nowrap tabular-nums">{text}</ProgressValue>
         </Progress>
     );
