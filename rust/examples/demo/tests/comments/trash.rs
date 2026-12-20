@@ -1,16 +1,19 @@
 //! The comments' trash: a moderator's delete puts a comment there, out of the queue, the website,
 //! its post's comment count and View page, the Deleted records filter lists it, an editor restores
 //! it, from the delete's own toast too, on the comments' list and on a post's Comments page, and an
-//! admin deletes it for good.
+//! admin deletes it for good, with the screenshots that its reader attached.
 
 use app::admin::relation_managers::CommentsRelationManager;
 use app::admin::resources::{CommentResource, PostResource};
-use app::models::{Comment, Role, User};
-use halogen::action::{DeleteAction, DeleteBulkAction, ForceDeleteAction, RestoreAction, RestoreBulkAction};
+use app::models::{Comment, Post, Role, User};
+use halogen::action::{
+    DeleteAction, DeleteBulkAction, ForceDeleteAction, ForceDeleteBulkAction, RestoreAction, RestoreBulkAction,
+};
 use halogen::events::{RecordDeleted, RecordUpdated};
 use halogen::testing::prelude::*;
 use halogen::{Notification, Status};
 use laravel::event;
+use laravel::storage::{self, FakeDisk};
 use laravel::testing::prelude::*;
 use serde_json::Value;
 
@@ -237,6 +240,74 @@ async fn a_bulk_delete_is_restored_from_its_toast_for_whom_may_restore(app: Appl
         .assert_halogen()
         .assert_notified(Status::Warning, "Restore: done for 1, skipped 1.");
     assert_eq!(Comment::find_or_fail(first).await?.deleted_at, None);
+    Ok(())
+}
+
+/// A comment whose reader attached a screenshot, at the path that the test returns.
+async fn with_screenshot(post: &Post, public: &FakeDisk) -> laravel::Result<(i64, String)> {
+    let path = format!("comments/{}.png", laravel::str::random(40));
+    public.put(&path, "image").await?;
+    let mut comment = pending_comment(post).await?;
+    comment
+        .update()
+        .body(format!("It panics here:\n\n![The panic]({})", public.url(&path).await?))
+        .await?;
+    Ok((comment.id, path))
+}
+
+#[laravel::test]
+async fn the_trash_keeps_a_comments_screenshots_until_it_is_emptied(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let public = storage::fake("public")?;
+    let admin = staff(Role::Admin).await?;
+    let post = draft(&staff(Role::Author).await?, "Rust 2027").await?;
+    let mut comments = Vec::new();
+    for _ in 0..3 {
+        comments.push(with_screenshot(&post, &public).await?);
+    }
+    let ids = || comments.iter().map(|(id, _)| *id);
+    let delete = async || {
+        app.halogen()
+            .tenant(&forge)
+            .call_bulk_action::<CommentResource, DeleteBulkAction>(ids(), ())
+            .acting_as_past_challenge(&admin)
+            .from("/admin/forge/comments")
+            .follow_redirects()
+            .await
+            .assert_halogen()
+            .undo_url()
+    };
+
+    let undo = delete().await;
+    for (_, path) in &comments {
+        public.assert_exists(path).await;
+    }
+    app.post(&undo).acting_as_past_challenge(&admin).await.assert_redirect();
+    delete().await;
+    for (_, path) in &comments {
+        public.assert_exists(path).await;
+    }
+
+    let (first, screenshot) = &comments[0];
+    app.halogen()
+        .tenant(&forge)
+        .call_action::<CommentResource, ForceDeleteAction>(*first, ())
+        .acting_as_past_challenge(&admin)
+        .await
+        .assert_redirect();
+    public.assert_missing(screenshot).await;
+    public.assert_exists(&comments[1].1).await;
+
+    app.halogen()
+        .tenant(&forge)
+        .query([("filter[trashed]", "0")])
+        .call_bulk_action_on_matching::<CommentResource, ForceDeleteBulkAction>(())
+        .acting_as_past_challenge(&admin)
+        .await
+        .assert_redirect();
+    for (_, path) in &comments {
+        public.assert_missing(path).await;
+    }
     Ok(())
 }
 

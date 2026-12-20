@@ -9,8 +9,10 @@ import (
 	"testing"
 	"time"
 
+	"go.laravel.com/db"
 	"go.laravel.com/model"
 	"go.laravel.com/storage"
+	"go.laravel.com/str"
 	"go.laravel.com/webtest"
 
 	"halogenhq.dev/halogen/halogentest"
@@ -159,17 +161,24 @@ func TestTheListShowsALicensedCoverOnlyToWhomMayViewThePost(t *testing.T) {
 	}
 }
 
-func TestDeletingAPostTakesItsCoverOffThePrivateDisk(t *testing.T) {
+func TestDeletingAPostTakesItsCoverAndLeavesItsImagesToTheLibrary(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
 	author := tests.As(t, client, models.RoleAuthor)
 	token := uploadCover(t, author, 640, 360)
 	author.WithoutRedirects().PostJSON("/admin/forge/posts", map[string]any{"title": "Withdrawn", "cover": token, "cover_licensed": true}).AssertFound()
 	post := titled(t, ctx, "Withdrawn")
+	image := "posts/" + str.Random(40) + ".png"
+	if err := storage.Use("local").Put(ctx, image, []byte("image")); err != nil {
+		t.Fatal(err)
+	}
+	if err := model.Update(ctx, &post, db.Values{"content": `<p>The kernel.</p><img src="" data-id="` + image + `">`}); err != nil {
+		t.Fatal(err)
+	}
 	client.Disk("local").AssertExists(*post.Cover)
 
 	author.WithoutRedirects().PostJSON("/admin/forge/posts/"+strconv.FormatInt(post.ID, 10)+"/actions/delete", map[string]any{}).AssertFound()
-	client.Disk("local").AssertMissing(*post.Cover)
+	client.Disk("local").AssertMissing(*post.Cover).AssertExists(image)
 }
 
 func attached(html string) []string {

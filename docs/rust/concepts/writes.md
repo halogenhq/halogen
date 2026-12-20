@@ -35,7 +35,7 @@ An error stops the remaining stages. Whether an earlier database change survives
 
 The panel can wrap writes in database transactions. A resource can choose its own setting. Some operations require a transaction regardless of the default. A has-many repeater and a layout over a related record need the changes of both records to succeed together, and a form with a [file upload](../forms/file-upload.md) needs its stored files to end as the record does.
 
-The files follow the transaction's outcome. Once it commits, Halogen deletes the uploads the save took and the files the record dropped. Once it rolls back, Halogen deletes the copies it stored, and the uploads wait for the user to save again. When the database's answer to the commit is lost, every file stays, since the record may name them.
+The files follow the transaction's outcome. Once it commits, Halogen deletes the uploads the save took and the files the record dropped. Once it rolls back, Halogen deletes the copies it stored, and the uploads wait for the user to save again. When the database's answer to the commit is lost, every file stays, since the record may name them. A delete for good takes [the record's files](../forms/file-upload.md#without_deleting_files_with_record) with it once it commits.
 
 A versioned save compares the submitted version with a locked row. Without the lock, two requests could read the same version, both pass the comparison and overwrite each other. Checks that depend on a form lock also need a consistent record.
 

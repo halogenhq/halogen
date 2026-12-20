@@ -29,7 +29,6 @@ use halogen::{
 };
 use laravel::db::Builder;
 use laravel::event::{Event, listener};
-use laravel::storage;
 use laravel::time::{Dates, Timestamp, ToSpan, civil};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -254,14 +253,6 @@ impl halogen::ResourceHooks for PostResource {
         })
     }
 
-    /// The licensed cover of a deleted post leaves the private disk.
-    async fn after_delete(post: &Post, _user: &User) -> laravel::Result<()> {
-        if let Some(cover) = &post.cover {
-            storage::disk("local")?.delete(cover).await?;
-        }
-        Ok(())
-    }
-
     /// A long piece is written in a wide column, beside an aside that keeps when and where it runs
     /// in view, and the form lists its sections first, so that the writer jumps to them.
     fn form(form: Form<Post>) -> Form<Post> {
@@ -393,6 +384,8 @@ impl halogen::ResourceHooks for PostResource {
                         .file_attachments_directory("posts")
                         .file_attachments_accepted_file_types(["image/jpeg", "image/png", "image/webp"])
                         .file_attachments_max_size(4_096)
+                        // The Media library keeps an article's images for another one.
+                        .without_deleting_files_with_record()
                         .column_span_full(),
                     // Covers are licensed: the `local` disk is private, and the previews use signed URLs that
                     // expire. The website's cover slot is 16:9 and 640 pixels wide.

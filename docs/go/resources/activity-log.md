@@ -50,6 +50,7 @@ Panels at different paths may share the table, and each reads the entries of its
 Halogen records the panel's own work as it dispatches its [write events](../reference/events.md#write-events):
 
 - A create and a delete each write an entry. An update writes one only when its data changes.
+- [Files of a deleted record](../forms/file-upload.md#without_deleting_files_with_record) that their disk kept write an entry that names them, **Files weren't deleted**, once the delete commits.
 - The run of an action on a record has the action's name as its event. A bulk run writes one entry per record, and the entries share a batch.
 - A save of a [schema page](../pages/schema-pages.md), such as the store's settings, writes an entry with the fields that it changed, under the page's path and without a record.
 - A save of a [record page](record-pages.md#react-to-a-save), such as a product's Stock page, is its record's update. Its entry holds the form's columns and the page's own fields that changed. A save that changes nothing writes none.

@@ -64,6 +64,7 @@ laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel'
 | [Open links](#openable) | `Openable` | None | Offers a link that opens each stored file in a new tab. |
 | [File names without thumbnails](#without_previews) | `WithoutPreviews` | None | Shows the files by name, without an image's preview. |
 | [Removal controls](#without_deleting) | `WithoutDeleting` | None | Takes away the buttons that remove a chosen file. |
+| [Files of a deleted record](#without_deleting_files_with_record) | `WithoutDeletingFilesWithRecord` | None | Keeps the files when their record is deleted. |
 | [Pasted files](#without_pasting) | `WithoutPasting` | None | Leaves a file pasted into the drop zone alone. |
 | [File arrangement](#panel_layout) | `PanelLayout` | `schema.PanelLayout` | Lays the files out as rows or as square tiles. |
 | [Original file names](#store_file_names_in) | `StoreFileNamesIn` | A pointer to another field | Keeps the names that the files had on the user's computer. |
@@ -258,6 +259,26 @@ The edit and View pages show the stored files. Taking a control away doesn't mak
 `WithoutDeleting` takes away the buttons that remove a chosen file. It changes what the field shows, never the count rules or who may write the field.
 
 [`FileUpload.WithoutDeleting` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#FileUpload.WithoutDeleting)
+
+### Files of a deleted record [#without_deleting_files_with_record]
+
+Deleting a product for good deletes its photos and its manual too, once the delete commits. A move to the [trash](../resources/soft-deletes.md) keeps them until the permanent delete, and a delete that rolls back keeps them all. The rule covers single and bulk deletes, a relation manager's, and those through the HTTP API and the MCP server. It also covers the files in a [repeater](repeater.md)'s items and a [builder](builder.md)'s blocks, and the images attached in a [rich](rich-editor.md) or [Markdown](markdown-editor.md) editor.
+
+Halogen deletes a file only when it can tell that the file belongs to the record. A file stays when:
+
+- another row holds it in a column that a file field of the panel's resources writes, whatever its tenant and even in the trash.
+- its path isn't one that this field gives a file, such as a default image, a seeded photo or a file under another directory.
+- a file field over the same column sets `WithoutDeletingFilesWithRecord`.
+
+Set it on files that something outside the panel's file fields uses, such as a table without a file field, a published page or another panel:
+
+::include[../../../go/examples/shop/docs/forms/file-upload/admin/uploads.go#forms/file-upload/8]{meta='title="admin/products.go"'}
+
+The panel also keeps the files of a [record store](../resources/record-stores.md)'s records, whose `Delete` removes what the store holds, of a field that only a [record page](../resources/record-pages.md) has, of related rows that the database's cascade deletes and no form of the record edits, and of a row that the application deletes itself, such as an action that calls `model.Delete`.
+
+When the disk refuses to delete a file, Halogen reports the error and dispatches [`FilesNotDeleted`](../reference/events.md#write-events), and the [activity log](../resources/activity-log.md) names the file under the record.
+
+[`FileUpload.WithoutDeletingFilesWithRecord` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#FileUpload.WithoutDeletingFilesWithRecord)
 
 ### Pasted files [#without_pasting]
 

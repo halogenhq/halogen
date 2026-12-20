@@ -10,6 +10,7 @@ import (
 
 	"go.laravel.com/eventtest"
 	"go.laravel.com/model"
+	"go.laravel.com/webtest"
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/halogentest"
@@ -90,6 +91,41 @@ func TestBulkRestoreAndErasureReportWrites(t *testing.T) {
 	run("force-delete")
 	admin.Get(queue + "/1/edit").AssertNotFound()
 	admin.Get(queue + "/2/edit").AssertNotFound()
+}
+
+func TestTheTrashKeepsACommentsScreenshotsUntilItIsEmptied(t *testing.T) {
+	client := tests.New(t)
+	admin := tests.As(t, client, models.RoleAdmin)
+	public := client.Disk("public")
+	keys, screenshots := []any{"1", "2"}, []string{}
+	for _, key := range keys {
+		token := admin.WithHeader("Accept", "application/json").
+			Upload("/admin/forge/uploads?resource=comments&field=body", nil, webtest.FakeImage("file", "panic.png", 64, 48)).
+			AssertOK().
+			JSON[map[string]string]()["token"]
+		comment := client.Find[models.Comment](key)
+		admin.From(queue).WithoutRedirects().PatchJSON(fmt.Sprintf("%s/%v", queue, key), map[string]any{
+			"post_id": comment.PostID, "author_name": comment.AuthorName, "author_email": comment.AuthorEmail, "status": comment.Status,
+			"body": "It panics here:\n\n![The panic](" + token + ")", "lock_version": comment.LockVersion,
+		}).AssertFound()
+		_, path, ok := strings.Cut(client.Find[models.Comment](key).Body, "/storage/")
+		if !ok {
+			t.Fatalf("comment %v holds no screenshot", key)
+		}
+		screenshots = append(screenshots, strings.TrimSuffix(path, ")"))
+	}
+
+	halogentest.CallBulkAction(admin.From(queue).WithoutRedirects(), queue, "delete", keys, nil).AssertFound()
+	undo := halogentest.UndoURL(t, admin.Get(queue+"?filter[trashed]=0").AssertOK())
+	public.AssertExists(screenshots[0]).AssertExists(screenshots[1])
+	admin.From(queue).WithoutRedirects().PostJSON(undo, map[string]any{}).AssertFound()
+	halogentest.CallBulkAction(admin.From(queue).WithoutRedirects(), queue, "delete", keys, nil).AssertFound()
+	public.AssertExists(screenshots[0]).AssertExists(screenshots[1])
+
+	halogentest.CallAction(admin.From(queue).WithoutRedirects(), queue+"/1", "force-delete", nil).AssertFound()
+	public.AssertMissing(screenshots[0]).AssertExists(screenshots[1])
+	halogentest.CallBulkAction(admin.From(queue).WithoutRedirects(), queue, "force-delete", keys[1:], nil).AssertFound()
+	public.AssertMissing(screenshots[1])
 }
 
 func TestTheModeratorWorksUnderThePostsViewPolicy(t *testing.T) {

@@ -44,6 +44,8 @@ const UploadLifetime = 24 * time.Hour
 
 const linkLifetime = 30 * time.Minute
 
+const storedNameLength = 40
+
 // Storage is the disk that holds a field's, a column's or an entry's files,
 // and whether their URLs are public.
 type Storage struct {
@@ -106,6 +108,9 @@ type Upload struct {
 	// FileName, when set, names a stored file after the name it had on the
 	// user's computer, in a random directory of its own.
 	FileName func(name string) string
+	// KeptWithoutRecord is whether the files stay when their record is
+	// deleted for good.
+	KeptWithoutRecord bool
 }
 
 // Destination returns where a save stores the upload named name on the
@@ -115,7 +120,7 @@ type Upload struct {
 // takes an upload stores its own copy, so that two saves of one token never
 // share a file.
 func (u Upload) Destination(name, temporary string) string {
-	file := str.Random(40)
+	file := str.Random(storedNameLength)
 	if u.FileName != nil {
 		file += "/" + safeName(u.FileName(safeName(name)))
 	} else if extension := path.Ext(temporary); len(extension) > 1 {
@@ -126,6 +131,34 @@ func (u Upload) Destination(name, temporary string) string {
 	}
 
 	return u.Directory + "/" + file
+}
+
+// StoredName returns the random part of path, when [Upload.Destination] gave
+// it. Any other path, such as a default image's that the host put there, or
+// one that reached the column past the field, names a file that isn't the
+// field's.
+func (u Upload) StoredName(path string) (string, bool) {
+	file := path
+	if u.Directory != "" {
+		var ok bool
+		if file, ok = strings.CutPrefix(path, u.Directory+"/"); !ok {
+			return "", false
+		}
+	}
+	end := strings.IndexFunc(file, func(char rune) bool {
+		return (char < '0' || char > '9') && (char < 'A' || char > 'Z') && (char < 'a' || char > 'z')
+	})
+	if end < 0 {
+		end = len(file)
+	}
+	name, rest := file[:end], file[end:]
+	if len(name) != storedNameLength {
+		return "", false
+	}
+	given, hasGiven := strings.CutPrefix(rest, "/")
+	extension, hasExtension := strings.CutPrefix(rest, ".")
+
+	return name, rest == "" || hasGiven && given != "" && safeName(given) == given || hasExtension && !strings.ContainsAny(extension, `/\`)
 }
 
 func safeName(name string) string {

@@ -308,7 +308,7 @@ A queued action's run is one batch of jobs, whether it runs a record's action, a
 
 | Function | On | Asserts |
 |---|---|---|
-| [`AssertWriteEvent[E](t, events, match)`](https://pkg.go.dev/halogenhq.dev/halogen/halogentest#AssertWriteEvent) | `eventtest.New(client)` | A write event that `match` accepts: `halogen.RecordCreated`, `RecordUpdated`, `RecordDeleted` or `PageSaved` |
+| [`AssertWriteEvent[E](t, events, match)`](https://pkg.go.dev/halogenhq.dev/halogen/halogentest#AssertWriteEvent) | `eventtest.New(client)` | A write event that `match` accepts: `halogen.RecordCreated`, `RecordUpdated`, `RecordDeleted`, `FilesNotDeleted` or `PageSaved` |
 | [`AssertActionEvent[E](t, events, match)`](https://pkg.go.dev/halogenhq.dev/halogen/halogentest#AssertActionEvent) | The event fake | An action's run: `halogen.ActionRan`, `BulkActionRan`, `ResourceActionRan`, `PageActionRan` or `PanelActionRan` |
 | [`AssertSecurityEvent[E](t, events, match)`](https://pkg.go.dev/halogenhq.dev/halogen/halogentest#AssertSecurityEvent) | The event fake | A security event, such as `halogen.LoginFailed` |
 | [`AssertDatabaseNotificationSent[T](t, notifications, user, match)`](https://pkg.go.dev/halogenhq.dev/halogen/halogentest#AssertDatabaseNotificationSent), [`AssertDatabaseNotificationNotSent[T](t, notifications, user)`](https://pkg.go.dev/halogenhq.dev/halogen/halogentest#AssertDatabaseNotificationNotSent) | `notificationtest.New(client)` | A notification of type `T` in the user's database notifications, or none |
