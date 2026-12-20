@@ -12,6 +12,7 @@ pub mod color_column;
 pub mod column_basics;
 pub mod icon_column;
 pub mod image_column;
+pub mod progress_column;
 pub mod relationship_columns;
 pub mod select_column;
 pub mod text_column;

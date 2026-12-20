@@ -80,6 +80,7 @@ type BuiltinComponent struct {
 	IconEntry       *IconEntry
 	ImageEntry      *ImageEntry
 	KeyValueEntry   *KeyValueEntry
+	ProgressEntry   *ProgressEntry
 	RepeatableEntry *RepeatableEntry
 	TextEntry       *TextEntry
 }
@@ -190,6 +191,8 @@ func (b BuiltinComponent) MarshalJSONTo(enc *jsontext.Encoder) error {
 		return encodeTagged(enc, "ImageEntry", b.ImageEntry)
 	case b.KeyValueEntry != nil:
 		return encodeTagged(enc, "KeyValueEntry", b.KeyValueEntry)
+	case b.ProgressEntry != nil:
+		return encodeTagged(enc, "ProgressEntry", b.ProgressEntry)
 	case b.RepeatableEntry != nil:
 		return encodeTagged(enc, "RepeatableEntry", b.RepeatableEntry)
 	case b.TextEntry != nil:
@@ -344,6 +347,9 @@ func (b *BuiltinComponent) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 	case "KeyValueEntry":
 		*b = BuiltinComponent{KeyValueEntry: new(KeyValueEntry)}
 		return decodeTagged(value, b.KeyValueEntry)
+	case "ProgressEntry":
+		*b = BuiltinComponent{ProgressEntry: new(ProgressEntry)}
+		return decodeTagged(value, b.ProgressEntry)
 	case "RepeatableEntry":
 		*b = BuiltinComponent{RepeatableEntry: new(RepeatableEntry)}
 		return decodeTagged(value, b.RepeatableEntry)
@@ -362,6 +368,7 @@ type BuiltinColumn struct {
 	ColorColumn     *ColorColumn
 	IconColumn      *IconColumn
 	ImageColumn     *ImageColumn
+	ProgressColumn  *ProgressColumn
 	SelectColumn    *SelectColumn
 	TextColumn      *TextColumn
 	TextInputColumn *TextInputColumn
@@ -390,6 +397,8 @@ func (b BuiltinColumn) MarshalJSONTo(enc *jsontext.Encoder) error {
 		return encodeTagged(enc, "IconColumn", b.IconColumn)
 	case b.ImageColumn != nil:
 		return encodeTagged(enc, "ImageColumn", b.ImageColumn)
+	case b.ProgressColumn != nil:
+		return encodeTagged(enc, "ProgressColumn", b.ProgressColumn)
 	case b.SelectColumn != nil:
 		return encodeTagged(enc, "SelectColumn", b.SelectColumn)
 	case b.TextColumn != nil:
@@ -422,6 +431,9 @@ func (b *BuiltinColumn) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 	case "ImageColumn":
 		*b = BuiltinColumn{ImageColumn: new(ImageColumn)}
 		return decodeTagged(value, b.ImageColumn)
+	case "ProgressColumn":
+		*b = BuiltinColumn{ProgressColumn: new(ProgressColumn)}
+		return decodeTagged(value, b.ProgressColumn)
 	case "SelectColumn":
 		*b = BuiltinColumn{SelectColumn: new(SelectColumn)}
 		return decodeTagged(value, b.SelectColumn)

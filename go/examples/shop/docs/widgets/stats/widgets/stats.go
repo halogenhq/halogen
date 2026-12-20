@@ -106,6 +106,32 @@ func ShippingThisMonth() *widgets.Stat {
 
 //#endregion widgets/stats/9
 
+//#region widgets/stats/targets
+
+// MonthlyRevenue is the last 30 days' revenue toward the month's target.
+func MonthlyRevenue(ctx context.Context, c *widgets.Context[models.User, struct{}]) (*widgets.Stat, error) {
+	revenue, err := widgets.NewStatAggregate(c.Scope(model.Query[models.Order]())).
+		ComparePrevious(func(o *models.Order) *time.Time { return &o.PlacedAt }, 30).
+		Label("Revenue, last 30 days").
+		Sum(ctx, func(o *models.Order) *numeric.Decimal { return &o.Total })
+	if err != nil {
+		return nil, err
+	}
+
+	return revenue.Money("USD").Target(20_000), nil
+}
+
+//#endregion widgets/stats/targets
+
+//#region widgets/stats/target-colors
+
+// ShelvesInUse is how many of the warehouse's 100 shelves hold a product.
+func ShelvesInUse() *widgets.Stat {
+	return widgets.NewStat("Shelves in use", 88).Target(100).LowerIsBetter()
+}
+
+//#endregion widgets/stats/target-colors
+
 //#region widgets/stats/10
 
 // Customers is the shop's customers.

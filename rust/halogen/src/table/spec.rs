@@ -45,6 +45,12 @@ pub trait ColumnSpec: Send + Sync + 'static {
         None
     }
 
+    /// The value that fills the bar of `record`'s cell, for a column whose maximum is the record's own,
+    /// unless `is_withheld` keeps the column that holds it from the user.
+    fn max_value(&self, _record: &ErasedRecord<'_>, _is_withheld: &dyn Fn(&str) -> bool) -> Option<Value> {
+        None
+    }
+
     /// Whether a closure of the column, such as `icon_with`, gives its cells an icon, whose drawing the
     /// list then sends beside its records.
     fn has_cell_icons(&self) -> bool {

@@ -444,7 +444,8 @@ impl TableSpec {
 
     /// The values that the table's computed columns compute from `record`, by column name, which
     /// its row carries beside the record's attributes, and under [`CELL_STATES`](schema::CELL_STATES)
-    /// what the columns' closures, such as `tooltip_with`, give its cells, by column name. The
+    /// what the columns' closures, such as `tooltip_with`, give its cells, by column name, and under
+    /// [`MAX_VALUES`](schema::MAX_VALUES) the maximums of its progress columns, by column name. The
     /// [`lazy`](super::TextColumn::lazy) columns' values are among them when `lazy` is
     /// [`LazyStates::Inline`], where a [`loaded`](super::TextColumn::loaded) column's is `null`, since
     /// no page asks for it later.
@@ -466,6 +467,16 @@ impl TableSpec {
             .collect();
         if !cells.is_empty() {
             states.insert(schema::CELL_STATES.into(), Value::Object(cells));
+        }
+        let max_values: Map<String, Value> = self
+            .shown_columns()
+            .filter_map(|column| {
+                let max = column.max_value(record, &|name| self.is_withheld(name))?;
+                Some((column.column().name().to_owned(), max))
+            })
+            .collect();
+        if !max_values.is_empty() {
+            states.insert(schema::MAX_VALUES.into(), Value::Object(max_values));
         }
         if let Some(color) = self.record_color.as_ref().and_then(|color| color.call(record)) {
             states.insert(

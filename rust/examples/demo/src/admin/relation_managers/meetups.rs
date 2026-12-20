@@ -1,6 +1,6 @@
 use halogen::action::{Actions, DeleteAction, EditAction};
 use halogen::form::{DateTimePicker, Form, Select, TextInput};
-use halogen::table::{IconColumn, SortDirection, Table, TextColumn};
+use halogen::table::{IconColumn, ProgressColumn, SortDirection, Table, TextColumn};
 use halogen::{Color, Icon};
 
 use crate::admin::actions::CancelMeetup;
@@ -43,9 +43,10 @@ impl halogen::RelationManagerHooks for MeetupsRelationManager {
                     ]),
                 TextColumn::new(Meetup::title).searchable(),
                 TextColumn::new(Meetup::starts_at).date_time().sortable(),
-                TextColumn::new(Meetup::reserved_seats)
+                ProgressColumn::new(Meetup::reserved_seats)
                     .label(Newsroom::VenuesReserved)
-                    .numeric(0),
+                    .max(Meetup::capacity)
+                    .thresholds([(50, Color::Warning), (100, Color::Danger)]),
             ))
             .default_sort(Meetup::starts_at, SortDirection::Desc)
     }

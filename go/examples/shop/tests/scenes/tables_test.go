@@ -6,6 +6,7 @@ import (
 	"halogenhq.dev/halogen/halogentest"
 
 	iconcolumn "shop/docs/tables/icon-column/admin"
+	progresscolumn "shop/docs/tables/progress-column/admin"
 	textformatting "shop/docs/tables/text-formatting/admin"
 )
 
@@ -14,6 +15,10 @@ func TestTableSamplesWithoutPreviewsBoot(t *testing.T) {
 		"tables/icon-column/11":     orderTable(iconcolumn.NotedTable),
 		"tables/icon-column/12":     orderTable(iconcolumn.OverdueTable),
 		"tables/icon-column/13":     orderTable(iconcolumn.StatusTooltipTable),
+		"tables/progress-column/3":  productTable(progresscolumn.CostTable),
+		"tables/progress-column/4":  productTable(progresscolumn.KeptStockTable),
+		"tables/progress-column/6":  productTable(progresscolumn.CostWarningTable),
+		"tables/progress-column/9":  customerTable(progresscolumn.SpentTable),
 		"tables/text-formatting/8":  orderTable(textformatting.AgoWithDateTable),
 		"tables/text-formatting/9":  orderTable(textformatting.AgoWithDateTimeTable),
 		"tables/text-formatting/10": orderTable(textformatting.DateWithTimeTable),

@@ -924,6 +924,27 @@
                         }
                     ],
                     "unevaluatedProperties": false
+                },
+                {
+                    "description": "A `ProgressColumn`.",
+                    "type": "object",
+                    "allOf": [
+                        {
+                            "type": "object",
+                            "properties": {
+                                "component": {
+                                    "const": "ProgressColumn"
+                                }
+                            },
+                            "required": [
+                                "component"
+                            ]
+                        },
+                        {
+                            "$ref": "#/$defs/ProgressColumn"
+                        }
+                    ],
+                    "unevaluatedProperties": false
                 }
             ]
         },
@@ -936,7 +957,8 @@
                 "ToggleColumn",
                 "CheckboxColumn",
                 "SelectColumn",
-                "TextInputColumn"
+                "TextInputColumn",
+                "ProgressColumn"
             ]
         },
         "BuiltinComponent": {
@@ -1970,6 +1992,27 @@
                         }
                     ],
                     "unevaluatedProperties": false
+                },
+                {
+                    "description": "A `ProgressEntry`.",
+                    "type": "object",
+                    "allOf": [
+                        {
+                            "type": "object",
+                            "properties": {
+                                "component": {
+                                    "const": "ProgressEntry"
+                                }
+                            },
+                            "required": [
+                                "component"
+                            ]
+                        },
+                        {
+                            "$ref": "#/$defs/ProgressEntry"
+                        }
+                    ],
+                    "unevaluatedProperties": false
                 }
             ]
         },
@@ -2023,7 +2066,8 @@
                 "TreeSelect",
                 "ColorEntry",
                 "CodeEntry",
-                "OneTimeCodeInput"
+                "OneTimeCodeInput",
+                "ProgressEntry"
             ]
         },
         "BuiltinFilter": {
@@ -4007,7 +4051,7 @@
                 },
                 "values": {
                     "additionalProperties": true,
-                    "description": "The entries' values, by entry name, and under `$locales` the content locale that gave each\ntranslatable entry's value where the shown locale had none, as a record's `$locales`.",
+                    "description": "The entries' values, by entry name, under `$locales` the content locale that gave each translatable\nentry's value where the shown locale had none, and under `$maxValues` the maximum of each progress\nentry that has the record's own, as a record's `$locales` and `$maxValues`.",
                     "type": "object"
                 }
             },
@@ -7108,6 +7152,90 @@
                 }
             ]
         },
+        "ProgressColumn": {
+            "description": "A column that shows a number as a bar that fills as the value nears its maximum, beside both as text, as \"6 of 80\".\nA value above the maximum fills the bar and one below zero leaves it empty, and the text keeps the value\nas it is.",
+            "type": "object",
+            "allOf": [
+                {
+                    "$ref": "#/$defs/ColumnBase"
+                },
+                {
+                    "type": "object",
+                    "properties": {
+                        "color": {
+                            "$ref": "#/$defs/Color",
+                            "description": "The color of the bar, or with `thresholds`, of the bar below the lowest. Without either, the bar\nis `primary`, and `success` once it is full."
+                        },
+                        "maxValue": {
+                            "type": "number",
+                            "exclusiveMinimum": 0,
+                            "description": "The value that fills the bar, when every record has the same. A maximum of the record's own arrives in its\n`$maxValues`, which wins. Without a maximum above zero, the column shows its value and no bar."
+                        },
+                        "placeholder": {
+                            "description": "The text shown for a blank value.",
+                            "type": "string"
+                        },
+                        "thresholds": {
+                            "description": "The colors of the bar from a share of its maximum up, where the highest that the value reaches\nwins.",
+                            "items": {
+                                "$ref": "#/$defs/ProgressThreshold"
+                            },
+                            "type": "array"
+                        }
+                    }
+                }
+            ]
+        },
+        "ProgressEntry": {
+            "description": "An entry that shows a number as a `ProgressColumn` does.",
+            "type": "object",
+            "allOf": [
+                {
+                    "$ref": "#/$defs/EntryBase"
+                },
+                {
+                    "type": "object",
+                    "properties": {
+                        "color": {
+                            "$ref": "#/$defs/Color",
+                            "description": "The color of the bar, or with `thresholds`, of the bar below the lowest. Without either, the bar\nis `primary`, and `success` once it is full."
+                        },
+                        "maxValue": {
+                            "type": "number",
+                            "exclusiveMinimum": 0,
+                            "description": "The value that fills the bar, when every record has the same. A maximum of the record's own arrives in its\n`$maxValues`, which wins. Without a maximum above zero, the entry shows its value and no bar."
+                        },
+                        "thresholds": {
+                            "description": "The colors of the bar from a share of its maximum up, where the highest that the value reaches\nwins.",
+                            "items": {
+                                "$ref": "#/$defs/ProgressThreshold"
+                            },
+                            "type": "array"
+                        }
+                    }
+                }
+            ]
+        },
+        "ProgressThreshold": {
+            "description": "The color of a progress bar from a share of its maximum up.",
+            "properties": {
+                "color": {
+                    "$ref": "#/$defs/Color",
+                    "description": "The color of the bar."
+                },
+                "from": {
+                    "description": "The share of the maximum, in percent, from which the bar takes the color.",
+                    "minimum": 0,
+                    "type": "integer"
+                }
+            },
+            "required": [
+                "from",
+                "color"
+            ],
+            "type": "object",
+            "additionalProperties": false
+        },
         "QueryBuilder": {
             "description": "A filter of the records that a tree of rules keeps, each over one of its constraints.",
             "type": "object",
@@ -9051,7 +9179,7 @@
                 },
                 "color": {
                     "$ref": "#/$defs/Color",
-                    "description": "The color of the description and of the sparkline, unless they set their own."
+                    "description": "The color of the description and of the sparkline, unless they set their own, and of the target's bar,\nunless its thresholds do."
                 },
                 "comparison": {
                     "$ref": "#/$defs/StatComparison",
@@ -9087,6 +9215,10 @@
                 "numeric": {
                     "$ref": "#/$defs/NumberFormat",
                     "description": "How the renderer formats a number, such as an amount of money in a currency."
+                },
+                "progress": {
+                    "$ref": "#/$defs/StatProgress",
+                    "description": "The target that the value fills a bar toward."
                 },
                 "url": {
                     "description": "The page that the stat leads to, such as the list of the records it counts.",
@@ -9132,6 +9264,27 @@
                 "change",
                 "days"
             ],
+            "type": "object",
+            "additionalProperties": false
+        },
+        "StatProgress": {
+            "description": "The target of a stat's value, which a bar under the value fills toward, as a `ProgressColumn`'s does.",
+            "properties": {
+                "maxValue": {
+                    "description": "The target, a number or the text of an exact one, which the renderer formats as the value. Without\none above zero, the stat shows no bar.",
+                    "type": [
+                        "number",
+                        "string"
+                    ]
+                },
+                "thresholds": {
+                    "description": "The colors of the bar from a share of its maximum up, where the highest that the value reaches\nwins.",
+                    "items": {
+                        "$ref": "#/$defs/ProgressThreshold"
+                    },
+                    "type": "array"
+                }
+            },
             "type": "object",
             "additionalProperties": false
         },
