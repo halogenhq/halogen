@@ -31,7 +31,7 @@ A generator writes into a panel's package and names a model by its type in the `
 |---|---|---|
 | `--dir <STRING>` | `halogen:install` and every `make:halogen-*` command but the panel's and the user's | The panel's package directory, `admin` by default, which is also the ID of the panel whose renderer a component, a custom page, a plugin, a theme or an icon set is written for |
 | `--model <STRING>` | The action, the widget and a tenant's page | The model's type in the `models` package, such as `Order`, for a command that doesn't take it as its argument |
-| `--generate` | The resource and the exporter | Fills the generated code in from the model and its table in the database |
+| `--generate`, `-G` | The resource, the relation manager and the exporter | Fills the generated code in from the model and its table in the database |
 | `--force`, `-F` | The panel, the cluster and `halogen:stubs` | Replaces the file that the command writes |
 
 ## Installation [#halogeninstall]
@@ -88,17 +88,25 @@ laravel make:halogen-resource Product --generate
 | `--view` | Authorizes the View page with a `View` ability of its own, in place of `Update` |
 | `--simple` | A [simple resource](../resources/simple-resources.md), whose list creates and edits in modals |
 | `--all` | Writes a resource for each model of the `models` package that has none. It takes no `MODEL` or `--record-title-attribute`. |
-| `--generate` | Fills the form and the table in from the model's fields and its table in the database, and writes a relation manager for each has-many and belongs-to-many relation |
+| `--generate`, `-G` | Fills the form, the table and the filters in from the model's fields and its table in the database, and writes a relation manager for each has-many and belongs-to-many relation |
 
-With `--generate`, the command leaves out a password and each column that the model keeps out of JSON with `json:"-"`, and names each one it leaves out.
+[What each type of column becomes](../resources/create-a-resource.md#read-what-it-wrote) is the same for a resource and a relation manager. The command names each column it leaves out, with the reason. It reads the table of every relation before it writes a file, and stops at one that the database doesn't have.
 
 ## Relation manager generation [#makehalogen-relation-manager]
 
 `make:halogen-relation-manager` takes the owner model and the relation's field, tagged `model:"has_many"` or `model:"belongs_to_many"`. It writes the [relation manager](../resources/relation-managers.md), which shows under the owner resource's Edit page, and prints the `RelationManagers` line for the owner's resource.
 
 ```shell
-laravel make:halogen-relation-manager Customer Orders
+laravel make:halogen-relation-manager Customer Orders --generate
 ```
+
+| Argument or flag | Does |
+|---|---|
+| `MODEL` | The model that owns the relation, such as `Customer` |
+| `RELATION` | The relation's field, such as `Orders` |
+| `--generate`, `-G` | Fills the form, the table and the filters in from the related model's fields and its table in the database, without the key of the owner, which the relation sets. Without it, the form is empty and the table lists the IDs. |
+
+The manager's function takes both names, as `CustomerOrders`. Where a model's resource has that name, as `OrderItems` for an `Order` with `Items` beside an `OrderItem`, the manager is `OrderItemsManager`.
 
 ## Exporter generation [#makehalogen-exporter]
 
@@ -111,7 +119,7 @@ laravel make:halogen-exporter Order --xlsx
 | Flag | Does |
 |---|---|
 | `--xlsx` | Writes an Excel workbook beside the CSV file, which the queue writes |
-| `--generate` | Exports each of the model's own columns beside the table's |
+| `--generate`, `-G` | Exports each of the model's own columns beside the table's |
 
 ## Importer generation [#makehalogen-importer]
 

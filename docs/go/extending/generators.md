@@ -69,7 +69,9 @@ func {{.Function}}() *Resource[models.{{.Model}}] {
 		Table(func(p *models.{{.Model}}) *table.Table {
 			return table.New({{range .Columns}}
 				{{.}},{{end}}
-			)
+			){{if .Filters}}.Filters({{range .Filters}}
+				{{.}},{{end}}
+			){{end}}
 		}){{if .Managers}}.
 		RelationManagers({{range $i, $m := .Managers}}{{if $i}}, {{end}}{{$m}}{{end}}){{end}}
 }
@@ -132,10 +134,10 @@ Keep `manifest: 'manifest.json'` and Vite's default chunk names as well. The pan
 |---|---|
 | `--dir` | Names the panel's package directory, `admin` unless you pass another |
 | `--model` | Names the model of a command that reads one beside its name |
-| `--generate` | Fills what the command supports from the model and its table |
+| `--generate`, `-G` | Fills what the command supports from the model and its table |
 | `--force`, `-F` | Replaces files that exist, for `halogen:stubs`, `make:halogen-panel` and `make:halogen-cluster` |
 
-A generator finds models among the structs of the application's `models` package, and with `--generate` reads their tables from the database, so run the migrations first. A command that reads no model refuses `--model`, and only the resource and exporter generators take `--generate`.
+A generator finds models among the structs of the application's `models` package, and with `--generate` reads their tables from the database, so run the migrations first. A command that reads no model refuses `--model`, and only the resource, relation manager and exporter generators take `--generate`.
 
 ## Follow what a generator adds to the panel
 
