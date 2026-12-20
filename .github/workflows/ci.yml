@@ -478,7 +478,7 @@ jobs:
             --remap 'https://github.com/halogenhq/halogen/blob/main file://${{ github.workspace }}'
             --remap 'https://github.com/halogenhq/halogen/tree/main file://${{ github.workspace }}'
             'docs/**/*.md' README.md CHANGELOG.md SECURITY.md .github/CONTRIBUTING.md
-            contract/README.md 'packages/*/README.md' 'rust/halogen*/README.md' go/README.md
+            contract/README.md conformance/README.md 'packages/*/README.md' 'rust/halogen*/README.md' go/README.md
             rust/examples/demo/README.md rust/examples/demo/plugins/redirects/README.md
             rust/examples/demo/themes/forge/README.md rust/examples/shop/README.md
             go/examples/demo/README.md go/examples/demo/plugins/redirects/README.md go/examples/shop/README.md
