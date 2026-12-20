@@ -132,6 +132,20 @@ A marketplace's feed needs a shape that outlives changes to the table and the Vi
 
 `Input` takes `PriceUpdate` for a write and refuses a member that the struct doesn't declare. Its function fills the form through `form.FormData`, and the form's rules validate what it sets. `Register` refuses a `Representation` or an `Input` over another model than the resource's. Neither function widens what the user's policies and the access allow.
 
+## Serve a resource without pages
+
+The marketing platform issues Shop's coupons through the API, and nobody edits one in the panel. A resource that sets neither `Form` nor `Table` has no pages: its URLs in the panel answer `404`, and the sidebar, the global search and the create menu leave it out. The resource's own `Representation` builds what its records read as, in the API and the MCP server, and its `Input` takes the whole of a write:
+
+::include[../../../go/examples/shop/docs/integrations/http-api/admin/coupons.go#integrations/http-api/10]{meta='title="admin/coupons.go"'}
+
+A write decodes the body into `IssuedCoupon`, refusing a member that the struct doesn't declare, and checks it with its `Rules` method and the resource's `RulesFunc` of each member's column, as [Laravel checks a struct](https://laravel.com/go/docs/0.x/validation#validating-data-without-a-request) outside a request. The policy and the hooks run next, and `Input`'s function copies the input into the record. An update takes the whole input, and the OpenAPI document requires its members on a `PATCH` too. A write's event carries the changes of the representation's fields, which hold nothing that a client may not read.
+
+Without `Input`, the resource writes nothing, and `Register` refuses an access that opens a create or an update. It also refuses a `Representation` beside a `Table`, and a setter that builds or words a page:
+
+```text
+halogen: the admin panel's coupons resource: it has no pages, so nothing for its Infolist to build or word: remove it
+```
+
 ## Serve a panel without pages
 
 A service of its own returns a panel at `/integrations`, which serves the orders and the products to scripts at `/integrations/api`:

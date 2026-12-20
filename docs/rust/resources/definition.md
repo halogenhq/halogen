@@ -72,7 +72,7 @@ An icon is a variant of `Icon`, and the active icon is the resting one unless se
 
 ### Page shape
 
-[`simple`](simple-resources.md) creates and edits records in modals of the list, which have no page header, in place of the [Create](create-page.md) and [Edit](edit-page.md) pages. A model's resource always has a [View](view-page.md) page. A store resource leaves out a page with `without_create_page`, `without_edit_page` or `without_view_page`. `max_content_width` takes a `Width` for the pages, and `without_sticky_form_actions` leaves the form's buttons at the end of the create and edit pages, out of the bar at the bottom of the window.
+[`simple`](simple-resources.md) creates and edits records in modals of the list, which have no page header, in place of the [Create](create-page.md) and [Edit](edit-page.md) pages. A model's resource always has a [View](view-page.md) page. A store resource leaves out a page with `without_create_page`, `without_edit_page` or `without_view_page`. `max_content_width` takes a `Width` for the pages, and `without_sticky_form_actions` leaves the form's buttons at the end of the create and edit pages, out of the bar at the bottom of the window. A resource that declares neither `form` nor `table` has no pages at all: `representation` names the type that its records read as, and it reaches its users through the HTTP API, the MCP server and the application's own code, as [Serve a resource without pages](../integrations/http-api.md#serve-a-resource-without-pages) shows.
 
 ### Record identity
 
@@ -84,7 +84,7 @@ An icon is a variant of `Icon`, and the active icon is the resting one unless se
 
 ### Write behaviour
 
-`database_transactions` overrides the panel's choice of whether writes run in a transaction, and a check that has to be atomic runs in one either way. `autosave` takes a length of time, such as `Duration::from_secs(5)`, after which the edit page [saves its form](../forms/drafts-and-autosave.md) on its own. `input` names a typed value that the create and save hooks take beside the form's data, from the form's [extra inputs](../forms/extra-inputs.md). [`soft_deletes`](soft-deletes.md) names a nullable timestamp column, and needs the policy's abilities to restore and to delete for good.
+`database_transactions` overrides the panel's choice of whether writes run in a transaction, and a check that has to be atomic runs in one either way. `autosave` takes a length of time, such as `Duration::from_secs(5)`, after which the edit page [saves its form](../forms/drafts-and-autosave.md) on its own. `input` names a typed value that the create and save hooks take beside the form's data, from the form's [extra inputs](../forms/extra-inputs.md). On a resource without pages, it is the whole of what a write takes, which validates itself and fills the record. [`soft_deletes`](soft-deletes.md) names a nullable timestamp column, and needs the policy's abilities to restore and to delete for good.
 
 ### Data exposure
 
@@ -102,7 +102,7 @@ An icon is a variant of `Icon`, and the active icon is the resting one unless se
 
 ## Hooks
 
-Each hook is a method of `ResourceHooks`, and every one but `form` and `table` has a default. The attribute declares the trait's associated types from its arguments: `Input` from `input`, `Configuration` from `configuration` and `Parent`, the parent resource's model, from `parent`, each `()` without it. In the signatures, `M` is the model and `U` the user.
+Each hook is a method of `ResourceHooks`, and every one has a default. A resource declares `form` and `table` both, for its pages, or neither, for a resource without pages, which refuses a hook that builds or words a page, such as `infolist` or `relation_managers`. The attribute declares the trait's associated types from its arguments: `Input` from `input`, `Configuration` from `configuration` and `Parent`, the parent resource's model, from `parent`, each `()` without it. In the signatures, `M` is the model and `U` the user.
 
 The attribute reads `form`, `table`, `configured_table`, `lenses`, `infolist`, `export` and `rules` for the columns and relations they name. The [table's queries](../tables/index.md) that no column holds are closures in `table` itself: a query filter's, a tab's, a search's and a named sort's `query_with`. Any other function of the resource goes in an `impl` of its own.
 
@@ -218,6 +218,22 @@ a resource stands on a `model` or a `store`, not both: remove one of them
 ```
 
 Name one source, `model` or `store`, and the `policy`, which gives ``Missing field `policy` `` without it.
+
+### A form without a table [#form-without-table]
+
+```text
+`#[halogen::resource]` needs `fn table(table: Table<Order>) -> Table<Order>` beside `fn form`: a resource has its pages with both, and none without either
+```
+
+```text
+a resource without `fn form` and `fn table` has no pages, so its records read as the type that `representation = ..` names, which `From<&Order>` builds, or give it both
+```
+
+Give the resource both hooks, or neither and a `representation`. A resource without pages refuses a hook that builds or words a page, and an argument that places one, such as `navigation_icon`:
+
+```text
+a resource without pages has nothing for `infolist` to build or word: remove it
+```
 
 ### Invalid model type
 

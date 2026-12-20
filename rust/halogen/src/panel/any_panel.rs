@@ -162,14 +162,20 @@ impl<U> AnyPanel<U> {
     where
         U: PanelUser,
     {
-        let resource = match self.find_at(path) {
-            Ok(resource) => Arc::clone(resource),
-            Err(_) => {
-                let (parent, key, slug) = crate::page::parse_record_page_path(path).ok_or(ResourceError::NotFound)?;
-                self.nested_at(user, self.find_at(parent)?, &key, slug).await?
-            }
-        };
-        Ok(UserRecords::open(self, user, resource))
+        Ok(UserRecords::open(self, user, self.reached(user, path).await?))
+    }
+
+    // The resource at `path`, as a program reaches it: a resource without pages too, and a nested one under its parent
+    // record alone.
+    pub(crate) async fn reached(&self, user: &U, path: &str) -> Result<Arc<dyn Resource<U>>, ResourceError>
+    where
+        U: PanelUser,
+    {
+        if let Ok(resource) = self.find_at(path) {
+            return Ok(Arc::clone(resource));
+        }
+        let (parent, key, slug) = crate::page::parse_record_page_path(path).ok_or(ResourceError::NotFound)?;
+        Ok(self.nested_at(user, self.find_at(parent)?, &key, slug).await?)
     }
 
     /// Whether the panel registered the resource `R`.
@@ -410,13 +416,18 @@ impl<U: PanelUser> AnyPanel<U> {
             .ok_or_else(|| laravel::abort(404))
     }
 
-    // A cluster's resource is found under the cluster's prefix alone, and a nested one under its parent record alone.
+    // The resource whose pages are at `slug`. A cluster's resource is found under the cluster's prefix alone, a nested
+    // one under its parent record alone, and one without pages not at all.
     pub(crate) fn find(&self, slug: &str) -> laravel::Result<&Arc<dyn Resource<U>>> {
         let path = match crate::cluster::current() {
             Some(cluster) => format!("{cluster}/{slug}"),
             None => slug.to_owned(),
         };
-        self.find_at(&path)
+        let resource = self.find_at(&path)?;
+        if !resource.identity().has_pages() {
+            return Err(laravel::abort(404));
+        }
+        Ok(resource)
     }
 
     fn find_at(&self, path: &str) -> laravel::Result<&Arc<dyn Resource<U>>> {

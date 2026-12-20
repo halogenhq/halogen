@@ -1,6 +1,7 @@
 mod agenda_items;
 mod categories;
 mod comments;
+mod deliveries;
 mod issues;
 mod media;
 mod meetups;
@@ -13,6 +14,7 @@ mod venues;
 pub use agenda_items::AgendaItemResource;
 pub use categories::CategoryResource;
 pub use comments::CommentResource;
+pub use deliveries::{DeliveryResource, DeliveryStats, ReportedDelivery};
 pub use issues::IssueResource;
 pub(super) use issues::meetup_time;
 pub use media::MediaResource;

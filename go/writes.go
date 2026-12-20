@@ -299,6 +299,9 @@ func (r *resource) saveForm(ctx context.Context, record any, w write) (err error
 	for _, input := range written.inputs {
 		values[input.Field.Column] = written.scratch.Elem().FieldByIndex(input.Field.Index).Interface()
 	}
+	if written.input != nil {
+		values = r.inputValues(record, written.input)
+	}
 	if r.resolved.versionField != nil {
 		current := reflect.ValueOf(record).Elem().FieldByIndex(r.resolved.versionField.Index)
 		next := reflect.New(current.Type()).Elem()
@@ -463,6 +466,8 @@ type written struct {
 	filled []string
 	// related holds what the request sent for each related value, in the form's order.
 	related []taken
+	// The pointer to the whole input of a resource without pages, which fills its record, or nil.
+	input any
 }
 
 func (w *written) of(field bind.Field) reflect.Value {
@@ -519,6 +524,9 @@ func (r *resource) validate(ctx context.Context, operation schema.Operation, rec
 	}
 	ctx, span := newTrace(r, action).span(ctx, "validate")
 	defer span.End()
+	if !r.hasPages() {
+		return r.checkInput(ctx, record, w)
+	}
 	var stored schema.ResourceRecord
 	if record != nil {
 		var err error
@@ -904,6 +912,10 @@ func (r *resource) fillOnCreate(ctx context.Context, written *written) error {
 }
 
 func (r *resource) apply(record any, written written) {
+	if written.input != nil {
+		r.withoutPages.input.fill(written.input, record)
+		return
+	}
 	target := reflect.ValueOf(record).Elem()
 	for _, input := range written.inputs {
 		target.FieldByIndex(input.Field.Index).Set(written.scratch.Elem().FieldByIndex(input.Field.Index))
@@ -913,6 +925,9 @@ func (r *resource) apply(record any, written written) {
 // A column that the record's JSON leaves out, such as a password's hash, is
 // compared by its value and masked unless it is null.
 func (r *resource) changes(before, after any, written written) ([]FieldChange, error) {
+	if !r.hasPages() {
+		return r.representedChanges(before, after)
+	}
 	old := schema.ResourceRecord{}
 	if before != nil {
 		var err error

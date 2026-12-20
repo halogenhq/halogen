@@ -1,0 +1,13 @@
+error: a resource without pages has nothing for `infolist` to build or word: remove it
+ --> tests/ui/resource_without_pages_with_a_page_hook.rs:8:8
+  |
+8 |     fn infolist(infolist: Infolist<Post>) -> Infolist<Post> {
+  |        ^^^^^^^^
+
+warning: unused imports: `PostPolicy` and `User`
+ --> tests/ui/resource_without_pages_with_a_page_hook.rs:4:21
+  |
+4 | use support::{Post, PostPolicy, User};
+  |                     ^^^^^^^^^^  ^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default

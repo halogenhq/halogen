@@ -189,9 +189,12 @@ func (d describedResource) add(resource *resource, exposure bind.Exposure, base 
 		pathItem(paths, base)["post"] = d.create(input(schema.OperationCreate))
 	}
 	if exposure.Updates {
-		// An update saves the fields that it sends alone, so none is required.
+		// An update saves the form's fields that it sends alone, so none is required. An input of its own is
+		// decoded whole.
 		body := input(schema.OperationEdit)
-		delete(body, "required")
+		if exposure.InputType == nil {
+			delete(body, "required")
+		}
 		pathItem(paths, record)["patch"] = d.update(body)
 	}
 	if exposure.Deletes {

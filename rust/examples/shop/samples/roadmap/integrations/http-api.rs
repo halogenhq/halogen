@@ -83,3 +83,52 @@ app.halogen()
     .await
     .assert_ok();
 //#endregion integrations/http-api/9
+
+//#region integrations/http-api/10
+use halogen::api::ApiAccess;
+use laravel::model::Fill;
+use laravel::validation::Validate;
+use serde::{Deserialize, Serialize};
+
+use crate::models::{Coupon, CouponPolicy};
+
+/// What a script reads of a coupon.
+#[derive(Serialize, schemars::JsonSchema)]
+pub struct CouponCode {
+    pub code: String,
+    pub percent_off: i32,
+}
+
+impl From<&Coupon> for CouponCode {
+    fn from(coupon: &Coupon) -> Self {
+        Self {
+            code: coupon.code.clone(),
+            percent_off: coupon.percent_off,
+        }
+    }
+}
+
+/// What the marketing platform sends for a coupon, which fills it.
+#[derive(Clone, Serialize, Deserialize, halogen::Input, Validate, Fill)]
+#[fills(Coupon)]
+pub struct IssuedCoupon {
+    #[validate(required, max_length(20))]
+    pub code: String,
+    #[validate(required, min_value(1), max_value(90))]
+    pub percent_off: i32,
+}
+
+/// Coupons are issued by the marketing platform, and nobody edits one in the panel, so
+/// the resource has no pages.
+#[halogen::resource(
+    model = Coupon,
+    policy = CouponPolicy,
+    representation = CouponCode,
+    input = IssuedCoupon
+)]
+impl halogen::ResourceHooks for CouponResource {
+    fn api() -> ApiAccess<Self> {
+        ApiAccess::read().create().update()
+    }
+}
+//#endregion integrations/http-api/10

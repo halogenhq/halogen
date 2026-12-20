@@ -133,6 +133,20 @@ A marketplace's feed needs a shape that outlives changes to the table and the Vi
 
 `input::<I>()` needs `Input` and `Into<FormData<Product>>`. `PriceUpdate` maps the price alone, and the form's rules validate what it maps. Neither type widens what the user's policies and the access allow.
 
+## Serve a resource without pages
+
+The marketing platform issues Shop's coupons through the API, and nobody edits one in the panel. A resource that declares neither `fn form` nor `fn table` has no pages: its URLs in the panel answer `404`, and the sidebar, the global search and the create menu leave it out. Its records read as the type that `representation = ..` names, in the API, the MCP server and the application's own code, and a write takes the whole of its `input = ..`.
+
+::include[../../../rust/examples/shop/samples/roadmap/integrations/http-api.rs#integrations/http-api/10]{meta='title="src/admin/resources/coupons.rs"'}
+
+`IssuedCoupon` is a [fill struct](https://laravel.com/rust/docs/0.x/models#fill-structs) that derives `Validate` and `Fill` beside `Input`. A write checks the body with the struct's rules and the resource's [`rules`](../resources/authorization.md), as Laravel checks the input of a request, then decodes it, runs the policy and the hooks, and fills the record. The create and save hooks take it as their input. An update takes the whole input, since a fill struct writes each of its fields, and the OpenAPI document requires its members on a `PATCH` too. A write's event carries the changes of the representation's fields, which hold nothing that a client may not read.
+
+Without `input`, the resource writes nothing, and the boot check refuses an access that opens a create or an update. The attribute refuses a resource with one of `fn form` and `fn table`, and a hook that builds or words a page:
+
+```text
+a resource without pages has nothing for `infolist` to build or word: remove it
+```
+
 ## Serve a panel without pages
 
 A service of its own returns a panel from `integrations`. `path("integrations")` serves it at `/integrations/api`, over the orders and the products with the accesses that they declare.

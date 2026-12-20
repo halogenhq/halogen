@@ -7,6 +7,7 @@ mod comment;
 mod conversation;
 mod conversation_message;
 mod database_notification;
+mod delivery;
 mod discussion_message;
 mod issue;
 mod meetup;
@@ -34,6 +35,7 @@ pub use comment::{Comment, CommentFactory, CommentPolicy, CommentStatus};
 pub use conversation::Conversation;
 pub use conversation_message::ConversationMessage;
 pub use database_notification::DatabaseNotification;
+pub use delivery::{Delivery, DeliveryPolicy};
 pub use discussion_message::DiscussionMessage;
 pub use issue::{
     HeadingBlock, Issue, IssueFactory, IssuePolicy, IssueSection, IssueStatus, Leadable, SponsorBlock, StoryBlock,
