@@ -9191,7 +9191,7 @@
     {
      "depth": 2,
      "heading": "Summaries of the page and of all records",
-     "markdown": "**All orders** includes every order in scope that matches the search, filters and tab. Its values load after the rows, and placeholders hold their room until they arrive. Another page, sort or group keeps them. A search, a filter or a tab loads them again.\n\nWhen numbered or simple pagination has other pages, **This page** appears above it for the visible page. Cursor and infinite lists show only the overall result.\n\nOn a narrow screen, where the list shows each order as a card, the same summaries follow the cards. A card has no column header above it, so a summary that keeps its kind's word takes its column's label too, as **Total (Average)**, while **Revenue** reads as it is.\n\nA [relation manager](../resources/relation-managers.md) summarizes the owner's related records and sends the summaries with its rows. A [table widget](../widgets/table-widgets.md) does the same over the records that it keeps: its query, search, filters and tab, those past its `limit` too, with **This page** when it has other numbered or simple pages."
+     "markdown": "**All orders** includes every order in scope that matches the search, filters and tab. Its values load after the rows, and placeholders hold their room until they arrive. Another page, sort or group keeps them. A search, a filter or a tab loads them again.\n\nWhen numbered or simple pagination has other pages, **This page** appears above it for the visible page. Cursor and infinite lists show only the overall result.\n\nOn a narrow screen, where the list shows each order as a card, the same summaries follow the cards. A card has no column header above it, so a summary that keeps its kind's word takes its column's label too, as **Total (Average)**, while **Revenue** reads as it is.\n\nA [relation manager](../resources/relation-managers.md) summarizes the owner's related records and sends the summaries with its rows. A [table widget](../widgets/table-widgets.md) does the same over the records that it keeps: its query, search, filters and tab, those past its `limit` too, with **This page** when it has other numbered or simple pages.\n\nA table that [searches in the browser](client-side.md) sums up the records that its search leaves, in the browser, as the server would: **All orders** while the list holds every match, and **This page** alone when its records come in several batches."
     },
     {
      "depth": 2,
@@ -9509,6 +9509,11 @@
      "depth": 2,
      "heading": "Match the displayed values",
      "markdown": "Search compares the complete input as one substring. It ignores case and accents, so `ha noi` matches **Hà Nội**. Reversing the words to `noi ha` misses it. Other values, including ISO 8601 dates, compare directly.\n\nInclude each search target in the returned columns. To search other attributes or use database indexes, choose [server search](search.md)."
+    },
+    {
+     "depth": 2,
+     "heading": "Sum up the loaded records",
+     "markdown": "A column's [summaries](summaries.md) cover the categories that the search leaves, which the browser sums up as it searches. The server sends no summaries of a browser table, and the browser computes each kind as the database does: an exact sum, even of a `Decimal` or of whole numbers past what a JavaScript number holds, a `Decimal`'s average rounded to its scale, and a range of text without case. While the list holds every match, the footer heads them **All categories**. A result past the cap heads them **This page**, since the browser holds one batch."
     },
     {
      "depth": 2,

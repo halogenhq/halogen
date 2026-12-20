@@ -9191,7 +9191,7 @@
     {
      "depth": 2,
      "heading": "Summaries of the page and of all records",
-     "markdown": "The last footer row covers every match after the resource scope, [filters](filter-basics.md), search and [tab](tabs.md) apply. Its values load after the rows, and placeholders hold their room until they arrive. Another page, sort or group keeps them. A search, a filter or a tab loads them again.\n\nIf a numbered or simple paginator has another page, **This page** shows the aggregates for the rows in view above that row. Cursor pagination shows the totals for all matches alone.\n\nOn a narrow screen, where the list shows each order as a card, the same summaries follow the cards. A card has no column header above it, so a summary that keeps its kind's word takes its column's label too, as **Quantity (Average)**, while a labelled one reads as it is.\n\nA [relation manager](../resources/relation-managers.md) summarizes the owner's related records and sends the summaries with its rows. A [table widget](../widgets/table-widgets.md) does the same over the records that it keeps: its query, search, filters and tab, those past its `Limit` too, with **This page** when it has other numbered or simple pages."
+     "markdown": "The last footer row covers every match after the resource scope, [filters](filter-basics.md), search and [tab](tabs.md) apply. Its values load after the rows, and placeholders hold their room until they arrive. Another page, sort or group keeps them. A search, a filter or a tab loads them again.\n\nIf a numbered or simple paginator has another page, **This page** shows the aggregates for the rows in view above that row. Cursor pagination shows the totals for all matches alone.\n\nOn a narrow screen, where the list shows each order as a card, the same summaries follow the cards. A card has no column header above it, so a summary that keeps its kind's word takes its column's label too, as **Quantity (Average)**, while a labelled one reads as it is.\n\nA [relation manager](../resources/relation-managers.md) summarizes the owner's related records and sends the summaries with its rows. A [table widget](../widgets/table-widgets.md) does the same over the records that it keeps: its query, search, filters and tab, those past its `Limit` too, with **This page** when it has other numbered or simple pages.\n\nA table that [searches in the browser](client-side.md) sums up the records that its search leaves, in the browser, as the server would: the last row while the list holds every match, and **This page** alone when its records come in several batches."
     },
     {
      "depth": 2,
@@ -9509,6 +9509,11 @@
      "depth": 2,
      "heading": "Match the displayed values",
      "markdown": "The search compares the complete input as one substring. It ignores case and accents, so `ha noi` matches **Hà Nội**, and `noi ha` misses it. Other values, ISO 8601 dates included, compare as they are.\n\nShow each value that the search looks in as a column. To search other columns or a related record, or to use the database's indexes, keep the [search on the server](search.md)."
+    },
+    {
+     "depth": 2,
+     "heading": "Sum up the loaded records",
+     "markdown": "A column's [summaries](summaries.md) cover the categories that the search leaves, which the browser sums up as it searches. The server sends no summaries of a browser table, and the browser computes each kind as the database does: an exact sum, even of whole numbers past what a JavaScript number holds, and a range of text without case. While the list holds every match, the footer heads them **All categories**. A result past the cap heads them **This page**, since the browser holds one batch."
     },
     {
      "depth": 2,
