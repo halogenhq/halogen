@@ -7,7 +7,7 @@ import (
 )
 
 // text is a key of what the plugin says, in lang/en.json, which the crate's
-// catalog matches key for key where both editions say the same.
+// catalog matches key for key where Rust and Go say the same.
 type text string
 
 const (

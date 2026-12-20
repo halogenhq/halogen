@@ -202,10 +202,10 @@ fn the_plugin_conforms() {
     assert_plugin_conforms::<CheckUser, React>(Operations::default());
 }
 
-/// The abilities that a roles plugin grants, with the Go edition's names and answers. Go lists its retries of a failed
+/// The abilities that a roles plugin grants, with the Go module's names and answers. Go lists its retries of a failed
 /// job, a selection of them and a batch's beside them.
 #[laravel::test(app = create)]
-async fn the_panel_lists_the_plugins_abilities_under_the_names_of_both_editions(
+async fn the_panel_lists_the_plugins_abilities_under_the_names_of_both_languages(
     _app: Application,
 ) -> laravel::Result<()> {
     let panel = laravel::resolve::<Panel<Member>>().await?;
