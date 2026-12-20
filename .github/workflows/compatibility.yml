@@ -1,7 +1,8 @@
 name: compatibility
 
-# The plugin directory's check, apart from the other workflows, whose results it leaves alone: an application on each
-# Halogen release that an edition allows boots the plugin, which passes its conformance check on each renderer.
+# The plugin directory's check, apart from the other workflows, whose results it leaves alone: an application on
+# each Halogen release that a language's package allows boots the plugin, which passes its conformance check on each
+# renderer.
 on:
   pull_request:
   push:
@@ -38,15 +39,15 @@ jobs:
   rust:
     needs: rust-manifest
     if: needs.rust-manifest.outputs.patched == 'false'
-    uses: halogenhq/plugins/.github/workflows/compatibility.yml@v1 # zizmor: ignore[unpinned-uses] v1 follows Halogen's releases
+    uses: halogenhq/plugins/.github/workflows/compatibility.yml@v2 # zizmor: ignore[unpinned-uses] v2 follows Halogen's releases
     with:
-      edition: rust
+      language: rust
       package: halogen-health
       plugin: halogen_health::Health[halogen_health::CheckUser]
 
   go:
-    uses: halogenhq/plugins/.github/workflows/compatibility.yml@v1 # zizmor: ignore[unpinned-uses] v1 follows Halogen's releases
+    uses: halogenhq/plugins/.github/workflows/compatibility.yml@v2 # zizmor: ignore[unpinned-uses] v2 follows Halogen's releases
     with:
-      edition: go
+      language: go
       package: github.com/halogenhq/halogen-health/go
       plugin: health.New[health.CheckUser]

@@ -40,7 +40,7 @@ The panel installs laravel-health, with its commands and its `health_check_resul
 
 ## Grant the checks to roles
 
-The panel lists the plugin's checks among its abilities, under the names that a roles plugin keeps its grants by. The Rust edition gives them the same names.
+The panel lists the plugin's checks among its abilities, under the names that a roles plugin keeps its grants by. The Rust crate gives them the same names.
 
 | Ability | Decides | Asks |
 |---|---|---|

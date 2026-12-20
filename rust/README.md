@@ -56,7 +56,7 @@ The panel brings laravel-health's service provider, with its commands and its `h
 
 ## Grant the checks to roles
 
-The panel lists the plugin's checks among its abilities, under the names that a roles plugin keeps its grants by. The Go edition gives them the same names.
+The panel lists the plugin's checks among its abilities, under the names that a roles plugin keeps its grants by. The Go module gives them the same names.
 
 | Ability | Decides | Asks |
 |---|---|---|

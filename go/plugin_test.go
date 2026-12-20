@@ -127,7 +127,7 @@ func TestThePluginConforms(t *testing.T) {
 	halogentest.AssertPluginConforms(t, panel(health.New[member](checks).NavigationGroup("Administration")), "health", schemas)
 }
 
-// The names that a roles plugin grants, the same in the Rust edition's test,
+// The names that a roles plugin grants, the same in the Rust crate's test,
 // with what a user who sees the results and can't run the checks gets of each.
 func TestThePanelListsThePluginsChecksByName(t *testing.T) {
 	plugged := panel(health.New[member](checks))
