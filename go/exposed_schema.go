@@ -90,7 +90,7 @@ func writeSchemaOf(inputs []bind.Input, props map[string]map[string]jsontext.Val
 			}
 			continue
 		}
-		write.properties[column] = fieldSchema(input, props[column])
+		write.properties[column] = fieldSchema(input, props[column], access)
 		if required {
 			write.required = append(write.required, column)
 		}
@@ -130,8 +130,9 @@ func fieldProps(components []schema.Component) map[string]map[string]jsontext.Va
 
 // fieldSchema describes the JSON that a field takes: its type, from the Go type that it decodes into, with the label,
 // the helper text, the default, the bounds and the options that its props show. A rule that no prop shows isn't
-// described, and the form's rules check every value whatever the schema says.
-func fieldSchema(input bind.Input, props map[string]jsontext.Value) map[string]any {
+// described, and the form's rules check every value whatever the schema says. A list's items leave out the fields that
+// access hides.
+func fieldSchema(input bind.Input, props map[string]jsontext.Value, access bind.Access) map[string]any {
 	described := typeSchema(input.WireType())
 	text := func(name string) string {
 		var value string
@@ -188,7 +189,7 @@ func fieldSchema(input bind.Input, props map[string]jsontext.Value) map[string]a
 		if raw, ok := props["children"]; ok {
 			_ = json.Unmarshal(raw, &children)
 		}
-		item := itemSchema(items, fieldProps(children))
+		item := itemSchema(input, fieldProps(children), access)
 		if items.One {
 			maps.Copy(described, item)
 		} else {
@@ -208,12 +209,15 @@ func derefOr(value *float64) float64 {
 }
 
 // An item of a repeater holds the fields of its form, and a builder's block its type and the fields of the type's form.
-func itemSchema(items *bind.Items, props map[string]map[string]jsontext.Value) map[string]any {
-	object := func(inputs []bind.Input) map[string]any {
+func itemSchema(list bind.Input, props map[string]map[string]jsontext.Value, access bind.Access) map[string]any {
+	items := list.Items
+	object := func(kind bind.ItemKind) map[string]any {
 		properties := map[string]any{}
-		for _, input := range inputs {
-			if input.Upload == nil && !input.CurrentPassword {
-				properties[input.Field.Column] = fieldSchema(input, props[input.Field.Column])
+		within := access.Items(list.Field.Column, kind.Block)
+		for _, input := range kind.Inputs {
+			column := input.Field.Column
+			if input.Upload == nil && !input.CurrentPassword && !within.IsHidden(column) {
+				properties[column] = fieldSchema(input, props[column], within)
 			}
 		}
 		return map[string]any{"type": "object", "properties": properties}
@@ -222,13 +226,13 @@ func itemSchema(items *bind.Items, props map[string]map[string]jsontext.Value) m
 		if len(items.Kinds) == 0 {
 			return map[string]any{"type": "object"}
 		}
-		return object(items.Kinds[0].Inputs)
+		return object(items.Kinds[0])
 	}
 	blocks := []any{}
 	for _, kind := range items.Kinds {
 		blocks = append(blocks, map[string]any{
 			"type":       "object",
-			"properties": map[string]any{"type": map[string]any{"const": kind.Block}, "data": object(kind.Inputs)},
+			"properties": map[string]any{"type": map[string]any{"const": kind.Block}, "data": object(kind)},
 			"required":   []string{"type", "data"},
 		})
 	}

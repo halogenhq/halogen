@@ -2,16 +2,19 @@ package halogen
 
 import (
 	"context"
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"fmt"
-	"hash/fnv"
 	"maps"
 	"net/http"
 	"reflect"
 	"slices"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/crypt"
 	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/model"
@@ -1016,7 +1019,7 @@ func (r *resource) formVersion(ctx context.Context, record any) (schema.RecordVe
 		return schema.RecordVersion{}, err
 	}
 
-	return hashVersion([]any{version, attributes})
+	return hashVersion(ctx, []any{version, attributes})
 }
 
 // A cell of the list and an undo carry the record's own version, since they write no value that the page's version
@@ -1059,19 +1062,26 @@ func (r *resource) recordVersion(ctx context.Context, record any) (schema.Record
 		return schema.RecordVersion{}, err
 	}
 
-	return hashVersion(attributes)
+	return hashVersion(ctx, attributes)
 }
 
-func hashVersion(of any) (schema.RecordVersion, error) {
+// A client that could compute the hash would check its guesses at a value that it doesn't see, so the application's key
+// keys it: the oldest of its keys, so that a form which was open as they rotated still saves.
+func hashVersion(ctx context.Context, of any) (schema.RecordVersion, error) {
 	// A raw value, such as a join row's, holds its members in the order its map gave them.
 	encoded, err := json.Marshal(of, json.Deterministic(true), jsontext.ReorderRawObjects(true))
 	if err != nil {
 		return schema.RecordVersion{}, err
 	}
-	hash := fnv.New64a()
+	encrypter, err := crypt.From(ctx)
+	if err != nil {
+		return schema.RecordVersion{}, err
+	}
+	keys := encrypter.Keys()
+	hash := hmac.New(sha256.New, keys[len(keys)-1])
 	hash.Write(encoded)
 
-	return schema.StringVersion(fmt.Sprintf("%016x", hash.Sum64())), nil
+	return schema.StringVersion(hex.EncodeToString(hash.Sum(nil)[:8])), nil
 }
 
 func setField(field reflect.Value, value any) error {

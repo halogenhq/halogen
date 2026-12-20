@@ -19,7 +19,7 @@ use halogen::table::{Table, TextColumn};
 use halogen::testing::assert_write_event;
 use halogen::testing::prelude::*;
 use halogen::{Action, ActionDefinition, ActionResult, BulkAction, Input, Notification, Resource, Status};
-use laravel::auth::Access;
+use laravel::auth::{Access, policy};
 use laravel::db;
 use laravel::event;
 use laravel::foundation::Providers;
@@ -886,6 +886,75 @@ impl BulkAction<ContestedPostResource> for PublishContestedSelected {
     async fn handle(post: &mut Post, _user: &User, _input: &()) -> laravel::Result<()> {
         post.update().published(true).await
     }
+}
+
+/// Decides on a post as `PostPolicy` does, once it has handed the post over as [`hand_over_and_authorize`] does.
+pub struct HandingOverPolicy;
+
+#[policy]
+impl HandingOverPolicy {
+    pub fn view_any(user: &User) -> bool {
+        PostPolicy::view_any(user)
+    }
+
+    pub fn create(user: &User) -> Access {
+        PostPolicy::create(user)
+    }
+
+    pub async fn update(user: &User, post: &Post) -> laravel::Result<Access> {
+        let (user_id, post_id) = (user.id, post.id);
+        db::query!(
+            "UPDATE posts SET user_id = (SELECT id FROM users WHERE id <> {user_id} ORDER BY id LIMIT 1)
+             WHERE id = {post_id} AND user_id = {user_id}"
+        )
+        .update()
+        .await?;
+        Ok(PostPolicy::update(user, post))
+    }
+
+    pub fn delete(user: &User, post: &Post) -> Access {
+        PostPolicy::delete(user, post)
+    }
+}
+
+#[halogen::resource(model = Post, policy = HandingOverPolicy, without_tenant_scope, user = User, slug = "handed-posts")]
+impl halogen::ResourceHooks for HandedOverPostResource {
+    fn form(form: Form<Post>) -> Form<Post> {
+        form.components((TextInput::new(Post::title).required(),))
+    }
+
+    fn table(table: Table<Post>) -> Table<Post> {
+        table.columns((TextColumn::new(Post::title),))
+    }
+}
+
+fn with_handed_over_posts() -> Application {
+    app::testing::configure()
+        .with_providers(|providers| {
+            *providers = Providers::default();
+            providers.add(app::admin::panel().resource::<HandedOverPostResource>());
+            providers.add(app::write::panel());
+        })
+        .create()
+}
+
+#[laravel::test(app = with_handed_over_posts)]
+async fn a_save_without_a_version_is_authorized_again_once_it_holds_the_post(app: Application) -> laravel::Result<()> {
+    let (author, editor, post) = contested().await?;
+
+    app.halogen()
+        .tenant(&forge().await?)
+        .update::<HandedOverPostResource>(post.id, FormData::new().set(Post::title, "Changed"))
+        .acting_as_past_challenge(&author)
+        .from("/admin/forge/handed-posts")
+        .follow_redirects()
+        .await
+        .assert_halogen()
+        .assert_notified(Status::Danger, "You can only edit your own posts.");
+    let post = Post::find_or_fail(post.id).await?;
+    assert_eq!(post.user_id, editor.id);
+    assert_ne!(post.title, "Changed");
+    Ok(())
 }
 
 /// An author who publishes their own post, and the editor whom a concurrent write hands it to.

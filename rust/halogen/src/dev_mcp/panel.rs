@@ -362,7 +362,7 @@ impl<U: PanelUser> AnyPanel<U> {
             )));
         }
         let access = resource.schema().form_access(&user).await?;
-        let form = PageForm::Seen(FieldAccess::clone(&access));
+        let form = PageForm::Seen(Box::new(FieldAccess::clone(&access)));
         let sent = PageAnswer::of(resource, Some(&user), Some(form), None).await?;
         let header = match page {
             ResourcePageName::Index => {

@@ -168,8 +168,12 @@ impl Shown {
             .is_some_and(|ability| access.is_denied(ability))
     }
 
-    fn restriction<'a>(&'a self, fields: Vec<&'a Field>) -> Option<Restriction<'a>> {
-        self.visible_for.as_ref().map(|ability| Restriction { ability, fields })
+    fn restriction<'a>(&'a self, fields: Vec<&'a Field>, entries: Vec<&'a dyn EntrySpec>) -> Option<Restriction<'a>> {
+        self.visible_for.as_ref().map(|ability| Restriction {
+            ability,
+            fields,
+            entries,
+        })
     }
 }
 
@@ -296,7 +300,7 @@ impl<F: Frame> FormComponentSpec for LayoutSpec<F, dyn FormComponentSpec> {
     }
 
     fn restrictions(&self) -> Vec<Restriction<'_>> {
-        let own = self.shown.restriction(self.fields());
+        let own = self.shown.restriction(self.fields(), self.entries());
         own.into_iter().chain(children_restrictions(&self.components)).collect()
     }
 

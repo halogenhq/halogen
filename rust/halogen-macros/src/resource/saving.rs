@@ -306,7 +306,8 @@ pub(super) fn write_facts(facts: Facts) -> TokenStream {
         children,
         trash,
     } = facts;
-    let (has_form_locked, creates_itself) = (lifecycle.has_form_locked, saving.creates_itself);
+    let (has_form_locked, has_fill, creates_itself) =
+        (lifecycle.has_form_locked, lifecycle.has_fill, saving.creates_itself);
     let (version_check, version_column) = (version.is_checked, &version.column);
     let (links, children) = (&links.facts, &children.facts);
     let representation = match representation {
@@ -323,6 +324,7 @@ pub(super) fn write_facts(facts: Facts) -> TokenStream {
                 database_transactions: #declared_transactions,
                 has_tree: #has_tree,
                 has_form_locked: #has_form_locked,
+                has_fill: #has_fill,
                 creates_itself: #creates_itself,
                 version_check: #version_check,
                 version_column: #version_column,

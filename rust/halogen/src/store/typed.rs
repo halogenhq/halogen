@@ -9,7 +9,7 @@ use super::{Capability, RecordStore, record_key};
 use crate::activity_log::ActivityReach;
 use crate::activity_log::timeline::opened_pages;
 use crate::form::{FormData, Operation};
-use crate::macro_support::{ReadRecord, record_form};
+use crate::macro_support::{ReadRecord, form_access, record_form};
 use crate::navigation::Badge;
 use crate::resource::engine::ResourceEngine;
 use crate::resource::engine::writes::RecordVersions;
@@ -70,6 +70,20 @@ pub(super) fn member<U>(user: Option<&U>) -> laravel::Result<&U> {
     user.ok_or_else(|| laravel::abort(403))
 }
 
+// Changes `values`, the form's values of `record`, as the resource's `mutate_before_fill` does.
+pub(super) async fn fill_form<R: StoreResource>(
+    values: &mut Map<String, Value>,
+    record: &R::Model,
+    user: &R::User,
+) -> laravel::Result<()> {
+    if let Some(fill) = R::hooks().mutate_before_fill {
+        let mut data = FormData::from_values(std::mem::take(values));
+        fill(&mut data, record, user).await?;
+        *values = data.into_values();
+    }
+    Ok(())
+}
+
 impl<R: StoreResource> StoreTyped<R> {
     // The record of the edit or View page, as a model's typed code builds it.
     async fn form_record(
@@ -103,12 +117,11 @@ impl<R: StoreResource> StoreTyped<R> {
                 (Value::Object(shown), entries, Some(access), lazy_sections)
             }
             _ => {
-                let entries = resource.form.entry_states(operation, record, &attributes)?;
+                let access = form_access(resource, &resource.form, user).await?;
+                let entries = resource.form.entry_states(operation, record, &attributes, &access)?;
                 let mut shown = resource.edit_form().page_record(record).await?;
-                if let (Some(fill), Value::Object(shown)) = (hooks.mutate_before_fill, &mut shown) {
-                    let mut data = FormData::from_values(std::mem::take(shown));
-                    fill(&mut data, row, user).await?;
-                    *shown = data.into_values();
+                if let Value::Object(shown) = &mut shown {
+                    fill_form::<R>(shown, row, user).await?;
                 }
                 (shown, entries, None, Vec::new())
             }

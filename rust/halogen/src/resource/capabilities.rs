@@ -724,6 +724,17 @@ pub trait ResourceReads<U>: Send + Sync + Sealed {
         self.record_version(record)
     }
 
+    /// The names among `shown`, what the form shows of `record`, whose values the resource's
+    /// `mutate_before_fill` changed, such as one that it masks. None by default.
+    fn changed_by_fill<'a>(
+        &'a self,
+        record: &'a ErasedRecord<'a>,
+        shown: &'a Map<String, Value>,
+    ) -> BoxFuture<'a, Vec<String>> {
+        let _ = (record, shown);
+        Box::pin(async { Ok(Vec::new()) })
+    }
+
     /// The attributes `names` of `record`, a record of the resource's model, as the model serializes
     /// them, such as the foreign keys through which a client outside the panel's pages follows a
     /// record to its related ones. None by default. A record of another model is a `500`.

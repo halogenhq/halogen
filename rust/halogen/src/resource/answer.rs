@@ -190,7 +190,7 @@ impl Revisions {
 /// whose related records a policy withholds.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub(crate) enum PageForm {
-    Seen(FieldAccess),
+    Seen(Box<FieldAccess>),
     OfRecord(schema::Form),
 }
 

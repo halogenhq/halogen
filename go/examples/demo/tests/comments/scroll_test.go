@@ -1,8 +1,10 @@
 package comments
 
 import (
+	"encoding/base64"
 	"net/url"
 	"reflect"
+	"strings"
 	"testing"
 
 	"halogenhq.dev/halogen/halogentest"
@@ -21,6 +23,14 @@ func TestTheQueuePagesInBothDirectionsAndMergesByRouteKey(t *testing.T) {
 	page := first.Prop[schema.CursorPaginator]("records")
 	if page.NextCursor == nil || page.PrevCursor != nil {
 		t.Fatal("expected only a next cursor")
+	}
+	// The order may compare a value that the list masks, so its cursor tells none.
+	told, err := base64.RawURLEncoding.DecodeString(*page.NextCursor)
+	if err != nil || strings.Contains(string(told), "created_at") {
+		t.Errorf("the cursor tells its record's values: %s, %v", told, err)
+	}
+	if page.NextPageURL == nil || !strings.HasSuffix(*page.NextPageURL, "cursor="+*page.NextCursor) {
+		t.Errorf("the next page's URL doesn't carry its cursor %s", *page.NextCursor)
 	}
 	second := moderator.Get(queue+"?tab=pending&cursor="+url.QueryEscape(*page.NextCursor)).AssertOK().ReloadOnly("records", "recordVersions", "can", "groups").AssertOK()
 	next := second.Prop[schema.CursorPaginator]("records")

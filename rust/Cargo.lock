@@ -2251,6 +2251,7 @@ dependencies = [
  "halogen-macros",
  "halogen-schema",
  "hex",
+ "hmac",
  "icu_locale_core",
  "icu_plurals",
  "imagesize",

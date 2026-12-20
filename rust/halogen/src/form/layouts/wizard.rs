@@ -331,7 +331,9 @@ impl<M: 'static> Step<dyn FormComponent<M>> {
 
 impl StepSpec {
     fn restrictions(&self) -> Vec<Restriction<'_>> {
-        let own = self.shown.restriction(children_fields(&self.components));
+        let own = self
+            .shown
+            .restriction(children_fields(&self.components), children_entries(&self.components));
         own.into_iter().chain(children_restrictions(&self.components)).collect()
     }
 
@@ -422,7 +424,7 @@ impl FormComponentSpec for WizardSpec<dyn FormComponentSpec> {
     }
 
     fn restrictions(&self) -> Vec<Restriction<'_>> {
-        let own = self.shown.restriction(self.fields());
+        let own = self.shown.restriction(self.fields(), self.entries());
         own.into_iter()
             .chain(self.steps.iter().flat_map(StepSpec::restrictions))
             .collect()

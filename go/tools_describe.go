@@ -290,7 +290,7 @@ func (b *toolbox) describedFields(r *web.Request, e exposed, access bind.Access,
 		if access.IsHidden(column) || input.CurrentPassword || e.exposure().KeptOut.Holds(column) {
 			continue
 		}
-		described := fieldSchema(input, props[column])
+		described := fieldSchema(input, props[column], access)
 		label, _ := described["title"].(string)
 		field := describedField{Name: column, Label: label, Schema: described}
 		related := relations[column].resource

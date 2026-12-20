@@ -466,6 +466,9 @@ func (r *resource) storedConflict(ctx context.Context, current any) error {
 	if err != nil {
 		return err
 	}
+	if _, theirs, err = r.fill(ctx, current, theirs); err != nil {
+		return err
+	}
 	version, err := r.recordVersion(ctx, current)
 	if err != nil {
 		return err
