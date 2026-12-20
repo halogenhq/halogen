@@ -2294,7 +2294,7 @@ dependencies = [
 [[package]]
 name = "halogen-backup"
 version = "0.1.0"
-source = "git+https://github.com/halogenhq/halogen-backup?branch=main#8d922eadaa6d0b0289c5b24247ecb46d81a454aa"
+source = "git+https://github.com/halogenhq/halogen-backup?branch=release%2F0.5#08160aa38bdc4023dcec7ba1e9e0f59f3ba277d5"
 dependencies = [
  "halogen",
  "laravel-rust",
@@ -2351,7 +2351,7 @@ dependencies = [
 [[package]]
 name = "halogen-health"
 version = "0.1.0"
-source = "git+https://github.com/halogenhq/halogen-health?branch=main#5ac54952a359d274710bf2f1f5da6f3989d03cc0"
+source = "git+https://github.com/halogenhq/halogen-health?branch=release%2F0.5#a5344895ca00709e161207541887464695b6f324"
 dependencies = [
  "halogen",
  "laravel-rust",
@@ -2379,7 +2379,7 @@ dependencies = [
 [[package]]
 name = "halogen-media-library"
 version = "0.1.0"
-source = "git+https://github.com/halogenhq/halogen-media-library?branch=main#61f331e2b45d0c26923d26881dc079c8ffd53846"
+source = "git+https://github.com/halogenhq/halogen-media-library?branch=release%2F0.5#65219c1053023dc1ef8b53c6088128061b7b6a16"
 dependencies = [
  "halogen",
  "laravel-rust",
@@ -2396,7 +2396,7 @@ dependencies = [
 [[package]]
 name = "halogen-operations"
 version = "0.1.0"
-source = "git+https://github.com/halogenhq/halogen-operations?branch=main#bd072386b5ccb33c38bfb2fc4849fd0d0242d564"
+source = "git+https://github.com/halogenhq/halogen-operations?branch=release%2F0.5#497889b1d356185d5e6dbd20eb36d8cd7ead0422"
 dependencies = [
  "halogen",
  "laravel-rust",
@@ -2408,7 +2408,7 @@ dependencies = [
 [[package]]
 name = "halogen-permissions"
 version = "0.1.0"
-source = "git+https://github.com/halogenhq/halogen-permissions?branch=main#635735d2955ab507d2b01a417459f55715ac4e06"
+source = "git+https://github.com/halogenhq/halogen-permissions?branch=release%2F0.5#3e4e829e19457f46b2bcba55f26a221416489826"
 dependencies = [
  "halogen",
  "laravel-rust",
@@ -2452,7 +2452,7 @@ dependencies = [
 [[package]]
 name = "halogen-settings"
 version = "0.1.0"
-source = "git+https://github.com/halogenhq/halogen-settings?branch=main#4595ce26444323ca6522d37d86198eb1e66e6d4e"
+source = "git+https://github.com/halogenhq/halogen-settings?branch=release%2F0.5#85e0448ea5f0d7c6a00133656a30e32db3dac63f"
 dependencies = [
  "halogen",
  "laravel-rust",
@@ -2801,7 +2801,7 @@ dependencies = [
 [[package]]
 name = "halogen-tags"
 version = "0.1.0"
-source = "git+https://github.com/halogenhq/halogen-tags?branch=main#dde4b9824acc4c7d9be1ec90293ecf49f7ec8e12"
+source = "git+https://github.com/halogenhq/halogen-tags?branch=release%2F0.5#0dee5e908e3a2d96c9bcb366ada898c31cd57eeb"
 dependencies = [
  "halogen",
  "laravel-rust",
@@ -2814,7 +2814,7 @@ dependencies = [
 [[package]]
 name = "halogen-translatable"
 version = "0.1.0"
-source = "git+https://github.com/halogenhq/halogen-translatable?branch=main#b8920d015990e49772668a65a9efdb87002776e2"
+source = "git+https://github.com/halogenhq/halogen-translatable?branch=release%2F0.5#cdc5c60045c6917a8816347e4add183363d95202"
 dependencies = [
  "halogen",
  "laravel-rust",
