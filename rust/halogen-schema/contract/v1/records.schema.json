@@ -361,6 +361,16 @@
                     "description": "The content locale that gave each translatable column's or entry's value, by name, where the shown locale had none and the translation driver fell back to another.",
                     "type": "object"
                 },
+                "$maxValues": {
+                    "additionalProperties": {
+                        "type": [
+                            "number",
+                            "string"
+                        ]
+                    },
+                    "description": "The value that fills the bar of each progress column or entry whose maximum is the record's own, by name: a number, or the text of an exact one. A maximum that the record lacks, or that its column withholds from the user, isn't among them.",
+                    "type": "object"
+                },
                 "$title": {
                     "description": "What the resource's `record_title` gives the record, which its pages and toasts show in place of its title attribute.",
                     "type": "string"

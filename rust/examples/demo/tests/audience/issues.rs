@@ -6,6 +6,7 @@
 
 use app::admin::actions::{SendIssue, SendIssueEmail, SendTestIssue};
 use app::admin::resources::IssueResource;
+use app::events::IssueReachedReaders;
 use app::models::{
     HeadingBlock, Issue, IssuePolicy, IssueSection, IssueStatus, Leadable, Meetup, Post, Role, SponsorBlock,
     StoryBlock, Subscriber, SubscriberStatus, User,
@@ -15,6 +16,7 @@ use halogen::table::{SortDirection, Table, TextColumn};
 use halogen::testing::FieldPath;
 use halogen::testing::prelude::*;
 use halogen::{Notification, Status};
+use laravel::broadcast;
 use laravel::db::Json;
 use laravel::foundation::Providers;
 use laravel::http::client::Attachment;
@@ -723,9 +725,22 @@ async fn the_view_page_sends_the_issue_to_the_subscribed_readers_once(app: Appli
         .assert_halogen()
         .equals("actionStates.send-issue.disabled", true);
 
+    let reach = |issue: i64| {
+        app.halogen()
+            .tenant(&forge)
+            .show::<IssueResource>(issue)
+            .acting_as_past_challenge(&editor)
+    };
+    reach(ready.id)
+        .await
+        .assert_halogen()
+        .equals("headerWidgets.0.name", "issue-reach")
+        .equals("widget:issue-reach.stats", json!([]));
+
     // The send runs on the queue, as does each reader's email, which the tests run at once, and tells the editor when
     // it's done.
     let notifications = notification::fake();
+    let broadcasts = broadcast::fake();
     app.halogen()
         .tenant(&forge)
         .call_action::<IssueResource, SendIssue>(ready.id, ())
@@ -754,6 +769,16 @@ async fn the_view_page_sends_the_issue_to_the_subscribed_readers_once(app: Appli
     let sent = Issue::find_or_fail(ready.id).await?;
     assert_eq!(sent.status, IssueStatus::Sent);
     assert!(sent.sent_at.is_some());
+    // The list and the issue's page follow the send by the issue's ID alone, on the title's channel.
+    assert_eq!((sent.reached, sent.readers), (Some(2), Some(2)));
+    broadcasts.assert_broadcasted_times::<IssueReachedReaders>(2);
+    broadcasts.assert_broadcasted_where::<IssueReachedReaders>(|event| {
+        event.channels == ["private-issues.forge"] && event.payload == json!({ "issue": ready.id })
+    });
+    reach(ready.id).await.assert_halogen().equals(
+        "widget:issue-reach.stats",
+        json!([{ "label": "Readers reached", "value": 2, "progress": { "maxValue": 2 } }]),
+    );
 
     // A sent issue goes out once.
     app.halogen()

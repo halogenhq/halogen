@@ -22,8 +22,8 @@ import (
 )
 
 // VenueActivity is below a venue's View page: how many of its meetups have
-// taken place, how long ago the last one was and the seats they reserved,
-// or, before the first, a link to plan one for the staff who may.
+// taken place, how long ago the last one was and how many of their seats they
+// reserved, or, before the first, a link to plan one for the staff who may.
 type VenueActivity struct {
 	Meetups *halogen.Resource[models.Meetup, models.User]
 }
@@ -63,7 +63,13 @@ func (w VenueActivity) Content(ctx context.Context, c *widgets.Context[models.Us
 		return nil, err
 	}
 
-	return widgets.NewStatsOverview(meetups.Description(newsroom.Words.Label("widgets.last_meetup")).DescriptionValue("last", widgets.Since(last.StartsAt)), seats), nil
+	// A meetup without a limit reserves no seat.
+	capacity, err := held().Sum[int64](ctx, "capacity")
+	if err != nil {
+		return nil, err
+	}
+
+	return widgets.NewStatsOverview(meetups.Description(newsroom.Words.Label("widgets.last_meetup")).DescriptionValue("last", widgets.Since(last.StartsAt)), seats.Target(capacity)), nil
 }
 
 // AgendaOverview is a meetup's programme at a glance, above its Agenda

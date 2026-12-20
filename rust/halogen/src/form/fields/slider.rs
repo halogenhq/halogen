@@ -96,7 +96,7 @@ impl<M, V: SliderValue> Slider<M, V> {
     }
 }
 
-fn json_bound(bound: f64) -> Value {
+pub(crate) fn json_bound(bound: f64) -> Value {
     #[allow(
         clippy::cast_possible_truncation,
         reason = "a whole number that a JavaScript number holds"

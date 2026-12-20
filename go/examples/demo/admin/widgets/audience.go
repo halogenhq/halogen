@@ -2,8 +2,10 @@ package widgets
 
 import (
 	"context"
+	"strconv"
 	"time"
 
+	"go.laravel.com/db"
 	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen/form"
@@ -116,4 +118,40 @@ func (w SubscribersByStatus) Content(ctx context.Context, c *widgets.Context[mod
 	}
 
 	return widgets.NewPieChart().Partition(newsroom.Words.Message(ctx, "widgets.subscribers"), groups), nil
+}
+
+// IssueReach is how a sent issue does above its page: the readers whom its
+// emails have reached, which fills while it goes out, and, once the
+// newsletter's provider reports on an issue that tracks its opens, how many
+// of them opened it.
+type IssueReach struct{}
+
+// Content is empty until the issue is sent.
+func (IssueReach) Content(ctx context.Context, c *widgets.Context[models.User, struct{}]) (*widgets.StatsOverview, error) {
+	key, err := strconv.ParseInt(c.RecordKey(), 10, 64)
+	if err != nil {
+		return widgets.NewStatsOverview(), nil
+	}
+	issue, err := model.Query[models.Issue]().Find(ctx, key)
+	if db.IsNotFound(err) {
+		return widgets.NewStatsOverview(), nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	if issue.Reached == nil || issue.Readers == nil {
+		return widgets.NewStatsOverview(), nil
+	}
+	stats := []*widgets.Stat{widgets.NewStat(newsroom.Words.Message(ctx, "issues.reached"), *issue.Reached).Target(*issue.Readers)}
+	if issue.TrackOpens != nil && *issue.TrackOpens {
+		delivery, err := model.Query[models.Delivery]().WhereEq("issue_id", issue.ID).First(ctx)
+		if err != nil && !db.IsNotFound(err) {
+			return nil, err
+		}
+		if err == nil {
+			stats = append(stats, widgets.NewStat(newsroom.Words.Message(ctx, "issues.opened"), delivery.Opened).Target(delivery.Delivered))
+		}
+	}
+
+	return widgets.NewStatsOverview(stats...), nil
 }

@@ -186,6 +186,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - A client-side table sums up its columns in the browser, over the records that its search leaves: all of them while the list holds every match, else its batch alone. The server sends no summaries of such a list. The Forge's venues sum up their seats.
 - A column takes a summary of its own over a typed aggregate: `CustomSummary::<T>::new(name, aggregate)` in Rust and `table.NewCustomSummary[T](name, aggregate)` in Go. It joins the summaries' one query for the page, all records and each group, and a list's summaries carry its value under `custom` by its name. A source table and a client-side table refuse it at boot. The Forge's subscribers count the languages that their readers read in.
 - A table over a `TableSource`, a record store's or a schema page's, takes column summaries, which the panel adds up off the rows that the source returns: every match while its page holds them all, else the page's alone. `TableSummaries.all` is `null` for such a page. The Forge's media library weighs the images that a search finds.
+- A bar that fills toward a maximum, in both editions: `ProgressColumn` in a table, `ProgressEntry` on a View page and in a form, and `Stat::target` on a figure (`table.NewProgressColumn`, `entries.NewProgressEntry` and `Target` in Go). The value is a number column, or the count or sum of related records, and the maximum another column (`max`), a fixed one (`max_value`) or a function of the record (`max_with`, `MaxFunc` in Go). `thresholds` colors the bar by its share, and `lower_is_better` warns from 75% and turns red once full. The value reads in words beside the bar. A list, a View page or a form that keeps the maximum's column from a user sends no maximum, and the value stands alone. The contract adds both components, a stat's `progress` and a record's `$maxValues`, and core `ownMaxValue` and `progressBar`.
 
 ### Changed
 
@@ -314,6 +315,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- `@halogenhq/core`, `@halogenhq/react` and `@halogenhq/conformance` ship their license, as the crates and the Go module do.
 - In Rust, the reset page's answer to a missing token or password reads in the panel's language, as in Go. It was the framework's English.
 - On PostgreSQL, a full-text search reads the scores of its matches and the keys that it found once, in both editions, whatever plan the table's statistics lead to. Statistics that counted no post, as an emptied table's after a vacuum, had a list of ten thousand found posts scan the table again and parse the keys again for each post, past ten seconds.
 - In Go, the JSON Schema of a moment has the format `date-time` and that of a calendar date the format `date`, in `describe-resources`, the API's document and a representation, as in Rust.
@@ -421,6 +423,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - In Go, a relationship column over several records and its export leave out those in the trash when the related model's resource soft-deletes them, as in Rust. They listed the deleted records. An aggregate over a relationship whose elements hold their join row leaves them out too.
 - A list's search through a relationship finds nothing by a related record in the trash when the related model's resource soft-deletes it, in the list, its export and a run on every matching record, in both editions. The cell leaves that record out, so nothing showed what the search had found. A belongs-to still shows its record in the trash, and is still found by it.
 - In Go, a relationship column's own search box, `SearchableIndividually`, finds its records. It answered a `500` once a related record matched.
+- An icon follows its column's `alignment` in the list's table: it stayed at the start of a centred or end-aligned cell, linked or not, in both directions. A `CheckboxColumn` lines up with its heading, which it passed by 4 px centred and 8 px at the end.
 
 ## [0.4.1] - 2026-12-17
 

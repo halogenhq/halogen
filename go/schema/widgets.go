@@ -145,7 +145,8 @@ type Stat struct {
 	Chart []float64 `json:"chart,omitzero"`
 	// ChartColor is the color of the sparkline.
 	ChartColor Color `json:"chartColor,omitzero"`
-	// Color is the color of the description and of the sparkline, unless they set their own.
+	// Color is the color of the description and of the sparkline, unless they set their own, and of
+	// the target's bar, unless its thresholds do.
 	Color Color `json:"color,omitzero"`
 	// Comparison is how the value compares with the one of the period before it.
 	Comparison *StatComparison `json:"comparison,omitzero"`
@@ -165,6 +166,8 @@ type Stat struct {
 	Label string `json:"label"`
 	// Numeric is how the renderer formats a number, such as an amount of money in a currency.
 	Numeric *NumberFormat `json:"numeric,omitzero"`
+	// Progress is the target that the value fills a bar toward.
+	Progress *StatProgress `json:"progress,omitzero"`
 	// URL is the page that the stat leads to, such as the list of the records it counts.
 	URL *string `json:"url,omitzero"`
 	// Value is a number, or under `numeric` the text of an exact one, as a sum of a decimal column
@@ -174,6 +177,17 @@ type Stat struct {
 	// ValueFormat is how the renderer writes `value`, a moment, a size or a length of time. A stat
 	// has it or `numeric`, never both.
 	ValueFormat *ValueFormat `json:"valueFormat,omitzero"`
+}
+
+// StatProgress is the target of a stat's value, which a bar under the value fills toward, as a
+// [ProgressColumn]'s does.
+type StatProgress struct {
+	// MaxValue is the target, a number or the text of an exact one, which the renderer formats as the
+	// value. Without one above zero, the stat shows no bar.
+	MaxValue jsontext.Value `json:"maxValue,omitzero"`
+	// Thresholds is the colors of the bar from a share of its maximum up, where the highest that the
+	// value reaches wins.
+	Thresholds []ProgressThreshold `json:"thresholds,omitzero"`
 }
 
 // FormattedValue is a value with how the renderer writes it, in the reader's locale and a moment

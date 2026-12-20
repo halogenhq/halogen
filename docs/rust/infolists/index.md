@@ -58,6 +58,7 @@ Halogen uses Filament's entry names and ties each builder to a Rust value type. 
 - [Entry basics](entry-basics.md) covers labels, access, placement and form support.
 - [TextEntry](text-entry.md) formats text, dates, amounts and related values.
 - [IconEntry](icon-entry.md) pairs symbols with readable labels.
+- [ProgressEntry](progress-entry.md) draws a number as a bar toward its maximum.
 - [ImageEntry](image-entry.md) resolves photos and supplies text alternatives.
 - [ColorEntry](color-entry.md) shows swatches and their CSS values.
 - [CodeEntry](code-entry.md) displays code or JSON.

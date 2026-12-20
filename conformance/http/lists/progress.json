@@ -1,0 +1,102 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A bar fills toward the record's own maximum, which each row holds beside its values: the meetups' list and a meetup's View page fill the seats that the sponsors hold out of the room's, and a meetup without a limit has no maximum; the issues' list fills the readers whom each sent issue reached, and a draft has neither. A sent issue's page counts its readers toward all of them, and those who opened it toward the addresses that took it.",
+    "persona": "admin",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/meetups", "query": { "filter[upcoming]": "0" } },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "resource": {
+                        "table": {
+                            "columns": {
+                                "$contains": [
+                                    {
+                                        "component": "ProgressColumn",
+                                        "name": "reserved_seats",
+                                        "label": "Reserved seats",
+                                        "thresholds": [{ "from": 50, "color": "warning" }, { "from": 100, "color": "danger" }],
+                                        "maxValue": "$absent",
+                                        "$etc": true
+                                    }
+                                ]
+                            },
+                            "$etc": true
+                        },
+                        "$etc": true
+                    },
+                    "records": {
+                        "data": {
+                            "$contains": [
+                                { "id": 1, "reserved_seats": 6, "$maxValues": { "reserved_seats": 80 }, "$etc": true },
+                                { "title": "Type-safe admin panels", "reserved_seats": 0, "$maxValues": "$absent", "$cells": { "reserved_seats": { "description": "Unlimited" }, "$etc": true }, "$etc": true }
+                            ]
+                        },
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/meetups/1" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/View",
+                "props": {
+                    "resource": {
+                        "infolist": {
+                            "components": { "$contains": [{ "component": "ProgressEntry", "name": "reserved_seats", "label": "Reserved seats", "thresholds": "$any" }] },
+                            "$etc": true
+                        },
+                        "$etc": true
+                    },
+                    "record": { "reserved_seats": 6, "$maxValues": { "reserved_seats": 80 }, "$etc": true },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/issues" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "resource": {
+                        "table": { "columns": { "$contains": [{ "component": "ProgressColumn", "name": "reached", "label": "Readers reached", "$etc": true }] }, "$etc": true },
+                        "$etc": true
+                    },
+                    "records": {
+                        "data": {
+                            "$contains": [
+                                { "number": 4, "reached": 495, "$maxValues": { "reached": 495 }, "$etc": true },
+                                { "number": 6, "reached": null, "$maxValues": "$absent", "$etc": true }
+                            ]
+                        },
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/issues/1" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/View",
+                "props": {
+                    "headerWidgets": [{ "name": "issue-reach", "component": "StatsOverviewWidget", "columnSpan": { "default": "full" }, "eager": true }],
+                    "widget:issue-reach": {
+                        "stats": [
+                            { "label": "Readers reached", "value": 488, "progress": { "maxValue": 488 } },
+                            { "label": "Opened", "value": 213, "progress": { "maxValue": 482 } }
+                        ]
+                    },
+                    "$etc": true
+                }
+            }
+        }
+    ]
+}

@@ -76,6 +76,7 @@ mod key_value_entry;
 mod markdown_editor;
 mod one_time_code_input;
 mod panel_user;
+mod progress;
 mod radio;
 mod repeatable_entry;
 mod repeater;
@@ -140,6 +141,7 @@ pub use key_value_entry::KeyValueEntry;
 pub use markdown_editor::{MarkdownEditor, MarkdownEditorTool};
 pub use one_time_code_input::OneTimeCodeInput;
 pub use panel_user::PanelUser;
+pub use progress::{ProgressColumn, ProgressEntry, ProgressThreshold, StatProgress};
 pub use radio::Radio;
 pub use repeatable_entry::{RepeatableEntry, RepeatableEntryColumn};
 pub use repeater::{Repeater, RepeaterColumn};
@@ -292,6 +294,8 @@ pub enum BuiltinComponent {
     CodeEntry(CodeEntry),
     /// A [`OneTimeCodeInput`].
     OneTimeCodeInput(OneTimeCodeInput),
+    /// A [`ProgressEntry`].
+    ProgressEntry(ProgressEntry),
 }
 
 impl From<BuiltinComponent> for Component {
@@ -331,6 +335,8 @@ pub enum BuiltinColumn {
     SelectColumn(SelectColumn),
     /// A [`TextInputColumn`].
     TextInputColumn(TextInputColumn),
+    /// A [`ProgressColumn`].
+    ProgressColumn(ProgressColumn),
 }
 
 impl From<BuiltinColumn> for Column {

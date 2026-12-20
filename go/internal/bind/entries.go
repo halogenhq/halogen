@@ -43,6 +43,8 @@ type Entry struct {
 	// Aggregate, when set, is the aggregate of related records that it
 	// shows, which the page computes with the record.
 	Aggregate *Aggregate
+	// Maximum, when set, is what fills a progress entry's bar on record.
+	Maximum *Maximum
 	// Items are the entries of each item of the list that it repeats, which
 	// Repeated returns from record, whose attributes, as the browser receives
 	// them, are attributes.

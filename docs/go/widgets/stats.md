@@ -1,6 +1,6 @@
 ---
 title: Stats widgets
-description: Display scoped counts, aggregates, moments, sizes and lengths of time with comparisons, sparklines and links to the measured records.
+description: Display scoped counts, aggregates, moments, sizes and lengths of time with comparisons, targets, sparklines and links to the measured records.
 type: reference
 related:
   - widgets/write-a-widget
@@ -11,7 +11,7 @@ prerequisites:
 filament: StatsOverviewWidget
 ---
 
-`widgets.StatsOverview` shows labelled figures side by side, such as the order count and the revenue, each in a card with an optional comparison, description and sparkline.
+`widgets.StatsOverview` shows labelled figures side by side, such as the order count and the revenue, each in a card with an optional comparison, target, description and sparkline.
 
 ## Usage
 
@@ -55,11 +55,13 @@ string does not satisfy "halogenhq.dev/halogen/widgets".Summable (string missing
 | [Period comparisons](#period-comparisons) | `ComparePrevious` | `func(m *M) *T`, a number of days | Compares two adjacent periods. |
 | [Money](#money) | `Money` | An ISO 4217 code | Writes the value as an amount. |
 | [Locale](#locale) | `Locale` | A BCP 47 tag | Writes the number in another locale. |
+| [Targets](#targets) | `Target` | A number, or the text of an exact one | Fills a bar toward a goal or a limit. |
 | [Icons](#icons) | `Icon` | `schema.Icon` | Adds an icon beside the label. |
 | [Descriptions](#descriptions) | `Description`, `DescriptionIcon` | Words or an `i18n.Label`, `schema.Icon` | Adds text and its icon under the value. |
 | [Values in a description](#description-values) | `DescriptionValue` | A name and a `widgets.Formatted` | Writes a moment, a size or a length of time in the description. |
 | [Sparklines](#sparklines) | `Chart` | `...float64` | Draws a line under the value. |
 | [Colors](#colors) | `Color`, `DescriptionColor`, `ChartColor` | `schema.Color` | Colors the description and the sparkline. |
+| [Target colors](#target-colors) | `Thresholds`, `LowerIsBetter` | `...schema.ProgressThreshold`, nothing | Colors the target's bar by the share that it reaches. |
 | [Links](#links) | `URL`, `widgets.NewListURL` | A URL, a resource | Makes the card lead to a page. |
 
 You set the widget's place, span, loading and audience as you [register it](write-a-widget.md#place-and-load-a-widget), with the setters of the `widgets.Item` that `widgets.New` returns.
@@ -193,6 +195,16 @@ the locale of the Revenue stat: "vi_VN" isn't a BCP 47 language tag, such as "vi
 
 [Locale API](https://pkg.go.dev/halogenhq.dev/halogen/widgets#Stat.Locale).
 
+### Targets
+
+`Target` writes a goal or a limit beside the figure, and fills a bar toward it under both. The target takes the value's own format, so this one reads in dollars too. A computed stat sets it after the aggregate, as its other formats.
+
+::include[../../../go/examples/shop/docs/widgets/stats/widgets/stats.go#widgets/stats/targets]{meta='title="admin/widgets/stats.go"'}
+
+A value above the target fills the bar, and one below zero leaves it empty. The figure stays as it is in both. A target of zero or less draws no bar, and neither does a missing value or a text that isn't a number. Assistive technology reads the bar by the stat's label, with the value and the target in words.
+
+[Target API](https://pkg.go.dev/halogenhq.dev/halogen/widgets#Stat.Target).
+
 ## Appearance
 
 ### Icons
@@ -229,11 +241,21 @@ the locale of the Revenue stat: "vi_VN" isn't a BCP 47 language tag, such as "vi
 
 ### Colors
 
-`Color` colors the description and the sparkline together. `DescriptionColor` and `ChartColor` set each apart. A comparison keeps the color of its direction, and so does the sparkline of a compared figure unless `ChartColor` sets one.
+`Color` colors the description and the sparkline together, and a [target](#targets)'s bar. `DescriptionColor` and `ChartColor` set each apart. A comparison keeps the color of its direction, and so does the sparkline of a compared figure unless `ChartColor` sets one.
 
 ::include[../../../go/examples/shop/docs/widgets/stats/widgets/stats.go#widgets/stats/13]{meta='title="admin/widgets/stats.go"'}
 
 [Color API](https://pkg.go.dev/halogenhq.dev/halogen/widgets#Stat.Color).
+
+### Target colors
+
+A target's bar is drawn in the stat's [`Color`](#colors). Without one, it is in the primary color, and in the success color once the value reaches the target. `Thresholds` takes `table.ProgressThreshold` values, each a share of the target, in percent, and the color from that share up, as a [progress column](../tables/progress-column.md#thresholds) does.
+
+`LowerIsBetter` suits a limit rather than a goal. The bar turns to the warning color from 75% and to the danger color at the limit, here of 100 shelves.
+
+::include[../../../go/examples/shop/docs/widgets/stats/widgets/stats.go#widgets/stats/target-colors]{meta='title="admin/widgets/stats.go"'}
+
+[Thresholds API](https://pkg.go.dev/halogenhq.dev/halogen/widgets#Stat.Thresholds).
 
 ## Links
 
