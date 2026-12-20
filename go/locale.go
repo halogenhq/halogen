@@ -147,9 +147,15 @@ func (p *Panel[U]) OnLocaleChanged(save func(ctx context.Context, user *U, local
 //	panel.Translations("es", es)
 //
 // Omitted keys keep their translation or fall back to English.
+//
+// Two kinds of keys hold names of the application's own:
+// validation.attributes.<column>, what the panel calls a column, and
+// activity.event.<event>, what the activity log calls an event that the
+// application records.
+//
 // The panel fails to boot when locale isn't a language
-// tag, or catalog isn't an object of strings, or names a key that Halogen
-// has no message for, as a misspelt key does.
+// tag, or catalog isn't an object of strings, or names another key that
+// Halogen has no message for, as a misspelt key does.
 func (p *Panel[U]) Translations(locale string, catalog []byte) *Panel[U] {
 	p.engine.languages.translations = append(p.engine.languages.translations, translation{locale: locale, catalog: catalog})
 

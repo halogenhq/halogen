@@ -1,0 +1,453 @@
+# P78: Halogen for Laravel PHP
+
+- **Status:** todo. It has no date: the maintainer schedules it and decides whether any release waits for it.
+- **Effort:** about 178 lane-days (estimate): PH0 8, PH1 16, PH2 14, PH3 12, PH4 14, PH5 13, PH6 13, PH7 13, PH8 12, PH9 12, PH10 14, PH11 12, PH12 18, PH13 4, PH14 3. P70 estimates 203 for the same scope in Go. PHP saves where Laravel PHP has the facility (Precognition, session blocking, maintenance mode, Passport, Socialite, the AI SDK, MCP, Spatie's packages) and pays for its declarations' checks (T78.3) and its per-request boot (T78.27).
+- **Source:** D85, D86 and D62; `roadmap/research/php-2026-12-21.md`; P69's suites; P70's spec, whose notes record each place where a port departs from Rust; the spec of each Rust phase that a wave ports; Laravel PHP's docs (`https://laravel.com/php/docs/<page>/full.md`) and the source in `vendor/` at the versions that `php/composer.json` resolves.
+- **Milestone:** Halogen for Laravel PHP
+- **Depends on:** P69 (done), and P70's G1 to G12, since PHP ports what Rust and Go both have. PH0 follows P79's T79.3, T79.5, T79.7, T79.8 and T79.9, so that PHP is one entry in each list of languages and one folder beside the shared examples rather than a third branch (D86). It waits for neither P21 nor 1.0. PH14 waits for P71, on hold by the maintainer.
+- **Upstream:** none yet. An ask to `laravel/framework`, `inertiajs/inertia-laravel`, `laravel/ai` or `laravel/mcp` takes an LP number in the roadmap's upstream tables. It follows AGENTS.md's rule: a reproduction in a scratch app, filed by the orchestrator, one at a time (D38).
+- **Priority:** the maintainer's.
+- **Goal:** Halogen for Laravel PHP at the level of Rust and Go. Every v1 phase is in `halogenhq/halogen`, in PHP's idiom, over Laravel PHP's public API. Every builder-parity case builds in PHP. Every HTTP case passes against The Forge in PHP, and Shop's smoke cases pass against PHP Shop. `docs/php` has a page for every Rust page that isn't Rust's alone. The browser suite passes with `HALOGEN_LANGUAGE=php`. The package is ready for Packagist at the product's version.
+
+**Binding rules.**
+- **One design, in PHP's idiom (D62, D7).** A PHP name is the concept's name in PHP's form, by `.agents/skills/halogen-components/references/vocabulary.md` and the setter row below. A PHP spelling that differs from the vocabulary is recorded there, with its reason, in the same change.
+- **Rust's order.** PH1 to PH12 port what G1 to G12 ported, in that order, each wave on the last. A frontend-only phase needs no port, since the bundle is the same.
+- **Expected values come from the contract and its rules,** never from Rust's or Go's output. A difference kept on purpose is a `php` entry with its `replace` and its `note`.
+- **Each wave lands whole,** by P70's rule: its parity cases built, its HTTP cases passing, its pages written with PHP Shop's regions, and the `Halogen\Testing` fake and assertion of each queued or broadcast feature (D35). Each removes its rows from `conformance/parity/known-missing.json` (language `php`), `docs/php/known-missing.json` and the lists of The Forge and Shop in `php/examples`.
+- **The Forge is honest in PHP.** It has the domain, seed and personas of the other two, and each feature sits where the coverage map places it. What PHP can't do yet is left out and listed with P78, never faked.
+- **Rust and Go keep PHP green.** Once PH0 lands, a change that alters what PHP has changes PHP in the same change. A change that adds a corpus case, an HTTP case or a page adds its PHP entry, with P78, to the list that the suite reads.
+- **Whole pages.** A page, a README, a skill or AGENTS.md that a task changes is rewritten whole by that task.
+- **Standard over custom, no internals.** Use Laravel PHP's documented APIs and first-party packages, and Composer's and PHPStan's documented mechanisms. Never use a class or method that `laravel/framework` marks `@internal`, never reach into a framework object's private or protected state through reflection or `Closure::bind`, and never copy a framework class.
+- **Shared files** belong to one lane in each wave: the known-missing lists, The Forge's panel provider and the coverage map's PHP column, `php/src/Panel.php` and `.github/workflows/ci.yml`. No lane edits CI's copies under `php/`.
+
+## What PHP reuses and what it builds
+
+**Unchanged.**
+- `contract/v1` and every suite in `conformance/`: the corpus, the presence cases, the vectors, the parity lists, the HTTP, development server, preview and assistant cases, and the browser suite.
+- `@halogenhq/core`, `@halogenhq/react` and the bundle. A PHP host draws the same `dist/` as a Rust or Go host.
+- The catalogs (`en`, `vi`), the icons' drawings, the theme's contrast and contract files, the renderer's generator stubs, the plugin stubs and the docs' JSON for the development server: all copies (below).
+- The Forge's domain, seed, personas, theme, asset module and coverage map, and Shop's domain.
+- `docs/shared`.
+
+**Built.**
+- The package `halogenhq/halogen`, with the React renderer in it.
+- The wire types, the builders, the panel's routes, pages, accounts and console commands, and the test kit, `Halogen\Testing`.
+- The three checks of a declaration (below), with a PHPStan extension.
+- The Forge and Shop as Laravel 13 applications.
+- `docs/php`.
+- `php.yml`, the release's split, `php/AGENTS.md` and the skill `writing-halogen-php-packages`.
+
+## Layout
+
+D86 puts PHP's package in `php/`, beside `rust/` and `go/`, as Go's module is `go/`. The paths below it are proposed.
+
+| Path | Contents |
+|---|---|
+| `php/` | `halogenhq/halogen`: `composer.json`, `src/` by namespace, `resources/` (the copies and the root view), `stubs/` (the generators'), `extension.neon` (the PHPStan extension), `tests/` (under Orchestra Testbench) and `AGENTS.md` (D86) |
+| `php/react` | The React renderer, `Halogen\React`, with its `dist/` and `stubs/` as CI's copies, in the package as Go's `react` is in its module |
+| `php/examples/demo` | The Forge in PHP, a Laravel 13 application, with its Redirects plugin in `plugins/redirects`. It reads The Forge's shared half from `examples/forge` (D86) |
+| `php/examples/shop` | Shop in PHP, with its samples between `//#region` markers, beside `examples/shop` |
+
+- **One package.** Composer has no workspaces and no package inside a package, so the renderers are namespaces of `halogenhq/halogen`, as they are packages of Go's module, and a host selects one with `->renderer(React::class)`.
+- **What ships:** `php/.gitattributes` marks `examples/` and `tests/` `export-ignore`, so the archive that Packagist serves holds the package alone.
+- **The applications** require the package through a path repository to `../..`, which symlinks it, as Filament Neo's demo does. They commit `composer.lock`; the package doesn't.
+- **Tools:** Pint, PHPStan and Larastan, as development dependencies of the package and each application.
+- **The neutrality gate** covers `php/` but `php/react`, `php/README.md` and `php/examples`.
+- **The copies** are entries of `scripts/copies.json` (T79.3): `contract/v1`, the catalogs, the icons' drawings, the development server's `server.json` and `docs.json`, the theme's contrast and contract files and the plugin stubs into `php/resources/` and `php/stubs/`, the bundle and stubs into `php/react/`, and The Forge's script into `php/examples/demo`, each written by whoever writes the Rust and Go copies of the same source.
+- **The skills:** `writing-halogen-php-packages` at the root, beside the Go one. Laravel PHP's skeleton ships no skills, only `AGENTS.md` and Boost's guidelines. T78.1 reads what `boost:install` writes and records whether `php/` carries Boost's skills as `rust/` and `go/` carry their skeletons'.
+
+## Declarations
+
+Eloquent declares no columns: they live in the database and its migrations. PHP has no reference to a property. So a PHP field names its column as Laravel's own APIs do, by string, and Halogen checks the string three times.
+
+| Check | When | Against |
+|---|---|---|
+| **Analysis** | In the host's PHPStan run | Halogen's PHPStan rules over Larastan's model properties, which Larastan reads from the migrations. A resource names its model through a generic (`@extends Resource<Post>`), a relation's model comes from Larastan's relation generics, and actions, pages and enums are class-strings (`suffixAction(Publish::class)`, D26) |
+| **Boot** | In debug mode, on the boot that builds a resource, and in `halogen:cache`, which `php artisan optimize` runs through `optimizes()` and which refuses to cache a panel with problems | What the model declares in PHP: its casts, its relation methods (one called builds a `Relation` and runs no query), accessors, enums, and the abilities of its policy (`visibleFor('viewFee')` against `PostPolicy`) |
+| **Schema** | In the host's tests (`Halogen\Testing`'s `assertPanelBoots()`) and in `halogen:doctor` | The migrated database's columns and types, through `Schema::getColumns()` |
+
+- **Problems are collected,** as Go's builders do: the panel throws one exception that lists them all, rather than stopping at the first.
+- **The extension ships in `halogenhq/halogen`,** loaded by `phpstan/extension-installer` from `extra.phpstan.includes`, as Carbon ships its own inside `nesbot/carbon`. PHPStan stays out of Halogen's runtime requirements.
+- **Rejected:** strings with no check (Filament's), typed or hooked properties on each model (they hide Eloquent's attributes), `#[Column]` attributes (a second schema that drifts from the migrations), generated column classes (a generated map, which AGENTS.md rules out), and a probe closure (Eloquent's `__get` can't record a name without a subclass of every model).
+- **The docs say it plainly.** Rust checks a column at compile time, Go at boot, and PHP in analysis, at boot and in tests. `reference/compile-errors` gives the PHP messages of each check verbatim.
+
+## Names
+
+| Takes | Rust | Go | PHP |
+|---|---|---|---|
+| A fixed value, or nothing for a flag | `x(value)`, `x()` | `X` | `x($value)`, `x()` |
+| Nothing, to turn off a default | `without_x()` | `WithoutX` | `withoutX()` |
+| An `Operation` | `x_on` | `XOn` | `xOn(Operation::Edit)` |
+| An expression | `x_when` | `XWhen` | `xWhen($expression)` |
+| A closure, run on the server | `x_with` | `XFunc` | `xUsing(Closure)` |
+| Dialog options last | `x_with_options` | `XOptionsFunc` | `xWithOptionsUsing(Closure)` |
+| A policy's ability | `x_for` | `XFor` | `xFor('ability')` |
+| A container's size | `x_from` | `XFrom` | `xFrom(ContainerSize::Lg)` |
+
+- **`Using`** is Laravel PHP's suffix for a closure: 114 public `*Using(` methods in `laravel/framework` 13.46's `src`, against one `*With(` that takes a callable.
+- **`make()`** constructs, as Laravel's `Validator::make` and `laravel/ai`'s agents do. A named constructor keeps Rust's name (`TextColumn::computed`, `relationship`).
+- **No overloads.** `label('…')` and `labelUsing(fn …)` are two setters where Filament takes `string|Closure`.
+- **No getters on builders.** PHP can't tell `label()` from `label('…')` by arity, and a `getLabel()` breaks "omit `get`". A builder yields its wire type, whose readonly properties carry the values.
+- **Namespaces follow Rust's modules:** `Halogen\Form`, `Halogen\Table`, `Halogen\Entries`, `Halogen\Action`, `Halogen\Widgets`, `Halogen\Export`, `Halogen\Imports`, `Halogen\Navigation`, `Halogen\Schema` and `Halogen\Testing`. A reserved word (`list`, `match`, `default`, `empty`, `readonly`) can't name a class, so such a concept takes a longer name, recorded in the vocabulary.
+- **Enum cases** are StudlyCase on backed enums in `Halogen\Schema` (`Operation::Edit`), where Go prefixes the type (`schema.OperationEdit`).
+- **A resource is a class.** Its hooks are its methods (`beforeSave`, `afterCreate`), as Rust's are `ResourceHooks`' methods, and its policy is the host's Laravel policy.
+- **Parameter names are API,** since PHP callers may pass arguments by name.
+- **`vocabulary.md`** gains a PHP column in the setter table and a section "Where PHP's shape differs", written by T78.1.
+
+## Wire types
+
+- **`final readonly class`** for each of the contract's `$defs` and backed enums for its enums, written by hand as Rust's serde types and Go's are, each with `jsonSerialize()` and a named constructor from decoded JSON. `Halogen\Schema\Icon` is written from `icons.schema.json` by the package's generator, as `go generate` writes `icons.go`, and CI checks it.
+- **Absent and `null`:** a field that may be absent or `null` is `T|null|Absent`, with a one-case enum `Absent` that `jsonSerialize()` leaves out.
+- **JSON traps,** each caught by a round trip of the corpus:
+  - an empty PHP array encodes as `[]` where the contract wants `{}`;
+  - `json_encode(1.0)` writes `1` unless `JSON_PRESERVE_ZERO_FRACTION` is set, and `json_decode` gives `1` as an int and `1.0` as a float, so the suites compare numbers as numbers;
+  - `json_encode` escapes `/` unless `JSON_UNESCAPED_SLASHES` is set;
+  - PHP's 64-bit integers encode whole, so one past 2^53 goes out as text, as the contract says;
+  - Carbon's JSON for a date carries microseconds (`2026-12-21T10:00:00.000000Z`), so the fields that the contract gives in RFC 3339 take one formatter in PHP.
+- **The validator is `opis/json-schema` 2.6.** It passes 1,261 of Bowtie's 1,362 draft 2020-12 tests. Its misses don't touch the contract's keywords, except three `unevaluatedProperties` cases on instance locations. T78.2 validates every corpus file and presence case under Opis and under Ajv, and fails on any verdict where they disagree.
+
+## The bundle and the panel's stack
+
+- **A route by default.** The panel serves `dist/` from the package at the path that Rust and Go use, hashed and immutable, as Livewire serves its script. A host needs no Node, no publish step and no Vite.
+- **Publishing for a web server or a CDN:** `vendor:publish --tag=laravel-assets` copies the bundle to `public/vendor/halogen`, and the skeleton's `post-update-cmd` republishes it on each `composer update`. `halogen:doctor` reports a published copy whose hash isn't the package's.
+- **The root view** is the package's Blade view. It writes the import map and the `modulepreload` links from the bundle's manifest, with the request's nonce, as Rust's and Go's root views do.
+- **The nonce** comes from Halogen's CSP middleware, which hands it to `Vite::useCspNonce()`, so a host's own tags on a custom page carry it.
+- **Halogen's own stack.** The panel's routes run its own middleware group: Laravel's cookie, session, error-sharing, request-forgery and binding middleware, then Halogen's. They never run the host's `web` group, whose `HandleInertiaRequests` would set another root view and asset version (LG1's 409).
+- **Inertia:** Halogen's middleware extends `Inertia\Middleware`, with its root view and a `version()` that hashes the bundle and the host's theme. Its props use inertia-laravel 3's `optional`, `defer`, `merge`, `once`, `scroll` and `live`.
+- **Server rendering** stays an opt-in, as in P74, on inertia-laravel's SSR settings, with `halogen:ssr` writing into `bootstrap/ssr`.
+
+## Laravel PHP's own
+
+What Laravel PHP covers, Halogen for Laravel PHP doesn't rebuild (D75's "Laravel's own, and ours for the rest").
+
+| Phase | Laravel PHP |
+|---|---|
+| P7, P27 (Precognition) | `HandlePrecognitiveRequests` and Laravel's validator |
+| P46 (the session lock) | `->block()` on the panel's write routes, on a cache with atomic locks |
+| P41 (maintenance) | `php artisan down` with its secret |
+| P13, P60 | Notifications, with the database channel |
+| P38 | Broadcasting, Reverb in The Forge |
+| P39 | Queues and job batches, with `queue:retry-batch`. Laravel PHP has no durable workflows, so an import runs as a batch, and a case that shows a workflow takes a `php` entry |
+| P51 | Socialite |
+| P54 | Passport where it passes the shared HTTP cases, Halogen's own where it can't |
+| P56 | `laravel/ai` |
+| P55, P57 | `laravel/mcp` |
+| P66 | Spatie's packages: `laravel-health`, `laravel-medialibrary`, `laravel-permission`, `laravel-settings`, `laravel-translatable`, `laravel-backup` and `laravel-tags` |
+
+Libraries outside Laravel, chosen on evidence by the wave that needs them: `league/commonmark` (Laravel's `Str::markdown`), `symfony/html-sanitizer`, `openspout/openspout`, `pragmarx/google2fa` and `web-auth/webauthn-lib`.
+
+## AI and MCP
+
+- **The assistant (P56)** runs on `laravel/ai` 1.x. It streams the AI SDK's UI message stream through `usingVercelDataProtocol()`, the protocol of `conformance/assistant/streams`. Its provider cases replay through `Http::fake()`, since the SDK sends through Laravel's `Http`. As in Rust on Laravel's SDK, `sends` is read only for whether a request goes out. It is stable from its first release, since D53 lets only Go's provider layer ship experimental.
+- **The panel's MCP server (P55)** runs on `laravel/mcp` with `Mcp::web` on the panel's middleware and P54's credentials, not `Mcp::oauthRoutes()`, whose single `mcp:use` scope can't carry Halogen's.
+- **The development server (P57)** is `halogen:mcp` on `Mcp::local`, with the tools of `conformance/dev-mcp/server.json`.
+- **The skill** ships for Boost in `resources/boost/skills/halogen-development/SKILL.md`, with Boost's guidelines in `resources/boost/guidelines/core.blade.php`. `halogen:install --agents` writes it for a host without Boost.
+- **D68's amendment:** D68 chose each language's official SDK because it is stable at 1.0. PHP's, `mcp/sdk` 0.10, calls itself experimental until its first major. `laravel/mcp` is stable, Laravel's own and targets MCP 2026-07-28, as Go's server does.
+
+## Packaging and release
+
+- **Packagist reads `composer.json` at a repository's root** and has no subdirectory option, so `php/` is split to a read-only repository on each tag (D86), as Laravel splits `illuminate/*` and Filament its packages.
+- **The split:**
+  - splitsh-lite, built from source as Laravel's `split.yml` builds it, splits `php/` at the release's commit. It keeps the folder's history, and a commit splits to the same commit every time.
+  - After `craft publish` tags `vX.Y.Z`, `release.yml` pushes the split's commit as `vX.Y.Z` and as `main` to `halogenhq/halogen-php`, with Halogen Bot's token. Craft has no Composer target.
+  - A ruleset on the split repository refuses to move or delete a tag.
+- **The version** lives in the tag alone. `Composer\InstalledVersions` gives it to `halogen:doctor` at runtime, and `extra.branch-alias` names `main`'s line (`0.N.x-dev`), written by the commit that writes D81's `-dev.0` version.
+- **Between tags,** an application or a plugin that needs Halogen at a commit checks out the monorepo there and requires `php/` through a path repository. If the maintainer adds a split of `main` to D86 (Decisions), it requires `dev-main#<commit>` through a VCS repository instead.
+- **Packagist lists the package** from the release that ships PHP, as D85 lists shipped languages alone.
+- **The release check,** beside Go's `module` job:
+  - `composer validate --strict`;
+  - `composer archive` of the split, which holds no tests or examples and stays under a size;
+  - a scratch application outside the checkout that requires the split, runs `halogen:install` and passes Shop's smoke cases.
+- **The maintainer's steps:**
+  - creating `halogenhq/halogen-php`;
+  - installing Halogen Bot on it;
+  - its ruleset;
+  - submitting it to Packagist and connecting Packagist's GitHub hook.
+
+## Versions
+
+- **D75 for PHP.** Each Halogen minor names one Laravel Rust minor, one Laravel Go minor and one Laravel PHP major with a floor minor, as `laravel/framework` `^13.48`.
+- **Laravel PHP breaks only at a major,** so a Laravel PHP major starts a Halogen minor, as a Laravel 0.x minor does, and Laravel 13's later minors start none.
+- **Laravel 14** is due by Laravel's cadence around Q1 2027 and requires PHP 8.4. The Halogen minor that moves to it leaves Laravel 13 hosts on the minor before, which keeps its patches by the support policy.
+- **PHP 8.4 is the floor.** D76's newest releases need it (Pest 5, PHPUnit 13, `symfony/html-sanitizer` 8.2 and `openspout/openspout` 5.16), Laravel 14 requires it, and Filament Neo's PHP package requires it. D20 amended: the floor is the higher of the framework's and the newest dependencies'. CI tests 8.4 and 8.6.
+- **CI's matrix:**
+  - pull requests test the floor with `composer update --prefer-lowest`;
+  - the full round tests the latest release;
+  - `laravel.yml` tests Laravel PHP's current branch and its next major weekly.
+- **Engines:** PostgreSQL, MySQL, MariaDB and SQLite, as D41. SQL Server stays out, as in Rust and Go.
+
+## Docs
+
+- **`docs/php`** mirrors `docs/rust`: the same slugs, titles, H2 and H3 headings and sidebar order (D63). Each sample is a region of PHP Shop under the Rust sample's ID (D69).
+- **`docs/php/known-missing.json`** lists every Rust page with P78 from PH0 on, minus the pages that the outline marks as Rust's alone. Each wave removes the pages it writes.
+- **The docs' checks** in Node read the list of languages (D86, T79.5), with `php`.
+- **PHP's own pages** keep the shared slugs:
+  - `getting-started/installation` (`composer require`, `halogen:install`);
+  - `reference/compile-errors` (the three checks' messages);
+  - `getting-started/coming-from-filament`, which maps Filament's PHP API to Halogen's: `make()` and string names in both, `xUsing` against Filament's overloads, abilities by name, an Inertia SPA with a prebuilt bundle against Livewire.
+- **The site** lists PHP once it ships (D85), in its language switch, install commands and docs. The site's repository is the maintainer's.
+
+## The Forge and Shop in PHP
+
+- **`php/examples/demo`** is a Laravel 13 application on the domain, seed and personas of the other two (P43, D59).
+  - The migrations give the schema of the Rust Forge's.
+  - The seeders give its rows and keys, so each HTTP case reads the same records.
+  - The policies read `Role`, a backed enum cast on the user.
+  - The panel lives in `app/Admin`, as `admin/` in the other two.
+- **The coverage map** gains a PHP column. Each wave fills its rows.
+- **The HTTP cases** run from a Pest dataset over `conformance/http`, validated by Opis as Halogen's test kit validates every page, as Filament Neo's `ConformanceTest.php` runs its cases.
+- **Octane.** The full round runs the HTTP cases once more under Octane with FrankenPHP, which boots the application once per worker and catches state that outlives a request.
+- **`php/examples/shop`** is Shop with the samples' regions. Its smoke cases are its HTTP cases.
+- **The browser suite** gains a `php` backend in `conformance/browser/backend.ts`, which starts The Forge on a free port of 8001 or higher.
+
+## Plugins in PHP
+
+- **D67's one repository** gains `php/`, with the plugin's package, beside `rust/`, `go/` and `ui/`, at the plugin's version.
+- **A plugin repository has one PHP package,** so its root `composer.json` points into `php/`: autoload from `php/src`, `config.vendor-dir` under `php/`, and `export-ignore` for `rust/`, `go/` and `ui/`. Packagist reads it with no split, and the plugin's CI needs no token (D67).
+- **A plugin on `main`** requires Halogen at a commit, as D81 pins a crate's: by a path repository into a checkout of the monorepo, or by `dev-main#<commit>` if `main` is split too (Packaging and release). `make:halogen-plugin` writes the commit that the host holds.
+- **The template (P65)** and the official plugins (P66) gain their PHP halves in PH10 and PH11, each over the Spatie package that the other two port.
+
+## CI
+
+- **`php.yml`,** the reusable workflow that D86 gives each language (T79.8), with the engine, the framework's version and the round as inputs. `ci.yml`, `full.yml`, `laravel.yml` and `bench.yml` call it, and `ci` stays the one required check (D73).
+- **`changes`** filters `php/**`, besides the neutral paths that every language reads.
+- **Lint:** Pint with `--test`, PHPStan with Larastan at its highest level over the package and both applications, `composer validate --strict` and `composer audit`.
+- **Tests:** the package's suites under Testbench, the parity, contract and vector suites, and The Forge and Shop on SQLite and PostgreSQL, at PHP 8.4, with the copies that CI builds on every run.
+- **The full round:**
+  - PHP 8.4 and 8.6 on every engine;
+  - the latest releases;
+  - The Forge under Octane;
+  - the browser suite with `HALOGEN_LANGUAGE=php`;
+  - a first install on `laravel new`'s skeleton;
+  - a generated plugin.
+- **`bench.yml`** adds PHP under PHP-FPM and Octane to P74's benchmark.
+
+## Waves
+
+| Wave | Ports | As | Tasks | Lane-days |
+|---|---|---|---|---|
+| PH0 | The foundation: the layout, the tools, the wire types' first part, the contract's suites, the declarations' spike and the bundle on one page | P69, S6 | T78.1–T78.4 | 8 |
+| PH1 | The panel and the resource: P0–P5, R1–R5, S5 and P22, with P16's tenant in the URL, P50's simple resources and P14 T14.6's login throttle | G1 | T78.5–T78.8 | 16 |
+| PH2 | Fields and forms: P6, P7, P27, P28, P29 and P35's server half | G2 | T78.9–T78.12 | 14 |
+| PH3 | Actions, columns, filters and relation managers: P8, P24, P25, P9 and P10 | G3 | T78.13–T78.16 | 12 |
+| PH4 | Files, rich text, repeaters, infolists, navigation and pages: P30–P34 and P23 | G4 | T78.17–T78.20 | 14 |
+| PH5 | Widgets, notifications, account pages, imports, exports, hardening and the plugin API: P11, P13, P14, P17, P36 and P18 T18.1–T18.3 | G5 | T78.21–T78.24 | 13 |
+| PH6 | Production: P45, P46, P47, P52, P41, P38 T38.2 and T38.4, and P63's and P42's server halves | G6 | T78.25–T78.28 | 13 |
+| PH7 | Lists and records: P48, P49, P26, P40, P37 and P50 | G7 | T78.29–T78.32 | 13 |
+| PH8 | Realtime, queued work, global search, the activity log, MFA and extension points: P38's realtime tasks, P39, P12, P53, P15 and P18 T18.4–T18.5 | G8 | T78.33–T78.36 | 12 |
+| PH9 | Accounts, discussions, collaborative text, record stores, panels and tenancy, locales: P51, P60, P61, P62, P16 and P35 T35.6–T35.8 | G9 | T78.37–T78.40 | 12 |
+| PH10 | The plugin platform, the later waves' server work, The Forge whole and the last pages: P65, P72–P77's server parts, P43 | G10 | T78.41–T78.44 | 14 |
+| PH11 | The official plugins and the development server: P66, P57 | G11 | T78.45–T78.47 | 12 |
+| PH12 | AI access, the MCP server, the HTTP API and the assistant: P54, P55, P59, P56 | G12 and P56 | T78.48–T78.52 | 18 |
+| PH13 | The release: the split's tag, Packagist and the texts | T70.44 | T78.53–T78.54 | 4 |
+| PH14 | The Vue and Svelte renderers in PHP, `Halogen\Vue` and `Halogen\Svelte`, after P71 | G13 | T78.55 | 3 |
+
+## Tasks
+
+| Task | Scope | Owns | Status |
+|---|---|---|---|
+| T78.1 | **The layout, the tools and CI.** See the notes below. | `php/**` (created), `.github/workflows/php.yml` (created) and its callers, the neutrality gate's paths, `scripts/copies.json`'s PHP entries, AGENTS.md, `php/AGENTS.md` (created), `.agents/skills/writing-halogen-php-packages/**` (created), `vocabulary.md` | todo |
+| T78.2 | **The contract's suites in PHP.** See the notes below. | `php/src/Schema/**` (PH1's page props), `php/tests/Contract/**`, the vectors' runners, `php` in the lists of languages of `conformance/http/case.schema.json` and `conformance/dev-mcp/cases.schema.json` | todo |
+| T78.3 | **The declarations' spike.** See the notes below. | `roadmap/spike/s7-php.md` (created), `php/extension.neon`, `php/src/PHPStan/**` | todo |
+| T78.4 | **The bundle, the root view and the panel's stack.** See the notes below. | `php/src/Http/**`, `php/resources/views/**`, `php/react/src/**` | todo |
+| T78.5 | **The panel, its pages and the security defaults (G1's scope).** As T70.1, over Laravel PHP's routing, sessions, guards and policies. | `php/src/**` (the panel, the resource, the pages), `php/src/Testing/**` (the page and HTTP case assertions) | todo |
+| T78.6 | **Core fields, columns, filters and lists, and the first generators.** As T70.2: `halogen:install`, `make:halogen-resource` and `make:halogen-user`. | `php/src/{Form,Table,Console}/**`, `php/stubs/**`, the parity tests | todo |
+| T78.7 | **The Forge in PHP: its domain, its seed and its runner.** See the notes below. | `php/examples/demo/**` (created), `conformance/browser/backend.ts` (`php`, unused until T78.43) | todo |
+| T78.8 | **The first pages and Shop.** PH1's pages from their Rust pages; `docs/php/known-missing.json` with every other page; PHP Shop with its first resources and regions; the docs check reads `php`. | `docs/php/**` (created), `php/examples/shop/**` (created), the docs check | todo |
+| T78.9 | **Fields and choices (P6, P28).** | `php/src/Form/**` (the fields), `src/Schema/**` (their types) | todo |
+| T78.10 | **Expressions, field behaviour, validation and Precognition (P7, P27).** See the notes below. | `php/src/Form/**` (state, rules), `conformance/http/{protected-state,precognition}/**` as they run in PHP | todo |
+| T78.11 | **Layouts, languages and time zones (P29, P6 T6.7 and T6.10, P35's server half).** | `php/src/Form/Layout*`, `src/I18n/**` | todo |
+| T78.12 | **PH2's pages and Shop's forms,** as T70.8. | `docs/php/**`, `php/examples/shop/**` | todo |
+| T78.13 | **Actions (P8),** with `make:halogen-action`. | `php/src/Action/**` | todo |
+| T78.14 | **Columns, filters and list states (P24, P25).** | `php/src/Table/**` | todo |
+| T78.15 | **Relation managers and the test kit (P9, P10).** | `php/src/Relation*`, `src/Testing/**` | todo |
+| T78.16 | **PH3's pages and Shop's orders,** as T70.12, with Shop's smoke list emptied. | `docs/php/**`, `php/examples/shop/**` | todo |
+| T78.17 | **Uploads and files (P30),** on Laravel's filesystem and temporary signed URLs. | `php/src/Upload*`, `src/Form/FileUpload*` | todo |
+| T78.18 | **Rich text, Markdown, repeaters and builders (P31, P32).** | `php/src/RichContent/**`, `src/Form/{RichEditor,MarkdownEditor,Repeater,Builder}*` | todo |
+| T78.19 | **Infolists, navigation and pages (P33, P23, P34),** with `make:halogen-page` and `make:halogen-component`. | `php/src/{Entries,Navigation}/**`, `src/Page*` | todo |
+| T78.20 | **PH4's pages and Shop's content,** as T70.16. | `docs/php/**`, `php/examples/shop/**` | todo |
+| T78.21 | **Widgets and notifications (P11, P13),** on Laravel's notifications and the database channel. | `php/src/{Widgets,Notifications}/**` | todo |
+| T78.22 | **Account pages, imports and exports (P14, P17).** See the notes below. | `php/src/{Accounts,Imports,Export}/**` | todo |
+| T78.23 | **Hardening and the plugin API (P36, P18 T18.1–T18.3).** | `php/src/{Plugin*,BootChecks*}` | todo |
+| T78.24 | **PH5's pages.** | `docs/php/**`, `php/examples/shop/**` | todo |
+| T78.25 | **Every engine (P45),** with D41's search and sort on PostgreSQL, MySQL, MariaDB and SQLite. | `php/src/Database/**`, CI's engines for PHP | todo |
+| T78.26 | **Security and reliability (P46).** See the notes below. | `php/src/Http/Middleware/**`, `src/Security/**` | todo |
+| T78.27 | **Request efficiency, diagnostics, operability and the per-request boot (P47, P52, P41, P38 T38.2 and T38.4, P63's and P42's server halves).** See the notes below. | `php/src/Console/{Cache,Doctor}*`, `src/Renderer*`, `bench.yml`'s PHP legs | todo |
+| T78.28 | **PH6's pages.** | `docs/php/**` | todo |
+| T78.29 | **Table layouts and query power (P48, P49).** | `php/src/Table/**` | todo |
+| T78.30 | **Custom data and large tables (P26, P40).** | `php/src/Table/**`, `src/Database/**` | todo |
+| T78.31 | **Soft deletes and resource structure (P37, P50).** | `php/src/**` (resource structure) | todo |
+| T78.32 | **PH7's pages.** | `docs/php/**`, `php/examples/shop/**` | todo |
+| T78.33 | **Realtime (P38's realtime tasks),** on Laravel's broadcasting, with Reverb in The Forge. | `php/src/Broadcast*` | todo |
+| T78.34 | **Queued work (P39).** See the notes below. | `php/src/{Action,Imports}/**` (queued runs) | todo |
+| T78.35 | **Global search, the activity log, MFA and extension points (P12, P53, P15, P18 T18.4–T18.5).** | `php/src/{GlobalSearch,ActivityLog,Accounts}/**` | todo |
+| T78.36 | **PH8's pages.** | `docs/php/**` | todo |
+| T78.37 | **Accounts (P51),** with Socialite. | `php/src/Accounts/**` | todo |
+| T78.38 | **Discussions and collaborative text (P60, P61).** See the notes below. | `php/src/{Discussions,Collaboration}/**` | todo |
+| T78.39 | **Record stores, panels and tenancy, locales (P62, P16, P35 T35.6–T35.8).** | `php/src/{Tenancy,I18n}/**` | todo |
+| T78.40 | **PH9's pages.** | `docs/php/**` | todo |
+| T78.41 | **The plugin platform (P65).** See the notes below. | `php/src/Plugin*`, `stubs/plugin`, the template's `php/` half | todo |
+| T78.42 | **The later waves' server work:** what P72 to P77 and the competitor gaps' tasks added on the server, ported as G10 ported W to Z. | `php/src/**` | todo |
+| T78.43 | **The Forge whole and the browser suite.** Every row of the coverage map placed in PHP, and the browser suite with `HALOGEN_LANGUAGE=php`. | `php/examples/demo/**`, `conformance/browser/backend.ts` | todo |
+| T78.44 | **The last pages,** `getting-started/coming-from-filament` and the tutorial over PHP Shop among them. | `docs/php/**`, `php/examples/shop/**` | todo |
+| T78.45 | **The official plugins (P66).** See the notes below. | each plugin's `php/` | todo |
+| T78.46 | **The development server (P57)** on `laravel/mcp`'s `Mcp::local`, with the tools, inputs and outputs of `conformance/dev-mcp/server.json`, and the Boost skill. | `php/src/DevMcp/**`, `php/resources/boost/**` | todo |
+| T78.47 | **PH11's pages.** | `docs/php/**` | todo |
+| T78.48 | **AI access (P54).** See the notes below. | `php/src/Ai/**` | todo |
+| T78.49 | **The MCP server (P55).** See the notes below. | `php/src/Mcp/**` | todo |
+| T78.50 | **The HTTP API (P59),** with its OpenAPI document and API-only panels. | `php/src/Api/**` | todo |
+| T78.51 | **The assistant and its screens (P56).** See the notes below. | `php/src/Assistant/**`, `php/examples/demo/app/Admin/script.json` | todo |
+| T78.52 | **PH12's pages.** | `docs/php/**` | todo |
+| T78.53 | **The first release with PHP.** See the notes below. | `release.yml` (the split and its tag), the release check | todo |
+| T78.54 | **The texts,** each rewritten whole in the release's pull request: AGENTS.md's introduction, `php/AGENTS.md`, `php/README.md`, the support policy, the compatibility pages, `getting-started/installation`, `plugins/publish`, `upgrade/index` and the skills. | the listed pages | todo |
+| T78.55 | **The Vue and Svelte renderers in PHP,** after P71, as T70.54: The Forge under each renderer and the browser suite in each. | `php/vue/**`, `php/svelte/**` (created) | todo |
+
+**T78.1 notes**
+- **The package:** `halogenhq/halogen` requires PHP `^8.4`, `laravel/framework` at the floor minor of the day and `inertiajs/inertia-laravel` `^3.8`. Development requires Orchestra Testbench 11, Pest 5, PHPStan 2 with Larastan 3 and Pint. Every version is the newest that D76 allows when the task starts.
+- **The applications** require the package through a `"type": "path"` repository.
+- **AGENTS.md** gains PHP's row in each of its tables, and `php/AGENTS.md` holds PHP's commands, names and rules (D86), each rewritten whole.
+- **The vocabulary** gains the PHP column and "Where PHP's shape differs", from the Names section above.
+
+**T78.2 notes**
+- **The corpus and the presence cases** validate under Opis and Ajv with the same verdicts. A disagreement fails the suite and names the keyword.
+- **The wire types** of PH1's page props round-trip every corpus file and presence case that they cover, byte for byte after a canonical sort, with numbers compared as numbers.
+- **The vectors:** the naming rule against `names.json`, the expressions and field states, `ability-names.json`, `stored-names.json` and `averages.json`, each read by a Pest dataset.
+- **The data keys:** `php` joins the lists of languages that T79.3 gives the HTTP cases' schema and the development server's cases.
+
+**T78.3 notes**
+- **The spike** builds, in a scratch app with a `Post` model, its migration and its policy: a resource with a text input, a select over a relation, a column and an ability.
+- **It proves each check:**
+  - a PHPStan rule that reports a misspelt column, a column of the wrong type for its builder and a relation of the wrong kind, over Larastan's model properties;
+  - the boot check of casts, relations and abilities, with all problems in one exception;
+  - `assertPanelBoots()` against the migrated database.
+- **It measures** the cost of building the resource on a request under PHP-FPM, against the boot under Octane.
+- **It records** in `roadmap/spike/s7-php.md`: what each check catches, what it misses, and what the rule needs from Larastan's public API. If the analysis can't be built on PHPStan's and Larastan's documented extension points, the docs say that PHP checks at boot and in tests, and the record says why.
+
+**T78.4 notes**
+- **The login page** of a scratch app draws from the package's `dist/` with no Node, under a strict CSP, from the route and from a published copy.
+- **The panel's routes** take Halogen's own middleware group, and a host's `HandleInertiaRequests` in `web` doesn't touch them: an HTTP case visits the panel with both installed and gets no 409.
+- **The renderer** is selected with `->renderer(React::class)`, as `.renderer::<React>()` and `.Renderer(react.New())` select it.
+
+**T78.7 notes**
+- **The domain, the seed and the personas** of the Rust Forge, by `Role`. The seed gives the same keys, so each HTTP case's records are the same.
+- **The runner** reads `conformance/http` with its known-missing list for PHP, in which every case starts with P78.
+- **Reverb, queues and mail** use Laravel's fakes in the tests, as `Halogen\Testing` wraps them.
+
+**T78.10 notes**
+- **Precognition** runs on `HandlePrecognitiveRequests` with the panel's rules, and a passed form still runs Halogen's own checks, as Go's routes do. The `precognition/**` cases hold all three languages to one answer.
+
+**T78.22 notes**
+- **Accounts** run on Laravel PHP's guards, password broker and `MustVerifyEmail`, with `pragmarx/google2fa` and `web-auth/webauthn-lib` where the account pages need them. Halogen's own pages and flows stay: Fortify is a host's choice, not Halogen's.
+- **Workbooks** read and write through `openspout/openspout`, in place of Rust's crate and Go's `excelize`.
+
+**T78.26 notes**
+- **The session lock** is Laravel's route session blocking on the panel's write routes. The task checks that it covers what Rust's `BlockSession` and Go's `SessionLock` cover, and the HTTP cases decide.
+- **Edge throttles** use Laravel's rate limiter, and private files Laravel's temporary signed URLs.
+
+**T78.27 notes**
+- **The per-request boot.** Under PHP-FPM a panel builds on every request. A request builds only what it serves: the panel registers its resources and pages by class, the navigation reads each one's label, icon, group and ability, and a resource's form and table are built when a route reaches them.
+- **`halogen:cache`** runs in `php artisan optimize` through `optimizes()`, as `filament:optimize` does. It runs every check, caches discovery and refuses to cache a panel with problems, which fails a deploy as a compile error would.
+- **`halogen:doctor`** reports a production application with no cache.
+- **The benchmark** measures a list and an edit page under PHP-FPM and Octane against Rust and Go on P74's scenarios.
+
+**T78.34 notes**
+- **Queued actions** run on Laravel's queues, with the `WithoutOverlapping` job middleware for `withoutOverlapping()`.
+- **Imports** run as job batches, where Rust and Go run workflows. Laravel PHP has none. A failed import is retried as `queue:retry-batch` retries a batch, from its notification and the queued runs' widget. Where a case shows a workflow's run, the PHP entry says why.
+
+**T78.38 notes**
+- **Collaborative text** needs Yjs on the server: Rust's sync merges updates, computes a diff and reads a draft's XML. PHP has no mature Yjs: `ssddanbrown/yphp`, bindings to yrs over FFI, has 26 downloads.
+- **The task chooses on evidence,** with the HTTP cases of P61 as the test, among a maintained PHP binding, a PHP implementation of the parts the server reads, and storing updates as they come for the browser to merge. It records the choice in P61's spec.
+
+**T78.41 notes**
+- **The plugin template** gains `php/` and its root `composer.json` (Plugins in PHP, above). `make:halogen-plugin` and `make:halogen-theme` write the PHP half.
+- **A plugin's CI** requires Halogen at the commit that the plugin pins (Plugins in PHP, above), with no token.
+
+**T78.45 notes**
+- **Each plugin** gains its PHP package over Spatie's own: Health, Media library, Roles and permissions, Settings (`laravel-settings`), Translatable, Backup and Tags.
+- **Operations** reads failed jobs and batches through Laravel's queue APIs. It has no workflow runs in PHP, recorded in its cases.
+- **The Forge in PHP** takes each plugin where the coverage map places it.
+
+**T78.48 notes**
+- **P54 in PHP:** personal access tokens and their scopes, the OAuth 2.1 server with consents and dynamic client registration, Enterprise-Managed Authorization, the challenges, the profile's AI access section, the step-up, the security events and the prune command.
+- **Passport 13** is the candidate for the OAuth server. The task runs P54's HTTP cases against it, and Halogen's own implementation covers what it can't pass (D38). The answer goes in this note.
+
+**T78.49 notes**
+- **P55 in PHP** on `laravel/mcp` 1.x over Streamable HTTP.
+- **The task reads** which of P55's protocol features `laravel/mcp` serves (tasks, confirmation, origin checks, limits). What it lacks is built over its public API. If it can't be, the task takes `mcp/sdk` for that server and records why under D68.
+- **The HTTP cases** of the MCP server pass, with a `php` entry for what the SDK writes apart from the others.
+
+**T78.51 notes**
+- **P56 in PHP** on `laravel/ai`: the assistant's runs, approvals, conversations and screens, with The Forge's scripted provider from `script.json` as Rust's and Go's.
+- **The provider cases** of `conformance/assistant/providers` replay through `Http::fake()`, and the stream cases pass.
+
+**T78.53 notes**
+- **The release check** (Packaging and release, above) runs on each push to a release branch.
+- **The split and its tag** run in `release.yml` after `craft publish`.
+- **The maintainer** creates the split repository, submits it to Packagist, connects its hook and approves the release.
+- **The first release that carries PHP** is the maintainer's to name.
+
+## Risks
+
+- **Weaker type safety.** PHP's checks run in analysis, at boot and in tests, not in a compiler. A host that skips PHPStan and `halogen:cache` meets a misspelt column at the request that builds it. The docs and `halogen:doctor` say so.
+- **The boot's cost** under PHP-FPM, measured in T78.3 and T78.27 and held by the lazy build and the cache.
+- **JSON in PHP:** arrays as objects, floats, big integers and dates, caught by the round trips.
+- **Opis' gaps** in draft 2020-12, caught by the comparison with Ajv.
+- **Three languages to keep green.** Every Rust or Go change that touches shared data carries its PHP change or its PHP entry, which costs every lane from PH0 on.
+- **Laravel 14** may ship in the middle of the phase. The wave that is running finishes on 13, and the next Halogen minor moves.
+- **No durable workflows and no mature Yjs** in PHP (T78.34, T78.38).
+- **Octane** keeps a worker's state between requests. The full round's Octane leg is the check.
+- **Named arguments** make a parameter's rename a break, which the API review before the release covers.
+- **Filament Neo** builds an Inertia panel for Laravel PHP, unreleased, with PHP leading. Halogen's PHP names follow Filament 6.x (D10), so the overlap stays in names, not code.
+- **Outward steps** (the split repository, Packagist, the site) wait for the maintainer and can't be tested before they exist.
+
+## Beside Filament
+
+- Filament is Laravel PHP's leading admin panel: 5.12.7 on 2026-12-18 and 7.5 million downloads in the last month, on Livewire 4. Filament Neo's PHP is an experimental Inertia panel that builds its UI in the host's Vite.
+- Halogen for Laravel PHP gives:
+  - one panel across a team's Laravel languages;
+  - the contract and its suites;
+  - a real SPA from a prebuilt bundle, with no Node in the host;
+  - declarations checked in analysis, at boot and in tests;
+  - AI in core, on Laravel's AI SDK and MCP;
+  - Filament 6.x's names.
+- The docs say this as facts, with no comparison of quality and no "inspired by".
+
+## Decisions for the maintainer
+
+| Decision | Recommendation |
+|---|---|
+| When P78 runs, and whether a release waits for it | The maintainer's alone |
+| A split of `main` too, beside D86's tags | Yes: a plugin on `main` then pins Halogen as D81 pins a crate, through a VCS repository, rather than by a checkout of the monorepo in its CI |
+| The split's tool | splitsh-lite built from source, as Laravel does: it keeps history and splits a commit to the same commit every time. `danharrin/monorepo-split-github-action` copies files into a new commit each time |
+| The names | The package `halogenhq/halogen`, as the crate, and the split repository `halogenhq/halogen-php` |
+| The PHP floor | 8.4, by D76's dependencies and Laravel 14, with D20 amended |
+| Laravel PHP's majors | One major per Halogen minor, with a floor minor, and a major starts a Halogen minor (D75) |
+| MCP in PHP | `laravel/mcp` for both servers, amending D68, since `mcp/sdk` is experimental |
+| The declarations | Strings checked in analysis, at boot and in tests |
+| The constructor | `make()` |
+| The closure suffix | `Using` |
+| A plugin's PHP package | A root `composer.json` into `php/`, with no split |
+| SQL Server | Out, as D41 |
+| The Vue and Svelte renderers | PH14, after P71 |
+| The assistant in PHP | Stable from its first release, on `laravel/ai` |
+
+**Acceptance**
+- Each wave's acceptance holds when it lands:
+  - its parity cases are built in PHP and off the known-missing list;
+  - its HTTP cases pass against The Forge in PHP, and the cases it writes pass in all three languages;
+  - its pages are written, with PHP Shop's regions for every sample and each previewed scene equal to Rust's;
+  - Shop's smoke cases for its resources pass;
+  - `Halogen\Testing` has the fake and the assertion for each queued or broadcast feature;
+  - Pint, PHPStan with Larastan and `composer audit` are clean.
+- Every builder-parity case builds in PHP and equals its corpus file.
+- Every HTTP case passes against The Forge in PHP on PostgreSQL, MySQL, MariaDB and SQLite, and under Octane.
+- `docs/php` has a page for every Rust page that isn't Rust's alone, with Rust's headings, and `docs/php/known-missing.json` is empty.
+- The Forge in PHP holds every feature in the coverage map's place, and the browser suite passes against it.
+- No PHP code reads a Laravel internal (the binding rules).
+- The release check passes on a release branch, and the maintainer's steps are done.
+
+**Order.**
+- The waves run in sequence, PH0 to PH13, each on the last one merged. PH14 waits for P71.
+- Inside a wave, the feature tasks run as lanes side by side, and the pages' task follows them.
+- In PH0, T78.1 lands first. T78.2, T78.3 and T78.4 follow side by side. T78.3's record decides what T78.5 builds for the analysis check.
+- The roadmap's workflow runs a wave as `{ "phase": "P78", "tasks": [...] }` and lands it as a few pull requests of related changes.
