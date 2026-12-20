@@ -70,7 +70,7 @@ Enable global search with `Api::new().search()`. `GET /admin/api/search?search={
 
 ## Write with the record's version
 
-Keep the `ETag` from the read, quotes included. Send it in `If-None-Match` to check for changes. A match returns `304`. To change just the notes, put the tag in `SHOP_ETAG` and send it in `If-Match`.
+Keep the `ETag` from the read, quotes included. Send it in `If-None-Match` to check for changes. A match returns `304`. To change only the notes, put the tag in `SHOP_ETAG` and send it in `If-Match`.
 
 ```shell
 curl -i -X PATCH https://shop.example.com/admin/api/orders/10263 \

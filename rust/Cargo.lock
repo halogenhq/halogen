@@ -2576,7 +2576,6 @@ dependencies = [
  "halogen",
  "halogen-react",
  "halogen-shop",
- "halogen-shop-docs-tenancy",
  "laravel-rust",
  "schemars 1.2.3",
  "serde",
