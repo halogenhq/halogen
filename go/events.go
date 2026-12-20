@@ -130,6 +130,21 @@ type RecordDeleted struct {
 	Origin   Origin
 }
 
+// FilesNotDeleted is files of a record that a panel deleted which stay on
+// their disk, since the disk refused to delete them or the database couldn't
+// tell whether another record holds them. The panel dispatches it once the
+// delete commits, and reports each error.
+type FilesNotDeleted struct {
+	// Changes holds the paths of each field, in the items of a list as the
+	// record held them.
+	Changes  []FieldChange
+	Panel    string
+	Resource string
+	Key      any
+	Actor    string
+	Origin   Origin
+}
+
 // Change returns the change of the field, if the write changed it.
 func (e RecordCreated) Change(field string) (FieldChange, bool) {
 	return changeOf(e.Changes, field)
@@ -273,6 +288,7 @@ type writeEvent interface{ from(origin Origin) any }
 func (e RecordCreated) from(origin Origin) any     { e.Origin = origin; return e }
 func (e RecordUpdated) from(origin Origin) any     { e.Origin = origin; return e }
 func (e RecordDeleted) from(origin Origin) any     { e.Origin = origin; return e }
+func (e FilesNotDeleted) from(origin Origin) any   { e.Origin = origin; return e }
 func (e PageSaved) from(origin Origin) any         { e.Origin = origin; return e }
 func (e ActionRan) from(origin Origin) any         { e.Origin = origin; return e }
 func (e BulkActionRan) from(origin Origin) any     { e.Origin = origin; return e }

@@ -27,6 +27,7 @@ pub(crate) mod order;
 mod pages;
 pub(crate) mod plugin_values;
 pub(crate) mod query;
+pub(crate) mod record_files;
 pub(crate) mod record_navigation;
 pub(crate) mod records;
 pub(crate) mod related;

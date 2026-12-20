@@ -12,6 +12,7 @@ use schemars::Schema;
 use serde_json::{Map, Value};
 
 use super::engine::aggregates::{Aggregated, Aggregation};
+use super::engine::writes::EditForm;
 use super::{
     BoxFuture, ErasedRecord, Exposure, IndexRecords, LensSpec, ModelQuery, Narrowing, PageHeader, PageHeaders,
     PageReader, ParentRecord, Preview, RecordAbility, RecordLessPage, RecordOptions, Reordering, ResourceAbility,
@@ -971,6 +972,12 @@ pub trait ResourceWrites<U>: Send + Sync + Sealed {
                 record.resource()
             )))
         })
+    }
+
+    /// The form that the resource's saves write its records with, whose file fields tell the files that
+    /// go with a deleted record. None for a resource that tells none.
+    fn edit_form(&self) -> Option<EditForm<'_>> {
+        None
     }
 
     /// Whether the resource [soft-deletes](super::SoftDeletes) its records.

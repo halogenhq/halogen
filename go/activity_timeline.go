@@ -22,7 +22,10 @@ import (
 // The event of a page's save, whose entry holds the page's path as its resource and no record.
 const pageSaved = "page_saved"
 
-var activityEvents = []string{"created", "updated", "deleted", pageSaved, "logged_in", "logged_out", "password_reset", "authorization_denied", "export_downloaded", "import_started", "import_finished", "import_failed", "import_cancelled"}
+// The event of a deleted record's files that their disk keeps.
+const filesNotDeleted = "files_not_deleted"
+
+var activityEvents = []string{"created", "updated", "deleted", filesNotDeleted, pageSaved, "logged_in", "logged_out", "password_reset", "authorization_denied", "export_downloaded", "import_started", "import_finished", "import_failed", "import_cancelled"}
 
 type timelinePage struct {
 	schema.ActivityPage
@@ -437,7 +440,7 @@ func (p *panel) activityEntry(ctx context.Context, stored storedActivity, pr *ac
 		}
 		e.Actor = &actor
 	}
-	isSecurity := stored.RecordKey == "" && slices.Contains(activityEvents[4:], stored.Event)
+	isSecurity := stored.RecordKey == "" && slices.Contains(activityEvents[5:], stored.Event)
 	if pr != nil && !isSecurity {
 		e.ResourceLabel = &pr.label
 		e.Changes = pr.changes(stored.Changes, opens)
@@ -445,6 +448,9 @@ func (p *panel) activityEntry(ctx context.Context, stored storedActivity, pr *ac
 	switch {
 	case slices.Contains(activityEvents[:3], stored.Event):
 		e.Kind = schema.ActivityKind(stored.Event)
+		e.Label = p.trans(ctx, "activity.event."+stored.Event, nil)
+	case stored.Event == filesNotDeleted:
+		e.Kind = schema.ActivityKindDeleted
 		e.Label = p.trans(ctx, "activity.event."+stored.Event, nil)
 	case stored.Event == pageSaved:
 		e.Kind = schema.ActivityKindUpdated

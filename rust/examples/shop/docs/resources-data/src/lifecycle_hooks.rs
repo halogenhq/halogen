@@ -50,7 +50,7 @@ pub mod run_follow_up_work {
     //#region resources/lifecycle-hooks/2
     use halogen::form::{Form, TextInput};
     use halogen::table::{Table, TextColumn};
-    use laravel::storage;
+    use laravel::{cache, db};
 
     use crate::models::{Product, ProductPolicy, User};
 
@@ -60,12 +60,12 @@ pub mod run_follow_up_work {
         record_title_attribute = Product::name
     )]
     impl halogen::ResourceHooks for ProductResource {
-        async fn after_delete(product: &Product, _user: &User) -> laravel::Result<()> {
-            let disk = storage::disk("public")?;
-            for path in product.images.iter().flat_map(|images| images.iter()) {
-                disk.delete(path).await?;
-            }
-            Ok(())
+        async fn after_delete(_product: &Product, _user: &User) -> laravel::Result<()> {
+            db::after_commit(async || {
+                cache::forget("storefront.catalog").await?;
+                Ok(())
+            })
+            .await
         }
 
         fn form(form: Form<Product>) -> Form<Product> {

@@ -5,6 +5,7 @@ use super::ResourceEngine;
 use super::conditions::{condition, related};
 use super::full_text::{Relevance, found, full_text_match, relevance};
 use super::model::ModelFacts;
+use super::order::RelatedTrash;
 use super::query::ModelQuery;
 use super::viewer::ErasedUser;
 use crate::resource::TableQuery;
@@ -20,8 +21,9 @@ pub(crate) async fn filtered(
 ) -> laravel::Result<(ModelQuery, bool)> {
     let (source, user) = (engine.query()?, engine.viewer().user());
     let model = source.model();
+    let trash = RelatedTrash::read(model, engine.viewer()).await?;
     let (mut records, capped) = match &query.search {
-        Some(search) => found_by_search(model, source.scoped(), table, search, user).await?,
+        Some(search) => found_by_search(model, source.scoped(), table, &trash, search, user).await?,
         None => (source.scoped(), false),
     };
     // A column's own search matches the text that it contains, through a trigram index in `Trigram` mode.
@@ -30,7 +32,7 @@ pub(crate) async fn filtered(
         _ => SearchMode::Contains,
     };
     for (columns, search) in table.individual_searches(query) {
-        records = searched(model, records, table, &columns, search, mode).await?;
+        records = searched(model, records, table, &trash, &columns, search, mode).await?;
     }
     let mut trashed = None;
     for constraint in table.constraints(query.tab.as_deref(), &query.filters) {
@@ -58,6 +60,7 @@ async fn found_by_search(
     model: &ModelFacts,
     records: ModelQuery,
     table: &TableSpec,
+    trash: &RelatedTrash,
     search: &str,
     user: Option<ErasedUser<'_>>,
 ) -> laravel::Result<(ModelQuery, bool)> {
@@ -67,16 +70,19 @@ async fn found_by_search(
             Some(user) => callback.apply(records, user)?,
             None => nothing(model, records),
         };
-        let records = searched(model, records, table, &columns, search, SearchMode::Contains).await?;
+        let records = searched(model, records, table, trash, &columns, search, SearchMode::Contains).await?;
         return Ok((records, false));
     }
     match table.matching_search_mode() {
         SearchMode::Engine => found_by_engine(model, records, table, search).await,
         SearchMode::FullText => Ok((
-            full_text_searched(model, records, table, &columns, search).await?,
+            full_text_searched(model, records, table, trash, &columns, search).await?,
             false,
         )),
-        mode => Ok((searched(model, records, table, &columns, search, mode).await?, false)),
+        mode => Ok((
+            searched(model, records, table, trash, &columns, search, mode).await?,
+            false,
+        )),
     }
 }
 
@@ -101,6 +107,7 @@ async fn searched(
     model: &ModelFacts,
     mut records: ModelQuery,
     table: &TableSpec,
+    trash: &RelatedTrash,
     columns: &[&str],
     search: &str,
     mode: SearchMode,
@@ -109,7 +116,9 @@ async fn searched(
         return Ok(records);
     }
     for term in table.search_terms(search) {
-        records = records.filter(db::any(term_conditions(model, table, columns, &term, mode).await?));
+        records = records.filter(db::any(
+            term_conditions(model, table, trash, columns, &term, mode).await?,
+        ));
     }
     Ok(records)
 }
@@ -118,6 +127,7 @@ async fn searched(
 async fn term_conditions(
     model: &ModelFacts,
     table: &TableSpec,
+    trash: &RelatedTrash,
     columns: &[&str],
     term: &str,
     mode: SearchMode,
@@ -132,7 +142,7 @@ async fn term_conditions(
             }
             continue;
         }
-        conditions.extend(model.search_condition(name, term, folded, mode).await?);
+        conditions.extend(model.search_condition(name, term, folded, mode, trash).await?);
     }
     Ok(conditions)
 }
@@ -143,6 +153,7 @@ async fn full_text_searched(
     model: &ModelFacts,
     records: ModelQuery,
     table: &TableSpec,
+    trash: &RelatedTrash,
     columns: &[&str],
     search: &str,
 ) -> laravel::Result<ModelQuery> {
@@ -155,7 +166,7 @@ async fn full_text_searched(
         .partition(|name| is_in_full_text_index(model, table, name));
     let mut elsewhere = Vec::with_capacity(terms.len());
     for term in &terms {
-        elsewhere.push(term_conditions(model, table, &others, term, SearchMode::Contains).await?);
+        elsewhere.push(term_conditions(model, table, trash, &others, term, SearchMode::Contains).await?);
     }
     let indexed = full_text_match(model, table, &texts, &terms)?;
     Ok(records.filter(found(model, indexed, elsewhere).await?))
@@ -293,7 +304,8 @@ mod tests {
         let model = articles();
         let search = |is_admin| {
             let table = ready(table.for_user(Some(&Viewer { is_admin }))).unwrap();
-            ready(found_by_search(&model, model.query(), &table, "7", None)).unwrap()
+            let trash = RelatedTrash::default();
+            ready(found_by_search(&model, model.query(), &table, &trash, "7", None)).unwrap()
         };
 
         // The writer's search looks in the votes alone.

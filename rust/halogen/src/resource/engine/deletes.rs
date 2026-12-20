@@ -3,6 +3,8 @@ use serde_json::Value;
 use super::ResourceEngine;
 use super::finders::find_locked;
 use super::model::ModelFacts;
+use super::record_files::RecordFiles;
+use super::writer::Writer;
 use super::writes::{WriteFacts, changes};
 use crate::RecordAbility;
 use crate::events::{FieldChange, Origin, RecordDeleted, RecordUpdated};
@@ -100,37 +102,43 @@ impl<'a> Deleting<'a> {
 }
 
 /// Deletes the record that `hooks` holds between the `before_delete` and `after_delete` hooks, and
-/// dispatches [`RecordDeleted`] as `written_by` says.
-pub async fn delete(
-    deleting: Deleting<'_>,
-    written_by: laravel::Result<(String, Value, Origin)>,
-    hooks: &mut dyn RecordDelete,
-) -> laravel::Result<()> {
+/// dispatches [`RecordDeleted`] as `writer`'s. The record's files go once the delete commits.
+pub async fn delete(deleting: Deleting<'_>, writer: &dyn Writer, hooks: &mut dyn RecordDelete) -> laravel::Result<()> {
     let Deleting { slug, model, writes } = deleting;
+    let files = match hooks.record() {
+        Some(record) => writer.record_files(None, model, &record).await?,
+        None => RecordFiles::default(),
+    };
     let reported = |record: &ErasedRecord<'_>| {
         Ok((
             changes(model, writes, Some(record), None)?,
             model.record().key_of(record)?,
         ))
     };
-    deleted(slug, reported, written_by, hooks).await
+    deleted(slug, reported, files, writer, hooks).await
 }
 
 /// Deletes the record that `hooks` holds, as [`delete`] does, through `engine`, whose form tells what the event carries.
 pub(super) async fn delete_in(
     engine: &dyn ResourceEngine,
-    written_by: laravel::Result<(String, Value, Origin)>,
+    writer: &dyn Writer,
     hooks: &mut dyn RecordDelete,
 ) -> laravel::Result<()> {
     let edit = engine.edit_form();
+    // A store deletes its own.
+    let files = match (edit.model, hooks.record()) {
+        (Some(model), Some(record)) => writer.record_files(Some(edit), model, &record).await?,
+        _ => RecordFiles::default(),
+    };
     let reported = |record: &ErasedRecord<'_>| Ok((edit.changes(Some(record), None)?, edit.record.key_of(record)?));
-    deleted(engine.slug(), reported, written_by, hooks).await
+    deleted(engine.slug(), reported, files, writer, hooks).await
 }
 
 async fn deleted(
     slug: &str,
     reported: impl FnOnce(&ErasedRecord<'_>) -> laravel::Result<(Vec<FieldChange>, Value)>,
-    written_by: laravel::Result<(String, Value, Origin)>,
+    files: RecordFiles,
+    writer: &dyn Writer,
     hooks: &mut dyn RecordDelete,
 ) -> laravel::Result<()> {
     if let Some(hook) = hooks.before_delete() {
@@ -146,16 +154,17 @@ async fn deleted(
     if let Some(hook) = hooks.after_delete() {
         hook.await?;
     }
-    let (panel, actor, origin) = written_by?;
-    dispatch_write(RecordDeleted {
+    let (panel, actor, origin) = writer.written_by()?;
+    let event = RecordDeleted {
         panel,
         resource: slug.into(),
         key,
         actor,
         origin,
         changes,
-    })
-    .await
+    };
+    files.delete_after_commit(&event).await?;
+    dispatch_write(event).await
 }
 
 /// Takes `record` out of the trash, and dispatches [`RecordUpdated`].
@@ -180,29 +189,32 @@ pub async fn restore(
     .await
 }
 
-/// Deletes `record` from the database through the model, and dispatches [`RecordDeleted`].
+/// Deletes `record` from the database through the model, and dispatches [`RecordDeleted`] as `writer`'s. The record's
+/// files go once the delete commits.
 pub async fn force_delete(
     deleting: Deleting<'_>,
-    written_by: laravel::Result<(String, Value, Origin)>,
+    writer: &dyn Writer,
     record: ErasedRecord<'static>,
 ) -> laravel::Result<()> {
     let Deleting { slug, model, writes } = deleting;
     let trash = writes.trash.as_ref().ok_or_else(|| no_trash(slug))?;
+    let files = writer.record_files(None, model, &record).await?;
     let changes = changes(model, writes, Some(&record), None)?;
     let key = model.record().key_of(&record)?;
     Trace::new(slug, "force-delete")
         .write((trash.force_delete)(record))
         .await?;
-    let (panel, actor, origin) = written_by?;
-    dispatch_write(RecordDeleted {
+    let (panel, actor, origin) = writer.written_by()?;
+    let event = RecordDeleted {
         panel,
         resource: slug.into(),
         key,
         actor,
         origin,
         changes,
-    })
-    .await
+    };
+    files.delete_after_commit(&event).await?;
+    dispatch_write(event).await
 }
 
 fn no_trash(slug: &str) -> laravel::Error {
