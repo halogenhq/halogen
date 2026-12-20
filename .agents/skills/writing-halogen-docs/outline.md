@@ -75,7 +75,7 @@ Register the panel and shape the shell around its pages. Use the configuration r
 | `navigation` |  | Arrange groups, order, badges, child items and per-user navigation. |
 | `clusters` |  | Group resources, pages and dashboards under one URL prefix and navigation item. |
 | `user-menu` |  | Choose and order profile links and actions. |
-| `branding` |  | Set the name, logos, fonts, density and light and dark appearance. |
+| `branding` |  | Set the name, logos, fonts, density, light and dark appearance and the environment badge. |
 | `layout` |  | Control content width, sidebar behaviour and first paint. |
 | `command-palette` |  | Choose palette entries and manage shortcut behaviour. |
 | `errors` |  | Explain what users see after page, visit and network failures. |

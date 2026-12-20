@@ -14,6 +14,7 @@ import { SidebarToggle, TenantMenu, TenantMenuPlaceholder } from '@/components/s
 import { BrandLogo, BrandMonogram } from '@/components/brand-logo';
 import { AssistantButton } from '@/components/assistant/assistant-button';
 import { DatabaseNotificationsTrigger } from '@/components/database-notifications-trigger';
+import { EnvironmentBadge } from '@/components/environment-indicator';
 import { controlSurface } from '@/components/fields/control-state';
 import { PanelLink } from '@/components/panel-link';
 import { NavUser } from '@/components/shell/nav-user';
@@ -111,6 +112,7 @@ export const AppSidebarHeader = memo(function AppSidebarHeader({
                 <PageBreadcrumbs title={title} breadcrumbs={breadcrumbs} tabs={tabs} afterToggle={toggle} />
             )}
             <div className="ms-auto flex shrink-0 items-center gap-2">
+                <EnvironmentBadge />
                 <RenderHook hook="globalSearchBefore" />
                 <SearchField onOpen={onSearch} />
                 <RenderHook hook="globalSearchAfter" />

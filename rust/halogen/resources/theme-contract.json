@@ -262,6 +262,7 @@
             "data-halogen-density",
             "data-halogen-sidebar",
             "data-halogen-topbar",
+            "data-halogen-environment",
             "data-halogen-navigation",
             "data-halogen-navigation-group",
             "data-halogen-navigation-item",

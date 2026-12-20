@@ -28,6 +28,7 @@ export const CSS_HOOKS = {
     'data-halogen-density': { values: Object.keys(DENSITIES) },
     'data-halogen-sidebar': { states: DISCLOSURE },
     'data-halogen-topbar': {},
+    'data-halogen-environment': { values: ['line', 'badge'] },
     'data-halogen-navigation': {},
     'data-halogen-navigation-group': { states: DISCLOSURE },
     'data-halogen-navigation-item': { states: CURRENT },
