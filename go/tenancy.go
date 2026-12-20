@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/url"
 	"reflect"
+	"slices"
 	"strings"
 
 	"go.laravel.com/auth"
@@ -23,6 +24,16 @@ import (
 // A job reads the tenant of the request that dispatched it.
 func tenantOf(ctx context.Context) (tenant.Current, bool) {
 	return tenant.Of(ctx)
+}
+
+// Outside a tenant, a resource whose records belong to tenants is left out, since its scope reaches none of them there.
+func (p *panel) reachable(ctx context.Context) []*resource {
+	_, hasTenant := tenantOf(ctx)
+	if p.tenancy == nil || hasTenant {
+		return p.resources
+	}
+
+	return slices.DeleteFunc(slices.Clone(p.resources), func(resource *resource) bool { return !resource.shared })
 }
 
 type members interface {

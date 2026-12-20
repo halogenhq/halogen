@@ -134,7 +134,7 @@ A marketplace's feed needs a shape that outlives changes to the table and the Vi
 
 ## Serve a resource without pages
 
-The marketing platform issues Shop's coupons through the API, and nobody edits one in the panel. A resource that sets neither `Form` nor `Table` has no pages: its URLs in the panel answer `404`, and the sidebar, the global search and the create menu leave it out. The resource's own `Representation` builds what its records read as, in the API and the MCP server, and its `Input` takes the whole of a write:
+The marketing platform issues Shop's coupons through the API, and nobody edits one in the panel. A resource that sets neither `Form` nor `Table` has no pages: its URLs in the panel answer `404`, and the sidebar, the global search and the create menu leave it out. The resource's own `Representation` builds what its records read as, in the API, the MCP server and the [application's own code](../reference/server-api.md#records-for-one-user), and its `Input` takes the whole of a write:
 
 ::include[../../../go/examples/shop/docs/integrations/http-api/admin/coupons.go#integrations/http-api/10]{meta='title="admin/coupons.go"'}
 

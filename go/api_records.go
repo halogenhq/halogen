@@ -171,7 +171,7 @@ func (p *panel) apiStore(r *web.Request, place apiPlace) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	record, err := call.create(r, body)
+	record, err := call.create(r, body, nil)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -245,7 +245,7 @@ func (p *panel) apiUpdate(r *web.Request, place apiPlace, key string) *web.Respo
 	if err != nil {
 		return web.Fail(err)
 	}
-	err = call.update(r, record, body, version)
+	err = call.update(r, record, body, version, nil)
 	if _, conflict := errors.AsType[*conflictError](err); conflict {
 		return call.stale(r, key)
 	}

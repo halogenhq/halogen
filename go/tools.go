@@ -2,7 +2,6 @@ package halogen
 
 import (
 	"bytes"
-	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
@@ -348,7 +347,7 @@ func (b *toolbox) definitions(r *web.Request) ([]toolDefinition, error) {
 		return nil, err
 	}
 	destructive := slices.ContainsFunc(opened, func(run panelRun) bool { return confirmsRun(run.action) })
-	for _, res := range b.reachable(r) {
+	for _, res := range b.panel.reachable(r) {
 		reach, err := b.reach(r, res)
 		if err != nil {
 			return nil, err
@@ -374,16 +373,6 @@ func (b *toolbox) definitions(r *web.Request) ([]toolDefinition, error) {
 	}
 
 	return listed, nil
-}
-
-// Outside a tenant, a resource whose records belong to tenants is left out, since its scope reaches none of them there.
-func (b *toolbox) reachable(ctx context.Context) []*resource {
-	_, hasTenant := tenantOf(ctx)
-	if b.panel.tenancy == nil || hasTenant {
-		return b.panel.resources
-	}
-
-	return slices.DeleteFunc(slices.Clone(b.panel.resources), func(resource *resource) bool { return !resource.shared })
 }
 
 func (b *toolbox) can(r *web.Request, res *resource, kind bind.OperationKind, action string) (bool, error) {
@@ -414,7 +403,7 @@ func decidedOn(decided verdict, slug string) error {
 // target is the resource of a call, under its parent's record for a nested one, which is refused without it rather than
 // read as every parent's.
 func (b *toolbox) target(r *web.Request, slug string, parent *recordKey, kind bind.OperationKind, action string) (exposed, error) {
-	resources := b.reachable(r)
+	resources := b.panel.reachable(r)
 	index := slices.IndexFunc(resources, func(resource *resource) bool { return resource.labels.Slug == slug })
 	if index < 0 {
 		return exposed{}, unknownResource(slug)
