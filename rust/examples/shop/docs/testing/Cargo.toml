@@ -15,6 +15,7 @@ app = { package = "halogen-shop", path = "../.." }
 halogen = { path = "../../../../halogen", features = ["contract-checks"] }
 halogen-react = { path = "../../../../halogen-react" }
 halogen-shop-docs-extending = { path = "../extending" }
+halogen-shop-docs-integrations = { path = "../integrations" }
 # SQLite beside PostgreSQL, as Shop's own tests have it, for the engine that `DATABASE_URL`
 # names.
 laravel-rust = { workspace = true, features = ["database-sqlite"] }

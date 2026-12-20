@@ -1,87 +1,93 @@
 ---
 title: Test the HTTP API
-description: Call the panel's HTTP API as a user's script in a test, and assert its problems, version preconditions, action outcomes and queued runs.
+description: Test a script's token scopes, version checks, validation errors, action outcomes and queued runs against a seeded panel.
 type: how-to
 related:
   - integrations/http-api
-  - testing/mcp
   - testing/actions
+  - testing/mcp
   - concepts/writes
 prerequisites:
   - testing/set-up
-roadmap: [P59]
 ---
 
-Call the [HTTP API](../integrations/http-api.md) in a test with the grants and the version checks that a script has. [Set up your tests](set-up.md), and [open each operation](../integrations/http-api.md#open-a-resources-operations) that the test calls in its resource's `api`.
+Check that the warehouse can edit the order it read and can't overwrite a later change. [Set up the tests](set-up.md) and [open each operation](../integrations/http-api.md#open-a-resources-operations) in the resource's `api`. The test client uses the same grants and version checks as a script.
 
 ## Call the HTTP API
 
-`app.halogen().api(&staff)` returns a client of the API that acts as the staff member. Its first request creates a personal access token for them, with `Scope::Read` over every resource, and each request sends it as a bearer credential. `scopes` sets the token's scopes before that first request. Here the staff member also needs `Scope::Write` to change the notes.
+Shop's `with_api` serves [the example panel](../integrations/http-api.md#enable-the-api) on the seeded database. If the application's panel already serves the API, import its resource and use `#[laravel::test]` without the panel override.
 
-The test makes an order with a number of its own, reads it and sends its `ETag` back in `If-Match`. After the patch, it reads the stored order by its ID:
+`app.halogen().api(&staff)` acts as the staff member. The first request creates a personal access token with `Scope::Read` across all resources. Each request sends that token as a bearer credential. Set `scopes` before the first request to grant both `Scope::Read` and `Scope::Write` for the correction.
 
-::include[../../../rust/examples/shop/samples/roadmap/testing/http-api.rs#testing/http-api/1]{meta='title="tests/api.rs"'}
+::include[../../../rust/examples/shop/docs/testing/tests/samples/http_api.rs#testing/http-api/1]{meta='title="tests/api.rs"'}
 
-In a panel with tenants, `tenant(&team)` before `api(&user)` calls `{panel}/{tenant}/api`. `only::<R>()` narrows the token to some resources, `only_tenants([&team])` limits it to some tenants, and `token(text)` sends a token that the test made itself. A request takes `header` and `json` before you await it.
+The test creates order 87263, reads it by its route key and sends its `ETag` back in `If-Match`. Reading the stored order by primary key checks that the patch changed the intended row.
 
-| Method | Request |
-|---|---|
-| `index::<R>()`, `get::<R>(key)` | Read a list or a record |
-| `post::<R>(body)` | Create a record |
-| `patch::<R>(key, body)`, `delete::<R>(key)` | Change or delete a record |
-| `action::<A>(body)` | Run `A` on the resource that opens it, or as the panel's own |
-| `search(text)`, `openapi()` | Search, or read the OpenAPI document |
-| `run(location)` | Read a queued run |
-| `request(method, path)` | Send a path under the API, with its query string or a nested record |
+Select `tenant(&store)` before `api(&staff)` to call `{panel}/{tenant}/api` on a panel with tenant paths. Narrow the token with `only::<OrderResource>()` or `only_tenants([&store])`. Repeat `only::<R>()` to grant several resources. Use `token(text)` to send a token the test created.
 
-Each awaits to the framework's `TestResponse`, so `assert_ok`, `header` and `json` read it. With the `contract-checks` feature, a page of records, a search, an action's answer and a run are validated against the contract.
+| Client method                               | Request                                                                  |
+| ------------------------------------------- | ------------------------------------------------------------------------ |
+| `index::<R>()`, `get::<R>(key)`             | List records or read one by route key                                    |
+| `post::<R>(body)`                           | Create a record                                                          |
+| `patch::<R>(key, body)`, `delete::<R>(key)` | Change or delete a record                                                |
+| `action::<A>(body)`                         | Run a resource, page or panel action                                     |
+| `search(text)`, `openapi()`                 | Search or read the OpenAPI document                                      |
+| `run(location)`                             | Read a queued run at its absolute URL                                    |
+| `request(method, path)`                     | Call a path under the API root, including a query string or nested route |
+
+Set `header` or `json` before awaiting the request. Use `assert_ok`, `header` and `json` on Laravel's `TestResponse`. With `contract-checks`, the client validates `200` bodies from `index`, `search`, `action` and `run`, plus `202` bodies, against the contract.
 
 ## Assert preconditions and problems
 
-Start from a fresh read, and use this sequence in place of the patch above. It leaves out the tag, sends an empty country, makes a valid change and sends the first tag again:
+In a separate test, repeat the setup through the first read. Replace the patch with these requests. Omit the tag, send an empty country, make a valid change and reuse the first tag.
 
-::include[../../../rust/examples/shop/samples/roadmap/testing/http-api.rs#testing/http-api/2]{meta='title="tests/api.rs"'}
+::include[../../../rust/examples/shop/docs/testing/tests/samples/http_api.rs#testing/http-api/2]{meta='title="tests/api.rs"'}
 
-Only the valid change moves the version, so the last write finds **Leave at the door** in storage. The assertions come from `AssertsApi`. Each checks the status and the `application/problem+json` type, and with `contract-checks` the body against the contract's `Problem`.
+Only the valid patch changes the version. The last request gets the stored notes, **Leave at the door**, in the conflict's `record`.
 
-| Assertion | Expected response |
-|---|---|
-| `assert_problem(status, pointer)` | The status, and an error at the JSON Pointer |
-| `assert_problem_status(status)` | The status as a problem, whatever its errors |
-| `assert_precondition_required()` | `428` for a write without `If-Match` |
-| `assert_precondition_failed()` | `412` with the stored `record` and its `ETag` |
-| `assert_accepted()` | `202` with a `Location` under `/api/runs/` |
+Import `AssertsApi` through `halogen::testing::prelude`. Its problem assertions check the status and the `application/problem+json` content type. With `contract-checks`, they also validate the body against `Problem`.
+
+| Assertion                         | Expected response                                           |
+| --------------------------------- | ----------------------------------------------------------- |
+| `assert_problem(status, pointer)` | A problem with that status and an error at the JSON Pointer |
+| `assert_problem_status(status)`   | A problem with that status, regardless of its errors        |
+| `assert_precondition_required()`  | A `428` problem for a missing `If-Match`                    |
+| `assert_precondition_failed()`    | A `412` problem with a `record` object and an `ETag` header |
+| `assert_accepted()`               | A `202` with `/api/runs/` in `Location`                     |
+
+Use `assert_problem_status(422)` for an invalid query parameter. Check the parameter in the error's `detail`. A query has no pointer into the body. For a stale bulk selection, use `assert_problem_status(412)` because the conflict has no single record.
 
 ## Assert an action's outcomes
 
-Open `MarkSelectedAsShipped` on the orders, import it from `app::admin::actions` and give the token `Scope::Actions`. The script selects the processing orders, all but `10270`, and the test reads the outcome of the first record that ran:
+Open `MarkSelectedAsShipped` on the orders. Keep the first test's imports and `with_api` helper. Create two processing orders and search by their shared prefix to isolate them from the seed. Exclude 87270 and check that only 87271 ships.
 
-::include[../../../rust/examples/shop/samples/roadmap/testing/http-api.rs#testing/http-api/3]{meta='title="tests/api.rs"'}
+::include[../../../rust/examples/shop/docs/testing/tests/samples/http_api.rs#testing/http-api/3]{meta='title="tests/api.rs"'}
 
-`action::<A>` finds the action's path from its type: the resource whose API access opens `A`, or the panel's own actions. It panics when neither opens `A`, or when more than one resource does.
+The read token gets `403`. Check for `insufficient_scope` in `WWW-Authenticate`. The token with `Scope::Actions` gets one outcome. Verify its key and `succeeded` status, then check both orders in storage.
 
-Check the order that the selection left out too. A filter that the list doesn't offer answers `422` at `/selection/filters/{name}`, and a token without the actions scope gets a `403` with `insufficient_scope` in `WWW-Authenticate`.
+Try an unsupported filter in the selection too. Expect `422` at `/selection/filters/{name}`. For example, the orders use a tab for status, so a `status` filter fails at `/selection/filters/status`.
+
+`action::<A>` looks up `A::NAME` among the resource actions, bulk actions and the panel's exposed actions. It panics if the name appears nowhere or in several places. Use `request` with the explicit path to test an ambiguous or closed route.
 
 ## Follow a queued run
 
-Install `queue::fake()` before the request that dispatches. `assert_accepted()` checks the `202`, and `run` reads its `Location`: the run's status is `queued`, and it has no `records` yet.
+Install `queue::fake()` before calling a [queued action](actions.md#test-a-queued-action). Call `assert_accepted()` on the response and compare the body's `run` with `Location`. Pass that URL to `api.run(location).await`. Expect `queued` and an absent `records` member while the jobs wait. Another user must get `404` at the same URL.
 
-`queue.queued_run::<R, DatabaseNotification, _>()`, over the panel's notification model, gives the run's jobs and its finish. [Run each job](actions.md#test-a-queued-action) with `app.job`, then the finish with `app.callback(finished).finally()`. Read the run again for `finished` and each record's outcome in `records`. Another user gets a `404` at the same URL.
+Get the jobs and completion callback from `queue.queued_run::<R, DatabaseNotification, _>()` with the resource and the panel's notification model. Run each job with `app.job(job).await.assert_succeeded()`. Finish with `app.callback(finished).finally().await?`. Read the run again and check `finished`, progress of 100 and each outcome in `records`.
 
 ## Denied and unreachable records
 
-Expect a `404` for a resource or an operation that the access doesn't open, for a record outside the user's scope and for another tenant's. A policy's denial answers `403`.
+Use `assert_problem_status(404)` for a closed resource or operation, a record outside the user's scope and another tenant's record. For a policy denial, grant the required token scope and expect `403`. This isolates the policy check from the scope check.
 
-Check that `without_fields` leaves its field out even for an admin, and that a sort, a filter or a group on it answers `422`.
+Read an order as an admin. Check that `without_fields` removes `user_id` from the JSON object. A `null` value would still leave the key present. Try a sort, filter and group on the excluded field and expect `422` for each.
 
 ## Helpers
 
-`api` is the [client](#call-the-http-api), and the [`AssertsApi` assertions](#assert-preconditions-and-problems) read its answers. To test a token's expiry or its revocation, [create the token](mcp.md#create-an-access-token) in the test and send it with `token`. The [test kit's reference](reference.md) lists every helper.
+Use the [API client](#call-the-http-api) for requests and [`AssertsApi`](#assert-preconditions-and-problems) for problems and queued responses. To test expiry or revocation, [create a token](mcp.md#create-an-access-token) and pass its text to `token`. For more request options, call `build().await?` to get Laravel's `TestRequest` before sending it.
 
 ## See also
 
-- How-to: [Serve an HTTP API](../integrations/http-api.md)
-- Reference: [HTTP API requests and responses](../../shared/http-api.md)
-- Testing: [Test the MCP server](mcp.md)
-- Testing: [Test actions](actions.md)
-- Explanation: [The life of a write](../concepts/writes.md)
+- [HTTP API requests and responses](../../shared/http-api.md) lists response bodies and status codes.
+- [Test actions](actions.md) covers queue and batch assertions.
+- [The test kit reference](reference.md) lists panel requests and assertions.
+- [The life of a write](../concepts/writes.md) explains the checks behind a save.
