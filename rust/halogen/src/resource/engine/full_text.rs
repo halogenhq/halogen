@@ -131,9 +131,6 @@ pub(crate) fn relevance(
         let rows = connection.table(model.table);
         let key = model.key_column().alias(RANKED_KEY);
         return Ok(Index::of(model, table, columns, &terms, driver).map(|index| Relevance {
-            // Distinct, a no-op on keys, keeps PostgreSQL from flattening the scores into the page's join, where
-            // statistics that count no row lead it to scan the table again for each record: 56 s for 10,000 posts, where
-            // the scores it sorts once take 0.1 s.
             scored: match index {
                 Index::Columns(search) => rows
                     .select((key, search.relevance().alias(RANKED_SCORE)))
@@ -141,8 +138,7 @@ pub(crate) fn relevance(
                 Index::Vector { language, words } => rows
                     .select((key, vector_relevance(language, words.clone()).alias(RANKED_SCORE)))
                     .filter(vector_matches(language, words)),
-            }
-            .distinct(),
+            },
             direction: Direction::Desc,
         }));
     }
