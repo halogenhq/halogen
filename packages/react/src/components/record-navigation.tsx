@@ -17,8 +17,9 @@ export function RecordNavigation({ resource, page }: { resource: Resource; page:
     const { url, props } = usePage<{ recordNavigation?: Neighbours | null }>();
     const list = listOf(url);
     if (list === undefined || resource.withoutRecordNavigation) return null;
+    // Without neighbours it would still take the gap between the header's actions.
     return (
-        <div className="ms-auto shrink-0">
+        <div className="ms-auto shrink-0 empty:hidden">
             <WhenShown prop="recordNavigation" eager fallback={placeholder}>
                 {props.recordNavigation && (
                     <Suspense fallback={placeholder}>

@@ -12,9 +12,10 @@ import { english } from '@/test/catalog';
 
 const comments = { slug: 'comments', recordRouteKeyName: 'id' } as Resource;
 
-function open(url: string, recordNavigation?: Neighbours | null) {
+function open(url: string, recordNavigation?: Neighbours | null, rescuedProps: string[] = []) {
     vi.mocked(usePage).mockReturnValue({
         url,
+        rescuedProps,
         props: {
             panel: { path: '/admin', locale: 'en', catalogUrl: english, formattingLocale: 'en' },
             resource: comments,
@@ -94,7 +95,8 @@ it('asks for the neighbours once the page shows', () => {
 it('shows nothing without a list, in a list of one, and for a resource without it', async () => {
     const nothing = async (resource: Resource) => {
         const container = await draw(<RecordNavigation resource={resource} page="edit" />);
-        expect(container.textContent).toBe('');
+        // What is empty is hidden.
+        expect(container.querySelector(':not(:empty)')).toBeNull();
         cleanup();
     };
     open('/admin/comments/7/edit');
@@ -102,6 +104,9 @@ it('shows nothing without a list, in a list of one, and for a resource without i
     open(FROM_PENDING, among({ previous: null, next: null, position: 1, total: 1 }));
     await nothing(comments);
     open(FROM_PENDING, null);
+    await nothing(comments);
+    // Its load failed, and the page rescued it.
+    open(FROM_PENDING, undefined, ['recordNavigation']);
     await nothing(comments);
     open(FROM_PENDING);
     await nothing({ ...comments, withoutRecordNavigation: true });
