@@ -17,7 +17,7 @@ use serde_json::Value;
 use crate::support::{draft, forge, pending_comment, staff};
 
 /// Puts `comment` in the trash as a moderator does from its row.
-async fn trash(app: &Application, comment: i64) -> laravel::Result<()> {
+pub async fn trash(app: &Application, comment: i64) -> laravel::Result<()> {
     let forge = forge().await?;
     app.halogen()
         .tenant(&forge)

@@ -2577,6 +2577,8 @@ dependencies = [
  "halogen-react",
  "halogen-shop",
  "laravel-rust",
+ "schemars 1.2.3",
+ "serde",
 ]
 
 [[package]]
@@ -2761,6 +2763,7 @@ dependencies = [
  "halogen-react",
  "halogen-shop",
  "halogen-shop-docs-extending",
+ "halogen-shop-docs-integrations",
  "laravel-rust",
  "serde",
 ]

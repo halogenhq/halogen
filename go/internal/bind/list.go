@@ -321,11 +321,11 @@ func (p *Probe) throughColumn(relation Relation, related RelatedColumn) (Related
 	if len(relation.Through) != 2 {
 		return RelatedColumn{}, fmt.Errorf("the %s relationship names no two hops: tag it through=first.second", relation.Name)
 	}
-	first, err := relationNamed(p.Type(), relation.Through[0])
+	first, err := RelationNamed(p.Type(), relation.Through[0])
 	if err != nil {
 		return RelatedColumn{}, err
 	}
-	second, err := relationNamed(first.Related, relation.Through[1])
+	second, err := RelationNamed(first.Related, relation.Through[1])
 	if err != nil {
 		return RelatedColumn{}, err
 	}

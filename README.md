@@ -13,12 +13,12 @@ Build admin panels for Laravel for Rust and Laravel for Go. Declare a resource a
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="art/orders-dark.webp">
-  <img alt="A Halogen panel's orders list, with status tabs and their counts, a search, colored status badges, a Mark as shipped action on each row, bulk actions and pagination" src="art/orders-light.webp">
+  <img alt="A Halogen panel's orders list, with status tabs and their counts, colored status badges, a Mark as shipped action on each row, two rows selected with their bulk actions, and pagination" src="art/orders-light.webp">
 </picture>
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="art/product-dark.webp">
-  <img width="49%" alt="A product's edit form, in sections with a rich text editor, a money input and a side column for its status and category" src="art/product-light.webp">
+  <img width="49%" alt="A product's edit form, with a content language switch, a rich text editor and a side column for its status and category" src="art/product-light.webp">
 </picture>
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="art/dashboard-dark.webp">

@@ -11,7 +11,7 @@ related:
 prerequisites:
   - resources
 filament: Resource
-roadmap: [P55, P59]
+roadmap: [P55]
 ---
 
 `#[halogen::resource]` declares a [resource](index.md) on an `impl halogen::ResourceHooks` block. It implements the traits through which the panel builds the resource's pages, authorizes each request, and reads and writes its records. The compiler checks each hook of the block against the trait, and the panel's boot checks what only exists at run time.

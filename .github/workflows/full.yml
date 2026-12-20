@@ -298,7 +298,7 @@ jobs:
       - run: cargo test
 
   # The same for Laravel for Go's skeleton and docs/go/getting-started/installation.md, up to a user who can log in. The
-  # other generators' output is compiled beside them, in go/console.
+  # themes, the icon sets and the tenant pages are compiled beside their generators, in go/console.
   skeleton-go:
     needs: copies
     runs-on: ubuntu-latest
@@ -359,6 +359,64 @@ jobs:
       - run: go mod tidy
       - run: go run . make:halogen-user --name "Olivia Martin" --email admin@example.com --password "correct horse 7 battery" --verified
       - run: go run . halogen:doctor
+      # One build runs the rest.
+      - run: |
+          go build -o "$RUNNER_TEMP/skeleton" .
+          while read -r command; do
+            # shellcheck disable=SC2086
+            "$RUNNER_TEMP/skeleton" $command </dev/null
+          done <<'COMMANDS'
+          halogen:install --notifications --saved-views --activity-log --discussions --collaboration --imports --ai --assistant
+          make:halogen-exporter User --generate --xlsx
+          make:halogen-importer User
+          make:halogen-action Welcome --model User
+          make:halogen-widget SalesOverview
+          make:halogen-widget SalesChart --chart
+          make:halogen-widget UsersOverview --model User
+          make:halogen-widget UsersChart --chart --model User
+          make:halogen-widget RecentUsers --table --model User
+          make:halogen-page Reports
+          make:halogen-page Newsletter --form
+          make:halogen-page Usage --read-only
+          make:halogen-cluster Website
+          make:halogen-component MapPicker
+          make:halogen-plugin Notices --element
+          make:halogen-panel Write --renderer halogenhq.dev/halogen/react
+          COMMANDS
+      # The policy that a model's action calls, which the application writes.
+      - run: |
+          mkdir policies
+          cat >policies/user.go <<'GO'
+          package policies
+
+          import (
+          	"context"
+
+          	"go.laravel.com/auth"
+
+          	"app/models"
+          )
+
+          func UpdateUser(*models.User) auth.Ability[models.User] {
+          	return func(context.Context, *models.User) error { return nil }
+          }
+          GO
+      # What the commands print to add, for the tests that they write. An export and an import tell their user how they
+      # went in a database notification.
+      - run: |
+          sed -i \
+            -e 's|^\t"halogenhq.dev/halogen/form"$|\t"halogenhq.dev/halogen/action"\n&|' \
+            -e 's|^\t\tRecordTitleAttribute(.*$|&\n\t\tExport(UserExport).\n\t\tImport(UserImport).\n\t\tRecordActions(action.NewRecordAction(Welcome{})).|' \
+            admin/users.go
+          grep 'NewRecordAction(Welcome{})' admin/users.go
+          sed -i 's|^\t\tResources(Users())$|&.\n\t\tPages(ReportsPage(), NewsletterPage(), UsagePage()).\n\t\tDatabaseNotifications(Notifications)|' admin/panel.go
+          grep 'DatabaseNotifications(Notifications)' admin/panel.go
+          for file in database/migrations/2*.go; do
+            run=$(sed -n 's/^func \([A-Za-z]*\)(.*/\1/p' "$file")
+            sed -i "s|^}\$|\t{Name: \"$(basename "$file" .go)\", Run: $run},\n&|" database/migrations/migrations.go
+          done
+      - run: go mod tidy
+      - run: go run . migrate
       - run: go vet ./...
       # As on Rust, the first run writes the resource's schema for the newcomer to review and commit.
       - run: go test ./... || test -s admin/testdata/snapshots/users.user.json
