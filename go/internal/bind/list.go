@@ -671,8 +671,10 @@ func keysOnce(ctx context.Context) keysOf {
 		if !ok {
 			return []match{inUnion(key, union(table, key, branches, false))}, nil
 		}
+		// The array is a subquery's, which PostgreSQL reads once, where a cast alone parses the bound text again for
+		// each row that a filter, rather than an index, compares with it.
 		anyOf := func(keys string) match {
-			return match{clause: key + " = any(cast(? as " + array + "))", args: []any{keys}}
+			return match{clause: key + " = any(cast((select cast(? as " + array + ")) as " + array + "))", args: []any{keys}}
 		}
 		if found.Others != nil {
 			return []match{{either: [][]match{branches[0], {anyOf(*found.Others)}}}}, nil
@@ -899,6 +901,12 @@ func (s Searched) relevance(d db.Dialect, search string) []orderTerm {
 		scores.sub = found.where(matched).SelectRaw(fulltext.VectorScore(d, s.Table)+" as "+rankedScore, found.args...)
 	default:
 		scores.sub = found.where(matched).SelectRaw(fulltext.Score(d, found.fullText.Columns, s.Language)+" as "+rankedScore, found.fullText.Terms)
+	}
+	// An order keeps PostgreSQL from pulling the scores up into the page's join, where a nested loop, the plan of
+	// statistics that count no row, would scan the table again for each record. It sorts them once instead and reads the
+	// sort again, a whole one, since no index holds a score.
+	if d == db.Postgres {
+		scores.sub = scores.sub.OrderByDesc(rankedScore)
 	}
 
 	return scores.read(sqlTerms(d, d.Quote(rankedAlias+"."+rankedScore), ordering{nullable: true}, d != db.SQLite))

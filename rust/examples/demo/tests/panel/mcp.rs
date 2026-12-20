@@ -212,7 +212,8 @@ async fn calls_at_the_same_moment_never_pass_the_limit_together(app: Application
         .await
         .assert_ok();
 
-    let calls = laravel::task::map(0..125, 125, async |_| {
+    // Ten at once: every call queues for the test's one connection, which a call waits five seconds for at most.
+    let calls = laravel::task::map(0..125, 10, async |_| {
         let result = mcp.tool(Tool::DescribeResources, json!({ "resource": "staff" })).await;
         Ok::<_, laravel::Error>(result.structured()["error"] != "rate_limited")
     })
